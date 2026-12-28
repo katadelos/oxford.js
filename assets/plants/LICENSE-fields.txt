@@ -1,0 +1,31 @@
+Grass Medium 01 by Rico Cilliers (model) and Rob Tuytel (photography), Poly Haven
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/license
+grass_medium_01_1k.gltf, grass_medium_01.bin and grass_medium_01_diff_1k.jpg
+Nine glTF tufts, sampled diffuse colours, narrowed panicles and quantised positions.
+
+Fern 02 by Rico Cilliers (model) and Rob Tuytel (scanning), Poly Haven
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/license
+fern_02_1k.gltf, fern_02.bin, fern_02_alpha_1k.png and fern_02_diff_1k.jpg
+Thirteen fronds from specimen B, seated together, with a combined colour
+and coverage atlas, vertex shading and per-frond wind response.
+
+Leaf Set 003 and Leaf Set 009 by ambientCG
+https://ambientcg.com/a/LeafSet003
+https://ambientcg.com/a/LeafSet009
+https://docs.ambientcg.com/license/
+Colour, roughness and opacity from LeafSet003_1K-JPG.zip and LeafSet009_1K-JPG.zip.
+Four lamina samples adapted to original leaf outlines and venation.
+The source sets do not identify the species.
+
+Crataegus monogyna Jacq., Denver Botanic Gardens, KHD00073885
+Collected by Christina Alba and Meghan McGill.
+https://www.gbif.org/occurrence/2574973054
+https://w3id.org/dbg/images/KHD00073885.JPG
+Two isolated blades, aligned at the petiole, greyscale reduction.
+Both the media file and the occurrence record are public domain.
+
+All source assets above are dedicated to the public domain under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode

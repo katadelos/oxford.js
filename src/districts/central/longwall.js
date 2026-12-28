@@ -1,5 +1,6 @@
 import {longwallLodgings,longwallNorth,longwallPlace,longwallReturn} from './longwallHouses.js'
 import {surface} from '../../architecture/range.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -59,10 +60,10 @@ function yard(a,b,A,B,d,h,r,c=brick,cover=tile){
   }
   return f
 }
-function wall(a,b,A,B,h=2.15,c=buff){
+function wall(a,b,A,B,h=2.15,c=buff,coping=lime){
   const f=line(a,b,A,B)
   f.box(0,h/2-.395,0,f.w+.107,h+.79,.48,c)
-  f.box(0,h,0,f.w+.139,.161,.61,lime)
+  f.box(0,h,0,f.w+.139,.161,.61,coping)
   f.obstacle(0,0,f.w,.5)
   return f
 }
@@ -76,43 +77,46 @@ function northHouses(s){
   longwallLodgings()
   longwallNorth()
 }
-function battlements(f,w,h,z,spacing){
+function battlements(f,w,h,z,spacing,stone=lime,cap=trim){
   const n=Math.max(1,Math.round(w/spacing)),p=w/n
-  f.box(0,h,z,w+.17,.214,.732,trim)
+  f.box(0,h,z,w+.17,.214,.732,cap)
   for(let i=0;i<n;i++){
     const x=(i+.5)*p-w/2
-    f.box(x,h+.396,z,p*.592,.691,.534,lime)
-    f.box(x,h+.772,z,p*.605,.113,.589,trim)
+    f.box(x,h+.396,z,p*.592,.691,.534,stone)
+    f.box(x,h+.772,z,p*.605,.113,.589,cap)
   }
 }
 function grove(){
-  // The Milton stone ashlar and string course were restored in 1890–91.
+  // Jackson's Oxford Journal, 17 Oct 1891. Milton stone ashlar and
+  // moulded string course restored in 1890–91.
   // Keep each change in bearing between the Gallows and the school.
+  const base=material('ashlar','#b7aa8e'),milton=material('ashlar',lime)
+  const cut=reliefColour(milton),moulding=reliefColour(trim,'ashlar')
   const points=[[930.62,5.36],[933.13,8.27],[937.66,9.385],[949.17,23.41],[958.77,37.58],[965.94,50.761],
     [972.763,64.85],[979.024,78.956],[978.218,92.234],[976.821,117.291],[975.616,138.251],
     [974.491,158.208],[973.067,180.68],[971.75,200.614],[970.821,216.66],[969.993,220.862],
     [966.827,243.746],[965.863,250.616]]
   for(let i=1;i<points.length;i++){
     if(i===15)continue
-    const f=wall(...points[i-1],...points[i],3.433,'#b7aa8e')
-    f.box(0,2.98,0,f.w+.208,.952,.51,lime)
-    f.box(0,2.504,0,f.w+.235,.191,.742,trim)
-    battlements(f,f.w,3.412,0,2.373)
+    const f=wall(...points[i-1],...points[i],3.433,base,cut)
+    f.box(0,2.98,0,f.w+.208,.952,.51,milton)
+    f.box(0,2.504,0,f.w+.235,.191,.742,moulding)
+    battlements(f,f.w,3.412,0,2.373,milton,moulding)
   }
   const gate=line(...points[14],...points[15])
-  gate.box(0,4.023,0,gate.w+.814,1.187,.879,lime)
-  gate.box(0,4.661,0,gate.w+.961,.196,1.021,trim)
+  gate.box(0,4.023,0,gate.w+.814,1.187,.879,milton)
+  gate.box(0,4.661,0,gate.w+.961,.196,1.021,moulding)
   for(const k of sides){
-    gate.box(k*gate.w/2,1.758,0,.638,5.386,.913,lime)
+    gate.box(k*gate.w/2,1.758,0,.638,5.386,.913,milton)
     gate.obstacle(k*gate.w/2,0,.611,.889)
     for(let i=0;i<7;i++){
       const u=i*gate.w/14,v=(i+1)*gate.w/14
-      gate.beam(k*u,3.431-u*u*.126,.442,k*v,3.431-v*v*.126,.447,.21,trim)
+      gate.beam(k*u,3.431-u*u*.126,.442,k*v,3.431-v*v*.126,.447,.21,moulding)
       const h=(u*u+v*v)*.063
-      gate.box(k*(u+v)/2,3.44-h/2,0,v-u+.024,h+.056,.836,lime)
+      gate.box(k*(u+v)/2,3.44-h/2,0,v-u+.024,h+.056,.836,cut)
     }
   }
-  gate.ball(0,4.208,.451,.323,.382,.103,buff)
+  gate.ball(0,4.208,.451,.323,.382,.103,reliefColour(buff,'ashlar'))
   // The detached range and its entrance projection in the Grove.
   const edge=shell(line(981.21,150.16,979.7,175.4),16.028,5.47,3.64,buff,slate)
   for(const d of [-10.52,-7.41,-4.31,-1.15,2.17,5.34,8.5,11.573]){

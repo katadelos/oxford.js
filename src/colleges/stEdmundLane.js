@@ -80,9 +80,9 @@ function oriel(f,x,court=false){
 function arms(f){
   const g=retain(face(f,0,.283),'pediment'),gold='#b18a42',red='#903b32'
   const {block}=stoneBed(g,{arris:.009})
-  block([[-.17,4.02],[0,3.88],[.17,4.02],[.17,4.29],[-.17,4.29]],.124,.147,new Color(gold))
-  g.box(0,4.118,.135,.044,.406,.033,red)
-  g.box(0,4.12,.135,.336,.04,.033,red)
+  block([[-.17,4.02],[0,3.88],[.17,4.02],[.17,4.29],[-.17,4.29]],.124,.147,material('paint',gold))
+  g.box(0,4.118,.135,.044,.406,.033,material('paint',red))
+  g.box(0,4.12,.135,.336,.04,.033,material('paint',red))
   for(const k of sides){
     for(const y of [4.03,4.2]){
       const x=k*.093

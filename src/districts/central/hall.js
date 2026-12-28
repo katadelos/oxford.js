@@ -1,5 +1,6 @@
 import {building} from '../../architecture/building.js'
 import {face} from '../../architecture/range.js'
+import {marketTiling} from './marketTiling.js'
 import {marketFront} from './marketFront.js'
 import {marketCorners} from './marketCorner.js'
 import {marketStalls} from './marketStalls.js'
@@ -7,11 +8,13 @@ import {marketRoofs} from './marketRoof.js'
 import {marketZero} from './marketZero.js'
 import {marketClock} from './marketClock.js'
 import {marketSouth} from './marketSouth.js'
+import {material} from '../../architecture/materials.js'
 import {avenues,partitions,ranges} from './marketPlan.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {timber as member} from '../../architecture/craft/timber.js'
 import {site} from '../../core/site.js'
-import {marketGrid,marketAngle,aisles,north,edge,tileTop,channelOffset} from '../../survey/marketSurvey.js'
+import {retain} from '../../core/placement.js'
+import {marketGrid,marketAngle,aisles,north,edge,portals} from '../../survey/marketSurvey.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
 import * as THREE from 'three'
@@ -58,94 +61,7 @@ export function marketHall(){
   aisle.part('cycle',{kind:'cycle',x:1.86,y:.56,width:.6,height:1.12,depth:1.8})
   const iron='#344641', oak='#805337', cream='#eedbb7', stone='#d5c19d', slate='#525658'
   const sides=[-1,1], pi=Math.PI
-  // Council fig. 23, the clay tiles and channel beneath No. 98. Extend
-  // that fragment across the hall on an estimated one-foot module.
-  const tile=new THREE.MeshLambertMaterial({color:'#b37e67'})
-  tile.defines={QUARRY_FLOOR:1}
-  const cuts=[-edge,edge]
-  for(const x of aisles)for(const side of sides){
-    for(const dx of [-1.66,-.096,0,.096,1.66])cuts.push(x+side*(channelOffset+dx))
-  }
-  const stations=[...new Set(cuts.map(x=>Math.round(1000*x)/1000))].sort((a,b)=>a-b)
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(edge*2,83,stations.length-1,3),tile)
-  const {position,uv}=floor.geometry.attributes
-  for(let i=0;i<position.count;i++){
-    const u=stations[i%stations.length],z=[north(u),31,32,35][Math.floor(i/stations.length)]
-    position.setXYZ(i,u,-z,tileTop(u,z))
-    uv.setXY(i,(edge+u)/.305,(35-z)/.305)
-  }
-  floor.geometry.computeVertexNormals()
-  floor.rotation.x=-pi/2
-  floor.receiveShadow=true
-  s.add(floor)
-
-  // Sawdust lies thickest at the counters, scuffed through along the
-  // walking line (Taunt HT11025). One shared scatter for the meat aisles.
-  let grain=1909
-  const random=()=> (grain=grain*16807%2147483647)/2147483647
-  const dust=document.createElement('canvas')
-  dust.width=256;dust.height=1024
-  const ctx=dust.getContext('2d')
-  for(let i=0;i<5000;i++){
-    const x=random()*256,y=random()*1024
-    ctx.globalAlpha=Math.min(1,y/95,(1024-y)/95)*(.017+Math.abs(x-128)/446)
-    ctx.fillStyle=i%3?'#ebd2a2':'#caa670'
-    ctx.beginPath()
-    ctx.ellipse(x,y,random()*17,random()*10,random()*pi,0,2*pi)
-    ctx.fill()
-  }
-  for(let i=0;i<18000;i++){
-    const x=random()*256
-    ctx.globalAlpha=.17+Math.abs(x-128)/320
-    ctx.fillStyle=i%2?'#fae5ba':'#9e7957'
-    ctx.fillRect(x,random()*1024,1.3,.8)
-  }
-  // Feather the edges where the boards stand clear of the floor.
-  ctx.globalAlpha=1
-  ctx.globalCompositeOperation='destination-in'
-  for(const [x,y] of [[256,0],[0,1024]]){
-    const fade=ctx.createLinearGradient(0,0,x,y)
-    for(const t of [0,.09,.91,1])fade.addColorStop(t,t===0||t===1?'transparent':'black')
-    ctx.fillStyle=fade
-    ctx.fillRect(0,0,256,1024)
-  }
-  for(const side of sides)ctx.clearRect(128+(side*channelOffset-.104)*256/4.66,0,.208*256/4.66,1024)
-  const scatter=new THREE.CanvasTexture(dust)
-  scatter.userData.local=true
-  scatter.colorSpace=THREE.SRGBColorSpace
-  // Follow the actual tile facets on each side of the drain. The
-  // three stretches lie entirely north of the level passage sills.
-  const across=stations.map(u=>u-aisles[1]).filter(u=>Math.abs(u)<2.33)
-  across.unshift(-2.33)
-  across.push(2.33)
-  const bed=new THREE.PlaneGeometry(4.66,18,across.length-1,1)
-  for(let i=0;i<bed.attributes.position.count;i++){
-    const dx=across[i%across.length]
-    bed.attributes.position.setX(i,dx)
-    bed.attributes.position.setZ(i,tileTop(aisles[1]+dx,11)+.0015)
-    bed.attributes.uv.setX(i,.5+dx/4.66)
-  }
-  bed.computeVertexNormals()
-  const litter=new THREE.Mesh(bed,
-    new THREE.MeshLambertMaterial({map:scatter,transparent:true,depthWrite:false}))
-  litter.rotation.x=-pi/2
-  litter.receiveShadow=true
-  for(const x of aisles.slice(1)){
-    const mat=litter.clone()
-    mat.position.set(x,0,x===aisles[1]?11:8)
-    s.add(mat)
-  }
-  for(const x of aisles)for(const d of sides){
-    const u=x+channelOffset*d,start=north(u)+.5,end=31
-    // The trough lies below the tile shoulders. The grating bears on
-    // two clay rebates, with the dark channel visible between the bars.
-    s.box(u,.003,(start+end)/2,.15,.015,end-start,'#523b30')
-    for(const k of sides)s.box(u+k*.092,.008,(start+end)/2,.044,.018,end-start,'#995e43')
-    for(let v=start+2;v<end-.24;v+=5.4){
-      s.box(u,.01,v,.145,.006,.45,'#312e28')
-      for(let j=-3;j<=3;j++)s.box(u,.019,v+j*.062,.16,.01,.027,{ornament:'#756e5d'})
-    }
-  }
+  marketTiling(s)
 
   for(const {x,d,back,a,b} of ranges()){
     const width=back-2.3
@@ -171,8 +87,9 @@ export function marketHall(){
     for(const [l,r,y,h] of [[left,x-3,4.4,4.4],[x-3,x,eaves,ridge],[x,x+3,ridge,eaves],[x+3,right,4.4,4.4]]){
       const a=[l,y-.25,north(l)],b=[r,h-.25,north(r)],c=[r,h,end],d=[l,y,end]
       vertices.push(...a,...b,...c,...a,...c,...d)
-      // Keep the apron behind the cut ashlar and clerestory glazing.
-      // Its old coplanar face sealed the Venetian lights above gate one.
+      // The three timber hoods have open glazed heads. Return the
+      // lining only on the low shoulders and behind the stone arcade.
+      if(row>0&&(l===x||r===x))continue
       const L=north(l)+.32,R=north(r)+.32
       vertices.push(l,y-.25,L,r,h-.25,R,r,3.61,R,l,y-.25,L,r,3.61,R,l,3.61,L)
     }
@@ -186,14 +103,18 @@ export function marketHall(){
     s.add(flashing)
   }
   // Cross roofs and the short northward step at the second avenue.
+  const mullions=retain(s,'market-cross-lights')
   for(const [z,left,right,ridge] of [[-34,-edge,edge,8.54],[-4,-edge,-4.25,7.98],[-10,-7.25,edge,10.12],[30,-edge,edge,8.49]]){
     const mid=(left+right)/2,w=right-left,base=ridge-1.61
-    const lantern=z===-4,paint=lantern?cast:timber
+    const lantern=z===-4,paint=lantern?cast:timber,south=z===30
     roofPlanes(s,{wings:[{x:mid,z,y:base+.085,width:w,depth:6,rise:ridge-base}],
       thickness:.17,colour:slate,lining:lantern?oak:lining})
     for(const d of sides){
       s.box(mid,ridge-1.03,z+d*1.45,w,.155,.145,paint,0,0,d*.493)
       s.box(mid,base,z+d*3,w,.21,.17,paint)
+      // At v=33 the eaves plate sits on the masonry of marketSouth.
+      // Its four loft windows replace both the lights and the louvres.
+      if(south&&d>0)continue
       s.box(mid,5.17,z+d*3,w,.21,.23,paint)
       // The ends of the avenues already supply glass and muntins.
       // Run the lantern lights only over exposed sections of each side.
@@ -204,7 +125,7 @@ export function marketHall(){
         const n=Math.ceil((b-a)/(lantern?.72:1.35))
         for(let j=0;j<=n;j++){
           const bottom=sill+pitch*Math.min(j,n-j)*(b-a)/n
-          if(bottom<base)s.box(a+j*(b-a)/n,(base+bottom)/2,v,.079,base-bottom,.13,paint)
+          if(bottom<base)mullions.box(a+j*(b-a)/n,(base+bottom)/2,v,.079,base-bottom,.13,paint)
         }
       }
       let at=left
@@ -228,20 +149,29 @@ export function marketHall(){
         const b=Math.min(right,d<0?x-3:partitions[i+1])
         if(b<=a)continue
         for(const k of sides){
+          if(south&&k>0)continue
           s.box((a+b)/2,4.8,z+k*3,b-a,.84,.15,oak)
           for(let j=0;j<4;j++)s.box((a+b)/2,4.55+.17*j,z+k*2.9,b-a,.073,.13,cream,0,0,k*.6)
         }
       }
     }
     const count=Math.ceil(w/3.65)
-    for(let j=0;j<=count;j++){
-      const u=left+j*w/count
+    const stations=Array.from({length:count+1},(_,j)=>left+j*w/count)
+    // The easternmost opening cuts through the penultimate tie seat.
+    // Split that frame onto the two jambs. The other pairs already
+    // clear their 2.76 m casements. Bearing stones and spacing inferred.
+    if(south)stations.splice(-2,1,portals[3]-1.65,portals[3]+1.65)
+    const seats=south&&retain(s,'market-south-corbel'),ash=material('ashlar',stone)
+    for(const u of stations){
       member(s,[u,5.19,z-3.09],[u,5.19,z+3.09],{colour:paint,width:.14,depth:.16,stop:0})
       s.box(u,(5.19+ridge)/2,z,.12,ridge-5.19,.12,paint)
       for(const d of sides){
         s.beam(u,base-.15,z+d*3,u,ridge-.15,z,.15,paint)
         s.beam(u,5.23,z,u,ridge-(lantern?1.48:.98),z+d*(lantern?2.5:1.5),lantern?.044:.137,paint)
-        s.box(u,(base+5.19)/2,z+d*3,.14,base-5.19,.15,paint)
+        if(south&&d>0){
+          seats.box(u,5.049,32.892,.243,.122,.296,ash)
+          seats.box(u,4.919,32.954,.207,.14,.172,ash)
+        }else s.box(u,(base+5.19)/2,z+d*3,.14,base-5.19,.15,paint)
       }
     }
     s.box(mid,ridge,z,w,.14,.18,'#776256')

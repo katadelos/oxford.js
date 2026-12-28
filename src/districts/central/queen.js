@@ -5,8 +5,9 @@ import {facade,facingDepth} from '../../core/facade.js'
 import {face,opening,arch as archHead} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
-import * as T from 'three'
-import {arcStandard} from './pavement.js'
+import {goods} from '../../architecture/shopStock.js'
+import {clearPane} from '../../architecture/plateGlass.js'
+import {arcStandard,gasStandard} from '../../architecture/lampStandards.js'
 
 // Queen Street, c.1914. Numbers and trades follow Kelly's, Oxfordshire
 // 1907, printed p.252 (Leicester p16445coll4/49309), with
@@ -21,10 +22,15 @@ export function queen() {
   const slate='#514f51',gilt='#c9a46a',wood='#412e23'
   const walls=[stone,brick,'#b28b69','#c8b9a0','#ae714d',cream,'#bda983']
   const paint=['#373d33','#263949','#6b3027','#254d41','#483129']
-  const paneMaterial=new T.MeshPhongMaterial({
-    color:'#9ebbbf',specular:'#e2efee',shininess:36,transparent:true,depthWrite:false,opacity:.23
-  })
-  const paneShape=new T.PlaneGeometry()
+  // Kelly's named shops have two deep ranks of goods. Unidentified
+  // display windows retain the bound parcels without a named product.
+  const stock=[
+    [/CHEMIST/,'drugs'],[/DAIRY/,'dairy'],[/EDUCATIONAL|STATIONER/,'paper'],
+    [/TEA|GROCER|RADBONE|LIPTON|COLONIAL|SUPPLY/,'tea'],[/SIMONDS|ARMS|TAVERN|BALLOON/,'pub'],
+    [/BOOT|HARDY|QUELCH/,'boots'],[/GRUBB|BAKER/,'bread'],[/CONFECTIONER/,'confectioner'],
+    [/BALLARD|KIRNER/,'clock'],[/MILLINER/,'hats'],[/SHAW|DRAPERS/,'cloth'],
+    [/CORN|SEEDS/,'corn'],[/HARNESS/,'saddles'],[/PORTRAIT/,'photographs']
+  ]
   function house(s,w,i,name,h,style='',depth=12,finish) {
     function b(u,y,v,width,height,thick,col,pitch=0){
       s.box(u,y,v,width,height,thick,col,0,0,pitch)
@@ -124,46 +130,24 @@ export function queen() {
       }
     }
     function display(u,width,trade,tint){
-      const colours=['#b65f3e','#d5b980','#7b9079','#957656','#dec79c','#764e45']
+      const kind=stock.find(([test])=>test.test(trade))?.[1]??'parcels'
+      const shelf=face(s,u,.065)
+      const pitch=kind==='cloth'?.64:kind==='hats'?.425:.529
       b(u,1.6,.033,width,2.31,.065,'#282521')
       b(u,.33,.39,width,.66,.81,tint)
       b(u,.65,.41,width+.06,.09,.91,wood)
       for(const k of [-1,1])b(u+k*width/2,1.6,.37,.09,2.22,.78,tint)
       for(let row=0;row<2;row++){
-        const y=.72+row*.72,count=Math.max(2,Math.floor(width/.39))
-        b(u,y-.049,.42,width,.055,.57,'#ac8961')
+        const y=.671+row*.72,count=Math.floor((width-.1)/pitch)
+        b(u,y,.42,width,.055,.57,'#ac8961')
         for(let j=0;j<count;j++){
-          const p=u+width*((j+.5)/count-.5),col=colours[(i+j+row*2)%6]
-          if(/TEA|DAIRY|GROCER|RADBONE|SIMONDS|LIPTON|CHEMIST|ARMS|TAVERN|BALLOON|COLONIAL|SUPPLY/.test(trade)){
-            const r=.091+j%3*.012
-            s.cyl(p,y+.16,.48,r,r,.32,j%2?'#4f5736':'#7d4928',8)
-            s.cyl(p,y+.36,.48,.041,r,.093,col,8)
-            s.cyl(p,y+.46,.48,.041,.041,.11,wood,8)
-            b(p,y+.18,.48+r,.14,.13,.014,cream)
-          }else if(/BOOT|HARDY|QUELCH/.test(trade)){
-            b(p,y+.085,.47,.32,.13,.21,wood)
-            b(p-.07,y+.21,.47,.16,.21,.2,iron)
-          }else if(/GRUBB|BAKER|CONFECTIONER/.test(trade)){
-            for(let r=0;r<3;r++)s.ball(p,y+.09,.3+r*.16,.17,.091,.082,j%2?'#d6a362':'#b07540')
-          }else if(/BALLARD|KIRNER/.test(trade)){
-            const r=.115+.014*(j%3)
-            s.cyl(p,y+.21,.44,r+.03,r+.03,.21,wood,12,0,Math.PI/2)
-            s.cyl(p,y+.21,.56,r,r,.02,cream,12,0,Math.PI/2)
-            rod(p,y+.21,.58,p+.06,y+.21+.04*(j%3),.58,.02,iron)
-          }else if(/SAVAGE|EDUCATIONAL/.test(trade)){
-            for(let k=-1;k<=1;k++)b(p+.103*k,y+.17,.48,.09,.34+.047*k,.22,colours[(i+j+k+1)%6])
-          }else{
-            for(let r=0;r<3;r++)b(p,y+.055+.11*r,.45,width/count-.046,.099,.36,colours[(i+j+r+row)%6])
-            b(p,y+.17,.65,.075,.32,.019,cream)
-          }
+          const x=width*((j+.5)/count-.5)
+          goods(shelf,x,y+.0275,j+(u<0?0:4),row,{trade:kind,name:trade})
         }
       }
       b(u,2.36,.79,width,.055,.078,gilt)
       for(let j=1;j<Math.ceil(width/1.27);j++)b(u+width*(j/Math.ceil(width/1.27)-.5),1.71,.8,.053,2.1,.072,tint)
-      const pane=new T.Mesh(paneShape,paneMaterial)
-      pane.scale.set(width,2.1,1)
-      pane.position.set(u,1.72,.765)
-      s.add(pane)
+      clearPane(face(s,0,.895),u,1.72,width,2.1)
     }
     function shop(u,width,trade,tint,awning=false){
       const door=style==='hall'&&u===0?1.39:u+(width>6.6?(i%3-1)*width*.15:0)
@@ -363,10 +347,7 @@ export function queen() {
       b(-1.12,1.41,.42,1.28,.42,.26,'#85362a')
       rod(-.43,1.21,.39,-.21,2.05,.39,.059,gilt)
       b(.76,1.31,.4,1.25,.37,.26,wood)
-      const pane=new T.Mesh(paneShape,paneMaterial)
-      pane.scale.set(w,2.88,1)
-      pane.position.set(0,1.67,.74)
-      s.add(pane)
+      clearPane(face(s,0,.87),0,1.67,w,2.88)
       for(let j=-2;j<=2;j++)b(j*w/4,1.58,.75,.13,3.36,.17,wood)
       text('MORRIS   GARAGES',0,3.42,.69,w-.15,.65,wood,gilt)
       return
@@ -579,10 +560,7 @@ export function queen() {
       lamp.block(0,0,.3,.3,false)
       continue
     }
-    lamp.cyl(0,1.84,0,.058,.105,3.68,iron)
-    lamp.cyl(0,.27,0,.15,.22,1.22,iron)
-    lamp.cyl(0,3.91,0,.28,.17,.56,{gas:cream},4)
-    lamp.cyl(0,4.32,0,.04,.38,.26,iron,4)
+    gasStandard(lamp,{post:iron,y:3.91,h:.56,base:.17,tint:cream})
     lamp.block(0,0,.3,.3,false)
   }
 }

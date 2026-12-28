@@ -202,7 +202,7 @@ export function oak(scene,base,ground,map,seed=1897){
   }
   wood.finish(scene,'Oak · limbs and shoots',base,height,map)
   body.finish(scene,map)
-  const blade=leafAtlas(rand,oakOutline)
+  const blade=leafAtlas(rand,oakOutline,'oak')
   function dimensions(rand){
     const length=.063+.037*rand()
     return [length,length*(.57+.18*rand())]

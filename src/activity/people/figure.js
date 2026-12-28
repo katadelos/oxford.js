@@ -131,7 +131,7 @@ function skirtFold(p,t){
   p[3].multiplyScalar(.94+.23*fold-.12*back)
 }
 
-function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
+function clothes({joint,loft,oval,line,surface},lady,fine,aviator,living){
  const coat=paint('#ffffff'),trim=tint(coat,.53),flesh=skinBase[lady?1:0]
  const linen='#e7ddc7',gold='#c39a50'
  joint(0,'top')
@@ -203,16 +203,16 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
      [1.374,.175,.116,1.17],[1.411,.123,.093,1.03],[1.427,.087,.082,.76]]
    surface(fine?28:14,collar.length-1,(u,v,i,j)=>{
      const [y,w,r,k]=collar[j],a=(u-.5)*(4.14+.48*v),end=gauss(abs(a)-2,.38)
-     return [w*sin(a),y+.027*end*(1-v),-r*cos(a)-.006+.027*end,tint(coat,k)]
+     return [w*sin(a),y+.017*end*(1-v),-r*cos(a)-.006+.018*end,tint(coat,k)]
    },false,true)
  }
  // Fold the lining back up inside the garment to the bottom of the
  // seat. It closes the backlit silhouette below a raised arm or leg.
  loft([[.843,0,0,0,0,.24],[.827,.18,.12,-.008,0,.3],...jacket.slice(fine?0:1,6)],coat,panels,fitCoat,true)
  function strip(c,rows,d,off,sharp=.05,turnIn=false){
-   const n=fine?4:2
-   surface(turnIn?n+2:n,rows.length-1,(u,v,i,j)=>{
-     const [y,l,r,shading=1]=rows[j]
+   const n=fine?4:2,under=+(turnIn&&rows[0][0]>=1.025)
+   surface(turnIn?n+2:n,rows.length-1+under,(u,v,i,j)=>{
+     const [y,l,r,shading=1]=rows[max(0,j-under)]
      const s=turnIn?saturate((i-1)/n):u,x=mix(l,r,s)*d
      const inside=turnIn&&(u===0||u===1||!j)
      return [x,y,front(x,y)+(inside?-.011:off+.002*sin(PI*s)),tint(c,shading*(1-sharp*cos(s*2*PI)))]
@@ -238,19 +238,19 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
    line(gold,.003,[[-.016,1.007,.155],[.038,1.007,.155]])
  }else if(!lady){
    joint(0,'waistcoat')
-   strip(coat,[[1.025,-.01,.013],[1.083,-.027,.027],[1.19,-.053,.053],[1.292,-.067,.067],[1.38,-.05,.05]],1,.006,.17)
+   strip(coat,[[1.025,-.01,.013],[1.083,-.027,.027],[1.19,-.053,.053],[1.292,-.067,.067],[1.38,-.05,.05]],1,.006,.17,true)
    joint(0,'linen')
-   strip(linen,[[1.245,-.012,.012],[1.312,-.042,.042],[1.376,-.063,.063],[1.426,-.045,.045]],1,.011)
+   strip(linen,[[1.245,-.012,.012],[1.312,-.042,.042],[1.376,-.063,.063],[1.426,-.045,.045]],1,.011,.05,true)
    joint(0,'band')
-   strip(ribbon,[[1.225,-.005,.005],[1.257,-.022,.025],[1.32,-.015,.02],[1.362,-.013,.014],[1.389,-.022,.022]],1,.018,.24)
+   strip(ribbon,[[1.225,-.005,.005],[1.257,-.022,.025],[1.32,-.015,.02],[1.362,-.013,.014],[1.389,-.022,.022]],1,.018,.24,true)
    loft([[1.345,.009,.009,.115],[1.364,.019,.013,.116],[1.384,.023,.013,.114],[1.396,.017,.01,.107]],ribbon,22)
  }else{
    // A shallow fan of pressed tucks runs down from the stock.
    joint(0,'linen')
    surface(fine?18:6,6,(u,v)=>{
-     const x=(2*u-1)*(.047+.018*v),y=1.209+.209*v+.028*(1-v)*(2*u-1)**2
-     const tuck=cos(18*PI*u)
-     return [x,y,front(x,y)+.008+.002*tuck,tint(linen,.89+.09*tuck)]
+     const neck=v**8,x=(2*u-1)*(.047+.018*v-.018*neck),y=1.209+.209*v+.028*(1-v)*(2*u-1)**2
+     const tuck=cos(18*PI*u)*(1-v**3)
+     return [x,y,front(x,y)+.008+.002*tuck-.01*neck,tint(linen,.89+.09*tuck)]
    })
  }
  for(const d of sides){
@@ -264,20 +264,20 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
   joint(0,'facing')
   // The roll turns over the shirt. The return along the outer edge
   // gives both the lapel and the mouth of the notch a dark underside.
-  const lapel=lady?[[1.103,0,.002],[1.167,.002,.044],[1.23,.033,.085],[1.32,.057,.128],[1.388,.064,.127],[1.425,.052,.088]]:
-   [[1.021,0,.005],[1.104,.014,.042],[1.206,.039,.096],[1.268,.05,.126],[1.308,.058,.151],[1.319,.059,.116],[1.344,.061,.145],[1.397,.061,.099],[1.425,.055,.075]]
-  const sections=fine?[0,.15,.55,.95,1,1]:[0,.4,1,1]
+  const lapel=lady?[[1.103,0,.002],[1.167,.002,.044],[1.23,.033,.085],[1.32,.057,.128],[1.388,.064,.127],[1.412,.052,.086]]:
+   [[1.021,0,.005],[1.104,.014,.042],[1.206,.039,.096],[1.268,.05,.126],[1.308,.058,.151],[1.319,.059,.116],[1.344,.061,.145],[1.397,.061,.099],[1.416,.055,.075]]
+  const sections=fine?[0,0,.15,.55,.95,1,1]:[0,0,.4,1,1]
   surface(sections.length-1,lapel.length-1,(u,v,i,j)=>{
     const [y,l,r]=lapel[j],s=sections[i],x=d*mix(l,r,s)
-    const roll=saturate(5*v),edge=u===1
-    const z=edge?-.001:.006+roll*(.011*(1-s)+.008*sin(s*PI))
+    const roll=saturate(5*v),edge=u===1||u===0
+    const z=edge||v===1?-.001:.006+roll*(.011*(1-s)+.008*sin(s*PI))
     return [x,y+(edge?.002:0),front(x,y)+z,tint(coat,(lady?.77:1.12)*(edge?.37:.95+.24*sin(s*PI)))]
   },false,d<0)
   if(!lady){
     strip(tint(coat,.94),[[.89,.078,.161,.49],[.898,.071,.165],[.931,.069,.164],[.935,.068,.161,1.23]],d,.009,.12,true)
     if(d===1)strip(coat,[[1.218,.101,.165,.52],[1.222,.095,.164],[1.233,.094,.16]],d,.006,.12,true)
     joint(0,'linen')
-    strip(linen,[[1.338,.03,.033],[1.37,.015,.05],[1.404,.003,.057],[1.423,.009,.047]],d,.024,.12)
+    strip(linen,[[1.338,.03,.033],[1.37,.015,.05],[1.404,.003,.057],[1.423,.009,.047]],d,.024,.12,true)
   }
  }
  joint(0)
@@ -299,7 +299,8 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
   strip(tint(coat,.78),[[.721,-.023,0],[.773,-.022,0],[.841,-.021,0],[.918,-.021,0],[1.041,-.013,0]],1,.006,.24)
   joint(0,'breeches')
   loft([[.781,.143,.091,-.007],[.825,.185,.113,-.005],[.854,.194,.13,-.004],[.902,.196,.144,-.003],
-    [.909,.212,.161,-.002],[.941,.212,.161,-.002],[.946,.186,.134,-.003,0,.68]],coat,fine?22:14,null,true)
+    [.909,.202,.151,-.002],[.919,.208,.155,-.002],[.925,.207,.154,-.002],
+    [.943,.18,.124,-.003,0,.68],[.994,.165,.111,.002,0,.79]],coat,fine?22:14,null,true)
  }else{
   joint(0,'facing')
   for(let j=0;j<6;j++)oval(trim,-.007,1.089-.042*j,front(-.007,1.089-.042*j)+.008,.006,.006,.005)
@@ -315,22 +316,24 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
     [1.453,.066,.069,.011],[1.452,.049,.055,.011,0,.61]],linen,fine?20:10,
     (p,t)=>{p[1]-=.011*cos(t)+.004*gauss(t,.21)},true)
  }
- joint(0,'skin')
- // The paired muscles run from the clavicles to just behind each ear.
- // Recede beneath the jaw, keeping the nape full as the head turns.
- const taper=lady?.006:0
- const neck=[[1.421,.063,.065,.013,0,.52],[1.449,.059,.062,.013,0,.7],
-   [1.466,.055,.059,.015,0,.78],[1.482,.053,.058,.016,0,.71],
-   [1.503,.055,.059,.017,0,.62],[1.523,.059,.062,.018,0,.66],
-   [1.549,.062,.064,.022,0,.76]]
- loft(fine?neck:neck.filter((_,i)=>!(i%2)),flesh,fine?24:8,
-   (p,t)=>{
-     const h=saturate((p[1]-1.44)/.106)
-     const muscle=gauss(abs(t)-.46-1.59*h,.27)*sin(h*PI)
-     p[0]+=(.004*muscle-taper)*sin(t)
-     p[2]+=(.003*muscle-taper+.0027*gauss(t,.39)*gauss(h-.3,.13))*cos(t)
-     p[3].multiplyScalar(.94+.12*muscle-.27*gauss(t,.79)*h+.06*cos(3*t))
-   },true)
+ if(!living){
+  joint(0,'skin')
+  // The paired muscles run from the clavicles to just behind each ear.
+  // Recede beneath the jaw, keeping the nape full as the head turns.
+  const taper=lady?.006:0
+  const neck=[[1.421,.063,.065,.013,0,.52],[1.449,.059,.062,.013,0,.7],
+    [1.466,.055,.059,.015,0,.78],[1.482,.053,.058,.016,0,.71],
+    [1.503,.055,.059,.017,0,.62],[1.523,.059,.062,.018,0,.66],
+    [1.549,.062,.064,.022,0,.76]]
+  loft(fine?neck:neck.filter((_,i)=>!(i%2)),flesh,fine?24:8,
+    (p,t)=>{
+      const h=saturate((p[1]-1.44)/.106)
+      const muscle=gauss(abs(t)-.46-1.59*h,.27)*sin(h*PI)
+      p[0]+=(.004*muscle-taper)*sin(t)
+      p[2]+=(.003*muscle-taper+.0027*gauss(t,.39)*gauss(h-.3,.13))*cos(t)
+      p[3].multiplyScalar(.94+.12*muscle-.27*gauss(t,.79)*h+.06*cos(3*t))
+    },true)
+ }
  if(lady){
   joint(0,'finery')
   oval(gold,0,1.39,.1,.018,.021,.008)
@@ -341,7 +344,20 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
     [.324,.238,.276,-.057],[.451,.219,.246,-.049],[.524,.209,.224,-.043],
     [.612,.197,.201,-.037],[.716,.184,.173,-.028],[.811,.167,.134,-.015],
     [.908,.15,.113,-.008],[1.023,.134,.113,-.001,0,.65]]
-  loft(fine?gores:gores.filter((_,i)=>i%2||i===4||i===14),coat,fine?56:32,skirtFold,true)
+  const panels=fine?gores:gores.filter((_,i)=>i%2||i===4||i===14)
+  if(living){
+    // Face the skirt back upwards inside the hem. Both the braid and
+    // the dark lining follow the same travelling folds as the gores.
+    panels.unshift([.181,.253,.291,-.073,0,.38],[.106,.267,.318,-.08,0,.27])
+    joint(4,'edging')
+    const bands=[.144,.148,.156,.159,.167,.171].map((y,j)=>{
+      const s=(y-.144)/.074
+      return [y,mix(.287,.265,s),mix(.329,.305,s),mix(-.078,-.068,s),0,[.47,1,.87,.51,.87,.42][j]]
+    })
+    loft(bands,coat,fine?56:32,skirtFold,true)
+    joint(4,'suit')
+  }
+  loft(panels,coat,fine?56:32,skirtFold,true)
  }
  const trouser='#ffffff'
  if(!lady){
@@ -383,7 +399,7 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
    }
    bootLast({joint,surface,loft},x,d,lady,fine)
    // One sleeve and a natural, loosely curled hand on each swinging arm.
-   joint(-d,'top')
+   joint(-d,living&&!aviator?'sleeve':'top')
    const ax=d*(lady?.239:.245)
    const sleeve=[[.82,.023,.029,.081,ax,.38],[.816,.052,.056,.081,ax,.68],[.824,.053,.057,.08,ax],
      [.888,.054,.059,.065,ax],[.929,.057,.063,.048,ax],[.967,.058,.064,.027,ax],
@@ -497,7 +513,7 @@ function hand({joint,loft},d,lady,flesh,fine){
   }
 }
 
-function silhouette({joint,loft,surface},lady,level){
+function silhouette({joint,loft,surface},lady,level,living){
  const white='#ffffff',tiny=level===3,n=tiny?5:12
  const waist=lady?[1.018,.135,.119]:[.918,.185,.15]
  const seam=(p,t)=>{if(abs(t)===PI)p[0]=0}
@@ -554,7 +570,7 @@ function silhouette({joint,loft,surface},lady,level){
  }
  for(const d of sides){
    const x=d*.092,u=d*.235
-   joint(-d,'top')
+   joint(-d,living?'sleeve':'top')
    loft(tiny?[[.776,.05,.05,.078,u],[1.035,.064,.068,.003,u],[1.346,.078,.086,0,d*.197]]:[
      [.799,.052,.054,.076,u],[1.023,.065,.069,.003,u],[1.26,.072,.084,0,d*.216],
      [1.346,.075,.08,0,d*.197],[1.383,.04,.041,0,d*.159]],white,tiny?4:7)
@@ -595,11 +611,13 @@ function outline({joint,surface},lady){
 export function figure(lady,level,aviator=false,dress){
  const b=sculpt(level)
  if(level<=1){
-   const front=clothes(b,lady,level===0,aviator)
-   portrait(b,+lady,level===0)
+   const front=clothes(b,lady,level===0,aviator,!!dress)
+   // Stonework and glass retain their sculpted faces. The wardrobe
+   // archive attaches fitted living portraits independently.
+   if(!dress)portrait(b,+lady,level===0)
    if(dress)dress(b,lady,level,aviator,front)
  }else if(level===4)outline(b,lady)
- else silhouette(b,lady,level)
+ else silhouette(b,lady,level,!!dress)
  return b.finish((joint,pos)=>{
    if(level>1)return
    for(let j=0;j<pos.count;j++){

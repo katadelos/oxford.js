@@ -4,8 +4,12 @@ import {tow as jerichoTow,hayfieldTow} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
 import {workingLock} from './canalLocks.js'
 import {canalTraffic} from './canalRoutes.js'
-import {narrowboat,boatman} from './narrowboat.js'
+import {narrowboat,osneyBoat,unloadingBoat} from './narrowboat.js'
+import {berth,canalLevel} from './valley.js'
+import {osneyPool} from './thamesLevels.js'
 import {towHorse} from './towHorse.js'
+import {character,boatman} from '../activity/people/palette.js'
+import {tiller} from '../activity/people/rig.js'
 
 // Project the leader onto the surveyed horse road. Unhitch for a
 // bridge hole, a lock, or a bend where the line crosses the bank.
@@ -23,19 +27,30 @@ function lead(p){
     const dot=(c*dx+s*dz)/Math.hypot(dx,dz)
     if(d>=best||d<23||Math.abs(dot)<.95)continue
     best=d
-    horse={x,z,heading:Math.atan2(dz,dx)+(dot<0?Math.PI:0)}
+    const heading=Math.atan2(dz,dx)+(dot<0?Math.PI:0)
+    const land=Math.sign((a-x)*Math.sin(heading)-(b-z)*Math.cos(heading))
+    horse={x,z,heading,land}
   }
   return horse
 }
-const rope=new T.LineBasicMaterial({color:0xa48b63})
-function tow(scene,elevation){
+const rope=new T.MeshLambertMaterial({color:0xa48b63})
+rope.defines={ACTOR:1}
+function tow(scene,elevation,shadeActor,id){
   const horse=towHorse()
-  const positions=new T.BufferAttribute(new Float32Array(27),3)
-  const line=new T.Line(new T.BufferGeometry().setAttribute('position',positions),rope)
+  const driver={...character(id,boatman),cycle:0,gait:1,step:0}
+  shadeActor(horse.mesh)
+  // A laid rope from mast to swingletree has a visible section on
+  // both renderers. Keep the vertices local to the boat's towing stud.
+  const cable=new T.CylinderGeometry(.008,.008,1,7,12,true).rotateX(-Math.PI/2)
+  const rest=cable.attributes.position.array.slice()
+  const positions=cable.attributes.position.setUsage(T.DynamicDrawUsage)
+  const line=new T.Mesh(cable,rope)
+  line.userData.level=line.receiveShadow=true
+  shadeActor(line)
   line.frustumCulled=false
   scene.add(horse.group,line)
   const from=new T.Vector3(),to=new T.Vector3()
-  return (vessel,h,dt,speed)=>{
+  function pull(vessel,h,dt,speed,camera){
     horse.group.visible=line.visible=!!h
     if(!h)return
     const [x,z]=world(h.x,h.z)
@@ -45,25 +60,70 @@ function tow(scene,elevation){
     horse.group.rotation.set(0,yaw,pitch,'YXZ')
     horse.step(dt,speed,elevation)
     horse.group.updateMatrixWorld(true)
+    // Saturn Fly-Boat Project, Horse Boating Factsheet, pp. 1–2.
+    // One hand steers, the other walks at the horse's head. Give the
+    // driver the landward side and resolve his own steps on the path.
+    driver.heading=yaw+Math.PI/2
+    driver.x=x+1.94*Math.cos(yaw)+h.land*.4*Math.sin(yaw)
+    driver.z=z-1.94*Math.sin(yaw)+h.land*.4*Math.cos(yaw)
+    driver.y=elevation(driver.x,driver.z)
+    driver.distance=Math.hypot(camera.x-driver.x,camera.y-driver.y-.94,camera.z-driver.z)
+    driver.pace=speed
+    driver.step+=dt*speed*Math.PI/.68
+    driver.look=h.land*.19
     horse.group.localToWorld(to.copy(horse.eye))
     vessel.localToWorld(from.set(5.749,1.617,0))
-    for(let i=0;i<=8;i++){
-      const t=i/8
-      positions.setXYZ(i,from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t-1.17*t*(1-t),from.z+(to.z-from.z)*t)
+    line.position.copy(from)
+    line.rotation.y=Math.atan2(to.x-from.x,to.z-from.z)
+    const length=Math.hypot(to.x-from.x,to.z-from.z)
+    for(let i=0;i<positions.count;i++){
+      const t=rest[3*i+2]+.5
+      positions.setXYZ(i,rest[3*i],rest[3*i+1]+(to.y-from.y)*t-1.17*t*(1-t),length*t)
     }
     positions.needsUpdate=true
+    line.updateMatrixWorld(true)
   }
+  return {pull,horse,driver}
 }
 const colours=['#275848','#973e30','#324c66','#653839']
-export function workingBoats(scene,material,elevation){
+export function workingBoats(scene,material,elevation,shadeActor){
   const {routes,locks,advance,nextBoat}=canalTraffic()
   const gates=locks.map(l=>workingLock(scene,l,material))
+  // Canal & River Trust BW192/3/1/28/11 and Clothing – men and boys,
+  // p. 27. Cap, shirt sleeves and waistcoat. Posture and colour inferred.
+  // Stand forward of the stern dolly. The curled palm meets the elm
+  // grip at (-8.699, 1.537, 0), clear of the painted tiller shoulder.
+  const deck=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(-8.972,.211,-.299)
+  let elapsed=0,crew=0
+  function hand(){
+    return {...character(371+crew++,boatman),clip:tiller,weight:1}
+  }
   const fleet=routes.flatMap(route=>route.boats.map((boat,i)=>{
     const group=new T.Group()
     group.visible=false
     scene.add(group)
-    return {group,boat,route,i}
+    return {group,boat,route,i,steerer:hand()}
   }))
+  function stationary([a,b,yaw],height){
+    const [x,z]=world(a,b)
+    const matrix=new T.Matrix4().makeRotationY(yaw-angle).setPosition(x,height,z)
+    return {matrix,steerer:hand(),x,z}
+  }
+  const fixed=[stationary(osneyBoat,osneyPool),stationary(unloadingBoat(berth),canalLevel)]
+  function renderHands(crowd){
+    function stand(steerer,matrix){
+      steerer.cycle=elapsed*.137+steerer.phase
+      crowd.mounted(steerer,matrix,deck)
+    }
+    for(const {group,steerer,tow} of fleet)if(group.visible){
+      stand(steerer,group.matrix)
+      if(tow?.horse.group.visible){
+        crowd.track(tow.driver)
+        crowd.pose(tow.driver)
+      }
+    }
+    for(const {visible,steerer,matrix} of fixed)if(visible)stand(steerer,matrix)
+  }
   function pose(ship,camera,eye){
     const {route,boat}=ship
     if(eye&&!route.near(boat,eye[0],eye[1],750))return
@@ -73,7 +133,6 @@ export function workingBoats(scene,material,elevation){
     const {group,i}=ship
     if(!group.children.length){
       narrowboat(group,colours[i%4],i%3!==1,true)
-      boatman(group,true)
     }
     group.visible=true
     group.position.set(x,p.y,z)
@@ -83,20 +142,25 @@ export function workingBoats(scene,material,elevation){
   }
   function present(dt,camera){
     const eye=camera&&grid(camera.x,camera.z)
+    for(const f of fixed)f.visible=!camera||(camera.x-f.x)**2+(camera.z-f.z)**2<185**2
     for(const render of gates)render()
     for(const ship of fleet){
       ship.group.visible=false
       const horse=pose(ship,camera,eye)
-      if(horse)ship.tow??=tow(scene,elevation)
-      ship.tow?.(ship.group,horse,dt,ship.boat.speed)
+      if(horse)ship.tow??=tow(scene,elevation,shadeActor,ship.steerer.id+1000)
+      ship.tow?.pull(ship.group,horse,dt,ship.boat.speed,camera)
     }
   }
+  function cast(visit){
+    for(const {tow} of fleet)if(tow?.horse.group.visible)visit(tow.horse.mesh)
+  }
   function frame(dt,camera){
+    elapsed+=dt
     advance(dt)
     present(dt,camera)
   }
   // Static source inspections can render any chamber before the first
   // animation frame. Packaged viewers have an eye at first presentation.
   if(!import.meta.packed)frame(0)
-  return {locks,frame,nextBoat}
+  return {locks,frame,nextBoat,renderHands,cast}
 }

@@ -1,46 +1,13 @@
 import {broadleaf} from '../../landscape/trees.js'
 import {hedge} from '../north/duckWest.js'
-import {run,face,pitch,opening,trim,slate,iron} from '../../architecture/range.js'
+import {terrace} from './abTerraceRows.js'
 import {house,outbuilding,gable,sign,red,brick,buff,lime} from '../east/oldHeadingtonFabric.js'
-
-// OS Berkshire 25-inch, Abingdon c.1910, and EA 1 m DSM minus DTM.
-// Rows are split at the breaks of level, with the paired scullery
-// projections taken from the plot divisions. Rear heights, garden
-// fences and the repetition of the sash and bay types are estimates.
-function terrace(a,b,A,B,n,d,h,c,style='',setback=0){
-  const point=i=>[a+(A-a)*i/n,b+(B-b)*i/n]
-  for(let j=0;j<n;j+=4){
-    const count=Math.min(4,n-j)
-    const f=house(...point(j),...point(j+count),d,h,2.32+d*.042,c,count,style)
-    const w=f.w/count
-    for(let i=0;i<count;i++){
-      const x=w*(i+.5-count/2),k=i%2?-1:1
-      const back=face(f,x+k*(w/2-1.22),-d,Math.PI)
-      back.box(0,1.94,1.74,2.4,5.04,3.51,c)
-      back.block(0,1.74,2.4,3.48)
-      pitch(back,0,4.46,1.74,2.4,3.55,1.14,slate,c)
-      for(const y of [1.49,3.47])opening(face(back,0,3.5),0,y,.88,1.05,2)
-      if(!setback)continue
-      // The low brick front walls finish at the gap for each gate.
-      const r=face(f,x-k*.66,setback),span=w-1.32
-      r.box(0,-.11,0,span,1.05,.24,red)
-      r.box(0,.43,0,span,.09,.29,trim)
-      r.obstacle(0,0,span,.26)
-      r.box(0,1.03,0,span,.053,.058,iron)
-      const bars=Math.ceil(span/.214)
-      for(let t=0;t<bars;t++)r.box(span*((t+.5)/bars-.5),.81,0,.035,.77,.043,iron)
-      r.box(k*(span/2-.13),.47,0,.26,1.59,.31,brick)
-      r.box(k*(span/2-.13),1.32,0,.36,.13,.37,trim)
-    }
-  }
-}
 
 // Christ's Hospital, Historical Figures (Thomas Tesdale), and Abingdon
 // Town Council, J G T West. OBR Gazetteer of Historic Ironwork, fig.28
 // description of the pre-war Bostock Avenue trees, brick walls and iron.
 function bostock(s){
-  terrace(-1891,9429.9,-1936.6,9436.3,10,7.96,5.51,brick,'',3.33)
-  terrace(-1936.6,9436.3,-1995.1,9444.1,13,8.02,5.68,red,'',3.36)
+  terrace(-1891,9429.9,-1995.1,9444.1,24,7.96,4.781,brick,'paired-arch',3.33)
   house(-1996,9444.2,-2016,9447,8.19,5.86,2.65,brick,3)
   const pairs=[
     [-1987,9423.5,-1976,9422],[-1972.7,9421.6,-1960.7,9419.9],[-1958.2,9419.6,-1947.4,9418.2],
@@ -49,7 +16,7 @@ function bostock(s){
     [-1845.2,9402.6,-1834.4,9401.1],[-1831.3,9400.7,-1820.3,9399.2],[-1817.5,9398.8,-1807.5,9397.3],
     [-1804.6,9396.9,-1794.7,9395.5],[-1791.3,9392.2,-1781.1,9390.7],[-1776.8,9387.6,-1766.4,9386]
   ]
-  for(const [i,p] of pairs.entries())terrace(...p,2,7.47,5.83+i%3*.12,i%3?brick:red,'bay',3.23)
+  for(const [i,p] of pairs.entries())terrace(...p,2,7.47,5.83+i%3*.12,i%3?brick:red,'bostock',3.23)
   for(const [a,b,z] of [[-2010,9435.7,1],[-2004,9435,-1],[-1990,9433,1],[-1981,9431.8,-1],
     [-1966,9429.8,1],[-1958,9428.8,-1],[-1940,9426.4,1],[-1931,9425.2,-1],[-1916,9423.2,1],
     [-1902,9421.5,-1],[-1869,9416.9,-1],[-1852,9414.5,1],[-1839,9412.6,-1],[-1821,9410,1],

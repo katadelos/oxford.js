@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {range,store,light,door,chimney,oak,slabs,tiles,rubble,yard} from './hardwickRanges.js'
 import {face,sides,slate} from '../../architecture/range.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
@@ -115,10 +116,8 @@ function returningYards(prefix){
     [[2.2,6,1.64]],[2,5.71],[5.76],[.64])
   light(post.ends[-1],'bend',-1.46,1.45,1.13,1.11)
   // Kelly and LB both indicate a wall box. No assumption about its cipher.
-  post.s.box(-2.99,1.18,.085,.43,.702,.197,'#8e3022')
+  wallBox(post.s,-2.99,1.18,.085,.43,.702,.197,'#8e3022')
   post.s.box(-2.99,1.53,.104,.47,.043,.25,'#74271c')
-  post.s.box(-2.99,1.351,.19,.312,.05,.03,'#30241d')
-  post.s.box(-2.99,1.184,.19,.22,.17,.014,'#d5c9ac')
   store(prefix+'box-back',[-13096.4,435.68,-13087.59,437.2],4.52,3.11,1.94,[[2.47,1.23],[6.26,1.18]])
   store(prefix+'north-fold',[-13075.39,446.2,-13065.84,448.7],4.51,2.54,1.34,[[2.27,1.26],[6.2,2.44]])
   store(prefix+'orchard-west',[-13050.8,459.05,-13036.54,457.2],6.33,3.04,2.11,[[3.02,1.26],[10.57,1.15]],{cover:slabs})

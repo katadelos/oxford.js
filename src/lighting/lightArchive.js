@@ -1,8 +1,14 @@
 // The shader needs one contiguous list per cell, but neighbouring cells
 // repeat precisely the same lamp (one vec4) or pane (two vec4s). Ship each
 // source once and rebuild the original order, including four-way splits.
-export const cells=512,townCells=256
+export const cells=512,townCells=256,pageSide=32
 const headers=cells*cells+townCells*townCells
+// Central Oxford has a direct table. Elsewhere the top level selects
+// an occupied 256 m square. A page stores its occupied rectangle in the
+// ceiling word (x, z, width - 1, height - 1, five bits each). Ordinary
+// eight-metre cells can still subdivide in four within that rectangle.
+const childrenAt=(i,box)=>i>=cells*cells&&i<headers?
+  (1+((box>>10)&31))*(1+(box>>15)):4
 
 export function packLights(map,lampWords){
   const base=headers+1025+lampWords
@@ -44,7 +50,8 @@ export function packLights(map,lampWords){
     ceilings.push(words[p+2])
     if(end<0){
       counts.push(0xffffffff)
-      for(let j=0;j<4;j++)cell(j-end)
+      const size=childrenAt(i,map[p+2])
+      for(let j=0;j<size;j++)cell(j-end)
       return
     }
     const lights=b-a,windows=(end-b)/2
@@ -66,7 +73,7 @@ export function packLights(map,lampWords){
   return out
 }
 
-export function unpackLights(data){
+export function unpackLights(data,recordLamp){
   const [length,base,n,cells,words]=data
   const map=new Float32Array(length),bits=new Uint32Array(map.buffer)
   const keys=5+(base-headers)*4,counts=keys+n,ceilings=counts+cells,sources=ceilings+cells
@@ -79,8 +86,9 @@ export function unpackLights(data){
     if(count===0xffffffff){
       const children=at
       map[p+3]=-children
-      at+=4
-      for(let j=0;j<4;j++)cell(children+j)
+      const size=childrenAt(i,map[p+2])
+      at+=size
+      for(let j=0;j<size;j++)cell(children+j)
     }else if(count){
       const lamps=count&65535,panes=count>>>16
       map[p]=at
@@ -99,6 +107,11 @@ export function unpackLights(data){
         if(!back)next+=size
         if(from<sources||from+size>sources+words)throw Error('Unknown light source')
         for(let k=0;k<size;k++)bits[at*4+k]=data[from+k]
+        if(recordLamp&&!back&&size===4){
+          const p=4*at
+          const start=4*(headers+1025)+12*((Math.abs(map[p+3])>>2)-1)
+          recordLamp(map[p],map[p+1],map[p+2],map.slice(start,start+12))
+        }
         at+=size/4
       }
     }

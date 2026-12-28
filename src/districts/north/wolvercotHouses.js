@@ -1,5 +1,6 @@
 import {facade} from '../../core/facade.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {thatchedRange} from '../east/headingtonThatch.js'
 import {run,face,pitch,opening,door,sash,stack,pi,sides,slate,trim,oak,iron} from '../../architecture/range.js'
 
 export const rubble='#c5b69a',lime='#e0d5bc',tile='#8a5741',brick='#a15e44',stoneSlate='#898373',thatch='#998056'
@@ -45,13 +46,23 @@ export function house(a,b,A,B,d,n=1,h=4.8,wall=rubble,roof=stoneSlate){
   const w=Math.hypot(A-a,B-b),unit=w/n
   const low=roof===thatch||h<4.2,victorian=wall===brick
   const rise=d*(low?.6:roof===slate?.31:.45)
-  const f=range(a,b,A,B,d,h,rise,wall,roof)
+  let f
+  if(roof===thatch){
+    f=run(a,b,A,B)
+    const brows=Array.from({length:n},(_,i)=>(i-(n-1)/2)*unit)
+    // Wolvercote History Society, Wren's Cottage (1905). In the low
+    // whitewashed range one small light sits over the entrance and
+    // another to its right. Local type, exact plot and axes uncertain.
+    if(n===1&&wall===lime&&h<2.75&&unit>8)brows.push(unit*.31)
+    const fabric=material(wall===lime?'render':victorian?'brick':'rubble',wall)
+    f.back=thatchedRange(f,d,h,rise,fabric,brows,-2)
+  }else f=range(a,b,A,B,d,h,rise,wall,roof)
   for(let i=0;i<n;i++){
     const x=(i-(n-1)/2)*unit,hand=i%2?1:-1
     const middle=unit>=7.2
     const dx=middle?0:hand*unit*.252
     door(f,x+dx,.94,2.07,victorian?'#364c45':i%2?'#6c4437':'#3d4841')
-    if(middle||low){
+    if((middle||low)&&(roof!==thatch||h>2.75)){
       f.box(x+dx,2.33,.29,1.67,.094,.74,roof,0,0,.24)
       for(const k of sides)f.beam(x+dx+k*.59,1.98,.18,x+dx+k*.59,2.28,.56,.071,oak)
     }
@@ -65,7 +76,7 @@ export function house(a,b,A,B,d,n=1,h=4.8,wall=rubble,roof=stoneSlate){
         else opening(f,X,h-.89,1.18,1.18,2,1)
       }
     }
-    if(low&&h>2.75)dormer(f,x,h,roof)
+    if(low&&h>2.75&&roof!==thatch)dormer(f,x,h,roof)
     if(!low&&(middle||victorian))opening(f,x+dx,h-.86,.82,1.08,2,1)
     opening(f.back,-x,1.35,1.25,1.24,2)
     if(!low)opening(f.back,-x,h-.95,1.15,1.21,2)

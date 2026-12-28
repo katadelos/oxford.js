@@ -3,7 +3,7 @@
 // Interpolate the orders of magnitude at twilight in stops. The last
 // column keeps the lighting buffers in range before the eye adapts.
 const daylight=[
-  [-12,0,.001,.40],
+  [-12,0,.001,.55],
   [-9,0,.14,.22],
   [-6,0,3.4,.062],
   [-5,0,8,.036],
@@ -18,6 +18,20 @@ const daylight=[
 
 export function luminance(c){
   return .2126*c.r+.7152*c.g+.0722*c.b
+}
+
+// Approximate horizontal candlepower of the two mantle sizes, carbon
+// arc and open flame. Convert once to RGB intensity / pi for Lambertian
+// receivers. The compiler uses all four lamp words for reflected light.
+export function lampTable(gpu){
+  const vec=gpu?'vec3f':'vec3'
+  const table=[[35,.61,.28],[60,.66,.34],[1200,.91,.76],[15,.36,.08]]
+  const entries=table.map(([cd,g,b])=>{
+    const scale=cd/(Math.PI*luminance({r:1,g,b}))
+    return vec+'('+[1,g,b].map(c=>(c*scale).toFixed(6)).join(',')+')'
+  })
+  const type=gpu?'const candlepower=array<vec3f,4>':'const vec3 candlepower[4]=vec3[4]'
+  return type+'('+entries.join(',')+');\n'
 }
 
 export function illuminance(out,altitude,sky){

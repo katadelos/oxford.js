@@ -16,17 +16,21 @@ const white=material('render','#e4dcc9')
 // March 2026, looking west and along both returns. Disregard new
 // glazing, fascias and tenants. Conversion dates, colours, case widths
 // and the continuation beyond the first timbered group are inferred.
-// Entry, upper work, paint, blind. Set out in street order, south first.
+//
+// Ordinary stock for the converted front rooms. POX0106825 and
+// POX0070115 give local precedents for dressed cases and deep blinds,
+// not a trade directory for this row. Keep the fascias unassigned.
+// Entry, upper work, paint, stock, shelves, spacing, blind. South first.
 const cases=[
-  [[1,'sash',green],[-1,'sash',green]],
-  [[1,'cant',blue],[-1,'tile',blue,true]],
-  [[1,'cant',green]],
-  [[-1,'timber',wine],[1,'timber',wine]],
-  [[-1,'timber',oak]],
-  [[1,'cant',green,true],[-1,'cant',green]],
-  [[0,'tile',blue]],
-  [[1,'sash',oak],[-1,'sash',oak]],
-  [[0,'timber',green],[0,'timber',green]]
+  [[1,'sash',green,'parcels',1,.76],[-1,'sash',green,'paper',2,.54]],
+  [[1,'cant',blue,'china',2,.61],[-1,'tile',blue,'tea',3,.457,true]],
+  [[1,'cant',green,'cloth',2,.63]],
+  [[-1,'timber',wine,'stationer',2,.589],[1,'timber',wine,'parcels',1,.701]],
+  [[-1,'timber',oak,'bread',1,.504]],
+  [[1,'cant',green,'jars',2,.432,true],[-1,'cant',green,'china',1,.585]],
+  [[0,'tile',blue,'parcels',2,.74]],
+  [[1,'sash',oak,'tea',2,.465],[-1,'sash',oak,'wool',1,.633]],
+  [[0,'timber',green,'paper',2,.547],[0,'timber',green,'bread',1,.552]]
 ]
 
 export function rain(f,h,stops){
@@ -48,24 +52,14 @@ export function shopCase(f,id,x,w,recess,spec){
   f.aperture({x,width:w,base:-.31,top:3.51,part:id})
   const casework=f.elevation(id,face(f,x,-recess),{width:w,base:-.31,top:3.73})
   casework.shop({id:'case',width:w,...spec})
-  // Miscellaneous boxed stock where the trade cannot be placed.
-  if(!spec.trade){
-    const gap=spec.entry*(w/2-.777)
-    for(const [l,r] of [[-w/2+.39,gap-.88],[gap+.88,w/2-.39]]){
-      const n=Math.floor((r-l)/.63)
-      for(let j=0;j<n;j++){
-        const u=l+(r-l)*(j+.5)/n
-        for(let m=0;m<(j%3===0?2:1);m++){
-          casework.box(u,.859+m*.367,.364,.434,.362,.286,{ornament:m?'#b19158':'#85624a'})
-          casework.box(u,.856+m*.367,.516,.302,.17,.023,{ornament:'#dad0b1'})
-        }
-      }
-    }
-  }
   return casework
 }
 
-function oriel(f,id,x,w,h,d,r,type){
+// Inferred use of the converted houses' front rooms. Keep some as
+// living quarters, others for the shop books and dry storage.
+const upstairs={china:'sitting',tea:'accounts',cloth:'chamber',stationer:'sitting',
+  parcels:'store',bread:'kitchen',jars:'chamber',paper:'accounts'}
+function oriel(f,id,x,w,h,d,r,type,trade){
   if(type==='sash'){
     f.opening({id,x,y:h-1.41,width:1.32,height:1.47,kind:'sash',lights:2,rows:2})
     brickHead(f,x,h-.675,1.32)
@@ -73,7 +67,7 @@ function oriel(f,id,x,w,h,d,r,type){
   }
   const cant=type==='cant',timber=type==='timber',width=Math.min(w*.68,3.65)
   const top=h-.245,projection=cant?.67:.73
-  f.bay({id,x,width,frontWidth:cant?width-1.14:width,projection,base:3.742,top,
+  f.bay({id,x,width,frontWidth:cant?width-1.14:width,projection,base:3.742,top,roomUse:upstairs[trade],
     y:(top+3.99)/2,height:top-3.99,joinery:timber?'sash':'casement',
     lights:cant?2:3,rows:2,bars:1,returnLights:1,brackets:false,
     surround:timber?'#b8976d':'#e0d7c4',courses:[top]})
@@ -129,11 +123,11 @@ export function banburyShops(rows){
       period:'February 1914',source:'OS SP 507 089, west elevation and return March 2026',
       inferred:'Conversion dates, upper lights beyond the timbered gables and displays'})
     const w=f.w/n
-    for(const [i,[entry,type,tint,awning]] of cases[index].entries()){
+    for(const [i,[entry,type,tint,trade,shelves,spacing,awning]] of cases[index].entries()){
       const x=w*(i+.5-n/2),id='plot-'+(i+1)
       shopCase(f,id,x,w-.071,.285,{entry,tint,awning,return:type==='sash'?'square':'splay',
-        lights:entry?3:1,shelves:1,spacing:.79})
-      oriel(f,id+'-upper',x,w,h,d,rise,type)
+        lights:entry?3:1,trade,shelves,spacing})
+      oriel(f,id+'-upper',x,w,h,d,rise,type,trade)
       const y=h-1.47
       rear.opening({id:id+'-landing',x:-x-entry*w*.245,y,width:1.12,height:1.48,kind:'sash',lights:2,rows:2})
       const hand=entry||1

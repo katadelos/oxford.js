@@ -5,10 +5,11 @@ const V=THREE.Vector3,tau=2*Math.PI
 // Draw the forks in tree-height units. A complete trunk, roots and
 // branches use a single instance and turn with the crown. The high forks
 // in a stand leave daylight below mature crowns on the edge of a wood.
-export function timber(){
+export function timber(metres=false){
   const g=new THREE.BufferGeometry(),p=[],n=[],indices=[],uv=[];
   function limb(a,b,r,t,count){
     const axis=b.clone().sub(a),length=axis.length();
+    const wraps=metres?Math.max(1,Math.round(tau*r)):1
     axis.normalize();
     const cross=(Math.abs(axis.z)>.99?new V(1,0,0):new V(0,0,1)).cross(axis).normalize(),side=new V().crossVectors(axis,cross);
     for(let i=0;i<=count;i++){
@@ -19,7 +20,7 @@ export function timber(){
         p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z);
         n.push(normal.x,normal.y,normal.z);
       }
-      uv.push(i/count,0,i/count,length/(r*tau));
+      uv.push(wraps*i/count,0,wraps*i/count,metres?length:length/(r*tau));
       if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
     }
   }
@@ -27,6 +28,10 @@ export function timber(){
   // keeps a vertical leader from twisting its bark through a fork.
   function sweep(path,radii,count){
     let across=new V(.31,.13,.94),distance=0
+    // In the field the sweep is in specimen metres, before the whole
+    // stand is normalised. Measure past the flare for the girth of a bole.
+    const girth=tau*radii[path[0].y<0?1:0]
+    const wraps=metres?Math.max(1,Math.round(girth)):1
     for(let i=0;i<path.length;i++){
       const centre=path[i],radius=radii[i]
       const lo=Math.max(0,i-1),hi=Math.min(i+1,path.length-1)
@@ -42,7 +47,7 @@ export function timber(){
         p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z)
         v.addScaledVector(dir,taper).normalize()
         n.push(v.x,v.y,v.z)
-        uv.push(j/count,distance/(radii[0]*tau))
+        uv.push(wraps*j/count,metres?distance:distance/(radii[0]*tau))
         if(i&&j)indices.push(k-count-2,k-count-1,k-1,k-count-1,k,k-1)
       }
     }
@@ -65,14 +70,13 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
   const offsets=[],folded=detailed||crown
   // Fold each side back to the growing point. From below the near
   // crown the midrib remains visible edge-on between two curls.
-  const corners=detailed&&crown?
-    [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]:
-    [[-1,-1],[1,-1],[1,1],[-1,1]]
-  const rim=corners.length
-  if(detailed)corners.push([0,0])
-  draw((x,y,z,r,h,a,tilt,tone,joint)=>{
-    // Garden stools use a shoot rooted at the lower edge of the
-    // image. A field cluster and the thorn maps grow from the centre.
+  const short=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  if(detailed)short.push([0,0])
+  const leader=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[0,0]]
+  draw((x,y,z,r,h,a,tilt,tone,joint,tile,lateral)=>{
+    const corners=detailed&&crown&&!lateral?leader:short
+    // Garden stools and crown forks grow from the lower edge of their
+    // image. Thorn sections grow out in both directions from a leader.
     const base=pos.length/3;
     const ox=joint?.x??x,oy=joint?.y??y,oz=joint?.z??z
     const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
@@ -84,7 +88,8 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
     const turn=crown?Math.sin(3*a+tilt):0
     const light=crown?.5+.5*Math.sin(11*x+9*z+17*y):.5
     for(const [u,v] of corners) {
-      const depth=bend*(detailed?u*v+.64*u*u-.4*v*v-(joint?.24:0):(u*v-1)*turn)
+      const depth=bend*(crown?(.61+.4*turn)*u*v+(lateral?0:.52*u*u)+.83*(1-v*v):
+        u*v+.64*u*u-.4*v*v-(joint?.24:0))
       const dx=x+r*u*c+h*v*s*lean-depth*s*rise,dy=y+v*h*rise+depth*lean,
         dz=z+r*u*s-h*v*c*lean+depth*c*rise
       pos.push(dx,dy,dz);
@@ -103,9 +108,11 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
       const rimLight=crown?Math.min(1,Math.hypot(dx,dz)/width):1
       const t=tone*(.44+.81*dy+.067*v+.15*(light-.5))*(.83+.21*rimLight)
       colors.push(t*(.98+.17*(light-.5)),t,t*(1.09-.17*dy-.21*(light-.5)))
-      uv.push(.5+.5*u,.5+.5*v);
+      if(crown)uv.push((tile%2+.5+.49*u)*.5,(1-(tile>>1)+.5+.49*v)*.5)
+      else uv.push(.5+.5*u,.5+.5*v)
     }
     if(detailed){
+      const rim=corners.length-1
       for(let k=0;k<rim;k++)indices.push(base+k,base+(k+1)%rim,base+rim)
     }else indices.push(base,base+1,base+2,base,base+2,base+3);
   });

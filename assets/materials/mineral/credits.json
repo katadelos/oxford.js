@@ -1,0 +1,82 @@
+{
+  "Stone": {
+    "metres": [
+      0.5,
+      0.5
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/medieval_blocks_05",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/medieval_blocks_05/medieval_blocks_05_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/medieval_blocks_05/medieval_blocks_05_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/medieval_blocks_05/medieval_blocks_05_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/medieval_blocks_05/medieval_blocks_05_disp_8k.png"
+    ],
+    "notes": "Limestone analogue for dressed stone, using the pale chisel-cut block faces. One face and its normal vectors are turned 180 degrees. Local quarry and tooling are estimates. Overlapping crops from the 2.0 m square source, matching average colour and roughness, levelling displacement and normal tilt at each cut. Height re-centred and contrast scaled. Broad curvature attenuated on the relief and normal maps to retain the local texture. File order is sRGB colour, OpenGL normal, roughness and displacement. The latter three are linear. Relief depth is uncalibrated. Processed at 2048 pixels square."
+  },
+  "Flint": {
+    "metres": [
+      0.375,
+      0.375
+    ],
+    "author": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/large_pebbles",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/large_pebbles/large_pebbles_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/large_pebbles/large_pebbles_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/large_pebbles/large_pebbles_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/large_pebbles/large_pebbles_disp_8k.png"
+    ],
+    "notes": "Dark pebble centres stand in for flint. Their geology is unknown. Overlapping crops from the 2.0 m square source, matching average colour and roughness, levelling displacement and normal tilt at each cut. Height re-centred and contrast scaled. Broad curvature attenuated on the relief and normal maps to retain the local texture. File order is sRGB colour, OpenGL normal, roughness and displacement. The latter three are linear. Relief depth is uncalibrated. Processed at 1536 pixels square."
+  },
+  "Brick": {
+    "metres": [
+      0.25,
+      0.25
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/red_brick_03",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_brick_03/red_brick_03_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_brick_03/red_brick_03_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_brick_03/red_brick_03_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/red_brick_03/red_brick_03_disp_8k.png"
+    ],
+    "notes": "Red brick faces retain dark scorched marks and softer ochre patches. Overlapping crops from the 1.0 m square source, matching average colour and roughness, levelling displacement and normal tilt at each cut. Height re-centred and contrast scaled. File order is sRGB colour, OpenGL normal, roughness and displacement. The latter three are linear. Relief depth is uncalibrated. Processed at 2048 pixels square."
+  },
+  "Rubble": {
+    "metres": [
+      1.8,
+      1.8
+    ],
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/quarry_wall",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/quarry_wall/quarry_wall_diff_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/quarry_wall/quarry_wall_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/quarry_wall/quarry_wall_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/quarry_wall/quarry_wall_disp_2k.png"
+    ],
+    "notes": "Full tile. Striations from a rough quarry face. The stone type is unknown. File order is sRGB colour, OpenGL normal, roughness and displacement. The latter three are linear. Relief depth is uncalibrated. Processed at 2048 pixels square."
+  },
+  "Plaster": {
+    "metres": [
+      1,
+      1
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_plaster_02/white_plaster_02_diff_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_plaster_02/white_plaster_02_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_plaster_02/white_plaster_02_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_plaster_02/white_plaster_02_disp_2k.png"
+    ],
+    "notes": "Full tile. Pale floated plaster as a proxy for a lime finish. Binder unknown. File order is sRGB colour, OpenGL normal, roughness and displacement. The latter three are linear. Relief depth is uncalibrated. Processed at 2048 pixels square."
+  }
+}

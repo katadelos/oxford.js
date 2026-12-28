@@ -4,15 +4,18 @@ const {sin,cos,PI}=Math
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 export const legs=[-1,1].flatMap(side=>[true,false].map(hind=>({
   side,hind,z:side*(hind?.205:.184),
-  hip:hind?2.29:3.45,knee:hind?2.088:3.48,ankle:hind?2.197:3.465
+  hip:hind?2.267:3.448,knee:hind?2.106:3.441,ankle:hind?2.197:3.465
 })))
-export const shoeJoint=13,neckJoint=shoeJoint+legs.length,jointCount=neckJoint+1
-export const stride=2.14
+export const shoeJoint=13,neckJoint=shoeJoint+legs.length
+export const croupJoint=18,witherJoint=19,stifleJoint=20,earJoint=22,lidJoint=24,brushJoint=26,jointCount=27
+export const trunkWeight=x=>ease((x-2.45)/.89)
+// Let the hind toe clear the rising fore heel on its own track.
+export const stride=1.84
 export const trot=pace=>ease((pace-1.84)/.79)
 export function contact(leg,run){
   // Hind, then fore on each side at a walk. The forefoot moves towards
   // the opposite hind at a trot, leaving a slight separation of impacts.
-  return (leg.side>0?.5:0)+(leg.hind?0:.238+.219*run)
+  return (leg.side>0?.5:0)+(leg.hind?0:.241+.244*run)
 }
 export function landing(leg,run,weight){
   const rest=leg.side*(leg.hind?.062:-.044)
@@ -38,45 +41,85 @@ function footLevel(floor,frame,x,z){
   return Math.max(-.18,Math.min(.18,(h-y)/m[5]))
 }
 
+// Muybridge, Animal Locomotion, plate 585 (Katydid in a sulky) and
+// Wellcome V0048729 (cart horse). Match the heel roll, folded foreleg
+// and lag of the hock. Timing and the change into road trot are inferred.
 export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0]){
   const run=trot(pace),weight=ease(pace/.76),support=.58-.152*run
+  const cycle=travel/stride,beat=cycle*2*PI
+  // Pelvis and withers rise almost alternately in walk. At trot the
+  // diagonal pair loads both ends of the back together.
+  for(let i=0;i<2;i++){
+    const phase=beat-(i?.241+.244*run:0)*2*PI
+    const sink=weight*((.016+.017*run)*cos(2*phase-.27)-.005)
+    const sway=weight*(.024-.018*run)*sin(phase-.11)
+    bones[croupJoint+i].makeTranslation(weight*.012*sin(2*phase),sink,sway)
+  }
   for(let i=0;i<4;i++){
     const leg=legs[i],{hind}=leg
-    const t=travel/stride-contact(leg,run),phase=t-Math.floor(t)
-    const swing=Math.max(0,(phase-support)/(1-support)),lift=Math.sin(PI*swing)**2*weight
+    const t=cycle-contact(leg,run),phase=t-Math.floor(t)
+    const swing=Math.max(0,(phase-support)/(1-support)),lift=sin(PI*swing)**2*weight
+    const load=weight*sin(PI*Math.min(1,phase/support))**2
     const foot=landing(leg,run,weight)-centre+stride*weight*(ease(swing)-phase)
     const rise=floor?footLevel(floor,frame,foot+.034,leg.z):0
-    const y=.136+rise+lift*(hind?.142:.169)*(1+.32*run)
+    const roll=lift*(-.24-.85*cos(PI*swing))
+    const clearance=(roll<0?.124:.062)*Math.abs(sin(roll))
+    const y=.136+rise+lift*(hind?.109:.144)*(1+.36*run)+clearance
     const hip=leg.hip-centre,knee=leg.knee-centre,ankle=leg.ankle-centre
-    const bend=hind?-.113-.112*lift:.018+.203*lift
-    // Follow the loaded limb up into the moving shoulder. Absorb
-    // weight there without changing the planted shoe's trajectory.
-    const load=weight*sin(PI*Math.min(1,phase/support))**2
-    const shoulder=hip+(hind?.044:.109)*(foot-ankle)
-    const top=1.24-.028*load+.017*lift
-    const u=shoulder+(foot-shoulder)*.61+bend,v=.58+.46*rise+lift*.155+(hind?.036:-.028)*(foot-ankle)-.023*load
-    const j=2+i*2
-    fit(bones[j],hip,1.24,knee,.58,shoulder,top,u,v)
+    const j=2+i*2,delta=foot-ankle
+    const m=bones[hind?croupJoint:witherJoint].elements
+    const u=knee+delta*.544+lift*(hind?.064:.223)+m[12]
+    const v=.58+.53*rise+lift*(hind?.127:.101)-delta*delta*.074-.026*load
+    if(hind){
+      const stifle=2.306-centre
+      const k=stifle+delta*.285+.119*lift+m[12],h=.959+.102*lift-.052*delta+.38*rise+m[13]
+      fit(bones[stifleJoint+(i>>1)],hip,1.408,stifle,.959,hip+m[12],1.408+m[13],k,h)
+      fit(bones[j],stifle,.959,knee,.58,k,h,u,v)
+    }else{
+      fit(bones[j],hip,1.187,knee,.58,hip+delta*.227+m[12],1.187+m[13]+.043*lift,u,v)
+    }
     fit(bones[j+1],knee,.58,ankle,.136,u,v,foot,y)
-    const roll=lift*(-.38-.62*cos(PI*swing))
     bones[shoeJoint+i].makeRotationZ(roll).setPosition(foot-ankle*cos(roll)+.136*sin(roll),
       y-ankle*sin(roll)-.136*cos(roll),0)
   }
 }
 
-// Lower the whole crest from the withers, then flex the poll a fraction
-// of a beat later. The bit belongs to the head, the collar to the chest.
+function swish(m,parent,h,angle){
+  m.makeRotationX(angle).setPosition(0,h*(1-cos(angle)),-h*sin(angle)).premultiply(parent)
+}
+
+// Lower the crest under draught, then flex the poll a fraction of a beat
+// later. Blend the root of the neck into the near shoulder at the collar.
 export function carriage(bones,time,travel,pace,centre=0,turn=0){
   const weight=ease(pace/1.24),phase=4*PI*travel/stride,t=time+.23*travel
   const rest=1-weight,dip=Math.max(0,sin(.73*t))**6
-  const load=centre?.081:.042
-  const reach=weight*(.064*sin(phase)-load)+rest*(.017*sin(1.64*t)-.25*dip)
-  const nod=weight*.045*sin(phase-.61)+rest*(.028*sin(1.95*t)-.118*dip)
-  const look=rest*.083*sin(.84*t)+.23*turn
+  const load=centre?.12:.07
+  const reach=weight*((.078-.041*trot(pace))*sin(phase)-load)+rest*(.017*sin(1.64*t)-.246*dip)
+  const nod=weight*.045*sin(phase-.61)+rest*(.028*sin(1.95*t)-.107*dip)
+  const look=rest*.173*sin(.84*t)+.23*turn
   const neck=bones[neckJoint].makeRotationZ(reach),head=bones[10]
   const x=3.43-centre,y=1.58
-  neck.setPosition(x*(1-cos(reach))+y*sin(reach),y*(1-cos(reach))-x*sin(reach),0)
-  const u=3.986-centre,v=2.084,a=cos(look),b=sin(look),c=cos(nod),s=sin(nod)
+  neck.setPosition(x*(1-cos(reach))+y*sin(reach),y*(1-cos(reach))-x*sin(reach),0).premultiply(bones[witherJoint])
+  const u=3.993-centre,v=2.117,a=cos(look),b=sin(look),c=cos(nod),s=sin(nod)
   const dx=u*c-v*s
   head.set(a*c,-a*s,b,u-a*dx, s,c,0,v-u*s-v*c, -b*c,b*s,a,b*dx, 0,0,0,1).premultiply(neck)
+  for(let i=0;i<2;i++){
+    const side=i?1:-1
+    const swivel=Math.max(0,sin(1.72*t+side))**12
+    const earAngle=.035*sin(2*t)-.062*weight+.347*swivel
+    const yaw=side*(.09+.66*swivel),r=cos(earAngle),q=sin(earAngle)
+    const k=4.035-centre,h=2.21,w=.089*side
+    const A=cos(yaw),B=sin(yaw),p=k*r-h*q
+    bones[earJoint+i].set(A*r,-A*q,B,k-A*p-B*w,q,r,0,h-k*q-h*r,-B*r,B*q,A,w+B*p-A*w,0,0,0,1).premultiply(head)
+    // Close both margins to a line just below the pupil. The fixed
+    // brow and lower cheek keep their shape as the aperture narrows.
+    const blink=Math.max(0,sin(1.5*t+.07*sin(4*t)+i*.016))**164
+    const eyeX=4.114-centre,eyeY=i?2.029:2.035
+    bones[lidJoint+i].set(1,0,0,0,
+      -.148*blink,1-.986*blink,0,blink*(.148*eyeX+.986*eyeY-.003),
+      0,0,1,-side*.005*blink,0,0,0,1).premultiply(head)
+  }
+  const fly=Math.max(0,sin(1.13*t))**8
+  swish(bones[12],bones[croupJoint],1.52,.037*weight*sin(phase)+(.016+.307*fly)*sin(6*t))
+  swish(bones[brushJoint],bones[12],1.066,.047*weight*sin(phase-.82)+(.037+.235*fly)*sin(6*t-.98))
 }

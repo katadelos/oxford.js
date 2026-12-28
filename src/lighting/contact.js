@@ -20,7 +20,9 @@ export const contactShade=samples=>`
       vec3 n=axis*inversesqrt(max(dot(axis,axis),1e-24));
       float metres=metresPerPixel(p);
       float tight=contact(n,a,metres)+contact(n,b,metres);
-      float radius=min(.64-.012*p.z,metres*56.);
+      // At arm's length a hand or the lip of a shelf can cover more
+      // than 56 pixels. Keep a physical neighbourhood around the joint.
+      float radius=min(.64-.012*p.z,clamp(.22,metres*56.,metres*140.));
       float span=radius/metres;
       float seed=fract(phase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
       float sum=0.;
@@ -33,14 +35,27 @@ export const contactShade=samples=>`
         float d=length(v);
         float cosine=(dot(n,v)-.08*metres)/max(d,.0001);
         float block=max(0.,cosine-.08)*(1.-smoothstep(.18*radius,radius,d));
-        sum+=block;
-        if(block>.025&&d<.65)
-          returned+=block*min(textureLod(image,coord+offset,0.).rgb,vec3(.48))*(1.-smoothstep(.32,.65,d));
+        // A nearby edge covers a larger solid angle than an equally
+        // steep edge behind it. Only the former makes a contact shadow.
+        float close=1.-smoothstep(.027,.14,d);
+        sum+=block*(1.+.62*close);
+        if(block>.025&&d<.82){
+          vec3 source=textureLod(image,coord+offset,0.).rgb;
+          // Bound radiance, not the individual channels. A scarlet
+          // stall front returns scarlet light even in direct sun.
+          float peak=max(source.r,max(source.g,source.b));
+          returned+=block*source*(1.-smoothstep(.32,.82,d))/max(1.,1.5*peak);
+        }
         dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
       }
-      float loss=min(.56,sum*(2.48/${samples}.)+.14*tight)*(1.-smoothstep(155.,420.,-p.z));
+      float obscured=sum*(3.05/${samples}.)+.26*tight;
+      float loss=min(.69,obscured/(1.+.54*obscured))*(1.-smoothstep(155.,420.,-p.z));
       float diffuse=1.-smoothstep(.24,.80,max(colour.r,max(colour.g,colour.b)));
-      vec3 fill=returned*(1.7/${samples}.)*diffuse;
-      return vec4(colour*(1.+fill),loss*(.45+.55*diffuse));
+      // Estimate receiver reflectance from the current scene, separating
+      // the colour of the object from the low light under a shelf.
+      float light=dot(colour,vec3(.2126,.7152,.0722));
+      vec3 tint=min(vec3(.78),colour*inversesqrt(max(.032,2.*light)));
+      vec3 fill=returned*(1.18/${samples}.)*diffuse*tint;
+      return vec4(colour+fill,loss*(.45+.55*diffuse));
     }
 `

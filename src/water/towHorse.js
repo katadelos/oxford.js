@@ -1,90 +1,63 @@
 import * as T from 'three'
-import {stepHorse,stride,jointCount,carriage} from '../activity/horse.js'
+import {stepHorse,jointCount,carriage,witherJoint} from '../activity/horse.js'
 import {bay} from '../activity/coats.js'
-import {draughtHorse,horseTail} from '../activity/cart.js'
-import {finish} from '../activity/coachwork.js'
+import {horseSkin,horseMaterial} from '../activity/horseSkin.js'
 
 // Local +X forward, +Z to the horse's right. Take the load through
 // the collar, paired traces and swingletree. Pontcysyllte World Heritage
 // Site, Horses, and the Saturn Fly-Boat Horse Boating Factsheet, pp.1–2.
 // The bay coat, brass fittings and spreader dimensions are illustrative.
-const centre=2.91,leather='#39271d',hemp='#a5895d',brass='#cc9e53',iron='#292a26'
-const material=new T.MeshLambertMaterial({vertexColors:true})
-material.defines={ACTOR:1,SADDLERY:1}
-let shared
+const centre=2.91,hemp='#a5895d',brass='#cc9e53',iron='#292a26'
+const shared=new Map()
+let material
 
-// Reuse the cart horse's lofted hide, joints, bridle and collar. The
-// axle has its own joint. Omit the wagon, shafts, long reins and driver.
-// A single skin shares the same mesh across the moving horses.
-function horseSkin(){
-  const vertices=[],indices=[],colours=[],joints=[],weights=[],binding=[]
-  const colour=new T.Color(),up=new T.Vector3(0,1,0)
-  let joint=0
-  function surface(shape,tint){
-    if(joint===1||joint===11)return
-    const start=vertices.length/3,p=shape.attributes.position
-    colour.set(tint)
-    const slot=finish(tint,bay)
-    for(let i=0;i<p.count;i++){
-      vertices.push(p.getX(i)-centre,p.getY(i),p.getZ(i))
-      const tone=shape.attributes.color?.getX(i)??1
-      colours.push(colour.r*tone,colour.g*tone,colour.b*tone)
-      joints.push(joint,0,0,0)
-      binding.push(joint,0,0,slot)
-      weights.push(1,0,0,0)
-    }
-    for(const i of shape.index.array)indices.push(start+i)
-  }
-  function ball(x,y,z,a,b,c,tint){
-    surface(new T.SphereGeometry(1,9,6).scale(a,b,c).translate(x,y,z),tint)
-  }
-  function link(x,y,z,X,Y,Z,width,tint){
-    const axis=new T.Vector3(X-x,Y-y,Z-z)
-    const rod=new T.CylinderGeometry(width/2,width/2,axis.length(),7)
-    rod.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
-    surface(rod.translate((x+X)/2,(y+Y)/2,(z+Z)/2),tint)
-  }
-  const skin={surface,ball,beam:link}
-  draughtHorse(skin,i=>joint=i,bay)
-  horseTail(skin,i=>joint=i,bay.mane,false)
-
-  joint=0
+// The swingletree belongs to the boat horse alone. On the dray the
+// traces run down to the forecarriage, beside the two wooden shafts.
+function swingletree({surface,beam},joint){
   const bar=centre-1.739
-  link(bar,.875,-.519,bar,.875,.519,.076,'#8b623d')
-  link(bar,.875,0,bar-.048,.875,0,.097,iron)
-  surface(new T.TorusGeometry(.052,.014,6,12).translate(centre-1.85,.875,0),iron)
+  beam(bar,.875,-.519,bar,.875,.519,.076,'#8b623d')
+  beam(bar,.875,0,bar-.048,.875,0,.097,iron)
+  surface(new T.TorusGeometry(.052,.014,6,16).translate(centre-1.85,.875,0),iron)
+  surface(new T.TorusGeometry(.025,.008,6,16).rotateX(Math.PI/2).translate(centre-1.902,.875,0),hemp)
   for(const k of [-1,1]){
     const z=k*.464
-    // Chain links at the hames, trace carriers and iron-bound bar ends.
-    link(3.47,1.29,z,3.218,1.245,z,.043,iron)
-    link(3.218,1.245,z,bar,.875,z,.037,hemp)
-    link(2.218,1.31,k*.39,2.218,1.066,z,.04,leather)
-    link(bar,.875,k*.435,bar,.875,k*.502,.098,iron)
-    link(3.46,1.293,z,3.325,1.676,k*.214,.045,brass)
-    ball(3.325,1.676,k*.214,.048,.054,.048,brass)
-    ball(3.098,1.356,k*.436,.063,.073,.021,'#963529')
-    ball(3.098,1.356,k*.457,.039,.041,.013,brass)
-    joint=10
-    ball(4.014,2.035,k*.197,.083,.076,.026,leather)
-    link(3.99,2.122,k*.161,4.171,2.086,k*.143,.035,'#925239')
-    joint=0
+    beam(bar,.875,k*.435,bar,.875,k*.502,.098,iron)
+    beam(3.218,1.192,z,bar,.875,z,.029,hemp,0,witherJoint)
+    // Turned bobbins keep the angled trace rope from rubbing the flank.
+    // Weight every stave to the same two endpoints as the rope.
+    const slope=(1.192-.875)/(3.218-bar)
+    for(let i=0;i<12;i++){
+      const x=2.317+.071*i
+      const profile=[[.021,-.033],[.031,-.029],[.034,-.021],[.034,.021],[.031,.029],[.021,.033]]
+      const spool=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),10)
+      spool.rotateZ(Math.atan(slope)-Math.PI/2).translate(x,.875+slope*(x-bar),z)
+      const p=spool.attributes.position,id=[],w=[]
+      for(let j=0;j<p.count;j++){
+        const t=(p.getX(j)-bar)/(3.218-bar)
+        id.push(witherJoint,0,0,0)
+        w.push(t,1-t,0,0)
+      }
+      spool.setAttribute('skinIndex',new T.Uint8BufferAttribute(id,4))
+      spool.setAttribute('skinWeight',new T.Float32BufferAttribute(w,4))
+      surface(spool,i%2?'#92613b':'#ac7c4e')
+    }
+    joint(witherJoint)
+    for(let i=0;i<9;i++){
+      const link=new T.TorusGeometry(.016,.0045,5,12).scale(1.5,1,1)
+      if(i%2)link.rotateX(Math.PI/2)
+      surface(link.translate(3.491-.033*i,1.242-.0055*i,z),i===8?brass:iron)
+    }
+    joint(0)
   }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3))
-  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
-  geo.setAttribute('binding',new T.Uint8BufferAttribute(binding,4))
-  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  return geo
 }
 
 // The towpath and street use the same shoe contacts and leg bends.
-export function towHorse(){
-  const group=new T.Group(),eye=new T.Vector3(-1.85,.875,0)
-  const horse=new T.SkinnedMesh(shared??=horseSkin(),material)
-  horse.castShadow=horse.receiveShadow=true
+export function towHorse(dray=false){
+  const group=new T.Group(),eye=new T.Vector3(-1.927,.875,0)
+  if(!shared.has(dray))shared.set(dray,horseSkin(bay,centre,dray?null:swingletree))
+  const horse=new T.SkinnedMesh(shared.get(dray),material??=horseMaterial())
+  horse.receiveShadow=true
+  horse.userData.animal=true
   horse.userData.level=true
   horse.boundingSphere=new T.Sphere(new T.Vector3(0,1.22,0),2.36)
   const bones=Array.from({length:jointCount},()=>{
@@ -105,15 +78,11 @@ export function towHorse(){
   // Road teams can enter view halfway through a round. Their shoe
   // positions and audible impacts share one absolute distance.
   function pose(time,travel,pace,elevation){
-    const weight=T.MathUtils.smoothstep(pace,0,.38)
-    const phase=travel*2*Math.PI/stride
     group.updateMatrix()
     stepHorse(matrices,travel,pace,centre,elevation,group.matrix)
     carriage(matrices,time,travel,pace,centre)
-    const swish=.079*Math.sin(2*phase)*weight+.32*Math.max(0,Math.cos(.83*time))**6*Math.sin(5*time)
-    bones[12].matrix.makeRotationX(swish).setPosition(0,1.51*(1-Math.cos(swish)),-1.51*Math.sin(swish))
     for(const bone of bones)bone.matrixWorldNeedsUpdate=true
   }
   step(0,0)
-  return {group,step,pose,eye,head:bones[10].matrix}
+  return {group,mesh:horse,step,pose,eye,head:matrices[10],collar:matrices[witherJoint],axle:matrices[1]}
 }

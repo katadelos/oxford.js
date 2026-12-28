@@ -34,7 +34,7 @@ function end(model,s,r,v,id){
   const f=model.elevation(id,plane,{width:w,top:4.53,wall:paint,skin:true})
   const clear=1.06
   for(const side of sides)f.obstacle(side*(w+clear)/4,-.08,(w-clear)/2,.16)
-  f.door({id:'door',walkThrough:sign*d>0?'right':'left',kind:'glazed',width:clear,height:2.28,sill:.064,paint,trim:paint,fanlight:'square',fanHeight:.29})
+  f.door({id:'door',walkThrough:sign*d>0?'right':'left',kind:'clear',width:clear,height:2.28,sill:.064,paint,trim:paint,fanlight:'square',fanHeight:.29})
   f.opening({id:'overlight',kind:'fixed',x:0,y:4.02,width:w-.19,height:.77,lights:2,rows:2,trim:cream})
   const hand=sign*d,half=w/2
   // Both runs meet on the bisector. The offset intersection of two

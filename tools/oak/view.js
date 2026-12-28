@@ -2,9 +2,10 @@ import * as T from 'three'
 import {OrbitControls} from '../../lib/OrbitControls.js'
 import {nativeCity} from '../webgpu/native.js'
 import {environment} from '../../src/lighting/environment.js'
-import {surfaceGrain} from '../../src/lighting/grain.js'
+import {prepareMinerals} from '../../src/lighting/grain.js'
 import {pathView} from './path.js'
 import {woodland} from './woodland.js'
+import {setBarkSheet} from '../../src/landscape/v2/treeMaterials.js'
 import {birch} from '../../src/landscape/v2/birch.js'
 import {oak} from '../../src/landscape/v2/wood.js'
 import {meadow} from './meadow.js'
@@ -29,6 +30,12 @@ async function start(){
     location.href=url.href
   }
   let shoots,stand
+  if(grove||silver){
+    const image=new Image()
+    image.src='./trees.jpg'
+    await image.decode()
+    setBarkSheet(image)
+  }
   if(grove){
     stand=woodland(scene)
   }else if(silver){
@@ -62,8 +69,8 @@ async function start(){
   empty.onUpdate=()=>{}
   const value=v=>({value:v})
   Object.assign(air.uniforms,{
-    mineral:value(surfaceGrain(false)),frontages:value(empty),
-    deposits:value(empty),depositBase:value(new T.Vector3()),streetOrigin:value(new T.Vector3()),surfaceWear:value(0),
+    mineral:value(await prepareMinerals(false)),frontages:value(empty),pendants:value([new T.Vector4(0,0,0,0)]),
+    deposits:value(empty),depositBase:value(new T.Vector3()),streetOrigin:value(new T.Vector3()),localOrigin:value(new T.Vector4(0,0,0,0)),surfaceWear:value(0),
     roads:{image:{pixels:{copy(){}},width:1024,height:1024},userData:{bounds:new T.Vector4(-64,-64,128,128)}}
   })
   const leaves=document.querySelector('#leaves')

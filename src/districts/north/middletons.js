@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {timber} from './eatonWoods.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {run,slate} from '../../architecture/range.js'
@@ -26,9 +27,7 @@ function cottages(s){
     fieldHedges(s,[{points:[[a,b],[x,z]],management:'trimmed',height:1.03,width:.69}])
   const box=run(-666.1,-4234,-666.6,-4232.8)
   box.box(0,.49,0,.11,1.66,.11,'#544431')
-  box.box(0,1.23,0,.39,.57,.27,'#92372d')
-  box.box(0,1.39,.14,.26,.042,.024,'#342e25')
-  box.box(0,1.18,.14,.21,.18,.015,'#d5cdb8')
+  wallBox(box,0,1.23,0,.39,.57,.27,'#92372d')
   box.box(0,1.54,0,.45,.068,.33,'#87312a')
   box.obstacle(0,0,.32,.26)
   timber(s,[

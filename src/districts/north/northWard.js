@@ -6,7 +6,9 @@ import {narrowboat,moor} from '../../water/narrowboat.js'
 import {canalLevel} from '../../water/valley.js'
 import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
-import {world,angle} from '../../survey/southRoads.js'
+import {world} from '../../survey/southRoads.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
+import {brassicas} from '../../landscape/v2/brassicas.js'
 import {tree} from '../../landscape/trees.js'
 import {run,face,surface,wall,pitch,sash,door,stack,opening,trim,slate,iron,oak,brick,ash,sides,pi} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
@@ -309,6 +311,7 @@ function church(g){
 // Plot lines reach the sloping east bank, with working yards interrupting
 // them at the wharf. Breaks in the wall and planting are approximate.
 function canalGardens(g,f,d,n){
+  const greens=brassicas()
   const bank=[[-547,-1690],[-532,-1629],[-523,-1560],[-518,-1508],[-516,-1434],
     [-510,-1379],[-514,-1335],[-527,-1258],[-544,-1200],[-553,-1139]]
   let previous
@@ -321,14 +324,10 @@ function canalGardens(g,f,d,n){
     if(i)wall(...previous,edge,b,.73,brick)
     previous=[edge,b]
     if(i===n)continue
-    const sections=Math.ceil(length/5.2)
-    for(let k=0;k<sections;k++){
-      const t=(k+.5)/sections
-      const [u,v]=world(edge+length*t,b+offset*t)
-      g.box(u,.206,v,length/sections+.05,1.36,.32,k%3?'#59602f':'#665c3f',-angle)
-      if(k%3!==1)g.ball(u,.763,v,2.58,.426,.434,'#5c6c39',-angle)
-    }
     const key=Math.floor(-b)
+    // Stop inside the brick coping. Leave the strip behind the
+    // scullery and the shed door open to the rest of the plot.
+    if(length>2)gardenHedge([[edge+.38,b],[a-1.25,b+offset]],.86+.12*(key%4),.49)
     if(key%3!==0)tree(g,...world(edge+3+key%8,b-f.w/n*.47),4.11+key%5)
     if(length>18){
       // OS long plots behind Hayfield. The mix of kitchen beds,
@@ -340,8 +339,8 @@ function canalGardens(g,f,d,n){
         const bed=site(0,0,u,v)
         for(let j=-1;j<=1;j++){
           const x=j*length*.042
-          for(let row=-2;row<=2;row++)bed.ball(x,.19,row*f.w/n*.114,.31,.234,.278,
-            (j+row+key)%2?'#667b3f':'#526335')
+          for(let row=-2;row<=2;row++)greens.shoot(u+x,v+row*f.w/n*.114,
+            .28+.045*Math.cos(j+row+key))
           if(key%5===0)for(const k of sides)bed.beam(x,0,k*.82,x,1.91,-k*.16,.054,oak)
         }
         if(key%5===0)bed.box(0,1.61,0,length*.132,.066,.071,oak)
@@ -353,6 +352,7 @@ function canalGardens(g,f,d,n){
       }
     }
   }
+  greens.finish()
 }
 
 // Summertown & St Margaret's Neighbourhood Forum, L.1 Hayfield Road:

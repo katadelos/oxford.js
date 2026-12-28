@@ -11,11 +11,19 @@ struct Track {
   let here=shadeVertex(v).clip;
   var before=vec4f(0.);
   var old=v;
-  if(v.flags.w>0.&&v.flags.x!=20.){
-    let actor=prior.actors[u32(v.flags.w)-1u];
+  if(v.flags.w>0.){
+    let base=u32(v.flags.w)-1u;
+    let actor=prior.actors[base];
     if(any(actor.x.xyz!=vec3f(0.))){
       old.x=actor.x;old.y=actor.y;old.z=actor.z;
-      let site=poseVertex(old,actor.pose,view.previousLens.w).p;
+      var m=actor.pose;
+      if(horseRig(v)){
+        m=prior.actors[base+v.joints.x].pose;
+        if(any(v.uv>=vec2f(1.))){
+          m=blendLimbs(v,m,prior.actors[base+v.joints.y].pose,prior.actors[base+v.joints.z].pose);
+        }
+      }
+      let site=poseVertex(old,m,view.previousLens.w).p;
       before=view.previousClip*vec4f(site-view.previousEye.xyz,1.);
     }
   }else if(v.flags.w<0.&&(u32(v.flags.y)&4u)==0u){

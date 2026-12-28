@@ -1,3 +1,4 @@
+import {stoneTrough} from '../../architecture/farmStock.js'
 import {run,face,groundLevel,iron,oak,sides,trim,pi} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {parcel,path,oval,gravel} from '../../landscape/cover.js'
@@ -72,14 +73,7 @@ function gate(a,b,kind='field'){
 
 function trough(x,z,a){
   const f=run(x-Math.cos(a),z-Math.sin(a),x+Math.cos(a),z+Math.sin(a))
-  f.box(0,.037,0,2.21,.798,1.04,stone)
-  for(const k of sides){
-    f.box(0,.507,k*.456,2.21,.293,.128,dress)
-    f.box(k*1.04,.507,0,.13,.293,.784,dress)
-    f.box(0,.654,k*.453,2.13,.031,.093,trim)
-    f.box(k*1.04,.654,0,.089,.031,.838,trim)
-  }
-  f.box(0,.534,0,1.955,.052,.784,'#63756b')
+  stoneTrough(f,2.21,1.04,.6695,.56,dress,'#63756b')
   f.obstacle(0,0,2.21,1.04)
   oval(x,z,2.092,1.23,a,scuff)
 }

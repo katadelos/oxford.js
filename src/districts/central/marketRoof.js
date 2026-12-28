@@ -1,6 +1,7 @@
 import {marketLight} from './marketGlazing.js'
 import * as THREE from 'three'
 import {site} from '../../core/site.js'
+import {retain} from '../../core/placement.js'
 import {marketGrid,marketAngle,aisles,edge,north} from '../../survey/marketSurvey.js'
 import {avenues,depth,trussCount,upperShops} from './marketPlan.js'
 import {building} from '../../architecture/building.js'
@@ -18,6 +19,7 @@ import {profile,course} from '../../architecture/geometry/moulding.js'
 const evidence='Oxford City Council, Covered Market Heritage Statement, figs 9, 14–16, 21, 24–25. Taunt HT11025, 1909.'
 const iron='#344641',oak='#805337',cream='#eedbb7',stone='#d5c19d',slate='#525658'
 const lining='#bb7152',paint='#e1c8a3',cast='#ece3ce'
+const wood=material('wood',oak),timberPaint=material('paint',paint),shaftPaint=material('iron',iron)
 const span=3.04
 const survey=()=>site(0,35,...marketGrid(0,35),marketAngle)
 
@@ -80,8 +82,8 @@ function woodFrame(f,{ridge,eaves,tie,queen}){
     if(queen)post(f,d*seat,tie,rake(seat))
     beam(d*3,tie,d*3,rake(3),.154)
     beam(d*seat,tie+.184,d*(queen?2.65:1.5),rake(queen?2.65:1.5),.135)
-    beam(d*2.16,3.53,d*2.16,tie,.178,.175)
-    beam(d*2.08,3.56,d*2.62,3.56,.147)
+    beam(d*2.16,3.702,d*2.16,tie,.178,.175)
+    beam(d*2.08,3.62,d*2.62,3.62,.147)
     knee(f,d*2.16,tie-.088,0,-d*(queen?1.15:1.63),0,queen?1.29:.88,paint)
   }
 }
@@ -110,7 +112,15 @@ function support(f,{wyatt,tie},x){
       square(tie-.51,.26),square(tie-.45,.33),square(tie-.38,.33),
       square(tie-.11,.142),square(tie-.083,.142)],{smooth:false,range:250})
   }else{
-    f.box(x,3.5,0,.34,.052,.34,material('iron',iron))
+    // Fig. 9, HT11025. The iron columns occur less often than the
+    // principals. The beam above the capital carries the intermediate
+    // feet. Return its shoe up both sides of the painted timber.
+    const bearing=retain(f,'market-post')
+    bearing.box(x,3.5,0,.34,.052,.34,shaftPaint)
+    for(const d of sides){
+      bearing.box(x+d*.134,3.613,0,.025,.197,.194,shaftPaint)
+      bearing.cyl(x+d*.157,3.636,0,.028,.028,.04,shaftPaint,8,pi/2)
+    }
   }
   f.block(x,0,wyatt?.41:.22,.42)
 }
@@ -143,9 +153,15 @@ function frames(s,model,q,shafts){
   }
   if(!shafts)return
   if(wyatt)spandrels(face(f,0,start-end),eaves)
+  else for(const d of sides){
+    const z=(start-end)/2
+    f.box(d*2.16,3.622,z,.245,.195,end-start,timberPaint)
+    f.box(d*2.16,3.694,z,.293,.059,end-start,timberPaint)
+    f.box(d*2.531,3.547,z,.455,.075,end-start,wood)
+  }
   for(let j=0;j<=bays;j++){
     const at=face(f,0,stations[bays-j].z)
-    if(j%2===0)for(const d of sides){
+    if(j%2===0||j===bays)for(const d of sides){
       support(at,q,d*2.16)
       if(!wyatt)shafts.push({x:x+d*2.16,z:end+stations[bays-j].z})
     }
@@ -197,6 +213,7 @@ const leadValley=stockSection('market-valley',[
 
 export function marketRoofs(){
   const s=survey(),model=describe(s)
+  const mullions=retain(s,'market-aisle-lights')
   const shafts=[]
   const glass=new THREE.MeshBasicMaterial({color:'#cfdfdf',side:THREE.DoubleSide,transparent:true,opacity:.28,depthWrite:false})
   glass.forceSinglePass=true
@@ -210,7 +227,7 @@ export function marketRoofs(){
     const q=section(row,index)
     const {x,start,end,ridge,eaves,kind,wyatt,queen,bays,tie}=q
     const z=(start+end)/2,len=end-start,rise=ridge-eaves
-    const trim=wyatt?cast:paint,low=kind==='low'
+    const trim=wyatt?material('iron',cast):timberPaint,low=kind==='low'
     const glazed=kind==='gallery'||kind==='king'
     const pitch=Math.atan(rise/span)
     frames(s,model,q,shafts)
@@ -224,17 +241,17 @@ export function marketRoofs(){
       const plate=rooms.length?4.94:4.45,pitchRise=5.44-plate
       roofPlanes(s,{wings:[{x:X(3+run),z,y:plate,width:len,depth:2*run,yaw:pi/2,rise:pitchRise}],
         colour:material('slate',slate),thickness:.14,lining:oak})
-      const fill=(a,b)=>s.box(X(3+run),4.02,(a+b)/2,run*2,.78,b-a,'#73543c')
+      const fill=(a,b)=>s.box(X(3+run),4.02,(a+b)/2,run*2,.78,b-a,material('wood','#73543c'))
       if(rooms.length){
         const first=rooms[0],last=rooms.at(-1)
         fill(start,first.z-first.len/2)
         fill(last.z+last.len/2,end)
       }else fill(start,end)
-      for(const v of [start,end])s.gable(X(3+run),plate-.07,v,.14,pitchRise,run*2,oak,pi/2)
+      for(const v of [start,end])s.gable(X(3+run),plate-.07,v,.14,pitchRise,run*2,wood,pi/2)
       s.box(X(back-.147),plate-.042,z,len,.188,.292,leadValley,d*pi/2)
       s.box(X(back-.141),plate-.169,z,len,.092,.278,material('wood',oak),d*pi/2)
       eavesGutter(face(s,X(3),z,d*pi/2),len,eaves-.035,.142)
-      s.box(X(1.5),ridge-rise/2-.21,z,.145,.185,len,wyatt?oak:trim,0,-d*pitch)
+      s.box(X(1.5),ridge-rise/2-.21,z,.145,.185,len,wyatt?wood:trim,0,-d*pitch)
       s.box(X(3),eaves,z,.2,.22,len,trim)
       s.box(X(3),5.43,z,.21,.21,len,trim)
       if(wyatt){
@@ -252,7 +269,7 @@ export function marketRoofs(){
         s.box(X(2.54),5.31,z,.24,.17,len,trim)
       }else if(!glazed&&!queen){
         panes(X(3),(eaves+5.42)/2,z,len,eaves-5.42,pi/2)
-        for(let j=0;j<2*bays;j++)s.box(X(3),(eaves+5.42)/2,start+j*len/(2*bays),.096,eaves-5.42,.08,trim)
+        for(let j=0;j<2*bays;j++)mullions.box(X(3),(eaves+5.42)/2,start+j*len/(2*bays),.096,eaves-5.42,.08,trim)
       }
       if(glazed||queen&&d<0)gallery(s,model,q,d)
       else if(!queen){
@@ -263,12 +280,12 @@ export function marketRoofs(){
       s.box(X(2.16),tie,z,.19,.23,len,trim)
     }
     for(const v of [start,end]){
-      s.gable(x,eaves,v,.12,rise,2*span,oak,Math.PI/2)
+      s.gable(x,eaves,v,.12,rise,2*span,wood,Math.PI/2)
       sweep(s,reliefColour(cream,'paint'),[[x-span,eaves,v],[x,ridge,v],[x+span,eaves,v]],
         [[-.09,-.09],[.09,-.09],[.09,.09],[-.09,.09]],{up:[0,0,1],closed:true,caps:true,range:250})
-      for(const d of sides)s.box(x+d*3,eaves-.106,v,.152,.24,.16,{ornament:trim})
+      for(const d of sides)mullions.box(x+d*3,eaves-.106,v,.152,.24,.16,trim)
       panes(x,(tie+eaves)/2,v,6,eaves-tie,0)
-      for(let i=-5;i<=5;i++)s.box(x+i*.53,(tie+eaves)/2,v,.069,eaves-tie,.13,{ornament:trim})
+      for(let i=-5;i<=5;i++)s.box(x+i*.53,(tie+eaves)/2,v,.069,eaves-tie,.13,trim)
       s.box(x,eaves,v,6,.16,.15,trim)
     }
   }

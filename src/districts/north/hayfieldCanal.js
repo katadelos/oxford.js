@@ -1,5 +1,7 @@
 import {world} from '../../survey/southRoads.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,shrub} from '../../landscape/trees.js'
+import {shoreAt,towDistance} from '../../water/bankSurface.js'
+import {random,treeSeed} from '../../landscape/v2/random.js'
 import {run,shell,door,slate} from '../../architecture/range.js'
 
 export function hayfieldCanal(g){
@@ -21,9 +23,16 @@ export function hayfieldCanal(g){
     [-534,-1363,12],[-536,-1332,15],[-543,-1294,12],[-557,-1246,14],
     [-568,-1209,11],[-571,-1180,13],[-580,-1133,12],[-604,-1073,14]]){
     tree(g,...world(u,v),h)
-    for(let j=-2;j<=2;j++){
-      const [x,z]=world(u+Math.sin(j*2+u)*1.24,v+j*1.6)
-      g.ball(x,.461,z,1.57,1.14+.28*Math.cos(j+u),1.57,j%2?'#5c703c':'#516136')
+    // Coppice spreads away from the bole, stopping short of the
+    // towing line and the sloping face of the cut.
+    const rand=random(treeSeed(u,v))
+    for(let j=0;j<8;j++){
+      const along=(rand()-.5)*7.8,across=(rand()-.5)*3.2
+      if(Math.hypot(along,across)<.63)continue
+      const a=u+across,b=v+along
+      const room=Math.min(towDistance(a,b)-1.28,(shoreAt(a,b)?.distance??6)-.42)
+      const size=Math.min(room*1.26,(.84+rand()*1.13)*(1-.024*along*along))
+      if(size>.38)shrub(g,...world(a,b),size)
     }
   }
   for(const [u,v] of [[-567,-1663],[-563,-1638],[-556,-1621],[-542,-1520],[-541,-1507],

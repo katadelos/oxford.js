@@ -5,6 +5,7 @@ import {course,profile} from '../architecture/geometry/moulding.js'
 import {loft,sweep} from '../architecture/geometry/surfaces.js'
 import {patch,repeatRelief} from '../architecture/nearby.js'
 import {strip,binding,bookHeight} from './humfreyBindings.js'
+import {tradePrint} from '../architecture/tradePrint.js'
 import {galleryLevel} from './libraryPlan.js'
 
 const oak='#68422c',walnut='#482e21',edge='#935d38',rubbed='#ad7647'
@@ -65,22 +66,36 @@ export function press(f,art,w,base,h,rows){
 
 // The two halves spring gently up from the gutter of an open folio.
 // Desks are otherwise left clear for the library's readers and copyists.
-function folio(frame,y,open){
+// Reading copies and the choice of plates are inferred. The donation
+// registers have their own fittings below, after Brassington.
+function folio(frame,y,copy){
   const f=retain(frame,'copy-volume')
-  if(!open){
+  const cover=['milton','odyssey','tennyson','waverley'].indexOf(copy)
+  if(cover>=0){
+    const morocco=['#245243','#772e31','#2b414f',leather][cover]
     f.box(.002,y+.031,0,.22,.046,.323,paper)
-    for(const a of [.005,.057])f.box(0,y+a,0,.241,.01,.342,leather)
-    f.box(-.114,y+.031,0,.024,.057,.336,walnut)
+    for(const a of [.005,.057])f.box(0,y+a,0,.241,.01,.342,morocco)
+    for(const a of [.017,.027,.046])f.box(.112,y+a,0,.002,.001,.32,'#bc9e70')
+    f.box(-.114,y+.031,0,.024,.057,.336,morocco)
     for(const z of [-.128,-.074,.071,.128])f.box(-.119,y+.031,z,.022,.061,.009,edge)
+    tradePrint(frame,'book',.003,y+.063,0,.225,.339,cover,{pitch:-right})
     return
   }
   f.box(0,y+.009,0,.502,.018,.345,leather)
   for(const k of sides){
-    f.box(k*.122,y+.033,0,.245,.048,.329,'#b6905f',0,k*.071)
-    f.box(k*.122,y+.063,0,.245,.013,.329,paper,0,k*.071)
+    const slope=k*.071,incline=Math.tan(slope)
+    f.box(k*.122,y+.033,0,.245,.048,.329,'#b6905f',0,slope)
+    f.box(k*.122,y+.063,0,.245,.013,.329,paper,0,slope)
+    for(const a of [.03,.039,.047])f.box(k*.2445,y+a+.009,0,.002,.002,.329,paper)
+    const leaf=(plate,n,w,d)=>tradePrint(frame,plate,k*.122,y+.0707,0,w,d,n,{pitch:-right,incline})
+    if(copy==='poem')leaf('milton',k>0?1:0,.237,.325)
+    if(copy==='views')leaf('landscape',k>0?1:0,.217,.162)
+    if(copy==='album'&&k>0)leaf('portrait',1,.194,.312)
+    if(copy==='park'&&k>0)leaf('landscape',3,.213,.157)
   }
   f.box(0,y+.061,0,.008,.006,.329,'#84623d')
-  f.box(.051,y+.066,0,.011,.003,.351,'#82432d')
+  // The ribbon is sewn into the head and emerges below the tail.
+  f.box(.004,y+.064,.016,.009,.003,.362,'#82432d')
 }
 
 export function chair(frame){
@@ -133,7 +148,7 @@ function registers(f,art){
 // The pasted-slip catalogue occupied both sides of the long floor case
 // (Clark, pp.38–9). The twin slopes and upstands follow Oxford and Her
 // Colleges (G. Smith, 1895), Duke Humfrey's Library, looking down Arts End.
-export function table(f,w,d,option=0,art){
+export function table(f,w,d,option,art){
   f.obstacle(0,0,w,d)
   if(option==='desk'){
     const pitch=Math.atan(.23),rise=w*.115,n=Math.ceil(d/1.16)
@@ -176,7 +191,7 @@ export function table(f,w,d,option=0,art){
     }
   }
   if(option==='registers')registers(f,art)
-  else if(option)folio(face(f,0,Math.min(d*.26,d*.5-.28),right),.812,option===1)
+  else if(option!=null)folio(face(f,0,Math.min(d*.26,d*.5-.28),right),.812,option)
 }
 
 // RCHME first floor, plate looking east. Nine presses each side, with
@@ -257,11 +272,16 @@ function counter(g,folded,copy){
   }
   g.box(0,desk-.024,(reach+.284)/2-.008,3.137,.048,reach-.284-.016,edge)
   g.box(0,.713,reach-.089,3.088,.059,.055,walnut)
-  if(copy){
-    folio(face(g,.704,.535),desk,copy===1)
-    if(copy===1){
-      g.box(.251,desk+.006,.584,.207,.012,.287,'#cfb987',-.075)
-      g.box(.242,desk+.017,.534,.162,.009,.012,walnut,.28)
+  if(copy!=null){
+    folio(face(g,.704,.535),desk,copy)
+    if(copy==='views'||copy==='poem'){
+      const notes=retain(face(g,.251,.584,-.075),'copyist')
+      notes.box(0,desk+.006,0,.207,.012,.287,'#cfb987')
+      for(const k of sides)notes.box(0,desk+.012+k*.001,.002*k,.204,.001,.286,'#e5d3aa')
+      const pencil=face(notes,-.009,-.05,.342)
+      pencil.cyl(0,desk+.018,0,.0046,.0046,.154,walnut,6,right)
+      pencil.cyl(.084,desk+.018,0,.0046,.0011,.014,'#ddc392',6,right)
+      pencil.cyl(.092,desk+.018,0,.0012,.0002,.003,'#342d24',6,right)
     }
   }
 }
@@ -338,8 +358,8 @@ export function stalls(f,art){
         const folded=i===0&&j<0
         const position={x,z:k*centre,yaw:j*right}
         const side=face(f,x,k*centre,j*right)
-        const copy=i===6&&j<0&&k>0||i===3&&j>0&&k<0?1:
-          i===2&&j>0||i===7&&j<0||i===4&&j===k?2:0
+        const copy=i===6&&j<0&&k>0?'views':i===3&&j>0&&k<0?'poem':
+          i===2&&j>0?'odyssey':i===7&&j<0?'tennyson':i===4&&j===k?'waverley':null
         counter(side,folded,copy)
         if(!folded)leaves.push(position)
       }

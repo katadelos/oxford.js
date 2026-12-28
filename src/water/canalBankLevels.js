@@ -1,4 +1,6 @@
 import {canalLevel} from '../survey/lockSites.js'
+import {waltonFeet} from '../survey/canalSurvey.js'
+import {bridges} from './canalLevels.js'
 import {heightAt} from '../landscape/terrain.js'
 import {world} from '../survey/southRoads.js'
 const ground=(x,z)=>heightAt(...world(x,z))
@@ -33,18 +35,31 @@ function liftDeck(f,a,b){
 }
 export function hayfieldDeck(a,b){return liftDeck(lifts[2],a,b)}
 
-// OS Jericho, Walton Bridge. A short return from the west approach
-// connects the horse road to the bridge crown. Profile inferred from
-// the road grade and the bank on the north side.
-const landing=[-605,-823.87],foot=[-602.6,-836]
-const dx=foot[0]-landing[0],dz=foot[1]-landing[1],length=Math.hypot(dx,dz)
-const crest=()=>-2.68+(ground(-613.745,-822.186)+2.68)*.303
+// OS Jericho, Walton Bridge. The horse road stays on the west side.
+// The gradients of the two returns are inferred. Set the heads on
+// opposite edges of the same road ramp, before the parapet begins.
+export const waltonReturns=waltonFeet.map(({point:foot,level:toe},i)=>{
+  const {x,z,c,t,w,d,y,ramp,ends}=bridges[0]
+  const edge=(i?1:-1)*d/2
+  const u=(-605-x-edge*t)/c,landing=[-605,z-u*t+edge*c]
+  const dx=foot[0]-landing[0],dz=foot[1]-landing[1],length=Math.hypot(dx,dz)
+  // Project the first course onto the edge of the bridge, matching
+  // the crossfall imposed by its western ramp at both outer corners.
+  const skew=(dz*t-dx*c)/(dx*t+dz*c),slide=(-dz*c-dx*t+skew*(dx*c-dz*t))/length
+  function crest(v=0){
+    const k=w/2+ramp,h=ends[0]??ground(x-k*c,z+k*t)
+    return y+(h-y)*(-u-v*slide-w/2)/ramp
+  }
+  return {landing,foot,dx,dz,length,skew,crest,toe,side:i?1:-1}
+})
 export function canalBanksDeck(a,b){
-  if(b< -2539||b> -820)return null
+  if(b< -2539||b> -797)return null
   if(b< -2257)return liftDeck(lifts[0],a,b)??liftDeck(lifts[1],a,b)
-  const x=a-landing[0],z=b-landing[1],u=(x*dx+z*dz)/length
-  if(u<0||u>length||Math.abs(x*dz-z*dx)>length*1.19)return null
-  return crest()+(ground(...foot)+.04-crest())*u/length
+  const {landing,dx,dz,length,skew,crest,toe}=waltonReturns[Number(b> -821)]
+  const x=a-landing[0],z=b-landing[1],u=(x*dx+z*dz)/length,v=(z*dx-x*dz)/length
+  if(u<v*skew||u>length||Math.abs(v)>1.19)return null
+  const h=crest(v)
+  return h+(toe-h)*(u-v*skew)/(length-v*skew)
 }
 
-export {lifts,seat,rampEnd,ground,landing,foot,dx,dz,length,crest}
+export {lifts,seat,rampEnd,ground}

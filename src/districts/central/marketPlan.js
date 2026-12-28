@@ -22,12 +22,16 @@ export const trades=[
 ]
 // Longitudinal ridges terminate at the transepts. The 1839 iron U
 // wraps the New Market. To its east the crossing is six metres north.
+// Lengthen the skew apron where a square end would pierce the
+// street wall. Set the western toe in by its stone facing depth.
+// A deeper seat would put the dairy door behind the third aisle post.
+const firstFrame=row=>Math.max(north(aisles[row])+2.3,north(partitions[row])+.16)
 // [north, south, ridge, eaves, framing], in metres above the flags.
 export const avenues=[
-  [[north(aisles[0])+2.3,-37,6.85,5.65,'fish'],[-31,-7,7.94,6.38,'wyatt'],[-1,27,8.22,6.64,'gallery']],
-  [[north(aisles[1])+2.3,-37,7.14,5.78,'fish'],[-31,-13,8.16,6.59,'wyatt'],[-7,27,8.62,7,'gallery']],
-  [[north(aisles[2])+2.3,-37,8.79,7.05,'king'],[-31,-13,8.81,7.05,'king'],[-7,27,8.72,7.03,'gallery']],
-  [[north(aisles[3])+2.3,-37,9.11,7.25,'queen'],[-31,-13,9.06,7.28,'queen'],[-7,27,7.17,5.88,'low']]
+  [[firstFrame(0),-37,6.85,5.65,'fish'],[-31,-7,7.94,6.38,'wyatt'],[-1,27,8.22,6.64,'gallery']],
+  [[firstFrame(1),-37,7.14,5.78,'fish'],[-31,-13,8.16,6.59,'wyatt'],[-7,27,8.62,7,'gallery']],
+  [[firstFrame(2),-37,8.79,7.05,'king'],[-31,-13,8.81,7.05,'king'],[-7,27,8.72,7.03,'gallery']],
+  [[firstFrame(3),-37,9.11,7.25,'queen'],[-31,-13,9.06,7.28,'queen'],[-7,27,7.17,5.88,'low']]
 ]
 // Distinct blocks arranged around the New Court and the 1774 market.
 // Individual subdivisions are estimates where the OS hatches the whole plot.

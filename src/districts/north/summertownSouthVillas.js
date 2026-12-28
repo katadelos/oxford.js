@@ -1,6 +1,9 @@
 import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {pitchSection,wallHead} from '../../architecture/roofs/cover.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
@@ -25,16 +28,9 @@ export function light(f,id,x,y,width,height,lights=1,kind='sash',rows=2){
 }
 
 export function eaves(f,h,stations){
-  const pipes=retain(f,'downpipes')
-  f.box(0,h-.124,.043,f.w,.209,.172,trim)
-  f.box(0,h-.098,.169,f.w,.111,.118,iron)
-  for(const x of stations){
-    const bottom=groundLevel(f,x,.13)+.12
-    pipes.cyl(x,(h+bottom-.124)/2,.131,.047,.047,h-bottom-.124,iron,7)
-    for(const y of [bottom+.31,h*.52,h-.38])f.box(x,y,.091,.136,.053,.167,iron)
-    pipes.beam(x,bottom+.05,.131,x,bottom-.068,.269,.099,iron)
-    pipes.box(x,bottom-.119,.186,.32,.075,.411,iron)
-  }
+  f.beforeBatch(()=>wallHead(f,f.w,h-.018,.198,.043,.172,material('wood',trim)))
+  eavesGutter(f,f.w,h-.052)
+  for(const x of stations)fallPipe(f,x,h-.052,groundLevel(f,x,.13))
 }
 
 // The arch's rear bevel finishes inside the cut. Its jambs are part
@@ -86,19 +82,46 @@ export function entrance(f,id,x,colour,{arch=false,stained=false,width=.988}={})
 
 // The wing's spine runs back from the main eaves. Its gable faces
 // the garden. Leave the face against the neighbour completely blind.
-export function kitchen(f,id,{x,depth,length,width,h,wall,cover,hand,period,source,inferred}){
+// The vertical cover flashing is ragged into the brickwork on the
+// rising beds. The soaker turns out along the slate, below the lap.
+const lead=material('lead','#757475')
+const soaker=stockSection('kitchen-soaker',[
+  [-.5,-.5],[.5,-.5],[.5,-.34],[-.37,-.32],[-.43,.5],[-.5,.5]
+])(lead)
+export function kitchen(f,id,{x,depth,length,width,h,host,wall,cover,hand,period,source,inferred}){
   const side=face(f,x+width/2,-depth-length/2,pi/2)
   side.w=length
   // Water Eaton Road falls steeply behind the house. The back door
   // lands at the garden grade, below the usual 1.42 m foundation.
   const sill=gradedSill(face(f,x,-depth-length,pi),0,1,.118)
   const e=Math.max(h,sill+2.27),gableBase=Math.min(-1.42,sill-.327)
+  const rise=Math.min(1.44,width*.404)
   const {front,rear,ends}=streetRange({id:id+'/kitchen',period,source,inferred,depth:width,
     from:side.survey(-length/2,0),to:side.survey(length/2,0),eaves:e,wall,gableEnds:[1],gableBase,
-    roof:{kind:'pitched',cover,rise:Math.min(1.44,width*.404)}},side)
+    roof:{kind:'pitched',cover,rise}},side)
   const garden=ends[1]
   garden.door({id:'yard',x:0,sill,height:1.937,width:.921,paint:oak,kind:'boarded'})
+  const foot=groundLevel(garden,0,.37)-.258
+  garden.box(0,(sill+foot)/2,.133,1.182,sill-foot,.497,material('ashlar','#b1a086'))
+  const joinery=retain(garden,'yard-door')
+  joinery.box(0,sill+2.039,.021,1.265,.193,.238,material('wood','#665441'))
   if(e>4.44)light(garden,'upper',0,e-.998,.94,1.316,2)
+  else if(e-sill>2.712)light(garden,'overlight',0,sill+2.351,.864,.298,3,'fixed',1)
+  const {angle,fall,thickness}=pitchSection(width,rise)
+  const ridge=e+rise+thickness/2,run=width/2
+  const t=retain(face(f,x,-depth,pi),'kitchen-abutment')
+  // On two-storey returns stop the chase at the house eaves.
+  const left=Math.max(0,(ridge+.147-host)/fall)
+  if(left<run)for(const k of sides){
+    const length=run-left
+    t.box(k*(run+left)/2,ridge-fall*(run+left)/2+.053,.092,length/Math.cos(angle),
+      .144,.204,soaker,0,-k*angle)
+    const n=Math.ceil(length*fall/.154)
+    for(let i=0;i<n;i++){
+      const u=left+i*length/n
+      t.box(k*(u+length/(2*n)),ridge-fall*u+.036,.027,length/n+.004,.205,.067,lead)
+    }
+  }
   if(length>1.9){
     const opening=hand===1?front:rear
     light(opening,'scullery',0,e>4.44?1.71:e-.97,Math.min(1.26,length*.53),1.142,2,'casement',3)
@@ -106,6 +129,7 @@ export function kitchen(f,id,{x,depth,length,width,h,wall,cover,hand,period,sour
     eaves(opening,e,[hand*(length/2-.157)])
   }
   path([garden.survey(0,.03),garden.survey(0,1.54)],.991)
+  return ridge
 }
 
 // Leave the gate folded back to the bed, clear of the entire walking
@@ -178,7 +202,7 @@ export function beechPair(f,{id,n,d,h,rise,wing,tint,blind,ends,hand}){
     front.box(entry,h-.499,.031,1.167,.153,.144,dress)
     for(const y of [1.736,4.676])light(rear,'rear-'+i+'-'+y,-entry,y,1.146,1.532,2)
     const width=Math.min(3.36,w*.554)
-    kitchen(f,id+'/'+i,{x:x+k*(w-width)/2,depth:d,length:wing,width,h:5.317,wall,cover:slate,
+    kitchen(f,id+'/'+i,{x:x+k*(w-width)/2,depth:d,length:wing,width,host:h,h:5.317,wall,cover:slate,
       hand:-k,period:1914,source,inferred})
   }
   for(const y of [.598,3.063,h-2.416])front.course({y,height:.085,z:.018,depth:.097,material:dress})
@@ -264,7 +288,7 @@ export function southVilla(f,{id,n,d,h,rise,wing,tint,hand,hip,cover,inside,timb
     const wingWidth=Math.min(4.15,w*.504),axis=x+k*(w-wingWidth)/2
     const rearWindow=wing?x-k*(w-wingWidth)*.38:entry
     for(const y of [1.756,4.704])light(rear,'rear-'+i+'-'+y,-rearWindow,y,1.22,1.515,2)
-    if(wing)kitchen(f,id+'/'+i,{x:axis,depth:d,length:wing,width:wingWidth,h:Math.min(5.64,h-.635),
+    if(wing)kitchen(f,id+'/'+i,{x:axis,depth:d,length:wing,width:wingWidth,host:h,h:Math.min(5.64,h-.635),
       wall,cover,hand:-k,period:1914,source,inferred})
     else {
       for(const y of [1.826,4.826])light(rear,'study-'+i+'-'+y,-bay,y,1.323,1.54,2)

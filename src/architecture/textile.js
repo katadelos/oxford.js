@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {unitBox} from '../core/instanceGeometry.js'
+import {stockGeometry} from './geometry/stock.js'
 import {pendants,pendantShader} from '../lighting/pendants.js'
 import {spokedWheel} from './freight.js'
 
@@ -132,6 +133,8 @@ export function textileShop(parent){
         sphere.radius=radius
         part.bounds.union(sphere)
         batch.moving.push({local,tint,part,aligned:!rx&&!ry&&!rz})
+        if(part.core&&batch.geometry.type==='CylinderGeometry'&&!y&&!z&&Math.abs(rz)===half)
+          (batch.cores??=[]).push({local:part.core.clone().multiply(local),tint})
       }else batch.fixed.push({local,tint,bounds:new T.Sphere(v.clone(),radius)})
     }
     return {
@@ -140,7 +143,13 @@ export function textileShop(parent){
         const row=shape(['row',count,pitch,w].join(),()=>strandRow(count,pitch,w))
         add(row,x,y,z,1,h,d,colour,0,0,0,(count-1)*pitch+w)
       },
-      box:(...args)=>add(cube??=shape('box',boxShape),...args),
+      box(x,y,z,w,h,d,c,ry,rz,rx){
+        // The pressed canvas bundle travels from the platen to the
+        // dray and the railway in exactly the same folded wrapper.
+        const stock=c.stockShape
+        if(stock)add(shape('stock/'+stock.name,()=>stockGeometry(stock)),x,y,z,w,h,d,c.paint,ry,rz,rx,w)
+        else add(cube??=shape('box',boxShape),x,y,z,w,h,d,c,ry,rz,rx)
+      },
       ball:(...args)=>add(part?(tuft??=shape('tuft',()=>new T.IcosahedronGeometry(1,0))):
         (ball??=shape('ball',()=>new T.SphereGeometry(1,9,6))),...args),
       cyl(x,y,z,r,R,h,c,n=part?12:10,rz,rx,ry){
@@ -155,9 +164,12 @@ export function textileShop(parent){
     }
   }
   const fixed=fittings(null)
-  function moving(frame,x,y,z,animate){
+  function moving(frame,x,y,z,animate,core){
     const pivot={position:new T.Vector3(x,y,z),rotation:new T.Euler(),scale:new T.Vector3(1,1,1)}
     const part={pivot,base:frame.matrix,world:new T.Matrix4(),bounds:new T.Sphere(),animate}
+    // The winding web always covers its core. Survey the minimum
+    // concentric cylinder once, independent of the phase of the roll.
+    if(core)part.core=frame.matrix.clone().multiply(new T.Matrix4().makeScale(1,core,core).setPosition(x,y,z))
     parts.push(part)
     return fittings(part)
   }
@@ -169,6 +181,10 @@ export function textileShop(parent){
       const mesh=new T.InstancedMesh(geometry,geometry.attributes.strand?boxPaint:paint,fixed.length+moving.length)
       // The storey transform already includes the surveyed floor height.
       mesh.userData.level=true
+      // Keep the uncropped columns for the local light survey. A draw
+      // overwrites the visible prefix and appends moving parts.
+      if(batch.cores)mesh.fixedFittings=fixed.concat(batch.cores)
+      else if(fixed.length&&(batch===cube||batch===ball||geometry.type==='CylinderGeometry'))mesh.fixedFittings=fixed
       if(batch===cube){
         mesh.onBeforeRender=frontFaces
         mesh.onAfterRender=allFaces

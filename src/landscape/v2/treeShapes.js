@@ -3,7 +3,6 @@ import {habits} from './stand.js'
 import {random} from './random.js'
 import {timber,sprays} from './treeGeometry.js'
 
-const tau=2*Math.PI
 export const pendant=(species,seed)=>species==='pollard'||species==='willow'&&seed>=2728
 
 // Keep the fitted centre line and radius of each ring. A grove retains
@@ -13,9 +12,16 @@ export function treeWood(height,species){
   const points=[]
   function branch(path,radii,sides){
     points.push(path.length,sides)
+    // One reduced stand can face either way on the bank. Turn the long
+    // roots down with their run, leaving the shoulder visible on level
+    // soil. The close tree follows the local earth surface instead.
+    const root=path.at(-1).y<=0
+    const shoulder=.81*height*habits[species].diameter
     for(let i=0;i<path.length;i++){
       const {x,y,z}=path[i]
-      points.push(x,y,z,radii[i])
+      const drop=root?Math.max(.022*height*(i/(path.length-1))**2,
+        .53*(Math.hypot(x,z)-shoulder)):0
+      points.push(x,y-drop,z,radii[i])
     }
   }
   function finish(){
@@ -25,7 +31,7 @@ export function treeWood(height,species){
 }
 
 function wood({height,species},points){
-  const {sweep,limb,finish}=timber()
+  const {sweep,limb,finish}=timber(true)
   for(let i=0;i<points.length;){
     const count=points[i++],sides=points[i++],path=[],radii=[]
     for(let j=0;j<count;j++){
@@ -33,87 +39,94 @@ function wood({height,species},points){
       radii.push(points[i+3])
       i+=4
     }
-    if(species&&count===2)limb(path[0],path[1],radii[0],radii[1],sides)
+    if(count===2)limb(path[0],path[1],radii[0],radii[1],sides)
     else sweep(path,radii,sides)
   }
   const shape=finish().scale(1/height,1/height,1/height)
-  // Close specimens use a single bark paint. The field tiers carry
-  // individual shading around the bole as a vertex colour.
-  if(species){
-    const {position,uv}=shape.attributes,colors=[]
-    const silver=species==='birch',smooth=species==='beech'
-    for(let i=0;i<position.count;i++){
-      const h=position.getY(i),a=uv.getX(i)*Math.PI*2
-      const foot=1-T.MathUtils.smoothstep(h,0,silver?.19:.085)
-      const shade=.99+(smooth?.04:.14)*Math.cos(5*a+h*12)
-      const stain=foot*(silver?.67:.35)*(.92+.36*Math.cos(3*a+h*22))
-      const tone=Math.max(.09,shade-stain)
-      colors.push(tone,tone+.17*stain,tone)
-    }
-    shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  // Keep the dark plates at the foot of a silver birch through the
+  // change of tier. The grain follows each limb independently.
+  const {position,normal}=shape.attributes,colors=[]
+  const silver=species==='birch'
+  for(let i=0;i<position.count;i++){
+    const h=position.getY(i),a=Math.atan2(normal.getZ(i),normal.getX(i))
+    const foot=1-T.MathUtils.smoothstep(h,0,silver?.19:.085)
+    const stain=foot*(silver?.67:.35)*(.92+.36*Math.cos(3*a+h*22))
+    const tone=1-stain
+    colors.push(tone,tone+.17*stain,tone)
   }
+  shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   return shape
 }
 
-function fieldCrown({species,seed,tier},points){
-  const h=habits[species]
-  const rods=pendant(species,seed),stool=h.low<.1
-  // The envelope is taken from all the buds, including isolated tips.
-  // Two crossed fans at full radius widen it again at each change of
-  // scale. Fold them in towards the group, most on wide, dense trees.
-  const spread=1.15-.26*h.width-.17*h.shade-(stool?.12:0)
+// Pair of unequal branches, one continuing the leader, the other
+// starting below its shoulder. Both turn outwards from the crown. Keep
+// a strong ascending spray in ash, shallow tables in cedar and beech,
+// and the long, lowered tips on a waterside pollard.
+function crown(species,seed,detailed,groups,field=false){
+  const h=habits[species],rand=random(seed)
+  const rods=pendant(species,seed),silver=species==='birch'
+  const shelf=species==='cedar'||species==='beech'
+  const ascending=species==='ash'||species==='poplar'
+  // A field fork carries a volume of twigs. Lift the side shoot into
+  // the gap above the branch, otherwise both appear edge-on from the
+  // path. Keep the lower tiers of beech and the hanging rods distinct.
+  const lift=field&&!rods&&!silver&&species!=='cedar'
   return sprays(h.width,(1+h.low)*.5,add=>{
-    for(let j=0,i=0;j<points.length;j+=6,i++){
-      const x=points[j],y=points[j+1],z=points[j+2],r=points[j+3],t=points[j+4],tone=points[j+5]
-      const a=i*2.4+seed
-      if(tier===0){
-        // Keep isolated outer sprays small. A distant outlying twig
-        // must not stretch one fan across the gap between two boughs.
-        const size=(stool?.99:.84)+.31*(h.shade-.6)
-        const w=Math.min(.075,r*size),l=Math.min(.077,t*size)
-        // Keep the two ends of a spreading fork distinct in silhouette.
-        // They shade one another below and turn independently above.
-        if(rods){
-          // Thin pendulous sprays follow the old poles to their ends.
-          add(x,y,z,w*.64,l*1.07,a,.42*Math.sin(a),tone)
-          if(i%3!==0)add(x,y,z,w*.68,l*1.04,a+1.57,.58*Math.cos(a),tone*.95)
-        }else if(w>.062||l>.064){
-          const u=.39*w*Math.cos(a),v=.39*w*Math.sin(a)
-          add(x-u,y-l*.13,z-v,w*.79,l*.81,a-.42,.97*Math.sin(a),tone*.93)
-          add(x+u,y+l*.15,z+v,w*.76,l*.85,a+.74,1.18*Math.cos(a),tone*1.04)
-        }else{
-          add(x,y,z,w,l,a,1.22*Math.sin(a),tone)
-          if(i%3===0)add(x,y,z,w*.91,l*.93,a+1.57,1.13*Math.cos(a),tone)
-        }
-      }else{
-        const w=r*spread,l=t*spread
-        const lean=rods?.52:.85
-        add(x,y,z,w,l,a,.44*Math.sin(a),tone*.96)
-        add(x,y,z,w,.5*(w+l),a+1.57,lean+.38*Math.cos(a),tone*1.04)
+    groups((x,y,z,w,l,tone)=>{
+      const level=(y-h.low)/(1-h.low)
+      const turn=Math.atan2(z,x)+Math.PI*.5+(rand()-.5)*1.34
+      const side=rand()<.5?1:-1
+      const habit=rods?2.61+rand()*.45:silver?1.09+rand()*1.49:
+        shelf?1.25+.51*rand():(ascending?.96:1.34)-.7*level+.58*rand()
+      const pose=lift?habit-(ascending?.08:.31):habit
+      // The centres come from clusters of terminal shoots. Step back
+      // down the leader to put the heel of the spray against the wood.
+      const above=Math.cos(pose),reach=Math.sin(pose)
+      const joint={x:x-.68*l*Math.sin(turn)*reach,y:y-(lift?1.05:.79)*l*above,z:z+.68*l*Math.cos(turn)*reach}
+      const tile=Math.floor(rand()*4)
+      for(let k=0;k<2;k++){
+        const axis=turn-.17*side
+        const angle=k?turn+side*(.85+.97*rand()):axis
+        const tilt=!k?pose:lift?.58*pose+.76*(rand()-.5):
+          pose+(rods?-.46:shelf?-.62:.37)+.5*(rand()-.5)
+        const size=k?.69+.31*rand():1.07
+        const length=l*size,along=length*Math.sin(tilt)
+        const depth=length*Math.cos(tilt)
+        const shoulder=k?.31*l:0
+        const root=k?{x:joint.x+shoulder*Math.sin(axis)*reach,
+          y:joint.y+shoulder*above,z:joint.z-shoulder*Math.cos(axis)*reach}:joint
+        add(root.x+along*Math.sin(angle),root.y+depth,root.z-along*Math.cos(angle),
+          w*size,length,angle,tilt,tone*(k?.91:1.04),root,(tile+3*k)%4,k)
       }
-    }
-  },tier===0,true)
+    })
+  },detailed,true)
 }
 
-// Each pair shares a growing point. Keep the hanging rods tight while
-// the fans along a cedar branch spread nearly level, one above another.
+function fieldCrown({species,seed,tier},points){
+  const h=habits[species],rods=pendant(species,seed),stool=h.low<.1
+  const spread=1.1-.26*h.width-.17*h.shade-(stool?.09:0)
+  return crown(species,seed,tier===0,add=>{
+    for(let j=0;j<points.length;j+=6){
+      const r=points[j+3],t=points[j+4]
+      const width=tier?r*spread:Math.min(.07,r*((stool?.94:.82)+.29*(h.shade-.6)))
+      const rise=tier?(r+t)*.45*spread:Math.min(.074,t*(stool?.96:.82))
+      add(points[j],points[j+1],points[j+2],width*(rods?.69:1),rise*(rods?1.17:1),points[j+5])
+    }
+  },true)
+}
+
 function clusterCrown({species,seed,radius},clusters){
-  const h=habits[species],rand=random(seed)
-  const rods=pendant(species,seed)
+  const h=habits[species],rods=pendant(species,seed)
   const shelf=species==='cedar'||species==='pine'
   const fine=species==='birch'||species==='ash'
-  const leaves=sprays(h.width,(1+h.low)/2,add=>{
+  const leaves=crown(species,seed,radius<.04,add=>{
     for(let j=0;j<clusters.length;j+=5){
-      const r=radius*Math.min(1.28,.76+.14*Math.sqrt(clusters[j+4]))*(.85+.27*rand())
-      const a=rand()*tau
-      for(let i=0;i<2;i++){
-        const tilt=shelf?1.16+.63*rand():(rand()-.5)*(rods?.67:fine?2.13:1.62)
-        const width=rods?.65:fine?.86:shelf?1.12:1
-        const rise=rods?1.47:fine?1.07:1
-        add(clusters[j],clusters[j+1],clusters[j+2],width*r,rise*r,a+i*1.57,tilt,clusters[j+3])
-      }
+      const r=radius*Math.min(1.3,.74+.16*Math.sqrt(clusters[j+4]))
+      const width=rods?.68:fine?.91:shelf?1.12:1
+      const rise=rods?1.41:fine?1.06:1
+      add(clusters[j],clusters[j+1],clusters[j+2],width*r,rise*r,clusters[j+3])
     }
-  },radius<.04,true)
+  })
   const color=leaves.attributes.color,base=new T.Color(h.tint)
   if(species==='ash'&&seed>2174)base.setHex(0x618638)
   for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))

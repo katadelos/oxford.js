@@ -1,57 +1,84 @@
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
+import {yardWall,gardenShed} from './kingstonYards.js'
 import {kingstonRange} from './kingstonTerraces.js'
 import {face,run,shell,opening,arch,stack,sash,surface,wall,door,trim,oak,iron,pane,slate,pi,sides} from '../../architecture/range.js'
-import {tree} from '../../landscape/trees.js'
-import {path} from '../../landscape/cover.js'
+import {standard,tree} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
+import {brassicas} from '../../landscape/v2/brassicas.js'
+import {bed,gravel,parcel,path} from '../../landscape/cover.js'
+import {pavedApron} from '../../survey/pavedApron.js'
 import {world} from '../../survey/southRoads.js'
 
 const buff='#c09a6c',red='#aa5941',clay='#94503b',cream='#e4d8bd',stock='#b08860'
+
+// Kitchen plots inferred within the measured backs. A pair of short
+// drills can be worked from the gravel or from the gap between beds.
+// Keep one in some gardens freshly turned or already lifted.
+function kitchenGreens(greens,f,x,z,w,length,seed){
+  const depth=(length-.41)*.5,n=Math.floor(depth/.66)
+  if(!n)return
+  for(let i=0;i<2;i++){
+    const centre=z-depth*.5-i*(depth+.41)
+    bed(f,x,centre,w,depth,{colour:i?'#765e45':'#6a573e',height:0,priority:6})
+    if((seed+i)%4===0)continue
+    for(const side of sides)for(let j=0;j<n;j++){
+      const key=seed+i*23+j*7+side*3
+      if(key%17===0)continue
+      const a=x+side*w*.19+.036*Math.cos(key)
+      const b=centre+depth*((j+.5)/n-.5)+.036*Math.sin(key)
+      greens.shoot(...f.point(a,b),.269+.044*Math.cos(2*key))
+    }
+  }
+}
+
 // EA 1m DSM less DTM E450390–450960, N207240–207740 and Earth
 // obliques over -433,-936. Southmoor ridges mostly 10–12 m, Kingston
 // 8–10 m, Plantation 7–9 m. Party walls, lean-tos and fences estimated.
-function terrace(g,street,a,b,A,B,n,d,h,style,c,setback,yard){
-  const {f,w,plots}=kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard)
-  const bearing=Math.atan2(B-b,A-a)
+function terrace(g,greens,street,a,b,A,B,n,d,h,style,c,setback,yard){
+  const {id,f,w,plots}=kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard)
   for(const {x,k,i} of plots){
-    const p=face(f,x,0)
+    const p=face(f,x,0),withShed=yard>9&&i%3===0
     if(yard>1){
-      p.box(-w/2,.469,-d-yard/2,.144,1.89,yard,clay)
+      yardWall(p,-w/2,-d-yard/2,yard,pi/2)
       if(yard>8){
         // A yard against the scullery, with a narrow gravel walk
         // continuing to the kitchen garden. Earth shows the deep belt
         // of vegetation inaccessible from the Kingston Road frontage.
         const seed=Math.round(Math.abs(a+b+i))
-        surface(g,...p.survey(-k*w*.239,-d-yard*.43),.67,yard*.86,bearing,.041,'#af9a7e')
-        if(yard>12){
-          for(const t of [.32,.54])surface(g,...p.survey(k*w*.19,-d-3-(yard-4)*t),
-            w*.426,(yard-4)*.197,bearing,.043,seed%4?'#716046':'#697044')
-          if(seed%3!==1)tree(g,...world(...p.survey(k*w*.22,-d-yard*.72)),5.81+seed%6)
-          if(yard>20&&seed%2===1)tree(g,...world(...p.survey(-k*w*.28,-d-yard*.56)),4.28+seed%4)
-        }else if(seed%3===1)tree(g,...world(...p.survey(0,-d-yard*.61)),4.03+seed%3)
+        const walk=-k*w*.239,last=yard-(withShed?4.86:1.32)
+        path([p.survey(walk,-d-1.23),p.survey(walk,-d-last+.82),
+          p.survey(withShed?-k*w*.65*.164:walk,-d-last)],.67)
+        // The kitchen plots stop short of the shed. Leave a turning
+        // space at its door and keep low orchard boughs off the roof.
+        const plant=yard>12?seed%3!==1:seed%3===1
+        const station=last-(withShed?2.92:1.63)
+        const hasTree=plant&&station>4.9
+        const beds=(hasTree?station-.61:last-.76)-3
+        if(yard>12)kitchenGreens(greens,f,x+k*w*.19,-d-3,w*.426,beds,seed)
+        if(hasTree){
+          const species=seed%3===0?'birch':seed%3===1?'orchard':'maple'
+          const height=species==='orchard'?3.95:Math.min(withShed?7.12:9.54,5.81+seed%6)
+          standard(g,...world(...p.survey(k*w*.19,-d-station)),height,species,{spread:.71})
+        }
+        if(yard>20&&seed%2===1)
+          standard(g,...world(...p.survey(-k*w*.386,-d-yard*.45)),4.28+seed%3,'orchard',{spread:.63})
       }
     }
     if(yard>9){
-      const t=face(p,0,-d-yard+.9)
-      t.ball(0,.688,0,w*.42,.84,.86,i%2?'#4b562f':'#5f6a37')
-      if(i%3===0){
-        const shed=face(p,0,-d-yard+4.86)
-        shed.w=w*.65
-        shell(shed,2.71,1.93,.632,oak)
-        shed.box(0,.938,.035,.849,1.86,.081,'#77533b')
-      }
+      const back=-d-yard+.74
+      gardenHedge([p.survey(.24-w/2,back),p.survey(w/2-.24,back)],i%2?1.51:1.32,.83)
+      if(withShed)gardenShed(p,id+'/house-'+(i+1)+'/shed',-d-yard+4.86,w*.65,k)
     }
-    if(setback>2.5&&style!=='flank-pair'){
-      p.ball(-k*.723,.679,setback-.64,.91,.826,.575,i%2?'#506039':'#627648')
-      if(setback>8){
-        surface(g,...p.survey(-k*1.11,setback/2),w*.52,setback-2.12,bearing,.041,'#808756')
-        tree(g,...world(...p.survey(-k*1.54,setback*.62)),7.55+i%4)
-      }else if(style!=='rolfe'&&i%4===0&&setback>3)tree(g,...world(...p.survey(-k*.82,setback-.74)),3.83)
-    }
+    if(setback>8){
+      bed(f,x-k*w*.12,setback/2,w*.52,setback-2.12,{colour:'#808756',height:.066,priority:21})
+      standard(g,...world(...p.survey(-k*w*.24,setback*.55)),7.55+i%4,'lime',{spread:.77})
+    }else if(style!=='flank-pair'&&style!=='rolfe'&&i%4===0&&setback>3)
+      standard(g,...world(...p.survey(-k*w*.23,setback-1.23)),3.83,'birch',{spread:.73})
   }
   if(yard>1){
-    f.box(f.w/2,.469,-d-yard/2,.144,1.89,yard,clay)
-    f.box(0,.484,-d-yard,f.w,1.93,.158,clay)
+    yardWall(f,f.w/2,-d-yard/2,yard,pi/2)
+    yardWall(f,0,-d-yard,f.w)
   }
 }
 
@@ -145,9 +172,9 @@ const kingstonRows=[
 // 3 pixels per metre, crop E450540 N207540. Keep the skew school
 // enclosures and narrow courts between Plantation and St John's Road.
 const at=(u,v)=>[-460+u/3,-1040+v/3]
-function plots(g){
+function plots(g,greens){
   const row=(street,plots)=>{
-    for(const [u,v,U,V,...spec] of plots)terrace(g,'kingston/'+street,...at(u,v),...at(U,V),...spec)
+    for(const [u,v,U,V,...spec] of plots)terrace(g,greens,'kingston/'+street,...at(u,v),...at(U,V),...spec)
   }
   // Leckford south. Separate detached pairs beyond Leckford Place.
   row('leckford',[
@@ -189,15 +216,22 @@ function plots(g){
     [534,545,540,572,2,7.45,5.36,'plain',stock,1.42,3.9],
     [553,575,572,649,4,9.91,5.94,'plain',stock,1.57,6.1]
   ])
-  path([[-272.17,-819.17],[-273.12,-822.34],[-277.6,-836.9],
-    [-282.5,-846.4],[-287.1,-855.05],[-289,-858.4]],1.79)
   // The low range is inside the western yard, opening off the
   // cross court. Its back is parallel to the row on Plantation.
   const store=streetRange({id:'kingston/plantation/court',from:[-296.25,-825.69],to:[-285.46,-828.33],
     depth:4.17,eaves:3.11,wall:material('brick',stock),roof:{rise:1.47,cover:slate},
     period:'1905',source:'North Ward 25-inch, west side of footway',inferred:'Use, door spacing and roof'})
+  // SP507073. The cross court passes the end of the short range and
+  // runs along the backs of St John's. Gravel, the darker loading tread
+  // and the two pairs of flags before the thresholds are inferred.
+  parcel([[-286.14,-842.56],[-278.08,-848.38],[-276.76,-847.84],
+    [-270.84,-823.34],[-274.79,-824.50],[-295.49,-820.47],
+    [-296.25,-825.69],[-285.46,-828.33],[-286.46,-832.38]],gravel)
+  path([[-274.38,-827.78],[-284.1,-826],[-292.47,-824.48]],1.91,
+    {colour:'#998369',height:0,priority:21})
   for(const k of sides){
     store.front.door({id:'yard-'+k,x:k*1.49,width:1.155,height:2.23,kind:'boarded',paint:oak})
+    pavedApron(store.front,k*1.49-.68,.08,1.36,.77,2,1,.063,.028)
     store.front.opening({id:'light-'+k,x:k*3.84,y:1.69,width:1.28,height:1.19,kind:'casement',lights:2,rows:3})
   }
   row('woodstock',[
@@ -312,10 +346,12 @@ function school(g){
   stack(pub,2.96,8.17,-4.3,3)
 }
 export function kingston(g){
-  for(const spec of southmoor)terrace(g,'kingston/southmoor',...spec)
-  for(const spec of waltonWell)terrace(g,'kingston/walton-well',...spec)
-  for(const spec of longworth)terrace(g,'kingston/longworth',...spec)
-  for(const spec of kingstonRows)terrace(g,'kingston/road',...spec)
-  plots(g)
+  const greens=brassicas()
+  for(const spec of southmoor)terrace(g,greens,'kingston/southmoor',...spec)
+  for(const spec of waltonWell)terrace(g,greens,'kingston/walton-well',...spec)
+  for(const spec of longworth)terrace(g,greens,'kingston/longworth',...spec)
+  for(const spec of kingstonRows)terrace(g,greens,'kingston/road',...spec)
+  plots(g,greens)
+  greens.finish()
   school(g)
 }

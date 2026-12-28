@@ -1,6 +1,6 @@
 import {queries} from '../core/inspection.js'
 import * as T from 'three'
-import {doorLeaf} from '../architecture/doorLeaf.js'
+import {doorLeaf,doorPlate} from '../architecture/doorLeaf.js'
 
 let doorMaterial
 export function leafMaterial(){
@@ -108,6 +108,11 @@ export function buildingDoors(s,source=entries){
     leaves.receiveShadow=true
     style.next=0
     s.add(leaves)
+    if(kind==='clear'){
+      const plate=style.plate=doorPlate(count)
+      plate.instanceMatrix=leaves.instanceMatrix
+      s.add(plate)
+    }
   }
   const leaf=new T.Sphere()
   for(const {style,doors} of groups.values()){
@@ -127,6 +132,7 @@ export function buildingDoors(s,source=entries){
       row.sphere.union(leaf.copy(leaves.geometry.boundingSphere).applyMatrix4(matrix))
     }
     row.sphere.radius+=reach
+    if(style.plate)style.plate.boundingSphere.union(row.sphere)
     row.low=low;row.high=high;row.radius=radius
     leaves.doorRows.push(row)
   }
@@ -142,6 +148,9 @@ export function buildingDoors(s,source=entries){
       const offset=hand<0?width:0
       matrix.set(c*width,0,sn,X-c*offset, 0,h-.009,0,origin.y+.005, -sn*width,0,c,Z+sn*offset, 0,0,0,1)
       leaves.setMatrixAt(i,matrix)
+      // The clear plates use the hinge matrix directly. They bypass
+      // the selection buffer, which substitutes distant opaque leaves.
+      if(color.kind==='clear')leaves.instanceMatrix.needsUpdate=true
       // A stationary camera reuses the last selection. Update the
       // visible copy directly until the next street selection.
       if(row.target){
@@ -153,7 +162,7 @@ export function buildingDoors(s,source=entries){
       previous=t
     }
     open(0)
-    const pose={kind:color.kind,walkThrough:color.walkThrough,accessId,
+    const pose={kind:color.kind==='clear'?'glazed':color.kind,walkThrough:color.walkThrough,accessId,
       x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62}
     return import.meta.prebuilt?actor([origin.x,origin.y,origin.z,angle,w,h].join('/'),pose,open):{...pose,open}
   }

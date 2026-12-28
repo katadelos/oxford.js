@@ -35,7 +35,19 @@ function passageCore(s,spec,{id,x=0,width,height,clearance=height,soffit,cheekWa
   for(const {side,edge,x:u,width:w} of cheeks){
     const reveal=inner[side],cut=reveal?facingDepth:0
     if(w<=cut)throw Error(name+': no backing behind cheek '+side)
-    s.box(u+side*cut/2,(eaves+base)/2,z,w-cut,eaves-base,span,cheekWall)
+    const centre=u+side*cut/2,room=reveal?.room
+    if(room){
+      // A closed street room keeps the party wall, passage reveal and
+      // full obstruction. The floor and ceiling meet the front leaf.
+      const {floor,ceiling,depth:back}=room,d=back-frontDepth
+      if(!(base<floor&&floor<ceiling&&ceiling<eaves&&d>0&&d<span&&w>cut+facingDepth))
+        throw Error(name+': room outside passage cheek')
+      s.box(centre,(base+floor)/2,z,w-cut,floor-base,span,cheekWall)
+      s.box(centre,(ceiling+eaves)/2,z,w-cut,eaves-ceiling,span,cheekWall)
+      s.box(centre,(floor+ceiling)/2,z-d/2,w-cut,ceiling-floor,span-d,cheekWall)
+      s.box(edge+side*(w-facingDepth/2),(floor+ceiling)/2,-frontDepth-d/2,
+        facingDepth,ceiling-floor,d,cheekWall)
+    }else s.box(centre,(eaves+base)/2,z,w-cut,eaves-base,span,cheekWall)
     s.block(u,-depth/2,w,depth)
     if(!reveal)continue
     // The two outer facings own the arrises. Measure door stations from

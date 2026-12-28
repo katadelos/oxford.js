@@ -1,7 +1,7 @@
 import {Color} from 'three'
 import {building} from '../architecture/building.js'
 import {sweep} from '../architecture/geometry/surfaces.js'
-import {placed} from '../core/placement.js'
+import {placed,retain} from '../core/placement.js'
 import {masonry,material} from '../architecture/materials.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 
@@ -103,6 +103,9 @@ export function mertonChapel(s){
       if(rose)return eastLight(b,x,y,w,h,edge)
       for(let v=y+.62;v<top;v+=.64)b.box(x,v,.137,w,.044,.056,iron)
     }
+    // The diagonal bars terminate in the ring. The short chords and
+    // the heads below it must survive with the rest of the light.
+    b=retain(b,'chapel-tracery')
     mould(b,edge,.142,.32,dark)
     mould(b,edge,.257,.135,light)
     mould(b,head(x,top,w+.43,rise+.245),.178,.152,light)
@@ -125,14 +128,14 @@ export function mertonChapel(s){
       b.box(x,y,z,1.01,.24,d/3+.22,light,0,0,.47)
     }
     for(const y of [.54,1.03])b.box(x,y,d/2,1.06,.19,d+.51,light)
-    b.gable(x,h+.1,.26,.71,.83,.93,stone,R)
+    b.gable(x,h+.1,.26,.71,.83,.93,material('ashlar',stone),R)
   }
   function roof(b,w,d,y,rise){
     masonry(b,0,y/2-.65,0,w,y+1.3,d,stone)
     b.block(0,0,w,d)
     const pitch=Math.atan2(2*rise,d),span=Math.hypot(d/2,rise)
     for(const k of D){
-      b.gable(k*(w/2-.14),y,0,.28,rise,d,stone)
+      b.gable(k*(w/2-.14),y,0,.28,rise,d,material('rubble',stone))
       b.box(0,y+rise/2,k*d/4,w+.12,.18,span+.28,lead,0,0,k*pitch)
       for(let x=-w/2+.47;x<w/2;x+=.96)b.box(x,y+rise/2+.105,k*d/4,.052,.076,span+.16,'#63676b',0,0,k*pitch)
     }

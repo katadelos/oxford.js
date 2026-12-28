@@ -20,12 +20,12 @@ from build_columns import share_columns
 
 OUTPUT = ROOT / 'dist/index.html'
 SITE = ROOT / 'dist/pages'
-IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian)/[\w.-]+\.webp|landscape/oak\.jpg)')
+IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 RELIEF = OUTPUT.with_name('.relief.bin')
 OFFLINE = OUTPUT.with_name('.offline.bin')
-BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin')
+BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')
 
 
 def unit_script(data):
@@ -48,7 +48,7 @@ def update_standalone(output, last, data):
             for name, (a, b) in last['encoded'].items()}
 
 
-def standalone(output, html, script, relief, reuse, data_source):
+def standalone(output, html, script, relief, reuse, data_source, packets):
     # One Unicode string containing all the encoded maps, scripts and music
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
@@ -100,7 +100,12 @@ def standalone(output, html, script, relief, reuse, data_source):
         encoded['units'] = [start, dest.tell()]
         write('loadViewer("data:application/octet-stream;base64,')
         dest.write(b64encode(script.read_bytes()))
-        write('")')
+        write('",{')
+        for name, path in packets.items():
+            write(f'"{name}":"')
+            embed(name, path)
+            write('",')
+        write('})')
         section(after)
     return encoded
 
@@ -119,6 +124,13 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     if not import_map or not entry:
         raise SystemExit('index.html must specify an import map and a module entry point')
     site.mkdir()
+    # Include the source and licence for each new asset in both products.
+    credits = {p.relative_to(ROOT).as_posix(): p.read_text(encoding='utf-8')
+               for pattern in ('*/credits.md', '*/LICENSE*.txt', 'materials/*/credits.json')
+               for p in sorted((ROOT / 'assets').glob(pattern))}
+    if credits:
+        text = compact(credits).replace('<', r'\u003c').replace('/', r'\/')
+        html = html.replace('<style>', f'<script type="application/json" id="assetCredits">{text}</script>\n<style>', 1)
     # Hosted layouts have their own field grids. Only source and offline
     # viewers decode the survey photograph at runtime.
     cover = re.search(r' data-cover="[^"]+"', html)[0]
@@ -168,11 +180,24 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     encoded = {}
     if output:
         offline = site / 'offline.bin'
-        if patch is not None:
+        # The downloaded viewer builds its own streets but samples the same
+        # measured light field. A repainted return invalidates its strip too.
+        lighting = re.compile(r'(?:transport|light-\d+|desktop/lamps)\.bin')
+        repaint = {name: site.parent / 'units' / packet['file']
+                   for name, packet in (patch or {}).get('packets', {}).items() if lighting.fullmatch(name)}
+        if patch is not None and not repaint:
             encoded = update_standalone(output, last, units['data'])
         else:
+            if reuse:
+                packets = {key: target / path for key, path in reuse['archives'].items() if lighting.fullmatch(key)}
+                packets.update(repaint)
+            else:
+                data = site / 'src/data'
+                packets = {key: data / key for key in ('transport.bin', 'desktop/lamps.bin')}
+                packets.update({p.name: p for p in data.glob('light-*.bin')})
+            packets['scans.bin'] = site / 'scans.bin'
             encoded = standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'),
-                                 reuse, units['data'])
+                                 reuse, units['data'], packets)
         offline.rename(site.with_name('offline.bin'))
     if patch is not None:
         dependencies = last['dependencies']

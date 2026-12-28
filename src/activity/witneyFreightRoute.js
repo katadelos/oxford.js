@@ -36,6 +36,7 @@ const shedEntry=[[-15263,-2548],[-15247,-2539],[-15230,-2528],[-15217,-2526],
   dockPoint(-12,3.4),dockPoint(-3,3.4),unloading]
 const shedExit=[unloading,dockPoint(12,3.4),dockPoint(17,5),dockPoint(18,12),dockPoint(12,16),
   dockPoint(-5,16),[-15224,-2520],[-15241,-2528],[-15253,-2530],[-15266,-2548]]
+export const freightYards=[millExit,millEntry,shedEntry,shedExit]
 
 // Round a corner by cutting equal distances off both adjoining
 // segments. Limit the cut at the yard gate to retain a straight throat.

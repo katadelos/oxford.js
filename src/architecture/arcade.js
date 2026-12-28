@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {reliefColour} from './materials.js'
 import {archPath,section} from './profiles.js'
 import {mouldings} from './nearby.js'
 import {trim,stone} from './range.js'
@@ -15,7 +15,7 @@ export function column(f,{x,z,top,radius:r,shaft=stone,cap=trim}){
 }
 
 export function arcade(f,{id,count,span,spring,rise,top,depth,wall,trim:label=trim}){
-  const quad=mouldings(f,650),stone=new T.Color(wall.tint??wall),edge=new T.Color(label.tint??label)
+  const quad=mouldings(f,650),stone=reliefColour(wall),edge=reliefColour(label,'ashlar')
   const r=span/2
   for(let i=0;i<count;i++){
     const x=span*(i-(count-1)/2),path=archPath(x,spring,r,rise,false)

@@ -1,5 +1,5 @@
 import {bridges,steps} from './canalLevels.js'
-import {narrowboat,moor,boatman} from './narrowboat.js'
+import {narrowboat,moor,osneyBoat} from './narrowboat.js'
 import {thruppLevel} from '../survey/thruppCanal.js'
 import {upperCanal} from '../survey/godstow.js'
 import {canalLevel} from '../survey/lockSites.js'
@@ -7,9 +7,12 @@ import {osneyPool} from './thamesLevels.js'
 import {placed} from '../core/placement.js'
 import {path} from '../landscape/cover.js'
 import {pound,lower,sheepwash,isisPaths,lockBridge} from '../survey/canalSurvey.js'
+import {mitres} from '../survey/streetProfile.js'
 import {isisApproach} from './isis.js'
 import {tree} from '../landscape/trees.js'
-import {material} from '../architecture/materials.js'
+import {material,reliefColour} from '../architecture/materials.js'
+import {loft} from '../architecture/geometry/surfaces.js'
+import {towDistance} from './bankSurface.js'
 
 // Jericho and Hythe Bridge. Keep the surveyed face and width, bringing
 // the backing masonry up under each jointed coping. The depth of the
@@ -17,17 +20,44 @@ import {material} from '../architecture/materials.js'
 const soaked=material('brick','#594538'),wash=material('brick','#79513d')
 const brick=material('brick','#92634e'),cap=material('weatheredAshlar','#baa687')
 const heart=material('wood','#71553d'),soakedOak=material('wood','#47392b')
-function retainingEdge(edge,k,r,d,quay){
-  edge.box(0,-.39,k*r,d+.041,.87,.33,quay?soaked:soakedOak)
+const bends=mitres(pound)
+function retainingEdge(edge,k,r,d,quay,start,end,foot){
+  // Carry the same mitre down from the coping to the submerged foot.
+  // Closing each offset course square left water-filled wedges outside
+  // the bends and crossed the adjacent board on the inside.
+  const z=k*r
+  function course(y,h,width,tint,count=1,joint=0,arris=0){
+    const half=width/2
+    if(!start&&!end&&!arris){
+      edge.box(0,y,z,d-joint,h,width,tint)
+      return
+    }
+    const bottom=y-h/2,top=y+h/2
+    const profile=arris?[[bottom,-half],[top-arris,-half],[top,-half+arris],
+      [top,half-arris],[top-arris,half],[bottom,half]]:
+      [[bottom,-half],[top,-half],[top,half],[bottom,half]]
+    function ring(t,pad){
+      return profile.map(([Y,v])=>{
+        const Z=z+v
+        return [(t-.5)*d+Z*((1-t)*start+t*end)+pad,Y,Z]
+      })
+    }
+    const colour=reliefColour(tint)
+    for(let j=0;j<count;j++)
+      loft(edge,colour,[ring(j/count,joint/2),ring((j+1)/count,-joint/2)],{smooth:false,caps:true})
+  }
+  // Thicker submerged sill and a bearing for the stakes where the
+  // steep west embankment runs down to the channel at Walton.
+  if(foot)course(-.37,.91,.62,soakedOak)
+  else course(-.39,.87,.33,quay?soaked:soakedOak)
   if(quay){
-    edge.box(0,.091,k*r,d+.015,.092,.322,wash)
-    edge.box(0,.249,k*r,d+.012,.224,.32,brick)
-    const n=Math.ceil(d/1.15)
-    for(let j=0;j<n;j++)edge.box(d*((j+.5)/n-.5),.407,k*r,d/n-.012,.11,.47,cap)
+    course(.091,.092,.322,wash)
+    course(.249,.224,.32,brick)
+    course(.407,.11,.47,cap,Math.ceil((d+z*(end-start))/1.15),.012,.014)
   }else{
-    edge.box(0,.118,k*r,d-.007,.148,.32,soakedOak)
-    edge.box(0,.279,k*r,d-.009,.164,.32,heart)
-    edge.box(-d/2,.03,k*(r-.193),.138,.76,.124,soakedOak)
+    course(.118,.148,.32,soakedOak,1,.007)
+    course(.279,.164,.32,heart,1,.009,.016)
+    edge.box(-d/2+start*k*(r-.193),.03,k*(r-.193),.138,.76,.124,soakedOak)
   }
 }
 
@@ -41,6 +71,7 @@ export function navigation(s){
       const [x,z,W=radius*2]=line[i-1],[X,Z,D=radius*2]=line[i],w=Math.hypot(X-x,Z-z)
       const f=placed(s,x,z,Math.atan2(z-Z,X-x),0)
       const n=Math.ceil(w/3),d=w/n
+      const skew=([u,v])=>(u*(X-x)+v*(Z-z))/w
       for(let j=0;j<n;j++){
         const u=d*(j+.5),r=(W+(D-W)*u/w)/2,[a,b]=f.point(u,0)
         if(crossings.some(([h,k,v])=>Math.hypot(a-h,b-k)<v))continue
@@ -48,7 +79,10 @@ export function navigation(s){
         // deck takes precedence over water in the valley collision map.
         if(line!==lower||b< -141||b> -89)f.obstacle(u,0,d,2*r-.25)
         if(line===lower||line===sheepwash){
-          if(j%6===1&&b< -160)tree(s,...f.point(u,r+3),6+i%6)
+          if(j%6===1&&b< -160){
+            const p=f.point(u,r+3)
+            if(towDistance(...p)>2.91)tree(s,...p,6+i%6)
+          }
           continue
         }
         const quay=b< -282&&b> -752||b>75
@@ -57,7 +91,8 @@ export function navigation(s){
         const edge=placed(wall,a,b,Math.atan2(z-Z,X-x),top-wall.height)
         for(const k of [-1,1]){
           if(line===pound&&b> -170&&b< -135&&k>0)continue
-          retainingEdge(edge,k,r,d,quay)
+          const foot=k>0&&b> -845&&b< -768
+          retainingEdge(edge,k,r,d,quay,j===0?skew(bends[i-1]):0,j===n-1?skew(bends[i]):0,foot)
           if(j%3===1)edge.cyl(0,.31,k*(r-.24),.12,.14,.86,tar,8)
         }
       }
@@ -74,6 +109,8 @@ export function navigation(s){
       if(x===lockBridge[0]){
         // Stepped bridge at the fork. One stair lands on the narrow
         // tongue between the wharf pound and the head of the lock.
+        f.box(u+.615*k,h-y-1.1,0,1.23,1.94,d,brick)
+        for(const v of [-.5,.5])f.box(u+.615*k,h-y-.065,v*d/2,1.223,.13,d/2-.005,cap)
         for(let j=0;j<11;j++){
           const run=(j+.5)/11,top=(h-y)*run
           f.box(k*(w/2+run*ramp),(top-4)/2,0,ramp/11+.005,4+top,d,'#85543f')
@@ -116,7 +153,6 @@ export function navigation(s){
     const base=s.level(x,z),f=placed(base,x,z,a,water-base.height)
     narrowboat(f,col,load,water===osneyPool)
     if(side)moor(f,side*1.58)
-    else boatman(f,true)
   }
   // Illustrative moorings parallel to the surveyed bank. Even on the
   // 9 m reach at Thrupp, keep a full beam clear down the centre.
@@ -127,7 +163,7 @@ export function navigation(s){
   boat(-1731.91,-3473.03,-.9064,-1,'#4a644a',false,upperCanal)
   boat(-1586.93,-3274.10,-.91795,-1,'#813c34',true)
   // The loaded boat passing under the navigable arch has no bank lines.
-  boat(-688,270,-1.45,0,'#7a3430',true,osneyPool)
+  boat(...osneyBoat,0,'#7a3430',true,osneyPool)
   boat(-589.4,-681.89,-1.5627,-1,'#7b3029',true)
   boat(-578.06,-420.75,-1.4914,-1,'#305342',false)
   boat(-564.4,-322.58,-1.3361,-1,'#8a4032',true)

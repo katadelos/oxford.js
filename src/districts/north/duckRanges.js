@@ -1,6 +1,10 @@
 import {building} from '../../architecture/building.js'
-import {run,face,pi,sides,pitch} from '../../architecture/range.js'
+import {run,face,pi,sides,pitch,gradedSill,groundLevel} from '../../architecture/range.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {flashBreast} from '../../architecture/roofs/chimney.js'
+import {retain} from '../../core/placement.js'
 import {streetRange} from '../../architecture/stoneRange.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
 import {material,masonry} from '../../architecture/materials.js'
 
 const stone=material('rubble','#beae94'),trim=material('ashlar','#d4c1a2')
@@ -12,16 +16,22 @@ const green='#354e41',ivory=material('paint','#e7dcc5')
 // and joinery. Unless noted at a plot, the divisions and lights are inferred.
 export function villageRange(id,ends,depth,eaves,rise,cover=slab,options={}){
   const f=run(...ends)
-  const {model,front,rear,ends:gables}=streetRange({id:'ducklington/'+id,period:1913,
+  const joined=options.previous||options.next
+  const builder=joined?mitredRange:streetRange
+  const {model,front,rear,ends:gables}=builder({id:'ducklington/'+id,period:1913,
     source:'OS 25-inch SP3507 / SP3408, WODC Ducklington appraisal pp. 3–5',
     inferred:'Court uses, heights, roof finish and joinery',depth,eaves,
     wall:stone,roof:{rise,cover},...options},f)
   for(const side of [front,rear]){
-    side.course({y:.11,height:.34,depth:.11,material:stone})
+    // Adjacent fronts meet, but the backs may have a different
+    // setback. Return the rear course round the end of its own leaf.
+    if(joined&&side===rear)side.moulding({y:.11,profile:[[-.01,-.17],[.055,-.17],
+      [.055,.133],[.019,.17],[-.01,.17]],returns:[.116,.116],colour:stone})
+    else side.course({y:.11,height:.34,depth:.11,material:stone})
     if(cover===thatch){
       side.box(0,eaves-.067,.13,f.w+.37,.39,.48,thatch)
       side.box(0,eaves-.225,.13,f.w+.31,.145,.39,'#786347')
-    }else side.box(0,eaves-.11,.121,f.w+.12,.11,.123,iron)
+    }else eavesGutter(side,side.w,eaves-.073)
   }
   if(cover===thatch){
     f.box(0,eaves+rise+.046,-depth/2,f.w+.28,.29,.54,'#af9970')
@@ -33,11 +43,14 @@ export function villageRange(id,ends,depth,eaves,rise,cover=slab,options={}){
 
 export function stack(f,x,y,z,rock=false){
   masonry(f,x,y-.11,z,.979,2.43,.749,rock?'#b8a07c':'#97583e',0,rock?'rubble':'brick')
+  flashBreast(f,x,y,z,.979)
   for(const u of [.69,1.08])f.box(x,y+u,z,1.11,.17,.87,rock?trim:'#7e4435')
   for(const k of sides){
     f.cyl(x+k*.223,y+1.38,z,.127,.159,.52,'#a86b4e',10)
     f.cyl(x+k*.223,y+1.61,z,.157,.157,.098,'#8f5138',10)
+    f.cyl(x+k*.223,y+1.661,z,.106,.106,.012,'#342d28',10)
   }
+  f.flue(x-.223,y+1.667,z)
 }
 
 export function light(f,id,x,y,width=1.27,height=1.06,sash=false,lights=2){
@@ -54,7 +67,9 @@ export function cottage(id,ends,d,h,r,down,up,roof=slab,stacks='lr',options={}){
       const bay=f.w/row.length,x=bay*(i+.5)-f.w/2,kind=row[i],name=tier+'-'+(i+1)
       if(kind==='-')continue
       if(kind==='d'){
-        f.front.door({id:name,x,width:.95,height:2.02,paint:i%2?green:oak,kind:'boarded'})
+        const sill=gradedSill(f.front,x,.95,.094)
+        f.front.door({id:name,x,width:.95,height:2.02,sill,paint:i%2?green:oak,kind:'boarded'})
+        f.box(x,sill-.184,.084,1.19,.309,.396,trim)
         doors.push(x)
       }else{
         const sash=kind==='s'
@@ -66,30 +81,58 @@ export function cottage(id,ends,d,h,r,down,up,roof=slab,stacks='lr',options={}){
   // Each dwelling opens into its own back plot. Rear coordinates
   // reverse from the street. Keep a clear jamb for the washhouse door.
   for(const [i,x] of doors.entries()){
-    f.back.door({id:'yard-'+i,x:-x,width:.89,height:1.93,paint:oak,kind:'boarded'})
+    const sill=gradedSill(f.back,-x,.89,.066)
+    f.back.door({id:'yard-'+i,x:-x,width:.89,height:1.93,sill,paint:oak,kind:'boarded'})
+    f.back.box(-x,sill+2.029,.014,1.239,.184,.215,material('wood',oak))
     const left=i?(x+doors[i-1])/2:-f.w/2,right=i+1<doors.length?(x+doors[i+1])/2:f.w/2
     const u=right-x>x-left?(x+right)/2:(x+left)/2
     if(Math.abs(x-u)>1.35)light(f.back,'kitchen-'+i,-u,1.39,1.08,1)
   }
   for(const s of stacks)stack(f,(f.w/2-.57)*(s==='l'?-1:s==='r'?1:0),h+r,-d/2,roof===thatch)
-  if(roof!==thatch)for(const k of sides){
-    const x=k*(f.w/2-.23)
-    f.cyl(x,(h-.18)/2,.153,.049,.049,h-.18,iron,7)
-    f.cyl(x,h-.25,.153,.102,.058,.218,iron,7)
+  if(roof!==thatch)for(const plane of [f.front,f.back]){
+    const cuts=[...plane.courseStops(0,h)]
+    for(const k of sides){
+      const edge=plane===f.front?k:-k
+      if(edge<0?options.previous:options.next)continue
+      const x=k*(plane.w/2-.167)
+      if(cuts.some(c=>Math.abs(c.x-x)<c.width/2+.149))continue
+      fallPipe(plane,x,h-.073,groundLevel(plane,x))
+      if(f.w<11.5)break
+    }
   }
   return f
 }
 
-export function store(id,ends,d,h=2.67,r=1.46,roof='#86543e'){
-  const f=villageRange(id,ends,d,h,r,roof)
+// Short byres keep the lower leaf and have no glazed lights in the
+// slit vents. Cut the stone plinth through both jambs, with a worn
+// stone wheel runner under each heavy paired gate. Details inferred.
+export function store(id,ends,d,h=2.67,r=1.46,roof='#86543e',options={}){
+  const f=villageRange(id,ends,d,h,r,roof,options)
   const count=Math.ceil(f.w/6.42),bay=f.w/count
+  const doors=retain(f,'barn-frames'),timber=material('wood',oak)
   for(let i=0;i<count;i++){
     const x=bay*(i+.5)-f.w/2,width=Math.min(bay-.65,h>3?2.79:1.58)
-    f.front.door({id:'yard-'+i,x,width,height:h-.36,sill:.04,paint:oak,kind:'boarded',paired:true})
-    for(const y of [.43,h-.67])f.box(x,y,.017,width,.072,.06,iron)
-    f.box(x,h-.212,.048,width+.36,.178,.211,oak)
-    if(bay>4.1)f.back.opening({id:'vent-'+i,x:-x,y:h-.72,width:.29,height:.58,
-      kind:'fixed',lights:1,rows:1,trim:stone,glass:material('glass','#242522')})
+    const sill=Math.max(options.gableBase??-1.42,gradedSill(f,x,width,.046)),head=h-.365
+    f.front.door({id:'yard-'+i,x,width,height:head-sill,sill,paint:oak,trim:oak,kind:'boarded',paired:width>1.31})
+    f.box(x,head+.146,.026,width+.43,.235,.247,timber)
+    f.box(x,sill-.143,.027,width+.291,.241,.459,trim)
+    for(const k of sides){
+      const u=x+k*(width/2+.049)
+      doors.box(u,(head+sill)/2,-.019,.119,head-sill,.211,timber)
+      doors.box(u,sill+.116,.011,.173,.31,.245,trim)
+      if(width>2)doors.box(x+k*width*.263,sill-.137,.326,.341,.246,.55,trim,0,0,.083)
+    }
+    if(bay>4.1){
+      const key='vent-'+i,top=h-.343,base=top-.716
+      f.back.aperture({x:-x,width:.189,base,top,part:key})
+      f.back.part(key,{kind:'vent',x:-x,y:(base+top)/2,width:.189,height:top-base})
+      f.back.box(-x,(base+top)/2,-.141,.189,top-base,.051,material('wood','#29251f'))
+      f.back.box(-x,top+.061,.01,.483,.122,.214,trim)
+    }
+  }
+  if(roof!==thatch)for(const plane of [f.front,f.back]){
+    const x=plane.w/2-.163
+    fallPipe(plane,x,h-.073,groundLevel(plane,x))
   }
   return f
 }

@@ -1,6 +1,6 @@
 // First opaque frontage along each horizontal ray from a street lamp.
 // Store 32 half-metre distances in eight exactly representable floats.
-// Also integrate a diffuse return from the luminance of nearby masonry.
+// Integrate the visible masonry into four coloured secondary sources.
 use std::collections::HashMap;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
@@ -14,16 +14,10 @@ fn cell(x: f32) -> i32 {
 
 fn bake(source: &[f32], walls: &[&Wall]) -> [f32; 12] {
     let (x, z) = (source[0], source[2]);
-    // Approximate horizontal candlepower and relative linear RGB of
-    // small/standard mantles, carbon arc and open flame respectively.
-    let (cd, reach, hue) = [
-        (35., 11., [1., 0.61, 0.28]),
-        (60., 14., [1., 0.66, 0.34]),
-        (1200., 30., [1., 0.91, 0.76]),
-        (15., 9., [1., 0.36, 0.08]),
-    ][source[3] as usize];
+    let reach = [11., 14., 30., 9.][source[3] as usize];
     let mut ranges = [reach; 32];
     let mut colour = [[0.; 3]; 32];
+    let mut height = [0.; 32];
     for &&[cx, cz, u, v, a, b, h, r, g, blue] in walls {
         if h < 2.2 {
             continue;
@@ -50,26 +44,53 @@ fn bake(source: &[f32], walls: &[&Wall]) -> [f32; 12] {
             if near > 0. && near < ranges[i] && far >= near {
                 ranges[i] = near;
                 colour[i] = [r, g, blue];
+                height[i] = h;
             }
         }
     }
     let mut out = [0.; 12];
-    let energy =
-        cd / (std::f32::consts::PI * (0.2126 * hue[0] + 0.7152 * hue[1] + 0.0722 * hue[2]));
-    let mut returned = [0.; 3];
-    for i in 0..32 {
-        let d = ranges[i];
-        out[4 + i / 4] += (((d * 2.).round() as u32) << (6 * (i % 4))) as f32;
-        for k in 0..3 {
-            returned[k] += colour[i][k].clamp(0., 1.) / (32. * (4. + d * d));
+    for quadrant in 0..4 {
+        let mut flux = [0.; 3];
+        let mut distance = 0.;
+        let mut angle = 0.;
+        let mut weight = 0.;
+        for j in 0..8 {
+            let i = 8 * quadrant + j;
+            let d = ranges[i];
+            out[4 + i / 4] += (((d * 2.).round() as u32) << (6 * (i % 4))) as f32;
+            if height[i] == 0. {
+                continue;
+            }
+            // Project a vertical strip on the sphere around a burner.
+            // Heights in the structural survey are relative to pavement.
+            // Use a representative three-metre mounting for the strip
+            // limits, with the actual fixture position at render time.
+            let sine = |y: f32| y / (y * y + d * d).sqrt();
+            let band = sine(height[i] - 3.) + sine(3.);
+            let mut power = 0.;
+            for (k, channel) in flux.iter_mut().enumerate() {
+                // Solid angle / pi for one of 32 azimuths, including
+                // the lantern's reduced upward emission above the hood.
+                let v = colour[i][k].clamp(0., 1.) * (band - 0.67 * sine((height[i] - 3.).max(0.)))
+                    / 16.;
+                *channel += v;
+                power += v;
+            }
+            weight += power;
+            angle += j as f32 * power;
+            distance += d * power;
+        }
+        if weight > 0. {
+            // An exact 24-bit integer. Three bearing bits, six range
+            // bits and square-root encoded linear RGB at five bits each.
+            let mut code = (angle / weight).round() as u32;
+            code |= ((2. * distance / weight).round() as u32) << 3;
+            for (k, v) in flux.into_iter().enumerate() {
+                code |= ((v.sqrt() * 31.).round() as u32) << (9 + k * 5);
+            }
+            out[quadrant] = code as f32;
         }
     }
-    // Spread the reflected component over the street, attenuating it
-    // separately so the walls never increase the direct beam.
-    for k in 0..3 {
-        out[k] = energy * hue[k];
-    }
-    out[3] = 0.22 * (returned[0] * 0.2126 + returned[1] * 0.7152 + returned[2] * 0.0722);
     out
 }
 

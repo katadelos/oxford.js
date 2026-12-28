@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
 import {run,gradedSill,groundLevel,pi,slate,iron,trim,oak} from '../../architecture/range.js'
@@ -81,9 +82,7 @@ function postOffice(){
     front.box(u,2.527,.136,.219,.144,.233,trim)
   }
   sign(front,'POST OFFICE',5.472,2.878,.272)
-  front.box(-3.094,1.33,.139,.432,.681,.292,'#8a3024')
-  front.box(-3.094,1.51,.296,.338,.047,.028,iron)
-  front.box(-3.094,1.289,.289,.221,.183,.021,trim)
+  wallBox(front,-3.094,1.33,.139,.432,.681,.292,'#8a3024')
   for(const u of [-2.32,.124,2.51]){
     windowLight(front,'room-'+u,u,4.11,1.041,1.232,true)
     windowLight(rear,'bed-'+u,-u,4.096,.961,1.116)

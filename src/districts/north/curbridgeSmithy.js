@@ -1,4 +1,4 @@
-import {hammer,tongs} from '../../architecture/workshopStock.js'
+import {smithsAnvil,smithsBench,fireBed} from '../../architecture/forgeTools.js'
 import {run,face,sides,oak,iron} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {roofFootprint,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
@@ -24,18 +24,18 @@ function forge(s,id){
       openings:[{plan:foot}],colour:slab,thickness:.122})
   })
   const {front,rear}=hall
-  const x=1.203,w=3.286
+  const x=1.203,w=3.286,leaf=material('wood',board),strap=material('iron',iron)
   front.cut(x,.978,w,3.418)
   front.part('shoeing-bay',{kind:'passage',x,y:1.344,width:w,height:2.688})
   front.box(x,2.821,-.106,w+.603,.255,.533,oak)
   for(const k of sides){
     const a=x+k*(w/2+.083)
-    front.box(a,.998,-.084,.177,3.397,.303,board)
+    front.box(a,.998,-.084,.177,3.397,.303,leaf)
     front.beam(a,1.995,-.118,a-k*.641,2.701,-.118,.14,oak)
     // Doors are folded back into the shop against the two jambs.
     const q=face(front,x+k*(w/2-.08),-.19,k*Math.PI/2)
-    for(let i=0;i<9;i++)q.box(k*(i+.5)*.174,1.243,0,.17,2.487,.052,board)
-    for(const y of [.358,2.143])q.box(k*.775,y,.043,1.564,.071,.041,iron)
+    for(let i=0;i<9;i++)q.box(k*(i+.5)*.174,1.243,0,.17,2.487,.052,leaf)
+    for(const y of [.358,2.143])q.box(k*.775,y,.043,1.564,.071,.041,strap)
     q.obstacle(k*.78,0,1.576,.085)
   }
   // Keep the party gable to the house blind. Light the bench from
@@ -65,26 +65,12 @@ function forge(s,id){
   s.box(2.931,6.487,-2.943,.84,.041,.914,coal)
   s.flue(2.931,6.519,-2.943)
   s.obstacle(2.83,-3.082,1.68,2.108)
-  s.cyl(.171,.301,-3.124,.369,.417,.696,oak,10)
-  s.box(.171,.772,-3.124,.518,.249,.265,iron)
-  s.box(.108,.92,-3.124,.779,.106,.302,'#504e45')
-  s.cyl(-.368,.905,-3.124,.021,.131,.32,iron,8,Math.PI/2)
+  fireBed(face(s,2.94,-3.086,-Math.PI/2),.9405,1.28,.9485)
+  smithsAnvil(face(s,.171,-3.124),.973)
   s.obstacle(.171,-3.124,.82,.859)
   s.box(-2.423,.863,-.853,2.357,.127,.892,oak)
   for(const x of [-3.444,-1.417])s.box(x,.279,-.849,.162,1.198,.698,board)
-  // Bench tools inferred. Keep a clear strip of board in front of
-  // the window and let the hand screw project under the rear edge.
-  s.box(-1.523,.947,-1.193,.242,.225,.348,iron)
-  for(const z of [-1.281,-1.21]){
-    s.box(-1.523,1.078,z,.214,.091,.042,{ornament:iron})
-    s.box(-1.523,1.115,z,.219,.029,.046,{ornament:'#979286'})
-  }
-  s.cyl(-1.523,1.011,-1.395,.028,.028,.114,{ornament:iron},10,0,Math.PI/2)
-  s.beam(-1.651,.899,-1.42,-1.415,1.103,-1.42,.016,{ornament:iron})
-  hammer(s,-2.482,.9265,-1.079)
-  hammer(s,-2.236,.9265,-.794)
-  tongs(s,-3.145,.9265,-1.083)
-  tongs(s,-3.129,.9265,-.905)
+  smithsBench(face(s,-2.423,-1.299))
   s.obstacle(-2.423,-.847,2.38,.895)
   bed(s,0,-2.65,s.w,5.5,{...apron,colour:'#716650'})
   path([s.survey(x,8),s.survey(x,0),s.survey(x,-2.74)],3.394,apron)

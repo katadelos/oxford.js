@@ -1,5 +1,7 @@
 import {cloudField,auroraField,aerialField} from '../lighting/skyFields.js'
 import {filmShader} from '../lighting/vision.js'
+import {reflectionField} from '../lighting/reflections.js'
+import {transportShader} from '../lighting/transport.js'
 import {terrainShader} from '../landscape/terrain.js'
 import {waterConstants} from './disturbances.js'
 
@@ -8,64 +10,19 @@ import {waterConstants} from './disturbances.js'
 export const waterFragment=`
   varying vec3 p,profile;
   varying vec2 current;
-  uniform float clock,wetness,dusk,windTime;
+  uniform float clock,dusk,windTime,localBounce;
   uniform vec3 skyLight,zenith,sunDir;
   ${aerialField}
   ${filmShader}
   uniform vec4 flash;
-  uniform highp sampler2D riverScene,riverDepth;
-  uniform mat4 riverClip;
-  uniform vec3 riverEye;
-  uniform vec2 riverLens;
   ${terrainShader}
   ${cloudField}
+  #define WATER_REFLECTION
+  ${transportShader}
+  ${reflectionField}
   ${auroraField}
   ${waterConstants()}
   #include <fog_pars_fragment>
-
-  // Project a ray through the previous view. Advance in metres, then
-  // bisect the crossing. A reed in front of the origin can't be the bank.
-  vec4 bankReflection(vec3 ray){
-    vec4 start=riverClip*vec4(p-riverEye+vec3(0.,.028,0.),1.);
-    vec4 slope=riverClip*vec4(ray,0.);
-    if(start.w<=0.||slope.w<=0.)return vec4(0.);
-    float low=0.,high=0.,t=.13;
-    vec3 hit=vec3(0.);
-    int refine=0;
-    for(int i=0;i<22;i++){
-      vec4 q=start+t*slope;
-      if(q.w<=0.||any(greaterThanEqual(abs(q.xy),q.ww)))break;
-      vec2 uv=.5+.5*q.xy/q.w;
-      float z=textureLod(riverDepth,uv,0.).r;
-      float sceneZ=riverLens.y/(2.*z-1.+riverLens.x);
-      if(q.w>sceneZ&&sceneZ>start.w){
-        high=t;
-        hit=vec3(uv,q.w-sceneZ);
-      }else low=t;
-      if(high>0.){
-        if(refine==5)break;
-        refine++;
-        t=.5*(low+high);
-      }else t=t*1.43+.22;
-    }
-    if(high<=0.){
-      if(any(greaterThanEqual(abs(slope.xy),slope.ww)))return vec4(0.);
-      hit.xy=.5+.5*slope.xy/slope.w;
-      if(textureLod(riverDepth,hit.xy,0.).r<1.)return vec4(0.);
-    }
-    float trust=1.-smoothstep(.16,.56+.037*high,hit.z);
-    trust*=1.-smoothstep(.41,.498,max(abs(hit.x-.5),abs(hit.y-.5)));
-    vec4 scene=textureLod(riverScene,hit.xy,0.);
-    return vec4(scene.rgb*(1.-scene.a),trust);
-  }
-
-  vec2 rainRing(vec2 q,float t){
-    float seed=billow(floor(q)).x;
-    float age=fract(t*1.64+seed*15.);
-    vec2 delta=fract(q)-.5+(fract(seed*vec2(37.,73.))-.5)*.32;
-    float r=length(delta),phase=r-age*.34;
-    return delta/max(r,.001)*sin(phase*112.)*exp(-abs(phase)*23.)*(1.-age);
-  }
 
   // Surface slope, occlusion and aeration at the two working waterlines.
   vec4 disturbance(vec2 q,float t,float footprint){
@@ -158,8 +115,10 @@ export const waterFragment=`
     vec3 sky=mix(horizon,zenith,smoothstep(.025,.78,r.y));
     vec3 reflected=mix(vec3(.042,.062,.038)*(1.-.94*dusk),sky,smoothstep(-.01,.14,r.y));
     if(aurora>.5)reflected+=northernLights(r)*(1.-haze);
-    if(riverLens.y!=0.&&d<140.&&r.y>.003&&distance(riverEye,cameraPosition)<8.){
-      vec4 bankHit=bankReflection(r);
+    if(d<140.&&r.y>.003){
+      vec4 bankHit=reflectedScene(p+vec3(0.,.028,0.),r,0.,false);
+      if(bankHit.a<.995&&localBounce>0.&&d<24.)
+        reflected=streetSolids(reflected,p+vec3(0.,.22,0.),r,.022,1.-cloud*.74);
       reflected=mix(reflected,bankHit.rgb,bankHit.a*(1.-smoothstep(80.,140.,d)));
     }
     vec3 bed=vec3(.028,.076,.055);

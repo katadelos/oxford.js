@@ -6,6 +6,8 @@ import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
 import {goods} from './shopStock.js'
+import {ironShelf} from './copperware.js'
+import {carboy} from './shopVessels.js'
 import {caseLining,shopJoinery} from './shopJoinery.js'
 import {mouldings} from './nearby.js'
 
@@ -52,24 +54,46 @@ function display(f,x,w,left,right,spec,joinery){
   f.box(u,.343,.326,span,.424,.578,tint)
   f.box(u,.587,.351,span+.025,.11,.673,tint)
   if(!shuttered&&!spec.trade&&shelves==null)caseLining(f,u,span,n,left,right,style)
-  const count=Math.max(1,1+Math.floor((span-.61)/spacing))
-  const sections=Math.max(1,Math.ceil((span-.152)/1.16))
+  // A chemist's show bottle needs more than the ordinary 25 inches
+  // between boards. Interrupt the middle shelf behind a whole light,
+  // with an extra bracket under each cut end. Keep the upper run intact.
+  const globe=spec.trade==='drugs'&&span>=1.42&&!spec.displayTrades&&!/PERFUMER/.test(spec.name)
+  const light=n%2?0:(x>0?-.5:.5)
+  const bottle=u+(span>=2.34?light*span/n:(x>0?1:-1)*(span/2-.318))
+  const board=[[u-span/2,u+span/2]]
+  const divided=globe?[[u-span/2,bottle-.278],[bottle+.278,u+span/2]].filter(([a,b])=>b-a>.52):board
   for(let j=0;j<shelves&&!shuttered;j++){
     const y=.653+j*.684
-    f.box(u,y,.353,span-.062,.045,.42,material('wood',oak))
-    f.box(u,y,.565,span-.062,.02,.023,brass)
-    // Short angle brackets let daylight in under the shelf. Their tails
-    // pass the gap between its back edge and the lining.
-    if(j)for(let k=0;k<=sections;k++){
-      const a=u+(span-.152)*(k/sections-.5)
-      f.box(a,y-.082,.136,.036,.131,.017,brass)
-      f.box(a,y-.032,.29,.027,.02,.318,brass)
-      f.beam(a,y-.137,.141,a,y-.035,.338,.015,brass)
+    for(const [a,b] of j===1?divided:board){
+      const centre=(a+b)/2,width=b-a,sections=Math.max(1,Math.ceil((width-.152)/1.16))
+      f.box(centre,y,.353,width-.062,.045,.42,material('wood',oak))
+      f.box(centre,y,.565,width-.062,.02,.023,brass)
+      // Short angle brackets let daylight in under the shelf. Their tails
+      // pass the gap between its back edge and the lining.
+      if(j)for(let k=0;k<=sections;k++){
+        const t=centre+(width-.152)*(k/sections-.5)
+        f.box(t,y-.082,.136,.036,.131,.017,brass)
+        f.box(t,y-.032,.29,.027,.02,.318,brass)
+        f.beam(t,y-.137,.141,t,y-.035,.338,.015,brass)
+      }
     }
-    for(let i=0;i<count;i++){
-      const a=u+spacing*(i-(count-1)/2)
-      const stock=spec.displayTrades?{...spec,trade:spec.displayTrades[a<0?0:1]}:spec
-      goods(f,a,y+.0225,i+(x>0?4:0),j,stock)
+    if(spec.trade==='iron'&&!spec.displayTrades&&span/n>1.31){
+      ironShelf(f,u,y+.0225,span,n,j)
+      continue
+    }
+    if(globe&&!j)carboy(f,bottle,y+.0225,x>0?1:0)
+    // Keep complete sets together. The bookseller fills the board
+    // from the ends, while the draper leaves room between the stands.
+    const stride=j&&!spec.displayTrades?(spec.trade==='prints'?.677:spec.trade==='books'?.505:
+      spec.trade==='stationer'?.487:spec.trade==='tea'?.46:spacing):spacing
+    let station=x>0?4:0
+    for(const [a,b] of j<2?divided:board){
+      const count=Math.max(1,1+Math.floor((b-a-.61)/stride))
+      for(let i=0;i<count;i++){
+        const centre=(a+b)/2+stride*(i-(count-1)/2)
+        const stock=spec.displayTrades?{...spec,trade:spec.displayTrades[centre<0?0:1]}:spec
+        goods(f,centre,y+.0225,station++,j,stock)
+      }
     }
   }
   // Behind the plate, a solid boarded shutter still reads at the end

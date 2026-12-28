@@ -178,7 +178,7 @@ export function eastHouses(g,f,n,d,setback,style,c,street){
     if(villa&&w>8.8)for(const y of [1.892,5.419])light(front,'room-'+i+'-'+y,x+k*w*.102,y,1.32,1.704,2)
     for(const y of [1.755,h-1.59])light(rear,'back-'+i+'-'+y,-bow,y,1.069,1.449,2)
     const width=Math.min(w*.427,4.227)
-    kitchen(f,id+'/'+i,{x:x+k*(w-width)/2,depth:d,length:cottage?2.7:4.2,width,
+    kitchen(f,id+'/'+i,{x:x+k*(w-width)/2,depth:d,length:cottage?2.7:4.2,width,host:h,
       h:cottage?2.78:5.238,wall,cover:slate,hand:-k,period:1911,source,inferred})
     if(i%2===0)stack(f,x+(i+1<n?w/2:0),h+rise-.236,-d/2,i+1<n?4:2,red)
     garden(f,x,w,setback,entry,wall,k,cottage,shop)

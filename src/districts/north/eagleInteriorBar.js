@@ -4,6 +4,8 @@ import {material} from '../../architecture/materials.js'
 import {revolve} from '../../architecture/geometry/surfaces.js'
 import {course,profile} from '../../architecture/geometry/moulding.js'
 import {clearPane} from '../../architecture/plateGlass.js'
+import {bottle} from '../../architecture/shopVessels.js'
+import {tankard as measure} from '../../architecture/innFittings.js'
 import {retain} from '../../core/placement.js'
 
 const walnut='#66402b',edge='#845433',dark='#40291e',brass='#bf9657',iron='#36342f'
@@ -13,13 +15,7 @@ function turn(f,x,y,z,tint,trace){
   revolve(f,new Color(tint),trace.map(([h,r])=>[y+h,r]),{x,z,steps:9,caps:true,range:48})
 }
 
-// Tapered pewter measures, with an open lip and a return on the handle.
-export function measure(f,x,y,z){
-  turn(f,x,y,z,'#99988c',[[0,.052],[.012,.053],[.016,.049],[.125,.042],[.132,.044],[.133,.039],[.069,.04]])
-  f.cyl(x,y+.078,z,.04,.04,.018,'#63523b',9)
-  for(const h of [.035,.111])f.box(x+.058,y+h,z,.04,.011,.014,'#afac98')
-  f.box(x+.076,y+.073,z,.011,.08,.014,'#8b887e')
-}
+export {measure}
 
 function dresser(f,w){
   f.box(0,.43,.164,w,.86,.33,dark)
@@ -34,18 +30,14 @@ function dresser(f,w){
     for(let i=0;i<7;i++){
       const x=(i-3)*.157,n=(i+row*3)%7,z=row?.156:.205
       if(n===0||n===6){
-        if(row!==1)measure(f,x,y,z)
+        if(row!==1)measure(f,x,y,z,false)
         continue
       }
-      const h=.16+.015*(n%3),stone=n===4
-      const colour=['#365046','#533820','#394732','#362b21','#beaa84','#484720'][n]
-      turn(f,x,y,z,colour,[[0,.041],[.015,.044],[h,.044],[h+.024,.037],[h+.052,.019],
-        [h+.106,.016],[h+.107,.021],[h+.126,.021]])
-      if(!stone){
-        f.cyl(x,y+.094,z,.045,.045,.073,n%2?'#d6c59b':'#af936f',9)
-        f.box(x,y+.095,z+.044,.046,.014,.005,n%2?'#72513c':'#455040')
-      }
-      f.cyl(x,y+h+.132,z,.015,.015,.013,'#987b50',7)
+      if(n===4){
+        turn(f,x,y,z,'#beaa84',[[0,.041],[.015,.044],[.175,.044],[.199,.037],[.227,.019],
+          [.281,.016],[.282,.021],[.301,.021]])
+        f.cyl(x,y+.307,z,.015,.015,.013,'#987b50',7)
+      }else bottle(f,x,y,z,n,row===1?'beer':'wine',.916)
     }
   }
 }

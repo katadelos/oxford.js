@@ -17,7 +17,7 @@ import {abPlatform} from '../districts/south/abStationLevels.js'
 import {crossingDeck} from '../districts/north/kidlingtonCrossingLevels.js'
 import {kidlingtonStationDeck} from '../districts/north/kidlingtonStationLevels.js'
 import {horspathDeck} from '../districts/east/horspathLevels.js'
-import {iffleyDeck} from './iffley.js'
+import {iffleyDeck,ferryDeck} from './iffley.js'
 import {villageStationDeck} from '../districts/north/villageStationLevels.js'
 import {hanboroughDeck} from '../districts/north/hanboroughLevels.js'
 import {windrushCrossing} from '../districts/north/windrushCrossingLevels.js'
@@ -60,6 +60,8 @@ export function registerCrossings({deck,paved}){
   deck(abbeyDeck,[-1049,9463,-978,9513],true)
   deck(iffleyDeck,[1155,1794,1600,1820],true)
   deck(iffleyDeck,[1155,2716,1600,2948],true)
+  deck(ferryDeck,[1407,1967,1419,1977],true)
+  deck(ferryDeck,[1588,2837,1640,2866],true)
   deck(backboneDeck,[48,2039,196,2181],true)
   // Grandpont's diagonal crossing reaches beyond the centreline at both ends.
   deck(southDeck,[-92,961,-39,1011],true)
@@ -152,7 +154,7 @@ export function registerCrossings({deck,paved}){
   for(const bounds of chambers)deck(lockDeck,bounds,true)
   deck(canalBanksDeck,[-1014,-2539,-992,-2520],true)
   deck(canalBanksDeck,[-849,-2276,-826,-2257],true)
-  deck(canalBanksDeck,[-607,-838,-601,-820],true) // Walton Bridge return
+  deck(canalBanksDeck,[-607,-838,-601,-797],true) // Walton Bridge return
   for(const bounds of chambers)deck(northCanalDeck,bounds,true)
   deck(northCanalDeck,[-2316,-7037,-2248,-6969],true)
   deck(northCanalDeck,[-2124,-6860,-2055,-6792],true)

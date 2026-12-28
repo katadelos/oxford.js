@@ -1,6 +1,4 @@
-import {books} from '../../architecture/bookDisplay.js'
-import {parcels} from '../../architecture/drapery.js'
-import {bottle,china} from '../../architecture/shopVessels.js'
+import {narrowGoods} from '../../architecture/shopStock.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {innPaving} from './mitreYard.js'
 import {facade} from '../../core/facade.js'
@@ -13,8 +11,12 @@ import * as T from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {roofFootprint,roofPlanes,roofWing} from '../../architecture/roofs/roofPlanes.js'
+import {roofLight} from '../../architecture/roofs/leadwork.js'
+import {glazing} from '../../architecture/glasshouse.js'
 import {face,gradedSill,groundLevel,pitch} from '../../architecture/range.js'
 import {placed,retain} from '../../core/placement.js'
+import {layPaving} from '../../survey/flagstones.js'
 import {marketAngle,passageTop} from '../../survey/marketSurvey.js'
 
 const cream='#e5dabf',ash='#c7b597',chalk='#d8ccb3',slate='#525454',brick='#9b6552'
@@ -25,30 +27,50 @@ const marketSource='M. Graham, Oxoniensia XLIV (1979), p.83. OS city plate, Cove
 const mitreSource='Oxford History, 17–18 High Street. Frith postcard, 1907. POX0101602, 1907. OS city plate and EA surface at SP5145 0623.'
 const joinery={kind:'sash',trim:cream,glass,sill:ash,lights:3,rows:4}
 
-export function backElevation(model,s,x,z,w,h){
+export function backElevation(model,s,x,z,w,h,abut=0){
   const f=model.elevation('rear',face(s,x,z,pi),{width:w,top:h,skin:true})
   const n=Math.max(1,Math.floor(w/2.3))
   f.box(0,h-.12,.027,w,.18,.143,material('wood',oak))
   eavesGutter(f,w,h-.045)
   const pipe=w/2-.214
-  fallPipe(f,pipe,h-.045,groundLevel(f,pipe))
+  fallPipe(f,pipe,h-.045,abut||groundLevel(f,pipe))
   for(let j=0;j<n;j++){
     const u=w*(.5-(j+.5)/n)
-    if(!j){
+    if(!j&&!abut){
       const width=Math.min(1.01,w-.38)
       const sill=gradedSill(f,u,width,.151)
       f.door({id:'service',x:u,width,sill,height:2.21-sill,kind:'boarded',paint:oak,trim:ash})
       f.box(u,2.35,.1,1.45,.19,.34,ash)
-    }else f.opening({...joinery,id:'ground-'+j,x:u,y:1.81,width:1.03,height:1.41})
-    for(let floor=1,y=4.62;y<h-.85;y+=2.8,floor++)
+    }else if(!abut)f.opening({...joinery,id:'ground-'+j,x:u,y:1.81,width:1.03,height:1.41})
+    for(let floor=1,y=abut?abut+1.272:4.62;y<h-.85;y+=2.8,floor++)
       f.opening({...joinery,id:floor+'-'+j,x:u,y,width:1.03,height:1.56,glass:j===1?{display:glass}:glass})
   }
 }
 
-export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wall,source=mitreSource,inn=false}){
+export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wall,source=mitreSource,inn=false,skylights=false}){
   const frame=face(s,x,z+d/2)
   const model=building(frame,{id,period:inn?1907:1909,width:w,depth:d,eaves:h,base:-.96,
-    source,inferred:'Service doors, roof sections, rear windows and wings.',wall,roof:{kind:'pitched',rise:r,cover:slate}})
+    source,inferred:skylights?'Roof sections, overhead lights and boarded ceiling.':'Service doors, roof sections, rear windows and wings.',
+    wall,roof:{kind:'pitched',rise:r,cover:slate}})
+  if(skylights){
+    // Between the masonry back of 10–16 and the two-metre link off
+    // the cross avenue. There is no exposed wall for a low sash or
+    // yard door here. Carry the light openings through the slate.
+    const faces=roofWing({width:w,depth:d,z:-d/2,y:h+.102,rise:r})
+    const openings=faces.map((bearing,i)=>roofLight(frame,{bearing,
+      plan:roofFootprint({z:-d*(i?.25:.75),width:w-2,depth:2.181}),bars:7}))
+    roofPlanes(frame,{faces,openings,colour:material('slate',slate),thickness:.124,lining:oak})
+    frame.block(0,-d/2,w,d)
+    frame.box(0,1.068,-d/2,w,4.056,d,wall)
+    frame.box(0,3.14,-d/2,w,.104,d,material('wood',oak))
+    for(const k of [-1,1]){
+      frame.gable(k*(w/2-.108),h,-d/2,.216,r,d,wall)
+      frame.box(k*(w/2-.108),(3.17+h)/2,-d/2,.216,h-3.17,d,wall)
+      frame.box(0,h+.112,-d/2+k*(d/2-.098),w,.137,.204,material('lead','#77716a'))
+    }
+    for(let j=-1;j<=1;j++)frame.box(j*w*.336,h-.078,-d/2,.158,.207,d,material('wood',oak))
+    return {model,frame}
+  }
   const front=inn?.16:0
   if(inn)frame.cut=facade(frame,w,h,-.96,wall)
   frame.box(0,h/2-.48,(-d+.16-front)/2,w,h+.96,d-.16-front,wall)
@@ -56,6 +78,27 @@ export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wa
   pitch(frame,0,h,-d/2,w,d,r,slate,wall)
   backElevation(model,frame,0,-d,w,h)
   return {model,frame}
+}
+
+// The glass pitches into the channel inside the masonry parapet.
+// Turn a lead apron against the rear of the upper rooms. Bend the
+// fall pipe into the same channel, clear of the window and its sill.
+const ridge=4.488,lip=3.879,half=1.702
+function coverFlashing(rear){
+  const flashing=material('lead','#77736b')
+  const span=Math.hypot(half,ridge-lip),angle=Math.atan2(ridge-lip,half)
+  for(const k of [-1,1]){
+    const x=k*half/2,y=(ridge+lip)/2
+    rear.box(x,y+.106,.018,span+.049,.171,.046,flashing,0,-k*angle)
+    rear.box(x,y+.046,.104,span+.048,.042,.233,flashing,0,-k*angle)
+  }
+}
+
+export function walkHead(rear,h){
+  coverFlashing(rear)
+  rear.box(0,h-.132,.026,4,.209,.159,material('wood','#795e48'))
+  eavesGutter(rear,4,h-.045)
+  fallPipe(rear,half,h-.045,lip)
 }
 
 // Malcolm Graham, Oxoniensia XLIV (1979) p.83, plan of the passage
@@ -69,71 +112,112 @@ export function passageFittings(market,portals,shoulder,front,avenues){
   ]
   for(const [i,plot] of workshops.entries()){
     const a=portals[i]+2,b=portals[i+1]-2,w=b-a,x=(a+b)/2
-    const {frame}=marketRange(market,{...plot,centre:[x,mid],width:w,depth:d,eaves:4.36,rise:1.26,source:marketSource})
-    // Short transverse roof lights. Leave a service margin at each end.
-    for(const k of [-1,1]){
-      const angle=k*Math.atan2(2.52,d)
-      frame.box(0,5.1,-d/2+k*d/4,w-2,.09,2.37,'#839392',0,0,angle)
-      for(let j=0;j<=8;j++)frame.box((j/8-.5)*(w-2),5.16,-d/2+k*d/4,.07,.08,2.51,iron,0,0,angle)
-    }
+    marketRange(market,{...plot,centre:[x,mid],width:w,depth:d,eaves:4.36,rise:1.26,
+      source:marketSource,skylights:true})
   }
   for(const [i,s] of avenues.entries()){
     const depth=front-35,mid=-depth+d/2
     // Break joints across the passage rather than spanning the whole
     // width with one stone. Carry the outer three courses up to the High.
-    const flags=['#a89b89','#b1a28c','#a79984','#a09584','#aa9f8e']
-    const lengths=[0,-2.24/3,-4.48/3,-2.24]
+    const data=[],lengths=[0,-2.24/3,-4.48/3,-2.24]
     for(let j=1;j<=19;j++)lengths.push(-2.24-(depth-2.24)*j/19)
-    s.box(0,-.091,-depth/2,4,.19,depth,'#5e5447')
     for(let j=1;j<lengths.length;j++){
       const a=lengths[j],b=lengths[j-1],y=passageTop(front+a),Y=passageTop(front+b)
-      const slope=-Math.atan2(Y-y,b-a),z=(a+b)/2,length=Math.hypot(b-a,Y-y)
       const joints=j%2?[-1.55,-.54,.54,1.55]:[-1.55,-1.03,0,1.03,1.55]
       for(let k=1;k<joints.length;k++){
         const p=joints[k-1],q=joints[k]
-        s.box((p+q)/2,(y+Y)/2-.058,z,q-p-.008,.116,length-.007,flags[(j*3+k+i)%flags.length],0,0,slope)
+        data.push(p,y,a,q,y,a,q,Y,b,p,Y,b,(j*3+k+i)%8)
       }
-      for(const k of [-1,1])s.box(k*1.65,(y+Y)/2-.044,z,.19,.097,length-.005,'#72665a',0,0,slope)
+      // Long edge stones under the cases. Keep the inset lane level
+      // with the quarries, breaking to the three rising sill courses.
+      for(const k of [-1,1]){
+        const p=k*1.55,q=k*1.78,z=k>0?b:a,Z=k>0?a:b
+        const l=k>0?Y:y,h=k>0?y:Y
+        data.push(p,l,z,p,h,Z,q,h,Z,q,l,z,8)
+      }
     }
+    layPaving(s,data)
+    // The 6.8 m between the shoulders and the south link gets its
+    // own glazed ridge. Hang the centre lamp from the iron tie.
+    const roof=glazing(s,{paint:iron,pitch:.437,bay:d/3,lap:.76})
+    const metal=material('iron',iron),a=-depth,b=a+d
+    const steel=retain(s,'walk-ties')
     for(const k of [-1,1]){
-      s.box(k*1.89,1.69,mid,.22,4.13,d,ash)
+      s.box(k*1.89,1.69,mid,.22,4.13,d,material('ashlar',ash))
       s.block(k*1.89,mid,.22,d)
-      const paint=[iron,wine,'#35474c','#334a3c'][i]
+      const paint=material('paint',[iron,wine,'#35474c','#334a3c'][i])
+      const wood=material('wood',oak)
+      // Read the stock from the High Street frontages (10–16).
+      // Light linings for dark bindings and cloth, stained timber
+      // behind the white plates. Finishes inferred for each trade.
+      const trade=['cloth','china','cloth','beer','china','books','paper','books'][2*i+(k>0?1:0)]
+      const lining=trade==='books'||trade==='cloth'?material('paint','#c7b895'):material('wood','#795539')
       for(const z of [mid,shoulder-front+2.46,-2.64]){
         const panel=(u,y,t,w,h,l,c)=>s.box(k*u,y,z+t,w,h,l,c)
         // Keep a lit transom above the lining. The shallow shelves and goods
         // stand in front of it and behind one continuous clear plate.
         panel(1.755,1.49,0,.102,3.05,3.82,paint)
         panel(1.692,2.369,0,.024,.674,3.57,{display:'#374448'})
-        panel(1.681,1.484,0,.024,1.583,3.57,material('wood','#573f30'))
-        const shelf=face(s,k*1.568,z,-k*pi/2)
+        panel(1.681,1.484,0,.024,1.583,3.57,lining)
+        const shelf=retain(face(s,k*1.568,z,-k*pi/2),'passage-case')
+        shelf.obstacle(0,-.037,3.856,.362)
         clearPane(face(shelf,0,.241),0,1.72,3.54,1.97)
-        for(const y of [.16,.69,2.29,2.76,3.02])panel(1.559,y,0,.24,.08,3.9,oak)
+        // Three framed panels below the shelf share the stations of
+        // alternate window bars. Return both cheeks beneath the cornice.
+        for(const side of [-1,1])shelf.box(side*1.854,1.586,.006,.148,2.944,.276,paint)
+        shelf.box(0,.425,.036,3.642,.45,.046,paint)
+        shelf.box(0,2.889,.034,3.642,.179,.068,paint)
+        shelf.box(0,.094,-.033,3.792,.158,.239,paint)
+        for(const y of [.239,.611])shelf.box(0,y,.072,3.642,.078,.066,paint)
+        for(const j of [-3,-1,1,3])shelf.box(j*.59,.425,.071,.091,.294,.074,paint)
+        for(const y of [.16,.69,2.29,2.76,3.02])panel(1.559,y,0,.24,.08,y===3.02?3.9:3.594,wood)
         for(let j=-3;j<=3;j++)panel(1.453,1.7,j*.59,.044,2.06,.052,paint)
-        // Centre each group between the stiles. Both ranks stand on
-        // the boards, 1.45 m from the centreline at their closest.
-        const trade=2*i+(k>0?1:0)
-        panel(1.57,1.47,0,.24,.062,3.57,oak)
-        for(let j=0;j<6;j++)for(let row=0;row<2;row++){
-          if((j+row+(z===mid?0:1))%3===0)continue
-          const x=(j-2.5)*.59,y=row?1.501:.73,n=j+3*row+i
-          if(trade===1||trade===4){
-            china(shelf,x-.108,y,0,n,.59)
-            china(shelf,x+.103,y,0,n+1,.53)
+        // The six lights have 212 mm of usable depth.
+        const bay=z===mid?0:z===-2.64?1:2
+        panel(1.57,1.47,0,.24,.062,3.57,wood)
+        for(let row=0;row<2;row++)for(let j=0;j<6;j++){
+          const centre=j===2||j===3
+          if(!row&&j===(bay===2?1:4)&&trade!=='books')continue
+          const x=(j-2.5)*.59,y=(row?1.501:.73)+.003
+          shelf.box(x,y-.0015,0,.566,.003,.201,{ornament:'#dfd2b4'})
+          // Put the feature on a paired riser. The open arch between
+          // the two feet leaves a dark gap under the pair of plates.
+          const h=trade==='china'&&centre?.145:trade==='beer'&&j===1?.126:
+            trade==='books'&&row&&(j===1||j===4)?.087:0
+          if(h){
+            for(const t of [-1,1])shelf.box(x+t*.198,y+(h-.026)/2,0,.043,h-.026,.166,wood)
+            shelf.box(x,y+h-.013,0,.495,.026,.2,wood)
           }
-          else if(trade===3){
-            for(const l of [-1,0,1])bottle(shelf,x+l*.128,y,0,n+(l?1:0),false,l?.94:1.12)
-          }else if(trade===2||trade===0)parcels(shelf,x,y,n,false,.167,0)
-          else books(shelf,x,y,n,true)
+          narrowGoods(shelf,x,y+h,j,row,trade,bay)
         }
       }
-      s.box(k*.96,4.09,mid,2.15,.11,d,'#899798',0,-k*.32)
-      for(let j=0;j<=6;j++)s.beam(0,4.45,-depth+d*j/6,2*k,3.76,-depth+d*j/6,.094,iron)
+      // The long shoe catches the ends of the ties, under the iron
+      // trough. Take the outlet down the bare pier beside the last case.
+      const cheek=face(s,k*1.792,mid,-k*pi/2)
+      eavesGutter(cheek,d,lip,.09)
+      const end=k*(a-mid+.612)
+      fallPipe(cheek,end,lip,passageTop(35),.09)
+      cheek.obstacle(end,.127,.116,.241)
+      s.box(k*1.808,3.739,mid,.368,.171,d,metal)
+      roof.light([k*half,lip+.014,a],[k*half,lip+.014,b],[0,ridge,b],[0,ridge,a])
+      roof.bar([k*half,lip+.014,b],[0,ridge,b])
+      s.box(k*1.896,4.083,mid,.208,.521,d,material('ashlar',ash))
+      for(const z of [a,mid,b]){
+        steel.beam(0,4.432,z,1.868*k,3.767,z,.106,metal)
+        steel.box(k*1.761,3.494,z,.091,.311,.113,metal)
+        steel.beam(k*1.744,3.432,z,k*1.09,3.745,z,.064,metal)
+      }
     }
-    s.box(0,4.45,mid,.13,.13,d,iron)
+    roof.finish()
+    coverFlashing(face(s,0,a))
+    s.box(0,ridge,mid,.118,.114,d,metal)
+    for(const z of [a,mid,b])steel.box(0,3.749,z,3.746,.079,.089,metal)
+    const light=retain(s,'walk-pendant')
+    light.cyl(0,4.421,mid,.102,.081,.077,metal,8)
     for(const z of [mid,-2.64]){
-      s.box(0,3.57,z,.052,1.01,.052,iron)
-      s.cyl(0,3.17,z,.09,.31,.19,iron)
+      const head=z===mid?4.431:3.973
+      light.box(0,(head+3.221)/2,z,.052,head-3.221,.052,metal)
+      light.cyl(0,3.17,z,.09,.31,.19,metal)
       s.ball(0,2.99,z,.17,.19,.17,{gas:'#ffe4a0'})
     }
   }

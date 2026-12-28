@@ -28,6 +28,14 @@ export const summertownCut=[
   [-590,-1060,10],[-594,-1010,10],[-594,-952,10]
 ]
 
+// OS SP49/50. The hard east landings at the brickworks and Hayfield,
+// and the opposite bank by Wolvercot Siding. Sign follows the cut
+// south towards Oxford. Keep timber repairs distinct from masonry.
+export function quaySide(b){
+  if(b> -2100&&b< -1920||b> -1510&&b< -1420)return -1
+  return b> -3098&&b< -3050?1:0
+}
+
 // The west-bank horse road runs under the railway. Keep the passage
 // behind each bridge seat. The short return round the wharf bridge
 // approach is inferred to keep a walkable join with the field path.

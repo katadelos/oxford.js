@@ -1,5 +1,5 @@
 // Sparse light field for the standing city. Cast a horizon in each azimuth
-// through a 1 m raster with a halo. Each worker owns its scratch raster.
+// through a half-metre raster with a halo. Each worker owns its scratch raster.
 // Cache keys cover the contributing solids, including those across borders.
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -8,15 +8,16 @@ use std::{fs, thread};
 
 const PAGE: usize = 128;
 const HALO: usize = 32;
-const STRIDE: usize = PAGE + 2 * HALO + 1;
+const RATE: usize = 2;
+const STRIDE: usize = (PAGE + 2 * HALO) * RATE + 1;
 const HEIGHTS: [f32; 3] = [1., 8., 15.];
-const LAYERS: usize = HEIGHTS.len() * 2 + 1;
+const LAYERS: usize = HEIGHTS.len() * 3 + 1;
 const SLOT: usize = 9; // eight intervals plus the common boundary sample
 const ROW: usize = 32;
 const WIDTH: usize = ROW * SLOT;
 const STRIP: usize = ROW * 2; // slotsPerStrip in lighting/transportLayout.js
 const GRID: usize = 512;
-const DIRECTIONS: usize = 16;
+const DIRECTIONS: usize = 32;
 type Wall = [f32; 10];
 
 struct Page {
@@ -64,12 +65,13 @@ fn rays() -> Vec<Ray> {
         .map(|i| {
             let angle = i as f32 * std::f32::consts::TAU / DIRECTIONS as f32;
             let (z, x) = angle.sin_cos();
-            let steps = (2..=HALO)
+            let steps = (3..=HALO * RATE)
+                .filter(|&r| r <= 8 * RATE || r % RATE == 0)
                 .map(|r| {
                     let r = r as f32;
                     (
                         (x * r).round() as isize + STRIDE as isize * (z * r).round() as isize,
-                        1. / r,
+                        RATE as f32 / r,
                     )
                 })
                 .collect();
@@ -155,8 +157,9 @@ impl Page {
         field.fill([0.; 4]);
         for &id in &self.walls {
             let [x, z, u, v, w, d, top, r, g, b] = walls[id];
-            let x = x - (self.x * PAGE as i32) as f32 + HALO as f32;
-            let z = z - (self.z * PAGE as i32) as f32 + HALO as f32;
+            let x = (x - (self.x * PAGE as i32) as f32 + HALO as f32) * RATE as f32;
+            let z = (z - (self.z * PAGE as i32) as f32 + HALO as f32) * RATE as f32;
+            let (w, d) = (w * RATE as f32, d * RATE as f32);
             let dx = u.abs() * w + v.abs() * d + 0.5;
             let dz = v.abs() * w + u.abs() * d + 0.5;
             let margin = (u.abs() + v.abs()) * 0.5;
@@ -180,8 +183,8 @@ impl Page {
         self.data.resize(plane * LAYERS, 0);
         for j in 0..size {
             for i in 0..size {
-                let center = ((HALO + j * step) * STRIDE + HALO + i * step) as isize;
-                let mut sums = [[0f32; 8]; 3];
+                let center = (((HALO + j * step) * STRIDE + HALO + i * step) * RATE) as isize;
+                let mut sums = [[0f32; 12]; 3];
                 let mut horizon = [[Horizon::default(); 3]; DIRECTIONS];
                 for (ray, samples) in rays.iter().zip(&mut horizon) {
                     for &(offset, inv) in &ray.steps {
@@ -220,13 +223,24 @@ impl Page {
                         sum[2] += lateral * ray.z;
                         sum[3] += wall.near;
                         // Part of the incoming hemisphere sees another wall
-                        // instead of sky. Return its coloured second bounce
-                        // and retain the open fraction for the moving sun.
+                        // instead of sky. Return its coloured second bounce.
                         for c in 0..3 {
                             let incoming = 1. - factor + factor * opposite.rgb[c];
                             sum[4 + c] += weight * wall.rgb[c] * incoming;
                         }
-                        sum[7] += weight * (1. - factor);
+                        // Project the receiver's view of this patch on the
+                        // four solar bearings. The opposite roof clips the
+                        // beam at a different angle from the one measured
+                        // on the street: trace from halfway up the patch.
+                        let rise = opposite.slope * opposite.distance - 0.5 * s * wall.distance;
+                        let separation = wall.distance + opposite.distance;
+                        sum[7] += weight * opposite.visibility() * rise.max(0.)
+                            / (rise * rise + separation * separation).sqrt();
+                        for (channel, facing) in
+                            sum[8..].iter_mut().zip([-ray.x, -ray.z, ray.x, ray.z])
+                        {
+                            *channel += weight * facing.max(0.);
+                        }
                     }
                 }
                 // Store the sine of the skyline elevation in four broad
@@ -236,7 +250,9 @@ impl Page {
                 for axis in 0..4 {
                     let mut elevation = 0.;
                     for (k, weight) in [1., 2., 3., 2., 1.].iter().enumerate() {
-                        let az = (axis * 4 + DIRECTIONS + k - 2) % DIRECTIONS;
+                        let az = (axis * DIRECTIONS / 4 + DIRECTIONS + k * DIRECTIONS / 16
+                            - DIRECTIONS / 8)
+                            % DIRECTIONS;
                         let wall = horizon[az][0];
                         elevation += weight * wall.visibility() * wall.slope
                             / (1. + wall.slope * wall.slope).sqrt();
@@ -245,7 +261,7 @@ impl Page {
                 }
                 for (k, sum) in sums.iter().enumerate() {
                     let f = 1. / DIRECTIONS as f32;
-                    let a = k * 2 * plane + (j * size + i) * 4;
+                    let a = k * 3 * plane + (j * size + i) * 4;
                     self.data[a..a + 4].copy_from_slice(&[
                         byte(1. - sum[0] * f),
                         byte(128. / 255. + sum[1] * f),
@@ -259,6 +275,9 @@ impl Page {
                         byte(sum[6] * f),
                         byte(sum[7] * f),
                     ]);
+                    for c in 0..4 {
+                        self.data[a + 2 * plane + c] = byte(sum[8 + c] * f * 3.);
+                    }
                 }
             }
         }
@@ -280,7 +299,7 @@ impl Page {
                         + if k == LAYERS - 1 {
                             k
                         } else {
-                            (k % 2) * HEIGHTS.len() + k / 2
+                            (k % 3) * HEIGHTS.len() + k / 3
                         };
                     for r in 0..SLOT {
                         let a = ((k * size + j * (SLOT - 1) + r) * size + i * (SLOT - 1)) * 4;
@@ -323,7 +342,7 @@ fn repaint(pages: Vec<Page>, walls: &[Wall], header: &[u8]) -> io::Result<()> {
         }
         let address = slot(p.x, p.z);
         p.scale = address >> 24;
-        assert!(matches!(p.scale, 1 | 2 | 4));
+        assert!(matches!(p.scale, 1 | 2 | 4 | 8));
         let first = address & 0xffffff;
         let mut scales = HashMap::new();
         for (x, z) in [
@@ -413,12 +432,13 @@ pub fn compile() -> io::Result<()> {
     include_str!("transport.rs").hash(&mut source);
     let mut reused = 0;
     for page in &mut pages {
-        // 16, 8 or 4 m spacing based on architectural density. Fixed
+        // 16, 8, 4 or 2 m spacing based on architectural density. Fixed
         // thresholds keep a change local even in a distant settlement.
         page.scale = match page.structures {
             0..=95 => 1,
             96..=767 => 2,
-            _ => 4,
+            768..=1535 => 4,
+            _ => 8,
         };
         let mut hash = source.clone();
         (page.x, page.z, page.scale).hash(&mut hash);
@@ -436,7 +456,7 @@ pub fn compile() -> io::Result<()> {
     drop(raw);
     let rays = rays();
     let workers = thread::available_parallelism()?.get().min(6);
-    // Adjacent pages through the centre need up to 33² samples each,
+    // Adjacent pages through the centre need up to 65² samples each,
     // against 9² in open country. Interleave misses in survey order.
     let mut batches: Vec<_> = (0..workers).map(|_| Vec::new()).collect();
     for (i, page) in pages.iter_mut().filter(|p| p.data.is_empty()).enumerate() {

@@ -1,8 +1,12 @@
 import * as T from 'three'
 import {mobile} from '../../core/device.js'
 import {nativeBuildings} from '../../core/staticInstances.js'
-import {heightAt} from '../terrain.js'
+import {heightAt,carriagewayHeight} from '../terrain.js'
+import {grid} from '../../survey/southRoads.js'
+import {shoreAt,bankHeight} from '../../water/bankSurface.js'
+import {channelFoot} from './channel.js'
 import {specimen} from './specimen.js'
+import {setBarkSheet} from './treeMaterials.js'
 import {flatShoot} from './leaves.js'
 import {phenology,dressCanopy} from './season.js'
 
@@ -36,8 +40,60 @@ function foliageSize(geometry,ratio){
   return shape
 }
 
-function growModel({species,seed,height},canopy){
-  const model=specimen(species,seed,bark)
+function nursery(){
+  const url=URL.createObjectURL(new Blob([import.meta.nursery],{type:'text/javascript'}))
+  const worker=new Worker(url,{type:'module'})
+  URL.revokeObjectURL(url)
+  const maps=new Map()
+  function attribute(a,Type=T.BufferAttribute){
+    return a&&new Type(a.array,a.itemSize,a.normalized)
+  }
+  return ({species,seed},ready,sheet)=>{
+    worker.onmessage=({data:{textures,parts}})=>{
+      for(const {uuid,repeat,userData,colorSpace,wrapS,wrapT,levels,size} of textures){
+        const map=levels?new T.DataTexture(levels[0],size,size):bark
+        map.repeat.copy(repeat)
+        map.userData=userData
+        if(levels){
+          Object.assign(map,{wrapS,wrapT,flipY:true})
+          if(nativeBuildings)map.preparedMips=levels
+          map.colorSpace=colorSpace
+          map.generateMipmaps=true
+          map.minFilter=T.LinearMipmapLinearFilter
+          map.magFilter=T.LinearFilter
+          map.needsUpdate=true
+        }
+        maps.set(uuid,map)
+      }
+      const tree=new T.Group()
+      for(const part of parts){
+        const g=new T.BufferGeometry()
+        for(const [key,a] of Object.entries(part.attributes))g.setAttribute(key,attribute(a))
+        g.setIndex(attribute(part.index))
+        if(part.blade)g.userData.blade=true
+        const material=new T.MeshLambertMaterial({map:maps.get(part.map)??null,vertexColors:true,
+          side:T.DoubleSide,alphaTest:part.alphaTest})
+        if(part.defines)material.defines=part.defines
+        const m=part.poses?new T.InstancedMesh(g,material,0):new T.Mesh(g,material)
+        if(part.poses){
+          m.instanceMatrix=attribute(part.poses,T.InstancedBufferAttribute)
+          m.instanceColor=attribute(part.colors,T.InstancedBufferAttribute)
+          m.count=m.instanceMatrix.count
+        }
+        m.position.copy(part.position)
+        m.scale.copy(part.scale)
+        m.name=part.name
+        m.userData=part.userData
+        tree.add(m)
+      }
+      worker.onmessage=null
+      ready(tree)
+    }
+    worker.postMessage({species,seed,gpu:nativeBuildings,sheet},sheet?[sheet]:[])
+  }
+}
+
+function growModel(model,{species,height},canopy){
   model.scale.setScalar(1/height)
   for(const m of model.children){
     delete m.axes
@@ -57,9 +113,10 @@ function growModel({species,seed,height},canopy){
       mat.onBeforeCompile=shader=>{
         shader.vertexShader='varying vec3 barkPosition,barkNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nbarkPosition=(modelMatrix*vec4(position,1.)).xyz;barkNormal=normalize(mat3(modelMatrix)*normal);')
-        shader.fragmentShader='varying vec3 barkPosition,barkNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        shader.uniforms.barkRepeat={value:mat.map.repeat}
+        shader.fragmentShader='varying vec3 barkPosition,barkNormal;\nuniform vec2 barkRepeat;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
           vec3 w=pow(abs(barkNormal),vec3(4.));
-          vec2 r=vec2(${mat.map.repeat.x},${mat.map.repeat.y});
+          vec2 r=barkRepeat;
           diffuseColor.rgb*=(texture2D(map,barkPosition.zy*r).rgb*w.x+
             texture2D(map,barkPosition.xz*r).rgb*w.y+texture2D(map,barkPosition.xy*r).rgb*w.z)/(w.x+w.y+w.z);`)
       }
@@ -70,10 +127,32 @@ function growModel({species,seed,height},canopy){
 
 export const leafSources=new Map()
 
+// The channel lip and towing shelf can stand well above the foundation
+// grid. Sample their visible upper surface once across each hand's breadth
+// of the root plate. Dense bark rings share the same bank intersections.
+function rootGround({a,b}){
+  const bank=shoreAt(a,b)
+  if(!bank||bank.distance>5)return heightAt
+  const samples=new Map()
+  function at(i,j){
+    const key=i*1048576+j
+    if(!samples.has(key)){
+      const x=i/8,z=j/8,h=heightAt(x,z),[e,s]=grid(x,z)
+      samples.set(key,bank.depth===undefined?
+        bankHeight(x,z,h,e,s,heightAt,carriagewayHeight):channelFoot(e,s,h))
+    }
+    return samples.get(key)
+  }
+  return (x,z)=>{
+    const i=Math.floor(x*8),j=Math.floor(z*8),u=8*x-i,v=8*z-j
+    return (1-v)*((1-u)*at(i,j)+u*at(i+1,j))+v*((1-u)*at(i,j+1)+u*at(i+1,j+1))
+  }
+}
+
 // The library grows each specimen on a level bed. Fit just the root flare
 // to the surveyed bank after applying the occurrence's tilt and aspect.
 // Work in local metres so the crown keeps its original shoot positions.
-function seatRoots(mesh){
+function seatRoots(mesh,ground){
   const g=mesh.geometry
   if(!g.boundingBox)g.computeBoundingBox()
   if(g.boundingBox.min.y>0)return
@@ -85,7 +164,7 @@ function seatRoots(mesh){
     const y=p.getY(i)*unit
     if(y>=1.2)continue
     point.fromBufferAttribute(p,i).applyMatrix4(matrix)
-    const surface=heightAt(point.x,point.z)+y
+    const surface=ground(point.x,point.z)+y
     point.y=T.MathUtils.lerp(surface,point.y,T.MathUtils.smoothstep(y,.09,1.2))
     point.applyMatrix4(inverse)
     p.setXYZ(i,point.x,point.y,point.z)
@@ -103,6 +182,42 @@ export function specimenView(){
   const sites=new Map(),library=new Map(),position=new T.Vector3()
   const direction=new T.Vector3(),delta=new T.Vector3()
   const blades=new WeakMap(),box=new T.Box3()
+  let grow,pending=false,sheet,decoded=false
+  // An ImageBitmap can be transferred to just one nursery.
+  async function loadSheet(){
+    pending=true
+    const image=new Image()
+    image.src=document.getElementById('treeBark').href
+    await image.decode()
+    sheet=await createImageBitmap(image)
+    if(!import.meta.packed)setBarkSheet(sheet)
+    decoded=true
+    pending=false
+  }
+  // One solve in flight. Re-select from the live camera after each result,
+  // so a jump never queues a whole abandoned grove.
+  function request({lod,key,leaves}){
+    if(pending)return
+    const spec=lod.userData.specimen
+    if(spec.species==='oak'&&!bark){
+      loading??=loadOak()
+      return
+    }
+    if(spec.species!=='oak'&&!decoded){
+      loadSheet()
+      return
+    }
+    pending=true
+    function ready(tree){
+      library.set(key,growModel(tree,spec,leaves.material))
+      pending=false
+    }
+    if(import.meta.packed){
+      grow??=nursery()
+      grow(spec,ready,sheet)
+      sheet=undefined
+    }else ready(specimen(spec.species,spec.seed,bark))
+  }
   function add(lod){
     lod.autoUpdate=false
     const {species,seed}=lod.userData.specimen
@@ -119,6 +234,7 @@ export function specimenView(){
   function update(camera,visible){
     if(!sites.size)return
     const close=[]
+    let next,lead=4
     camera.getWorldDirection(direction)
     const halfHeight=camera.isPerspectiveCamera?Math.tan(camera.getEffectiveFOV()*Math.PI/360):0
     const edge=halfHeight?1/Math.hypot(1,halfHeight,halfHeight*camera.aspect):0
@@ -146,6 +262,9 @@ export function specimenView(){
         item.inFrame=outside<=(item.inFrame?.07*lod.scale.y:0)
         item.distance=d
         close.push(item)
+      }else if(import.meta.packed&&d-range<lead&&!fine.object.children.length){
+        next=item
+        lead=d-range
       }
       fine.object.visible=false
       far.object.visible=d>far.distance*(far.object.visible?.92:1)
@@ -153,25 +272,28 @@ export function specimenView(){
       mid.object.children[0].visible=true
     }
     close.sort((a,b)=>a.range-b.range)
+    const limit=mobile?3:7
+    // Use the last four metres of approach to seat one tree before the
+    // first draw. Avoid preparing an entire stand beside a narrow path.
+    if(next&&close.length<limit)close.push(next)
     // A jump into a grove can bring several costly growth solves into
     // range together. Keep the matching reduced crown until its turn.
-    let grew=false
-    for(const item of close.slice(0,mobile?3:7)){
+    let grew=false,attached=false
+    for(const item of close.slice(0,limit)){
       const {lod,key,leaves,distance}=item
       const {species,garden}=lod.userData.specimen
       const touch=mobile&&!garden
-      if(species==='oak'&&!bark){
-        loading??=loadOak()
-        continue
-      }
       const [fine,mid]=lod.levels
       let model=fine.object.children[0]
       if(!model){
         if(!library.has(key)){
           if(grew)continue
-          library.set(key,growModel(lod.userData.specimen,leaves.material))
+          request(item)
           grew=true
+          if(!library.has(key))continue
         }
+        if(attached)continue
+        attached=true
         const template=library.get(key)
         model=new T.Group()
         model.scale.copy(template.scale)
@@ -200,7 +322,8 @@ export function specimenView(){
         }
         fine.object.add(model)
         model.updateMatrixWorld(true)
-        for(const mesh of model.children)if(!mesh.isInstancedMesh)seatRoots(mesh)
+        const ground=rootGround(lod.userData.specimen)
+        for(const mesh of model.children)if(!mesh.isInstancedMesh)seatRoots(mesh,ground)
         if(phenology(species).fall){
           const {a,b}=lod.userData.specimen
           const sites=[]
@@ -214,6 +337,7 @@ export function specimenView(){
           if(sites.length)leafSources.set(a+','+b,sites)
         }
       }
+      if(item===next)continue
       // On a ride, several trunks can frame the same view and the tips
       // of all their crowns can overlap. Keep their individual bark but
       // only resolve separate blades on the nearest foreground tree.

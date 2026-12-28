@@ -33,7 +33,7 @@ fn schlickWeight(c:f32)->f32{
 // The same pi cancels out of the GGX distribution. The two broad sky
 // and ground lobes use the existing local irradiance for sky occlusion.
 fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
-                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32,variance:f32,probe:Probe,openSky:f32,cloud:f32)->vec3f{
+                 incidence:f32,roughness:f32,id:f32,wet:f32,road:f32,footprint:f32,variance:f32,probe:Probe,openSky:f32,cloud:f32)->vec3f{
   let iron=id==3.;
   let brass=id==5.;
   let conductor=select(select(select(0.,.36,iron),.86,brass),.31,id==6.||id==15.);
@@ -45,33 +45,48 @@ fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f
   // silhouettes cannot turn a smooth surface completely matte.
   let width=rough*rough;
   let a=sqrt(min(1.,width*width+variance));
-  // Water levels the smallest tool marks first. The remaining slope
-  // fragments the image across a row of crowns and their wet margins.
-  let filmNormal=normalize(mix(n,vec3f(0.,1.,0.),.74*wet*wet));
+  // The water spans the joints where it gathers. Keep the substrate's
+  // rough specular lobe for the direct beam, but integrate the street
+  // over the much smaller cone given by the slope of the water itself.
+  // A shallow pool on compacted road metal is level while still
+  // occupying only part of the footprint. Fresnel uses that share once.
+  let limits=mix(vec2f(.14,.78),vec2f(.18,.46),road);
+  let continuous=smoothstep(limits.x,limits.y,wet);
+  let level=.955*continuous;
+  var waterNormal=mix(n,vec3f(0.,1.,0.),level);
+  if(continuous>.15&&view.weather.z>0.&&footprint<.06){
+    let rings=ripple(p.xz*2.1,view.size.w);
+    let wave=.022*view.weather.z*continuous*(1.-smoothstep(.013,.06,footprint));
+    waterNormal+=wave*vec3f(rings.x,0.,rings.y);
+  }
+  let filmNormal=normalize(waterNormal);
   let nv=clamp(dot(filmNormal,eye),.001,1.);
-  let fresnel=f0+(max(vec3f(1.-rough),f0)-f0)*schlickWeight(nv);
+  let grazing=schlickWeight(nv);
+  let dry=f0+(max(vec3f(1.-rough),f0)-f0)*grazing;
+  let fresnel=mix(dry,vec3f(.021+.979*grazing),wet*(1.-conductor));
+  let cone=mix(a,mix(.115,.016,continuous)+.075*sqrt(variance),continuous);
   let ray=reflect(-eye,filmNormal);
-  let sky=smoothstep(-.12-a,.12+a,ray.y);
+  let sky=smoothstep(-.12-cone,.12+cone,ray.y);
   // Broad lobes see the local hemisphere. Only polished faces pick up
   // a distinct image of the sky between the opposite roofs.
   let visibility=openSky*(.38+.62*probe.sky);
-  let vault=mix(ambient,view.skyLight.rgb*visibility,.8-.58*a);
+  let vault=mix(ambient,view.skyLight.rgb*visibility,.8-.58*cone);
   var environment=mix(ambient*.67,vault,sky);
   if(wet>.05||conductor>0.){
-    let mask=skylineMask(probe,ray,.1+.48*a);
+    let mask=skylineMask(probe,ray,.1+.48*cone);
     let facade=ambient*(.19+.81*probe.albedo);
     // A damp crown has a broad highlight, but only a continuous film
     // can resolve the opposite wall. Count its projected reflectance.
-    let polish=max(smoothstep(.14,.82,wet),conductor)*(1.-smoothstep(.12,.45,a));
+    let polish=max(continuous,conductor*(1.-smoothstep(.12,.45,a)));
     let detail=polish*smoothstep(.003,.014,polish*max(fresnel.r,fresnel.g));
     if(detail>.02&&sky>0.){
       environment=mix(environment,reflectedSky(p,ray,detail)*openSky,detail*sky);
     }
     environment=mix(environment,facade,mask*sky*max(wet,conductor));
-    environment=streetImage(environment,p+.29*filmNormal,ray,detail,a,cloud);
+    environment=streetImage(environment,p,filmNormal,ray,detail,cone,cloud);
   }
   let diffuse=base*(1.-conductor);
-  var light=ambient*diffuse*(1.-fresnel)+environment*fresnel*(1.-.43*a);
+  var light=ambient*diffuse*(1.-fresnel)+environment*fresnel*(1.-.43*cone);
   if(incidence>0.){
     let halfRay=eye+view.sun.xyz;
     let halfway=halfRay*inverseSqrt(max(dot(halfRay,halfRay),1e-7));

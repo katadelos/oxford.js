@@ -50,6 +50,7 @@ export function drawTree(source){
   if(source.isInstancedMesh){
     node=new T.InstancedMesh(geometry,material,0)
     node.count=source.count
+    if(source.chambers)node.chambers=source.chambers
     const trim=source.userData.plant&&source.count<instanceMatrix.count
     node.instanceColor=trim?source.instanceColor.clone():source.instanceColor
     node.boundingBox=source.boundingBox

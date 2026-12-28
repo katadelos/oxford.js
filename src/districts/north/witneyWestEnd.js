@@ -3,7 +3,9 @@ import {building} from '../../architecture/building.js'
 import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
 import {throughRange} from '../../architecture/passage.js'
 import {crossGable} from '../../architecture/gable.js'
-import {industrialRange} from '../../architecture/industrial.js'
+import {industrialRange,worksArch} from '../../architecture/industrial.js'
+import {stockLoft} from '../../architecture/geometry/stock.js'
+import {retain} from '../../core/placement.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {run,face,pitch,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
@@ -297,19 +299,29 @@ function north(){
   house(15345.85,4069.6,15340.4,4065.5,8.63,5.61,2.97,'dc')
 }
 
-function millWindow(f,id,x,y,width,keyed=false){
-  f.opening({id,kind:keyed?'segmental':'casement',x,y,width,height:1.46,
+// NHLE 1213992 records keyed segmental brick arches on the wing.
+// Infer splay and projection. Bed the ring into the rubble with 40 mm
+// proud of the face, keeping the .19 rise clear at the crown.
+const worksKey=stockLoft('west-end-key',[-1,1].map(s=>[
+  [s*.4,-.5,-.5],[s*.4,-.5,.41],[s*.403,-.46,.5],[s*.5,.5,.5],[s*.5,.5,-.5]
+]))
+function millWindow(f,id,x,y,width,keyed=false,chamber){
+  f.opening({id,kind:keyed?'segmental':'casement',x,y,width,height:1.46,chamber,
     lights:2,bars:1,rows:2,trim:material('paint',keyed?iron:trim),rise:keyed?.19:0})
   if(keyed){
-    arch(f,x,y+.54,width/2+.08,.24,.092,.16,rust)
-    f.box(x,y+.79,.108,.19,.26,.218,dress)
-  }else f.box(x,y+.832,.049,width+.36,.173,.167,oak)
+    const head=retain(f,'west-end-arch'),rise=.19/.59
+    head.box(x,y+.54+rise/2,-.05,(width+.014)/.824,rise,.18,worksArch(material('brick',rust)))
+    head.box(x,y+.825,-.038,.19,.19,.218,worksKey(material('ashlar',dress)))
+  }else f.box(x,y+.832,.049,width+.36,.173,.167,material('wood',oak))
 }
 
 // NHLE 1213992 No.55, SP35694 10503. Witney Wool Trail (2019),
 // stop 23 photograph looking through the plank gates. The way
 // runs under the right bay, between the two rows to the factory.
 function blankets(){
+  function works(f,id,x,y,width,keyed){
+    millWindow(f,id,x,y,width,keyed,{station:f.survey(x,0),use:'works'})
+  }
   // POX0570066, later weaving shop before conversion. Two tall
   // timber dormers over the outer crosses, one high lintelled way.
   // Keep the likely earlier house entry, omit the later yard signs.
@@ -354,7 +366,7 @@ function blankets(){
   // level. The OS shows the two-storey workroom against the left
   // gable. Keep that end blind where the roofs meet.
   industrialRange({
-    id:'witney/west-end-55-factory',period:1905,source:'NHLE 1213992, OS SP3510',
+    id:'witney/west-end-55-factory',roomUse:'blankets',period:1905,source:'NHLE 1213992, OS SP3510',
     inferred:'Rear and gable lights, jib projection and loading leaf widths',
     from:[-15312.992,-3994.624],to:[-15327.682,-3974.974],depth:6.17,
     levels:3,floor:2.785,bays:4,rise:2.56,wall:material('rubble',rubble),
@@ -371,9 +383,9 @@ function blankets(){
     for(const i of [-1,0,1]){
       const x=i*front.w/3
       if(name==='upper'&&!i)front.door({id:'workroom',width:1.58,height:2.35,paired:true,paint:oak,kind:'boarded'})
-      else millWindow(front,'lower-'+i,x,1.62,1.57,true)
-      millWindow(front,'upper-'+i,x,4.47,1.42,true)
-      millWindow(rear,'upper-'+i,-x,4.47,1.26)
+      else works(front,'lower-'+i,x,1.62,1.57,true)
+      works(front,'upper-'+i,x,4.47,1.42,true)
+      works(rear,'upper-'+i,-x,4.47,1.26)
     }
   }
   // Outbuilding with a loft reached from external stone steps.
@@ -385,12 +397,12 @@ function blankets(){
   const store=wing('store',[-15321.873,-3995.197],[-15315.463,-4007.917],5.54,5.54,2.41)
   for(const x of [-4.64,0,4.64]){
     if(!x)entrance(store,'cart',x,2.88,oak,{paired:true,kind:'boarded',height:2.83})
-    else millWindow(store,'lower-'+x,x,1.54,1.51,true)
-    millWindow(store,'upper-'+x,x,4.23,1.42,true)
+    else works(store,'lower-'+x,x,1.54,1.51,true)
+    works(store,'upper-'+x,x,4.23,1.42,true)
   }
   for(const x of [-5.43,4.83]){
-    millWindow(loft,'lower-'+x,x,1.54,1.51,true)
-    millWindow(loft,'upper-'+x,x,4.35,1.47,true)
+    works(loft,'lower-'+x,x,1.54,1.51,true)
+    works(loft,'upper-'+x,x,4.35,1.47,true)
   }
   entrance(loft,'yard',-3.23,1.23,oak,{kind:'boarded',height:2.13})
   loft.door({id:'hay',x:-3.23,sill:2.9,width:1.61,height:2.02,kind:'boarded',paired:true,paint:oak})

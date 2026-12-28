@@ -4,7 +4,7 @@ import {pavementArchive} from './pavementArchive.js'
 import {pavementPlan,distance,mix} from './pavementPlan.js'
 import {plotIndex,plotGrid,plotCell} from './plotIndex.js'
 import {framedSash} from '../core/sash.js'
-import {placed} from '../core/placement.js'
+import {placed,detailRanges} from '../core/placement.js'
 import {pitch} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
 import {drawStreet,laidFlags} from './streetProfile.js'
@@ -30,7 +30,7 @@ import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
 import {upperHigh,lowerHigh,eastStreets} from './eastSurvey.js'
-import {marketRoads} from './marketSurvey.js'
+import {marketRoads,cartEntrance} from './marketSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {broadCarriageway,broadEnd,castleRoads,northRoads} from './castleSurvey.js'
 import {plots} from '../data/plots.js'
@@ -316,11 +316,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
   // The archive follows the ordered cuts below. Include the roads singled
   // out by identity for joints, separate kerbs, continuations and decks.
+  const approaches=localWindrush?streets:[...streets,cartEntrance]
   const layout=import.meta.worldCompiler
-    ?yield pavementArchive(localWindrush?'/west-pavement':'/pavement',readPlan,outlines,streets,paved,worldBlocks,districts,[
+    ?yield pavementArchive(localWindrush?'/west-pavement':'/pavement',readPlan,outlines,approaches,paved,worldBlocks,districts,[
       gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,
       lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads])
-    :pavementPlan(outlines,streets,paved,worldBlocks,districts)
+    :pavementPlan(outlines,approaches,paved,worldBlocks,districts)
   const {between,section}=layout,stones=pavingStones(paving,readPlan?null:index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
@@ -348,9 +349,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
         const dx=A+end*offsets[i][0]-x,dz=B+end*offsets[i][1]-z
         const length=Math.hypot(dx,dz),count=Math.ceil(length/2),half=(length/count+.025)*.5
         const turn=-angle-Math.atan2(dz,dx),c=Math.cos(turn),s=Math.sin(turn)
+        // Keep head, check lip and bed together. A cut at a change of
+        // grade can put even the running head below the touch area limit.
+        const iron={memberBand:detailRanges.indexOf(185),finish:tint}
         for(let j=0;j<count;j++){
           const t=(j+.5)/count,[X,Z]=world(x+t*dx,z+t*dz)
-          slab(X,y,Z,c*half,-s*half,s*span/2,c*span/2,h,tint)
+          slab(X,y,Z,c*half,-s*half,s*span/2,c*span/2,h,iron)
         }
       }
       for(const k of [-1,1]){

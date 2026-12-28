@@ -1,11 +1,10 @@
 import {BufferGeometry,Color,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {lowerHigh} from './burfordLower.js'
 import {market} from './burfordMarket.js'
-import {upperPlots} from './burfordYards.js'
+import {upperPlots,laneBack,gapBack} from './burfordYards.js'
 import {oak,trim,slate,groundLevel} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
-import {burfordHill,hillWalks} from '../../survey/burford.js'
-import {mitres} from '../../survey/streetProfile.js'
+import {hillGreens} from '../../survey/burford.js'
 import {gothicOrder} from '../../architecture/gothic/orders.js'
 import {plots,house,alley,light,entry} from './burfordPlots.js'
 import {honey,rubble,ashlar,wash,ochre,green,lake,blue} from './burfordStone.js'
@@ -99,7 +98,8 @@ function theHill(g){
   ])
   plots(25918.8,5492.51,25891.85,5577.16,[
     [5501.84,'hill/west-lane',6.81,4.41,2.89,ochre,[['s',1.722,1.157,1.915,1.446],['d',4.534,1.052],['s',7.642,1.168]],
-      [['s',1.73,1.191,3.568,1.119],['s',7.521,1.161,3.22,1.389]],{paint:green,end:-1,attic:[[3.149],[7.383]],stacks:[[.779,3]]}],
+      [['s',1.73,1.191,3.568,1.119],['s',7.521,1.161,3.22,1.389]],{paint:green,end:-1,attic:[[3.149],[7.383]],stacks:[[.779,3]],
+        rear:false,detail:laneBack}],
     [5508.89,'hill/west-yard',7.96,5.08,2.76,rubble,[['c',1.594,1.192],['d',3.279,1.094],['s',5.447,1.111]],
       [['c',1.939,1.19],['c',5.316,1.144]],{stacks:[[6.642,2]],pipe:3.974}],
     [5515.86,'hill/west-parapet',8.51,6.47,3.19,ashlar,[['s',1.441,1.214],['p',3.671,1.184],['s',5.94,1.217]],
@@ -138,7 +138,7 @@ function theHill(g){
     [5478.3,'hill/west-turn',6.4,4.49,2.07,rubble,[['s',1.686,1.123],['d',4.261,1.018]],
       [['c',1.699,1.111,3.459,1.09],['c',4.323,1.129,3.314,1.155]],{paint:green,stacks:[[.678,2,1.151]]}],
     [5484.6,'hill/west-gap',6.87,4.58,2.43,honey,[['l',1.019,1.017],['s',3.123,1.153],['c',5.101,1.141]],
-      [['c',1.808,1.166],['s',4.718,1.139]],{end:1,stacks:[[5.719,2,1.823]],pipe:.117}]
+      [['c',1.808,1.166],['s',4.718,1.139]],{end:1,stacks:[[5.719,2,1.823]],pipe:.117,rear:false,detail:gapBack}]
   ])
   greensward()
   for(const p of [[-25895,-5557,10.6],[-25903,-5531,8.4],[-25909.8,-5499,11.1],
@@ -151,47 +151,29 @@ function theHill(g){
 // and the higher walk. Its section, wear at crossings and tree sizes
 // are inferred. Leave the approaches to the court and White Horse bare.
 function greensward(){
-  const [road,,,sections]=burfordHill,normal=mitres(road)
   const east=-25900,south=-5500,f=site(0,0,east,south)
   const vertices=[],colours=[],indices=[]
   const edge=new Color('#a29363'),grass=new Color(lawn.colour),tone=new Color()
-  function at(line,z){
-    const i=line.findIndex(p=>p[1]>=z)
-    const [x,b]=line[i-1],[X,B]=line[i]
-    return x+(X-x)*(z-b)/(B-b)
-  }
-  for(const [side,[walk,width]] of hillWalks.entries()){
-    const k=side?1:-1
-    const kerb=road.map(([x,z],i)=>{
-      const {width,left,right}=sections[i],[dx,dz]=normal[i]
-      const r=k*(width/2+(side?right:left))
-      return [x+dx*r,z+dz*r]
-    })
-    const spans=side?[[-5564,-5534],[-5530,-5491],[-5486,-5424]]:[[-5564,-5516],[-5511,-5431]]
-    for(const [a,b] of spans){
-      const n=Math.ceil((b-a)/.83),inside=[],outside=[]
-      for(let j=0;j<=n;j++){
-        const z=a+(b-a)*j/n,x=at(kerb,z),X=at(walk,z)+k*width/2
-        inside.push([x,z])
-        outside.push([X,z])
-        const w=Math.abs(X-x),end=Math.min(1,z-a,b-z)
-        for(let i=0;i<=7;i++){
-          const t=i/7,u=x+(X-x)*t,v=vertices.length/3
-          const crown=Math.min(end,1,t*w*2.1,(1-t)*w*2.1)
-          const growth=.52+.26*Math.sin(2*u+z)+.22*Math.cos(5*u-3*z)
-          // The short blades root in the terrain below this lip. Only
-          // lift the backing by a couple of centimetres at the crown.
-          const h=groundLevel(f,u-east,z-south)-.012+crown*(.026+.012*growth)
-          vertices.push(u-east,h,z-south)
-          tone.copy(edge).lerp(grass,crown).multiplyScalar(.72+.46*growth).toArray(colours,colours.length)
-          if(i&&j){
-            if(side)indices.push(v-9,v-8,v,v-9,v,v-1)
-            else indices.push(v-9,v,v-8,v-9,v-1,v)
-          }
+  for(const {side,a,b,inside,outside,points} of hillGreens()){
+    for(let j=0;j<inside.length;j++){
+      const [x,z]=inside[j],X=outside[j][0]
+      const w=Math.abs(X-x),end=Math.min(1,z-a,b-z)
+      for(let i=0;i<=7;i++){
+        const t=i/7,u=x+(X-x)*t,v=vertices.length/3
+        const crown=Math.min(end,1,t*w*2.1,(1-t)*w*2.1)
+        const growth=.52+.26*Math.sin(2*u+z)+.22*Math.cos(5*u-3*z)
+        // The short blades root in the terrain below this lip. Only
+        // lift the backing by a couple of centimetres at the crown.
+        const h=groundLevel(f,u-east,z-south)-.012+crown*(.026+.012*growth)
+        vertices.push(u-east,h,z-south)
+        tone.copy(edge).lerp(grass,crown).multiplyScalar(.72+.46*growth).toArray(colours,colours.length)
+        if(i&&j){
+          if(side)indices.push(v-9,v-8,v,v-9,v,v-1)
+          else indices.push(v-9,v,v-8,v-9,v-1,v)
         }
       }
-      parcel(inside.concat(outside.reverse()),{...lawn,height:.118})
     }
+    parcel(points,{...lawn,height:.118})
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
@@ -199,6 +181,7 @@ function greensward(){
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const bank=new Mesh(geometry,new MeshLambertMaterial({vertexColors:true}))
+  bank.material.defines={EARTH_BANK:1}
   bank.receiveShadow=true
   bank.userData.maxRange=380
   f.add(bank)

@@ -1,3 +1,4 @@
+import {pillarBox} from '../architecture/letterBoxes.js'
 import {tree} from '../landscape/trees.js'
 import {masonry} from '../architecture/materials.js'
 import {lamp} from '../districts/central/pavement.js'
@@ -291,14 +292,8 @@ function streetFurniture(){
   // OS north plate, L.B. at the north kerb of Keble Road. The cylindrical
   // pattern follows Oxford History, Victorian post boxes (1889–1901).
   // The maker, exact fittings and lamp positions are uncertain.
-  const p=run(323.4,-543.4,324.3,-543.7),paint='#a32f23'
-  p.cyl(0,.14,0,.259,.281,.65,iron,16)
-  p.cyl(0,.87,0,.253,.253,.88,paint,16)
-  p.cyl(0,1.32,0,.295,.304,.079,paint,16)
-  p.cyl(0,1.391,0,.093,.291,.089,paint,16)
-  p.box(0,1.17,.253,.29,.071,.043,iron)
-  p.box(0,1.229,.255,.326,.055,.104,paint)
-  p.box(0,.93,.255,.158,.207,.026,cream)
+  const p=run(323.4,-543.4,324.3,-543.7)
+  pillarBox(p,.253)
   p.obstacle(0,0,.56,.56)
   for(const at of [[198,-498.8],[239,-503.3],[277,-524.2],[308,-524.7],
     [229,-480],[232,-438],[272,-410.3],[304,-373],[334,-340]])lamp(at)

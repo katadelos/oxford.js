@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {site} from '../core/site.js'
-import {placed} from '../core/placement.js'
+import {placed,retain} from '../core/placement.js'
 import {centre,bearing,datum,rectangle} from './sheldonianPlan.js'
 import {sheldonianHall} from './sheldonianHall.js'
 import {both,pi,urn,surfaces,panel} from './sheldonianFabric.js'
@@ -230,7 +230,7 @@ function schools(t,s){
   urn(f,0,18.51,.25,.236,pale)
 }
 function cupola(t){
-  const f=placed(t,0,-.28,0,0)
+  const f=retain(placed(t,0,-.28,0,0),'sheldonian-cupola',1600)
   for(let i=0;i<8;i++){
     const a=i*pi/4,p=placed(f,2.45*Math.sin(a),2.45*Math.cos(a),a,0)
     p.box(0,19.37,0,2.16,2.35,.216,'#e5d9bf')

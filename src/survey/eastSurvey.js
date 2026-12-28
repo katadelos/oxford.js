@@ -12,24 +12,32 @@ import {bridge} from './botanicSurvey.js'
 const standard=[11.8,2.43,2.43]
 // OS east plate, SP 518 062. The dashed kerbs diverge at Queen’s Lane.
 // Interpolate the north edge through the P.O. label and the south edge
-// past the Schools steps. Both halves meet on the same cross-section.
-const queensLane=[827.5,244.1,16.1,3.48,3.36]
-// Queen’s and the college walks west of the lodge have their own flags.
+// past the Schools steps. Share the carriageway and south kerb at
+// the junction but take the two northern walks to their own returns.
+const queensLane=left=>[827.5,244.1,16.1,left,3.36]
+// POX0071218 (September 1901) and POX0251510 (1910). The paving
+// continues from the curving kerb to the straight Queen's apron.
+// These left widths meet its outer joint 3.58 m from the screen,
+// measured on the street mitres. Queen's Lane cuts off the last bay.
 export const upperHigh=profiledStreet([
   [543,272.1,...standard],[565,266.4,11.3,2.24,2.35],[590,259.38,10.4,2.12,1.83],
   [608,254.48,10.1,2.45,2.17],[627,249.65,11.2,2.63,2.37],[641.8,246.39,...standard],
   [662.3,242.03,...standard],[682.9,238.41,...standard],[706.1,235.51,...standard],
-  [729.6,234.03,...standard],[750,234.26,...standard],[770,235.73,...standard],
-  [790,238.22,...standard],[806.8,241.1,...standard],queensLane
+  [729.6,234.03,...standard],[750,234.26,...standard],[770,235.73,11.8,2.51,2.43],
+  [790,238.22,11.8,3.801,2.43],[806.8,241.1,11.8,5.667,2.43],queensLane(5.24)
 // Bellamy, 1899, POX0103629. The flags run back to the shops at
 // nos. 102–107, including the deeper setback outside George's.
-],'centre-setts',x=>x>=641.8?{left:'profile'}:x<590?{right:'frontage'}:undefined)
+// University Hall's open passage separates the two faces of 88–89.
+// Reach both jambs, including the eastern face 1.6 m back (Taunt
+// POX0098507 and POX0099081). Keep Queen's own flags opposite.
+],'centre-setts',x=>x===790?{left:'profile',right:'frontage'}:
+  x>=641.8?{left:'profile'}:x<590?{right:'frontage'}:undefined)
 // OS east plate. The south walk pinches against the Eastgate shops
 // and opens again opposite Magdalen. The gateway label hides part of
 // the kerb, interpolated between the visible dashes.
 const approach=[10.08,2.11,2.11]
 export const lowerHigh=profiledStreet([
-  queensLane,[860,251.5,14.4,3.24,2.85],[884.8,257.4,13.1,3.03,2.43],
+  queensLane(3.48),[860,251.5,14.4,3.24,2.85],[884.8,257.4,13.1,3.03,2.43],
   [898,260.41,11.62,2.97,1.97],
   [910.8,263.65,10.85,2.78,2.32],[935.5,269,9.58,2.36,1.68],[955.5,275.76,9.38,2.46,1.66],
   [975,283.7,9.58,2.36,1.71],[994.5,292.3,9.58,2.36,1.58],[1011.5,300.2,9.58,2.36,1.61],

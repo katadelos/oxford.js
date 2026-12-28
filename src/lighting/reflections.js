@@ -4,6 +4,7 @@ import {uploadVolume} from '../core/volume.js'
 import {heightAt} from '../landscape/terrain.js'
 import {nearbyTrees,habitatRevision} from '../landscape/v2/groundRegion.js'
 import {grid,world,C,S} from '../survey/southRoads.js'
+import {localTransport} from './localTransport.js'
 
 // The direct shadow follows the individual leaves. For diffuse light take
 // the projected area of the surveyed crowns, softened by their height.
@@ -73,7 +74,7 @@ function emptySteps(){
   return {distance,tops,texture,update,foliage}
 }
 
-// The first 128 slices hold half-metre solids. In the last sixteen, put
+// The first 128 slices hold half-metre solids. In the next sixteen, put
 // two one-metre fields side by side, in XZY order. A downward sweep
 // transports four inclined sky lobes and the first diffuse return. Spread
 // each lobe towards the local mean as it travels, so an opening projects
@@ -150,15 +151,74 @@ function openings(pixels,tops){
   }
 }
 
+// Two nearby sheets per cubic metre, followed by their measured planes
+// and grids. A half-metre solid is enough to locate a range across the
+// street, but not to separate the lights reflected in a shop window.
+function apertureTable(pixels){
+  const slice=128*64*4
+  const cells=new Uint16Array(pixels.buffer,145*slice,16*slice/2)
+  const planes=new Uint16Array(pixels.buffer,161*slice,2*slice/2)
+  const distance=new Float32Array(cells.length)
+  let count
+  function clear(){
+    count=0
+    cells.fill(0)
+    distance.fill(Infinity)
+  }
+  function insert({u,v,low,high,c,s,w,grid},base){
+    const x=u-base.x,z=v-base.z,y=(low+high)*.5-base.y,h=high-low
+    const dx=.5*w*Math.abs(c)+1.4,dz=.5*w*Math.abs(s)+1.4
+    if(x+dx<=0||z+dz<=0||x-dx>=64||z-dz>=64||low>=base.y+32||high<=base.y||count>=planes.length/8)return
+    const id=++count,k=(id-1)*8
+    planes[k]=Math.round((x+16)*512)
+    planes[k+1]=Math.round((z+16)*512)
+    planes[k+2]=Math.round((y+16)*512)
+    planes[k+3]=Math.round(128+127*c)|Math.round(128+127*s)<<8
+    planes[k+4]=Math.round(w*512)
+    planes[k+5]=Math.round(h*512)
+    const stone=grid.kind==='pointed'||grid.kind==='tracery'||grid.kind==='segmental'||grid.kind==='square'
+    planes[k+6]=(grid.lights||1)|(grid.rows||1)<<8
+    planes[k+7]=Math.round(255*(grid.rise||0))|((stone?2+(grid.bars||0):grid.kind==='sash'?1:0)<<8)
+    const top=Math.min(32,high-base.y+.12),bottom=Math.max(0,Math.floor(low-base.y-.12))
+    for(let j=Math.max(0,Math.floor(z-dz));j<Math.min(64,z+dz);j++){
+      for(let i=Math.max(0,Math.floor(x-dx));i<Math.min(64,x+dx);i++){
+        const a=i+.5-x,b=j+.5-z
+        const depth=Math.abs(b*c-a*s),side=Math.abs(a*c+b*s)-.5*w
+        if(side>.82||depth>1.48)continue
+        for(let l=bottom;l<top;l++){
+          const at=2*((l>>1)*8192+j*128+(l&1)*64+i)
+          const d=depth+Math.max(0.,side)+Math.max(0.,Math.abs(l+.5-y)-.5*h)
+          if(d>=distance[at+1])continue
+          const first=d<distance[at]
+          if(first){
+            distance[at+1]=distance[at]
+            cells[at+1]=cells[at]
+          }
+          const slot=first?at:at+1
+          distance[slot]=d
+          cells[slot]=id
+        }
+      }
+    }
+  }
+  return {clear,insert}
+}
+
 // A camera-independent field of nearby massing, including behind the eye.
-// Rasterise the roof pitches and actual apertures at the same scale as
-// the ranges. Finish with the panes so a solid room core cannot hide them.
 export function reflections(air,renderer){
+  const local=localTransport(air)
+  // The temporal pass supplies paired depth and colour to wet stone,
+  // windows and rivers. A zero lens marks the first draw or camera cut.
+  Object.assign(air,{
+    riverScene:{value:null},riverDepth:{value:null},riverClip:{value:new T.Matrix4()},
+    riverEye:{value:new T.Vector3()},riverLens:{value:new T.Vector3()}
+  })
   const size=128,rows=64,scale=2
-  // Keep the deferred WebGL draw within 16 samplers. The independent
-  // foliage update writes only the 64 × 64 rectangle in the final slice.
-  const layers=import.meta.webgpu?144:145
+  // 128 slices of solids, 16 sky transfer planes, the GL step map and
+  // 18 aperture planes. All are sampled through one texture unit.
+  const layers=163
   const pixels=new Uint8Array(size*layers*rows*4)
+  const panes=apertureTable(pixels)
   const map=new T.Data3DTexture(pixels,size,rows,layers)
   map.minFilter=map.magFilter=T.LinearFilter
   const base=new T.Vector3(),matrix=new T.Matrix4(),cache=new WeakMap()
@@ -200,15 +260,15 @@ export function reflections(air,renderer){
             c,s,w,d:d/count,r:w+1.5,tint})
         }
       }else{
-        if(!pane&&Math.min(w,d)<.09)continue
-        // A half-metre voxel spans the recess and face. Fill enough of
-        // that depth to keep the opening legible on oblique reflections.
-        const depth=pane?Math.max(d,.89):d
+        const code=mesh.finishes?.[i]??0
+        const light=pane||(code&56)!==56&&((code&7)===4||(code&56)===32)
+        if(!light&&Math.min(w,d)<.09)continue
         const half=Math.max(a[5]/2,w*d>=1.5?.25:0)
         const high=y+half
-        out.push({u:a[12],v:a[14],low:y-half,high,c,s,
-          overhead:!pane&&high>ground+1.5,
-          w,d:depth,r:Math.hypot(w,depth)+1,tint:pane?[14,18,22]:tint})
+        const turn=light&&w<d
+        out.push({u:a[12],v:a[14],low:y-half,high,c:turn?-s:c,s:turn?c:s,
+          overhead:!light&&high>ground+1.5,grid:light?(mesh.geometry.userData.joinery??{}):null,
+          w:turn?d:w,d:light?.32:d,r:Math.hypot(w,d)+1,tint})
       }
     }
     cache.set(mesh,out)
@@ -250,7 +310,7 @@ export function reflections(air,renderer){
       }
     }
   }
-  function paint({u,v,low,high,c,s,w,d,r,tint,overhead=true}){
+  function paint({u,v,low,high,c,s,w,d,r,tint,grid,overhead=true}){
     u=(u-base.x)*scale;v=(v-base.z)*scale
     const bottom=Math.max(0,Math.round((low-base.y)*scale)),top=Math.min(rows,Math.round((high-base.y)*scale))
     const endX=Math.min(size,u+r),endZ=Math.min(size,v+r)
@@ -262,11 +322,13 @@ export function reflections(air,renderer){
       gap.distance[((k>>1)+1)*66+(i>>1)+1]=0
       let p=4*((k*rows+bottom)*size+i)
       for(let j=bottom;j<top;j++,p+=size*4){
+        if(grid&&pixels[p+3])continue
         pixels[p]=tint[0];pixels[p+1]=tint[1];pixels[p+2]=tint[2];pixels[p+3]=255
       }
     }
   }
   function update(eye,nearby){
+    local.update(eye,nearby)
     if(!dirty&&Math.max(Math.abs(eye.x-x),Math.abs(eye.z-z))<6){
       // A planting page changes only the small sky mask.
       if(revision!==habitatRevision){
@@ -283,6 +345,7 @@ export function reflections(air,renderer){
     gap.distance.fill(64)
     gap.tops.fill(0)
     const apertures=[]
+    panes.clear()
     nearby(x,z,46,mesh=>{
       const flags=mesh.material.defines
       const finish=mesh.material.userData.finish??flags?.FINISH
@@ -290,10 +353,12 @@ export function reflections(air,renderer){
         return roof(mesh)
       const pane=flags?.PANE||flags?.BOND===-.25
       if(!(flags?.BOX||pane)||!mesh.instanceColor||!mesh.instanceMatrix?.array.length)return
-      if(pane)apertures.push(mesh)
-      else for(const block of blocks(mesh,false))paint(block)
+      for(const block of blocks(mesh,pane)){
+        if(block.grid)apertures.push(block)
+        else paint(block)
+      }
     })
-    for(const mesh of apertures)for(const block of blocks(mesh,true))paint(block)
+    for(const block of apertures){paint(block);panes.insert(block,base)}
     gap.update(base)
     transfer()
     if(!import.meta.webgpu)packSteps(false)
@@ -301,6 +366,7 @@ export function reflections(air,renderer){
     dirty=false
   }
   function invalidate({center,radius}){
+    local.invalidate({center,radius})
     if(Math.hypot(center.x-x,center.z-z)<radius+46)dirty=true
   }
   return {update,invalidate}
@@ -309,18 +375,32 @@ export function reflections(air,renderer){
 export const reflectionField=`
   uniform highp sampler3D frontages;
   uniform vec3 streetOrigin;
+  uniform float wetness;
+  float glassReturn(float cosine,float insideCos){
+    vec2 waves=vec2(cosine,1.52*cosine);
+    vec2 through=vec2(1.52*insideCos,insideCos);
+    vec2 amplitude=(waves-through)/(waves+through);
+    return .5*dot(amplitude,amplitude);
+  }
+  vec2 rainRing(vec2 q,float t){
+    float seed=billow(floor(q)).x;
+    float age=fract(t*1.64+seed*15.);
+    vec2 delta=fract(q)-.5+(fract(seed*vec2(37.,73.))-.5)*.32;
+    float r=length(delta),phase=r-age*.34;
+    return delta/max(r,.001)*sin(phase*112.)*exp(-abs(phase)*23.)*(1.-age);
+  }
   vec2 overhead(vec3 p,vec3 axis,float d,float powder,out float block,out vec3 returned){
     block=0.;
     returned=vec3(0.);
     if(d>=23.||localBounce==0.)return vec2(0.);
     vec3 site=p-streetOrigin+.72*axis;
-    vec4 field=textureLod(frontages,vec3(site.xz,144.5)/vec3(128.,64.,145.),0.);
+    vec4 field=textureLod(frontages,vec3(site.xz,144.5)/vec3(128.,64.,163.),0.);
     float top=32.*field.b/max(field.g,.01);
     float broad=smoothstep(.24,.96,field.g)*smoothstep(.15,1.65,top-site.y);
     float leaf=field.a*(1.-smoothstep(5.,12.,site.y))*(1.-.85*powder);
     float fade=localBounce*(1.-smoothstep(10.,23.,d));
     float weight=smoothstep(0.,1.,site.y)*(1.-smoothstep(12.,15.,site.y));
-    vec3 uv=vec3(site.xz,128.5+clamp(site.y,0.,15.))/vec3(128.,64.,145.);
+    vec3 uv=vec3(site.xz,128.5+clamp(site.y,0.,15.))/vec3(128.,64.,163.);
     vec4 lobes=textureLod(frontages,uv,0.);
     vec4 bounce=textureLod(frontages,uv+vec3(.5,0.,0.),0.);
     returned=bounce.rgb*(fade*weight);
@@ -333,60 +413,332 @@ export const reflectionField=`
     return vec2(roof,leaf*fade);
   }
   vec4 frontageAt(vec3 p){
-    vec3 uv=p/vec3(64.,32.,72.5);
-    uv.z=min(uv.z,127.5/145.);
+    vec3 uv=p/vec3(64.,32.,81.5);
+    uv.z=min(uv.z,127.5/163.);
     return textureLod(frontages,uv,0.);
   }
+  float fineWeight(vec3 p,float reach){
+    #ifdef STREET_FIELD
+      return localWeight(p)*(1.-smoothstep(7.,10.,reach));
+    #else
+      return 0.;
+    #endif
+  }
+  vec4 reflectionSample(vec3 p,float fine){
+    #ifdef STREET_FIELD
+      if(fine>=1.)return localHit(p);
+      if(fine>0.)return mix(frontageAt(p-streetOrigin),localHit(p),fine);
+    #endif
+    return frontageAt(p-streetOrigin);
+  }
   vec4 streetHit(vec3 p,vec3 ray,float limit,inout float distanceToWall){
-    for(int i=0;i<40;){
-      vec3 site=p-streetOrigin+ray*distanceToWall;
+    for(int i=0;i<64;i++){
+      vec3 point=p+ray*distanceToWall;
+      vec3 site=point-streetOrigin;
       if(distanceToWall>limit||any(greaterThan(abs(site-vec3(32.,16.,32.)),vec3(32.,16.,32.))))break;
-      int skip=int(texelFetch(frontages,ivec3(min(ivec2(site.xz),ivec2(63)),144),0).r*255.+.5);
-      if(skip>0){
-        i+=skip;
-        distanceToWall+=.61*float(skip);
-        continue;
+      float fine=fineWeight(point,distanceToWall);
+      #ifdef STREET_FIELD
+      if(fine>=1.){
+        ivec3 base=ivec3(192,192,textureSize(lightField,0).z-25);
+        ivec3 cell=base+ivec3((point-localOrigin.xyz).xzy*2.);
+        float skip=texelFetch(lightField,cell,0).r*255.;
+        if(skip>.5){
+          distanceToWall+=min(.24*round(skip),8.-distanceToWall);
+          continue;
+        }
       }
-      vec4 hit=frontageAt(site);
-      if(hit.a>.12){
+      #endif
+      if(fine<=0.){
+        float skip=texelFetch(frontages,ivec3(min(ivec2(site.xz),ivec2(63)),144),0).r*255.;
+        if(skip>.5){
+          distanceToWall+=.61*round(skip);
+          continue;
+        }
+      }
+      vec4 hit=reflectionSample(point,fine);
+      if(hit.a>.1){
         // Interpolate the leading edge and sample inside the wall. This
         // avoids alternating clear and dark strips at the march interval.
-        distanceToWall-=.5*hit.a;
-        vec4 inner=frontageAt(site+ray*.36);
+        float radius=mix(.5,.25,fine);
+        distanceToWall=max(.04,distanceToWall-radius*hit.a);
+        vec4 inner=reflectionSample(point+ray*(radius*.68),fine);
         if(inner.a>hit.a)hit=inner;
-        return vec4(hit.rgb/hit.a,smoothstep(.12,.52,hit.a));
+        return vec4(hit.rgb/hit.a,smoothstep(.1,.48,hit.a));
       }
-      i++;
-      distanceToWall+=.61;
+      distanceToWall+=fine>0.?.24:.61;
     }
     return vec4(0.);
+  }
+  float plateReturn(float c){
+    float r=glassReturn(c,sqrt(1.-(1.-c*c)/(1.52*1.52)));
+    return 2.*r/(1.+r);
+  }
+  // From the first occupied cell, locate the actual off-screen opening.
+  // A pair of candidates keeps the narrow pier between adjoining lights.
+  vec2 aperturePair(vec4 x){
+    return round(x.rb*255.)+256.*round(x.ga*255.);
+  }
+  vec3 oppositeWindow(vec3 p,vec3 ray,float cone,vec3 light,vec3 sky,vec3 wall){
+    ivec3 cell=ivec3(clamp(p+ray*.42,vec3(0.),vec3(63.,31.,63.)));
+    ivec3 address=ivec3(cell.x+(cell.y%2)*64,cell.z,145+cell.y/2);
+    ivec2 pair=ivec2(aperturePair(texelFetch(frontages,address,0)));
+    float blur=clamp(cone,.019,.24);
+    for(int j=0;j<2;j++){
+      int id=pair[j]-1;
+      if(id<0)break;
+      ivec3 start=ivec3(4*(id%32),(id/32)%64,161+id/2048);
+      vec2 centre=aperturePair(texelFetch(frontages,start,0))/512.-16.;
+      vec4 data=texelFetch(frontages,start+ivec3(1,0,0),0);
+      vec2 axis=normalize(data.ba*255.-128.);
+      vec2 n=vec2(-axis.y,axis.x);
+      float cosine=dot(ray.xz,n);
+      if(abs(cosine)<.12)continue;
+      float t=dot(centre-p.xz,n)/cosine;
+      if(t<-.55||t>1.72)continue;
+      vec2 size=aperturePair(texelFetch(frontages,start+ivec3(2,0,0),0))/512.;
+      vec3 hit=p+ray*t;
+      vec2 uv=vec2(dot(hit.xz-centre,axis),hit.y-(aperturePair(data).x/512.-16.));
+      vec2 edge=.5*size-abs(uv);
+      if(min(edge.x,edge.y)<-blur)continue;
+      vec4 frame=round(texelFetch(frontages,start+ivec3(3,0,0),0)*255.);
+      float rise=frame.b/255.*size.y;
+      float x=2.*uv.x/size.x;
+      float head=.5*size.y-rise*(1.-sqrt(clamp(1.-x*x,0.,1.)))-uv.y;
+      float inset=min(head,min(edge.x,edge.y));
+      vec2 span=size/max(vec2(1.),frame.rg);
+      vec2 dist=abs(fract((uv+.5*size)/span+.5)-.5)*span;
+      float seam=min(dist.x,dist.y);
+      if(frame.a==1.)seam=min(seam,abs(uv.y)-.026);
+      float radius=frame.a>=2.?.048:.014;
+      float lead=0.;
+      if(frame.a>=2.){
+        // The direct leaded shader divides each stone light into three
+        // quarries across. Its row count is independent of the transoms.
+        float came=abs(fract((uv.x+.5*size.x)*3./span.x+.5)-.5)*span.x/3.;
+        // Preserve the projected area of a 14 mm came across the cone.
+        float band=1./(blur+.007);
+        lead=max(0.,1.-min(came,dist.y)*band)*(.014*band);
+        seam=dist.x;
+        if(frame.a>2.){
+          float pitch=size.y/(frame.a-1.);
+          seam=min(seam,abs(fract((uv.y+.5*size.y)/pitch+.28)-.5)*pitch);
+        }
+      }
+      float bar=(1.-smoothstep(radius-blur,radius+blur,seam))*min(1.,radius/blur);
+      float trim=1.-smoothstep(.046-blur,.046+blur,inset);
+      vec3 glass=sky*(.085+.56*plateReturn(abs(cosine)))+(.17*light+.12*sky)*lead;
+      vec3 joinery=light*vec3(.37,.34,.28);
+      vec3 surface=mix(glass,joinery,max(bar,trim));
+      return mix(wall,surface,smoothstep(-blur,blur,inset));
+    }
+    return wall;
   }
   // Four samples across the leading edge give both a filtered colour
   // and the gradient of occupancy. The reflected building owns its
   // incident light, even when the viewer looks obliquely along a pane.
-  vec3 streetImage(vec3 result,vec3 p,vec3 ray,float clarity,float width,float beam){
-    float weight=clarity*localBounce*(1.-smoothstep(15.,24.,length(p-cameraPosition)));
-    if(weight<=.02)return result;
-    float reach=1.;
+  vec3 streetSolids(vec3 result,vec3 p,vec3 ray,float width,float beam){
+    float weight=1.-smoothstep(15.,24.,length(p-cameraPosition));
+    if(weight<=.01)return result;
+    float reach=mix(.92,.3,fineWeight(p,0.));
     vec4 hit=streetHit(p,ray,24.,reach);
     if(hit.a==0.)return result;
-    vec3 at=p-streetOrigin+ray*reach;
-    float edge=length(p.xz+ray.xz*reach-cameraPosition.xz);
+    #ifdef STREET_FIELD
+      // Composite thin shelves and their lining along the same ray.
+      float coverage=localWeight(p+ray*reach)*(1.-smoothstep(6.,8.,reach));
+      if(coverage>.01){
+        vec4 layer=vec4(0.);
+        for(int i=0;i<5;i++){
+          vec3 point=p+ray*(reach+.082+.192*float(i));
+          layer+=(1.-layer.a)*localHit(point);
+          if(layer.a>.98)break;
+        }
+        float opacity=mix(hit.a,layer.a,coverage);
+        hit=vec4(mix(hit.rgb*hit.a,layer.rgb,coverage)/max(.001,opacity),opacity);
+      }
+    #endif
+    vec3 at=p+ray*reach;
+    float edge=length(at.xz-cameraPosition.xz);
     weight*=hit.a*(1.-smoothstep(21.,26.,edge))*(1.-smoothstep(19.,24.,reach));
-    vec2 offset=vec2(.22,-.22)*(1.+min(1.2,width*reach));
-    vec4 a=frontageAt(at+offset.xxx),b=frontageAt(at+offset.xyy);
-    vec4 c=frontageAt(at+offset.yxy),d=frontageAt(at+offset.yyx);
+    float fine=fineWeight(at,reach);
+    float radius=mix(.22,.115,fine)*(1.+min(1.2,width*reach));
+    vec2 offset=vec2(radius,-radius);
+    vec4 a=reflectionSample(at+offset.xxx,fine),b=reflectionSample(at+offset.xyy,fine);
+    vec4 c=reflectionSample(at+offset.yxy,fine),d=reflectionSample(at+offset.yyx,fine);
     vec4 sum=a+b+c+d;
     vec3 axis=(b.a+c.a+d.a-a.a)-2.*vec3(b.a,c.a,d.a);
     vec3 normal=normalize(axis-ray*(.42+max(0.,dot(axis,ray))));
     vec3 tint=(sum.rgb+hit.rgb)/(sum.a+1.);
     float sunward=max(0.,dot(normal,sunDir));
-    vec3 face=at+.68*normal;
-    vec3 uv=vec3(clamp(face.xz,vec2(.5),vec2(63.5)),128.5+clamp(face.y,0.,15.))/vec3(128.,64.,145.);
+    vec3 face=at-streetOrigin+.68*normal;
+    vec3 uv=vec3(clamp(face.xz,vec2(.5),vec2(63.5)),128.5+clamp(face.y,0.,15.))/vec3(128.,64.,163.);
     vec4 lobes=textureLod(frontages,uv,0.);
     float access=1.-lobes.r*(.71-.42*lobes.a)*(1.-smoothstep(12.,15.,face.y));
-    vec3 incident=(skyLight*.59+sunColor*(.74*beam*sunlight*sunward))*access;
-    return mix(result,tint*incident,weight);
+    vec3 diffuse=skyLight*(.59*access);
+    #ifdef STREET_FIELD
+      diffuse=nearIrradiance(at,normal,normal,distance(at,cameraPosition),diffuse,skyLight*.59,sunColor*(beam*sunlight));
+    #endif
+    vec3 incident=diffuse+sunColor*(.74*beam*sunlight*sunward*access);
+    vec3 wall=tint*incident;
+    if(width<.02&&reach>1.)wall=oppositeWindow(at-streetOrigin,ray,width*reach,incident,skyLight*access,wall);
+    return mix(result,wall,weight);
+  }
+  #if !defined(RESOLVE) && !defined(SURVEY_GRID) && (NUM_DIR_LIGHT_SHADOWS == 2 || defined(GROUND) || defined(SHOP_PLATE))
+    #define REFLECTED_VIEW
+  #endif
+  #if defined(WATER_REFLECTION) || defined(REFLECTED_VIEW)
+    // WebGL's full-size previous view is already paired for the river.
+    // Depth and colour are both bottom-up and the colour has a shoulder.
+    uniform highp sampler2D riverDepth,riverScene;
+    uniform mat4 riverClip;
+    uniform vec3 riverEye;
+    uniform vec3 riverLens;
+    float reflectionDepth(vec2 uv){
+      float z=textureLod(riverDepth,uv,0.).r;
+      return riverLens.y/(2.*z-1.+riverLens.x);
+    }
+    vec3 viewLight(vec2 uv){
+      vec4 s=textureLod(riverScene,uv,0.);
+      float peak=max(s.r,max(s.g,s.b));
+      float gain=peak>.5?.25/(peak*max(.004,1.-peak)):1.;
+      // The temporal history carries contact shade separately. A direct
+      // draw has already shaded the colour and kept alpha one.
+      return s.rgb*(gain*(1.-riverLens.z*s.a));
+    }
+    #if defined(STREET_FIELD) && !defined(WATER_REFLECTION)
+    // Weight a second sheet by its response to the reflected ray,
+    // rather than repeating the grazing return seen by the old eye.
+    float plateTransfer(vec3 point,vec3 ray){
+      float fade=localWeight(point);
+      if(fade<=0.)return 1.;
+      vec3 p=point-localOrigin.xyz;
+      ivec3 address=ivec3(192+ivec2(p.xz*4.),textureSize(lightField,0).z-1);
+      vec4 plate=texelFetch(lightField,address,0);
+      if(plate.a==0.)return 1.;
+      vec2 n=(plate.rg*255.-128.)/127.;
+      float prior=dot(n,normalize(riverEye-point).xz);
+      float next=-dot(n,ray.xz);
+      if(prior<=0.||next<=prior)return 1.;
+      float inset=min(p.y-12.*plate.b,12.*plate.a-p.y);
+      return mix(1.,plateReturn(next)/plateReturn(prior),fade*smoothstep(-.05,.08,inset));
+    }
+    #endif
+    vec4 reflectedScene(vec3 p,vec3 ray,float width,bool pane){
+      if(riverLens.y==0.||distance(cameraPosition,riverEye)>3.)return vec4(0.);
+      vec4 start=riverClip*vec4(p-riverEye,1.);
+      vec4 slope=riverClip*vec4(ray,0.);
+      if(start.w<=0.||slope.w<=.075)return vec4(0.);
+      vec2 pixels=vec2(textureSize(riverDepth,0));
+      float low=0.,high=0.,t=.12,depth=0.,gap=0.;
+      vec2 uv=vec2(0.);
+      int refine=0;
+      int steps=22;
+      #ifndef WATER_REFLECTION
+        // A cab can fit between ordinary depth steps on a polished
+        // plate. Projected speed is sweep / q.w² pixels/m.
+        bool plate=pane&&width<.004;
+        float sweep=0.;
+        if(plate){
+          sweep=.5*length((slope.xy-start.xy/start.w*slope.w)*pixels)*start.w;
+          steps=44;
+        }
+      #endif
+      for(int i=0;i<steps;i++){
+        vec4 q=start+t*slope;
+        #ifndef WATER_REFLECTION
+          if(t>36.)break;
+        #endif
+        if(any(greaterThanEqual(abs(q.xy),q.ww)))break;
+        vec2 at=.5+.5*q.xy/q.w;
+        float seen=reflectionDepth(at);
+        if(q.w>=seen&&seen>start.w+.064){
+          depth=seen;
+          uv=at;
+          gap=q.w-seen;
+          high=t;
+        }else low=t;
+        if(high>0.){
+          if(refine>=5)break;
+          refine++;
+          t=.5*(low+high);
+        }else{
+          #ifdef WATER_REFLECTION
+            t=t*1.43+.22;
+          #else
+            if(plate&&t>1.){
+              float stride=max(.105*t+.065,9.*q.w*q.w/max(.001,sweep));
+              float advance=min(.37*t+.13,stride);
+              if(seen>q.w)advance=min(advance,max(.065,(seen-q.w+.022)/slope.w));
+              t+=advance;
+            }else t=t*1.37+.13;
+          #endif
+        }
+      }
+      #ifdef WATER_REFLECTION
+        if(high==0.){
+          if(any(greaterThanEqual(abs(slope.xy),slope.ww)))return vec4(0.);
+          uv=.5+.5*slope.xy/slope.w;
+          if(textureLod(riverDepth,uv,0.).r<1.)return vec4(0.);
+        }
+        float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+        float trust=1.-smoothstep(.16,.56+.037*high,gap);
+        vec3 colour=viewLight(uv);
+        if(trust<.995&&low>0.){
+          // A girder can conceal its own soffit. Bound the return by
+          // the front and rear surfaces only when both are there.
+          vec4 rear=start+low*slope;
+          vec2 tap=.5+.5*rear.xy/rear.w;
+          float behind=reflectionDepth(tap);
+          if(behind>=rear.w&&behind<rear.w+42.){
+            float closure=smoothstep(.064,.36,depth-start.w)*(1.-smoothstep(18.,42.,behind-rear.w));
+            vec3 farColour=viewLight(tap);
+            vec3 cover=.5*(colour+farColour)-.25*abs(colour-farColour);
+            float missing=closure*(1.-trust);
+            colour=mix(colour,cover,missing/max(.001,trust+missing));
+            trust+=missing;
+          }
+        }
+        return vec4(colour,trust*(1.-smoothstep(.41,.498,edge)));
+      #else
+      if(high==0.)return vec4(0.);
+      float travel=length((uv-.5-.5*start.xy/start.w)*pixels);
+      float margin=max(abs(uv.x-.5),abs(uv.y-.5));
+      float trust=smoothstep(2.,7.,travel)*(1.-smoothstep(.435,.498,margin))*
+        (1.-smoothstep(.038+.004*high,.115+.017*high,gap))*(1.-smoothstep(26.,36.,high));
+      if(trust<=.01)return vec4(0.);
+      float radius=clamp(width*high/depth*pixels.y*.48,.68,8.);
+      vec3 colour=viewLight(uv)*2.;
+      float total=2.;
+      vec2 a=vec2(.91,.414)*radius;
+      for(int i=0;i<4;i++){
+        vec2 d=((i&2)==0?a:vec2(a.y,-a.x))*((i&1)==0?1.:-1.);
+        vec2 tap=uv+d/pixels;
+        float keep=1.-smoothstep(.048,.18+.028*high,abs(reflectionDepth(tap)-depth));
+        colour+=viewLight(tap)*keep;
+        total+=keep;
+      }
+      #ifdef STREET_FIELD
+        if(pane)trust*=plateTransfer(p+ray*high,ray);
+      #endif
+      return vec4(colour/total,trust);
+      #endif
+    }
+  #endif
+  vec3 streetImage(vec3 result,vec3 p,vec3 n,vec3 ray,float clarity,float width,float beam){
+    #ifdef SURVEY_GRID
+    // Instanced valley tiles start hundreds of metres beyond the local
+    // reflection volume. Leave both history samplers free on this draw.
+    return result;
+    #else
+    float weight=clarity*localBounce*(1.-smoothstep(24.,40.,distance(p,cameraPosition)));
+    if(weight<=.02)return result;
+    vec4 scene=vec4(0.);
+    #ifdef REFLECTED_VIEW
+      scene=reflectedScene(p+.014*n,ray,width,abs(n.y)<.15);
+      if(scene.a>=.995)return mix(result,scene.rgb,weight);
+    #endif
+    vec3 solids=streetSolids(result,p+.22*n,ray,width,beam);
+    return mix(result,mix(solids,scene.rgb,scene.a),weight);
+    #endif
   }
   vec3 reflectedSky(vec3 p,vec3 ray,float clarity){
     float h=max(0.,ray.y);

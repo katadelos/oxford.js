@@ -3,11 +3,12 @@ import {stairPlan,stairSide,stairCentre,front,flight,half} from '../survey/millS
 import {sides} from './range.js'
 import {retain} from '../core/placement.js'
 import {material} from './materials.js'
+import {upperBoards} from './millFloor.js'
 
-const timber='#70583e',floorboards=['#987e5e','#92785a','#997f61'].map(c=>material('wood',c))
+const timber='#70583e'
 const edge=material('wood','#b89a71'),rail='#423b33'
 
-export function millStairs(f,room){
+export function millStairs(f,room,openRoof=false){
   const {width:w,depth:d,levels}=room,sign=stairSide(room),centre=stairCentre(room)
   const {steps,tread,turn,back}=stairPlan(room)
   const mid=centre-sign*flight/2,outer=centre+sign*flight/2
@@ -28,8 +29,8 @@ export function millStairs(f,room){
       let start=z,seat=z+.35+1.25*(2+i%3)
       for(let j=0;start<Z;j++,seat+=5){
         const end=seat<Z-1.25?seat:Z
-        f.box(a+pitch*(i+.5),y-.079,-(start+end)/2,pitch-.002,.158,end-start-.003,
-          floorboards[(i+Math.floor(i/5)+2*j)%floorboards.length])
+        f.box(a+pitch*(i+.5),y-.079,-(start+end)/2,end-start-.003,.158,pitch-.002,
+          upperBoards[(i+Math.floor(i/5)+2*j)%upperBoards.length],Math.PI/2)
         start=end
       }
     }
@@ -70,6 +71,5 @@ export function millStairs(f,room){
     if(n===0)guard(mid-flight/2,front,mid+flight/2,front,base,base)
     if(n===levels-2)guard(outer-flight/2,front,outer+flight/2,front,top,top)
   }
-  // Top ceiling immediately below the eaves.
-  deck(-w/2,w/2,0,d,millTop(room))
+  if(!openRoof)deck(-w/2,w/2,0,d,millTop(room))
 }

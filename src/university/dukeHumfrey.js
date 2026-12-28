@@ -265,7 +265,8 @@ function seldenEnd(f,art){
       g.obstacle(0,0,2.949,.967)
     }
     for(const z of [5.163,8.669,12.161]){
-      table(face(f,-37,k*z),2.74,.865,z===5.163?1:z===12.161?2:0)
+      const reading=z===5.163?(k>0?'park':'album'):z===12.161?(k>0?'milton':'tennyson'):null
+      table(face(f,-37,k*z),2.74,.865,reading)
       for(const a of sides)for(const x of [-.731,.731]){
         if(z===12.161&&a===k)continue
         chair(face(f,-37+x,k*z+a*.713,a>0?pi:0))

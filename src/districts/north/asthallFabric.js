@@ -3,6 +3,9 @@ import {streetRange} from '../../architecture/stoneRange.js'
 import {building} from '../../architecture/building.js'
 import {gableFace} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
+import {flashBreast} from '../../architecture/roofs/chimney.js'
+import {gaugedHead} from '../../architecture/masonry/gaugedHead.js'
+import {vent} from '../../architecture/barn.js'
 import {panels} from '../../core/facade.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
@@ -70,9 +73,16 @@ export function room(id,f,depth,eaves,rise,source,estimate,{roof,cover=slab,ceil
   return {front,rear,ends,model}
 }
 
-export function light(f,id,x,y,width,height,lights=2,rows=3,kind='casement'){
+// Shallow relieving arch behind the flat timber, after Packer
+// POX0179861. Number of stones and spring are inferred.
+const shortArch=gaugedHead('asthall-arch',9,t=>[[.422*t,-.5+.33*(1-t*t)],[.5*t,.5-.41*t*t]])(dress)
+function head(f,x,y,width,arched){
+  f.box(x,y+.081,.008,width+.32,.16,.155,material('wood',timber))
+  if(arched)f.box(x,y+.197,-.016,width+.47,.263,.174,shortArch)
+}
+export function light(f,id,x,y,width,height,lights=2,rows=3,kind='casement',arched=false){
   f.opening({id,x,y,width,height,lights,rows,kind,trim:material('paint',cream)})
-  f.box(x,y+height/2+.083,.008,width+.32,.156,.155,timber)
+  head(f,x,y+height/2,width,arched)
 }
 
 // Deep timber frame with a continuous transom and recessed clear panes.
@@ -89,16 +99,17 @@ export function glazed(f,id,x,y,width,height,lights,transom,paint=cream){
     f.box(x,y-height/2-.013,.142,width+.23,.058,.148,dress,0,0,.14)
   })
 }
-export function entry(f,id,x,width=1.04,height=2.08,open=false,paint=green){
+export function entry(f,id,x,width=1.04,height=2.08,open=false,paint=green,arched=false){
   const sill=open?.04:gradedSill(f,x,width,.105)
   f.door({id,x,width,height,kind:'boarded',sill,paint,trim:timber,paired:width>1.5,walkThrough:open})
   const h=Math.max(.19,sill-groundLevel(f,x,.31)+.32)
   f.box(x,sill-h/2,.035,width+.18,h,.81,dress)
-  f.box(x,sill+height+.113,.009,width+.4,.204,.212,timber)
+  head(f,x,sill+height,width,arched)
 }
 export function chimney(f,x,y,z,n=2,body=stone){
   const w=.36*n+.23
   f.box(x,y-.36,z,w,3.13,.715,body)
+  flashBreast(f,x,y,z,w)
   for(const v of [.93,1.22])f.box(x,y+v,z,w+.135,.123,.85,dress)
   for(let i=0;i<n;i++){
     const u=x+.36*(i-(n-1)/2)
@@ -115,6 +126,6 @@ export function store(id,line,d,h,r,source=village,cover=slab,cart=false){
   entry(front,'doors',x,Math.min(w*.61,cart?2.69:1.24),Math.min(h-.32,cart?2.68:2.07),false,timber)
   if(w>6)light(front,'yard',w*.249,h-.91,1.16,.91,2,2,'fixed')
   if(h>3.4)light(ends[1],'loft',0,h+.31,1.1,1.03,2,2,'fixed')
-  if(w>8)for(const k of sides)light(rear,'vent'+k,k*w*.3,h-.81,.19,.69,1,1,'fixed')
+  if(w>8)for(const k of sides)vent(rear,k*w*.3,h-.81,'vent'+k)
   return front
 }

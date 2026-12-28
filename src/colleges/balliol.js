@@ -17,7 +17,7 @@ import {stoneWindow} from '../core/sash.js'
 import {bed,path as footpath} from '../landscape/cover.js'
 import {portals} from '../architecture/portal.js'
 import {face,passage as passageVault,sash} from '../architecture/range.js'
-import {material,masonry} from '../architecture/materials.js'
+import {material,masonry,reliefColour} from '../architecture/materials.js'
 import {building} from '../architecture/building.js'
 import {tree} from '../landscape/trees.js'
 import {facingDepth} from '../core/facade.js'
@@ -717,10 +717,13 @@ export function balliol(s){
     for(const y of [10.8,13.59])window(face(p,-47.8,-120+k*1.29,k>0?0:P),0,y,.48,1.33,1,true)
   }
   // Eastern garden boundary turns at the west end of the chapel.
+  // NHLE 1046622 records rubble on the Trinity boundary. The short
+  // western return and the cut stone copings are inferred.
+  const gardenWall=material('rubble',warm),coping=reliefColour(light,'weatheredAshlar')
   function wall(x,z,X,Z){
     const u=(x+X)/2,v=(z+Z)/2,w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
-    ground.box(u,1.36,v,w,3.2,.48,warm,a)
-    ground.box(u,2.97,v,w+.16,.19,.68,light,a)
+    ground.box(u,1.36,v,w,3.2,.48,gardenWall,a)
+    ground.box(u,2.97,v,w+.16,.19,.68,coping,a)
     ground.obstacle(u,v,w,.48,a)
   }
   wall(-6.63,-94.4,3.92,-59.8)

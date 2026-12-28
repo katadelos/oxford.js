@@ -1,0 +1,11 @@
+Common Reed Clump v1 (26 October 2026) by tevy.dev
+https://tevy.dev/models/common-reed
+https://tevy.dev/models/common-reed/v1/lod0.glb
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+src/data/commonReed.js uses two groups of culms from the model. The
+axes and folded leaves are in millimetres. Leaf edges and colours were
+sampled from the model's reed_color_1024 atlas. The seed heads, seasonal
+changes and the remaining waterside species are original to Oxford.js.

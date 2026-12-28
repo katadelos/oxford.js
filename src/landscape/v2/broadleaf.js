@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {Batch,limb,snag,plant,random,radial,tau,up} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
@@ -105,66 +106,7 @@ function blade(species){
   }
 }
 
-const skins=new Map(),blades=new Map()
-function bark(species){
-  if(skins.has(species))return skins.get(species)
-  const c=document.createElement('canvas'),g=c.getContext('2d'),rand=random(57+species.length)
-  c.width=c.height=512
-  const smooth=species==='holly'||species==='hazel'
-  g.fillStyle='#dfdcd5'
-  g.fillRect(0,0,512,512)
-  for(let k=0;k<8000;k++){
-    g.fillStyle=k%2?'#71625133':'#fffef449'
-    g.fillRect(rand()*512,rand()*512,1+rand()*4,2+rand()*14)
-  }
-  // Broken scales on old fruit wood; fine horizontal lenticels on young rods.
-  for(let k=0;k<485;k++){
-    let x=512*rand(),y=512*rand()
-    g.beginPath()
-    g.moveTo(x,y)
-    if(smooth)g.lineTo(x+2+rand()*15,y+rand()*2)
-    else{
-      const step=species==='orchard'?2:6
-      for(let j=1;j<=11;j++){
-        x+=5*rand()-2.5
-        y+=step*rand()
-        g.lineTo(x,y)
-      }
-    }
-    g.lineWidth=1+rand()*(smooth?.8:3)
-    g.strokeStyle=smooth?'#866f5399':'#423529a0'
-    g.stroke()
-  }
-  if(species==='plane'){
-    // Cream inner plates break through the olive-grey skin. Repeat
-    // the contours straddling each texture edge in the adjoining tile.
-    for(let i=0;i<186;i++){
-      const a=rand()*512,b=rand()*512,r=7+35*rand()
-      const edge=[]
-      for(let j=0;j<19;j++){
-        const t=tau*j/19,w=(.59+.56*rand())*r
-        edge.push([w*Math.cos(t),w*Math.sin(t)*1.19])
-      }
-      g.fillStyle=['#a5a484','#918d71','#efe8ce','#d4cda3','#b8bb98'][i%5]
-      for(const x of [a,a<60?a+512:a-512])for(const y of [b,b<60?b+512:b-512]){
-        if(x< -60||x>572||y< -60||y>572)continue
-        g.beginPath()
-        for(const [u,v] of edge)g.lineTo(x+u,y+v)
-        g.closePath()
-        g.fill()
-        g.strokeStyle='#635f4f4d';g.stroke()
-      }
-    }
-  }
-  const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.userData.triplanar=true
-  if(species==='plane')map.repeat.set(.57,-.51)
-  else map.repeat.set(1.36,-1.16)
-  skins.set(species,map)
-  return map
-}
+const blades=new Map()
 
 // A short dead spur left by the pruning saw. Raised roll of live bark,
 // then a hollow of dark end grain. Also closes the cut head of the tree.
@@ -346,7 +288,7 @@ export function broadleaf(scene,base,ground,seed,species){
   const form=habit[species],rand=random(seed),wood=new Batch(scene),twigs=new Batch(scene)
   const {sites,targets}=species==='orchard'?fruitScaffold(wood,base,ground,rand,seed):
     scaffold(wood,base,ground,rand,species)
-  wood.finish(scene,species+' · scaffold',base,form.h,wood.scaffoldOnly?null:bark(species))
+  wood.finish(scene,species+' · scaffold',base,form.h,wood.scaffoldOnly?null:specimenBark(species))
   const spacing=form.h<5?.31:form.h<6?.44:.93
   const branches=colonise(sites,targets,rand,spacing)
   const shoots=[],perTip=form.budget/branches.length
@@ -364,7 +306,7 @@ export function broadleaf(scene,base,ground,seed,species){
     }
   }
   twigs.finish(scene,species+' · spurs and twigs',base,form.h)
-  if(!blades.has(species))blades.set(species,leafAtlas(random(5651),blade(species)))
+  if(!blades.has(species))blades.set(species,leafAtlas(random(5651),blade(species),species))
   const spray=leafShoot(rand,form.length,form.count,r=>{
     const length=form.leaf*(.77+.46*r())
     return [length,length*form.wide*(.86+.27*r())]

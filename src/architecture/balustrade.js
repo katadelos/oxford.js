@@ -1,5 +1,5 @@
 import {bearing} from './geometry/bearings.js'
-import * as T from 'three'
+import {reliefColour} from './materials.js'
 import {mouldings} from './nearby.js'
 
 // Sweep square sections between the sill and handrail. Keep both
@@ -21,7 +21,7 @@ function baluster(quad,paint,x,y,z){
 // Report the outer plan of each projecting cap and intervening sill
 // when the caller is registering a paved walk against the balustrade.
 export function stoneBalustrade(f,{stations,z,bed,stone,cap,spacing=.29,pierWidth,pierFitting,endFitting,edge,collision=true}){
-  const quad=mouldings(f),paint=new T.Color(stone.tint)
+  const quad=mouldings(f),paint=reliefColour(stone,'ashlar')
   const radius=i=>pierWidth?pierWidth/2:i===0||i===stations.length-1?.36:.255
   const sill=.50
   let start,end

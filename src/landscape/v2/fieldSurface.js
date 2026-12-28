@@ -30,7 +30,14 @@ function workings(wgsl){
     ${f} ridges=cos(landings*1.57)*(1.-smoothstep(.49,1.82,pixel));
     ${f} bout=sin(landings*.491)*(1.-smoothstep(1.35,5.2,pixel));
     ${f} neck=cos(along*1.83)*(1.-smoothstep(.48,1.61,pixel));
-    ${f} marks=mix(.23*furrow+.172*ridges+.102*bout,.089*neck,turn)*swatch.a*smoothstep(.35,.78,confidence);
+    // Alpha is the seasonal stage in fieldMap. A mower leaves swaths
+    // and an uncut headland. The deep open drills belong to bare tilth.
+    ${f} plough=smoothstep(.77,.98,swatch.a);
+    ${f} swath=1.-smoothstep(.023,.092,abs(swatch.a-150./255.));
+    ${f} row=smoothstep(.18,.43,swatch.a)*(1.-swath);
+    ${f} marks=mix(row*(.094+.136*plough)*furrow+(.15*swath+.17*row)*ridges+.102*bout*swatch.a,
+      .089*neck*swatch.a,turn)*smoothstep(.35,.78,confidence);
+    ${f} exposed=clamp(.076+.19*swath+row*(.33-.17*furrow)+.69*plough,0.,1.);
     ${f} sweep=.064*sin(at.x*.037+at.y*.064+.94*sin(at.y*.147))+.06*sin(at.y*.12-at.x*.053);
     ${f} light=1.+sweep+marks-.075*turn+.14*noise.x+.11*noise.y;
   `
@@ -92,13 +99,17 @@ fn countryLane(p:vec2f,lanes:vec3f)->Lane{
   // A hard nearest-sample cut here leaves a staircase at the junction.
   let mark=abs(vec4f(a.g,b.g,c.g,e.g)*255.-192.)<vec4f(.5);
   let m=select(vec4f(0.),vec4f(1.),mark);
-  let overlap=smoothstep(.02,.43,mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y));
+  // Subtract the interpolated tram identifier before reading the
+  // surfacing. A weak contribution otherwise looks like a dirt track.
+  let marker=mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y);
+  let overlap=smoothstep(.02,.43,marker);
   // Only the main run has a meaningful offset from the rails. The
   // side street fades to road metal, never a second strip of granite.
   let tram=select(0.,1.,abs(nearest.g*255.-192.)<.5);
-  return Lane(vec4f(rg.x,rg.y*(1.-overlap),tram,abs(bed.x)),bed,dir);
+  let finish=max(0.,rg.y-weight*(192./255.)*marker);
+  return Lane(vec4f(rg.x,finish*(1.-overlap),tram,abs(bed.x)),bed,dir);
 }
-fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec3f{
+fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec4f{
   let at=vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.));
   let grid=(at+vec2f(27000.,14500.))/${pitch}-.5;
   let t=fract(grid);
@@ -114,7 +125,9 @@ fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec3f{
   ${workings(true)}
   let rural=pow(swatch.rgb,vec3f(2.2))*light;
   let edge=max(abs(at.x-300.),abs(at.y-400.));
-  var land=mix(vec3f(.19,.205,.078),rural,smoothstep(0.,.08,swatch.g)*smoothstep(280.,880.,length(p)));
+  let fringe=smoothstep(0.,.08,swatch.g)*smoothstep(280.,880.,length(p));
+  var land=mix(vec3f(.19,.205,.078),rural,fringe);
+  var soil=exposed*fringe;
   let uv=(at+vec2f(7750.,7500.))/16000.;
   if(all(uv>=vec2f(0.))&&all(uv<vec2f(1.))){
     let pos=clamp(uv*${townSide}.-.5,vec2f(0.),vec2f(${townSide-1}.));
@@ -125,9 +138,11 @@ fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec3f{
       mix(unpack4x8unorm(fieldMap[k+${townSide}u]),unpack4x8unorm(fieldMap[k+${townSide+1}u]),f.x),f.y);
     land=mix(land,vec3f(.074,.106,.044),smoothstep(.035,.49,cover.g)*smoothstep(600.,1050.,length(p)));
     let town=mix(vec3f(.31,.26,.19),vec3f(.082,.064,.052),smoothstep(.045,.38,cover.b));
-    land=mix(land,town,cover.r*(1.-smoothstep(2210.,2490.,edge))*smoothstep(280.,880.,length(p)));
+    let built=cover.r*(1.-smoothstep(2210.,2490.,edge))*smoothstep(280.,880.,length(p));
+    soil*=1.-built;
+    land=mix(land,town,built);
   }
-  return land;
+  return vec4f(land,soil);
 }
 `
 
@@ -179,15 +194,18 @@ export const farmShader=`
     vec2 delta=mat2(dir.y,dir.x,-dir.x,dir.y)*(f-corner)/scale;
     vec2 bed=origin+delta+vec2(0.,delta.x*(nearest.a*255.-128.)/192.);
     vec4 m=1.-step(vec4(.5),abs(vec4(a.g,b.g,c.g,e.g)*255.-192.));
-    float overlap=smoothstep(.02,.43,mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y));
+    float marker=mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y);
+    float overlap=smoothstep(.02,.43,marker);
     float tram=1.-step(.5,abs(nearest.g*255.-192.));
-    return Lane(vec4(rg.x,rg.y*(1.-overlap),tram,abs(bed.x)),bed,dir);
+    float finish=max(0.,rg.y-weight*(192./255.)*marker);
+    return Lane(vec4(rg.x,finish*(1.-overlap),tram,abs(bed.x)),bed,dir);
   }
-  vec3 farmSurface(sampler2D landCover,vec2 at,float pixel,vec2 noise,out float sward){
+  vec3 farmSurface(sampler2D landCover,vec2 at,float pixel,vec2 noise,out float sward,out float soil){
     // The first workshop frame can precede the asynchronous OS sheet.
     // Never fetch a palette entry from an empty texture.
     if(textureSize(landCover,0).x<2){
       sward=1.;
+      soil=0.;
       return vec3(.19,.205,.078)*(1.+.28*noise.x+.13*noise.y);
     }
     vec2 grid=(at+vec2(27000.,14500.))/${pitch}-.5;
@@ -200,7 +218,8 @@ export const farmShader=`
     float bearing=float(pick>>8);
     vec4 P=fieldSwatch(landCover,codes.x),Q=fieldSwatch(landCover,codes.y),R=fieldSwatch(landCover,codes.z),S=fieldSwatch(landCover,codes.w);
     ${workings(false)}
-    sward=1.-smoothstep(.21,.42,swatch.a);
+    sward=1.-exposed;
+    soil=exposed;
     return pow(swatch.rgb,vec3(2.2))*light;
   }
   vec3 townMask(sampler2D landCover,vec2 at){

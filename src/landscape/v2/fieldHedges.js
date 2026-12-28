@@ -12,6 +12,8 @@ const bark=wood.clone()
 bark.vertexColors=true
 bark.side=T.DoubleSide
 const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const earth=stone.clone()
+earth.defines={EARTH_BANK:1}
 const thorn={hawthorn:.73,blackthorn:.16,hazel:.06,maple:.05}
 const forms=new Map(),workshops=new WeakMap()
 
@@ -48,7 +50,7 @@ function draw(scene,groups){
   const matrix=new T.Matrix4(),box=new T.Box3(),colour=new T.Color()
   for(const {form,species,values} of groups.values()){
     const count=values.length/18
-    const body=new T.InstancedMesh(form.body.middle,species?bark:stone,count)
+    const body=new T.InstancedMesh(form.body.middle,species?bark:form.earth?earth:stone,count)
     let leaves
     if(species){
       leaves=new T.InstancedMesh(form.leaves.middle,foliage(species),0)
@@ -64,7 +66,7 @@ function draw(scene,groups){
       body.setMatrixAt(i,matrix)
       extent.union(box.copy(bounds).applyMatrix4(matrix))
       const tone=values[j+16]
-      body.setColorAt(i,colour.setHex(species?0x715540:0xffffff).multiplyScalar(.5+.5*tone))
+      body.setColorAt(i,colour.setHex(species?0x645646:0xffffff).multiplyScalar(.5+.5*tone))
       if(leaves)leaves.setColorAt(i,colour.setHex(values[j+17]).multiplyScalar(tone))
     }
     function add(mesh,{near,horizon}){

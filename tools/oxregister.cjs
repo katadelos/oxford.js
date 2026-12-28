@@ -89,15 +89,18 @@ function inspect(name,source){
   }
 
   // A street assembler can include a registered range from this same
-  // file alongside unmeasured returns. Record direct calls with the
-  // original builder argument. Check the emitted outlines before merging.
+  // file alongside unmeasured returns. Some children set their own
+  // survey frame (georgeNorth → theatreHouses), others take the
+  // parent's. Check the emitted outlines before merging either.
   const children={}
   for(const {declaration:fn} of tree.body){
     const name=fn?.id?.name
     if(!functions[name])continue
     for(const {expression:e} of fn.body.body){
-      if(e?.type!=='CallExpression'||!functions[e.callee.name]||e.arguments.length!==1||
-          e.arguments[0].name!==functions[name][2])continue
+      if(e?.type!=='CallExpression'||!functions[e.callee.name])continue
+      const ownFrame=functions[e.callee.name][2]===undefined&&e.arguments.length===0
+      const shared=fn.params.length===1&&e.arguments.length===1&&e.arguments[0].name===functions[name][2]
+      if(!ownFrame&&!shared)continue
       ;(children[name]??=[]).push(e.callee.name)
     }
   }

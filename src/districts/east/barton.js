@@ -1,7 +1,11 @@
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {streetDormer} from '../../architecture/roofs/streetDormer.js'
+import {joinedGable} from '../../architecture/gable.js'
 import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {face,run,pitch,opening,stack,door,slate,pi,trim,sides} from '../../architecture/range.js'
-import {belt,boundary,buff,gable,house,lime,outbuilding,sash,shell,sign,stone,tile,brick} from './oldHeadingtonFabric.js'
+import {run,stack,gradedSill,slate,trim,sides} from '../../architecture/range.js'
+import {belt,boundary,buff,house,lime,outbuilding,shell,sign,stone,tile,brick} from './oldHeadingtonFabric.js'
 
 // Barton, c.1908. OS 25-inch SP 5507–5508, parcels 123–136 and
 // Headington History, Barton Village Road (Coopers' cottage postcard
@@ -12,21 +16,26 @@ function manor(){
   // Road side blind, except the attic. Use the short OS return in
   // place of the two infill houses of 2019–20. Stone tile inferred.
   const f=run(4072.1,-1316,4081.3,-1331.7)
-  const rear=shell(f,7.25,5.86,3.34,buff,tile)
-  for(const x of [-6.66,-2.19,2.19,6.66]){
-    sash(rear,x,4.33,1.24,1.64,3)
-    if(x===-2.19)door(rear,x,1.2,2.57)
-    else sash(rear,x,1.64,1.25,1.81,3)
+  // Headington History, Barton Manor (c.1940, 1950s) and NHLE
+  // 1047369. Exclude later east windows visible in September 2024.
+  const ashlar=material('ashlar',buff),source='OS SP5507. NHLE 1047369. Headington History, Barton Manor and Prince’s Castle.'
+  const plan={period:1905,source,inferred:'Pitch, cornice, stack positions and joinery inferred.'}
+  const spec={...plan,id:'barton/manor',depth:7.25,eaves:5.86,wall:ashlar,
+    gableEnds:sides,eavesTrim:false,roof:{rise:3.34,cover:material('slate',tile),parapet:true}}
+  const dormers=[-5.9,0,5.9].map(x=>streetDormer(x,spec,{width:1.91,maxRise:.921}))
+  // Reflect the garden dormers into the road frame before resolving
+  // the valleys. Keep each window cut in its own facing instead.
+  spec.roof.crossings=dormers.flatMap(({wing})=>[wing,{...wing,z:-spec.depth-wing.z}])
+  const {front,rear,model}=streetRange(spec,f)
+  for(const [i,x] of [-6.66,-2.19,2.19,6.66].entries()){
+    rear.opening({id:'upper-'+i,kind:'sash',x,y:4.33,width:1.24,height:1.64,lights:3,rows:4})
+    if(i===1)rear.door({id:'garden',x,width:1.2,sill:gradedSill(rear,x,1.27),height:2.27,fanHeight:.218,fanlight:'square'})
+    else rear.opening({id:'room-'+i,kind:'sash',x,y:1.64,width:1.25,height:1.81,lights:3,rows:4})
   }
-  for(const side of [f,rear]){
-    for(const x of [-5.9,0,5.9]){
-      const dormer=face(side,x,-.36)
-      dormer.box(0,6.59,-.96,1.91,1.58,1.95,stone)
-      opening(dormer,0,6.69,1.21,1.03,2)
-      pitch(face(dormer,0,-1.01,pi/2),0,7.38,0,2.25,1.96,1.08,tile,buff)
-    }
+  for(const [i,side] of [front,rear].entries()){
+    for(const [j,dormer] of dormers.entries())dormer.build(model,side,3*i+j)
     for(const [y,d] of [[5.62,.22],[5.81,.34],[6.19,.27]])side.box(0,y,.026,f.w+.17,.14,d,trim)
-    side.box(0,6.03,-.096,f.w,.37,.29,buff)
+    side.box(0,6.03,-.096,f.w,.37,.29,ashlar)
   }
   f.box(-3.05,2.86,.09,1.51,7.16,.65,stone)
   f.obstacle(-3.05,.09,1.51,.65)
@@ -37,8 +46,23 @@ function manor(){
   path([[4068,-1326],[4058,-1331],[4052,-1326],[4049,-1314]],1.8)
   // Headington History, Prince's Castle (9 Barton Village Road),
   // twin gables and sign above the door. Colours, fenestration inferred.
-  const inn=house(4081.9,-1332,4088.5,-1343.7,6.9,4.95,2.84,lime,2)
-  for(const k of sides)gable(inn,3.34*k,6.5,4.95,3.12,lime,3.64)
+  const inn=run(4081.9,-1332,4088.5,-1343.7)
+  const castle={...plan,id:'barton/princes-castle',depth:6.9,eaves:4.95,
+    wall:material('render',lime),roof:{rise:3.12,cover:slate},gableEnds:sides}
+  const gables=sides.map(k=>joinedGable(castle,{id:'head-'+k,x:k*inn.w/4,z:.088,width:inn.w/2,rise:3.12}))
+  castle.roof.crossings=gables.map(g=>g.wing)
+  const {front:bar,rear:yard}=streetRange(castle,inn)
+  for(const g of gables)g.build(bar)
+  for(const k of sides){
+    const u=k*inn.w/8
+    for(const x of [u,3*u])bar.opening({id:'chamber-'+x,kind:'casement',x,y:3.924,width:1.238,height:1.167,lights:2,rows:3})
+    bar.opening({id:'public-'+k,kind:'casement',x:3*u,y:1.42,width:1.734,height:1.436,lights:3,rows:3})
+    bar.door({id:'entry-'+k,x:u,sill:gradedSill(bar,u,1.11),width:.97,height:2.02,paint:'#3c493e'})
+    yard.opening({id:'back-'+k,kind:'casement',x:3*u,y:1.43,width:1.34,height:1.18,lights:2,rows:3})
+    yard.opening({id:'attic-'+k,kind:'casement',x:2*u,y:3.916,width:1.19,height:1.157,lights:2,rows:3})
+    stack(inn,k*(inn.w/2-.714),7.769,-3.45,2,brick)
+  }
+  yard.door({id:'service',sill:gradedSill(yard,0,1.21),height:2.098,width:1.054,kind:'boarded'})
   sign(inn,'PRINCE’S CASTLE',3.51,3.04)
   path([[4089,-1336],[4083,-1339]],4.3)
   outbuilding(4092,-1351,4077,-1357,4.2)

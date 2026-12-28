@@ -1,4 +1,5 @@
 import {registerDoor} from '../activity/doors.js'
+import {material} from '../architecture/materials.js'
 import {openingPlan,wallPlane,local} from '../world/openings.js'
 import {facingDepth,panels} from './facade.js'
 import {costs} from './inspection.js'
@@ -98,7 +99,7 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
       // Dark rear wall and wooden floor beyond the shadow of the lintel.
       const lining=costs?costs.emit.bind(null,p.owner,box):box
       lining(p.x-1.96*p.s,p.y,p.z-1.96*p.c,p.w,p.h,.07,'#221c19',p.a)
-      lining(p.x-.96*p.s,p.y-p.h/2-.027,p.z-.96*p.c,p.w,.067,1.95,'#564437',p.a)
+      lining(p.x-.96*p.s,p.y-p.h/2-.027,p.z-.96*p.c,p.w,.067,1.95,material('wood','#564437'),p.a)
     }
     for(let i=0;i<panes.length;i++){
       if(++processed%128===0)yield
@@ -109,7 +110,7 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
         p.c=face.c;p.s=face.s
         if(p.fitted){
           p.a=face.a
-          p.stone=face.color.tint??face.color
+          p.stone=face.color
         }
         p.shift=-.12-gap
       }

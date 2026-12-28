@@ -92,7 +92,7 @@ function hull({face,box,spar},colour){
       face(j<=4||j>=13?cream:elm,[x,h,s+k*.05],[X,H,S+k*.05],[X,H,next],[x,h,inner])
       if(j<=4){
         face(oak,[x,h,inner],[X,H,next],[X,.213,next],[x,.213,inner])
-        face(elm,[x,.213,0],[x,.213,s],[X,.213,S],[X,.213,0])
+        face(elm,[x,.213,0],[x,.213,inner],[X,.213,next],[X,.213,0])
       }else if(x>=-5.18&&X<=8.34)band(0,-.099,-.46,-.099,oak)
       else{
         face(j<=5?oak:colour,[x,h-.021,0],[x,h-.021,s],[X,H-.021,S],[X,H-.021,0])
@@ -138,8 +138,12 @@ function hull({face,box,spar},colour){
   spar([-9.925,-.789,0],[-9.925,1.081,0],.068,iron)
   spar([-9.925,.93,0],[-10.083,1.294,0],.124,red,.117)
   spar([-10.083,1.294,0],[-9.884,1.493,0],.118,cream,.104)
-  spar([-9.934,1.484,0],[-8.821,1.536,0],.064,colour,.046)
-  spar([-8.821,1.536,0],[-8.614,1.548,0],.045,elm)
+  spar([-9.934,1.484,0],[-8.821,1.533,0],.064,colour,.034,12)
+  spar([-8.838,1.532,0],[-8.806,1.534,0],.036,gold,.031,12)
+  spar([-8.806,1.534,0],[-8.775,1.535,0],.029,elm,.021,12)
+  spar([-8.775,1.535,0],[-8.628,1.54,0],.021,elm,.022,12)
+  spar([-8.628,1.54,0],[-8.601,1.541,0],.023,elm,.028,12)
+  spar([-8.601,1.541,0],[-8.59,1.541,0],.028,elm,.019,12)
   for(let j=0;j<3;j++)spar([-9.934-j*.054,.95+j*.127,0],[-9.954-j*.054,.999+j*.127,0],.132,gold)
 }
 
@@ -253,56 +257,15 @@ function hold({face,box,spar},coal){
   }
 }
 
-// The steerer stands down in the hatches, beside the tiller. Canvas
-// sleeves, dark waistcoat and cap after BW192/3/1/28/11 and the Canal &
-// River Trust's Clothing – men and boys, p.27. The stance is inferred.
-const crew=[]
-export function boatman(group,low=false){
-  const pose=Number(low)
-  if(!crew[pose]){
-    const {box,spar,face,geometry}=construction()
-    const skin='#b47d57',shirt='#ded6c2',waistcoat='#3b3532',cap='#4a413a',trousers='#514b45'
-    const x=-9.074,z=-.319,h=low?1.839:1.953
-    // Elliptical cross-sections, facing up the cut. Bend at the knees
-    // and lean over the tiller for a low bridge. Keep the hand fixed.
-    function form(c,...rings){
-      const p=([u,y,a,b],t)=>[x+u+a*Math.cos(t),y,z+b*Math.sin(t)]
-      for(let i=1;i<rings.length;i++)for(let j=0;j<10;j++){
-        const a=Math.PI*j/5,b=Math.PI*(j+1)/5
-        face(c,p(rings[i-1],a),p(rings[i-1],b),p(rings[i],b),p(rings[i],a))
-      }
-    }
-    const lean=low?.134:.068
-    for(const k of both){
-      const ankle=[x+k*.093,.322,z+k*.103],knee=[x+.056+k*.074+(low?.104:0),.721,z+k*.103]
-      box(ankle[0]+.054,.263,ankle[2],.248,.104,.121,pitch)
-      spar(ankle,knee,.065,trousers,.079)
-      spar(knee,[x-.031,h-.766,z+k*.09],.084,trousers,.103)
-      const elbow=k>0?[-9.076,1.381,-.091]:[-9.14,h-.544,-.564]
-      const hand=k>0?[-8.801,1.537,-.02]:[-8.938,h-.765,-.481]
-      spar([x+lean*.6,h-.309,z+k*.163],elbow,.083,shirt,.066)
-      spar(elbow,hand,.068,shirt,.043)
-      spar(hand,[hand[0]+.086,hand[1]-.008,hand[2]+.01],.06,skin,.05)
-    }
-    form(waistcoat,[-.041,h-.82,.115,.179],[-.031,h-.68,.126,.17],
-      [lean*.42,h-.433,.147,.201],[lean*.62,h-.282,.119,.204],[lean,h-.225,.091,.097])
-    spar([x+lean,h-.298,z],[x+lean,h-.112,z],.084,skin)
-    spar([x+lean,h-.27,z],[x+lean,h-.219,z],.112,red,.096)
-    form(skin,[lean,h-.176,.052,.073],[lean+.018,h-.109,.107,.091],
-      [lean,h+.005,.114,.102],[lean,h+.043,.076,.071])
-    box(x+lean+.121,h-.078,z,.041,.045,.035,skin)
-    box(x+lean+.115,h-.112,z,.029,.023,.092,waistcoat)
-    for(const k of both)box(x+lean+.106,h-.045,z+k*.043,.018,.015,.015,iron)
-    form(cap,[lean,h+.008,.12,.113],[lean-.017,h+.042,.144,.126],[lean-.033,h+.087,.065,.079])
-    box(x+lean-.03,h+.084,z,.124,.019,.151,cap)
-    box(x+lean+.093,h+.011,z,.154,.02,.196,pitch)
-    crew[pose]=geometry()
-  }
-  const steerer=new T.Mesh(crew[pose],paint)
-  steerer.userData.level=true
-  steerer.castShadow=steerer.receiveShadow=true
-  group.add(steerer)
-  return steerer
+// The two stationary hulls with a steerer share their origins with
+// the moving crew. Survey east, south and yaw, bow towards local +X.
+export const osneyBoat=[-688,270,-1.45]
+export function alongside([a,b],[A,B],u,v){
+  const yaw=Math.atan2(b-B,A-a),c=Math.cos(yaw),s=Math.sin(yaw)
+  return [a+c*u+s*v,b-s*u+c*v,yaw]
+}
+export function unloadingBoat(berth){
+  return alongside(berth[2],berth[3],3.8,-1.69)
 }
 
 // Water at y=0, bow +x. Overall 21.20 m including the rudder and button.

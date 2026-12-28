@@ -28,8 +28,8 @@ export function cooperative(){
     paired:true,kind:'boarded',paint:tint,trim:tint,fanlight:'square',fanHeight:.46})
   f.box((p+l)/2,3.26,.134,p-l,.73,.55,tint)
   f.sign('OXFORD',(p+l)/2,3.26,.42,p-l-.31,.49,tint,cream)
-  const shop=shopCase(f,'grocer',(p+r)/2,r-p,.31,{tint,trade:'jars',entry:-.52,
-    spacing:.5,shelves:3,return:'splay',name:'CO-OPERATIVE SOCIETY',font:'grotesque'})
+  const shop=shopCase(f,'grocer',(p+r)/2,r-p,.31,{tint,trade:'grocer',entry:-.52,
+    spacing:.456,shelves:3,return:'splay',name:'CO-OPERATIVE SOCIETY',font:'grotesque'})
   for(const x of [l,p,r]){
     f.box(x,1.32,.238,.39,3.27,.51,clay)
     for(const y of [.61,2.78,2.89])f.box(x,y,.264,.46,.109,.553,dress)
@@ -91,9 +91,11 @@ export function cooperative(){
 // POX0591153, before 1904, and POX0070115, c.1900–10. Long pale
 // roller blind below two dormers. Early plate used for the rhythm.
 export function paradeShops(rows){
+  // Unlettered fronts. The grouping of the stock is conjectural.
   const fronts=[
-    [[1,blue]], [[-1,green],[1,green]], [[0,wine],[-1,oak]],
-    [[-1,green],[1,green]], [[0,blue]]
+    [[1,blue,'paper',2]], [[-1,green,'tea',2],[1,green,'bread',1]],
+    [[0,wine,'parcels',1],[-1,oak,'china',2]],
+    [[-1,green,'cloth',2],[1,green,'jars',2]], [[0,blue,'stationer',1]]
   ]
   for(const [index,[a,b,A,B,d,n,h,c,,extension]] of rows.entries()){
     const wall=material('brick',c),rise=d*.33
@@ -102,10 +104,10 @@ export function paradeShops(rows){
       period:'February 1914',source:'POX0591153, POX0070115, OS 25-inch SP 506 091',
       inferred:'Case splits and workshop roofs'})
     const w=f.w/n
-    for(const [i,[entry,tint]] of fronts[index].entries()){
+    for(const [i,[entry,tint,trade,shelves]] of fronts[index].entries()){
       const x=w*(i+.5-n/2),id='shop-'+i
       shopCase(f,id,x,w-.084,.565,{tint,entry,lights:entry?3:1,return:'splay',
-        awning:index===1||index===3,shelves:1})
+        awning:index===1||index===3,shelves,trade})
       for(const k of sides){
         const width=w>6?1.29:1.055
         f.opening({id:id+'-'+k,x:x+k*w*.224,y:4.94,kind:'sash',width,height:1.536,lights:1,rows:2})

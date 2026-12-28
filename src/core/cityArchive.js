@@ -4,6 +4,7 @@ import {mapFields} from '../survey/mapFields.js'
 import * as T from 'three'
 import {AffineInstances} from './instanceGeometry.js'
 import {lettering} from './signs.js'
+import {tradePaper} from '../architecture/tradePaint.js'
 import {windowShape} from './windowShapes.js'
 import {textureReader} from './lazyTextures.js'
 import {bindings as books} from '../university/libraryPaint.js'
@@ -20,7 +21,7 @@ import {outlines} from '../survey/plan.js'
 import {stream} from './stream.js'
 import {attachFixtures} from '../lighting/night.js'
 
-const restoreTexture=textureReader([lettering,books,canvasArt,almanack,presses,emblem])
+const restoreTexture=textureReader([lettering,tradePaper,books,canvasArt,almanack,presses,emblem])
 const arrays={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Uint8Array}
 const materials={MeshLambertMaterial:T.MeshLambertMaterial,MeshBasicMaterial:T.MeshBasicMaterial,
   MeshPhongMaterial:T.MeshPhongMaterial,MeshStandardMaterial:T.MeshStandardMaterial}

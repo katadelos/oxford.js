@@ -17,6 +17,7 @@ export function marketGrid(u,v){
 // last three metres before the passages at the sill datum. Falls
 // and the worn rise to the High are inferred from the two floor levels.
 export const tileLevel=.025,channelOffset=1.78,highMouth=51.6
+export const firstGrille=u=>north(u)+2.5,grillePitch=5.4,grilleEnd=30.76
 export function tileTop(u,v){
   let d=Infinity
   for(const x of aisles)d=Math.min(d,Math.abs(Math.abs(u-x)-channelOffset))
@@ -26,11 +27,44 @@ export function tileTop(u,v){
 export function passageTop(v){
   return tileLevel+.095*Math.max(0,1-(highMouth-v)/2.24)
 }
+// Intersect each of the four 3.43 m gate reveals with the back edge
+// of marketRoads[6] (station 371.7 to 413.6). Depth at centre and
+// change per metre along the skew frontage. Sill stones inferred.
+const stretch=Math.hypot(1,.35)
+export const northSills=aisles.map((axis,i)=>{
+  const depth=[.574,.684,.413,.395][i],slope=i<2?.00766:-.001405
+  return {axis,half:1.715,rise:i?.104:.09,depth:x=>depth+slope*x,
+    point:(x,d)=>[axis+(x-.35*d)/stretch,north(axis)-(.35*x+d)/stretch]}
+})
+// Heritage Statement, figs. 12–13. The western carriage entrance:
+// allow a cart across the footway on the axis of the first aisle.
+// Only the kerb and its paving are lowered. Extent of the fall inferred.
+export const cartEntrance=[[-2.8,0].map(d=>marketGrid(aisles[0],north(aisles[0])+d)),3.2]
 export function marketPaving(a,b,h){
   const c=Math.cos(marketAngle),s=Math.sin(marketAngle)
   const u=c*(a-411.35)+s*(b-276.5),v=35-s*(a-411.35)+c*(b-276.5)
-  if(Math.abs(u)>edge||v<north(u)||v>highMouth)return
-  if(v<=35)return h+tileTop(u,v)
+  if(Math.abs(u)>edge||v>highMouth)return
+  if(v<north(u)){
+    const d=(north(u)-v)/stretch
+    for(const sill of northSills){
+      const x=(u-sill.axis)*stretch+.35*d
+      if(Math.abs(x)<=sill.half&&d<=sill.depth(x)){
+        const y=tileTop(...sill.point(x,0))
+        return h+y+(sill.rise-y)*d/sill.depth(x)
+      }
+    }
+    return
+  }
+  if(v<=35){
+    for(const x of aisles){
+      const channel=x+Math.sign(u-x)*channelOffset
+      if(Math.abs(u-channel)>.076)continue
+      const start=firstGrille(channel)
+      const z=start+Math.max(0,Math.round((v-start)/grillePitch))*grillePitch
+      if(z<grilleEnd&&Math.abs(z-v)<.228)return h+.022
+    }
+    return h+tileTop(u,v)
+  }
   for(const x of portals)if(Math.abs(u-x)<1.8)return h+passageTop(v)
 }
 
@@ -141,6 +175,19 @@ export const marketRoads=[
 frontagePavement(marketRoads[0],'left',[255,96],[261,114],[
   [[264.49,94.59],[260.13,94.3]],[[265.53,99.27],[261.89,98.86]],
   [[267.06,105.95],[263.43,104.18]],null
+])
+
+// Margetts, c.1908. Carry the closing joint from the intersection
+// of the two kerbs to the middle of the splayed case. Each walk then
+// meets its own tangent of the bend in cornmarketEastMarket.
+const margetts=[[311.762,232.36],[306.995,231.699]]
+frontagePavement(marketRoads[0],'left',[301,231],[309,254],[
+  margetts,[[311.467,232.984],[307.702,233.77]],[[311.565,233.578],[308.073,234.86]],
+  [[313.07,237.78],[309.536,239.07]],[[314.8,242.6],[311.168,243.935]],
+  [[317.859,251.05],[314.031,252.331]]
+])
+frontagePavement(marketRoads[6],'right',[301,231],[318.7,224.3],[
+  margetts,[[312.057,231.736],[309.917,230.609]],[[312.578,231.435],[311.909,229.865]],null
 ])
 
 // 1909. Salter's shop thresholds use the retained eastern party line of

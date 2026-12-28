@@ -1,8 +1,10 @@
 import {channels,signedDistance,level} from './channelLevels.js'
 import {bankMeshes} from './bankMesh.js'
+import {bankMaterial} from './bankMaterial.js'
 import {reachesV2} from '../landscape/v2/channel.js'
 import {channelSurface,channelMargins} from '../landscape/v2/channelMesh.js'
 import {axis,deckLevel} from '../survey/folly.js'
+import {lockHead,lockMouth,lockWidth} from '../survey/iffley.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
@@ -130,11 +132,6 @@ export function* gradeSouth(){
 // both channels, with the banks providing the actual waterline.
 export function river(scene,air){
   const clock={value:0}
-  // The temporal pass fills these only when the paired view is valid.
-  Object.assign(air,{
-    riverScene:{value:null},riverDepth:{value:null},riverClip:{value:new T.Matrix4()},
-    riverEye:{value:new T.Vector3()},riverLens:{value:new T.Vector2()}
-  })
   const material=new T.ShaderMaterial({
     uniforms:{clock,terrain,townTerrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
     vertexColors:true,
@@ -204,9 +201,23 @@ export function river(scene,air){
     return [x,level,z]
   }),[0,2,1,0,3,2])
   for(const reach of reachesV2)scene.add(channelSurface(reach,material))
-  const margins=channelMargins(scene,reachesV2)
-  const banks=bankMeshes(scene,air)
-  for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
+  const sediment=bankMaterial(air)
+  const margins=channelMargins(scene,reachesV2,sediment)
+  const banks=bankMeshes(scene,sediment)
+  // Carry the water a hand's breadth under the earthen toe. Even
+  // where a bite falls between two stations it meets the wet step.
+  for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)
+    ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:Math.min(.22,.041*w)),level)
+  // At Iffley the surveyed cut ends obliquely under the west stage.
+  // Cover the round end of the excavation right up to the Thames.
+  const [fx,fz]=world(...lockMouth),radius=lockWidth/2+.22
+  const inlet=[fx,lockHead,fz],fan=[]
+  for(let i=0;i<24;i++){
+    const t=i*Math.PI/12
+    inlet.push(fx+radius*Math.cos(t),lockHead,fz+radius*Math.sin(t))
+    fan.push(0,(i+1)%24+1,i+1)
+  }
+  surface(inlet,fan)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>water)
   // A second wetted opening beside St George's Tower. Its west seam

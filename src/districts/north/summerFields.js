@@ -77,7 +77,7 @@ function oldHouse(){
   }
   for(let i=0;i<3;i++)porch.box(0,.19-i*.12,1.16+i*.31,3.32,.31,2.33+i*.31,ash)
   porch.box(0,3.25,.87,3.53,.18,2.4,slate,0,0,.22)
-  path([porch.point(0,2),[-48,-2532],[-52,-2528],[-51,-2516]],1.85)
+  path([porch.survey(0,3.65),[-48,-2532],[-52,-2528],[-51,-2516]],1.85)
   // Glazed lean-to on the east lawn.
   const glass=run(-17.7,-2531.9,-20.2,-2539.2)
   glass.box(0,1.31,-1.96,glass.w,3.43,3.9,'#728380')

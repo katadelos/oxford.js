@@ -1,78 +1,5 @@
 import * as T from 'three'
-import {isConifer} from './season.js'
-
-// A field cluster can span a metre or more. Lay out several sprays of
-// small blades along forks instead of enlarging the individual leaves.
-// Keep one shared cutout per species through all three distances.
-export function fieldSpray(blade,seed,species){
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const narrow=species==='willow'||species==='pollard'
-  const needles=isConifer(species)
-  const open=species==='ash'||species==='birch'
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
-  const size=256
-  canvas.width=canvas.height=size
-  const palmate=species==='plane'||species==='maple'||species==='chestnut'
-  const ratio=narrow?.31:open?.54:needles?.89:palmate?1:.71
-  g.scale(size/192,size/192)
-  g.translate(96,96)
-  g.strokeStyle='#978777'
-  g.lineWidth=1.1
-  const forks=narrow?9:open?6:8
-  for(let i=0;i<forks;i++){
-    g.save()
-    g.rotate(i*2.4+rand()*.37)
-    const reach=53+rand()*24,bend=rand()*25-12
-    g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(bend,-.5*reach,0,-reach);g.stroke()
-    // Leave open slots between the side shoots. A solid centre here
-    // reads as a single enormous leaf looking up into a standard.
-    const laterals=needles?7:5
-    for(let k=0;k<laterals;k++){
-      g.save()
-      const t=(k+1.1)/(laterals+.5)
-      g.translate(2*t*(1-t)*bend,-t*reach)
-      g.rotate((.58+rand()*.71)*(k%2?1:-1)*(1-.39*t))
-      const length=(.81+rand()*.45)*(36-16*t)
-      g.beginPath();g.moveTo(0,0);g.lineTo(0,-length);g.stroke()
-      const count=narrow?9:needles?7:6
-      for(let j=0;j<count;j++){
-        g.save()
-        g.translate(0,-length*(.18+.82*j/(count-1)))
-        g.rotate((j%2?1:-1)*(.44+rand()*.91))
-        const tile=Math.floor(rand()*4)
-        const h=(narrow?16:needles?21:palmate?16:12)*(.66+.59*rand()),w=ratio*h
-        g.drawImage(blade.image,tile%2*512,(tile>>1)*512,512,512,-w*.5,-h,w,h)
-        g.restore()
-      }
-      g.restore()
-    }
-    g.restore()
-  }
-  return sprayMap(g)
-}
-
-export function sprayMap(g){
-  const size=g.canvas.width
-  // R stores blade reflectance. Fill the transparent texels too so a
-  // filtered edge against bright sky has no dark fringe.
-  const {data}=g.getImageData(0,0,size,size)
-  for(let i=0;i<data.length;i+=4){
-    const tone=data[i+3]?Math.max(97,194+(data[i]-191)*1.63):201
-    // Pale, warm leaf tips over a quieter blue-green interior. Retain
-    // the markings of the blade atlas in both halves of each leaflet.
-    const warmth=(tone-194)*.25
-    data[i]=tone+warmth
-    data[i+1]=tone
-    data[i+2]=tone-warmth*1.8
-  }
-  const map=new T.DataTexture(new Uint8Array(data.buffer),size,size)
-  map.flipY=true
-  map.generateMipmaps=true
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.magFilter=T.LinearFilter
-  map.needsUpdate=true
-  return map
-}
+import {leafScans} from '../../data/treeBlades.js'
 
 // Quercus robur. Draw both sides independently, from the tiny ears at
 // the short stalk to the terminal lobe. Veins end inside the lobes.
@@ -113,9 +40,33 @@ export function oakOutline(g,rand,i){
   return veins
 }
 
-export function leafAtlas(rand,outline){
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
-  canvas.width=canvas.height=1024
+// Caliper cuts preserve the outline, perforations and fine venation of
+// the mounted specimens. Fresh colour comes from the shoots. Estimate
+// the optical channels from contrast across each rib, not dried colour.
+const stalks={ash:23,oak:31,willow:39,alder:83,lime:94,birch:103}
+function scannedBlade(g,species,index){
+  const scan=atob(leafScans[index]),stalk=stalks[species]
+  const plate=new OffscreenCanvas(176,224),ctx=plate.getContext('2d')
+  const pixels=ctx.createImageData(176,224)
+  for(let i=0;i<scan.length;i++){
+    const y=scan.charCodeAt(i)
+    if(!y)continue
+    const light=y-125
+    const rib=T.MathUtils.smoothstep(species==='birch'?-light:light,27,91)
+    pixels.data[4*i]=190+light*.62+rib*21
+    pixels.data[4*i+1]=181+light*.31-131*rib
+    pixels.data[4*i+2]=136-light*.17-87*rib
+    pixels.data[4*i+3]=255
+  }
+  ctx.putImageData(pixels,0,0)
+  g.lineTo(0,stalk+11)
+  g.stroke()
+  g.scale(1,-1)
+  g.drawImage(plate,-248,-502,496,502-stalk)
+}
+
+export function leafAtlas(rand,outline,species){
+  const canvas=new OffscreenCanvas(1024,1024),g=canvas.getContext('2d')
   for(let i=0;i<4;i++){
     g.save()
     g.translate(256+512*(i%2),508+512*Math.floor(i/2))
@@ -124,6 +75,13 @@ export function leafAtlas(rand,outline){
     g.lineWidth=9
     g.beginPath()
     g.moveTo(0,0)
+    // Keep the hand-drawn second pair, so one damaged tip or curled
+    // margin from a single plate never repeats over the whole shoot.
+    if(i===0&&leafScans[species]||i===3&&leafScans[species+'2']){
+      scannedBlade(g,species,i===0?species:species+'2')
+      g.restore()
+      continue
+    }
     const veins=outline(g,rand,i)
     g.globalCompositeOperation='source-atop'
     for(const [x,y,base] of veins){

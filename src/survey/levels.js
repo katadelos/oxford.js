@@ -23,11 +23,12 @@ import {grid,world} from './southRoads.js'
 import {randolphPorch,randolphRise} from './randolph.js'
 import {follyFloor} from './folly.js'
 import {balliolFloor} from './balliolSteps.js'
-import {orielFloor} from './orielPorch.js'
+import {orielFloor,orielYardFloor} from './orielPorch.js'
 import {tomHeight} from './tomSurvey.js'
 import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
 import {bankHeight} from '../water/bankSurface.js'
 import {marketPaving} from './marketSurvey.js'
+import {stockRise} from './stockYard.js'
 
 const survey=surfaces(grid,heightAt)
 const {deck,grade,landing,paved,crossesWater}=survey
@@ -70,12 +71,17 @@ for(const p of crossings){
 // Grade changes still receive any paving laid over the new bed.
 grade.inside(balliolFloor,[316,-67,322,-61])
 grade.inside(orielFloor,[630,383,636,390])
+grade.inside(orielYardFloor,[645,382,648,388])
 grade.inside((a,b,h)=>{const rise=tomHeight(a,b);if(rise)return h+rise},[400,445,528,559])
 grade(follyFloor,[354,920,480,999])
 
-// The wharf and the Sheepwash crossing replace the pavement.
+// The market floors, wharf and Sheepwash crossing replace the pavement.
 landing(marketPaving,[366,180,441,300])
-landing.inside(canalWharfLevel,[-153,128,12,254])
+landing((a,b,h)=>{
+  const rise=stockRise(a,b)
+  if(rise)return h+rise
+},[-23,50,79,112])
+landing.inside(canalWharfLevel,[-162,128,12,254])
 landing.inside(canalWharfLevel,[-230,110,-225,115])
 landing((a,b,h)=>{
   if(Math.abs(.906*(a+548)-.423*(b+80))>=2.25)return

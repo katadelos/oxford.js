@@ -32,16 +32,16 @@ const kite={name:'Red kite',span:1.82,speed:10,beat:2.8,back:0xad552b,head:0xd8c
 function shape(kind){
   const xyz=[],rgb=[],wing=[],indices=[],colour=new T.Color()
   const {back,head,tip}=kind
-  function vertex(x,y,z,tint,moving=0){
+  function vertex(x,y,z,tint,moving=0,shade=1){
     xyz.push(x,y,z)
     colour.setHex(tint)
-    rgb.push(colour.r,colour.g,colour.b)
+    rgb.push(colour.r*shade,colour.g*shade,colour.b*shade)
     wing.push(moving)
   }
   // Cross sections from tail to bill. A heron folds its neck back over
   // the breast in flight, with both legs well beyond its short tail.
   function loft(rows,x=0){
-    const start=wing.length,n=kind===pigeon?16:8
+    const start=wing.length,n=kind===pigeon?24:10
     for(const [z,y,w,h,tint] of rows){
       const first=wing.length
       for(let j=0;j<n;j++){
@@ -63,8 +63,10 @@ function shape(kind){
     // with a pale cere. Keep a step between the crown and the forehead.
     loft([[-.158,.015,0,0,tip],[-.111,.012,.034,.029,0x616779],
       [-.058,.006,.059,.05,0x8990a1],[.011,-.005,.071,.068,back],
-      [.057,-.011,.069,.073,0x858296],[.092,-.01,.057,.066,0x695d78],
-      [.123,.004,.039,.044,0x535567],[.134,.015,0,0,0x4e5964]])
+      [.039,-.009,.072,.073,0x908c9e],[.057,-.011,.069,.073,0x858296],
+      [.072,-.012,.065,.071,0x786d88],[.092,-.01,.057,.066,0x695d78],
+      [.109,-.005,.048,.057,0x5e596e],[.123,.004,.039,.044,0x535567],
+      [.132,.009,.025,.026,0x4e5964],[.134,.015,0,0,0x4e5964]])
     const neck=wing.length
     loft([[.052,.031,.027,.029,0x696778],[.083,.034,.049,.052,0x4c4565],
       [.097,.04,.048,.05,0x305457],[.108,.047,.043,.046,head],
@@ -72,8 +74,8 @@ function shape(kind){
       [.153,.05,.03,.031,0x444955],[.165,.044,.013,.01,0xd0c9be],
       [.172,.043,.011,.009,tip],[.196,.033,0,0,0x201d23]])
     for(const side of [-1,1]){
-      loft([[.127,.059,0,0,tip],[.135,.059,.005,.007,0xd88433],
-        [.142,.059,0,0,tip]],side*.037)
+      loft([[.127,.059,0,0,tip],[.13,.059,.004,.006,0xba8a5f],[.135,.059,.005,.008,0xd88433],
+        [.14,.059,.004,.006,0xba8a5f],[.142,.059,0,0,tip]],side*.037)
       loft([[.132,.059,0,0,tip],[.135,.059,.002,.003,0x110e0c],
         [.138,.059,0,0,tip]],side*.041)
     }
@@ -86,20 +88,29 @@ function shape(kind){
     if(kind===owl)for(const x of [-.026,.026])
       loft([[.143,.045,.01,.012,0x211a13],[.166,.045,0,0,0x211a13]],x)
   }
-  const tail=kind===magpie?.48:kind===kestrel?.29:kind===heron?.149:.211
-  if(kind===kite){
-    for(const s of [-1,1]){
-      const i=wing.length
-      vertex(0,.014,-.033,back)
-      vertex(.05*s,.012,-.04,back)
-      vertex(.098*s,.002,-.294,back)
-      vertex(0,.008,-.195,back)
-      indices.push(i,i+1,i+2,i,i+2,i+3)
+  // Cambered vanes overlap at the base. Carry the darker edge and
+  // raised shaft through the outer band of the tail, tapering both
+  // into the tip. A kite has the longest feathers on the outside.
+  function feather(x,z,u,v,height,radius,root,end,move,drop){
+    const length=Math.hypot(u-x,v-z),a=(z-v)/length,b=(u-x)/length
+    const start=wing.length
+    for(const [t,width] of [[0,.73],[.53,1],[.82,.85],[.965,.45]]){
+      const i=wing.length,y=height+.003*sin(Math.PI*t)-drop*t*t
+      for(const j of [-1,0,1]){
+        const r=j*width*radius
+        vertex(x+(u-x)*t+r*a,y-j*j*.002,z+(v-z)*t+r*b,t<.82?root:end,move,j===0?1.06:j<0?.82:.94)
+      }
+      if(i!==start)for(const k of [i,i+1])indices.push(k-3,k,k+1,k-3,k+1,k-2)
     }
-  }else{
-    const first=wing.length
-    loft([[-tail,.007,.079,.001,tip],[-tail+.025,.006,.074,.006,back],[-.043,.011,.034,.01,back]])
-    if(kind===magpie)wing.fill(-2,first)
+    const i=wing.length
+    vertex(u,height-drop-.002,v,end,move,.88)
+    indices.push(i-3,i,i-2,i-2,i,i-1)
+  }
+  const tail=kind===magpie?.48:kind===kestrel?.29:kind===heron?.149:kind===kite?.195:.211
+  for(let j=-5.5;j<=5.5;j++){
+    const t=j/5.5,d=kind===kite?-.099:kind===magpie?.179:.021
+    feather(t*.024,-.054,t*(kind===kite?.098:.074),-tail+d*t*t,.02-.006*t*t,.011,
+      kind===pigeon?0x777e8f:back,tip,kind===magpie?-2:0,.008)
   }
   for(const side of [-1,1]){
     if(kind===jackdaw||kind===magpie||kind===owl||kind===pigeon){
@@ -117,25 +128,32 @@ function shape(kind){
       wing.fill(-1,first)
     }
     const cover=kind===magpie||kind===kite?0xf5eee1:back
-    const bars=kind===pigeon?[[.192,.099,-.083,back],[.206,.101,-.082,tip],
-      [.224,.104,-.08,tip],[.234,.106,-.078,back],[.251,.107,-.075,back],
-      [.263,.11,-.07,tip],[.28,.113,-.067,tip],[.29,.116,-.064,back]]:[]
+    const bars=kind===pigeon?[[.192,.099,-.067,back],[.206,.101,-.066,tip],
+      [.224,.104,-.065,tip],[.234,.106,-.064,back],[.251,.107,-.062,back],
+      [.263,.11,-.061,tip],[.28,.113,-.06,tip],[.29,.116,-.059,back]]:[]
     const start=wing.length,wide=kind===heron||kind===owl||kind===kite
-    for(const [x,front,rear,tint] of [[.025,.074,-.085,back],[.19,.098,wide?-.117:-.084,kind===magpie?cover:back],
-      ...bars,[.32,.123,wide?-.101:-.06,cover],[.429,.092,wide?-.059:.006,tip]]){
+    for(const [x,front,rear,tint] of [[.025,.074,-.053,back],[.109,.083,wide?-.069:-.064,back],
+      [.19,.098,wide?-.074:-.067,kind===magpie?cover:back],...bars,
+      [.32,.12,wide?-.07:-.054,cover],[.362,.116,wide?-.056:-.026,cover],
+      [.39,.106,wide?-.045:.001,kind===kite?cover:tip],[.423,.099,wide?-.031:.028,tip]]){
       const i=wing.length
-      vertex(side*x,.016,front,tint,1)
-      vertex(side*x,.01,rear,tint,1)
-      if(i!==start)indices.push(i-2,i-1,i,i-1,i+1,i)
+      vertex(side*x,.014,front,tint,1,.84)
+      vertex(side*x,.027,.65*front+.35*rear,tint,1,1.11)
+      vertex(side*x,.018,rear,tint,1)
+      if(i!==start)for(const k of [i,i+1])indices.push(k-3,k-2,k,k-2,k+1,k)
     }
-    // Separate outer primaries. More pointed wings on the kestrel.
-    for(let j=0;j<=6;j++){
-      const i=wing.length,u=j/6
-      vertex(side*.429,.016-u*.006,.092-u*(wide?.151:.086),tip,1)
-      if(!j)continue
-      const reach=.5-(kind===kestrel?.059:.037)*u*u
-      vertex(side*reach,-.005,.1-u*(wide?.175:.11),tip,1)
-      indices.push(i-(j===1?1:2),i,i+1)
+    // Short secondaries on the forearm, long primaries turning
+    // outwards from the wrist into the leading edge.
+    for(let j=0;j<12;j++){
+      const t=j/11,rear=-.096-.014*sin(t*Math.PI)+(wide?-.023:.019*t)
+      feather(side*(.064+t*.225),.027,side*(.044+t*.271),rear,.013+t*.002,.018,
+        kind===pigeon?0x777f91:back,kind===pigeon?0x646a78:back,1,.011)
+    }
+    for(let j=0;j<10;j++){
+      const t=j/9
+      const reach=.5-(kind===kestrel?.197:.159)*t*t-.012*(1-t)**9
+      feather(side*(.39-t*.109),.081-.1*t,side*reach,.082-(wide?.196:.161)*t,
+        .014-.004*t,wide?.023:.019,kind===kite?cover:tip,tip,1,.016-.007*t)
     }
   }
   const geometry=new T.BufferGeometry()
@@ -176,7 +194,7 @@ function plumage(){
         // Fold the primaries back along the flank as the feet drop.
         float reach=abs(position.x);
         float taper=smoothstep(.27,.49,reach);
-        vec3 folded=vec3(sign(position.x)*(.057+.018*sin(6.*reach)-.045*taper),
+        vec3 folded=vec3(sign(position.x)*(.057+.018*sin(6.*reach)-.045*taper+.53*(position.y-.013)),
           (.46-.39*taper)*position.z,.067-.54*reach+.024*taper);
         transformed=mix(transformed,folded,stroke.z);
       }else if(wing< -1.){
@@ -505,8 +523,8 @@ function feedingPlaces(elevation){
   }
 }
 
-export function birds(scene,air,nearby,elevation,free){
-  const streetCats=cats(scene,elevation,free)
+export function birds(scene,air,nearby,elevation,free,shadeActor){
+  const streetCats=cats(scene,elevation,free,shadeActor)
   // A fixed pool shared across the whole view. Upload just the visible
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()

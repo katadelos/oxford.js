@@ -9,11 +9,14 @@ export function transport(device,resources){
     resources[28]=texture.createView()
     resources[29]={buffer}
     return {
-      write(data,y,z){
+      write(data,y,z,rows=height,slices=layers){
         device.queue.writeTexture({texture,origin:[0,y,z]},data,
-          {bytesPerRow:width*4,rowsPerImage:height},[width,height,layers])
+          {bytesPerRow:width*4,rowsPerImage:rows},[width,rows,slices])
       },
-      publish(start,count){device.queue.writeBuffer(buffer,start*4,table,start,count)}
+      publish(entries){
+        const start=entries[0],count=entries[entries.length-1]-start+1
+        device.queue.writeBuffer(buffer,start*4,table,start,count)
+      }
     }
   })
 }

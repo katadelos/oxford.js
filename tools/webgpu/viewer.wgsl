@@ -43,7 +43,8 @@ fn contactLight(p:vec2i,q:vec3f)->vec4f{
   let n=axis*inverseSqrt(max(dot(axis,axis),1e-24));
   let metres=-2.*u.lens.y*u.pixel.y*q.z;
   let tight=contact(n,select(left,right,useLeft),metres)+contact(n,select(down,up,useDown),metres);
-  let radius=min(.64-.012*q.z,metres*56.);
+  // Keep the short-range contact footprint in metres near a counter.
+  let radius=min(.64-.012*q.z,clamp(.22,metres*56.,metres*140.));
   let frag=vec2f(f32(p.x)+.5,f32(textureDimensions(history).y)-f32(p.y)-.5);
   let seed=fract(u.phase+52.982*fract(dot(frag,vec2f(.06711,.00584))));
   var dir=vec2f(cos(seed*6.283),sin(seed*6.283));
@@ -56,19 +57,27 @@ fn contactLight(p:vec2i,q:vec3f)->vec4f{
     let d=length(v);
     let cosine=(dot(n,v)-.08*metres)/max(d,.0001);
     let block=max(0.,cosine-.08)*(1.-smoothstep(.18*radius,radius,d));
-    sum+=block;
+    let close=1.-smoothstep(.027,.14,d);
+    sum+=block*(1.+.62*close);
     // A close occluder returns a fraction of its outgoing radiance.
     // Use the current linear scene only. A flash or white glint cannot
     // feed back through history or light the far side of a silhouette.
-    if(block>.025&&d<.65){
-      returned+=block*min(rgb(p+offset),vec3f(.48))*(1.-smoothstep(.32,.65,d));
+    if(block>.025&&d<.82){
+      let source=rgb(p+offset);
+      let peak=max(source.r,max(source.g,source.b));
+      returned+=block*source*(1.-smoothstep(.32,.82,d))/max(1.,1.5*peak);
     }
     dir=mat2x2f(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  let loss=min(.56,sum*(2.48/u.samples)+.14*tight)*(1.-smoothstep(155.,420.,-q.z));
+  let obscured=sum*(3.05/u.samples)+.26*tight;
+  let loss=min(.69,obscured/(1.+.54*obscured))*(1.-smoothstep(155.,420.,-q.z));
   let diffuse=1.-smoothstep(.24,.80,max(colour.r,max(colour.g,colour.b)));
-  let fill=returned*(1.7/u.samples)*diffuse;
-  return vec4f(colour*(1.+fill),loss*(.45+.55*diffuse));
+  // Estimate the receiving tint separately from its illumination. A
+  // dark return can still pick up colour from a sunlit neighbouring face.
+  let light=dot(colour,vec3f(.2126,.7152,.0722));
+  let tint=min(vec3f(.78),colour*inverseSqrt(max(.032,2.*light)));
+  let fill=returned*(1.18/u.samples)*diffuse*tint;
+  return vec4f(colour+fill,loss*(.45+.55*diffuse));
 }
 @fragment fn accumulate(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let p=vec2i(pos.xy);
@@ -142,9 +151,10 @@ fn illuminate(p:vec2i)->vec3f{
   var c=centre.rgb;
   let z=distanceAt(p);
   if(z<420.){
-    var sum=centre.a;
-    var weight=1.;
-    let scale=1./(.018+4.*u.pixel.y*u.lens.y*z);
+    // A foreground tray should not blur the shadow just below its edge.
+    var sum=2.*centre.a;
+    var weight=2.;
+    let scale=1./(.008+4.*u.pixel.y*u.lens.y*z);
     for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){
       if(i==0&&j==0){continue;}
       let tap=bound(p+vec2i(i,j));

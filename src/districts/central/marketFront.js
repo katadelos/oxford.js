@@ -1,20 +1,24 @@
-import {Color} from 'three'
 import {site} from '../../core/site.js'
+import {retain} from '../../core/placement.js'
 import {marketGrid,marketAngle,aisles,edge} from '../../survey/marketSurvey.js'
 import {building} from '../../architecture/building.js'
 import {face,sides,pi} from '../../architecture/range.js'
 import {crossGable} from '../../architecture/gable.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
 import {openingContour,wallOpening} from '../../architecture/masonry/deepOpening.js'
 import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {ironBar,spear} from '../../architecture/craft/wrought.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
-import {mouldings,repeatRelief} from '../../architecture/nearby.js'
+import {repeatRelief} from '../../architecture/nearby.js'
+import {glazing} from '../../architecture/glasshouse.js'
+import {marketLight} from './marketGlazing.js'
 
 const stone='#d6c7aa',cream='#ece2ca',iron='#313938',slate='#565555'
-const wall=material('ashlar',stone),ash=new Color(stone),dress=new Color('#e2d5ba')
+const wall=material('ashlar',stone),ash=reliefColour(wall)
+const dress=reliefColour('#e2d5ba','ashlar'),recessStone=reliefColour('#cabc9f','ashlar')
 const slope=Math.atan(.35),stretch=Math.hypot(1,.35),width=edge*2*stretch
 const axes=aisles.map(u=>-u*stretch),bay=4.95
 const cornice=profile(0,0).projection(.053).ovolo(.048,.042).fillet(.03).projection(.047)
@@ -52,7 +56,20 @@ function cartouche(f){
 // row of arrowheads. The tips stop short of the bars across the lintel.
 const clear=3.43
 function leaves(f,centres){
-  const hinges=centres.flatMap(x=>sides.map(d=>({x:x+d*clear/2,z:-.55,yaw:pi/2-slope})))
+  // The opened gates follow the avenues, not the normal of the skew
+  // front. Fix each pivot just inside the return of the stone reveal.
+  const hinges=centres.flatMap(x=>sides.map(d=>({x:x+d*(clear/2-.063),z:-.65,yaw:pi/2-slope})))
+  const hardware=retain(f,'market-gate'),metal=material('iron',iron)
+  for(const [i,h] of hinges.entries()){
+    const d=sides[i%2]
+    const leaf=face(f,h.x,h.z,h.yaw)
+    leaf.obstacle(clear/4,0,clear/2,.079)
+    for(const y of [.56,2.39]){
+      hardware.box(h.x+d*.112,y,h.z+.019,.229,.136,.146,metal)
+      hardware.cyl(h.x,y,h.z,.047,.047,.253,metal,10)
+      hardware.cyl(h.x,y+.076,h.z,.068,.068,.109,metal,12)
+    }
+  }
   repeatRelief(f,hinges,leaf=>{
     const span=clear/2
     for(const y of [.18,.56,2.39,2.61])
@@ -69,7 +86,7 @@ function passage(f,x,w,carriage=false){
   const g=face(f,x,0),height=carriage?2.95:3.61,top=carriage?3.88:3.8
   const depth=.61
   const cut=openingContour({width:clear,sill:0,head:height,steps:1})
-  wallOpening(g,{width:w,depth,top,layers:[{cut,depth:0},{cut,depth}],front:ash,back:ash,lining:ash})
+  wallOpening(g,{width:w,depth,top,layers:[{cut,depth:0},{cut,depth}],front:wall,back:wall,lining:ash})
   for(const d of sides){
     g.block(d*(w+clear)/4,-depth/2,(w-clear)/2,depth)
   }
@@ -95,7 +112,7 @@ function arcade(f,x){
   for(const d of [-1,0,1]){
     const g=face(f,x+d*w,0)
     const recess=width=>openingContour({width,sill:.41,head:2.46+width/2,rise:width/2,steps:7})
-    wallOpening(g,{width:w,top:3.88,depth:.61,front:ash,back:ash,lining:dress,blindColour:new Color('#cabc9f'),
+    wallOpening(g,{width:w,top:3.88,depth:.61,front:wall,back:wall,lining:dress,blindColour:recessStone,
       layers:[{depth:0,cut:recess(1.364)},{depth:.038,cut:recess(1.286)},{depth:.134,cut:recess(1.286)}]})
     const key=carving(g,{colour:stone})
     key.slab([[-.072,3.06],[.072,3.06],[.119,3.43],[-.119,3.43]],-.04,.133,.01)
@@ -143,16 +160,32 @@ function canopy(f,{index,left,right,eave,rise,peak,plate,vent}){
   const v=face(f,x,0),hip=vent?2.1:1.32
   f.part(index===2?'canopy':'canopy-'+index,{kind:'canopy',x,y:(3+eave+rise)/2,z:.84,
     width:w,height:eave+rise-3,depth:1.77})
-  roofPlanes(v,{wings:[{width:w,depth:3.44,y:eave,rise,hip:index===1?[hip,0]:hip}],
-    colour:slate,lining:'#ae9874',thickness:.091})
+  // A half-hip against the window wall. A complete roof would run
+  // through the glazing and project into the first truss of the aisle.
+  const high=eave+rise,L=-w/2,R=w/2
+  const a=[L,eave,1.72],b=[R,eave,1.72],c=[R-(index===1?0:hip),high,0],d=[L+hip,high,0]
+  const faces=[[a,b,c,d],[a,d,[L,eave,0]]]
+  if(index!==1)faces.push([b,[R,eave,0],c])
+  roofPlanes(v,{faces,colour:material('slate',slate),lining:'#ae9874',thickness:.091})
+  const rail=material('paint',cream)
+  // Board the back of the hood between the transom and the stepped
+  // bottom rail of the clerestory. There is no rear slope here.
+  loft(v,reliefColour('#917357','wood'),[-.123,.003].map(z=>
+    [[L,eave,z],[R,eave,z],[c[0],high,z],[d[0],high,z]]),
+    {caps:true,smooth:false,range:640})
+  const head=t=>eave+rise*Math.min(1,(t-L)/hip,index===1?1:(R-t)/hip)
+  for(const [l,r] of [[L,d[0]],[d[0],c[0]],[c[0],R]]){
+    if(l===r)continue
+    v.beam(l,head(l),.069,r,head(r),.069,.148,material('lead','#7a7972'))
+  }
   gutter(v,{path:[[-w/2,eave,1.71],[w/2,eave,1.71]]})
   v.box(0,eave-.097,1.679,w,.176,.149,cream)
   v.box(0,3.81,.073,w,.179,.264,cream)
   for(const k of sides){
     const u=k*(w/2-.183)
-    v.box(u,(eave+3.12)/2,.135,.188,eave-3.12,.26,cream)
-    v.box(u,eave-.162,.888,.172,.173,1.732,cream)
-    v.beam(u,3.33,.18,u,eave-.17,1.619,.147,cream)
+    v.box(u,(eave+3.12)/2,.135,.188,eave-3.12,.26,rail)
+    v.box(u,eave-.162,.888,.172,.173,1.732,rail)
+    v.beam(u,3.33,.18,u,eave-.17,1.619,.147,rail)
     v.box(u,3.255,.146,.217,.159,.313,cream)
   }
   if(vent){
@@ -160,21 +193,24 @@ function canopy(f,{index,left,right,eave,rise,peak,plate,vent}){
     for(let j=-2;j<=2;j++)v.box(j*1.46,4.414,.239,.086,1.091,.093,cream)
   }else{
     const pane=f.elevation('transom-'+index,face(v,0,.119),{width:w,base:3.8,top:eave+.04,skin:true,wall:material('paint',cream)})
-    pane.opening({x:0,id:'lights',kind:'fixed',y:(3.87+eave)/2,width:w-.471,height:eave-3.87,
-      lights:10,rows:2,trim:material('paint',cream),sill:false})
+    marketLight(pane,{x:0,id:'lights',kind:'fixed',y:(3.87+eave)/2,width:w-.471,height:eave-3.87,
+      lights:10,rows:2,trim:cream,sill:false})
   }
-  const start=Math.max(axis-3*stretch,left),end=axis+3*stretch,draw=mouldings(f,640)
+  const start=Math.max(axis-3*stretch,left),end=Math.min(axis+3*stretch,right)
   const rake=u=>peak-Math.abs(u-axis)*(peak-plate)/(3*stretch)
-  for(const p of [start,end]){
-    draw(new Color('#536464'),[p,eave,.035],[p,rake(p),.035],[axis,peak,.035],[axis,eave,.035])
-    f.beam(p,rake(p),.108,axis,peak,.108,.152,cream)
+  // Continue the splayed clerestory to the actual arris of the lead
+  // apron. Only the windward cheeks between roof and hood are boarded.
+  const panes=glazing(f,{paint:cream,pitch:.638,bay:.638,lap:3.98})
+  const stations=[start,axis,end,...[d[0],c[0]].map(t=>x+t).filter(p=>p>start&&p<end)].sort((a,b)=>a-b)
+  const sill=p=>[p,head(p-x),.035],top=p=>[p,rake(p),.035]
+  for(let j=1;j<stations.length;j++){
+    const l=stations[j-1],r=stations[j]
+    panes.light(sill(l),sill(r),top(r),top(l))
   }
-  for(let j=-5;j<=5;j++){
-    const p=axis+j*.6*stretch
-    if(p>end+.01)continue
-    f.box(p,(rake(p)+eave)/2,.097,.085,rake(p)-eave,.122,cream)
-  }
-  f.box((start+end)/2,plate,.108,end-start,.12,.173,cream)
+  panes.bar(sill(end),top(end))
+  panes.finish()
+  for(const p of [start,end])f.beam(p,rake(p),.108,axis,peak,.108,.152,rail)
+  f.box((start+end)/2,plate,.108,end-start,.12,.173,rail)
 }
 
 function frontage(part){

@@ -121,14 +121,65 @@ function pilotGrip(out,i,spine){
 
 // Reins take up alternately. While waiting, let them fall lower and
 // periodically collect the slack in one hand.
-function holdReins(out,i,spine,cycle,waiting){
+function holdReins(out,i,spine,cycle,waiting,cab){
   const side=2*i-1
   const pull=waiting?smoothstep(side*sin(cycle+.6),.57,1):smoothstep(side*cos(cycle-.41),.2,1)
   const bounce=waiting?0:.013*sin(4*cycle-.27)
   const hand=new T.Vector3(side*(.13-.031*pull)+.016*sin(cycle),
     (waiting?.727:.808)+(waiting?.113:.046)*pull+bounce,
     (waiting?.375:.42)-(waiting?.081:.052)*pull+.012*sin(2*cycle+side))
-  reachHand(out,i,spine,hand,{curl:1.31})
+  // The cabman keeps the reins higher to clear the roof. Let one hand
+  // feed a loop through while the other maintains contact.
+  if(cab){
+    const take=smoothstep(side*sin(cycle-.41),.25,.97)
+    hand.y+=.11+.052*take
+    hand.z-=.016+.071*take
+    hand.x-=side*.034*(1-take)
+  }
+  reachHand(out,i,spine,hand,{curl:1.09})
+}
+
+// Counter and conversation keys. Time, palm position, finger curl.
+// Keep the wrists above the counter as one hand follows the other.
+const gestures={
+  [rig.offer]:[
+    [[0,-.19,1.06,.27,.52],[.2,-.113,1.18,.351,.56],[.41,-.047,1.135,.505,.2],
+      [.64,-.1,1.108,.464,.17],[.8,-.18,1.16,.318,.22]],
+    [[0,.164,1.025,.263,.64],[.21,.09,1.149,.377,.72],[.39,.096,1.122,.47,.48],
+      [.64,.19,1.073,.415,.29],[.87,.168,1.118,.309,.41]]],
+  [rig.enquire]:[
+    [[0,-.21,.852,.176,.34],[.21,-.14,1.13,.295,.26],[.34,-.16,1.27,.357,.23],
+      [.52,-.174,1.176,.46,.19],[.64,-.158,1.195,.409,.24],[.84,-.196,1.077,.314,.35]],
+    [[0,.194,.884,.224,.3],[.22,.129,.945,.242,.38],[.58,.182,1.013,.269,.3],[.8,.217,.902,.2,.26]]],
+  [rig.explain]:[
+    [[0,-.22,.829,.237,.3],[.21,-.119,1.185,.305,.34],[.39,-.295,1.242,.408,.2],
+      [.58,-.25,1.157,.421,.23],[.69,-.269,1.213,.38,.26],[.82,-.174,1.07,.251,.33]],
+    [[0,.182,.892,.185,.41],[.21,.084,1.052,.273,.31],[.4,.12,1.106,.338,.18],
+      [.64,.217,.96,.291,.25],[.86,.217,.805,.14,.42]]],
+  [rig.sorting]:[
+    [[0,-.212,1.034,.352,.39],[.22,-.239,1.017,.54,.65],[.39,-.161,1.095,.499,.72],
+      [.62,-.05,1.031,.353,.59],[.83,-.128,1.06,.318,.33]],
+    [[0,.122,1.078,.348,.64],[.26,.057,1.055,.362,.31],[.49,.18,1.12,.428,.41],
+      [.67,.242,1.019,.519,.57],[.76,.224,1.063,.521,.48]]],
+  [rig.inspect]:[
+    [[0,-.16,.947,.234,.47],[.29,-.087,.987,.301,.37],[.57,-.074,1.041,.321,.25],[.83,-.127,.994,.285,.38]],
+    [[0,.15,.952,.251,.39],[.31,.096,.974,.283,.43],[.59,.081,1.022,.298,.53],[.83,.137,.982,.266,.52]]],
+  [rig.listen]:[
+    [[0,-.21,.778,.149,.32],[.34,-.184,.855,.223,.31],[.65,-.206,.783,.18,.3]],
+    [[0,.21,.796,.163,.23],[.28,.126,1.027,.242,.44],[.45,.077,1.12,.219,.39],[.68,.168,.918,.245,.33]]],
+  [rig.restless]:[
+    [[0,-.228,.766,.143,.27],[.39,-.232,.794,.148,.31],[.69,-.209,.801,.176,.3]],
+    [[0,.22,.802,.18,.32],[.17,.177,1.093,.285,.38],[.3,.079,1.273,.181,.68],
+      [.43,.06,1.23,.187,.77],[.59,.102,1.049,.219,.55],[.76,.198,.833,.208,.37]]]
+}
+
+function gesture(out,i,spine,keys,t){
+  const list=keys[i]
+  const j=list.findLastIndex(k=>k[0]<=t)
+  const a=list[j],b=list[(j+1)%list.length]
+  const u=smoothstep(t,a[0],b[0]||1)
+  const at=k=>a[k]+u*(b[k]-a[k])
+  reachHand(out,i,spine,new T.Vector3(at(1),at(2),at(3)),{curl:at(4)})
 }
 
 // Targets are local to a planted worker, +Z towards the workpiece.
@@ -211,33 +262,57 @@ function riverPose(out,t){
 
 function pose(clip,phase){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
+  const keys=gestures[clip],child=clip===rig.hurry||clip===rig.childDress
+  const steering=clip===rig.tiller
   const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
   const carrying=clip===rig.carry||clip===rig.hold
-  const waiting=clip===rig.waiting,driving=clip===rig.driving||waiting
-  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||driving||afloat,turning=clip===rig.turn
-  const effort=turning?.42:length/.68,slow=clip===rig.elder
-  const ease=clip===rig.amble?.78:carrying?.58:slow?.83:1
+  const cab=clip===rig.rank||clip===rig.cab
+  const waiting=clip===rig.waiting||clip===rig.rank,driving=clip===rig.driving||cab||waiting
+  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||driving||afloat,turning=clip===rig.turn
+  const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
+  const ease=clip===rig.amble?.78:carrying?.58:slow?.83:child?1.28:clip===rig.cautious?.71:1
   const sway=sin(cycle-.13)*effort,reach=cos(cycle+.12)*effort*ease
-  const rest=clip===rig.idle||clip===rig.talk
+  const rest=clip===rig.idle||clip===rig.talk||!!keys
   const watch=clip===rig.observe
   // Move the centre of mass over the planted leg. During single support
   // the unloaded hip drops while the shoulder above it rises. The lowest
   // point follows heel strike as the knee accepts the weight.
-  const weight=rest?.039*sin(cycle)+.012:working?.032*sin(cycle-.23):0
+  const weight=rest?.039*sin(cycle)+.012:working?.032*sin(cycle-.23):steering?.017*sin(cycle):0
   const balance=weight-(turning?.079:.033)*sway
-  const drop=max(.013,.105*length*length-.013)
+  const drop=max(.013,.105*length*length-.013)+(child?.016:0)
   const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:0
   const lift=sitting?(driving?rig.seatHeight+.09:.548)-.86:
     effort?-.01-drop*cos(cycle+.13)**2:
-    working?-.021-load-.006*cos(2*cycle):-.011+.003*cos(cycle)
-  const retreat=working&&!watch?-.041-load*.61:carrying?-.017:0
+    working?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
+  const retreat=working&&!watch?-.041-load*.61:carrying?-.017:steering?-.031:0
   const hip=out[rig.pelvis]=shift(balance,lift,retreat)
     .multiply(pivot(0,.86,0,0,.103*reach+.55*weight,-.042*sway+.83*weight))
   let lean=slow?.128:clip===rig.brisk?.098:.057,twist=-.103*reach,roll=.03*sway
   if(rest){roll=-weight*.52;twist=.052*cos(cycle+.31);lean=.026+.014*sin(cycle-.56)}
   if(clip===rig.amble)lean=.024
   let bounce=0,scan=0
-  if(working){
+  if(keys){
+    const reach=smoothstep(sin(cycle-1.17),-.68,.89)
+    const looking=clip===rig.sorting||clip===rig.inspect
+    lean+=looking?.108+.156*reach:clip===rig.offer?.197*reach:clip===rig.listen?.069:.054*reach
+    twist+=clip===rig.sorting?.176*sin(cycle):.116*reach
+    roll+=.028*sin(cycle+.08)
+    scan=looking?.76*cos(cycle-.14):.27*sin(cycle-.69)
+    bounce=-.011*reach
+  }else if(child){
+    lean=.099+.032*cos(2*cycle-.35)
+    twist=-.167*reach
+    roll=.069*sway
+    scan=.24*sin(cycle-.83)
+  }else if(clip===rig.purposeful){
+    lean=.104-.018*sin(2*cycle)
+    roll=.053*sway
+    twist=-.148*reach
+  }else if(clip===rig.cautious){
+    lean=.141+.018*cos(2*cycle)
+    twist=-.056*reach
+    scan=.27*sin(cycle)
+  }else if(working){
     lean=watch?.085:clip===rig.tend?.342+.052*cos(cycle):.224-.108*sin(cycle)
     twist=clip===rig.liftCloth?.021*sin(cycle):.126*cos(cycle)
     roll=-.048*sin(cycle)
@@ -266,22 +341,51 @@ function pose(clip,phase){
     roll=.041*cos(cycle)
     scan=.71*smoothstep(sin(cycle+.96),-.11,.87)-.21
     bounce=.004*sin(cycle*2)
+    if(clip===rig.sitWatch){
+      const turn=smoothstep(sin(cycle-.6),-.34,.83)
+      scan=-1.67*turn
+      lean+=.07*turn
+      twist-=.24*turn
+      roll+=.064*turn
+    }
+  }else if(steering){
+    // Under the bridges the steerer braces on the stern deck, eyes
+    // forward. The tiller passes outside the left elbow.
+    lean=.262+.029*cos(cycle)
+    twist=.112+.03*sin(cycle)
+    roll=.033+.024*sin(cycle)
+    scan=.51*sin(cycle-.84)-.21
   }else if(clip===rig.pilot){
     lean=.116+.026*sin(cycle)
     twist=.043*sin(cycle+.62)
     roll=.023*cos(cycle)
   }
+  if(cab){
+    lean+=.044+.057*sin(cycle-.4)
+    twist+=.098*sin(cycle+.43)
+  }
   const spine=out[rig.chest]=shift(balance,lift+bounce,retreat-.005)
     .multiply(pivot(0,.96,0,lean,twist,roll))
   // The neck takes up part of the vertical travel and shoulder twist.
   const nod=.016*sin(2*cycle-.72)*effort+(rest?.014*sin(2*cycle+.42):0)
-  const pitch=working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):-.69*lean
+  const pitch=working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):
+    clip===rig.sorting||clip===rig.inspect?.22+.047*cos(cycle):clip===rig.cautious?.052:-.69*lean
   out[rig.head]=shift(0,-.17*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
     pitch+nod,.081*cos(cycle-.22)*effort*ease+.31*scan,-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
-    leg(out,i,hip,afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working,driving,sitting))
+    leg(out,i,hip,afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering,driving,sitting))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
+    if(keys){
+      gesture(out,i,spine,keys,phase)
+      continue
+    }
+    if(steering){
+      const hand=i?new T.Vector3(.229+.018*sin(cycle),.719,.163+.031*cos(cycle)):
+        new T.Vector3(-.299,1.326,.273)
+      reachHand(out,i,spine,hand,{curl:i?.21:1.11,lap:!i})
+      continue
+    }
     if(!i&&(clip===rig.salute||clip===rig.gather)){
       // Reach the left hand to the brim or gather the folds by the knee.
       // Keep the other hand available for a bag or umbrella.
@@ -295,7 +399,7 @@ function pose(clip,phase){
       continue
     }
     if(sitting||clip===rig.pilot){
-      if(driving)holdReins(out,i,spine,cycle,waiting)
+      if(driving)holdReins(out,i,spine,cycle,waiting,cab)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else pilotGrip(out,i,spine)
       continue
@@ -308,7 +412,7 @@ function pose(clip,phase){
     const pitch=.114-.231*swing-.214*beat+(rest?.021*sin(cycle+side):0)
     const open=.026+.015*effort+.073*beat
     out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,pitch,-side*.11,side*open))
-    const bend=.179+.106*side*effort*ease*cos(cycle-.46)+beat*(1.16+.17*sin(2*cycle))
+    const bend=(child?.51:clip===rig.purposeful?.282:.179)+.106*side*effort*ease*cos(cycle-.46)+beat*(1.16+.17*sin(2*cycle))
     out[rig.forearm+i]=out[rig.upperArm+i].clone().multiply(
       pivot(side*.22,1.035,.006,-bend,-side*(.092*swing+.17*beat),side*.01))
     out[rig.fingers+i]=out[rig.forearm+i].clone().multiply(
@@ -317,7 +421,7 @@ function pose(clip,phase){
   // Pull the front and train independently from the waist, keeping
   // the cloth clear of the two moving boot uppers through swing.
   let front=0,back=0
-  if(clip===rig.dress||clip===rig.quickDress){
+  if(clip===rig.dress||clip===rig.quickDress||clip===rig.childDress||clip===rig.slowDress){
     for(let i=0;i<2;i++){
       const foot=out[rig.boot+i]
       const x=(2*i-1)*rig.hipOffset
@@ -342,6 +446,28 @@ function pose(clip,phase){
     adjust?.319:.35+.016*reach),true)
   if(clip===rig.fielding)cricketPose(out,phase,leg,reachHand,pivot)
   if(clip===rig.punt)riverPose(out,phase)
+  // The apron clears the knees in front, a gown streams behind.
+  // Coat skirts pick up opposing motion from the legs at each vent.
+  const liftApron=.055+.17*abs(sweep)+.056*sin(cycle)+(working?.22:0)
+  out[rig.apron]=hip.clone().multiply(pivot(0,.92,.11,-liftApron,.051*trail,.057*sweep))
+  out[rig.gown]=hip.clone().multiply(pivot(0,.99,-.093,.043+.16*abs(sweep),-.121*trail,.082*sweep))
+  let easeHem=0
+  for(let i=0;i<2;i++){
+    const side=2*i-1
+    const flap=sitting?0:side*(.168*sweep+.064*trail)
+    out[rig.coatHem+i]=out[rig.coat+i].clone().multiply(pivot(side*.1,.719,-.023,flap,.27*flap,-.53*flap))
+    if(effort){
+      const leg=new T.Vector3(side*rig.hipOffset,.516,.101).applyMatrix4(out[rig.thigh+i])
+      const cloth=new T.Vector3(side*rig.hipOffset,.56,.179).applyMatrix4(out[rig.coatHem+i])
+      easeHem=max(easeHem,leg.z-cloth.z)
+    }
+    const curl=driving||carrying||steering&&!i?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
+    out[rig.tips+i]=out[rig.fingers+i].clone().multiply(pivot(.216*side,.671,.103,0,0,-side*curl))
+  }
+  // A fastening just above the knees lifts both quarters together.
+  if(easeHem)for(let i=0;i<2;i++)out[rig.coatHem+i].premultiply(shift(0,.14*easeHem,easeHem))
+  out[rig.caseTips]=out[rig.caseFingers].clone().multiply(pivot(.216,.671,.103,0,0,-.72))
+  out[rig.rainTips]=out[rig.rainFingers].clone().multiply(pivot(.216,.671,.103,0,0,-.84))
   return out
 }
 

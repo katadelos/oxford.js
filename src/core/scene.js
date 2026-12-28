@@ -3,7 +3,7 @@ import {recorder,costs} from './inspection.js'
 import {doorcaseShape} from '../architecture/doorcase.js'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
-import {fabric as wallFabric,surfaceIds} from '../architecture/materials.js'
+import {fabric as wallFabric,surfaceIds,cutPaint} from '../architecture/materials.js'
 import {stockGeometry} from '../architecture/geometry/stock.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
@@ -23,6 +23,9 @@ const sharedShapes=new Map(),palette=new Map()
 // out of the property lookups for glass, joinery and surface treatments.
 function paintOptions(color){
   return typeof color==='object'?color:null
+}
+function section(tint,role,measured=false){
+  return {fabric:cutPaint(tint,role,measured),tint:tint?.tint??tint}
 }
 function colour(tint){
   // Read a supplied linear colour directly. The page copies its three
@@ -116,7 +119,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const role=paint?.role
     const box=key.startsWith('box')
     const packedRoof=import.meta.worldCompiler&&box&&(role==='slate'||role==='lead'||role==='tile')
-    const piece=role&&(key.startsWith('stock/')||key==='ball'||key[0]==='c'||key==='sill')
+    const piece=role&&(key.startsWith('stock/')||key==='ball'||key[0]==='c')
+    if(paint?.finishId)paint=section(paint)
     const fabric=role&&!packedRoof&&(box||piece||key.startsWith('spandrel/')||key==='gable')
       ?wallFabric(role,!box,piece):paint?.fabric
     const shimmer=paint?.shimmer,burner=paint?.burner
@@ -142,7 +146,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       cells.set(cell,group)
       batches.push(group)
     }
-    const tint=fabric||role?color.tint:source?color[source]:paint?.ornament??color
+    const tint=fabric||role?paint?.tint??color:source?color[source]:paint?.ornament??color
     const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
@@ -214,9 +218,19 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const gw=timber?w-.16:w,gh=timber?h-.144:h
     if(!color.blind){
       const sheet=flat?{kind:'square',lights,rows}:timber?{kind:timber,width:w,height:h,lights,rows}:color
+      const index=used
       place('glass/'+pane,()=>windowShape(sheet,'glass'),x+s*offset,y,z+c*offset,gw,gh,.16,glass,a)
+      if(color.chamber&&used>index){
+        const page=pages[Math.floor(index/capacity)]
+        const chambers=page.chambers??=new Map()
+        chambers.set(index%capacity,color.chamber)
+      }
     }
-    place('frame/'+style,()=>windowShape(measured?{kind,lights,rows,bars,measured:true}:color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
+    // Timber glazing bars and stone tracery get different sections.
+    // An explicit material, e.g. iron in a factory light, wins over both.
+    const joiner=kind==='sash'||kind==='fan'||kind==='casement'||kind==='fixed'
+    const frame=section(trim,joiner?'paint':'ashlar',measured)
+    place('frame/'+style,()=>windowShape(measured?{kind,lights,rows,bars,measured:true}:color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,frame,a)
     if(recessed&&(rise||kind==='segmental')){
       // The shoulders occupy only the head. Sharing the unit arc keeps
       // different heights and spring levels in a single masonry batch.
@@ -234,7 +248,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const bed=rubble?.107:domestic?.091:.074
       const back=domestic?.157:.1385,nose=rubble?.096:domestic?.084:.0705+(color.coat??0)
       const lip=recessed?(nose-back)/2:offset-.07
-      place('sill',sillShape,x+s*lip,y-h/2+.004-bed/2,z+c*lip,w+.147,bed,back+nose,sill,a)
+      place('sill',sillShape,x+s*lip,y-h/2+.004-bed/2,z+c*lip,w+.147,bed,back+nose,section(sill,'ashlar'),a)
     }
   }
   function fixedDoor({x,y,z,w,h,color,a}){
@@ -262,7 +276,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     }
     if(paint?.doorcase){
       const {doorcase,trim}=color
-      return place('doorcase/'+doorcase,()=>doorcaseShape(doorcase),x,y,z,w,h,d,trim,ry)
+      return place('doorcase/'+doorcase,()=>doorcaseShape(doorcase),x,y,z,w,h,d,section(trim,'paint'),ry)
     }
     if(paint?.door){
       if(joinery)return joinery.door(x,y,z,w,h,d,color,ry)
@@ -322,6 +336,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       if(!band)continue
       for(const index of band){
         const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
+        if(page.chambers&&geometry.type==='WindowGlass'){
+          const chamber=page.chambers.get(index%capacity)
+          if(chamber)(mesh.chambers??=[])[offset]=chamber
+        }
         if(import.meta.worldCompiler&&page.surfaceIds?.[index%capacity]){
           const ids=mesh.surfaceIds??=new Uint8Array(count)
           ids[offset]=page.surfaceIds[index%capacity]
@@ -445,8 +463,6 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       globes.clear()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       const leaf=leafMaterial()
-      const frameMaterial=new T.MeshLambertMaterial()
-      frameMaterial.defines={JOINERY:1}
       const glassMaterial=new T.MeshLambertMaterial()
       glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
@@ -456,7 +472,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count,trace} of batches){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
         const paint=fabric??(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:
-          geometry.type==='DoorLeaf'?leaf:geometry.attributes.sectionOffset?frameMaterial:mat)
+          geometry.type==='DoorLeaf'?leaf:mat)
         let rows,mesh
         if(list){
           mesh=list.append(geometry,paint,count)

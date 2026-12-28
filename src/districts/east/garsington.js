@@ -1,8 +1,10 @@
+import {manor,oldSchool,behindCross} from './garsingtonBuildings.js'
 import {site} from '../../core/site.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {tree,standard} from '../../landscape/trees.js'
-import {parcel,path,lawn,pasture} from '../../landscape/cover.js'
-import {run,face,door,opening,stack,pitch,pi,sides,slate,trim,oak,pane} from '../../architecture/range.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {parcel,path,lawn,pasture,gravel} from '../../landscape/cover.js'
+import {run,face,door,stack,pitch,pi,sides,slate,trim,oak,pane} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {hedge} from '../north/duckWest.js'
 import {sash,house,outbuilding,belt,boundary,shell,stone,buff,brick,lime,hip} from './oldHeadingtonFabric.js'
@@ -53,51 +55,25 @@ function church(f){
   }
 }
 
-// NHLE 1047686 (SP 58220 01958), north face. The double pile
-// predates the Italian garden and terraces (NHLE 1001095).
-function manor(f){
-  const rear=face(f,0,-12,pi)
-  rear.w=f.w
-  for(const side of [f,rear]){
-    shell(side,6,6.36,3.1,stone,'#915945')
-    for(let i=-3;i<=3;i++){
-      const x=i*f.w/7,n=i===0?1:Math.abs(i)===2?3:2
-      opening(side,x,4.96,.57*n,1.47,n)
-      if(i)opening(side,x,1.78,.6*n,1.66,n)
-      else{
-        door(side,0,1.42,2.54,oak)
-        side.box(0,2.8,.4,2.07,.15,.86,buff)
-        for(const k of sides)side.box(k*.84,2.58,.21,.19,.4,.4,buff)
-      }
-    }
-    for(const k of sides){
-      side.box(k*f.w*.274,2.77,.064,f.w*.45,.13,.18,trim)
-      stack(side,k*(f.w/2-1.31),8.78,-3,4,brick)
-    }
-    for(const x of [-f.w*.32,0,f.w*.32]){
-      const dormer=face(side,x,-.56)
-      dormer.box(0,7.27,-.64,2.01,1.41,1.31,lime)
-      opening(dormer,0,7.33,1.65,1.03,3)
-      pitch(face(dormer,0,-.83,pi/2),0,8,0,1.88,2.05,.93,'#915945',lime)
-    }
-  }
-}
-
 // OS 25-inch SP 5801/5802, before the Morrells. Orchard rows
 // represent the mapped planting symbols, not individual trees.
 function southend(s){
   church(site(0,0,7049,4492,-.474))
   parcel([[7027,4494],[7057,4466],[7088,4457],[7096,4478],[7054,4518]],lawn)
-  boundary([[7089,4482],[7054,4518],[7027,4494],[7057,4466],[7088,4457]],1.17)
-  path([[7050,4511],[7057,4505],[7061,4495]],1.7)
+  // The footpath forks outside the south wall. Allow for the gateway
+  // on its short return from the porch rather than paving over the wall.
+  boundary([[7089,4482],[7066.4,4505.25],[7066.1,4509.8]],1.17)
+  boundary([[7063.95,4511.39],[7054,4518],[7027,4494],[7057,4466],[7088,4457]],1.17)
+  path([[7066,4524.2],[7065.1,4510.6],[7060.14,4497.01]],1.7)
   for(let i=0;i<11;i++){
     const a=7058+2.25*i,b=4507-1.69*i
+    if(i===2)continue
     const grave=site(0,0,a,b,-.47)
     grave.box(0,.36,0,.15,.91+.17*Math.cos(i),.58,buff)
     grave.box(.53,.07,0,1.59,.15,.69,stone)
   }
   belt(s,[[7031,4492],[7059,4464],[7085,4456]],9,16)
-  manor(run(7229,4538,7209,4539))
+  manor()
   outbuilding(7199,4536,7186,4536,4.6)
   outbuilding(7195,4531,7195,4516,5.6)
   outbuilding(7229,4520,7248,4519,5.1)
@@ -109,7 +85,8 @@ function southend(s){
   outbuilding(7373,4523,7386,4530,5)
   boundary([[7194,4516],[7214,4516],[7214,4536]],1.68)
   boundary([[7228,4515],[7259,4514],[7259,4534]],1.71)
-  path([[7220,4509],[7220,4538]],3.2)
+  path([[7220,4509],[7220,4516]],3.2)
+  parcel([[7214,4516],[7228,4515],[7228,4538],[7214,4538.6]],gravel)
   // Fish ponds and boat house south of the forecourt. Water colour
   // follows the terrain as there is no surveyed water level here.
   const water={colour:'#677754',height:0,priority:22}
@@ -124,6 +101,12 @@ function southend(s){
   hedge([[7109,4579],[7110,4619],[7275,4686]])
   hedge([[7190,4555],[7190,4620],[7246,4622],[7246,4554]])
   belt(s,[[7111,4567],[7128,4540],[7154,4524]],11,14)
+  // NHLE 1001095 places clipped yews on both sides of the forecourt,
+  // enveloping the inner face of the west wall. Their height in 1907
+  // is estimated below the recorded modern height of over six metres.
+  const yew={management:'formal',species:'yew',width:1.16}
+  laidHedge(s,[[7214.8,4516.5],[7214.8,4535.5]],4.5,yew)
+  laidHedge(s,[[7227.25,4515.67],[7227.25,4535.08]],4.5,yew)
 }
 
 export function garsington(s){
@@ -145,13 +128,7 @@ function green(s){
   for(let i=0;i<3;i++)cross.box(0,.14+.27*i,0,2.18-.49*i,.27,2.18-.49*i,buff)
   cross.box(0,1.46,0,.47,1.4,.47,stone)
   cross.obstacle(0,0,2.18,2.18)
-  const school=run(7086,4263,7082,4239)
-  shell(school,7.9,4.41,3.71,stone,slate)
-  for(const x of [-9,-5.2,-1.4,2.4,6.2])opening(school,x,2.44,2.02,2.86,3,2)
-  door(school,9.56)
-  const end=face(school,-12,-3.95,-pi/2)
-  lancet(end,0,1.42,3.44,4.19,3,1.41)
-  stack(school,10,7.57,-3.95,3,brick)
+  oldSchool()
   const chapel=run(7024,4136,7025,4147)
   shell(chapel,7.9,4.72,2.85,brick,slate)
   const front=face(chapel,-5.52,-3.95,-pi/2)
@@ -159,17 +136,30 @@ function green(s){
   for(const k of sides)lancet(front,k*2.2,1.13,1.11,2.84,1,.88)
   lancet(front,0,3.26,1.46,2.07,2,.81)
   for(const x of [-3,0,3])lancet(chapel,x,1.34,1.23,2.48,1,.8)
-  const inn=house(7113,4193,7111,4178,9.8,5.31,3.45,stone)
-  house(7138,4201,7136,4189,10,4.76,3.42,lime)
-  inn.sign('THREE HORSESHOES',0,2.84,.16,5.1,.56,oak,trim)
-  house(7046,4271,7048,4283,13,4.65,3.46,stone)
+  behindCross()
+  // Keep the way in along the cottage gable. The plan shows the
+  // widening into the inn court. Gravel and the worn track inferred.
+  path([[7102.34,4196.12],[7112,4196.44],[7126,4194.68],[7137.59,4194.71]],3.194)
+  parcel([[7126,4189.94],[7136.54,4186.99],[7138.77,4200.21],
+    [7126.84,4200.82],[7123.96,4197.51]],gravel)
+  boundary([[7105.79,4179.87],[7106.25,4186.65]],.73,true)
+  boundary([[7106.39,4188.13],[7106.94,4192.98],[7112.94,4192.4]],.73,true)
+  path([[7102.03,4187.48],[7106.31,4187.39],[7112.42,4186.81]],.944)
+  // SP5802. The P.H. has its yard to the west. Keep the swept fork
+  // between its east front and the school clear of the return.
+  house(7048.85,4284.5,7045.78,4271.1,13,4.65,3.46,stone)
   house(7045,4208,7049,4220,5,3.55,2.6,brick)
   house(7040,4234,7044,4253,8.3,4.88,3.26,stone,2)
-  house(7053,4166,7053,4179,7,4.65,2.66,stone)
+  // The upright inside this pen is its boundary. Only the south-east
+  // cell is stippled. Keep the north wall off the stepped sheds.
+  outbuilding(7054.51,4184.78,7059.01,4184.45,4.1,2.619,1.45)
+  boundary([[7055.26,4169.35],[7057.08,4184.46]],1.451)
   house(7061,4119,7072,4119,8.7,5.1,2.92,stone)
-  house(7099,4154,7093,4143,6.7,4.7,3,stone)
-  house(7101,4149,7102,4141,7.6,4.8,3.17)
-  house(7106,4126,7113,4114,5.7,3.87,2.64,stone,2,'thatch')
+  // The two ranges above the cross face west. The shorter one returns
+  // behind the front of the first. The party line is inferred.
+  house(7100.1,4142.8,7098.8,4151.2,7.9,4.7,3,stone)
+  house(7102.1,4151.72,7101.49,4155.7,7.6,4.8,3.17)
+  house(7113.3,4114.1,7106.16,4127.85,5.7,3.87,2.64,stone,2,'thatch')
   house(7126,4112,7127,4104,8.6,4.92,3.06)
   house(7094,4109,7101,4101,6,4.66,3)
   house(7075,4112,7087,4108,4.9,4.7,2.45,brick)
@@ -177,20 +167,22 @@ function green(s){
   house(7144,4092,7140,4077,4.6,4.61,2.42,brick,2)
   house(7116,4231,7114,4216,6.2,4.73,2.9,stone,2)
   house(7119,4278,7117,4261,7.8,4.72,2.91,brick,2)
-  house(7117,4301,7120,4313,6,4.83,2.9)
-  house(7124,4331,7127,4349,6.3,4.9,3.18,stone,2)
-  house(7146,4377,7140,4353,5,4.87,2.47,brick,3)
+  house(7117.02,4312.5,7114.06,4301.42,4.58,4.83,2.9)
+  // SP5802 plot 109. The cottages back onto the fold and follow the
+  // west ditch. The opposing short row starts just beyond their gable.
+  house(7127.53,4349.76,7124.04,4331.08,6.3,4.9,3.18,stone,2)
+  house(7139.42,4353.24,7145.92,4376.74,5,4.87,2.47,brick,3)
   house(7181,4391,7191,4377,10.6,6.21,3.32,stone,1,'villa')
   house(7086,4326,7090,4336,7.5,4.3,3.4)
-  house(7039,4309,7026,4314,5,3.6,2.62,stone,1,'thatch')
+  house(7026.1,4314.68,7037.32,4309.6,5,3.6,2.62,stone,1,'thatch')
   for(const row of [
-    [6987,4165,7011,4142,6.7],[6971,4109,6981,4125,5.2],[7039,4166,7061,4164,5],
-    [7034,4129,7048,4131,5.9],[7060,4136,7075,4136,4.3],[7119,4159,7119,4149,4.8],
+    [6987,4165,7011,4142,6.7],[6971,4109,6981,4125,5.2],
+    [7034,4129,7048,4131,5.9],[7119,4159,7119,4149,4.8],
     [7126,4146,7127,4136,4.6],[7129,4146,7156,4142,6],[7162,4145,7162,4159,6.2],
-    [7122,4181,7135,4178,4.2],[7135,4190,7124,4191,4],[7127,4215,7137,4216,4.7],
+    [7125.7,4179.63,7135.71,4178.06,4.2],[7127,4215,7137,4216,4.7],
     [7116,4235,7128,4235,4.8],[7118,4251,7138,4250,4.2],[7118,4290,7135,4286,4.4],
     [7036,4226,7020,4230,4.9],[7035,4260,7044,4257,3.5],[7090,4358,7085,4338,4.8],
-    [7104,4357,7125,4351,5.4],[7111,4099,7123,4096,3.9]
+    [7104,4357,7125,4351,5.4],[7123.48,4100.44,7135.26,4098.96,4.32]
   ])outbuilding(...row)
   boundary([[7109,4198],[7116,4257]],1.04)
   boundary([[7115,4291],[7155,4280],[7153,4268]],1.13)
@@ -236,7 +228,8 @@ function oxfordRoad(s){
     [[6758,3859],[6799,3875],[6834,3890],[6850,3900]],
     [[6863,3935],[6833,3954],[6804,3982],[6833,4053],[6946,4040]],
     [[6930,3990],[6947,3982],[6957,3977],[7007,3959]],
-    [[7009,3967],[7027,4058],[7054,4083]],
+    // Leave the west verge of the three-metre farm track at the turn.
+    [[7009,3967],[7027,4058],[7050.9,4083]],
     [[6858,4214],[6880,4318],[6993,4263],[6976,4185],[6858,4214]]
   ])hedge(points)
   belt(s,[[6762,3864],[6813,3885],[6843,3901]],8,16)

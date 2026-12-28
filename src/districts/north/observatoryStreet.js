@@ -1,7 +1,7 @@
 import {cottage} from './observatoryStreetHouses.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
+import {material,masonry} from '../../architecture/materials.js'
 import {face,pitch,sash,sides,pi} from '../../architecture/range.js'
 
 // Purcell, Institute of Digital Health Heritage Statement (Feb 2024),
@@ -73,8 +73,8 @@ function beerhouse(f,side,name){
 }
 
 function fence(f,w,h=1.57,trace=false){
-  f.box(0,h/2-.43,0,w,h+.86,.166,'#956750')
-  f.box(0,h,.003,w,.091,.207,'#764739')
+  f.box(0,h/2-.43,0,w,h+.86,.166,material('brick','#956750'))
+  f.box(0,h,.003,w,.091,.207,material('brick','#764739'))
   f.block(0,0,w,.166,trace)
 }
 
@@ -264,10 +264,8 @@ export function observatoryStreet(s){
     -7.61,-35.21,7.28,5.45,'diamond',1,[0,0,2,2.71,2,2.48,2.67,3.3,2.32,2.58,0,0,2.4,2.8])
   row(john,[-52.7,-48.09,-43.37,-38.82,-34.31,-29.39],-8.22,-42.43,7.38,5.61,'stock',15,[2.4,2.1,2.44,2.7,9])
   row(john,[-26.57,-21.49,-16.53,-11.67,-6.61,-1.62,3.23,7.74],-9.54,-38.73,7.89,5.51,'diamond',20,[3.5,3,0,2.1,1.94,0,2.22])
-  // 2.99 m between the two end gables. Keep the right of way clear
-  // from the St John's kerb past the tall yard walls towards Plantation.
-  const path=john(7.74,-9.54,10.73,-9.54)
-  path.ground.box(0,-.057,-12.906,2.782,.176,25.812,'#ab9b83')
+  // The passage in northStreetSurvey runs up the centre of this
+  // 2.99 m gap between the end gables, at station 9.235.
   row(john,[10.73,14.8,18.48,22.56,26.1,30.28,34.1,37.93,41.92,45.54,49.62,53.72,57.5,62.7],
     -9.9,-35.2,7.24,5.66,'wash',27,[1.69,5.1,0,0,3.68,0,0,2.17,4.11,0,0,1.87,3.4])
   row(john,[73.67,77.81],-10.36,-42.78,17.84,5.8,'stock',40)

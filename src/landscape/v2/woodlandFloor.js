@@ -1,4 +1,5 @@
 import {Batch,limb,V,radial,tau} from './wood.js'
+import {heading,turf} from './fieldAssets.js'
 import {current,phenology} from './season.js'
 
 // A shared clump in metres. Keep both faces of a folded blade on its
@@ -6,47 +7,141 @@ import {current,phenology} from './season.js'
 const bark=[.18,.118,.065],stalk=[.087,.166,.033]
 const move=(p,a,r,h)=>p.clone().addScaledVector(radial(a),r).add(new V(0,h,0))
 function rod(tri,p,q,r,tone=bark){
-  const axis=q.clone().sub(p)
-  for(const dir of [new V(1,0,0),new V(0,0,1)]){
-    const n=dir.cross(axis).setLength(r)
-    const l=p.clone().sub(n),u=q.clone().addScaledVector(n,.74)
-    tri(l,p.clone().add(n),u,tone)
-    tri(l,u,q.clone().addScaledVector(n,-.74),tone)
+  const axis=q.clone().sub(p).normalize()
+  const n=(Math.abs(axis.x)<.8?new V(1,0,0):new V(0,0,1)).cross(axis).setLength(r)
+  const tangent=axis.clone().cross(n)
+  const rim=i=>n.clone().multiplyScalar(Math.cos(i*tau/3)).addScaledVector(tangent,Math.sin(i*tau/3))
+  let l=p.clone().add(n),u=q.clone().addScaledVector(n,.74)
+  for(let i=1;i<=3;i++){
+    const v=rim(i),next=p.clone().add(v),end=q.clone().addScaledVector(v,.74)
+    tri(l,next,end,tone)
+    tri(l,end,u,tone)
+    l=next;u=end
   }
 }
-function blade(tri,p,a,len,width,rise,tone,prickly=false){
-  const tip=move(p,a,len,rise),mid=move(p,a,.48*len,.66*rise+.008)
-  for(const side of [-1,1]){
-    const edge=move(mid,a+side*Math.PI/2,width,-.006)
-    if(!prickly){
-      tri(p,edge,mid,tone)
-      tri(mid,edge,tip,tone)
-    }
-    else{
-      const tooth=move(edge,a,-.27*len,.012),end=move(edge,a,.22*len,.007)
-      tri(p,tooth,mid,tone)
-      tri(mid,tooth,edge,tone)
-      tri(mid,edge,end,tone)
-      tri(mid,end,tip,tone)
+// The first and last edge centres lie on the petiole and tip. In
+// between, the rim turns down over the midrib in the leaf's own frame.
+function blade(tri,p,a,len,width,rise,tone,cell){
+  const twist=.26*Math.sin(a*7+p.x*19)
+  const tip=move(p,a,len,rise)
+  const mid=move(p,a,len*.48,rise*.48+len*.135)
+  const rim=[p,move(p,a+tau*.25,width,width*twist),move(tip,a+tau*.25,width,-width*twist),
+    tip,move(tip,a+tau*.25,-width,width*twist),move(p,a+tau*.25,-width,-width*twist)]
+  const uv=[[.5,0],[1,0],[1,1],[.5,1],[0,1],[0,0]]
+  const index=cell??Math.abs(Math.floor(11*a+13*p.z))%3
+  for(let i=0;i<6;i++){
+    const j=(i+1)%6
+    tri(mid,rim[i],rim[j],tone,[.5,.48,...uv[i],...uv[j]],p,index)
+  }
+}
+
+// Keep the cupped, tangled blades of the original tufts. All roots
+// share the slope at the crown. The pale, spent leaves bend back to
+// that level rather than ending in a ring in the air.
+function clump(tri,tuft,x,z,a,width,height,bleach){
+  const c=Math.cos(a)*width,s=Math.sin(a)*width
+  const place=([u,h,v])=>[x+c*u-s*v,h*height-.012,z+s*u+c*v]
+  tuft((p,q,r,tone)=>tri(place(p),place(q),place(r),
+    [tone[0]*(1+.68*bleach),tone[1]*(1-.14*bleach),tone[2]*(.84-.4*bleach)]))
+}
+
+function tussock(tri,rand){
+  const growth=current.growth
+  for(const [i,tuft] of turf.entries()){
+    const a=i*2.4,r=.036+.079*rand()
+    clump(tri,tuft,r*Math.cos(a),r*Math.sin(a),a+.4*rand(),
+      1.87,1.57+growth*2.18,(1-growth)*.65+(i>3?.14:0))
+  }
+  for(let i=0;i<11;i++){
+    const a=i*2.4+rand(),r=.12+.18*rand(),h=.056+.09*rand()
+    const tone=i%3?[.87,.91,.48]:[1.25,.86,.6],w=.004+rand()*.006
+    const at=(u,y,s)=>move(move(new V(),a,r*u,y),a+tau*.25,w*s,0)
+    const left=at(.36,h,-.7),right=at(.36,h,.7),tip=at(1,.003,0)
+    tri(at(0,-.037,-1),at(0,-.037,1),right,tone)
+    tri(at(0,-.037,-1),right,left,tone)
+    tri(left,right,tip,tone)
+  }
+}
+
+// Dactylis glomerata, Plantlife and Woodland Trust Nature's Calendar.
+// The kink below each heavy, one-sided panicle gives the verges a
+// different silhouette from the upright ears in the next field.
+function cocksfoot(tri,rand){
+  const {growth,day}=current,flower=day>=126&&day<210
+  for(const [i,tuft] of heading.entries()){
+    const a=i*2.4
+    clump(tri,tuft,.067*Math.cos(a),.067*Math.sin(a),a,
+      1.32,.73+growth*(.68+.33*i),1-growth)
+    if(day<121||day>263)continue
+    const stalk=[.94,1,.69]
+    const root=new V(0,-.055,0)
+    const knee=move(root,a,.039,.39+.09*rand())
+    const tip=move(knee,a,.045+.089*rand(),.31+.13*rand())
+    rod(tri,root,knee,.0038,stalk)
+    rod(tri,knee,tip,.003,stalk)
+    const turn=a+1.37
+    for(let j=0;j<5;j++){
+      const start=tip.clone().lerp(knee,j*.067)
+      const b=turn+(j%2?-.7:.78),end=move(start,b,.009+.011*j,.026)
+      rod(tri,start,end,.002,stalk)
+      const tone=flower?[2.54,1.16,1.93]:[1.79,.94,.89]
+      for(const side of [-1,1]){
+        const p=move(end,b+side*.74,.008,.021),q=move(p,b,.005,.016)
+        const lip=move(p,b+side*1.5,.009,.001)
+        tri(end,p,lip,tone)
+        tri(p,lip,q,tone)
+      }
     }
   }
 }
 
-// A tight basal fan. Dead lower leaves turn back into the thatch while
-// the current year's blades stand up to the light. Keep their roots
-// close enough to share a single point on the sloping face of a bank.
-function tussock(tri,rand){
-  const growth=current.growth
-  for(let i=0;i<32;i++){
-    const a=i*2.4+rand(),old=i<9||rand()>.19+.81*growth
-    const r=.11+.17*rand(),h=old?.064+.11*rand():.21+.26*rand()
-    const tone=old?[1.21,.74,.48]:[.86,1,.81],w=.006+rand()*.008
-    const p=move(new V(),a,.025,-.091)
-    const bend=move(p,a,.29*r,h*.77+.09),tip=move(p,a,r,h*(old?.24:1)+.09)
-    const edge=(q,s)=>move(q,a+tau*.25,w*s,0)
-    tri(edge(p,-1),edge(p,1),edge(bend,.69),tone)
-    tri(edge(p,-1),edge(bend,.69),edge(bend,-.69),tone)
-    tri(edge(bend,-.69),edge(bend,.69),tip,tone)
+// Anthriscus sylvestris. A compound umbel is almost level on top.
+// The outer rays rise less steeply. Keep the spaces open between the
+// little umbels and leave the dark fruit after the April–June flower.
+function cowParsley(tri,rand){
+  const {day,growth}=current
+  const green=[.087,.181,.028],seed=[.235,.141,.049]
+  const spent=day>181
+  const root=new V(0,-.038,0),node=new V(.021,.34*growth,-.031)
+  const tip=new V(.098,.83*growth,.012)
+  rod(tri,root,node,.008,green);rod(tri,node,tip,.005,spent?seed:green)
+  for(let i=0;i<6;i++){
+    const base=root.clone().lerp(node,i*.19),a=i*2.4,r=.32-.021*i
+    const end=move(base,a,r,.115+rand()*.09)
+    rod(tri,base,end,.0032,green)
+    for(let j=1;j<=5;j++)for(const side of [-1,1]){
+      const p=base.clone().lerp(end,j*.164)
+      const u=a+side*(1.33-.08*j),size=.14-.016*j
+      const q=move(p,u,size,.027),k=p.clone().lerp(q,.43)
+      const tone=spent&&i<2?seed:green
+      tri(p,move(k,u+1.5,.012,0),q,tone)
+      for(const sign of [-1,1]){
+        const mid=move(k,u+sign*.74,.57*size,.009)
+        tri(p.clone().lerp(k,.6),k,mid,tone)
+      }
+    }
+  }
+  if(day<111)return
+  function umbel(base,r){
+    const tone=spent?seed:[.92,.87,.64]
+    for(let j=0;j<11;j++){
+      const a=j*2.4,w=r*Math.sqrt(j/11)
+      const end=move(base,a,w,r*(.76-.15*j/11))
+      tri(base,move(base,a+1.57,.0027,.001),end,spent?seed:green)
+      const top=move(end,a,0,.013)
+      for(let k=0;k<5;k++){
+        const b=k*tau/5,h=(spent?.008:.017)*(.7+.45*rand())
+        tri(top,move(end,b,h,.009),move(end,b+1.17,h,.008),tone)
+      }
+    }
+  }
+  umbel(tip,.073)
+  for(const sign of [-1,1]){
+    const fork=node.clone().lerp(tip,.23)
+    const ray=move(fork,sign*1.56,.158,.19*growth)
+    const end=move(ray,.3,.033,.074*growth)
+    rod(tri,fork,ray,.004,green);rod(tri,ray,end,.003,spent?seed:green)
+    umbel(end,.053)
   }
 }
 
@@ -56,12 +151,23 @@ function rosette(tri,rand,tall){
   const root=new V(0,-.032,0),scale=tall?1:.59
   for(let i=0;i<11;i++){
     const a=i*2.4+rand()*.77,l=(.17+.14*rand())*scale,h=(.09+.019*i)*scale
-    const tone=i<2?[.246,.173,.044]:[.085+.006*i,.166+.009*i,.036]
+    const tone=i<2?[.186,.143,.046]:[.06+.004*i,.132+.006*i,.034]
     const rib=t=>move(root,a,l*t,.037*t+h*Math.sin(t*(3.04-.11*i)))
+    const rim=(t,s)=>move(rib(t),a+tau*.25,s*l*.27,.013*Math.sin(17*t+s+3*i)-.014)
     for(const side of [-1,1]){
-      const edge=t=>move(rib(t),a+tau*.25,side*l*.23*Math.sin(t*Math.PI),-.014+.01*side*Math.sin(12*t))
-      const u=rib(.37),v=rib(.68),s=edge(.37),e=edge(.68)
-      tri(root,u,s,tone);tri(u,s,v,tone);tri(s,v,e,tone);tri(v,e,rib(1),tone)
+      const u=side<0?0:1
+      let mid=root,edge=rim(0,side)
+      for(let j=1;j<=5;j++){
+        const t=j/5,q=(j-1)/5,v=rib(t),e=rim(t,side)
+        if(side>0){
+          tri(mid,edge,v,tone,[.5,q,u,q,.5,t],root,i%3)
+          tri(edge,e,v,tone,[u,q,u,t,.5,t],root,i%3)
+        }else{
+          tri(edge,mid,e,tone,[u,q,.5,q,u,t],root,i%3)
+          tri(mid,v,e,tone,[.5,q,.5,t,u,t],root,i%3)
+        }
+        mid=v;edge=e
+      }
     }
   }
   if(tall&&current.day>132){
@@ -84,7 +190,7 @@ function twig(tri){
 // A dog’s mercury colony runs along a rhizome. The lowest internodes are
 // long and bare, with the leaf pairs gathered above, each turned a quarter.
 function mercury(tri,rand){
-  const green=[.128,.241,.052],pale=[.18,.299,.082]
+  const green=[.071,.159,.039],pale=[.112,.211,.054]
   const laid=Math.min(1,Math.max(0,(current.day-257)/61))
   for(let i=0;i<10;i++){
     const x=(i-4.5)*.091,z=.12*Math.sin(8*x)+.23*(rand()-.5)
@@ -95,49 +201,10 @@ function mercury(tri,rand){
       const p=tip.clone().lerp(root,j*.11)
       for(const side of [0,Math.PI]){
         const len=.075+.022*Math.sin(j)
-        blade(tri,p,a+j*Math.PI/2+side,len,.025+.004*j,.04-.012*j-.04*laid,j?green:pale)
+        blade(tri,p,a+j*Math.PI/2+side,len,.025+.004*j,.031-.012*j-.04*laid+.024*(rand()-.5),j?green:pale)
       }
     }
     if(current.day>63&&current.day<143)rod(tri,tip,move(tip,a+.9,.039,.052),.003,pale)
-  }
-}
-
-function fern(tri,rand){
-  // Last year's outer fronds lie flat round the live croziers. Keep the
-  // broken tips in place after the summer blades have gone over.
-  const leaf=current.growth,dead=[.237,.156,.047]
-  for(let i=0;i<10;i++){
-    const a=i*2.4,h=.34+.24*rand(),r=.29+.26*rand()
-    const spent=i<2||leaf<.35+rand()*.42,colour=spent?dead:[.155,.305,.044]
-    const at=(t,s=0)=>{
-      const d=.028+r*(spent?t:t*t)
-      const y=t===0?-.05:spent?.092*Math.sin(t*2.86):h*Math.sin(2.4*t)
-      return move(move(new V(),a,d,y),a+Math.PI/2,s,-.15*Math.abs(s))
-    }
-    const n=spent?6:13
-    for(let j=0;j<n;j++){
-      const t=j/n,p=at(t),q=at(t+1/n)
-      const edge=u=>at(u,.005-.003*u)
-      tri(p,edge(t),q,colour)
-      tri(edge(t),q,edge(t+1/n),colour)
-      if(j<1)continue
-      // Alternate along the rachis. Each pinna rolls up out of the
-      // plane of the frond before the pointed end turns down again.
-      for(const side of [-1,1]){
-        if(spent&&j%3===1&&side===1)continue
-        const u=(j+(side<0?.13:.57))/n
-        const w=(spent?.059:.111)*Math.sin(3.04*u)
-        const root=p.clone().lerp(q,u*n-j)
-        const axis=a+side*(1.31-.44*u)
-        const mid=move(root,axis,w*.53,.12*w),tip=move(root,axis,w,-.23*w)
-        for(const sign of [-1,1]){
-          const lobe=move(mid,axis+sign*Math.PI/2,w*.16,-.056*w)
-          tri(root,lobe,mid,colour)
-          tri(mid,lobe,tip,colour)
-          if(!spent&&j<10)tri(root.clone().lerp(lobe,.48),move(lobe,axis,-.19*w,.034*w),lobe,colour)
-        }
-      }
-    }
   }
 }
 
@@ -147,7 +214,7 @@ function bramble(tri,rand){
   for(let k=0;k<3;k++){
     const a=2.12*k,h=.27+rand()*.34,r=.52+rand()*.24
     const wood=k===0?bark:[.126,.094,.037]
-    const at=t=>move(new V(),a,t*r,h*4*t*(1-t)-.032)
+    const at=t=>move(move(new V(),a,t*r,h*4*t*(1-t)-.032),a+1.57,.081*Math.sin(2*tau*t),0)
     for(let i=0;i<8;i++){
       const p=at(i/8),q=at((i+1)/8)
       rod(tri,p,q,.007,wood)
@@ -160,6 +227,12 @@ function bramble(tri,rand){
       rod(tri,p,tip,.0035,stalk)
       for(const side of [-1,0,1])
         blade(tri,tip,b+side*1.04,.127-.017*Math.abs(side),.047,rise,[.072,.136,.026])
+      if(i===2||i===5){
+        // A second pair hugs the petiole on the vigorous five-leaf
+        // shoot. New growth sits higher than the weathered outer pair.
+        const joint=p.clone().lerp(tip,.63)
+        for(const side of [-1,1])blade(tri,joint,b+side*1.84,.073,.028,-.026,[.062,.099,.02])
+      }
     }
   }
 }
@@ -172,24 +245,27 @@ function shrub(tri,rand,holly){
   // single leader instead, carrying glossy, prickly lower leaves all year.
   const foot=new V(0,-.066,0),head=new V(.019,1.02,.016)
   if(holly)rod(tri,foot,head,.024)
-  const count=holly?15:9
+  const count=holly?13:9
   for(let i=0;i<count;i++){
     const u=i/count,a=i*2.4+.52*rand(),h=.63+.37*rand()
     const root=holly?foot.clone().lerp(head,.095+.78*u):move(foot,a,.032,0)
-    const knee=move(root,a,holly?.062*(1-u):.061+.13*rand(),holly?.071:h*.43)
-    const tip=move(knee,a-.46+rand(),holly?.21*(1-.68*u):.09+.17*rand(),holly?.096:h*.55)
+    const knee=move(root,a,holly?.082*(1-u):.061+.13*rand(),holly?.044+.087*rand():h*.43)
+    const tip=move(knee,a-.46+rand(),holly?(.22+.23*rand())*(1-.82*u):.09+.17*rand(),holly?.024+.16*rand():h*.55)
     rod(tri,root,knee,holly?.011:.014)
-    rod(tri,knee,tip,.008)
+    const elbow=move(knee.clone().lerp(tip,.51),a+.93,.031,.033)
+    rod(tri,knee,elbow,.01)
+    rod(tri,elbow,tip,.007)
     for(let j=0;j<5;j++){
-      const p=knee.clone().lerp(tip,j*.24),b=a+(j%2?1.32:-1.32)+rand()-.5
+      const p=j<=2?knee.clone().lerp(elbow,j*.5):elbow.clone().lerp(tip,(j-2)*.5)
+      const b=a+(j%2?1.32:-1.32)+rand()-.5
       const q=move(p,b,.081+.093*rand(),holly?.012+.086*rand():.074+.12*rand())
       rod(tri,p,q,.005)
       for(let k=0;k<8;k++){
         const leafAt=p.clone().lerp(q,k/7),rise=-.068+rand()*.138
         const turn=b+(k%2?.8:-.91)+rand()*.6
         if(rand()>leaf)continue
-        blade(tri,leafAt,turn,holly?.098:.089,holly?.034:.039,
-          rise,k>2?light:dark,holly&&j===0&&k<3)
+        const cell=holly?u>.64&&(k+j)%2?2:k%2:k%3
+        blade(tri,leafAt,turn,holly?.098:.089,holly?.034:.045,rise,k>2?light:dark,cell)
       }
     }
   }
@@ -233,11 +309,12 @@ function bough(tri){
 
 export function woodlandForm(kind,tri,rand){
   if(kind==='moss')moss(tri,rand)
+  if(kind==='cowParsley')cowParsley(tri,rand)
+  if(kind==='cocksfoot')cocksfoot(tri,rand)
   if(kind==='tussock')tussock(tri,rand)
   if(kind==='dock'||kind==='rosette')rosette(tri,rand,kind==='dock')
   if(kind==='twig')twig(tri)
   if(kind==='mercury')mercury(tri,rand)
-  if(kind==='fern')fern(tri,rand)
   if(kind==='bramble')bramble(tri,rand)
   if(kind==='holly'||kind==='hazel')shrub(tri,rand,kind==='holly')
   if(kind==='bough')bough(tri)

@@ -30,6 +30,7 @@ export const aldatesLine=aldatesStreet[0]
 export const broad=[[407,591],[441,598],[460,602],[487,620],[560,616],[693,612],[778,609],[878,580],[938,558]]
 export const newWalk=[[564,615.88],[565,638],[571.5,699],[581.7,805],[591.2,924],[594.6,973],[597.4,1016]]
 export const bankWalk=[[502,940],[511,950],[534,967],[571,992],[597.4,1016],[624,1032],[652,1050],[694,1075],[725,1101],[761,1128],[806,1148],[897,1170],[940,1148],[993,1152],[1032,1132],[1051,1035],[1032,995],[992,921],[962,870],[949,817],[956,773],[939,748],[912,719],[899,681],[930,621],[942,558]]
+export const bankWalkWidth=3.4
 export function southRoads(road){
   function line(points,width,sett=false){road([points,width,sett])}
   road(aldatesStreet)
@@ -44,15 +45,38 @@ export function southRoads(road){
     [487,362.3],[521.3,358.3],[551.2,353.6],[560,353.4],[572.8,359.2],[592,360]],4.8,true)
   line([[590,259.38],[593.3,288.5],[595.8,313],[596.4,317],[595.4,333],[592,360],
     [590.65,387.3],[590.24,414]],4.4,true)
-  // Magpie Lane pinches between St Mary Hall and the yard behind Kybald Street.
-  line([[627,249.65],[633.8,282.8],[637.4,300],[641.5,316],[644.2,329],
-    [652.4,356],[657.6,378],[662.9,402.4]],3.35,true)
-  line([[652.4,356],[652.3,355.1],[664.7,351.5],[679,347.4],[696.4,342.75]],4.5,true)
+  // Grove (Magpie) Lane. OS east sheet, Kybald Street turn to
+  // Oriel chapel. The east wall steps back at the yard. POX0092126
+  // (1911) shows the flagged return. No separate kerb lines on the
+  // narrow stretch, so retain the setts and infer the two footways.
+  road(profiledStreet([
+    [627,249.65,2.09,.46,.37],[628.50,258.34,2.09,.38,.31],
+    [630.74,267.98,2.09,.42,.36],[633.76,282.8,2.16,.38,.31],
+    [637.72,300,2.25,.93,.44],[641.5,316,3.35,1.04,.74],
+    [644.2,329,3.35,.81,.72],[652.4,356,3.35,3.64,1.65],
+    [657.6,378,3.35,2.96,1.53],[662.9,402.4,3.35,2.02,1.03]
+  ],true,{left:'frontage',right:'frontage'}))
+  // Return across the two splayed jambs. The narrow continuation
+  // beyond the last pair of cottages is a passage without kerbs.
+  road(profiledStreet([
+    [652.4,356,4.5,1.32,1.53],
+    [664.7,351.5,4.5,1.33,1.28],[679,347.4,4.5,1.22,1.45],
+    [696.4,342.75,4.5,1.13,1.32]
+  ],true,{left:'frontage',right:'frontage'}))
   line([[696.4,342.75],[712.6,340.5]],1.7,true)
   // NHLE 1119637, the cobbled east-west part of Merton Street.
-  line([[590.24,414],[614,414.3],[632,413],[662.9,402.4],[680,397.1],[700,391.6],
-    [720,386.7],[742,381.2],[765,375.8],[791,370.8],[818,364.6],
-    [836,361.9],[859,359.9],[883,356.8],[892,355.1]],4.8,'cobbles')
+  // OS east plate paired dotted lines, POX0091791 (1909). The walk
+  // fans out at the chapel, then narrows at the Fellows' garden wall.
+  road(profiledStreet([
+    [590.24,414,4.8,1.71,1.36],[614,414.3,4.8,1.77,1.81],
+    [632,413,4.8,2.09,1.78],[662.9,402.4,4.8,2.42,2.26],
+    [680,397.1,4.8,2.82,2.13],[700,391.6,4.8,2.55,2.05],
+    [720,386.7,4.8,2.45,2.14],[742,381.2,4.8,2.29,1.96],
+    [765,375.8,4.8,2.91,1.81],[791,370.8,4.8,2.83,1.58],
+    [818,364.6,4.8,2.44,1.51],[836,361.9,4.8,2.38,1.42],
+    [859,359.9,4.8,2.51,1.39],[883,356.8,4.8,2.53,1.54],
+    [892,355.1,4.8,2.47,1.65]
+  ],'cobbles',{left:'frontage',right:'frontage'}))
   line([[361,397.04],[342.06,403.79],[321.7,406.83],[302.2,410.83],[296.66,409.42]],3.13,true)
   line([[389,476],[362,472],[326,469],[265,464],[218,461]],5.2,true)
   line([[397,515],[374,517.4],[356,520],[348,519.12],[330,516],[326,506],[326,498],[326,469]],4.4,true)
@@ -80,7 +104,7 @@ export function southRoads(road){
   line([[411,650.05],[392,649.24],[352,647.75],[316,647.32]],3.27,true)
   line(broad,7.6)
   line(newWalk,6.8)
-  line(bankWalk,3.4)
+  line(bankWalk,bankWalkWidth)
   // Between Corpus and Merton Grove
   line([[655.6,404.9],[658.7,426.3],[659.55,442.5],[659.43,465.4],[659.3,483.1],[662.7,505.3]],2.2)
   // Merton Field, outside the wall and its projecting bastion.

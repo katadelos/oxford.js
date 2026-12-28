@@ -1,11 +1,11 @@
 // Reflected ceiling plans are centred on the bay. The spring y is the
 // wall plate for an open roof or the bed of the cove for a flat ceiling.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {sides} from '../range.js'
 import {brace,pendant,timber} from '../craft/timber.js'
 import {loft,revolve,samples,sweep} from '../geometry/surfaces.js'
 
-const oak='#765036',end='#976846',plaster=new Color('#e8dbc1'),stucco=new Color('#fff0d2')
+const oak='#765036',end='#976846',plaster=reliefColour('#e8dbc1','render'),stucco=reliefColour('#fff0d2','render')
 
 function openRoof(f,{width,depth,y,rise,bays,style,colour,rafters,ties}){
   const a=width/2,b=depth/2,span=depth/bays
@@ -20,7 +20,7 @@ function openRoof(f,{width,depth,y,rise,bays,style,colour,rafters,ties}){
     // Common rafters sit on the purlins. The two continuous boarding
     // surfaces pass over the ridge timber without a gap at the top.
     const top=(u,z,h)=>[u*x,peak-rise*u+h,z]
-    loft(f,new Color(end),[.325,.388].map(h=>[top(0,-b,h),top(0,b,h),top(1,b,h),top(1,-b,h)]),
+    loft(f,reliefColour(end,'wood'),[.325,.388].map(h=>[top(0,-b,h),top(0,b,h),top(1,b,h),top(1,-b,h)]),
       {smooth:false,caps:true})
     for(let j=0;j<=bays*rafters;j++){
       const z=depth*(j/(bays*rafters)-.5)

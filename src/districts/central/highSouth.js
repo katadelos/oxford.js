@@ -1,5 +1,7 @@
 import {preview} from '../../core/inspection.js'
 import {cooperFronts} from './highCooper.js'
+import {universityHall} from './highHall.js'
+import {logicLane} from './highWorks.js'
 import {codd,coddEntry,casing,ledge,crest} from './highDressings.js'
 import {magpieShops} from './highMagpie.js'
 import {rhodes} from '../../colleges/rhodes.js'
@@ -51,13 +53,9 @@ export function westShops(){
 }
 
 export function cooper(){
-  premises({
-    id:'high-street/88-89',period:1901,source:'University Hall before the 1902 Durham Building. 1901 census.',
-    from:[805.4,250.97],to:[792.25,248.4],depth:11.621,eaves:9.338,
-    wall:warm,roof:{...pitch,rise:3.126,stacks:sides},bays:5,storeys:[sash,sash],
-    rooms:{bays:5,entrance:2}
-  })
+  universityHall()
   cooperFronts(premises)
+  logicLane()
 }
 
 // 1897 keeps the old hotel, Jenkin’s two shops and the still divided
@@ -159,7 +157,7 @@ export function highSouth(s){
   westShops()
   universityCollege(s)
   cooper()
-  examinationSchools(s)
+  examinationSchools()
   delegacy()
   eastShops()
   backPlots(s)
@@ -238,15 +236,6 @@ function backPlots(g){
     [659.152,265.936,661.33,277.137,7.287,7.79,2.788,stone,4],
     [662.868,277.16,664.036,287.55,5.642,7.231,2.315,ash,3],
     [667.196,281.38,670.277,286.37,5.766,5.094,1.927,brick,2],
-    // Logic Lane, before the raised crossing and the Durham Buildings.
-    [796.65,263.217,794.908,282.584,6.679,8.462,2.618,stone,6],
-    [794.908,282.584,792.464,300.159,8.11,8.331,2.902,ash,6],
-    [792.996,302.199,792.313,315.756,5.627,7.221,2.516,warm,4],
-    [786.72,315.494,786.641,324.728,11.326,6.756,2.291,brick,3],
-    [803.357,300.277,802.153,327.848,12.247,8.114,2.981,stone,8],
-    [807.196,275.022,805.312,293.67,5.557,6.134,2.104,warm,6],
-    [814.998,264.661,811.076,293.976,5.578,8.249,2.879,stone,8],
-    [821.699,278.793,817.924,296.202,7.012,6.092,2.78,brick,5],
     // Former King Street beside the Schools, returning onto Merton.
     [911.174,289.742,906.689,304.851,9.613,9.562,2.863,stone,5],
     [906.689,304.851,904.758,311.695,10.77,8.324,2.591,stucco,2],
@@ -264,7 +253,7 @@ function backPlots(g){
     [599.97,306.869,600.234,317.461],[635.65,284.726,639.71,299.493],
     [642.16,285.563,636.117,286.356],[641.774,298.391,638.794,298.526],
     [671.019,283.52,677.341,284.848],[652.975,275.541,659.906,274.19],
-    [790.132,259.692,797.352,262.794],[790.132,259.692,787.184,293.913],
+    [790.132,259.692,787.184,293.913],
     [787.184,293.913,786.754,315.623],[787.184,293.913,793.349,294.44],
     [786.749,325.012,787.302,334.639],[787.302,334.639,789.221,334.573],
     [780.879,327.103,782.133,340.338],[782.133,340.338,782.291,365.174],

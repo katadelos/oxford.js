@@ -1,0 +1,34 @@
+{
+  "Turf": {
+    "metres": [
+      2,
+      2
+    ],
+    "author": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "licence": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "files": [
+      "leafy_grass_diff_1k.jpg",
+      "leafy_grass_nor_gl_1k.jpg",
+      "leafy_grass_rough_1k.jpg",
+      "leafy_grass_disp_1k.jpg"
+    ],
+    "notes": "Poly Haven 1K diffuse, OpenGL normal, roughness (R) and displacement. Relative height. Relief amplitude unmeasured."
+  },
+  "Litter": {
+    "metres": [
+      1.26,
+      1.26
+    ],
+    "author": "Dario Barresi, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/leaves_forest_ground",
+    "licence": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "files": [
+      "leaves_forest_ground_diff_1k.jpg",
+      "leaves_forest_ground_nor_gl_1k.jpg",
+      "leaves_forest_ground_rough_1k.jpg",
+      "leaves_forest_ground_disp_1k.jpg"
+    ],
+    "notes": "Poly Haven 1K diffuse, OpenGL normal, roughness (R) and displacement. Relative height. Relief amplitude unmeasured."
+  }
+}

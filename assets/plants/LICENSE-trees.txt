@@ -1,0 +1,69 @@
+Oxford.js tree foliage
+
+All third-party material listed here is dedicated to the public domain
+under CC0 1.0 Universal. This permits copying, modification and redistribution.
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Mounted specimens
+
+The individual samples in src/data/treeBlades.js preserve the outline,
+holes, and relative brightness of selected laminae. They have been cropped,
+oriented to the midrib, scaled and masked. Mounting strips on the ash and
+alder have been interpolated across, including the alder tip. Green pigment,
+transmission and gloss are estimates for living leaves. Specimens establish
+plant morphology only. They are not records of Oxford planting locations.
+
+Denver Botanic Gardens, Kathryn Kalmbach Herbarium
+Digitised images identified as public domain, CC0, in the image record
+for each of these GBIF occurrences.
+
+Quercus robur, KHD00083439, collected by Rachel Carlson, Christina Alba,
+Roy Rutherford, Stephanie Bianchi and Brielle Cerep-Funke.
+https://www.gbif.org/occurrence/4929265353
+
+Betula pendula, KHD00075544, collected by Tom Schweich and John Vickery.
+https://www.gbif.org/occurrence/3775729559
+
+Tilia cordata, KHD00073311, collected by Christina Alba, Audrey Dignan,
+Georgia Hart and Kara Clark.
+https://www.gbif.org/occurrence/2574972043
+
+Salix fragilis, KHD00087551, collected by Tom Schweich and John Vickery,
+and KHD00081500, collected by Sue Janssen, Janet L. Wingate and Tom Zeiner.
+The narrow blades inform both trained and free-growing willows.
+https://www.gbif.org/occurrence/4527843545
+https://www.gbif.org/occurrence/4850963498
+
+Crataegus monogyna, KHD00073885, collected by Christina Alba and Meghan
+McGill. Two individual blades were extracted for hedge foliage.
+https://www.gbif.org/occurrence/2574973054
+
+Smithsonian Institution, US National Herbarium, Department of Botany,
+National Museum of Natural History. Catalogue images made by Conveyor Belt,
+CC0 in each GBIF media record.
+
+Fraxinus excelsior, barcode 03139467, collected by D. Atha,
+J. J. N. Campbell and E. Kreilick.
+https://www.gbif.org/occurrence/2236102545
+
+Alnus glutinosa, barcode 00680314, collected by C. Lea.
+https://www.gbif.org/occurrence/1322560561
+
+Branch plates
+
+Foliage colour and alpha textures from tevy.dev, version 1, lod0.glb.
+Each of these files identifies its author as tevy.dev and contains the
+notice "CC0 1.0, https://tevy.dev". Four selected sprigs from each tree
+are recut, reduced to relative tone and coverage in src/data/treeSprigs.js
+and combined on the branch. The Scots pine is an analogue for distant
+pine shoots. The close specimen retains the paired black pine needles.
+
+https://tevy.dev/models/european-beech/v1/lod0.glb
+https://tevy.dev/models/silver-birch/v1/lod0.glb
+https://tevy.dev/models/hazel-shrub/v1/lod0.glb
+https://tevy.dev/models/horse-chestnut/v1/lod0.glb
+https://tevy.dev/models/plane-tree/v1/lod0.glb
+https://tevy.dev/models/lombardy-poplar/v1/lod0.glb
+https://tevy.dev/models/apple-tree/v1/lod0.glb
+https://tevy.dev/models/scots-pine/v1/lod0.glb

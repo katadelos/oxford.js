@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement} from './streetProfile.js'
 
 function axis(a,b,angle){
   const c=Math.cos(angle),s=Math.sin(angle)
@@ -62,7 +62,9 @@ export const cowleyRoads=[
     [...w(377,17.7),9.1,3,2.6],[...w(405,21),9.2,3,2.8],
     [...w(425,24),9.3,3,2.9],[...e(85,12),9.5,3.3,2.9],
     [...e(109,13),9.6,3.6,2.8],[...e(215,16),9.8,3.3,2.8]
-  ],true),
+  // The shop cases between James and Crown sit several metres back
+  // from the through walk. Carry the flags to the sills of 136–152.
+  ],true,x=>x===w(247,11)[0]?{right:'frontage'}:undefined),
   profiledStreet([
     [...e(215,16),9.8,3.3,2.8],[...e(292,17),10,3,2.5],
     [...e(367,16),10.1,3,2.6],[...e(387,21),10.3,2.8,2.7],
@@ -82,7 +84,11 @@ export const cowleyRoads=[
   // Street and Denmark Street. The dashed kerb is faint here, so the
   // division of the full width into footway and carriageway is inferred.
   road(6,w(87,5.6),w(88,100),w(85,118),w(79,131),w(1,245)),
-  road(6.2,w(194,9),w(194,105),w(193,144),w(181,174),w(147,219),w(97,285),w(75,314)),
+  // James Street. Follow the long shop return and loading yard of
+  // 136 Cowley to the end of its wing. Keep the narrower walk along
+  // the railings opposite.
+  profiledStreet([w(194,9),w(194,47.035),w(194,105),w(193,144),w(181,174),w(147,219),w(97,285),w(75,314)]
+    .map(p=>[...p,6.2,1.92,1.92]),true),
   road(5.8,w(262,11.6),w(261,100),w(256,113),w(247,127)),
   road(6.3,w(342,14.8),w(335,162),w(329,187),w(292,253),w(255,312),w(219,376),w(173,462)),
   road(5.5,w(194,105),w(218,112),w(247,127),w(329,187),w(383,213),w(478,257),w(535,285),w(666,351)),
@@ -117,6 +123,47 @@ export const cowleyRoads=[
   road(6.75,e(387,21),[2252.7,1103.4],[2203,1143.9],e(337,147),e(306,241),w(666,351),w(627,427),w(602,480)),
   path(e(337,147),e(189,111))
 ]
+
+// Opposite James, the deeper New Inn setback precedes the small
+// shops. The pale walk meets the ironwork outside Grafton's yard
+// (POX0066485, POX0066492, 1897). Keep his work ground behind it.
+const innEnd=[w(194.45,-2.426),w(194.168,4.852)]
+frontagePavement(cowleyRoads[0],'left',w(171,8),w(194,9),[
+  null,[w(178.1,1.35),w(178.22,4.215)],
+  [w(180,-5.53),w(180.41,4.313)],[w(189.4,-4.64),w(189.79,4.707)],
+  [w(190.25,-2.64),w(190.55,4.74)],innEnd
+])
+frontagePavement(cowleyRoads[0],'left',w(194,9),w(247,11),[
+  innEnd,[w(210.1,-1.63),null],[w(227.65,-.74),w(227.301,6.006)],[w(238.1,-.2),w(237.86,6.38)],
+  [w(241.91,.04),w(241.67,6.513)],null
+])
+// Cowley 136 has two deep forecourts. Carry their courses to one
+// diagonal from the return shop case to the intersection of the kerbs.
+// OS Headington SP5205. Joint and projection of the jambs inferred.
+const jamesTurn=w(197.101,13.28),postOffice=w(201.3,19.2)
+frontagePavement(cowleyRoads[0],'right',w(194,9),w(247,11),[
+  [jamesTurn,jamesTurn],[postOffice,w(201.53,13.46)],
+  [w(213.7,19.6),null],[w(233.5,20.45),null],[w(246.61,21.05),w(246.833,15.298)]
+])
+frontagePavement(cowleyRoads[4],'left',w(194,9),w(194,47.035),[
+  [jamesTurn,jamesTurn],[postOffice,w(197.101,19.2)],
+  [w(200.402,47.035),w(197.101,47.035)]
+])
+// The chapel wall stops short of the kerb. Set out the opposite
+// return from that end, cutting around its gate piers and tower.
+const chapelTurn=w(190.899,13.014),chapelEnd=w(188.979,15.81)
+frontagePavement(cowleyRoads[0],'right',w(171,8),w(194,9),[
+  [w(170.71,15.81),w(170.852,12.098)],[w(176.65,15.775),null],[w(180.35,15.775),null],
+  [chapelEnd,w(189.1,12.932)],[chapelTurn,chapelTurn]
+])
+frontagePavement(cowleyRoads[4],'right',w(194,9),w(194,47.035),[
+  [chapelTurn,chapelTurn],[chapelEnd,w(190.899,15.81)],
+  // The gate wall projects past the tower. Return to its face between
+  // the buttresses, then turn under the last one to meet the railing.
+  [w(188.365,16.19),w(190.899,16.19)],[w(188.365,21.91),w(190.899,21.91)],
+  [w(187.728,22.595),w(190.899,22.595)],
+  [w(187.728,47.035),w(190.899,47.035)]
+])
 
 // NLS OS 25-inch. The revision changes in the middle of this block.
 // Follow the older Cross Street plots and the pre-Morrell Avenue glebe.

@@ -14,7 +14,7 @@ import {textileShop,shaftLine,bevelPair,trestle,hamper,axle,drum,frameEnds,beltD
 // is centred on its footprint and tended from local positive z.
 const machines=Object.fromEntries(Object.entries({
   fleece,carding,spinning,winding,weaving,fulling,drying,raising,shearing,inspection,folding,baling,
-  scouring,dyeing,boiler,engine,office,stock
+  scouring,dyeing,boiler,engine,stock
 }).map(([id,draw],i)=>[id,{draw,start:i<12?10*i:0}]))
 
 const sides=[-1,1]
@@ -220,10 +220,11 @@ function weaving(f,move){
     const batten=move(f,x,.377,.414,(p,t)=>p.rotation.x=-.29*swing(t)**2)
     for(const k of sides)batten.box(k*1.164,.55,0,.062,1.1,.068,oak)
     batten.box(0,1.101,0,2.49,.046,.051,elm)
+    const wound=.64
     const web=move(f,x,.745,.844,(p,t,u)=>{
       p.rotation.x=t*.54
-      p.scale.y=p.scale.z=.64+.36*u
-    })
+      p.scale.y=p.scale.z=wound+(1-wound)*u
+    },wound)
     drum(web,0,0,0,.312,2.31,wool)
     for(const k of sides)web.box(0,.297*k,0,2.29,.018,.126,indigo)
     axle(f,x,.745,.844,.056,2.88)
@@ -536,57 +537,6 @@ function engine(f,move){
   f.beam(gx,1.822,gz,-1.6,1.891,.254,.026,steel)
 }
 
-// Administrative and stock fittings are conjectural; no invented
-// firm inscriptions or purchase records. Keep the dispatch package
-// identical to those on the freight wagons.
-function office(f){
-  trestle(f,0,.31,2.316,1.223,.789,walnut)
-  for(const k of sides){
-    f.box(k*.863,.455,.332,.446,.62,1.026,walnut)
-    for(let i=0;i<3;i++){
-      const y=.252+.186*i
-      f.box(k*.863,y,.858,.412,.158,.037,oak)
-      f.cyl(k*.863,y,.901,.026,.026,.052,brass,8,0,half)
-    }
-    f.box(k*.177,.793,.417,.354,.008,.507,leather)
-    f.box(k*.172,.812,.417,.337,.03,.486,wool)
-    for(let i=0;i<9;i++)f.box(k*.177,.828,.265+i*.043,.268,.002,.003,steel)
-    for(const a of [.084,.254,.262])f.box(k*a,.828,.427,.002,.002,.404,madder)
-    // Keep the shelves deep enough to see the fore-edges past the
-    // spines. The stock books stand in sets with the current work flat.
-    const centre=k*1.89
-    f.box(centre,1.028,-.894,.915,2.055,.31,walnut)
-    for(const j of sides)f.box(centre+j*.438,1.028,-.55,.039,2.055,.38,walnut)
-    for(let j=0;j<5;j++){
-      const y=.117+.391*j
-      f.box(centre,y,-.55,.839,.043,.38,oak)
-      const base=y+.0215,flat=(j+k)%3===0
-      let left=centre-.403
-      for(let i=0;i<(flat?8:14);i++){
-        const set=Math.floor(i/4)+j+(k+1),h=.281+.022*(set%3),w=.044+.006*(set%4)
-        const u=left+w/2,c=[leather,indigo,madder,walnut][set%4],z=-.409-.013*(set%3)
-        f.box(u,base+h/2,z-.126,w-.006,h-.006,.213,flax)
-        for(const d of sides)f.box(u+d*(w/2-.002),base+h/2,z-.12,.004,h,.229,c)
-        f.box(u,base+h/2,z-.01,w,h,.021,c)
-        f.box(u,base+h*.72,z+.002,w-.009,.027,.003,set%2?brass:wool)
-        for(const t of [.056,.877])f.box(u,base+h*t,z+.002,w,.004,.004,brass)
-        left+=w+.001
-      }
-      if(flat)for(let i=0;i<4;i++){
-        const u=centre+.239-.009*(i%2),v=base+i*.051
-        f.box(u,v+.0255,-.546,.297,.051,.219,i%2?indigo:leather)
-        f.box(u,v+.0255,-.436,.282,.04,.004,wool)
-      }
-    }
-    f.box(centre,2.038,-.55,.932,.046,.41,oak)
-  }
-  f.cyl(.469,.818,.062,.048,.057,.058,iron,10)
-  f.cyl(.469,.856,.062,.027,.028,.018,brass,10)
-  f.beam(.469,.842,.062,.526,1.026,.002,.011,oak)
-  trestle(f,0,-.714,.511,.458,.482)
-  f.box(0,.796,-.929,.5,.59,.053,oak)
-}
-
 function stock(f){
   for(const k of sides){
     trestle(f,k*1.149,-.137,2.222,1.942,.248)
@@ -678,6 +628,8 @@ function transmission(shop,room,rows,water){
 export function blanketRoom(parent,layout,room){
   const shop=textileShop(parent),rows=new Map()
   for(const [i,{id,x,z,yaw=0}] of layout.entries()){
+    // Fixed cabinets and desks belong to the surveyed counting house.
+    if(id==='office')continue
     if(!Object.hasOwn(machines,id))throw Error('Unknown blanket machine '+id)
     const f=shop.frame(x,z,yaw),{width}=blanketStations[id],{draw,start}=machines[id]
     f.driveDirection=Math.cos(yaw)<0?-1:1
@@ -690,7 +642,7 @@ export function blanketRoom(parent,layout,room){
       if(id==='baling')return seconds<20||seconds>=110?(seconds%5)/5:-1
       return clamp((seconds-start)/7)
     }
-    const move=(frame,a,y,b,fn)=>shop.moving(frame,a,y,b,(o,t,p)=>fn(o,t,progress(p)))
+    const move=(frame,a,y,b,fn,core)=>shop.moving(frame,a,y,b,(o,t,p)=>fn(o,t,progress(p)),core)
     draw(f,move)
     if(f.pulleys.length){
       if(!room)shaftLine(f,shop.moving,width,f.pulleys,f.driveDirection)

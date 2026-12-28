@@ -245,7 +245,7 @@ function brickPair(f,id,first){
     light(rear,'chamber-'+k,-x,4.411,1.044,1.347,'sash',2,2)
     light(rear,'landing-'+k,-entry,4.357,.71,1.026)
     door(rear,'yard-'+k,-entry)
-    washhouse(f,'high/'+id+'-'+k,k*2.926,2.62,d,3.946,redwork,source)
+    washhouse(f,'high/'+id+'-'+k,k*2.926,2.62,d,3.946,redwork,k,4.411-1.347/2,source)
     const edge=k*f.w/2
     if(first&&k===-1||k===1){
       division(f,edge,-d,-16.303,redwork,1.39)

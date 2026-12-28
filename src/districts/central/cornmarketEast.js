@@ -35,8 +35,11 @@ const narrow=[
   {id:'cornmarket/18',width:3.58,depth:13.6,eaves:9.919,bays:1,wall:plaster('#d3c9ae'),
     storeys:[{...doubleHung,width:1.871,height:2.158},{...small,width:1.52,height:1.619}],
     shop:{name:'THE BELL INN',trade:'pub',tint:ink,entry:1,style:'oak',arched:true}},
+  // Cummings, The College Stamps of Oxford and Cambridge (1904),
+  // advert opposite the Clarendon (IA collegestampsofo00cummrich n130).
+  // The two bows, in a roughly 2:1 split, are retained for the 1911 firm.
   {id:'cornmarket/17',width:4.5,depth:11.91,eaves:9.368,wall:plaster('#ddd1b9'),
-    shop:{name:'OXFORD GOLDSMITHS',trade:'silver',tint:navy,entry:-1,return:'bow',shelves:3,awning:true}},
+    shop:{name:'OXFORD GOLDSMITHS',trade:'silver',tint:navy,entry:.356,return:'bow',lights:1,spacing:.51,shelves:3,awning:true}},
   {id:'cornmarket/16',width:4.3,depth:12.36,eaves:10.039,bays:1,wall:material('brick','#a6795c'),
     storeys:[{kind:'segmental',width:2.581,height:2.33,rise:.356,lights:3,bars:1,trim:oak},
       {...doubleHung,width:1.756,height:1.489}],

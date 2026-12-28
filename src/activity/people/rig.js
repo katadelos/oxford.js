@@ -2,18 +2,25 @@
 // Local +Z is forward, soles are at y=0 and all distances are metres.
 export const pelvis=0,chest=1,head=2,upperArm=3,forearm=5,thigh=7,shin=9,boot=11,
   skirt=13,caseArm=14,caseHand=15,rainArm=16,rainHand=17,parasol=18,bag=19,frontHem=20,coat=21,fingers=23,
-  caseFingers=25,rainFingers=26,joints=27
+  caseFingers=25,rainFingers=26,apron=27,gown=28,coatHem=29,tips=31,caseTips=33,rainTips=34,joints=35
 
 // Nominal travel per step. A complete clip covers two steps.
 export const idle=0,stroll=1,walk=2,brisk=3,dress=4,elder=5,turn=6,seated=7,talk=8,quickDress=9,driving=10,waiting=11,pilot=12
 export const tend=13,feed=14,liftCloth=15,observe=16,carry=17,hold=18
 export const salute=19,gather=20,adjust=21,amble=22,punt=23,puntSeat=24,fielding=25
-export const stepLength=[0,.555,.68,.749,.555,.483,0,0,0,.66,0,0,0,0,0,0,0,.555,0,0,0,0,.604,0,0,0]
-export const samples=32
+export const offer=26,enquire=27,explain=28,sorting=29,inspect=30,listen=31
+export const hurry=32,childDress=33,purposeful=34,cautious=35,rank=36,cab=37,restless=38,sitWatch=39,slowDress=40
+export const tiller=41
+export const stepLength=[0,.555,.68,.749,.555,.483,0,0,0,.66,0,0,0,0,0,0,0,.555,0,0,0,0,.604,0,0,0,
+  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0]
+export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',
   'hat','hatband','bowler','straw','cap','academic','apron','baker','flowers','rain','strawBand','distantHat',
-  'facing','finery','waistcoat','leather','metal','linen','features','breeches','portrait']
+  'facing','finery','waistcoat','leather','metal','linen','features','breeches','portrait','build',
+  // Slots 31–37 share the animal and vehicle finishes.
+  'oilskin','tack','horsehair','eye','lip','horn','wheel',
+  'storm','stud','garter','fichu','edging','knickers','sailor','longCoat','sleeve','neckerchief']
 // Matches Motion in native.wgsl. One interleaved stream for both renderers.
 export const fields={cycle:4,velocity:4,action:4,leftFoot:3,rightFoot:3,incline:2,soleGrade:4}
 export const stride=Object.values(fields).reduce((a,b)=>a+b)

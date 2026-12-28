@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {V,radial,random,tau,limb,snag,Batch,plant} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
@@ -25,30 +26,6 @@ export function beechLeaf(g,rand,i){
   return veins
 }
 
-function skin(){
-  const c=document.createElement('canvas'),g=c.getContext('2d'),rand=random(193)
-  c.width=c.height=512
-  g.fillStyle='#d5d2ce'
-  g.fillRect(0,0,512,512)
-  for(let j=0;j<14000;j++){
-    const r=1+rand()**6*23
-    g.fillStyle=rand()<.5?'#76786b11':'#ffffef18'
-    g.beginPath()
-    g.arc(512*rand(),512*rand(),r,0,tau)
-    g.fill()
-    if(j%29===0){
-      g.fillStyle='#463c333d'
-      g.fillRect(512*rand(),512*rand(),rand()*19,1)
-    }
-  }
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.userData.triplanar=true
-  map.colorSpace=T.SRGBColorSpace
-  map.repeat.set(.64,-.73)
-  return map
-}
-
 export function beech(scene,base,ground,seed){
   const rand=random(seed),wood=new Batch(scene),twigs=new Batch(scene),shoots=[],sites=[],targets=[]
   const garden=seed===1897||seed===2174,copse=!garden&&seed%2===0
@@ -61,14 +38,25 @@ export function beech(scene,base,ground,seed){
     trunk.push(p)
   }
   limb(wood,trunk,trunk.map((_,i)=>radius(i/100)),44,0xb3b1a9,.31)
+  // Low, snaking surface roots with a high narrow ridge in the fork.
+  const roots=random(seed+23)
   for(let i=0;i<9;i++){
-    const a=i*2.4,root=[trunk[8]]
-    for(const r of [.44,.74,1.15,1.78]){
-      const p=base.clone().addScaledVector(radial(a+.14*r),r)
-      p.y=ground(p.x,p.z)+.81*Math.exp(-2.2*r)-.072
+    const a=angle+i*2.4+.28*roots(),root=[trunk[7+Math.floor(4*roots())]]
+    const reach=1.61+1.23*roots(),phase=tau*roots(),r=radius(.03)
+    for(const [d,h] of [[.33,.72],[.53,.33],[.77,.114],[1.1,.046],[1.47,.013],[reach,-.15]]){
+      const p=base.clone().addScaledVector(radial(a+.16*Math.sin(phase+d*5)),d)
+      p.y=ground(p.x,p.z)+h
       root.push(p)
     }
-    limb(wood,root,[.19,.26,.17,.095,.012],14,0xa29e90,.46)
+    limb(wood,root,[.26,.38,.43,.31,.21,.15,.033].map(f=>f*r),14,0xa29e90,.46)
+    if(i%2)continue
+    const side=[root[4]],turn=a+(i%4?.95:-.82)
+    for(const [d,h] of [[.32,.062],[.68,-.018],[1.14,-.14]]){
+      const p=root[4].clone().addScaledVector(radial(turn+.32*d),d)
+      p.y=ground(p.x,p.z)+h
+      side.push(p)
+    }
+    limb(wood,side,[.097,.081,.06,.017],9,0x978e78,.37)
   }
   // Broad shelves of foliage, long low boughs turning up towards the light.
   for(let j=0;j<22;j++){
@@ -117,7 +105,7 @@ export function beech(scene,base,ground,seed){
       }
     }
   }
-  wood.finish(scene,'Beech · smooth bole and boughs',base,h,wood.scaffoldOnly?null:skin())
+  wood.finish(scene,'Beech · smooth bole and boughs',base,h,wood.scaffoldOnly?null:specimenBark('beech'))
   for(const {path,radii,tip} of colonise(sites,targets,rand,.91)){
     limb(twigs,path,radii,5,0x827561)
     const shade=new T.Color().setHSL(.207+rand()*.036,.53,.32+.15*tip.light,T.SRGBColorSpace)

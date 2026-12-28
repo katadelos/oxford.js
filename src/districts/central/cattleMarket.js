@@ -1,24 +1,11 @@
 import * as T from 'three'
 import {cow} from '../../activity/cattle.js'
+import {material} from '../../architecture/materials.js'
+import {pens,cartways,edge,stockPlot,stockRelief,stockRise} from '../../survey/stockYard.js'
 
-// OS Oxford, revised 1900, reproduced in Oxford Archaeology's Worcester
-// Street study, fig. 10. The four sets of parallel divisions flank two
-// passages either side of the little building north of the mortuary.
-// See also AHC/10169, 38–40 George Street, fig. 3 (1900 OS). The
-// later car park sheet no longer shows the pens. Gate positions,
-// rail material, surface finish and stock numbers are interpretations.
-const pens=[
-  // North west corner, length along row, depth, angle, runs, divisions,
-  // animals per pen, ordered from north to south within each run.
-  [-4.9,54.25,23.1,24.2,.116,3,3,[0,2,0, 2,3,2, 0,0,2]],
-  // This run stops short of the building on the central aisle.
-  [18.05,56.924,7.31,17.91,.116,1,2,[1,2]],
-  [30.08,58.28,46.1,15.7,.096,6,2,[2,0, 2,2, 0,0, 3,2, 0,1, 0,2]],
-  [-10.8,86.82,22.38,13.22,.114,4,2,[0,0, 1,0, 0,2, 1,0]],
-  [42.08,83.16,32.43,13.13,.076,4,2,[1,0, 2,0, 0,2, 0,1]]
-]
-const timber=['#766657','#806e59','#8c7861','#786551'],iron='#413d37'
-const left=-23,top=50,width=102,depth=62
+const timber=['#766657','#806e59','#8c7861','#786551'].map(tint=>material('wood',tint))
+const iron=material('iron','#413d37')
+const {left,top,width,depth,density}=stockPlot
 function* yard(s,rand){
   // A thin ground-following surface keeps the gravel and wheel tracks on
   // the market only, with the approaches to the sides left as public road.
@@ -28,8 +15,7 @@ function* yard(s,rand){
   g.scale(scale,scale)
   g.translate(-left,-top)
   const outline=new Path2D()
-  for(const [x,z] of [[-15,52],[23,56.4],[48,60.1],[74,62.4],[77.4,66],
-    [77.4,99.8],[72,102.3],[32,110.4],[-20,106.3],[-22.4,102],[-15,52]])outline.lineTo(x,z)
+  for(const [x,z] of edge)outline.lineTo(x,z)
   g.fillStyle='#a69984'
   g.fillRect(left,top,width,depth)
   function patch(x,z,w,h,c){
@@ -92,8 +78,7 @@ function* yard(s,rand){
     g.restore()
   }
   // Paired wheel ruts through the two cross-aisles and the western apron.
-  for(const curve of [[-23,79,-9,82,3,82,17,85],[31,78,44,79,66,81,79,82],
-    [-16,54,-17,72,-23,86,-19,107],[23,54,31,59,32,66,30,76]]){
+  for(const curve of cartways){
     const [x,z,X,Z,u,v,U,V]=curve
     for(const k of [-1,1]){
       const dx=V-z>U-x?k*.76:0,dz=dx?0:k*.76
@@ -103,21 +88,15 @@ function* yard(s,rand){
       }
     }
   }
-  // Break up the gravel edge where the cartways meet the road.
-  g.globalCompositeOperation='destination-out'
+  // Grey fines from the road spread back over the ends of the runs.
   for(const r of [2.2,1.3,.65,.28]){
-    g.lineWidth=r;g.strokeStyle='#00000038';g.stroke(outline)
+    g.lineWidth=r;g.strokeStyle='#746f6838';g.stroke(outline)
   }
-  // Apply the outline once instead of clipping every straw and scuff.
-  g.globalCompositeOperation='destination-in'
-  g.fillStyle='black';g.fill(outline)
   yield
   const pixels=g.getImageData(0,0,image.width,image.height)
   for(let i=0;i<pixels.data.length;i+=4){
     if(!(i%131072))yield
-    const noise=(rand()-.5)*49
-    const alpha=pixels.data[i+3]
-    if(alpha>0&&alpha<255)pixels.data[i+3]=alpha+noise*3
+    const noise=(rand()-.5)*12
     for(let j=0;j<3;j++)pixels.data[i+j]+=noise
   }
   const map=new T.DataTexture(new Uint8Array(pixels.data.buffer),image.width,image.height)
@@ -125,12 +104,84 @@ function* yard(s,rand){
   map.flipY=map.generateMipmaps=map.needsUpdate=true
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  // Half the terrain sample interval follows the graded yard. Hoofprints,
-  // rail shadows and the feathered boundary retain the full texture grid.
-  const mesh=new T.Mesh(new T.PlaneGeometry(width,depth,width/2,depth/2),
-    new T.MeshLambertMaterial({map,alphaTest:.45}))
+  // Keep the stains and tread of this market over the fine earth scan.
+  // The actual rise through each gate comes from the same bed as hooves.
+  const mesh=new T.Mesh(marketBed(),new T.MeshLambertMaterial({map}))
+  mesh.material.defines={STOCK_YARD:1}
   mesh.rotation.x=-Math.PI/2
-  mesh.position.set(left+width/2,.043,top+depth/2)
+  mesh.position.set(left+width/2,0,top+depth/2)
+  mesh.receiveShadow=true
+  s.add(mesh)
+  litter(s)
+}
+
+// The surveyed rise already runs out to zero along the skew perimeter.
+// Keep just its bearing triangles and bury the last row 4 mm in the street.
+// An alpha-tested outline would put the soil in the leaf cutout pass.
+function marketBed(){
+  const bed=new T.PlaneGeometry(width,depth,width*density,depth*density)
+  const rise=stockRelief(),faces=bed.index.array,kept=[]
+  for(let i=0;i<rise.length;i++)bed.attributes.position.setZ(i,rise[i]||-.004)
+  for(let i=0;i<faces.length;i+=3){
+    const a=faces[i],b=faces[i+1],c=faces[i+2]
+    if(rise[a]||rise[b]||rise[c])kept.push(a,b,c)
+  }
+  bed.setIndex(kept)
+  bed.computeVertexNormals()
+  return bed
+}
+
+// Trampled straw survives longest beneath the fixed rails. Fold the
+// stem along its length and buckle it at one joint. Both broken ends
+// bed into the hoggin even where the yard falls across a gate.
+function litter(s){
+  const points=[],colours=[],indices=[]
+  for(const [x,h,z,w] of [[0,-.24,0,.58],[.21,.3,.4,.47],[.56,.83,.11,.54],
+    [.638,.97,-.22,.58],[.8,.24,-.42,.45],[1,-.15,.26,.28]]){
+    const id=points.length/3
+    points.push(x,h,z-w,x,h+.13,z,x,h-.057,z+w)
+    const shade=x===0||x===1?.58:1
+    for(const t of [.66,1,.78])colours.push(t*shade,t*shade,t*shade)
+    if(id)for(let i=id-3;i<id-1;i++)indices.push(i,i+1,i+3,i+1,i+4,i+3)
+  }
+  const straw=new T.BufferGeometry()
+  straw.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  straw.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+  straw.setIndex(indices)
+  straw.computeVertexNormals()
+  const stems=[]
+  let seed=1898
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647
+  for(const [a,b,w,d,yaw,n,m] of pens){
+    const c=Math.cos(yaw),t=Math.sin(yaw),step=w/n,span=d/m
+    function heap(u,v,dir){
+      const reach=rand(),count=Math.floor(3+reach*12)
+      const angle=yaw+dir+(rand()-.5)*1.27
+      for(let i=0;i<count;i++){
+        const x=a+c*u-t*v+(rand()-.5)*.59,z=b+t*u+c*v+(rand()-.5)*.58
+        const start=stockRise(x,z)
+        if(start<.02)continue
+        const turn=angle+(rand()-.5)*1.5
+        const l=.075+.203*rand(),w=.003+.004*rand(),h=.004+.011*reach*rand()
+        const C=Math.cos(turn),S=Math.sin(turn),dx=l*C,dz=l*S
+        const rise=stockRise(x+dx,z+dz)-start
+        const pose=new T.Matrix4().set(dx,0,-w*S,x,rise,h,0,start,dz,0,w*C,z,0,0,0,1)
+        const tint=new T.Color(rand()<.34?'#95754c':'#c3a267').multiplyScalar(.71+.53*rand())
+        stems.push({pose,tint})
+      }
+    }
+    for(let i=0;i<=n;i++){
+      for(let j=0;j<m;j++)for(let k=0;k<4;k++)
+        heap(i*step,(j+(k+rand())*.25)*span,Math.PI/2)
+      if(i<n)for(let j=0;j<=m;j++)for(const u of [.17,.83])
+        heap((i+u)*step,j*span,0)
+    }
+  }
+  const mesh=new T.InstancedMesh(straw,new T.MeshLambertMaterial({vertexColors:true}),stems.length)
+  stems.forEach(({pose,tint},i)=>{
+    mesh.setMatrixAt(i,pose)
+    mesh.setColorAt(i,tint)
+  })
   mesh.receiveShadow=true
   s.add(mesh)
 }

@@ -40,8 +40,9 @@ function festoon(r,b,h,quad){
 
 export function doorcaseShape(kind){
   const square=kind.startsWith('square'),round=kind.startsWith('round')
+  const diagonal=kind.startsWith('diagonal')
   const ornate=kind.startsWith('festoon')
-  const w=kind.endsWith('-wide')?2.33:1.2,h=ornate?.78:round?.56:square?.36:2.4
+  const w=kind.endsWith('-wide')?2.33:1.2,h=ornate?.78:round?.56:square||diagonal?.36:2.4
   const l=-w/2,r=w/2,b=-h/2,t=h/2
   const positions=[],indices=[]
   function quad(a,b,c,d){
@@ -70,6 +71,13 @@ export function doorcaseShape(kind){
     section([[l,b],[l,t],[r,t],[r,b]],frame,quad)
     if(ornate)festoon(r,b,h,quad)
     if(square)for(const x of [-w/6,w/6])section([[x,b],[x,t]],bead,quad)
+    // St Michael's, Wallingford (NHLE 1182176). Take the diagonal
+    // glazing bars into the actual transom, head and meeting joint.
+    if(diagonal){
+      section([[l,b],[r,t]],bead,quad)
+      const joint=.009*Math.hypot(r,t)/(2*t)
+      for(const k of [-1,1])section([[k*r,-k*t],[k*joint,-k*joint*t/r]],bead,quad)
+    }
   }
   const shape=new T.BufferGeometry()
   shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))

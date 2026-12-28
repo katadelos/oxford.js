@@ -1,66 +1,65 @@
 import * as T from 'three'
+import {coatAtlas} from './equineCoat.js'
 
-// Illustrative livery stable. Socks follow the leg order in horse.js.
-export const bay={coat:'#794329',mane:'#211b19',shade:'#362620'}
-const grey={coat:'#eeede7',mane:'#49494a',shade:'#504e4c',dapple:true}
-const seal={coat:'#422d27',mane:'#1d1918',shade:'#271e1c'}
-const chestnut={coat:'#a35430',mane:'#71341d',shade:'#643826',blaze:.047,socks:[0,0,1,1]}
-const black={coat:'#292629',mane:'#171518',shade:'#272223',blaze:.019,socks:[1,0,0,0]}
-const flaxen={coat:'#ae7143',mane:'#d6b482',shade:'#684833',blaze:.033,socks:[1,0,1,0]}
+// Illustrative livery stable. Socks are heights on the four legs in
+// horse.js order. The towpath and blanket dray share the bay.
+export const bay={coat:'#985137',mane:'#28211e',shade:'#302521'}
+const grey={coat:'#ffffff',mane:'#949598',shade:'#47454a',dapple:true}
+const seal={coat:'#56382f',mane:'#231e1b',shade:'#2b2320'}
+const chestnut={coat:'#c66d41',mane:'#955333',shade:'#82492e',blaze:.043,socks:[0,0,.31,.245]}
+const black={coat:'#373337',mane:'#201d20',shade:'#2d2725',blaze:.021,socks:[.21,0,0,0]}
+const flaxen={coat:'#cb8654',mane:'#f0d7a5',shade:'#804f39',blaze:.036,socks:[.37,0,.246,0]}
 export const stable=[grey,bay,chestnut,seal,black,grey,flaxen,bay,seal,bay,chestnut]
 
-// Side projection in the unposed horse's coordinates. The same field
-// continues across the shoulder and haunch onto the moving upper limbs.
+let map
 export function dapples(){
-  const canvas=document.createElement('canvas')
-  canvas.width=512
-  canvas.height=384
-  const ctx=canvas.getContext('2d')
-  let seed=317
-  const random=()=>((seed=seed*16807%2147483647)/2147483647)
-  ctx.setTransform(200,0,0,-200,-360,464)
-  const ground=ctx.createLinearGradient(0,.58,0,1.82)
-  for(const [y,tone] of [[0,'#29282b'],[.25,'#595859'],[.5,'#c7c5c0'],[.85,'#999a9e'],[1,'#62646a']])
-    ground.addColorStop(y,tone)
-  ctx.fillStyle=ground
-  ctx.fillRect(1.8,.4,2.56,1.92)
-  // Broken, overlapping pale centres with smoky rims. Larger dapples
-  // cluster on the quarters, fading towards the belly and throat.
-  for(let j=0;j<20;j++)for(let i=0;i<31;i++){
-    const x=1.84+(i+random()*1.15)*.077,y=.69+(j+random()*1.15)*.073
-    const r=(.036+random()*.041)*(x<2.58?1.22:1)
-    const strength=Math.min(1,(y-.69)*2.8,Math.max(0,(4.08-x)*2.1))
-    ctx.save()
-    ctx.translate(x,y)
-    ctx.rotate(random()*Math.PI)
-    ctx.scale(r,r*(.6+random()*.42))
-    ctx.globalAlpha=strength*(.16+random()*.73)
-    const g=ctx.createRadialGradient(.13,-.09,0,0,0,1)
-    g.addColorStop(0,'#eeede7')
-    g.addColorStop(.3,'#d6d5d0')
-    g.addColorStop(.83,'rgba(58,60,66,.12)')
-    g.addColorStop(1,'rgba(58,60,66,0)')
-    ctx.fillStyle=g
-    ctx.fillRect(-1,-1,2,2)
-    ctx.restore()
+  if(!map){
+    map=new T.TextureLoader().load(coatAtlas)
+    map.colorSpace=T.SRGBColorSpace
   }
-  // Break the round outlines with fine ripples and streaks of hair.
-  const {width,height}=canvas,coat=ctx.getImageData(0,0,width,height)
-  const pixels=coat.data,source=pixels.slice()
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const u=x+1.6*Math.sin(.37*y+.13*x)+.8*Math.cos(.71*x-.47*y)+random()*2-1
-    const v=y+1.7*Math.cos(.41*x-.14*y)+.9*Math.sin(.83*y+.54*x)+random()-.5
-    const i=4*(x+y*width),j=4*(Math.min(width-1,Math.max(0,Math.round(u)))+
-      width*Math.min(height-1,Math.max(0,Math.round(v))))
-    const grain=22*(random()-.5)
-    for(let k=0;k<3;k++)pixels[i+k]=source[j+k]+grain
-  }
-  ctx.putImageData(coat,0,0)
-  // A neutral swatch for the mane and fittings on this same draw.
-  ctx.resetTransform()
-  ctx.fillStyle='#ffffff'
-  ctx.fillRect(0,height-12,12,12)
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
   return map
+}
+
+// The two coats occupy separate islands in one map. The bottom margin
+// is left white so collars, eyes, shoes and fittings need no extra draw.
+export function livery(shape,horse){
+  const {position:p,uv:base,normal:n}=shape.attributes
+  const uv=[],rgb=[]
+  const size=horse.dapple?1408:640
+  const coat=new T.Color(horse.coat),point=new T.Color(horse.shade)
+  const c=new T.Color(),star=new T.Color('#fff3db'),muzzle=new T.Color('#514744')
+  const smooth=T.MathUtils.smoothstep
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),w=Math.abs(z)
+    const leg=(z>0?2:0)+(x>2.79?1:0)
+    uv.push(((horse.dapple?0:1408)+base.getX(i)*size)/2048,1-base.getY(i)*size/1440)
+    c.copy(coat)
+    if(!horse.dapple){
+      const sock=horse.socks?.[leg]
+      const ankle=1-smooth(y,.29,.79)
+      const nose=smooth(x-y*.47,3.28,3.46)
+      c.lerp(point,ankle).lerp(muzzle,nose*.89)
+      if(sock)c.lerp(star,1-smooth(y+.018*Math.sin(64*x-37*z),sock-.039,sock+.021))
+      if(horse.blaze&&x>4.1&&y>1.74&&y<2.21&&n.getX(i)>.45){
+        const blaze=horse.blaze*(.77+.31*Math.sin(27*y)+.19*Math.cos(41*y))
+        c.lerp(star,(1-smooth(Math.abs(z+.007*Math.sin(17*y)),blaze*.37,blaze+.01))*smooth(y,1.74,1.79))
+      }
+      const dark=smooth(x,3.886,4.11)*smooth(y,2.219,2.29)
+      c.lerp(point,dark)
+    }
+    // Thin winter coat at the jaw and the long fold of the flank.
+    const tone=.98+.095*n.getY(i)-.18*(1-smooth(w,.016,.112))*(1-smooth(y,.685,1.15))
+    rgb.push(c.r*tone,c.g*tone,c.b*tone)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',p)
+  g.setAttribute('normal',n)
+  g.setIndex(shape.index)
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setAttribute('skinIndex',shape.attributes.skinIndex)
+  g.setAttribute('skinWeight',shape.attributes.skinWeight)
+  g.userData.coat=true
+  g.userData.finish=33
+  return g
 }

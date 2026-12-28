@@ -1,23 +1,22 @@
 import {Color} from 'three'
-import {stockLoft,stockSection} from '../geometry/stock.js'
+import {stockLoft} from '../geometry/stock.js'
+import {material} from '../materials.js'
 import {retain} from '../../core/placement.js'
 
 // Elford's Swinbrook school, POX0579986 (1906). The stones at the
 // turn span several courses of the adjoining rubble, almost flush at
 // their tails. The hand, gauge and projection here are inferred. A
 // single stone turns both faces. Ease the top edge back into its bed.
-const quoin=stockLoft('rubble-corner',[-.5,.465,.5].map(y=>{
-  const h=y===.5?.025:0
-  return [[-.5,.28],[-.22,.464-h],[.466-h,.5-h],
-    [.5-h,.466-h],[.47-h,-.13],[.29,-.5]].map(([x,z])=>[x,y,z])
-}))
+const quoin=stockLoft('rubble-corner',[
+  [-.5,.018,.045],[-.465,.002,.022],[.268,0,.035],[.461,.008,.043],[.5,.029,.065]
+].map(([y,h,arris])=>[[-.5,.28],[-.22,.464-h],[.5-arris,.5-h],
+  [.5-h,.5-arris],[.47-h,-.13],[.29,-.5]].map(([x,z])=>[x,y,z])))
 // The dressed inner arris stands square against the lining. Return
 // the outside edge into the wall at the split, leaving a splayed face.
-const jamb=[-1,1].map(k=>stockLoft('rubble-jamb/'+k,[-.5,.45,.5].map(y=>{
-  const h=y===.5?.014:0
-  return [[-.5,-.5],[-.5+h,.33-7*h],[-.45+h,.5-8*h],[.5-3*h,-.16]]
-    .map(([x,z])=>[k*x,y,z])
-})))
+const jamb=[-1,1].map(k=>stockLoft('rubble-jamb/'+k,[
+  [-.5,.009,.052],[-.461,0,.072],[.382,.002,.039],[.448,0,.068],[.5,.014,.12]
+].map(([y,h,arris])=>[[-.5,-.5],[-.5+h,.33-7*h],[-.5+arris,.5-8*h],[-.014,.352-5*h],[.5-3*h,-.16]]
+  .map(([x,z])=>[k*x,y,z]))))
 
 // Start and finish on a bearing. The intermediate beds take up the
 // remainder of each lift. A deeper binder has a shorter face.
@@ -41,8 +40,13 @@ function tone(stone,y,bed){
 
 // The lowest courses step back to the wall in two lifts under the
 // lowest sill. Leave the threshold and inner face where set out.
-const foot=stockSection('rubble-foot',[[-.5,-.5],[.5,-.5],[.41,.055],
-  [.35,.083],[.255,.083],[.207,.46],[.04,.5],[-.5,.5]])
+// The projecting stones break joint at the ledge. Recess both exposed
+// ends of each lift but keep a continuous bed against the backing.
+const foot=[[[.5,-.5],[.41,.452],[.35,.5]],[[.255,-.5],[.207,.404],[.04,.5]]]
+  .map((front,i)=>stockLoft('rubble-foot/'+i,[-.5,-.487,.487,.5].map(x=>{
+    const d=Math.abs(x)===.5?.053:0
+    return [[x,-.5,-.5],...front.map(([z,y])=>[x,y,z-d]),[x,.5,-.5]]
+  })))
 function footing(f,face){
   if(face.base>=0||face.top<1.8)return
   const low=Math.max(face.base,-.32)
@@ -57,18 +61,29 @@ function footing(f,face){
     if(p.y+p.height/2<=low||p.y-p.height/2>=high)continue
     cuts.push([p.x-p.width/2,p.x+p.width/2])
   }
-  const rise=high-low,plinth=foot({...face.wall,tint:new Color(face.wall.tint).multiplyScalar(.74).getHex()})
+  const rise=high-low,ledge=low+.583*rise,stone=new Color(face.wall.tint)
+  const plinth=retain(f,'rubble-foot',1600)
+  const lifts=foot.map((shape,i)=>shape(material('rubble',stone.clone().multiplyScalar(i?.79:.66).getHex())))
   const spans=[]
   let start=left
   for(const [a,b] of [...cuts.sort((p,q)=>p[0]-q[0]),[right,right]]){
     const end=Math.min(right,a)
     if(end-start>.28){
       spans.push([start+.006,end-.006])
-      f.box((start+end)/2,(low+high)/2,0,end-start-.012,rise,.124,plinth)
+      const span=end-start-.012,count=Math.max(1,Math.round(span/.59))
+      for(const [i,a,b] of [[0,low,ledge],[1,ledge,high]]){
+        const offset=i&&count>1?.5:0
+        let x=start+.006
+        for(let j=1;j<=count+Math.ceil(offset);j++){
+          const next=start+.006+span*Math.min(1,(j-offset)/count)
+          plinth.box((x+next)/2,(a+b)/2,0,next-x,b-a,.124,lifts[i])
+          x=next
+        }
+      }
     }
     start=Math.max(start,b)
   }
-  const batter=y=>y<low||y>high?0:y<low+.58*rise?.054:.028
+  const batter=y=>y<low||y>high?0:y<ledge?.054:.028
   return x=>spans.some(([a,b])=>x>=a&&x<=b)?batter:undefined
 }
 
@@ -98,7 +113,7 @@ export function rubbleJambs(f,face,openings){
         const w=Math.min(run-.018,(i%2?.33:.216)+.43*(.249-height))
         const out=(batter?.(y)??0)+.008+.056*height
         stones.box(x+k*(w/2+(door?.002:-.004)),y,(out-.033)/2,
-          w,height,out+.033,dress(tone(stone,y,bed)))
+          w,height,out+.033,dress(material('rubble',tone(stone,y,bed))))
       })
     }
   }
@@ -147,7 +162,7 @@ export function rubbleCorners({front,rear,ends},wall,eaves){
             const d=Math.min(depth-.36,header?long:short)
             const out=.01+.041*h,u=out+(endSlope?.(y)??0),v=out+(frontSlope?.(y)??0)
             stones.box(x+side*(u-w/2),y,v-d/2,side>0?w:d,h,side>0?d:w,
-              quoin(tone(stone,y,bed)),side>0?0:-Math.PI/2)
+              quoin(material('weatheredAshlar',tone(stone,y,bed))),side>0?0:-Math.PI/2)
             header=!header
           })
           low=high

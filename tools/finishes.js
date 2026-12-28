@@ -20,7 +20,7 @@ function width(m,i){
   return f(Math.sqrt(f(f(f(m[i]*m[i])+f(m[i+1]*m[i+1]))+f(m[i+2]*m[i+2]))))
 }
 export function finishes({geometry,instanceMatrix,instanceColor,count,material,surfaceIds}){
-  if(geometry.type!=='BoxGeometry'||!instanceColor)return
+  if(geometry.type!=='BoxGeometry'||!instanceColor||material.defines?.FINISH)return
   const bond=material.defines?.BOND
   if(bond!==undefined&&(bond!==0||!surfaceIds))return
   const {array:m,itemSize:step}=instanceMatrix

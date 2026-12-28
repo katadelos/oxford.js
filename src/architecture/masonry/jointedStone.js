@@ -1,11 +1,12 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {mouldings,patch} from '../nearby.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
 import {sweep,samples,arcSteps,stations,loft} from '../geometry/surfaces.js'
 
 const tau=2*Math.PI
-const ashlar=['#d6c29d','#d1bb97','#d9c8ad','#cfb995','#d7c4a4'].map(c=>new Color(c))
-const keyStone=new Color('#e6d5b0'),mortar=new Color('#948169')
+const ashlar=['#d6c29d','#d1bb97','#d9c8ad','#cfb995','#d7c4a4'].map(c=>reliefColour(c,'ashlar'))
+const keyStone=reliefColour('#e6d5b0','ashlar'),mortar=reliefColour('#948169','render')
+const dressed=c=>c.finishId?c:reliefColour(c,'ashlar')
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]]
 
 // Select how much of each block to model. Coarse keeps a continuous
@@ -17,6 +18,7 @@ export function stoneBed(f,{scale='fine',joint=.015,arris=.026,range=640,palette
   let n=0
   function block(path,z,depth,colour=palette[n++%palette.length],bevel=arris){
     if(!(depth>0))throw Error('Expected positive block depth')
+    colour=dressed(colour)
     const b=scale==='fine'?Math.min(bevel,depth*.42):0
     const face=b?insetContour(path,b):path
     trace.plane(colour,z,face)
@@ -120,7 +122,7 @@ export function stoneSteps(f,{width=3.12,rise=.174,going=.324,count=9,nose=.042,
   for(let i=0;i<count;i++){
     const a=width/2-i*splay
     if(!(a>0))throw Error('Steps narrow to zero')
-    sweep(f,palette[i%palette.length],[[-a,i*rise,-going*i],[a,i*rise,-going*i]],section,{closed:true,caps:true,range})
+    sweep(f,dressed(palette[i%palette.length]),[[-a,i*rise,-going*i],[a,i*rise,-going*i]],section,{closed:true,caps:true,range})
   }
 }
 
@@ -162,7 +164,7 @@ export function shellCourses(f,{dome=false,radius=1.64,thickness=.246,length=3.1
       const u=(dome?j-offset:Math.max(0,j-offset))*extent/n+d
       const v=Math.min(n,j+1-offset)*extent/n-d
       if(b<=a||v<=u)throw Error('Joint exceeds stone size')
-      stone(a,b,u,v,radius,R,palette[(i+j)%palette.length])
+      stone(a,b,u,v,radius,R,dressed(palette[(i+j)%palette.length]))
     }
   }
 }
@@ -187,7 +189,7 @@ export function segmentedCoping(f,{path,span=.79,joint=.018,range=640,palette=as
   for(let i=0;i<n;i++){
     const a=i*run+(i?joint/2:0),b=(i+1)*run-(i+1<n?joint/2:0)
     const rows=[cut(a),...rings.filter((_,j)=>distances[j]>a&&distances[j]<b),cut(b)]
-    loft(f,palette[i%palette.length],rows,{smooth:false,caps:true,range})
+    loft(f,dressed(palette[i%palette.length]),rows,{smooth:false,caps:true,range})
   }
 }
 

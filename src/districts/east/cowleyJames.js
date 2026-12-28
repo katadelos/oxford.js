@@ -22,8 +22,9 @@ const plan='OS 25-inch Headington SP5205–5305, plot divisions and rear project
 const inferred='Occupation c.1905, divisions under joined hatching, heights, sash bars, thresholds, finishes and back rooms inferred.'
 const james='POX0027702 (1908) and POX0027650 (1911), James Street. Street View Sep 2024 and Mar 2026 for surviving bays and roof breaks.'
 
-function sash(f,id,x,y,width=1.06,height=1.45,lights=1){
-  f.opening({id,kind:'sash',x,y,width,height,lights,rows:2,sill:stone})
+function sash(f,id,x,y,width=1.06,height=1.45,lights=1,use,axis=x){
+  const chamber=use&&{use,station:f.survey(axis,0),shift:x-axis}
+  f.opening({id,kind:'sash',x,y,width,height,lights,rows:2,sill:stone,chamber})
 }
 
 function entrance(f,id,x,paint,round=false,rise=.18){
@@ -129,8 +130,9 @@ function denmarkCorner(id){
   const g=ends[1]
   for(const k of sides){
     g.opening({id:'lancet-'+k,x:-1.33+k*.735,y:1.91,width:.85,height:1.96,kind:'pointed',
-      rise:.39,lights:1,rows:2,bars:0,trim:stone})
-    sash(g,'pair-'+k,-1.33+k*.53,4.79,.835,1.57)
+      rise:.39,lights:1,rows:2,bars:0,trim:stone,
+      chamber:{use:'sitting',station:g.survey(-1.33,0),shift:k*.735}})
+    sash(g,'pair-'+k,-1.33+k*.53,4.79,.835,1.57,1,'chamber',-1.33)
     denmarkHead(g,-1.33+k*.53,5.575,.835)
   }
   sash(g,'attic',0,7.44,.918,1.313)
@@ -141,7 +143,7 @@ function denmarkCorner(id){
   bay(f,'corner-bay',2.44,2.79,1.87,red)
   entrance(f,'james-door',-.11,wine)
   for(const x of [-2.28,-.11,1.92,2.96]){
-    sash(f,'bedroom-'+x,x,4.82,.882,1.53)
+    sash(f,'bedroom-'+x,x,4.82,.882,1.53,1,x===-.11?'landing':'chamber',x>0?2.44:x)
     brickHead(f,x,5.585,.882,clay.tint,x>0?1.036:undefined)
   }
   const loft=crossGable(f,'loft',{x:2.44,z:.077,width:3.75,eaves,rise:2.38,depth:3.69,
@@ -180,19 +182,27 @@ const dormers={...yellow,eaves:6.29,dormer:true,depth:8.13}
 
 function yard(f,id,x,hand,width,length){
   const w=Math.min(width*.45,2.27),wing=x-hand*(width-w)/2,light=x+hand*w/2
-  sash(f,id+'-chamber',light,4.17,1.04,1.35,2)
-  sash(f,id+'-kitchen',light,1.54,1.07,1.27,2)
-  // The two lean-tos meet along a party line. The lower end of
-  // either roof drains into its own yard, clear of the kitchen light.
+  sash(f,id+'-chamber',light,4.17,1.04,1.35,2,'chamber')
+  sash(f,id+'-kitchen',light,1.54,1.07,1.27,2,'kitchen')
+  // The fall is away from the house. Carry the brick cheek up to
+  // the slate at the high end, leaving a sill above the lead chase.
   const depth=Math.min(length-1.38,length<10?3.23:4.45),rise=depth*.153
+  const h=2.67,span=depth-.16
+  sash(f,id+'-stair',wing,h+rise+.93,.736,1.139,2,'landing')
   f.block(wing,depth/2,w,depth)
-  f.box(wing-hand*.08,1.03,depth/2,w-.16,3.28,depth,brown)
-  const side=face(f,wing+hand*w/2,depth/2,hand*Math.PI/2)
-  const returnWall=f.elevation(id+'-scullery',side,{width:depth,base:-.61,top:2.67,wall:brown,skin:true})
-  returnWall.door({id:'yard',x:-hand*(depth/2-.706),width:.821,height:1.965,
-    sill:gradedSill(returnWall,-hand*(depth/2-.706),.89,.096),kind:'boarded',paint:green})
-  returnWall.opening({id:'light',x:hand*.54,y:1.43,width:.858,height:.97,kind:'casement',lights:2,rows:2})
-  f.box(wing,2.67+rise/2-.14,depth/2,w,.31,depth,brown,0,0,.152)
+  f.box(wing-hand*.08,1.03,span/2,w-.16,3.28,span,brown)
+  const side=face(f,wing+hand*w/2,span/2,hand*Math.PI/2)
+  const returnWall=f.elevation(id+'-scullery',side,{width:span,base:-.61,top:h,wall:brown,skin:true})
+  const door=-hand*(span/2-.706),sill=gradedSill(returnWall,door,.89,.096)
+  returnWall.door({id:'yard',x:door,width:.821,height:1.965,sill,kind:'boarded',paint:green})
+  returnWall.box(door,sill-.105,.165,1.04,.21,.467,dress)
+  returnWall.box(door,sill+2.044,-.013,1.16,.158,.217,material('wood','#6e503d'))
+  returnWall.opening({id:'light',x:hand*.53,y:1.43,width:.858,height:.97,kind:'casement',lights:2,rows:2})
+  const end=f.elevation(id+'-wash',face(f,wing,depth),{width:w,base:-.61,top:h,wall:brown,skin:true})
+  end.opening({id:'light',x:0,y:1.701,width:Math.min(.919,w*.53),height:.861,kind:'casement',lights:2,rows:2})
+  // One stock wedge closes the two cheeks including the last brick
+  // behind the end fascia. The old tilted board left daylight below it.
+  f.box(wing,h+rise/2,depth/2,w,rise,depth,cheek)
   f.box(wing,2.73+rise/2,depth/2+.031,w,.132,Math.hypot(depth,rise)+.15,cover,0,0,.152)
   // The lean-to stops short of the upstairs sill. Fold a lead apron
   // against the house and take each outlet at the party end, away
@@ -207,6 +217,8 @@ function yard(f,id,x,hand,width,length){
   f.box(x,base+1.46,length,width,.093,.196,coping)
   f.obstacle(x,length,width,.16)
 }
+
+const cheek=stockSection('james-scullery-head',[[-.5,-.5],[.5,-.5],[-.5,.5]])(brown)
 
 function divider(f,x,length){
   const y=groundLevel(f,x,length/2)
@@ -227,7 +239,7 @@ function house(front,rear,i,x,span,hand,type,length,garden){
     }
   }
   if(flat){
-    sash(front,id+'-parlour',light,1.53,1.21,1.51,2)
+    sash(front,id+'-parlour',light,1.53,1.21,1.51,2,'sitting')
     brickHead(front,light,2.285,1.21,red.tint)
   }else{
     const width=Math.min(span-2.045,high?2.812:2.59)
@@ -241,14 +253,16 @@ function house(front,rear,i,x,span,hand,type,length,garden){
   }
   function upper(name,x,width){
     const y=(raised?6.595:eaves)-1.423
-    sash(front,id+'-'+name,x,y,width,1.418,flat?2:1)
+    const axis=name==='stair'?door:light
+    sash(front,id+'-'+name,x,y,width,1.418,flat?2:1,name==='stair'?'landing':'chamber',axis)
     if(head===red||head===stock)brickHead(front,x,y+.709,width,head.tint)
     else front.box(x,y+.8,.022,width+.268,.174,.144,head??stone)
-    if(raised)sash(front,id+'-attic-'+name,x,eaves-1.092,width,1.136,2)
+    if(raised)sash(front,id+'-attic-'+name,x,eaves-1.092,width,1.136,2,'loft',axis)
   }
   if(type.lancets){
     for(const k of sides)front.opening({id:id+'-pair-'+k,x:light+.5*k,y:eaves-1.46,
-      width:.823,height:1.715,kind:'pointed',rise:.419,lights:1,rows:2,bars:0})
+      width:.823,height:1.715,kind:'pointed',rise:.419,lights:1,rows:2,bars:0,
+      chamber:{station:front.survey(light,0),shift:k*.5,use:'chamber'}})
   }else if(!high){
     if(twin)for(const k of sides)upper('pair-'+k,light+.474*k,.789)
     else upper('main',light,1.093)

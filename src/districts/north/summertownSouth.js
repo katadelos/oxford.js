@@ -6,6 +6,7 @@ import {woodstock} from '../../survey/gilesSurvey.js'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../../architecture/range.js'
@@ -280,7 +281,7 @@ function moretonPlots(g){
   const rear=face(f,0,-10.27)
   rear.w=8.2
   shell(rear,4.85,5.53,2.74,stock,slate)
-  const entry=face(f,10.36,-4.59,pi/2)
+  const entry=face(f,f.w/2,-4.59,pi/2)
   door(entry,0,1.37,2.62)
   arch(entry,0,2.72,1.09,.68,.296,.23)
   const glass=face(f,0,3.78)
@@ -291,7 +292,7 @@ function moretonPlots(g){
     glass.box(i,1.09,.061,.063,2.64,.085,trim)
     glass.beam(i,2.31,.08,i,3.55,-1.91,.073,trim)
   }
-  path([[-112,-2146],[-112.3,-2130],[-116,-2123],[-122,-2120],[-131,-2123],entry.point(0,1),
+  path([[-112,-2146],[-112.3,-2130],[-116,-2123],[-122,-2120],[-131,-2123],entry.survey(0,1),
     [-135,-2131],[-129,-2135],[-113,-2139]],2.66)
   for(const [a,b,h] of [[-105,-2120,14],[-111,-2118,15.3],[-125,-2117,9],[-166,-2114,10]])tree(g,...world(a,b),h,2,true)
 }
@@ -675,7 +676,7 @@ function boundaries(g){
     [-2,-1786,64,-1800],[53,-1800,39,-1867],[40,-1867,21,-1864]
   ]){
     const p=run(a,b,A,B)
-    p.box(0,.21,0,p.w,1.82,.6,'#566239')
+    gardenHedge([[a,b],[A,B]],1.12,.6)
     p.obstacle(0,0,p.w,.56)
   }
   // Tree symbols concentrate in the Somerville and Cherwell grounds.

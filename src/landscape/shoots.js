@@ -1,86 +1,94 @@
 import * as T from 'three'
 import {nearby} from '../architecture/nearby.js'
+import {ivyLeaves} from '../data/ivy.js'
+import {random} from './v2/random.js'
 
-// One forked spray in a cutout, rooted at the middle of the lower edge.
-// The two halves of a leaf catch different amounts of light. Keep the
-// twigs in the mask so the smaller leaves stay attached in silhouette.
-export function leafSpray(ivy){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=256
-  const g=canvas.getContext('2d')
-  let seed=714
-  const sample=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const grey=v=>'rgb('+[v,v,v].join(',')+')'
-  function leaf(x,y,turn,length,value){
-    g.save()
-    g.translate(x,y)
-    g.rotate(turn)
-    g.scale(length,length)
-    for(const k of [-1,1]){
-      g.beginPath()
-      g.moveTo(0,0)
-      if(ivy){
-        g.quadraticCurveTo(k*.26,.12,k*.58,.03)
-        g.lineTo(k*.39,-.29)
-        g.lineTo(k*.58,-.55)
-        g.lineTo(k*.24,-.54)
-        g.lineTo(0,-1)
-      }else g.bezierCurveTo(k*.42,-.23,k*.26,-.66,0,-1)
-      g.lineTo(-k*.031,-.33)
-      g.fillStyle=grey(Math.round(value*(k===1?.8:1)))
-      g.fill()
+// Three scanned blades. The longer petioles lift the larger leaves
+// clear of the stem below. Keep the youngest blades at the free ends.
+function runners(){
+  const blades=ivyLeaves.map(encoded=>{
+    const src=document.createElement('canvas')
+    src.width=src.height=96
+    const g=src.getContext('2d'),image=g.createImageData(96,96)
+    const pixels=atob(encoded)
+    for(let i=0;i<pixels.length;i++){
+      const y=pixels.charCodeAt(i)
+      if(y)image.data.set([y,y,y,255],i*4)
     }
-    g.restore()
-  }
-  function shoot(x,y,a,length,n,shade){
+    g.putImageData(image,0,0)
+    return src
+  })
+  const rand=random(714),canvas=document.createElement('canvas')
+  canvas.width=canvas.height=512
+  const g=canvas.getContext('2d')
+  function shoot(x,y,turn,length,n,adult){
     for(let i=0;i<n;i++){
-      const t=i/n,step=length/n
-      a+=(sample()-.5)*.35
+      const t=i/n
+      turn+=.36*(rand()-.5)
       g.beginPath()
       g.moveTo(x,y)
-      x+=step*Math.sin(a)
-      y-=step*Math.cos(a)
+      x+=Math.sin(turn)*length/n
+      y-=Math.cos(turn)*length/n
       g.lineTo(x,y)
-      g.lineWidth=2.8-2*t
-      g.strokeStyle='#706650'
+      g.strokeStyle='#987343'
+      g.lineWidth=2.3-1.41*t
       g.stroke()
-      for(const k of [-1,1]){
-        const len=(ivy?21:18)*(1.1-.39*t)*(.67+sample()*.56)
-        leaf(x,y,a+k*(.61+.92*sample())*(1-.48*t),len,shade+sample()*67+t*31)
-      }
+      g.save()
+      g.translate(x,y)
+      g.rotate(turn+(i%2?1:-1)*(.76+rand()*.93)*(1-.29*t))
+      const size=(.36+.22*rand())*(1-.32*t*t)
+      g.scale(size*(.65+.34*rand()),size)
+      g.beginPath()
+      g.moveTo(0,0)
+      g.lineTo(0,-21)
+      g.lineWidth=2.1
+      g.strokeStyle='#ac985a'
+      g.stroke()
+      const k=adult&&rand()<.61?2:rand()<.61?0:1
+      g.drawImage(blades[k],-48,-83)
+      g.restore()
     }
   }
-  for(const k of [-1,1]){
-    for(let i=0;i<5;i++){
-      const h=46+i*30
-      shoot(128,256,k*(.04+.055*i),h,Math.ceil(h/11),98)
-      shoot(128+k*h*.104,256-h*.83,k*(1.18-.17*i),82,9,123+i*6)
+  for(let i=0;i<4;i++){
+    g.save()
+    g.translate(128+256*(i%2),256+256*(i>>1))
+    g.beginPath()
+    g.rect(-126,-254,252,252)
+    g.clip()
+    // One leader against the wall, with two generations of side growth.
+    const lean=.31*(rand()-.5)
+    shoot(0,0,lean,214,18,false)
+    for(const side of [-1,1]){
+      shoot(0,-4,side*(.37+.19*rand()),138+48*rand(),16,false)
+      shoot(0,-32,side*(.91+.4*rand()),88,10,false)
+      shoot(lean*79,-79,side*(.43+.36*rand()),117,11,i===2)
+      shoot(lean*101,-115,side*(.91+.41*rand()),75,8,i===3)
     }
+    shoot(0,-14,lean-.18,164,14,i===1)
+    g.restore()
   }
-  for(const k of [-1,1]){
-    shoot(128,232,k*.66,131,14,135)
-    shoot(128,157,k*.62,114,12,152)
-    shoot(128,205,k*.32,164,14,145)
-  }
-  shoot(128,256,.035,230,22,148)
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=2
   return map
 }
 
 let climber
-// The patch dimensions are half spans in the wall frame. Stagger rising
-// shoots and hanging runners in depth, with shorter shoots at the margins.
-// One indexed batch per cell regardless of the number of walls and plants.
+// Half spans in the wall frame. The root of each fan clings to the wall.
+// Arch the free tips out over earlier shoots, rolling the sides back.
 export function ivy(f,patches){
   const batch=nearby(f,'ivy',data=>{
     const geo=new T.BufferGeometry(),uv=[]
-    for(let i=0;i<data.vertices.length;i+=12)uv.push(0,0,1,0,1,1,0,1)
+    for(let i=0;i<data.vertices.length/27;i++){
+      for(let j=0;j<9;j++){
+        const u=(j%3)*.5,v=Math.floor(j/3)*.5
+        uv.push(((i&1)+(i&4?1-u:u))*.5,((i>>1&1)+v)*.5)
+      }
+    }
     for(const [key,array,size] of [['position',data.vertices,3],['color',data.colours,3],['uv',uv,2]])
       geo.setAttribute(key,new T.Float32BufferAttribute(array,size))
     geo.setIndex(data.indices)
     geo.computeVertexNormals()
-    climber??=new T.MeshLambertMaterial({map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.34})
+    climber??=new T.MeshLambertMaterial({map:runners(),vertexColors:true,side:T.DoubleSide,alphaTest:.34})
     const mesh=new T.Mesh(geo,climber)
     mesh.userData.maxRange=270
     return mesh
@@ -88,24 +96,25 @@ export function ivy(f,patches){
   const {vertices,colours,indices,pose}=batch
   const point=new T.Vector3(),tint=new T.Color()
   for(const [x,y,z,w,h] of patches){
-    const side=Math.sign(z),n=Math.ceil(w*5),rows=Math.ceil(h*2.7)
+    const side=Math.sign(z)||1,n=Math.ceil(w*5),rows=Math.ceil(h*3.32)
     for(let j=0;j<rows;j++)for(let i=0;i<=n;i++){
       const seed=i*17+j*23+x*31,u=2*i/n-1,v=2*(j+.5)/rows-1
-      const a=1.14*Math.sin(seed)+(j===0||Math.cos(seed*4)>.5?Math.PI:0)
-      const dx=Math.cos(a),dy=Math.sin(a),width=.33+.09*Math.cos(seed*2)
-      const length=(.89+.21*Math.sin(seed*5))*(1-.25*Math.abs(u))
-      const cx=x+u*w+.09*Math.sin(seed*3),cy=y+v*h*(1-.53*u*u)+.11*Math.cos(seed)
-      const offset=.18+.09*Math.sin(seed*8),lean=.21*Math.sin(seed*6)
+      const a=.76*Math.sin(seed)+(j===0||Math.cos(seed*4)>.5?Math.PI:0)
+      const dx=Math.cos(a),dy=Math.sin(a),width=.35+.07*Math.cos(seed*2)
+      const length=(.92+.17*Math.sin(seed*5))*(1-.21*Math.abs(u))
+      const cx=x+u*w+.07*Math.sin(seed*3),cy=y+v*h*(1-.39*u*u)+.09*Math.cos(seed)
+      const bow=.086+.047*Math.sin(seed*8),lean=.054*Math.sin(seed*6)
       const base=vertices.length/3
-      tint.setHex(i%3===0?0x72883c:0x637933).multiplyScalar(.89+.22*v+.23*Math.sin(seed))
-      for(const [s,t] of [[-1,0],[1,0],[1,1],[-1,1]]){
+      tint.setHex(i%3===0?0x648443:0x55703a).multiplyScalar(1.04+.16*v+.25*Math.sin(seed))
+      for(const t of [0,.5,1])for(const s of [-1,0,1]){
         const across=s*width,along=(t-.44)*length
+        const depth=.012+Math.max(0,bow*(1-.44*s*s)+lean*s)*t*(3.24-2.4*t)
         point.set(cx+dx*across-dy*along,cy+dy*across+dx*along,
-          z+side*(offset+lean*s+.15*t)).applyMatrix4(pose).toArray(vertices,vertices.length)
-        const shade=t?.99:.53
+          z+side*depth).applyMatrix4(pose).toArray(vertices,vertices.length)
+        const shade=.54+.66*t
         colours.push(tint.r*shade,tint.g*shade,tint.b*shade)
       }
-      indices.push(base,base+1,base+2,base,base+2,base+3)
+      for(const k of [base,base+1,base+3,base+4])indices.push(k,k+1,k+4,k,k+4,k+3)
     }
   }
 }

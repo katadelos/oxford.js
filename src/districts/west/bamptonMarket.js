@@ -1,6 +1,7 @@
 import {Color} from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
+import {revolve} from '../../architecture/geometry/surfaces.js'
 import {abuttingPassage} from '../../architecture/mitredRange.js'
 import {gableFace} from '../../architecture/gable.js'
 import {retain} from '../../core/placement.js'
@@ -72,29 +73,72 @@ function hallArch(f,x,width,usage,id){
     const h=Math.sqrt((r-.026)**2-u*u)
     a.box(u,impost+h/2,-.166,.044,h,.099,lime)
   }
-  if(usage==='passage'){
-    // Half leaves folded in against the jambs, clear below the heads.
-    for(const k of sides){
-      const gate=retain(face(a,k*.974,-.474,k*pi/2),'folded-gate')
-      for(let j=-3;j<=3;j++)gate.box(j*.14,1.018,0,.028,1.935,.03,iron)
-      for(const y of [.176,1.152,1.765])gate.box(0,y,0,.976,.044,.04,iron)
-      for(const y of [.176,1.765])a.box(k*1.038,y,-.047,.153,.079,.087,iron)
-      a.obstacle(k*.976,-.475,.065,.963)
-    }
-    return
-  }
-  // West screens in 2022.3718 are closely barred, unlike the shutters.
+  // 2022.3718 and TOWNHA~2. Two rails below the pointed pickets.
+  // Keep the same half-leaf whether folded in or shut. Infer a narrow
+  // stile, pintle and box latch at the centre of the paired screens.
   for(const k of sides){
-    a.box(k*.511,.895,-.206,1.018,2.36,.125,engine?back:pale)
     if(engine){
-      for(let j=1;j<=2;j++)face(f,x,0).box(k*(j-.5)*.51,1.449,-.136,.347,1.032,.041,{inset:'#272e2a'})
-      a.box(k*.51,.493,-.141,.851,.572,.037,'#3f4433')
+      const frame=material('wood',back)
+      a.box(k*.511,.895,-.206,1.018,2.36,.125,frame)
+      for(let j=1;j<=2;j++){
+        const u=k*(j-.5)*.51
+        face(f,x,0).box(u,1.449,-.128,.347,1.032,.041,{inset:'#272e2a'})
+        for(const side of sides)a.box(u+side*.192,1.449,-.114,.038,1.103,.079,frame)
+      }
+      for(const j of [.14,.887,1.998])a.box(k*.508,j,-.114,.99,.101,.084,frame)
+      for(let j=0;j<6;j++)a.box(k*(j+.516)*.166,.51,-.124,.156,.649,.071,frame)
       for(const y of [.36,1.74])a.box(k*.603,y,-.12,.858,.069,.05,iron)
-    }else{
-      for(let j=0;j<7;j++)a.box(k*(.075+j*.145),1.04,-.089,.029,2.07,.025,iron)
-      for(const y of [.32,1.12,1.94])a.box(k*.513,y,-.083,1.014,.036,.037,iron)
+      continue
     }
+    const open=usage==='passage'
+    const gate=open?face(a,k*.974,-.604,-k*pi/2):face(a,k*.49,-.115)
+    if(open)a.obstacle(k*.976,-.604,.065,.963)
+    else a.box(k*.511,.895,-.303,1.018,2.36,.125,pale)
+    for(const j of sides)gate.box(j*.468,.921,0,.042,1.751,.041,iron)
+    for(let i=-3;i<=3;i++){
+      gate.box(i*.118,.93,0,.026,1.759,.029,iron)
+      gate.cyl(i*.118,1.861,0,.002,.036,.103,iron,4)
+    }
+    for(const y of [.093,.875,1.646])gate.box(0,y,0,.974,.052,.051,iron)
+    for(const y of [.093,1.646]){
+      a.box(k*1.036,y,-.119,.156,.077,.092,iron)
+      a.cyl(k*.974,y,-.115,.039,.039,.182,iron,8)
+    }
+    if(k>0){
+      gate.box(-.43,.882,.025,.136,.232,.078,iron)
+      gate.cyl(-.433,.91,.082,.027,.027,.065,iron,8,0,pi/2)
+    }else gate.box(.421,.268,.033,.031,.522,.037,iron)
   }
+}
+
+// The small open housing behind the ridge in TOWNHA~2 predates
+// the Southby clock (1908, BAD156 plaque in BCA 2024.7813).
+// Retain the bell interpretation. Yoke, bearings and profile inferred.
+function hallBell(f){
+  const wood=material('wood',oak),lead=material('lead','#696a66')
+  const bell=retain(f,'hall-bell')
+  bell.box(0,9.301,0,.738,.245,.696,wood)
+  bell.box(0,9.435,0,.817,.047,.779,lead)
+  for(const k of sides){
+    bell.box(k*.311,10.079,0,.102,.104,.711,wood)
+    bell.box(0,10.081,k*.285,.622,.104,.096,wood)
+    for(const j of sides){
+      bell.box(k*.311,9.744,j*.285,.087,.599,.087,wood)
+      bell.beam(k*.311,9.868,j*.285,k*.311,10.063,j*.101,.044,wood)
+    }
+    bell.box(k*.307,9.985,0,.098,.113,.158,iron)
+  }
+  bell.cyl(0,9.989,0,.034,.034,.791,iron,10,pi/2)
+  bell.box(0,9.953,0,.476,.117,.136,wood)
+  for(const k of sides)bell.box(k*.097,9.921,0,.033,.168,.152,iron)
+  revolve(f,new Color('#84623b'),[[9.837,.042],[9.792,.106],[9.691,.126],
+    [9.612,.144],[9.576,.193],[9.539,.212],[9.543,.248],[9.571,.242],
+    [9.608,.201],[9.649,.173],[9.766,.146],[9.814,.139],[9.84,.117],
+    [9.849,.068],[9.907,.055]],{steps:18,creases:[5,6,7,12]})
+  bell.cyl(0,9.719,0,.019,.016,.312,iron,8)
+  bell.ball(0,9.56,0,.057,.066,.057,iron)
+  pitch(bell,0,10.133,0,.76,.799,.296,slate,oak)
+  bell.cyl(0,10.624,0,.021,.028,.538,iron,6)
 }
 
 function hallGable(model,id,plane,w,usage){
@@ -160,26 +204,27 @@ function townHall(){
   hallSide(model,'north',face(f,0,-depth,pi),false)
   for(const k of sides){
     hallGable(model,k<0?'west':'east',face(f,k*7.5,-depth/2,k*pi/2),depth,'library')
-    f.box(k*5.32,1.407,-depth/2,3.22,4.34,depth-1.154,pale)
+    // The hall projects 137 mm beyond the outer bays. Take the dividing
+    // wall into the back of this pier too, closing the daylight slot.
+    f.box(k*5.32,1.407,-depth/2,3.22,4.34,depth-.872,pale)
     f.obstacle(k*5.60,-depth/2,3.83,depth+.083)
     const lining=face(f,k*3.71,-depth/2,-k*pi/2)
-    lining.box(0,.153,.038,6.515,.33,.091,dress)
+    lining.box(0,.153,.038,6.586,.33,.091,dress)
     for(let j=-3;j<=3;j++)lining.box(j*.868,3.427,.186,.137,.309,.428,oak)
   }
   f.box(0,3.547,-depth/2,7.49,.084,6.623,'#cbc2ad')
   for(let j=-3;j<=3;j++)f.box(0,3.415,-depth/2+j*.868,7.471,.187,.143,oak)
   const fittings=retain(f,'town-hall-roof')
   fittings.cyl(-7.935,10.147,-depth/2,.026,.054,4.417,lime,8)
-  for(const y of [8.058,9.22])fittings.box(-7.701,y,-depth/2,.514,.073,.094,iron)
+  for(const y of [8.058,9.22]){
+    fittings.box(-7.701,y,-depth/2,.514,.073,.094,iron)
+    fittings.cyl(-7.935,y,-depth/2,.069,.069,.115,iron,10)
+    fittings.beam(-7.522,y-.341,-depth/2,-7.912,y,-depth/2,.056,iron)
+  }
   fittings.box(2.673,9.262,-depth/2,.756,1.718,.583,dress)
   fittings.box(2.673,10.143,-depth/2,.872,.127,.694,trim)
-  const bell=retain(face(f,6.958,-depth/2),'hall-bell')
-  for(const k of sides)for(const j of sides)bell.box(k*.311,9.657,j*.285,.081,1.078,.081,oak)
-  bell.cyl(0,9.703,0,.125,.216,.38,'#73603b',10)
-  bell.cyl(0,9.496,0,.224,.256,.08,'#927755',10)
-  bell.box(0,10.062,0,.674,.098,.644,oak)
-  pitch(bell,0,10.123,0,.63,.693,.296,slate,oak)
-  bell.cyl(0,10.614,0,.021,.028,.538,iron,6)
+  for(const k of sides)fittings.box(2.673+k*.168,10.209,-depth/2,.211,.012,.273,'#37342e')
+  hallBell(face(f,6.958,-depth/2))
   const gables=[{z:.137},{z:-depth-.137,yaw:pi},
     ...sides.map(k=>({x:k*7.5,z:-depth/2,yaw:k*pi/2}))]
   repeatRelief(f,gables,g=>{
@@ -189,7 +234,9 @@ function townHall(){
   repeatRelief(f,[{},{z:-depth,yaw:pi}],g=>{
     for(const k of sides)keyAndRing(g,5.62*k,impost,1.064,true)
   })
-  roofPlanes(f,{wings:[{z:-depth/2,width:15.96,depth:8.37,y:7.161,rise:2.21},
+  const openings=[[6.958,.733,.687],[2.673,.749,.577]].map(([x,width,d])=>({
+    plan:roofFootprint({x,z:-depth/2,width,depth:d}),apron:.156,upstand:.133}))
+  roofPlanes(f,{openings,wings:[{z:-depth/2,width:15.96,depth:8.37,y:7.161,rise:2.21},
     {z:-depth/2,width:8.68,depth:8.37,y:7.161,rise:2.21,yaw:pi/2}],colour:slate,thickness:.082})
 }
 

@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {material,reliefColour} from '../architecture/materials.js'
 import {crest,statues,bayHead} from './rhodesCarving.js'
 import {repeatColumn} from '../architecture/classical/orders.js'
 import {jointedArch} from '../architecture/masonry/jointedStone.js'
@@ -13,31 +13,31 @@ import {solomonicColumn} from '../architecture/baroque/column.js'
 import {carving} from '../architecture/ornament/relief.js'
 import {profile,course} from '../architecture/geometry/moulding.js'
 
-const stonework=new Color('#cbb794'),oak=new Color('#724427')
+const stonework=reliefColour('#cbb794','ashlar'),oak=reliefColour('#724427','wood')
 
 // July 2026 Street View sRsQ3ROokuKaB4fgsWAtNw. The two leaves below
 // the segmental timber screen are shown swung back against the jambs.
 // The hidden lining and spacing of the transverse bands are inferred.
 function passageJoinery(f,depth){
-  const timber=carving(f,{y:2.84,z:-.38,colour:'#68402a',range:280})
+  const timber=carving(f,{y:2.84,z:-.38,colour:material('wood','#68402a'),range:280})
   const arc=samples(26,t=>[-1.62*Math.cos(t*pi),1.5*Math.sin(t*pi)])
   timber.slab(arc,-.16,.18)
   timber.block(0,.023,.041,3.25,.132,.17,.013)
   for(const k of sides){
     const leaf=face(f,k*1.54,-1.205,-k*pi/2)
-    leaf.box(0,1.424,-.043,1.618,2.815,.095,'#583623')
+    leaf.box(0,1.424,-.043,1.618,2.815,.095,material('wood','#583623'))
     leaf.obstacle(0,-.034,1.617,.126)
     for(const x of [-.398,.398])for(let i=0;i<4;i++)
       panel(placed(leaf,x,0,0,.038+.693*i),{width:.786,height:.692,style:'raised'})
-    leaf.cyl(-k*.62,1.28,.103,.067,.055,.096,'#aa8751',10,0,pi/2)
+    leaf.cyl(-k*.62,1.28,.103,.067,.055,.096,material('brass','#aa8751'),10,0,pi/2)
     const rake=[[0,.978,.073],[k*1.17,.11,.073]]
     timber.tube(rake,.065,{section:[[-1,-1],[1,-1],[1,1],[-1,1]],caps:true})
     timber.tube([[0,.839,.051],[k*.854,.153,.051]],.033)
     for(const x of [.3,.62,.94])timber.block(k*x,.697,.025,.118,.913-.48*x,.06,.015)
     for(let j=0;j<3;j++){
       const z=-2.1-(depth-2.16)*(j+.5)/3
-      f.box(1.59*k,1.407,z,.088,2.83,(depth-2.18)/3,'#b39e7f')
-      f.box(1.545*k,2.78,z,.167,.159,(depth-2.16)/3,trim)
+      f.box(1.59*k,1.407,z,.088,2.83,(depth-2.18)/3,material('ashlar','#b39e7f'))
+      f.box(1.545*k,2.78,z,.167,.159,(depth-2.16)/3,material('ashlar',trim))
     }
   }
   timber.block(0,.586,.093,.162,.904,.153,.031)
@@ -47,7 +47,7 @@ function passageJoinery(f,depth){
     sweep(f,stonework,arc.map(([x,y])=>[x,2.85+y,z]),
       [[-.128,-.104],[.03,-.104],[.03,.104],[-.128,.104]],{up:[0,0,1],closed:true})
   }
-  for(const k of sides)f.box(k*1.57,1.414,-.45,.144,2.864,.211,'#633823')
+  for(const k of sides)f.box(k*1.57,1.414,-.45,.144,2.864,.211,material('wood','#633823'))
 }
 
 // Break each course forward over the two pairs of columns and follow

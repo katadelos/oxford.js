@@ -1,9 +1,11 @@
+import {stoneTrough} from '../../architecture/farmStock.js'
+import {smithsAnvil,fireBed} from '../../architecture/forgeTools.js'
 import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {run,face,pi,pitch,sides,gradedSill} from '../../architecture/range.js'
 import {sweep,loft} from '../../architecture/geometry/surfaces.js'
-import {material,masonry} from '../../architecture/materials.js'
+import {material} from '../../architecture/materials.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {villageRange,light} from './duckRanges.js'
 import {dryWall} from './duckWalls.js'
@@ -138,20 +140,15 @@ function smithy(){
   for(const y of [6.63,6.98])fire.box(0,y,-.16,1.11,.13,.98,brick)
   fire.obstacle(0,0,2.76,1.39)
   const anvil=face(f,.06,-1.68,.36)
-  anvil.cyl(0,.18,0,.337,.391,.72,'#67492d',10)
-  for(const y of [.14,.47])anvil.cyl(0,y,0,.362,.367,.049,iron,10)
-  anvil.box(0,.6,0,.51,.14,.391,iron)
-  anvil.box(0,.72,0,.28,.17,.21,iron)
-  anvil.box(0,.847,0,.674,.128,.29,iron)
-  anvil.cyl(-.52,.84,0,.013,.139,.414,iron,10,pi/2)
+  fireBed(fire,.8395,1.63,.73)
+  smithsAnvil(anvil,.911)
   anvil.obstacle(-.06,0,.91,.73)
   for(const x of [4.12,4.32,4.52]){
     const rim=Array.from({length:24},(_,i)=>[x,.66+.63*Math.sin(i*pi/12),.84+.63*Math.cos(i*pi/12)])
     sweep(f,new Color(iron),rim,[[-.017,-.042],[.017,-.042],[.017,.042],[-.017,.042]],{up:[1,0,0],closed:true,loop:true})
   }
   f.obstacle(4.32,.84,.55,1.34)
-  masonry(f,-4.58,.26,.61,1.86,.74,.93,'#ad9875')
-  f.box(-4.58,.632,.61,1.61,.031,.72,'#536262')
+  stoneTrough(face(f,-4.58,.61),1.86,.93,.695,.6475,'#ad9875','#536262')
   f.obstacle(-4.58,.61,1.87,.931)
   path([f.point(x,-1),f.point(x,2.81),[-15109,-1210],[-15108,-1206]],2.02)
   parcel([f.point(-w/2,0),f.point(w/2,0),[-15104,-1214],[-15112,-1206]],gravel)

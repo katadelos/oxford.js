@@ -1,11 +1,11 @@
-import * as T from 'three'
 import {placed,retain} from '../../core/placement.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {material} from '../../architecture/materials.js'
-import {sides} from '../../architecture/range.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {canalWharfLevel} from './canalWharfLevels.js'
+import {sides,groundLevel} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
-import {narrowboat,moor,boatman} from '../../water/narrowboat.js'
+import {narrowboat,moor,alongside,unloadingBoat} from '../../water/narrowboat.js'
 
 const oak='#614934',tar='#453c33',iron='#363638',rope='#978166'
 const ash=material('weatheredAshlar','#ac9c81')
@@ -40,42 +40,78 @@ function derrick(a,b,angle,reach){
     f.beam(reach+x,y,0,reach+X,Y,0,.053,iron)
 }
 
-// OXWOCPBA figs 21–23: individual low heaps, some against a short
-// timber stop, a considerable apron and a through cart track. Use
-// angular facets on the broken slopes, the big lumps along the toe.
-const coal=['#29292b','#343437','#393639','#494447','#272628'].map(c=>new T.Color(c))
+// OXWOCPBA figs 21–23, c.1900. Individual tipped heaps, low and
+// spreading on the clear side of the quay, banked up against short
+// stops beyond. Infer the scoops taken out by the cartmen and the
+// larger lumps rolled to the toe. Keep the track clear between heaps.
+const coal=['#26252a','#35353a','#3c3839','#4b494a','#2b2b2f','#545357']
+  .map(c=>reliefColour(c,'rubble'))
 function heap(a,b,w,d,h,angle,stop=false){
   const f=site(0,0,a,b,angle),draw=mouldings(f,640)
   let seed=Math.floor((a+200)*1087+b*5003)
   const chip=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const shade=()=>coal[Math.floor(5*chip())]
-  const count=Math.ceil(w*2.6+d*1.9)
-  function ring(r,y,noise){
-    return Array.from({length:count},(_,i)=>{
-      const t=i*2*Math.PI/count
-      const u=Math.cos(t),v=Math.sin(t),scale=r*(.92+chip()*.08)
-      return [u*(w-d)*.5+u*scale*d*.5,y+(chip()-.5)*noise,v*scale*d*.5]
+  function floor(x,z){
+    const ground=groundLevel(f,x,z)+f.height
+    return (canalWharfLevel(...f.survey(x,z),ground)??ground)-f.height
+  }
+  // A broken cleat. Bury its heel, leave one light-catching split on
+  // top and a steep, chipped face looking out from under that split.
+  function lump(x,y,z,r){
+    const yaw=chip()*Math.PI,c=r*Math.cos(yaw),s=r*Math.sin(yaw)
+    const height=r*(.46+.63*chip()),width=.52+.4*chip()
+    const point=(u,v,w)=>[x+u*c-w*s*width,y+v*height,z+u*s+w*c*width]
+    const p=point(-1,-.72,-.84),q=point(.82,-.92,-1),l=point(1,-.69,.66),m=point(-.63,-.94,1)
+    const u=point(-.86,.58,-.52),v=point(.36,1,-.69),j=point(.93,.39,.54),k=point(-.49,.67,.81)
+    const colour=shade()
+    draw(colour,p,q,v,u)
+    draw(coal[4],q,l,j,v)
+    draw(colour,l,m,k,j)
+    draw(coal[0],m,p,u,k)
+    draw(chip()>.68?coal[5]:shade(),u,k,v)
+    draw(colour,v,k,j)
+  }
+  const count=2*Math.ceil(2.5*w+3*d),rows=Math.ceil(3*d)
+  const scoop=chip()*2-1,offset=chip()*.16-.08,phase=chip()*5
+  const ridge=Array.from({length:count/2+1},(_,i)=>{
+    const u=Math.cos(i*2*Math.PI/count)
+    return [d*offset+u*(w-d)*.42,h*(.87+.087*Math.sin(6*u+phase)+chip()*.076)*(1-.21*u**4),-d*(stop?.172:offset)]
+  })
+  const rays=Array.from({length:count},(_,i)=>{
+    const t=i*2*Math.PI/count,u=Math.cos(t),v=Math.sin(t)
+    const scale=.91+.089*chip()
+    const x=u*(w-d+d*scale)*.5
+    const z=Math.max(stop?-.406*d:-d,v*scale*d*.5)
+    const cut=Math.max(0,1-4*Math.abs(u-scoop))*Math.max(0,v)
+    const [X,Y,Z]=ridge[Math.min(i,count-i)]
+    const y=floor(x,z)
+    if(!stop||z>-.33*d){
+      // Bands of screenings taper out to individual pieces in the
+      // cartway. Seat each one on the actual apron or inclined yard.
+      for(let k=0;k<3;k++){
+        const r=chip()**2*.68,U=x+u*r,V=z+v*r
+        lump(U,floor(U,V),V,(.05+.103*chip())*(1-r))
+      }
+    }
+    return {x,y,z,X,Y,Z,cut}
+  })
+  let previous=rays.map(({x,y,z})=>[x,y-.28,z])
+  for(let row=0;row<=rows;row++){
+    const ring=rays.map(({x,y,z,X,Y,Z,cut})=>{
+      if(row===rows)return [X,Y,Z]
+      const t=row?(row+.68*(chip()-.5))/rows:0
+      const slope=t*(1-.45*cut*(1-t))
+      return [x+(X-x)*t,y+(Y-y)*slope+(chip()-.37)*(row?.15:.09),z+(Z-z)*t]
     })
-  }
-  const toe=ring(1,.09,.15),foot=toe.map(([x,,z])=>[x,-.78,z])
-  function course(p,q){
     for(let i=0;i<count;i++){
-      const j=(i+1)%count
-      draw(shade(),p[i],p[j],q[i])
-      draw(shade(),p[j],q[j],q[i])
+      const j=(i+1)%count,p=previous[i],q=previous[j],u=ring[i],v=ring[j]
+      draw(shade(),p,u,q)
+      draw(shade(),q,u,v)
+      if(!row||chip()>.37)continue
+      const radius=.074+.077*chip()
+      lump((p[0]+q[0]+u[0])/3,(p[1]+q[1]+u[1])/3,(p[2]+q[2]+u[2])/3,radius)
     }
-  }
-  const belt=ring(.71,h*.57,.37),top=ring(.26,h,.26)
-  course(foot,toe)
-  course(toe,belt)
-  course(belt,top)
-  for(let i=0;i<count;i++){
-    const j=(i+1)%count
-    draw(shade(),top[i],top[j],[0,h+.07,0])
-    if(i%3===0){
-      const [x,y,z]=toe[i]
-      f.box(x,y,z,.29,.244,.31,shade(),i,.52,.17)
-    }
+    previous=ring
   }
   if(stop){
     for(let j=0;j<5;j++)f.box(0,.129+.269*j,-d*.42,w+.29,.253,.149,oak)
@@ -94,21 +130,19 @@ function deals(a,b,w,rows,angle){
   f.obstacle(0,0,w,1.97)
 }
 
-function carrier(s,[a,b],[A,B],u,v,colour,bank,loaded){
+function carrier(s,[a,b,yaw],colour,bank,loaded){
   const ref=s.level(a,b)
-  const axis=placed(ref,a,b,Math.atan2(b-B,A-a),canalLevel-ref.height)
-  const f=placed(axis,u,v,0,0)
+  const f=placed(ref,a,b,yaw,canalLevel-ref.height)
   narrowboat(f,colour,loaded,!loaded)
   moor(f,bank)
-  if(!loaded)boatman(f,true)
 }
 
 export function trade(s){
   // 1901: a single carrier against the north coping,
   // well short of the basin head. A second timber boat under the
   // Merchandise Wharf hoist is an interpretation of the unloading.
-  carrier(s,basin[7],basin[8],19.94,-3.47,'#874337',-1.67,true)
-  carrier(s,berth[2],berth[3],3.8,-1.69,'#24554e',-1.72,false)
+  carrier(s,alongside(basin[7],basin[8],19.94,-3.47),'#874337',-1.67,true)
+  carrier(s,unloadingBoat(berth),'#24554e',-1.72,false)
   derrick(-129.57,169.58,2.48,4.21)
   derrick(-111.6,190.74,2.2,4.36)
   derrick(-125.65,196.43,-.84,4.01)

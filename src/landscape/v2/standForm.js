@@ -3,35 +3,8 @@ import {treeForm} from './treeForms.js'
 import {isConifer} from './season.js'
 import {treeShape,treeWood,pendant} from './treeShapes.js'
 import {specimen} from './specimen.js'
-import {random} from './random.js'
-import {sprayMap} from './leaves.js'
+import {sprigAtlas} from './treeSprigs.js'
 
-// Project the same leaf blades used within reach into small groups for
-// middle distance. Each cluster is positioned on actual terminal shoots.
-function clusterMap(blade,seed,species){
-  const rand=random(seed),canvas=document.createElement('canvas')
-  canvas.width=canvas.height=192
-  const g=canvas.getContext('2d')
-  const narrow=species==='pollard'||species==='willow'
-  const needles=isConifer(species)
-  for(let i=0;i<9;i++){
-    g.save()
-    g.translate(96+rand()*15-7.5,96+rand()*15-7.5)
-    g.rotate(2.4*i+.36*rand())
-    const l=39+rand()*30
-    g.beginPath();g.moveTo(0,0);g.lineTo(0,l);g.strokeStyle='#978777';g.lineWidth=1.35;g.stroke()
-    for(let k=0;k<11;k++){
-      g.save()
-      g.translate(0,l*(.06+.94*k/12))
-      g.rotate((.41+rand())*(k%2?1:-1))
-      const h=14+rand()*14,w=h*(narrow?.34:needles?.87:.71)
-      g.drawImage(blade.image,k%2*512,(k>>1)%2*512,512,512,-w*.5,0,w,h)
-      g.restore()
-    }
-    g.restore()
-  }
-  return sprayMap(g)
-}
 function reduce(tree,species,seed){
   const axes=[],buds=[]
   let height=0,blade
@@ -58,18 +31,19 @@ function reduce(tree,species,seed){
   const nearRadius=species==='yew'?.035:isConifer(species)?.029:ash||species==='birch'?.0155:rods?.017:.0205
   const farRadius=species==='yew'?.057:isConifer(species)?.051:.041
   function tier(far){
-    const {branch,finish}=treeWood(height)
+    const {branch,finish}=treeWood(height,species)
     for(const {path,radii} of axes){
       if(radii[0]<(far?.0028:.0013)*height)continue
       const p=[],r=[]
-      const root=path.at(-1).y<=0
+      if(path[0].y<0&&path.at(-1).y>0){
+        const foot=path[0].clone()
+        foot.y=Math.min(foot.y-.15,-.055*height)
+        p.push(foot)
+        r.push(radii[0]*1.03)
+      }
       const step=Math.max(1,Math.floor(path.length/(far?3:8)))
       for(let j=0;j<path.length;j++)if(j%step===0||j===path.length-1){
-        const point=root?path[j].clone():path[j]
-        // The shared reduced mesh never gets an individual terrain fit.
-        // Turn each long root back under the bank beyond the buttress.
-        if(root)point.y-=.034*height*(j/(path.length-1))**2
-        p.push(point);r.push(radii[j])
+        p.push(path[j]);r.push(radii[j])
       }
       branch(p,r,far?4:radii[0]>.16?10:5)
     }
@@ -89,7 +63,7 @@ function reduce(tree,species,seed){
     }
     return [finish(),treeShape(crown,clusters)]
   }
-  return {height,map:clusterMap(blade,seed,species),shapes:[...tier(false),...tier(true)]}
+  return {height,map:sprigAtlas(blade,species),shapes:[...tier(false),...tier(true)]}
 }
 
 export function standForm(species,seed){

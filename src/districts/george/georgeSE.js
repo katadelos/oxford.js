@@ -2,9 +2,11 @@ import {cornmarketHead} from '../central/cornmarketHead.js'
 import {entrance} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {facade} from '../../core/facade.js'
-import * as T from 'three'
+import {goods as stock} from '../../architecture/shopStock.js'
+import {clearPane} from '../../architecture/plateGlass.js'
+import {spray} from '../../architecture/beddingPlants.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
-import {stack} from '../../architecture/range.js'
+import {face,stack} from '../../architecture/range.js'
 import {material,masonry} from '../../architecture/materials.js'
 
 // George Street, south side. OS frontage breaks in the printed 25-inch sheet,
@@ -16,9 +18,6 @@ const stone='#c9b99d',cream='#e5d5b6',brick='#9c5640',buff='#ad7852'
 const dark='#302923',iron='#293334',slate='#534f50',glass='#35464b'
 const gold='#d1af69',wine='#622b33',green='#233f36',blue='#243748',brown='#593725'
 const sides=[-1,1]
-const glazing=new T.MeshPhongMaterial({color:'#96adb3',specular:'#eff4f5',shininess:52,transparent:true,depthWrite:false,opacity:.24})
-const sheet=new T.PlaneGeometry()
-
 // A baseline runs left to right as seen from the pavement. Returns and
 // recessed plate glass use the same datum as the main elevation.
 export function frontage(p,[x,z],[X,Z]){
@@ -95,89 +94,27 @@ export function frontage(p,[x,z],[X,Z]){
     }
   }
   function goods(u,width,kind,tint){
-    const panel=new T.Mesh(sheet,glazing)
-    const [a,b]=point(u,.617)
-    panel.position.set(a,1.62,b);panel.scale.set(width,2.01,1);panel.rotation.y=yaw;p.add(panel)
+    const frame=face(p,...point(u,0),yaw)
+    clearPane(face(frame,0,.747),0,1.62,width,2.01)
     box(u,1.63,.031,width,2.13,.066,'#201d19')
     box(u,.295,.32,width,.72,.66,tint)
     for(const k of sides)box(u+k*width/2,1.59,.35,.068,2.13,.61,tint)
-    const n=Math.max(2,Math.floor(width/.46))
+    const trade={grocer:'tea',ale:'pub',frames:'prints',baker:'bread',hardware:'iron',tobacco:'cigars'}[kind]??kind
     for(let tier=0;tier<2;tier++){
       const y=.65+tier*.71
+      const spacing=trade==='cloth'?.641:trade==='prints'?.569:.529
+      const n=Math.floor((width-.082)/spacing)
       box(u,y,.34,width,.055,.58,stone)
       for(let j=0;j<n;j++){
-        const q=u+width*((j+.5)/n-.5),col=[wine,green,buff,blue,cream][(j+tier)%5]
-        switch(kind){
-          case 'grocer':
-            if((tier+j)%2){
-              cyl(q,y+.213,.36,.179,.179,.404,green,12)
-              cyl(q,y+.435,.36,.187,.187,.054,gold,12)
-              box(q,y+.223,.537,.208,.162,.026,cream)
-              box(q,y+.226,.553,.167,.034,.012,wine)
-            }else{
-              for(const k of sides){
-                box(q+k*.103,y+.209,.347,.197,.397,.315,k<0?buff:cream)
-                box(q+k*.103,y+.211,.507,.153,.108,.023,k<0?wine:blue)
-              }
-            }
-            break
-          case 'corn':
-            cyl(q,y+.224,.34,.139,.201,.404,'#c0a277',10)
-            cyl(q,y+.436,.34,.11,.157,.055,'#dfb161',10)
-            box(q,y+.21,.505,.164,.082,.024,cream)
-            break
-          case 'trunks':
-            box(q,y+.206,.327,.433,.382,.413,brown)
-            for(const k of sides)box(q+k*.12,y+.213,.334,.04,.398,.421,buff)
-            box(q,y+.296,.544,.088,.061,.031,gold)
-            break
-          case 'umbrellas':
-            cyl(q,y+.316,.388,.144,.031,.521,col,8)
-            box(q,y+.589,.388,.04,.142,.044,brown)
-            break
-          case 'hardware':
-            cyl(q,y+.15,.379,.18,.12,.285,iron,9)
-            cyl(q,y+.303,.379,.19,.19,.035,stone,9)
-            break
-          case 'baker':
-            for(let k=0;k<2;k++){
-              const [a,b]=point(q,.26+k*.19)
-              p.ball(a,y+.13,b,.161,.112,.13,k?'#c68c4a':'#d8ab69')
-            }
-            break
-          case 'frames':
-            box(q,y+.295,.33,.41,.49,.057,gold)
-            box(q,y+.295,.37,.32,.39,.05,cream)
-            box(q,y+.295,.41,.25,.32,.042,col)
-            break
-          case 'books':
-            for(let r=0;r<4;r++)box(q+(r-1.5)*.093,y+.23,.38,.084,.4-.026*r,.31,[brown,wine,green,buff][r])
-            box(q,y+.32,.55,.361,.033,.025,gold)
-            break
-          case 'boots':
-            box(q,y+.128,.38,.39,.138,.19,dark)
-            box(q-.106,y+.274,.38,.16,.28,.19,brown)
-            break
-          case 'flowers':
-            cyl(q,y+.143,.37,.142,.092,.23,'#a9684a')
-            for(let k=-1;k<=1;k++){
-              box(q+k*.042,y+.32,.37,.024,.32,.024,green,-k*.31)
-              const [a,b]=point(q+k*.089,.37)
-              p.ball(a,y+.47-Math.abs(k)*.046,b,.077,.061,.077,[wine,cream,gold][k+1])
-            }
-            break
-          case 'cloth':
-            for(let k=0;k<3;k++)box(q,y+.113+.139*k,.35,.429,.122,.385,k===2?buff:col)
-            box(q,y+.22,.55,.063,.374,.035,cream)
-            break
-          default:
-            for(const k of sides){
-              cyl(q+k*.097,y+.19,.37,.086,.086,.324,k<0?green:brown,8)
-              cyl(q+k*.097,y+.386,.37,.037,.086,.085,iron,8)
-              cyl(q+k*.097,y+.463,.37,.037,.037,.104,green,8)
-              box(q+k*.097,y+.211,.464,.124,.13,.027,cream)
-            }
-        }
+        const q=width*((j+.5)/n-.5)
+        if(trade==='flowers'){
+          const z=tier?.309:.298
+          frame.cyl(q,y+.124,z,.12,.081,.193,{ornament:'#a9684a'},12)
+          frame.cyl(q,y+.214,z,.132,.128,.048,{ornament:'#ad6a46'},12)
+          // A short flowering pot clears the shelf above. A taller
+          // bunch can rise into the dark head of the upper light.
+          spray(frame,q,y+.196,z,tier?j+3:[1,4,0][j%3],[wine,cream,gold][j%3],!!tier)
+        }else stock(frame,q,y+.0275,j+(u>0?4:0),tier,{trade})
       }
     }
     const count=Math.ceil(width/1.25)

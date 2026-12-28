@@ -3,7 +3,10 @@ const fs=require('node:fs'),path=require('node:path')
 const output='dist/oak'
 fs.mkdirSync(output,{recursive:true})
 require('../webgpu/rooms.cjs')(output)
+fs.mkdirSync(output+'/assets/materials',{recursive:true})
+fs.copyFileSync('assets/materials/scans.bin',output+'/assets/materials/scans.bin')
 fs.copyFileSync("assets/landscape/oak.jpg",output+"/bark.jpg")
+fs.copyFileSync('assets/plants/bark.jpg',output+'/trees.jpg')
 fs.copyFileSync('tools/oak/index.html',output+'/index.html')
 require('../../.cache/oxford/node_modules/esbuild').build({
   entryPoints:['tools/oak/view.js'],bundle:true,format:'esm',outfile:output+'/view.js',

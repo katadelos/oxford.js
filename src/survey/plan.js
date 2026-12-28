@@ -136,7 +136,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[334.1,467.7],[335.8,450.4]],3.4,true],
   // Three Cups and the Clarendon carriageway.
   [[[294.9,344],[292.72,337.87],[288.7,326.56],[286.88,321.02]],1.85,true],
-  [[[300,237.65],[293.98,239.88],[277.14,246.11],[259,252.5],[242.2,258.25]],2.34,true],
+  [[[300,237.65],[293.98,239.88],[277.14,246.11],[259,252.5],[242.2,258.25]],2.34,'coach-setts'],
   // Shoe Lane narrows past the garden wall. Two yards run back from it.
   ...[
     [[[-137,-27.4],[-117,-27],[-95,-26.2],[-77,-27.1]],3.36],

@@ -4,9 +4,10 @@ import {jerichoGrid as point} from '../../survey/westStreetSurvey.js'
 import {framedSash} from '../../core/sash.js'
 import {jerichoCourts} from './jerichoCourts.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
 
 const red='#a16048',clay='#995442',dark='#885244',stock='#bca171',pale='#dfcfaf',ash='#ccb999',white='#ddd4c0',iron='#353831',slate='#565760',glass='#3e494a',pi=Math.PI,two=[-1,1]
+const yardBrick=material('brick',clay),coping=material('ashlar',ash),yardSlate=material('slate',slate)
 
 function frame(s,x,z,X,Z,direction=1){
   const [a,b]=point((x+X)/2,(z+Z)/2)
@@ -18,8 +19,8 @@ export function jericho(s){
   jerichoCourts(s)
   function wall(A,B,h){
     const p=frame(s,...A,...B),w=Math.hypot(A[0]-B[0],A[1]-B[1])/2
-    p.box(0,h/2-.294,0,w+.139,h+.588,.31,clay)
-    p.box(0,h,.001,w+.157,.148,.426,ash)
+    p.box(0,h/2-.294,0,w+.139,h+.588,.31,yardBrick)
+    p.box(0,h,.001,w+.157,.148,.426,coping)
     p.block(0,0,w,.31)
   }
   wall([291,803],[308,787],1.11)
@@ -89,8 +90,8 @@ export function drawDistrict(s){
   function row(x,z,X,Z,side,n,c=red,h=5.38,style='',d=7.15){
     const p=frame(s,x,z,X,Z,side),w=Math.hypot(x-X,z-Z)/2,v=w/n,r=h>7?2.519:2.168
     const tall=h>7,levels=tall?3:2
-    if(c===white||c===ash)p.box(0,(h-.756)/2,-d/2,w,h+.756,d,c)
-    else masonry(p,0,(h-.756)/2,-d/2,w,h+.756,d,c,0,'brick')
+    const fabric=c===white||c===ash?c:material('brick',c)
+    p.box(0,(h-.756)/2,-d/2,w,h+.756,d,fabric)
     p.block(0,-d/2,w,d)
     roof(p,w,d,h,r,c)
     p.box(0,h-.119,.033,w+.191,.213,.358,iron)
@@ -105,22 +106,22 @@ export function drawDistrict(s){
         const depth=5.64,back=-d-depth
         const yard=placed(s,...p.point(u,back),Math.atan2((z-Z)*side,(X-x)*side),0)
         yard.box(0,.039,depth/2,v,.083,depth,i%4?'#a39375':'#848152')
-        yard.box(-v/2,.583,depth/2,.16,1.36,depth,clay)
-        yard.box(-v/2,1.288,depth/2,.211,.106,depth,ash)
+        yard.box(-v/2,.583,depth/2,.16,1.36,depth,yardBrick)
+        yard.box(-v/2,1.288,depth/2,.211,.106,depth,coping)
         yard.obstacle(-v/2,depth/2,.16,depth)
-        yard.box(.44,.7,0,v-.88,1.6,.16,dark)
+        masonry(yard,.44,.7,0,v-.88,1.6,.16,dark,0,'brick')
         yard.obstacle(.44,0,v-.88,.16)
         if(i%3!==1){
-          yard.box(v/2-.93,.93,1.02,1.76,2.23,2.03,i%2?red:stock)
-          yard.box(v/2-.93,2.08,1.02,1.93,.121,2.24,slate,0,0,-.153)
-          yard.box(v/2-.93,.92,2.061,.776,1.84,.11,doors[i%5])
+          masonry(yard,v/2-.93,.93,1.02,1.76,2.23,2.03,i%2?red:stock,0,'brick')
+          yard.box(v/2-.93,2.08,1.02,1.93,.121,2.24,yardSlate,0,0,-.153)
+          yard.box(v/2-.93,.92,2.061,.776,1.84,.11,material('paint',doors[i%5]))
           yard.obstacle(v/2-.93,1.02,1.76,2.03)
         }
       }
       if(i%3===1){
         p.obstacle(a,-d-1.757,2.139,3.613)
-        p.box(a,1.249,-d-1.757,2.139,3.776,3.613,c)
-        p.box(a,3.1,-d-1.821,2.379,.141,3.879,slate,0,0,-.103)
+        p.box(a,1.249,-d-1.757,2.139,3.776,3.613,fabric)
+        p.box(a,3.1,-d-1.821,2.379,.141,3.879,yardSlate,0,0,-.103)
       }
     }
     for(let k of two){

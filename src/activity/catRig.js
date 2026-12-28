@@ -52,7 +52,7 @@ function torso(){
   return g
 }
 
-export function catRig(scene){
+export function catRig(scene,shadeActor){
   const material=new T.MeshLambertMaterial()
   function batch(geometry,n,mat=material){
     const mesh=new T.InstancedMesh(geometry,mat,n)
@@ -71,8 +71,17 @@ export function catRig(scene){
   const plain=batch(body.geometry,16)
   const pelage=new T.MeshLambertMaterial({map:hairs(),vertexColors:true})
   const faces=new Map()
-  const iris=batch(eyeShape(),24,new T.MeshLambertMaterial({vertexColors:true}))
-  const noses=batch(noseShape(),12,new T.MeshLambertMaterial({vertexColors:true}))
+  function glossy(geometry,slot,count){
+    const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
+    for(let i=0;i<binding.count;i++)binding.setW(i,slot)
+    geometry.setAttribute('binding',binding)
+    const material=new T.MeshLambertMaterial({vertexColors:true})
+    material.defines={ACTOR:1,SADDLERY:1}
+    const mesh=batch(geometry,count,material)
+    shadeActor(mesh)
+    return mesh
+  }
+  const iris=glossy(eyeShape(),34,24),noses=glossy(noseShape(),35,12)
   const vibrissae=batch(whiskers(),12,new T.MeshLambertMaterial({side:T.DoubleSide}))
   const coats=[]
   let skin,used=0

@@ -1,8 +1,8 @@
-import * as T from 'three'
 import {costs} from '../core/inspection.js'
 import {facingDepth} from '../core/facade.js'
 import {projection,cantedPlan} from './masonry/facetedBay.js'
 import {gabledRoof} from './gabledBay.js'
+import {reliefColour} from './materials.js'
 import {mouldings} from './nearby.js'
 import {face,sides,trim,stone} from './range.js'
 
@@ -10,7 +10,7 @@ import {face,sides,trim,stone} from './range.js'
 // the flat masonry and use its tint on the mitred profiles.
 function finishes(wall,faces){
   function finish(wall){
-    const colour=new T.Color(wall.tint??wall)
+    const colour=reliefColour(wall,'ashlar')
     return {wall,colour,shade:colour.clone().multiplyScalar(.61)}
   }
   const common=finish(wall)
@@ -44,7 +44,7 @@ export function cantedBay(s,spec){
   const quad=mouldings(f)
   // Standard profiles use the dressing tint. A plain frame is a facing,
   // with the same full depth and bond as the wall around a flat sash.
-  const dressing=moulded?(surround.tint??surround):surround
+  const dressing=moulded?reliefColour(surround,'ashlar'):surround
   const stock=finishes(dressing)
   const {colour,shade}=stock[1]
   const frames=tiers.map(t=>t.surround||t.faces?finishes(t.surround??dressing,t.faces):stock)
@@ -164,7 +164,13 @@ export function cantedBay(s,spec){
       const divisions=joinery==='sash'?(k?t.returnColumns??returnColumns:t.columns??columns):count
       start=-width/2
       for(let j=0;j<n;j++){
-        b.opening({id:'tier-'+(i+1)+'-light-'+(j+1),x:first+j*step,y,
+        // All the lights of this tier look into one room. Measure each
+        // centre on the front axis, including the two angled cheeks.
+        const u=first+j*step
+        const chamber={station:f.survey(0,depth),use:t.roomUse??spec.roomUse,
+          shift:k?k*(front+cut/2)+u*cut/span:u,
+          turn:k?Math.atan2(depth,cut):0}
+        b.opening({id:'tier-'+(i+1)+'-light-'+(j+1),x:u,y,chamber,
           width:opening,height,kind:joinery,lights:divisions,rows:t.rows??rows,bars,trim:paint,sill:false})
       }
       stile(start,width/2,y,height)

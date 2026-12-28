@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {range,light,entry,chimney,yard,fieldWall,stone,dress,iron} from './minsterVillage.js'
 import {dormers} from './minsterRoofs.js'
 import {building} from '../../architecture/building.js'
@@ -401,8 +402,7 @@ function turnpike(g){
   yard('white-hart/letter-box',[-19467.9,-4509.3,-19460,-4508.11],4.87,2.54,1.61,'store',slate)
   const post=site(0,0,-19484.8,-4510.8,.2)
   post.box(0,.568,0,.211,1.82,.209,oak)
-  post.box(0,1.16,.15,.379,.604,.261,'#933b29')
-  post.box(0,1.28,.295,.274,.06,.036,dark)
+  wallBox(post,0,1.16,.15,.379,.604,.261,'#933b29')
   post.obstacle(0,.06,.39,.29)
   guidePost(-19488,-4517,.144)
   newMinster(g)

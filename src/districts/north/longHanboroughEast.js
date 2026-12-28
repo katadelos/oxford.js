@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {casements} from '../../core/sash.js'
 import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
@@ -147,9 +148,7 @@ function george(){
     post.box(x,.26,.149,w,.66,.24,green)
     for(const k of sides)post.box(x+k*w*.239,.29,.29,w*.43,.35,.067,'#425f50')
   }
-  post.box(-1.83,1.19,.17,.47,.75,.2,'#982f22')
-  post.box(-1.83,1.39,.3,.36,.085,.11,iron)
-  post.box(-1.83,1.09,.286,.26,.24,.03,trim)
+  wallBox(post,-1.83,1.19,.17,.47,.75,.2,'#982f22')
   for(const k of sides)stack(post,k*4.85,7.44,-3.53,2,brick)
 }
 

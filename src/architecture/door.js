@@ -15,7 +15,7 @@ export function doorway(s,{id,x=0,z=s.cut?-.046:.092,width,height,sill=.12,
   const depth=s.cut?.(x,y,width,total)
   const entry=s.part?.(id,{kind:'entrance',x,y,z,width,height:total,sill,paint,trim,
     leaf:kind,leafHeight:height,paired,fanlight,fanHeight,depth})
-  doorcase(s,{x,z,width,height,sill,trim:trim.tint??trim,fanlight,fanHeight})
+  doorcase(s,{x,z,width,height,sill,trim,fanlight,fanHeight})
   if(kind==='boarded'){
     // The fixed plates reach from the jamb to the pivot 6 mm inside
     // the clear opening. Use the running clearances of the moving leaf.

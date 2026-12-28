@@ -1,52 +1,71 @@
 import {material,reliefColour} from '../materials.js'
 import {facingDepth,panels} from '../../core/facade.js'
+import {retain} from '../../core/placement.js'
+import {stockLoft} from '../geometry/stock.js'
 import {mouldings,repeatRelief} from '../nearby.js'
 
 // Inset the joint bed into the cut leaf. The brick arrises lie exactly
 // on z=0, including at the ends of the skewbacks. Never lay a second
 // brick shader across the gauged joints.
 const gauge=.076,halfBrick=.114
-function insert(f,positions,width,height,mortar,draw){
-  if(!positions.length)return
+function insert(f,positions,width,height,mortar){
   for(const {x,y} of positions){
     if(f.cut(x,y+height/2,width,height)>=0)throw Error('Brickwork outside the cut wall')
     f.box(x,y+height/2,-(facingDepth+.005)/2,width,height,facingDepth-.005,material('render',mortar))
   }
-  if(positions.length>1)repeatRelief(f,positions,g=>draw(mouldings(g,1600)))
-  else{
-    const {x,y}=positions[0],quad=mouldings(f,1600)
-    draw((colour,...points)=>quad(colour,...points.map(([u,v])=>[u+x,v+y,0])))
+}
+
+// The rubbed head, corner and pitched cuts need their own edges.
+// Return each one to the recessed bed, including the short edge of a
+// clipped header. The front and back loops keep the same winding.
+export function brickFace(draw,colour,front,back){
+  if(front.length===4)draw(colour,...front)
+  else for(let j=2;j<front.length;j++)draw(colour,front[0],front[j-1],front[j])
+  for(let i=0;i<front.length;i++){
+    const j=(i+1)%front.length
+    draw(colour,front[j],front[i],back[i],back[j])
   }
 }
+
+// On the large fields of diaper one stock does all the work. Its
+// arrises ease in by about 1 mm at a header and 2 mm on a stretcher.
+const brickStock=stockLoft('facing-brick',[-.5,.5].map(z=>{
+  const w=z<0?.5:.49,h=z<0?.5:.482
+  return [[-w,-h,z],[w,-h,z],[w,h,z],[-w,h,z]]
+}))
 
 // Patterns read upwards from the bottom bed. Uppercase letters stand
 // for stretchers, lowercase for headers. Repeat to the clipped end of
 // the panel. Mirror the bond at the opposite jamb, not the host frame.
 export function brickPanel(f,{width,rows,pattern,palette,positions,mirror=false,joint=.009,surface=false}){
-  const colours=new Map(Object.entries(palette).map(([key,tint])=>[key,reliefColour(tint,'brick')]))
+  const colours=new Map(Object.entries(palette).map(([key,tint])=>
+    [key,surface?reliefColour(tint,'brick'):brickStock(tint.role?tint:material('brick',tint))]))
   if(!pattern.length||pattern.some(row=>!row.length||[...row].some(c=>!colours.has(c.toLowerCase()))))
     throw Error('Unknown or empty brick pattern')
-  const d=joint/2,sign=mirror?-1:1
-  function draw(quad){
+  // A faceted bay already supplies its own continuous mortar bed
+  // and repeats the entire face using the local relief pen.
+  if(!surface)insert(f,positions,width,rows*gauge,'#978673')
+  const sign=mirror?-1:1
+  const draw=surface&&mouldings(f),bed=!surface&&retain(f,'facing-brick',1600)
+  for(const {x,y} of positions){
     for(let j=0;j<rows;j++){
-      const row=pattern[j%pattern.length],bottom=j*gauge+d,top=(j+1)*gauge-d
+      const row=pattern[j%pattern.length]
       let start=0
       for(let i=0;start<width;i++){
         const token=row[i%row.length],key=token.toLowerCase()
         const end=Math.min(width,start+(key===token?1:2)*halfBrick)
         if(end-start>joint){
-          const a=sign*(start+d-width/2),b=sign*(end-d-width/2)
-          quad(colours.get(key),[a,bottom,0],[b,bottom,0],[b,top,0],[a,top,0])
+          const u=x+sign*(start+end-width)/2,v=y+(j+.5)*gauge
+          const w=end-start-joint,h=gauge-joint
+          if(surface){
+            const face=z=>[[u-w/2,v-h/2,z],[u+w/2,v-h/2,z],[u+w/2,v+h/2,z],[u-w/2,v+h/2,z]]
+            brickFace(draw,colours.get(key),face(.004),face(0))
+          }else bed.box(u,v,-.0025,w,h,.005,colours.get(key))
         }
         start=end
       }
     }
   }
-  // A faceted bay already supplies its own continuous mortar bed.
-  if(surface){
-    const quad=mouldings(f)
-    for(const {x,y} of positions)draw((c,...points)=>quad(c,...points.map(([u,v])=>[x+u,y+v,.004])))
-  }else insert(f,positions,width,rows*gauge,'#978673',draw)
 }
 
 // Flat arch in rubbed brick. The width is the clear opening. Equal
@@ -56,7 +75,9 @@ export function flatArch(f,{width,positions,field,brick,bearing=.046,splay=.115,
   const foot=width/2+bearing,head=foot+splay,height=rows*gauge
   const count=2*Math.round(foot/gauge)+1
   const clay=reliefColour(brick,'brick'),shade=reliefColour(clay).multiplyScalar(.83),wall=reliefColour(field,'brick')
-  insert(f,positions,2*head,height+camber,'#ac967d',quad=>{
+  insert(f,positions,2*head,height+camber,'#ac967d')
+  function arch(quad){
+    const lay=(c,...front)=>brickFace(quad,c,front,front.map(([x,y])=>[x,y,-.005]))
     const point=(u,h)=>[u*(foot+splay*h/height),h+camber*(1-u*u),0]
     // Leave the sash square. The bed and the crown follow the same
     // shallow camber, with cut field bricks against the next course.
@@ -68,13 +89,17 @@ export function flatArch(f,{width,positions,field,brick,bearing=.046,splay=.115,
     const gap=joint/(2*foot)
     for(let i=0;i<count;i++){
       const a=2*i/count-1+gap,b=2*(i+1)/count-1-gap
-      quad(i%3===1?shade:clay,point(a,0),point(b,0),point(b,height-joint),point(a,height-joint))
+      lay(i%3===1?shade:clay,point(a,0),point(b,0),point(b,height-joint),point(a,height-joint))
     }
     for(const k of [-1,1])for(let j=0;j<rows;j++){
       const low=j*gauge,high=low+gauge-joint
-      quad(wall,[k*head,low,0],point(k,low),point(k,high),[k*head,high,0])
+      lay(wall,[k*head,low,0],point(k,low),point(k,high),[k*head,high,0])
     }
-  })
+  }
+  if(positions.length===1){
+    const [{x,y}]=positions,quad=mouldings(f,1600)
+    arch((colour,...points)=>quad(colour,...points.map(([u,v,z])=>[u+x,v+y,z])))
+  }else repeatRelief(f,positions,g=>arch(mouldings(g,1600)))
 }
 
 // Read one continuous tape of headers along measured faces. A corner,
@@ -182,9 +207,8 @@ export function bondRun(faces,{pattern,palette,beds,header=halfBrick,course=gaug
               points=clip(clip(points,rake[0],rake[1]),rake[1],rake[2])
               if(points.length<3)continue
             }
-            const vertices=points.map(([x,v])=>turn?turn(x,v):[x,v,z])
-            if(vertices.length===4)draw(brick.c,...vertices)
-            else for(let j=2;j<vertices.length;j++)draw(brick.c,vertices[0],vertices[j-1],vertices[j])
+            const layer=depth=>points.map(([x,v])=>turn?turn(x,v,depth):[x,v,depth])
+            brickFace(draw,brick.c,layer(z),layer(rake?0:-.005))
           }
         }
       }
@@ -198,15 +222,18 @@ export function bondRun(faces,{pattern,palette,beds,header=halfBrick,course=gaug
       // Fold the cut header into the jamb. Keep the bed behind the
       // face and stop before the joinery, independently of skin depth.
       if(reveal)for(const {left:l,right:r,bottom,head} of openings){
-        if(l>left+eps)fill(l,l+reveal,bottom,head,(x,v)=>[l+.001,v,l-x])
-        if(r<right-eps)fill(r-reveal,r,bottom,head,(x,v)=>[r-.001,v,x-r])
+        if(l>left+eps)fill(l,l+reveal,bottom,head,(x,v,d)=>[l+.001+d,v,l-x])
+        if(r<right-eps)fill(r-reveal,r,bottom,head,(x,v,d)=>[r-.001-d,v,x-r])
       }
     }
     station+=width
   }
   if(positions.length)repeatRelief(host,positions,g=>{
     const draw=mouldings(g,1600)
-    for(const {l,r,b,t,c} of bricks)draw(c,[l,b,0],[r,b,0],[r,t,0],[l,t,0])
+    for(const {l,r,b,t,c} of bricks){
+      const face=z=>[[l,b,z],[r,b,z],[r,t,z],[l,t,z]]
+      brickFace(draw,c,face(0),face(-.005))
+    }
   })
   return station+phase
 }

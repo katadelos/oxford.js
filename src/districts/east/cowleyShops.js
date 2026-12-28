@@ -1,4 +1,5 @@
 import {cowleyWest} from '../../survey/eastStreetSurvey.js'
+import {pitchedCobbles} from '../../survey/pitchedCobbles.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {building} from '../../architecture/building.js'
@@ -7,6 +8,7 @@ import {brace} from '../../architecture/craft/timber.js'
 import {arch,face,run,pi,pitch,slate,stack,trim,gilt,iron,stone,gradedSill,groundLevel} from '../../architecture/range.js'
 import {crossGable} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 
 const red=material('brick','#a45640'),stock=material('brick','#b69368'),brown=material('brick','#875643')
@@ -190,20 +192,26 @@ function range(spec,plots,options={}){
         for(const k of [-1,1])g.box(k*.715,y+.58,-.62/slope,.09,1.16,1.24/slope,slate)
       }
     }
-    if(plot.stack)stack(f,end-.23,h+roof.rise-.29,-depth/2,plot.stack,brown)
+    if(plot.stack){
+      // A party shaft may straddle an internal division. At the exposed
+      // end keep the full breast and saddle inboard of the verge.
+      const station=Math.min(end-.23,f.w/2-.194*plot.stack-.225)
+      stack(f,station,h+roof.rise-.29,-depth/2,plot.stack,brown)
+    }
     sash(rear,'bedroom-'+no,-x,4.46,1.09,1.33,2)
     if(tall)sash(rear,'loft-'+no,-x,7.41,1,1.26,2)
     // OS fingers project off one side of a narrow court. Leave
     // the other half open to the scullery door.
-    if(wing){
+    if(plot.court)plot.court(rear)
+    else if(wing){
       const k=Math.sign(wing),d=Math.abs(wing),w=Math.min(width-1.62,2.76)
       const u=-x+k*((width-w)/2-.05)
-      rear.box(u,.92,(d-.16)/2,w,3.84,d-.16,brown)
+      wingWalls(rear,'wing-'+no,u,w,d,k)
       rear.block(u,d/2,w,d)
       pitch(face(rear,u,d/2,pi/2),0,2.84,0,d,w,.78,cover,brown)
       const end=rear.elevation('scullery-'+no,face(rear,u,d),{width:w,base:-1,top:2.84,wall:brown,skin:true})
       sash(end,'light',0,1.5,1.09,1.19,2)
-      rear.door({id:'yard-'+no,x:-x-k*(width/2-.76),width:.86,height:2.02,sill:.13,paint:umber})
+      yardDoor(rear,'yard-'+no,-x-k*(width/2-.76))
     }else sash(rear,'kitchen-'+no,-x,1.46,1.15,1.35,2)
     start=end
   }
@@ -214,7 +222,7 @@ function range(spec,plots,options={}){
     if(tall)for(const j of [-1,1])sash(g,'upper-'+j,j*depth*.22,7.75,1.03,1.46,2)
     if(options.returnShop)shop(g,'return',-k*depth*.19,depth*.58,options.returnShop,options.tint??green,k)
     else sash(g,'back',k*depth*.1,1.61,1.12,1.38,2)
-    g.door({id:'yard',x:k*depth*.34,width:.94,height:2.12,sill:.13,paint:umber})
+    yardDoor(g,'yard',k*depth*.34,.94)
   }
   if(options.parapet){
     f.box(0,h+.23,0,f.w,.53,.32,wall)
@@ -225,6 +233,78 @@ function range(spec,plots,options={}){
     }
   }
   return f
+}
+
+function yardDoor(f,id,x,width=.86,paired=false){
+  const sill=gradedSill(f,x,width+.22,.13)
+  f.door({id,x,width,height:paired?2.46:2.12,sill,kind:'boarded',paired,paint:umber})
+  f.box(x,sill-.121,.156,width+.218,.242,.47,material('ashlar',stone))
+  f.box(x,sill+(paired?2.58:2.22),-.021,width+.439,.198,.267,material('wood','#645243'))
+}
+
+// The short returns have room only for the door from the house. The
+// longer fingers face the open side of their own plot. Leave the other
+// cheek blind against the adjoining yard.
+function wingWalls(rear,id,x,w,d,k){
+  const span=d-.16
+  rear.box(x+k*.08,.92,span/2,w-.16,3.84,span,brown)
+  const flank=rear.elevation(id,face(rear,x-k*w/2,span/2,-k*pi/2),
+    {width:span,base:-1,top:2.84,wall:brown,skin:true})
+  if(span>3.6)yardDoor(flank,'door',k*(1.02-span/2))
+  const from=span>3.6?1.82:0,count=Math.max(1,Math.floor((span-from)/2.55))
+  for(let i=0;i<count;i++){
+    const u=k*(from+(span-from)*(i+.5)/count-span/2)
+    flank.opening({id:'casement-'+i,kind:'casement',x:u,y:1.71,width:1.015,height:1.04,lights:2,rows:3})
+  }
+  eavesGutter(flank,d,2.77,.158,k*.08)
+  fallPipe(flank,k*(span/2-.105),2.77,groundLevel(flank,k*span/2),.158)
+}
+
+// 136, grocer and post office on the James Street corner (Oxford History,
+// Old Oxford, Cowley Road c.1900). OS Headington SP5205 shows a long arm
+// against James and a return across the south end. Retain the unhatched
+// court beside it and the lane beyond. Heights, hipped joint, delivery
+// doors and division between store and wash-house are inferred.
+function radboneCourt(rear){
+  const w=rear.w,r=w/2,d=15.45,b=4.29,h=3.19,span=d-b
+  pitchedCobbles(rear,b-r,r,0,span,(x,z)=>groundLevel(rear,x,z)+.055,136)
+  const outer=face(rear,-r,d/2,-pi/2)
+  const street=rear.elevation('james-store',outer,{width:d,base:-1,top:h,wall:red,skin:true})
+  const inside=rear.elevation('court-store',face(rear,-r+b,span/2,pi/2),
+    {width:span,base:-1,top:h,wall:brown,skin:true})
+  const cross=rear.elevation('wash-house',face(rear,b/2,span,pi),
+    {width:w-b,base:-1,top:h,wall:brown,skin:true})
+  rear.block(-r+b/2,span/2,b,span)
+  rear.block(0,d-b/2,w,b)
+  rear.box(-r+b/2,(h-1)/2,span/2,b-.32,h+1,span,brown)
+  rear.box(.08,(h-1)/2,d-b/2+.08,w-.16,h+1,b-.16,red)
+  rear.box(-r+b/2+.08,(h-1)/2,span+.08,b-.16,h+1,.16,brown)
+  const hip=b/2+.118,y=h+.046
+  roofPlanes(rear,{wings:[
+    {x:-r+b/2,z:d/2,y,width:d+.236,depth:2*hip,rise:1.36,hip:[hip,0],yaw:pi/2},
+    {z:d-b/2,y,width:w+.236,depth:2*hip,rise:1.36,hip}],
+    colour:cover,thickness:.122,flashing:'#68686a'})
+  // Saddle chase along the two inclines where the store dies into the
+  // taller party wall. The lower edge laps the first course of slate.
+  const angle=Math.atan(1.36/hip)
+  for(const k of [-1,1]){
+    const x=-r+b/2+k*hip/2
+    rear.box(x,y+.76,.047,Math.hypot(1.36,hip)+.05,.178,.119,material('lead','#706c6c'),0,-k*angle)
+  }
+  yardDoor(street,'loading',2.38,2.21,true)
+  for(const x of [-5.91,-3.36,-.81,5.63]){
+    street.opening({id:'high-'+x,kind:'casement',x,y:2.013,width:1.18,height:.958,lights:2,rows:2})
+    street.box(x,2.579,.02,1.546,.174,.209,material('brick','#8d4733'))
+  }
+  yardDoor(inside,'stores',-2.29,1.36,true)
+  sash(inside,'desk',2.9,1.53,1.273,1.42,2)
+  yardDoor(cross,'wash',2.62)
+  for(const x of [.31,-2.51])sash(cross,'back-'+x,x,1.57,1.063,1.29,2)
+  yardDoor(rear,'yard-136',3.14)
+  for(const f of [street,cross,inside]){
+    eavesGutter(f,f.w,h-.068)
+    fallPipe(f,f.w/2-.215,h-.068,groundLevel(f,f.w/2-.215))
+  }
 }
 
 // The 2024/2026 views from Stockmore and Marston show the small
@@ -294,7 +374,7 @@ function schoolEnd(){
 // wall and shallow pitch of the corner premises are estimates.
 function james(){
   const corner=range(site('136',[213.7,19.6],[201.3,19.2],12.4,9.21,2.1,red),[
-    {no:136,bays:4,trade:'post',entry:0,tint:blue,stack:4,wing:12.8}
+    {no:136,bays:4,trade:'post',entry:0,tint:blue,stack:4,court:radboneCourt}
   ],{ends:[1],parapet:true,returnShop:'paper',tint:blue})
   corner.box(0,6.38,.04,corner.w,.27,.18,trim)
   range(site('138-142',[233.5,20.45],[214.5,19.64],8.9,6.45,2.49,brown),[

@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {mouldings,repeatRelief} from '../nearby.js'
 import {section} from '../profiles.js'
 import {stoneTrace} from '../stoneTrace.js'
@@ -11,7 +11,7 @@ export function panelledBattlement(f,{width=f.w,count,y,low=.64,high=1.24,depth=
   if(!Number.isInteger(count)||count<1||low<=0||high<=low||depth<=0||fraction<=0||fraction>=1)
     throw Error('Invalid battlement proportions')
   const pitch=width/count,a=pitch/2,r=a*fraction
-  const stone=new Color(colour),edge=new Color(trim),back=new Color(recess)
+  const stone=reliefColour(colour,'ashlar'),edge=reliefColour(trim,'ashlar'),back=reliefColour(recess,'ashlar')
   const stations=Array.from({length:count},(_,i)=>({x:(i+.5)*pitch-width/2,y}))
   // Split at the low mullion. The coping is mitred around all four turns.
   const rim=[[-a,low],[-r,low],[-r,high],[r,high],[r,low],[a,low]]

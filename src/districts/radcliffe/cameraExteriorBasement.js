@@ -1,8 +1,8 @@
 import {pi,sides} from '../../architecture/range.js'
 import {course} from '../../architecture/geometry/moulding.js'
-import {ash,stone,soffit,colour,stonework,pediment} from './cameraExteriorStone.js'
+import {ash,stone,soffit,colour,stonework,pediment,drumCourses} from './cameraExteriorStone.js'
 
-const joint='#8c765a',rustics=['#bda47d','#c9af86','#c2a77e','#cbb28d','#bda27c']
+const joint='#8c765a',rustics=['#b39a74','#c9af86','#bda17c','#c4aa84','#ad9573']
 const returns=Math.tan(pi/16)
 export const basementFace=i=>i%2?14.82:15.24
 export const halfBay=i=>basementFace(i)*returns
@@ -59,11 +59,20 @@ export function basement(f,wide,far=false){
       [[-.13,0],[.032,0],[.032,.116],[.105,.134],[.134,.166],[.134,.20],[-.13,.20]])
     if(wide){
       const back=14.82
-      for(let j=0;j<14;j++){
-        const a=j===0?-.58:j<=8?.65+(j-1)*.39375:beds[j-9]
-        const b=j===0?.65:j<=8?a+.39375:beds[j-8]
-        const p=(z,y)=>[k*z*returns,y,z]
-        s.plane(j?rustics[(2*j+1)%5]:stone,p(back,a),p(v,a),p(v,b),p(back,b))
+      const p=(z,y)=>[k*z*returns,y,z]
+      for(const [a,b] of [[-.58,.65],[3.8,4],[5.92,6.09]])
+        s.plane(stone,p(back,a),p(v,a),p(v,b),p(back,b))
+      for(let j=1;j<14;j++){
+        const a=j<=8?.65+(j-1)*.39375:beds[j-9]
+        const b=j<=8?a+.39375:beds[j-8]
+        // Continue the V-cut round the short skew face to the next
+        // bay. Both arrises terminate on the springer's original bed.
+        const c=rustics[(2*j+1)%5]
+        s.plane(c,p(back,a+.022),p(v,a+.022),p(v,b-.022),p(back,b-.022))
+        for(const [y,h] of [[a,a+.022],[b,b-.022]]){
+          s.plane(c,p(back,h),p(v,h),[k*w,y,v-.084],
+            [k*(back*returns-.084*Math.sin(pi/8)),y,back-.084*Math.cos(pi/8)])
+        }
       }
       s.plane(soffit,[k*r,4,13.1],[k*w,4,13.1],[k*w,5.94,13.1],[k*r,5.94,13.1])
     }
@@ -75,11 +84,13 @@ export function basement(f,wide,far=false){
   // The octagonal backing to the pediments changes to a circular
   // column bed. Upper jambs and their sill are clear of the apron.
   const curve=(x,R)=>Math.sqrt(R*R-x*x)
-  for(const [a,b,y,h] of [[14.97,14.97,6.08,6.61],[14.97,14.61,6.61,6.67],
-    [14.61,14.61,6.67,7.665],[14.61,14.711,7.665,7.721],[14.711,14.711,7.721,7.794],
+  for(const [r,heights] of [[14.97,[6.08,6.31,6.61]],[14.61,[6.67,7.01,7.336,7.665]]])
+    drumCourses(s,r,heights,pi/16,14)
+  for(const [a,b,y,h] of [[14.97,14.61,6.61,6.67],
+    [14.61,14.711,7.665,7.721],[14.711,14.711,7.721,7.794],
     // Return into the thickness of the wall, clear of the oval stair.
     [14.711,13.16,7.794,7.794]]){
-    s.strip(ash,6,t=>{
+    s.strip(ash,14,t=>{
       const angle=(t-.5)*pi/8
       return [[a*Math.sin(angle),y,a*Math.cos(angle)],[b*Math.sin(angle),h,b*Math.cos(angle)]]
     })
@@ -127,14 +138,22 @@ function voussoirs(s,v,r,beds,ends){
 
 // A concave shell turned up into a quarter sphere, with a small light in
 // the head of each stair-well niche. Keep the bench clear of the wall.
-export function niche(s,y,b,r,v,d,light=0){
+export function niche(s,y,b,r,v,d,light,beds){
   const divisions=16
   if(light)s.plane(ash,[-light,y,13.1],[light,y,13.1],[light,y,v-d],[-light,y,v-d])
   const p=(t,a)=>[r*Math.cos(a)*Math.sin(t),y+r*Math.sin(a),v-d*Math.cos(a)*Math.cos(t)]
-  s.strip(ash,divisions,t=>{
-    const q=p((t-.5)*pi,0)
-    return [[q[0],b,q[2]],q]
-  })
+  // Run the wall beds through the hollow. The back of each incision
+  // retreats from the surface, not into the clear volume of the niche.
+  const levels=[b,...beds.filter(h=>h>b+.02&&h<y-.02),y]
+  const point=(t,h,j=0)=>[(r+j)*Math.sin(t),h,v-(d+j)*Math.cos(t)]
+  const band=(c,a,h,start=0,end=0)=>s.strip(c,divisions,t=>
+    [point((t-.5)*pi,a,start),point((t-.5)*pi,h,end)])
+  for(let i=1;i<levels.length;i++){
+    const a=levels[i-1],h=levels[i]
+    if(a>b)band(soffit,a,a+.007,.008)
+    band(i%3?ash:'#c4aa84',a>b?a+.007:a,h<y?h-.007:h)
+    if(h<y)band(soffit,h-.007,h,0,.008)
+  }
   for(let j=0;j<divisions;j++){
     const a=pi*(j/divisions-.5),A=a+pi/divisions
     if(light&&j>=6&&j<10){
@@ -164,5 +183,5 @@ export function seat(f,spiral){
     s.block(soffit,k*.75,k*.813,.032,.24,14.58,15.12)
   }
   s.arch(ash,4,[[.71,14.43],[1.03,14.43],[1.03,14.8]])
-  niche(s,4,1.828,.71,14.43,.58,spiral?.23:0)
+  niche(s,4,1.828,.71,14.43,.58,spiral?.23:0,[2.225,2.61875,3.0125,3.40625,3.8])
 }

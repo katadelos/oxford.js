@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import * as T from 'three'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
@@ -70,9 +71,7 @@ function smithy(){
   parcel([[-3331,-5532],[-3312,-5531],[-3311,-5522],[-3333,-5529]],gravel)
   const po=house(-3309.6,-5520.1,-3305.2,-5532.5,5.15,2,4.93,rubble,stoneSlate)
   po.sign('POST OFFICE',-3.1,2.82,.16,4.61,.554,'#72382a','#e7d9ad')
-  po.box(.152,1.13,.14,.512,.776,.26,'#943129')
-  po.box(.152,1.34,.278,.35,.06,.055,iron)
-  po.box(.152,1.046,.278,.23,.198,.044,trim)
+  wallBox(po,.152,1.13,.14,.512,.776,.26,'#943129')
   const p=run(-3319,-5514,-3317,-5514)
   p.cyl(0,.71,0,.118,.174,1.78,'#3b5343',9)
   for(const y of [.135,1.33,1.62])p.cyl(0,y,0,.201,.201,.128,iron,10)
@@ -161,7 +160,7 @@ function school(){
   stack(s,-5.62,5.93,-d/2,2,brick)
   barn(-3311,-5347,-3317,-5358,3.53)
   boundary([[-3290,-5355],[-3287,-5346],[-3309,-5335],[-3323,-5362],[-3300,-5377]],1.02)
-  path([[-3298,-5356],p.point(0,.3)],1.78)
+  path([[-3298,-5356],p.survey(0,.3)],1.78)
   parcel([[-3303,-5372],[-3290,-5347],[-3307,-5337],[-3321,-5361]],gravel)
 }
 

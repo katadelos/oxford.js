@@ -1,7 +1,9 @@
 import {costs} from '../core/inspection.js'
 import {gaugedHead} from './masonry/gaugedHead.js'
-import {covering,laidEaves,eavesBoards,ridgeCap,verge} from './roofs/cover.js'
-import {stackBearing,flashBreast,stackHead} from './roofs/chimney.js'
+import {fabric,material} from './materials.js'
+import {covering,laidEaves,eavesBoards,ridgeCap,verge,pitchSection} from './roofs/cover.js'
+import {roofPlanes} from './roofs/roofPlanes.js'
+import {stackBearing,stackBreast,stackHead} from './roofs/chimney.js'
 import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {framedSash,fixedLights,stoneWindow} from '../core/sash.js'
@@ -14,6 +16,14 @@ import {heightAt} from '../landscape/terrain.js'
 export const ash='#c5ae87',trim='#dfcdab',shadow='#a08a6b',stone='#bba886',lead='#666869',slate='#56585d'
 export const pane='#394349',oak='#463024',iron='#302d28',gilt='#d6b36f',cream='#e1d1ae',brick='#935841'
 export const sides=[-1,1],pi=Math.PI
+// Keep the named range masonry on the plainer back and end walls too.
+// Leave custom finishes and individual district palettes in their own hands.
+function masonryPaint(c){
+  if(c===ash||c===stone||c===trim)return material('ashlar',c)
+  if(c===brick)return material('brick',c)
+  return c
+}
+const dressing=material('ashlar',trim)
 // Local height above the range datum, including rotated rear and
 // return elevations. A level threshold clears both jambs and its
 // centre without tilting the masonry on a sloping site.
@@ -37,37 +47,50 @@ export function face(s,x,z,a=0){
   if(s.cut&&z===0&&a===0)f.cut=(u,...args)=>s.cut(x+u,...args)
   return f
 }
-export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.role==='rubble'?sides:[]){
+export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.role==='rubble'?sides:[],crossings){
   const cover=covering(c)
-  const fall=2*rise/d,angle=Math.atan(fall),cos=Math.cos(angle)
-  const top=y+rise+.077/cos
+  const {fall,angle,cos,thickness,reach}=pitchSection(d,rise)
+  const top=y+rise+thickness/2,run=d/2+reach
   stackBearing(f,x,top,z,w,d,fall)
+  if(crossings?.length){
+    // The shared envelope removes the slates inside each dormer and
+    // folds the lead into both slopes of its actual valley.
+    const main={x,z,width:w+.12,depth:2*run,y:top-fall*run,rise:fall*run}
+    // Only the continuous main ridge has its own cap below. A cross
+    // gable can rise to the very same height (Flint House, Wallingford).
+    roofPlanes(f,{wings:[main,...crossings],thickness,colour:cover,valleyWidth:.219,
+      seams:j=>j.kind!=='ridge'||Math.abs(j.a[2]-j.b[2])>.001||Math.abs(j.a[1]-top)>.001})
+  }
   for(const k of sides){
-    f.box(x,y+rise/2,z+k*d/4,w+.12,.154,Math.hypot(rise,d/2)+.16,cover,0,0,k*angle)
-    const reach=.08*cos+.077*Math.sin(angle)
-    const end=u=>[x+u*(w/2+.06),y+.077/cos-fall*reach,z+k*(d/2+reach)]
-    laidEaves(f,end(-k),end(k),fall,cover)
+    if(!crossings?.length){
+      // Meet on the upper arris. Extending both ends equally let one
+      // slate emerge above the opposite face on a shallow pitch.
+      f.box(x,top-fall*run/2-.077*cos,z+k*(run/2-.077*Math.sin(angle)),
+        w+.12,.154,run/cos,cover,0,0,k*angle)
+      const end=u=>[x+u*(w/2+.06),top-fall*run,z+k*run]
+      laidEaves(f,end(-k),end(k),fall,cover)
+    }
     for(const side of verges)verge(f,x+side*w/2,y,z,d/2,rise,k,side,cover)
-    if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,wall)
+    if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,masonryPaint(wall))
   }
   ridgeCap(f,x,top,z,w+.17,fall,cover)
 }
-export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth){
+export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth,base=-1.42){
   const w=s.w
-  const core=d-frontDepth-facingDepth
-  s.box(0,h/2-.71,-frontDepth-core/2,w,h+1.42,core,wall)
-  s.cut=facade(s,w,h,-1.42,wall,frontDepth)
+  const core=d-frontDepth-facingDepth,body=masonryPaint(wall)
+  s.box(0,(h+base)/2,-frontDepth-core/2,w,h-base,core,body)
+  s.cut=facade(s,w,h,base,body,frontDepth)
   const rear=face(s,0,-d,pi)
-  rear.cut=facade(rear,w,h,-1.42,wall)
+  rear.cut=facade(rear,w,h,base,body)
   s.block(0,-d/2,w,d)
-  eavesBoards(s,d,h,r,c,wall)
+  eavesBoards(s,d,h,r,c,wall,[s,rear])
   pitch(s,0,h,-d/2,w,d,r,c,wall)
   return rear
 }
 export function wall(a,b,A,B,h,c=stone){
   const s=run(a,b,A,B)
-  s.box(0,h*.5-.61,0,s.w,h+1.22,.414,c)
-  s.box(0,h,0,s.w+.118,.152,.549,trim)
+  s.box(0,h*.5-.61,0,s.w,h+1.22,.414,masonryPaint(c))
+  s.box(0,h,0,s.w+.118,.152,.549,dressing)
   s.block(0,0,s.w,.414)
   return s
 }
@@ -78,13 +101,13 @@ export function surface(g,a,b,w,d,bearing,y,c){
 export function stack(s,x,y,z,n=3,c=shadow){
   if(costs)s=costs.stack(s,'stack',x,z)
   const width=n*.388+.17
-  s.box(x,y-.052,z,width,2.68,.736,c)
-  flashBreast(s,x,y,z,width)
+  stackBreast(s,x,y,z,width,masonryPaint(c))
   stackHead(s,x,y,z,n,c)
   if(n)s.flue?.(x+((n-1)%2)*.193,y+2.0705,z)
 }
 export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
-  if(frame===iron||frame===oak||frame===cream)fixedLights(s,x,y,w,h,n,bars+1,frame,pane,stone)
+  if(frame===iron||frame===oak||frame===cream)fixedLights(s,x,y,w,h,n,bars+1,
+    material(frame===iron?'iron':frame===oak?'wood':'paint',frame),pane,stone)
   else stoneWindow(s,x,y,w,h,n,frame,pane,{bars})
 }
 export function sash(s,x,y,w,h,n=3){
@@ -100,21 +123,22 @@ export function brickHead(f,x,y,w,tint='#964d34',limit=Infinity){
     const foot=(n-1)*.1,ratio=foot/(foot+.17)
     heads.set(n,gaugedHead('flat-arch-'+n,n,u=>[[u*ratio/2,-.5],[u/2,.5-.197*u*u]]))
   }
-  f.box(x,y+.146,.013,Math.min(span+.17,limit),.294,.038,heads.get(n)(tint))
+  const finish=tint.role?tint:material('brick',tint)
+  f.box(x,y+.146,.013,Math.min(span+.17,limit),.294,.038,heads.get(n)(finish))
 }
-export function pediment(s,x,y,w,r,c=trim){
+export function pediment(s,x,y,w,r,c=dressing){
   s.gable(x,y,.104,.257,r,w,c,pi/2)
-  for(const k of sides)s.beam(x+k*w*.53,y,.229,x,y+r+.11,.229,.156,trim)
-  s.box(x,y,.123,w+.338,.148,.42,trim)
+  for(const k of sides)s.beam(x+k*w*.53,y,.229,x,y+r+.11,.229,.156,dressing)
+  s.box(x,y,.123,w+.338,.148,.42,dressing)
 }
 export function door(s,x,w=1.23,h=2.64,c=oak){
   const paired=w>1.35,sill=.1
   const fanHeight=h>2.55?Math.min(.54,h-2.25):0
   doorway(s,{x,width:w,height:h-sill-fanHeight,sill,paint:c,trim,paired,
     kind:paired?'boarded':'panelled',fanlight:fanHeight?'square':null,fanHeight})
-  s.box(x,h+.14,.178,w+.552,.169,.45,trim)
+  s.box(x,h+.14,.178,w+.552,.169,.45,dressing)
 }
-export function arch(s,x,y,r,rise,d=.163,weight=.15,c=trim){
+export function arch(s,x,y,r,rise,d=.163,weight=.15,c=dressing){
   for(let i=0;i<14;i++){
     const t=i*pi/14,T=t+pi/14
     s.beam(x+r*Math.cos(t),y+rise*Math.sin(t),d,x+r*Math.cos(T),y+rise*Math.sin(T),d,weight,c)
@@ -123,10 +147,10 @@ export function arch(s,x,y,r,rise,d=.163,weight=.15,c=trim){
 // A genuine through-vault, with non-stepped soffit, occupied cheeks and
 // continuous head. The floor retains the underlying fall of the street.
 export function passage(s,d,h,r,spring,rise,c=ash){
-  const w=s.w
+  const w=s.w,body=masonryPaint(c)
   for(const k of sides){
     const side=w/2-r,x=k*(r+side/2)
-    s.box(x,h/2-.62,-d/2,side,h+1.24,d,c)
+    s.box(x,h/2-.62,-d/2,side,h+1.24,d,body)
     s.block(x,-d/2,side,d)
   }
   const section=new T.Shape()
@@ -138,14 +162,15 @@ export function passage(s,d,h,r,spring,rise,c=ash){
   section.lineTo(r,h)
   section.closePath()
   const geometry=new T.ExtrudeGeometry(section,{depth:d,bevelEnabled:false})
-  const vault=new T.Mesh(geometry,new T.MeshLambertMaterial({color:c}))
+  const vault=new T.InstancedMesh(geometry,fabric(body.role??'ashlar',true),1)
+  vault.setColorAt(0,new T.Color(body.tint??body))
   vault.position.z=-d
   vault.receiveShadow=vault.castShadow=true
   s.add(vault)
   for(const f of [s,face(s,0,-d,pi)]){
     for(const k of sides){
-      f.box(k*r,spring/2-.19,.073,.24,spring+.38,.33,trim)
-      f.box(k*r,spring,.109,.387,.207,.44,trim)
+      f.box(k*r,spring/2-.19,.073,.24,spring+.38,.33,dressing)
+      f.box(k*r,spring,.109,.387,.207,.44,dressing)
     }
     arch(f,0,spring,r,rise,.116,.244)
   }

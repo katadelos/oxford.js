@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {V,Batch,random,radial,tau,limb,snag,plant,up} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
@@ -40,44 +41,6 @@ function outline(g,rand,i){
   return veins
 }
 
-function silverBark(rand){
-  const c=document.createElement('canvas'),g=c.getContext('2d')
-  c.width=c.height=1024
-  g.fillStyle='#dedbd1'
-  g.fillRect(0,0,1024,1024)
-  // Thin papery flakes and short corky horizontal lenticels.
-  for(let i=0;i<9700;i++){
-    const x=rand()*1024,y=rand()*1024,w=3+90*rand()**3
-    const mark=i>8630
-    g.fillStyle=mark?'#45342e':rand()<.5?'#fffcef':'#997763'
-    g.globalAlpha=mark?.3+.65*rand():.13*rand()
-    const h=mark?1+3*rand():1+23*rand()
-    for(const start of x+w>1024?[x,x-1024]:[x]){
-      g.beginPath()
-      g.moveTo(start,y)
-      for(let j=0;j<=10;j++)g.lineTo(start+j*w/10,y+h*(.38+rand()*.7)*Math.sin(j*.3))
-      g.fill()
-    }
-  }
-  for(let i=0;i<88;i++){
-    const x=rand()*1024,y=rand()*1024,w=4+rand()**3*47
-    g.globalAlpha=.45+.55*rand()
-    g.fillStyle='#302721'
-    g.beginPath()
-    g.moveTo(x-w,y)
-    const tilt=rand()-.5
-    for(let j=0;j<=10;j++)g.lineTo(x-w+2*w*j/10,y+w*(tilt*j/10+.18*rand()))
-    for(let j=10;j>=0;j--)g.lineTo(x-w+2*w*j/10,y+w*(tilt*j/10+(.23+rand()*.48)*Math.sin(j*.31)))
-    g.fill()
-  }
-  const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.userData.triplanar=true
-  map.repeat.set(.66,-.66)
-  return map
-}
-
 export function birch(scene,base,ground,seed=1910,spacing=.68){
   const rand=random(seed),bark=new Batch(scene),wood=new Batch(scene),sites=[],targets=[]
   const copse=seed===2174
@@ -90,7 +53,7 @@ export function birch(scene,base,ground,seed=1910,spacing=.68){
   const line=new T.CatmullRomCurve3(bends.map(p=>at(...p)))
   const trunk=line.getPoints(250),sides=100
   const radius=t=>.025+(copse?.227:.305)*(1-t)**.88+.18*Math.exp(-t*23)
-  limb(bark,trunk,trunk.map((_,i)=>radius(i/250)),sides,0xffffff,.16)
+  limb(bark,trunk,trunk.map((_,i)=>radius(i/250)),sides,0xe8e4db,.16)
   // Old bark breaks up from the foot in longitudinal plates. Its random
   // stream is separate so reduced wood and the full tree share one crown.
   const fleck=random(seed)
@@ -143,7 +106,7 @@ export function birch(scene,base,ground,seed=1910,spacing=.68){
         targets.push(d.add(centre))
       }
     }
-    limb(bark,path,path.map((_,j)=>r*(1-.91*j/16)),14,0xfbf9f4,.34)
+    limb(bark,path,path.map((_,j)=>r*(1-.91*j/16)),14,0xdedbd3,.34)
     const collar=path[1]
     limb(wood,[p,collar,path[2]],[r*1.38,r*1.1,r*.68],14,0x46352c)
     sites.push(path.slice(4))
@@ -160,7 +123,7 @@ export function birch(scene,base,ground,seed=1910,spacing=.68){
       sites.push(hook)
     }
   }
-  bark.finish(scene,'Silver birch · bole and boughs',base,18,bark.scaffoldOnly?null:silverBark(random(233)))
+  bark.finish(scene,'Silver birch · bole and boughs',base,18,bark.scaffoldOnly?null:specimenBark('birch'))
   const groups=[[],[],[]]
   for(const {path,radii,tip} of colonise(sites,targets,rand,spacing)){
     limb(wood,path,radii.map(r=>r*.59),6,0x766050)
@@ -193,7 +156,7 @@ export function birch(scene,base,ground,seed=1910,spacing=.68){
     }
   }
   wood.finish(scene,'Silver birch · twigs',base,18)
-  const blade=leafAtlas(rand,outline)
+  const blade=leafAtlas(rand,outline,'birch')
   groups.forEach((group,i)=>{
     const len=.18+.05*i
     const shoot=leafShoot(rand,len,10+i*2,r=>{

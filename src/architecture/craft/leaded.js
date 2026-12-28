@@ -1,7 +1,8 @@
 // Flat came strips share the glass coordinates. Clip the quarry grid
 // against the central device rather than crossing the clear medallion.
 // Captive iron guards stand forward of both lead and saddle bars.
-import {Color,DoubleSide,MeshLambertMaterial} from 'three'
+import {reliefColour} from '../materials.js'
+import {DoubleSide,MeshLambertMaterial} from 'three'
 import {mouldings} from '../nearby.js'
 import {samples} from '../geometry/surfaces.js'
 import {ironBar} from './wrought.js'
@@ -14,7 +15,7 @@ export function leadedGlass(map=null){
   return material
 }
 
-const metal=new Color('#424342'),black=new Color('#272924')
+const metal=reliefColour('#424342','lead'),black=reliefColour('#272924','iron')
 const tau=2*Math.PI
 
 export function leadedLight(f,contour,{z,device='roundel',guard=false,pitch=.214,range=100}){

@@ -1,6 +1,9 @@
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {laidEaves} from '../../architecture/roofs/cover.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {run,stack,brickHead,gradedSill,slate,oak,sides} from '../../architecture/range.js'
+import {run,groundLevel,stack,brickHead,gradedSill,slate,oak,sides} from '../../architecture/range.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 import {rain,division} from './oldHeadingtonWestbourne.js'
 import {brick,red,lime,buff,tile,stone,green,boundary} from './oldHeadingtonFabric.js'
@@ -25,15 +28,34 @@ export function door(f,id,x,panel=false,fan=0,width=.916,height=1.98){
   f.box(x,sill+height+fan+.096,.018,width+.302,.182,.143,panel?dress:'#796247')
 }
 
-// The narrow yard ranges share the parent plot, but have their own
-// footing. Take the passage on the opposite side to the lean-to.
-export function washhouse(f,id,x,width,depth,length,wall,notes=source){
+// A single slope discharges into the yard. The head flashing stops
+// below the landing sill, even under the low back wall on Larkin's.
+// The larger light looks towards the passage, the party cheek is blind.
+const cheek=stockSection('washhouse-rake',[[-.5,-.5],[.5,-.5],[-.5,.5]])
+const apron=stockSection('washhouse-apron',[
+  [-.5,-.5],[.5,-.5],[.5,-.38],[-.29,-.38],[-.38,.5],[-.5,.5]
+])(material('lead','#706f69'))
+export function washhouse(f,id,x,width,depth,length,wall,passage,sill,notes){
   const p=run(...f.survey(x+width/2,-depth-length),...f.survey(x-width/2,-depth-length))
-  const {front}=streetRange({id:'old-headington/'+id+'/washhouse',period:1907,
-    source:notes,inferred,wall,depth:length,eaves:2.44,roof:{rise:.82,cover:tile}},p)
-  door(front,'door',-.482,false,0,.756,1.838)
-  light(front,'vent',.56,1.472,.608,.598,'fixed',2,2)
-  rain(front,2.44,[front.w/2-.111])
+  const cover=material('slate',tile),eaves=2.357
+  const top=sill+f.datum-p.datum-.087
+  const rise=Math.min(1.037,top-eaves-.191),fall=rise/length,angle=Math.atan(fall)
+  const {front,ends}=streetRange({id:'old-headington/'+id+'/washhouse',period:1907,
+    source:notes,inferred,wall,depth:length,eaves,gableEnds:sides,eavesTrim:false,
+    roof:{rise:0,cover}},p,g=>{
+      for(const k of sides)g.box(k*(width/2-.096),eaves+rise/2,-length/2,.192,rise,length,cheek(wall))
+      const over=.179,run=length+over,lip=eaves-over*fall+.137
+      g.box(0,lip+run*fall/2-.066,(over-length)/2,width+.166,.132*Math.cos(angle),
+        run/Math.cos(angle),cover,0,0,angle)
+      laidEaves(g,[-width/2-.083,lip,over],[width/2+.083,lip,over],fall,cover)
+      g.box(0,eaves+rise+.164,-length+.073,width+.177,.144,.212,apron,0,0,angle)
+      g.box(0,eaves-.061,.044,width+.142,.123,.171,material('wood','#77644e'))
+    })
+  door(front,'door',passage*.482,false,0,.756,1.838)
+  light(front,'vent',-passage*.56,1.472,.608,.598,'fixed',2,2)
+  light(ends[passage],'copper',0,1.473,1.069,.887,'casement',2,3,wall.role==='brick'?brickwork:dress)
+  eavesGutter(front,width,eaves+.037,.189)
+  fallPipe(front,-passage*(width/2-.126),eaves+.037,groundLevel(front,0),.189)
 }
 
 // Distinct short ranges, including the two blind ends at each change
@@ -63,7 +85,7 @@ export function cottages(id,points,depth,eaves,rise,wall,widths,options={}){
     }
     if(options.tail){
       const wing=options.tail,mid=x-k*(w/2-1.356)
-      washhouse(f,id+'-'+i,mid,2.666,depth,wing,wall,notes)
+      washhouse(f,id+'-'+i,mid,2.666,depth,wing,wall,-k,eaves-1.081-(low?.365:.536),notes)
     }else light(rear,p+'-work',-room,1.299,1.012,1.04)
     door(rear,p+'-yard',-entry)
     if(options.yard){

@@ -3,6 +3,7 @@ import {eastAvenue,unionStreet,chapelCorner} from './cowleyEastAvenue.js'
 import {randolphCorner,greenStreet,cityArmsCorner} from './cowleyGreen.js'
 import {bartlemasFront,bartlemasRoad,southfieldRoad,minsterRoad,hillTopRoad} from './cowleyBartlemas.js'
 import {cowleyJames,cowleyCrown,cowleyRegent,cowleyBullingdon,cowleyHurst,cowleyMarys} from './cowleyJames.js'
+import {congregationalChurch} from './cowleyCongregational.js'
 import {pembrokePairs,princesSchool} from './cowleyNorth.js'
 import {wesleyHall} from './wesleyHall.js'
 import {cowleyShops} from './cowleyShops.js'
@@ -11,7 +12,7 @@ import {cowleyEast as e,cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree,shrub,gardenTree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
 import {face,pitch,stack,opening,arch,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../../architecture/range.js'
 
 const red='#a4533f',clay='#955842',brown='#835442',buff='#bc9869',pale='#dbc8a5',cream='#d9ccae',tile='#87493b'
@@ -31,8 +32,8 @@ function shell(f,d,h,r,c,roof=slate){
 }
 function wall(s,a,b,h=1.49,c=clay){
   const f=front(s,a,b)
-  f.site.box(0,h/2-.32,0,f.w,h+.64,.25,c)
-  f.site.box(0,h,0,f.w,.13,.31,stone)
+  f.site.box(0,h/2-.32,0,f.w,h+.64,.25,material(c===stone?'rubble':'brick',c))
+  f.site.box(0,h,0,f.w,.13,.31,material('ashlar',stone))
   f.site.obstacle(0,0,f.w,.25)
 }
 function window(f,x,y,w,h=1.42,z=0){
@@ -179,25 +180,7 @@ function institutions(s){
       }else opening(f,x,h*.53,2.19,h*.61,3,3)
     }
   }
-  // Old Oxford, postcard looking towards the Plain past the former
-  // Congregational Church. Rose, boundary wall and corner spire.
-  const f=front(s,w(186,19),w(171,19))
-  nave(f,31,8.76,6.97,stone)
-  rose(f,8.87,2.58)
-  door(f,0,2.18,3.51)
-  for(const k of sides){
-    const v=face(f,7.52*k,-15.4,k*pi/2)
-    for(let j=-2;j<=2;j++)gothic(v,j*5.78,4.27,2.11,4.43,2)
-  }
-  const t=face(f,-7.6,-1.33)
-  t.box(0,7.93,0,4.53,17.54,4.53,stone)
-  t.cyl(0,19.89,0,.08,3.19,6.67,slate,4,0,0,pi/4)
-  for(let j=0;j<4;j++){
-    const z=face(face(t,0,0,j*pi/2),0,2.26)
-    gothic(z,0,14.26,1.77,2.39,2)
-    z.gable(0,16.54,.03,.27,1.86,4.48,stone,pi/2)
-  }
-  wall(s,w(169,16),w(190,16),.92,stone)
+  congregationalChurch()
 }
 // SS Mary & John. Earth at 2172,1038 and EA profiles give nave ridge
 // 15m and 21m at the west tower. Grave markers and planting inferred.

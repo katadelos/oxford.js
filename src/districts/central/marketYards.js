@@ -3,6 +3,8 @@ import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {laidEaves} from '../../architecture/roofs/cover.js'
 import {retain} from '../../core/placement.js'
 import {elevation,sash as measuredSash} from './cornmarket.js'
 import {band} from './cornmarketEastJoinery.js'
@@ -109,21 +111,41 @@ export function marketYards(){
   court.block(0,0,3.5,4.62,false)
   for(const k of sides)for(let i=-2;i<=2;i++)
     court.ball(k*.89,.57,i*.82,.59,.33,.48,i%2?'#697541':'#576034')
-  // Open timber gates flank the passage into the Roebuck yard.
-  for(const k of sides){
-    const gate=run(352.51+k*1.17,220.84-k*.4,352.85+k*1.17,221.85-k*.4)
-    gate.box(0,1.17,0,gate.w,2.76,.14,oak)
-    gate.block(0,0,gate.w,.14,false)
-    gate.box(-.51,1.17,0,.17,3.04,.24,iron)
-    gate.beam(-.48,.18,k*.106,.48,2.32,k*.106,.095,stone)
-    for(const y of [.22,2.38])gate.box(0,y,k*.114,gate.w,.11,.11,stone)
-  }
+  roebuckGate()
   range(363.1,283.01,371.22,280.51,4.42,3.94,3)
   range(344.22,286.94,361.8,281.49,2.96,4.07,5,stone)
-  range(365.28,273.64,369.45,272.33,6.71,4.15,1)
   wall(372.76,283.14,380,278.92,2.15)
   wall(380,278.92,385.6,281.78,2.15)
   goldenCross()
+}
+
+// JOJ, 26 August 1854, back entrance into Market Street. Set the
+// pintles 3.6 m down the measured returns of the Vaults and its eastern
+// neighbour. Re-use of the gated passage after 1866 and ironwork inferred.
+function roebuckGate(){
+  const s=run(351.506,221.452,354.397,220.435),g=retain(s,'vaults-gate')
+  const timber=material('wood','#654835'),metal=material('iron',iron)
+  const half=s.w/2,leaf=half-.168
+  for(const k of sides){
+    const x=k*leaf,post=k*(half-.102)
+    const bottom=Math.max(groundLevel(s,x,.023),groundLevel(s,x,leaf))+.076
+    g.box(post,1.181,-.112,.216,3.116,.236,timber)
+    g.box(post,.116,-.112,.296,.593,.312,material('ashlar',stone))
+    g.box(post,2.719,-.112,.271,.115,.312,timber)
+    s.obstacle(post,-.112,.296,.312)
+    const n=9,pitch=leaf/n
+    for(let i=0;i<n;i++)g.box(x,bottom+1.206,(i+.5)*pitch,.078,2.412,pitch-.004,timber)
+    for(const z of [.057,leaf-.057])g.box(x-k*.062,bottom+1.205,z,.072,2.409,.108,timber)
+    for(const y of [.248,2.183]){
+      g.box(x-k*.06,bottom+y,leaf/2,.082,.161,leaf-.119,timber)
+      g.box(x-k*.116,bottom+y,.52,.032,.062,1.125,metal)
+      g.box(x-k*.061,bottom+y,-.033,.132,.091,.113,metal)
+      g.cyl(x-k*.111,bottom+y,-.019,.039,.039,.206,metal,10)
+      for(const z of [.183,.574,1.021])g.cyl(x-k*.135,bottom+y,z,.016,.017,.041,metal,8,pi/2)
+    }
+    g.beam(x-k*.062,bottom+.296,.11,x-k*.062,bottom+2.124,leaf-.11,.096,timber)
+    s.obstacle(x-k*.045,leaf/2,.191,leaf)
+  }
 }
 
 function goldenCross(){
@@ -175,6 +197,46 @@ function goldenCross(){
     yard.cyl(x,3.43,-3.08,.063,.34,.21,iron,4)
   }
 }
+// The 25-inch City sheet gives a short projection at the south-west
+// corner of the cross wing. OXGOX19 figs 3–4 bracket the change between
+// the garden in 1878 and room 20 in 1955. Take the later OS outline
+// for 1909. The use, roof section and closure of the garden are inferred.
+const outshutHead=stockSection('golden-cross-outshut',[[-.5,-.5],[.5,-.5],[-.5,.5]])
+function gardenStore(yard,west,back){
+  const east=39.9,line=6.67,depth=line-back,eaves=2.97,rise=1.73
+  const s=face(yard,(west+east)/2,line)
+  s.w=east-west
+  const clay=material('tile',tile),body=material('brick',brick),lead=material('lead','#696865')
+  const {front}=streetRange({id:'golden-cross/garden-store',period:1909,depth,eaves,wall:body,
+    roof:{kind:'lean-to',rise,cover:clay},eavesTrim:false,
+    source:'OS 25-inch City sheet, southern projection. OXGOX19 figs 3–4.',
+    inferred:'Brickwork, tiled outshut, boarded yard door and fixed work light.'},s,f=>{
+    const w=f.w,fall=rise/depth,slope=Math.atan(fall),cos=Math.cos(slope)
+    const top=eaves+.13/cos,edge=.09,run=depth+edge
+    f.box(0,eaves+rise/2,-depth/2,w,rise,depth,outshutHead(body))
+    f.box(.034,top+rise-run*fall/2-.065*cos,edge-run/2-.065*Math.sin(slope),
+      w+.068,.13,run/cos,clay,0,0,slope)
+    const drip=top-edge*fall
+    laidEaves(f,[-w/2,drip,edge],[w/2+.068,drip,edge],fall,clay)
+    // Back chase below the stone gable, stepped soakers against the
+    // taller brick link. Discharge at this end clear of the garden wall.
+    f.box(0,top+rise+.062,-depth+.016,w,.224,.042,lead)
+    f.box(0,top+rise-.052,-depth+.112,w,.032,.25,lead,0,0,slope)
+    f.box(-w/2+.079,top+rise/2+.013,-depth/2,.16,.032,depth/cos,lead,0,0,slope)
+    const n=Math.round(rise/.146),step=depth/n
+    for(let i=0;i<n;i++)f.box(-w/2+.016,top+(i+.8)*rise/n,-(i+.5)*step,.039,.295,step+.016,lead)
+    f.box(0,eaves-.081,.025,w,.177,.063,material('wood',oak))
+    const pipe=-w/2+.29
+    eavesGutter(f,w,eaves-.028)
+    fallPipe(f,pipe,eaves-.028,groundLevel(f,pipe))
+  })
+  front.door({id:'yard',x:.81,width:1.59,height:2.27,sill:.1,kind:'boarded',paired:true,paint:green})
+  front.opening({id:'work',x:-1.11,y:1.694,width:1.164,height:1.078,kind:'fixed',lights:3,rows:2,trim:material('wood',oak)})
+  front.box(.81,2.458,.012,2.01,.176,.252,material('ashlar',trim))
+  front.box(-1.11,2.318,.012,1.54,.17,.245,material('wood',oak))
+  wall(...yard.survey(east,line),369.45,272.33,2.22)
+}
+
 function innRanges(yard){
   // Gill, OXGOX19 (2020) §§2.2.5–7, 3.1–2 and plates 1–3.
   // Surviving ridges checked in Earth at 346,262 and EA 1 m DSM–DTM.
@@ -192,14 +254,16 @@ function innRanges(yard){
     if(i%3===0)stack(north,x,9.44,-3.91,2,brick)
   }
   for(const y of [3.02,6.08])north.box(0,y,.091,25.47,.19,.23,oak)
-  const end=face(yard,35.1,-1.65,-pi/2)
-  end.w=15.26
+  const west=35.1,south=3.67,centre=(south-9.28)/2
+  const end=face(yard,west,centre,-pi/2)
+  end.w=south+9.28
   shell(end,7.05,5.79,2.55,stone,slate)
-  for(let i=-2;i<=2;i++){
-    sash(end,i*2.94,4.22,1.2,1.53)
-    if(i===0)door(end,0,2.25,2.63)
-    else sash(end,i*2.94,1.62,1.17,1.45)
-  }
+  // Only the two bays between the returns look into the court.
+  const entry=-1.65-centre,room=1.29-centre
+  for(const x of [entry,room])sash(end,x,4.22,1.2,1.53)
+  door(end,entry,2.25,2.63)
+  sash(end,room,1.62,1.17,1.45)
+  gardenStore(yard,west,south)
   for(const [x,w,h] of [[14.08,8.36,8.78],[20.78,5.04,8.27],[25.82,5.04,8.27],[30.24,3.8,7.86]]){
     const s=face(yard,x,3.67,pi)
     s.box(0,h/2-.42,-3.41,w,h+.84,6.82,lime)
@@ -229,7 +293,7 @@ function innRanges(yard){
     sash(ground,0,1.71,2.32,1.99,4)
     stack(s,w/2-.71,h+.97,-4.63,2,brick)
   }
-  const link=face(yard,33.62,3.67,pi)
+  const link=face(yard,33.62,south,pi)
   link.w=2.96
   shell(link,6.7,5.53,1.91,brick)
   door(link,0);sash(link,0,4.28,1.04,1.46)

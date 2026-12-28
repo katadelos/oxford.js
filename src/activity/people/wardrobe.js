@@ -74,16 +74,39 @@ function hats({joint,loft,oval,line,surface},type,fine){
  if(lady){
   joint(3,'flowers')
   for(const [x,y,z,col] of [[.088,1.691,.109,'#7e3034'],[.127,1.698,.081,'#e9d7b7'],[.127,1.68,.036,'#a84f47']]){
-   for(let j=0;j<11;j+=fine?3:5){
-     const a=j*2.39
-     const r=.005+.0021*j
-     oval(tint(col,.68+j*.04),x+r*sin(a)*.74,y+r*cos(a),z-r*sin(a)*.67,.014,.019,.009,8,5,[-.4,.57,a])
+   // Rolled fabric flowers. Each petal overlaps the previous one,
+   // curling outwards from a darker gathered centre.
+   for(let j=0;j<(fine?9:5);j++){
+     const a=j*2.39996,outer=j%2
+     surface(fine?8:5,fine?5:3,(u,v)=>{
+       const b=tau*u,w=.012*sin(PI*v)**.6
+       const radius=v*(outer?.033:.023)+.002*sin(b)*sin(PI*v)
+       const depth=.003*cos(b)*sin(PI*v)+.007*v+.009*sin(PI*v)-.004*outer
+       const lateral=radius*sin(a)+sin(b)*w*cos(a)
+       const high=radius*cos(a)-sin(b)*w*sin(a)
+       return [x+.72*lateral+.7*depth,y+high,z-.7*lateral+.72*depth,
+         tint(col,.6+.54*v+.12*cos(b)-.13*outer)]
+     },true)
    }
-   oval('#ac813b',x+.012,y,z+.014,.009,.008,.009)
+   oval('#ac813b',x+.013,y,z+.014,.008,.008,.008,20,12)
   }
-  for(let j=0;j<4;j+=fine?1:2){
-    const pts=[[.1,1.668,.074],[.152,1.72,.04],[.206-j*.018,1.767+j*.012,-.022],[.221-j*.016,1.8+j*.011,-.084]]
-    line(tint('#1d4a48',.61+j*.25),.012,pts,.93,6,12)
+  for(let j=0;j<3;j+=fine?1:2){
+    // Feather barbs spring from the quill and curl back over the ribbon.
+    const feather=(s,t)=>{
+      const curl=1+.13*sin(t*81+3*j)+.09*cos(t*59-2*j)
+      const blade=s*.016*sin(PI*t)**.68*curl,turn=.45*(j-1)+.59*t
+      const x=.109+(.108-.021*j)*sin(t*1.86)+blade*cos(turn)
+      const y=1.686+(.105+.022*j)*sin(1.8*t)-.46*blade-.023*t**5
+      const z=.083-(.185-.029*j)*t+sin(turn)*blade
+      return [x,y,z]
+    }
+    for(const under of [false,true])for(const d of sides)surface(fine?4:2,fine?30:8,(u,v)=>{
+      const barb=.75+.17*cos(91*v+8*u)+.11*sin(63*v+3*u)
+      const [x,y,z]=feather(d*u,v)
+      const arch=(under?-.008:.0006)*(1-u*u)*sin(PI*v)
+      return [x,y+arch*.82,z+arch*.57,tint('#23564d',(.58+j*.21+.14*d+.23*u)*barb*(under?.83:1))]
+    },false,under?d<0:d>0)
+    line('#967f58',.0016,Array.from({length:12},(_,i)=>feather(0,i/11)),.72)
   }
  }
  if(type===0){
@@ -98,10 +121,21 @@ function hats({joint,loft,oval,line,surface},type,fine){
 
 // Distinctive shapes that still read at street distance. Only the selected
 // headgear, occupational dress and facial hair are exposed by the palette.
-function trimmings({joint,loft,oval,surface},lady,front,fine){
+function trimmings({joint,loft,oval,surface,line},lady,front,fine){
  const white='#ffffff'
  joint(3,'baker')
- oval(white,0,1.703,0,.11,.067,.128,16,9)
+ // Turned linen band with the fullness gathered into the back.
+ loft([[1.628,.093,.107],[1.63,.1,.117],[1.659,.103,.118],[1.666,.102,.117,0,0,.61],
+   [1.675,.114,.132,-.009],[1.706,.107,.13,-.017],[1.73,.077,.099,-.019],[1.742,.001,.001,-.016]],
+   white,fine?42:14,(p,t,j)=>{
+     const fold=sin(13*t+.53*j)*sin(j*PI/7)
+     p[1]+=cos(t)*.012+(j>3?.005*fold:0)
+     if(j>3){p[0]+=.006*fold*sin(t);p[2]+=.006*fold*cos(t);p[3].multiplyScalar(.91+.2*fold)}
+   },true)
+ if(lady)for(const d of sides)surface(fine?6:2,4,(u,v)=>{
+   const a=(u-.5)*.058,fall=.105-.022*d
+   return [d*(.014+.042*(1-v)+a),1.632-fall*(1-v)+.18*a,-.115-.006*sin(10*u+v),tint(white,.89+.1*sin(10*u+v))]
+ },false,d>0)
  if(!lady){
    joint(3,'cap')
    // Segmented cloth drawn down onto a curved peak.
@@ -147,17 +181,27 @@ function trimmings({joint,loft,oval,surface},lady,front,fine){
    return [x,y,front(x,y)+.019+gather,tint(white,.94+17*gather-.13*v**12)]
  })
  for(const d of sides){
-   // Follow the top of the shoulder over to the back of the belt.
-   const path=[[.081,1.265,1],[.095,1.334,1],[.099,1.385,1],[.105,1.406,1],
-     [.103,1.418,0],[.093,1.4,-1],[.077,1.36,-1],[.051,1.309,-1],
-     [.02,1.246,-1],[-.019,1.174,-1],[-.064,1.103,-1],[-w*.72,waist,-1]]
-   surface(fine?3:1,path.length-1,(u,v,i,j)=>{
-     const [a,y,k]=path[j],x=d*(a+.036*(u-.5))
-     const off=k>0?.012:.005+.002*d
-     return [x,y,k?front(x,y,k)+k*(off+.002*sin(PI*u)):0,tint(white,.82+.18*sin(PI*u))]
+   // Fold the edges back into the shirt and raise one strap over
+   // the other at the crossing. Follow the hollow of the waist.
+   const path=[[.081,1.265,1],[.095,1.334,1],[.099,1.385,1],[.102,1.407,1],
+     [.101,1.418,1],[.099,1.431,0],[.096,1.417,-1],[.093,1.396,-1],
+     [.077,1.36,-1],[.051,1.309,-1],[.02,1.246,-1],[0,1.21,-1],
+     [-.019,1.174,-1],[-.042,1.134,-1],[-.064,1.103,-1],
+     [-w*.49,mix(1.103,waist,.46),-1],[-w*.59,waist+.023,-1],[-w*.61,waist,-1]]
+   const n=fine?3:1
+   surface(n+2,path.length-1,(u,v,i,j)=>{
+     const edge=!i||i===n+2,s=saturate((i-1)/n)
+     const [a,h,k]=path[j],x=d*(a+.036*(s-.5))
+     const y=h-.33*(abs(x)-.099)*saturate((h-1.39)/.027)-(!k&&edge?.009:0)
+     const cross=d>0?.005*gauss(h-1.21,.078):0
+     const hollow=.008*gauss(abs(x)-.08,.044)*gauss(h-1.08,.09)
+     const off=edge?-.005:k>0||h>1.39?.012:.007+.004*gauss(h-1.16,.088)+cross-hollow
+     const z=k?front(x,y,k)+k*(off+.002*sin(PI*s)):0
+     const belt=-r*Math.sqrt(1-(x/w)**2)
+     return [x,y,mix(belt,z,saturate((y-waist)/.025)),tint(white,edge?.57:.82+.18*sin(PI*s))]
    },false,d<0)
  }
- loft([[waist-.018,w,r],[waist-.012,w+.003,r+.003],[waist+.017,w,r]],white,fine?22:14,null,true)
+ loft([[waist-.018,w,r],[waist-.012,w+.003,r+.003],[waist+(lady?.027:.017),w,r]],white,fine?22:14,null,true)
  if(lady)joint(4,'apron')
  const drop=lady?
    [[.202,.275,.34,-.055],[.216,.277,.343,-.055],[.334,.258,.311,-.049],
@@ -171,6 +215,139 @@ function trimmings({joint,loft,oval,surface},lady,front,fine){
    const fold=cos(14*a+.38*sin(a)+.43*v)*(.85-.48*v)
    return [width*sin(a),y-.007*fold,z+radius*cos(a)+.013*fold,tint(white,(j?.98:.69)+.21*fold)]
  })
+ // A double topstitched edge, tie ends behind the waist and garters
+ // that keep a loose shirt sleeve above the work.
+ joint(0,'apron')
+ loft([[waist-.018,.014,.008,-r-.003,0,.48],[waist-.012,.018,.013,-r-.006],
+   [waist+.009,.019,.014,-r-.005],[waist+.017,.014,.006,-r,0,.71],[waist+.017,0,0,-r]],
+   white,fine?10:6,(p,t)=>{p[1]+=.004*sin(t)},true)
+ for(const d of sides){
+   surface(fine?5:2,6,(u,v)=>{
+     const drop=1-v,tuck=cos(tau*u+.49*v),edge=(u-.5)*(.017+.012*drop)
+     const x=edge+d*(.006+.031*drop+.006*sin(drop*PI))
+     const y=waist-drop*(.112+.017*d)+.23*d*edge
+     return [x,y,-r-.008+(lady?-.005:.017)*drop+.004*tuck,tint(white,.84+.12*tuck)]
+   },false,true)
+   if(fine)line(tint(white,.68),.0014,[[d*.094,1.299,front(d*.094,1.299)+.018],
+     [d*.099,1.334,front(d*.099,1.334)+.015],[d*.107,1.378,front(d*.107,1.378)+.012]])
+ }
+ for(const d of sides){
+   joint(-d,'garter')
+   const x=d*(lady?.234:.239)
+   loft([[1.094,.069,.077,-.011,x,.42],[1.097,.072,.078,-.011,x,.8],
+     [1.106,.071,.078,-.011,x,1.16],[1.115,.072,.079,-.012,x],[1.118,.068,.076,-.012,x,.62]],
+     white,fine?18:8,(p,t)=>{p[1]+=.006*cos(t)},true)
+ }
+}
+
+// Long quarters and the dropped shoulder of a double-breasted coat,
+// or a stock and fichu over a fitted bodice. The deep revers and extra
+// length at the back follow POX0112612 (1913). Liveries, braid, ties
+// and the children's sailor collars are interpretive.
+function cuts({joint,loft,surface,line,oval},lady,front,fine){
+  const white='#ffffff',linen='#e0d6c2'
+  // Fold both long edges and the lower end into the underlying panel.
+  function turned(d,n,m,pattern){
+    surface(n+2,m+1,(u,v,i,j)=>{
+      const [x,y,z,col]=pattern(saturate((i-1)/n),max(0,(j-1)/m),max(0,j-1))
+      const inside=!j||!i||i===n+2
+      return [x,y,inside?front(x,y)-.006:z,inside?tint(col,.42):col]
+    },false,d<0)
+  }
+  if(!lady){
+    // Steerer's canvas sleeves and short waistcoat follow BW192/3/1/28/11,
+    // as on the moored narrowboats. Knot, colour and drop are inferred.
+    joint(0,'neckerchief')
+    loft([[1.381,.085,.083,.011,0,.57],[1.391,.096,.091,.013],
+      [1.412,.098,.093,.011],[1.427,.086,.088,.011],[1.443,.079,.081,.008,0,.86],
+      [1.444,.066,.074,.009,0,.52]],white,fine?32:14,(p,t,j)=>{
+        const fold=.004*cos(3*t+j*1.3)
+        p[1]-=.017*cos(t)+.009*sin(2*t)
+        p[2]+=fold*cos(t)
+        p[3].multiplyScalar(1+34*fold)
+      },true)
+    oval(white,.021,1.37,.111,.026,.022,.021,16,12)
+    for(const d of sides)turned(d,fine?8:3,6,(u,v)=>{
+      const x=.019+d*(u*.043-.016+(.033+.006*d)*(1-v))
+      const fold=sin(PI*u)
+      const y=1.38-(.111+.024*d)*(1-v)+.018*(1-v)*u
+      return [x,y,front(x,y)+.018+.009*fold,tint(white,.8+.31*fold+.13*d)]
+    })
+    for(let i=0;i<5;i++){
+      const y=1.17-.048*i
+      oval('#704f3b',.004,y,front(.004,y)+.004,.007,.007,.004,10,8)
+    }
+    joint(0,'longCoat')
+    const skirts=[[.724,.226,.185,-.014,0,.31],[.551,.233,.193,-.014,0,.36],[.546,.253,.222,-.013,0,.74],
+      [.558,.254,.223,-.013],[.645,.252,.218,-.013],[.735,.244,.202,-.008],
+      [.84,.229,.164,-.005],[.96,.204,.15,-.003],[1.012,.179,.13,-.002]]
+    loft(skirts,white,fine?38:16,(p,t)=>{
+      const fall=saturate((.92-p[1])/.35)
+      const fold=fall*(.013*cos(9*t+.4)+.007*sin(11*t))*(.68-.52*cos(t))
+      p[0]+=fold*sin(t)
+      p[2]+=fold*cos(t)
+      p[1]+=.018*fall*cos(t)
+      p[3].multiplyScalar(.89+12*fold)
+      if(abs(t)===PI)p[0]=0
+    },true)
+    const rows=[[.82,.117],[.97,.13],[1.154,.136],[1.28,.122],[1.344,.079]]
+    joint(0,'storm')
+    turned(1,fine?12:6,4,(u,v,j)=>{
+      const [y,w]=rows[j],x=(u*2-1)*w
+      return [x,y,front(x,y)+.021+.004*sin(PI*u),tint(white,.85+.19*sin(PI*u))]
+    })
+    for(const d of sides){
+      joint(0,'storm')
+      turned(d,fine?8:3,5,(u,v)=>{
+        const y=1.245+.162*v+.019*u
+        const x=d*(.008+.055*v+.07*u+.054*sin(PI*v))
+        return [x,y,front(x,y)+.026+.008*sin(PI*u),tint(white,.91+.27*sin(PI*u))]
+      })
+      joint(0,'stud')
+      for(let i=0;i<5;i++){
+        const x=d*(.065+.006*i),y=.882+i*.085,z=front(x,y)+.029
+        if(fine)oval('#ac8a54',x,y,z,.009,.009,.005,12,8)
+        else surface(6,1,(u,v)=>{
+          const a=tau*u,r=.009*(1-v)
+          return [x+r*cos(a),y+r*sin(a),z+v*.004,tint('#ac8a54',.8+.48*v)]
+        },true)
+      }
+      joint(2*d,'knickers')
+      const x=d*.092
+      loft([[.309,.04,.053,-.004,x,.54],[.318,.057,.069,-.004,x],[.349,.062,.071,-.004,x],
+        [.354,.078,.092,0,x,.68],[.373,.085,.099,0,x],[.42,.075,.088,0,x],
+        [.473,.071,.079,.003,x]],white,fine?22:10,(p,t,j)=>{
+          const tuck=sin(9*t+j*.7)*(j>1&&j<6?.005:.001)
+          p[2]+=tuck*cos(t)
+          p[0]+=tuck*sin(t)
+          p[3].multiplyScalar(1+29*tuck)
+        },true)
+    }
+  }else{
+    joint(0,'fichu')
+    for(const d of sides)turned(d,fine?12:5,fine?22:16,(u,v)=>{
+      const tuck=saturate((v-.74)/.24),ruffle=sin(15*PI*v+u*1.3)*(1-tuck)
+      const x=d*(.009+.077*v-.016*tuck+u*(.058-.026*tuck+.044*sin(PI*v)+.009*ruffle))
+      const y=1.125+.27*v+.034*u*(1-.8*tuck)-.007*ruffle
+      // Carry the inner folds over the roll of the revers before
+      // turning under the collar. Keep the outer frill close to the bodice.
+      const roll=saturate((y-1.121)/.047)*saturate((1-u)/.61)
+      const lift=.013+.015*roll+.007*u*ruffle
+      return [x,y,front(x,y)+mix(lift,-.009,tuck**4),tint(white,.83+.15*ruffle+.17*u)]
+    })
+  }
+  joint(0,'sailor')
+  for(const d of sides){
+    const edge=(u,v)=>{
+      const x=d*(.006+.055*v+u*(.062+.042*sin(PI*v)))
+      const y=1.148+.249*v+.024*u
+      return [x,y,front(x,y)+.012+.006*sin(PI*u)]
+    }
+    turned(d,fine?8:4,7,(u,v)=>[...edge(u,v),tint(white,.84+.22*sin(PI*u))])
+    if(fine)for(const u of [.74,.88]){
+      line(linen,.0024,Array.from({length:10},(_,i)=>edge(u,i/9)),0,4,22)
+    }
+  }
 }
 
 // The handle, not the centre of the case, is the datum of both props.
@@ -238,6 +415,7 @@ function dress(b,lady,level,aviator,front){
    hats(b,+lady,level===0)
    if(!lady)hats(b,2,level===0)
    trimmings(b,lady,front,level===0)
+   cuts(b,lady,front,level===0)
  }
 }
 

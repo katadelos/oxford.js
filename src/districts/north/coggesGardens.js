@@ -6,6 +6,7 @@ import {store} from './coggesLane.js'
 import {boundary,gate,rail as fence} from './coggesWalls.js'
 import {coggesFields} from './coggesFields.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
+import {brassicas} from '../../landscape/v2/brassicas.js'
 import {coggesStand,fieldStand} from './coggesFlora.js'
 
 const oak='#62503a',iron='#383732',stone='#b6a68b',cap='#cebe9e',slate='#625e58'
@@ -15,18 +16,16 @@ const track={colour:'#ac9c74',height:.043,priority:12}
 // at 264 and 267. The map fixes yard outlines and building returns.
 // Hurdles, crops, garden furniture and shed finishes are inferred.
 function kitchenGarden(a,b,A,B,n){
-  const f=run(a,b,A,B)
+  const f=run(a,b,A,B),greens=brassicas()
   for(let i=0;i<n;i++){
     const z=-i*1.64
     path([f.point(-f.w/2,z),f.point(f.w/2,z)],1.31,
       {colour:i%3===1?'#6d7644':'#806547',height:i%3===1?.212:.013,priority:6})
     if(i%3)continue
-    for(let x=.373;x<f.w-.34;x+=.686){
-      const p=site(0,0,...f.point(x-f.w/2,z+.136*Math.sin(i*x)))
-      p.ball(0,.163,0,.332,.224,.39,'#708242')
-      p.ball(.037,.29,.03,.21,.147,.191,'#97a64e')
-    }
+    for(let x=.373;x<f.w-.34;x+=.686)
+      greens.shoot(...f.point(x-f.w/2,z+.136*Math.sin(i*x)),.325+.039*Math.cos(7*x+i))
   }
+  greens.finish()
   path([f.point(-f.w/2-.67,1),f.point(-f.w/2-.67,-n*1.64)],.89,track)
 }
 
@@ -74,12 +73,16 @@ function schoolGrounds(g){
 }
 
 function churchLane(g){
-  path([[-14688,-3109],[-14666,-3082],[-14626,-3042],[-14569,-2998]],2.53,track)
-  laidHedge(g,[[-14742,-3199],[-14724,-3168],[-14704,-3136],[-14688,-3116]],1.22,
+  // SP3609, 264. The field line continues round the head of the drift.
+  // Return to the inferred gateposts and keep the dotted track on the
+  // lane side, clear of the maple and the gate leaf as it swings out.
+  const hinge=[-14684,-3112],latch=[-14682,-3108]
+  path([[-14679,-3095],[-14678.4,-3089.5],[-14666,-3082],[-14626,-3042],[-14569,-2998]],2.53,track)
+  laidHedge(g,[[-14742,-3199],[-14724,-3168],[-14704,-3136],[-14688,-3116],hinge],1.22,
     {management:'laid',brush:-1,width:.79})
-  laidHedge(g,[[-14676,-3094],[-14635,-3054],[-14594,-3020]],1.05,
+  laidHedge(g,[latch,[-14678.6,-3102.8],[-14674.5,-3094],[-14662,-3082],[-14635,-3054],[-14594,-3020]],1.05,
     {management:'laid',brush:-1,width:.79})
-  gate(-14684,-3112,-14682,-3108,-.87)
+  gate(...hinge,...latch,-.87)
   // Short banks and fencing around the old fish pond.
   fence([[-14771,-3237],[-14767,-3228],[-14761,-3225]])
   laidHedge(g,[[-14763,-3248],[-14747,-3252],[-14732,-3268]],.85,{width:.78})

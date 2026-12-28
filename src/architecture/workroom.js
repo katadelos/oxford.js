@@ -2,12 +2,11 @@ import {placed,retain} from '../core/placement.js'
 import {panels,facingDepth} from '../core/facade.js'
 import {clearPane} from './plateGlass.js'
 import {sides} from './range.js'
-import {material} from './materials.js'
-import {Mesh} from 'three'
-import {cutPaving,pavingPaint} from '../survey/flagstones.js'
+import {floorboards,loadingBoards,loadingSill} from './millFloor.js'
+import {layPaving} from '../survey/flagstones.js'
 
 const lime='#d2cbb6',wood='#695140',iron='#393c37'
-const casing={ornament:iron},linings=['#90755b','#94795f','#8d7359','#977d63'].map(c=>material('wood',c))
+const casing={ornament:iron}
 
 // Back the outer masonry in limewash. Both layers use the measured
 // apertures, including doors in a rear elevation or lights in a gable.
@@ -53,9 +52,7 @@ function entrance(f,id,x,door,base,level,plinthDepth){
       data.push((i*5+j*3)%8)
     }
   }
-  const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
-  flags.receiveShadow=true
-  f.add(flags)
+  layPaving(f,data)
   if(dy<-.24){
     // Masonry foundation under the high side of long aprons.
     const n=Math.ceil(length)
@@ -121,13 +118,16 @@ export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHei
     let left=-end,seat=left+1.22*(2+i%3)
     for(let j=0;left<end;j++,seat+=4.88){
       const right=seat<end-1.22?seat:end
-      floor.box((left+right)/2,-.024,-.4-step*(i+.5),right-left-.003,.048,step-.003,
-        linings[(i+Math.floor(i/6)+3*j)%linings.length])
+      const at=-.4-step*(i+.5)
+      const loading=doors.some(({x,z,width})=>Math.abs(z-at)<1.8&&x+width/2>left&&x-width/2<right)
+      const boards=loading?loadingBoards:floorboards
+      floor.box((left+right)/2,-.024,at,right-left-.003,.048,step-.003,
+        boards[(i+Math.floor(i/6)+3*j)%boards.length])
       left=right
     }
   }
   for(const {x,z,width,rear} of doors)
-    floor.box(x,-.054,z+(rear?.2:-.2),width,.108,.41,'#b7aa90')
+    floor.box(x,-.054,z+(rear?.2:-.2),width,.108,.4,loadingSill,rear?Math.PI:0)
   if(!upstairs){
     floor.box(0,ceiling-.035,-d/2,w-.75,.07,d-.75,'#998872')
     for(let z=.57;z<d-.4;z+=.446)floor.box(0,ceiling-.132,-z,w-.75,.136,.092,lime)

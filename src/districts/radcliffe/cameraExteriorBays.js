@@ -1,8 +1,8 @@
 import {pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {course} from '../../architecture/geometry/moulding.js'
-import {sweep} from '../../architecture/geometry/surfaces.js'
-import {stonework,ash,stone,lip,soffit,colour,pediment,pane} from './cameraExteriorStone.js'
+import {loft,sweep} from '../../architecture/geometry/surfaces.js'
+import {stonework,drumCourses,ash,stone,lip,soffit,colour,pediment,pane} from './cameraExteriorStone.js'
 import {niche} from './cameraExteriorBasement.js'
 
 // Gibbs III–VII. The continuous wall in section VII is well behind the
@@ -18,41 +18,20 @@ const jamb=.706
 const courses=[7.794,8.083,8.37,8.67,8.97,9.31,9.68,10.018,10.37,
   10.692,11.014,11.341,11.617,11.894,12.18,12.522,12.828,13.14,13.492,
   13.823,14.127,14.47,14.758,15.06,15.424,15.801,16.12,16.524,16.91]
-const lime=['#d4b888','#ddc398','#d2b585','#d9bd91','#cfb285','#d7be93']
-const joint='#b09773',oak=material('wood','#574331')
+const oak=material('wood','#574331')
 function skin(s,w,upper,far){
-  const end=face*Math.sin(pi/16)
-  function panel(l,r,y,h,n){
-    const xAt=i=>l+(r-l)*i/n
-    const point=(x,y,k=1)=>[x*k,y,depth(x)*k]
-    if(far)return s.strip(ash,2,t=>[point(xAt(n*t),y),point(xAt(n*t),h)])
-    // Estimated half joint and weathering. Sink the bed radially so
-    // adjacent bays meet on their common radius. Keep every chord end
-    // on the original grid, including the ones halfway along a stone.
-    const k=1-.005/face
-    for(let i=1;i<courses.length;i++){
-      const low=Math.max(y,courses[i-1]),top=Math.min(h,courses[i])
-      if(low>=top)continue
-      const d=Math.min(.006,(top-low)/4)
-      let a=0
-      while(a<n){
-        const b=Math.min(n,a+(a===0&&i%2?1:2))
-        const c=lime[(i*5+a+(r<=0?2:0))%lime.length]
-        const X=t=>xAt(a+(b-a)*t),inset=t=>X(t)+d*(1-2*t)
-        s.strip(c,b-a,t=>[point(inset(t),low+d),point(inset(t),top-d)])
-        for(const [h,v] of [[low,low+d],[top,top-d]])
-          s.strip(joint,b-a,t=>[point(X(t),h,k),point(inset(t),v)])
-        for(const t of [0,1])s.plane(joint,point(X(t),low,k),point(X(t),top,k),
-          point(inset(t),top-d),point(inset(t),low+d))
-        a=b
-      }
-    }
+  // Infer the downward reach of the two sill ends and of the ledge
+  // beneath the pediment. Keep their stains local to the masonry.
+  const sill=w===jamb?1.18:.851
+  function wash(x,y){
+    const fall=(lip,level)=>Math.max(0,1-Math.abs(Math.abs(x)-lip)/.54)
+      * (y<level?Math.max(0,1-(level-y)/1.7):0)
+    return 1-.22*fall(sill,12.18)-.16*fall(w+.245,8.83)
+      -(w===jamb?.2*fall(1.26,15.584):0)
   }
-  panel(-end,-w,7.794,16.91,5)
-  panel(w,end,7.794,16.91,5)
-  panel(-w,w,7.794,8.97,4)
-  panel(-w,w,10.37,12.18,4)
-  panel(-w,w,upper,16.91,4)
+  drumCourses(s,face,courses,pi/16,14,{far,jamb:w,opening:4,holes:[[8.97,10.37],[12.18,15.06]],wash})
+  // The niche head stops 30 mm below the bed through the window.
+  if(upper<15.06)s.face(ash,-w,w,upper,15.06,depth(w))
   for(const [low,high] of [[8.97,10.37],[12.18,upper]]){
     for(const k of sides)s.plane(soffit,[k*w,low,inner],[k*w,high,inner],
       [k*w,high,depth(w)],[k*w,low,depth(w)])
@@ -92,15 +71,24 @@ export function glazeSashes(f,low,high,w=jamb){
 }
 function sash(s,w,low,high,nx,ny){
   const h=(high-low)/ny
+  // Putty slopes meet a flat timber nose at the front of each bar.
+  // Keep the outer dimensions, pane planes and the lap of the sashes.
+  // The fine section, unlike the light count, is an estimate.
+  function bar(a,b,d,z,vertical){
+    const bevel=Math.min(.011,d*.46),back=vertical?-.034:-.04
+    const section=[[-d,back],[d,back],[d,.015],[d-bevel,.034],[-d+bevel,.034],[-d,.015]]
+    loft(s.f,colour(oak),[a,b].map(([x,y])=>section.map(([u,v])=>
+      [x+(vertical?u:0),y+(vertical?0:u),z+v])),{smooth:false,caps:true,range:640})
+  }
   for(const [i,z] of tracks.entries()){
     const b=low+i*ny*h/2,t=b+ny*h/2
     for(let j=0;j<=nx;j++){
       const u=w*(2*j/nx-1),d=j===0||j===nx?.054:.017
-      s.block(oak,u-d,u+d,b,t,z-.034,z+.034)
+      bar([u,b],[u,t],d,z,true)
     }
     for(let j=0;j<=ny/2;j++){
       const y=b+h*j,d=j===i*ny/2?.051:j===0||j===ny/2?.037:.017
-      s.block(oak,-w,w,y-d,y+d,z-.036,z+.038)
+      bar([-w,y],[w,y],d,z+.004,false)
     }
   }
 }
@@ -137,7 +125,7 @@ function blind(s,w,spiral){
     s.block(stone,k*w,k*.686,12.18,14.47,13.647,13.862)
     for(const y of [12.18,14.287])s.block(lip,k*w,k*.772,y,y+.245,13.635,13.907)
   }
-  niche(s,14.47,12.18,w,13.719,.432,spiral?.19:0)
+  niche(s,14.47,12.18,w,13.719,.432,spiral?.19:0,courses)
   s.arch(stone,14.47,[[w,13.719],[w,13.862],[.638,13.862],[.662,13.904],[.695,13.904],[.695,13.63]])
   s.strip(ash,16,t=>{
     const x=w*Math.sin((t-.5)*pi)

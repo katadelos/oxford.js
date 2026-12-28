@@ -1,6 +1,31 @@
 import * as T from 'three'
-import {surfacePixels} from './surfaceCuts.js'
+import {mobile} from '../core/device.js'
+import {repeats} from './surfaceCuts.js'
 import {roomArt} from './roomArt.js'
+import {roadMaterials} from '../landscape/sett.js'
+
+// The WebGL ground pass uses all sixteen fragment samplers. Keep the
+// three road finishes alongside the other minerals, before the rooms.
+const cuts=Object.keys(repeats).length
+export const roadLayer=1+cuts+Math.ceil(cuts/4)
+function roadPixels(pixels,n){
+  const {data,width,depth}=roadMaterials().image
+  const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*new T.Color(i/255,0,0).convertSRGBToLinear().r))
+  // Repeat whole swatches at desktop resolution. Filtering and mipmaps
+  // then wrap at precisely the original 512-pixel boundary.
+  for(let k=0;k<depth;k++)for(let y=0;y<width;y++){
+    const row=((roadLayer+k)*n+y)*n*4
+    let src=(k*width+y)*width*4
+    for(let i=row;i<row+width*4;i+=4,src+=4){
+      pixels[i]=linear[data[src]]
+      pixels[i+1]=linear[data[src+1]]
+      pixels[i+2]=linear[data[src+2]]
+      pixels[i+3]=data[src+3]
+    }
+    if(n>width)pixels.copyWithin(row+width*4,row,row+width*4)
+    if(n>width)pixels.copyWithin(row+n*width*4,row,row+n*4)
+  }
+}
 
 // Loose mineral, mortar and weathering. R carries the broken surface,
 // G the finer inclusions, BA the slopes of the same relief. Filtering the
@@ -64,17 +89,117 @@ export function grainPixels(){
   return new Uint8Array(pixels.buffer)
 }
 
-export function surfaceGrain(rooms=!import.meta.webgpu){
-  // WebGL shares one array sampler with the room elevations. WebGPU
-  // has its own binding for the compiled interiors.
-  const pixels=surfacePixels(grainPixels(),rooms?2:0)
-  if(rooms)roomArt(pixels.subarray(-2*512*512*4))
-  const texture=new T.DataArrayTexture(pixels,512,512,pixels.length/(512*512*4))
+async function sourceScans(){
+  const base=import.meta.webgpu?document.baseURI:new URL('../../',import.meta.url)
+  const response=await fetch(new URL('assets/materials/scans.bin',base))
+  if(!response.ok)throw Error('Cannot load surface scans: '+response.status)
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+// A sheet is four 1024-square grey panels (value, height, dH/du, dH/dv)
+// over four half-width ones (RGB residuals, roughness). Decode at the
+// selected device scale. Data stays linear through upload and mips.
+async function readScans(rooms,texture=new T.DataArrayTexture()){
+  const bytes=await (import.meta.packed?document.getElementById('terrain').payload('scans.bin'):sourceScans())
+  let at=4+new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)
+  const directory=JSON.parse(new TextDecoder().decode(bytes.subarray(4,at))).scans
+  const names=Object.keys(repeats),count=names.length
+  const n=mobile?512:1024,half=n/2,stride=n*n*4
+  const layers=roadLayer+(rooms?3+24*512*512*4/stride:0)
+  const pixels=new Uint8Array(stride*layers)
+  const canvas=new OffscreenCanvas(2*n,2*n+half)
+  const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false})
+  function decode(name){
+    const end=at+directory[name].bytes
+    const blob=new Blob([bytes.subarray(at,end)],{type:'image/webp'})
+    at=end
+    return createImageBitmap(blob,{colorSpaceConversion:'none',
+      resizeWidth:canvas.width,resizeHeight:canvas.height,resizeQuality:'high'})
+  }
+  let next=decode(names[0])
+  const grit=grainPixels()
+  if(n===512)pixels.set(grit)
+  else{
+    const to=new Uint32Array(pixels.buffer,0,n*n)
+    const from=new Uint32Array(grit.buffer)
+    for(let i=0;i<to.length;i++)to[i]=from[(i>>11)*512+((i>>1)&511)]
+  }
+  if(rooms){
+    roadPixels(pixels,n)
+    roomArt(pixels.subarray(-24*512*512*4),n)
+  }
+  for(let index=0;index<count;index++){
+    const sheet=await next
+    try{ctx.drawImage(sheet,0,0,canvas.width,canvas.height)}
+    finally{sheet.close()}
+    // Let the next sheet decode while interleaving this one. Only one
+    // bitmap can be live in addition to the shared readback canvas.
+    if(index+1<count)next=decode(names[index+1])
+    const {data}=ctx.getImageData(0,0,canvas.width,canvas.height)
+    const start=stride*(1+index),row=4*n
+    for(let y=0;y<n;y++){
+      let src=y*2*row,dst=start+y*row
+      for(let x=0;x<n;x++,dst+=4,src+=4){
+        pixels[dst]=data[src]
+        pixels[dst+1]=data[src+row]
+        pixels[dst+2]=data[src+2*stride]
+        pixels[dst+3]=data[src+2*stride+row]
+      }
+    }
+    // Four independently wrapped swatches share one array layer. Each
+    // has its own border. Fade out before mip filtering can cross it.
+    const base=stride*(1+count+(index>>2))+(index&1)*row/2+((index>>1)&1)*stride/2
+    for(let y=0;y<half;y++){
+      let src=4*stride+y*2*row,dst=base+y*row
+      for(let x=0;x<half;x++,dst+=4,src+=4){
+        pixels[dst]=data[src]
+        pixels[dst+1]=data[src+row/2]
+        pixels[dst+2]=data[src+row]
+        pixels[dst+3]=data[src+row*1.5]
+      }
+    }
+  }
+  texture.image={data:pixels,width:n,height:n,depth:layers}
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.generateMipmaps=true
   texture.minFilter=T.LinearMipmapLinearFilter
   texture.magFilter=T.LinearFilter
-  texture.anisotropy=2
+  texture.anisotropy=4
   texture.needsUpdate=true
+  if(rooms)texture.onUpdate=()=>{texture.image.data=null}
   return texture
+}
+
+let scans
+export function prepareMinerals(rooms=!import.meta.webgpu){
+  return scans??=readScans(rooms)
+}
+
+// Context loss retires the GL copy after the CPU pixels have been
+// released. Refill the same texture so every compiled material retains
+// its binding, and share the decode across consecutive interruptions.
+export async function mineralUniform(renderer){
+  const value=await prepareMinerals()
+  const uniform={value,restoring:false}
+  if(!import.meta.webgpu){
+    let loading
+    renderer.domElement.addEventListener('webglcontextlost',()=>{
+      uniform.restoring=true
+      value.dispose()
+    })
+    renderer.domElement.addEventListener('webglcontextrestored',async()=>{
+      if(loading)return
+      try{
+        loading=readScans(true,value)
+        await loading
+        uniform.restoring=renderer.getContext().isContextLost()
+      }catch(error){
+        if(!uniform.onError)throw error
+        uniform.onError(error)
+      }finally{
+        loading=null
+      }
+    })
+  }
+  return uniform
 }

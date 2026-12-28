@@ -4,7 +4,8 @@ import {face,pi} from '../architecture/range.js'
 import {workedField} from './v2/cultivation.js'
 import {cow} from '../activity/cattle.js'
 import {placed,retain} from '../core/placement.js'
-import {tree as plant,broadleaf,standard} from './trees.js'
+import {tree as plant,broadleaf,standard,mixedTree} from './trees.js'
+import {plantStand} from './v2/trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
 import {channels,millStream,inChannel,level} from '../water/channelLevels.js'
 import {sedgeBank} from './sedges.js'
@@ -38,7 +39,15 @@ export function meadow(s){
     [621,610],[632,609],[643,608],[654,608],[665,607],[678,606]]){
     broadleaf(s,x,z,13+rand()*6)
   }
-  along(bankWalk,-4,8.3,(x,z)=>{if(rand()>.29)tree(x,z,7+rand()*9)})
+  // Bank Walk passes directly under the lower limbs. Retain the same
+  // stations and inferred mix, with individual shoots above the walk.
+  const bankTrees=[]
+  along(bankWalk,-4,8.3,(x,z)=>{
+    if(rand()<=.29)return
+    const height=7+rand()*9
+    if(!inChannel(x,z))bankTrees.push(mixedTree(x,z,height))
+  })
+  plantStand(s,bankTrees,{landmark:true})
   // The OS shows an open field below the city wall. The trees run around
   // the eastern boundary and curve west along the north edge of Broad Walk.
   along([[947,501],[950,530],[938,551],[887,569],[837,582],[770,594],[680,600]],0,8.35,(x,z)=>tree(x,z,11+rand()*10))

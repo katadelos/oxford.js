@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {face,sides} from '../../architecture/range.js'
 import {range,light,entry,chimney,yard,fieldWall,dress,iron,oak} from './minsterVillage.js'
 import {dormers,swept} from './minsterRoofs.js'
@@ -49,10 +50,7 @@ function causeway(){
   for(const k of sides)f.box(2.75+k*1.54,1.47,.075,.138,1.89,.201,'#414c41')
   f.sign('POST OFFICE',2.75,2.587,.104,3.49,.402,'#3d483e','#e2d4b5')
   entry(f,'public',.03,1.036,2.06,'glazed','#424e44',.232)
-  f.box(-1.54,1.27,.07,.401,.67,.17,'#862f27')
-  f.box(-1.54,1.445,.17,.301,.062,.042,iron)
-  f.box(-1.54,1.51,.164,.36,.046,.136,'#762b22')
-  f.box(-1.54,1.213,.162,.183,.212,.014,'#e9d9ad')
+  wallBox(f,-1.54,1.27,.07,.401,.67,.17,'#862f27')
   for(const x of [-4.67,-.38,3.68])light(f,'bed'+x,x,3.681,1.24,1.112)
   light(post.ends[1],'end',.35,3.48,.91,1.221)
   chimney(f,6.64,6.99,-2.49)

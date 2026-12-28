@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {V,radial,random,tau,limb,snag,Batch,plant} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
@@ -25,43 +26,6 @@ function leaflet(g,rand,i){
   return veins
 }
 
-// Grey ash bark fissures in long, interlocking diamonds.
-function bark(){
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d'),rand=random(47)
-  canvas.width=canvas.height=1024
-  g.fillStyle='#ccc6ba'
-  g.fillRect(0,0,1024,1024)
-  for(let i=0;i<23000;i++){
-    const x=1024*rand(),y=1024*rand()
-    g.fillStyle=rand()<.5?'#f4eddc38':'#665b4c2e'
-    g.fillRect(x,y,1+8*rand(),2+rand()*43)
-  }
-  for(let i=0;i<460;i++){
-    let x=1024*rand(),y=1024*rand(),drift=rand()-.5
-    const width=1+rand()*6
-    g.beginPath()
-    g.moveTo(x,y)
-    for(let j=0;j<17;j++){
-      if(j===9)drift*=-1
-      x+=drift*4+rand()*6-3
-      y+=rand()*10
-      g.lineTo(x,y)
-    }
-    g.lineWidth=width*2
-    g.strokeStyle='#6d604d55'
-    g.stroke()
-    g.lineWidth=width
-    g.strokeStyle='#362f2588'
-    g.stroke()
-  }
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.userData.triplanar=true
-  map.repeat.set(.89,-.62)
-  return map
-}
-
 export function ash(scene,base,ground,seed){
   const rand=random(seed),wood=new Batch(scene),sites=[],targets=[],shoots=[]
   const twigs=new Batch(scene),stalks=new Batch(scene)
@@ -73,14 +37,28 @@ export function ash(scene,base,ground,seed){
     base.clone().addScaledVector(radial(copse?-.45+.12*i:a+.42*i),.024*i*i).add(new V(0,y,0)))).getPoints(100)
   const radius=t=>(copse?.81:garden?1:1.08)*(.058+.415*(1-t)**.82+.29*Math.exp(-32*t))
   limb(wood,stem,stem.map((_,j)=>radius(j/100)),56,0xb6afa0,.48)
+  // Buttresses come down at different heights. The longest hold the
+  // side opposite the lean and fork just where the root surfaces.
+  const roots=random(seed+103)
   for(let j=0;j<10;j++){
-    const d=radial(j*2.4),path=[stem[9]]
-    for(const r of [.5,1,1.45+rand()]){
-      const p=base.clone().addScaledVector(d,r)
-      p.y=ground(p.x,p.z)+.64*Math.exp(-2*r)-.084
+    const turn=(copse?.39:a+2.94)+j*2.4+.37*(roots()-.5)
+    const reach=1.45+rand(),size=(copse?.83:1)*(.73+.26*roots()+.15*reach)
+    const foot=6+Math.floor(6*roots()),path=[stem[foot]]
+    const drift=.61*(roots()-.5),bury=.11*roots()+.14*(2.22-reach)
+    for(const [r,h] of [[.31,.75],[.49,.41],[.73,.17],[1.05,.054],[1.31,.005],[reach,-.13]]){
+      const p=base.clone().addScaledVector(radial(turn+drift*(r-.77)+.067*Math.sin(7*r+j)),r)
+      p.y=ground(p.x,p.z)+h*size-bury*T.MathUtils.smoothstep(r,.42,1.51)
       path.push(p)
     }
-    limb(wood,path,[.27,.23,.13,.04],10,0xa09985)
+    limb(wood,path,[.21,.24,.25,.19,.13,.078,.019].map(r=>r*size),12,0xa09985)
+    if(reach<1.85)continue
+    const toe=[path[3]],bearing=turn+(drift<0?.72:-.72)
+    for(const [r,h] of [[.26,.072],[.57,.031],[.97,-.094]]){
+      const p=path[3].clone().addScaledVector(radial(bearing-.33*drift*r),r)
+      p.y=ground(p.x,p.z)+h
+      toe.push(p)
+    }
+    limb(wood,toe,[.11,.082,.059,.012],8,0x938b73)
   }
   // Opposite nodes alternate planes. One diverging fork per well-lit
   // leader gives a few separated heads in place of a solid dome.
@@ -96,21 +74,30 @@ export function ash(scene,base,ground,seed){
       snag(twigs,[elbow,elbow.clone().addScaledVector(radial(turn-.75,1.08),.59)],.051)
       continue
     }
-    const lift=(5.1+rand()*5)*(1-s**3)*(!garden&&i===1?.68:1)
-    const reach=(4.9+rand()*2.6)*(1-s**3)*(copse?.81+.24*open:1)
-    const branch=[],bend=rand()-.5
+    // Leave the highest tips on two competing leaders. Below these,
+    // successive pairs spread and hold separate sprays up to the sky.
+    const head=garden?0:T.MathUtils.smoothstep(s,.54,.91)
+    const leader=i===(copse?14:15)||i===(copse?17:16)
+    const lift=(5.1+rand()*5)*(1-s**3)*(!garden&&i===1?.68:1)+head*(leader?1.62:-.63)
+    const reach=(4.9+rand()*2.6)*(1-s**3)*(copse?.81+.24*open:1)*(1-.21*head)
+    const branch=[],bend=rand()-.5,elbow=garden?0:.44*(1-s**3)*Math.sin(4.24*i+a)
     for(let j=0;j<=14;j++){
       const t=j/14,p=stem[start].clone().addScaledVector(radial(turn+bend*t+.064*Math.sin(10*t)),reach*t)
       p.y+=lift*(t+.052*Math.sin(t*7))+.14*Math.sin(t*12)
-      if(!garden)p.y-=.12*lift*Math.sin(Math.PI*t)*(.72+open*.37)
+      if(!garden){
+        p.y-=.12*lift*Math.sin(Math.PI*t)*(.72+open*.37)
+        p.y+=elbow*Math.sin(t*Math.PI*2)
+      }
       branch.push(p)
       if(j<5||j%2)continue
       const centre=p.clone().addScaledVector(radial(turn,.95),.88)
       for(let k=0;k<(garden?72:46);k++){
-        targets.push(radial(rand()*tau,rand()*2-1).normalize().multiplyScalar(2.28*Math.cbrt(rand())).add(centre))
+        targets.push(radial(rand()*tau,rand()*2-1).normalize().multiplyScalar((2.28-.56*head)*Math.cbrt(rand())).add(centre))
       }
     }
-    limb(wood,branch,branch.map((_,j)=>radius(s)*(.52-.48*j/14)),16,0xb3aa99,.58)
+    // The flare over the branch collar tapers within two rings.
+    const shoulder=garden?0:.19+.13*Math.cos(a+3.9*i)
+    limb(wood,branch,branch.map((_,j)=>radius(s)*(.52-.48*j/14+shoulder*Math.exp(-j))),16,0xb3aa99,.58)
     sites.push(branch.slice(3))
     if(!garden&&s<.74&&(open>0||!copse)){
       const side=turn+(i%2?1:-1)*(.74+rand()*.39),foot=branch[5]
@@ -126,7 +113,7 @@ export function ash(scene,base,ground,seed){
       sites.push(fork)
     }
   }
-  wood.finish(scene,'Common ash · bole and limbs',base,21,wood.scaffoldOnly?null:bark())
+  wood.finish(scene,'Common ash · bole and limbs',base,21,wood.scaffoldOnly?null:specimenBark('ash'))
   for(const {path,radii,tip} of colonise(sites,targets,rand,.93)){
     limb(twigs,path,radii,6,0x827968)
     if(tip.light<(garden?.1:.24))continue
@@ -150,7 +137,7 @@ export function ash(scene,base,ground,seed){
   twigs.finish(scene,'Common ash · branches',base,21)
   const rachis=stalks.finish(scene,'Common ash · leaf stalks',base,21)
   rachis.userData.deciduous=true
-  const blade=leafAtlas(rand,leaflet)
+  const blade=leafAtlas(rand,leaflet,'ash')
   const spray=leafShoot(rand,.24,11,r=>[.069+.035*r(),.032+.013*r()],true)
   plant(scene,shoots,rand,'ash',blade,spray,.24)
 }

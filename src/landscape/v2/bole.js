@@ -45,6 +45,7 @@ export function bole(origin,extent=5.4){
       for(let i=1;i<=join;i++)segment(local(path[i-1]),local(path[i]),radii[i-1],radii[i])
     }
     const p=[],indices=[],col=[],ids=new Int32Array(dist.length)
+    const yew=species==='Yew'
     const strides=[1,n,row],corners=[0,1,n,n+1,row,row+1,row+n,row+n+1]
     for(let z=1;z<n-1;z++)for(let y=1;y<rows-1;y++)for(let x=1;x<n-1;x++){
       const i=z*row+y*n+x
@@ -67,11 +68,18 @@ export function bole(origin,extent=5.4){
       point.divideScalar(count).add(new T.Vector3(x,y,z)).multiplyScalar(h).add(zero)
       const u=point.x-origin.x,v=point.z-origin.z,t=point.y-origin.y
       const a=Math.atan2(v,u),r=Math.hypot(u,v)
-      const fold=.027*Math.sin(13*a+t*.9)+.018*Math.sin(23*a-t*1.4)+.009*Math.sin(36*a+t*.8)
+      // Old yew trunks rise in coalescing vertical columns. Follow the
+      // root ribs up the bole into the lower forks, exposing a red inner
+      // surface where thin strips of grey-brown bark have fallen away.
+      const rib=yew?Math.sin(7*a+.48*t+.45*Math.sin(3*a))+.44*Math.sin(11*a-.72*t):0
+      const fold=yew?.085*rib:.027*Math.sin(13*a+t*.9)+.018*Math.sin(23*a-t*1.4)+.009*Math.sin(36*a+t*.8)
       const dr=fold*Math.min(1,r)*Math.exp(-.085*t*t)
       p.push(point.x+dr*Math.cos(a),point.y,point.z+dr*Math.sin(a))
       const moss=.36*Math.max(0,1-t*.86)*(.7+.3*Math.sin(7*a))
-      col.push(1.2-moss,1.19,1.13-moss)
+      if(yew){
+        const strip=T.MathUtils.smoothstep(rib,.33,1.4)
+        col.push(.31+.18*strip-.28*moss,.117+.014*strip,.064-.021*strip)
+      }else col.push(1.2-moss,1.19,1.13-moss)
       for(let j=0;j<3;j++)if((dist[i]<0)!==(dist[i+strides[j]]<0)){
         const b=strides[(j+1)%3],c=strides[(j+2)%3]
         const cycle=[id,ids[i-b]-1,ids[i-b-c]-1,ids[i-c]-1]

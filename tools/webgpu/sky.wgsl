@@ -96,7 +96,8 @@ fn scatteredSky(d:vec3f,base:vec3f,strength:f32)->vec3f{
     *(1.-smoothstep(.55,.97,view.zenith.w))*(1.-smoothstep(.6,.9,view.solar.w));
   if(weight<=0.){return base;}
   let angles=sqrt(saturate(vec2f(d.y,view.solar.y)));
-  let coord=(vec2f(448.5,896.5)+angles*vec2f(63.,31.))/vec2f(512.,1024.);
+  let atlas=vec2f(textureDimensions(roomAtlas,0));
+  let coord=(atlas-vec2f(63.5,127.5)+angles*vec2f(63.,31.))/atlas;
   let encoded=textureSampleLevel(roomAtlas,glassSampler,coord,0.);
   let path=encoded*encoded;
   let cosine=clamp(dot(d,view.solar.xyz),-1.,1.);

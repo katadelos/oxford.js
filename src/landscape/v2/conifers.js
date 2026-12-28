@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {Batch,limb,plant,random,radial,tau,up} from './wood.js'
 import {leafShoot} from './leaves.js'
@@ -8,54 +9,13 @@ import {bole} from './bole.js'
 // and the black pine (early C19, lost 2014). Reconstruct habit, not the
 // precise spread of either tree. obga.ox.ac.uk/walled-garden-remake,
 // obga.ox.ac.uk/whisky. Foliage follows Woodland Trust, Yew / Black pine.
-const barkMaps=new Map(),needles=new Map()
-function bark(pine){
-  if(barkMaps.has(pine))return barkMaps.get(pine)
-  const c=document.createElement('canvas'),g=c.getContext('2d'),rand=random(48)
-  c.width=c.height=512
-  g.fillStyle=pine?'#372e2b':'#5e362a'
-  g.fillRect(0,0,512,512)
-  // Scaly grey plates with dark fissures in pine. Vertical ribbons
-  // peeling back to the brighter red inner bark in old yew.
-  for(let j=0;j<1660;j++){
-    const x=rand()*512,y=rand()*512,w=(pine?28:15)*(.25+.75*rand()),h=w*(pine?2:7)
-    const tilt=rand()*.7-.35,light=rand(),r=Math.floor((pine?89:115)+light*79)
-    const points=[]
-    for(let i=0;i<14;i++){
-      const a=tau*i/14,t=Math.sin(a)*(.8+.2*rand())
-      points.push([(Math.cos(a)*(.8+.2*rand())+t*tilt)*w,t*h])
-    }
-    const col='rgb('+r+','+Math.floor(r*(pine?.93:.61+light*.07))+','+Math.floor(r*(pine?.84:.44))+')'
-    for(const u of [x,x<2*w?x+512:x-512])for(const v of [y,y<h?y+512:y-512]){
-      if(u< -2*w||u>512+2*w||v< -h||v>512+h)continue
-      g.beginPath()
-      for(const [a,b] of points)g.lineTo(u+a,v+b)
-      g.closePath()
-      g.fillStyle=col;g.fill()
-      g.strokeStyle=pine?'#241f1da9':'#642c199c'
-      g.lineWidth=pine?2:1;g.stroke()
-    }
-  }
-  for(let i=0;i<19500;i++){
-    g.fillStyle=i%2?'#fff3c83c':'#37291f4d'
-    g.fillRect(rand()*512,rand()*512,1+2*rand(),1+rand()*(pine?5:22))
-  }
-  const map=new T.CanvasTexture(c)
-  map.userData.triplanar=true
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.repeat.set(.74,pine?-.68:-.38)
-  barkMaps.set(pine,map)
-  return map
-}
-
+const needles=new Map()
 // One folded blade carries an entire needle-bearing lateral. Two ranks
 // of short flat yew needles, stiff paired needles round a pine candle.
 function spray(species){
   if(needles.has(species))return needles.get(species)
   const pine=species==='pine',cedar=species==='cedar',redwood=species==='sequoia'
-  const c=document.createElement('canvas'),g=c.getContext('2d'),rand=random(771)
-  c.width=c.height=1024
+  const c=new OffscreenCanvas(1024,1024),g=c.getContext('2d'),rand=random(771)
   for(let tile=0;tile<4;tile++){
     g.save()
     g.translate(256+512*(tile%2),512*(1+Math.floor(tile/2))-6)
@@ -89,7 +49,7 @@ export function conifer(scene,species,seed){
   const upright=species!=='yew',cedar=species==='cedar',redwood=species==='sequoia',rand=random(seed)
   const v=(x,y,z)=>new T.Vector3(x,y,z)
   const wood=new Batch(scene),twig=new Batch(scene),core=upright?null:bole(v(0,0,0),3.25)
-  const h=redwood?26:upright?18:10,r=redwood?1:cedar?.68:upright?.53:.67,tint=upright?0xc6b8a1:0xd2b28a
+  const h=redwood?26:upright?18:10,r=redwood?1:cedar?.68:upright?.53:.67,tint=redwood?0x995835:upright?0x827260:0x8c5235
   const foliage=cedar?0x476451:redwood?0x4b7252:upright?0x547546:0x44633a
   const sites=[],targets=[],shoots=[],bearing=rand()*tau
   const spine=new T.CatmullRomCurve3(redwood?
@@ -159,7 +119,7 @@ export function conifer(scene,species,seed){
       lightSites(lateral,angle)
     }
   }
-  const map=wood.scaffoldOnly?null:bark(upright)
+  const map=wood.scaffoldOnly?null:specimenBark(species)
   if(core)core.finish(scene,map,'Yew')
   wood.finish(scene,species+' · boughs',v(0,0,0),h,map)
   const branches=colonise(sites,targets,rand,upright?1.02:.72)

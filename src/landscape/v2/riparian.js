@@ -1,3 +1,4 @@
+import {specimenBark} from './treeMaterials.js'
 import * as T from 'three'
 import {Batch,limb,snag,plant,random,radial,tau,up} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
@@ -35,43 +36,6 @@ function outline(alder){
     }
     return veins
   }
-}
-
-// Interlaced longitudinal furrows on old willow, shorter broken plates
-// on alder. Project in metres, continuously through the pollard head.
-function bark(alder){
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d'),rand=random(alder?172:364)
-  canvas.width=canvas.height=768
-  g.fillStyle=alder?'#a29d91':'#c3b8a3'
-  g.fillRect(0,0,768,768)
-  for(let i=0;i<16000;i++){
-    g.fillStyle=rand()<.5?'#f7ebcd39':'#5646353a'
-    g.fillRect(rand()*768,rand()*768,rand()*13+1,rand()*(alder?13:42)+1)
-  }
-  for(let i=0;i<560;i++){
-    const x=rand()*768,y=rand()*768,w=1+8*rand(),lean=(rand()-.5)*.22
-    const h=(alder?57:115)*(.32+rand())
-    for(const phase of y+h>=768?[y,y-768]:[y]){
-      g.beginPath()
-      g.moveTo(x,phase)
-      for(let j=1;j<=19;j++){
-        const u=j/19
-        g.lineTo(x+lean*u*h+6*sin(u*6+i)+2*sin(u*23+i),phase+h*u)
-      }
-      g.strokeStyle='#50453550'
-      g.lineWidth=w*2
-      g.stroke()
-      g.strokeStyle='#302b23a0'
-      g.lineWidth=.68*w
-      g.stroke()
-    }
-  }
-  const map=new T.CanvasTexture(canvas)
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.colorSpace=T.SRGBColorSpace
-  map.userData.triplanar=true
-  map.repeat.set(.88,-.58)
-  return map
 }
 
 export function riparian(scene,base,ground,seed,species){
@@ -185,7 +149,7 @@ export function riparian(scene,base,ground,seed,species){
       buds(side,turn,3)
     }
   }
-  wood.finish(scene,species+' · bole and boughs',base,12,wood.scaffoldOnly?null:bark(alder))
+  wood.finish(scene,species+' · bole and boughs',base,12,wood.scaffoldOnly?null:specimenBark(species))
   const tips=colonise(sites,targets,rand,alder?.81:.87)
   for(const {path,radii,tip} of tips){
     limb(twigs,path,radii.map(r=>r*.74),5,0x685638)
@@ -208,7 +172,7 @@ export function riparian(scene,base,ground,seed,species){
     }
   }
   twigs.finish(scene,species+' · terminal shoots',base,12)
-  const blade=leafAtlas(rand,outline(alder))
+  const blade=leafAtlas(rand,outline(alder),alder?'alder':'willow')
   const geometry=leafShoot(rand,.28,alder?13:17,r=>{
     const len=alder?.067+.035*r():.082+.04*r()
     return [len,len*(alder?.78+.17*r():.18+.08*r())]

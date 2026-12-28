@@ -1,3 +1,5 @@
+import {pillarBox} from '../../architecture/letterBoxes.js'
+import {material} from '../../architecture/materials.js'
 import {turlShops} from './turlShops.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
@@ -55,8 +57,8 @@ function wing(a,b,A,B,d,h,r,wall=brick){
 }
 function wall(a,b,A,B,h){
   const {box,obstacle,w}=range(a,b,A,B)
-  box(0,h/2-.28,0,w+.1,h+.56,.28,brick)
-  box(0,h,0,w+.16,.13,.41,ash)
+  box(0,h/2-.28,0,w+.1,h+.56,.28,material('brick',brick))
+  box(0,h,0,w+.16,.13,.41,material('ashlar',ash))
   obstacle(0,0,w,.29)
 }
 function entry(){
@@ -99,12 +101,9 @@ function northCourt(){
     s.box(0,2.19,0,.72,.18,.72,ash)
     s.block(0,0,.55,.55)
   }
-  const s=site(0,0,432.25,174.09,0)
-  s.cyl(0,.69,0,.25,.25,1.39,'#a32c1d',14)
-  s.cyl(0,.14,0,.29,.3,.29,lead,14)
-  s.cyl(0,1.4,0,.27,.32,.13,'#922e1f',14)
-  s.box(0,1.12,-.25,.24,.067,.05,lead)
-  s.box(0,.88,-.25,.19,.26,.05,ivory)
+  // Oxford History records the slim 1889–1901 type at the Market.
+  const s=site(0,0,432.25,174.09,pi)
+  pillarBox(s,.216)
   s.obstacle(0,0,.54,.54)
   // Open leaves and iron straps inside the piers. Leave the full cartway clear.
   const gate=site(0,0,438.6,187.23,-.3)

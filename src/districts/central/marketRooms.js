@@ -1,5 +1,5 @@
 import {face,pi,sides} from '../../architecture/range.js'
-import {placed} from '../../core/placement.js'
+import {placed,retain} from '../../core/placement.js'
 import {stairs,balustrade} from '../../architecture/circulation/stairs.js'
 import {panel,shelves} from '../../architecture/craft/oak.js'
 import {goods} from '../../architecture/shopStock.js'
@@ -50,20 +50,20 @@ export function upperRoom(f,bay,back){
   }
   f.box(0,3.8,-back+.055,w,2.25,.109,plaster)
   f.obstacle(0,-centre,run-.46,width)
-  const stair=face(f,0,-centre,pi/2)
+  const well=retain(f,'market-stairwell'),stair=face(well,0,-centre,pi/2)
   stairs(stair,{y:base,rise,count,run,width,colour:oak,foundation:base,guards:[1],railStyle:'iron',nosing:.022})
   for(const k of sides){
     const d=centre+k*width/2
-    f.beam(-lip,level-.07,-d,lip,base+.078,-d,.103,oak)
-    f.box(0,level-.109,-d,run,.219,.082,oak)
+    well.beam(-lip,level-.07,-d,lip,base+.078,-d,.103,oak)
+    well.box(0,level-.109,-d,run,.219,.082,oak)
     // The flight is closed below the string, with a handrail on the
     // wall side. Keep both the foot and upper landing unobstructed.
     for(let j=0;j<count;j++){
       const h=(j+1)*rise/count
-      f.box(lip-(j+.5)*run/count,base+h/2,-d,run/count,h,.052,board)
+      well.box(lip-(j+.5)*run/count,base+h/2,-d,run/count,h,.052,board)
     }
   }
-  balustrade(f,{path:[[-lip,level,-near],[lip,level,-near],[lip,level,-far],[-lip,level,-far]],
+  balustrade(well,{path:[[-lip,level,-near],[lip,level,-near],[lip,level,-far],[-lip,level,-far]],
     style:'iron',spacing:.184,height:.89,colour:oak})
   // Interpret the two trades differently. The crockery needs taller
   // shelves, the baker's tins stack under a row of cooling boards.

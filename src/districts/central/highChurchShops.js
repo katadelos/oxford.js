@@ -1,10 +1,9 @@
-import {layFlag} from '../../survey/streetProfile.js'
-import {world,angle} from '../../survey/southRoads.js'
+import {pavedApron} from '../../survey/pavedApron.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
 import {retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {face,run,sides,pi,stack,pitch,gradedSill,groundLevel} from '../../architecture/range.js'
+import {face,run,sides,pi,stack,pitch,gradedSill} from '../../architecture/range.js'
 import {sash,storeyLight} from '../../architecture/streetHouse.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
@@ -102,16 +101,7 @@ function churchPassage(s,b,w,d,h){
     paint:'#413528',fanlight:'square',fanHeight:.449})
   ledge(side,0,h-.336,d,paint,true)
   const path=face(s,-w/2-1.12,-.035)
-  const route=[path.survey(0,.841),path.survey(0,-13.372)]
-  for(let i=0;i<16;i++){
-    const z=.396-i*.885
-    for(const k of sides){
-      const x=k*.506
-      const top=groundLevel(path,x,z)+.041
-      path.box(x,(top-.42)/2,z,1.004,top+.42,.879,'#ada596')
-    }
-    layFlag(...world(...path.survey(0,z)),path.yaw-angle,2.022,.885,0,route)
-  }
+  pavedApron(path,-1.011,.8385-16*.885,2.022,16*.885,2,16,.041)
   const g=retain(path,'church-yard-gate')
   for(const k of sides){
     const x=k*.896

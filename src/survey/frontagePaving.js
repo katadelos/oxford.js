@@ -1,5 +1,5 @@
-import {pavingPaint,pavingProfile,pavingColours,flags,kerb,channel,cutPaving} from './flagstones.js'
-import {Mesh,Matrix4} from 'three'
+import {pavingPaint,pavingProfile,pavingColours,flags,kerb,channel,layPaving} from './flagstones.js'
+import {Matrix4} from 'three'
 import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
 import {detailRanges} from '../core/placement.js'
 import {recordFlag} from './streetProfile.js'
@@ -11,7 +11,24 @@ const stonePaint=new Map(pavingColours.map(tint=>[tint,{
   memberBand:detailRanges.indexOf(185),finish:{tint,fabric:pavingPaint}
 }]))
 const profiles={}
-for(const part of ['flag','kerb','channel','grating'])profiles[part]=()=>pavingProfile(part)
+for(const part of ['flag','worn','spall','kerb','struck','channel','grating'])profiles[part]=()=>pavingProfile(part)
+
+// Ease down either side of a carriage entry. A continuation through a
+// survey station keeps the low edge until the flags actually rise again.
+// POX0104141 resolves the return at the Roebuck. Levels are estimated.
+function crossing(panels,start,end){
+  const a=panels[start],b=panels[end-1],p=a.left.edge,q=b.right.edge
+  const left=panels[start-1]?.end===a.start&&!panels[start-1].drop
+  const right=panels[end]?.start===b.end&&!panels[end].drop
+  const span=Math.max(.001,distance(p,q)),slope=Math.min(.67,span/(left&&right?3:2))
+  const y=(a.left.width+b.right.width)/2
+  return {start:a.start,end:b.end,at:([x,z],w)=>{
+    const u=((x-p[0])*(q[0]-p[0])+(z-p[1])*(q[1]-p[1]))/span
+    const down=Math.max(0,Math.min(1,left?u/slope:1,right?(span-u)/slope:1))
+    const foot=.09+.012*Math.min(3,w),cart=.034+.056*Math.min(1,w/Math.max(.5,y))
+    return foot+(cart-foot)*down
+  }}
+}
 
 // A cut stone carries its actual four corners through to the renderer.
 // Batch cut stones by street block. Ordinary parallel beds can share the
@@ -27,33 +44,32 @@ export function pavingStones(paving,index){
     channels.length=0
     ends.clear()
     for(const [key,tile] of tiles){
-      const mesh=new Mesh(cutPaving(new Float32Array(tile)),pavingPaint)
-      mesh.receiveShadow=true
-      paving.add(mesh)
+      layPaving(paving,tile)
       tiles.delete(key)
       yield
     }
   }
-  function stone(a,b,c,d,low,high,tint,grate=false){
+  function stone(a,b,c,d,low,high,tint,profile,ramp){
     const x=(a[0]+b[0]+c[0]+d[0])*.25,z=(a[1]+b[1]+c[1]+d[1])*.25
-    const part=tint===kerb?'kerb':tint===channel?'channel':'flag'
     const surface=tint===channel?carriagewayHeight:heightAt
-    const A=surface(...a)+low,B=surface(...b)+low,C=surface(...c)+high,D=surface(...d)+high
+    const raise=(p,w)=>surface(...p)+(ramp?ramp.at(p,w):w)
+    const A=raise(a,low),B=raise(b,low),C=raise(c,high),D=raise(d,high)
     const y=(A+B+C+D)*.25
-    if(Math.abs(surface(x,z)+(low+high)*.5-y)>.008||Math.abs(A+C-B-D)>.032){
+    const twist=Math.abs(A+C-B-D)
+    if(Math.abs(raise([x,z],(low+high)*.5)-y)>.008||twist>.032){
       const l=distance(a,b),w=distance(b,c)
       if(Math.max(l,w)>.18){
         if(l>w){
           const p=mix(a,b,.5),q=mix(d,c,.5)
-          stone(a,p,q,d,low,high,tint);stone(p,b,c,q,low,high,tint)
+          stone(a,p,q,d,low,high,tint,profile,ramp);stone(p,b,c,q,low,high,tint,profile,ramp)
         }else{
           const p=mix(a,d,.5),q=mix(b,c,.5),h=(low+high)/2
-          stone(a,b,q,p,low,h,tint);stone(p,q,c,d,h,high,tint)
+          stone(a,b,q,p,low,h,tint,profile,ramp);stone(p,q,c,d,h,high,tint,profile,ramp)
         }
         return
       }
     }
-    if(Math.abs(a[0]+c[0]-b[0]-d[0])>.009||Math.abs(a[1]+c[1]-b[1]-d[1])>.009){
+    if(twist>.017||Math.abs(a[0]+c[0]-b[0]-d[0])>.009||Math.abs(a[1]+c[1]-b[1]-d[1])>.009){
       const key=Math.floor(x/72)*65536+Math.floor(z/72)
       let tile=tiles.get(key)
       if(!tile)tiles.set(key,tile=[])
@@ -65,7 +81,6 @@ export function pavingStones(paving,index){
       (B+C-A-D)/2,.16,(D+C-A-B)/2,y-.08,
       (b[1]+c[1]-a[1]-d[1])/2,0,(d[1]+c[1]-a[1]-b[1])/2,z,
       0,0,0,1)
-    const profile=grate?'grating':part
     paving.profileMatrix('paving/'+profile,profiles[profile],matrix,stonePaint.get(tint))
   }
 
@@ -94,7 +109,7 @@ export function pavingStones(paving,index){
     const turn=(p,e)=>e.join&&distance(e.join,outer(p))>.005
     const l=turn(a,start)?Math.min(.5,.38/span):0
     const r=turn(b,end)?1-Math.min(.5,.38/span):1
-    const lay=(p,q,u,v,grate)=>stone(p,q,v,u,.012,.008,channel,grate)
+    const lay=(p,q,u,v,grate)=>stone(p,q,v,u,.013,.009,channel,grate?'grating':'channel')
     if(l)lay(start.join,outer(mid(l)),a,mid(l))
     if(r<1)lay(outer(mid(r)),end.join,mid(r),b)
     if(l===r)return
@@ -153,13 +168,16 @@ export function pavingStones(paving,index){
     }
   }
 
-  function row(p,q,r,s,width,offset,y,Y,colour,j){
+  function row(p,q,r,s,bed,back,j,ramp){
     const len=(distance(p,q)+distance(r,s))/2
     if(len<.001)return
+    const rim=j===-1,walk=j===0||j===1&&bed<=1.3
+    const width=ramp?.67:rim?1.06:1.18
+    const offset=!ramp&&j>0&&j%2&&len>1?.5:0
     const count=Math.max(1,Math.round(len/width))
-    // Break joints independently in each course. Preserve jamb cuts
-    // and at least a quarter of a flag between adjacent end joints.
-    const seed=Math.floor(13*p[0]+29*p[1])+(j??0)*187
+    // Half-foot increments of stock length. Alternate long and short
+    // cuts in pairs, breaking the joints again in the following course.
+    const seed=Math.floor(13*p[0]+29*p[1])+j*187
     function lot(k){
       let n=Math.imul(seed+k,0x45d9f3b)
       n=Math.imul(n^(n>>>16),0x45d9f3b)
@@ -168,12 +186,19 @@ export function pavingStones(paving,index){
     let l=0
     for(let k=0;k<count+offset;k++){
       const batch=lot(k)
-      const extra=count<3?0:((batch&7)-3.5)*(colour?.022:.035)
+      const extra=count<3||ramp||k%2?0:((batch&3)-1)*.1524*count/len
       const u=Math.min(1,(k+1-offset+(k+1-offset<count?extra:0))/count)
-      // A few millimetres of differential seating. The shop side stays
-      // level at a sill. Keep the open edge below it for drainage.
-      const seat=colour?0:(batch>>>8&3)*.0009
-      stone(mix(p,q,l),mix(p,q,u),mix(s,r,u),mix(s,r,l),y-seat,Y,colour??flags[(batch>>>3)%flags.length])
+      const full=(u-l)*len>.5
+      // Outer course takes wheel strikes, the middle the tread of feet.
+      // The sheltered end against a jamb remains flush with the threshold.
+      const struck=full&&(ramp?k%2===0:batch%17===0)
+      const part=rim?(struck?'struck':'kerb'):
+        full&&walk&&back-bed>.33?(batch%13===0?'spall':batch%3?'worn':'flag'):'flag'
+      const seat=part==='struck'?.003:part==='spall'?.004:part==='worn'?.002:0
+      const edge=ramp?bed:.09+.012*Math.min(3,bed)-seat
+      const front=ramp?back:.09+.012*Math.min(3,back)
+      stone(mix(p,q,l),mix(p,q,u),mix(s,r,u),mix(s,r,l),edge,front,
+        rim?kerb:flags[(batch>>>3)%flags.length],part,ramp)
       l=u
     }
   }
@@ -181,61 +206,74 @@ export function pavingStones(paving,index){
   // Keep the kerb and whole courses running past a jamb. Only the last
   // course is cut back to the case or carried into the shop entrance.
   // Levels, course widths and joint positions are construction estimates.
-  function course(panels,start,end,side){
-    const drop=panels[start].drop,low=drop?.045:.09
-    let narrow=Infinity
-    for(let i=start;i<end;i++){
-      const {left,right}=panels[i]
-      narrow=Math.min(narrow,distance(left.edge,left.front),distance(right.edge,right.front))
-    }
+  function course(panels,start,end,side,ramp){
     const p=side>0?panels[start].left:panels[end-1].right
     const q=side>0?panels[end-1].right:panels[start].left
     const a=p.edge,b=q.edge,span=distance(a,b)
     if(span<.001)return
-    const level=w=>drop?.045+.045*Math.min(1,w/Math.max(.5,narrow)):.09+.012*Math.min(3,w)
+    const extent=p=>distance(p.edge,p.front)
     const across=({edge,front},w)=>mix(edge,front,Math.min(1,w/Math.max(.0001,distance(edge,front))))
-    const A=across(p,.19),B=across(q,.19)
-    row(a,b,B,A,1.06,0,low,level(.19),kerb)
-    if(!drop)gutter(a,b,span)
-    const count=Math.max(1,Math.round((narrow-.19)/.97))
-    let bed=.19
-    for(let j=0;j<count-1;j++){
-      const h=.19+(j+1)/count*(narrow-.19)
-      row(across(p,bed),across(q,bed),across(q,h),across(p,h),1.18,
-        j%2&&span>1?.5:0,level(bed),level(h),null,j)
-      bed=h
+    gutter(a,b,span)
+    // Two streets share a diagonal cut at a corner. Locate the end
+    // of each course on that diagonal. Fanning all the stones to the
+    // apex would taper both kerbs to nothing just where wheels turn.
+    const l=extent(p),r=extent(q),depth=Math.max(l,r)
+    if(Math.min(l,r)<.25&&depth>.34){
+      const left=w=>w>l?mix(p.front,q.front,(w-l)/(r-l)):across(p,w)
+      const right=w=>w>r?mix(q.front,p.front,(w-r)/(l-r)):across(q,w)
+      const count=Math.max(1,Math.round((depth-.19)/.86))
+      let u=a,v=b,bed=0
+      for(let j=-1;j<count;j++){
+        const h=.19+(depth-.19)*(j+1)/count
+        const s=left(h),t=right(h)
+        row(u,v,t,s,bed,h,j,ramp)
+        u=s;v=t;bed=h
+      }
+      return
     }
-    for(let i=start;i<end;i++){
-      const {left,right}=panels[i]
-      const l=side>0?left:right,r=side>0?right:left
-      const {edge:a,front:d}=l,{edge:b,front:c}=r
-      const depth=(distance(a,d)+distance(b,c))/2
-      if(distance(a,d)<=bed&&distance(b,c)<=bed)continue
+    const A=across(p,.19),B=across(q,.19)
+    row(a,b,B,A,0,.19,-1,ramp)
+    // Work back one course at a time. Continue full slabs beyond the
+    // end of a short return, even where a pier further up this street
+    // fills most of the pavement. Cut only the last course to the wall.
+    function closing(l,r,U,V,bed,course){
+      const d=l.front,c=r.front,depth=(extent(l)+extent(r))/2
+      if(extent(l)<=bed&&extent(r)<=bed)return
       const rows=Math.max(1,Math.round((depth-bed)/.97))
-      const from=panels[start].start,to=panels[end-1].end
-      const L=across(p,bed),R=across(q,bed)
-      const at=t=>mix(L,R,side>0?(t-from)/(to-from):(to-t)/(to-from))
-      const U=end===start+1?L:at(side>0?panels[i].start:panels[i].end)
-      const V=end===start+1?R:at(side>0?panels[i].end:panels[i].start)
       for(let j=0;j<rows;j++){
-        const t=j/rows,h=(j+1)/rows,k=count-1+j
-        row(mix(U,d,t),mix(V,c,t),mix(V,c,h),mix(U,d,h),1.18,k%2&&distance(a,b)>1?.5:0,
-          level(bed+t*(depth-bed)),level(bed+h*(depth-bed)),null,k)
+        const t=j/rows,h=(j+1)/rows
+        row(mix(U,d,t),mix(V,c,t),mix(V,c,h),mix(U,d,h),
+          bed+t*(depth-bed),bed+h*(depth-bed),course+j,ramp)
       }
     }
+    function back(first,last,L,R,bed,course){
+      const from=panels[first].start,to=panels[last-1].end
+      const at=t=>mix(L,R,side>0?(t-from)/(to-from):(to-t)/(to-from))
+      const room=i=>Math.min(extent(panels[i].left),extent(panels[i].right))-bed
+      for(let i=first;i<last;){
+        let stop=i+1,narrow=room(i)
+        if(narrow>1.13)while(stop<last&&room(stop)>1.13){
+          narrow=Math.min(narrow,room(stop))
+          stop++
+        }
+        const left=panels[i].left,right=panels[stop-1].right
+        const l=side>0?left:right,r=side>0?right:left
+        const U=stop-i===last-first?L:at(side>0?panels[i].start:panels[stop-1].end)
+        const V=stop-i===last-first?R:at(side>0?panels[stop-1].end:panels[i].start)
+        if(narrow<=1.13)closing(l,r,U,V,bed,course)
+        else{
+          const h=bed+narrow/Math.max(2,Math.round(narrow/.86))
+          const C=across(r,h),D=across(l,h)
+          row(U,V,C,D,bed,h,course,ramp)
+          back(i,stop,D,C,h,course+1)
+        }
+        i=stop
+      }
+    }
+    back(start,end,A,B,.19,0)
   }
   function run({bed:panels,walk},line,side){
-    if(index)for(const {left,right,drop} of walk){
-      const {edge:a,front:d}=side>0?left:right,{edge:b,front:c}=side>0?right:left
-      const depth=(distance(a,d)+distance(b,c))/2
-      const low=drop?.045:.09,high=drop?.09:.09+.012*Math.min(3,depth)
-      const parts=Math.ceil(Math.max(distance(a,b),distance(c,d))/8)
-      for(let j=0;j<parts;j++){
-        const t=j/parts,h=(j+1)/parts
-        index.add(...mix(a,b,t),...mix(a,b,h),...mix(d,c,h),...mix(d,c,t),low,high)
-      }
-      if(recordFlag)survey(a,b,c,d,line,side)
-    }
+    const ramps=[]
     for(let start=0;start<panels.length;){
       let end=start+1
       while(end<panels.length){
@@ -244,8 +282,25 @@ export function pavingStones(paving,index){
             l.left.width<.25||l.right.width<.25||r.left.width<.25||r.right.width<.25)break
         end++
       }
-      course(panels,start,end,side)
+      const ramp=panels[start].drop?crossing(panels,start,end):null
+      if(ramp)ramps.push(ramp)
+      course(panels,start,end,side,ramp)
       start=end
+    }
+    if(index)for(const {left,right,drop,start,end} of walk){
+      const {edge:a,front:d}=side>0?left:right,{edge:b,front:c}=side>0?right:left
+      const depth=(distance(a,d)+distance(b,c))/2
+      const ramp=drop&&ramps.find(r=>r.start<end&&r.end>start)
+      // The walking index interpolates across the footway. A short
+      // station along each sloping kerb keeps the wheel step under 8 mm.
+      const parts=Math.ceil(Math.max(distance(a,b),distance(c,d))/(ramp?.09:8))
+      for(let j=0;j<parts;j++){
+        const t=j/parts,h=(j+1)/parts,mid=(t+h)/2
+        const low=ramp?ramp.at(mix(a,b,mid),0):.09
+        const high=ramp?ramp.at(mix(d,c,mid),depth):.09+.012*Math.min(3,depth)
+        index.add(...mix(a,b,t),...mix(a,b,h),...mix(d,c,h),...mix(d,c,t),low,high)
+      }
+      if(recordFlag)survey(a,b,c,d,line,side)
     }
   }
   return {run,finish}

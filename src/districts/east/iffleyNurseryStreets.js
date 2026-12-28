@@ -4,9 +4,8 @@ import {parcel,path,gravel} from '../../landscape/cover.js'
 import {eavesGutter} from '../../architecture/roofs/eavesIron.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {projection,streetRange} from '../../architecture/stoneRange.js'
-import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
-import {face,run,groundLevel,gradedSill,stack,slate,iron,pi,sides} from '../../architecture/range.js'
+import {face,run,groundLevel,gradedSill,brickHead,stack,slate,iron,pi,sides} from '../../architecture/range.js'
 
 // Iffley Road Freehold Building Estate, c.1910. Oxford City Council,
 // Iffley Fields Character Statement pp.17–22, 25–26: 16 ft plots,
@@ -105,10 +104,16 @@ function canted(f,p,y,high){
 // the bank even when the garden climbs away from the party line.
 function yard(p,length,close,{frame:f,end,flank,x:u,side,width:wing,depth:d,eaves}){
   const {hand:k,width:w}=p
-  light(end,'light',0,Math.max(.93,gradedSill(end,0,1.14,.568,.15))+.58,1.14,1.16)
-  const door=-k*(d/2-.93)
-  flank.door({id:'yard',x:door,sill:gradedSill(flank,door,1,.12),width:.91,height:1.94,
-    kind:'boarded',paint})
+  const sill=Math.max(.93,gradedSill(end,0,1.14,.568,.15))
+  light(end,'light',0,sill+.58,1.14,1.16)
+  const door=-k*(d/2-.93),step=gradedSill(flank,door,1,.12)
+  flank.door({id:'yard',x:door,sill:step,width:.91,height:1.94,kind:'boarded',paint})
+  // Infer common brick heads in the scullery. On the high side of
+  // the bank a short lintel under the plate replaces the deeper arch.
+  for(const [face,x,width,head] of [[end,0,1.14,sill+1.16],[flank,door,.91,step+1.94]]){
+    if(head+.294<eaves)brickHead(face,x,head,width,red.tint)
+    else face.box(x,head+.059,-.046,width+.244,.118,.147,dress)
+  }
   eavesGutter(flank,d+.105,eaves+.031,.126,-k*.1325)
   pipe(flank,k*(d/2-.41),eaves-.037,.099)
   const yardX=u+k*(wing+.76)/2
@@ -162,8 +167,6 @@ function gabled(f,p,y,h,wall){
   f.box(x,y+3.004,.896,w-.16,.789,.041,wall)
   f.block(x,.442,w,.884)
   f.box(x,h-.046,.47,w+.13,.18,1.03,dress)
-  crossGable(f,id+'-gable',{x,width:w+.15,eaves:h,rise:1.39,depth:3.15,
-    z:.884,wall,cover:slates,coping:'#d9ccb5'})
   for(const k of sides)f.box(p.door+k*.65,(y+2.28)/2,.19,.188,y+2.65,.41,wall)
   f.box(p.door,y+2.51,.212,1.49,.194,.568,dress)
 }
@@ -175,9 +178,15 @@ function terrace(id,line,start,offset,n,form,{length=16,depth=8.1,wing=4.35,
   const high=form==='raised',pent=form==='pent',gable=form==='gable'
   const y=Math.max(high?1.32:sill,groundLevel(s,-s.w/2)+.175,groundLevel(s,s.w/2)+.175)
   const h=y+5.67,rise=depth*.314
+  // Argyle has a projecting two-storey bay. The raised group facing
+  // 1613/1453 on Warwick has the attic lights set back at the wall.
+  const peak=gable?p=>({id:p.id+'-gable',x:p.window,width:2.83,
+    rise:1.39,z:.884,coping:material('paint','#d9ccb5')}):
+    form==='attic'?p=>({id:p.id+'-roof',x:p.window,width:3.28,
+      rise:2.31,coping:material('paint','#635642')}):null
   const {building:model,front:f,rear,plots,rearWings}=pairedTerrace(s,{id:'iffley-fields/'+id,width:s.w,houses:n,
     storeys:2,doorInset:.91,windowFraction:.156,depth,eaves:h,base:-1.42,wall,
-    period,source,inferred,roof:{type:'pitched',rise,cover:slates}})
+    period,source,inferred,roof:{type:'pitched',rise,cover:slates}},peak)
   const garden=p=>Array.isArray(length)?length[p.index]:length
   // One slate pitch across each half. Keep the 2.89 m mid-slope datum
   // on the narrower plots and step the ridge between successive pairs.
@@ -218,18 +227,13 @@ function terrace(id,line,start,offset,n,form,{length=16,depth=8.1,wing=4.35,
       for(const i of [-1,0,1])light(f,id+'-room-'+i,x+.836*i,h-1.24,.727,1.52,dress,1)
     }else if(!gable)light(f,id+'-room',x,h-1.197,1.04,1.52,trim)
     light(f,id+'-landing',door,h-1.197,gable?.79:.94,1.52,trim)
-    // The raised group facing 1613/1453 has a second, much narrower
-    // pair of gables tucked behind its eaves.
-    if(form==='attic'){
-      const g=crossGable(f,id+'-roof',{x,width:3.28,eaves:h,rise:2.31,depth:3.74,
-        wall,cover:slates,coping:'#635642'})
-      light(g,'attic',0,h+.622,1.34,.914)
-    }
+    if(form==='attic')light(p.gable,'attic',0,h+.622,1.34,.914)
     entrance(f,p,y,gate,high,wall===stock?'#34404b':high||gable?claret:paint)
     const addition=wings[p.index],bed=h-1.32
     addition.rearOpening({...sash,id:id+'-kitchen',x:-x,width:1.07,height:1.42,
       level:y+.71,clearance:.568,at:.15,headLimit:bed-.71-.14})
     light(rear,id+'-bed',-x,bed,1.07,1.42)
+    brickHead(rear,-x,bed+.71,1.07,wall.tint)
     addition.rearOpening({...sash,id:id+'-stair',x:-door,width:.72,height:1.15,
       level:h-2.245,roofGap:.14})
     yard(p,garden(p),close,addition)

@@ -138,7 +138,7 @@ export function habitat(a,b,height,terrain){
     // Open flood grass and drainage cuts need different plant communities.
     site.water=distance<0
     site.margin=distance<2.4
-    site.use=ditch<1.75?'marsh':site.species==='orchard'?'orchard':
+    site.use=edge.lawn?'lawn':ditch<1.75?'marsh':site.species==='orchard'?'orchard':
       site.shade>.27&&site.overhead>.13?'wood':hedge||site.shade>.09||site.mulch>.06?'rough':'pasture'
     site.wear=wear
     site.compaction=unit(.17+.73*wear-.1*site.mulch)

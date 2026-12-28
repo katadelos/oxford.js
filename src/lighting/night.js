@@ -1,8 +1,10 @@
 import * as T from 'three'
-import {cells,townCells} from './lightArchive.js'
+import {cells,townCells,pageSide,unpackLights} from './lightArchive.js'
 import {mobile} from '../core/device.js'
 import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
+import {roomStation,chamberKey} from './roomPlans.js'
+import {world} from '../survey/southRoads.js'
 
 // Shared by the glass, its halo and the coloured pool on nearby surfaces.
 const shimmerShader=`
@@ -70,11 +72,17 @@ function scalePoints(renderer,scene,camera){
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
 const step=8
-// A second header region covers Wallingford without allocating the
-// unmodelled countryside between the two terrain grids.
-const townX=5056,townZ=18720
 const headers=cells*cells+townCells*townCells
 const lampsBase=headers+1025
+// The download constructs districts in walking order. Match the compiler's
+// lamps by position rather than assuming the same instance numbering.
+const lampKey=(x,y,z)=>[x,y,z].map(v=>Math.round(Math.fround(v)*1000)).join(',')
+let lanterns
+export async function prepareLanterns(){
+  const bytes=await document.getElementById('terrain').payload('desktop/lamps.bin')
+  lanterns=new Map()
+  unpackLights(new Uint32Array(bytes.buffer),(x,y,z,row)=>lanterns.set(lampKey(x,y,z),row))
+}
 // Order is shared with the street-light shaders. Bound the outer fringe
 // of the 35, 60, 1200 and 15 candlepower pools at compile time.
 export const lampReach=[11,14,30,9]
@@ -93,6 +101,8 @@ function draw(seed){
 // curtains. E*rho/pi gives diffuse exit luminance for illumination E.
 // Ranges are reconstruction estimates, not measurements of individual rooms.
 function roomCode(x,z,h,shop){
+  const station=roomStation(x,z,h)
+  if(station)[x,z,h]=station
   const seed=Math.imul(Math.floor(x/3),73856093)^Math.imul(Math.floor(z/3),19349663)^Math.imul(Math.floor(h/3),83492791)
   const upstairs=h>=3
   if(draw(seed^0x41d3ef61)>(shop?.78:upstairs?.29:.48))return 0
@@ -136,12 +146,25 @@ export function attachFixtures(mesh,fixtures){
 
 export function lightPlan(assign=attachFixtures){
   const lists=new Map(),lamps=[],prismatic=[],kinds=[],matrix=new T.Matrix4()
+  const pages=new Map()
   let size=headers
+  function address(i,j){
+    const x=i+cells/2,z=j+cells/2
+    if(x>=0&&z>=0&&x<cells&&z<cells)return z*cells+x
+    const a=Math.floor(i/pageSide)+townCells/2,b=Math.floor(j/pageSide)+townCells/2
+    if(a<0||b<0||a>=townCells||b>=townCells)return -1
+    const page=cells*cells+b*townCells+a
+    const u=i&(pageSide-1),v=j&(pageSide-1)
+    let box=pages.get(page)
+    if(!box)pages.set(page,box={x:u,z:v,right:u,bottom:v})
+    box.x=Math.min(box.x,u)
+    box.z=Math.min(box.z,v)
+    box.right=Math.max(box.right,u)
+    box.bottom=Math.max(box.bottom,v)
+    return page*pageSide*pageSide+v*pageSide+u
+  }
   function register(x,y,z,range,light,shimmer=false){
-    const detached=z>16000
-    const width=detached?townCells:cells
-    const localX=detached?x-townX:x,localZ=detached?z-townZ:z
-    const col=v=>Math.floor(v/step)+width/2
+    const col=v=>Math.floor(v/step)
     // A pane only lights surfaces below it. Include the full reach of
     // gas lamps above the lantern as well as below.
     const ceiling=light[0]?y:y+range
@@ -150,9 +173,8 @@ export function lightPlan(assign=attachFixtures){
     // one-based shadow selector and the sign marks a shimmering lantern.
     const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*(4*kinds.length+kinds[kinds.length-1])]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
-    for(let j=col(localZ-range);j<=col(localZ+range);j++)for(let i=col(localX-range);i<=col(localX+range);i++){
-      if(i<0||j<0||i>=width||j>=width)continue
-      const u=(i+.5-width/2)*step-localX,v=(j+.5-width/2)*step-localZ
+    for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
+      const u=(i+.5)*step-x,v=(j+.5)*step-z
       const dx=Math.max(0,Math.abs(u)-step/2),dz=Math.max(0,Math.abs(v)-step/2)
       if(dx*dx+dz*dz>range*range)continue
       if(pane){
@@ -162,10 +184,11 @@ export function lightPlan(assign=attachFixtures){
         const depth=Math.max(0,Math.abs(v*light[1]-u*light[2])-halfTile)
         if(across*across+depth*depth>5.91*5.91)continue
       }
-      const index=(detached?cells*cells:0)+j*width+i
+      const index=address(i,j)
+      if(index<0)continue
       let cell=lists.get(index)
       if(!cell){
-        cell={lamps:[],panes:[],ceiling}
+        cell={lamps:[],panes:[],ceiling,x:i*step,z:j*step}
         lists.set(index,cell)
       }
       cell.ceiling=Math.max(cell.ceiling,ceiling)
@@ -222,10 +245,22 @@ export function lightPlan(assign=attachFixtures){
         const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
         const width=Math.max(w,d)
         if(!pane&&!source&&Math.min(w,d)>maxGlazingDepth)continue
-        if(h<.85||width<.35||width>14||m[5]<.62||m[5]>4.8)continue
+        const chamber=mesh.chambers?.[i]
+        let X=x,Z=z,H=h
+        if(chamber){
+          // WindowGlass alone: keep power in [0,1] and put the shared
+          // room above it. Both stay exact in the same float, even on
+          // the dimmest step of 1/1024. Dark rooms still carry a plan.
+          const station=world(...chamber.station)
+          X=station[0];Z=station[1]
+          if(level)H=y-heightAt(X,Z)
+          fixtures??=new Float32Array(mesh.count)
+          fixtures[i]=2*chamberKey(chamber,H)
+        }
+        if(h<.85||(!chamber&&width<.35)||width>14||m[5]<.62||m[5]>4.8)continue
         // Group adjacent panes by room, independent of the viewer's position.
-        const shop=source==='display'||(width>2.3&&h<3)
-        power=roomCode(x,z,h,shop)
+        const shop=source==='display'||(!chamber&&width>2.3&&h<3)
+        power=roomCode(X,Z,H,shop)
         if(!power)continue
         if(h<5.8&&(!mobile||shop||width>=1.2)){
           const u=w>d?0:8
@@ -234,7 +269,7 @@ export function lightPlan(assign=attachFixtures){
         }
       }
       fixtures??=new Float32Array(mesh.count)
-      fixtures[i]=power
+      fixtures[i]+=power
     }
     if(fixtures)assign(mesh,fixtures)
   }
@@ -244,17 +279,24 @@ export function lightPlan(assign=attachFixtures){
     // order and cutoffs, including at the town boundary.
     // Three vec4s per lamp precede the lists. The offline compiler
     // fills these with local visibility and indirect light.
-    let total=size+1025+lamps.length
+    // Outside the city most pages cover a short row of houses, sometimes
+    // one light. Crop in both axes without another indirection per pixel.
+    let pageWords=0
+    for(const box of pages.values()){
+      box.start=lampsBase+lamps.length+pageWords
+      box.width=box.right-box.x+1
+      const height=box.bottom-box.z+1
+      box.packed=box.x|(box.z<<5)|((box.width-1)<<10)|((height-1)<<15)
+      pageWords+=box.width*height
+    }
+    let total=size+1025+lamps.length+pageWords
     const children=new Map()
     for(const [key,cell] of lists){
       const {lamps,panes}=cell
       panes.sort((a,b)=>b[1]-a[1])
       const cost=lamps.length+2*panes.length
       if(mobile||cost<18)continue
-      const town=key>=cells*cells,width=town?townCells:cells
-      const i=town?key-cells*cells:key
-      const x=(i%width-width/2)*step+(town?townX:0)
-      const z=(Math.floor(i/width)-width/2)*step+(town?townZ:0)
+      const {x,z}=cell
       const parts=[]
       let words=0
       for(let k=0;k<4;k++){
@@ -293,17 +335,19 @@ export function lightPlan(assign=attachFixtures){
         const scale=cd/(.2126+.7152*g+.0722*b)
         data.set([scale,g*scale,b*scale,close],4*(headers+q))
       }
-      const rgb=[[1,.61,.28],[1,.66,.34],[1,.91,.76],[1,.36,.08]]
-      const cd=[35,60,1200,15]
       for(let i=0;i<kinds.length;i++){
-        const k=kinds[i],p=lampsBase*4+i*12
-        const [r,g,b]=rgb[k]
-        const gain=cd[k]/(Math.PI*(.2126*r+.7152*g+.0722*b))
-        data[p]=gain*r;data[p+1]=gain*g;data[p+2]=gain*b
-        data.fill(16777215,p+4,p+12)
+        const p=lampsBase*4+i*12
+        const row=lanterns?.get(lampKey(lamps[i*3],lamps[i*3+1],lamps[i*3+2]))
+        if(row)data.set(row,p)
+        else data.fill(16777215,p+4,p+12)
       }
     }
     let offset=lampsBase+lamps.length
+    for(const [page,box] of pages){
+      data[page*4+2]=box.packed
+      data[page*4+3]=-box.start
+    }
+    offset+=pageWords
     function write(key,{lamps,panes,ceiling}){
       if(!lamps.length&&!panes.length)return
       data[key*4]=offset
@@ -316,8 +360,14 @@ export function lightPlan(assign=attachFixtures){
       }
       data[key*4+3]=offset
     }
-    for(const [key,cell] of lists){
-      const parts=children.get(key)
+    for(const [id,cell] of lists){
+      let key=id
+      if(id>=headers){
+        const box=pages.get(Math.floor(id/(pageSide*pageSide)))
+        const x=id%pageSide,z=Math.floor(id/pageSide)%pageSide
+        key=box.start+(z-box.z)*box.width+x-box.x
+      }
+      const parts=children.get(id)
       if(!parts){write(key,cell);continue}
       const start=offset
       data[key*4+2]=cell.ceiling
@@ -447,4 +497,4 @@ export function streetLights(scene,air,staged,initial){
   return {lamps,prismatic,extend}
 }
 
-export {cells,step,townCells,townX,townZ,shimmerShader}
+export {cells,step,townCells,pageSide,shimmerShader}

@@ -1,6 +1,5 @@
-import * as T from 'three'
 import {run,face,sides} from '../../architecture/range.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
@@ -11,7 +10,7 @@ import {world} from '../../survey/southRoads.js'
 // Batter, block sizes and survival of individual stretches are inferred.
 const limestone=material('rubble','#b6a68a')
 const caps=['#baac90','#b2a389','#cabea0','#a3937e','#c6b499','#c1a785','#d0bfa6','#a59c8b']
-  .map(c=>new T.Color(c))
+  .map(c=>reliefColour(c,'rubble'))
 
 // The continuous bed remains at distance. At close range the exposed
 // faces share a batch, with one joint face between adjoining stones.

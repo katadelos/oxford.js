@@ -39,6 +39,10 @@ export function streetFigures(air,elevation,crowdRadius,sample){
       const count=b.geometry.attributes.color?8:512
       const material=b.material??(b.geometry.attributes.binding?team:b.geometry.attributes.color?painted:plain)
       b.mesh=new THREE.InstancedMesh(b.geometry,material,count)
+      if(b.horsePose){
+        b.mesh.horsePose=b.horsePose
+        b.mesh.sunDeform=b.material.onBeforeCompile
+      }
       b.mesh.count=0
       b.mesh.visible=false
       b.mesh.frustumCulled=false

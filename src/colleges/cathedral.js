@@ -1,6 +1,7 @@
 import {bed,gravel} from '../landscape/cover.js'
 import {buildPeckwater,buildLibrary,buildCanterbury} from './houseCourts.js'
 import {face} from '../architecture/range.js'
+import {material} from '../architecture/materials.js'
 import {cathedralChurch,southLodgings} from './houseCathedral.js'
 import {framedSash} from '../core/sash.js'
 import {corpusChristi} from './corpusChristi.js'
@@ -129,8 +130,8 @@ export function cathedral(ground){
   function boundary(x,z,X,Z,h){
     const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
     const f=frame((x+X)/2,(z+Z)/2,a)
-    f.b(0,h*.5-.16,0,w,h+.32,.5,shade)
-    f.b(0,h,0,w,.18,.68,pale)
+    f.b(0,h*.5-.16,0,w,h+.32,.5,material('rubble',shade))
+    f.b(0,h,0,w,.18,.68,material('ashlar',pale))
     s.footprint((x+X)/2,(z+Z)/2,w,.5,a)
     s.obstacle((x+X)/2,(z+Z)/2,w,.5,a)
   }

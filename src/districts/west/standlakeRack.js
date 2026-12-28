@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {range,light,cottage,shed,carts,rubble,dress,red,straw,washed,boards,stoneSlates} from './standlakeFabric.js'
 import {well} from './standlakeEnd.js'
 import {boundary,gate} from './standlakeWalls.js'
@@ -107,11 +108,10 @@ export function rackEnd(s){
   for(const [x,z] of [[-10763,3385],[-10741,3396],[-10730,3400]])hedge([[x,z],[x-13,z+28]],.87)
   path([[-10749,3381],[-10752,3392],[-10758,3410]],1.6)
   // Wall letter box, Rack End (Kelly, p.321). Position within
-  // the village inferred. No invented collection plate lettering.
+  // the village inferred. Collection hours unknown.
   const post=range('standlake/rack-outshot',[-10770,3387,-10777,3384],3.49,2.24,1.14,washed,stoneSlates)
   post.front.door({id:'yard',x:1.32,width:.87,height:1.89,kind:'boarded'})
-  post.box(-2.31,1.26,.095,.44,.76,.192,'#863e31')
-  post.box(-2.31,1.43,.204,.32,.055,.045,'#3a3430')
+  wallBox(post,-2.31,1.26,.095,.44,.76,.192,'#863e31')
   belt(s,[[-10814,3312],[-10748,3305],[-10690,3338]],9.8,16)
   belt(s,[[-11129,3133],[-11083,3137],[-11055,3116]],9.29,13)
   tree(s,-11022,3207,9.8)

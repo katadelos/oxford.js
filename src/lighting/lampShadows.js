@@ -63,9 +63,14 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
       void main(){
         vec3 lamp=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
         float index=instanceMatrix[3].w;
+        #ifdef LAMP_TEAM
+          index=mod(index,float(LAMP_TEAM));
+        #endif
         vec2 tile=vec2(mod(index,6.),floor(index/6.));
         centre=(tile+vec2(.5,${slots+.5}))*${faceSize}.;
-        vec3 p=(instanceMatrix*vec4(position,1.)).xyz-lamp;
+        #include <beginnormal_vertex>
+        #include <begin_vertex>
+        vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz-lamp;
         float side=1.-mod(index,2.)*2.;
         // Match the view axes in directions, including the polar faces.
         vec3 v=tile.x<2.?vec3(side*p.z,p.y,-side*p.x)
@@ -91,7 +96,12 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
     if(mesh.userData.walkers){
       // Use a standing silhouette for each pedestrian in the lamp atlas.
       if(mesh.userData.crowdProp)return
-      const copy=new T.InstancedMesh(mesh.userData.crowdProxy??mesh.geometry,movingDepth,128)
+      const depth=mesh.horsePose?movingDepth.clone():movingDepth
+      if(mesh.horsePose){
+        depth.defines={LAMP_TEAM:6*slots}
+        depth.onBeforeCompile=mesh.sunDeform
+      }
+      const copy=new T.InstancedMesh(mesh.userData.crowdProxy??mesh.geometry,depth,128)
       copy.instanceMatrix.setUsage(T.StreamDrawUsage)
       copy.frustumCulled=false
       people.add(copy)
@@ -155,9 +165,9 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
       const m=mesh.instanceMatrix.array
       const limit=mesh.userData.shadowEnd*16
       for(let i=(mesh.userData.shadowStart??0)*16;i<limit;i+=16){
-        const w=Math.abs(m[i])+Math.abs(m[i+4])+Math.abs(m[i+8])
-        const h=mesh.userData.crowd?2*Math.abs(m[i+5]):Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
-        const d=Math.abs(m[i+2])+Math.abs(m[i+6])+Math.abs(m[i+10])
+        const w=mesh.horsePose?4.6:Math.abs(m[i])+Math.abs(m[i+4])+Math.abs(m[i+8])
+        const h=mesh.horsePose?2.5:mesh.userData.crowd?2*Math.abs(m[i+5]):Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
+        const d=mesh.horsePose?4.6:Math.abs(m[i+2])+Math.abs(m[i+6])+Math.abs(m[i+10])
         for(let r=0;r<active;r++){
           const row=activeRows[r],lamp=rows[row]
           const a=m[i+12]-lamp.x,b=m[i+13]-lamp.y,c=m[i+14]-lamp.z
@@ -177,7 +187,9 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
             out[offset+3]=lamp.x
             out[offset+7]=lamp.y
             out[offset+11]=lamp.z
-            out[offset+15]=row*6+face
+            // One team can be copied to several lamp faces. Keep its
+            // original pose row above the tile number.
+            out[offset+15]=row*6+face+(mesh.horsePose?i/16*slots*6:0)
           }
         }
       }

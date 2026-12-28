@@ -37,13 +37,16 @@ aprons.push({
   head:castleMillLanding(1,station)-canalLevel
 })
 
-// The tow line leaves the north pavement of Hythe Bridge beside
-// the end of the iron rail. The longitudinal gradient is inferred.
-// Work in bridge coordinates so the paving meets the sloping kerb.
-export const towRamp={station:22.14,width:2.22,length:12}
+// Two approaches from the north pavement of Hythe Bridge. The western
+// one leads out onto the towing path, the eastern to the F.P. alongside
+// Worcester (OS 1900, OXWOCPBA fig. 10). Grades and handrails inferred.
+export const canalRamps=[
+  {station:4.89,width:2.22,side:1},{station:22.14,width:2.22,side:-1}
+]
+export const rampRun=12
 export function rampHeight(u,run){
   const top=castleMillLanding(0,u)
-  return top+(canalLevel+.18-top)*run/towRamp.length
+  return top+(canalLevel+.18-top)*run/rampRun
 }
 
 // Upper Fisher Row. The high flags follow the bank. Five inferred
@@ -54,7 +57,7 @@ export const courtSteps={x:-226.977,z:112.151,width:1.44,yaw:Math.atan2(27.58,-4
 // Deck applied only on the real coping or apron. Test the bridges
 // first, since the side walls continue beneath the decks.
 export function canalWharfLevel(x,z,ground){
-  if(x< -153){
+  if(x< -200){
     const p=courtSteps,a=x-p.x,b=z-p.z,c=Math.cos(p.yaw),t=Math.sin(p.yaw),run=-a*t-b*c
     if(Math.abs(a*c-b*t)<=p.width/2&&run>=-p.landing&&run<p.tread*p.count)
       return Math.max(ground,p.top-Math.max(0,1+Math.floor(run/p.tread))*p.rise)
@@ -62,8 +65,8 @@ export function canalWharfLevel(x,z,ground){
   }
   if(z<156){
     const b=millBridges[0],a=x-b.x,d=z-b.z,u=a*b.c+d*b.t,run=a*b.t-d*b.c-b.edge
-    if(run>=0&&run<towRamp.length&&Math.abs(u-towRamp.station)<towRamp.width/2)
-      return Math.max(ground,rampHeight(u,run))
+    if(run>=0&&run<rampRun)for(const {station,width} of canalRamps)
+      if(Math.abs(u-station)<width/2)return Math.max(ground,rampHeight(u,run))
     return null
   }
   for(const s of strips){

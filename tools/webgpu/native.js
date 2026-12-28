@@ -14,10 +14,12 @@ import finishes from './materials.wgsl'
 import indirect from './transport.wgsl'
 import {transport} from './transport.js'
 import {rooms} from './rooms.js'
+import {roomSchedule} from '../../src/lighting/roomPlans.js'
 import atmosphere from './sky.wgsl'
 import illumination from './lighting.wgsl'
 import {lighting} from './lighting.js'
-import {actorLight} from '../../src/lighting/movingSun.js'
+import {lampTable} from '../../src/lighting/photometry.js'
+import {actorLight,actorMode} from '../../src/lighting/movingSun.js'
 import {rainfall} from './rain.js'
 import {snowfall} from './snow.js'
 import film from './film.wgsl'
@@ -27,7 +29,8 @@ import {pixelOffsets} from '../../src/lighting/quality.js'
 import attachments from './attachments.wgsl'
 import {layout,positions,shadowLayout,packets} from './packets.js'
 import {shadowFootprints} from './shadow.js'
-import {texture,mipTexture} from './texture.js'
+import {texture,mipTexture,mineralTexture} from './texture.js'
+import {prepareMinerals} from '../../src/lighting/grain.js'
 import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
 import {surfacePage,nearPlan} from '../../src/landscape/v2/landUse.js'
@@ -36,7 +39,7 @@ import {coverWindow} from '../../src/landscape/cover.js'
 import {mobile} from '../../src/core/device.js'
 import {grid,C,S} from '../../src/survey/southRoads.js'
 
-const shader=`const dyesPerStyle=${paints.length}u; const faceShape=${paints.indexOf('features')}u;`+nativeSource
+const shader=`const dyesPerStyle=${paints.length}u; const faceShape=${paints.indexOf('features')}u;`+lampTable(true)+roomSchedule(true)+nativeSource
 const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
 const depthRange=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,.5,.5,0,0,0,1)
 export async function nativeCity(canvas,device,context,format){
@@ -95,6 +98,7 @@ export async function nativeCity(canvas,device,context,format){
   bindings.push({binding:30,visibility:fs,texture:{}})
   bindings.push({binding:31,visibility:fs,texture:{viewDimension:'2d-array'}})
   bindings.push({binding:32,visibility:fs,buffer:{type:'read-only-storage'}})
+  bindings.push({binding:34,visibility:fs,buffer:{type:'read-only-storage'}})
   const materials=device.createBindGroupLayout({entries:bindings})
   const pageLayout=device.createBindGroupLayout({entries:[
     {binding:0,visibility:vs,buffer:{type:'read-only-storage'}},{binding:1,visibility:vs,buffer:{}}]})
@@ -146,7 +150,7 @@ export async function nativeCity(canvas,device,context,format){
     pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const view=uniform(688),params=new Float32Array(172),effects=uniform(160),resolve=new Float32Array(40)
+  const params=new Float32Array(192),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -209,7 +213,8 @@ export async function nativeCity(canvas,device,context,format){
   resources[19]={buffer:uniform(32)}
   resources[26]=glow.texture
   resources[27]=glow.sampler
-  const [interiors]=await Promise.all([rooms(device),transport(device,resources)])
+  const [interiors,minerals]=await Promise.all([rooms(device),mineralTexture(device,prepareMinerals(false)),transport(device,resources)])
+  resources[2]=minerals
   resources[30]=interiors
   const farms=fieldBuffer(device)
   resources[32]={buffer:farms.buffer}
@@ -326,6 +331,10 @@ export async function nativeCity(canvas,device,context,format){
     params[111]=reflectionVersion?u.localBounce.value:0
     u.skyLight.value.toArray(params,112)
     params[115]=u.dusk.value
+    u.localOrigin.value.toArray(params,172)
+    const row=u.pendants.value
+    row[0].toArray(params,176)
+    if(row[0].w)for(let i=1;i<4;i++)row[i].toArray(params,176+i*4)
   }
   // The clock, stained glass and instrument faces retain their own
   // resolution, colour space and UV transform across district changes.
@@ -338,10 +347,11 @@ export async function nativeCity(canvas,device,context,format){
       // One averaged texel makes a distant spray either solid or absent.
       // Keep the last 4×4 hedge or 6×6 crown mask for both shadow and colour.
       const repeat=map.isDataTexture&&map.generateMipmaps&&map.wrapS===T.RepeatWrapping&&map.wrapT===T.RepeatWrapping
-      const mip=(cutoff||repeat)&&width===height
+      const mip=(cutoff||repeat||map.userData.tradePrint)&&width===height
       const pixels=data??(mip&&map.image.getContext('2d').getImageData(0,0,width,height).data)
-      const tex=mip?mipTexture(device,pixels,width,format,cutoff?4:1):
+      const tex=mip?mipTexture(device,pixels,width,format,cutoff?4:map.userData.tradePrint?256:1,map.preparedMips):
         device.createTexture({size:[width,height],format,usage:pixels?upload:upload|GPUTextureUsage.RENDER_ATTACHMENT})
+      if(map.preparedMips)delete map.preparedMips
       if(!mip&&pixels)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
       maps.set(map,image={source:pixels?null:tex,view:tex.createView(),variants:new Map()})
       function release(){
@@ -410,10 +420,9 @@ export async function nativeCity(canvas,device,context,format){
     material=group(draws[0],resources)
     waterGroup=group(river,resources.slice(0,30))
   }
-  function bind(air,next){
+  function bind(next){
     if(material&&rig===next)return
     rig=next
-    resources[2]??=texture(device,air.uniforms.mineral.value.image.data,512,'rgba8unorm')
     const {width,height,data}=rig?.poses.image??{width:1,height:1}
     poses?.destroy();palette?.destroy()
     poses=device.createTexture({size:[width,height],format:'rgba16float',usage:upload})
@@ -435,6 +444,7 @@ export async function nativeCity(canvas,device,context,format){
   function color(view){return [{view,loadOp:'clear',storeOp:'store'}]}
   let targets=[],groups=[],raw,frame=0,lastCloud,lastDusk,lastDay,lastDraw=0,temporalMode
   const rasterProjection=new T.Matrix4(),rotation=new T.Matrix4()
+  let reflectedScene
   function resize(width,height,taa){
     if(taa===temporalMode&&targets.length&&width===targets[0].width&&height===targets[0].height)return
     heavy=true
@@ -444,6 +454,12 @@ export async function nativeCity(canvas,device,context,format){
     // In Performance modes the river still binds a valid previous view,
     // but no full-sized temporal or bloom targets are needed.
     const w=taa?width:1,h=taa?height:1
+    // The temporal resolve records one radiance/depth pair per 2×2
+    // footprint. Glass reads it before the next resolve overwrites it.
+    reflectedScene?.destroy()
+    reflectedScene=device.createBuffer({size:8*Math.ceil(w/2)*Math.ceil(h/2),usage:GPUBufferUsage.STORAGE})
+    resources[34]={buffer:reflectedScene}
+    if(material)bindMaterials()
     targets=[attachment(width,height),attachment(width,height,'depth32float'),attachment(w,h,'depth32float'),
       attachment(w,h,'rgba16float'),attachment(w,h,'rgba16float'),
       attachment(Math.ceil(w/4),Math.ceil(h/4)),attachment(Math.ceil(w/8),Math.ceil(h/8)),
@@ -458,7 +474,7 @@ export async function nativeCity(canvas,device,context,format){
         {binding:4,resource:history[1-i]},{binding:5,resource:depths[1-i]}]}),
       meter:group(meter,{0:uniforms,1:raw,4:depths[i],6:exposure}),
       direct:group(direct,{0:uniforms,1:raw,7:exposure}),
-      accumulate:group(accumulate,{0:uniforms,1:raw,2:history[1-i],3:linear,4:depths[i],5:depths[1-i],10:views[7]}),
+      accumulate:group(accumulate,{0:uniforms,1:raw,2:history[1-i],3:linear,4:depths[i],5:depths[1-i],10:views[7],11:resources[34]}),
       extract:group(extract,{0:uniforms,2:history[i],3:linear,7:exposure}),
       scatter:group(scatter,{3:linear,8:glints}),
       develop:group(develop,{0:uniforms,2:history[i],3:linear,4:depths[i],7:exposure,9:spread})
@@ -573,7 +589,7 @@ export async function nativeCity(canvas,device,context,format){
       let actors
       if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera,null,!!count)}})
       else actors=batch.collect(scene,camera,null,!!count)
-      bind(air,actors)
+      bind(actors)
       // Keep the visibility frustum in Three's coordinates. Only the main
       // raster uses reversed floating depth. Subtract the eye before the
       // rotation so turning at Wallingford cannot cancel 17 km translations
@@ -635,12 +651,12 @@ export async function nativeCity(canvas,device,context,format){
       params[155]=u.airDensity.value
       params[98]=rig?.elapsed.value??0
       params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
-      const castActors=batch.moving&&!u.fast.value&&u.sunlight.value>=.1&&u.sunDir.value.y>0
+      const castActors=batch.moving&&actorMode(u)
       if(castActors){
-        const eye=actorsLight(camera,u.sunDir.value,town.width)
+        const eye=actorsLight(camera,u.sunDir.value,town.width,castActors<0)
         transform(eye,156)
-        // Orthographic clip W is always one, so its slot carries the radius.
-        params[171]=eye.right
+        // Signed radius distinguishes a beam from an overhead sky sample.
+        params[171]=eye.right*castActors
       }else params[171]=0
       device.queue.writeBuffer(view,0,params)
       const encoder=device.createCommandEncoder()

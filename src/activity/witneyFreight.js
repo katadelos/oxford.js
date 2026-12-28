@@ -136,7 +136,8 @@ function transfers(scene,elevation,loading){
     d.hook.speed=(high-source.y)*liftRate(phase)+(dest.y-high)*liftRate(phase-.68)
     ropes[0](pulley,hook)
     for(const k of [-1,1]){
-      end.set(k*.32,.846,k*.538).applyAxisAngle(up,d.yaw).add(p)
+      // The bale is turned a quarter turn, with a knot on each tie.
+      end.set(.089,.863,-k*.301).applyAxisAngle(up,d.yaw).add(p)
       ropes[k<0?1:2](hook,end)
     }
   }
@@ -144,7 +145,7 @@ function transfers(scene,elevation,loading){
   return move
 }
 
-export function witneyFreight(scene,elevation,inView){
+export function witneyFreight(scene,elevation,inView,shadeActor){
   const drays=[],nearby=[],idle=[]
   const team=new T.Sphere(new T.Vector3(),7)
   let active=false,legs,group,mill,station,clock=0,send,receive,porters,viewer
@@ -180,7 +181,7 @@ export function witneyFreight(scene,elevation,inView){
       const d=drays[i],time=(seconds+i*120)%1440
       locate(d,legs,time,eye,elevation)
       if(d.visible){
-        d.model??=idle.pop()??drayModel(group)
+        d.model??=idle.pop()??drayModel(group,shadeActor)
         nearby.push(d)
       }
       if(d.model){
@@ -203,6 +204,15 @@ export function witneyFreight(scene,elevation,inView){
       receive??=transfers(station,elevation,false)
       receive(nearby.find(d=>d.unloading),seconds%120)
     }
+  }
+  // Give a feeding bird the same warning as a town cart. Keep the
+  // horse and the trailing axle separate as they round a bend.
+  function disturbance(x,y,z){
+    for(const d of nearby){
+      if((x-d.horse.x)**2+(y-d.h)**2+(z-d.horse.z)**2<4.5**2||
+         (x-d.axle.x)**2+(y-d.y)**2+(z-d.axle.z)**2<4.5**2)return true
+    }
+    return false
   }
   function clear(x,z){
     if(!active)return true
@@ -249,5 +259,5 @@ export function witneyFreight(scene,elevation,inView){
       d.model.horse.traverseVisible(visit)
     }
   }
-  return {drays,update,clear,renderDrivers,cast}
+  return {drays,update,clear,disturbance,renderDrivers,cast}
 }

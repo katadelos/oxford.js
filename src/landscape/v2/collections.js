@@ -28,19 +28,20 @@ const dressed=new WeakSet()
 export function dressCollection(mesh,current){
   if(dressed.has(mesh))return
   dressed.add(mesh)
-  const {order,flower}=mesh.userData.collection
-  const [,,,,,peak,duration]=orders[order]
+  const {order,flower,kitchen}=mesh.userData.collection
+  const peak=kitchen?204:orders[order][5]
   const m=mesh.instanceMatrix,c=mesh.instanceColor
   const ramp=T.MathUtils.smoothstep
-  const growth=ramp(current.day,peak-108,peak-18)*(1-ramp(current.day,peak+54,peak+115))
-  const russet=ramp(current.day,peak+41,peak+94)
+  const growth=kitchen?.42+.58*current.growth:
+    ramp(current.day,peak-108,peak-18)*(1-ramp(current.day,peak+54,peak+115))
+  const russet=kitchen?0:ramp(current.day,peak+41,peak+94)
   const width=.5+.5*growth,height=.12+.88*growth
   let kept=0
   for(let i=0;i<mesh.count;i++){
     const start=i*m.itemSize,stride=m.itemSize/4
     const offset=start+3*stride
     const shift=13*Math.sin(m.array[offset]*17+m.array[offset+2]*31)
-    if(flower&&Math.abs(current.day-peak+shift)>duration)continue
+    if(flower&&Math.abs(current.day-peak+shift)>orders[order][6])continue
     const k=kept*m.itemSize
     if(k!==start)m.array.copyWithin(k,start,start+m.itemSize)
     for(let j=0;j<3;j++)for(let r=0;r<3;r++)m.array[k+j*stride+r]*=j===1?height:width
@@ -81,39 +82,92 @@ function batch(){
 function plantShape(kind,near){
   const green=batch(),colour=batch()
   const grass=kind==='panicle',sword=kind==='sword'||grass
-  const lobed=['crane','cup','umbel','foam'].includes(kind)
   const broom=kind==='umbel'||kind==='foam'
+  const palmate=kind==='crane'||kind==='spire'
+  const lobed=broom||palmate||kind==='cup'
   const spike=kind==='spire'||kind==='whorl'||kind==='bell'||kind==='foxglove'
   const rand=random(505+kind.charCodeAt(0)*13+kind.length)
   function stem(a,b,r){
-    // Two crossing tapered planes hold their width seen along either axis.
-    for(let i=0;i<(near?2:1);i++){
-      const end=i*tau/4+.55
-      green.strip(green.point(at(a,end,-r,0),.54),green.point(at(a,end,r,0),.57),
-        green.point(at(b,end,-r*.68,0),1.32),green.point(at(b,end,r*.68,0),1.13))
+    // A triangular section through the pedicel, even on the nearly
+    // horizontal hooks supporting the bells. The ridges carry the light.
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
+    const span=Math.hypot(x,z),len=Math.hypot(span,y),turn=Math.atan2(z,x)
+    const ring=(p,w,q)=>at(at(p,turn,w*Math.cos(q)*y/len,-w*Math.cos(q)*span/len),
+      turn+Math.PI/2,w*Math.sin(q),0)
+    const root=[],tip=[]
+    for(let j=0;j<3;j++){
+      const q=j*tau/3
+      root.push(green.point(ring(a,r,q),.57+.12*j))
+      if(near)tip.push(green.point(ring(b,r*.76,q),1.1+.1*j))
+    }
+    if(near)for(let j=0;j<3;j++)green.strip(root[j],root[(j+1)%3],tip[j],tip[(j+1)%3])
+    else{
+      const end=green.point(b,1.18)
+      green.indices.push(root[0],root[1],end,root[1],root[2],end,root[2],root[0],end)
     }
   }
-  function leaf(base,a,length,h,width,arching){
-    // Curve away from the central vein, opening the shoulders before
-    // the tip turns over. Propagate the crease along long sword leaves.
-    const n=near?(lobed?7:5):2
-    const line=t=>at(base,a,length*t,h*t+arching*t*(1-t)*4)
+  // Width ordinates from sheath to tip. The poppy's incisions are
+  // transverse, while a foxglove has one continuous scalloped blade.
+  const profiles={
+    cup:[.08,.38,.16,.73,.25,.89,.32,.82,.49,.68,0],
+    sword:[.92,1,.93,.79,.54,.28,0],
+    panicle:[.66,.92,.8,.64,.41,0],
+    foxglove:[.12,.24,.53,.77,.9,1,.94,.75,.47,0],
+    bell:[.11,.62,1,.91,.56,0],
+    ray:[.17,.48,.57,.93,1,.79,0],
+    whorl:[.15,.77,1,.84,.54,0],
+    // Older rosette leaves have a broad heel. The more deeply
+    // divided umbel leaflets narrow again behind the terminal lobe.
+    foam:[.08,.81,.99,.79,.82,.47,0],
+    umbel:[.06,.78,.36,.92,.41,.63,0],
+    crane:[.09,.54,.94,.73,1,0],
+    spire:[.08,.36,.81,.57,.76,0]
+  }
+  function blade(base,a,length,h,width,arching,profile,tone=1){
+    const n=profile.length-1
     let last
     for(let j=0;j<=n;j++){
-      const t=j/n,axis=line(t),side=a+1.57+t*.34
-      const light=(.48+.73*t)*(near?1:1.12)
-      const span=width*(sword?1-.55*t:.1+Math.sin(t*Math.PI)**.72)*(near&&lobed&&j%2===0?.51:1)
+      const t=j/n,q=a+.12*Math.sin(4*a)*t
+      const axis=at(base,q,length*t,h*t+arching*t*(1-t)*4)
+      const side=q+1.57+t*.29
+      const light=(.51+.64*t)*tone,span=profile[j]*width
       if(j===n){
-        const v=green.point(axis,1.34)
+        const v=green.point(axis,1.12*tone)
         for(let k=1;k<last.length;k++)green.indices.push(last[k-1],last[k],v)
         break
       }
-      const row=[green.point(at(axis,side,-span,span*.29),light*.88)]
-      if(near)row.push(green.point(axis,1.11*light))
-      row.push(green.point(at(axis,side,span,span*(.14+.33*t)),light))
+      const twist=t*Math.sin(7*t+a)*.36
+      const row=[green.point(at(axis,side,-span,span*(.25-twist)),light*.88)]
+      if(near)row.push(green.point(axis,1.29*light))
+      row.push(green.point(at(axis,side,span,span*(.26+twist)),light))
       if(j)for(let k=1;k<row.length;k++)green.strip(last[k-1],last[k],row[k-1],row[k])
       last=row
     }
+  }
+  // The three or five parts of a compound leaf need their own outline
+  // but can share the same thin, slightly cupped section at the vein.
+  function leaflet(root,a,length,h,width,light){
+    blade(root,a,length,h,width,.014+.005*Math.sin(3*a),profiles[kind],light)
+  }
+  function leaf(base,a,length,h,width,arching){
+    if(!near)return blade(base,a,length,h,width,arching,[sword?.86:.09,1,0])
+    if(palmate){
+      const knuckle=at(base,a,length*.56,h*.83)
+      stem(base,knuckle,.0022)
+      for(let j=-2;j<=2;j++){
+        const b=a+.57*j,reach=length*(.48-.04*Math.abs(j))
+        leaflet(knuckle,b,reach,h*(.21-.16*Math.abs(j)),.33*width,1-.08*Math.abs(j))
+      }
+    }else if(broom){
+      const rachis=at(base,a,length*.69,h*.94)
+      stem(base,rachis,.0021)
+      for(const side of [-1,1]){
+        const root=at(base,a,length*.42,h*.57)
+        const b=a+side*1.16
+        leaflet(root,b,width*.97,-.012,width*.37,.87)
+      }
+      leaflet(rachis,a,length*.4,h*.14,width*.44,1.06)
+    }else blade(base,a,length,h,width,arching,profiles[kind])
   }
   function bud(p,r,turn){
     const top=green.point(at(p,turn,r*.49,r*1.96),1.44)
@@ -146,11 +200,38 @@ function plantShape(kind,near){
         colour.indices.push(origin,l,h)
         colour.strip(l,h,left,right)
       }else colour.indices.push(origin,left,right)
-      if(near){
+      if(near&&!broom){
         const lip=colour.point(ring(at(rim,turn,reach*.15,rise*.12),r*1.19,t),1.36)
         colour.indices.push(left,lip,right)
       }
     }
+  }
+  function corolla(p,a,r){
+    const poppy=kind==='cup',iris=kind==='sword'
+    const petals=poppy?4:iris?3:kind==='ray'?13:5
+    // The broad paired petals of the poppy close around the capsule.
+    // Iris standards rise between three long, outward-curving falls.
+    const hub=colour.point(p,.68)
+    const layers=iris?2:1
+    for(let k=0;k<layers;k++)for(let j=0;j<petals;j++){
+      const b=a+tau*(j+.5*k)/petals
+      const rise=poppy?(.81+.17*(j%2)):iris?(k?1.21:-.58):.29
+      const spread=poppy?.75:iris?.43:kind==='ray'?.103:.49
+      const offset=iris&&k?.43:1
+      const mid=at(p,b,r*.59*offset,r*(.27+rise*.29))
+      const tip=at(p,b,r*offset,r*rise)
+      const left=colour.point(at(mid,b+1.57,-r*spread,.09*r),.91)
+      const right=colour.point(at(mid,b+1.57,r*spread,.16*r),1.14)
+      const lip=colour.point(tip,1.21)
+      colour.indices.push(hub,left,right,left,lip,right)
+      if(near&&kind!=='ray'){
+        const l=colour.point(at(tip,b+1.57,-r*spread*.64,.07*r),1.16)
+        const h=colour.point(at(tip,b+1.57,r*spread*.64,.11*r),1.04)
+        colour.indices.push(left,l,lip,lip,h,right)
+      }
+    }
+    if(poppy)bud(p,.012,a)
+    else if(!iris)floret(p,.013,.002,.013,a,7)
   }
   // The mature basal rosette and the seed-bearing stems share the same
   // rootstock. A different leaf habit changes the whole silhouette.
@@ -163,22 +244,32 @@ function plantShape(kind,near){
     const w=grass?.008:sword?.019:lobed?.083:.05
     const length=sword?spread*(1.47-t):spread
     const height=sword?.11+.76*t:.12+.3*t
-    leaf(base,a,length,height,w*(near?1:2.03),sword?.31*(1-t):.13-.08*t)
+    leaf(base,a,length,height,w*(near?1:lobed?.98:1.69),sword?.31*(1-t):.13-.08*t)
   }
   const shoots=kind==='crane'||grass?5:spike?2:3
   for(let i=0;i<shoots;i++){
     const a=i*2.4+.17
     const offset=i/shoots
     const base=at([0,.001,0],a,.045,.0)
-    const t=(s)=>at(base,a,(.023+.17*offset)*s,.01+(.98-.34*offset)*s)
     if(!near&&i>1)continue
-    const r=near?.0055:.009
-    stem(at(base,a,0,-.03),t(broom?.83:1),r)
-    if(near&&!broom&&!grass)bud(t(1),spike?.009:.012,a)
+    // A slight elbow below the head. Petioles take their origins from
+    // the same two bends, and the flower remains at its distant station.
+    const end=broom?.83:1,heel=at(base,a,0,-.03)
+    const bow=.023*Math.cos(a*3.6+kind.length)
+    const axis=s=>at(base,a,(.023+.17*offset)*s,.01+(.98-.34*offset)*s)
+    const joints=near?[heel,at(axis(end/3),a+1.57,bow,0),
+      at(axis(2*end/3),a+1.57,.68*bow,0),axis(end)]:[heel,axis(end)]
+    const t=s=>{
+      if(!near||s>=end)return axis(s)
+      const u=3*s/end,k=Math.min(2,Math.floor(u))
+      return joints[k].map((v,j)=>v+(joints[k+1][j]-v)*(u-k))
+    }
+    for(let j=1;j<joints.length;j++)stem(joints[j-1],joints[j],near?.00635-.00055*j:.009)
+    if(near&&spike)bud(t(1),.009,a)
     if(!sword)for(let j=0;j<(near?6:2);j++){
       const u=.18+j*(near?.092:.27)
       const width=(lobed?.062:.037)*(1-.5*u)
-      leaf(t(u),a+j*(kind==='whorl'?Math.PI:2.4),.19-.09*u,.082,width*(near?1:1.8),.036)
+      leaf(t(u),a+j*(kind==='whorl'?Math.PI:2.4),.19-.09*u,.082,width*(near?1:lobed?1.11:1.72),.036)
     }
     if(spike){
       const count=near?(kind==='whorl'?20:11):5
@@ -210,17 +301,19 @@ function plantShape(kind,near){
       const n=near?10:4
       for(let j=0;j<n;j++){
         const b=a+j*2.4
-        const arm=at(t(.83),b,.089*Math.sqrt(j/n),.149-.018*j/n)
+        const lift=kind==='umbel'?.16-.015*j/n:.19-.084*j/n
+        const arm=at(t(.83),b,.097*Math.sqrt(j/n),lift)
         stem(t(.83),arm,.0026)
-        floret(arm,near?.021:.035,.005,.019,b,6)
+        if(near){
+          for(let k=0;k<3;k++){
+            const turn=b+k*tau/3
+            floret(arm,.011,.016,k===0?.015:.012,turn,5)
+          }
+        }else floret(arm,.031,.005,.019,b,6)
       }
     }else{
       const r=kind==='cup'?.052:kind==='crane'?.026:.042
-      floret(t(1),near?r:r*1.35,.009,kind==='cup'?.045:.019,a,kind==='ray'?13:kind==='sword'?3:5)
-      if(near){
-        if(kind==='sword')floret(t(1),.054,.011,-.033,a,3)
-        floret(t(1),.014,.007,.027,a,7)
-      }
+      corolla(t(1),a,near?r:r*1.13)
     }
   }
   return {foliage:green.finish(),flower:colour.finish()}

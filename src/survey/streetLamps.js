@@ -4,27 +4,18 @@ import {plainStreets} from './plainSurvey.js'
 import {eastStreets,holywellLine} from './eastSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
 import {site} from '../core/site.js'
-import {arcStandard} from '../districts/central/pavement.js'
+import {arcStandard,gasStandard} from '../architecture/lampStandards.js'
 import {northRoads,broadCarriageway} from './castleSurvey.js'
 import {marketRoads} from './marketSurvey.js'
 
 export function streetLamps(){
-  const iron='#242824',collar={ornament:iron}
   function lamp(x,z,arc=false,dx=0,dz=0) {
-    const s=site(x,z,x,z)
+    const s=site(0,0,x,z)
     // The post stands on the flags. A building footprint here would
     // trim the entire slab back to the lamp and bend its walking line.
-    s.obstacle(x,z,.38,.38)
-    if(arc)return arcStandard(s,x,z,dx,dz)
-    for(const [y,r,t,h] of [[.09,.21,.21,.18],[.49,.16,.12,.64],[.88,.17,.11,.14],[2,.077,.055,2.16],[3.12,.11,.11,.1],[3.23,.07,.21,.14],[3.56,.19,.28,.54],[3.86,.33,.33,.07],[4,.33,.071,.22],[4.18,.057,.057,.14]])
-      // The collars carry the shaft and the lantern even in the compact scene.
-      s.cyl(x,y,z,t,r,h,y===3.56?{gas:'#e4dabb'}:y===.88||y===3.12||y===3.23?collar:iron,y>3.17?4:10)
-    for(const d of [-1,1]){
-      s.beam(x+.19*d,3.29,z,x+.29*d,3.84,z,.03,iron)
-      s.beam(x,3.29,z+.19*d,x,3.84,z+.29*d,.03,iron)
-    }
-    s.box(x,2.83,z,.75,.046,.046,iron)
-    s.ball(x,4.27,z,.065,.085,.065,iron)
+    s.obstacle(0,0,.38,.38)
+    if(arc)arcStandard(s,0,0,dx,dz)
+    else gasStandard(s,{post:'#242824'})
   }
   // Assign the documented 1893 scheme to the closest available posts.
   // Carfax and the High (including the Mitre), Cornmarket, Magdalen

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {face,pitch,pi,sides,trim} from './range.js'
+import {pitchSection} from './roofs/cover.js'
 import {nearby} from './nearby.js'
 import {fabric} from './materials.js'
 import {facingDepth,panels} from '../core/facade.js'
@@ -64,11 +65,27 @@ export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2,thicknes
 
 // A transverse roof with a cut gable facing the street. Set base below
 // eaves when an opening spans the spring. The wall below stops at base.
-export function crossGable(f,id,{x,width,eaves,rise,depth,wall,cover,z=0,base=eaves,coping=trim}){
+function gableEnd(f,id,{x,width,eaves,rise,wall,z=0,base=eaves,coping=trim}){
   const plane=face(f,x,z)
   gableFace(plane,{width,base,eaves,rise,wall})
-  const roof=face(plane,0,-depth/2,pi/2)
-  pitch(roof,0,eaves,0,depth,width,rise,cover,wall,[])
   for(const k of sides)plane.beam(k*width/2,eaves+.06,.045,0,eaves+rise+.13,.045,.17,coping)
-  return f.elevation(id,plane,{width,base,top:eaves+rise})
+  return f.elevation(id,plane,{width,base,top:eaves+rise,wall})
+}
+
+export function crossGable(f,id,spec){
+  const {x,width,eaves,rise,depth,wall,cover,z=0}=spec
+  const roof=face(f,x,z-depth/2,pi/2)
+  pitch(roof,0,eaves,0,depth,width,rise,cover,wall,[])
+  return gableEnd(f,id,spec)
+}
+
+// A projecting bay or attic gable springing at the main eaves. The
+// front controls the projection. Its ridge dies into the parent slope
+// and the two valleys stop at the corners of the projection.
+export function joinedGable({depth,eaves,roof,wall},{id,x,z=0,width,rise,coping,base=eaves}){
+  const {fall,thickness}=pitchSection(depth,roof.rise)
+  if(!(rise>0&&rise<=roof.rise&&z>=0))throw Error('Gable outside parent pitch: '+id)
+  const run=z+rise/fall
+  const wing={x,z:z-run/2,y:eaves+thickness/2,width:run,depth:width,rise,yaw:pi/2}
+  return {wing,build:f=>gableEnd(f,id,{x,z,width,eaves,rise,wall,coping,base})}
 }

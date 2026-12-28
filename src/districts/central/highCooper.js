@@ -1,7 +1,9 @@
 import {Color} from 'three'
-import {face,sides,pi,oak,iron,brick} from '../../architecture/range.js'
+import {face,sides,pi,oak,iron,brick,stack} from '../../architecture/range.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
+import {walfordBacks,cooperBacks} from './highWorks.js'
 import {material} from '../../architecture/materials.js'
-import {sash,slateRoof} from '../../architecture/streetHouse.js'
+import {sash,slateRoof,storeyLight} from '../../architecture/streetHouse.js'
 import {projection} from '../../architecture/stoneRange.js'
 import {column,repeatColumn,plinthRadius} from '../../architecture/classical/orders.js'
 import {entablature} from '../../architecture/classical/portico.js'
@@ -45,12 +47,21 @@ function railing(f){
 // Oxford History 086_087_in_2018, HE 1047248. Seven Doric shafts,
 // with the door in the third intercolumniation. The old upper storey
 // projects over the lower sash boxes. Fascia lettering inferred.
-function walford(premises){
-  const {model,front:f}=premises({
-    id:'high-street/86-87',period:1901,source:'Walford & Spokes, jewellers and furnishers from 1886. 086_087_in_2018, HE 1047248.',
+function walford(){
+  const {model,front:f,rear,ridge}=mitredRange({
+    id:'high-street/86-87',period:1901,source:'Oxford History, Walford & Spokes, jewellers and furnishers from 1886. 086_087_in_2018, HE 1047248.',
+    inferred:'Rear sash stations and party stack, see University Hall and the light court behind the shop.',
     from:[819.65,254.28],to:[805.4,250.97],depth:12.551,eaves:9.328,
-    wall:chalk,roof:{...slateRoof,rise:2.842,stacks:sides},bays:3,storeys:[none,none]
+    leftBoundary:[816.0953,269.0801],rightBoundary:[803.8655,258.82146],
+    wall:chalk,roof:{...slateRoof,rise:2.842,stacks:[-1],frontFascia:false},bays:3,storeys:[none,none]
   })
+  stack(f,ridge[0]+.695,11.992,-12.551/2,3,material('brick',brick))
+  for(const [i,x] of [-5.226,-2.531,.423].entries()){
+    rear.opening({...sash,id:'attic-'+i,x,y:7.944,width:1.081,height:1.481})
+    // High sills leave room to form the gutter above the link.
+    rear.opening({...sash,id:'room-'+i,x,y:5.931,width:1.119,height:1.417})
+  }
+  walfordBacks(rear)
   const pitch=(f.w-1.847)/6
   f.shop({name:'WALFORD  &  SPOKES',tint:oak,trade:'silver',style:'stone',return:'square',
     entry:-pitch/(f.w-1.554),lights:2,spacing:.683})
@@ -79,11 +90,15 @@ function walford(premises){
 // above a modillion cornice. 085_in_2018 for the sash and hood schedule.
 function parker(premises){
   const wall=material('render','#aebbb3')
-  const {model,front:f}=premises({
+  const {model,front:f,rear}=premises({
     id:'high-street/85',period:1901,source:'Elizabeth Parker’s lodgings, 1901 census. Oxford History 085_in_2018.',
     from:[826.27,255.87],to:[819.65,254.28],depth:15.221,eaves:12.731,
-    wall,roof:{...slateRoof,rise:2.881,chimney:brick},bays:2,storeys:[sash,sash,sash],rooms:{bays:3,entrance:1}
+    wall,roof:{...slateRoof,rise:2.881,chimney:brick},bays:2,storeys:[sash,sash,sash],
+    rearWindows:false,rooms:{bays:3,entrance:1}
   })
+  // Only the top floor clears the full-width rear gable.
+  for(const [i,k] of sides.entries())
+    storeyLight(rear,2,i,{...sash,x:k*f.w/4,y:11.211,width:1.135,height:1.556,lights:2})
   for(const k of sides){
     const g=face(f,k*f.w/4,0)
     for(const [i,y] of [5.13,8.17,11.211].entries()){
@@ -178,7 +193,8 @@ function grocers(premises){
 }
 
 export function cooperFronts(premises){
-  walford(premises)
+  walford()
   parker(premises)
   grocers(premises)
+  cooperBacks()
 }

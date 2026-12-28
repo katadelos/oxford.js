@@ -1,19 +1,22 @@
-import {placed} from '../../core/placement.js'
-import {Mesh} from 'three'
-import {cutPaving,pavingPaint} from '../../survey/flagstones.js'
+import {apronFlags} from '../../water/canalPaving.js'
+import {placed,retain} from '../../core/placement.js'
+import {layPaving} from '../../survey/flagstones.js'
 import {mitres} from '../../survey/streetProfile.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
+import {timber as beam} from '../../architecture/craft/timber.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {parcel,path} from '../../landscape/cover.js'
 import {grid} from '../../survey/southRoads.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 
 import {millBridges} from './castleMillBridgeLevels.js'
-import {landings,aprons,towRamp,rampHeight} from './canalWharfLevels.js'
+import {landings,aprons,canalRamps,rampRun,rampHeight} from './canalWharfLevels.js'
 
 const [northern,tongue,south,terminal,dock]=landings
 const granite=material('weatheredAshlar','#a39785'),silt=material('brick','#70564b')
 const wet=material('brick','#503f34'),brick=material('brick','#885543')
+const elm=material('wood','#695541'),oak=material('wood','#524332'),iron=material('iron','#453a31')
 const grit={colour:'#9e907b',height:0,priority:24},track={...grit,colour:'#b4a58a',priority:26}
 
 function stretch(s,[x,z],[X,Z]){
@@ -68,61 +71,120 @@ function channel(s,line){
   }
 }
 
+// Normal to the bisector of the two long quay edges, at the point
+// where their 3.34 m inland offsets meet. Stop both runs on this joint.
+const north=[-116.24457,180.35601],centre=[-117.08131,183.29070],end=[-117.91805,186.22540]
+function local(f,[x,z],[c,t],[a,b]){
+  return [(a-x)*c+(b-z)*t-f.w/2,(b-z)*c-(a-x)*t]
+}
+function bed(f,point,lines,bottom,top,stone){
+  const rings=lines.map(([p,q])=>{
+    const [x,z]=point(p),[X,Z]=point(q)
+    return [[x,bottom,z],[x,top,z],[X,top,Z],[X,bottom,Z]]
+  })
+  loft(f,reliefColour(stone),rings,{caps:true,smooth:false})
+}
+function pointFlags(s,joints){
+  const f=stretch(s,north,end),data=[]
+  const c=(end[0]-north[0])/f.w,t=(end[1]-north[1])/f.w
+  const corner=i=>tongue[i].map((v,j)=>v-.59*joints[i][j])
+  // Head the short run into the back of the higher coping. Increase
+  // the number of whole stones as the courses widen across the point.
+  const tip=corner(3),left=corner(2),right=corner(4)
+  const along=(p,q,u)=>p.map((v,i)=>v+u*(q[i]-v))
+  const cuts=[
+    [[-123.12,181.18],[-123.28,181.77],1],
+    [left,along(tip,right,.29),1],
+    [along(left,north,.154),along(tip,right,.53),2],
+    [along(left,north,.302),along(tip,right,.77),2],
+    [along(left,north,.451),right,3],
+    [along(left,north,.59),along(right,end,.25),4],
+    [along(left,north,.723),along(right,end,.5),4],
+    [along(left,north,.865),along(right,end,.75),5],
+    [north,end,6]
+  ]
+  const place=p=>local(f,north,[c,t],p)
+  bed(f,place,cuts,-.774,.406,granite)
+  function point(i,u){
+    const [p,q]=cuts[i],[x,z]=place(along(p,q,u))
+    data.push(x,.51,z)
+  }
+  for(let i=1;i<cuts.length;i++){
+    const n=cuts[i][2]
+    for(let j=0;j<n;j++){
+      point(i-1,j/n);point(i,j/n);point(i,(j+1)/n);point(i-1,(j+1)/n)
+      data.push((i*3+j*5)%8)
+    }
+  }
+  layPaving(f,data)
+}
+
 // Positive z faces the water. Fig 21 shows pale jointed masonry to
 // the north, a lower timber rubbing piece against the southern yard.
 function edge(s,points,timber=false){
   const joints=mitres(points)
-  // The short nose on the tongue turns through 128 degrees. Parallel
-  // offsets would fold the second bed back through the first. Fan the
-  // closing stones to the meeting of the two long inland edges instead.
-  const closure=points===tongue?{
-    2:[-116.02,183.11],3:[-117.08,183.29],4:[-116.26,184.02]
-  }:{}
-  if(points===tongue)joints[3]=[-2.13,-.797]
+  if(points===tongue){
+    joints[3]=[-2.13,-.797]
+    pointFlags(s,joints)
+  }
   for(let i=1;i<points.length;i++){
     const f=stretch(s,points[i-1],points[i]),w=f.w
-    // The submerged footing projects just beyond the dark splash
-    // course. Its tread disappears behind the timber rubbing pieces.
-    f.box(0,-.684,-.188,w+.24,1.47,.663,wet)
-    f.box(0,.106,-.188,w+.19,.11,.629,silt)
-    f.box(0,.251,-.188,w+.16,.18,.62,brick)
-    f.box(0,-.184,-1.78,w+.82,1.18,3.12,granite)
     // Keep the long coping blocks and break the bond on the broad
     // bed behind them. The joint widths and courses are inferred.
     // Project both ends onto the mitres of the surveyed channel.
     const data=[],c=(points[i][0]-points[i-1][0])/w,t=(points[i][1]-points[i-1][1])/w
-    const bed=[.17,-.59,-1.26,-1.98,-2.66,-3.34]
-    function ends(j,z){
+    const offsets=[.17,-.59,-1.26,-1.98,-2.66,-3.34]
+    function ends(j,z,apron){
+      if(apron&&points===tongue&&(j===2||j===4)){
+        const p=j===2?north:end
+        return p.map((v,k)=>v+(centre[k]-v)*(-z-.59)/2.75)
+      }
       const [a,b]=points[j],[u,v]=joints[j]
-      const fan=closure[j],t=fan?Math.max(0,(-z-.59)/2.75):0
-      return t?[a-.59*u+t*(fan[0]-a+.59*u),b-.59*v+t*(fan[1]-b+.59*v)]:[a+z*u,b+z*v]
+      return [a+z*u,b+z*v]
     }
-    const lines=bed.map(z=>[ends(i-1,z),ends(i,z)])
-    function corner(v,z,y){
-      const [[a,b],[A,B]]=lines[z]
+    // The footing must close on the same joints. A square end shows
+    // past the coping on the outside of the pointed return.
+    const place=p=>local(f,points[i-1],[c,t],p)
+    const side=(z,apron)=>[ends(i-1,z,apron),ends(i,z,apron)]
+    const lines=offsets.map(side)
+    const coping=side(-.59),point=points===tongue&&(i===3||i===4)
+    bed(f,place,[side(.144),side(-.52)],-1.419,.051,wet)
+    bed(f,place,[side(.126),side(-.502)],.051,.161,silt)
+    bed(f,place,[side(.122),side(-.498)],.161,.341,brick)
+    bed(f,place,[side(-.27),coping],-.774,.406,granite)
+    if(!point)bed(f,place,[lines[1],lines.at(-1)],-.774,.406,granite)
+    function corner(v,[[a,b],[A,B]],y){
       const u=a+v*(A-a)-points[i-1][0],d=b+v*(B-b)-points[i-1][1]
       data.push(u*c+d*t-w/2,y,d*c-u*t)
     }
-    for(let row=0;row<bed.length-1;row++){
-      const count=Math.ceil(w/(row?1.04:1.32)),y=row?.51:.54
+    for(let row=0;row<offsets.length-1;row++){
+      if(row&&point)break
+      const outside=lines[row],inside=row?lines[row+1]:coping
+      const [[x,z],[X,Z]]=outside
+      const count=Math.ceil(Math.hypot(X-x,Z-z)/(row?1.04:1.32)),y=row?.51:.54
       let a=0
       for(let j=1;j<=count;j++){
         const b=j===count?1:(j-.44*(row%2))/count
-        corner(b,row,y);corner(a,row,y)
-        corner(a,row+1,y);corner(b,row+1,y)
+        corner(b,outside,y);corner(a,outside,y)
+        corner(a,inside,y);corner(b,inside,y)
         data.push(row?[2,6,1,7,3,2,0][(i+row*3+j*5)%7]:8)
         a=b
       }
     }
-    const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
-    flags.receiveShadow=true
-    f.add(flags)
-    const n=Math.ceil(w/1.32)
-    if(timber)for(let j=0;j<n;j+=2){
-      const x=w*((j+.5)/n-.5)
-      f.box(x,.08,.209,.195,.98,.182,'#514439')
+    layPaving(f,data)
+    if(timber){
+      // Let each rubbing piece into the posts at its ends. Set the
+      // through-bolts back from the arris struck by a loaded boat.
+      const n=Math.ceil(w/2.67),pitch=w/n
+      for(let j=0;j<=n;j++){
+        const x=j*pitch-w/2
+        if(j===n&&i<points.length-1)continue
+        beam(f,[x,-.49,.196],[x,.51,.196],{width:.19,depth:.178,colour:oak,chamfer:.011,stop:.13})
+        if(j<n)beam(f,[x+.008,.23,.255],[x+pitch-.008,.23,.255],
+          {width:.225,depth:.167,colour:elm,chamfer:.021,stop:.055})
+        f.cyl(x,.23,.328,.019,.021,.022,iron,8,0,Math.PI/2)
+      }
     }
-    if(timber)f.box(0,.23,.196,w+.083,.247,.185,'#544637')
   }
 }
 
@@ -130,26 +192,24 @@ function returns(s){
   for(const {x,z,c,t,width,run,drop,head} of aprons){
     const base=s.level(x,z),f=placed(base,x,z,Math.atan2(-t,c),canalLevel-base.height)
     if(!head)f.box(-.63,-.087,0,1.26,1.18,width,granite)
-    const tilt=-Math.atan2(drop,run),n=Math.ceil(run/.83)
-    for(let j=0;j<n;j++){
-      const u=(j+.5)/n
-      f.box(u*run,(head??.503)-u*drop-.434/Math.cos(tilt),0,Math.hypot(run,drop)/n-.01,.868,width,granite,0,tilt)
-    }
+    const tilt=-Math.atan2(drop,run),y=head??.503
+    f.box(run/2,y-drop/2-.494/Math.cos(tilt),0,Math.hypot(run,drop),.748,width,granite,0,tilt)
+    apronFlags(f,run,width,(u,v)=>[u,y-u*drop/run,v])
   }
 }
 
-function towApproach(s){
-  const b=millBridges[0],{station,width,length}=towRamp
+function towApproach(s,{station,width,side}){
+  const b=millBridges[0],length=rampRun
   const base=s.level(b.x,b.z),f=placed(base,b.x,b.z,-b.bearing,-base.height)
   const y=t=>rampHeight(station,t),fall=y(0)-y(length)
   const angle=-Math.atan2(fall,length),mid=-b.edge-length/2
   f.box(station,(y(0)+y(length))/2-1.13,mid,width,2,Math.hypot(length,fall),silt,0,0,angle)
+  apronFlags(f,length,width,(u,v)=>[station+v,y(u),-b.edge-u])
+  const u=station+side*width/2
   for(let i=0;i<12;i++){
     const run=(i+.5)*length/12,z=-b.edge-run
-    f.box(station,y(run)-.078,z,width,.153,Math.hypot(length,fall)/12-.014,granite,0,0,angle)
-    f.box(station-width/2,y(run)+.026,z,.185,.215,Math.hypot(length,fall)/12-.014,granite,0,0,angle)
+    f.box(u,y(run)+.026,z,.185,.215,Math.hypot(length,fall)/12-.014,granite,0,0,angle)
   }
-  const u=station-width/2
   for(let i=0;i<=4;i++){
     const run=i*2
     f.box(u,y(run)+.521,-b.edge-run,.081,1.023,.081,'#373735')
@@ -159,7 +219,7 @@ function towApproach(s){
 }
 
 export function wharfQuays(s){
-  towApproach(s)
+  for(const ramp of canalRamps)towApproach(s,ramp)
   landingBeds()
   returns(s)
   channel(s,basin)
@@ -175,9 +235,9 @@ export function wharfQuays(s){
   // stations. Leave the southern tow and the two bridge ramps free.
   for(const [x,z] of [[-125.8,172.71],[-120.3,181.03],[-113,179.81],[-119.53,186.16],
     [-82.1,211.7],[-58.4,221.32],[-37.06,226.25],[-29.45,226.9],[7,239.36],[2.3,249.08],[-27.6,238.46]]){
-    const f=stretch(s,[x,z],[x,z])
-    f.cyl(0,.708,0,.122,.168,.388,'#373735',9)
-    f.cyl(0,.917,0,.217,.217,.086,'#373735',9)
+    const f=retain(stretch(s,[x,z],[x,z]),'quay-bollard')
+    f.cyl(0,.708,0,.122,.168,.388,iron,12)
+    f.cyl(0,.917,0,.217,.217,.086,iron,12)
     f.obstacle(0,0,.28,.28)
   }
   parcel([[-139.9,158.2],[-80.7,152],[-78,180],[-78,182],[-102.5,199.4],

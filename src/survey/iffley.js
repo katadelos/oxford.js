@@ -70,7 +70,7 @@ export const iffleyRoads=[
   [[[1489,1455],[1498,1524],[1522,1648],[1527,1697],[1520,1894],[1528,1942],
     [1553,2040],[1580,2100],[1619,2153],[1648,2177],[1678,2227],[1705,2287],
     [1726,2328],[1735,2370],[1735,2486],[1824,2515],[1910,2542]],3.1,false],
-  [[[1528,1942],[1416,1972]],2.1,false],
+  [[[1528,1942],[1416,1970.75],[1409.8,1972.8]],2.1,false],
   [[[1678,2227],[1779,2150],[1810,2138],[1874,2129],[1953,2154],[2044,2155],[2073,2148],
     [2108,2123],[2182,2053],[2209,2040],[2305,2008],[2420,1975],[2500,1950]],2.2,false],
   [[[1735,2486],[1704,2599],[1679,2675],[1667,2760],[1634,2800],[1626,2802]],1.7,false],
@@ -84,7 +84,9 @@ export const iffleyRoads=[
   [[[1730,2809],[1712,2822],[1693,2841],[1677,2859],[1669,2878],[1655,2902],
     [1652,2931],[1654,2969],[1659,3000],[1673,3007],[1724,3009],[1733,3016],[1750,3018]],4,false],
   [[[1655,2902],[1628,2918],[1611,2927],[1598,2945]],3.1,false],
-  [[[1677,2859],[1636,2860],[1624,2855]],2.1,false],
+  // NLS 25-inch Iffley, plot 24. Mill Lane ends at the east stage.
+  // The diagonal pecks beyond it mark the ferry crossing.
+  [[[1677,2859],[1638.5,2861.5],[1634.35,2861.5]],2.1,false],
   [[[1753,3068],[1857,3061],[2009,3054],[2204,3047],[2388,3041],[2527,3034]],1.6,false],
   [[[1745,3085],[1733,3094],[1729,3105],[1711,3112],[1685,3115],[1672,3105],
     [1675,3091],[1683,3091]],3.3,false],
@@ -97,6 +99,27 @@ export const iffleyRoads=[
 // and BM 182.7. Three separate drops, at the upper weir, the lock gates
 // and the mill itself. EA DTM SP5203 gives 53.94 m below the old mill.
 export const lockHead=-9.14,lockTail=53.94-64
+export const lockMouth=[1598,2842],lockWidth=7.6
+// The dotted ferry line joins two separate stages, with no walking
+// surface across the river. Mooring lengths and boarding inferred.
+export const ferryStages=[
+  [1634.35,2864.9,1634.35,2858.1,4.15,-8.58,true],
+  [1597.5,2840,1596,2846,5.86,-8.558,false],
+  [1410.81,1975.85,1408.79,1969.75,6.53,-8.84,true]
+].map(([a,b,A,B,reach,land,moored])=>{
+  const l=Math.hypot(A-a,B-b)
+  return {a,b,A,B,c:(A-a)/l,t:(B-b)/l,l,reach,land,moored,deck:lockHead+.4,half:.84,walk:.96}
+})
+export function ferryDeck(a,b){
+  for(const stage of ferryStages){
+    const {c,t,l,reach,land,deck,half,walk}=stage
+    const x=a-stage.a,z=b-stage.b
+    const u=Math.abs(c*x+t*z-l/2),v=c*z-t*x
+    if(u<=l/2&&Math.abs(v)<=half)return deck
+    if(u<=walk&&v>half&&v<=reach)return deck+(land-deck)*(v-half)/(reach-half)
+  }
+  return null
+}
 function drop(b){
   return z=>lockHead+(lockTail-lockHead)*Math.max(0,Math.min(1,z-b+.5))
 }
@@ -107,7 +130,10 @@ export function iffleyWaters(add){
     [1455,2254,37],[1470,2316,35],[1471,2350,34],[1478,2396,36],[1498,2450,36],
     [1507,2490,37],[1503,2559,27],[1503,2607,28],[1514,2631,29],[1533,2671,30],
     [1578,2729,29],[1599,2760,23],[1607,2787,25],[1611,2811,29],[1612,2837,28],
-    [1609,2846,29],[1604,2867,25],[1595,2899,16],[1585,2926,11],[1584,2942,10],
+    // The ferry lies in the inlet opposite the lock, not the straight
+    // continuation of its approach. Retain the narrow side at the cut.
+    [1613,2847,33],[1614,2861,43],[1611,2868,38],[1604,2881,30],
+    [1595,2899,16],[1585,2926,11],[1584,2942,10],
     [1590,2952,10],[1591,2954,10],[1592,2975,10],[1587,3010,11],[1573,3045,12],
     [1557,3066,14],[1537,3088,18],[1510,3127,18]],59,drop(2953))
   add([[1565,2711,20],[1557,2754,33],[1555,2756,34],[1545,2784,47],[1557,2800,47],
@@ -115,7 +141,7 @@ export function iffleyWaters(add){
     [1542,2945,34],[1546,3004,26],[1547,3036,27],[1539,3064,28],[1509,3107,25],
     [1505,3135,24],[1516,3197,27],[1513,3220,28],[1504,3257,27],
     [1497,3298,27],[1489,3340,26],[1484,3385,24]],30,drop(2755))
-  add([[1598,2842],[1594,2851],[1580,2879],[1579,2881],[1572,2894],[1554,2917]],7.6,drop(2880))
+  add([lockMouth,[1594,2851],[1580,2879],[1579,2881],[1572,2894],[1554,2917]],lockWidth,drop(2880))
 }
 
 // Narrow footbridges across the weir arm and the headrace. The public

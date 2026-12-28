@@ -1,8 +1,11 @@
-import {hayfieldEnds,lifts,seat,rampEnd,ground,landing,foot,dx,dz,length,crest} from './canalBankLevels.js'
+import {hayfieldEnds,lifts,seat,rampEnd,ground,waltonReturns} from './canalBankLevels.js'
+import {apronFlags} from './canalPaving.js'
+import {loft} from '../architecture/geometry/surfaces.js'
+import {reliefColour} from '../architecture/materials.js'
 import {placed} from '../core/placement.js'
 import {broadleaf,willow} from '../landscape/trees.js'
 import {canalLevel} from '../survey/lockSites.js'
-import {summertownCut} from '../survey/canalBanks.js'
+import {summertownCut,quaySide} from '../survey/canalBanks.js'
 
 const iron='#373331',tar='#483e32',oak='#785736',elm='#987855',stone='#baa589',brick='#8a4f3e'
 const sides=[-1,1]
@@ -56,18 +59,35 @@ function drawbridge(s,f){
   }
 }
 
-function westLanding(s){
+function westLanding(s,{landing,dx,dz,length,skew,crest,toe,side}){
   const base=s.level(...landing)
-  const f=placed(base,...landing,Math.atan2(-dz,dx),crest()-base.height)
-  const rise=ground(...foot)+.04-crest(),angle=Math.atan2(rise,length)
-  f.box(length/2,rise/2-.154,0,Math.hypot(length,rise)+.07,.31,2.38,'#9d8b73',0,angle)
-  for(let i=0;i<9;i++){
-    const u=(i+.5)/9
-    f.box(length*u,rise*u/2-1.91,0,length/9+.02,3.58+rise*u,2.31,brick)
+  const datum=crest(),rise=toe-datum
+  const f=placed(base,...landing,Math.atan2(-dz,dx),datum-base.height)
+  function station(u,v){
+    const t=u/length
+    return [u+skew*v*(1-t),(crest(v)-datum)*(1-t)+rise*t,v]
   }
-  for(let i=0;i<=5;i++)f.box(length*i/5,.53+rise*i/5,-1.13,.096,1.1,.112,iron)
-  f.beam(0,1.06,-1.13,length,1.06+rise,-1.13,.118,iron)
-  f.obstacle(length/2,-1.13,length,.103)
+  apronFlags(f,length,2.38,station)
+  const seats=[0,length].map(u=>[-1.16,1.16].map(v=>station(u,v)))
+  loft(f,reliefColour(brick,'brick'),seats.map(([[x,y,z],[X,Y,Z]])=>
+    [[x,-4.11,z],[x,y-.106,z],[X,Y-.106,Z],[X,-4.11,Z]]),{caps:true,smooth:false})
+  // The steep drop is on the cut side. Bed the uprights in the
+  // projecting kerb and keep an uninterrupted arris at the back.
+  const rail=-side*1.13,bays=Math.ceil(length/2.36)
+  for(const v of [rail,-rail]){
+    const count=Math.ceil(length/1.16)
+    for(let i=0;i<count;i++){
+      const [x,y]=station(length*i/count,v),[X,Y]=station(length*(i+1)/count,v)
+      f.box((x+X)/2,(y+Y)/2+.036,v,Math.hypot(X-x,Y-y)-.009,.124,.154,stone,0,Math.atan2(Y-y,X-x))
+    }
+  }
+  for(let i=0;i<=bays;i++){
+    const [x,y]=station(length*i/bays,rail)
+    f.box(x,.53+y,rail,.096,1.1,.112,iron)
+  }
+  const [x,y]=station(0,rail)
+  for(const h of [.49,1.06])f.beam(x,h+y,rail,length,h+rise,rail,.118,iron)
+  f.obstacle((length+x)/2,rail,length-x,.103)
 }
 
 // Timber repairs along the horse bank, masonry where the OS shows
@@ -80,13 +100,13 @@ function banks(s){
     if(Math.min(w,W)<8||b< -3325)continue
     const base=s.level(x,z),f=placed(base,x,z,Math.atan2(z-Z,X-x),canalLevel-base.height)
     const n=Math.ceil(length/4.2),step=length/n
-    const works=b> -2100&&b< -1920,wharf=b> -3098&&b< -3050
+    const quayBank=quaySide(b)
     for(const k of sides){
       if(k<0&&b> -1510&&b< -1420)continue // Hayfield Wharf
-      const quay=k<0&&works||k>0&&wharf
+      const quay=k===quayBank
       const slope=(W-w)*k/(2*length),angle=-Math.atan(slope)
       const edge=u=>w*k/2+u*slope
-      if(quay||k>0&&(i%3===0||works||b> -1570)){
+      if(quay||k>0&&(i%3===0||quayBank||b> -1570)){
         for(let j=0;j<n;j++){
           const u=step*(j+.5),v=edge(u)
           f.box(u,quay?-.17:-.27,v,step+.05,quay?1.35:1.14,.36,quay?brick:tar,angle)
@@ -96,17 +116,6 @@ function banks(s){
           if(quay&&j%3===1){
             f.cyl(u,.717,v+k*.19,.116,.158,.43,iron,10)
             f.cyl(u,.937,v+k*.19,.184,.184,.074,iron,10)
-          }
-        }
-      }else{
-        // Small irregular groups of sedge, predominantly on the
-        // untrodden side. Leave the principal working faces bare.
-        for(let j=(i*3)%5;j<n;j+=5){
-          const u=(j+.55)*step,v=edge(u)
-          for(let t=0;t<7;t++){
-            const h=.42+.38*Math.sin(i+2*t)**2
-            f.box(u+.33*(t-3),h*.33,v-k*(.03+.3*Math.cos(t+i)),.19,h,.18,
-              ['#717345','#909257','#636a39'][t%3],angle,.43*Math.sin(t+i),.25*Math.cos(t))
           }
         }
       }
@@ -164,7 +173,7 @@ function landings(s){
 
 export function canalBanks(s){
   for(const f of lifts)drawbridge(s,f)
-  westLanding(s)
+  for(const approach of waltonReturns)westLanding(s,approach)
   banks(s)
   landings(s)
 }

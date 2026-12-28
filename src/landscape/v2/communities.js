@@ -8,8 +8,11 @@ import {habitatRevision,soilNoise} from './groundRegion.js'
 import {landRevision,landUse} from '../ground.js'
 import {clearance} from './landUse.js'
 import {floorState} from './soil.js'
+import {wildPlant} from './wildPlants.js'
 import {woodlandForm} from './woodlandFloor.js'
-import {sedgeForm,wetMargin} from './wetMargin.js'
+import {groundLeaves} from './hedgeLeaves.js'
+import {wetMargin} from './wetMargin.js'
+import {wetForms,wetFlora} from './wetFlora.js'
 import {hedgeFeet} from './hedgeFeet.js'
 import {bankSurface} from '../../water/bankSurface.js'
 import {channelAt} from './channel.js'
@@ -27,18 +30,44 @@ function random(a,b){
 
 // All shapes measured in metres. A clump owns its stems and folded blades.
 // Bend only rooted growth. Dry leaves conform to the terrain separately.
-function form(kind){
+function form(kind,material){
+  if(wetForms[kind])return wetFlora(kind)
   const p=[],c=[],rand=random(12,56)
-  function tri(a,b,d,tone){
+  const tree=kind==='holly'||kind==='hazel'
+  const foliage=tree||kind==='bramble'||kind==='dock'||kind==='rosette'||kind==='mercury'
+  const uv=[],arms=[],binding=[]
+  function tri(a,b,d,tone,leaf,root,cell){
     p.push(...a,...b,...d)
-    for(const k of [.69,.95,1.13])c.push(k*tone[0],k*tone[1],k*tone[2])
+    if(!foliage){
+      for(const k of [.69,.95,1.13])c.push(k*tone[0],k*tone[1],k*tone[2])
+      return
+    }
+    // The last cell is opaque stem. Keep the attachment fixed in
+    // both wind paths, including where a blade meets a bowed cane.
+    for(const [i,v] of [a,b,d].entries()){
+      const t=leaf?leaf[i*2+1]:0
+      if(leaf)uv.push(.5*((cell&1)+leaf[i*2]),1-.5*((cell>>1)+t))
+      else uv.push(.75,.25)
+      const light=leaf?.96+.23*t:.94
+      c.push(light*tone[0],light*tone[1],light*tone[2])
+      if(!tree)binding.push(0,Math.round(255*t),0,3)
+      else if(root)arms.push(v.x-root.x,v.y-root.y,v.z-root.z)
+      else arms.push(0,0,0)
+    }
   }
-  const leaf=[.9,1,.72]
   if(kind==='litter'){
+    // Curl the margin above the midrib. The tip turns over on one
+    // side and a short petiole protrudes from the opposite end.
+    const a=[0,.003,-.038],mid=[0,0,-.006],tip=[.006,.007,.049]
+    tri([-.002,.004,-.033],[.002,.004,-.033],[-.004,.012,-.062],[.7,.52,.31])
     for(const s of [-1,1]){
-      const a=[0,0,-.049],b=[s*.026,.007,-.011],d=[0,.004,.042]
-      tri(a,b,d,leaf)
-      tri(d,b,[s*.018,.011,.026],leaf)
+      const hue=s>0?[1.04,.96,.69]:[.78,.83,.65]
+      const heel=[s*.018,.008,-.027],rim=[s*.027,.012-.006*s,-.007]
+      const curl=[s*.02,.014+.008*s,.019]
+      tri(a,heel,mid,hue)
+      tri(mid,heel,rim,hue)
+      tri(mid,rim,curl,hue)
+      tri(mid,curl,tip,hue)
     }
   }else if(kind==='bluebell'){
     // A spring colony. Nodding flowers hang from one side of the raceme.
@@ -65,23 +94,24 @@ function form(kind){
         }
       }
     }
-  }else if(kind==='flower'){
-    for(let i=0;i<6;i++){
-      const a=i*2.4,x=.25*Math.cos(a),z=.25*Math.sin(a),h=.38+rand()*.34
-      tri([x*.7,-.08,z*.7],[x+.006,h,z],[x-.006,h,z],[.28,.44,.09])
-      for(let j=0;j<9;j++){
-        const u=x+.042*Math.cos(j*2.4),v=z+.042*Math.sin(j*2.4)
-        tri([u-.019,h,v],[u,h+.019,v+.025],[u+.024,h,v-.013],[1,.98,.8])
-      }
-    }
-  }else if(kind==='sedge')sedgeForm(tri,rand)
-  else woodlandForm(kind,tri,rand)
+  }else woodlandForm(kind,tri,rand)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('color',new T.Float32BufferAttribute(c,3))
+  if(foliage){
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    material.map=groundLeaves(kind)
+    material.alphaTest=.37
+    material.defines={TREE:1,CANOPY:1,LANDSCAPE_V2:1}
+    if(tree)g.setAttribute('twigOffset',new T.Float32BufferAttribute(arms,3))
+    else{
+      g.setAttribute('binding',new T.Uint8BufferAttribute(binding,4,true))
+      material.defines.HERB=1
+    }
+  }
   // Include the farthest reach of each tip in a wet gale. The quadratic
   // bend and the much smaller branch sway follow wind.js.
-  const rigid=kind==='bough'||kind==='litter'||kind==='twig'||kind==='moss',tree=kind==='holly'||kind==='hazel'
+  const rigid=kind==='bough'||kind==='litter'||kind==='twig'||kind==='moss'
   let radius=0
   for(let i=0;i<p.length;i+=3){
     const reach=rigid?0:tree?.095:.63*Math.max(0,p[i+1])**2
@@ -112,6 +142,10 @@ function community(s,patch,u,v,rand,spring,short){
   }
   if(s.wall<.98&&patch>.47||s.walk<1.2&&patch>.57)
     return s.wall<.98&&patch>.69&&moisture>.43?'dock':'rosette'
+  // Inferred nettle colonies on fertile disturbed soil. The sunny face
+  // of a bank, a woodland gap and the grazed side grow quite differently.
+  if(current.growth>.36&&s.fertility>.42&&moisture>.32&&shade<.71&&s.walk>1.06&&
+      (brush||s.wall<1.4||wood&&s.walk<3.1)&&patch>.46&&rand()<patch*.73)return 'nettle'
   if(s.use==='arable')return brush&&patch>.41&&rand()<.78*(1-shade)?'bramble':undefined
   if((s.margin||s.use==='marsh')&&rand()<moisture*patch*(graze?.21:1))return 'sedge'
   if(wood||brush){
@@ -133,7 +167,7 @@ function community(s,patch,u,v,rand,spring,short){
     if(shade>.12&&patch>.42&&rand()<(.33+.69*moisture)*(.76+.49*s.acidity))return 'fern'
   }
   if(patch>.61&&graze&&rand()<.43*current.growth)return 'rosette'
-  if(rand()<current.bloom*(graze?.053:.38)*patch**2*(1-shade))return 'flower'
+  if(!wood&&patch>.42&&rand()<current.bloom*(graze?.095:.49)*patch**2*(1-shade))return 'flower'
 }
 
 // Use individual tips on resolved specimens. In the field batches sample
@@ -161,24 +195,34 @@ function releases(t){
   return result
 }
 
-export function communities(scene,clear){
+export function communities(scene,clear,cultivated){
   const radius=mobile?15:23
-  const wet=wetMargin(radius,clear)
-  const feet=hedgeFeet(clear)
+  const bankRadius=mobile?38:48
+  const wet=wetMargin(bankRadius,clear)
   const groups=new Map(),pose=new T.Object3D(),colour=new T.Color()
+  const feet=hedgeFeet(clear,kind=>groups.get(kind).geometry.userData.radius)
+  // When a whole clearing flowers at once, spend each species' slots
+  // on the nearest colonies. Walking east must not empty the foreground.
+  const cells=[]
+  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+    const d2=i*i+j*j
+    if(d2<radius*radius)cells.push({i,j,d2})
+  }
+  cells.sort((a,b)=>a.d2-b.d2)
   const spring=Math.max(0,1-((current.day-126)/21)**2)
   const capacities={fall:mobile?132:256,litter:mobile?3800:7000,bluebell:280,
+    cocksfoot:mobile?280:420,cowParsley:mobile?120:220,
     tussock:mobile?390:840,dock:180,rosette:340,twig:180,moss:140,
-    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,sedge:1200,flower:400}
+    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,...wetForms,flower:mobile?52:112,nettle:mobile?36:76}
   let lastA=Infinity,lastB=Infinity,revision,land,stands,weather,lastHeight,active=false,falling=[]
   let previous=new Map(),samples=new Map()
   // Bind wind and snow when daylight traverses the scene. The moving
   // window then needs to update only instance transforms and colours.
   for(const [kind,capacity] of Object.entries(capacities)){
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-    const shape=form(kind==='fall'?'litter':kind)
-    if(kind==='holly'||kind==='hazel')material.defines={TREE:1}
-    else if(!shape.userData.rigid)material.defines={GROWTH:1}
+    const herb=kind==='flower'||kind==='nettle'||kind==='fern'
+    const shape=herb?wildPlant(kind,material):form(kind==='fall'?'litter':kind,material)
+    if(!material.defines?.CANOPY&&!shape.userData.rigid)material.defines={GROWTH:1}
     const mesh=new T.InstancedMesh(shape,material,capacity)
     mesh.count=0
     mesh.name='Understorey · '+kind
@@ -209,13 +253,22 @@ export function communities(scene,clear){
   }
   function publish(mesh){
     mesh.visible=mesh.count>0
-    if(mesh.visible)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
+    if(mesh.visible)for(const attr of [mesh.instanceColor,mesh.instanceMatrix]){
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0,mesh.count*attr.itemSize)
+      attr.needsUpdate=true
+    }
   }
   function refresh(a,b,above,near,banks,changed){
     for(const mesh of groups.values())mesh.count=0
     falling=[]
-    for(const {x,y,z,scale,turn,tint,light,space} of banks)
-      put('sedge',x,y,z,scale,turn,tint,light,space)
+    for(const {kind,x,y,z,size,scale,turn,tint,light,space} of banks){
+      // Clearance constrains the adult silhouette before distance fade.
+      // Otherwise a full shoot can disappear as one walks towards it.
+      const span=size*groups.get(kind).geometry.userData.radius
+      const fit=Math.min(1,.99*space/span)
+      if(fit>.45)put(kind,x,y,z,scale*fit,turn,tint,light,space)
+    }
     if(near){
       feet(a,b,above,radius*2,changed,put)
       const trees=nearbyTrees(a,b,radius).filter(t=>phenology(t.species).fall)
@@ -224,10 +277,11 @@ export function communities(scene,clear){
         if(falling.length>=capacities.fall)break
         falling.push(...releases(tree))
       }
-      for(let i=a-radius;i<=a+radius;i++)for(let j=b-radius;j<=b+radius;j++){
-        const distance=Math.sqrt((i-a)**2+(j-b)**2+above**2)
+      for(const cell of cells){
+        const i=a+cell.i,j=b+cell.j
+        const distance=Math.sqrt(cell.d2+above**2)
         const fade=Math.min(1,(radius-distance)*.25)
-        if(fade<=0)continue
+        if(fade<=0)break
         const rand=random(i,j),u=i+rand(),v=j+rand(),cut=growthAt(u,v)
         if(cut>.54)continue
         const [x,z]=world(u,v)
@@ -251,7 +305,7 @@ export function communities(scene,clear){
         const short=cut<=.15&&!s.hedge&&s.wall>1&&s.use!=='wood'
         const sheltered=s.trunk<1.55||s.wall<.88
         const moss=sheltered&&s.moisture>.44&&s.shade>.22&&patch<.49
-        const kind=grow&&(moss?'moss':community(s,patch,u,v,rand,spring,short))
+        const kind=grow&&!cultivated(u,v,cut)&&(moss?'moss':community(s,patch,u,v,rand,spring,short))
         const wood=random(i+71,j-29)
         const dead=grow&&!short&&s.use==='wood'&&!s.hedge&&space>.6&&wood()<.084*s.overhead
         const twig=!dead&&!ride&&space>.24&&wood()<(mown?.025:.28)*(s.mulch+.3*s.overhead)
@@ -267,9 +321,9 @@ export function communities(scene,clear){
           // Keep woody silhouettes. Stagger the disappearance of low
           // herbs so a whole colony never vanishes in one stride.
           const tall=kind==='holly'||kind==='hazel'||kind==='bramble'
-          const reach=tall?fade:Math.min(fade,(radius*(.68+.32*rand())-distance)*.22)
+          const reach=tall?fade:Math.max(0,Math.min(fade,(radius*(.68+.32*rand())-distance)*.22))
           const vigour=reach*(.66+.46*rand()+.34*s.fertility)*(1-.27*s.exposure)
-          let size=vigour,tint=0xffffff
+          let size=vigour,tint=0xffffff,leafLight=light
           if(kind==='holly'||kind==='hazel'){
             size*=.79+(.43*rand()+.57*patch)*(kind==='holly'?1.61:2.14)
             // On the edge of a ride, allow young growth only inside
@@ -281,24 +335,33 @@ export function communities(scene,clear){
             size*=leaf<.05?0:.64+.36*leaf
             tint=leaf>.62?0xffffff:0xe89e60
           }else if(kind==='sedge'){
-            tint=current.growth<.5?0xa99161:0x839046
-            size*=.74+.39*floor.damp
-          }else if(kind==='rosette')size*=.46+.5*current.growth
-          else if(kind==='flower')size*=current.growth
+            size*=(.74+.39*floor.damp)*(.66+.34*current.growth)
+          }else if(kind==='rosette'){
+            // Seedlings in short grass carry paler, smaller leaves.
+            // A dock grows about its taproot, without a second runner.
+            const age=rand()
+            size*=(.46+.5*current.growth)*(.47+.56*age)
+            leafLight*=1.94-.78*age
+            if(current.day>245)tint=0xffd693
+          }else if(kind==='flower')size*=current.growth*(s.use==='pasture'?.67:1)
+          else if(kind==='nettle'){
+            size*=(.41+.56*current.growth)*(.85+.36*patch)
+            tint=current.day>259?0xdcb57d:0xfff5dc
+          }
           else if(kind==='bluebell')size*=.71+.29*spring
           const turn=rand()*tau
-          if(size>.04)put(kind,x,y,z,size,turn,tint,light,space,dx,dz)
+          if(size>.04)put(kind,x,y,z,size,turn,tint,leafLight,space,dx,dz)
           // A runner forks sideways across the slope. Keep the whole
           // daughter clump in its parent's clear circle, including tips.
           if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.68&&
-            (kind==='mercury'&&patch<.39||kind==='fern'&&patch>.48||kind==='rosette'||
+            (kind==='nettle'||kind==='flower'&&patch>.68||kind==='mercury'&&patch<.39||kind==='fern'&&patch>.48||
               kind==='hazel'||kind==='holly'||kind==='bramble')){
             const step=size*(.31+.36*rand()),direction=turn+1.3+rand()
             const X=x+step*Math.cos(direction),Z=z-step*Math.sin(direction)
             const [A,B]=grid(X,Z),child=1-smooth(distance,radius*.5,radius*.68)
             const cut=growthAt(A,B),lower=kind==='holly'||kind==='hazel'
             const h=heightAt(X,Z)
-            if(cut!==0&&!(cut>.54)&&!(cut===undefined&&landUse(X,Z,A,B))&&
+            if(cut!==0&&!(cut>.54)&&!(cut===undefined&&landUse(X,Z,A,B))&&!cultivated(A,B,cut)&&
                 !bankSurface(A,B,h)&&!(channelAt(A,B)?.distance<1.25)&&clear(A,B,X,Z)){
               const companion=lower?s.moisture>.47||current.growth<.6?'fern':'mercury':kind
               const scale=lower?Math.min(1,size*.65):size
@@ -327,7 +390,7 @@ export function communities(scene,clear){
   return (eye,clock)=>{
     const [u,v]=grid(eye.x,eye.z),a=Math.floor(u),b=Math.floor(v)
     const weatherStep=Math.round(environment.wetness*5)+10*Math.round(environment.snow*5)
-    const above=Math.min(radius,Math.max(0,Math.round(.81*(eye.y-heightAt(eye.x,eye.z)-3))))
+    const above=Math.min(bankRadius,Math.max(0,Math.round(.81*(eye.y-heightAt(eye.x,eye.z)-3))))
     const changed=revision!==terrainRevision||land!==landRevision||stands!==habitatRevision
     if(a!==lastA||b!==lastB||above!==lastHeight||changed||weather!==weatherStep){
       if(changed)previous.clear()

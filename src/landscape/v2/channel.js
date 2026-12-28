@@ -142,10 +142,12 @@ function inSluice(x,z){
   return v> -3.3&&v<2.25&&(Math.abs(u)<5.24||v< -2.19&&Math.abs(u)<6.1)
 }
 
-// The upper Windrush has its own fair curve, including the low bar
-// inside a turn. Draw and walk the same strips even before streaming
-// the margin. Leave sluices and intersecting channels open.
+// Crawley in Taunt's POX0091306 (1900): grazed turf down to the water,
+// with little bites out of the outer edge. Infer a gravel fan inside
+// a turn. Where the current cuts the other side, the earth behind
+// the wet step recedes under a bound lip of turf.
 const strips=new WeakMap()
+const faces=spatialIndex(2)
 export function bankRows(segment,side){
   let pair=strips.get(segment)
   if(!pair)strips.set(segment,pair={})
@@ -158,42 +160,74 @@ export function bankRows(segment,side){
       rows.push(null)
       continue
     }
-    const v=side*mix(s.dz,e.dz,t),w=-side*mix(s.dx,e.dx,t)
+    const dx=mix(s.dx,e.dx,t),dz=mix(s.dz,e.dz,t),k=side/Math.hypot(dx,dz)
+    const v=k*dz,w=-k*dx
     const station=mix(s.station,e.station,t)
-    const ledge=.12*Math.sin(station*1.56)+.13*Math.sin(station*.48)+.08*Math.sin(station*5.2)
-    const bend=side*mix(s.bend,e.bend,t),bar=bend<-.17
+    const bend=side*mix(s.bend,e.bend,t)
     const fan=clamp(-bend*2.4),scour=clamp(bend*1.8)
-    const roll=Math.sin(station*.42+side),shelf=.17*Math.cos(station*.76)+.11*roll
-    const ht=.29-.14*fan+.052*scour+.067*roll+.032*Math.cos(station*4.71)
-    const foot=Math.max(.31,.44+.32*fan-.12*scour+.58*shelf)
-    const points=[[-.67,-.21],[-.18+ledge,.016],[-.02+ledge,.046],
-      [.22+ledge,Math.min(.092,ht*.77)],[foot+ledge,ht*.83],
-      [foot+.22+ledge,ht],[1.52+shelf,ht+.014],[1.84+shelf,ht-.16],[2.28+shelf,-.61]]
-      .map(([d,h])=>[x+v*d,z+w*d,y+h])
-    rows.push({x,z,y,v,w,station,bar,ledge,ht,points})
+    const roll=Math.sin(station*.42+side),seam=Math.cos(station*2.56+side)
+    const bite=scour*clamp(.77+.51*roll+.22*seam)
+    // The spit tails off into the next pool. Spread cobbles over the
+    // blunt upstream end and let the downstream turf run to the water.
+    const tongue=fan*clamp(.64+.32*roll+.33*Math.sin(station*.83+side))
+    const toe=-.13+.11*seam+.13*Math.sin(station*.72)+.17*bite-.27*tongue
+    const gravel=clamp(.21+.76*tongue-.24*bite+.22*roll+.095*seam)
+    const ht=Math.max(.183,.31-.11*tongue+.097*scour+.06*roll+.023*seam)
+    const foot=.25+.63*tongue+.086*roll-.12*bite
+    const crest=foot+.18-.095*bite
+    const field=Math.max(crest+.25,1.55+.12*roll+.14*seam)
+    // Offsets measured outwards from the actual wet seam, followed by
+    // height, gravel and rooted cover. Keep the two buried returns even
+    // when the marked width is pinched by a bridge.
+    const points=[
+      [-.72,-.28,gravel,0],[0,0,gravel,0],[foot*.53,.031+.027*fan,gravel,0],
+      [foot,.094,gravel*.72,0],[foot+.09,ht*.57,gravel*.22,0],
+      [foot+.13-.17*bite,ht*.76,.06,.07],[crest,ht-.034,.03,.68],
+      [crest+.14,ht,.02,.98],[field,ht+.012,0,1],
+      [field+.38,ht-.135,0,.88],[field+.85,-.61,0,.32]
+    ].map(([d,h,g,turf])=>[x+v*(toe+d),z+w*(toe+d),y+h,d,g,turf])
+    const row={x,z,y,station,points},prev=rows.at(-1)
+    if(prev){
+      const p=prev.points[1],q=points[1]
+      faces.add({prev,row,side},Math.min(p[0],q[0])-2.7,Math.min(p[1],q[1])-2.7,
+        Math.max(p[0],q[0])+2.7,Math.max(p[1],q[1])+2.7)
+    }
+    rows.push(row)
   }
   return pair[side]=rows
 }
 
-export function channelFoot(a,b,height){
-  function triangle(p,q,r){
+// Stand on the upper skin if the same plumb line cuts both the turf
+// and the recess below it. Plants and shoes use this exact triangulation
+// whether or not the visible margin has been streamed yet.
+export function channelBank(a,b){
+  for(const segment of cells.at(a,b)??[]){
+    bankRows(segment,-1)
+    bankRows(segment,1)
+  }
+  let sample
+  function triangle(p,q,r,y,Y,side){
     const u=q[0]-p[0],v=q[1]-p[1],x=r[0]-p[0],z=r[1]-p[1]
     const area=u*z-v*x
     if(Math.abs(area)<1e-8)return
     const s=((a-p[0])*z-(b-p[1])*x)/area,t=((b-p[1])*u-(a-p[0])*v)/area
-    if(s>=0&&t>=0&&s+t<=1)height=Math.max(height,p[2]+s*(q[2]-p[2])+t*(r[2]-p[2]))
+    if(s< -1e-7||t< -1e-7||s+t>1.0000001)return
+    const at=i=>p[i]+s*(q[i]-p[i])+t*(r[i]-p[i])
+    const height=at(2)
+    if(sample&&sample.height>=height)return
+    const water=mix(y,Y,t)
+    sample={height,water,side,distance:at(3),gravel:at(4),turf:at(5),
+      moisture:clamp(1-(height-water)/.44),firm:false,tread:0}
   }
-  for(const segment of cells.at(a,b))for(const side of [-1,1]){
-    const rows=bankRows(segment,side)
-    for(let i=1;i<rows.length;i++){
-      const row=rows[i],prev=rows[i-1]
-      if(!row||!prev||Math.abs(row.x-a)>4||Math.abs(row.z-b)>4)continue
-      const l=prev.points,r=row.points
-      for(let j=1;j<l.length;j++){
-        triangle(l[j-1],l[j],r[j-1])
-        triangle(r[j-1],l[j],r[j])
-      }
+  for(const {row,prev,side} of faces.at(a,b)??[]){
+    const l=prev.points,r=row.points
+    for(let j=1;j<l.length;j++){
+      triangle(l[j-1],l[j],r[j-1],prev.y,row.y,side)
+      triangle(r[j-1],r[j],l[j],row.y,prev.y,side)
     }
   }
-  return height
+  return sample
+}
+export function channelFoot(a,b,height){
+  return Math.max(height,channelBank(a,b)?.height??height)
 }

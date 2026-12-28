@@ -84,9 +84,9 @@ function valid(hash){
 function restore(name,file){
   const hash=cached[name]
   if(!hash||!valid(hash))return false
-  // The Python packer addresses immutable binary inputs directly. Only
-  // the layout records and the embedded height field need staging paths.
-  if(file.endsWith('.json')||file===path.join(temp,'relief.bin'))fs.linkSync(path.join(objects,hash),file)
+  // Standalone embeds the same survey and lamp bytes as the hosted city.
+  const lighting=!pagesOnly&&/^(transport|light-\d+|desktop\/lamps)\.bin$/.test(path.relative(folder,file))
+  if(lighting||file.endsWith('.json')||file===path.join(temp,'relief.bin'))fs.linkSync(path.join(objects,hash),file)
   checksums[path.relative(temp,file)]=hash
   return true
 }
@@ -218,8 +218,13 @@ function nodeInputs(files){
 }
 const peopleFile='src/activity/people/assets.js',airFile='src/lighting/airData.js'
 const unitSource='src/districts/central/highShops.js'
+const nursery='src/landscape/v2/nursery.js'
+let nurseryBundle
 async function bundle(entry,prebuilt=false,gpu=false,name){
   const unit=entry==='tools/unit-compiler.js'
+  // The viewer can be opened directly from disk. Embed the worker and
+  // track its transitive imports in each viewer's incremental build.
+  const trees=entry==='src/app.js'?await (nurseryBundle??=bundle(nursery)):null
   const result=await build({
     absWorkingDir:root,nodePaths:[path.join(root,'.cache/oxford/node_modules')],entryPoints:[entry],
     // Use the same installation whose version enters the packet recipe.
@@ -272,14 +277,16 @@ async function bundle(entry,prebuilt=false,gpu=false,name){
     }}],
     // Strip generated source-path comments from the compiler and worker.
     // A shared package symlink must not change every street's cache key.
-    bundle:true,format:'esm',write:false,metafile:true,minify:entry==='src/app.js',minifyWhitespace:true,
+    bundle:true,format:'esm',write:false,metafile:true,minify:!!trees||entry===nursery,minifyWhitespace:true,
     loader:{'.wgsl':'text'},
-    define:{'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(unit||entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
+    define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
+      'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(unit||entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
   })
   if(entry==='tools/compile-city.js')graph=result.metafile.inputs
   if(Object.values(result.metafile.outputs).some(file=>file.imports.some(edge=>edge.external)))
     throw Error('Unresolved import in '+entry)
   const inputs=new Set(Object.keys(result.metafile.inputs))
+  if(trees)for(const file of trees.files)inputs.add(file)
   if(inputs.has(airFile))for(const file of await nodeInputs([airFile]))inputs.add(file)
   if(inputs.has(peopleFile)){
     // The hosted viewer requests people.bin. The download embeds its bytes.
@@ -288,6 +295,7 @@ async function bundle(entry,prebuilt=false,gpu=false,name){
   }
   // Installed dependencies are tracked by package and recipe.
   const files=[...inputs].filter(file=>!file.includes('node_modules/'))
+  if(entry===nursery)return {files,source:result.outputFiles[0].text}
   if(name)bundleInputs[name]=files.filter(file=>file!==unitSource).sort()
   else for(const file of files)dependencies.add(file)
   return result.outputFiles[0].contents
@@ -664,6 +672,11 @@ async function main(){
     return viewer('viewer.bin',true,true)
   }
   const skip=new Set(process.argv.filter(arg=>arg.startsWith('--skip=')).map(arg=>arg.slice(7)))
+  if(!skip.has('scans.bin')){
+    const file='assets/materials/scans.bin'
+    bundleInputs['scans.bin']=[file]
+    await fs.promises.writeFile(path.join(site,'scans.bin'),await compress(await fs.promises.readFile(path.join(root,file))))
+  }
   if(!skip.has('rooms.bin')){
     require('./webgpu/rooms.cjs')(site)
     bundleInputs['rooms.bin']=await nodeInputs(['tools/webgpu/rooms.cjs'])

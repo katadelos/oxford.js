@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {grid,world,angle} from '../survey/southRoads.js'
+import {iffleyDeck,ferryDeck} from '../survey/iffley.js'
 import {cereals} from '../data/fields.js'
 import {spatialIndex} from '../core/spatial.js'
 import {heightAt,terrainRevision,carriagewayHeight} from './terrain.js'
@@ -18,6 +19,7 @@ import {growthAt} from './cover.js'
 import {landRevision,landUse} from './ground.js'
 import {onRailway} from '../rail/line.js'
 import {shoreAt,bankSurface,bankHeight} from '../water/bankSurface.js'
+import {lockCoping} from '../water/lockLevels.js'
 
 const smooth=T.MathUtils.smoothstep
 const turf={radius:mobile?8:12,reach:mobile?29:44}
@@ -62,7 +64,17 @@ function drills(){
 
 function rootLevel(x,z){
   const [a,b]=grid(x,z),h=heightAt(x,z)
-  return bankSurface(a,b,h)?.height??h
+  return Math.max(h,bankSurface(a,b,h)?.height??h)
+}
+
+// The sloping footway and pale copings close at different angles. Test
+// both the deck and the lock chamber, including the corner of each tuft.
+function lockStone(a,b){
+  if(a<0&&lockCoping(a,b,.12)!==null)return true
+  if(a>1400&&a<1642&&b>1965&&b<2870&&ferryDeck(a,b)!==null)return true
+  if(a<1571||a>1603||b<2842||b>2884)return false
+  const x=a-1594,z=b-2851,along=(2*z-x)/Math.sqrt(5)
+  return iffleyDeck(a,b)!==null||along> -5&&along<35&&Math.abs(2*x+z)<4.45*Math.sqrt(5)
 }
 
 // Mix the high bits as well as the low ones. Multiplying neighbouring
@@ -73,18 +85,44 @@ function seedAt(x,z){
   return (seed^(seed>>>15))>>>0
 }
 
+// At Crawley the dry, rooted lip overhangs a shingle shelf and the
+// return is buried in the pasture. Only the exposed surface governs
+// the cut. Colonies on the wet step itself belong to wetMargin.
+function bareBank(edge,ground,upper){
+  if(upper){
+    if(ground>=edge.height)return ground<edge.water+.046
+    if(edge.turf<.52)return true
+  }
+  return edge.tread||edge.firm&&!(edge.turf>.32)||edge.height<edge.water+.046
+}
+
 // The blade roots fill a square. Clip to exact measured walks and banks,
 // then check the atlas along the sides and corners for bare soil or paving.
 // A marginal clump keeps its centre: wind can still lean over a path.
-function clippedWidth(x,z,step,distance,bearing,field){
+function clippedWidth(x,z,step,distance,bearing,field,shore,lip,pavement){
   function blocked(X,Z){
     const [a,b]=grid(X,Z)
     const cut=growthAt(a,b),code=landUse(X,Z,a,b)
-    if(code===2)return true
+    if(code===2||lockStone(a,b))return true
+    // An independent flag course can extend past the street mask.
+    // Leave room for the basal leaves to spread below its raised edge.
+    if(pavement(X+(X-x)*spread,Z+(Z-z)*spread))return true
+    // A patch on a bend can straddle a shallow bar, quay or towpath
+    // even where the centre root is on a good grass bank.
+    if(shore){
+      const section=shoreAt(a,b)
+      const h=heightAt(X,Z),edge=bankSurface(a,b,h,section)
+      if((edge?.distance??section?.distance)<=0||edge&&bareBank(edge,h,section?.depth!==undefined))return true
+      // A single inclined root plane cannot bridge a bite taken out
+      // of the bank. Reduce just this patch until its corners sit down.
+      if(lip&&lip.y+(X-x)*lip.dx+(Z-z)*lip.dz>Math.max(h,edge?.height??h)+.022)return true
+    }
     if(field)return !drillHeight(field,cut)||(field.code&&cropAt(a,b)!==field.code)
     return cut===0||cut===undefined&&code===1
   }
+  let spread
   function edge(r){
+    spread=.06/r
     const u=r*Math.cos(bearing),v=r*Math.sin(bearing)
     return blocked(x+u,z+v)||blocked(x-u,z-v)||blocked(x-v,z+u)||blocked(x+v,z-u)||
       blocked(x+u-v,z+v+u)||blocked(x-u+v,z-v-u)||blocked(x-u-v,z-v+u)||blocked(x+u+v,z+v-u)
@@ -104,6 +142,21 @@ function drillHeight(field,cut){
   return field.owner?Math.abs(cut-field.state.height)<.0151:cut===undefined
 }
 
+// Surveyed headlands and banks can lie inside the vector field. Only
+// exclude meadow herbs where the painted cut belongs to the drilling
+// or to the freshly mown swath itself.
+function cultivated(a,b,cut){
+  if(cut===undefined){
+    const tone=cropAt(a,b)&255
+    return tone>=130||tone>=64&&cycle(tone).stage==='cut'
+  }
+  if(!cut)return false
+  const owner=workedAt(a,b)
+  if(!owner)return false
+  const state=cycle(owner.tone)
+  return (owner.tone>=130||state.stage==='cut')&&Math.abs(cut-state.height)<.0151
+}
+
 // Carry the pitch of the grouped passes into the standing crop. Leave
 // a little more loose hay on the rake line until the aftermath grows up.
 function boutAt(owner,a,b,bearing){
@@ -119,11 +172,11 @@ function boutAt(owner,a,b,bearing){
 // Sample a single patch, independently of the camera. A named worked
 // parcel only owns its painted crop height; headlands, grass banks and
 // later cuts in the atlas must keep their own shorter vegetation.
-function patch(x,z,step,field,clear){
+function patch(x,z,step,field,clear,pavement){
   const [a,b]=grid(x,z)
   const code=landUse(x,z,a,b),cut=growthAt(a,b)
   const plough=field?.state.stage==='plough'
-  if(cut===0&&!plough||code===2)return
+  if(cut===0&&!plough||code===2||lockStone(a,b))return
   const owner=workedAt(a,b)
   let state,bearing
   if(field){
@@ -147,13 +200,16 @@ function patch(x,z,step,field,clear){
     }
   }
   if(onRailway(a,b)||!clear(a,b,x,z))return
-  const shore=shoreAt(a,b),bank=shore?.distance??6
+  const shore=shoreAt(a,b)
+  // The horse road swings inland of the bank at bridge landings.
+  const ground=heightAt(x,z),edge=bankSurface(a,b,ground,shore)
+  const bank=edge?.distance??shore?.distance??6
   if(bank<=0)return
-  const ground=heightAt(x,z),edge=shore&&bankSurface(a,b,ground,shore)
-  if(edge&&(field||edge.firm&&!(edge.turf>.32)||edge.tread||edge.height<edge.water+.046))return
-  const y=edge?bankHeight(x,z,ground,a,b,heightAt,carriagewayHeight):ground
+  const upper=edge&&shore?.depth!==undefined
+  if(edge&&(field||bareBank(edge,ground,upper)))return
+  const y=upper?Math.max(ground,edge.height):edge?bankHeight(x,z,ground,a,b,heightAt,carriagewayHeight):ground
   const site=habitat(a,b,ground,heightAt)
-  if(!site||site.water||site.use==='bed'||site.trunk<=0)return
+  if(!site||site.water&&!upper||site.use==='bed'||site.trunk<=0)return
   if(plough&&(site.use==='garden'||site.use==='lawn'||site.use==='walk'||
     site.hedge||site.margin||site.walk<.4||bank<1.6))return
   const {shadow:shade,litter,wear,fertility}=site
@@ -176,7 +232,7 @@ function patch(x,z,step,field,clear){
     *(grazed?.94+.055*wave:reaped?.86:1)+.28*glade
   if(!plough&&roll>density+(field?.09:lawn?.13:.17*hold+.21*margin)-(edge?.39*edge.gravel:0))return
 
-  let height=state?.height??cut??.18
+  let height=state?.height??cut??.18,lean=0
   let color=state?.tint??(height>.15?hay:green),kind='turf'
   if(plough){
     kind='plough'
@@ -184,6 +240,14 @@ function patch(x,z,step,field,clear){
   }else if(arable){
     kind=state.stage==='stubble'?'stubble':(seed&255)<255*state.heads?'grain':'shoot'
     height*=(.58+.42*vigour)*(1+.046*boutAt(owner,a,b,bearing))
+    if(kind==='grain'){
+      // Bent lengths keep their lay as the gust moves on. Use stands
+      // several bouts wide, with shorter kinks along the drilled row.
+      const patch=soilNoise(.117*a+.052*b,.16*b-.037*a)
+      const laid=smooth(patch+.143*wave,.14,.84)
+      lean=(.045+.49*laid)*smooth(Math.min(site.walk,site.bottom,site.ditch,site.wall,bank),.25,1.5)
+      height*=1-.18*laid
+    }
     // Reverse the stand without disturbing the four drill stations.
     if(seed&256)bearing+=Math.PI
   }else{
@@ -192,12 +256,17 @@ function patch(x,z,step,field,clear){
     if(!state)height*=.13+.87*summer
     if(edge?.firm)height=Math.min(height,.095*edge.turf)
     // Remnant tussocks stand above the short bites of a grazed field.
-    if(grazed)height*=.89+.17*wave+.64*smooth(hold+.29*wave,.23,.87)
+    if(grazed){
+      const stand=smooth(hold+.29*wave+.37*margin,.19,.82)
+      height*=.83+.134*wave+.79*stand
+      height+=.117*stand*summer*(1-wear)
+      if(stand>.56&&summer>.68)kind='seed'
+    }
     if(lawn)height*=.91+.09*hold
     else if(!reaped){
       const tuft=smooth(hold,-.48,.61)
       height*=.71+.49*tuft
-      height+=(margin+.54*glade)*(.064+.21*tuft)*summer
+      height+=(margin+.54*glade)*(.117+.32*tuft)*summer
       if(edge)height*=.46+.57*(1-edge.gravel)
     }
     if(reaped){
@@ -218,10 +287,15 @@ function patch(x,z,step,field,clear){
         .46*current.bloom*smooth(hold+.37*margin,.22,.88))kind='seed'
     }
     if(kind!=='swath')bearing=((seed>>>8)&65535)*Math.PI/32768
+    if(kind==='seed'&&!edge)lean=.16*smooth(hold,-.48,.61)
     height*=vigour
   }
   if(height<.014)return
-  const width=clippedWidth(x,z,edge?Math.min(.55,step):step,Math.min(bank,site.trunk,clearance(a,b)),bearing,field)
+  // Shear all the roots together to the local terrain tangent.
+  const dx=edge?(rootLevel(x+.19,z)-rootLevel(x-.19,z))/.38:heightAt(x+.5,z)-heightAt(x-.5,z)
+  const dz=edge?(rootLevel(x,z+.19)-rootLevel(x,z-.19))/.38:heightAt(x,z+.5)-heightAt(x,z-.5)
+  const span=edge&&!upper?Math.min(.55,step):step
+  const width=clippedWidth(x,z,span,Math.min(bank,site.trunk,clearance(a,b)),bearing,field,edge,upper&&{y,dx,dz},pavement)
   if(!width||plough&&width<.86*step)return
   // At a trampled edge the roots are clipped in both horizontal axes.
   // Shorten the leaves too, so a narrow bite of turf cannot stand out
@@ -230,24 +304,22 @@ function patch(x,z,step,field,clear){
   const tint=color.clone().lerp(green,field?0:reaped?.07*wet:.18+.22*wet)
   if(!field&&!lawn&&!reaped)tint.lerp(straw,(1-current.growth)*.66+.24*smooth(.39-wet-hold,.19,.95))
   tint.multiplyScalar((1.02+.05*wave+.07*roll+.056*hold)*(1-.3*shade))
-  // Shear all the roots together to the local terrain tangent.
-  const dx=edge?(rootLevel(x+.19,z)-rootLevel(x-.19,z))/.38:heightAt(x+.5,z)-heightAt(x-.5,z)
-  const dz=edge?(rootLevel(x,z+.19)-rootLevel(x,z-.19))/.38:heightAt(x,z+.5)-heightAt(x,z-.5)
   const c=Math.cos(bearing)*width,s=Math.sin(bearing)*width
-  return {x,y,z,c,s,rise:dx*c+dz*s,fall:dz*c-dx*s,height,tint,kind}
+  return {x,y,z,c,s,rise:dx*c+dz*s,fall:dz*c-dx*s,height,lean,tint,kind}
 }
 
 // Install all materials before daylight traverses the scene. Inactive
 // species cost no draws. The renderer sees only the moving ring around
 // the eye, even when a harvested parcel runs for several hundred metres.
-export function growth(scene,clear){
+export function growth(scene,clear,pavement){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const soil=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
   material.defines={GROWTH:1}
   const batches=[],pose=new T.Matrix4(),white=new T.Color()
   const last=new T.Vector3(Infinity,0,0)
   const herbs=communities(scene,(a,b,x,z,wet=false)=>
-    !onRailway(a,b)&&(wet||(shoreAt(a,b)?.distance??6)>0)&&landUse(x,z,a,b)!==2&&clear(a,b,x,z))
+    !lockStone(a,b)&&!onRailway(a,b)&&(wet||(shoreAt(a,b)?.distance??6)>0)&&
+    landUse(x,z,a,b)!==2&&clear(a,b,x,z),cultivated)
 
   function ring(step){
     const meshes={}
@@ -281,22 +353,24 @@ export function growth(scene,clear){
         const seed=seedAt(i,j)
         const [x,z]=field?world(i*field.c-j*field.s,i*field.s+j*field.c):
           [i+.218*((seed&255)/127.5-1),j+.218*(((seed>>>8)&255)/127.5-1)]
-        item=patch(x,z,step,field,clear)??null
+        item=patch(x,z,step,field,clear,pavement)??null
       }
       active.set(key,item)
       if(!item)return
-      const {x,y,z,c,s,rise,fall,height,tint,kind}=item
+      const {x,y,z,c,s,rise,fall,height,lean,tint,kind}=item
       const mesh=meshes[kind]
       if(mesh.count>=mesh.instanceMatrix.count)return
       const stand=field?corn:turf,near=stand.radius**2,far=stand.reach**2
       const d=dist+(eye.y-y)**2
-      const fade=step===1?1-smooth(d,.36*near,near):smooth(d,.21*near,.6*near)*(1-smooth(d,.23*far,far))
+      const fade=step===1?1-smooth(d,(field?.36:.51)*near,near):
+        smooth(d,.21*near,.6*near)*(1-smooth(d,(field?.23:.36)*far,far))
       if(!fade||!field&&height*fade<.008)return
       // Lower the rigid slice into the ground as it meets the turning
       // strip. Scaling a blade to nothing would leave a floating plate.
       const sink=kind==='plough'?height*(1.37*(1-fade)+.72*(1-smooth(margin,0,1.7))):
         field?0:Math.min(.007*step,.12*height*fade)
-      pose.set(c,0,-s,x,rise,height*fade,fall,y-sink,s,0,c,z,0,0,0,1)
+      const bend=lean*height*fade
+      pose.set(c,.91*bend,-s,x,rise,height*fade,fall,y-sink,s,.41*bend,c,z,0,0,0,1)
       mesh.setMatrixAt(mesh.count,pose)
       mesh.setColorAt(mesh.count++,tint)
     }

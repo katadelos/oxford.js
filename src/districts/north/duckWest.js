@@ -6,6 +6,7 @@ import {material} from '../../architecture/materials.js'
 import {standards,fieldEdge} from './duckCloses.js'
 import {curbridgeTurn} from '../../survey/duckCloses.js'
 import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 import {farmTrack,gateWear} from '../../landscape/v2/wear.js'
 import {workedField} from '../../landscape/v2/cultivation.js'
 import {parcel,path,lawn,pasture,gravel,clay} from '../../landscape/cover.js'
@@ -26,16 +27,16 @@ function well(x,z,angle){
   f.obstacle(0,0,1.42,1.42)
 }
 
-// Break each hedge to follow the ground between the mapped corners.
+// The quick follows the surveyed ground. Keep short obstacle spans
+// between each pair of mapped corners, including both gate stops.
 export function hedge(points,h=1.22){
+  gardenHedge(points,h,.79)
   for(let j=1;j<points.length;j++){
     const [a,b]=points[j-1],[x,z]=points[j]
     const n=Math.ceil(Math.hypot(x-a,z-b)/6)
     const at=i=>[a+(x-a)*i/n,b+(z-b)*i/n]
     for(let i=0;i<n;i++){
-      const f=run(...at(i),...at(i+1)),r=Math.sin(7*i+a+j)
-      f.box(0,h/2-.27,0,f.w+.06,h+.39,.83,'#505932')
-      f.ball(0,h-.19,.08*r,f.w*.68,.32+.16*r,.56,r>0?'#666d39':'#5c6734')
+      const f=run(...at(i),...at(i+1))
       f.obstacle(0,0,f.w,.79)
     }
   }

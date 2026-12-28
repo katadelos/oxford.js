@@ -267,9 +267,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
   function indexWalls(cell){
     if(cell.reach<=800||cell.bounds.distanceToPoint(wallOrigin)>wallRadius)return
     for(const {mesh,sphere} of cell.items){
-      if(sphere.distanceToPoint(wallOrigin)<=wallRadius)walls.collect(mesh)
+      if(sphere.distanceToPoint(wallOrigin)<=wallRadius)walls.collect(mesh,cell)
     }
-    newWalls=true
+    if(walls.owns(cell))newWalls=true
   }
   // Share the finer silhouettes across near batches. Preserve deliberately
   // polygonal shafts and towers with an explicit low side count.
@@ -575,7 +575,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       allCells.delete(cell)
       skylineArrivals.delete(cell)
       deposits.invalidate(cell.bounds)
-      if(walls&&cell.reach>800&&cell.bounds.distanceToPoint(wallOrigin)<=wallRadius)walls=null
+      if(walls?.owns(cell))walls=null
       for(const item of cell.items){
         signs.delete(item)
         lettering.delete(item)

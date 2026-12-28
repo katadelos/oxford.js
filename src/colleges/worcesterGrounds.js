@@ -3,13 +3,17 @@ import {parcel,path} from '../landscape/cover.js'
 import {worcesterLake} from '../water/valley.js'
 import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
+import {material,reliefColour} from '../architecture/materials.js'
 
 // OS lake paths and the old garden boundary. Worcester dates the conversion
 // of the Provost's water meadow to cricket ground to 1900.
 export function worcesterGrounds(s){
   // Jericho OS plate, cricket ground 205. Square and limits inferred.
   collegePitch(s,-335,-126,.05,55,54)
-  const pale='#d7c39f',ash='#a7967b',grey='#877960'
+  // Worcester's garden tour identifies the canal boundary wall and stone
+  // meadow gate. Rubble and coping here are inferred by analogy with the
+  // college precinct (NHLE 1184331 describes the Walton Street wall).
+  const rubble=material('rubble','#a7967b'),coping=material('weatheredAshlar','#d7c39f')
   function segments(pts,fn){
     for(let i=1;i<pts.length;i++){
       const [x,z]=pts[i-1],[X,Z]=pts[i]
@@ -19,8 +23,8 @@ export function worcesterGrounds(s){
   function walk(w,...pts){path(pts,w)}
   function wall(h,...pts){
     segments(pts,(x,z,l,a)=>{
-      s.box(x,h/2-.4,z,l+.17,h+.8,.54,ash,a)
-      s.box(x,h+.04,z,l+.23,.18,.71,pale,a)
+      s.box(x,h/2-.4,z,l+.17,h+.8,.54,rubble,a)
+      s.box(x,h+.04,z,l+.23,.18,.71,coping,a)
       s.obstacle(x,z,l,.56,a)
     })
   }
@@ -44,9 +48,11 @@ export function worcesterGrounds(s){
   // Through the old stone gateway to the meadow. Rough-dressed jambs
   // and a shallow four-centred head with projecting hood mould.
   const gate=placed(s.level(-193,-90),-193,-90,.25,0)
+  const pier=material('weatheredAshlar','#a7967b')
+  const ash=reliefColour(pier),pale=reliefColour(coping),grey=reliefColour('#877960','weatheredAshlar')
   for(const k of [-1,1]){
     gate.block(2.06*k,0,1.01,1.1,false)
-    gate.box(2.06*k,1.41,0,1.01,4.48,1.1,ash)
+    gate.box(2.06*k,1.41,0,1.01,4.48,1.1,pier)
     for(const y of [.17,2.38,3.56])gate.box(2.06*k,y,0,1.23,.21,1.33,pale)
     for(let j=0;j<8;j++)gate.box(1.62*k,.23+j*.28,0,.34,.25,1.24,j%2?ash:pale)
     gate.cyl(2.06*k,3.87,0,.13,.81,.44,grey,4,0,0,Math.PI/4)

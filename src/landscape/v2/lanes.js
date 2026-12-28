@@ -1,4 +1,5 @@
-import {laneIndex,halfWidth,aprons} from '../carriageway.js'
+import {laneIndex,aprons} from '../carriageway.js'
+import {halfWidth} from '../wheelways.js'
 
 // Woodeaton Lane, OS SP52/53. Between the common and the wood the
 // metalling is 5.3 m wide. One country road texel on touch can span
@@ -24,15 +25,26 @@ function stroke(data,bed,line,left,top,step){
     const red=Math.round(step===2?Math.min(255,128+40*inside):
       inside>0?48+195*inside/radius:48+69*inside)
     const k=(j*512+i)*4
-    // Run the rail bed through a side turning. The approach still
-    // supplies its full width, even near the crown of the other arm.
+    // The turning supplies the full width of the mouth. Its courses
+    // finish on the projected kerb, not on a bisector halfway to the
+    // rails. At Carfax the High itself carries the next run of iron.
     if(red<=data[k])continue
-    if(!tram&&data[k+1]===192&&data[k]>=181){
-      data[k]=red
-      continue
+    let surface=tram?192:centre&&offset>radius*5/14?128:finish
+    if(!tram&&data[k+1]===192){
+      const through=step===.5&&!centre
+      if(data[k]>=(through?135:181)){
+        data[k]=red
+        continue
+      }
+      if(through){
+        // The near lane chart encodes 48 at the kerb. Blend before
+        // sampling so the seam crosses texels at the actual bearing.
+        surface=Math.round(surface*Math.max(0,Math.min(1,(60-data[k])/39)))
+        if(surface===192)surface=191
+      }
     }
     data[k]=red
-    data[k+1]=tram?192:centre&&offset>radius*5/14?128:finish
+    data[k+1]=surface
     data[k+2]=course
     // Unroll the road between the two mitres. A bearing alone turns
     // a texture about the world origin at every station. Here the rows
@@ -92,7 +104,7 @@ export function drawLanes(data,x,z,above){
   const reach=256*step
   for(let j=v-reach;j<v+reach;j+=32)for(let i=u-reach;i<u+reach;i+=32){
     const bucket=index.at(i,j)
-    if(bucket)for(const line of bucket)seen.add(line)
+    if(bucket)for(const line of bucket)if(!line.access)seen.add(line)
   }
   // Spatial bucket order changes when the window moves. Lay the
   // through rails first and break equal-distance ties in survey order.

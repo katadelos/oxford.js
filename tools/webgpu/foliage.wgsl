@@ -19,8 +19,6 @@ fn leafSample(uv:vec2f)->vec4f{
   let d=length(delta);
   let n=s.n*inverseSqrt(max(1e-8,dot(s.n,s.n)));
   let eye=delta/max(d,.001);
-  var tint=s.tint*leaf.rgb;
-  if(view.weather.x>0.){tint=snowCover(tint,s.p,n,vec2f(0.),10.,leaf.a);}
   var light=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
   if(d<180.){light=mix(indirectLight(transportProbe(s.p,n),n,light),light,smoothstep(120.,180.,d));}
   if(mapping[1].z==2.){
@@ -33,21 +31,29 @@ fn leafSample(uv:vec2f)->vec4f{
     let mu=dot(face,sun);
     let beam=sunVisibility(s.p,select(-face,face,mu>0.));
     let forward=pow(saturate(-dot(sun,eye)),4.);
-    let scatter=vec3f(1.16,1.04,.59)*(.24+.65*forward)*blade.g*max(0.,-mu);
+    let scatter=vec3f(1.16,1.04,.59)*(.24+.65*forward)*blade.g*max(0.,-mu)*(1.-view.weather.x);
     let diffuse=vec3f(blade.r*max(0.,mu));
-    let glint=blade.b*.055*pow(saturate(dot(reflect(-sun,face),eye)),24.)*max(0.,mu);
+    // The ribs scatter a broad reflection. Intact wax, then water over
+    // that wax, narrow the lobe on the upper surface of a folded blade.
+    let polish=blade.b*(.64+.36*view.weather.z);
+    let gloss=pow(saturate(dot(reflect(-sun,face),eye)),9.+66.*polish);
+    let glint=polish*.089*gloss*max(0.,mu);
     let direct=view.direct.rgb*beam;
     let vein=1.-smoothstep(.09,.36,blade.b);
     // The duller lower surface reflects less sky. Keep the warm vein
     // separate from the reflected highlight on the upper cuticle.
-    let pigment=s.tint*mix(vec3f(1.),vec3f(1.49,1.23,1.09),vein);
+    var pigment=s.tint*mix(vec3f(1.),vec3f(1.49,1.23,1.09),vein)*(1.-.11*view.weather.z);
+    if(view.weather.x>0.){pigment=snowCover(pigment,s.p,n,vec2f(0.),10.,leaf.a);}
     let reflected=mix(vec3f(1.),vec3f(.83,.86,1.09),underside);
     let colour=pigment*(reflected*(light*(.59*blade.r+.14*blade.g)+direct*diffuse)+direct*scatter)
       +direct*glint*(1.-.75*underside);
-    return vec4f(aerialLight(s.p,colour),1.);
+    let lit=nightLighting(s.p,face,eye,pigment,colour,10.,0.,1.);
+    return vec4f(aerialLight(s.p,lit),1.);
   }
   // The radial crown normal interpolates across a spray. Blend its
   // two sides through edge-on views so a slow pan cannot flip a cluster.
+  var tint=s.tint*leaf.rgb*(1.-.11*view.weather.z);
+  if(view.weather.x>0.){tint=snowCover(tint,s.p,n,vec2f(0.),10.,leaf.a);}
   let shell=select(1.,s.room.x,s.kind.x==42.);
   let top=select(1.,s.room.y,s.kind.x==42.);
   let escape=.62+.23*shell+.15*top;
@@ -106,6 +112,21 @@ fn sway(v:Vertex)->vec3f{
   let d2=dot(delta,delta);
   if(d2>640000.){return vec3f(0.);}
   let strength=1.+.55*view.weather.z-.28*view.weather.x+view.direct.w*(.45+.24*sin(.93*view.weather.w));
+  // A nettle's paired leaves flutter independently but both axils must
+  // stay on the same moving stem. Phase and flexibility belong to the
+  // source shoot. The displacement vanishes at soil level.
+  if(v.flags.x==42.&&v.joints.w==3u){
+    let phase=6.283185*f32(v.joints.x)/255.;
+    let tip=max(0.,v.p.y);
+    let p=world(v,v.p);
+    let t=view.weather.w;
+    let gust=.38+.64*sin(dot(root,vec2f(.121,.054))-.87*t)+.41*sin(dot(root,vec2f(.067,.092))-.53*t);
+    let ripple=sin(dot(p.xz,vec2f(.53,.38))-1.9*t+.29*sin(phase));
+    let flex=length(v.y.xyz)*tip*tip*strength;
+    let bow=.081*gust+.057*ripple;
+    let roll=.029*f32(v.joints.y)/255.*sin(dot(p,vec3f(1.73,.81,-.92))+phase-5.7*t);
+    return vec3f(.91*bow,roll,.41*bow)*flex;
+  }
   // A resolved blade is instanced along a shoot. Bend the lamina about
   // its own petiole, without moving its attachment off the timber.
   if(v.flags.x==42.&&v.joints.w==2u){

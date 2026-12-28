@@ -9,6 +9,7 @@ import {carving} from '../../architecture/ornament/relief.js'
 import {steamWorks,smithyIsland,gasWorks} from './witneyBridgeWorks.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {recordFlag} from '../../survey/streetProfile.js'
+import {layPaving} from '../../survey/flagstones.js'
 import {site} from '../../core/site.js'
 import {bridgeSpan,witneyEnds as ends} from './witneyBridgeLevels.js'
 import {angle,world} from '../../survey/southRoads.js'
@@ -28,7 +29,7 @@ function bridge(){
   const f=site(0,0,a,b,t)
   bridgeMasonry(f,level)
   const positions=[],uv=[],indices=[],tints=[]
-  const flags=['#bcb19e','#b5aa98','#c3b7a4','#b7ae9e','#b9af9d']
+  const flags=[]
   const strips=[-kerb,-3.52,3.52,kerb]
   for(let i=-15;i<=15;i++){
     const h=level(i)-f.height
@@ -52,23 +53,23 @@ function bridge(){
       (outer+edge)/2,(i+1-start)*length,.186,outer-edge,'#867c6f',0,slope)
     for(const k of sides){
       const end=k<0?edge:outer
-      // A shallow mortar bed keeps narrow joints from reading as
-      // deep black slots at grazing angles along the kerb.
-      f.box(x,y+.03,k*((end+kerb)/2+.012),length+.002,.096,end-kerb-.038,'#998e7d',0,slope)
-      const slab=(lo,hi,from,row)=>{
-        const dx=i+1-from,mid=i+1-dx/2
-        f.box(mid,y+.03+(mid-x)*Math.tan(slope),k*(lo+hi)/2,
-          length*dx-.012,.11,hi-lo-.009,row===0?'#c7baa5':flags[(i+15+row*2+k+1)%5],0,slope)
+      function slab(lo,hi,from,row,first=hi){
+        const point=(x,z)=>[x,level(x)-f.height+.085,k*z]
+        const a=point(from,lo),b=point(i+1,lo),c=point(i+1,hi),d=point(from,first)
+        if(k>0)flags.push(...a,...b,...c,...d)
+        else flags.push(...b,...a,...d,...c)
+        flags.push(row===0?8:(i+15+row*2+k+1)%8)
       }
       slab(kerb,kerb+.19,i,0)
       slab(kerb+.19,4.87,i,1)
       slab(4.87,edge,i,2)
       if(end>edge){
         slab(edge,6.29,start,3)
-        slab(6.29,end,start,4)
+        slab(6.29,end,start,4,frontage(start)+.02)
       }
     }
   }
+  layPaving(f,flags)
   const road=new T.BufferGeometry()
   road.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   road.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -144,7 +145,8 @@ function shapedGable(f,x,rise,stepped){
   // The same contour sets the physical opening and the rebate.
   t.cut=()=>-.12
   const attic=f.elevation('dutch-'+x,t,{width:w*2,base,top:shoulder+r})
-  attic.opening({id:'attic',x:0,y,width,height,kind:'fixed',lights:3,rows:3,trim:frame})
+  attic.opening({id:'attic',x:0,y,width,height,kind:'fixed',lights:3,rows:3,trim:frame,
+    chamber:{station:attic.survey(0,0),use:'loft'}})
   t.box(0,y+height/2+.116,.042,width+.45,.229,.182,ash)
   t.box(0,y+height/2+.162,.123,.243,.344,.149,trim)
   const top=shoulder+r
@@ -154,7 +156,8 @@ function shapedGable(f,x,rise,stepped){
 
 const frame=material('paint','#ded6c4'),millStone=material('ashlar','#ab9b83')
 function millLight(f,x,y,w,h){
-  f.opening({id:'loom-'+x+'-'+y,kind:'fixed',x,y,width:w,height:h,lights:3,rows:3,trim:frame})
+  f.opening({id:'loom-'+x+'-'+y,kind:'fixed',x,y,width:w,height:h,lights:3,rows:3,trim:frame,
+    chamber:{station:f.survey(x,0),use:'works'}})
   f.box(x,y+h*.17,-.065,w-.092,.076,.094,frame)
   for(const k of sides)f.box(x+k*(w/2+.09),y,.061,.19,h+.18,.16,ash)
   f.box(x,y+h/2+.113,.052,w+.46,.222,.19,ash)
@@ -181,7 +184,8 @@ function mill(g){
         if(k<0&&u===0&&y<3)f.door({id:'works',x,width:1.51,height:2.73,sill:gradedSill(f,x,1.51,.161),paired:true,
           fanlight:'square',fanHeight:.54,paint:oak})
         else millLight(f,x,y,1.82,2.26)
-        rear.opening({id:'rear-'+x+'-'+y,kind:'fixed',x:-x,y,width:1.82,height:2.22,lights:4,rows:5,trim:frame})
+        rear.opening({id:'rear-'+x+'-'+y,kind:'fixed',x:-x,y,width:1.82,height:2.22,lights:4,rows:5,trim:frame,
+          chamber:{station:rear.survey(-x,0),use:'works'}})
       }
     }
     for(const j of k<1?[-1]:sides){
@@ -203,10 +207,11 @@ function mill(g){
   shapedGable(loft,0,3.23,false)
   for(const y of [2.08,5.78]){
     for(const k of [-1,0,1])loft.opening({id:'office-'+k+'-'+y,x:k*1.31,y,width:k?.87:1.27,height:2.09,
-      lights:k?2:3,kind:'sash',rows:4})
+      lights:k?2:3,kind:'sash',rows:4,chamber:{station:loft.survey(0,0),shift:k*1.31,use:'accounts'}})
     loft.box(0,y+1.21,.1,4.12,.187,.39,trim)
     loft.box(0,y+1.36,.123,4.34,.133,.51,ash)
-    stores.opening({id:'store-1-'+y,x:0,y,width:1.91,height:2.16,lights:4,rows:5,trim:frame,kind:'fixed'})
+    stores.opening({id:'store-1-'+y,x:0,y,width:1.91,height:2.16,lights:4,rows:5,trim:frame,kind:'fixed',
+      chamber:{station:stores.survey(0,0),use:'store'}})
   }
   const model=building(gate,{...spec,width:gate.w,id:'witney/bridge-street-mill-gate'})
   const [front,back]=jointedPassage(model,gate,{...spec,width:4.16,spring:3.53,rise:1.21,

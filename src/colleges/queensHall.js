@@ -141,7 +141,9 @@ function portico(s,front){
       positions.push({x:k*x,y:1.74,z:.96})
       s.box(k*x,.64,.82,1.54,2.04,1.81,stonework)
       s.obstacle(k*x,.86,1.54,1.72)
-      s.box(k*x,1.63,.82,1.64,.21,1.92,trim)
+      // The four square plinths sit flush on the projecting caps
+      // of the piers (front court, POX0064453). Keep the stair clear.
+      s.box(k*x,1.63,.876,1.734,.22,1.965,trim)
     }
     const niche=face(s,k*3.52)
     const hole=openingContour({width:1.68,sill:7.51,head:12.23,rise:.84})
@@ -287,7 +289,10 @@ function dial(f,clock){
 
 function clock(s){
   const g=face(s,0,-depth/2),positions=[]
-  g.box(0,19.18,0,4.25,2.38,4.25,stonework)
+  g.box(0,19.087,0,4.25,2.194,4.25,stonework)
+  // One returned bed under all eight feet, including the outer
+  // corners beyond the square drum.
+  g.box(0,20.247,0,4.648,.126,4.648,stonework)
   g.box(0,26.63,0,4.06,.68,4.06,stonework)
   for(const [y,height,d] of [[25.97,.71,.49],[19.77,.54,.47]]){
     const path=[[0,y,-1.88],[-1.88,y,-1.88],[-1.88,y,1.88],[1.88,y,1.88],[1.88,y,-1.88],[0,y,-1.88]]

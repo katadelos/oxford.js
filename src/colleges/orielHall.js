@@ -1,6 +1,6 @@
 import {Color} from 'three'
 import {building} from '../architecture/building.js'
-import {run,face,pi,sides,ash,trim,stone,iron,lead} from '../architecture/range.js'
+import {run,face,pi,sides,ash,trim,stone,iron,lead,gradedSill} from '../architecture/range.js'
 import {gableFace} from '../architecture/gable.js'
 import {material} from '../architecture/materials.js'
 import {stoneLight} from '../architecture/stoneRange.js'
@@ -19,9 +19,9 @@ import {drapedStatue,seatedStatue} from '../architecture/ornament/figureRelief.j
 import {arms,inscription,shield} from '../architecture/ornament/sculpture.js'
 import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
 import {carving,rosette} from '../architecture/ornament/relief.js'
-import {stairs} from '../architecture/circulation/stairs.js'
+import {stairs,balustrade} from '../architecture/circulation/stairs.js'
 import {placed} from '../core/placement.js'
-import {hallFrom,hallTo,porchX,orielApproach} from '../survey/orielPorch.js'
+import {hallFrom,hallTo,porchX,orielApproach,orielYardStair,hallDepth,yardBase} from '../survey/orielPorch.js'
 
 const source='OS city sheet. Picture Oxon POX0064457, POX0064458 (1900–10), POX0075998 (1890–1900), POX0594207. Taunt HT00116 catalogue. Geograph 1325069.'
 const wall=material('ashlar',ash),dress=material('ashlar',trim),roof=material('slate','#706c64')
@@ -241,8 +241,36 @@ function porch(f){
   crown(f)
 }
 
+// Oxford Archaeology, Conservation Statement pp.20–21. The kitchen
+// occupied the basement. The yard flight starts at the passage door.
+// Lower lights, iron guard and the size of the landing are inferred.
+function yardSteps(back,x){
+  const {width,rise,landing,sections,front}=orielYardStair
+  const f=face(back,x-landing/2,width/2,pi/2)
+  back.door({id:'cross-passage',x,sill:rise,width:1.276,height:2.283,kind:'boarded',paint:'#44372c'})
+  f.box(0,(rise-.126-.67)/2,landing/2,width,rise-.126+.67,landing,rubbleBed)
+  f.box(0,rise-.063,landing/2,width+.042,.126,landing,dress)
+  const y=yardBase(),step=(rise-y)/(sections.length-1)
+  stairs(f,{sections,y,rise:rise-y,foundation:-.67,colour:'#bbaa92',guards:[0],railColour:iron,railStyle:'iron'})
+  for(let i=1;i<sections.length;i++){
+    const z=sections[i][0][1],d=sections[i-1][0][1]-z,h=y+step*i-.117
+    f.box(-width/2,(h-.67)/2,z+d/2,.068,h+.67,d,rubbleBed)
+  }
+  const edge=-width*.454
+  balustrade(f,{path:[[width*.41,rise,.055],[edge,rise,.055],[edge,rise,landing]],
+    style:'iron',colour:iron,spacing:.166})
+  f.obstacle(0,.055,width,.065)
+  f.obstacle(edge,front/2,.065,front)
+  for(const [i,u] of [-3.18,5.66,9.12,12.56].entries())
+    stoneLight(back,'kitchen-'+i,x+u,1.316,1.316,1.209,2,0)
+  const sill=gradedSill(back,x+7.31,1.084,.113)
+  back.door({id:'kitchen',x:x+7.31,sill,width:1.084,height:2.133,kind:'boarded'})
+  back.box(x+7.31,sill-.114,.184,1.37,.208,.305,dress)
+}
+const rubbleBed=material('rubble','#bba681')
+
 function hall(){
-  const s=run(...hallFrom,...hallTo),d=10.04,h=10.59,rise=3.22,north=2.529
+  const s=run(...hallFrom,...hallTo),d=hallDepth,h=10.59,rise=3.22,north=2.529
   const b=building(s,{...spec('hall',d,h,rise,'Roof levels, rear and south windows, sculptural poses, lantern glazing and porch recess.'),width:s.w})
   // The returning Second Quad range occupies the north-west corner.
   const width=s.w-north
@@ -252,6 +280,7 @@ function hall(){
   const front=b.elevation('front',s,{skin:true})
   front.cut(-s.w/2+north/2,(base+h)/2,north,h-base)
   const back=b.elevation('rear',face(s,north/2,-d,pi),{width,skin:true})
+  yardSteps(back,north/2-porchX)
   const order=gothicOrder(s,{stone:wall,trim:dress})
   const south=b.elevation('south',face(s,s.w/2,-d/2,pi/2),{width:d,skin:true})
   order.window(south,{id:'antechapel',x:-.245,width:3.046,height:5.338,sill:3.569,rise:1.811,

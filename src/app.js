@@ -14,6 +14,7 @@ import {millViews,landscapeVisit,localWindrush,inWindrush,anchorFor,leavingWindr
 import {northOxfordViews} from './survey/northOxfordViews.js'
 import {atlas} from './viewer/atlas.js'
 import {growth} from './landscape/growth.js'
+import {aggregate} from './landscape/aggregate.js'
 import {laneWindow} from './landscape/v2/fieldMap.js'
 import {mobile} from './core/device.js'
 import {sceneDetail} from './core/detail.js'
@@ -48,7 +49,9 @@ import {southPlaces} from './survey/southPlaces.js'
 import {westPlaces} from './survey/westPlaces.js'
 import {touchControls} from './viewer/touch.js'
 import {installTransport} from './lighting/transport.js'
-import {roadMaterials} from './landscape/sett.js'
+import {streamTransport} from './lighting/transportPages.js'
+import {prepareMinerals} from './lighting/grain.js'
+import {prepareLanterns} from './lighting/night.js'
 import {daylight} from './lighting/daylight.js'
 import {movingSun} from './lighting/movingSun.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
@@ -58,7 +61,7 @@ import {disposeInstanceShape} from './core/instanceGeometry.js'
 import {cellar} from './districts/central/cellar.js'
 import {clearCellar,threshold,outside} from './districts/central/cellarPlan.js'
 import {typewriter} from './activity/typewriter.js'
-import {graze} from './activity/cattle.js'
+import {graze,castCattle} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
 import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
@@ -85,20 +88,31 @@ let warmup
 addEventListener('pagehide',event=>{
   if(event.persisted)return
   renderer.setAnimationLoop(null)
-  buffer.removeEventListener('webglcontextlost',releaseInstances)
+  buffer.removeEventListener('webglcontextlost',releaseBuffers)
   gpu?.dispose()
   renderer.dispose()
   renderer.forceContextLoss()
 })
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
-// Detach Three's per-instance disposal listeners while their GL context
-// is lost. Travel can retire these buffers long after a new one is live.
-function releaseInstances(){
+// Detach Three's resource listeners while their GL context is lost. A
+// later district retirement or sign eviction would otherwise delete old
+// handles in the new context. Keep the CPU data for the first redraw.
+function releaseBuffers(){
   inFlight.length=0
   warmup=null
-  scene.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
+  if(gpu?.city)return
+  const resources=new Set()
+  scene.traverse(mesh=>{
+    if(mesh.isInstancedMesh)mesh.dispose()
+    if(mesh.geometry)resources.add(mesh.geometry)
+    if(mesh.material?.map)resources.add(mesh.material.map)
+    // Include relief variants and detached source meshes of streamed runs.
+    const assets=mesh.userData.assets
+    if(assets)for(const asset of assets)if(asset.isBufferGeometry||asset.isTexture)resources.add(asset)
+  })
+  for(const resource of resources)resource.dispose()
 }
-buffer.addEventListener('webglcontextlost',releaseInstances)
+buffer.addEventListener('webglcontextlost',releaseBuffers)
 const air=environment(scene,renderer,gpu?.city,landscapeVisit?'Scattered':undefined),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
@@ -145,6 +159,7 @@ function loading(percent,message){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Preparing '+start[0]+'…')
+const materials=import.meta.packed&&prepareMinerals()
 const inspection=import.meta.packed?null:globalThis.oxWorkshop
 let plots,lighting,streetSolids,population,train
 let staticRoots,movingRoots,vehiclesAt
@@ -164,22 +179,14 @@ function populate(){
 }
 if(import.meta.prebuilt){
   plots=plotIndex()
-  async function prepareLighting(){
-    const transport=installTransport(air.uniforms,renderer)
-    // These procedural textures are shared with the street materials.
-    // Generate them while the survey and the first streets are in flight.
-    renderer.initTexture(roadMaterials())
-    await transport
-    renderer.initTexture(air.uniforms.lightPages.value)
-    renderer.initTexture(air.uniforms.lightField.value)
-  }
   ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+50*fraction},()=>{
     paving(s)
     populate()
   }),
-    import.meta.webgpu?gpu.prepareCity():prepareLighting()])
+    import.meta.webgpu?gpu.prepareCity():installTransport(air.uniforms,renderer)])
   for(const group of outer.children)if(group.userData.doors)population.addDoors(null,group.userData.doors)
 }else{
+  if(import.meta.packed)await Promise.all([installTransport(air.uniforms,renderer),prepareLanterns()])
   gradeWindrush()
   if(localWindrush){
     await build(buildWindrush(s))
@@ -215,7 +222,9 @@ if(inspection?.phase==='survey'){
 }
 if(inspection?.phase==='render')movingRoots=scene.children.slice(staticRoots.length).filter(o=>!o.bindInstances)
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)
-const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&s.free(x,z)&&!pavement(x,z))
+const unsurfaced=(a,b,x,z)=>clearField(a,b)&&s.free(x,z)&&!pavement(x,z)
+const vegetation=growth(scene,unsurfaced,pavement)
+const gravel=aggregate(scene,unsurfaced,elevation)
 if(!import.meta.prebuilt&&(localWindrush||!staged))await build(farmland(scene,clearField,true))
 let expansion,construction
 let pending=staged
@@ -223,7 +232,12 @@ if(import.meta.prebuilt||outer){
   outer.userData.districts=true
   scene.add(outer)
 }else if(!import.meta.prebuilt)await build(farmland(scene,clearField))
-const {shadows,surfaces,deposits,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
+await materials
+const {shadows,surfaces,deposits,extend,refreshGround,shadeActor}=await daylight(scene,air.uniforms,renderer,staged,lighting)
+air.uniforms.mineral.onError=loadFailed
+function drawingSuspended(){
+  return gl.isContextLost()||air.uniforms.mineral.restoring
+}
 let districtPrograms=lighting?.programs
 lighting=null
 function* surroundings(group,builder){
@@ -267,9 +281,12 @@ function retireDistrict(group){
   shadows.remove(nodes)
   for(const mesh of nodes){
     if(mesh.isInstancedMesh)mesh.dispose()
-    if(mesh.userData.cow)mesh.geometry.dispose()
+    if(mesh.userData.cow)mesh.retireAnimal()
     if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
-    if(mesh.userData.lazyTexture)mesh.material.map?.dispose()
+    // Lettering and paintings belong to the retiring street. The trade
+    // atlas is shared by every bookseller, grocer and inn in the city.
+    const texture=mesh.userData.lazyTexture&&mesh.material.map
+    if(texture&&!texture.userData.tradePrint)texture.dispose()
   }
   for(const resource of group.userData.assets)resource.dispose()
   // Three remembers the last instance attribute bound for a shared shape.
@@ -329,7 +346,7 @@ function buildMore(start,seconds,waiting=false){
 work.port1.onmessage=()=>{
   queued=false
   const now=performance.now()
-  if(construction&&!gpu?.saturated&&now<deadline&&!gl.isContextLost())advance(Math.min(deadline,now+4))
+  if(construction&&!gpu?.saturated&&now<deadline&&!drawingSuspended())advance(Math.min(deadline,now+4))
 }
 function advance(end){
   const {jobs,resolve,reject}=construction
@@ -449,7 +466,7 @@ const shadowView=new T.ArrayCamera()
 const vehicleStart=scene.children.length
 if(inspection?.phase==='render')vehiclesAt=scene.children.length
 const ship=airship(scene,camera)
-const boats=workingBoats(scene,canalSurface,elevation)
+const boats=workingBoats(scene,canalSurface,elevation,shadeActor)
 const keeper=lockKeeper(boats,canvas)
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
@@ -458,17 +475,18 @@ let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free)
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,shadeActor)
 const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
-const production=millProduction(scene),freight=witneyFreight(scene,elevation,updateDetail.inView)
-occupations.push(production.renderHands,freight.renderDrivers)
+const production=millProduction(scene,updateDetail.nearby,air.uniforms.photometric)
+const freight=witneyFreight(scene,elevation,updateDetail.inView,shadeActor)
+occupations.push(production.renderHands,freight.renderDrivers,boats.renderHands)
 let worksClock=0
 function nearbyActivity(x,y,z){
   if(flyerPosition){
     const p=flyerPosition
     if((x-p.x)**2+(z-p.z)**2+(y-p.y-2)**2<49)return true
   }
-  return disturbance(x,y,z)
+  return disturbance(x,y,z)||freight.disturbance(x,y,z)
 }
 const compare=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
   enableOrbit(true)
@@ -974,7 +992,7 @@ function move(a,b){
 const k=key=>Number(keys.has(key))
 let last=0
 const presentPeople=streetPeople(population,shadows,flyBirds,!!gpu?.city)
-const castPeople=!gpu?.city&&movingSun(scene,renderer,air.uniforms,freight)
+const castPeople=!gpu?.city&&movingSun(scene,renderer,air.uniforms,freight,boats,castCattle)
 let lowOrbit=false
 const streetTime=streetClock(population,train,()=>({
   walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard,
@@ -1025,7 +1043,7 @@ if(!enter.hidden){
   // Finish linked shader uniforms while the visitor is reading. Leave
   // pending programs for the normal frame budget once Enter is pressed.
   function prepareView(){
-    if(enter.hidden||!warmup||gl.isContextLost())return
+    if(enter.hidden||!warmup||drawingSuspended())return
     const end=performance.now()+4
     do{
       const step=warmup.next()
@@ -1054,7 +1072,7 @@ if(!review?.batch){
 if(!review?.batch)renderer.setAnimationLoop(t=>{
   // OffscreenCanvas keeps delivering frames between loss and restore.
   // Don't queue fences or compile programs against the lost context.
-  if(gl.isContextLost())return
+  if(drawingSuspended())return
   if(guide.open){
     audio.map();last=t;return
   }
@@ -1209,6 +1227,8 @@ function renderFrame(t){
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
+  if(import.meta.packed&&!import.meta.prebuilt)streamTransport(camera.position.x,camera.position.z)
+  gravel(camera)
   if(sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
   else laneWindow(camera.position)
   graze(t*.001,camera.position)

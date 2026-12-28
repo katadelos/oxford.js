@@ -93,7 +93,9 @@ function portal(f){
       range:185,arris:.013})
     f.box(x,.356,.324,2,2.846,.67,wall)
     f.obstacle(x,.33,2,.66)
-    f.box(x,1.787,.335,2,.086,.731,'#dac6a5')
+    // POX0071218. The square feet project clear of the rusticated
+    // block below. Return the table under both Tuscan plinths.
+    f.box(x,1.765,.371,2.054,.11,.972,'#dac6a5')
     consoleStone(f,k)
     f.part(k<0?'left-console':'right-console',{kind:'carving',x:k*4.51,y:6.985,width:1.93,height:1.22})
     f.part(k<0?'left-order':'right-order',{kind:'columns',x,y:4.04,width:1.96,height:4.44})

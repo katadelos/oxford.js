@@ -227,8 +227,12 @@ export function acreEnd(g){
   house([-7901.84,-2789.21,-7897.98,-2789.59],7.91,4.6,2.63,'dw','w',tile,'l')
   house([-7873.42,-2793.34,-7850.21,-2796.35],5.9,4.62,2.14,'wdwddwwd','w-wwwwww',tile,'lcr')
   house([-7850.21,-2796.35,-7824.19,-2799.19],5.22,4.65,2.71,'sddwwdww','ssw-wwss',slate,'cr')
-  house([-7863.21,-2781.36,-7876.36,-2777.84],5.9,4.97,2.46,'wdww','wwww',tile,'r')
-  house([-7850.46,-2784.57,-7863.21,-2781.36],5.89,4.77,2.54,'ssdww','ssww',tile,'l')
+  // The slight turn at the party wall is already 89 mm at the rear.
+  // Keep the small step in depth between the two back walls.
+  house([-7863.21,-2781.36,-7876.36,-2777.84],5.9,4.97,2.46,'wdww','wwww',tile,'r',
+    {previous:[-7850.46,-2784.57]})
+  house([-7850.46,-2784.57,-7863.21,-2781.36],5.89,4.77,2.54,'ssdww','ssww',tile,'l',
+    {next:[-7876.36,-2777.84]})
   house([-7824.01,-2785.16,-7848.91,-2784.89],8.17,5.92,3.67,'ssdwssd','sssss-s',tile,'lcr')
   barn([-7846.01,-2777.2,-7846.6,-2757.57],3.21,2.47,2.06,tile)
   barn([-7829.86,-2759.79,-7828.99,-2777.32],4.23,3,2.37,slate)

@@ -22,12 +22,12 @@ export function pavementSurface(){
       add(data[i],data[i+1],data[i+2],data[i+3],data[i+4],
         data[i+5],data[i+6],data[i+7],data[i+8],data[i+9],order?.[i/10])
   }
-  function hand(x,z,c,t,w,d,side){
+  function hand(x,z,c,t,w,d,side,rise,back){
     const k=side||1,u=k*c*w,v=-k*t*w,a=k*t*d,b=k*c*d
     // A laid strip records the flags, excluding the edging stone.
     const e=side?.19:0
     add(x-u-a-k*t*e,z-v-b-k*c*e,x+u-a-k*t*e,z+v-b-k*c*e,
-      x+u+a,z+v+b,x-u+a,z-v+b,side?.09:-.09,.09)
+      x+u+a,z+v+b,x-u+a,z-v+b,side?rise:-rise,back)
   }
   const p=surfaces
   // Do not erode transverse joints. A change of stone, station, or tile

@@ -3,7 +3,7 @@ import {site} from '../../core/site.js'
 import {placed,retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {face,pi,sides} from '../../architecture/range.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {wallInfill} from '../../architecture/gable.js'
 import {lamp} from '../../architecture/craft/wrought.js'
@@ -19,9 +19,9 @@ import {millBridges,bridgeRoad,kerbRise,bankStation} from './castleMillBridgeLev
 
 const ashlar=material('weatheredAshlar','#ab997e'),quay=material('rubble','#8b7963')
 const brick=material('brick','#89543f')
-const reds=['#944e37','#a05c43','#824736','#874a35'].map(c=>new Color(c))
+const reds=['#944e37','#a05c43','#824736','#874a35'].map(c=>reliefColour(c,'brick'))
 const iron=material('iron','#353839'),dress='#c6b89d'
-const limestone=['#bcac92','#c5b499','#b4a488','#bfaf92'].map(c=>new Color(c))
+const limestone=['#bcac92','#c5b499','#b4a488','#bfaf92'].map(c=>reliefColour(c,'weatheredAshlar'))
 const flags=['#b7ad98','#c2b6a0','#b7aa95','#bcaf99']
 const flagTints=flags.map(c=>new Color(c)),kerbTint=new Color(dress),fill=new Color('#8b806e')
 

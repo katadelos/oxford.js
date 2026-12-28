@@ -12,7 +12,7 @@ const initial=JSON.parse(html.match(/^const worldFiles=(.+)$/m)[1])
 const catalogue=fs.readFileSync(path.join(site,initial['catalogue.bin']))
 const files={...initial,...JSON.parse(require('node:zlib').gunzipSync(catalogue))}
 fs.mkdirSync(output,{recursive:true})
-for(const name of ['viewer.bin','people.bin','botanic.bin','crawley.bin','steps.bin','catalogue.bin'])
+for(const name of ['viewer.bin','people.bin','botanic.bin','crawley.bin','steps.bin','scans.bin','catalogue.bin'])
   fs.copyFileSync(path.join(site,files[name]),path.join(output,files[name]))
 const archive=path.join(output,'world')
 fs.cpSync(path.join(site,'world'),archive,{recursive:true,mode:fs.constants.COPYFILE_FICLONE})

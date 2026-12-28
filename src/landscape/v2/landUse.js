@@ -4,17 +4,21 @@
 import {spatialIndex} from '../../core/spatial.js'
 import * as garden from '../../survey/botanicLandscape.js'
 import * as farm from '../../survey/crawleyLandscape.js'
+import {hillGreens} from '../../survey/burford.js'
+import {bankWalk,bankWalkWidth} from '../../survey/southRoads.js'
 import {current} from './season.js'
 import {woodlandSoil} from './woodlandLight.js'
 import {division,boundaryRun} from './parcelsPlan.js'
 import {recordMargins,surveyWalk,marginsAt,nearbyLines,nearRegion,nearbyTrees} from './groundRegion.js'
 
-const beds=spatialIndex(8),shapes=[]
+const beds=spatialIndex(8),lawns=spatialIndex(8),shapes=[]
 function shape({points,width=0},kind,pad=0){
   const x=points.map(p=>p[0]),z=points.map(p=>p[1]),r=pad+width/2
   const west=Math.min(...x)-r,east=Math.max(...x)+r,north=Math.min(...z)-r,south=Math.max(...z)+r
   shapes.push({points,width,kind,west,north,east,south})
+  if(kind==='lawn')lawns.add(points,west,north,east,south)
 }
+for(const green of hillGreens())shape(green,'lawn')
 for(const p of garden.parcels){
   if(p.use==='garden'||p.use==='lawn')shape(p,'lawn')
   if(p.use!=='bed')continue
@@ -26,6 +30,7 @@ for(const p of farm.parcels)if(p.use==='orchard')shape(p,'orchard')
 const {runs}=division(farm.parcels,farm.boundaries)
 recordMargins(runs.map(boundaryRun),true)
 for(const p of farm.paths)surveyWalk(p.points,p.width,p.width>2.7?'cart':'track')
+surveyWalk(bankWalk,bankWalkWidth,'walk')
 for(const p of garden.paths){
   shape(p,'gravel',2.2)
   surveyWalk(p.points,p.width,'walk')
@@ -36,6 +41,21 @@ function bedEdge(bed,a,b){
   const x=u*bed.c+v*bed.s,z=v*bed.c-u*bed.s
   const dx=Math.max(-x,x-bed.w),dz=Math.max(-z,z-bed.d)
   return dx>0&&dz>0?Math.sqrt(dx*dx+dz*dz):Math.max(dx,dz)
+}
+// A short cut in a grazed copse can match a town green. Use the surveyed
+// perimeter for the latter even where the trees meet over the turf.
+function onLawn(a,b){
+  const plots=lawns.at(a,b)
+  if(!plots)return false
+  for(const points of plots){
+    let [x,z]=points.at(-1),inside=false
+    for(const [u,v] of points){
+      if((v>b)!==(z>b)&&a<x+(u-x)*(b-z)/(v-z))inside=!inside
+      x=u;z=v
+    }
+    if(inside)return true
+  }
+  return false
 }
 const hedge=kind=>kind==='laid'||kind==='trimmed'||kind==='overgrown'
 const walk=kind=>kind==='walk'||kind==='track'||kind==='gate'||kind==='cart'
@@ -94,7 +114,7 @@ export function vergeAt(a,b){
     }
   }
   const plots=beds.at(a,b),bed=plots?.some(p=>bedEdge(p,a,b)<=0)
-  return {walk:path,ditch,bottom,wall,managed,raised,bed,brush:brush&&path>.75,hedge:bottom<2.1}
+  return {walk:path,ditch,bottom,wall,managed,raised,bed,lawn:onLawn(a,b),brush:brush&&path>.75,hedge:bottom<2.1}
 }
 
 // R gravel coverage, G clipped turf value, B country soil, A ownership.

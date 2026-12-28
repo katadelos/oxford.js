@@ -1,8 +1,10 @@
-import {facade,facingDepth,panels} from '../core/facade.js'
+import {facade,facingDepth} from '../core/facade.js'
 import {building} from './building.js'
 import {gableFace} from './gable.js'
 import {roofPlanes} from './roofs/roofPlanes.js'
-import {eavesBoards} from './roofs/cover.js'
+import {eavesBoards,wallHead} from './roofs/cover.js'
+import {material} from './materials.js'
+import {stockSection} from './geometry/stock.js'
 import {run,face,passage,pitch,pi,sides,trim} from './range.js'
 
 // The street and rear own the corners. Keep return stations measured
@@ -31,30 +33,24 @@ export function returnWall(plane,{width,base,eaves,wall,rise,rakeRun},{depth,lef
     return upper(x,mid,w,2*(mid-eaves))
   }
   plane.cut.openings=lower.openings
+  plane.cut.leaf=depth
 }
 
-// Keep the plate in one piece except where a return light cuts through
-// the eaves (Oriel service wing). Match the opening through the full
-// thickness of that wall, including the projecting edge of the plate.
-function eavesBoard(s,depth,eaves,ends){
-  const out=.1095,span=depth+.27,y=eaves-.147,h=.237
-  const bottom=y-h/2,top=y+h/2
-  let left=-s.w/2-out,right=s.w/2+out
+// Carry the plate on the perimeter of a hip or custom roof. A full
+// slab closes the open trusses of a workroom. The street and yard
+// own the corners, as they do below the eaves.
+const plate=stockSection('return-plate',[
+  [-.5,-.5],[.28,-.5],[.28,-.28],[.42,-.18],[.5,-.18],[.5,.5],[-.5,.5]
+])
+function eavesBoard(s,depth,eaves,front,rear,ends,wall){
+  const stone=wall?.role==='ashlar'||wall?.role==='rubble'
+  const finish=plate(material(stone?'ashlar':'wood',trim))
+  const top=eaves-.0285,out=.1095
+  for(const f of [front,rear])wallHead(f,s.w+2*out,top,.237,.065,.14,finish)
   for(const k of sides){
-    const f=ends[k]
-    if(!f)continue
-    const cuts=[]
-    for(const o of f.courseStops(bottom,top)){
-      const low=Math.max(bottom,o.y-o.height/2),head=Math.min(top,o.y+o.height/2)
-      if(low<head)cuts.push({left:o.x-o.width/2,right:o.x+o.width/2,bottom:low,head})
-    }
-    if(!cuts.length)continue
-    const d=f.facing.depth+out
-    panels(span,bottom,top,cuts,(x,v,w,t)=>f.box(x,v,out-d/2,w,t,d,trim))
-    if(k<0)left+=d
-    else right-=d
+    const f=ends[k]??face(s,k*s.w/2,-depth/2,k*pi/2)
+    wallHead(f,depth-.01,top,.237,out-.07,.14,finish)
   }
-  s.box((left+right)/2,y,-depth/2,right-left,h,span,trim)
 }
 
 // Survey points run from left to right as seen from the pavement.
@@ -70,13 +66,15 @@ export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
     throw Error(site.id+': check facing depths and exposed ends')
   const model=building(s,{...site,width:s.w})
   const soffit=workroom?.upstairs?eaves-.24:workroom?workroom.level-s.datum+workroom.ceiling:base
-  s.box((left-right)/2,(eaves+soffit)/2,-frontDepth-span/2,width,eaves-soffit,span,wall)
+  // A mill with exposed trusses carries its ceiling on the rafters.
+  if(!workroom?.openRoof)s.box((left-right)/2,(eaves+soffit)/2,-frontDepth-span/2,width,eaves-soffit,span,wall)
   if(workroom)s.footprint(0,-depth/2,s.w,depth)
   else s.block(0,-depth/2,s.w,depth)
   if(buildRoof)buildRoof(s,{width:s.w,depth,eaves,rise,rakeRun,colour:cover})
   else if(hip)roofPlanes(s,{wings:[{width:s.w+.34,depth:depth+.34,z:-depth/2,y:eaves,
     rise,hip:Math.min(s.w,depth)/2}],thickness:.11,colour:cover})
-  else pitch(s,0,eaves,-depth/2,s.w,depth,rise,cover,gableWall,sides.filter(k=>!gableEnds.includes(k)),gableEnds)
+  else pitch(s,0,eaves,-depth/2,s.w,depth,rise,cover,gableWall,
+    sides.filter(k=>!gableEnds.includes(k)),gableEnds,roof.crossings)
 
   function longWall(id,plane,d){
     plane.cut=facade(plane,s.w,eaves,base,wall,d)
@@ -95,9 +93,8 @@ export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
     ends[k].facing=facing
   }
   if(site.eavesTrim!==false){
-    if(!hip&&!buildRoof)eavesBoards(s,depth,eaves,rise,cover,wall)
-    else if(gableEnds.length)s.beforeBatch(()=>eavesBoard(s,depth,eaves,ends))
-    else eavesBoard(s,depth,eaves,ends)
+    if(!hip&&!buildRoof)eavesBoards(s,depth,eaves,rise,cover,wall,[front,rear])
+    else s.beforeBatch(()=>eavesBoard(s,depth,eaves,front,rear,ends,wall))
   }
   return site.gableEnds?{model,front,rear,ends}:{model,front,rear}
 }
@@ -115,7 +112,7 @@ export function projection(b,id,s,{width,base,top,depth,wall}){
 
 export function gateTower(b,s,{depth,eaves,radius,spring,rise,wall}){
   const base=spring+rise+.04
-  passage(s,depth,base,radius,spring,rise,wall.tint)
+  passage(s,depth,base,radius,spring,rise,wall)
   s.box(0,(base+eaves)/2,-depth/2,s.w,eaves-base,depth-2*facingDepth,wall)
   b.part('passage',{kind:'passage',x:0,y:(base-.04)/2,width:2*radius,height:base-.04,spring,rise})
   return [s,face(s,0,-depth,pi)].map((f,i)=>b.elevation(i?'court':'street',f,{base,skin:true}))

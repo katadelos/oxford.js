@@ -1,22 +1,15 @@
 import {streetRange} from './stoneRange.js'
 import {material} from './materials.js'
 import {eavesGutter,fallPipe} from './roofs/eavesIron.js'
+import {streetDormer} from './roofs/streetDormer.js'
 import {stockSection} from './geometry/stock.js'
 import {retain} from '../core/placement.js'
-import {face,groundLevel,stack,pediment,arch,sides,pi,cream,trim,oak,stone,slate} from './range.js'
+import {run,face,groundLevel,stack,pediment,arch,sides,pi,cream,trim,oak,stone,slate} from './range.js'
 
 export const sash={kind:'sash',lights:3,rows:4}
 export const pedimented={...sash,pediment:true}
 export const slateRoof={kind:'pitched',cover:material('slate',slate),parapet:true,stacks:[1],chimney:stone}
-const pipe='#605e54',plaster=material('render','#d9d0bd')
-
-function dormerFrame(s,x,h){
-  const f=face(s,x,-.498)
-  f.box(0,h+.786,-.827,1.829,1.701,1.753,plaster)
-  f.gable(0,h+1.626,-.982,2.117,.824,1.863,plaster,pi/2)
-  for(const k of sides)f.box(k*.449,h+2.092,-1.146,1.371,.111,2.654,slate,0,-k*.702)
-  return face(f,0,.09)
-}
+const pipe='#605e54'
 
 function lodgingDoor(f,x){
   f.door({id:'door',x,z:-.045,width:1.123,height:2.4,sill:.1,
@@ -82,12 +75,6 @@ function cornice(f,h,dentils){
   }
 }
 
-function dormer(b,f,x,h,i){
-  const light=b.elevation('dormer-'+(i+1),dormerFrame(f,x,h),
-    {width:1.829,base:h-.065,top:h+1.626,wall:plaster})
-  light.opening({id:'light',kind:'square',x:0,y:h+.804,width:1.471,height:1.295,lights:2,bars:1,sill:trim})
-}
-
 // Use the same surveyed opening IDs on flat and projecting storeys.
 // A projection with a bespoke elevation is fitted by the owning site.
 export function storeyLight(f,level,bay,window,hoods=false){
@@ -107,10 +94,9 @@ export function storeyLight(f,level,bay,window,hoods=false){
 // Bay centres are measured on the local frontage. The street and the
 // rear share floor levels, including when a projecting room occupies
 // the full front of a floor and carries its own elevation.
-function upperFloors(b,front,rear,{eaves:h,bays,storeys,roof,rearWindows=true,hoods}){
+function upperFloors(front,rear,centres,{eaves:h,bays,storeys,rearWindows=true,hoods}){
   const count=storeys.reduce((n,window)=>n+(window.tiers?.length??1),0)
   const w=front.w,pitch=(h-3.61)/count
-  const centres=Array.from({length:bays},(_,i)=>w*((i+.5)/bays-.5))
   let level=0
   for(const window of storeys){
     // A continuous bay is one projection. Its tiers occupy ordinary
@@ -120,7 +106,6 @@ function upperFloors(b,front,rear,{eaves:h,bays,storeys,roof,rearWindows=true,ho
       const y=3.61+(level+.5)*pitch,top=level===count-1
       const height=Math.min(pitch*.696,2.341)*(top?.844:1)
       for(const [i,x] of centres.entries()){
-        if(top&&roof.dormers==='per-bay')dormer(b,front,x,h,i)
         if(rearWindows)storeyLight(rear,level,i,{...sash,x,y,width:1.135,height:height*.871,lights:2})
       }
       level++
@@ -130,7 +115,6 @@ function upperFloors(b,front,rear,{eaves:h,bays,storeys,roof,rearWindows=true,ho
     const width=window.width??Math.min(1.314,w/bays*.608)
     for(const [i,x] of centres.entries())storeyLight(front,first,i,{...opening,x,width},hoods)
   }
-  if(Array.isArray(roof.dormers))roof.dormers.forEach((x,i)=>dormer(b,front,x,h,i))
 }
 
 export function residence(f,{bays,entrance,x:centre=0,width=f.w,surgery,lightId}){
@@ -156,9 +140,8 @@ function shopFloor(f,{shop,shops}){
   }
 }
 
-function cornerReturn(b,s,{side,depth}){
-  const {id,end,z,bays,spacing,levels,width,height,pediments}=side
-  const f=b.elevation(id,face(s,end*s.w/2,z,end*pi/2),{width:depth,base:-1.42})
+function cornerReturn(f,side){
+  const {bays,spacing,levels,width,height,pediments}=side
   shopFloor(f,side)
   for(const [j,y] of levels.entries())for(let i=0;i<bays;i++){
     const x=(i-(bays-1)/2)*spacing
@@ -170,8 +153,18 @@ function cornerReturn(b,s,{side,depth}){
 // Storeys run from the first floor up. The ground floor can contain
 // both a shop and lodgings.
 export function streetHouse(site){
-  const {model,front,rear}=streetRange(site)
-  const {depth,eaves:h,wall,roof}=site,w=front.w
+  const {depth,eaves:h,wall,roof,bays,side}=site
+  const s=run(...site.from,...site.to),w=s.w
+  const centres=Array.from({length:bays},(_,i)=>w*((i+.5)/bays-.5))
+  const axes=roof.dormers==='per-bay'?centres:roof.dormers??[]
+  const dormers=axes.map(x=>streetDormer(x,site))
+  const plan={...site}
+  if(dormers.length)plan.roof={...roof,crossings:dormers.map(d=>d.wing)}
+  if(side){
+    plan.gableEnds=[...new Set([...(site.gableEnds??[]),side.end])]
+    plan.endIds={...site.endIds,[side.end]:side.id}
+  }
+  const {model,front,rear,ends}=streetRange(plan,s)
   if(roof.parapet){
     front.box(0,h+.284,0,w,.768,.384,wall)
     front.box(0,h+.715,0,w+.064,.128,.514,coping)
@@ -180,7 +173,8 @@ export function streetHouse(site){
         partyWall(front,k,h,depth,roof.rise,wall)
   }
   if(site.cornice)cornice(front,h,site.dentils)
-  upperFloors(model,front,rear,site)
+  upperFloors(front,rear,centres,site)
+  dormers.forEach((d,i)=>d.build(model,front,i))
   if(roof.kind==='pitched'&&site.eavesTrim!==false){
     eavesGutter(rear,w,h-.043)
     const u=rear.w/2-.157
@@ -193,6 +187,6 @@ export function streetHouse(site){
   for(const k of roof.stacks)stack(front,k*(w/2-.521),h+roof.rise-.278,-depth/2,3,roof.chimney)
   shopFloor(front,site)
   if(site.rooms)residence(front,site.rooms)
-  if(site.side)cornerReturn(model,front,site)
+  if(side)cornerReturn(ends[side.end],side)
   return {model,front,rear}
 }

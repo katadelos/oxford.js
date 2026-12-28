@@ -1,4 +1,4 @@
-import {material,reliefColour} from '../materials.js'
+import {material,reliefColour,boardColour} from '../materials.js'
 import {Vector3} from 'three'
 import {face,sides,pi} from '../range.js'
 import {loft,revolve,samples,sweep,arcSteps} from '../geometry/surfaces.js'
@@ -26,7 +26,14 @@ export function timber(f,a,b,{width=.16,depth=.18,chamfer=.019,stop=.12,colour=o
   const s=Math.min(stop,length*.19),run=Math.min(.18*length,3*chamfer)
   const rings=chamfer&&s>0?[ring(0,.0001),ring(s,.0001),ring(s+run,chamfer),
     ring(length-s-run,chamfer),ring(length-s,.0001),ring(length,.0001)]:[ring(0,chamfer),ring(length,chamfer)]
-  return loft(f,reliefColour(colour,'wood'),rings,{smooth:false,caps:true,range:250})
+  // Follow the long arrises even through a sloping tie. Around the
+  // bevel the two adjoining faces share the same fibre at the corner.
+  const across=u.clone().add(v),point=new Vector3()
+  const finish=boardColour(colour,p=>{
+    point.fromArray(p)
+    return [point.dot(axis),point.dot(across)]
+  })
+  return loft(f,finish,rings,{smooth:false,caps:true,range:250})
 }
 
 // The brace follows a quadratic centre line in any vertical plane.

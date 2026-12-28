@@ -42,9 +42,30 @@ fn bankReflection(p:vec3f,ray:vec3f)->vec4f{
     if(textureLoad(riverDepth,vec2i(uv*size),0)>0.){return vec4f(0.);}
     hit=vec4f(uv,0.,1.-smoothstep(.41,.498,max(abs(uv.x-.5),abs(uv.y-.5))));
   }
-  let trust=hit.w*(1.-smoothstep(.16,.56+.037*high,hit.z));
+  var trust=1.-smoothstep(.16,.56+.037*high,hit.z);
   let sampleHere=textureSampleLevel(riverScene,glassSampler,hit.xy,0.);
-  return vec4f(sampleHere.rgb*(1.-sampleHere.a),trust);
+  var colour=sampleHere.rgb*(1.-sampleHere.a);
+  if(trust<.995&&low>0.){
+    // The underside of a bridge is visible in its reflection even when
+    // hidden from the eye. At that depth step the ray lies between a
+    // nearer girder and a farther bank. Bound the missing return by
+    // both surfaces, favouring the shaded one. A gap onto sky stays open.
+    let rear=start+low*slope;
+    let uv=.5+vec2f(.5,-.5)*rear.xy/rear.w;
+    let z=textureLoad(riverDepth,vec2i(uv*size),0);
+    let behind=lens.y/(z+lens.x);
+    let front=start.w+high*slope.w-hit.z;
+    if(z>0.&&behind>=rear.w&&behind<rear.w+42.){
+      let closure=smoothstep(.064,.36,front-start.w)*(1.-smoothstep(18.,42.,behind-rear.w));
+      let sampleRear=textureSampleLevel(riverScene,glassSampler,uv,0.);
+      let farColour=sampleRear.rgb*(1.-sampleRear.a);
+      let cover=.5*(colour+farColour)-.25*abs(colour-farColour);
+      let missing=closure*(1.-trust);
+      colour=mix(colour,cover,missing/max(.001,trust+missing));
+      trust+=missing;
+    }
+  }
+  return vec4f(colour,hit.w*trust);
 }
 
 // Wind waves, travelling capillary ripples and short-lived rain rings.
@@ -167,8 +188,16 @@ fn disturbance(q:vec2f,t:f32,footprint:f32)->vec4f{
   let sky=mix(view.horizon.rgb,view.zenith.rgb,smoothstep(.025,.78,r.y));
   var reflected=mix(vec3f(.042,.062,.038)*(1.-.94*view.skyLight.w),sky,smoothstep(-.01,.14,r.y));
   if(view.ambient.w>0.){reflected+=northernLights(r)*(1.-haze);}
-  if(view.previousLens.z>0.&&d<140.&&r.y>.003&&distance(view.previousEye.xyz,view.eye.xyz)<8.){
-    let bank=bankReflection(p,r);
+  if(d<140.&&r.y>.003){
+    var bank=vec4f(0.);
+    if(view.previousLens.z>0.&&distance(view.previousEye.xyz,view.eye.xyz)<3.){
+      bank=bankReflection(p,r);
+    }
+    // The return wall of a lock can be out of shot or hidden behind
+    // this bank. Trace the missing part in the same solid field as glass.
+    if(bank.a<.995&&view.streetOrigin.w>0.&&d<24.){
+      reflected=streetSolids(reflected,p+vec3f(0.,.22,0.),r,.022,cloudTransmission(p));
+    }
     reflected=mix(reflected,bank.rgb,bank.a*(1.-smoothstep(80.,140.,d)));
   }
   let light=view.sun.xyz;

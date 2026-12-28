@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {fruitTrees} from './kidlingtonMargins.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
@@ -313,9 +314,7 @@ function theMoors(){
   shed([-1488,-7921,-1485,-7927],4.77)
   walls([[-1509,-7923],[-1495,-7910],[-1484,-7902],[-1476,-7906]],1.06)
   // OS L.B. on the Church Street return.
-  corner.box(-2.82,1.28,.172,.48,.86,.29,'#902f20')
-  corner.box(-2.82,1.52,.337,.35,.08,.06,oak)
-  corner.box(-2.82,1.26,.345,.29,.31,.043,paint)
+  wallBox(corner,-2.82,1.28,.172,.48,.86,.29,'#902f20')
   parcel([[-1532,-7932],[-1523,-7941],[-1502,-7925],[-1510,-7916]],gravel)
 
   for(const ends of [[-1662,-7993,-1669,-7998],[-1633,-7986,-1639,-7991]]){

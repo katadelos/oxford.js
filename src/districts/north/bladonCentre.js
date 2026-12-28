@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 import {run,face,shell,opening,door,stack,arch,pi,trim,slate,sash,wall} from '../../architecture/range.js'
@@ -30,9 +31,7 @@ function house(a,b,A,B,d,h,r,bays,roof=tile,stone=rubble){
 function postOffice(g){
   const po=house(-6116,-8480,-6120,-8473,6.5,5.67,2.59,'ds',slate)
   po.sign('POST OFFICE',0,2.94,.14,5.02,.57,green,'#f2dd9c')
-  po.box(-.75,1.12,.13,.53,.84,.24,'#882d20')
-  po.box(-.75,1.36,.26,.39,.074,.04,'#221e1a')
-  po.box(-.75,1.09,.26,.28,.28,.02,cream)
+  wallBox(po,-.75,1.12,.13,.53,.84,.24,'#882d20')
   path([[-6136,-8489],[-6126,-8482],[-6118,-8476]],2.5)
   house(-6133,-8450,-6141,-8436,6.9,5.71,2.79,'sdds',slate,'#c8b89a')
   for(const [x,y,w,n] of [[-6102,-8499,10,2],[-6089,-8523,12,1],[-6076,-8543,11,3],

@@ -1,9 +1,11 @@
 import {site} from '../../core/site.js'
-import {Mesh} from 'three'
-import {iffleyBridges,lockHead,lockTail,quayEdge,quayHeight} from '../../survey/iffley.js'
-import {cutPaving,pavingPaint} from '../../survey/flagstones.js'
+import {retain} from '../../core/placement.js'
+import {iffleyBridges,ferryStages,lockHead,lockTail,quayEdge,quayHeight} from '../../survey/iffley.js'
+import {layPaving} from '../../survey/flagstones.js'
 import {closeStand} from '../west/isisMeadows.js'
 import {material,masonry} from '../../architecture/materials.js'
+import {boarding} from '../../water/plankWalk.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
 import {face,pitch,stack,run,opening,pi,sides,iron,oak,trim,slate} from '../../architecture/range.js'
 import {house,outbuilding,sign,stone,lime,brick} from './oldHeadingtonFabric.js'
 
@@ -11,6 +13,7 @@ import {house,outbuilding,sign,stone,lime,brick} from './oldHeadingtonFabric.js'
 // The white rails, wooden sluices and two-storey lock house stand on
 // the old alignment, before the new cut and roving bridge of 1923–24.
 const rail='#d4cfb8',plank='#7c6247',tar='#393430'
+const lowerWalk=iffleyBridges.find(span=>span[0]===1576)
 function quay(f,w,y,Y){
   const data=[],edge=w/2
   function corner(u,v){
@@ -32,9 +35,7 @@ function quay(f,w,y,Y){
       u=U
     }
   }
-  const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
-  flags.receiveShadow=true
-  f.add(flags)
+  layPaving(f,data)
   const h=(y+Y)/2-f.height,slope=Math.atan2(Y-y,f.w)
   masonry(f,0,h-1,0,f.w,1.78,w-.08,stone,0,'ashlar')
   // Carry the masonry under the skew closing course to meet the wall.
@@ -47,46 +48,91 @@ function quay(f,w,y,Y){
     f.box(-f.w/2-1.5,y-rise/2-.46-f.height,v,Math.hypot(3,rise),.72,w/6,stone,0,Math.atan2(rise,3))
   }
 }
+// Cut the short southern apron against the actual edge of the lower
+// bridge. A square nose would cover the ends of four cross boards.
+function apronCut(f){
+  const [a,b,A,B,,w]=lowerWalk,d=Math.hypot(A-a,B-b)
+  function edge(x,z){
+    const [u,v]=f.survey(x-f.w/2,z)
+    return ((v-b)*(A-a)-(u-a)*(B-b))/d-w/2
+  }
+  const x=edge(0,0),slope=edge(1,0)-x
+  return {setback:-x/slope,start:(x-edge(0,1))/slope}
+}
 function crossings(){
-  for(const [a,b,A,B,y,w,Y,kind] of iffleyBridges){
+  for(const span of iffleyBridges){
+    const [a,b,A,B,y,w,Y,kind]=span
     const f=run(a,b,A,B),h=(y+Y)/2-f.height,n=Math.ceil(f.w/2.48),slope=Math.atan2(Y-y,f.w)
     if(kind==='quay'){
       quay(f,w,y,Y)
       continue
     }
-    const boards=Math.ceil(f.w/.225),pitch=Math.hypot(f.w,Y-y)/boards
-    for(let i=0;i<boards;i++){
-      const t=(i+.5)/boards-.5
-      f.box(f.w*t,h+(Y-y)*t-.054,0,pitch-.005,.108,w,material('wood',i%5?plank:'#846a50'),0,slope)
-    }
+    const apron=kind==='apron'
+    boarding(f,w,h,Y-y,w/2-(apron?.17:.14),apron&&a>1588?apronCut(f):undefined)
     if(kind==='apron'){
       for(const k of sides)f.box(0,h-.21,k*(w/2-.17),Math.hypot(f.w,Y-y),.21,.15,tar,0,slope)
+      for(const k of sides){
+        const u=k*(f.w/2-.116),seat=h+(Y-y)*u/f.w-.31
+        f.box(u,seat-.129,0,.36,.262,w-.048,material('wood',tar))
+        for(const j of sides)f.box(u,seat-.74,j*(w/2-.17),.16,1.11,.18,tar)
+      }
       continue
     }
-    f.box(0,h-.19,0,f.w,.176,w-.23,tar,0,slope)
+    const spanLength=Math.hypot(f.w,Y-y)
+    for(const z of [-.18*w,.18*w])f.box(0,h-.267,z,spanLength,.322,.151,tar,0,slope)
     for(const k of sides){
       const z=k*(w/2-.055)
-      f.box(0,h-.26,z,f.w,.33,.17,tar,0,slope)
+      f.box(0,h-.267,k*(w/2-.092),spanLength,.322,.184,tar,0,slope)
       // At the lower gates the walk turns off at opposite corners.
-      const start=a===1576&&k<0?1.8:0,end=a===1576&&k>0?1.43:0
+      const start=span===lowerWalk&&k<0?1.8:0,end=span===lowerWalk&&k>0?1.43:0
       const centre=(start-end)/2,length=f.w-start-end
       for(const H of [.48,1.03])f.box(centre,h+H+(Y-y)*centre/f.w,z,length,.09,.098,rail,0,slope)
       for(let i=0;i<=n;i++){
         const x=centre+length*(i/n-.5),deck=h+(Y-y)*x/f.w
         f.box(x,deck+.43,z,.123,1.43,.12,rail)
-        if(i%2===1)f.box(f.w*(i/n-.5),h+(Y-y)*(i/n-.5)-1.72,z,.239,3.23,.23,tar)
+        if(i%2===1&&span!==lowerWalk){
+          const u=f.w*(i/n-.5),base=h+(Y-y)*u/f.w-.428
+          f.box(u,base-1.724,z,.239,3.08,.23,tar)
+          if(k>0)f.box(u,base-.094,0,.246,.19,w+.096,tar)
+        }
       }
       f.obstacle(centre,z,length-.48,.11)
     }
   }
 }
+
+// The plank walk crosses the old chamber slightly out of square. Cut
+// both coping runs at their own station. The inferred sill under the
+// stringers takes the load at each cheek, leaving the pound open below.
+function bridgeSeat(f,z,h){
+  const [a,b,A,B,y,w,Y]=lowerWalk,length=Math.hypot(A-a,B-b)
+  const c=(A-a)/length,s=(B-b)/length
+  function across(x){
+    const [u,v]=f.survey(x,z)
+    return (v-b)*c-(u-a)*s
+  }
+  const slope=across(1)-across(0)
+  const x=-across(0)/slope,half=(w/2+.038)/Math.abs(slope)
+  const [u,v]=f.survey(x,z),t=((u-a)*c+(v-b)*s)/length
+  const seat=y+(Y-y)*t-f.height-.428
+  const end=f.w/2+1.67
+  for(const [l,r] of [[-end,x-half],[x+half,end]]){
+    masonry(f,(l+r)/2,h-.76,z,r-l,2.63,.74,stone,0,'ashlar')
+    const n=Math.ceil((r-l)/1.38),pitch=(r-l)/n
+    for(let i=0;i<n;i++)f.box(l+(i+.5)*pitch,h+.54,z,pitch-.009,.199,.832,trim)
+  }
+  const depth=seat-.148-(h-2.075)
+  masonry(f,x,h-2.075+depth/2,z,2*half,depth,.74,stone,0,'ashlar')
+  f.box(x,seat-.072,z,2*half-.017,.151,.79,material('wood',tar))
+  return x-half-.54
+}
+
 function chamber(){
   const f=run(1594,2851,1580,2879),h=lockHead-f.height
   for(const k of sides){
     const z=k*4.03
-    masonry(f,0,h-.76,z,f.w+3.34,2.63,.74,stone,0,'ashlar')
-    f.box(0,h+.54,z,f.w+3.36,.199,.832,trim)
-    for(const x of [-12,-6,0,6,12]){
+    const last=bridgeSeat(f,z,h)
+    for(const x of [-12,-6,0,6,last]){
       f.cyl(x,h+.77,z,.078,.123,.34,iron,9)
       f.cyl(x,h+.93,z,.163,.163,.067,iron,9)
     }
@@ -160,17 +206,81 @@ function mill(){
     }
   }
 }
-function landing(a,b,A,B){
-  const f=run(a,b,A,B),h=lockHead-f.height
-  f.box(0,h+.19,0,f.w,.28,1.68,plank)
-  for(const k of sides)for(const j of sides)f.cyl(k*(f.w/2-.15),h-.41,j*.698,.112,.131,2.31,tar,9)
-  const boat=face(f,.63,-1.84)
-  boat.box(0,h+.014,0,5.22,.21,1.34,tar)
+// Inferred shallow open punt. The bottom turns up towards both ends,
+// leaving a level run for the footboards between the two thwarts.
+function ferryPunt(f,h,half){
+  const boat=retain(face(f,0,-half-.79),'ferry-punt')
+  const timber=material('wood',plank),rub=material('wood','#997755')
+  const frames=[[-2.61,.51,.108],[-2.37,.55,.031],[-2.03,.594,-.051],
+    [-1.57,.626,-.097],[-1,.632,-.113],[0,.632,-.121],[1,.632,-.113],
+    [1.57,.626,-.097],[2.03,.594,-.051],[2.37,.55,.031],[2.61,.51,.108]]
+  const through=(paint,section)=>loft(boat,paint,frames.map(([x,w,y])=>
+    section(w,y,.344+.042*(x/2.61)**4).map(([z,r])=>[x,h+r,z])),{smooth:false,caps:true})
+  through(material('wood',tar),(w,y)=>[[-w,y],[-w,y+.036],[w,y+.036],[w,y]])
   for(const k of sides){
-    boat.box(0,h+.21,k*.62,5.23,.35,.101,plank)
-    boat.box(k*2.61,h+.22,0,.123,.38,1.31,oak)
-    boat.box(k*1.28,h+.29,0,.34,.14,1.28,plank)
+    function strake(paint,section){
+      through(paint,(w,y,r)=>{
+        const edge=section(w,y,r)
+        return k>0?edge:edge.map(([z,t])=>[-z,t]).reverse()
+      })
+    }
+    strake(timber,(w,y,r)=>[[w-.034,y+.032],[w+.017,r],[w+.05,r],[w,y]])
+    strake(rub,(w,y,r)=>[[w-.015,r-.01],[w-.015,r+.018],[w+.077,r+.018],[w+.077,r-.01]])
+    boat.box(k*2.585,h+.261,0,.048,.277,1.062,timber)
+    boat.box(k*2.59,h+.404,0,.097,.032,1.17,rub)
+    for(const x of [-1.83,-1.27,-.65,0,.65,1.27,1.83]){
+      const z=(Math.abs(x)>1.8?.561:.584)*k
+      boat.beam(x,h-.032,z,x,h+.331,z+.042*k,.047,rub)
+    }
+    boat.box(k*1.27,h+.297,0,.296,.046,1.245,rub)
+    boat.box(k*1.27,h+.252,0,.065,.054,1.235,timber)
+    // Short painters fall from the pile heads into the two end rings.
+    const post=k*(f.w/2-.151)
+    f.beam(post,h+.633,-half+.151,k*2.78,h+.408,-half-.28,.024,oak)
+    f.beam(k*2.78,h+.408,-half-.28,k*2.59,h+.428,-half-.52,.024,oak)
+    boat.cyl(k*2.59,h+.43,.27,.029,.029,.052,iron,8)
   }
+  for(let i=-4;i<=4;i++)boat.box(0,h+.062,i*.126,3.87,.027,.119,i%3?timber:rub)
+  for(const x of [-1.83,-1.27,-.65,0,.65,1.27,1.83])boat.box(x,h+.004,0,.063,.09,1.158,tar)
+}
+function landing({a,b,A,B,reach,land,deck,half,walk,moored}){
+  const f=retain(run(a,b,A,B),'ferry-stage')
+  const top=deck-f.height,rise=land-deck,span=reach-half
+  const length=Math.hypot(span,rise),pitch=Math.atan2(rise,span)
+  // Common joist heads carry the wet ends of the gangway. The short
+  // stage boards stop inside the two outer rubbing piles at each end.
+  const boards=Math.ceil(f.w/.211),going=f.w/boards
+  const timber=[plank,'#776047','#806851','#846b51'].map(tint=>material('wood',tint))
+  for(let i=0;i<boards;i++){
+    const x=going*(i+.5)-f.w/2
+    const w=Math.abs(x)>f.w/2-.31?half-.249:half
+    f.box(x,top-.04,0,going-.005,.08,2*w,timber[i%4])
+  }
+  for(const z of [-half+.151,0,half-.151])f.box(0,top-.191,z,f.w,.222,.16,tar)
+  for(const k of sides){
+    const x=k*(f.w/2-.151)
+    f.box(x,top-.337,0,.19,.15,half*2+.034,tar)
+    for(const j of sides){
+      const z=j*(half-.151)
+      f.cyl(x,top-.735,z,.109,.132,2.18,tar,12)
+      f.cyl(x,top+.298,z,.12,.12,.052,iron,12)
+      f.cyl(x,top+.36,z,.092,.109,.026,oak,12)
+      f.obstacle(x,z,.236,.236)
+      f.beam(x,top-.79,z,x-k*.73,top-.28,z,.103,plank)
+    }
+  }
+  const planks=Math.ceil(length/.206)
+  for(let i=0;i<planks;i++){
+    const t=(i+.5)/planks
+    f.box(0,top+rise*t-.039,half+span*t,walk*2,.078,length/planks-.005,timber[(i+1)%4],0,0,-pitch)
+  }
+  for(const x of [0,walk-.125,.125-walk]){
+    f.box(x,top+rise/2-.18,half+span/2,.159,.205,length+.09,tar,0,0,-pitch)
+    if(span>4)f.cyl(x,top+rise/2-.82,half+span/2,.087,.106,1.11,tar,10)
+  }
+  f.box(0,land-f.height-.21,reach,2*walk+.12,.27,.206,oak)
+  // One boat per crossing. Leave the lock-side receiving stage clear.
+  if(moored)ferryPunt(f,lockHead-f.height,half)
 }
 export function iffleyLock(g){
   crossings()
@@ -178,9 +288,7 @@ export function iffleyLock(g){
   mill()
   // The ferry symbol is distinct from the two footbridges. Kelly's
   // Oxfordshire, Iffley, p.119, dates the public ferry to 1894.
-  landing(1627,2858,1627,2851)
-  landing(1597.5,2840,1596,2846)
-  landing(1412,1975,1414,1969)
+  for(const stage of ferryStages)landing(stage)
   const inn=house(1484,2657,1488,2674,10.33,6.34,3.1,lime,1,'villa')
   sign(inn,'ISIS HOTEL',6.84,3.17)
   for(const k of sides){
@@ -199,7 +307,7 @@ export function iffleyLock(g){
     [1484,2632,17,'elm'],[1479,2647,14,'elm'],[1496,2681,13,'willow'],
     [1535,2718,16,'willow'],[1582,2793,11,'alder'],[1583,2811,13,'willow'],
     [1585,2838,8,'pollard'],[1542,2865,14,'willow'],[1562,2933,12,'alder'],
-    [1608,2963,13,'willow'],[1616,2985,16,'elm'],[1611,2890,13,'alder'],
+    [1608,2963,13,'willow'],[1616,2985,16,'elm'],[1618.5,2890,13,'alder'],
     [1638,2868,10,'alder'],[1632,2848,14,'willow'],[1644,2837,18,'elm'],
     [1665,2785,14,'elm'],[1515,2911,13,'willow'],[1509,2960,15,'willow'],
     [1517,3017,13,'alder'],[1502,2671,6.4,'pollard'],[1513,2688,7.6,'pollard'],

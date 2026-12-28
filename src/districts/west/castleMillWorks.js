@@ -3,37 +3,57 @@ import {mouldings} from '../../architecture/nearby.js'
 import {west} from './castleMillPlan.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {building} from '../../architecture/building.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {stockLoft,stockSection} from '../../architecture/geometry/stock.js'
+import {brickFace} from '../../architecture/masonry/brickwork.js'
 import {gableFace,wallInfill} from '../../architecture/gable.js'
 import {face,pi,sides,run} from '../../architecture/range.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {jointedArch} from '../../architecture/masonry/jointedStone.js'
 import {site} from '../../core/site.js'
+import {facade} from '../../core/facade.js'
 import {placed,retain} from '../../core/placement.js'
 import {bearing,millPoint,eastRace} from './castleMillRace.js'
 
 const period='July 1907',yard=-5.90,eaves=9.12,rise=2.16
 const brick=material('brick','#a57655'),returnBrick=material('brick','#aa8162')
 const foot=material('rubble','#8e826c'),quoins=material('ashlar','#c9b795')
-const metal='#38352e',wood='#73553f',board='#867157',tar='#3e332b',slate='#666467'
-const paint=material('paint','#d0c2a7'),woodPaint=material('paint',wood),glass=material('glass','#2f3736')
+const metal=material('iron','#38352e'),wood=material('wood','#73553f'),board=material('wood','#867157')
+const tar=material('wood','#3e332b'),slate=material('slate','#666467')
+const paint=material('paint','#d0c2a7'),woodPaint=material('paint',wood.tint),glass=material('glass','#2f3736')
 const source='OHC POX0582104 OS 1876, Taunt POX0102438 July 1907, POX0102494 and POX0102483 1901, POX0089619 1903, POX0086995.'
 const inferred='Lost building. Scale from quay and tower. Slate and brick tones, inner structure, covered headrace and gear inferred.'
 
 // Oxford City Council, Modern Oxford 1800–1950, p.51: corn until 1929.
 // July 1907 shows loading doors folded back and a flat timber floor
 // projecting into the angle. No projecting penthouse or outside wheel.
-function folded(f,x,y,w,h,angle=0){
-  const leaf=face(f,x,.154,angle)
+// Four ledges on the cart doors, three on the loft door. A diagonal
+// shows on the right cart leaf. Infer board edges, bolts and straps.
+const planking=stockLoft('castle-mill-plank',[-.5,.5].map(y=>
+  [[-.5,-.5],[.5,-.5],[.5,.36],[.49,.448],[.468,.5],[-.48,.5],[-.5,.38]]
+    .map(([x,z])=>[x,y,z])))(board)
+const ledge=stockSection('castle-mill-ledge',[[-.5,-.5],[.44,-.5],[.5,-.467],[.5,.423],[.29,.5],[-.5,.5]])(wood)
+const brace=stockLoft('castle-mill-brace',[-.5,.5].map(z=>
+  [[-.5,-.5,z],[-.29,-.5,z],[.5,.5,z],[.29,.5,z]]))(wood)
+const rubbed=['#87513c','#995e41'].map(c=>reliefColour(c,'brick'))
+const pointing=reliefColour('#997964','render')
+function folded(f,x,y,w,h,angle=0,cart=false){
+  const leaf=retain(face(f,x,.154,angle),'mill-shutter')
   leaf.box(0,y,0,w,h,.078,wood)
   const n=Math.ceil(w/.185)
-  for(let i=0;i<n;i++)leaf.box(((i+.5)/n-.5)*w,y,.045,w/n-.009,h-.025,.036,board)
-  for(const k of [-1,0,1]){
+  for(let i=0;i<n;i++)leaf.box(((i+.5)/n-.5)*w,y,.045,w/n-.009,h-.025,.036,planking)
+  for(const k of cart?[-1,-1/3,1/3,1]:[-1,0,1]){
     const v=y+k*h*.378
-    leaf.box(0,v,.09,w-.021,.116,.061,wood)
-    if(k)leaf.box(0,v,.123,w*.74,.048,.026,metal)
+    leaf.box(0,v,.09,w-.021,.116,.061,ledge)
+    if(Math.abs(k)===1){
+      leaf.box(0,v,.123,w*.74,.048,.026,metal)
+      for(const u of [-.31,0,.31])leaf.cyl(u*w,v,.136,.012,.01,.008,metal,8,0,pi/2)
+    }
   }
-  leaf.beam(-w*.44,y-.34*h,.083,w*.44,y+.34*h,.083,.078,wood)
+  // Each end seats against a ledge. Set out the same diagonal across
+  // all three fields, the two intermediate ledges left full depth.
+  if(cart&&angle>0)for(const i of [-1,0,1])
+    leaf.box(i*w*.293,y+i*h*.252,.088,w*.307,h*.252-.116,.054,brace)
 }
 
 function light(f,id,x,level,w=1.47,state='glass'){
@@ -53,21 +73,26 @@ function light(f,id,x,level,w=1.47,state='glass'){
   if(!top){
     // Thin fan of gauged bricks over a shallow segment, no stone imposts.
     const quad=mouldings(f),n=w>2?17:11
-    const edge=(t,d)=>[x+t*(w/2+.071+d*.3),y+h/2-.146*t*t+d,.034]
+    const edge=(t,d,z)=>[x+t*(w/2+.071+d*.3),y+h/2-.146*t*t+d,z]
     for(let j=0;j<n;j++){
-      const a=(j+.026)*2/n-1,b=(j+.974)*2/n-1
-      quad(new Color(j%2?'#87513c':'#995e41'),edge(a,0),edge(b,0),edge(b,.195),edge(a,.195))
+      const wedge=(z,gap=0)=>{
+        const a=(j+gap)*2/n-1,b=(j+1-gap)*2/n-1
+        return [edge(a,0,z),edge(b,0,z),edge(b,.195,z),edge(a,.195,z)]
+      }
+      quad(pointing,...wedge(.024))
+      brickFace(quad,rubbed[j%2],wedge(.034,.026),wedge(-.005,.012))
     }
   }
 }
 
 // S-shaped through-ties at the floor line, POX0102483.
 function tie(f,x,y){
-  f.box(x,y,.067,.16,.18,.104,metal)
+  const anchor=retain(f,'mill-tie')
+  anchor.box(x,y,.067,.16,.18,.104,metal)
   const pts=[[-.32,.36],[-.32,.5],[-.19,.58],[-.057,.54],[.001,.4],[0,-.4],[.06,-.54],[.19,-.58],[.32,-.5],[.32,-.36]]
   for(let j=1;j<pts.length;j++){
     const [u,v]=pts[j-1],[U,V]=pts[j]
-    f.beam(x+u,y+v,.114,x+U,y+V,.114,.054,metal)
+    anchor.beam(x+u,y+v,.114,x+U,y+V,.114,.054,metal)
   }
 }
 
@@ -79,7 +104,7 @@ function loading(f){
     f.box(x,y+h+.097,.026,w+.36,.194,.26,wood)
     for(const k of sides){
       f.box(x+k*(w/2-.064),y+h/2,-.02,.124,h,.26,board)
-      if(id==='cart'||k<0)folded(f,x+k*w*.739,y+h/2,w*.495,h-.055,k*.11)
+      if(id==='cart'||k<0)folded(f,x+k*w*.739,y+h/2,w*.495,h-.055,k*.11,id==='cart')
     }
   }
   f.part('hoist',{kind:'hoist',x,y:4.68,z:.87,width:3.11,height:4.33,depth:1.97})
@@ -102,7 +127,7 @@ function tailrace(s){
   // solid pier between the races and the square-headed side sluice.
   const spring=-1.04,rise=.64,half=1.74
   const {intrados}=jointedArch(face(s,0,4.2),{width:2*half,spring,rise,base:-2.1,key:false,band:.242,depth:.35,
-    rows:4,count:19,palette:['#92765d','#9e7559','#93624c'].map(c=>new Color(c))})
+    rows:4,count:19,palette:['#92765d','#9e7559','#93624c'].map(c=>reliefColour(c,'brick'))})
   const arch=new Shape()
   arch.moveTo(-half,0)
   for(const [x,y] of intrados)arch.lineTo(x,y)
@@ -141,7 +166,10 @@ function ranges(s){
   for(const y of [1.56,4.58])for(const z of [.21,1.6,3.47])s.box(6.09,y,z,.21,3.07,.24,wood)
   for(const y of [.011,3.016,6.11,eaves-.1])s.box(4.945,y,2.08,5.27,.18,4.16,tar)
   const yardFace=model.elevation('front',face(s,-5.8,0),{width:15.9,skin:true})
-  const loadingFace=model.elevation('loading',face(s,2.15,5,-pi/2),{width:10,skin:true,wall:returnBrick})
+  // Keep the 195 mm return between the cart entrance and the yard,
+  // including the short lift between window head and door lintel.
+  const loadingFace=model.elevation('loading',face(s,2.15,5,-pi/2),{width:10,wall:returnBrick})
+  loadingFace.cut=facade(retain(loadingFace,'mill-loading-wall'),loadingFace.w,eaves,0,returnBrick)
   const rear=model.elevation('head',face(s,-.925,-7,pi),{width:25.65,skin:true})
   const side=model.elevation('east',face(s,11.9,1.5,pi/2),{width:17,skin:true,wall:returnBrick})
   const west=face(s,-13.75,-3.5,-pi/2)
@@ -206,7 +234,7 @@ export function castleMillWorks(){
 function headrace(s){
   const p=face(s,0,-18,pi),depth=11
   const b=building(p,{id:'castle-mill/sluice',period,source,inferred,width:8.2,depth,eaves:3.18,
-    wall:material('wood',board),roof:{rise:1.04,cover:slate}})
+    wall:board,roof:{rise:1.04,cover:slate}})
   const f=b.elevation('front',p,{base:0,skin:true})
   p.block(0,-depth/2,8.2,depth)
   for(const k of sides){
@@ -216,7 +244,7 @@ function headrace(s){
     p.box(k*4.04,1.51,-5.56,.12,3.18,10.88,board)
     for(let j=0;j<17;j++)p.box(k*4.102,.117+j*.183,-5.56,.044,.055,10.88,wood)
   }
-  for(let j=0;j<17;j++)f.course({y:.117+j*.183,z:.014,height:.054,depth:.04,material:wood})
+  for(let j=0;j<17;j++)f.course({y:.117+j*.183,z:.014,height:.054,depth:.04,material:wood,assembly:'sluice-boards'})
   f.door({id:'sluice-door',x:.44,width:1.37,sill:.035,height:2.62,kind:'boarded',paint:tar,trim:wood})
   for(const x of [-3.98,-1.88,1.88,3.98]){
     p.box(x,1.55,-.16,.17,3.1,.176,wood)
@@ -229,7 +257,7 @@ function headrace(s){
   const struts=retain(p,'mill-sluice-frame')
   p.box(-3.04,3.77,-5.5,15.04,.14,11.44,slate,0,0,-.096)
   const closure=mouldings(p,640)
-  closure(new Color(board),[-4.1,3.17,-.04],[4.1,3.17,-.04],[4.1,3.105,-.04],[-4.1,3.893,-.04])
+  closure(reliefColour(board),[-4.1,3.17,-.04],[4.1,3.17,-.04],[4.1,3.105,-.04],[-4.1,3.893,-.04])
   p.box(-4.039,3.488,-5.5,.136,1.061,10.91,board)
   for(const z of [-.12,-5.38,-10.8]){
     struts.box(-10.05,2.1,z,.172,4.38,.172,wood)
@@ -239,7 +267,7 @@ function headrace(s){
   }
   for(let j=0;j<13;j++)p.box(-7.11,.106,-.12-.166*j,6.04,.104,.155,board)
   p.cyl(1.23,6.17,-2.14,.139,.169,5.73,metal,12)
-  for(const y of [3.54,6.33,8.98])p.cyl(1.23,y,-2.14,.209,.209,.143,metal,12)
+  for(const y of [3.54,6.33,8.98])struts.cyl(1.23,y,-2.14,.209,.209,.143,metal,12)
   // Recessed breast wheel, radial spokes and twin hoops. Its pit is
   // screened by the head gate, only the sill shows from the lower race.
   const wheel=face(s,0,-10.61)
@@ -255,6 +283,7 @@ function headrace(s){
     }
   }
   wheel.cyl(0,h,0,.192,.192,4.26,metal,12,pi/2)
+  const sluice=retain(s,'mill-sluice')
   for(const [x,w,z] of [[0,3.89,-17.4],[8.52,3.32,-12.3]]){
     for(const k of sides){
       const u=x+k*w/2
@@ -264,8 +293,8 @@ function headrace(s){
     s.box(x,.981,z,w+.48,.212,.251,tar)
     s.box(x,-.52,z,w,1.07,.16,wood)
     for(let j=0;j<5;j++)s.box(x,-.938+j*.213,z-.095,w,.039,.025,tar)
-    s.cyl(x,.71,z,.067,.067,2.09,metal,8)
-    s.box(x,1.77,z,.76,.058,.066,metal)
+    sluice.cyl(x,.71,z,.067,.067,2.09,metal,8)
+    sluice.box(x,1.77,z,.76,.058,.066,metal)
   }
 }
 

@@ -1,4 +1,4 @@
-import {profiledStreet,frontagePavement} from './streetProfile.js'
+import {profiledStreet,frontagePavement,mitres} from './streetProfile.js'
 
 // OS 25 inch SP2512 to SP2511, south from the abutment. The dotted
 // kerbs swing independently of the frontages, particularly at the
@@ -102,6 +102,36 @@ export const hillWalks=[
     [-25910,-5508],[-25915.4,-5484],[-25919.5,-5463],[-25923.9,-5435],
     [-25925.58,-5423],[-25917.61,-5404]],1.94,false]
 ]
+// SP2511 and Gretton frontispiece. Share the cut between the kerb and
+// the high walk with the turf mesh and ground flora. Leave the approaches
+// to the court and White Horse clear.
+export function* hillGreens(){
+  const [road,,,sections]=burfordHill,normal=mitres(road)
+  function at(line,z){
+    const i=line.findIndex(p=>p[1]>=z)
+    const [x,b]=line[i-1],[X,B]=line[i]
+    return x+(X-x)*(z-b)/(B-b)
+  }
+  for(const [side,[walk,width]] of hillWalks.entries()){
+    const k=side?1:-1
+    const kerb=road.map(([x,z],i)=>{
+      const {width,left,right}=sections[i],[dx,dz]=normal[i]
+      const r=k*(width/2+(side?right:left))
+      return [x+dx*r,z+dz*r]
+    })
+    const spans=side?[[-5564,-5534],[-5530,-5491],[-5486,-5424]]:[[-5564,-5516],[-5511,-5431]]
+    for(const [a,b] of spans){
+      const n=Math.ceil((b-a)/.83),inside=[],outside=[]
+      for(let j=0;j<=n;j++){
+        const z=a+(b-a)*j/n,x=at(kerb,z),X=at(walk,z)+k*width/2
+        inside.push([x,z])
+        outside.push([X,z])
+      }
+      yield {side,a,b,inside,outside,points:inside.concat(outside.toReversed())}
+    }
+  }
+}
+
 export const burfordRoads=[
   high,burfordHill,
   // SP2511, the guidepost east of High View and the plantation fork.

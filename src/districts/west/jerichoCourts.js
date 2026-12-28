@@ -98,18 +98,18 @@ function bay(p,x,y,w,h,canted){
 // EA DSM–DTM: ridges 7–8 m on Victor, 8–9 m at Cranham Terrace.
 // Roof repairs, yard fixtures and the precise subdivision of lost
 // building plots are inferred. Keep each short lease on its own level.
-function yard(s,p,x,w,d,length,i,col){
+function yard(s,p,x,w,d,length,i,wall){
   const q=face(p.ground,x,-d,pi)
   q.box(0,-.07,length/2,w,.194,length,i%3?'#998669':'#8b874f')
-  q.box(w/2,.58,length/2,.18,1.72,length,col)
-  q.box(w/2,1.46,length/2,.237,.11,length,ash)
+  q.box(w/2,.58,length/2,.18,1.72,length,wall)
+  q.box(w/2,1.46,length/2,.237,.11,length,material('ashlar',ash))
   q.obstacle(w/2,length/2,.18,length)
-  q.box(0,.54,length,w,1.9,.18,dark)
+  q.box(0,.54,length,w,1.9,.18,material('brick',dark))
   q.obstacle(0,length,w,.18)
   if(length>6){
-    q.box(-w*.28,1.03,length-1.14,1.57,2.4,2.16,brick)
-    q.box(-w*.28,2.29,length-1.14,1.84,.14,2.44,slate,0,0,.166)
-    q.box(-w*.28,.98,length-2.28,.8,1.98,.074,oak)
+    q.box(-w*.28,1.03,length-1.14,1.57,2.4,2.16,material('brick',brick))
+    q.box(-w*.28,2.29,length-1.14,1.84,.14,2.44,material('slate',slate),0,0,.166)
+    q.box(-w*.28,.98,length-2.28,.8,1.98,.074,material('wood',oak))
     q.obstacle(-w*.28,length-1.14,1.57,2.16)
     q.box(w*.24,-.031,length*.5,1.09,.18,length-.39,'#bca687')
   }
@@ -189,7 +189,7 @@ function cranhamTerrace(s,p,{side,depth,eaves,yardLength,overDoor}){
       paint:material('wood',oak),trim:ash,kind:'boarded'})
     const wing=backWing(b,rear,id+'-wing',-x+hand*(width/2-1.03),yardLength,i,wall)
     wing.opening({...sash,id:'yard',x:0,y:1.52,width:.87,height:.94,lights:2,rows:2})
-    yard(s,p,x,width,depth,yardLength,i,buff)
+    yard(s,p,x,width,depth,yardLength,i,wall)
   }
 }
 

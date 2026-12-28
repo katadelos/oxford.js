@@ -1,7 +1,12 @@
-import {run,face,pi,sides} from '../../architecture/range.js'
+import {run,face,pi,sides,groundLevel} from '../../architecture/range.js'
 import {building} from '../../architecture/building.js'
 import {gableFace} from '../../architecture/gable.js'
-import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {roofPlanes,roofWing,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
+import {roofLight} from '../../architecture/roofs/leadwork.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {stackBearing} from '../../architecture/roofs/chimney.js'
+import {pitchSection,covering,verge,ridgeCap} from '../../architecture/roofs/cover.js'
+import {material} from '../../architecture/materials.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
 import {parcel,path,gravel,lawn,clay} from '../../landscape/cover.js'
 import {pad,room,range,light,glazed,entry,store,stone,dress,chimney,slab,timber,green,village} from './asthallFabric.js'
@@ -11,17 +16,17 @@ import {wall,gate} from './asthallWalls.js'
 // against the front (POX0179827, 0179861, 1910–40). Placement on
 // individual cottage fronts is inferred. Unlettered street faces.
 export function cottages(id,line,d,h,r,bays,doors,options={}){
-  const {front,rear,ends}=range(id,line,d,h,r,options)
+  const {front,rear,ends,model}=range(id,line,d,h,r,options)
   const w=front.w/bays
   for(let i=0;i<bays;i++){
     const x=w*(i+.5-bays/2)
-    if(doors.includes(i))entry(front,'door'+i,x,1.01,2.01,false,i?green:timber)
-    else light(front,'lower'+i,x,1.42,Math.min(1.4,w*.61),1.27,2,3)
+    if(doors.includes(i))entry(front,'door'+i,x,1.01,2.01,false,i?green:timber,options.arch)
+    else light(front,'lower'+i,x,1.42,Math.min(1.4,w*.61),1.27,2,3,'casement',options.arch)
     if(!doors.includes(i)||i===1)
       light(front,'chamber'+i,x,h-.91,Math.min(1.23,w*.59),1.16,2,3)
     const u=-x
-    if(i===0)entry(rear,'back',u,.96,1.97)
-    else if(i%2)light(rear,'yard'+i,u,1.57,1.23,1.02)
+    if(doors.includes(i))entry(rear,'back'+i,u,.96,1.97)
+    else if(!options.link||i>0)light(rear,'yard'+i,u,1.51,1.124,1.04)
     if(i%2===0)light(rear,'upper'+i,u,h-1.04,1.02,1.1)
   }
   if(ends[-1])light(ends[-1],'attic',0,h+.5,.74,.83,2,2)
@@ -30,7 +35,53 @@ export function cottages(id,line,d,h,r,bays,doors,options={}){
     const u=(front.w-1.3)*(i/n-.5)
     chimney(front,u,h+r,-d/2,i===0?1:2)
   }
+  if(options.link)options.link(rear,model)
+  for(const plane of [front,rear]){
+    eavesGutter(plane,front.w,h-.089)
+    const x=-front.w/2+.229
+    fallPipe(plane,x,h-.089,groundLevel(plane,x))
+  }
   return front
+}
+
+// Two short, narrow lights with their long axis down the slope in
+// Packer POX0179861. Treat as an analogue, not a positive identification
+// of this pair. The lead curbs and bars follow the same pitch as the cut.
+function roofPair(f,{width,depth,eaves,rise,colour}){
+  const {fall,thickness,reach}=pitchSection(depth,rise),cover=covering(colour)
+  const z=-depth/2,run=depth/2+reach,y=eaves+rise+thickness/2
+  const wing={width:width+.12,depth:run*2,z,y:y-run*fall,rise:run*fall}
+  const bearing=roofWing(wing)[1]
+  const openings=[-width*.237,width*.262].map(x=>roofLight(f,{bearing,
+    plan:roofFootprint({x,z:-1.51,width:.482,depth:.693}),bars:1,upstand:.061}))
+  roofPlanes(f,{wings:[wing],openings,colour:cover,thickness,seams:()=>false})
+  for(const side of sides)for(const k of sides)verge(f,side*width/2,eaves,z,depth/2,rise,k,side,cover)
+  ridgeCap(f,0,y,z,width+.17,fall,cover)
+  stackBearing(f,0,y,z,width,depth,fall)
+}
+
+// SP2811, immediately west of parcel 65. The straight store turns off
+// the back wall at an angle. Close the trapezoid between them, leaving
+// the other half of the yard free. A small scullery is conjectural.
+function brookLink(f,model){
+  const a=2.389,b=f.w/2,low=2.37,high=2.717
+  const end=x=>3.784-.555*x,depth=end(a)
+  const plate=material('wood','#614d38'),lead=material('lead','#73716a')
+  const wall=model.elevation('scullery',face(f,a,depth/2,-pi/2),
+    {skin:true,width:depth,base:-.89,top:low})
+  entry(wall,'door',.114,.867,1.934,false,timber)
+  f.footprintPolygon([[a,0],[b,0],[b,end(b)],[a,depth]])
+  f.obstacle(a+.129,depth/2,.258,depth)
+  f.obstacle(b-.124,end(b)/2,.248,end(b))
+  f.box(b-.114,(high-.77)/2,end(b)/2,.228,high+.77,end(b)+.13,stone)
+  for(const [x,y] of [[a+.096,low],[b-.136,high]])
+    f.box(x,y-.114,end(x)/2,.192,.204,end(x)+.116,plate)
+  roofPlanes(f,{faces:[[[a-.133,low,-.017],[b+.073,high,-.017],
+    [b+.073,high,end(b)+.016],[a-.133,low,end(a)+.089]]],colour:lead,thickness:.106})
+  f.beam(a-.133,low+.024,.029,b+.073,high+.024,.029,.134,lead)
+  f.beam(a-.133,low+.024,end(a)+.076,b+.073,high+.024,end(b)-.015,.134,lead)
+  eavesGutter(wall,depth,low-.054)
+  fallPipe(wall,-depth/2+.27,low-.054,groundLevel(wall,-depth/2+.27))
 }
 
 function hood(f,x,y,w){
@@ -199,7 +250,8 @@ export function laneHouses(){
   store('asthall/garden/store',[-22199.4,-4814.78,-22194.08,-4814.59],4.65,2.36,1.61)
   store('asthall/garden/shed',[-22189.36,-4814.76,-22185.11,-4813.69],3.29,2.31,1.28)
   path([[-22195,-4849],[-22197,-4836],[-22188,-4834],[-22190,-4813]],1.88)
-  cottages('asthall/brook',[-22233.78,-4893.91,-22239.54,-4885.97],6.27,4.47,2.44,4,[1])
+  cottages('asthall/brook',[-22233.78,-4893.91,-22239.54,-4885.97],6.27,4.47,2.44,4,[1,3],
+    {link:brookLink,roof:roofPair,arch:true,source:village+', Packer POX0179861 as local analogue'})
   store('asthall/brook/store',[-22228.47,-4884.46,-22214.56,-4882.8],5.56,3.16,1.98)
   store('asthall/brook/byre',[-22212.19,-4859.21,-22209.12,-4857.58],3.55,2.53,1.43)
   store('asthall/brook/shed',[-22262.49,-4908.7,-22260.28,-4912.61],4.96,2.6,1.54)

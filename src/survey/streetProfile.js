@@ -8,9 +8,9 @@ export function collectFlags(callback){recordFlag=callback}
 // Hand-laid strips enter the same spatial index as generated flags.
 // Collect them while the districts are built, before plotscape runs.
 export const laidFlags=[]
-export function layFlag(x,z,yaw,length,width,side,line){
-  laidFlags.push([x,z,Math.cos(yaw),Math.sin(yaw),length/2+.01,width/2,side])
-  recordFlag?.(x,z,yaw,length,width,side,line)
+export function layFlag(x,z,yaw,length,width,side,line,rise=.09,back=rise){
+  laidFlags.push([x,z,Math.cos(yaw),Math.sin(yaw),length/2+.01,width/2,side,rise,back])
+  recordFlag?.(x,z,yaw,length,width,side,line,false,rise,back)
 }
 
 // Easting, southing, carriageway width and clear footways (including kerb)

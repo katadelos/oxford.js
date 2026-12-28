@@ -1,6 +1,9 @@
 import {Color} from 'three'
 import {mouldings,patch} from './nearby.js'
-import {samples,loft,revolve} from './geometry/surfaces.js'
+import {tradePrint} from './tradePrint.js'
+import {material} from './materials.js'
+import {placed,retain} from '../core/placement.js'
+import {samples,loft,revolve,sweep} from './geometry/surfaces.js'
 import {pi,sides,oak} from './range.js'
 
 const show=ornament=>({ornament})
@@ -11,9 +14,9 @@ const range=95
 
 export function hat(f,x,y,n){
   const style=n%4,straw=style===1,tall=!style,z=.355,stand=[.14,.29,.212,.062][style]
-  const base=y+stand,c=new Color(felt[n%felt.length])
+  const base=y+stand,c=new Color(straw?'#d8b667':felt[n%felt.length])
   const band=new Color(straw?'#66342e':n%3?'#17161a':'#534336')
-  revolve(f,new Color(oak),[[y,.075],[y+.009,.077],[y+.018,.052],[y+.023,.017],
+  revolve(f,material('wood',oak),[[y,.075],[y+.009,.077],[y+.018,.052],[y+.023,.017],
     [base-.027,.012],[base-.013,.038],[base,.06]],{x,z,steps:10,range,caps:true})
   // Oval opening, more brim at the front. Roll up the sides of the
   // bowler, leave the straw boater dead level at the bound edge.
@@ -30,7 +33,19 @@ export function hat(f,x,y,n){
   loft(f,c,crown.map(([u,v,h])=>ring(u,v,h)),{caps:true,range})
   const [u,v]=crown[0]
   loft(f,band,[ring(u+.002,v+.002,.011),ring(u+.001,v+.001,straw?.05:.042)],{range})
-  f.box(x-.084,base+.028,z+.058,.053,.028,.016,show(band),-.81)
+  // Separate courses of sennit and a bound edge on the boater.
+  const braid=straw?new Color('#b48f45'):band
+  loft(f,braid,[ring(w+.001,d+.001,-.012,curl),ring(w-.002,d-.002,-.003,curl)],{range})
+  if(straw)for(let j=0;j<4;j++){
+    const h=.055+j*.007
+    loft(f,braid,[ring(.099,.115,h),ring(.099,.115,h+.002)],{range})
+  }
+  const fold=mouldings(f,range)
+  for(const side of sides){
+    const p=(t,v,d)=>[x-.079+.72*t+d,base+.028+v,z+.071+.68*t-d]
+    fold(band,p(0,.007,0),p(.037*side,.019,-.004),p(.037*side,-.018,-.004),p(0,-.007,0))
+    fold(c,p(-.004*side,.006,-.002),p(.031*side,.002,-.009),p(.038*side,-.008,-.004))
+  }
   f.box(x-.084,base+.028,z+.061,.011,.03,.021,show(band),-.81)
 }
 
@@ -87,8 +102,63 @@ export function parcels(f,x,y,n,robes=false,depth=.29,z=.358){
     }
     base+=h
   }
+  if(!robes&&n%3!==0){
+    // Fold one end forward. The sample has a return over the top and a
+    // stitched hem. Its ends stop short of the curved glazed returns.
+    const width=.201,height=.173,u=x+(n%2?.042:-.043),front=z+depth/2+.004
+    const leaves=show(linen)
+    f.box(u,base+.002,front-.066,width,.004,.132,leaves)
+    f.box(u,base-height/2,front,width,height,.004,leaves)
+    tradePrint(f,'textile',u,base+.005,front-.066,width,.132,n,{pitch:-pi/2})
+    tradePrint(f,'textile',u,base-height/2,front+.003,width,height,n)
+    f.box(u,base-height+.002,front+.004,width,.005,.003,leaves)
+  }
   if(!robes&&n%3===0){
     f.box(x-.067,y+(base-y)/2,z+depth/2,.012,base-y,.005,show(cord))
     f.box(x-.067,base+.002,z,.012,.005,depth,show(cord))
+  }
+}
+
+// POX0103632, Bellamy 1900, Buckingham at 114 High. Two ranks of
+// handles and a dark band of tightly furled cloth. NT 603340, 1900–10,
+// gives 990 × 800 mm with a bamboo grip, silk canopy and brass fittings.
+// The crooks and ferrules are interpretations. No maker's marks.
+export function umbrellas(frame,x,y,n){
+  const f=retain(frame,'umbrella-rack'),brass=material('brass','#bb9254')
+  const ash=material('wood','#9e7040'),dark=material('wood','#543a24')
+  f.box(x,y+.03,.35,.498,.06,.362,dark)
+  for(const k of sides){
+    f.box(x+k*.231,y+.294,.35,.036,.506,.282,dark)
+    f.box(x,y+.534,.35+k*.135,.483,.031,.022,brass)
+  }
+  f.box(x,y+.534,.35,.483,.026,.023,dark)
+  for(let i=0;i<5;i++){
+    const front=i>2,j=n+i,z=front?.417:.286,u=x+(front?i-3.5:i-1)*.142
+    const h=front?0:.178,bamboo=j%3===0
+    const stick=placed(f,u,z,.22*(j%4-2),y+.06+h)
+    if(h>.02)f.box(u,y+.06+h/2,z,.139,h,.129,dark)
+    stick.cyl(0,.393,0,.01,.007,.786,ash,8)
+    stick.cyl(0,.039,0,.008,.005,.078,brass,8)
+    const colour=new Color(['#282327','#24303b','#39272a','#2b362f'][j%4])
+    // Eight folded gores twist under the strap, free at the tips.
+    loft(stick,colour,[[.136,.011],[.249,.026],[.372,.036],[.555,.04],[.596,.035],[.703,.051],[.765,.052]]
+      .map(([v,r])=>samples(16,(t,k)=>{
+        const a=t*2*pi+v*1.5,d=k%2?r*.69:r
+        return [d*Math.sin(a),v-(k%2&&v>.76?.027:0),d*Math.cos(a)]
+      },true)),{smooth:false,caps:true,range})
+    stick.cyl(0,.595,0,.038,.038,.021,material('paint','#4d4440'),12)
+    stick.ball(0,.595,.037,.005,.005,.003,brass)
+    stick.cyl(0,.768,0,.016,.016,.022,brass,10)
+    if(bamboo){
+      stick.cyl(0,.878,0,.017,.012,.207,ash,10)
+      for(const v of [.814,.872,.94])stick.cyl(0,v,0,.017,.017,.007,dark,10)
+      stick.cyl(0,.985,0,.018,.018,.01,brass,10)
+    }else{
+      const bend=samples(10,t=>[.041*(1-Math.cos(t*pi)),.91+.041*Math.sin(t*pi),0])
+      sweep(stick,j%2?dark:ash,[[0,.772,0],...bend,[.082,.872,0]],
+        samples(8,t=>[.012*Math.cos(t*2*pi),.012*Math.sin(t*2*pi)],true),
+        {range,closed:true,caps:true,up:[0,0,1]})
+      stick.cyl(.082,.874,0,.012,.013,.013,brass,10)
+    }
   }
 }

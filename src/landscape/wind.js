@@ -23,7 +23,9 @@ export const windShader=`
     }
   #endif
   #ifdef TREE
-    #ifdef CANOPY
+    #ifdef HERB
+      attribute vec4 binding;
+    #elif defined(CANOPY)
       attribute vec3 twigOffset;
     #endif
     vec3 treeMotion(vec3 p){
@@ -34,7 +36,15 @@ export const windShader=`
         vec2 root=modelMatrix[3].xz;
         mat3 basis=mat3(modelMatrix);
       #endif
-      #ifdef LEAF_BLADE
+      #ifdef HERB
+        float phase=6.283185*binding.x;
+        float tip=max(0.,position.y);
+        float ripple=sin(dot(p.xz,vec2(.53,.38))-1.9*windTime+.29*sin(phase));
+        float flex=length(basis[1])*tip*tip*windStrength();
+        float bow=.081*gust(root,windTime)+.057*ripple;
+        float roll=.029*binding.y*sin(dot(p,vec3(1.73,.81,-.92))+phase-5.7*windTime);
+        return vec3(downwind.x*bow,roll,downwind.y*bow)*flex;
+      #elif defined(LEAF_BLADE)
         vec3 blade=basis*twigOffset;
         vec3 joint=p-blade;
         float roll=sin(dot(joint,vec3(1.73,.81,-.92))-5.7*windTime);

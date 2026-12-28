@@ -1,18 +1,23 @@
+import {countingHouse,dispatchBench} from '../../architecture/countingHouse.js'
 import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {millStairs} from '../../architecture/millStairs.js'
 import {workroom,workroomLight} from '../../architecture/workroom.js'
-import {millStorey,millTop,pendantDrop} from '../../survey/millLayout.js'
+import {millHalls,millStorey,millTop,pendantDrop} from '../../survey/millLayout.js'
+import {stairCentre} from '../../survey/millStairs.js'
 import {millRooms,millRace,millPath} from '../../survey/witneyMill.js'
 import {yardGate} from '../../architecture/yardGate.js'
 import {sluiceGate,millWheelPit} from '../../architecture/millGear.js'
 import {windrushLevel} from '../../survey/windrush.js'
 import {industrialFlue,industrialRange} from '../../architecture/industrial.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {crossGable} from '../../architecture/gable.js'
+import {gableFace} from '../../architecture/gable.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {leadRolls} from '../../architecture/roofs/leadwork.js'
+import {retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {run,wall,stack,trim,brick,slate,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
+import {run,face,pitch,wall,stack,trim,brick,slate,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
 import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {puckLane,capeTerrace} from './puckLane.js'
 import {lowerMillStreet} from './millStreet.js'
@@ -31,16 +36,32 @@ const iron='#393f3e',wood='#554034',green='#345042',glass='#739092'
 const worksSite={period:1904,source:'OS SP3510, plots 99–101. Picture Oxon POX0441178 (1898), general view.',
   inferred:'Glazing divisions, loading bays, ancillary elevations and roof junctions'}
 const rubble=material('rubble',stone)
+// Only the powered rows need line shafts. Follow the upper layout
+// and the gable transfer in blanketWorks.transmission, leaving the
+// hand tables and stock rooms clear under the principals.
+function upperShafts(room){
+  const {layout}=millHalls.find(h=>h.room===room).floors.at(-1)
+  const powered=layout.filter(m=>['carding','spinning','winding','shearing'].includes(m.id))
+  if(!powered.length)return
+  const rows=[...new Set(powered.map(m=>m.z))].sort((a,b)=>a-b)
+  const stair=stairCentre(room)
+  return {rows,cross:stair<0?stair+2.07:.869-room.width/2}
+}
+
 // Taunt's 1898 factory interiors POX0117025, 036, 043 and 049
 // show square pendant lights, pale joists, iron columns and deep
 // reveals. Department locations, individual thresholds and levels
 // are reconstructed. The front of the island mills faces the leat,
 // so their entrances open on the tank side.
-function mill(name,options={}){
+function mill(name,options={},buildRoof){
   const {from,to,depth,levels,bays,rise,floor,doors,lamps}=millRooms[name]
+  // Apply the open timber section of POX0117025 to the upper workrooms.
+  // Keep the ceiling behind the separate gables on Mill Street.
+  const openRoof=levels>1&&name!=='street'
+  const shafts=openRoof&&upperShafts(millRooms[name])
   const range=industrialRange({...worksSite,id:'witney-mills/'+name,from,to,depth,levels,bays,rise,floor:millStorey,wall:rubble,
-    workroom:{level:floor,doors,lamps,ceiling:3.05,upstairs:levels>1},doors:[],rearDoors:[],...options})
-  if(levels>1)millStairs(range.floorFrame,millRooms[name])
+    workroom:{level:floor,doors,lamps,ceiling:3.05,upstairs:levels>1,openRoof,shafts},doors:[],rearDoors:[],...options},buildRoof)
+  if(levels>1)millStairs(range.floorFrame,millRooms[name],openRoof)
   return range
 }
 
@@ -53,7 +74,9 @@ function offices(){
     workroom:{level:floor,doors,lamps,ceiling:3.05,upstairs:true,highestLamp:millTop(millRooms.office)-pendantDrop},
     wall:material('render',lime),roof:{rise,cover:tile},gableEnds:[-1]}
   const range=streetRange(office),{front,rear,ends}=range
-  millStairs(workroom(range,office),millRooms.office)
+  const boards=workroom(range,office)
+  millStairs(boards,millRooms.office)
+  countingHouse(boards)
   function light(f,x,y,width=1.16,height=1.71){
     const blind=y<6&&(f===front||f===rear||f===ends[-1])
     if(blind){
@@ -103,8 +126,9 @@ function loadingYard(){
   // range. The return meets the rear corner of the office wing.
   // Allocation to stores and alignment of doors conjectural.
   const stores=mill('stores',{roof:tile,ends:[-1]})
+  dispatchBench(stores.floorFrame)
   const partition=stores.front
-  for(const u of [-2.12,2.9])partition.box(u,1.79,.114,.38,3.75,.3,ash)
+  for(const u of [-2.12,2.9])partition.box(u,1.79,.114,.38,3.75,.3,coping)
 }
 
 // SP3510, the 5 m leat contracts to 3.1 m between the works. The
@@ -128,6 +152,155 @@ function raceBanks(f){
     [[15,5.34],[22,5.68]],[[8,-3.71],[12,-3.54]]])bankFlora(line(patch),true)
 }
 
+const coping=material('ashlar',ash),wrought=material('iron',iron),red=material('brick',brick)
+
+// The SP3510 race makes a right angle beneath this shed. Carry the
+// masonry above each mouth on a plate girder. Construction inferred:
+// no pier in the water and no loss of the original soffit clearance.
+function raceHead(plane,x,span){
+  const f=retain(plane,'race-girder',380),w=span+.84,bed=-1.362
+  for(const k of sides){
+    f.box(x+k*(span+.46)/2,bed-.148,-.31,.456,.314,.943,coping)
+    f.box(x+k*(span+.22)/2,bed-1.185,-.328,.224,2.03,.953,red)
+  }
+  f.box(x,bed+.283,-.044,w,.551,.193,wrought)
+  for(const y of [bed+.024,bed+.541])f.box(x,y,-.026,w+.059,.052,.447,wrought)
+  const n=Math.ceil(w/.78)
+  for(let i=0;i<=n;i++){
+    const u=x+(w-.169)*(i/n-.5)
+    f.box(u,bed+.28,.057,.098,.471,.037,wrought)
+    f.box(u,bed+.28,.105,.021,.471,.116,wrought)
+    for(const y of [.11,.45])for(const k of sides)
+      f.cyl(u+k*.032,bed+y,.082,.013,.013,.022,wrought,8,0,pi/2)
+  }
+  f.box(x,bed+.619,.014,w+.244,.098,.314,coping)
+}
+
+// SP3510, the separate narrow hatch alongside the return. Its free
+// end meets the walk along the race. Carry the roof over this last
+// bay on two iron posts. Use and enclosure of the rest are inferred.
+function furnaceStore(){
+  const line=run(-15541.67,-3846,-15545.67,-3831.84)
+  const open=5.16,d=4.81,h=3.29,r=1.57,oak=material('wood',wood)
+  const spec={...worksSite,id:'witney-mills/race-store',depth:d,eaves:h,wall:rubble,gableEnds:sides,
+    eavesTrim:false,from:line.survey(open-line.w/2,0),to:line.survey(line.w/2,0),roof:{rise:r,cover:slate}}
+  const {front,rear,ends}=streetRange(spec,run(...spec.from,...spec.to),f=>{
+    pitch(f,-open/2,h,-d/2,line.w,d,r,slate,rubble,[],[])
+    const head=-f.w/2-open+.126,tail=f.w/2,span=tail-head
+    for(const k of sides){
+      const z=(k-1)*d/2-k*.143,y=groundLevel(f,head,z)
+      f.box(head,y-.13,z,.426,.706,.413,coping)
+      f.cyl(head,(h+y)/2,z,.065,.092,h-y-.091,wrought,10)
+      for(const v of [y+.267,h-.328])f.cyl(head,v,z,.129,.142,.136,wrought,10)
+      f.obstacle(head,z,.431,.416)
+      f.box((tail+head)/2,h-.141,z,span+.312,.235,.224,oak)
+      f.beam(head,h-.619,z,head+.649,h-.173,z,.088,wrought)
+      f.beam(head,h-.047,z,head,h+r-.169,-d/2,.158,oak)
+      f.box(head+open/2,h+r/2-.164,z/2-d/4,open,.154,.144,oak)
+      f.beam(head,h-.151,-d/2,head,h+r/2-.182,z/2-d/4,.111,oak)
+    }
+    f.box(head,h-.134,-d/2,.184,.21,d,oak)
+    f.box(head,h+r*.454,-d/2,.146,r,.137,oak)
+    f.box(head+open/2,h+r-.114,-d/2,open,.18,.151,oak)
+  })
+  const gate=-2.71,w=2.52,sill=gradedSill(front,gate,w)
+  front.door({id:'loading',x:gate,width:w,sill,height:2.36-sill,kind:'boarded',paint:green,paired:true})
+  front.box(gate,2.482,.016,w+.514,.241,.29,oak)
+  for(const [f,x] of [[front,.563],[front,3.29],[rear,-1.233],[ends[1],0]]){
+    f.opening({id:'iron-'+x,x,y:1.669,width:1.42,height:1.395,kind:'fixed',lights:3,rows:4,trim:wrought,
+      chamber:{station:f.survey(x,0),use:'works'}})
+    f.box(x,2.472,.018,1.78,.209,.234,coping)
+  }
+  ends[-1].door({id:'race-door',x:.58,width:1.08,height:2.17,sill:gradedSill(ends[-1],.58,1.08),
+    kind:'boarded',paint:green})
+}
+
+// The aerial POX0122153 (1928–32) gives a low roof beyond the wheel,
+// not its pre-fire covering or vents. Infer sheet lead over the shallow
+// pitch and high louvres clear of the iron lights and the race bearings.
+function boilerHouse(){
+  const {depth,rise}=millRooms.furnace,eaves=millStorey+.59
+  const {frame:furnace,ends,rear}=mill('furnace',{wall:red,roof:'#666869',segmental:true,
+    inferred:'Race girders, brick piers, ventilation and lead roof'},(f,{width,colour})=>{
+    const roof=roofPlanes(f,{wings:[{width:width+.09,depth:depth+.32,z:-depth/2,
+      y:eaves+.053,rise:rise+.029}],colour,thickness:.106})
+    leadRolls(f,roof,{spacing:width/17})
+  })
+  // The five-metre race enters the west side at local z=-16.07,
+  // turns at (-1.95,-15.88) and leaves the rear at x=2.02. Stop
+  // the inferred footings clear of both mouths. The floor soffit
+  // is at 17.41 m, about 1.25 m above the water.
+  const edge=furnace.w/2
+  furnace.box(edge-.42,-2.51,-12.16,.89,2.29,24.41,rubble)
+  for(const [a,b] of [[0,13.23],[19,24.33]])
+    furnace.box(.42-edge,-2.51,-(a+b)/2,.89,2.29,b-a,rubble)
+  furnace.box(0,-2.51,-.38,furnace.w,2.29,.84,rubble)
+  for(const [a,b] of [[-edge,-1.55],[4.95,edge]])
+    furnace.box((a+b)/2,-2.51,-23.95,b-a,2.29,.84,rubble)
+  raceHead(ends[-1],depth/2-(13.23+19)/2,19-13.23)
+  raceHead(rear,(1.55-4.95)/2,4.95+1.55)
+  for(const g of Object.values(ends)){
+    const frame=retain(g,'boiler-vents',380)
+    for(const x of [-1.76,0,1.76]){
+      const h=x?.79:1.11,y=eaves+.325
+      g.aperture({x,width:1.289,base:y,top:y+h})
+      for(const k of sides)frame.box(x+k*.612,y+h/2,-.071,.076,h,.19,wrought)
+      const n=Math.ceil(h/.131)
+      for(let i=0;i<n;i++)frame.box(x,y+(i+.5)*h/n,-.047,1.162,.033,.208,
+        material('paint',green),0,0,.697)
+      g.box(x,y-.06,.034,1.519,.112,.344,coping)
+      g.box(x,y+h+.083,-.01,1.592,.179,.26,red)
+    }
+    for(const k of sides)g.beam(k*(depth/2+.137),eaves+.094,-.035,0,eaves+rise+.113,-.035,.234,coping)
+    for(const x of [-11.781,-8.511,-.792,3.517,8.511,11.781]){
+      // Both cutwaters are outside the opening. Mirror the stations
+      // on the landward gable, keeping its piers over solid masonry.
+      const u=g===ends[-1]?x:-x
+      const foot=g===ends[-1]?-1.347:-1.425
+      g.box(u,(foot+eaves)/2,.047,.465,eaves-foot,.239,red)
+      g.box(u,foot+.283,.072,.589,.569,.259,red)
+      g.box(u,foot+.608,.076,.619,.09,.301,coping)
+      g.box(u,eaves-.106,.069,.614,.211,.31,red)
+      frame.box(u,eaves-.511,.174,.257,.287,.039,wrought)
+      frame.cyl(u,eaves-.511,.212,.048,.048,.061,wrought,6,0,pi/2)
+    }
+    g.course({y:eaves-.242,z:.049,height:.128,depth:.178,material:red})
+    g.course({y:-.31,z:.043,height:.169,depth:.196,material:coping})
+  }
+}
+
+// Wool Trail p.18, 1905 fire. A small opening high in each surviving
+// peak, three bays beneath the street gable, two in the exposed return.
+// Infer the junction and the undamaged roof above the photographed shell.
+function streetWing(){
+  const {front:street,ends}=mill('street',{segmental:true,rearSegmental:false,frontGableBays:3,
+    endFloors:{1:1},blindLoft:true,source:worksSite.source+' Wool Trail p.18, 1905 fire view.'},
+    (f,{depth,width,eaves,rise,colour})=>{
+      roofPlanes(f,{colour,thickness:.119,wings:[
+        {z:-depth/2,y:eaves+.04,width:width+.126,depth:depth+.251,rise:rise+.061},
+        {x:-width/3,z:.271-depth/4,y:eaves+.08,width:depth/2,depth:width/3+.114,rise:3.36,yaw:pi/2,hip:[0,1.22]}
+      ]})
+    })
+  street.course({y:6.54,z:.096,height:.22,depth:.28,material:coping})
+  const x=-street.w/3,width=street.w/3,eaves=10.1
+  const projection=face(street,x,.18)
+  gableFace(projection,{width,eaves,rise:3.32,base:eaves,wall:rubble,thickness:.263})
+  const gable=street.elevation('street-gable',projection,{width,base:eaves,top:eaves+3.32})
+  for(const g of [gable,ends[1]]){
+    const r=g===gable?3.32:millRooms.street.rise,top=eaves+r
+    g.opening({id:'loft',kind:'fixed',x:0,y:top-1.334,width:.711,height:.813,lights:2,rows:2,
+      chamber:{station:g.survey(0,0),use:'works'}})
+    g.box(0,top-.819,.036,.975,.207,.252,coping)
+    for(const k of sides){
+      g.beam(k*(g.w/2+.107),eaves+.071,.028,0,top+.127,.028,.209,coping)
+      g.box(k*(g.w/2-.09),eaves+.009,.045,.463,.276,.438,coping)
+    }
+    g.box(0,top+.126,.024,.436,.234,.404,coping)
+    g.cyl(0,top+.272,.024,.109,.173,.194,coping,8)
+    g.ball(0,top+.472,.024,.165,.193,.165,coping)
+  }
+}
+
 // Oxfordshire Blue Plaques, Charles Early. Fulling at Woodford,
 // combined spinning and weaving, 1896 boiler chimney. The Mill
 // Street wing still has its third floor, lost in 1905. The identity
@@ -135,9 +308,9 @@ function raceBanks(f){
 function works(){
   // NHLE 1213531, SP35450 10370. Six iron casements across four
   // floors under Welsh slate with brick gables and coping stones.
-  const main=mill('main',{endFloor:3,gableWall:material('brick',brick),source:worksSite.source+' NHLE 1213531, six bays and four floors.'})
+  const main=mill('main',{endFloor:3,gableWall:red,source:worksSite.source+' NHLE 1213531, six bays and four floors.'})
   for(const end of Object.values(main.ends))for(const k of sides)
-    end.beam(k*5.26,13.31,.05,0,15.94,.05,.23,ash)
+    end.beam(k*5.26,13.31,.05,0,15.94,.05,.23,coping)
   mill('upper',{ends:[-1]})
   mill('east',{ends:[1]})
   // South range parallel to the leat, and the lower drying range
@@ -146,28 +319,11 @@ function works(){
   loadingYard()
   mill('drying',{roof:tile,ends:[]})
   mill('drying-return',{roof:tile,ends:[]})
-  const furnace=mill('furnace',{wall:material('brick',brick)}).frame
+  boilerHouse()
+  furnaceStore()
   const returnMill=mill('leat').frame
-  // The five-metre race enters the west side at local z=-16.07,
-  // turns at (-1.95,-15.88) and leaves the rear at x=2.02. Stop
-  // the inferred footings clear of both mouths. The floor soffit
-  // is at 17.41 m, about 1.25 m above the water.
-  const edge=furnace.w/2
-  furnace.box(edge-.42,-2.51,-12.16,.89,2.29,24.41,stone)
-  for(const [a,b] of [[0,13.23],[19,24.33]])
-    furnace.box(.42-edge,-2.51,-(a+b)/2,.89,2.29,b-a,stone)
-  furnace.box(0,-2.51,-.38,furnace.w,2.29,.84,stone)
-  for(const [a,b] of [[-edge,-1.55],[4.95,edge]])
-    furnace.box((a+b)/2,-2.51,-23.95,b-a,2.29,.84,stone)
   returnMill.box(0,-1.74,-9.11,returnMill.w,.83,.82,stone)
-  // The fire photograph on p.18 shows segmental heads, three
-  // gable lights and finials. The exact roof junction is lost.
-  const {front:street}=mill('street',{segmental:true,rearSegmental:false,ends:[-1],source:worksSite.source+' Wool Trail p.18, 1905 fire view.'})
-  street.course({y:6.54,z:.096,height:.22,depth:.28,material:trim})
-  const gable=crossGable(street,'street-gable',{x:-street.w/3,width:street.w/3,eaves:10.1,
-    rise:3.32,depth:5.68,wall:rubble,cover:slate,z:.18})
-  gable.ball(0,13.7,.045,.18,.26,.18,trim)
-  gable.opening({id:'loft',kind:'fixed',x:0,y:11.53,width:1.49,height:1.26,lights:3,rows:3})
+  streetWing()
   mill('cross',{ends:[1]})
   offices()
   // Picture Oxon POX0442658, 1896 (thumbnail). Low gabled lodge

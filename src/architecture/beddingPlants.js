@@ -50,3 +50,46 @@ export function spray(f,x,y,z,index,tint,cut=false){
     blossom(draw,u,v,w,cut?.041:.033,colour,j===6?.81:.37)
   }
 }
+
+// A runner roots behind the rim, arches over the rail and folds back.
+// The young leaves at the end hang edge-on. The older blades above it
+// show their shallow cups, veins radiating into five scalloped lobes.
+export function trailing(f,x,y,z,rail,drop,lean,tint){
+  const draw=mouldings(f,95)
+  const path=[[x,y,z],[x+lean*.19,y+.173,z+.109],[x+lean*.31,y+.235,rail+.015],
+    [x+lean*.68,y+.181,rail+.101],[x+lean*.93,y+.065,rail+.139],
+    [x+lean,y-.43*drop,rail+.118],[x+lean*.71,y-drop,rail+.097]]
+  for(let i=1;i<path.length;i++){
+    const base=path[i]
+    f.beam(...path[i-1],...base,.008,stem)
+    for(const k of [-1,1]){
+      const r=i===6?.041:i===5?.061:.079
+      const a=k*(i%2?.64:1.11),c=Math.cos(a),s=Math.sin(a)
+      const eye=[base[0]+k*.083,base[1]+.036-i*.009,base[2]+.066]
+      f.beam(...base,...eye,.004,stem)
+      const v=(t,u)=>{
+        const d=t*r*Math.cos(u),b=t*r*Math.sin(u)
+        return [eye[0]+b*c+d*s,eye[1]+(b*s-d*c)*(.15+i*.14),
+          eye[2]+d*(.91-i*.131)-t*t*.018+.008*Math.cos(5*u)]
+      }
+      for(let j=-2;j<=2;j++){
+        const a=j*1.03,mid=v(.57,a),l=v(.71,a-.515),h=v(.71,a+.515)
+        const col=greens[(j+2+i)%5]
+        draw(col,eye,l,mid)
+        draw(col,eye,mid,h)
+        draw(col,l,v(.99,a-.202),v(1.06,a),mid)
+        draw(greens[(j+3+i)%5],mid,v(1.06,a),v(.96,a+.244),h)
+      }
+    }
+    if(i===3||i===5&&drop>.29){
+      const u=base[0]-.07,v=base[1]+.073,w=base[2]+.129
+      f.beam(...base,u,v,w,.006,stem)
+      for(let j=0;j<5;j++){
+        const a=tau*j/5
+        const bud=[u+.041*Math.cos(a),v+.037*Math.sin(a),w+.026]
+        f.beam(u,v,w,...bud,.003,stem)
+        blossom(draw,...bud,.031,new Color(tint),.22)
+      }
+    }
+  }
+}

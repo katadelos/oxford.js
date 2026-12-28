@@ -338,7 +338,8 @@ export function exeterChapel(s){
 // POX0119115 shows the lattice skirt and open belfry. Tower-Exeter.jpg
 // resolves the pairs of lights and folded seams running up the lead.
 function fleche(b){
-  const f=retain(face(b,west+1.5*bay,axis),'scott-fleche',800)
+  // Keep the open belfry in the skyline with the shaft and cone.
+  const f=retain(face(b,west+1.5*bay,axis),'scott-fleche',1600)
   const lead='#575355',fold='#827a70',back='#2f3033'
   f.cyl(0,24.96,0,1.587,1.587,5.51,lead,8)
   f.cyl(0,28.703,0,1.029,1.081,2.71,back,8)

@@ -356,8 +356,8 @@ function tileIndices(w,d,edges=15){
 // Equal tile grids share their eastings and northings. Only heights vary
 // per tile. Expose full XYZ to Three's bounds and triangle ray tests.
 class GroundPosition extends T.BufferAttribute{
-  constructor(plan){
-    super(new Int16Array(plan.count),1)
+  constructor(plan,heights=new Int16Array(plan.count)){
+    super(heights,1)
     this.plan=plan
   }
   getX(i){return this.plan.getX(i)}
@@ -666,7 +666,9 @@ function groundMesh(s,detached){
       if(checked||eye.x<xs[i]-140||eye.x>xs[i+w]+140||eye.z<zs[j]-140||eye.z>zs[j+d]+140||
         eye.y>geo.boundingBox.max.y/vertical+140)return
       checked=true
-      const packed=mobile?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2)):null
+      // Keep the compact plan and the base tile's transform on touch.
+      // One 1/128 m step would swallow a worn course or a shallow wheel cut.
+      const packed=mobile?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2),new Float32Array(count)):null
       tile.geometry=roadMesh(geo,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,carriagewayHeight,packed)??geo
     }
     function releaseRoad(){

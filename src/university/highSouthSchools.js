@@ -17,7 +17,10 @@ import {revolve,loft,samples,sweep} from '../architecture/geometry/surfaces.js'
 import {returnLight,highLights,armorial,scholarPanel,porch,string,arcade,frieze,gable,lights,order,roundel} from './schoolsStone.js'
 import {material} from '../architecture/materials.js'
 import {streetRange,projection,stoneLight} from '../architecture/stoneRange.js'
-import {run,face,wall,ash,trim,stone,slate,iron,sides,pi,surface} from '../architecture/range.js'
+import {run,face,wall,ash,trim,stone,slate,iron,sides,pi,groundLevel} from '../architecture/range.js'
+import {site} from '../core/site.js'
+import {parcel,surround,lawn} from '../landscape/cover.js'
+import {layPaving,pavingColours,kerb} from '../survey/flagstones.js'
 
 // The High Street entrance follows Jackson's engraving, including the open
 // lantern, the advance of the corner bays and the paired hall lights.
@@ -99,7 +102,11 @@ function gableEnd(end,k){
   arcade(corner,1.941,L.eaves+.015,1.379,3,.277)
   for(const h of [L.screen,L.coping])string(corner,1.941,h)
   chimneyBreast(end,k)
-  for(const [i,u] of [.452,5.371,9.723].entries()){
+  // The narrow light is between the end of the front facing and
+  // the stack, not between the theoretical corner and its centre.
+  const cheek=k>0?end.facing.left:end.facing.right
+  const single=(cheek+stackCentre-stackWidth/2)/2
+  for(const [i,u] of [single,5.371,9.723].entries()){
     const x=k*(u-depth/2),w=i===0?.786:1.481,n=i===0?1:2
     lights(end,'floor-0-bay-'+i,x,w,n,L.sill,[[L.lowerTransom],[L.lowerPanel,0,true],[L.lowerHead,.219]])
     lights(end,'floor-1-bay-'+i,x,w,n,i===2?7.62:7.24,i===2?[[9.829]]:[[L.hallThird],[L.head-.098,.182]])
@@ -120,6 +127,13 @@ function advancedRoom(model,f,k,w){
   const plan=[[-r,0],[-r,.908],[.388-r,1.296],[-shoulder-.088,1.296],[-shoulder,1.208],
     [shoulder,1.208],[shoulder+.088,1.296],[r-.388,1.296],[r,.908],[r,0]]
   const bay=facetedBay(model,f,{id:k<0?'east-bay':'west-bay',plan,front:4,base:-1.212,top:eaves,wall:clipsham})
+  f.footprintPolygon(plan)
+  f.obstacle(0,.454,w,.908)
+  f.obstacle(0,1.058,w-.776,.3)
+  for(const side of sides){
+    face(f,side*(r-.194),1.102,side*pi/4).obstacle(0,-.141,.388*Math.SQRT2,.282)
+    f.obstacle(side*(r-.628),1.252,.48,.088)
+  }
   bay.front.part('corner',{kind:'bay',x:0,y:8.474,z:-.552,width:w,height:17.019})
   highLights(bay.front,'lower')
   highLights(bay.front,'upper')
@@ -185,7 +199,6 @@ function entrance(){
     const x=i*span,k=Math.sign(i),corner=Math.abs(i)===2
     const b=face(f,x,0)
     if(corner){
-      f.obstacle(x,.621,span,1.254)
       advancedRoom(model,b,k,span)
       for(const j of sides)chimney(f,x+j*(span/2-.076),j===k)
       gableEnd(ends[k],k)
@@ -245,9 +258,16 @@ function range(id,from,to,d,n,centre=false){
 function stairTower({model,front:s}){
   const b=projection(model,'stair-tower',face(s,0,1.9),
     {width:6.49,base:-1.21,top:18.23,depth:2.02,wall:clipsham})
-  s.block(0,.92,6.49,1.91)
+  s.block(0,.95,6.49,1.9)
+  // Project the die under each pair. Above it the upper plinth
+  // bears on a continuous bed returned over the entablature.
+  for(const k of sides){
+    b.box(k*2.3575,-.095,.294,1.563,1.242,.59,clipsham)
+    b.obstacle(k*2.3575,.294,1.563,.59)
+  }
   for(const [y,h] of [[.663,4.129],[5.424,5.784],[11.84,5.686]]){
     const shafts=[]
+    for(const k of sides)b.box(k*2.3575,y-.074,.306,1.632,.148,.736,dress)
     for(const k of sides)for(const x of [1.912,2.803])shafts.push({x:k*x,y,z:.316})
     order(b,shafts,h,.228)
     const v=y+h
@@ -355,7 +375,36 @@ function westCourt(){
   hip(lodge,6.382,4.238,3.082,1.092,slate)
 }
 
-export function examinationSchools(g){
+// OS east plate. One dotted enclosure, east of the stair tower. Its
+// clipped turf, near-flush stone edging and gravel surround are inferred.
+// The separate broken line to its west is unclear. Leave the walk open.
+function schoolCourt(){
+  parcel([[846.5,284.8],[895,294],[901.3,293.5],[897.8,308.2],[901,308.8],
+    [899.8,313.1],[896.58,312.24],[892.5,326.44],[839.5,315.91]],surround)
+  const f=site(0,0,874.97,305.84,.192),rim=[],stones=[]
+  const radius=2.81,half=10.94-radius
+  function station(x,z,c,s){
+    const point=r=>[x+r*c,z+r*s]
+    const at=([u,v])=>[u,groundLevel(f,u,v)+.021,v]
+    rim.push([at(point(radius+.074)),at(point(radius-.074))])
+  }
+  for(let j=0;j<4;j++){
+    const x=j===0||j===3?half:-half,z=j<2?half:-half
+    for(let i=0;i<=6;i++){
+      const a=(j+i/6)*pi/2
+      station(x,z,Math.cos(a),Math.sin(a))
+    }
+    const c=Math.cos((j+1)*pi/2),s=Math.sin((j+1)*pi/2)
+    for(let i=1;i<18;i++)station(x-s*i*half/9,z+c*i*half/9,c,s)
+  }
+  parcel(rim.map(([[u,,v]])=>f.point(u,v)),lawn)
+  for(let i=0;i<rim.length;i++){
+    const [a,b]=rim[i],[A,B]=rim[(i+1)%rim.length]
+    stones.push(...a,...A,...B,...b,pavingColours.indexOf(kerb))
+  }
+  layPaving(f,stones)
+}
+export function examinationSchools(){
   entrance()
   // OS east plate, from the west service passage to the Merton Street
   // screen. The long examination rooms turn slightly across the site.
@@ -373,9 +422,7 @@ export function examinationSchools(g){
   wall(891.18,324.95,886.81,336.518,2.193)
   wall(886.81,336.518,882.868,335.562,2.193)
   courtGate()
-  surface(g,869.25,305.45,49.1,29.81,.196,.062,'#bdac92')
-  for(const k of sides)for(const j of sides)
-    surface(g,869.25+k*9.96-j*1.36,305.45+k*1.98+j*6.63,16.42,10.12,.196,.092,'#78824a')
+  schoolCourt()
 }
 
 export function schoolsDetail(part){

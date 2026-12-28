@@ -1,6 +1,7 @@
 import {MathUtils} from 'three'
 import {cherwellNorth,cherwellHead} from '../survey/botanicSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
+import {turn} from './valley.js'
 
 // Plan centreline and half widths, checked against breaks of slope on the DTM.
 // Traced between the two printed banks. Preserve the valley join and
@@ -24,16 +25,23 @@ const banks=spatialIndex(64)
 for(const line of channels)for(let i=1;i<line.length;i++){
   const [a,b,r]=line[i-1],[c,d,R]=line[i],u=c-a,v=d-b
   const pad=Math.max(r,R)+12
-  banks.add({a,b,r,u,v,dr:R-r,length2:u*u+v*v},
+  banks.add({a,b,r,u,v,dr:R-r,length2:u*u+v*v,start:turn(line,i-1),end:turn(line,i)},
     Math.min(a,c)-pad,Math.min(b,d)-pad,Math.max(a,c)+pad,Math.max(b,d)+pad)
 }
-export function signedDistance(x,z){
+export function signedDistance(x,z,shore){
   const nearby=banks.at(x,z)
   if(!nearby)return 100
   let best=100
-  for(const {a,b,r,u,v,dr,length2} of nearby){
+  for(const {a,b,r,u,v,dr,length2,start,end} of nearby){
     const t=MathUtils.clamp(((x-a)*u+(z-b)*v)/length2,0,1)
-    best=Math.min(best,Math.hypot(x-a-u*t,z-b-v*t)-r-t*dr)
+    const d=Math.hypot(x-a-u*t,z-b-v*t)-r-t*dr
+    if(d>=best)continue
+    best=d
+    if(shore){
+      shore.side=Math.sign(u*(z-b)-v*(x-a))
+      shore.bend=shore.side*(start+t*(end-start))
+      shore.width=2*(r+t*dr)
+    }
   }
   const ripple=.53*Math.sin(x*.29+z*.33)+.41*Math.cos(z*.57-x*.14)+.66*Math.sin(.13*x+.2*z)
   return best+ripple*(x>1100&&z<400 ? .46 : 1)

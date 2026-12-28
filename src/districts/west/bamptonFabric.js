@@ -34,8 +34,9 @@ export function plot(name,line,depth,eaves,rise,wall=rubble,cover=tile,
   return streetRange(spec,run(...line),roof)
 }
 
-export function light(f,id,x,y,width=1.14,height=1.38,kind='sash',lights=3,rows=4){
-  f.opening({id,kind,x,y,width,height,lights,rows})
+export function light(f,id,x,y,width=1.14,height=1.38,kind='sash',lights=3,rows=4,use,axis=x){
+  const chamber=use&&{use,station:f.survey(axis,0),shift:x-axis}
+  f.opening({id,kind,x,y,width,height,lights,rows,chamber})
 }
 
 export function entry(f,id,x,paint=green,width=.99,height=2.08,fanHeight=0,kind='panelled'){
@@ -154,20 +155,21 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
     const level=sash?1.46:1.324,lowHeight=sash?1.51:1.146
     for(const [j,v] of bays.entries()){
       const key=id+'-'+j,width=Math.min(sash?1.25:1.48,span*.313)
-      light(f,key+'-low',v,level,width,lowHeight,sash?'sash':'casement',span>5?3:2,sash?4:3)
+      light(f,key+'-low',v,level,width,lowHeight,sash?'sash':'casement',span>5?3:2,sash?4:3,
+        double?(j?'kitchen':'sitting'):'cottage')
       cottageHead(f,v,level+lowHeight/2,width,.157,cover===reed?umber:trim)
-      light(f,key+'-chamber',v,chamber,Math.min(width,1.12),height,sash?'sash':'casement',sash&&span>6?3:2,sash?4:3)
+      light(f,key+'-chamber',v,chamber,Math.min(width,1.12),height,sash?'sash':'casement',sash&&span>6?3:2,sash?4:3,'chamber')
       if(wall.role==='rubble'&&cover!==reed)cottageHead(f,v,chamber+height/2,Math.min(width,1.12),.131,ashlar.tint)
     }
-    if((double||span>6.44)&&h>=5.04)light(f,id+'-stairs',door,chamber-.075,double?1.06:.77,height-.13,sash?'sash':'casement',2,4)
+    if((double||span>6.44)&&h>=5.04)light(f,id+'-stairs',door,chamber-.075,double?1.06:.77,height-.13,sash?'sash':'casement',2,4,'landing')
     const q=rear.w/f.w
     if(!options.blind?.includes(i)){
       entry(rear,id+'-scullery',-(double?x+span*.23:door)*q,umber,.82,1.896,0,'boarded')
       const yard=-(double?x-span*.19:room)*q
-      light(rear,id+'-yard',yard,1.34,.978,1.031,'casement',2,3)
+      light(rear,id+'-yard',yard,1.34,.978,1.031,'casement',2,3,'kitchen')
       if(wall.role==='rubble')cottageHead(rear,yard,1.34+1.031/2,.978,.133,umber)
     }
-    light(rear,id+'-loft',-x*q,h-1.096,.91,1.03,'casement',2,3)
+    light(rear,id+'-loft',-x*q,h-1.096,.91,1.03,'casement',2,3,'loft')
     if(!options.stacks){
       if(double)for(const j of sides)stack(f,x+j*(span/2-.702),h+rise-.273,-depth/2,3,brick.tint)
       else if(i%2||i===widths.length-1)stack(f,i%2?left:x-k*(span/2-.59),h+rise-.31,-depth/2,i%2?3:2,brick.tint)
@@ -185,7 +187,7 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
     eavesGutter(plane,plane.w,h-.083)
     // Keep the pipe on a full pier. The rear follows the mitre and
     // may have a very different last station from the street.
-    const cuts=plane.courseStops(0,h)
+    const cuts=[...plane.courseStops(0,h)]
     for(const k of sides){
       const u=k*(plane.w/2-.199)
       if(cuts.some(o=>Math.abs(o.x-u)<o.width/2+.183))continue
@@ -196,6 +198,26 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
   return f
 }
 
+// A ledged hatch on an oak sill. Keep the boards outside the wet
+// edge and use the top gap for air. Dimensions and use are inferred.
+const barnOak=material('wood','#68503c')
+function hayHatch(f,x,sill,top){
+  const w=1.167,h=top-sill,y=(top+sill)/2
+  const ironwork=retain(f,'loft-iron')
+  f.aperture({part:'hay',x,width:w,base:sill,top})
+  f.part('hay',{kind:'hatch',x,width:w,height:h,y})
+  f.box(x,sill-.059,-.032,w+.21,.118,.357,barnOak)
+  f.box(x,top+.087,.019,w+.359,.174,.243,barnOak)
+  for(const k of sides)f.box(x+k*.533,y,-.029,.101,h,.178,barnOak)
+  for(let i=-3;i<=3;i++)f.box(x+i*.136,y-.033,-.061,.132,h-.102,.079,barnOak)
+  for(const v of [sill+.182,top-.241]){
+    ironwork.box(x-.172,v,-.008,.754,.063,.032,iron)
+    ironwork.cyl(x-.491,v,.022,.031,.031,.136,iron,9)
+    for(const u of [-.353,-.123,.107])ironwork.ball(x+u,v,.011,.016,.016,.016,iron)
+  }
+  ironwork.box(x+.454,y,.009,.163,.074,.04,iron)
+}
+
 // Stable faces open towards their yard. Separate cart leaves and
 // narrow ledged doors. Only the taller lofts have a loading hatch.
 export function yard(name,line,d,h=3.16,r=d*.39,doors=[0],wall=rubble,options={}){
@@ -204,17 +226,41 @@ export function yard(name,line,d,h=3.16,r=d*.39,doors=[0],wall=rubble,options={}
   rubbleCorners(host,wall,h)
   for(const [i,x] of doors.entries()){
     const cart=!i&&!options.stall,width=cart?Math.min(f.w*.592,3.07):1.09
-    const height=cart?Math.min(h-.47,3.21):2.09
     const sill=gradedSill(f,x,width,.057)
+    // One section through the lintel and loft sill. The head of the
+    // paired gate has to drop a little in the lower hay sheds.
+    const loft=!i&&h>=4.38,head=Math.min(sill+(cart?3.21:2.09),h-(loft?1.64:.397))
+    const height=head-sill
     f.door({id:'gate-'+i,x,width,height,sill,kind:'boarded',paint:umber,trim:'#796042',paired:cart})
-    f.box(x,sill+height+.124,.022,width+.439,.204,.238,'#66513f')
+    f.box(x,head+.119,.022,width+.439,.217,.238,barnOak)
+    f.box(x,sill-.153,.059,width+.271,.251,.414,ashlar)
+    for(const k of sides){
+      const u=x+k*(width/2+.062)
+      f.box(u,(head+sill)/2,-.016,.118,height,.211,barnOak)
+      f.box(u,sill+.086,-.007,.169,.28,.274,ashlar)
+    }
+    if(loft)hayHatch(f,x,h-1.283,h-.354)
   }
-  if(h>=4.38)light(f,'hay',doors[0],h-.705,.98,.838,'fixed',3,2)
   let i=0
   for(let x=-f.w/2+1.29;x<f.w/2-.75;x+=4.52){
     if(doors.some((v,j)=>Math.abs(v-x)<(j?1.32:2.31)))continue
-    light(f,'stall-'+i++,x,1.91,1.21,.78,'fixed',3,2)
+    const y=Math.min(1.91,h-.718)
+    light(f,'stall-'+i++,x,y,1.21,.78,'fixed',3,2)
+    f.box(x,y+.471,.021,1.52,.162,.174,barnOak)
   }
-  if(d>6.25)light(rear,'vent',0,h-.71,.706,.527,'fixed',2,1)
+  if(d>6.25){
+    const y=h-.71
+    rear.aperture({part:'vent',x:0,base:y-.277,top:y+.277,width:.706})
+    rear.part('vent',{kind:'vent',x:0,y,width:.706,height:.554})
+    for(const k of sides)rear.box(k*.321,y,-.062,.064,.554,.171,barnOak)
+    for(let j=-2;j<=2;j++)rear.box(0,y+.102*j,-.045,.593,.028,.17,barnOak,0,0,.66)
+    rear.box(0,y+.342,.021,1.041,.13,.193,barnOak)
+  }
+  if(h>3||options.stall)for(const plane of [f,rear]){
+    eavesGutter(plane,plane.w,h-.081)
+    const x=plane.w/2-.221
+    if([...plane.courseStops(0,h)].every(o=>Math.abs(o.x-x)>o.width/2+.186))
+      fallPipe(plane,x,h-.081,groundLevel(plane,x))
+  }
   return f
 }

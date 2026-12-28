@@ -2,7 +2,7 @@ import * as T from 'three'
 import {placed,retain} from '../../core/placement.js'
 import {cooperative,kingStore,serviceRow,waltonFront} from './jerichoWaltonShops.js'
 import {crossGable} from '../../architecture/gable.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {jerichoPoint} from '../../survey/westStreetSurvey.js'
 import {face,sash,door,opening,arch,sides,pi,trim,slate,iron,pane} from '../../architecture/range.js'
 
@@ -37,8 +37,8 @@ function wing(s,id,u,v,U,V,d,h,col){
 }
 function wall(s,u,v,U,V){
   const f=range(s,u,v,U,V),p=f.site
-  p.box(0,.542,0,f.w,1.984,.219,clay)
-  p.box(0,1.57,0,f.w+.03,.119,.267,stock)
+  p.box(0,.542,0,f.w,1.984,.219,material('brick',clay))
+  p.box(0,1.57,0,f.w+.03,.119,.267,reliefColour(stock,'brick'))
   p.obstacle(0,0,f.w,.219)
 }
 // Oxford History, Higgins family (St Sepulchre's), Jericho House

@@ -5,6 +5,10 @@ import {world} from '../survey/southRoads.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
 import {mitres} from '../survey/streetProfile.js'
+import {wheelCut,wheelGrid,coachYard,halfWidth} from './wheelways.js'
+import {paths as farm} from '../survey/crawleyLandscape.js'
+import {paths as garden} from '../survey/botanicLandscape.js'
+import {freightYards,round} from '../activity/witneyFreightRoute.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -29,12 +33,18 @@ function trace(run,a,b,c,s,side){
     return [u*c+v*s,side*(v*c-u*s)]
   })
 }
-export function halfWidth(trace,along,width){
-  if(trace)for(let i=1;i<trace.length;i++){
-    const [l,r]=trace[i-1],[L,R]=trace[i]
-    if(along>=l&&along<=L&&L>l)return Math.max(.4,mix(r,R,(along-l)/(L-l)))
+// These private drives and walks retain their own cover and never
+// become streets. Early's dray crosses the exact yard curves it wears.
+// The bridle road by plot 119 and cart road 186 are distinct on SP3311.
+function accessRuns(){
+  const runs=[]
+  function add(points,width,kind){
+    if(width>2.24)runs.push([points.map(p=>world(...p)),width,kind])
   }
-  return width
+  for(const {points,width} of farm)add(points,width,width>2.7?'cart':'bridle')
+  for(const {points,width} of garden)add(points,width,'garden')
+  for(const points of freightYards)add(round(points),3.1,'yard')
+  return runs
 }
 
 let runs
@@ -42,8 +52,10 @@ export function laneIndex(){
   if(runs)return runs
   runs=spatialIndex(32)
   let order=0
-  for(const [line,width,stone,sections] of roadSurfaces){
+  for(const [line,width,stone,sections] of [...roadSurfaces,...accessRuns()]){
     const joints=mitres(line)
+    const seed=Math.abs(Math.round(line[0][0]*7+line[0][1]*13))%61
+    const access=stone==='yard'||stone==='cart'||stone==='garden'||stone==='bridle'?stone:null
     let station=0
     for(let i=1;i<line.length;i++){
       const [a,b]=line[i-1],[x,z]=line[i],u=x-a,v=z-b
@@ -59,7 +71,8 @@ export function laneIndex(){
         for(const [d,w] of edge)if(d>0&&d<length)radius=Math.max(radius,w)
       }
       // A narrow, unpitched walk has packed soil rather than road metal.
-      const finish=!stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
+      const finish=access?stone==='yard'||stone==='cart'?0:24:
+        !stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
       // Measure along the centreline. At each bend both sets of courses
       // terminate on the same mitre as the rails and the kerb stones.
       const bevel=j=>Math.max(-.65,Math.min(.65,joints[j][0]*c+joints[j][1]*t))||0
@@ -67,8 +80,8 @@ export function laneIndex(){
       const course=Math.round(Math.atan2(u,v)*128/Math.PI)&255
       const tram=stone==='tram-setts'
       const pad=3.2+radius
-      runs.add({a,b,u,v,r,s,c,t,length,radius,left,right,course,finish,station,start,end,tram,order:order++,
-        flat:stone==='passage',centre:stone==='centre-setts'},
+      runs.add({a,b,u,v,r,s,c,t,length,radius,left,right,course,finish,station,start,end,tram,seed,access,order:order++,
+        flat:stone==='passage',centre:stone==='centre-setts',coach:stone==='coach-setts'},
         Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
       station+=length
     }
@@ -112,12 +125,17 @@ function section(x,z,base,terrain,separate){
     }
     const earth=p.finish===24,stone=p.finish>=128
     const breadth=(left+right)*.5
+    if(p.access){
+      // The yard and garden were graded already. Leave the measured
+      // crossfall intact and only displace a few mm of loose mineral.
+      const weight=1-r2
+      const priority=.12*weight*weight
+      sum+=.005*weight*priority
+      total+=priority
+      full=Math.max(full,weight)
+      continue
+    }
     const rise=Math.min(stone?.106:.133,breadth*(earth?.014:stone?.016:.023))
-    // A shallow roll-down into the wheel paths, dying out at the lip.
-    // Keep the tram bed firm and the narrow single tread in an earth
-    // path. The one-metre grade grid carries the broad settlement only.
-    const track=earth?0:p.tram?2.24:.74
-    const wear=(earth?.014:stone?.005:.012)*Math.exp(-((Math.abs(across)-track)**2)/.49)
     const weight=(1-r2)*ease(clamp((radius-1.12)/.65))*(1-.82*ease(clamp((breadth-9)/12)))
     // Use *both* edge ordinates at the same station, including the
     // crossfall of a hillside. Correct shallow troughs in the coarse DTM
@@ -131,16 +149,16 @@ function section(x,z,base,terrain,separate){
     // Give the through road priority at a side entry. Round ends meet
     // without stacking two rises or cutting a transverse ditch.
     const priority=weight*weight*Math.min(6,breadth)
-    sum+=((rise-wear)*weight+cut*cap)*priority
+    sum+=(rise*weight+cut*cap)*priority
     total+=priority
     full=Math.max(full,weight)
   }
   return total?approach*sum/total*ease(clamp(full*6)):0
 }
 
-// One metre lattice, aligned to the DTM, split on its NE–SW diagonal.
-// The CPU interpolates the actual corner offsets of the rendered triangles.
-// Keep the cache local to the surface and invalidate it with the survey.
+// Gauge is independent of the crown. The metre lattice carries the long
+// falls. The wheelways split each inherited triangle on its own NE–SW
+// diagonal. A hoof, a wheel and the surface all see those same facets.
 export function roadBed(terrain){
   const cache=new Map()
   function offset(x,z){
@@ -153,15 +171,39 @@ export function roadBed(terrain){
     }
     return value
   }
-  function height(x,z,h=terrain(x,z)){
-    if(!laneIndex().at(x,z))return h
+  function grade(x,z){
     const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j
-    if(!u&&!v)return h+offset(i,j)
+    if(!u&&!v)return offset(i,j)
     const e=offset(i+1,j),s=offset(i,j+1)
-    return u+v<=1?h+(1-u-v)*offset(i,j)+u*e+v*s
-      :h+(u+v-1)*offset(i+1,j+1)+(1-v)*e+(1-u)*s
+    return u+v<=1?(1-u-v)*offset(i,j)+u*e+v*s
+      :(u+v-1)*offset(i+1,j+1)+(1-v)*e+(1-u)*s
   }
-  height.offset=offset
+  function vertex(x,z){
+    const rise=grade(x,z),yard=coachYard(x,z)
+    if(!rise&&!yard)return {cut:0,rut:0}
+    const profile=wheelCut(laneIndex().at(x,z),x,z,yard)
+    // Run the sharp cut out with the crown on abutments and landings.
+    const weight=yard?1:ease(clamp(Math.abs(rise)/(profile.access?.0022:.021)))
+    return {cut:rise+profile.cut*weight,rut:profile.rut*weight}
+  }
+  function height(x,z,h=terrain(x,z)){
+    if(!laneIndex().at(x,z)&&!coachYard(x,z))return h
+    const resolution=height.refine(Math.floor(x)+.5,Math.floor(z)+.5)
+    if(!resolution)return h+grade(x,z)
+    const i=Math.floor(x*2)/2,j=Math.floor(z*2)/2
+    const u=(x-i)*2,v=(z-j)*2
+    if(!u&&!v)return h+vertex(i,j).cut
+    const e=vertex(i+.5,j).cut,s=vertex(i,j+.5).cut
+    // A centre lies halfway along the old diagonal. Replace the linear
+    // prediction there with its actual height, fading to all four edges.
+    if(resolution===2)h+=Math.min(u,v,1-u,1-v)*(2*vertex(i+.25,j+.25).cut-e-s)
+    return u+v<=1?h+(1-u-v)*vertex(i,j).cut+u*e+v*s
+      :h+(u+v-1)*vertex(i+.5,j+.5).cut+(1-v)*e+(1-u)*s
+  }
+  height.refine=(x,z)=>wheelGrid(laneIndex().at(x,z),x,z)
+  height.terrain=terrain
+  height.vertex=vertex
+  height.offset=(x,z)=>vertex(x,z).cut
   height.clear=()=>cache.clear()
   return height
 }

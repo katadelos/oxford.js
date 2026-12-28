@@ -1,3 +1,4 @@
+import {stoneTrough} from '../../architecture/farmStock.js'
 import {range,window,door,chimney,cottage,shed,stone,oak,slab} from './swinbrookStone.js'
 import {run,sides,iron,groundLevel,pitch,face} from '../../architecture/range.js'
 import {building} from '../../architecture/building.js'
@@ -133,12 +134,7 @@ export function lowerFarm(s){
 // on SP2812. Smithy and yard adjusted to the fixed Fulbrook fork.
 function trough(a,b,A,B){
   const t=run(a,b,A,B)
-  t.box(0,.153,0,t.w,.54,.78,stone)
-  for(const k of sides){
-    t.box(0,.47,.34*k,t.w,.21,.104,stone)
-    t.box(k*(t.w/2-.06),.47,0,.116,.21,.58,stone)
-  }
-  t.box(0,.445,0,t.w-.22,.062,.58,'#566258')
+  stoneTrough(t,t.w,.78,.575,.476,stone,'#566258')
   t.obstacle(0,0,t.w,.78)
   oval(a,b,3.16,1.42,-t.yaw,gravel)
 }

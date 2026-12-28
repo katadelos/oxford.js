@@ -21,13 +21,20 @@ export function graphics(renderer,air,resize,surfaces,gpu){
   const select=document.getElementById('quality')
   for(const name in modes)select.add(new Option(name))
   select.value=mobile?'Performance':'High'
-  const direct=surfaces?null:forwardPrograms(renderer,null)
+  // Keep one complete prior view for the river, shopfronts and puddles
+  // even without temporal antialiasing. The meter also reads this pair
+  // before exposure, so no copy or readback from the canvas is needed.
+  const frames=gpu?.city?null:[0,1].map(()=>new T.WebGLRenderTarget(1,1,{
+    colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1)
+  }))
+  const direct=surfaces||!frames?null:forwardPrograms(renderer,frames[0],false)
   let mode,finish,eye
   const position=new T.Vector3(),orientation=new T.Quaternion()
   let lastFrame=0,lastNear,lastWeather,lastDay
   function reset(){
     gpu?.city?.reset()
     finish?.reset()
+    if(frames&&!finish)clearReflection(air.uniforms)
     lastFrame=0
   }
   function choose(){
@@ -36,7 +43,10 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     finish?.dispose()
     eye?.dispose()
     eye=gpu?.city?null:adaptation(air.uniforms,!mode.samples)
-    if(mode.samples)surfaces?.release()
+    if(mode.samples){
+      surfaces?.release()
+      frames?.forEach(target=>target.dispose())
+    }
     finish=mode.samples&&!gpu?.city?temporal(renderer,mode.samples,air.uniforms,gpu,eye):null
     reset()
   }
@@ -74,7 +84,7 @@ export function graphics(renderer,air,resize,surfaces,gpu){
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
     render(scene,camera,desktop){
-      if(mode.samples&&air.sun.castShadow){
+      if((mode.samples||frames)&&air.sun.castShadow){
         const now=performance.now(),u=air.uniforms
         const weather=u.snow.value-u.wetness.value
         // Cuts, disjoint depth ranges and resuming a suspended tab break
@@ -90,22 +100,48 @@ export function graphics(renderer,air,resize,surfaces,gpu){
         return gpu.city.draw(scene,camera,desktop,gpu.city.size,air,mode.samples)
       }
       if(gpu&&(!finish||!air.sun.castShadow))gpu.prepare(renderer,false)
-      if(!finish&&surfaces&&air.sun.castShadow)surfaces.render(camera)
-      else if(!finish&&desktop&&air.sun.castShadow)desktop.render(camera,renderer)
-      else if(finish&&air.sun.castShadow)finish.draw(scene,camera,surfaces?.forward??desktop)
-      else {
+      if(!air.sun.castShadow){
         finish?.reset()
         renderer.render(scene,camera)
+      }else if(finish)finish.draw(scene,camera,surfaces?.forward??desktop)
+      else{
+        const {width,height}=renderer.domElement
+        const target=frames[0]
+        if(width!==target.width||height!==target.height){
+          clearReflection(air.uniforms)
+          for(const frame of frames)frame.setSize(width,height)
+        }
+        renderer.setRenderTarget(target)
+        if(surfaces)surfaces.render(camera)
+        else if(desktop)desktop.render(camera,renderer)
+        else renderer.render(scene,camera)
+        eye.draw(renderer,target.texture,target.depthTexture)
+        reflectionView(air.uniforms,camera,0)
+        air.uniforms.riverDepth.value=target.depthTexture
+        air.uniforms.riverScene.value=target.texture
+        frames.reverse()
       }
-      if(!finish&&air.sun.castShadow)eye?.draw(renderer)
       if(gpu&&(!finish||!air.sun.castShadow))gpu.present(renderer.domElement)
     }
   }
 }
 
+function clearReflection({riverLens,riverScene,riverDepth}){
+  riverLens.value.set(0,0,0)
+  riverScene.value=riverDepth.value=null
+}
+
+// The projection includes any subpixel offset used to draw depth.
+// Keep the eye separate for ripples far from the world origin.
+function reflectionView({riverClip,riverEye,riverLens},camera,occlusion){
+  const m=camera.projectionMatrix.elements
+  riverClip.value.copy(camera.matrixWorldInverse).setPosition(0,0,0).premultiply(camera.projectionMatrix)
+  riverEye.value.copy(camera.position)
+  riverLens.value.set(m[10],m[14],occlusion)
+}
+
 // Compile against the actual output colour space and shadow count.
-// Direct rendering uses the screen and only the street projection.
-function forwardPrograms(renderer,colour){
+function forwardPrograms(renderer,colour,primeDepth=true){
   let seen=new WeakMap(),owner=renderer.info.programs
   let disposed=false
   return {
@@ -137,11 +173,11 @@ function forwardPrograms(renderer,colour){
           if(!mobile&&mesh.material.defines.BOND===undefined)for(let kind=0;kind<mixedRecords;kind++){
             const variant=recordSample(mesh,kind)
             sample(variant,variant.material)
-            const prime=colour&&boxDepth(variant.material)
+            const prime=primeDepth&&boxDepth(variant.material)
             if(prime)sample(variant,prime,depth)
           }
         }
-        if(colour&&!mobile&&mesh.isInstancedMesh){
+        if(primeDepth&&!mobile&&mesh.isInstancedMesh){
           const stream=page??mesh,material=boxDepth(stream.material)
           if(material)sample(stream,material,depth)
         }
@@ -196,7 +232,7 @@ function forwardPrograms(renderer,colour){
 // Neither the scene nor its depth buffer needs multisample storage.
 export const pixelOffsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
 function temporal(renderer,samples,air,gpu,eye){
-  const {horizon,haze,dusk,cloud,snow,wetness,night,riverDepth,riverScene,riverClip,riverEye,riverLens}=air
+  const {horizon,haze,dusk,cloud,snow,wetness,night,riverDepth,riverScene}=air
   // Fresh colour is only ever read at pixel centres. Only reprojected
   // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
@@ -298,9 +334,9 @@ function temporal(renderer,samples,air,gpu,eye){
       vec3 c=sampleHere.rgb;
       float z=distanceAt(coord);
       if(z<420.){
-        // The centre is already in hand and has unit bilateral weight.
-        float sum=sampleHere.a,weight=1.;
-        float scale=1./(.018+4.*pixel.y*lens.y*z);
+        // Keep the contact edge sharp where a thin shelf meets the wall.
+        float sum=2.*sampleHere.a,weight=2.;
+        float scale=1./(.008+4.*pixel.y*lens.y*z);
         ivec2 edge=textureSize(resolved,0)-1;
         for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
           if(i==0&&j==0)continue;
@@ -355,8 +391,7 @@ function temporal(renderer,samples,air,gpu,eye){
     },
     reset(){
       frame=0
-      riverLens.value.set(0,0)
-      riverScene.value=riverDepth.value=null
+      clearReflection(air)
     },
     draw(scene,camera,forward){
       const {width,height}=gpu?gpu.prepare(renderer,true):renderer.domElement
@@ -385,13 +420,7 @@ function temporal(renderer,samples,air,gpu,eye){
       try{
         if(forward)forward.render(camera,renderer,true,visibility)
         else renderer.render(scene,camera)
-        if(!gpu){
-          // Depth was rasterised with the jittered projection. Keep the
-          // eye separate to resolve small ripples far from the world origin.
-          riverClip.value.copy(camera.matrixWorldInverse).setPosition(0,0,0).premultiply(camera.projectionMatrix)
-          riverEye.value.copy(camera.position)
-          riverLens.value.set(m[10],m[14])
-        }
+        if(!gpu)reflectionView(air,camera,1)
       }finally{
         m[8]=left
         m[9]=top

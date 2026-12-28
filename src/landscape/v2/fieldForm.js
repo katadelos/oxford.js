@@ -2,7 +2,7 @@ import * as T from 'three'
 import {treeForm} from './treeForms.js'
 import {treeShape,treeWood} from './treeShapes.js'
 import {specimen} from './specimen.js'
-import {fieldSpray} from './leaves.js'
+import {sprigAtlas} from './treeSprigs.js'
 
 // The city visibility pass splits cells at the planted origins.
 // Keep the main forks when leaves fall, even in the skyline. Foliage at
@@ -93,7 +93,6 @@ function branches(axes,height,species,groups){
         const j=Math.max(i,Math.round((root&&path.length>7?t**1.55:t)*(path.length-1)))
         p.push(path[j].clone())
         r.push(radii[j])
-        if(root)p[i].y-=(tier?.045:.029)*height*t*t
       }
       if(axis.stem){
         // Bury the flare on a sloping verge. Keep the stem above it
@@ -173,7 +172,7 @@ function canopy(tree,species,seed,first){
   }
   divide(buds,0)
   const shapes=clusters.map((groups,tier)=>treeShape({kind:'field',species,seed,tier},new Float64Array(groups)))
-  const map=first?fieldSpray(blade,1904+species.length,species):null
+  const map=first?sprigAtlas(blade,species):null
   return {shapes,map,height,width,tips:clusters[0]}
 }
 

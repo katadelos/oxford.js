@@ -8,7 +8,7 @@ const height=rig.stepLength.length*rows
 // Restore the packed byte planes once in the loader's buffer. Only the
 // largest channel needs a scratch copy. Meshes share the decoded data.
 function unpack(){
-  const meshCount=2*rig.levels.length+3 // bag, umbrella, patron
+  const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3 // bag, umbrella, patron
   const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
   let n=0,offset=bytes.byteOffset+header.byteLength
   for(let i=1;i<header.length;i+=2)n+=header[i]
@@ -50,14 +50,21 @@ export function wardrobe(){
       g.setAttribute(name,new T.InterleavedBufferAttribute(data,3,0,true))
     }
     g.setAttribute('binding',new T.BufferAttribute(binding.subarray(4*base,4*end),4))
+    const travel=new Int8Array(n*2)
+    for(let i=0;i<n;i++){
+      travel[2*i]=normals[4*(base+i)+3]
+      travel[2*i+1]=colours[4*(base+i)+3]
+    }
+    g.setAttribute('uv',new T.BufferAttribute(travel,2))
     g.setIndex(new T.BufferAttribute(indices.subarray(index,index+count),1))
     base=end
     index+=count
     return g
   }
   const bodies=[rig.levels.map(mesh),rig.levels.map(mesh)]
+  const heads=Array.from({length:rig.headLevels},()=>Array.from({length:rig.portraits},mesh))
   const bag=mesh(),umbrella=mesh()
-  return {poses,bodies,bag,umbrella,bodyCount:header[0],patron:mesh()}
+  return {poses,bodies,heads,bag,umbrella,bodyCount:header[0],patron:mesh()}
 }
 
 const declarations=`
@@ -82,9 +89,11 @@ const declarations=`
       bone=(action.x==1.?${rig.caseArm}.:${rig.rainArm}.)+(bone==${rig.forearm+1}.?1.:0.);
     if(action.x>0. && bone==${rig.fingers+1}.)
       bone=action.x==1.?${rig.caseFingers}.:${rig.rainFingers}.;
+    if(action.x>0. && bone==${rig.tips+1}.)
+      bone=action.x==1.?${rig.caseTips}.:${rig.rainTips}.;
     bool canopy=action.y>=${rig.adjust*rows}. && action.y<${(rig.adjust+1)*rows}.;
-    bool gesture=canopy?((bone>=${rig.rainArm}. && bone<=${rig.parasol}.) || bone==${rig.rainFingers}.):
-      (bone==${rig.upperArm}. || bone==${rig.forearm}. || bone==${rig.fingers}.);
+    bool gesture=canopy?((bone>=${rig.rainArm}. && bone<=${rig.parasol}.) || bone==${rig.rainFingers}. || bone==${rig.rainTips}.):
+      (bone==${rig.upperArm}. || bone==${rig.forearm}. || bone==${rig.fingers}. || bone==${rig.tips}.);
     float w=gesture?cycle.z*(1.-action.z):cycle.z;
     if(w==0.)return boneAt(bone,action.y);
     mat3x4 m=boneAt(bone,row);
@@ -100,53 +109,39 @@ const skin=`
   vec3 point=position;
   if(binding.x==${rig.head}.){
     vec4 face=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('portrait')},int(cycle.w)),0);
-    if(binding.w<9.){
+    if(binding.w<9.||binding.w==34.){
       vec4 shape=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('features')},int(cycle.w)),0);
       float child=max(0.,-face.w),age=max(0.,face.w);
-      float jaw=1.-smoothstep(1.51,1.564,point.y);
-      float cheek=(1.-smoothstep(.006,.033,abs(point.y-1.55)))*smoothstep(.018,.06,abs(point.x));
-      float width=1.+.065*shape.x*(1.-smoothstep(1.585,1.65,point.y))+.102*jaw*shape.y+
-        .061*child+(.046*child-.035*age)*cheek+.063*age*jaw;
-      if(binding.y>2.){
-        // Close both lids onto the same seam. Shift the central iris
-        // vertices with the glance while keeping both canthi fixed.
-        float t=actorClock+5.*shape.x;
-        float blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
-        point.y+=(binding.y-128.)*.00006525*blink;
-        if(binding.w==0.){
-          float centre=1.-smoothstep(.005,.014,abs(abs(point.x)-.032));
-          point.x+=centre*(.0041*velocity.w+.00083*sin(t*2.8));
-          point.z-=.0017*blink;
-          vColor.rgb*=mix(vec3(1.),face.rgb,1.-smoothstep(.08,.15,vColor.r));
-        }else point.z+=.001*blink;
-      }
-      float mouth=(1.-smoothstep(.002,.014,abs(point.y-1.519)))*smoothstep(.098,.12,point.z);
-      point.y+=.0035*shape.w*mouth*smoothstep(.004,.026,abs(point.x));
-      if(action.y>=${rig.talk*rows}.&&action.y<${(rig.talk+1)*rows}.){
-        float beat=(action.y-${rig.talk*rows}.)*${2*Math.PI/rig.samples};
-        float speech=.5+.32*sin(13.*beat)+.18*sin(7.*beat);
-        point.y-=.005*speech*(1.-cycle.z*(1.-action.z))*(1.-smoothstep(1.515,1.522,point.y))*smoothstep(.038,.101,point.z);
-      }
-      point.z+=.004*shape.y*smoothstep(.097,.116,point.z)*(1.-smoothstep(1.498,1.514,point.y));
-      point.z+=(.006*shape.z-.008*child+.002*age)*smoothstep(.13,.15,point.z)*(1.-smoothstep(.009,.027,abs(point.y-1.544)));
+      float jaw=1.-smoothstep(1.51,1.56,point.y);
+      float width=1.+.061*shape.x*(1.-smoothstep(1.59,1.65,point.y))+.074*jaw*shape.y+.042*child;
+      float t=actorClock+5.*shape.x;
+      float blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
+      bool speaking=(action.y>=264.&&action.y<297.)||(action.y>=858.&&action.y<957.);
+      float beat=mod(action.y,33.)*.19635;
+      float emphasis=speaking?1.-cycle.z*(1.-action.z):0.;
+      float speech=(.49+.32*sin(13.*beat)+.19*sin(7.*beat))*emphasis;
       if(binding.w==1.){
-        float r=abs(point.x);
-        float fold=(1.-smoothstep(.001,.006,abs(r-.017-.42*(1.54-point.y))))*(1.-smoothstep(.009,.023,abs(point.y-1.529)));
-        float socket=(1.-smoothstep(.001,.006,abs(point.y-1.569-.16*(r-.032))))*(1.-smoothstep(.009,.021,abs(r-.034)));
-        float crease=age*(fold+socket)*smoothstep(.078,.107,point.z);
-        point.z-=.0012*crease;
-        vColor.rgb*=1.-.23*crease-age*(.08*jaw+.1*cheek);
+        // Project the recorded blink and jaw targets from the rest frame.
+        point.yz+=uv*vec2(.0001305,.000129625)*(point.y>1.545?blink:speech);
+      }else if(binding.w==34.){
+        float centre=1.-smoothstep(.005,.014,abs(abs(point.x)-.032));
+        point.x+=centre*(.003*velocity.w+.00067*sin(t*2.8));
+        point.z-=.0031*blink;
+        vColor.rgb*=mix(vec3(1.),face.rgb,1.-smoothstep(.08,.15,vColor.r));
       }else if(binding.w==2.){
-        float temple=smoothstep(1.609,1.618,point.y)*smoothstep(.036,.077,point.z);
-        point.y+=temple*(.008*age+.004*shape.w)*(1.-smoothstep(1.62,1.656,point.y));
+        float brow=(1.-smoothstep(.004,.012,abs(point.y-1.593)))*smoothstep(.09,.113,point.z);
+        point.y+=brow*(.00175*sin(1.7*t)+.0037*emphasis*sin(beat+.74));
       }
-      point.y+=child*.16*clamp(1.558-point.y,0.,.09)-.005*age*cheek;
+      float mouth=(1.-smoothstep(.002,.014,abs(point.y-1.509)))*smoothstep(.098,.12,point.z);
+      point.y+=.0032*shape.w*mouth*smoothstep(.004,.026,abs(point.x));
+      point.z+=.004*shape.y*smoothstep(.09,.112,point.z)*(1.-smoothstep(1.48,1.503,point.y));
+      point.z+=(.006*shape.z+.002*age)*smoothstep(.13,.15,point.z)*(1.-smoothstep(.009,.027,abs(point.y-1.544)));
       point.x*=width;
       objectNormal.x/=width;
     }
     if(face.w<0.){
-      point.xz*=1.043;
-      point.y+=.011*smoothstep(1.585,1.665,point.y);
+      point.xz*=1.068;
+      point.y+=.01*smoothstep(1.585,1.665,point.y);
     }
     // Rotate about the base of the skull, with roll about the gaze axis.
     vec3 c=cos(vec3(incline,velocity.w)),s=sin(vec3(incline,velocity.w));
@@ -162,6 +157,22 @@ const skin=`
     objectNormal.xy=roll*objectNormal.xy;
     objectNormal.yz=pitch*objectNormal.yz;
     objectNormal.xz=yaw*objectNormal.xz;
+    point=mix(point,position,binding.z/255.);
+    objectNormal=mix(objectNormal,normal,binding.z/255.);
+  }else if(point.y>.7&&binding.x!=18.){
+    // Alter the depth between back seam and button stand separately
+    // from shoulder width. The cuffs, seat and prop grips stay fixed.
+    vec4 build=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('build')},int(cycle.w)),0);
+    float waist=smoothstep(.71,.96,point.y)*(1.-smoothstep(1.01,1.28,point.y));
+    float chest=smoothstep(1.03,1.27,point.y)*(1.-smoothstep(1.33,1.43,point.y));
+    point.x*=1.+.108*build.x*waist+.082*build.y*chest-.09*build.w*chest;
+    point.z*=1.+.23*build.x*waist+.126*build.y*chest;
+  }else if(binding.w==5.&&point.y<.43){
+    float young=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('build')},int(cycle.w)),0).w;
+    float sock=young*(1.-smoothstep(.316,.36,point.y));
+    point.x=mix(point.x,sign(point.x)*.092,sock*.43);
+    point.z*=1.-.45*sock;
+    vColor.rgb*=1.-.57*sock;
   }
   float row=cycle.x+fract(cycle.y+elapsed*velocity.z)*${rig.samples}.;
   mat3x4 pose=bonePose(binding.x,row);
@@ -201,7 +212,7 @@ const vertex=`
     transformed+=plant*(1.-smoothstep(.16,.86,position.y));
   }
   if(action.z>0. && action.y>=${rig.salute*rows}. && action.y<${rig.gather*rows}.
-     && binding.x==${rig.head}. && binding.w>=${rig.paints.indexOf('hat')}.){
+     && binding.x==${rig.head}. && binding.w>=${rig.paints.indexOf('hat')}. && binding.w<=20.){
     float tip=action.z*smoothstep(.68,1.,action.z);
     transformed.y+=tip*(.028+.23*point.z);
     transformed.z+=tip*.019;

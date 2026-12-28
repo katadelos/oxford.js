@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {run,face,opening,door,arch,pitch,stack,sides,pi,slate,iron,oak,pane,trim,pediment} from '../../architecture/range.js'
 import {sash,house,sign,shell,outbuilding,belt,boundary,red,brick,stone,buff,lime,green,tile} from '../east/oldHeadingtonFabric.js'
 import {parcel,path,lawn,gravel,clay} from '../../landscape/cover.js'
@@ -109,9 +110,7 @@ function postOffice(){
   door(f,-.1,1.16,2.56,green)
   opening(f,-3.07,1.62,3.39,1.84,5,2,green)
   sign(f,'POST OFFICE',6.05,3.079,-1.79)
-  f.box(1.53,1.12,.14,.55,.86,.32,'#9c332b')
-  f.box(1.53,1.39,.32,.36,.085,.066,iron)
-  f.box(1.53,1,.32,.34,.31,.031,lime)
+  wallBox(f,1.53,1.12,.14,.55,.86,.32,'#9c332b')
   for(const k of sides)stack(f,k*6.89,8.14,-3.84,3,brick)
   parcel([[-10489,8219],[-10463,8208],[-10461,8222],[-10482,8236]],gravel)
   house(-10520.1,8222.4,-10507.1,8216.3,6.91,4.49,2.42,stone,2)

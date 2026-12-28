@@ -8,7 +8,7 @@ import {paradiseSquare} from './paradiseSquare.js'
 import {paradise} from './paradise.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {placed} from '../../core/placement.js'
-import {masonry,material} from '../../architecture/materials.js'
+import {masonry,material,reliefColour} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {face,pitch,stack,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../../architecture/range.js'
 
@@ -21,8 +21,8 @@ function line(s,x,z,X,Z){
 }
 function wall(s,x,z,X,Z,h=1.56,c=clay){
   const p=line(s,x,z,X,Z)
-  p.box(0,h/2-.41,0,p.w,h+.82,.21,c)
-  p.box(0,h,0,p.w,.11,.28,dark)
+  masonry(p,0,h/2-.41,0,p.w,h+.82,.21,c,0,c===stone?'rubble':'brick')
+  p.box(0,h,0,p.w,.11,.28,reliefColour(dark,'brick'))
   p.block(0,0,p.w,.23)
 }
 function shell(p,w,d,h,r,c,slates=roof){

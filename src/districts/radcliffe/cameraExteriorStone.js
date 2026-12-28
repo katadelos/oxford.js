@@ -8,6 +8,7 @@ export const ash='#d4b888',stone='#dfc99c',lip='#ebd5a9',soffit='#bba079'
 export const lead=material('lead','#747b80'),iron=material('iron','#252522')
 const tints=new Map()
 export function colour(c){
+  if(c?.finishId)return c
   if(!tints.has(c))tints.set(c,reliefColour(c,'ashlar'))
   return tints.get(c)
 }
@@ -37,6 +38,57 @@ export function stonework(f,range=640){
     })
   }
   return {f,plane,strip,face,block,arch}
+}
+
+// Taunt POX0110237 (1901) and Pettinger, Oxford Light – November
+// (St Mary's, 2010). The courses carry round from the window to the
+// niche. The exposed courses at the foot of each stage are darker.
+// Bed heights on the main order are set out in cameraExteriorBays.
+// Stone lengths, joint sections and extent of staining are inferred.
+const lime=['#c8ad82','#dbc398','#c5ad88','#d9bd91','#b9a078','#d2b58c','#d6c39d']
+const joint='#a28f73'
+export function drumCourses(s,radius,levels,half,halves,{far,jamb=0,opening=0,holes=[],wash}={}){
+  // Set out the whole arc in half blocks. Adjust the gauge between
+  // the jambs to hold the surveyed opening. Break joint across both
+  // jambs on the solid courses above the head and below the sill.
+  const left=(halves-opening)/2,right=halves-left,angle=Math.asin(jamb/radius)
+  const step=(half-angle)/left
+  const station=u=>u<=left?u*step-half:u>=right?half-(halves-u)*step:
+    angle*(2*(u-left)/opening-1)
+  const p=(u,y,r=radius,d=0)=>[r*Math.sin(station(u)+d),y,r*Math.cos(station(u)+d)]
+  const bed=y=>y===levels[0]||y===levels.at(-1)?radius:radius-.008
+  function panel(first,last,low,high){
+    if(high<=low)return
+    if(far)return s.strip(ash,Math.ceil((last-first)/2),t=>{
+      const u=first+(last-first)*t
+      return [p(u,low),p(u,high)]
+    })
+    for(let i=1;i<levels.length;i++){
+      const bottom=Math.max(low,levels[i-1]),top=Math.min(high,levels[i])
+      if(top<=bottom)continue
+      const margin=Math.min(.007,(top-bottom)/4),d=margin/radius
+      for(let a=first,b;a<last;a=b){
+        b=Math.min(last,a+2-(a+i)%2)
+        const tint=lime[(3*i+a)%lime.length]
+        const exposure=wash?.(p((a+b)/2,top)[0],(bottom+top)/2)??1
+        const stone=reliefColour(tint,'ashlar').multiplyScalar(exposure*(i===1?.84:1))
+        const x=t=>a+(b-a)*t,face=(t,y)=>p(x(t),y,radius,d*(1-2*t))
+        s.strip(stone,b-a,t=>[face(t,bottom+margin),face(t,top-margin)])
+        for(const [y,h] of [[bottom,bottom+margin],[top,top-margin]])
+          s.strip(joint,b-a,t=>[p(x(t),y,bed(y)),face(t,h)])
+        for(const t of [0,1])s.plane(joint,p(x(t),bottom,bed(bottom)),p(x(t),top,bed(top)),
+          face(t,top-margin),face(t,bottom+margin))
+      }
+    }
+  }
+  let last=levels[0]
+  for(const [low,high] of holes){
+    panel(0,halves,last,low)
+    panel(0,left,low,high)
+    panel(right,halves,low,high)
+    last=high
+  }
+  panel(0,halves,last,levels.at(-1))
 }
 
 // Horizontal soffit, weathered lead cap and raking courses all return

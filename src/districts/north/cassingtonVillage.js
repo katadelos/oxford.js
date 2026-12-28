@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {house,barn,range,dormer,inn,stoneSlate,rubble,brick,thatch,tile,lime} from './wolvercotHouses.js'
 import {face,run,opening,sash,door,pitch,pi,slate,sides,oak,trim,iron,stack,arch} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
@@ -118,9 +119,7 @@ function school(){
   bell.ball(0,8.39,0,.084,.1,.084,iron)
   // Letter box at the whitewashed row opposite the school (L.B.).
   const po=house(-5575.4,-4258.4,-5569.8,-4250.2,4.76,1,2.68,lime,tile)
-  po.box(-2.97,1.26,.13,.55,.93,.37,'#8d2923')
-  po.box(-2.97,1.47,.33,.41,.062,.04,iron)
-  po.box(-2.97,1.18,.33,.3,.26,.04,trim)
+  wallBox(po,-2.97,1.26,.13,.55,.93,.37,'#8d2923')
   po.sign('POST OFFICE',0,2.48,.132,3.12,.41,'#6e3026',trim)
   barn(-5565.05,-4251.7,-5560.7,-4254.2,3.5,2.44,tile)
 }

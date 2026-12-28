@@ -1,6 +1,9 @@
 import {backCourts} from './burfordCourts.js'
 import {Color} from 'three'
 import {material} from '../../architecture/materials.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {gableFace} from '../../architecture/gable.js'
 import {stoneTrace,insetContour} from '../../architecture/stoneTrace.js'
@@ -8,12 +11,125 @@ import {archPath,section} from '../../architecture/profiles.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {cuspedHead,roundel} from '../../architecture/gothic/tracery.js'
 import {facingDepth} from '../../core/facade.js'
+import {placed} from '../../core/placement.js'
 import {house,light,entry} from './burfordPlots.js'
-import {run,face,arch,pi,sides,trim,iron,oak,slate} from '../../architecture/range.js'
+import {run,face,arch,pi,sides,trim,iron,oak,slate,groundLevel,gradedSill} from '../../architecture/range.js'
 import {stoneRoof,honey,ashlar,rubble,green} from './burfordStone.js'
 import {hedge} from './duckWest.js'
 import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel} from '../../landscape/cover.js'
+
+const serviceWall=material('rubble',rubble),weathered=material('weatheredAshlar',honey)
+const lead=new Color('#706e67')
+// SP2511. Two long workshops enter the houses either side of the
+// narrow opening in the west frontage. Set their starting corners on
+// the actual rear walls. The 133.7 mm/m skew of the larger one puts
+// its far eaves over 700 mm ahead of a square joint. Both abut below
+// the house plate. Infer the yard uses and the lower slate coverings.
+function attachedRange(rear,id,x,l,w,d,h,r){
+  const yaw=Math.atan(l)-pi/2
+  const frame=face(rear,x+w*Math.cos(yaw)/2,-w*Math.sin(yaw)/2,yaw)
+  frame.w=w
+  const room=mitredRange({id:'burford/yard/'+id,period:1913,depth:d,eaves:h,leftSlope:l,
+    wall:serviceWall,roof:{rise:r,cover:slate},source:'OS 25-inch SP2511, west of the High Street green',
+    inferred:'Eaves, roof pitches, uses, openings, grade and flashing'},frame)
+  const spread=d*Math.hypot(1,l)
+  rear.abut(face(rear,x+spread/2,0),{width:spread,base:-1.42,top:h})
+  const flashing=mouldings(rear,380)
+  for(const k of sides){
+    const roll=(edge,bottom,high)=>{
+      const u=x+spread*(.5+k*(edge?.5:0))
+      return [u,(edge?h:h+r)+high,bottom]
+    }
+    for(const [a,b] of [[[.021,.14],[.021,.022]],[[.021,.022],[.196,.018]]])
+      flashing(lead,roll(false,...a),roll(true,...a),roll(true,...b),roll(false,...b))
+  }
+  for(const plane of [room.front,room.rear]){
+    const u=(plane===room.front?1:-1)*(plane.w/2-.206)
+    eavesGutter(plane,plane.w,h-.065)
+    fallPipe(plane,u,h-.065,groundLevel(plane,u))
+  }
+  return room
+}
+
+function serviceDoor(f,x,width,id,height,cart=false){
+  const sill=gradedSill(f,x,width,.051)
+  f.door({id,x,width,height,sill,paint:oak,trim:oak,kind:'boarded',paired:cart})
+  const top=sill+height,wood=material('wood',oak)
+  f.box(x,top+.112,.026,width+.394,.199,.222,wood)
+  f.box(x,sill-.162,.024,width+.381,.308,.552,weathered)
+  for(const k of sides){
+    const u=x+k*(width/2+.041)
+    f.box(u,sill+height/2,-.019,.099,height,.204,wood)
+    f.box(u,sill+.089,-.011,.163,.26,.259,weathered)
+  }
+}
+
+function houseDrain(rear,h,x){
+  eavesGutter(rear,rear.w,h-.067)
+  fallPipe(rear,x,h-.067,groundLevel(rear,x))
+}
+
+export function laneBack(front,floor,rear){
+  entry(rear,'yard',-3.651,.903,oak,'boarded',1.963)
+  light(rear,'kitchen',3.969,2.026,1.013,.936,'c')
+  light(rear,'loft-0',-3.692,3.255,1.017,1.137,'c')
+  light(rear,'loft-1',3.933,3.479,.944,.98,'c')
+  houseDrain(rear,4.41,-4.663)
+  const h=2.952,w=8.965,d=5.34
+  const room=attachedRange(rear,'25924.35-5498.93',-2.289,.133697,w,d,h,1.157)
+  const f=room.front
+  serviceDoor(f,2.741-w/2,1.096,'yard',1.915)
+  light(f,'work',6.329-w/2,2.017,1.168,.971,'c')
+  // A continuous roof at the level of the kitchen would leave less
+  // than headroom at the upper end. Step up near the middle of the
+  // mapped range. No change to the slope of the lane or floor outside.
+  const cart=placed(f,w,0,0,groundLevel(f,w))
+  cart.w=w
+  const shed=mitredRange({id:'burford/yard/lane-cart',period:1913,depth:d,eaves:3.171,
+    wall:serviceWall,roof:{rise:1.838,cover:stoneRoof},leftSlope:0,
+    source:'OS 25-inch SP2511',inferred:'Roof break over the climbing yard and cart door'},cart)
+  serviceDoor(shed.front,.625,2.67,'cart',2.328,true)
+  light(shed.front,'work',-2.723,1.461,1.198,1.091,'c')
+  for(const p of [shed.front,shed.rear]){
+    eavesGutter(p,w,3.101)
+    const u=p===shed.front?w/2-.211:.211-w/2
+    fallPipe(p,u,3.101,groundLevel(p,u))
+  }
+  const saddle=material('lead','#706e67')
+  for(const z of [-d,0])f.beam(w/2-.041,h+.035,z,w/2-.041,h+1.198,-d/2,.122,saddle)
+  // Two small cells across the dark end, shown divided on SP2511.
+  // The outboard end is left blind towards the orchard.
+  const store=placed(f,1.5*w+3.059,0,0,groundLevel(f,1.5*w+3.059))
+  store.w=6.118
+  const out=mitredRange({id:'burford/yard/lane-stores',period:1913,depth:d,eaves:2.374,
+    wall:serviceWall,roof:{rise:1.336,cover:stoneRoof},leftSlope:0,
+    source:'OS 25-inch SP2511, divided end of west range',inferred:'Use, slight change of height and doors'},store)
+  rubbleCorners(out,serviceWall,2.374)
+  for(const [i,u] of [-1.977,1.279].entries())serviceDoor(out.front,u,1.012,'store-'+i,1.864)
+  out.front.box(-.435,2.169,.026,1.046,.119,.168,oak)
+  out.front.aperture({x:-.435,width:.714,base:1.846,top:2.11,part:'air'})
+  out.front.part('air',{kind:'vent',x:-.435,y:1.978,width:.714,height:.264})
+  for(const y of [1.919,2.041])out.front.box(-.435,y,-.036,.714,.028,.171,oak,0,0,.691)
+  for(const k of sides){
+    const edge=k*d/2,mid=face(store,-3.059,-d/2)
+    mid.beam(.048,2.414,edge,.048,3.758,0,.125,saddle)
+  }
+  const a=f.survey(-w/2,.13),b=out.front.survey(out.front.w/2,.13)
+  parcel([a,b,out.front.survey(out.front.w/2,2.086),f.survey(-w/2,2.224)],gravel)
+}
+
+export function gapBack(front,floor,rear){
+  entry(rear,'yard',-2.443,.878,oak,'boarded',1.934)
+  light(rear,'loft-0',-2.31,3.397,1.016,1.096,'c')
+  houseDrain(rear,4.58,2.931)
+  const room=attachedRange(rear,'25928.65-5482.49',-1.617,-.008361,10.595,3.96,3.319,.998)
+  rubbleCorners(room,serviceWall,3.319)
+  serviceDoor(room.front,-2.911,1.117,'entry',1.97)
+  light(room.front,'kitchen',.173,2.071,1.095,1.051,'c')
+  serviceDoor(room.front,3.486,.981,'wash',1.891)
+  light(room.ends[1],'hay',0,3.375,.821,.781,'c')
+}
 
 // Ridge ends, width, eaves, rise in the OS frame. Reduce the loft
 // openings on the short stores. Keep blind backs on the party boundary.
@@ -431,8 +547,6 @@ function yards(g){
     [25914.91,5543.74,25928.14,5547.33,4.32,4.65,2.54],
     [25916.18,5534.61,25936.78,5540.42,4.24],
     [25921.07,5514.71,25937.69,5518.78,4.33],
-    [25924.35,5498.93,25941.23,5501.92,5.34],
-    [25928.65,5482.49,25937.34,5483.97,3.96],
     [25931.19,5464.23,25940.33,5465.56,3.77],
     [25935.4,5438.61,25959.61,5441.28,4.39]
   ])wing(...p)
@@ -456,7 +570,7 @@ function yards(g){
     [25847,5514,25804,5500,8.7],[25853,5502,25801,5484,7.8],
     [25851,5489,25804,5473,7.9],[25852,5474,25803,5459,8.1],
     [25861,5453,25811,5438,7.44],[25943,5554,25976,5564,8.54],
-    [25948,5526,25980,5534,9.19],[25946,5502,25987,5511,7.81],
+    [25948,5526,25980,5534,9.19],[25948.6,5502.7,25987,5511,7.81],
     [25938,5490,25983,5497,8.11],[25946,5472,25984,5479,7.69],
     [25947,5462,25988,5468,6.26],[25945,5454,25987,5460,6.67]
   ]){

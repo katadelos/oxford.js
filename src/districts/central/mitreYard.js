@@ -1,23 +1,14 @@
 import {retain} from '../../core/placement.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
-import {run,groundLevel,sides} from '../../architecture/range.js'
-import {world,angle} from '../../survey/southRoads.js'
-import {layFlag} from '../../survey/streetProfile.js'
+import {run,sides} from '../../architecture/range.js'
+import {pavedApron} from '../../survey/pavedApron.js'
 
 // OS city inset. Separate the narrow passage and service court behind
 // the High. Oxford Archaeology, OXMITR19 (2022) §1.2.1 distinguishes
 // the Turl and Mitre yards. Slab sizes and gate fittings are inferred.
-const tones=['#a29681','#aa9f8c','#9b917d','#aea289'].map(c=>new Color(c))
 function apron(f,x,z,w,d,n,m){
-  const draw=mouldings(f,380),line=[f.survey(x,z),f.survey(x,z-d)]
-  const point=(x,z)=>[x,groundLevel(f,x,z)+.061,z]
-  const l=w/n,r=d/m
-  for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-    const u=x+(i+.5)*l,v=z-(j+.5)*r,a=l/2-.006,b=r/2-.006
-    draw(tones[(i+3*j)%4],point(u-a,v+b),point(u+a,v+b),point(u+a,v-b),point(u-a,v-b))
-    layFlag(...world(...f.survey(u,v)),f.yaw-angle,l-.012,r-.012,0,line)
-  }
+  pavedApron(f,x,z-d,w,d,n,m,.061)
 }
 
 export function innPaving(s){

@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {site} from '../../core/site.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash,casements} from '../../core/sash.js'
@@ -132,10 +133,7 @@ function school(){
   const letter=site(0,0,-8395.52,-6420.9,-pi/2)
   masonry(letter,0,.4,0,.86,2.45,.54,limestone)
   letter.box(0,1.677,0,.97,.13,.66,trim)
-  letter.box(0,1.15,.279,.47,.66,.081,'#a33a30')
-  letter.box(0,1.37,.327,.344,.056,.021,iron)
-  letter.box(0,1.1,.33,.192,.23,.02,paint)
-  for(let i=0;i<5;i++)letter.box(0,1.158-i*.027,.343,i%2?.14:.11,.009,.009,iron)
+  wallBox(letter,0,1.15,.279,.47,.66,.081,'#a33a30')
   letter.obstacle(0,0,.86,.54)
 }
 

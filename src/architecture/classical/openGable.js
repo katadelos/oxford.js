@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {divide,intersect,line,plane} from '../geometry/settingOut.js'
 import {mouldings} from '../nearby.js'
 import {stoneTrace} from '../stoneTrace.js'
@@ -12,7 +12,7 @@ export function openGable(f,{width,gap,base,eave,rise,depth,section,colour,dress
   if(!(width>gap&&gap>0&&rise>0&&eave>=base&&depth>0&&section.length>=3))
     throw Error('Invalid open gable')
   const draw=mouldings(f,1200),trace=stoneTrace(draw)
-  const body=new Color(colour),cap=new Color(dress)
+  const body=reliefColour(colour,'ashlar'),cap=reliefColour(dress,'ashlar')
   const half=width/2,stop=gap/2
   for(const k of sides){
     const [a,b]=k<0?[-half,-stop]:[stop,half]

@@ -2,7 +2,7 @@ import {thames,osneyPool,bayHead,bayTail} from './thamesLevels.js'
 import {channelAt,reachesV2} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
 import {northCanalWaters,northPounds,dukesPounds} from '../survey/northCanal.js'
-import {summertownCut} from '../survey/canalBanks.js'
+import {summertownCut,quaySide} from '../survey/canalBanks.js'
 import {locks} from '../survey/canalNavigation.js'
 import {canalLevel,isis,mouth,halfWidth} from '../survey/lockSites.js'
 import {westWaters} from '../rail/west.js'
@@ -412,7 +412,7 @@ add(thruppRiver,12,b=>-2.86-(b+9445)*.0007)
 // Index only nearby banks when grading the terrain grid. Distances are
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
-function turn(points,i){
+export function turn(points,i){
   if(i<=0||i>=points.length-1)return 0
   const [a,b]=points[i-1],[x,z]=points[i],[u,v]=points[i+1]
   return ((x-a)*(v-z)-(z-b)*(u-x))/Math.max(.01,Math.hypot(x-a,z-b)*Math.hypot(u-x,v-z))
@@ -431,9 +431,10 @@ for(const {points,width,level,sections,chamber} of reaches){
     const [x,z,w=width]=points[i-1],[u,v,W=width]=points[i]
     const footbridge=points===lower&&z>=-150&&z<=-80
     // Thrupp's surveyed order runs north, reversing the horse bank.
-    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed:managed&&!footbridge,
+    const quay=points[1]===summertownCut[0]?quaySide((z+v)*.5):0
+    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed:managed&&!footbridge,quay,
       margin,reverse:points===thruppCut,bend:turn(points,i-1),end:turn(points,i)}
-    const pad=Math.max(w,W)/2+(margin==='works'?12:margin==='pound'?8:6)
+    const pad=Math.max(w,W)/2+(margin==='works'?16:margin==='pound'?8:6)
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
 }
@@ -471,7 +472,7 @@ function lakeDistance(x,z,outline,shore=false){
   return inside?-d:d
 }
 export function nearestBank(x,z,grading=false,shore=false){
-  const limit=shore&&Math.abs(x-witneyRace.a)<54&&Math.abs(z-witneyRace.b)<38?12:
+  const limit=shore&&Math.abs(x-witneyRace.a)<54&&Math.abs(z-witneyRace.b)<45?16:
     shore&&x> -610&&x< -130&&z> -971&&z<176?8:6
   let distance=limit,y,margin='pond',width,side,bend
   if(x>-315&&x< -154&&z> -100&&z<36){
@@ -520,6 +521,7 @@ export function nearestBank(x,z,grading=false,shore=false){
         margin=segment.margin
         width=2*radius
         side=Math.sign((z-b)*dx-(x-a)*dz)*(segment.reverse?-1:1)
+        if(segment.quay&&segment.quay===side)margin='quay'
         bend=side*(segment.bend+t*(segment.end-segment.bend))
       }
     }

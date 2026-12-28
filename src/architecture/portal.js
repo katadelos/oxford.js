@@ -1,10 +1,22 @@
 import * as T from 'three'
 import {costs} from '../core/inspection.js'
 import {archPath,section} from './profiles.js'
+import {reliefColour} from './materials.js'
 
-const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-const iron='#312e2c',edge='#625548',oak='#573727'
-const planks=['#533626','#553523','#62402c','#5c3926','#503220']
+const finishes=new Map()
+function finish(id){
+  if(!finishes.has(id)){
+    const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+    paint.defines={FINISH:id}
+    finishes.set(id,paint)
+  }
+  return finishes.get(id)
+}
+const iron=reliefColour('#312e2c','iron'),edge=reliefColour('#625548','iron'),oak='#573727'
+const wood=tint=>reliefColour(tint,'wood')
+const planks=['#533626','#553523','#62402c','#5c3926','#503220'].map(wood)
+const board=wood(oak),joint=wood('#352016'),end=wood('#372318'),brace=wood('#72492e')
+const vault=reliefColour('#987e60','ashlar')
 const sides=[-1,1]
 const jamb=.405,impost=.55,hood=.527
 
@@ -22,17 +34,21 @@ function outline(head,r,spring,scale){
 }
 
 // The passage starts on the elevation plane and extends towards -z.
-// Stone, oak and iron share one indexed shell. Only the wicket moves.
+// Share the intrados and placements, keeping stone, oak and iron in
+// separate finish batches. Only the wicket moves.
 function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},head){
   const r=width/2
-  const positions=[],indices=[],colours=[],colour=new T.Color()
+  stone=reliefColour(stone,'ashlar')
+  trim=reliefColour(trim,'ashlar')
+  const parts=new Map()
   let place=p=>p
   function quad(c,...points){
+    if(!parts.has(c.finishId))parts.set(c.finishId,{positions:[],indices:[],colours:[]})
+    const {positions,indices,colours}=parts.get(c.finishId)
     const first=positions.length/3
-    colour.set(c)
     for(const point of points){
       positions.push(...place(point))
-      colour.toArray(colours,colours.length)
+      c.toArray(colours,colours.length)
     }
     indices.push(first,first+1,first+2,first,first+2,first+3)
   }
@@ -94,7 +110,7 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},hea
     for(let i=1;i<head.length;i++){
       const [x,y]=head[i-1],[u,v]=head[i]
       for(const [a,b] of vaults){
-        quad('#987e60',[x,y,a],[u,v,a],[u,v,b],[x,y,b])
+        quad(vault,[x,y,a],[u,v,a],[u,v,b],[x,y,b])
         for(const z of [a,b])if(!continued||z!==-depth)quad(stone,[x,y,z],[u,v,z],[u,height,z],[x,height,z])
       }
     }
@@ -112,17 +128,17 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},hea
       quad(c,[a,low,.063],[b,low,.063],[b,t,.063],[a,y,.063])
       for(const x of [a,b]){
         const u=x+(x===a?-k:k)*.006
-        quad('#352016',[x,low,.063],[x,top(x),.063],[u,top(u),.041],[u,low,.041])
+        quad(joint,[x,low,.063],[x,top(x),.063],[u,top(u),.041],[u,low,.041])
       }
       if(depth){
-        quad(oak,[a,y,.063],[b,t,.063],[b,t,0],[a,y,0])
-        if(!i)quad('#372318',[a,low,.063],[a,y,.063],[a,y,0],[a,low,0])
+        quad(board,[a,y,.063],[b,t,.063],[b,t,0],[a,y,0])
+        if(!i)quad(end,[a,low,.063],[a,y,.063],[a,y,0],[a,low,0])
       }
     }
     if(cut){
       const top=wicket.height+wicket.sill
-      for(const x of [-r+pitch,-pitch])strip(x,wicket.sill,x,top,.079,.065,oak)
-      for(const y of [wicket.sill,top])strip(-r+pitch,y,-pitch,y,.081,.08,oak)
+      for(const x of [-r+pitch,-pitch])strip(x,wicket.sill,x,top,.079,.065,board)
+      for(const y of [wicket.sill,top])strip(-r+pitch,y,-pitch,y,.081,.08,board)
       continue
     }
     const hinge=k*(r-.041),tip=k*.106
@@ -144,7 +160,7 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},hea
         sweep(scroll,[[-.021,.081],[-.018,.098],[.018,.098],[.021,.081]],iron)
       }
     }
-    if(!gates)strip(hinge,.44,tip,spring-.27,.072,.094,'#72492e')
+    if(!gates)strip(hinge,.44,tip,spring-.27,.072,.094,brace)
     const x=k*.138,y=1.15
     strip(x,y-.065,x,y+.065,.089,.104,iron)
     const ring=[]
@@ -154,6 +170,9 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},hea
     }
     sweep(ring,[[-.012,.101],[0,.127],[.012,.101]],edge)
   }
+  return parts
+}
+function geometry({positions,indices,colours}){
   const shape=new T.BufferGeometry()
   shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   shape.setAttribute('color',new T.Float32BufferAttribute(colours,3))
@@ -186,12 +205,14 @@ export function portals({stone,trim}){
       const instances=[]
       batches.set(key,{inverse,instances})
       f.beforeBatch(()=>{
-        const mesh=new T.InstancedMesh(shell(spec,head),paint,instances.length)
-        instances.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
-        mesh.computeBoundingSphere()
-        mesh.castShadow=mesh.receiveShadow=true
-        costs?.batch(mesh,instances.owners,'portal')
-        f.add(mesh)
+        for(const [id,part] of shell(spec,head)){
+          const mesh=new T.InstancedMesh(geometry(part),finish(id),instances.length)
+          instances.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
+          mesh.computeBoundingSphere()
+          mesh.castShadow=mesh.receiveShadow=true
+          costs?.batch(mesh,instances.owners,'portal')
+          f.add(mesh)
+        }
       })
     }
     const {inverse,instances}=batches.get(key)

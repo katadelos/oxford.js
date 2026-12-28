@@ -1,11 +1,13 @@
 import {passageHead} from './highWheatsheaf.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 import {marketLunette,marketWalk,crown} from './marketJoinery.js'
+import {marketSlate,marketVault} from './marketPassage.js'
 import {salterBank} from './salterBank.js'
 import {portals} from '../../survey/marketSurvey.js'
-import {mitre,passageFittings,marketRange} from './marketHigh.js'
+import {mitre,passageFittings,marketRange,walkHead} from './marketHigh.js'
 import {carfax} from './carfax.js'
 import {site} from '../../core/site.js'
+import {facingDepth} from '../../core/facade.js'
 
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -72,7 +74,6 @@ function marketFront(market,front,shoulder,avenues){
   // Oxford History, Market: 1904 photograph and Matthison c.1903.
   // The hotel's upper rooms continue over the two eastern shops.
   inscription(avenues[2],{text:'MITRE HOTEL',x:(fourth-third)/2,y:6.892,z:.036,height:.465,advance:1.21,colour:'#604935',range:480})
-  avenues[2].gable(0,10.38,-3,6,3.71,14.78,slate,Math.PI/2)
   marketLunette(avenues[2])
 }
 
@@ -92,7 +93,7 @@ function wheatsheaf(){
 }
 
 function marketPortals(avenues,front,depth){
-  const mid=-depth/2,bays=[-depth+.1,mid,-.22]
+  const mid=-depth/2
   const stonework=material('ashlar','#c9b698')
   const entrances=[
     {id:'high-street/market/avenue-1',eaves:13.19,wall:material('ashlar','#d8cfc0')},
@@ -104,29 +105,25 @@ function marketPortals(avenues,front,depth){
     const {eaves:h,wall}=entrances[i]
     const model=building(s,{...entrances[i],period:1909,width:4,depth,
       source:marketSource,inferred:'Pier sections, vault height and rear fittings.',wall,base:3.98,roof:{kind:'pitched',rise:depth*.132}})
-    const f=model.elevation('front',s)
+    const f=model.elevation('front',s,{skin:true})
+    const rear=model.elevation('rear',face(s,0,-depth,pi),{skin:true})
     f.part('passage',{kind:'passage',x:0,y:1.6,width:3.29,height:3.2,depth:front-35})
-    s.box(0,(h+3.98)/2,mid,4,h-3.98,depth,wall)
-    pitch(s,0,h,mid,4,depth,depth*.132,slate,stone)
+    s.box(0,(h+3.98)/2,mid,4,h-3.98,depth-2*facingDepth,wall)
+    if(i===0)pitch(s,0,h,mid,4,depth,depth*.132,slate,stone)
+    else{
+      marketSlate(s,portals[i],4,depth,h,depth*.132)
+      if(i!==2)s.gable(i===1?-1.91:1.91,h,mid,.18,depth*.132,depth,wall)
+    }
+    // Leave the ridge of the glazed passage and its apron below the
+    // first rear sill. The higher western walk has a third storey.
+    for(let j=0;j<(i?2:3);j++)for(const d of sides)
+      rear.opening({...wood,id:'walk-'+j+'-'+d,x:d*.899,y:5.853+j*2.636,width:1.044,height:1.522})
+    walkHead(rear,h)
     s.box(0,h+.31,0,4,.44,.33,stone)
     s.box(0,h+.56,0,4,.1,.46,cream)
     for(const y of [4,h-.2,h+.13])s.box(0,y,.13,4,.18,.38,cream)
     if(i!==0)crown(f,0,h-.168,.095,4,true)
-    for(const d of [-1,1]){
-      s.box(d*1.9,1.625,mid,.2,4.55,depth,'#a68b70')
-      s.block(d*1.9,mid,.2,depth)
-      for(const z of bays){
-        s.box(1.8*d,1.325,z,.31,3.95,.54,stone)
-        s.box(1.8*d,3.26,z,.46,.21,.67,cream)
-      }
-    }
-    for(const z of bays){
-      s.box(0,3.79,z,3.92,.46,.51,stone)
-      for(let i=0;i<12;i++){
-        const a=Math.PI*i/12,b=Math.PI*(i+1)/12
-        s.beam(1.76*Math.cos(a),3.21+.48*Math.sin(a),z+.24,1.76*Math.cos(b),3.21+.48*Math.sin(b),z+.24,.22,cream)
-      }
-    }
+    marketVault(s,depth)
     if(i===0){
       f.bay({id:'oriel',x:0,width:3.89,projection:.82,lights:4,surround:cream,
         tiers:[5.51,8.57].map(y=>({y,height:2.23}))})

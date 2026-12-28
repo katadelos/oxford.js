@@ -85,7 +85,7 @@ function serve(req,res){
     return res.end(JSON.stringify(url.pathname==='/cached'?hits[0]:hits))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/plants\/bark\.jpg|assets\/materials\/scans\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])
@@ -124,7 +124,7 @@ exports.command=async(req,browser)=>{
   const state=changes(),generation=serial
   if(req.action==='sheet'||req.action==='street'){
     // Include rendering inputs in addition to the geometry seen by each camera.
-    const inputs=['tools/oxviews.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin']
+    const inputs=['tools/oxviews.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin','assets/materials/scans.bin']
     for(const dir of ['src/lighting','src/landscape','src/core','src/survey'])
       for(const file of fs.readdirSync(dir))if(file.endsWith('.js'))inputs.push(dir+'/'+file)
     if(!req.component&&req.views?.some(v=>['section','vertical','transverse'].includes(v)))inputs.push('tools/oxsection.js','tools/oxmembers.js')

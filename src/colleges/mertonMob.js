@@ -3,6 +3,7 @@ import {openingRow} from '../architecture/openingRow.js'
 import {building} from '../architecture/building.js'
 import {face,pitch,sides,pi} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
+import {stockLoft} from '../architecture/geometry/stock.js'
 import {portals} from '../architecture/portal.js'
 import {facetedBay} from '../architecture/masonry/facetedBay.js'
 import {gothicOrder} from '../architecture/gothic/orders.js'
@@ -97,6 +98,21 @@ function chapelStair(north){
   t.cyl(0,16.56,0,.085,1.376,2.01,'#575452',8)
   t.cyl(0,17.61,0,.164,.196,.193,dress,8)
   t.ball(0,17.84,0,.157,.228,.157,ash)
+}
+
+// Keep each face of the sloping ashlar flat. Nine beds and the small
+// joint recess are inferred within the stair's existing octagon.
+function stairCap(){
+  const ring=(t,cut=0)=>Array.from({length:8},(_,i)=>{
+    const r=(1.69-.78*t-cut)/3.38
+    return [r*Math.sin(i*pi/4),t-.5,r*Math.cos(i*pi/4)]
+  })
+  const beds=[ring(0)]
+  for(let i=1;i<9;i++){
+    const t=i/9
+    beds.push(ring(t-.002),ring(t,.007),ring(t+.002))
+  }
+  return stockLoft('mob-stair-cap',[...beds,ring(1)])(material('weatheredAshlar','#918571'))
 }
 
 export function mobQuad(ground){
@@ -199,9 +215,9 @@ export function mobQuad(ground){
   // under an octagonal stair. The chapel closes the other side.
   const [treasury,pateyWall]=wing('treasury',709.72,418.18,712.04,432.03,7.88,8.59,3.5)
   const turret=face(north,10.28,1.13)
-  turret.cyl(0,3.17,0,1.28,1.28,8.21,ash,8)
+  turret.cyl(0,3.17,0,1.28,1.28,8.21,dress,8)
   turret.cyl(0,7.29,0,1.64,1.64,.17,dress,8)
-  turret.cyl(0,8.72,0,.91,1.69,2.85,'#918571',8)
+  turret.box(0,8.72,0,3.38,2.85,3.38,stairCap())
   turret.obstacle(0,0,2.54,2.54)
   for(let i=0;i<8;i++){
     const a=(i+.5)*pi/4

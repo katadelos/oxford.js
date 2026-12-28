@@ -4,6 +4,7 @@ import {francis} from './highFrancis.js'
 import {facingDepth} from '../../core/facade.js'
 import {webberDress,crown} from './marketJoinery.js'
 import {backElevation} from './marketHigh.js'
+import {marketSlate} from './marketPassage.js'
 import {site} from '../../core/site.js'
 
 import {building} from '../../architecture/building.js'
@@ -127,7 +128,7 @@ function upperFloors(b,f,plot){
 // The long stacks sit across the pitch. Retain the six metre station
 // from the street and fold the lead over the ridge where it crosses
 // the breast. Flaunching, offsets and flue sections are inferred.
-function shopRoof(s,w,d,h,rise,wall){
+function shopRoof(s,w,d,h,rise,wall,marketStation){
   const openings=[]
   for(const k of sides){
     const x=k*(w/2-.43)
@@ -137,6 +138,7 @@ function shopRoof(s,w,d,h,rise,wall){
     s.flue(x,h+3.58,-6)
     s.gable(k*(w/2-.096),h,-d/2,.2,rise,d,wall)
   }
+  if(marketStation!==undefined)return marketSlate(s,marketStation,w,d,h,rise,openings)
   roofPlanes(s,{wings:[{width:w+.12,depth:d+.21,y:h+.042,z:-d/2,rise}],
     thickness:.142,openings,colour:slate})
 }
@@ -172,8 +174,8 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   s.block(0,-(d+recess)/2,w,d-recess)
   if(plot.city)alfredBack(b,s,w,plot)
   else if(plot.south&&plot.gables)crossRoofs({...s,w},plot)
-  else shopRoof(s,w,d,h,rise,wall)
-  if(plot.rearWindows)backElevation(b,s,0,-d,w,h)
+  else shopRoof(s,w,d,h,rise,wall,plot.market?offset[0]:undefined)
+  if(plot.rearWindows)backElevation(b,s,0,-d,w,h,plot.market||plot.webber?4.51:0)
   const f=b.elevation('front',s,{skin:true,base:recess?3.86:-.7})
   if(plot.south&&plot.gables&&!plot.city)for(const k of sides){
     const x=k*(w/2-.43)

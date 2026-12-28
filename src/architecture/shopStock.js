@@ -4,10 +4,13 @@
 // the trades in the directories, not transcriptions of the shop windows.
 import {chair,boot,cigars} from './furnishings.js'
 import {plane,hammer,pan} from './workshopStock.js'
-import {books,stationery,showCard,prints} from './bookDisplay.js'
-import {bottles,shaving,groceries,preserves,china,canister} from './shopVessels.js'
-import {coat,hat,parcels} from './drapery.js'
+import {books,stationery,showCard,prints,faceOut} from './bookDisplay.js'
+import {bottles,bottle,shaving,groceries,groceryStacks,preserves,china,canister,dressPlate} from './shopVessels.js'
+import {coat,hat,parcels,umbrellas} from './drapery.js'
+import {silverDisplay,clockDisplay} from './silverDisplay.js'
 import {bread,fish} from './foodDisplay.js'
+import {tradePrint} from './tradePrint.js'
+import {material} from './materials.js'
 import {pi,sides,oak,gilt,iron,cream} from './range.js'
 
 const ivory='#efdeb6',claret='#8d3d38',navy='#30445b',teal='#405e54',tan='#b98050'
@@ -32,10 +35,9 @@ function mounted(f,x,y,n,photo){
   const h=.395+(n%2)*.104
   f.box(x,y+h/2,.359,.395,h,.056,show(oak))
   f.box(x,y+h/2,.392,.355,h-.043,.02,paper)
+  for(const k of sides)f.beam(x+k*.088,y+h*.62,.334,x+k*.088,y,.17,.019,show(oak))
   if(photo){
-    f.box(x,y+h/2+.017,.407,.277,h-.14,.014,show('#af9071'))
-    f.ball(x,y+h*.56,.425,.065,.085,.013,dark)
-    f.box(x,y+h*.33,.424,.189,.089,.025,dark)
+    tradePrint(f,'portrait',x,y+h/2+.017,.404,.247,h-.115,n)
   }else{
     f.box(x,y+h-.103,.406,.23,.034,.02,dark)
     for(let j=0;j<3;j++)f.box(x,y+h-.176-j*.048,.406,j===2?.182:.263,.013,.015,dark)
@@ -68,14 +70,14 @@ function confectioner(f,x,y,i,j){
     f.cyl(x,y+.134,.446,.111,.102,.268,paper,8)
     f.cyl(x,y+.17,.446,.112,.109,.091,{ornament:'#a3613c'},8)
     f.cyl(x,y+.29,.446,.115,.115,.047,{ornament:gilt},8)
-    f.ball(x,y+.325,.446,.029,.031,.029,'#895a39')
+    f.ball(x,y+.325,.446,.029,.031,.029,show('#895a39'))
   }else{
     const r=.125+.011*Math.sin(14*i+j)
     f.cyl(x,y+.078,.445,.026,.073,.156,brass,10)
     f.cyl(x,y+.164,.445,r+.021,.066,.03,paper,8)
     f.cyl(x,y+.23,.445,r*.81,r*.88,.102,{ornament:i%2?'#98613d':'#af7647'},8)
     f.cyl(x,y+.294,.445,r*.843,r*.857,.026,{ornament:'#e9d8ad'},8)
-    for(let l=-1;l<=1;l++)f.ball(x+l*.051,y+.31,.469,.026,.021,.026,'#843f32')
+    for(let l=-1;l<=1;l++)f.ball(x+l*.051,y+.31,.469,.026,.021,.026,show('#843f32'))
   }
 }
 
@@ -87,9 +89,9 @@ function paint(f,x,y,i,j){
   if(j){
     f.box(x,y+.28,.314,.407,.56,.084,paper)
     f.box(x,y+.28,.361,.35,.50,.018,shade)
-    f.box(x,y+.087,.376,.183,.058,.018,paper)
+    tradePrint(f,'paint',x,y+.095,.372,.183,.077,i)
   }else{
-    canister(f,x,y,.358,i,.138,.297,shade.ornament)
+    canister(f,x,y,.358,i,.138,.297,shade.ornament,'paint')
   }
 }
 
@@ -98,10 +100,50 @@ function post(f,x,y){
   f.box(x,y+.483,.328,.499,.045,.307,dark)
   f.box(x,y+.361,.438,.317,.039,.035,dark)
   f.box(x,y+.175,.435,.255,.212,.019,paper)
-  for(const j of [-1,0,1])f.box(x,y+.175+j*.043,.45,j?.153:.197,.012,.012,dark)
+  tradePrint(f,'collection',x,y+.175,.446,.245,.203)
 }
 
-export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
+// A shallow case has just over eight inches between the lining and
+// the glass. Put turned bowls and ranges of small cloth-bound volumes
+// in front, reserving an entire light for plates or face-out books.
+export function narrowGoods(f,x,y,i,row,trade,bay){
+  const n=i+row*7+bay*3
+  switch(trade){
+    case 'china':
+      if((row+i+bay)%3===0)dressPlate(f,x,y,.003,n,.208)
+      else{
+        china(f,x-.118,y,0,n,.567)
+        china(f,x+.106,y,0,n+2,.546)
+      }
+      break
+    case 'beer':case 'drugs':
+      for(const k of [-1,0,1])bottle(f,x+k*.147,y,0,n+(k?1:0),trade==='drugs'?'chemist':'beer',k?.91:1.19)
+      break
+    case 'cloth':parcels(f,x,y,n,false,.167,0);break
+    case 'paper':
+      if(row){
+        const wood=material('wood','#523826')
+        f.box(x,y+.134,0,.454,.268,.088,wood)
+        f.box(x,y+.043,.069,.466,.086,.044,wood)
+        for(const k of sides){
+          const u=x+k*.107
+          f.box(u,y+.173,.059,.201,.262,.026,paper)
+          tradePrint(f,'stationery',u,y+.195,.073,.184,.203,n+(k>0?1:0))
+        }
+        break
+      }
+      books(f,x,y,n,true)
+      break
+    case 'books':
+      if(row&&(i+bay)%4===0){
+        faceOut(f,x-.132,y,.05,n)
+        faceOut(f,x+.132,y,.05,n+1)
+      }else books(f,x,y,n,true)
+      break
+  }
+}
+
+export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly,spacing}){
   if(trade==='antiques'&&i%2)trade='clock'
   if(trade==='paper')trade=row===1?'stationer':'books'
   if(trade==='post'&&(row||i%4))trade=row?'stationer':'agent'
@@ -113,15 +155,37 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
     case 'paint':paint(f,x,y,i,row);break
     case 'post':post(f,x,y);break
     case 'confectioner':confectioner(f,x,y,i,row);break
-    case 'jars':case 'dairy':preserves(f,x,y,n);break
+    case 'grocer':groceryStacks(f,x,y,n,row);break
+    case 'jars':preserves(f,x,y,n);break
+    case 'dairy':
+      if(n%2)china(f,x,y,.35,n)
+      else{
+        for(let j=0;j<2;j++){
+          const u=x+(j-.5)*.194
+          f.cyl(u,y+.078,.316,.094,.094,.156,show('#c38945'),16)
+          f.cyl(u,y+.157,.316,.086,.086,.003,show('#e9ce82'),16)
+        }
+        showCard(f,x+.037,y,.514,'cheese',n)
+      }
+      break
     case 'prints':prints(f,x,y,n);break
     case 'music':
       f.box(x,y+.219,.343,.308,.438,.055,show(n%2?navy:claret))
       f.box(x,y+.222,.381,.275,.404,.023,paper)
-      f.box(x,y+.359,.398,.184,.026,.011,dark)
-      for(let j=0;j<4;j++)f.box(x,y+.109+j*.041,.398,j===3?.163:.214,.009,.009,dark)
+      tradePrint(f,'music',x,y+.222,.394,.26,.388,n)
+      for(const k of sides)f.beam(x+.08*k,y+.317,.321,x+.08*k,y,.18,.018,show(oak))
       break
-    case 'china':china(f,x,y,.35,n);break
+    case 'china':
+      // Wide stations at Summertown. Set the dinner plate up behind
+      // the nested bowls, then show the matching jugs in two sizes.
+      if(spacing>=.58&&n%5===3){
+        dressPlate(f,x-.024,y,.257,n,row?.234:.205)
+        china(f,x+.068,y,.444,1,.63)
+      }else if(spacing>=.58&&n%5===0){
+        china(f,x-.088,y,.31,0,1.18)
+        china(f,x+.173,y,.412,0,.618)
+      }else china(f,x,y,.35,n)
+      break
     case 'fish':fish(f,x,y,n);break
     case 'cigars':cigars(f,x,y,n);break
     case 'robes':
@@ -140,12 +204,16 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
     case 'boots':boot(f,x,y,n,leather[n%4]);break
     case 'trunks':trunk(f,x,y,n);break
     case 'agent':case 'photographs':mounted(f,x,y,n,trade==='photographs');break
-    case 'beer':case 'pub':case 'drugs':bottles(f,x,y,n,trade==='drugs');break
+    case 'beer':case 'pub':bottles(f,x,y,n,/WINE/.test(name)||trade==='pub'&&row?'wine':'beer');break
+    case 'drugs':bottles(f,x,y,n,/PERFUMER/.test(name)?'scent':'chemist');break
     case 'barber':
       if(n%3)shaving(f,x,y,n)
-      else bottles(f,x,y,n,true)
+      else bottles(f,x,y,n,'scent')
       break
-    case 'tea':groceries(f,x,y,n);break
+    case 'tea':
+      if(!name&&spacing>=.45&&(row===2||!row&&i%4===1))groceryStacks(f,x,y,n,row)
+      else groceries(f,x,y,n)
+      break
     case 'books':books(f,x,y,n);break
     case 'stationer':stationery(f,x,y,n);break
     case 'toys':
@@ -174,26 +242,8 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
       f.box(x,y+.418,.367,.126,.092,.097,show(oak))
       f.box(x,y+.216,.525,.16,.091,.023,show(claret))
       break
-    case 'clock':
-      f.box(x,y+.224,.37,.327,.427,.204,show(leather[n%4]))
-      for(const h of [.033,.443])f.box(x,y+h,.37,.389,.062,.24,show(oak))
-      f.cyl(x,y+.247,.488,.141,.141,.041,brass,8,0,pi/2)
-      f.cyl(x,y+.247,.516,.119,.119,.026,paper,8,0,pi/2)
-      f.box(x,y+.296,.535,.013,.099,.015,dark)
-      f.box(x+(n%2?.035:-.035),y+.224,.535,.081,.016,.014,dark,0,n%2?-.53:.53)
-      break
-    case 'umbrellas':
-      for(const k of [-1,0,1]){
-        const u=x+k*.166,h=.886+.061*k,z=k?.33:.43
-        f.cyl(u,y+h/2,z,.078,.015,h,show([teal,claret,navy][k+1]),8)
-        f.box(u,y+h+.07,z,.035,.165,.035,show(tan))
-        f.box(u+.043,y+h+.157,z,.121,.037,.037,brass)
-        f.box(u+.086,y+h+.122,z,.033,.08,.036,brass)
-      }
-      f.box(x,y+.036,.37,.468,.072,.36,show(oak))
-      for(const k of sides)f.box(x+k*.214,y+.262,.5,.033,.49,.033,brass)
-      f.box(x,y+.499,.512,.457,.041,.041,brass)
-      break
+    case 'clock':clockDisplay(f,x,y,i,row,name);break
+    case 'umbrellas':umbrellas(f,x,y,n);break
     case 'iron':
       if(n%4<2)pan(f,x,y,.358,n)
       else{
@@ -201,12 +251,7 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
         if(n%2)hammer(f,x-.146,y,.416)
       }
       break
-    case 'silver':
-      f.cyl(x,y+.031,.37,.086,.121,.062,brass,8)
-      f.box(x,y+.148,.37,.045,.216,.045,brass)
-      f.cyl(x,y+.302,.37,.153,.073,.168,show('#d5d0bd'),8)
-      f.cyl(x,y+.389,.37,.156,.156,.025,brass,8)
-      break
+    case 'silver':silverDisplay(f,x,y,i,row,name);break
     case 'saddles':
       f.box(x,y+.108,.36,.078,.216,.155,show(oak))
       f.ball(x,y+.24,.36,.225,.097,.157,show(leather[n%4]))
@@ -215,7 +260,5 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
       f.box(x,y+.054,.528,.118,.026,.055,brass)
       break
   }
-  if(!row&&i%3===1&&(trade==='boots'||trade==='iron'||trade==='bread'||trade==='silver')){
-    showCard(f,x+.104,y,.555)
-  }
+  if(!row&&i%3===1&&(trade==='bread'||trade==='fish'))showCard(f,x+.094,y,.559,trade,trade==='bread'&&n%3===1?1:0)
 }

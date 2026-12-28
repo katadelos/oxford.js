@@ -4,7 +4,7 @@ import {spatialIndex} from '../../core/spatial.js'
 // from the light patchwork under ash and birch to the floor under beech.
 export const habits={
   oak:    {width:.48,low:.19,diameter:.072,shade:.85,bark:0x74614c,tint:0x758435},
-  ash:    {width:.34,low:.31,diameter:.048,shade:.65,bark:0x908575,tint:0x809344},
+  ash:    {width:.34,low:.31,diameter:.048,shade:.65,bark:0xa49b8d,tint:0x809344},
   beech:  {width:.41,low:.18,diameter:.055,shade:.96,bark:0xaaa498,tint:0x608038},
   alder:  {width:.31,low:.22,diameter:.048,shade:.8,bark:0x665549,tint:0x5b7638},
   willow: {width:.46,low:.21,diameter:.068,shade:.72,bark:0x76624e,tint:0x94a265},
@@ -54,7 +54,8 @@ export function compete(records){
   const stand=records.map(tree=>{
     const {height,species,a,b,seed}=tree,form=habits[species]
     if(!form||!(height>0)||!Number.isFinite(a+b+seed+height))throw Error('Invalid planting '+JSON.stringify(tree))
-    const reach=height*form.width*(tree.spread??1)*(.92+.16*((seed>>>8)&255)/255)
+    // A district row already has an open-grown crown diameter.
+    const reach=tree.width===undefined?height*form.width*(tree.spread??1)*(.92+.16*((seed>>>8)&255)/255):tree.width*.5
     const crown={...tree,reach,rays:new Float32Array(n).fill(.24),base:form.low}
     index.add(crown,a-reach,b-reach,a+reach,b+reach)
     return crown

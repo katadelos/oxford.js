@@ -68,7 +68,7 @@ function plane(face){
   if(Math.abs(n.y)<eps)throw Error('Vertical or collapsed roof face')
   const height=(x,z)=>a.y-((x-a.x)*n.x+(z-a.z)*n.z)/n.y
   if(points.some(([x,y,z])=>Math.abs(y-height(x,z))>.001))throw Error('Non-planar roof face')
-  return {field:face.field,cover:face.colour,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height,normal:n}
+  return {field:face.field,cover:face.colour,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height,normal:n,crest:Infinity}
 }
 
 // A projection is used both for the bearing and for the actual cut.
@@ -190,12 +190,12 @@ function profileRails({height,normal,edges},{origin=[0,0],spacing,across,clearan
 
 // Plain [x,z] masks cut an unlined hole. A fitting with a plan, apron
 // width and upstand height turns the lead up around a shaft or curb.
-export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing,
+export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing,valleyWidth=.368,
     thickness=0,lining='#796952',seams=true,profiles}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
   if(profiles)for(const p of planes)p.edges=[]
   const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=reliefColour(flashing??'#858585','lead'),back=reliefColour(lining,'wood')
-  const panels=[],joints=[],edges=[],boundary=[]
+  const panels=[],joints=[],edges=[],boundary=[],valleys=[]
   const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
   for(const [i,p] of planes.entries()){
     let draw
@@ -271,6 +271,8 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     if(Math.abs(slope)<eps)return border(null)
     const valley=slope>0
     const kind=valley?'valley':Math.abs(a[1]-b[1])<eps?'ridge':'hip'
+    if(kind==='ridge')for(const pitch of [p,q])
+      if(pitch.plan.every(([x,z])=>pitch.height(x,z)<=a[1]+eps))pitch.crest=a[1]
     const joint={a,b,valley,kind}
     joints.push(joint)
     const showSeam=typeof seams==='function'?seams(joint):seams
@@ -281,12 +283,33 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     const finish=roofKind(covering(p.cover??colour))
     const laid=!valley&&!flashing&&(finish==='stone'||finish==='tile')&&
       finish===roofKind(covering(q.cover??colour))
-    const profile=valley?[[.184,.007],[.181,.038],[.164,.012],[0,.009],[-.164,.012],[-.181,.038],[-.184,.007]]:
+    const v=valleyWidth/2
+    const profile=valley?[[v,.007],[v-.003,.038],[v-.02,.012],[0,.009],[.02-v,.012],[.003-v,.038],[-v,.007]]:
       laid?[[.141,-.004],[.14,.038],[.082,.072],[.023,.118],[-.023,.118],[-.082,.072],[-.14,.038],[-.141,-.004]]:
         [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
     border(profile[0][0])
-    loft(f,laid?p.colour??c:lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})
+    const rails=profile.map(([d,h])=>rail(d>0?p:q,d,h))
+    if(valley&&Math.abs(a[1]-b[1])>eps)valleys.push({rails,p,q})
+    else loft(f,laid?p.colour??c:lead,rails,{closed:false,smooth:false,range:1600})
   })
+  // Wait for both crests. At a dormer the main pitch continues while
+  // the lead on the cheek pitch must stop under its own ridge. Cut the
+  // whole strip there, even if a short fragment loses its entire lip.
+  for(const {rails,p,q} of valleys){
+    const past=(pitch,rail)=>rail.some(([x,,z])=>pitch.height(x,z)>pitch.crest+eps)
+    if(!past(p,rails[0])&&!past(q,rails.at(-1))){
+      loft(f,lead,rails,{closed:false,smooth:false,range:1600})
+      continue
+    }
+    const draw=edgeDraw||mouldings(f,1600)
+    for(let i=1;i<rails.length;i++){
+      const pitch=i<rails.length/2?p:q
+      const [a,b]=rails[i-1],[c,d]=rails[i]
+      const [strip]=split([a,b,d,c],(x,y,z)=>pitch.crest-pitch.height(x,z))
+      if(strip.length===4)draw(lead,...strip)
+      else for(let j=2;j<strip.length;j++)draw(lead,strip[0],strip[j-1],strip[j])
+    }
+  }
   const roof={panels,joints,boundary}
   if(profiles)roof.rails=planes.flatMap(p=>profileRails(p,profiles))
   return roof

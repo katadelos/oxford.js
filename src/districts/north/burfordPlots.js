@@ -4,6 +4,8 @@ import {building} from '../../architecture/building.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {material} from '../../architecture/materials.js'
 import {gableFace} from '../../architecture/gable.js'
+import {returnWall} from '../../architecture/stoneRange.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
 import {plateGlass} from '../../architecture/plateGlass.js'
@@ -195,9 +197,15 @@ function openings(f,items,upper,h,s){
       casework(f,id,x,w,paint,s.trade,v??'splay',s.head??2.66)
     }else if(kind==='g'){
       const head=entry(f,id,x,w,oak,'boarded',v??2.64)
-      f.box(x,head+.124,.078,w+.267,.212,.251,oak)
-      for(const k of sides)for(const y of [head-.385,head-1.92])
-        f.box(x+k*w*.317,y,.012,w*.332,.066,.077,iron)
+      const foot=head-(v??2.64)
+      const frame=retain(f,'stable-posts'),timber=material('wood',oak)
+      frame.box(x,head+.124,.028,w+.415,.212,.251,timber)
+      for(const k of sides){
+        const u=x+k*(w/2+.059)
+        frame.box(u,(head+foot)/2,-.031,.12,head-foot,.234,timber)
+        frame.box(u,foot+.038,-.012,.176,.366,.296,dress)
+        frame.box(u,head-.149,-.013,.17,.309,.265,timber)
+      }
     }else{
       const y=v??(upper?h-1.24:1.537+groundLevel(f,x)),height=H??(kind==='s'?1.58:1.315)
       if(kind==='b'||kind==='q')bay(f,id,x,y,w,height,upper,s.bayPaint??paint,kind==='q')
@@ -217,18 +225,25 @@ export function house(f,id,d,h,r,tint,ground,upper,s={}){
     source:s.source??'OS 25-inch SP2512/2511 and EA profiles',inferred:'Undocumented fenestration, paint and yard thresholds',eaves:h,wall,roof:{rise:r,cover}})
   const cut=s.end?facingDepth:0
   f.box(-(s.end??0)*cut/2,(h+base)/2,-d/2,w-cut,h-base,d-2*facingDepth,wall)
+  const ends={}
   if(s.end){
     const plane=face(f,s.end*w/2,-d/2,s.end*pi/2)
     const width=d-2*facingDepth
     const rise=s.roof||s.hip?.[s.end<0?0:1]?0:r
-    if(rise)gableFace(plane,{width,base,eaves:h,rise,wall})
-    const end=model.elevation('return',plane,{width,base,top:h+rise,skin:!rise})
+    // The front and back take the lower corners. Once over their
+    // plates the rake continues the full way out to both roof edges.
+    const facing={depth:facingDepth,left:facingDepth,right:facingDepth}
+    returnWall(plane,{width:d,base,eaves:h,rise,wall},facing)
+    const end=model.elevation('return',plane,{width:d,base,top:h+rise})
+    ends[s.end]=end
+    end.facing=facing
     s.returnFace?.(end,width)
-    if(rise)for(const k of sides)end.beam(k*width/2,h,.021,0,h+r,.021,.132,dress)
+    if(rise)for(const k of sides)end.beam(k*(d/2+.061),h,.021,0,h+r,.021,.132,dress)
   }
   f.block(0,-d/2,w,d)
   const front=model.elevation('front',f,{base,top:jet?soffit:h,skin:true})
   const rear=model.elevation('rear',face(f,0,-d,pi),{base,skin:true})
+  if(!jet)rubbleCorners({front,rear,ends},wall,h)
   let floor=front
   if(jet){
     floor=model.elevation('jetty',face(f,0,jet),{base:soffit,wall:s.render?lime:wall,skin:true})
@@ -256,6 +271,16 @@ export function house(f,id,d,h,r,tint,ground,upper,s={}){
   if(s.roof)s.roof(f,model,d,h,r,wall)
   else roofscape(f,model,d,h,r,wall,{...s,cover})
   s.detail?.(front,floor,rear,model)
+  if(!s.roof&&!jet&&s.rear!==false){
+    eavesGutter(rear,w,h-.067,.164)
+    const cuts=[...rear.courseStops(base,h)]
+    for(const side of sides){
+      const x=side*(w/2-.196)
+      if(cuts.some(o=>Math.abs(o.x-x)<o.width/2+.171))continue
+      fallPipe(rear,x,h-.067,groundLevel(rear,x))
+      break
+    }
+  }
   return {front,floor,rear,model}
 }
 

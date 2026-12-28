@@ -2,14 +2,12 @@ import {fieldForm} from './fieldForm.js'
 import * as T from 'three'
 import {competeFields,growthVariant,habits} from './stand.js'
 import {evergreen} from './season.js'
-import {bark as trunkMaterial,canopyMaterial} from './treeMaterials.js'
+import {fieldBark,canopyMaterial} from './treeMaterials.js'
 import {heightAt} from '../terrain.js'
 import {world,grid,angle as rotation} from '../../survey/southRoads.js'
 import {recordTrees} from './groundRegion.js'
 
 const forms=new Map(),paints=new Map()
-const bark=trunkMaterial.clone()
-bark.vertexColors=true
 
 function formFor(stem,slot){
   const {species}=stem,variant=growthVariant(stem,slot),key=species+variant
@@ -19,21 +17,24 @@ function formFor(stem,slot){
     const {height,width,shapes,map}=fieldForm(species,formSeed,first)
     if(first){
       const green=evergreen(species)
-      paints.set(species,canopyMaterial(map,!green,green?.2:.31))
+      const bark=new T.MeshLambertMaterial({map:fieldBark(species),vertexColors:true})
+      bark.defines={TREE:1}
+      paints.set(species,{bark,foliage:canopyMaterial(map,!green,green?.2:.31)})
     }
-    const leaves={height,width,shapes:shapes.slice(0,3),material:paints.get(species)}
+    const {bark,foliage}=paints.get(species)
+    const leaves={height,width,shapes:shapes.slice(0,3),material:foliage}
     const wood=shapes.slice(3)
     const box=new T.Box3()
     for(const g of shapes){
       g.computeBoundingBox()
       box.union(g.boundingBox)
     }
-    forms.set(key,{species,leaves,wood,box})
+    forms.set(key,{species,leaves,wood,bark,box})
   }
   return forms.get(key)
 }
 
-function batch(scene,{species,leaves,wood,box},stems,frame){
+function batch(scene,{species,leaves,wood,bark,box},stems,frame){
   const count=stems.length,h=habits[species]
   const worldSpace=frame==='world',local=frame==='local'
   const branch=new T.InstancedMesh(wood[1],bark,count)

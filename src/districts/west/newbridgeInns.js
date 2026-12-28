@@ -1,10 +1,14 @@
 import {rose,bush,northDoor,tapDoor,barDoor} from './newbridgeLevels.js'
 import {Color,Vector3} from 'three'
-import {placed} from '../../core/placement.js'
+import {placed,retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {face,run,sides,pi} from '../../architecture/range.js'
 import {gableFace,wallInfill} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
+import {bottle,china} from '../../architecture/shopVessels.js'
+import {tankard,beerEngine,goblet} from '../../architecture/innFittings.js'
+import {kettle,coffeePot} from '../../architecture/copperware.js'
+import {bread} from '../../architecture/foodDisplay.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
@@ -63,7 +67,7 @@ function entry(f,id,x,canopy,rise){
   f.door({id,x,width:1.136,height:2.085,sill:.021,paint,trim:milk,kind:'panelled',walkThrough:'left'})
   for(let i=0;i<2;i++)f.box(x,-.146-(1+i)*rise,.19+i*.355,1.61+.18*i,.292,.37,slab)
   if(!canopy)return
-  const g=face(f,x,0)
+  const g=retain(face(f,x,0),'porch-timber')
   for(const k of sides){
     g.box(k*.726,2.083,.363,.106,.123,.78,milk)
     g.beam(k*.726,1.657,.044,k*.726,2.05,.62,.079,milk)
@@ -105,7 +109,7 @@ function room(f,w,d,doors,ceiling){
 }
 
 // Both rooms are interpretations. Leave the threshold and aisle free.
-function settle(f,x,z,length){
+function settle(f,x,z,length,setting){
   const g=face(f,x,z)
   g.box(0,.507,0,length,1.012,.098,oak)
   g.box(0,.438,.24,length,.085,.47,board)
@@ -116,13 +120,34 @@ function settle(f,x,z,length){
   }
   g.box(0,.761,1.12,length-.176,.087,.846,board)
   g.obstacle(0,.71,length,1.62)
-  for(const [u,v] of [[.32,1.28],[-.58,.95]]){
-    g.cyl(u,.894,v,.063,.078,.18,'#a99c88',9)
-    g.cyl(u,.985,v,.051,.051,.009,coal,9)
+  const top=.8045
+  if(setting==='meal'){
+    bread(face(g,0,.724),-.296,top,0)
+    coffeePot(g,.356,top,1.097,.311,-.13)
+    for(const k of sides)goblet(g,k*.795,top,1.237)
+  }else if(setting==='drinks'){
+    tankard(g,.32,top,1.28,true,.77)
+    tankard(g,-.58,top,.95,true,pi+.24)
+  }else if(setting==='jug'){
+    china(g,-.222,top,.998,2,.932)
+    tankard(g,-.494,top,1.231,false,-.53)
   }
 }
 
-function hearth(g){
+// The counter front stays within the overhang of the oak top. Sit
+// the boards in a bottom rail high enough to clear the damp skirting.
+function barFront(f,width,z,h,paint){
+  const g=retain(f,'counter-boards'),n=Math.ceil(width/.137)
+  const dark=material('wood','#603923')
+  for(let i=0;i<n;i++)g.box(width*((i+.5)/n-.5),h/2,z+.006,width/n-.004,h-.031,.016,paint)
+  g.box(0,.071,z+.017,width,.142,.039,dark)
+  g.box(0,h-.065,z+.017,width,.121,.038,dark)
+  g.box(0,.143,z+.032,width,.018,.014,paint)
+  for(let i=-2;i<=2;i++)g.box(i*(width-.064)/4,(h+.019)/2,z+.021,.064,h-.258,.032,dark)
+}
+
+function hearth(f){
+  const g=retain(f,'inn-hearth')
   g.box(0,.027,.413,1.94,.062,.986,slab)
   for(const k of sides)g.box(k*.673,.579,.278,.314,1.158,.56,red)
   g.box(0,1.917,.249,1.66,1.534,.51,lime)
@@ -130,6 +155,15 @@ function hearth(g){
   g.box(0,.475,.067,1.089,.92,.15,coal)
   for(let i=-3;i<=3;i++)g.box(i*.141,.251,.546,.04,.447,.048,coal)
   g.box(0,.396,.546,1.001,.046,.049,coal)
+  // Ash pan behind the upright fire bars, with a grate on bearers.
+  g.box(0,.098,.343,.998,.078,.383,coal)
+  for(const k of sides)g.box(k*.434,.187,.335,.047,.136,.388,coal)
+  for(let i=-5;i<=5;i++)g.box(i*.085,.253,.331,.037,.034,.391,coal)
+  for(let j=0;j<2;j++)for(let i=-3;i<=3;i++){
+    const r=.055+.014*Math.cos(1.7*i+j)
+    g.ball(.128*i+.035*j,.27+r,.241+j*.152,r+.014,r,r,'#352f29')
+  }
+  kettle(f,-.471,1.2585,.394,26,-.36)
   g.obstacle(0,.32,1.76,.62)
 }
 
@@ -190,14 +224,18 @@ function roseInn(s){
     stack(f,(north?-1:1)*(w/2-.57),-d/2,eaves+rise,north?1.16:.82)
     gutter(f,{path:[[-w/2,eaves-.12,.081],[w/2,eaves-.157,.081]]})
     downpipe(f,{path:[[-w/2+.23,eaves-.187,.151],[-w/2+.23,.345,.151],[-w/2+.23,.123,.312]],head:false})
-    settle(f,0,.31-d,3.12)
+    settle(f,0,.31-d,3.12,north?'meal':'drinks')
     hearth(face(f,(north?-1:1)*(w/2-.154),-d/2,(north?1:-1)*pi/2))
     if(!north){
       const counter=face(f,-1.776,-6.111)
       counter.box(0,.51,0,4.135,1.012,.738,oak)
       counter.box(0,1.046,0,4.24,.092,.851,board)
+      barFront(counter,4.135,.369,1.003,material('wood','#905f3f'))
       counter.obstacle(0,0,4.24,.826)
-      for(const j of [-1,0,1])counter.cyl(j*.293,1.29,0,.042,.062,.467,'#363125',8)
+      beerEngine(counter,0,1.092,-.111,3)
+      tankard(counter,.761,1.092,.278,true,.12)
+      for(const i of [0,1,2])bottle(counter,-1.573+i*.14,1.092,-.213,i,'beer')
+      china(counter,-1.239,1.092,.156,2,.86)
     }
   }
   parcel([[-10644,5062],[-10626,5059],[-10621.5,5078],[-10631,5078],[-10633,5071]],gravel)
@@ -262,13 +300,17 @@ function mayBush(s){
   stack(f,-5.849,-ridge,height,.898,2)
   stack(f,w/2-1.82,1.084-d,rear+1.02,.686,1)
   gutter(f,{path:[[-w/2,eaves-.153,.099],[w/2,eaves-.172,.099]]})
-  for(const x of [-6.25,1.69,6.103])settle(f,x,.357-d,2.665)
+  for(const [x,use] of [[-6.25,''],[1.69,'jug'],[6.103,'drinks']])settle(f,x,.357-d,2.665,use)
   hearth(face(f,-w/2+.16,-ridge,pi/2))
   hearth(face(f,w/2-1.88,.159-d))
   // A low screen at the bar, leaving both routes behind the door.
   f.box(-4.82,.489,-3.244,4.03,.991,.585,oak)
   f.box(-4.82,1.017,-3.244,4.176,.112,.73,board)
+  barFront(face(f,-4.82,-3.244),4.03,.2925,.961,material('paint','#526049'))
   f.obstacle(-4.82,-3.244,4.176,.73)
+  beerEngine(f,-5.726,1.073,-3.333,2)
+  for(let i=0;i<4;i++)tankard(f,-4.605+i*.156,1.073,-3.388,false,-.31)
+  tankard(f,-3.383,1.073,-3.161,true,2.47)
   parcel([[-10644,5127],[-10641,5137],[-10643,5144],[-10648,5145]],gravel)
   parcel([[-10653,5126],[-10657,5148],[-10694,5146],[-10696,5135]],lawn)
   for(const p of [[-10663,5132,7],[-10673,5137,10],[-10655,5145,7]])willow(s,...p)

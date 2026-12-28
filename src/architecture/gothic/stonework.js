@@ -1,6 +1,6 @@
 // Gothic assemblies use the same arched plates and shafts from a niche
 // up to a gateway. Local +z faces the viewer, the opening springs at y.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {face,sides,pi} from '../range.js'
 import {mouldings} from '../nearby.js'
 import {section,archPath} from '../profiles.js'
@@ -12,7 +12,7 @@ import {spire,belfry,finial} from '../roofs/crowns.js'
 import {vault} from './vaults.js'
 import {statue} from '../../activity/people/statue.js'
 
-const ash=new Color('#c5af8b'),pale=new Color('#e0ceaa'),shadow=new Color('#a38e72')
+const ash=reliefColour('#c5af8b','ashlar'),pale=reliefColour('#e0ceaa','ashlar'),shadow=reliefColour('#a38e72','ashlar')
 const rect=(w,b,t)=>[[-w,b],[-w,t],[w,t],[w,b]]
 const foil=(x,y,r,n)=>samples(8*n,t=>{
   const a=2*pi*t,d=r*(.78+.22*Math.cos(n*a))

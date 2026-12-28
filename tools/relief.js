@@ -183,10 +183,12 @@ function bake(g,indices){
   const [remap,count]=encoder.reorderMesh(indices,true,false)
   const data=new T.BufferGeometry()
   for(const key of ['position','normal','color'])data.setAttribute(key,new T.BufferAttribute(new Float32Array(count*3),3))
+  if(g.attributes.uv)data.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2),2))
   for(let i=0;i<remap.length;i++){
     const dst=remap[i],s=samples[i]
     if(dst>=count)continue
     data.attributes.position.copyAt(dst,p,i)
+    if(g.attributes.uv)data.attributes.uv.copyAt(dst,g.attributes.uv,i)
     if(!s){
       data.attributes.normal.copyAt(dst,n,i)
       data.attributes.color.copyAt(dst,c,i)
@@ -208,7 +210,7 @@ export function collectFrontages(items,geometry){
   for(const {o,x,z,r} of items){
     if(!o.userData.relief||!o.userData.level||!o.visible||r>18||o.isInstancedMesh||o.children.length||
        !o.castShadow||!o.receiveShadow||o.material.transparent||o.material.map||o.renderOrder)continue
-    const key=[o.parent.id,o.material.id,o.userData.maxRange,Math.floor(x/24),Math.floor(z/24)].join('/')
+    const key=[o.parent.id,o.material.id,!!o.geometry.attributes.uv,o.userData.maxRange,Math.floor(x/24),Math.floor(z/24)].join('/')
     if(!clusters.has(key))clusters.set(key,[])
     clusters.get(key).push(o)
   }
@@ -225,10 +227,13 @@ export function collectFrontages(items,geometry){
     if(m<900||bounds.radius>30)continue
     const indices=new Uint32Array(m),inverse=base.matrixWorld.clone().invert()
     for(const key of ['position','normal','color'])g.setAttribute(key,new T.BufferAttribute(new Float32Array(n*3),3))
+    // A timber run has its own continuous grain coordinates. Keep them
+    // with the board when combining several buildings for the far view.
+    if(base.geometry.attributes.uv)g.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2))
     n=m=0
     for(const o of list){
       const part=geometry(o.geometry).clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
-      for(const key of Object.keys(g.attributes))g.attributes[key].array.set(part.attributes[key].array,n*3)
+      for(const [key,a] of Object.entries(g.attributes))a.array.set(part.attributes[key].array,n*a.itemSize)
       for(const i of part.index.array)indices[m++]=n+i
       n+=part.attributes.position.count
     }

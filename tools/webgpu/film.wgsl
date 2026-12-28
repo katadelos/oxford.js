@@ -34,9 +34,10 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     let bright=readings[0].z/readings[0].y;
     // Limit the pull of unlit openings. A bright court seen through a
     // gateway keeps its modelling as the dark surround fills the frame.
-    let daylight=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9);
+    let shade=(1.-smoothstep(-5.6,-3.4,level))*(1.-smoothstep(.015,.11,bright));
+    let daylight=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9)+.64*shade;
     let glare=smoothstep(.002,.12,bright);
-    let dark=clamp(.38*(log2(.0045)-level)-1.1*glare,-1.55,1.6);
+    let dark=clamp(.36*(log2(.0055)-level)-.60*glare,-1.5,1.8);
     let stops=mix(daylight,dark,u.camera.y);
     // Interpolate in stops so equal changes in either direction subtend
     // the same ratio. Compress the much slower dark recovery for play.
@@ -88,12 +89,20 @@ fn luminous(uv:vec2f)->vec3f{
   return vec4f(light,1.);
 }
 
-fn nightVision(c:vec3f)->vec3f{
+fn eyeResponse(sceneColour:vec3f)->vec3f{
+  // Extend the toe as the pupil opens, preserving the bright opening
+  // beyond the shaded stock. Like the meter, this is outside history.
+  let local=max(0.,dot(sceneColour,vec3f(.2126,.7152,.0722)));
+  let shade=smoothstep(.13,1.12,log2(max(.0001,exposure.w)));
+  let c=sceneColour*(1.+.77*(1.-u.camera.y)*shade*(.072/(.072+local)));
   if(u.camera.y<=0.){return c;}
   let light=dot(c,vec3f(.2126,.7152,.0722));
-  let rods=u.camera.y*(1.-smoothstep(.001,.036,light));
+  let rods=u.camera.y*(1.-smoothstep(.001,.045,light));
   let grey=dot(c,vec3f(.085,.694,.221));
-  return mix(c,grey*vec3f(.88,.97,1.09),rods*.79);
+  let blueGrey=grey*vec3f(.84,.98,1.18);
+  // Saturating rod response after adaptation. Local hue and contrast
+  // follow the incident light even where the cones give little signal.
+  return mix(c,blueGrey,.74*rods)+blueGrey*(u.camera.y*.030/((.0027+grey)*(1.+5.*light)));
 }
 // Hold the linear scale through middle grey and pale masonry. Above
 // half scale, join with unit slope and retain colour in sunlit edges.
@@ -107,8 +116,8 @@ fn film(c:vec3f)->vec4f{
 }
 @fragment fn develop(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let light=textureSampleLevel(bloom,linearSampler,pos.xy*u.pixel,0.).rgb;
-  return film(nightVision(illuminate(vec2i(pos.xy)))*exposure.rgb+(.072+.04*u.camera.y)*light);
+  return film(eyeResponse(illuminate(vec2i(pos.xy))*exposure.rgb)+(.072+.04*u.camera.y)*light);
 }
 @fragment fn direct(@builtin(position) pos:vec4f)->@location(0) vec4f{
-  return film(nightVision(sceneLight(vec2i(pos.xy)))*exposure.rgb);
+  return film(eyeResponse(sceneLight(vec2i(pos.xy))*exposure.rgb));
 }

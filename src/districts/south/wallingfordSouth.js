@@ -198,7 +198,7 @@ function leonard(){
     back.box(1.58+k*.618,1.144,.063,.146,2.426,.163,'#a36143')
     back.beam(1.58+k*.71,2.273,.104,1.58,2.916,.104,.159,cover)
   }
-  back.gable(1.58,2.34,.041,.081,.535,1.19,material('rubble',flint),pi/2)
+  back.gable(1.58,2.34,.041,.081,.535,1.19,field,pi/2)
   hoodMould(back,{x:1.58,spring:2.272,radius:.551,rise:.444,pointed:true,colour:stone})
   back.box(-1.41,4.842,.012,.693,1.13,.055,field)
   hoodMould(back,{x:-1.41,spring:5.41,radius:.403,rise:.381,drop:1.12,colour:stone})

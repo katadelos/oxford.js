@@ -78,13 +78,13 @@ function elephant(){
     {source,ends:sides,roof:atticRoof([-5.13,0,5.13],[],1.41)})
   for(const k of sides){
     const x=k*5.13
-    f.bay({id:'tap-'+k,x,width:2.94,frontWidth:1.84,projection:.81,lights:2,columns:2,rows:4,
+    f.bay({id:'tap-'+k,x,width:2.94,frontWidth:1.84,projection:.81,lights:2,columns:2,rows:4,roomUse:k<0?'tap':'dining',
       base:-.31,y:1.49,height:1.38,top:2.39,surround:honey,trim,returnColumns:1})
     f.box(x,2.44,.45,2.98,.16,1.12,umber,0,0,.17)
     light(rear,'yard-'+k,x,1.43,1.42,1.23,'casement',3,3)
     stack(f,k===1?6.83:-2.51,8.284,-4.04,2,stone)
   }
-  for(const j of [-1,0,1])light(f,'middle-'+j,j*.72,1.44,.651,1.51,'sash',1,4)
+  for(const j of [-1,0,1])light(f,'middle-'+j,j*.72,1.44,.651,1.51,'sash',1,4,'lounge',0)
   entry(f,'lobby',-2.57,green,1.14,2.16)
   f.box(-2.57,2.463,.394,1.74,.147,.888,buff)
   f.box(0,3.924,.107,f.w+.35,.489,.677,reed)
@@ -139,7 +139,7 @@ function bridgeStreet(s){
   for(const x of [-6.56,-2.22,2.24,6.4]){
     light(shoe,'upper-'+x,x,4.19,1.26,1.447)
     if(x===2.24)entry(shoe,'tap',x,green)
-    else if(x===6.4)shoe.bay({id:'bar',x,width:3.65,frontWidth:2.682,projection:1.14,lights:2,columns:2,rows:4,
+    else if(x===6.4)shoe.bay({id:'bar',x,width:3.65,frontWidth:2.682,projection:1.14,lights:2,columns:2,rows:4,roomUse:'tap',
       base:-.39,y:1.43,height:1.61,top:2.37,roof:{y:2.37,ridge:[[0,3.24,0]],colour:tile}})
     else light(shoe,'ground-'+x,x,1.41,1.341,1.52)
   }

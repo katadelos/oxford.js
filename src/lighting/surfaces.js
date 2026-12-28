@@ -16,6 +16,9 @@ const capture=`
   #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
+  #ifdef FINISH
+    varying vec2 vCutUV;
+  #endif
   #ifdef PAVING
     varying vec2 vPaving;
   #endif
@@ -131,6 +134,12 @@ const capture=`
         uv=board.xy;
       }
     #endif
+    #ifdef FINISH
+      if(tag>=17){
+        faceData.xyz=vec3(vCutUV.x,2.,vCutUV.y);
+        uv=vCutUV;
+      }
+    #endif
     // The eave coordinate can exceed 25 km. Split it before rounding
     // the normal, and retain the fractional metre up the pitch.
     if(roofCover(tag)&&axis.y>.33&&axis.y<.985){
@@ -205,10 +214,17 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         direct*=cloudLight*movingShade(site,axis);
         vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal)*skyExposure(normal);
         #ifdef STREET_FIELD
+          vec3 hemisphere=sky;
           vec3 beam=sunColor*(sunlight*3.)*cloudLight*(1.-.89*shelterLight.x);
           if(!indoors)sky=streetIrradiance(survey,axis,normal*mat3(viewMatrix),sky,beam,snow,skylineUV,vaultBlock);
         #endif
-        vec3 outgoingLight=(direct+sky*localExposure*(1.-vaultBlock))*diffuseColor.rgb*RECIPROCAL_PI;
+        sky*=localExposure*(1.-vaultBlock);
+        #ifdef STREET_FIELD
+          if(!indoors)sky=nearIrradiance(site,axis,normal*mat3(viewMatrix),length(vViewPosition),
+            sky,hemisphere,sunColor*(sunlight*3.)*cloudLight);
+        #endif
+        sky*=movingAmbient(site,axis);
+        vec3 outgoingLight=(direct+sky)*diffuseColor.rgb*RECIPROCAL_PI;
         ${finish}
         #include <colorspace_fragment>
       }
@@ -259,10 +275,13 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   // after the static survey. A sample never joins the live draw lists.
   const samples=new T.Scene(),captures=new T.Scene()
   const seen=new WeakMap()
+  // Keep bind-space textiles and the special ground finishes in the
+  // forward pass. The deferred buffer cannot represent their inputs.
+  const tailored=({defines:d})=>d&&(d.SADDLERY||d.CROWD||d.EARTH_BANK||d.STOCK_YARD||d.QUARRY_FLOOR)
   function sample(mesh,vehicle=false){
     if(!mesh.isMesh&&!mesh.isSprite&&!mesh.isPoints&&!mesh.isLine)return
     const m=mesh.material
-    const capture=mesh.isMesh&&!vehicle&&(isInterior(mesh)||!m.map&&!m.transparent&&
+    const capture=mesh.isMesh&&!vehicle&&!tailored(m)&&(isInterior(mesh)||!m.map&&!m.transparent&&
       (mesh.userData.walkers||mesh.userData.levels&&!mesh.userData.field&&!mesh.userData.plant||stone(mesh)))
     queue(mesh,m,capture)
     if(!capture||!mesh.userData.levels)return
@@ -283,12 +302,12 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     ;(capture?captures:samples).children.push(proxy)
   }
   function compile(camera){
+    // Both passes write offscreen. Warm the linear output variant used
+    // by the colour and depth pair for metering and reflections.
+    renderer.setRenderTarget(target)
     if(samples.children.length>2)renderer.compile(samples,camera)
-    if(captures.children.length){
-      renderer.setRenderTarget(target)
-      renderer.compile(captures,camera)
-      renderer.setRenderTarget(null)
-    }
+    if(captures.children.length)renderer.compile(captures,camera)
+    renderer.setRenderTarget(null)
     samples.children.length=2
     captures.children.length=0
   }
@@ -435,7 +454,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   }
   function add(mesh){
     // Transparent panes need their own shading and ordered blending.
-    if(!mesh.visible||mesh.material.map||mesh.material.transparent)return false
+    if(!mesh.visible||mesh.material.map||mesh.material.transparent||tailored(mesh.material))return false
     list.push(mesh)
     return true
   }
@@ -484,13 +503,14 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       mesh.material=material(mesh)
     }
     const {width,height}=renderer.domElement
+    const output=renderer.getRenderTarget()
     target.setSize(width,height)
     const m=camera.projectionMatrix.elements
     lens.set(1/m[0],1/m[5])
     try{
       renderer.setRenderTarget(target)
       renderer.render(batch,camera)
-      renderer.setRenderTarget(null)
+      renderer.setRenderTarget(output)
       // Let WebKit submit the surface pass while the CPU builds the
       // lighting and transparency draws. There is no readback or wait.
       renderer.getContext().flush()
@@ -498,7 +518,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       quad.visible=true
       renderer.render(forward,camera)
     }finally{
-      if(renderer.getRenderTarget()===target)renderer.setRenderTarget(null)
+      if(renderer.getRenderTarget()===target)renderer.setRenderTarget(output)
       for(let i=0;i<list.length;i++){
         list[i].material=original[i]
         list[i].visible=true

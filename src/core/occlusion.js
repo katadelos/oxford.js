@@ -26,6 +26,9 @@ export function eyeCell(x,y,z){
 
 export function occlusion(origin,travel){
   const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
+  // A street packet can have unlimited reach and still contain no tall,
+  // solid walls. Retiring that packet leaves the visibility index intact.
+  const owners=new WeakSet()
   const above=new Float32Array(bins),below=new Float32Array(bins)
   const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
   // At a corner two walls can cover a whole interval between them.
@@ -51,7 +54,7 @@ export function occlusion(origin,travel){
   // otherwise create a hundred buckets, almost all unreachable.
   const west=origin.x-travel,east=origin.x+travel,north=origin.z-travel,south=origin.z+travel
   let ceiling=-Infinity
-  function collect(mesh){
+  function collect(mesh,cell){
     const {BOX,MASONRY}=mesh.material.defines||{}
     if(!(BOX||MASONRY)||mesh.material.transparent)return
     const first=mesh.userData.levels?.findLast(level=>level.range>800)
@@ -64,8 +67,10 @@ export function occlusion(origin,travel){
       if(!room){
         room={center:new T.Vector3().setFromMatrixPosition(lod.matrixWorld),active:false}
         rooms.set(lod,room)
+        owners.add(cell)
       }
     }
+    const start=faces.length
     for(let i=0;i<first.count;i++){
       mesh.getMatrixAt(i,matrix)
       matrix.premultiply(mesh.matrixWorld)
@@ -100,6 +105,7 @@ export function occlusion(origin,travel){
           Math.min(east,x+extent),Math.min(south,z+extent))
       }
     }
+    if(faces.length!==start)owners.add(cell)
   }
   let margin=0,lift=0
   function update(camera,near,radius,height){
@@ -214,5 +220,5 @@ export function occlusion(origin,travel){
       sphere.horizon=test(eye,sphere,low,high)?revision:-revision
     return sphere.horizon===revision
   }
-  return {collect,update,test,hidden}
+  return {collect,owns:cell=>owners.has(cell),update,test,hidden}
 }

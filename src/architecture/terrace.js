@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import {facingDepth} from '../core/facade.js'
 import {placed} from '../core/placement.js'
 import {building} from './building.js'
-import {wallInfill} from './gable.js'
+import {wallInfill,joinedGable} from './gable.js'
 import {stockSection} from './geometry/stock.js'
 import {covering,ridgeCap,laidEaves} from './roofs/cover.js'
 import {material} from './materials.js'
@@ -18,23 +18,18 @@ const wallHead=stockSection('terrace-head',[
 const flashing=stockSection('scullery-flashing',[
   [-.5,-.5],[.5,-.5],[.5,-.24],[-.21,-.12],[-.21,.5],[-.5,.5]
 ])(material('lead','#70716c'))
+const edge=stockSection('scullery-edge',[
+  [-.5,-.5],[-.42,-.5],[-.39,.26],[-.25,.37],[.5,.26],[.5,.42],[-.37,.5],[-.5,.4]
+])(material('lead','#686966'))
 
 // One rigid shell and two cut faces for the full run. Plot centres are
 // measured left to right from the street, so the rear sees -x.
-export function pairedTerrace(s,spec){
+export function pairedTerrace(s,spec,gable){
   const {width,depth,eaves,base,roof,wall,houses,doorInset,windowFraction}=spec
   if(!Number.isInteger(houses)||houses<1)throw Error(spec.id+' needs a positive house count')
   const b=building(s,spec)
   s.box(0,(eaves+base)/2,-depth/2,width,eaves-base,depth-2*facingDepth,wall)
   s.block(0,-depth/2,width,depth)
-  pitch(s,0,eaves,-depth/2,width,depth,roof.rise,roof.cover,wall)
-  const front=b.elevation('front',s,{base,skin:true})
-  const rear=b.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
-  for(const f of [front,rear]){
-    f.facing={depth:facingDepth,left:0,right:0}
-    if(wall.role==='brick')
-      f.course({y:eaves-.133,z:0,height:.228,depth:.162,material:wallHead(wall)})
-  }
   const span=width/houses,plots=[]
   for(let i=0;i<houses;i++){
     const x=(i-(houses-1)/2)*span,hand=(i%2?-1:1)*(spec.firstHand??1),id='house-'+(i+1)
@@ -43,6 +38,17 @@ export function pairedTerrace(s,spec){
     b.part(id,{kind:'house',x,y:eaves/2,width:span,height:eaves,door,window,party})
     plots.push({id,index:i,x,hand,width:span,door,window,party})
   }
+  const gables=gable&&plots.map(p=>joinedGable(spec,gable(p)))
+  pitch(s,0,eaves,-depth/2,width,depth,roof.rise,roof.cover,wall,
+    undefined,undefined,gables?.map(g=>g.wing))
+  const front=b.elevation('front',s,{base,skin:true})
+  const rear=b.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
+  for(const f of [front,rear]){
+    f.facing={depth:facingDepth,left:0,right:0}
+    if(wall.role==='brick')
+      f.course({y:eaves-.133,z:0,height:.228,depth:.162,material:wallHead(wall)})
+  }
+  if(gables)for(const p of plots)p.gable=gables[p.index].build(front)
   return {building:b,front,rear,plots,rearWings:options=>rearWings(rear,plots,eaves,options)}
 }
 
@@ -98,9 +104,16 @@ function rearWings(rear,plots,top,{id,width,depth,base,eaves,wall,groundInset=0,
     // A short turn-up under the stair sill. The slate-to-sill gap at
     // the uphill corner leaves just 53 mm over a brick window bed.
     f.box(party+k*reach/2,ridge-reach*slope/2+.015,.077,reach/cos,.058,.202,flashing,0,-k*angle)
-    if(!mate||index<mate.index){
-      const length=Math.max(d,lengths[index+k]??0)+out
+    if(shared&&index<mate.index){
+      const length=shared+out
       ridgeCap(face(f,party,length/2,pi/2),0,ridge,0,length,slope,covering(cover))
+    }
+    // At the end of an odd row (Warwick) or on the longer half of a
+    // pair the high edge is against an exposed cheek. Fold lead over
+    // the arris, without continuing half a ridge over empty air.
+    if(shared<d){
+      const start=shared?shared+out:0,length=d+out-start
+      f.box(party+k*.046,ridge-.051,start+length/2,length,.146,.184,edge,k*pi/2)
     }
 
     // Ground and plot limits use the aperture. The standard stone in

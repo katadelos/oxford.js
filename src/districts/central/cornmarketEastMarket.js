@@ -83,13 +83,15 @@ export function corner(s,spec,k,merchant,trade,tint){
   front.facing={left:0,right:0,depth:seat}
   const side=elevation(model,'market',face(s,k*w/2,-(d+r)/2,k*pi/2),{width:d-r,skin:true})
   for(const [j,{width,p}] of curves.entries()){
-    // The straight pavement runs end square. Carry each closing flag
-    // out from its own face, allowing the outer bed past the mitre.
-    const reach=j===1?1.426:1.102
-    const top=groundLevel(p,0,.496)+.086
-    const n=j===1?2:1,span=(width+.379)/n
-    for(let i=0;i<n;i++)p.box((i+.5-n/2)*span,top-.147,reach/2-.028,span-.009,.294,reach,'#bbae97')
-    layFlag(...world(...p.survey(0,reach/2-.028)),p.yaw-angle,width+.379,reach,0,route)
+    // Clarendon Chambers has its own closing flags. At Margetts the
+    // two surveyed walks meet on the splay itself (marketSurvey).
+    if(k>0){
+      const reach=j===1?1.426:1.102
+      const top=groundLevel(p,0,.496)+.086
+      const n=j===1?2:1,span=(width+.379)/n
+      for(let i=0;i<n;i++)p.box((i+.5-n/2)*span,top-.147,reach/2-.028,span-.009,.294,reach,'#bbae97')
+      layFlag(...world(...p.survey(0,reach/2-.028)),p.yaw-angle,width+.379,reach,0,route)
+    }
     p.box(0,(h+base)/2,-.798,width,h-base,1.278,wall)
     p.obstacle(0,-.482,width,.964)
     const f=elevation(model,'bend-'+j,p,{width,skin:true})
@@ -160,7 +162,8 @@ export function agent(s){
   band(f,12.479,f.w,0,trim,crown)
   f.box(0,13.083,-.084,f.w,.589,.317,'#ccc6b5')
   band(f,13.366)
-  gallery(f,{y:3.783,depth:1.194,height:.803,lattice:true})
-  for(const k of sides)flowerBox(f,k*1.469,4.12,.913,1.829)
+  const deck=3.783,rail=1.194
+  gallery(f,{y:deck,depth:rail,height:.803,lattice:true})
+  for(const k of sides)flowerBox(f,k*1.469,4.12,.913,1.829,{deck,rail})
   stack(f,.126,15.294,-5.9,5,brick)
 }

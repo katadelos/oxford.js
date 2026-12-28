@@ -1,4 +1,5 @@
 import {tree,standard} from '../../landscape/trees.js'
+import {material} from '../../architecture/materials.js'
 import {run,face,pitch,door,sash,stack,opening,arch,trim,brick,slate,pi,sides,oak,iron} from '../../architecture/range.js'
 
 // Worlledge, Pusey Lane (Dec 2022), pp. 9, 11: OS 1:500 (1874 survey)
@@ -22,8 +23,8 @@ function boundary(a,b,A,B,h=1.81,c=stone){
   const dx=(A-a)/count,dz=(B-b)/count
   for(let i=0;i<count;i++){
     const f=run(a+i*dx,b+i*dz,a+(i+1)*dx,b+(i+1)*dz)
-    f.box(0,h/2-.39,0,f.w+.047,h+.78,.262,c)
-    f.box(0,h,0,f.w+.085,.097,.341,c===brick?clay:trim)
+    f.box(0,h/2-.39,0,f.w+.047,h+.78,.262,material(c===brick?'brick':'rubble',c))
+    f.box(0,h,0,f.w+.085,.097,.341,c===brick?material('tile',clay):material('ashlar',trim))
     f.block(0,0,f.w,.26,false)
   }
 }

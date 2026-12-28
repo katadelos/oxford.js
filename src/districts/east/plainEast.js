@@ -1,4 +1,10 @@
 import {williamAndAlma} from './plainCourts.js'
+import {narrowGoods,goods as stock} from '../../architecture/shopStock.js'
+import {produce} from '../../architecture/foodDisplay.js'
+import {tradePrint} from '../../architecture/tradePrint.js'
+import {plane,hammer} from '../../architecture/workshopStock.js'
+import {clearPane} from '../../architecture/plateGlass.js'
+import {material} from '../../architecture/materials.js'
 import {mixedFront} from './plainStClements.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -13,7 +19,7 @@ import {run,face,pitch,shell,stack,sash,door,opening,wall,arch,pediment,ash,ston
 const rubble='#b19e81'
 const red='#9a523d',dusk='#725245',buff='#b39670',render='#d6ceb9',chalk='#e7e0cf'
 const grey='#a9ad9f',tile='#86513e',wine='#5b2825',blue='#21374b',pine='#203b32'
-const ink='#392d27',painted='#d8cca9',white='#e6d2ae'
+const ink='#392d27',white='#e6d2ae'
 
 function walk(s,a,b,A,B,w,c='#baac91'){
   const [x,z]=world((a+A)/2,(b+B)/2)
@@ -39,62 +45,69 @@ function panes(f,x,y,w,h,n=3){
 }
 function goods(f,x,w,kind){
   const b=(u,y,z,a,h,d,c)=>f.box(x+u,y,z,a,h,d,c)
-  if(kind==='papers'){
-    for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-      const u=w*((i+.5)/4-.5)
-      b(u,1.04+j*.752,.193,w*.214,.613,.102,cream)
-      for(let k=0;k<4;k++)b(u,1.259+j*.752-k*.073,.251,w*.16,k?.015:.063,.015,k?ink:wine)
+  if(kind==='fruit'){
+    // The recessed cases of mixedFront put the plate 497 mm forward
+    // of this frame. Leave a lip on the back of each open crate.
+    const count=Math.floor((w-.08)/.497),bays=Math.ceil(w/1.064)
+    const wood=material('wood',oak)
+    for(let i=0;i<=bays;i++){
+      const u=(w-.088)*(i/bays-.5)
+      b(u,1.033,.011,.054,.782,.029,wood)
+      b(u,.701,.242,.054,.121,.437,wood)
+      f.beam(x+u,1.094,.019,x+u,1.367,.418,.045,wood)
+    }
+    for(let row=0;row<2;row++){
+      const y=.846+row*.596
+      b(0,y,.254,w,.169,.466,material('wood',buff))
+      for(let i=0;i<count;i++){
+        const u=x+w*((i+.5)/count-.5)
+        produce(f,u,y+.0845,.255,i+row,false,[red,'#93a451','#d77b35'][(i+row)%3])
+        if(i===1||i===count-2)tradePrint(f,'produce',u,y,.488,.165,.098,0)
+      }
     }
   }else if(kind==='clock'){
     f.cyl(x,1.57,.199,.706,.706,.218,gilt,20,0,pi/2)
     f.cyl(x,1.57,.323,.618,.618,.055,cream,20,0,pi/2)
     f.beam(x,1.57,.364,x-.26,1.74,.364,.054,ink)
     f.beam(x,1.57,.364,x+.36,1.942,.364,.04,ink)
-  }else if(kind==='beer'||kind==='herbs'){
-    for(const y of [.894,1.597]){
-      b(0,y-.093,.198,w,.09,.271,oak)
-      const count=Math.min(12,Math.floor(w/.321))
+  }else if(kind==='boots'||kind==='iron'){
+    const count=Math.floor((w-.08)/.478)
+    for(let j=0;j<2;j++){
+      const y=.917+j*.653
+      b(0,y,.302,w,.084,.224,oak)
       for(let i=0;i<count;i++){
         const u=x+w*((i+.5)/count-.5)
-        const c=kind==='beer'?i%2?pine:oak:i%2?'#446471':'#845535'
-        f.cyl(u,y+.132,.196,.107,.107,.347,c,7)
-        f.cyl(u,y+.375,.196,.045,.062,.152,c,7)
-        f.box(u,y+.12,.302,.113,.129,.016,painted)
-      }
-    }
-  }else if(kind==='boots'||kind==='iron'){
-    for(let j=0;j<2;j++){
-      b(0,.917+j*.653,.246,w,.084,.313,oak)
-      for(let i=-1;i<=1;i++){
-        const u=i*w*.287,y=1.054+j*.653,c=kind==='boots'&&!j?oak:iron
-        if(kind==='boots'){
-          b(u,y,.239,.461,.184,.161,c)
-          b(u+.106,y+.157,.239,.237,.396,.17,c)
-        }else{
-          f.cyl(x+u,y+.095,.228,.121,.171,.317,c,8)
-          f.cyl(x+u,y+.315,.228,.071,.128,.149,c,8)
-        }
+        if(kind==='boots')stock(face(f,0,-.071),u,y+.042,i,j,{trade:kind})
+        else if((i+j)%3)plane(f,u,y+.042,.297)
+        else hammer(f,u-.137,y+.042,.327)
       }
     }
   }else if(kind==='music'){
     b(0,1.302,.238,w*.66,.954,.284,oak)
     for(let i=0;i<22;i++)b(w*((i+.5)/22-.5)*.62,1.214,.392,w*.025,.207,.06,i%3?cream:ink)
     b(0,1.867,.193,w*.73,.082,.351,red)
-  }else if(kind==='fruit'||kind==='bread'){
-    for(let j=0;j<2;j++){
-      b(0,.846+j*.596,.235,w,.169,.314,buff)
-      for(let i=0;i<7;i++)f.ball(x+w*((i+.5)/7-.5),1.065+j*.596,.222,.172,.134,.17,kind==='bread'?'#c09152':i%2?red:'#9d9a44')
+    for(let i=-1;i<=1;i++){
+      const u=x+.348*i
+      f.box(u,1.77,.345,.279,.352,.032,cream)
+      tradePrint(f,'music',u,1.77,.362,.257,.331,i+1)
     }
   }else{
-    for(let i=0;i<6;i++)b(0,.799+i*.213,.21,w*(.79-i*.048),.191,.25,[red,blue,cream,buff,pine,oak][i])
+    const shelf=face(f,0,.292),trade=kind==='papers'?'paper':kind==='herbs'?'drugs':kind
+    const count=Math.floor((w-.08)/.557)
+    for(let j=0;j<2;j++){
+      const y=.793+.677*j
+      shelf.box(x,y,0,w,.058,.218,oak)
+      for(let i=0;i<count;i++)narrowGoods(shelf,x+w*((i+.5)/count-.5),y+.029,i,j,trade,x<0?1:0)
+    }
   }
 }
 
 export function shop(f,name,kind,color,side=-1){
   const w=f.w,dx=side*(w/2-.874),x=-side*.664,a=w-1.992
   f.box(0,1.125,.053,w-.05,3.604,.141,color)
-  f.box(x,1.573,.138,a,1.979,.098,'#2e3334')
+  f.box(x,1.573,.138,a,1.979,.098,material('paint','#2e3334'))
   goods(f,x,a,kind)
+  clearPane(face(f,0,.545),x,1.585,a,1.925)
   f.box(x,.57,.262,a+.14,.109,.484,color)
   const n=Math.max(2,Math.round(a/1.102))
   for(let i=0;i<=n;i++)f.box(x+a*(i/n-.5),1.589,.417,.073,2.085,.084,color)

@@ -19,10 +19,8 @@ import {building} from '../../architecture/building.js'
 import {duckSpans,deckLevel,millSpan,millLevels,bridgeHeight} from './ducklingtonLevels.js'
 import {cow} from '../../activity/cattle.js'
 import {pondPlants} from './pondPlants.js'
-import {framedSash,casements} from '../../core/sash.js'
 import {roofPlanes,roofWing} from '../../architecture/roofs/roofPlanes.js'
 import {site} from '../../core/site.js'
-import {facade} from '../../core/facade.js'
 import {run,face,pi,sides,pitch,gradedSill,groundLevel} from '../../architecture/range.js'
 import {masonry,material} from '../../architecture/materials.js'
 import {tree,broadleaf,shrub as bush} from '../../landscape/trees.js'
@@ -37,7 +35,7 @@ import {world} from '../../survey/southRoads.js'
 
 const stone='#beae94',honey='#b8a07c',trim='#dbcca9',slab='#787164'
 const thatch='#978565',tile='#86543e',slate='#54595e',ivory='#e7dcc5'
-const glass='#39464c',oak='#56402c',iron='#373633',green='#354e41'
+const oak='#56402c',iron='#373633',green='#354e41'
 
 export function stoneGate(a,b,A,B){
   const f=run(a,b,A,B)
@@ -50,85 +48,20 @@ export function stoneGate(a,b,A,B){
   }
 }
 
-// OS 25-inch, BM by School and parcels 180, 183, 239 and 246.
-// Ridge orientation from the EA composite DSM. Where there is no
-// surviving elevation, infer timber openings and end stacks locally.
-function range(ends,d,h,r,roof){
-  const f=run(...ends),w=f.w
-  masonry(f,0,h/2-.86,-d/2,w,h+1.72,d-.32,stone)
-  f.block(0,-d/2,w,d)
-  f.back=face(f,0,-d,pi)
-  for(const side of [f,f.back]){
-    side.cut=facade(side,w,h,-1.72,(...args)=>masonry(side,...args,stone))
-    side.box(0,.116,.026,w,.4,.114,honey)
-    if(roof===thatch){
-      side.box(0,h-.066,.148,w+.36,.394,.514,thatch)
-      side.box(0,h-.233,.149,w+.33,.178,.412,'#776448')
-    }else side.box(0,h-.086,.048,w,.124,.196,iron)
-  }
-  pitch(f,0,h,-d/2,w,d,r,roof,stone)
-  if(roof===thatch){
-    f.box(0,h+r+.057,-d/2,w+.28,.32,.52,'#af9970')
-    for(const k of sides)f.box(0,h+r-.27,-d/2+k*.38,w+.31,.24,.79,'#aa9268',0,0,k*Math.atan2(2*r,d))
-  }
-  return f
+// The Windrush and Evenlode surveys also use these local sections.
+// Address otherwise unnamed ranges by both ends of their surveyed line.
+// The enclosing plot groups record sheet numbers and exceptions.
+function ruralPlot(kind,ends){
+  return {id:'rural/'+kind+'/'+ends.join('_'),source:'OS 25-inch. See the district plot schedule.',
+    inferred:'Ducklington as a local analogue for the elevations, uses, roofs and yard openings',gableBase:-1.72}
 }
 
-function windowAt(f,x,y,w=1.27,h=1.06,sash=false){
-  const z=f.cut?.(x,y,w,h)??.029
-  const frame=sash?framedSash:casements
-  frame(f.box,x,y,0,w,h,glass,ivory,trim,sash?2:4,sash?4:3,1,z)
-  f.box(x,y+h/2+.094,.036,w+.4,.18,.164,oak)
-}
-
-function door(f,x,paint=green,w=.95,h=2.06){
-  const z=f.cut(x,h/2+.086,w,h)
-  f.box(x,h/2+.086,z,w,h,.062,{inset:paint})
-  for(const k of sides){
-    f.box(x+k*(w/2+.047),h/2+.086,.018,.094,h,.146,ivory)
-    for(const y of [.51,1.11,1.76]){
-      f.box(x+k*w*.217,y,z+.05,w*.38,.542,.043,iron)
-      f.box(x+k*w*.217,y,z+.069,w*.334,.495,.045,y>1.5?glass:paint)
-    }
-  }
-  f.box(x,h+.166,.028,w+.46,.173,.184,oak)
-  f.box(x,.062,.169,w+.36,.156,.462,trim)
-  f.ball(x+w*.36,1,z+.12,.053,.053,.053,'#a68b43')
-}
-
-export function house(ends,d,h,r,down,up,roof=slab,stacks='lr'){
-  const f=range(ends,d,h,r,roof)
-  for(const [y,row] of [[1.45,down],[h-(roof===thatch?1.17:1.01),up]]){
-    for(let i=0;i<row.length;i++){
-      const x=f.w*((i+.5)/row.length-.5),kind=row[i]
-      if(kind==='-')continue
-      if(kind==='d')door(f,x,i%2?green:oak)
-      else{
-        const sash=kind==='s'
-        windowAt(f,x,y,Math.min(sash?1.08:1.32,f.w/row.length-.5),sash?1.41:1.05,sash)
-        if(y>2)windowAt(f.back,-x,y,.98,.99)
-      }
-    }
-  }
-  for(const s of stacks){
-    const x=(f.w/2-.57)*(s==='l'?-1:s==='r'?1:0)
-    stack(f,x,h+r,-d/2,roof===thatch)
-    if(roof!==thatch)f.cyl(x,h/2,.128,.057,.057,h,iron,8)
-  }
-  if(f.w>5)door(f.back,f.w/2-1.12,oak)
-  return f
+export function house(ends,d,h,r,down,up,roof=slab,stacks='lr',party){
+  return cottage('house',ends,d,h,r,down,up,roof,stacks,{...ruralPlot('house',ends),...party})
 }
 
 export function barn(ends,d,h=2.67,r=1.46,roof=tile){
-  const f=range(ends,d,h,r,roof),n=Math.ceil(f.w/6.42)
-  const boards=material('wood',oak),straps=material('iron',iron)
-  for(let i=0;i<n;i++){
-    const x=f.w*((i+.5)/n-.5),w=Math.min(f.w/n-.63,h>3?2.79:1.58),y=h/2-.035
-    const z=f.cut(x,y,w,h-.23)
-    for(let j=0;j<8;j++)f.box(x+w*((j+.5)/8-.5),y,z,w/8-.012,h-.23,.083,boards)
-    for(const v of [.38,h-.54])f.box(x,v,z+.054,w,.077,.067,straps)
-    f.box(x,h-.114,.067,w+.41,.193,.22,material('ashlar',honey))
-  }
+  return store('barn',ends,d,h,r,roof,ruralPlot('barn',ends))
 }
 
 export function boundary(points,h=.98){

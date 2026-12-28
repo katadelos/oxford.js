@@ -1,11 +1,11 @@
-import {Color} from 'three'
-import {mouldings} from '../../architecture/nearby.js'
 import {flatArch} from '../../architecture/masonry/brickwork.js'
+import {stockLoft} from '../../architecture/geometry/stock.js'
 import {crossGable} from '../../architecture/gable.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {face,gradedSill,groundLevel,pi,sides,arch} from '../../architecture/range.js'
-import {facingDepth} from '../../core/facade.js'
+import {facingDepth,panels} from '../../core/facade.js'
+import {retain} from '../../core/placement.js'
 
 // Observatory Street c.1901. OS XXXIII.15.6 (1876, POX0081500) and
 // the registered Jericho 25-inch sheet. The terrace facing the long
@@ -86,20 +86,49 @@ function observatoryBay(p,front,no,h){
 }
 
 // Pale headers punctuate red work along Observatory and Adelaide, dark
-// blue in the Walton cottages. Only the exposed header faces are needed.
+// blue in the Walton cottages. Continue each third course in red up to
+// the same skewbacks. Infer the intermediate courses and the closers.
 // Google Apr 2026 cGEYGhjeKmrioBCCcD-1Pg and mp-w73ciFnIM36oef2RyLA.
+const chequerBrick=stockLoft('walton-facing',[-.5,.5].map(z=>{
+  const w=z<0?.5:.493,h=z<0?.5:.485
+  return [[-w,-h,z],[w,-h,z],[w,h,z],[-w,h,z]]
+}))
 export function chequer(f,h,tint=stone,base=.495){
-  const draw=mouldings(f,90),c=new Color(tint)
+  const stops=[]
   for(let row=0;;row++){
     const y=base+.228*row
     if(y+.069>h-.16)break
-    const stops=[...f.courseStops(y,y+.069)].filter(o=>
-      y+.073>o.y-o.height/2-.102&&y<o.y+o.height/2+.315)
-    for(let x=.16-f.w/2+(row%2)*.228;x<f.w/2-.176;x+=.456){
-      if(stops.some(o=>Math.abs(x+.053-o.x)<.212+o.width/2))continue
-      draw(c,[x,y,.005],[x+.106,y,.005],[x+.106,y+.069,.005],[x,y+.069,.005])
-    }
+    stops.push([...f.courseStops(y,y+.069)].filter(o=>
+      y+.073>o.y-o.height/2-.102&&y<o.y+o.height/2+.315))
   }
+  // Preserve the jambs and the larger cut through each gauged head.
+  const low=base-.0035,high=low+.228*stops.length
+  const holes=f.cut.openings.filter(o=>o.head>low&&o.bottom<high)
+    .map(o=>({...o,bottom:Math.max(o.bottom,low),head:Math.min(o.head,high)}))
+  if(f.cut(0,(low+high)/2,f.w,high-low)>=0)throw Error('Chequer outside the cut leaf')
+  const draw=retain(f,'walton-chequer',1600),bed=material('render','#9a836f')
+  const header=chequerBrick(material('brick',tint))
+  const field=[red,'#985941','#a46249','#9c5a44','#a0634c'].map(c=>chequerBrick(material('brick',c)))
+  panels(f.w,low,high,holes,(x,y,w,h)=>{
+    draw.box(x,y,-(facingDepth+.005)/2,w,h,facingDepth-.005,bed)
+    const left=x-w/2,right=x+w/2,bottom=y-h/2,top=y+h/2
+    for(let i=Math.max(0,Math.floor((bottom-low)/.076));low+i*.076<top-1e-7;i++){
+      const foot=low+i*.076,b=Math.max(bottom,foot+.0035),t=Math.min(top,foot+.0725)
+      if(t-b<.001)continue
+      // Every fourth header changes colour, starting 160 mm from the
+      // plot edge. Lap the stretchers by a quarter brick over headers.
+      const row=Math.floor(i/3),first=2+2*(row%2),step=i%3===0?.114:.228
+      const start=-f.w/2-.072-[0,.057,.171][i%3]
+      for(let j=Math.floor((left-start)/step);start+j*step<right-1e-7;j++){
+        const front=start+j*step+.004,l=Math.max(left,front),r=Math.min(right,front+step-.008)
+        if(r-l<.001)continue
+        const special=i%3===0&&j>=first&&(j-first)%4===0&&front<f.w/2-.176&&
+          !stops[row].some(o=>Math.abs(front+.053-o.x)<.212+o.width/2)
+        const clay=field[(i*i+3*j+j%3)%field.length]
+        draw.box((l+r)/2,(b+t)/2,-.0025,r-l,t-b,.005,special?header:clay)
+      }
+    }
+  })
 }
 
 export function gauged(f,x,y,width,field=red,stonework=lime){

@@ -3,13 +3,13 @@ import {dressCollection} from './v2/collections.js'
 import * as THREE from 'three'
 import {nativeBuildings} from '../core/staticInstances.js'
 import {standRecords} from './standRecords.js'
-import {leafSpray} from './shoots.js'
+import {foliage,hedgeUv} from './v2/hedgeLeaves.js'
 import {groundRange} from './terrain.js'
 import {clipSphere} from '../core/visible.js'
 import {random,treeSeed} from './v2/random.js'
 import {habits} from './v2/stand.js'
 import {districtTree} from './v2/fieldTrees.js'
-import {bark,canopyMaterial} from './v2/treeMaterials.js'
+import {bark} from './v2/treeMaterials.js'
 import {sprays,timber} from './v2/treeGeometry.js'
 
 const V=THREE.Vector3,tau=Math.PI*2
@@ -17,32 +17,35 @@ const pick=(a,sample)=>a[Math.floor(sample()*a.length)]
 
 // Register the bole immediately. Later buildings, paths and planting in
 // the same workshop must see it before the stand competes for light.
-function plant(s,x,z,height,species,id,width,diameter=.051,tint){
-  if(diameter)s.block(x,z,height*diameter,height*diameter)
-  districtTree(s,{a:x,b:z,height,species,seed:id,width,tint})
+function plant(s,stem,diameter=.051){
+  if(diameter)s.block(stem.a,stem.b,stem.height*diameter,stem.height*diameter)
+  districtTree(s,stem)
 }
 
 export function standard(s,x,z,height,species,{spread=1,diameter,tint}={}){
   const id=treeSeed(x,z)
   const width=2*height*habits[species].width*spread*(.92+.16*((id>>>8)&255)/255)
-  plant(s,x,z,height,species,id,width,diameter,tint)
+  plant(s,{a:x,b:z,height,species,seed:id,width,tint},diameter)
 }
 
 // Where only an outline survives, pair the inferred species with its
 // growing space. Diameters are fractions of height before competition.
 const mixed=[['beech',.61],['oak',.73],['birch',.47],['ash',.55],['elm',.46],['lime',.62]]
-function deciduous(s,x,z,height,id,rand,spreading){
+function deciduous(a,b,height,seed,rand,spreading){
   const [species,width]=mixed[Math.floor(rand()*(spreading?2:mixed.length))]
-  plant(s,x,z,height,species,id,width*height*(spreading?1.26:1)*(.85+.28*rand()))
+  return {a,b,height,species,seed,width:width*height*(spreading?1.26:1)*(.85+.28*rand())}
+}
+export function mixedTree(a,b,height,planting=0,conifer=false){
+  const seed=treeSeed(a,b)^planting,rand=random(seed)
+  if(conifer||rand()<.09)return {a,b,height,species:'pine',seed,width:height*(.32+.18*rand())}
+  return deciduous(a,b,height,seed,rand,false)
 }
 export function tree(s,x,z,height,planting=0,conifer=false){
-  const id=treeSeed(x,z)^planting,rand=random(id)
-  if(conifer||rand()<.09)plant(s,x,z,height,'pine',id,height*(.32+.18*rand()))
-  else deciduous(s,x,z,height,id,rand,false)
+  plant(s,mixedTree(x,z,height,planting,conifer))
 }
 export function broadleaf(s,x,z,height,spreading=false){
   const id=treeSeed(x,z)
-  deciduous(s,x,z,height,id,random(id),spreading)
+  plant(s,deciduous(x,z,height,id,random(id),spreading))
 }
 export function willow(s,x,z,height){
   standard(s,x,z,height,'pollard',{diameter:.117,spread:.86})
@@ -50,7 +53,7 @@ export function willow(s,x,z,height){
 export function gardenTree(s,x,z,height,tint){
   const id=treeSeed(x,z),rand=random(id)
   const species=pick(height>7?['maple','lime','beech']:['maple','lime','orchard'],rand)
-  plant(s,x,z,height,species,id,height*(.57+.17*rand()),.051,tint)
+  plant(s,{a:x,b:z,height,species,seed:id,width:height*(.57+.17*rand()),tint})
 }
 
 const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
@@ -78,18 +81,19 @@ function openCrown(){
         end.z-=k*.064*Math.cos(a)
         end.y+=k*.042
         limb(elbow,end,.007,.002,3)
-        // The cutout starts at the wood and flares out towards the tip.
+        // Short side shoots branch both ways from each cut stem.
         for(let j=0;j<4;j++){
           const turn=a+j*1.67+sample(),lean=.15+(j<2?1.16:2.14)*sample()
           const h=.22*(.72+.4*sample()),w=h*(.79+.41*sample())
           const p=elbow.clone().lerp(end,.32+.21*j)
-          add(p.x+h*Math.sin(turn)*Math.sin(lean),p.y+h*Math.cos(lean),
-            p.z-h*Math.cos(turn)*Math.sin(lean),w,h,turn,lean,.9+.36*sample(),p)
+          add(p.x,p.y,p.z,w,h,turn,lean,1.02+.36*sample())
         }
       }
     }
   })
-  return {wood:finish(),leaves,material:canopyMaterial(leafSpray(false),true,.27),stool:true}
+  const {position:p,twigOffset:d,uv}=leaves.attributes
+  for(let i=0;i<p.count;i++)hedgeUv(uv,i,p.getX(i)-d.getX(i),p.getY(i)-d.getY(i),p.getZ(i)-d.getZ(i))
+  return {wood:finish(),leaves,material:foliage('mixed'),species:'mixed',stool:true}
 }
 
 let coppice
@@ -129,6 +133,7 @@ export function plantForm(s,x,z,height,form,matrix,wood,leaves,level=false){
       mesh.count=0
       mesh.name=mat.defines.CANOPY?'Tree crowns':'Trunks and boughs'
       mesh.userData.plant=true
+      if(mat.defines.CANOPY&&form.species)mesh.userData.species=form.species
       if(level)mesh.userData.level=true
       if(form.stool)mesh.userData.maxRange=175
       mesh.castShadow=mesh.receiveShadow=true

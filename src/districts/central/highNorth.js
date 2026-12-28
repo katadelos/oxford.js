@@ -1,7 +1,7 @@
 import {lane} from '../../colleges/stEdmundLane.js'
 import {allSoulsEast,gardenBoundary} from '../../colleges/allSoulsEast.js'
 import {stPeter} from '../../colleges/stPeterEast.js'
-import {layFlag} from '../../survey/streetProfile.js'
+import {pavedWalk,pavedApron} from '../../survey/pavedApron.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {building} from '../../architecture/building.js'
@@ -22,8 +22,8 @@ function line(a,b,A,B){
 }
 function wall(a,b,A,B,h){
   const {box,w,obstacle}=line(a,b,A,B)
-  box(w/2,h/2-.38,0,w+.18,h+.76,.53,old)
-  box(w/2,h,0,w+.19,.23,.71,stone)
+  box(w/2,h/2-.38,0,w+.18,h+.76,.53,material('rubble',old))
+  box(w/2,h,0,w+.19,.23,.71,material('ashlar',stone))
   obstacle(w/2,0,w,.57)
 }
 function sash(s,x,y,z,w,h,n=2,col=trim){
@@ -145,39 +145,32 @@ function eastHigh(){
 // Follow each frontage independently. The paving stops at both sides of
 // Queen's Lane and narrows against St Peter's churchyard.
 function footways(ground){
-  const stonework=['#b0a18e','#b9ad94','#c5b69e','#b7ac98','#b2a692']
-  // Set out the High flags from the same datum as the lodge. Keep
-  // the outer kerb straight past the projecting plinths and niches.
-  const c=Math.cos(.0612),s=Math.sin(.0612)
-  const edge=(x,z)=>[792.81+c*x-s*z,225.12+s*x+c*z]
-  const queens=[]
+  // POX0071218 and POX0064453. The High flags finish on a straight
+  // line across the gate. Lay back from there to each projecting
+  // plinth, then ease the passage down to the court. Falls estimated.
+  const lodge=site(0,0,792.81,225.12,.0612)
+  pavedApron(lodge,-1.62,-5.31,3.24,5.31,3,6,.027,.137)
+  pavedApron(lodge,-1.62,0,3.24,3.58,3,4,.137,.126)
   for(const k of both){
-    for(const [lo,hi,setback] of [[0,1.62,0],[1.62,3.62,.67],[3.62,6.34,.39],[6.34,19.94,.16],[19.94,32.58,.16]]){
-      const z=(3.58+setback)/2
-      queens.push([...edge(k*lo,z),...edge(k*hi,z),3.58-setback])
+    for(const [lo,hi,setback] of [[1.62,3.62,.67],[3.62,6.34,.39],[6.34,19.94,.16],[19.94,32.58,.16]]){
+      const x=k<0?-hi:lo
+      pavedApron(lodge,x,setback,hi-lo,3.58-setback,Math.round((hi-lo)/.93),4,.137,x<-6.34?.12:.126)
     }
   }
+  // Run the end bays square to the lodge. The last shop is skew to
+  // the west pavilion, and the east joint turns into Queen's Lane.
+  pavedApron(lodge,-34.12,-.16,1.54,3.74,2,4,.134,.12)
+  pavedWalk(ground,[727.42,224.25],[758.71,224.69],3.62,.112)
+  pavedApron(lodge,32.58,.16,.62,3.42,1,4,.123,.126)
+  pavedApron(lodge,32.58,-2.54,.84,2.7,1,3,.12,.123)
+  pavedApron(lodge,32.58,-45.96,1.04,43.42,1,46,.076,.12)
   for(const [a,b,A,B,w] of [
-    ...queens,[758.76,224.69,...edge(-32.58,1.87),3.42],
     [643.33,237.96,690.88,227.54,2.76],[690.88,227.54,727.42,224.25,3.48],
-    [727.42,224.25,758.76,224.69,3.62],
     // The lower High profile supplies the paving east of Queen’s Lane.
-    [826.24,228.67,829,181.23,1.04],[830.82,166.11,828.47,147.04,.91],
+    [830.82,166.11,828.47,147.04,.91],
     [828.47,147.04,824.63,123.77,.93],[830.44,233.17,836.74,206.13,.99],
     [836.74,206.13,842.97,180.09,1.06]
-  ]){
-    const d=Math.hypot(A-a,B-b),yaw=-angle-Math.atan2(B-b,A-a)
-    const n=Math.round(d/.93),rows=Math.ceil(w/1.47)
-    for(let j=0;j<rows;j++){
-      const side=w*((j+.5)/rows-.5)
-      for(let i=0;i<n;i++){
-        const t=(i+.5)/n
-        const [x,z]=world(a+(A-a)*t-(B-b)*side/d,b+(B-b)*t+(A-a)*side/d)
-        layFlag(x,z,yaw,d/n-.014,w/rows-.017,0,stonework)
-        ground.box(x,-.063,z,d/n-.014,.27,w/rows-.017,stonework[(i+3*j)%5],yaw)
-      }
-    }
-  }
+  ])pavedWalk(ground,[a,b],[A,B],w,.072)
 }
 export function highNorth(ground){
   footways(ground)

@@ -1,8 +1,13 @@
 import {Color} from 'three'
 import {facingDepth} from '../../core/facade.js'
+import {retain} from '../../core/placement.js'
 import {hippedRange,hip} from '../../architecture/hipped.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {profile,course} from '../../architecture/geometry/moulding.js'
+import {stockLoft,stockSection} from '../../architecture/geometry/stock.js'
+import {streetDormer} from '../../architecture/roofs/streetDormer.js'
+import {roofFootprint,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {section,archPath} from '../../architecture/profiles.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
@@ -10,13 +15,13 @@ import {wallingfordRoads} from '../../survey/wallingford.js'
 import {mitres} from '../../survey/streetProfile.js'
 import {streetHouse,sash,slateRoof} from '../../architecture/streetHouse.js'
 import {streetRange,projection,gateTower} from '../../architecture/stoneRange.js'
-import {column,shaft} from '../../architecture/classical/orders.js'
+import {column,shaft,plinthRadius} from '../../architecture/classical/orders.js'
 import {entablature,pediment} from '../../architecture/classical/portico.js'
 import {flatArch} from '../../architecture/masonry/brickwork.js'
 import {stoneBed} from '../../architecture/masonry/jointedStone.js'
-import {gableFace,crossGable} from '../../architecture/gable.js'
+import {gableFace,crossGable,joinedGable} from '../../architecture/gable.js'
 import {building} from '../../architecture/building.js'
-import {run,face,pitch,stack,pi,brick,slate,trim,iron,brickHead} from '../../architecture/range.js'
+import {run,face,pitch,stack,pi,brick,slate,trim,iron,brickHead,groundLevel} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {parcel,gravel,path} from '../../landscape/cover.js'
 
@@ -441,13 +446,43 @@ function oldBakery(){
   stack(g,1.01,8.71,-3.62,2,brick)
 }
 
+// Footings inferred from the square bottom beds. Take engaged bases
+// through the rendered plinth into the wall, free ones down to paving.
+function doorColumn(f,spec){
+  const {x,z,y,radius}=spec,bed=2*plinthRadius(radius)+.026
+  f.box(x,(y-.37)/2,z,bed,y+.37,bed,material('ashlar',spec.trim))
+  column(f,spec)
+}
+
+// NHLE 1182176 specifies horizontal sashes. Infer two staggered
+// leaves sharing a meeting stile and a single projecting sill.
+const sillPaint=material('paint',ivory)
+const timberSill=stockSection('wallingford-sill',[
+  [-.5,-.5],[.29,-.5],[.29,-.32],[.37,-.32],[.37,-.5],[.5,-.5],[.5,.14],[-.5,.5]
+])(sillPaint)
+function slidingSash(g,{width,height,sill,spring,rise}){
+  const w=1.39,y=sill+height/2
+  g.opening({id:'light',kind:'sash',x:0,y,width:w,height,lights:4,rows:3,trim:sillPaint},
+    ({glass,trim,depth})=>{
+      const leaf=(w+.054)/2
+      for(const k of [-1,1])g.box(k*(w-leaf)/2,y,k*.031,leaf,height,.06,
+        {window:{kind:'fixed',width:leaf,height,lights:2,rows:3,depth,glass,trim,sill:false}})
+      g.box(0,sill-.034,-.011,w+.153,.086,.253,timberSill)
+    })
+  pediment(g,{width,y:spring,rise,z:.14,depth:.24,colour:ivory})
+}
+
 // No.94, NHLE 1182176 SU60888 89506. POX0119865 shows the cornice
 // and dormers west of the paired bays. Google 9885,17003 establishes
 // the blind third and fifth openings. Approximate the unequal sash panes.
 function stMichaels(){
-  const {front:f,rear:r,model}=streetRange({id:'wallingford/st-michaels',period:1911,
+  const spec={id:'wallingford/st-michaels',period:1911,
     source:source+', NHLE 1182176, POX0119865'+street,inferred:'Pane pattern, dormer depth, returns and colour',
-    from:[9880,17000.5],to:[9896,17001.5],depth:7.23,eaves:7.18,wall:finish(wash),roof:{rise:3.15,cover:tile}})
+    from:[9880,17000.5],to:[9896,17001.5],depth:7.23,eaves:7.18,wall:finish(wash),roof:{rise:3.15,cover:tile}}
+  const dormers=[-6.08,-2.03,2.03,6.08].map(x=>streetDormer(x,spec,{id:'attic-'+x,
+    width:1.81,z:-.26,maxHeight:1.18,maxRise:.42,frontage:slidingSash}))
+  spec.roof.crossings=dormers.map(d=>d.wing)
+  const {front:f,rear:r,model}=streetRange(spec)
   f.course({y:.18,height:.91,z:.044,depth:.17,material:dark})
   f.course({y:3.71,height:.18,z:.056,depth:.17,material:ivory})
   for(let i=-3;i<=3;i++){
@@ -462,20 +497,15 @@ function stMichaels(){
   }
   for(const k of [-1,1]){
     for(let i=0;i<15;i++)f.box(k*(f.w/2-.19),.41+i*.41,.038,.38,.394,.14,ivory)
-    column(f,{x:k*.97,z:.062,radius:.168,y:.11,height:3.01,order:'doric',engaged:.48,colour:ivory,trim:ivory})
+    doorColumn(f,{x:k*.97,z:.062,radius:.168,y:.11,height:3.01,order:'doric',engaged:.48,colour:ivory,trim:ivory})
   }
-  f.door({id:'entry',width:1.43,height:2.45,paired:true,fanlight:'square',fanHeight:.46,paint:dark})
-  for(const k of [-1,1])f.beam(k*.61,2.61,.056,-k*.61,2.99,.056,.035,ivory)
+  f.door({id:'entry',width:1.43,height:2.45,paired:true,fanlight:'diagonal',fanHeight:.46,paint:dark})
   entablature(f,{width:2.47,y:3.12,height:.29,depth:.26,colour:ivory})
   pediment(f,{width:2.54,y:3.43,rise:.49,z:.38,depth:.39,stonework:dark,colour:ivory})
   entablature(f,{width:f.w,y:6.62,height:.55,depth:.28,modillions:.54,colour:ivory})
-  for(const x of [-6.08,-2.03,2.03,6.08]){
-    const g=projection(model,'attic-'+x,face(f,x,-.26),{width:1.65,base:7.11,top:8.55,depth:2.46,wall:finish(lime)})
-    g.opening({...sash,id:'light',x:0,y:7.84,width:1.39,height:1.18,lights:4,rows:3})
-    pediment(g,{width:1.81,y:8.56,rise:.42,z:.14,depth:.19,colour:ivory})
-    pitch(face(g,0,-1.19,pi/2),0,8.56,0,2.44,1.81,.42,tile,finish(lime),[])
-  }
-  for(const x of [-7.42,2.89])stack(f,x,10.12,-3.61,4,brick)
+  for(const d of dormers)d.build(model,f)
+  stack(f,-7.42,10.12,-3.61,4,finish(lime))
+  stack(f,2.89,10.12,-3.61,4,brick)
   const narrow=highRange([9896,17001.5],[9899.4,17002],7,6.28,2.53,red,'9895,17004')
   narrow.front.door({id:'entry',x:-.98,width:.96,height:2.35,paint:blue})
   narrow.front.opening({...sash,id:'lower',x:.57,y:1.64,width:1.71,height:1.64})
@@ -647,10 +677,12 @@ function eastFronts(){
       y,height:y>7?1.28:1.97,width:j?.48:.94,lights:1,rows:2})
   }
   b.door({id:'entrance',width:1.19,height:2.29,fanlight:'square',fanHeight:.45,paint:blue})
-  for(const k of [-1,1])column(b,{x:k*.87,z:.18,y:.118,height:2.93,radius:.138,
+  for(const k of [-1,1])doorColumn(b,{x:k*.87,z:.18,y:.118,height:2.93,radius:.138,
     order:'doric',pilaster:true,ratio:1,entasis:0,colour:ivory,trim:ivory})
-  pediment(b,{y:3.12,width:2.04,z:.33,rise:.39,colour:ivory})
+  pediment(b,{y:3.12,width:2.04,z:.38,rise:.39,colour:ivory})
   for(const y of [3.55,8.71])cornice(b,0,y,b.w,ivory)
+  // NHLE 1059624 records brick end stacks. Infer three flues each.
+  for(const k of [-1,1])stack(b,k*(b.w/2-.68),10.03,-5,3,brick)
   // NHLE 1059629. The unfenestrated bay between 88 and 89 has its
   // own round-headed entrance below the uninterrupted red brick.
   const {front:link}=highRange([9838,17001],[9840,17001],9,9.62,1.68,red,'9844,17002, NHLE 1059629')
@@ -697,6 +729,33 @@ function eastFronts(){
   cornice(pair.front,0,3.17,pair.front.w,red,.16)
 }
 
+// NHLE 1368918 includes the Greek Revival railings and gates.
+// Infer the head profile. Fold the leaves back behind the low
+// walls, keeping both hinge posts outside the path.
+const cast=material('iron',iron)
+const spike=stockLoft('st-nicholas-iron',[
+  [-.5,.22],[-.34,.24],[-.29,.5],[-.09,.415],[.5,.037]
+].map(([y,r])=>[[0,y,r],[r,y,0],[0,y,-r],[-r,y,0]]))(cast)
+function forecourtRail(f,k){
+  const g=retain(f,'forecourt-rail-'+k,380)
+  const x=k*3.32,pivot=k*1.15
+  for(const y of [.47,1.43])g.box(x,y,7.69,4.48,.053,.046,cast)
+  function bar(u,z){
+    g.box(u,.898,z,.028,1.231,.033,cast)
+    g.box(u,1.572,z,.076,.151,.061,spike)
+  }
+  for(let j=-12;j<=12;j++)if(j!==-12*k)bar(x+j*.181,7.69)
+  g.box(pivot,.914,7.69,.089,1.289,.091,cast)
+  g.box(pivot,1.568,7.69,.144,.087,.143,cast)
+  g.box(pivot,.954,7.494,.048,1.146,.048,cast)
+  for(const y of [.47,1.43]){
+    g.box(pivot,y,7.591,.057,.062,.211,cast)
+    g.cyl(pivot,y,7.494,.044,.044,.124,cast,8)
+    g.box(pivot+k*.561,y,7.494,1.122,.053,.046,cast)
+  }
+  for(let i=1;i<=6;i++)bar(pivot+k*i*.186,7.494)
+}
+
 // No.90 St Nicholas, NHLE 1368918, railings 1182199. Behind the
 // forecourt at SU60853 89522. The centre bay is visible beyond the tree
 // at 9854,17003 and from 9864,17003. Infer stair and basement depths.
@@ -718,18 +777,23 @@ function stNicholas(){
     cornice(f,x,1.03,1.59,trim,.17)
   }
   f.door({id:'door',width:1.36,height:2.54,sill:1.02,paint:dark,fanlight:'square',fanHeight:.58})
-  f.box(0,-.23,1.61,2.41,.46,3.24,wall)
-  for(let i=0;i<6;i++)f.box(0,.085+.17*i,1.61-.15*i,2.41,.17,3.24-.3*i,'#b5a891')
+  // The nosings return between the inside edges of the two square
+  // beds. Keep the centre of the landing level with the door.
+  const radius=.229,clear=2*(1.36-plinthRadius(radius)-.013)
+  f.box(0,-.23,1.61,clear,.46,3.24,wall)
+  for(let i=0;i<6;i++){
+    const d=3.24-.3*i
+    f.box(0,.085+.17*i,1.61-.15*i,clear,.17,d,material('ashlar','#b5a891'))
+    f.box(0,.136+.17*i,d-.015,clear,.068,.086,material('ashlar','#c7b99f'))
+  }
   for(const k of [-1,1]){
-    f.box(k*1.36,-.22,1.39,.64,.51,.64,wall)
-    for(const z of [.12,1.39])column(f,{x:k*1.36,z,y:.03,height:4.21,radius:.229,order:'doric',
+    for(const z of [.12,1.39])doorColumn(f,{x:k*1.36,z,y:.03,height:4.21,radius,order:'doric',
       pilaster:z<1,flutes:16,colour:stone,trim})
     f.obstacle(k*1.36,1.39,.61,.61)
     const x=k*3.32
     f.box(x,.07,7.69,4.48,.49,.29,wall)
     f.obstacle(x,7.69,4.48,.29)
-    for(const y of [.47,1.43])f.box(x,y,7.69,4.48,.053,.046,dark)
-    for(let j=-12;j<=12;j++)f.box(x+j*.181,.93,7.69,.028,1.31,.033,dark)
+    forecourtRail(f,k)
   }
   path([f.survey(0,3.22),f.survey(0,8.74)],1.94,gravel)
   f.box(0,4.47,.79,3.18,.48,1.61,wall)
@@ -740,6 +804,11 @@ function stNicholas(){
   f.box(0,8.51,0,f.w,.59,.34,wall)
   for(let j=-3;j<=3;j++)casing(face(f,0,.17),j*1.52,8.32,1.28,8.63,trim)
   cornice(f,0,8.78,f.w,trim)
+  // Rendered left stack (NHLE 1368918). Its depth behind the
+  // parapet, the number of flues and the lead curb are inferred.
+  const chimney=.78-f.w/2
+  stack(f,chimney,8.81,-7.87,3,finish(lime))
+  f.box(chimney,8.392,-7.87,1.49,.146,.89,material('lead','#656361'))
   const {front:wing}=hippedRange({...data,id:'wallingford/st-nicholas-east',from:[9858.34,16992],
     to:[9859.96,16991.98],depth:8,eaves:4.27,roof:{rise:0,cover:slate}})
   wing.door({id:'service',width:.96,height:2.24,paint:green})
@@ -857,7 +926,6 @@ const yards=[
  // Measured north returns, OS SU6089. Keep Stone Hall's garden,
  // the inn stable yard and the George carriageway open.
  [9435.5,17011,9436,17001,2.91,4.45,red],
- [9462,17007,9473.5,17007,3.41,4.62,buff],
  [9511.5,16972.4,9512.2,17006.9,8.03,5.53,red],
  [9520.5,16995,9526,16995.2,4.8,3.64,red],
  [9528.6,16994.3,9535,16994.5,5.28,3.54,buff],
@@ -915,12 +983,86 @@ function courts(){
   }
 }
 
+// NHLE 1182244 specifies a triglyph frieze. Infer the interval from
+// the column centres. Bring the meeting faces up to the same corner.
+const triglyph=stockLoft('stone-hall-triglyph',[-.5,.5].map(y=>[
+  [-.5,-.5],[-.5,.12],[-.428,.5],[-.24,.5],[-.166,.12],[-.092,.5],
+  [.092,.5],[.166,.12],[.24,.5],[.428,.5],[.5,.12],[.5,-.5]
+].map(([x,z])=>[x,y,z])))(material('ashlar',trim))
+function porchFrieze(f,x){
+  const bay=1.21/4
+  const g=retain(f,'porch-frieze',380)
+  function tablet(x,z,yaw){
+    g.box(x,3.583,z,.105,.145,.048,triglyph,yaw)
+    g.box(x,3.508,z,.123,.019,.058,material('ashlar',trim),yaw)
+  }
+  for(let i=-5;i<=5;i++)tablet(x+i*bay,1.258,0)
+  for(const k of [-1,1])for(let i=0;i<4;i++)tablet(x+k*1.568,1.202-i*bay,k*pi/2)
+}
+
+// Only the rear pitch breaks (NHLE 1182244). The upper part covers
+// two thirds of the run. Infer the break and the position of the
+// middle stack from the main ridge and the taller room on the right.
+const gambrelEnd=stockSection('stone-hall-gable',[
+  [-.5,-.5],[.5,-.5],[0,.5],[-.335,.125]
+])(finish(wash))
+function hallRoof(f,{width,depth,eaves,rise,colour}){
+  const r=width/2+.12,h=eaves+.114,mid=-depth/2
+  const line=(z,y)=>[[-r,y,z],[r,y,z]]
+  const front=line(.095,h-.095*rise/(-mid)),ridge=line(mid,h+rise)
+  const bend=line(-depth*.835,h+.625*rise)
+  const rear=line(-depth-.095,h-.095*.625*rise/(.165*depth))
+  f.box(0,eaves+rise/2,mid,width,rise,depth,gambrelEnd)
+  const plan=[]
+  for(const x of [-8.79,3.7,8.79]){
+    plan.push({plan:roofFootprint({x,z:mid,width:1.334,depth:.736})})
+    stack(f,x,eaves+rise-.4,mid,3,brick)
+  }
+  roofPlanes(f,{colour,thickness:.159,openings:plan,faces:[
+    [...rear,bend[1],bend[0]],[...bend,ridge[1],ridge[0]],[...ridge,front[1],front[0]]
+  ],seams:j=>j.a[1]>h+rise-.001})
+}
+
+// OS SU6089, Stone Hall at the west end of High Street. The thin
+// print does not settle whether the service block abuts the hall.
+// Keep the 850 mm gap and turn the doors towards the open garden.
+// Infer the back lights from the two floor levels beside the party
+// chimney. POX0121655 shows comparable yard joinery at the George.
+function hallGarden(back){
+  for(const x of [-1.58,7.1]){
+    back.opening({...sash,id:'room-'+x,x,y:5.57,width:1.17,height:1.36})
+    back.opening({...sash,id:'attic-'+x,x,y:7.52,width:1.17,height:1.41,rows:3})
+  }
+  back.opening({...sash,id:'stair',x:2.76,y:6.18,width:.946,height:1.93})
+  for(const y of [2.12,6.02])back.opening({...sash,id:'east-'+y,x:-6.92,y,width:1.39,height:2.04})
+  back.door({id:'garden',x:-4.71,width:1.026,height:2.34,kind:'boarded',paint:green})
+  eavesGutter(back,back.w,8.86,.184)
+  for(const x of [-9.19,9.19])fallPipe(back,x,8.86,groundLevel(back,x),.184)
+
+  const {front:g}=streetRange({id:'wallingford/yard/9462',period:1905,source,
+    inferred:'Door and loft light facing the garden, separation from the main rear wall and roof pitch',
+    from:[9473.5,17003.59],to:[9462,17003.59],depth:3.41,eaves:4.62,
+    wall:finish(buff),roof:{rise:1.16,cover:tile}})
+  g.door({id:'yard',x:0,width:1.58,height:2.46,kind:'boarded',paired:true,paint:green})
+  for(const k of [-1,1]){
+    const x=k*g.w*.31
+    g.opening({...sash,id:'light-'+k,x,y:1.8,width:1.08,height:1.28,rows:3})
+    brickHead(g,x,2.44,1.08,red)
+  }
+  g.opening({...sash,id:'loft',x:0,y:3.62,width:1.16,height:1.03,rows:2})
+  g.box(0,2.677,-.028,2.04,.193,.197,material('wood','#786045'))
+  eavesGutter(g,g.w,4.577)
+  const x=g.w/2-.173
+  fallPipe(g,x,4.577,groundLevel(g,x))
+}
+
 // NHLE 1182244, 51 and 51A. The same cornice runs over two different
-// storey heights. The rear gambrel is approximated by a single pitch.
+// storey heights. Keep the ridge continuous above both.
 function stoneHall(){
-  const house=(id,from,to,depth,eaves,rise,wall)=>streetRange({id:'wallingford/'+id,period:1905,
-    source:source+', NHLE 1182244'+street,inferred,from,to,depth,eaves,wall,roof:{rise,cover:tile}}).front
-  const hall=house('stone-hall',[9461,17015],[9480,17015],7.15,9.03,2.98,finish(wash))
+  const {front:hall,rear}=streetRange({id:'wallingford/stone-hall',period:1905,
+    source:source+', NHLE 1182244'+street,inferred:inferred+', rear openings, gambrel pitches and middle stack position',
+    from:[9461,17015],to:[9480,17015],depth:7.15,eaves:9.03,wall:finish(wash),roof:{rise:2.98,cover:tile}},
+    undefined,hallRoof)
   const centre=-2.76
   for(const x of [-9.32,3.7,9.32])hall.box(x,4.28,.075,.35,8.84,.22,buff)
   for(const x of [-7.1,centre,1.58]){
@@ -933,17 +1075,21 @@ function stoneHall(){
   for(const y of [2.12,6.02])hall.opening({...sash,id:'east-'+y,x:6.52,y,width:1.71,height:2.79,lights:3,rows:4})
   hall.door({id:'entrance',x:centre,width:1.34,height:2.36,paint:green,fanlight:'round',fanHeight:.67})
   casing(hall,centre,.12,1.53,2.48,trim,.76)
+  // A single low threshold bed between the bottom stones, stopped
+  // just inside their forward edge, where the public paving begins.
+  hall.box(centre,-.129,.573,1.88,.412,1.24,material('ashlar','#b3a994'))
   for(const k of [-1,1]){
     const x=centre+k*1.21
-    column(hall,{x,z:.94,radius:.18,height:3.33,order:'doric',colour:trim,trim})
+    doorColumn(hall,{x,z:.94,y:.096,radius:.18,height:3.234,order:'doric',colour:trim,trim})
     hall.obstacle(x,.94,.49,.49)
-    stack(hall,k*8.79,11.61,-3.57,3,brick)
   }
   entablature(hall,{path:[[centre-1.43,3.33,0],[centre-1.43,3.33,1.12],
-    [centre+1.43,3.33,1.12],[centre+1.43,3.33,0]],depth:.136,height:.51,colour:trim,dentils:.21})
+    [centre+1.43,3.33,1.12],[centre+1.43,3.33,0]],depth:.136,height:.51,colour:trim})
+  porchFrieze(hall,centre)
   hall.box(centre,3.56,.56,2.86,.46,1.12,wash)
   hall.box(0,9.12,.09,hall.w,.66,.34,wash)
   entablature(hall,{width:hall.w,y:8.48,height:.49,depth:.21,colour:trim})
+  hallGarden(rear)
   const {model,front:lodge}=streetRange({id:'wallingford/stone-lodge',from:[9455,17015],to:[9461,17015],
     period:1905,source:source+', NHLE 1182244'+street,inferred,depth:10,eaves:3.72,
     wall:material('flint','#ada28e'),roof:{rise:3.25,cover:tile}})
@@ -953,6 +1099,7 @@ function stoneHall(){
     {width:1.66,base:3.62,top:5.49,depth:3.44,wall:finish(lime)})
   dormer.opening({...sash,id:'loft',x:0,y:4.56,width:1.12,height:1.34,rows:2})
   lodge.box(1.85,5.56,-1.79,1.81,.14,3.68,slate)
+  stack(lodge,-2.39,6.81,-5,2,brick)
   for(const x of [-2,0,1.9])casing(lodge,x,x===-2?.12:.86,1.15,x===-2?2.36:2.42,red)
 }
 
@@ -960,16 +1107,19 @@ function stoneHall(){
 // mullions; the flint wall extends back as a separate long range.
 function flintHouse(){
   const spec={period:1905,source:source+', NHLE 1059630'+street+' 9509,17025 and 9520,17026',inferred,wall:material('flint','#847c70')}
-  const {front:f}=streetRange({...spec,id:'wallingford/flint-house',from:[9508,17015.5],to:[9522.7,17016.25],
-    depth:8.28,eaves:6.65,roof:{rise:3.12,cover:tile}})
+  const roof={rise:3.12,cover:tile},main={...spec,id:'wallingford/flint-house',
+    from:[9508,17015.5],to:[9522.7,17016.25],depth:8.28,eaves:6.65,roof}
+  const gables=[-1,0,1].map(i=>joinedGable(main,{id:'gable-'+i,x:i*4.84,
+    width:4.79,rise:3.12,coping:material('brick',brick)}))
+  roof.crossings=gables.map(g=>g.wing)
+  const {front:f}=streetRange(main)
   for(const i of [-1,0,1]){
     const x=i*4.84
     f.opening({...sash,id:'lower-'+i,x,y:1.73,width:2.43,height:1.76,lights:3,kind:i>0?'casement':'sash'})
     f.opening({id:'upper-'+i,kind:'square',x,y:4.97,width:2.78,height:1.99,lights:4,rows:2})
     casing(f,x,3.975,2.78,5.965,trim)
     hoodMould(f,{x,spring:6.19,radius:1.64,drop:.28,colour:trim})
-    const g=crossGable(f,'gable-'+i,{x,width:4.79,eaves:6.65,rise:3.12,depth:4.19,
-      wall:spec.wall,cover:tile,coping:brick})
+    const g=gables[i+1].build(f)
     g.opening({id:'loft',kind:'square',x:0,y:7.66,width:i?1.27:1.81,height:1.32,lights:i?2:3,rows:2})
     casing(g,0,7,i?1.27:1.81,8.32,trim)
     if(i)for(let row=0;row<15;row++){

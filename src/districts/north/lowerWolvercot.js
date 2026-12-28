@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {run,face,opening,door,pitch,slate,pi,trim,iron,oak,sash,stack,arch,sides} from '../../architecture/range.js'
@@ -308,8 +309,7 @@ export function lowerWolvercot(g){
   returnWall.box(0,5.54,0,8.64,.164,.164,trim)
   const po=house(-2181,-3195,-2166,-3196,6.3,2,4.65,lime,tile)
   po.sign('POST OFFICE',-3.67,2.86,.15,4.6,.55,'#88392e','#ffe9bd')
-  po.box(-.41,1.12,.2,.49,.74,.31,'#902a20')
-  po.box(-.41,1.32,.356,.31,.054,.016,iron)
+  wallBox(po,-.41,1.12,.2,.49,.74,.31,'#902a20')
   const office=face(po,po.w/2,-3.15,pi/2)
   opening(office,.91,3.65,1.04,1.19,2,1)
   opening(office,.91,1.43,1.52,1.26,3,1)

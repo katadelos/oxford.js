@@ -6,6 +6,7 @@ import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {archPath,section} from '../../architecture/profiles.js'
 import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
 import {stoneBed} from '../../architecture/masonry/jointedStone.js'
@@ -173,7 +174,8 @@ function flatHead(f,x,y,w){
     }
     const height=j?.324:.381
     const bed=[joint(j-.484,0),joint(j+.484,0),joint(j+.484,height),joint(j-.484,height)]
-    block(bed,j===0?.113:.074,.126,new Color(j===0||Math.abs(j)===3?trim:'#934e3e'),.007)
+    const finish=j===0||Math.abs(j)===3?material('ashlar',trim):material('brick','#934e3e')
+    block(bed,j===0?.113:.074,.126,finish,.007)
   }
 }
 
@@ -415,11 +417,34 @@ function stalls(f){
   f.sign('FAMILY   BUTCHER',-.942,3.039,1.346,3.913,.347,putty,'#634831')
 }
 
+// NHLE 1224037, rear wing. The cove runs from the five-light timber
+// front onto the stonework. The C15 trefoil breaks it above the blocked
+// doorway. Keep the ridge and the surveyed opening. Infer the lighter
+// pitch over the jetty and the section of the lime cove from that head.
+const cove=stockSection('burford-oriel-cove',[
+  [-.5,-.5],[.018,-.5],[.043,-.438],[.05,-.36],[.077,-.216],
+  [.135,-.079],[.217,.026],[.344,.112],[.465,.163],[.465,.218],
+  [.5,.218],[.5,.324],[-.5,.5]
+])(render)
+function orielCover(f,{width,depth,eaves,rise,colour}){
+  const half=width/2+.061,mid=-depth/2,y=eaves+.122,reach=.41
+  const edge=(z,h)=>[[-half,h,z],[half,h,z]]
+  const rear=edge(-depth-.116,y-.116*rise/(-mid)),ridge=edge(mid,y+rise)
+  const plate=edge(0,y),tail=edge(reach,y-.208)
+  roofPlanes(f,{colour,thickness:.124,seams:j=>j.kind==='ridge',faces:[
+    [...rear,ridge[1],ridge[0]],[...ridge,plate[1],plate[0]],[...plate,tail[1],tail[0]]
+  ]})
+  f.gable(-width/2+.08,eaves,mid,.16,rise,depth,walling)
+  f.box(0,eaves-.093,-depth-.042,width+.146,.184,.162,lime)
+}
+
 function orielYard(){
   const e=run(-25845.265,-5628.891,-25815.55,-5617.435)
-  const {front:f,ends}=streetRange({...plot(e,'oriel-north',3.694,5.116,2.103,walling,
-    'NHLE 1224037, north wing','Depth of timber and stone portions, position of blocked opening'),gableEnds:[1]},e)
-  const jetty=f.elevation('frame',face(f,-9.182,.152),{width:13.421,base:2.489,top:5.115,skin:true,wall:render})
+  const h=5.389,axis=1.433
+  const {front:f,ends}=streetRange({...plot(e,'oriel-north',3.694,h,7.219-h,walling,
+    'NHLE 1224037, north wing','Timber and stone depths, cove, eaves level and blocked door position'),
+    gableEnds:[1],eavesTrim:false},e,orielCover)
+  const jetty=f.elevation('frame',face(f,-9.182,.152),{width:13.421,base:2.489,top:4.878,skin:true,wall:render})
   light(jetty,'pair',-4.539,3.895,1.018,1.407,'casement',2,4,{trim:oak})
   for(let i=-2;i<=2;i++)
     light(jetty,'wood-'+i,1.961+.509*i,3.895,.459,1.407,'segmental',1,4,{trim:oak,rise:.202,bars:0})
@@ -431,9 +456,13 @@ function orielYard(){
   entry(f,'wing',-3.188,.971,green)
   f.box(1.433,1.007,.024,1.174,2.442,.109,gold)
   cornice(f,1.433,2.358,.061,1.512,trim,.627)
-  traceryWindow(f,{id:'trefoil',x:1.433,sill:3.224,width:.935,height:1.863,rise:.552,
+  traceryWindow(f,{id:'trefoil',x:axis,sill:3.224,width:.935,height:1.863,rise:.552,
     jamb:.073,design:{rise:.489,cusps:3},pitch:.21,stone:ashlar})
-  f.course({y:4.968,z:.082,depth:.332,height:.147,material:trim})
+  for(const k of sides){
+    const start=axis+k*.581,end=k*f.w/2
+    f.box((start+end)/2,5.116,.156,Math.abs(end-start),.501,.353,cove)
+  }
+  f.box(axis,5.246,.147,1.162,.068,.364,render)
   const r=ends[1]
   light(r,'four',0,1.534,2.691,1.596,'square',4,5,{bars:0})
   cornice(r,0,2.457,.077,3.009,ashlar,.721)

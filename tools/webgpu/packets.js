@@ -8,6 +8,20 @@ import {setts} from '../../src/landscape/sett.js'
 import {stride as motionWords} from '../../src/activity/people/rig.js'
 
 const vertexWords=12,instanceWords=20
+// Freshly grown wood and many large static surfaces are already dense
+// floats. Keep their hot copy loop independent of the attribute accessors
+// for normalised colours, instance bindings and packed terrain.
+function packedFloats(attr,size){
+  return attr?.itemSize===size&&!attr.isInterleavedBufferAttribute&&attr.array instanceof Float32Array
+}
+function surfaceVertices(data,p,n,c,uv){
+  for(let i=0,k=0,t=0;i<p.length;i+=3,k+=vertexWords,t+=2){
+    data[k]=p[i];data[k+1]=p[i+1];data[k+2]=p[i+2]
+    data[k+3]=n[i];data[k+4]=n[i+1];data[k+5]=n[i+2]
+    data[k+6]=c[i];data[k+7]=c[i+1];data[k+8]=c[i+2]
+    if(uv){data[k+9]=uv[t];data[k+10]=uv[t+1]}
+  }
+}
 export const layout=[
   {arrayStride:vertexWords*4,attributes:['float32x3','float32x3','float32x3','float32x2','uint8x4'].map(
     (format,i)=>({format,offset:[0,12,24,36,44][i],shaderLocation:i}))},
@@ -214,7 +228,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   // are detached. Borrowed indices and positions are removed by Three's
   // stream/terrain cleanup before dispatching the dispose event.
   function retireShape({target}){
-    resident.drop(target.attributes.position)
+    resident.drop(surfaceKey(target))
     resident.drop(target.attributes.position?.array)
     resident.drop(target.index)
     target.removeEventListener('dispose',retireShape)
@@ -253,14 +267,28 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     return item.buffer
   }
+  // Several liveries share the same rest positions. Each colour stream
+  // identifies one interleaved GPU buffer, shared by both index cuts.
+  function surfaceKey(g){
+    const {position,color,skinWeight}=g.attributes
+    return skinWeight&&color?color:position
+  }
   function shape(g){
-    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex}=g.attributes
+    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex,skinWeight}=g.attributes
     const version=(p.version??p.data.version)+(n?.version??0)+(c?.version??0)
-    let item=resident.get(p)
+    const key=surfaceKey(g)
+    let item=resident.get(key)
     if(!item||item.version!==version){
       const data=new Float32Array(p.count*vertexWords)
       const bytes=new Uint8Array(data.buffer)
-      for(let j=0,k=0;j<p.count;j++,k+=vertexWords){
+      // Each binding is four raw bytes. Copy a word at a time to avoid
+      // creating a subarray for every vertex on each moving hide.
+      const bindings=binding&&new Uint32Array(binding.array.buffer,binding.array.byteOffset,binding.count)
+      const words=binding&&new Uint32Array(data.buffer)
+      if(!groundXZ&&!sectionOffset&&!binding&&!tileOrigin&&!twigOffset&&!wing&&!skinIndex&&
+        packedFloats(p,3)&&packedFloats(n,3)&&packedFloats(c,3)&&(!uv||packedFloats(uv,2))){
+        surfaceVertices(data,p.array,n.array,c.array,uv?.array)
+      }else for(let j=0,k=0;j<p.count;j++,k+=vertexWords){
         data[k]=groundXZ?groundXZ.getX(j):p.getX(j)
         // GroundPosition.getX() returns the plan coordinate for raycasts.
         // Its sole stored component is the signed, packed elevation.
@@ -270,8 +298,15 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         data[k+6]=c?c.getX(j):1;data[k+7]=c?c.getY(j):1;data[k+8]=c?c.getZ(j):1
         const coords=sectionOffset||uv
         if(coords){data[k+9]=coords.getX(j);data[k+10]=coords.getY(j)}
+        // A horse needs two extra blend weights. The fractional halves
+        // keep the full atlas UVs, including the 1.0 edges of islands.
+        if(skinWeight){
+          const y=Math.round(skinWeight.getY(j)*255)
+          data[k+9]=.5*data[k+9]+y
+          data[k+10]=.5*data[k+10]+Math.min(255-y,Math.round(skinWeight.getZ(j)*255))
+        }
         if(c?.itemSize===4&&!binding)bytes[k*4+44]=Math.round(c.getW(j)*255)
-        if(binding)bytes.set(binding.array.subarray(j*4,j*4+4),k*4+44)
+        if(bindings)words[k+11]=bindings[j]
         else if(wing)bytes[k*4+44]=wing.getX(j)+2
         else if(skinIndex)bytes[k*4+44]=skinIndex.getX(j)
         // A spray has no skeleton. Store its local twig arm in tree
@@ -285,7 +320,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         }
       }
       item={buffer:store(item?.buffer,data,GPUBufferUsage.VERTEX),version}
-      resident.set(p,item)
+      resident.set(key,item)
       g.addEventListener('dispose',retireShape)
       // Valley batches extend adjacent dirty ranges without incrementing
       // the version. Acknowledge each upload before the next selection.
@@ -362,28 +397,39 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   const poseWords=12+motionWords,prior=new Float32Array(poseWords*4096)
   const parts=new Float32Array(12*4096),tracks=new WeakMap()
   let colourFrame=0,partCount=0,track=false
-  function remember(mesh,j,k,rigged){
+  function remember(mesh,j,k,rigged,joints=1){
     let actors=tracks.get(mesh)
     if(!actors)tracks.set(mesh,actors=new WeakMap())
-    const actor=mesh.motionActors[j]
+    const actor=mesh.motionActors?.[j]??mesh
     const dst=rigged?prior:parts,start=rigged?people*poseWords:partCount*12
     let row=actors.get(actor)
     if(!row){
-      row=new Float32Array(rigged?poseWords:12)
+      row=new Float32Array(rigged?poseWords*joints:12)
       actors.set(actor,row)
     }
     if(row.frame===colourFrame-1)dst.set(row,start)
     else dst.fill(0,start,start+12)
     row.frame=colourFrame
     for(let i=0;i<12;i++)row[i]=instances[k+i]
-    if(rigged)for(let i=0;i<motionWords;i++)row[12+i]=motions[people*motionWords+i]
+    if(rigged)for(let b=0;b<joints;b++){
+      const offset=(people+b)*motionWords
+      for(let i=0;i<(joints===1?motionWords:12);i++)row[b*poseWords+12+i]=motions[offset+i]
+    }
   }
   let people,rig,shadow,view
   // The archive and stream selector already use affine columns. Avoid
   // round-tripping these through Matrix4 for every selected fitting.
   // Six flag bits precede the optional signed fixture code. Reserve
   // zero for unlit glass, including a dark pane in an occupied batch.
-  function fixtureBits(value){
+  function fixtureBits(value,a,k,kind){
+    if(kind===6&&value>1){
+      // WindowGlass shares the existing grid channel. Reserve 5 bits for
+      // lights and 6 for rows. All 24 bits stay exact in the vertex buffer.
+      const chamber=Math.floor(value*.5)
+      const grid=a[k+15]
+      a[k+15]=-2048*chamber-64*Math.floor(grid/256)-grid%256
+      value-=2*chamber
+    }
     return value?(Math.round((value+3)*1024)+1)*64:0
   }
   function affine(a,k,src,c,first,end,e,scale,kind,flags,alpha,finishes,radii,paneGrid,fixture){
@@ -400,7 +446,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       a[k+11]=x*e[2]+y*e[6]+z*e[10]+e[14]
       a[k+12]=c[3*j]*scale;a[k+13]=c[3*j+1]*scale;a[k+14]=c[3*j+2]*scale
       a[k+15]=radii?radii[j*2]:paneGrid?paneGrid[j*2]*256+paneGrid[j*2+1]*2:finishes?.[j]&63
-      a[k+16]=kind;a[k+17]=flags+fixtureBits(fixture?.[j]);a[k+18]=alpha;a[k+19]=radii?-radii[j*2+1]:0
+      a[k+16]=kind;a[k+17]=flags+fixtureBits(fixture?.[j],a,k,kind);a[k+18]=alpha;a[k+19]=radii?-radii[j*2+1]:0
     }
   }
   let ids=new Uint32Array(32768),idBuffer,idCount
@@ -460,9 +506,11 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     const d=m.defines??{},t=m.color
     let kind=d.BOND===-.25?4:d.BOND===4?5.5:d.BOND??0
-    if(d.FINISH)kind=d.FINISH/32
+    if(d.FINISH)kind=d.FINISH/64
     else if(d.PAVING)kind=.5
     else if(d.QUARRY_FLOOR)kind=.75
+    else if(d.EARTH_BANK)kind=.8125
+    else if(d.STOCK_YARD)kind=.875
     else if(water)kind=14
     else if(d.DOOR)kind=15
     else if(d.PANE)kind=6
@@ -473,8 +521,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.GROWTH)kind=18
     else if(d.RIPARIAN)kind=22
     else if(stroke)kind=19
-    else if(mesh.isSkinnedMesh&&d.ACTOR)kind=20
-    else if(g.userData.coat||mesh.userData.animal||mesh.userData.cow)kind=17
+    else if(mesh.horsePose||mesh.isSkinnedMesh&&d.ACTOR)kind=20
+    else if(g.userData.coat||mesh.userData.animal)kind=17
     else if(d.AUDITORIUM||d.CROWD||d.ACTOR||mesh.userData.walkers||mesh.userData.dray)kind=11
     if(d.GROUND||mesh.userData.groundLevels||tileOrigin)kind=9
     if(m.map&&m.map===setts())kind=8
@@ -484,7 +532,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       // and draw book presses only after the mesh enters the camera.
       else if(!m.map.image)mesh.onBeforeRender()
     }
-    const map=(!shadow||m.alphaTest>0)&&kind!==8&&kind<=17&&g.attributes.uv&&m.map?.image&&
+    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20)&&g.attributes.uv&&m.map?.image&&
       (m.map.image.getContext||m.map.image.naturalWidth||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
     const cutoff=map&&m.alphaTest
     const solid=shadow&&!cutoff&&!sectionOffset
@@ -553,17 +601,10 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       rig=mesh.poseAtlas
       motions.set(cycle.data.array.subarray(0,count*motionWords),people*motionWords)
     }
-    // Each vertex on a tow horse belongs to one rigid limb. Its bones
-    // are already model-relative, with an identity bind transform.
-    const horseBase=people+1
-    if(kind===20)for(const bone of mesh.skeleton.bones){
-      const e=bone.matrix.elements
-      const k=people++*motionWords
-      for(let l=0;l<3;l++){
-        motions[k+4*l]=e[l];motions[k+4*l+1]=e[l+4]
-        motions[k+4*l+2]=e[l+8];motions[k+4*l+3]=e[l+12]
-      }
-    }
+    // Road horses carry one affine palette per instance. Towpath and
+    // mill teams supply the same transforms through a Three skeleton.
+    const horse=kind===20||kind===52
+    const bones=horse?(mesh.horsePose?mesh.horsePose.width/3:mesh.skeleton.bones.length):0
     if(end>first){
       const size=(end-first)*instanceWords
       if(offset+size>instances.length){
@@ -598,15 +639,32 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         a[k+15]=radii?radii.getX(j):paneGrid?paneGrid.getX(j)*256+paneGrid.getY(j)*2:
           mesh.finishes?.[j]&63
         a[k+16]=kind
-        a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j])
+        a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j],a,k,kind)
         a[k+18]=m.transparent?m.opacity:coverage
         if(mesh.poseAtlas&&cycle){
           if(track)remember(mesh,j,k,true)
           a[k+19]=++people
+        }else if(horse){
+          a[k+19]=people+1
+          for(let b=0;b<bones;b++){
+            const dst=(people+b)*motionWords
+            if(mesh.horsePose){
+              const src=(j*bones+b)*12
+              for(let i=0;i<12;i++)motions[dst+i]=mesh.horsePose.rows[src+i]
+            }else{
+              const e=mesh.skeleton.bones[b].matrix.elements
+              for(let i=0;i<3;i++){
+                motions[dst+4*i]=e[i];motions[dst+4*i+1]=e[i+4]
+                motions[dst+4*i+2]=e[i+8];motions[dst+4*i+3]=e[i+12]
+              }
+            }
+          }
+          if(track)remember(mesh,j,k,true,bones)
+          people+=bones
         }else if(track&&mesh.motionActors&&partCount*12<parts.length){
           remember(mesh,j,k,false)
           a[k+19]=-(++partCount)
-        }else a[k+19]=kind===20?horseBase:radii?-radii.getY(j):0
+        }else a[k+19]=radii?-radii.getY(j):0
       }
       if(stream){
         if(vertexBuffer&&vertexBuffer.size>=count*instanceWords*4){

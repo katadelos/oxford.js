@@ -13,8 +13,8 @@ const coats=[
 ]
 
 const angle=a=>atan2(sin(a),cos(a))
-export function cats(scene,elevation,free){
-  const model=catRig(scene),families=new Map(),active=[]
+export function cats(scene,elevation,free,shadeActor){
+  const model=catRig(scene,shadeActor),families=new Map(),active=[]
   function pet(site,adult,time){
     const {x,z,dx,dz,width,seed}=site
     const kitten=!!adult,phase=seed+(kitten?4:0)

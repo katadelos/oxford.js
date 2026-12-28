@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
@@ -247,9 +248,7 @@ function horseshoes(g){
   boundary([[-9156.8,-7598],[-9159.5,-7576],[-9163.2,-7542]])
   const post=run(-9157.6,-7607.1,-9157.5,-7607.8)
   post.box(0,.19,0,.174,1.91,.18,oak)
-  post.box(0,1.29,0,.48,.74,.42,'#a03926')
-  post.box(0,1.51,.225,.36,.08,.056,iron)
-  post.box(0,1.2,.228,.23,.21,.036,trim)
+  wallBox(post,0,1.29,0,.48,.74,.42,'#a03926')
   post.obstacle(0,0,.49,.41)
   house(-9156,-7648.1,-9149.5,-7646.2,12.62,1,4.87,lime)
   house(-9147.3,-7646.3,-9140.8,-7644,15,1,5.45,rubble,slate)

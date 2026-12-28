@@ -1,0 +1,222 @@
+{
+  "Oak": {
+    "metres": [
+      0.5,
+      0.5
+    ],
+    "author": "Jenelle van Heerden",
+    "source": "https://polyhaven.com/a/white_oak_veneer",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_oak_veneer/white_oak_veneer_diff_2k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_oak_veneer/white_oak_veneer_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_oak_veneer/white_oak_veneer_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_oak_veneer/white_oak_veneer_disp_2k.png"
+    ],
+    "heightMetres": 0.00055983,
+    "notes": "White oak face grain for sound hardwood joinery. Grain and tangent normals rotated clockwise into +U. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Plank": {
+    "metres": [
+      1.5,
+      1.0
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/old_planks_02",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/old_planks_02/old_planks_02_diff_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/old_planks_02/old_planks_02_nor_gl_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/old_planks_02/old_planks_02_rough_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/old_planks_02/old_planks_02_disp_4k.png"
+    ],
+    "notes": "Five overlapping strips of grain from between the joints of a 2 m square, excluding the main nail rows. Long cuts run along U. Normal vectors rotated with the faces. Mean colour and roughness balanced at the edges, plank bow removed from relative height. Processed at 2048 square. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Species and relief depth are estimates."
+  },
+  "Timber": {
+    "metres": [
+      0.25,
+      0.25
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/rough_wood",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rough_wood/rough_wood_diff_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rough_wood/rough_wood_nor_gl_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rough_wood/rough_wood_rough_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rough_wood/rough_wood_disp_4k.jpg"
+    ],
+    "heightMetres": 0.00385659,
+    "notes": "Longitudinal cut of weathered structural timber, selecting saw and grain texture away from the largest checks. Overlapping face cuts from a 0.5 m square, levelled for slope and mean colour and roughness. Broad camber and shading attenuated across the cuts. Grain and tangent normals rotated clockwise into +U. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Paint": {
+    "metres": [
+      0.5,
+      0.5
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/blue_painted_planks",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_painted_planks/blue_painted_planks_diff_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_painted_planks/blue_painted_planks_nor_gl_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_painted_planks/blue_painted_planks_rough_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_painted_planks/blue_painted_planks_disp_4k.jpg"
+    ],
+    "heightMetres": 0.00110215,
+    "notes": "Paint film over timber. Sections of three painted boards avoiding joints and large flakes. Overlapping face cuts from a 1.0 m square, levelled for slope and mean colour and roughness. Broad camber and shading attenuated across the cuts. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Slate": {
+    "metres": [
+      0.5925,
+      0.5925
+    ],
+    "author": "Dario Barresi, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/slab_tiles",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/slab_tiles/slab_tiles_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/slab_tiles/slab_tiles_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/slab_tiles/slab_tiles_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/slab_tiles/slab_tiles_disp_8k.png"
+    ],
+    "heightMetres": 0.00132398,
+    "notes": "Cleft slate surfaces from four slab interiors, without grout, as a roofing slate analogue. Overlapping face cuts from a 2.37 m square, levelled for slope and mean colour and roughness. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Clay": {
+    "metres": [
+      0.5375,
+      0.5375
+    ],
+    "author": "Dario Barresi",
+    "source": "https://polyhaven.com/a/patio_tiles",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/patio_tiles/patio_tiles_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/patio_tiles/patio_tiles_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/patio_tiles/patio_tiles_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/patio_tiles/patio_tiles_disp_8k.png"
+    ],
+    "heightMetres": 0.00023739,
+    "notes": "Matte terracotta body for quarry tile and fired clay surfaces. Twenty-five tile interiors, excluding joints. Face cuts rotated with normal vectors. Overlapping face cuts from a 2.15 m square, levelled for slope and mean colour and roughness. Broad camber and shading attenuated across the cuts. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Metal": {
+    "metres": [
+      0.5,
+      0.5
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/green_metal_rust",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/green_metal_rust/green_metal_rust_diff_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/green_metal_rust/green_metal_rust_nor_gl_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/green_metal_rust/green_metal_rust_rough_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/green_metal_rust/green_metal_rust_disp_4k.jpg"
+    ],
+    "heightMetres": 0.0058467,
+    "notes": "Painted ferrous sheet, selecting a lightly pitted patch away from fixings and heavy rust. Colour partially neutralised. Overlapping face cuts from a 1.0 m square, levelled for slope and mean colour and roughness. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Lead": {
+    "metres": [
+      1.25,
+      1.25
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/blue_metal_plate",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_metal_plate/blue_metal_plate_diff_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/blue_metal_plate/blue_metal_plate_nor_gl_4k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/blue_metal_plate/blue_metal_plate_rough_4k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/blue_metal_plate/blue_metal_plate_disp_4k.png"
+    ],
+    "heightMetres": 9.688e-05,
+    "notes": "Proxy for patinated lead. Cool grey regrade of sheet metal interiors, retaining shallow waviness, scuffs and bloom. No raised joints or fasteners. The donor is painted sheet, not identified as lead. Overlapping face cuts from a 2.5 m square, levelled for slope and mean colour and roughness. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Paving": {
+    "metres": [
+      1.075,
+      1.075
+    ],
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/red_sandstone_pavement",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_sandstone_pavement/red_sandstone_pavement_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_sandstone_pavement/red_sandstone_pavement_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_sandstone_pavement/red_sandstone_pavement_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/red_sandstone_pavement/red_sandstone_pavement_disp_8k.jpg"
+    ],
+    "heightMetres": 0.00136734,
+    "notes": "Sandstone paving flag surfaces, selecting worn and split faces without bedding joints. Local mineral colour is set by the paving. 8K maps reduced to 4K before overlapping face cuts from a 2.15 m square, levelled for slope and mean colour and roughness. Broad camber and shading attenuated across the cuts. Height levelled and rescaled for storage. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Macadam": {
+    "metres": [
+      2.5,
+      2.5
+    ],
+    "author": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/gravel_floor_03",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_floor_03/gravel_floor_03_diff_2k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_03/gravel_floor_03_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_03/gravel_floor_03_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_03/gravel_floor_03_disp_2k.png"
+    ],
+    "heightMetres": 0.01,
+    "notes": "Fine rolled gravel matrix as a water-bound macadam analogue. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Gravel": {
+    "metres": [
+      2.46,
+      2.46
+    ],
+    "author": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/gravel_floor_04",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_floor_04/gravel_floor_04_diff_2k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_04/gravel_floor_04_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_04/gravel_floor_04_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_floor_04/gravel_floor_04_disp_2k.png"
+    ],
+    "heightMetres": 0.01,
+    "notes": "Buff gravel and fine sandy binder. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Soil": {
+    "metres": [
+      2.0,
+      2.0
+    ],
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/farm_soil",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/farm_soil/farm_soil_diff_2k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/farm_soil/farm_soil_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/farm_soil/farm_soil_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/farm_soil/farm_soil_disp_2k.png"
+    ],
+    "heightMetres": 0.01,
+    "notes": "Bare arable loam. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  },
+  "Sediment": {
+    "metres": [
+      2.04,
+      2.04
+    ],
+    "author": "eye-candy.xyz",
+    "source": "https://polyhaven.com/a/damp_sand",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/damp_sand/damp_sand_diff_2k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/damp_sand/damp_sand_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/damp_sand/damp_sand_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/damp_sand/damp_sand_disp_2k.png"
+    ],
+    "heightMetres": 0.01,
+    "notes": "Moist fine sand, a proxy for river sediment. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Full height span assumes the supplier MaterialX scale of 0.01 m, not a surveyed depth."
+  }
+}

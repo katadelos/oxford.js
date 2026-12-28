@@ -4,11 +4,17 @@ import {width,height,grid,layers,strips,slotsPerStrip} from './transportLayout.j
 const packet=slot=>Math.floor(slot/slotsPerStrip)
 let request
 
+// The last 25 slices hold the two halves of the walking volume, with
+// a shared row of vertical samples so hardware trilinear filtering
+// crosses the join. Use the existing sampler on both renderers.
+export const localAtlas={slices:25}
+
 // The baker keeps a refined page in one strip. Publish its address
-// only once all seven layers are resident.
+// only once sky, diffuse, solar and skyline layers are resident.
 export async function transportPages(setup){
   const source=document.getElementById('terrain')
-  const read=async name=>stream({op:'transport',url:source.asset(name+'.bin').href})
+  const read=async name=>import.meta.prebuilt?stream({op:'transport',url:source.asset(name+'.bin').href}):
+    (await source.payload(name+'.bin')).buffer
   const table=new Uint32Array(await read('transport'))
   if(table.length!==grid*grid)throw Error('Invalid light directory')
   const active=new Uint32Array(table.length),packets=[]
@@ -20,7 +26,9 @@ export async function transportPages(setup){
     if(id!==packet(slot+scale*scale-1))throw Error('Light page crosses strip boundary')
     ;(packets[id]??={entries:[]}).entries.push(i)
   }
-  const gpu=setup(active,Math.ceil(packets.length/strips)*layers)
+  const depth=Math.ceil(packets.length/strips)*layers
+  const gpu=setup(active,depth+localAtlas.slices)
+  localAtlas.write=data=>gpu.write(data,0,depth,width,localAtlas.slices)
   let previous,nextRetry=Infinity,wanted=new Set()
   async function load(id){
     const part=packets[id]
@@ -29,13 +37,8 @@ export async function transportPages(setup){
       if(data.length!==width*height*layers*4)throw Error('Invalid light volume')
       gpu.write(data,(id%strips)*height,Math.floor(id/strips)*layers)
       part.ready=true
-      let lo=table.length,hi=-1
-      for(const i of part.entries){
-        active[i]=table[i]
-        lo=Math.min(lo,i)
-        hi=Math.max(hi,i)
-      }
-      if(hi>=lo)gpu.publish(lo,hi-lo+1)
+      for(const i of part.entries)active[i]=table[i]
+      gpu.publish(part.entries)
       part.failures=part.retryAfter=0
     }catch(error){
       part.ready=false

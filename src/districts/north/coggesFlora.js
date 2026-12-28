@@ -54,6 +54,33 @@ export function fieldFlora(){
     if(!parts.has(key))parts.set(key,{p:[],c:[],index:[]})
     return parts.get(key)
   }
+  // Loose feed on hard clay. Cut stems settle in small armfuls with a
+  // dense centre and a few longer straws escaping along the ground.
+  function fodder(a,b,w,d){
+    const {p,c,index}=group(a,b)
+    for(let j=0;j<11;j++){
+      const dir=rand()*6.28,x0=(rand()-.5)*w,z0=(rand()-.5)*d
+      for(let i=0;i<37;i++){
+        const x=x0+.28*(rand()-.5),z=z0+.29*(rand()-.5)
+        const t=dir+.93*(rand()-.5),u=Math.cos(t),v=Math.sin(t)
+        const bend=.047*(rand()-.5),length=.069+.104*rand()
+        const h=(.013+.044*rand())*Math.max(.13,1-(x*x+z*z)*5.8)
+        const width=.0016+.0024*rand(),tone=.6+.65*rand()
+        const k=p.length/3
+        for(const q of [-1,0,1]){
+          const h0=h*(1-.72*q*q),side=bend*q*q
+          const X=a+x+q*u*length-side*v,Z=b+z+q*v*length+side*u
+          const y=heightAt(...world(X,Z))+.002+h0
+          for(const sign of [-1,1]){
+            const breadth=width*sign*(1-.64*q*q),light=tone*(.7+5*h0+.11*sign)
+            p.push(X-v*breadth,y+breadth*.53,Z+u*breadth)
+            c.push(straw.r*light,straw.g*light,straw.b*light)
+          }
+        }
+        index.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4,k+3,k+5,k+4)
+      }
+    }
+  }
   function shoot(a,b,kind,scale){
     if(kind==='corn'&&current.grain<.19)return
     const rosette=kind==='leaf',wet=kind==='sedge'||kind==='rush'
@@ -222,5 +249,5 @@ export function fieldFlora(){
       addAtLevel(mesh)
     }
   }
-  return {margin,runners,shoot,ridge,verge,finish}
+  return {margin,runners,shoot,ridge,verge,fodder,finish}
 }

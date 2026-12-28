@@ -1,3 +1,4 @@
+import {wallBox} from '../../architecture/letterBoxes.js'
 import * as T from 'three'
 import {face,passage,pitch,stack,pi,sides,iron} from '../../architecture/range.js'
 import {placed} from '../../core/placement.js'
@@ -172,8 +173,7 @@ function bell(){
   shed('standlake/high/11198-3365',[-11198,3365,-11213,3350],4.11)
   const po=cottage('standlake/high/11439-3554',[-11439,3554,-11446,3559],10.6,4.91,2.54,rubble)
   path([[-11452,3554],po.point(0,0)],2.23)
-  po.box(-3.89,1.43,.18,.56,.89,.33,'#8f3424')
-  po.box(-3.89,1.66,.36,.41,.062,.04,iron)
+  wallBox(po,-3.89,1.43,.18,.56,.89,.33,'#8f3424')
   shed('standlake/high/11434-3567',[-11434,3567,-11443,3575],5.67)
 }
 

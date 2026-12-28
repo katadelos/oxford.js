@@ -245,7 +245,8 @@ export function viewer(){
     }
     return trees.get(source)
   }
-  function lighting(roots){
+  async function lighting(roots){
+    const textures=new Set()
     const plan=lightPlan((mesh,fixtures)=>{
       if(!shaded.has(mesh))attachFixtures(mesh,fixtures)
     })
@@ -254,10 +255,14 @@ export function viewer(){
       const {geometry,material,count}=mesh
       if(!originals.has(mesh))originals.set(mesh,{geometry,material,count})
       else Object.assign(mesh,originals.get(mesh))
+      if(mesh.material.map?.ready)textures.add(mesh.material.map.ready)
       plan.collect(mesh)
       if(shaded.has(mesh))Object.assign(mesh,{geometry,material,count})
       shaded.add(mesh)
     })
+    // A single-frame exposure cannot wait for the next draw to pick up
+    // a sheet of printed matter decoded during scene construction.
+    if(textures.size)await Promise.all(textures)
     return {lamps:new Float32Array(plan.lamps),prismatic:new Uint8Array(plan.prismatic),atlas:plan.lightMap()}
   }
   function retire(root){
@@ -310,8 +315,8 @@ export function viewer(){
     const fresh=next.filter(root=>root.parent!==parent)
     for(const root of fresh)parent.add(root)
     scene.updateMatrixWorld(true)
-    const fixtures=lighting(next)
-    if(!lights)lights=daylight(scene,air.uniforms,renderer,true,fixtures)
+    const fixtures=await lighting(next)
+    if(!lights)lights=await daylight(scene,air.uniforms,renderer,true,fixtures)
     else{
       const pending=new T.Group()
       for(const root of next)if(!shaded.has(root))pending.add(root)

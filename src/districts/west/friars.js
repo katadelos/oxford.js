@@ -7,11 +7,12 @@ import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {material} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {face,pitch,arch,trim,iron,slate,oak,pane,pi,sides,stack} from '../../architecture/range.js'
 
 const brick='#9d5943',red='#a6694d',clay='#895242',stock='#b49b71',pale='#dbcaa9',stone='#b9a784',tile='#874e3f'
 const paints=['#474a39','#634030','#383938','#653735','#2d4343']
+const coping=reliefColour(stone,'ashlar')
 function front(s,x,z,X,Z){
   const u=(x+X)/2,v=(z+Z)/2,t=Math.atan2(z-Z,X-x)
   const f=placed(s.level(u,v),u,v,t,0)
@@ -29,16 +30,16 @@ function light(f,id,x,y,width,height,rows=4){
 function yard(f,x,w,d,length,i){
   const p=face(f.site,x,-d,pi)
   p.box(0,-.074,length/2,w,.186,length,i%3?'#a39579':'#8d865b')
-  p.box(w/2,.49,length/2,.137,1.87,length,clay)
-  p.box(w/2,1.45,length/2,.191,.093,length,stone)
+  p.box(w/2,.49,length/2,.137,1.87,length,fabric(clay))
+  p.box(w/2,1.45,length/2,.191,.093,length,coping)
   p.obstacle(w/2,length/2,.137,length)
-  p.box(0,.49,length,w,1.74,.17,brick)
+  p.box(0,.49,length,w,1.74,.17,fabric(brick))
   p.obstacle(0,length,w,.17)
   if(length>5){
     const k=i%2?1:-1
-    p.box(k*.244*w,.814,length-.933,1.68,2.49,1.87,clay)
-    p.box(k*.244*w,2.12,length-.942,1.84,.13,2.1,slate,0,0,-.168)
-    p.box(k*.244*w,.88,length-1.91,.79,1.76,.093,oak)
+    p.box(k*.244*w,.814,length-.933,1.68,2.49,1.87,fabric(clay))
+    p.box(k*.244*w,2.12,length-.942,1.84,.13,2.1,material('slate',slate),0,0,-.168)
+    p.box(k*.244*w,.88,length-1.91,.79,1.76,.093,material('wood',oak))
     p.obstacle(k*.244*w,length-.933,1.68,1.87)
     if(i%4===2&&length>9)tree(p,-.52,length*.59,4.61)
     if(i%2&&length>8)p.box(-.42,.034,length*.61,1.68,.128,length*.4,'#705a44')
@@ -106,8 +107,8 @@ function row(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
 }
 function wall(s,x,z,X,Z,h=1.74){
   const p=front(s,x,z,X,Z)
-  p.site.box(0,h/2-.28,0,p.w,h+.56,.271,clay)
-  p.site.box(0,h,0,p.w,.129,.34,stone)
+  p.site.box(0,h/2-.28,0,p.w,h+.56,.271,fabric(clay))
+  p.site.box(0,h,0,p.w,.129,.34,coping)
   p.site.obstacle(0,0,p.w,.271)
 }
 function warehouse(s,name,x,z,X,Z,d,h,c){

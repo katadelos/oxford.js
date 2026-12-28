@@ -3,9 +3,14 @@ struct View {
   eye:vec4f, size:vec4f, sun:vec4f, direct:vec4f, ambient:vec4f, bounce:vec4f,
   zenith:vec4f, horizon:vec4f, grid:vec4f, weather:vec4f, roads:vec4f,
   streetOrigin:vec4f, skyLight:vec4f, depositBase:vec4f, flash:vec4f, solar:vec4f, sunTint:vec4f,
-  previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f
+  previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f,
+  localOrigin:vec4f, pendants:array<vec4f,4>
 }
 @group(0) @binding(31) var coverPages:texture_2d_array<f32>;
+fn cutGrad(uv:vec2f,dx:vec2f,dy:vec2f,layer:vec3f)->vec4f{
+  let data=textureSampleGrad(grain,repeatSampler,uv*layer.xy,i32(layer.z),dx*layer.xy,dy*layer.xy);
+  return (data-128./255.)*vec4f(1.,1.,2.,2.);
+}
 fn surveySurface(p:vec2f)->vec4f{
   let side=f32(textureDimensions(coverPages).x);
   if(side<8.){return vec4f(0.);}
@@ -148,9 +153,10 @@ fn bone(j:u32,m:Motion,elapsed:f32)->mat3x4f{
     id=select(16u,14u,m.action.x==1.)+select(0u,1u,id==6u);
   }
   if(m.action.x>0.&&id==24u){id=select(26u,25u,m.action.x==1.);}
+  if(m.action.x>0.&&id==32u){id=select(34u,33u,m.action.x==1.);}
   let row=m.cycle.x+fract(m.cycle.y+elapsed*m.velocity.z)*32.;
   var w=m.cycle.z;
-  let gesture=select(id==3u||id==5u||id==23u,(id>=16u&&id<=18u)||id==26u,m.action.y>=693.&&m.action.y<726.);
+  let gesture=select(id==3u||id==5u||id==23u||id==31u,(id>=16u&&id<=18u)||id==26u||id==34u,m.action.y>=693.&&m.action.y<726.);
   if(gesture){w*=1.-m.action.z;}
   if(w==0.){return boneAt(id,m.action.y);}
   let pose=boneAt(id,row);
@@ -198,8 +204,10 @@ fn vertexNormal(v:vec3f)->vec3f{
   if(whole){seed=8.+f32(bits&7u);}
   if(seed==9.||seed==10.){seed+=.95*fract(dot(centre,vec3f(.731,.293,.857)));}
   if(kind==4.){
-    seed=roomChoice(centre,size,false);
-    size=vec2f(dot(offset.xz,vec2f(normal.z,-normal.x)),offset.y);
+    let o=vec2f(dot(offset.xz,vec2f(normal.z,-normal.x)),offset.y);
+    let plan=roomChoice(centre,size,false,o,true,r.paint.r<0.,0.);
+    size=plan.xy;
+    seed=plan.z;
   }
   var tint=r.paint.rgb;
   var code=baked;
@@ -245,12 +253,17 @@ fn unpackArchive(a:ArchivedVertex,id:u32)->Vertex{
     tint*=triple(b.colours+3u*j);
   }
   var flags=f32(b.flags&31u);
+  var chamber=0.;
   let offset=b.flags>>8u;
   if(offset!=0u){
-    let fixture=bitcast<f32>(archive[offset+j]);
+    var fixture=bitcast<f32>(archive[offset+j]);
+    if(b.kind==6.){
+      chamber=floor(fixture*.5);
+      fixture-=2.*chamber;
+    }
     if(fixture!=0.){flags+=(round((fixture+3.)*1024.)+1.)*64.;}
   }
-  return Vertex(a.p,a.n,a.color,a.uv,a.joints,x,y,z,vec4f(tint,0.),
+  return Vertex(a.p,a.n,a.color,a.uv,a.joints,x,y,z,vec4f(tint,-2048.*chamber),
     vec4f(b.kind,flags,b.tint.a,0.));
 }
 @vertex fn archiveClose(a:ArchivedVertex,@builtin(instance_index) id:u32)->@builtin(position) vec4f{
@@ -287,11 +300,25 @@ fn hinge(angle:f32)->mat2x2f{
   let s=sin(angle);
   return mat2x2f(c,s,-s,c);
 }
+fn horseRig(v:Vertex)->bool{return v.flags.x==20.||v.flags.x==52.;}
+fn limbMatrix(m:Motion)->mat3x4f{return mat3x4f(m.cycle,m.velocity,m.action);}
+fn blendLimbs(v:Vertex,a:Motion,b:Motion,c:Motion)->Motion{
+  let w=floor(v.uv)/255.;
+  let pose=limbMatrix(a)*max(0.,1.-w.x-w.y)+limbMatrix(b)*w.x+limbMatrix(c)*w.y;
+  var m:Motion;
+  m.cycle=pose[0];m.velocity=pose[1];m.action=pose[2];
+  return m;
+}
 fn shadeVertex(v:Vertex)->Surface{
   var m:Motion;
   if(v.flags.w>0.){
-    let joint=select(0u,v.joints.x,v.flags.x==20.);
-    m=motions[u32(v.flags.w)-1u+joint];
+    let base=u32(v.flags.w)-1u;
+    if(horseRig(v)){
+      m=motions[base+v.joints.x];
+      if(any(v.uv>=vec2f(1.))){
+        m=blendLimbs(v,m,motions[base+v.joints.y],motions[base+v.joints.z]);
+      }
+    }else{m=motions[base];}
   }
   return poseVertex(v,m,view.grid.z);
 }
@@ -299,6 +326,7 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
   var local=v.p;
   var normal=v.n;
   var tint=v.paint.rgb*v.color;
+  var draft=0.;
   if((u32(v.flags.y)&16u)!=0u){
     let basis=mat3x3f(v.x.xyz,v.y.xyz,v.z.xyz);
     let axis=cross(basis*normal.zxy,basis*normal.yzx);
@@ -307,9 +335,9 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
       normal=-normal;
     }
   }
-  let horse=v.flags.x==20.;
+  let horse=horseRig(v);
   if(horse){
-    let limb=mat3x4f(m.cycle,m.velocity,m.action);
+    let limb=limbMatrix(m);
     local=vec4f(local,1.)*limb;
     normal=vec4f(normal,0.)*limb;
   }else if(v.flags.x==19.){
@@ -331,7 +359,7 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
       arm=shoulder+hinge(stroke.x)*(arm-shoulder);
       let reach=abs(v.p.x);
       let taper=smoothstep(.27,.49,reach);
-      let folded=vec3f(side*(.057+.018*sin(6.*reach)-.045*taper),
+      let folded=vec3f(side*(.057+.018*sin(6.*reach)-.045*taper+.53*(v.p.y-.013)),
         (.46-.39*taper)*v.p.z,.067-.54*reach+.024*taper);
       local=mix(vec3f(side*arm.x,arm.y,v.p.z),folded,stroke.z);
       normal=vec3f(hinge(side*(stroke.x+hand))*normal.xy,normal.z);
@@ -348,55 +376,44 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
   }else if(v.flags.w>0.){
     let style=u32(m.cycle.w)*dyesPerStyle;
     let cloth=wardrobe[style+v.joints.w];
+    draft=max(0.,cloth.a-1.);
     tint*=cloth.rgb*(255./128.);
     // Turn the head about the same neck pivot as the walking rig.
     if(v.joints.x==2u){
       let face=wardrobe[style+faceShape+2u];
-      if(v.joints.w<9u){
+      if(v.joints.w<9u||v.joints.w==34u){
         let shape=wardrobe[style+faceShape];
         let child=max(0.,-face.w);
         let age=max(0.,face.w);
-        let jaw=1.-smoothstep(1.51,1.564,local.y);
-        let cheek=(1.-smoothstep(.006,.033,abs(local.y-1.55)))*smoothstep(.018,.06,abs(local.x));
-        let width=1.+.065*shape.x*(1.-smoothstep(1.585,1.65,local.y))+.102*jaw*shape.y+
-          .061*child+(.046*child-.035*age)*cheek+.063*age*jaw;
-        if(v.joints.y>2u){
-          let t=view.weather.w+5.*shape.x;
-          let blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
-          local.y+=(f32(v.joints.y)-128.)*.00006525*blink;
-          if(v.joints.w==0u){
-            let centre=1.-smoothstep(.005,.014,abs(abs(local.x)-.032));
-            local.x+=centre*(.0041*m.velocity.w+.00083*sin(t*2.8));
-            local.z-=.0017*blink;
-            tint*=mix(vec3f(1.),face.rgb,1.-smoothstep(.08,.15,tint.r));
-          }else{local.z+=.001*blink;}
-        }
-        let mouth=(1.-smoothstep(.002,.014,abs(local.y-1.519)))*smoothstep(.098,.12,local.z);
-        local.y+=.0035*shape.w*mouth*smoothstep(.004,.026,abs(local.x));
-        if(m.action.y>=264.&&m.action.y<297.){
-          let beat=(m.action.y-264.)*.19635;
-          let speech=.5+.32*sin(13.*beat)+.18*sin(7.*beat);
-          local.y-=.005*speech*(1.-m.cycle.z*(1.-m.action.z))*(1.-smoothstep(1.515,1.522,local.y))*smoothstep(.038,.101,local.z);
-        }
-        local.z+=.004*shape.y*smoothstep(.097,.116,local.z)*(1.-smoothstep(1.498,1.514,local.y));
-        local.z+=(.006*shape.z-.008*child+.002*age)*smoothstep(.13,.15,local.z)*(1.-smoothstep(.009,.027,abs(local.y-1.544)));
+        let jaw=1.-smoothstep(1.51,1.56,local.y);
+        let width=1.+.061*shape.x*(1.-smoothstep(1.59,1.65,local.y))+.074*jaw*shape.y+.042*child;
+        let t=view.weather.w+5.*shape.x;
+        let blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
+        let speaking=(m.action.y>=264.&&m.action.y<297.)||(m.action.y>=858.&&m.action.y<957.);
+        let beat=(m.action.y%33.)*.19635;
+        let emphasis=select(0.,1.-m.cycle.z*(1.-m.action.z),speaking);
+        let speech=(.49+.32*sin(13.*beat)+.19*sin(7.*beat))*emphasis;
         if(v.joints.w==1u){
-          let r=abs(local.x);
-          let fold=(1.-smoothstep(.001,.006,abs(r-.017-.42*(1.54-local.y))))*(1.-smoothstep(.009,.023,abs(local.y-1.529)));
-          let socket=(1.-smoothstep(.001,.006,abs(local.y-1.569-.16*(r-.032))))*(1.-smoothstep(.009,.021,abs(r-.034)));
-          let crease=age*(fold+socket)*smoothstep(.078,.107,local.z);
-          local.z-=.0012*crease;
-          tint*=1.-.23*crease-age*(.08*jaw+.1*cheek);
+          let travel=v.uv*vec2f(.0001305,.000129625)*select(speech,blink,local.y>1.545);
+          local+=vec3f(0.,travel);
+        }else if(v.joints.w==34u){
+          let centre=1.-smoothstep(.005,.014,abs(abs(local.x)-.032));
+          local.x+=centre*(.003*m.velocity.w+.00067*sin(t*2.8));
+          local.z-=.0031*blink;
+          tint*=mix(vec3f(1.),face.rgb,1.-smoothstep(.08,.15,tint.r));
         }else if(v.joints.w==2u){
-          let temple=smoothstep(1.609,1.618,local.y)*smoothstep(.036,.077,local.z);
-          local.y+=temple*(.008*age+.004*shape.w)*(1.-smoothstep(1.62,1.656,local.y));
+          let brow=(1.-smoothstep(.004,.012,abs(local.y-1.593)))*smoothstep(.09,.113,local.z);
+          local.y+=brow*(.00175*sin(1.7*t)+.0037*emphasis*sin(beat+.74));
         }
-        local.y+=child*.16*clamp(1.558-local.y,0.,.09)-.005*age*cheek;
+        let mouth=(1.-smoothstep(.002,.014,abs(local.y-1.509)))*smoothstep(.098,.12,local.z);
+        local.y+=.0032*shape.w*mouth*smoothstep(.004,.026,abs(local.x));
+        local.z+=.004*shape.y*smoothstep(.09,.112,local.z)*(1.-smoothstep(1.48,1.503,local.y));
+        local.z+=(.006*shape.z+.002*age)*smoothstep(.13,.15,local.z)*(1.-smoothstep(.009,.027,abs(local.y-1.544)));
         local.x*=width;
         normal.x/=width;
       }
       if(face.w<0.){
-        local=vec3f(local.x*1.043,local.y+.011*smoothstep(1.585,1.665,local.y),local.z*1.043);
+        local=vec3f(local.x*1.068,local.y+.01*smoothstep(1.585,1.665,local.y),local.z*1.068);
       }
       let pivot=vec3f(0.,1.493,.023);
       let roll=hinge(m.incline.w);
@@ -409,6 +426,20 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
       normal=vec3f(roll*normal.xy,normal.z);
       normal=vec3f(normal.x,pitch*normal.yz);
       normal=vec3f(yaw*normal.xz,normal.y).xzy;
+      local=mix(local,v.p,f32(v.joints.z)/255.);
+      normal=mix(normal,v.n,f32(v.joints.z)/255.);
+    }else if(local.y>.7&&v.joints.x!=18u){
+      let build=wardrobe[style+faceShape+3u];
+      let waist=smoothstep(.71,.96,local.y)*(1.-smoothstep(1.01,1.28,local.y));
+      let chest=smoothstep(1.03,1.27,local.y)*(1.-smoothstep(1.33,1.43,local.y));
+      local.x*=1.+.108*build.x*waist+.082*build.y*chest-.09*build.w*chest;
+      local.z*=1.+.23*build.x*waist+.126*build.y*chest;
+    }else if(v.joints.w==5u&&local.y<.43){
+      let young=wardrobe[style+faceShape+3u].w;
+      let sock=young*(1.-smoothstep(.316,.36,local.y));
+      local.x=mix(local.x,sign(local.x)*.092,sock*.43);
+      local.z*=1.-.45*sock;
+      tint*=1.-.57*sock;
     }
     var pose=bone(v.joints.x,m,elapsed);
     if(v.joints.z!=0u){
@@ -445,7 +476,7 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
         local.y+=.105*m.action.z*(1.-smoothstep(0.,.22,v.p.x))*(1.-smoothstep(.2,.72,v.p.y));
       }
     }
-    if(v.joints.x==2u&&v.joints.w>=9u&&m.action.y>=627.&&m.action.y<660.){
+    if(v.joints.x==2u&&v.joints.w>=9u&&v.joints.w<=20u&&m.action.y>=627.&&m.action.y<660.){
       let tip=m.action.z*smoothstep(.68,1.,m.action.z);
       local+=tip*vec3f(0.,.028+.23*v.p.z,.019);
     }
@@ -469,7 +500,7 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
                 cross(basis[2],basis[0])*normal.y+cross(basis[0],basis[1])*normal.z);
   }
   var kind=select(v.flags.x,11.,v.flags.x==19.);
-  if(horse){kind=17.;}
+  if(horse){kind=v.flags.x-3.;}
   if(kind==42.||kind==16.||kind==48.){delta+=sway(v);}
   if(kind==18.){
     // Share the wind field with tree crowns and the WebGL blade shader.
@@ -508,12 +539,16 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
     kind=f32((u32(v.paint.w)>>select(3u,0u,abs(v.n.x)>.5))&7u);
     if(kind==3.){kind=3.75;}
   }
-  var pane=v.uv;
+  var pane=select(v.uv,2.*fract(v.uv),horse);
   var room=vec2f(0.);
+  let chamber=select(0.,floor(-v.paint.w/2048.),kind==6.&&(v.paint.w<0.));
   if(kind==4.||kind==6.){
     let offset=basis*select(local,local-vec3f(.5,.7,0.),v.flags.x==15.);
-    room=vec2f(dot(offset.xz,vec2f(n.z,-n.x)),offset.y);
-    seed=roomChoice(centre,sqrt(scale.xy),kind==6.&&pane.x<0.);
+    let o=vec2f(dot(offset.xz,vec2f(n.z,-n.x)),offset.y);
+    let plan=roomChoice(centre,sqrt(scale.xy),kind==6.&&(pane.x<0.),o,
+      (u32(v.flags.y)&1u)!=0u,(v.flags.y>=3074.*64.),chamber);
+    room=plan.xy;
+    seed=plan.z;
   }else if(v.flags.x==15.&&seed==1.){
     // Keep the painted grain registered to the hinge through the swing.
     seed=9.+.95*fract(dot(centre,vec3f(.731,.293,.857)));
@@ -525,11 +560,18 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
     pane=select(select(local.xy,local.zy,v.n.x>.5),local.xz,v.n.y>.5);
     room=sqrt(vec2f(select(scale.x,scale.z,v.n.x>.5),select(scale.y,scale.z,v.n.y>.5)));
   }
+  // The loft carries the carpenter's coordinates. Stock decking gets
+  // its metre scale from the placed board, even on sloping crossings.
+  if(kind==19./64.){
+    pane=local.xz*sqrt(scale.xz)+vec2f(1.49,.69)*(.95*fract(dot(centre,vec3f(.731,.293,.857))));
+  }
   if(kind==6.){
-    if(v.paint.w>0.){
-      let lights=floor(v.paint.w/256.);
+    let grid=abs(v.paint.w)-2048.*chamber;
+    if(grid>0.){
+      let stride=select(256.,64.,chamber>0.);
+      let lights=floor(grid/stride);
       pane.x=select(pane.x*lights,(pane.x+1.)*lights-1.,pane.x<0.);
-      pane.y*=(v.paint.w-lights*256.)*.5;
+      pane.y*=(grid-lights*stride)*.5;
     }
   }
   // Leaf sprays and moving bodies have no architectural pane. Reuse
@@ -545,7 +587,8 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
   let tack=(kind==11.||kind==17.||kind==49.)&&v.joints.w>0u;
   if(kind!=49.&&(v.flags.w>0.||kind==17.||tack)){pane=vec2f(v.p.x+.63*v.p.z,v.p.y);}
   // Negative values identify wardrobe slots without another varying.
-  let textile=select(floor(v.flags.y/64.)*256.,-1.-f32(v.joints.w),tack||(v.flags.w>0.&&!horse));
+  if(draft>0.){pane.x=dot(v.uv,vec2f(256.,1.))/32768.;}
+  let textile=select(floor(v.flags.y/64.)*256.,-1.-f32(v.joints.w)-64.*draft,tack||(v.flags.w>0.&&!horse));
   return Surface(view.clip*vec4f((centre-view.eye.xyz)+delta,1.),site,n,tint,vec4f(kind,v.flags.z,seed,textile),pane,select(1.,f32(v.joints.x)/255.,(u32(v.flags.y)&8u)!=0u),room);
 }
 @vertex fn screen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
@@ -562,23 +605,47 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
 // Match the production occupied-column reflection field. A skip value
 // counts samples known to lie inside empty cells, including behind the eye.
 fn frontageAt(p:vec3f)->vec4f{
-  let uv=vec3f(p.xy,min(p.z,63.75))/vec3f(64.,32.,72.);
+  let uv=vec3f(p.xy,min(p.z,63.75))/vec3f(64.,32.,81.5);
   return textureSampleLevel(frontages,glassSampler,uv,0.);
 }
+fn reflectionSample(p:vec3f,fine:f32)->vec4f{
+  if(fine>=1.){return localHit(p);}
+  let coarse=frontageAt(p-view.streetOrigin.xyz);
+  if(fine<=0.){return coarse;}
+  return mix(coarse,localHit(p),fine);
+}
 fn streetRay(p:vec3f,ray:vec3f,limit:f32,reach:ptr<function,f32>)->vec4f{
-  for(var i=0u;i<40u;){
-    let site=p-view.streetOrigin.xyz+ray*(*reach);
+  // Inside the near field the gaps are different. A projecting shelf,
+  // post or baluster can sit in a column the coarse survey calls empty.
+  for(var i=0;i<64;i++){
+    let point=p+ray*(*reach);
+    let site=point-view.streetOrigin.xyz;
     if(*reach>limit||any(abs(site-vec3f(32.,16.,32.))>vec3f(32.,16.,32.))){break;}
-    let skip=u32(textureLoad(streetSteps,min(vec2i(site.xz),vec2i(63)),0).r*255.+.5);
-    if(skip>0u){i+=skip;*reach+=.61*f32(skip);continue;}
-    var hit=frontageAt(site);
-    if(hit.a>.12){
-      *reach-=.5*hit.a;
-      let inner=frontageAt(site+ray*.36);
-      if(inner.a>hit.a){hit=inner;}
-      return vec4f(hit.rgb/hit.a,smoothstep(.12,.52,hit.a));
+    let fine=localWeight(point)*(1.-smoothstep(7.,10.,*reach));
+    if(fine>=1.){
+      let base=vec3i(192,192,i32(textureDimensions(lightField).z)-25);
+      let i=base+vec3i((point-view.localOrigin.xyz).xzy*2.);
+      let skip=textureLoad(lightField,i,0).r*255.;
+      if(skip>.5){
+        *reach+=min(.24*round(skip),8.-*reach);
+        continue;
+      }
+    }else if(fine<=0.){
+      let skip=textureLoad(streetSteps,min(vec2i(site.xz),vec2i(63)),0).r*255.;
+      if(skip>.5){
+        *reach+=.61*round(skip);
+        continue;
+      }
     }
-    i++;*reach+=.61;
+    var hit=reflectionSample(point,fine);
+    if(hit.a>.1){
+      let radius=mix(.5,.25,fine);
+      *reach=max(.04,*reach-radius*hit.a);
+      let inner=reflectionSample(point+ray*(radius*.68),fine);
+      if(inner.a>hit.a){hit=inner;}
+      return vec4f(hit.rgb/hit.a,smoothstep(.1,.48,hit.a));
+    }
+    *reach+=select(.61,.24,fine>0.);
   }
   return vec4f(0.);
 }
@@ -594,93 +661,171 @@ fn waviness(p:vec2f)->f32{
     mix(paneNoise(a+vec2f(0.,1.)),paneNoise(a+1.),b.x),b.y);
 }
 @group(0) @binding(30) var roomAtlas:texture_2d<f32>;
-fn interiorTile(col:f32,row:f32,uv:vec2f,lod:f32)->vec4f{
-  let pad=exp2(ceil(lod))*.5/128.;
+fn interiorTile(index:f32,uv:vec2f,lod:f32)->vec4f{
+  let pad=exp2(ceil(lod))*.5/256.;
   let local=clamp(uv,vec2f(pad),vec2f(1.-pad));
-  return textureSampleLevel(roomAtlas,glassSampler,(vec2f(col,row)+local)/vec2f(4.,8.),lod);
+  let cell=vec2f(index%8.,floor(index/8.));
+  return textureSampleLevel(roomAtlas,glassSampler,(cell+local)/vec2f(8.,12.),lod);
 }
-// Group adjacent lights at roughly a room's width. A linear phase
-// alone repeats on regularly spaced terraces. Separate the use from
-// the choice of furnishings and retain both in a half precision seed.
-fn roomChoice(centre:vec3f,size:vec2f,leaded:bool)->f32{
-  let cell=vec3u(vec3i(floor(centre/3.)));
-  let k=(cell.x*73856093u)^(cell.y*83492791u)^(cell.z*19349663u);
-  let choice=(k^(k>>16u))*2654435761u;
-  let t=f32(choice>>24u)/256.;
-  var suite=floor(t*4.4);
-  if(leaded){suite=select(1.,3.,t>.64);}
-  else if(size.y<1.24){suite=select(2.,6.,t>.39);}
-  else if(size.y>2.7||size.x>2.25){suite=select(3.,5.,t>.34);}
-  return (suite+f32((choice>>12u)&127u)/128.)*.125;
+// One opening per room unless the survey groups a series of lights.
+// Keys stay exact in the WebGL half-float pass. See roomPlans.js.
+fn roomChoice(centre:vec3f,size:vec2f,leaded:bool,o:vec2f,level:bool,lit:bool,chamber:f32)->vec3f{
+  var p=centre;
+  if(level){p.y-=ground(p.xz);}
+  var plan=windowPlan(p,o,chamber);
+  if((plan.z==0.||plan.z>=865.)&&chamber>0.){
+    let turn=floor(chamber/64.)%4.;
+    let shift=(chamber%64.-32.)/16.;
+    let scale=select(select(select(.01,.59,turn==2.),.73,turn==1.),1.,turn==0.);
+    let base=select(plan.z,865.+4.*floor(chamber/256.),plan.z==0.);
+    plan=vec3f(shift+scale*o.x,o.y,-base-turn);
+  }
+  if(plan.z==0.){
+    let site=vec2f(336.,326.)+surveyRotation*(p.xz-vec2f(-83.,58.));
+    let east=mat2x2f(.918,-.396,.396,.918)*(site-vec2f(1579.7,675.69));
+    if((east.x>168.&&east.x<189.&&east.y>14.&&east.y<50.)||(leaded&&size.y>3.5)){
+      return vec3f(o,0.);
+    }
+    let floorIndex=floor((p.y+.15)/3.08);
+    let cell=vec3u(vec3i(vec3f(round(p.xz*2.),floorIndex)));
+    let k=(cell.x*73856093u)^(cell.y*19349663u)^(cell.z*83492791u);
+    let choice=(k^(k>>16u))*2654435761u;
+    let t=f32(choice>>24u)/256.;
+    let college=all(abs(site-vec2f(625.,222.))<vec2f(216.,263.));
+    let shops=all(abs(site-vec2f(390.,218.))<vec2f(165.,130.));
+    let small=size.y<1.42;
+    var suite=0.;
+    if(college&&(leaded||!small)){
+      suite=select(select(select(select(1.,8.,t<.94),17.,t<.81),11.,t<.68),10.,t<.44);
+    }else if(shops&&floorIndex<=2.){
+      suite=select(select(select(select(0.,17.,t<.85),15.,t<.71),14.,t<.54),12.,t<.32);
+    }else if(floorIndex>=2.){
+      suite=select(select(select(17.,9.,t<.91),8.,t<.76),7.,t<.44);
+    }else if(floorIndex>=1.){
+      suite=select(select(select(select(0.,17.,t<.9),15.,t<.8),8.,t<.62),7.,t<.32);
+    }else if(size.x>2.3||size.y>2.5){
+      suite=select(select(select(5.,14.,t<.8),16.,t<.54),12.,t<.26);
+    }else if(small){
+      suite=select(select(select(select(15.,0.,t<.87),16.,t<.69),2.,t<.54),3.,t<.31);
+    }else{
+      suite=select(select(select(select(select(12.,15.,t<.93),3.,t<.83),2.,t<.67),1.,t<.47),0.,t<.28);
+    }
+    let ceiling=select(select(1.,0.,small),2.,size.y>2.22);
+    plan=vec3f(o,1.+suite*48.+f32((choice>>16u)&15u)*3.+ceiling);
+  }
+  if(lit){plan.z+=sign(plan.z)*1024.;}
+  plan.z/=2048.;
+  return plan;
 }
-
-// One three-dimensional cell per opening. A taller service room and a
-// small attic have different cornice heights and furniture depths. Two
-// near planes independently cross the sightline to the back and returns.
+fn wallY(y:f32,height:f32)->f32{
+  let above=y+.5*height;
+  return select((height-above)*.29448/(height-2.3),1.-above/3.26,above<2.3);
+}
 fn interior(o:vec2f,dir:vec3f,seed:f32,footprint:f32)->vec3f{
-  let row=min(6.,floor(seed*8.));
-  let plan=fract(seed*vec4f(39.,107.,53.,83.));
-  let mirror=select(-1.,1.,plan.z>.5);
-  let direction=dir*vec3f(mirror,1.,1.);
-  let halfSize=vec2f(1.95+.48*plan.x,select(1.58,1.97,row==5.));
-  let origin=clamp(o*vec2f(mirror,1.),.02-halfSize,halfSize-.02);
-  let back=3.28+1.36*plan.y;
-  let t=vec3f(halfSize-origin*sign(direction.xy),back)/max(abs(direction),vec3f(.00001));
+  if(seed==0.){return vec3f(.054,.06,.066);}
+  let id=round(abs(seed)*2048.);
+  let lamp=select(0.,view.skyLight.w,id>1024.);
+  var key=id%1024.-1.;
+  var turn=select(0.,-1.,seed<0.);
+  var loom=0.;
+  if(key>=864.){
+    turn=key%4.;
+    let profile=floor((key-864.)*.25);
+    var suiteID=profile%18.;
+    if(profile>=29.){suiteID=14.;loom=profile-28.;}
+    let ceiling=select(1.,0.,suiteID==2.||suiteID==3.||suiteID==9.||loom>0.);
+    key=suiteID*48.+(5.*profile+3.)%16.*3.+ceiling;
+  }
+  let suite=floor(key/48.);
+  let page=5.*suite;
+  let height=2.76+.56*(key%3.);
+  let variation=floor(key/3.)%16.;
+  let plan=fract((variation+1.)*vec4f(.43,.618,.213,.77));
+  let service=suite==2.||suite==3.||suite==9.||suite>=14.;
+  let halfSize=vec2f(2.05+.56*plan.x,.5*height);
+  let back=3.58+1.28*plan.y;
+  var start=0.;
+  var direction=dir;
+  if(turn!=0.){
+    let axis=select(select(select(vec2f(.01,1.),vec2f(.59,.807),turn==2.),
+      vec2f(.73,.683),turn==1.),vec2f(.654,.756),turn<0.);
+    let s=sign(o.x)*axis.y;
+    direction.x=axis.x*dir.x-s*dir.z;
+    direction.z=max(.02,s*dir.x+axis.x*dir.z);
+    start=select(clamp((abs(o.x)-select(.7,1.064,turn<0.))*axis.y/axis.x,0.,.908),.46,turn==3.);
+  }
+  let mirror=select(1.,-1.,plan.z<.5);
+  direction.x*=mirror;
+  let origin=clamp(o*vec2f(mirror,1.),.015-halfSize,halfSize-.015);
+  let t=vec3f(halfSize-origin*sign(direction.xy),back-start)/max(abs(direction),vec3f(.00001));
   let depth=min(t.x,min(t.y,t.z));
   let point=origin+depth*direction.xy;
-  let run=depth*direction.z;
-  let lod=clamp(log2(max(.8,footprint*36./max(.35,direction.z))),0.,4.);
-  let scale=vec2f(2.,-2.)*halfSize;
-  var uv=vec2f(.5)+point/scale;
+  let run=start+depth*direction.z;
+  let lod=clamp(log2(max(.8,footprint*70./max(.35,direction.z))),0.,4.);
+  var uv=vec2f(.5+point.x/(2.*halfSize.x),wallY(point.y,height));
   var c=vec3f(0.);
   if(t.y==depth){
     uv.y=run/back;
     if(direction.y>0.){
-      c=vec3f(.72,.67,.59);
-      if(row>=5.){c*=.7+.3*smoothstep(.01,.1,abs(fract(run*1.7)-.5));}
+      let lid=select(select(92.,95.,suite==4.||suite==11.||suite==13.),94.,
+        suite==3.||suite==9.||suite==14.||suite==16.);
+      var plane=uv;
+      if(lid>92.){plane.y=min(.46875,uv.y*.5);}
+      c=interiorTile(lid,plane,lod).rgb;
     }else{
-      c=vec3f(.41,.29,.215);
-      let rug=min(.33-abs(uv.x-.5),.36-abs(uv.y-.56));
-      if(row<4.){c=mix(c,vec3f(.44,.195,.137),smoothstep(-.015,.015,rug));}
+      let rug=(uv-vec2f(.5,.55))*1.38+.5;
+      if(!service&&suite!=4.&&all(abs(rug-.5)<vec2f(.5))){c=interiorTile(91.,rug,lod).rgb;}
+      else{c=interiorTile(90.,uv,lod).rgb;}
     }
   }else{
-    let side=t.x==depth;
-    if(side){uv.x=run/back;}
-    // In some plans the chimney breast or dresser stands on the
-    // return. The door then faces the window across the table.
-    let passage=side!=(plan.w<.42);
-    c=interiorTile(select(0.,1.,passage),row,uv,lod).rgb;
+    var tile=page;
+    if(t.x==depth){tile+=select(2.,1.,direction.x<0.);uv.x=run/back;}
+    c=interiorTile(tile,uv,lod).rgb;
   }
   let inset=min(uv,1.-uv);
-  c*=(1.-.31*run/back)*(.79+.21*smoothstep(0.,.07,min(inset.x,inset.y)));
+  c*=(1.-.27*run/back)*(.73+.27*smoothstep(0.,.09,min(inset.x,inset.y)));
   let slope=direction.xy/direction.z;
-  let desk=1.84+.71*plan.z;
-  if(run>desk&&plan.w>.16){
-    let layer=interiorTile(2.,row,.5+(origin+slope*desk)/scale,lod);
-    c=c*(1.-layer.a)+layer.rgb*.86;
+  let desk=back*(.46+.18*plan.z);
+  let chair=.95+.41*plan.x;
+  for(var i=0;i<2;i++){
+    if(suite==17.&&i==1){continue;}
+    let d=select(chair,desk,i==0);
+    if(run<=d||start>=d){continue;}
+    let at=origin+slope*(d-start);
+    let tex=vec2f(.5+at.x/(2.*halfSize.x),wallY(at.y,height));
+    let layer=interiorTile(select(page+3.+f32(i),89.,loom==f32(i+1)),tex,lod);
+    var brightness=select(.97,.89,i==0);
+    if(lamp>0.&&i==0&&(suite==5.||suite==6.||suite==10.||suite==13.||suite==17.)){
+      let centre=select(select(select(select(vec2f(171.,67.),vec2f(103.,54.),suite==13.),
+        vec2f(91.,58.),suite==10.),vec2f(129.,51.),suite==6.),vec2f(111.,64.),suite==5.);
+      brightness+=lamp*(1.-smoothstep(5.,17.,length(tex*256.-centre)));
+    }
+    if(lamp>0.&&suite==16.&&i==1){
+      brightness+=lamp*(1.-smoothstep(5.,12.,length(tex*256.-vec2f(103.,76.))));
+    }
+    c=c*(1.-layer.a)+layer.rgb*brightness;
   }
-  let nearPlane=.69+.59*plan.x;
-  if(run>nearPlane&&plan.y>.28&&row<6.){
-    let layer=interiorTile(3.,row,.5+(origin+slope*nearPlane)/scale,lod);
-    c=c*(1.-layer.a)+layer.rgb*.96;
-  }
-  // Project the drapery just inside the reveal. Vary the drop of the
-  // plain roller independently of the gap between gathered curtains.
-  let blur=max(.009,footprint);
-  let drape=origin+slope*.13;
-  if(row<5.&&plan.w<.49){
-    let hem=drape.y-(plan.x*1.64-.57);
-    let edge=1.-smoothstep(.008,.027+blur,abs(hem));
-    let blind=vec3f(.79,.718,.586)*(.96-.29*edge);
-    c=mix(c,blind,smoothstep(-blur,blur,hem)*.9);
-  }
-  if(row<4.&&plan.z>.21){
-    let pinch=.065*cos(drape.y*2.5+.88);
-    let side=abs(drape.x+.24*(plan.y-.5));
-    let edge=side-(.14+.55*plan.w+pinch);
-    let pleat=cos(52.*(side-pinch))*(1.-smoothstep(.024,.067,footprint));
-    let fabric=mix(vec3f(.41,.26,.22),vec3f(.87,.79,.66),plan.x)*(.85+.15*pleat);
-    c=mix(c,fabric,smoothstep(-blur,blur,edge));
+  let rail=select(.17,.94,seed<0.);
+  if(!service&&suite!=4.&&suite!=13.&&start<rail&&run>rail){
+    let blur=max(.008,footprint);
+    let curtain=origin+slope*(rail-start);
+    let side=abs(curtain.x+.12*(plan.y-.5));
+    let pinch=.086*cos(curtain.y*2.26+.9);
+    let closed=id<=1024.&&(suite==7.||suite==8.||plan.w<.17);
+    let gap=.46+.91*plan.w+pinch-select(.18*lamp,1.57*view.skyLight.w,closed);
+    let pleat=cos(55.*(side-pinch))*(1.-smoothstep(.022,.059,footprint));
+    var cloth=mix(vec3f(.42,.21,.17),vec3f(.88,.79,.62),plan.x);
+    if(suite==10.||suite==11.){cloth*=vec3f(.68,.95,.83);}
+    if(plan.z>.25||closed){c=mix(c,cloth*(.82+.18*pleat),smoothstep(-blur,blur,side-gap));}
+    if(plan.y<.34){
+      let hem=curtain.y-(plan.x*1.61-.42);
+      let edge=1.-smoothstep(.008,.024+blur,abs(hem));
+      c=mix(c,vec3f(.79,.72,.59)*(.96-.28*edge),.87*smoothstep(-blur,blur,hem));
+    }else if(suite<2.||suite==7.||suite==8.){
+      let hem=.26+.035*cos(curtain.x*26.)-curtain.y;
+      let lace=interiorTile(93.,fract(curtain*.58),lod);
+      c=mix(c,vec3f(.91,.86,.72),.47*lace.a*smoothstep(-blur,blur,hem));
+    }
   }
   return c*c;
 }
@@ -703,14 +848,28 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   }
   var cut=.5;
   if(pane){cut=paneNoise(floor(coord)+floor(seed*256.));}
-  if(leaded){cut=paneNoise(floor(uv*vec2f(4.,3.75)));}
-  let tilt=vec2f(cut,fract(cut*13.73))-.5;
+  // Traced leadwork follows its own cut, including undivided roundels.
+  let tilt=select(vec2f(0.),vec2f(cut,fract(cut*13.73))-.5,pane);
   let q=uv+vec2f(cut*7.,seed*31.);
   let draw=waviness(q*vec2f(9.,1.15))-.5;
   let bow=waviness(q*vec2f(2.7,2.1))-.5;
   let wave=vec2f(draw+.54*bow,bow);
   let slope=(wave*vec2f(.038,.024)+tilt*.044)*select(select(.14,.68,leaded),1.,pane)*clarity;
   let glassNormal=normalize(n+vec3f(along.x*slope.x,slope.y,along.y*slope.x));
+  // Two air/glass interfaces. Estimated 1/4-inch polished shop plate and
+  // thinner drawn lights. Follow Snell's law through the sheet, including
+  // the second surface return and the longer greenish path at a rake.
+  let cosine=saturate(dot(eye,glassNormal));
+  let insideCos=sqrt(1.-(1.-cosine*cosine)/(1.52*1.52));
+  let surface=glassReturn(cosine,insideCos);
+  let path=select(.0026,.00635,kind==12.)/insideCos;
+  let filterLight=exp(-path*vec3f(4.3,1.25,3.6));
+  let internal=surface*filterLight;
+  let transmission=(1.-surface)*(1.-surface)*filterLight/(1.-internal*internal);
+  let returned=surface+internal*transmission;
+  // Mean position of the two returns on the outer face. The far face
+  // starts at the same tangential offset when looking into the room.
+  let shift=(cosine*glassNormal-eye)*(path/1.52);
   let ray=reflect(-eye,glassNormal);
   let night=view.weather.y;
   let ambient=view.skyLight.rgb*openSky;
@@ -721,7 +880,7 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   var reflected=mix(wall,reflectedSky(p,ray,clarity),vault);
   let alignment=saturate(dot(ray,view.solar.xyz));
   reflected+=view.direct.rgb*cloud*vault*pow(alignment,180.);
-  reflected=streetImage(reflected,p+n*.36,ray,clarity,.015,cloud);
+  reflected=streetImage(reflected,p+shift,n,ray,clarity,select(.006,.0022,kind==12.),cloud);
   let dust=textureSampleLevel(grain,repeatSampler,uv*vec2f(.93,.103),0,max(0.,log2(512.*footprint))).rg-.5;
   reflected*=1.+clarity*(.27*dust.x+.12*dust.y);
   if(leaded){
@@ -731,17 +890,21 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
     let transmitted=enamel*vec3f(1.84,1.31,.93)*(.48+.52*angle)*view.eye.w*.52;
     return vec4f(mix(daylight,transmitted,view.skyLight.w*occupied(21.5)),opacity);
   }
-  if(kind==12.){return vec4f(reflected,.078+.86*schlickWeight(angle));}
+  if(kind==12.){
+    // One transparent sheet over the real display. Alpha controls
+    // transmission, only the reflected share contributes source light.
+    let opacityGlass=1.-dot(transmission,vec3f(.2126,.7152,.0722));
+    return vec4f(reflected*returned/opacityGlass,opacityGlass);
+  }
   var inside=vec3f(.022,.021,.018)*(1.-.92*night);
   if(clarity>0.&&angle>.015&&abs(n.y)<.15){
     let dir=vec3f(-dot(eye.xz,along),-eye.y,max(.04,angle));
-    let decor=interior(room,dir,seed,footprint);
+    let decor=interior(room+vec2f(dot(shift.xz,along),shift.y),dir,seed,footprint);
     inside=mix(inside,decor*(.08+.24*ambient)*(1.-.92*night),clarity);
     *power=mix(1.,.09+2.85*decor.r,clarity*(1.-came));
   }
-  let sheen=.085+.915*schlickWeight(dot(eye,glassNormal));
-  *power*=1.-sheen;
-  var result=mix(inside+.14*lit,reflected,sheen);
+  *power*=dot(transmission,vec3f(.2126,.7152,.0722));
+  var result=(inside+.14*lit)*transmission+reflected*returned;
   if(pane){
     let edge=.5-abs(fract(coord)-.5);
     result*=mix(vec3f(.88,1.,.97),vec3f(1.04,1.01,.94),cut);
@@ -749,7 +912,7 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   }
   return vec4f(mix(result,vec3f(.027,.024,.02)*(.12*(1.-night)+ambient),came),opacity);
 }
-fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,seed:f32,room:vec2f,code:f32)->vec4f{
+fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,seed:f32,room:vec2f,code:f32,terrain:bool)->vec4f{
   let dx=dpdx(p);
   let dy=dpdy(p);
   let sx=dpdx(tex);
@@ -758,7 +921,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   // 0 for untagged material and .5 onwards for paving and wall bonds.
   let cut=sourceKind>0.&&sourceKind<.5;
   var kind=select(sourceKind,0.,cut);
-  var id=select(select(select(f32(u32(seed)&7u),0.,seed>=16.),8.,kind==.5),sourceKind*32.,cut);
+  var id=select(select(select(f32(u32(seed)&7u),0.,seed>=16.),8.,kind==.5),sourceKind*64.,cut);
   var rough=select(select(.78,dryIron.x,id==3.),dryBrass.x,id==5.);
   var uptake=.62;
   var crown=0.;
@@ -781,36 +944,46 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   var tangent=vec2f(n.z,-n.x);
   if(select(tangent.y,tangent.x,abs(tangent.x)>=abs(tangent.y))<0.){tangent=-tangent;}
   var tint=rgb;
-  var wetRoad=vec2f(1.,0.);
+  // Bark and sward absorb rain without carrying a road reflection.
+  let projectedBark=kind>=32.&&kind<64.&&mapping[1].x<0.;
+  let vegetation=kind==18.||kind==16.||kind==48.||projectedBark;
+  var wetRoad=vec2f(select(1.,0.,vegetation),0.);
   if(kind==48.){
-    // A turn around a branch is one repeat. The length coordinate follows
-    // the sweep through a fork, with no seam at a change of direction.
+    // Whole repeats around the branch. Fade only the grain so that the
+    // same trunk stays the same value after its ridges filter away.
     kind=16.;
-    if(d<55.){
+    if(d<80.){
       let bark=textureSampleGrad(painted,repeatSampler,tex,sx,sy).rgb;
-      tint*=mix(bark,vec3f(1.),smoothstep(30.,55.,d));
+      tint*=mix(bark,vec3f(.65),smoothstep(42.,80.,d));
+    }else{
+      tint*=.65;
     }
-  }else if(kind>=32.&&kind<64.&&mapping[1].x<0.){
+  }else if(projectedBark){
     // Continuous projection across fused forks. Repeat is in tiles per metre.
     kind-=32.;
     let scale=mapping[0].xy;
     let w=pow(abs(n),vec3f(4.));
-    let a=textureSampleLevel(painted,repeatSampler,p.zy*scale,0.).rgb;
-    let b=textureSampleLevel(painted,repeatSampler,p.xz*scale,0.).rgb;
-    let c=textureSampleLevel(painted,repeatSampler,p.xy*scale,0.).rgb;
+    let a=textureSampleGrad(painted,repeatSampler,p.zy*scale,dx.zy*scale,dy.zy*scale).rgb;
+    let b=textureSampleGrad(painted,repeatSampler,p.xz*scale,dx.xz*scale,dy.xz*scale).rgb;
+    let c=textureSampleGrad(painted,repeatSampler,p.xy*scale,dx.xy*scale,dy.xy*scale).rgb;
     tint*=(a*w.x+b*w.y+c*w.z)/(w.x+w.y+w.z);
   }else if(kind>=32.&&kind<64.){
     kind-=32.;
     var coords=tex*mapping[0].xy+mapping[0].zw;
     coords=select(coords,fract(coords),mapping[1].yz>vec2f(0.));
     if(mapping[1].x>0.){coords.y=1.-coords.y;}
-    let paint=textureSampleLevel(painted,glassSampler,coords,0.);
+    // Measure the footprint before wrapping atlas coordinates. At the
+    // edge of a label the repeat discontinuity is not a wide pixel.
+    let scale=mapping[0].xy*vec2f(1.,select(1.,-1.,mapping[1].x>0.));
+    let paint=textureSampleGrad(painted,glassSampler,coords,sx*scale,sy*scale);
     tint*=paint.rgb;
     alpha*=paint.a;
   }
   var snowLane=vec2f(0.);
   var foot=0.;
-  if(kind==9.){
+  // Only architectural relief uses the arrival pass. Exclude the
+  // terrain shader from that program at compile time on both layouts.
+  if(terrain&&kind==9.){
     let detail=textureSampleGrad(grain,repeatSampler,p.xz*.83,0,dx.xz*.83,dy.xz*.83)-.5;
     let coords=(p.xz-view.roads.xy)/view.roads.zw;
     var lanes=vec4f(0.);
@@ -843,16 +1016,19 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let plan=surveySurface(p.xz);
     foot*=1.-plan.a;
     var turf=plan.rgb;
-    if(plan.a<1.){turf=mix(farmSurface(p.xz,footprint,detail.xy),turf,plan.a);}
+    var fieldEarth=0.;
+    if(plan.a<1.){
+      let farm=farmSurface(p.xz,footprint,detail.xy);
+      turf=mix(farm.rgb,turf,plan.a);
+      fieldEarth=farm.a;
+    }
     turf*=1.+grit*.32+detail.r*.23+chips*.21+dust*.17+stain*.21;
     // The surveyed offset keeps the two
     // wheel marks a gauge apart through a widening. Narrow unmetalled
     // paths (24/255) take a single soft tread instead of a pair of ruts.
     let track=(1.-tram)*smoothstep(.027,.085,lanes.g)*(1.-smoothstep(.105,.26,lanes.g));
-    let gauge=abs(laneProfile.a+.23*stain+.034*dust-.74-1.41*tram);
-    let wheel=min(gauge,abs(laneProfile.a-.27*stain-2.24-1.41*tram)+.054);
-    let passage=mix(1.-smoothstep(.036,.245,wheel),1.-smoothstep(.19,.72,laneProfile.a),track);
-    let rut=passage*(.69+.35*stain+.23*dust)*street;
+    // Wear and moisture follow the rendered wheelways through every bend.
+    let rut=saturate(tex.y*(.93+.23*stain+.15*dust));
     let gutter=street*(1.-smoothstep(.18,.42,margin+dust*.058));
     let banked=smoothstep(.012,.12,length(n.xz));
     // Sift the same broken aggregate into the dry yard and bound road.
@@ -860,20 +1036,16 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     // most of the surface between them, especially in a wheel line.
     let scatter=smoothstep(.01,.39,.32*stain-dust+grit+.12*gutter);
     let chipsOut=scatter*(1.-.68*rut);
-    let flint=metal.rgb-vec3f(.28,.247,.21);
     let soil=vec3f(.218,.153,.09)*(1.+stain*.43+dust*.29+chips*.38);
-    let yard=vec3f(.315,.243,.154)*(1.+stain*.31+dust*.23+chips*.32)
-      +flint*(.21+.58*scatter);
-    // Warm bare parcels include gravel quadrangles and rolled clay.
-    // Keep the survey pigment. Fewer flints break a richer clay facing.
+    let yard=vec3f(.315,.243,.154)*(1.+stain*.24+dust*.15+chips*.17);
     let bare=plan.a*smoothstep(.012,.062,plan.r-plan.g);
     let gravel=1.-smoothstep(.167,.237,plan.g-plan.b);
-    let screed=plan.rgb*(1.+stain*.29+dust*.21+chips*.33+grit*.32);
-    turf=mix(turf,max(screed+gravel*flint*(.23+.63*scatter),vec3f(.023)),bare);
+    let screed=plan.rgb*(1.+stain*.23+dust*.15+chips*.21);
+    turf=mix(turf,screed,bare);
     let solid=street*smoothstep(.15,.41+.36*tram,lanes.g);
-    let binder=vec3f(.276,.251,.216)*(1.+.18*chips+.16*dust-.09*tram);
-    var road=max(mix(binder,soil,track)+flint*(.26+.64*chipsOut)*(1.-.36*tram)*(1.-.56*track),vec3f(.023));
-    crown=(.004+.01*chipsOut+.012*gravel*bare*(1.-street))*grit+.003*chips;
+    let binder=vec3f(.179,.163,.146)*(1.+.13*chips+.13*dust-.09*tram);
+    var road=mix(binder,soil,track);
+    crown=.002*chips;
     if(solid>0.){
       let dir=roadRun.dir;
       let across=mat2x2f(dir.y,dir.x,-dir.x,dir.y);
@@ -886,11 +1058,11 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         sets=textureSampleGrad(stone,repeatSampler,uv,across*dx.xz*.25,across*dy.xz*.25);
       }
       if(pitched>0.){
-        let uv=(p.xz+.064*vec2f(dust,stain))*.311;
+        let uv=(p.xz+.012*vec2f(dust,stain))*.311;
         let river=textureSampleGrad(pebbles,repeatSampler,uv,dx.xz*.311,dy.xz*.311);
         sets=mix(sets,river,pitched);
       }
-      road=mix(road,sets.rgb*(1.+.32*grit),solid);
+      road=mix(road,sets.rgb*(1.+.32*grit)*(1.-.27*tram),solid);
       crown=mix(crown,(.026+.01*pitched)*(sets.a-.5),solid);
       rough=mix(rough,.92-.47*sets.a,solid);
     }
@@ -906,15 +1078,24 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let polish=rut*(1.-hollow);
     road=mix(road,soil,clamp(fines*.71,0.,1.));
     road*=.94+.078*lanes.r+.27*stain+.11*dust+.16*chips-.22*gutter-.29*groove-.2*edging-.09*repair;
-    road*=1.-polish*mix(.24,-.092,solid)-.19*hollow;
-    crown=crown*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005+.002*hollow*fines-.004*groove+.008*repair*grit;
-    rough+=.091*fines-.17*polish+.063*track-.13*groove;
-    uptake=mix(.76+.14*track,.46+.21*hollow,solid);
+    road*=1.-.19*hollow;
+    crown=crown*(1.-.47*fines)-gutter*.003+.002*hollow*fines-.004*groove;
+    rough+=.062*fines-.16*polish-.12*groove;
+    uptake=mix(.77+.11*track,.46+.21*hollow,solid);
     snowLane=vec2f(lanes.r,rut);
-    wetRoad=streetMoisture(lanes,chips,grit,rut,crown);
-    wetRoad.x=max(shoulder,.36*bare);
-    wetRoad.y+=.15*hollow-.24*banked+.12*fines+.1*gutter+.14*groove;
-    tint=mix(mix(turf,yard,smoothstep(.01,.29,lanes.b)),mix(.81*yard,road,street),shoulder);
+    // The general yard fill lies under surveyed beds and walks. Paint
+    // the actual carriageway over both, as in landscape/ground.js.
+    let yardMask=smoothstep(.01,.29,lanes.b)*(1.-plan.a);
+    tint=mix(mix(turf,yard,yardMask),mix(.81*yard,road,street),shoulder);
+    let loose=saturate(.44*gutter+.49*edging+.32*repair+.21*chipsOut)*(1.-rut);
+    let rolled=mix(vec3f(track,0.,1.-track),vec3f(0.,1.,0.),loose);
+    // Keep soil, gravel and bound metal separate through a spaded edge.
+    var dressing=vec3f(fieldEarth*(1.-plan.a)+(1.-gravel)*bare,gravel*bare,0.);
+    dressing=mix(dressing,vec3f(0.,1.,0.),yardMask);
+    dressing=mix(dressing,mix(vec3f(0.,1.,0.),rolled*(1.-solid),street),shoulder);
+    var leafBed=0.;
+    wetRoad.x=max(shoulder,.44*max(bare,yardMask));
+    wetRoad.y=streetMoisture(lanes.a,rut,banked,crown)+.17*hollow+.10*fines+.17*gutter+.14*groove;
     let cut=surveyCut(p.xz);
     if(cut.a>0.){
       // A spaded edge has a dark vertical lip and a few loose grains.
@@ -931,13 +1112,42 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let gravel=mix(vec3f(.417,.341,.232),vec3f(.346,.253,.149),cut.b)
         *(.48+cut.g)*(1.+.64*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
       // Low green on the rough verge marks humus, clear of wheel wear.
-      let litter=(1.-smoothstep(.12,.16,cut.g))*smoothstep(.88,.98,cut.b);
+      let litter=(1.-smoothstep(.17,.25,cut.g))*smoothstep(.88,.98,cut.b);
       let humus=vec3f(.085,.043,.016)*(1.+.46*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
       let soil=mix(gravel,humus,litter);
       let coverage=cut.a*(1.-max(shoulder,smoothstep(.03,.29,lanes.b))*litter);
       tint=mix(tint,mix(grass,soil,stoneMix),coverage);
-      crown=mix(crown,.009*grit+.005*gritMask,coverage*stoneMix);
+      leafBed=litter*coverage*stoneMix;
+      dressing=mix(dressing,vec3f(0.,(1.-litter)*stoneMix,0.),coverage);
+      crown=mix(crown,.003*gritMask,coverage*stoneMix);
       snowLane=mix(snowLane,vec2f(.68*stoneMix*(1.-litter),0.),coverage);
+    }
+    let widthM=abs(dx.xz)+abs(dy.xz);
+    let shown=1.-smoothstep(.075,.244,max(length(dx.xz),length(dy.xz)));
+    var scan=vec4f(0.);
+    var finish=vec4f(0.);
+    dressing*=shown;
+    var binderSoil=vec4f(0.);
+    if(dressing.x+dressing.y>.002){binderSoil=cutGrad(p.xz,dx.xz,dy.xz,layerSoil);}
+    if(dressing.x>.002){
+      scan+=dressing.x*binderSoil;
+      finish+=dressing.x*finishSample(p.xz,widthM,layerSoil);
+    }
+    if(dressing.y>.002){
+      let chip=cutGrad(p.xz,dx.xz,dy.xz,layerGravel);
+      let bed=smoothstep(-.09,.28,-binderSoil.g+.25*chip.g+.084*stain);
+      scan+=dressing.y*mix(chip,binderSoil,.26*bed);
+      finish+=dressing.y*finishSample(p.xz,widthM,layerGravel);
+      tint*=1.-dressing.y*(vec3f(.09,.08,.046)+vec3f(.22,.245,.21)*bed);
+    }
+    if(dressing.z>.002){
+      scan+=dressing.z*cutGrad(p.xz,dx.xz,dy.xz,layerMacadam);
+      finish+=dressing.z*finishSample(p.xz,widthM,layerMacadam);
+    }
+    let pastureFade=1.-smoothstep(56.,107.,d);
+    if(leafBed*pastureFade>.002){
+      scan+=.84*leafBed*pastureFade*cutSample(p.xz,widthM,layerLitter);
+      finish+=.65*leafBed*pastureFade*finishSample(p.xz,widthM,layerLitter);
     }
     // Continue short, folded leaves between the rooted tufts. Two
     // directions of thatch cross in each clump, fading separately as
@@ -945,14 +1155,18 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     if(d<190.&&shoulder<1.){
       let green=smoothstep(-.052,.025,tint.g-tint.r)*smoothstep(.035,.094,tint.g-tint.b);
       let hay=.59*smoothstep(.092,.21,tint.g-tint.b)*(1.-smoothstep(.08,.14,tint.r-tint.g));
-      let sward=max(green,hay)*(1.-shoulder)*(1.-smoothstep(.01,.29,lanes.b));
+      let sward=max(green,hay)*(1.-shoulder)*(1.-yardMask)*(1.-saturate(dot(dressing,vec3f(1.))+leafBed));
+      if(sward*pastureFade>.002){
+        scan+=sward*pastureFade*cutSample(p.xz,widthM,layerTurf);
+        finish+=sward*pastureFade*finishSample(p.xz,widthM,layerTurf);
+      }
       if(sward>.01){
         let land=vec2f(336.,326.)+surveyRotation*(p.xz-vec2f(-83.,58.));
         let group=billow(mat2x2f(.31,.12,-.14,.18)*land).x-.5;
         let remnant=billow(land*vec2f(.81,.9)).x-.5;
         let hold=group+.58*remnant*(1.-smoothstep(.44,1.2,footprint));
         let strength=sward*(1.-smoothstep(112.,190.,d));
-        tint*=1.+strength*hold*vec3f(-.47,-.24,-.16);
+        tint*=1.+strength*hold*vec3f(-.54,-.41,-.25);
       }
       let coverWeight=sward*(1.-smoothstep(33.,71.,d));
       if(coverWeight>.01){
@@ -965,27 +1179,61 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         let shade=.34*(tuft.x-.5)+stems*.51;
         let dry=smoothstep(.14,.56,stems+.37*dust+.19*stain);
         tint*=1.+coverWeight*(vec3f(shade-.084)+dry*vec3f(.21,.064,-.072));
-        crown+=coverWeight*(.008*stems+.006*(tuft.x-.5));
+        crown+=coverWeight*(.004*stems+.003*(tuft.x-.5));
       }
     }
+    tint*=1.-polish*mix(.33,-.092,solid);
+    let pressed=saturate(.56*rut+.31*fines+.14*dressing.z);
+    let pocket=smoothstep(.018,.24-.118*dressing.y,-scan.g)*(1.-pressed);
+    let looseBed=dressing.y+dressing.z;
+    let planes=looseBed*clamp(.35*scan.g-.44*pocket,-.38,.13);
+    n=normalize(n-vec3f(scan.b,0.,scan.a)*(1.-.68*pressed));
+    tint*=max(vec3f(.25),1.+(1.-.31*pressed)*(scan.r+finish.rgb)+planes-.16*pocket);
+    rough=clamp(rough+.71*finish.a,.21,.98);
+    wetRoad.y+=.16*pocket-.24*scan.g;
+  }else if(kind==.8125||kind==.875){
+    // The repeated section retains its own height, while the soil
+    // and litter run continuously across all of the instances.
+    let widthM=abs(dx.xz)+abs(dy.xz);
+    let hedge=kind==.8125;
+    let bedCover=select(1.-smoothstep(.101,.259,tint.g),smoothstep(-.013,.022,tint.r-tint.g),hedge);
+    let firstBed=select(layerGravel,layerTurf,hedge);
+    let secondBed=select(layerSoil,layerLitter,hedge);
+    let fieldCut=mix(cutSample(p.xz,widthM,firstBed),cutSample(p.xz,widthM,secondBed),bedCover);
+    let fieldFace=mix(finishSample(p.xz,widthM,firstBed),finishSample(p.xz,widthM,secondBed),bedCover);
+    let gaps=smoothstep(.03,.25,-fieldCut.g);
+    tint*=max(vec3f(.24),1.+fieldCut.r+.74*fieldFace.rgb-.28*gaps);
+    let bedSlope=vec3f(fieldCut.b,0.,fieldCut.a);
+    n=normalize(n-(bedSlope-n*dot(n,bedSlope))*.87);
+    rough=clamp(.888+.69*fieldFace.a,.67,.98);
+    uptake=.78+.11*bedCover;
+    wetRoad=vec2f(select(.68,.07,hedge),-.62+.23*bedCover+.17*gaps);
   }else if(kind==.75){
     // Fired clay in a sheltered aisle. Integrate the joint and its
     // chipped arris independently across each axis of the footprint.
     let blur=max(vec2f(.002),.57*(abs(sx)+abs(sy)));
     let tile=floor(tex);
     let firing=snowGrain(tile)-.5;
-    let detail=mineral(p.xz*.72,(abs(dx.xz)+abs(dy.xz))*.72);
     let edge=.5-abs(fract(tex)-.5);
-    let clayFace=cutSample(p.xz+firing,abs(dx.xz)+abs(dy.xz),layerClay);
-    let gap=.007+.01*smoothstep(.14,.37,-clayFace.g);
+    let batch=p.xz+vec2f(1.83,-.74)*firing;
+    let clayFace=cutSample(batch,abs(dx.xz)+abs(dy.xz),layerClay);
+    let fired=finishSample(batch,abs(dx.xz)+abs(dy.xz),layerClay);
+    let gap=.008+.004*smoothstep(.14,.37,-clayFace.g);
     let joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
     let fade=1.-smoothstep(.24,.74,max(blur.x,blur.y));
     let seam=fade*max(joint.x,joint.y);
-    let rubbed=smoothstep(.026,.29,min(edge.x,edge.y))*fade;
-    tint*=1.+vec3f(.28,.39,.42)*firing*fade+.14*detail.r+.28*clayFace.r+.11*clayFace.g+.084*rubbed;
+    let scuff=mineral(p.xz*vec2f(2.3,.91),(abs(dx.xz)+abs(dy.xz))*vec2f(2.3,.91));
+    let sweep=vec2f(.69,.22);
+    let track=mineral(p.xz*sweep,(abs(dx.xz)+abs(dy.xz))*sweep).g;
+    let tread=smoothstep(.014,.068,min(edge.x,edge.y)+.033*scuff.g);
+    let rubbed=tread*fade*smoothstep(-.19,.29,track+.44*scuff.r+.31*clayFace.g);
+    let pores=smoothstep(.056,.29,-clayFace.g-.36*clayFace.r);
+    let kiln=vec3f(.22,.29,.34)*firing*fade+fired.rgb+1.44*clayFace.r;
+    tint*=max(vec3f(.35),1.+kiln+.091*scuff.r+.05*rubbed-.17*pores-vec3f(.05,.09,.125)*(1.-tread));
     tint=mix(tint,vec3f(.141,.103,.078),seam);
-    crown=.0015*clayFace.r-.0045*seam-.0012*rubbed+.002*firing*fade;
-    rough=.71+.12*seam-.24*rubbed+.08*clayFace.g;
+    crown=-.002*seam-.0006*rubbed;
+    n=normalize(n-vec3f(clayFace.b,0.,clayFace.a)*(1.19-.7*rubbed)*fade*(1.-seam));
+    rough=clamp(.77+.15*seam-.235*rubbed+.13*pores+.92*fired.a,.38,.95);
     wetRoad.x=0.;
   }else if(kind==8.){
     // Bridge, yard and passage builders supply a local course bearing,
@@ -999,25 +1247,55 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   }else if(kind==22.){
     // Water-relative stains, washed shingle and fines. Keep these
     // projections and relief in step with water/bankMaterial.js.
-    let bed=p.xz+p.y*vec2f(.21,-.18);
-    let bx=dx.xz+dx.y*vec2f(.21,-.18);
-    let by=dy.xz+dy.y*vec2f(.21,-.18);
-    let chips=textureSampleGrad(pebbles,repeatSampler,bed*.62,bx*.62,by*.62);
-    let fines=textureSampleGrad(aggregate,repeatSampler,bed*.41,bx*.41,by*.41).a-.5;
-    let scour=textureSampleGrad(aggregate,repeatSampler,bed*.109,bx*.109,by*.109).a-.5;
-    let tread=smoothstep(.07,.86,-tex.y+.72*scour+.34*fines);
-    let stones=smoothstep(.18,.81,tex.y+.72*scour+.36*fines);
-    let grit=(chips.a-.5)*(.11+.89*stones+.26*tread);
-    let lip=tex.x+.056*scour+.021*fines+.025*grit;
-    let damp=1.-smoothstep(.025,.27-.105*stones,lip);
-    let mark=1.-smoothstep(.006,.035,abs(lip-.116));
-    let silt=(1.-stones)*(1.-smoothstep(.03,.09,lip));
-    tint*=max(.36,1.+.81*fines+.61*scour+grit);
-    tint*=vec3f(1.)-vec3f(.34,.35,.31)*damp-vec3f(.13,.09,.17)*mark-vec3f(.14,.11,.07)*silt;
-    crown=(.007*fines+.016*grit)*(1.-.61*tread)+.002*mark;
-    rough=.87-.43*damp-.17*stones*chips.a-.12*tread;
-    uptake=.39*(1.-damp);
-    wetRoad=vec2f(.61*damp+.24*tread,.19*tread-16.*crown);
+    let bed=p.xz;
+    let bx=dx.xz;
+    let by=dy.xz;
+    let widthM=abs(bx)+abs(by);
+    let scour=mineral(bed*.109,widthM*.109).g;
+    let tread=smoothstep(.07,.86,-tex.y+.37*scour);
+    let shingle=smoothstep(.14,.76,tex.y+.55*scour);
+    var lip=tex.x+.071*scour;
+    let silt=(1.-shingle)*(1.-smoothstep(.025,.18,lip));
+    let ridge=4.*tread*(1.-tread);
+    var stones=max(shingle,.44*tread+.69*ridge);
+    var soilCut=cutGrad(bed,bx,by,layerSoil);
+    var skin=finishSample(bed,widthM,layerSoil);
+    if(silt>0.){
+      soilCut=mix(soilCut,cutGrad(bed,bx,by,layerSediment),silt);
+      skin=mix(skin,finishSample(bed,widthM,layerSediment),silt);
+    }
+    if(stones>0.){
+      let grit=cutGrad(bed,bx,by,layerGravel);
+      stones=smoothstep(.04,.94,stones+.34*grit.g-.19*soilCut.g);
+      soilCut=mix(soilCut,grit,stones);
+      skin=mix(skin,finishSample(bed,widthM,layerGravel),stones);
+    }
+    let sod=smoothstep(-.036,.016,tint.g-tint.r+.045*soilCut.g)*smoothstep(.079,.219,lip)*(1.-tread);
+    if(sod>0.){
+      soilCut=mix(soilCut,cutGrad(bed,bx,by,layerTurf),sod);
+      skin=mix(skin,finishSample(bed,widthM,layerTurf),sod);
+    }
+    var slope=vec3f(soilCut.b,0.,soilCut.a);
+    let steep=1.-smoothstep(.37,.94,abs(n.y));
+    if(steep>0.){
+      let side=n.xz*n.xz*(steep/dot(n.xz,n.xz));
+      let east=cutGrad(p.zy,dx.zy,dy.zy,layerSoil);
+      let south=cutGrad(p.xy,dx.xy,dy.xy,layerSoil);
+      soilCut=soilCut*(1.-steep)+east*side.x+south*side.y;
+      skin=vec4f(skin.rgb*(1.-steep),skin.a);
+      slope=slope*(1.-steep)+vec3f(0.,east.a,east.b)*side.x+vec3f(south.b,south.a,0.)*side.y;
+    }
+    lip+=.029*soilCut.g;
+    let damp=1.-smoothstep(.018,.29-.17*stones,lip);
+    let mark=(1.-smoothstep(.004,.039,abs(lip-.116)))*(1.-.72*stones);
+    let pocket=smoothstep(.05,.34,-soilCut.g)*(1.-.53*tread);
+    let pack=.12*ridge-.067*tread-.23*pocket;
+    tint*=max(vec3f(.31),1.+(1.06+.24*ridge)*(soilCut.r+skin.rgb)+.32*scour+pack);
+    tint*=1.-vec3f(.36,.35,.28)*damp-vec3f(.12,.075,.15)*mark-vec3f(.11,.085,.062)*silt;
+    n=normalize(n-(slope-n*dot(n,slope))*(.87-.43*tread-.24*damp));
+    rough=clamp(.83+.76*skin.a-.42*damp-.12*tread,.24,.98);
+    uptake=(.66-.24*stones)*(1.-damp);
+    wetRoad=vec2f(.63*damp+.34*tread,.22*tread+.14*pocket-.19*soilCut.g);
   }else if(kind>=64.){
     let index=u32(kind)-64u;
     let coords=(vec2f(vec2u(index%8u,index/8u))+clamp(vec2f(tex.x,1.-tex.y),vec2f(.008),vec2f(.992)))/vec2f(8.,f32(textureDimensions(labels).y)/64.);
@@ -1061,8 +1339,8 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         if(n.y>.92&&(id==8.||(id==0.&&h<.42))){
           surface=pavingFinish(n,tint,p.xz,abs(dx.xz)+abs(dy.xz),tex,id==8.,fade);
           wetRoad.y=fade*(surface.uptake-.54)*.64;
-        }else if((id==1.||id==2.)&&seed>=8.&&min(room.x,room.y)>0.){
-          surface=boardFinish(n,tint,tex,room,fade,id==1.,fract(seed),h,runoff,sx,sy,dx,dy);
+        }else if(id>=17.||((id==1.||id==2.)&&seed>=8.&&min(room.x,room.y)>0.)){
+          surface=boardFinish(n,tint,tex,room,fade,id==1.||id==17.,fract(seed),h,runoff,sx,sy,dx,dy,id>=17.);
         }else{
           surface=trimFinish(n,tint,uv,width,h,d,id,cover,runoff,roof,p,dx,dy);
         }
@@ -1077,9 +1355,10 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let slope=vec2f(dpdx(crown),dpdy(crown));
   if((kind==.75||kind==8.||kind==9.||kind==22.)&&footprint<.1){
     n=cobbleNormal(n,dx,dy,slope*(1.-smoothstep(.024,.1,footprint)));
-  }else if(seed>=8.&&kind<6.&&kind!=4.&&d<30.&&min(room.x,room.y)<.42){
-    // Continuation tests suppress bevels on flush joints. Large wall cuts
-    // stay planar. The face extent bounds the radius on delicate joinery.
+  }else if(seed>=8.&&kind<6.&&kind!=4.&&d<30.&&min(room.x,room.y)<.42&&
+           !(kind>.5&&abs(faceNormal.y)<.23)){
+    // Bonded walls define their joints in the masonry pass. A horizontal
+    // cut at a sash head can continue straight through an unbroken stone.
     let strength=select(select(0.,1.,kind==0.),exposed,bake!=0u);
     let radius=select(.008,.003,id!=0.)*strength*(1.-smoothstep(15.,30.,d));
     n=easedEdge(n,tex,room,dx,dy,sx,sy,radius);
@@ -1117,8 +1396,11 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       tint*=1.-view.depositBase.w*cover*.12;
     }
   }
+  ambient=nearIrradiance(p,faceNormal,n,d,ambient,hemisphere,cloud);
+  ambient*=movingAmbient(p,faceNormal);
   var direct=vec3f(0.);
   if(incidence>0.){direct=view.direct.rgb*incidence*cloud*shadowVisibility(p,faceNormal);}
+  if(view.pendants[0].w>0.){direct+=pendantLight(p,n);}
   var surfaceId=id;
   if(view.weather.x>0.){
     let powder=snowCover(tint,p,n,snowLane,kind,opacity);
@@ -1138,12 +1420,37 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     alpha=glass.a;
   }else if(code<0.||kind==17.){
     if(d<55.){
-      let slot=i32(-1.-code);
+      let swatch=i32(round(-1.-code));
+      let slot=swatch%64;
+      let draft=swatch/64;
       let coat=slot==33||(kind==17.&&code>=0.);
       let hair=coat||slot==2||slot==7||slot==8;
       let linen=slot==15||slot==16||slot==26;
-      let cloth=linen||slot==3||slot==4||slot==5||slot==14||slot==21||slot==23||slot==28||slot==31;
+      let cloth=linen||slot==3||slot==4||slot==5||slot==14||slot==21||slot==23||slot==28||slot==31||slot>=38;
       let spread=max(length(sx),length(sy));
+      if(draft>0){
+        // Eight-end drafts, one byte per pick. Pin stripe, windowpane,
+        // broken twill, work shirting and a small figured silk.
+        let repeat=array<f32,5>(.022,.064,.015,.031,.032)[draft-1];
+        let uv=fract(tex/repeat)*8.;
+        let yarn=vec2u(uv);
+        let band=vec2f(1.)-smoothstep(vec2f(.1),vec2f(.92),abs(uv-vec2f(4.)));
+        var yarnTint=vec3f(0.);
+        if(draft==1){yarnTint=vec3f(.39,.38,.32)*(band.x-.125);}
+        if(draft==2){
+          yarnTint=vec3f(.44,.36,.26)*(band.x+band.y-.25)-
+            vec3f(.17,.15,.12)*select(-1.,1.,(yarn.x<4u)==(yarn.y<4u));
+        }
+        if(draft==3||draft==5){
+          let twill=vec2u(0x99663cc3u,0x99663cc3u);
+          let silk=vec2u(0x81422418u,0x18244281u);
+          let row=select(twill,silk,draft==5)[yarn.y>>2u];
+          let light=f32((row>>(8u*(yarn.y&3u)+yarn.x))&1u);
+          yarnTint=select(vec3f(.31)*(light-.5),vec3f(.43,.36,.28)*(light-.25),draft==5);
+        }
+        if(draft==4){yarnTint=vec3f(.42,.41,.36)*(f32((0x71u>>yarn.x)&1u)-.5);}
+        result*=1.+yarnTint*(1.-smoothstep(.044,.235,spread/repeat));
+      }
       if(cloth||hair){
         let fibreUV=select(tex,tex*vec2f(1.6,.31),hair);
         let fibrePoint=select(fibreUV,tex*vec2f(.32,1.),coat);
@@ -1175,6 +1482,16 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         response=red*(ambient*.13*wrap+direct*.23*wrap*wrap);
         response+=direct*.025*pow(facing,15.)*(1.-5.*variance)+fibre*.057*ambient*rim;
         lampGloss=.09;
+      }else if(slot>=34&&slot<=36){
+        // A wet eye carries a tight catchlight. The soft lip catches
+        // the same sky more broadly, the striated horn less strongly.
+        let eyeWet=slot==34;
+        let horn=slot==36;
+        let focus=select(select(38.,19.,horn),140.,eyeWet);
+        let sky=smoothstep(-.08,.24,reflect(-eye,n).y);
+        let shine=select(select(.11,.048,horn),.73,eyeWet);
+        response=shine*(direct*pow(facing,focus)+ambient*(.08+.84*rim)*sky);
+        lampGloss=shine;
       }else if(hair){
         // The horse's local +X follows its back. Human hair and beards
         // hang down. Project onto the surface to turn around shoulders.
@@ -1183,19 +1500,30 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         let tilt=dot(halfway,strand);
         let along=saturate(1.-tilt*tilt/max(.04,dot(strand,strand)));
         let sheen=pow(along,12.)*facing*facing;
+        let rain=view.weather.z;
+        result*=1.-rain*select(.13,.18,coat);
         response=fibre*(ambient*rim*.24+direct*sheen*select(.15,.24,coat));
-        lampGloss=.14;
-      }else if(slot==24||slot==25||slot==22||slot==30||slot==32){
+        response+=rain*.087*direct*pow(along*facing,24.);
+        lampGloss=.14+.24*rain;
+      }else if(slot==24||slot==25||slot==22||slot==30||slot==32||slot==37){
         // The varnish reflects the sky over a dark paint film. Keep the
         // wide reflection on leather and narrow gilt bead distinct.
         let brass=slot==22||slot==25;
         let paint=slot==30;
-        let polish=select(select(.084,.23,paint),.54,brass)*max(.09,1.-5.*variance);
-        let focus=select(select(16.,49.,paint),64.,brass);
-        let sky=.05+.24*smoothstep(-.14,.32,reflect(-eye,n).y);
-        response=mix(vec3f(.65),fibre,select(.32,.91,brass))*
-          (ambient*(rim+.08)*sky+direct*polish*pow(facing,focus));
-        lampGloss=select(select(.26,.58,paint),.83,brass);
+        let leather=slot==24;
+        let wet=view.weather.z*saturate(.66+.39*n.y);
+        let dull=select(.116,.067,leather||slot==37);
+        let polish=(select(select(dull,.26,paint),.64,brass)+wet*.143)*max(.09,1.-5.*variance);
+        let focus=select(select(19.,63.,paint),88.,brass)+wet*24.;
+        let sky=.035+.27*smoothstep(-.14,.32,reflect(-eye,n).y);
+        if(leather||slot==37){
+          let pores=waviness(tex*select(vec2f(28.,149.),vec2f(308.,255.),leather))-.5;
+          result*=1.-.11*wet+.24*pores*(1.-smoothstep(.0015,.009,spread));
+        }
+        let reflected=ambient*(rim+.074+wet*.047)*sky+direct*polish*pow(facing,focus);
+        response=mix(vec3f(.65),fibre,select(.32,.91,brass))*reflected;
+        if(brass){response+=fibre*ambient*.12*smoothstep(-.07,.19,reflect(-eye,n).y);}
+        lampGloss=select(select(.26,.58,paint),.83,brass)+.14*wet;
       }else{
         // Wool catches a soft grazing light. Smooth rain capes and hat
         // ribbons have a tighter highlight than suit or apron cloth.
@@ -1216,7 +1544,9 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let wet=smoothstep(.6,.98,n.y)*wetRoad.x*moisture;
       var pool=waviness(p.xz*.82)+wetRoad.y;
       if(wet>0.&&kind!=9.){pool+=.54*mineral(p.xz*.33,(abs(dx.xz)+abs(dy.xz))*.33).r;}
-      let basin=smoothstep(.36,.69,pool);
+      // A raising film joins low spots first. Persistent damp under a
+      // canopy cannot make a mirror when the rain cannot reach it.
+      let basin=smoothstep(.28,.63,pool)*smoothstep(.12,.69,moisture);
       sheet=wet*(.14+.86*basin)*(1.-(1.-view.sun.w)*.55*(1.-basin));
       lampGloss=max(lampGloss,.64*sheet);
       rough=mix((1.-.24*moisture)*rough,.22,sheet);
@@ -1226,7 +1556,8 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       tint*=absorption;
     }
     if(d<110.&&(kind<=5.5||kind==8.||kind==9.||kind==22.)){
-      let light=physicalLight(p,tint,n,eye,ambient,direct,incidence,rough,surfaceId,sheet,footprint,variance,probe,openSky,cloud);
+      let road=select(0.,smoothstep(.56,.93,wetRoad.x),kind==9.);
+      let light=physicalLight(p,tint,n,eye,ambient,direct,incidence,rough,surfaceId,sheet,road,footprint,variance,probe,openSky,cloud);
       result=mix(light,result,smoothstep(65.,110.,d));
     }
   }
@@ -1234,7 +1565,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   return vec4f(aerialLight(p,result),alpha);
 }
 @fragment fn colour(s:Surface)->@location(0) vec4f{
-  return finish(s.p,s.n,s.tint,s.kind.x,s.uv,s.kind.y*s.alpha,s.kind.z,s.room,s.kind.w);
+  return finish(s.p,s.n,s.tint,s.kind.x,s.uv,s.kind.y*s.alpha,s.kind.z,s.room,s.kind.w,true);
 }
 
 struct Affine {
@@ -1255,5 +1586,5 @@ fn caster(v:Affine)->vec4f{
 @fragment fn emerging(s:Surface)->@location(0) vec4f{
   let threshold=fract(52.982*fract(dot(floor(s.clip.xy),vec2f(.06711056,.00583715))));
   if(threshold>=smoothstep(0.,1.,s.kind.y)){discard;}
-  return finish(s.p,s.n,s.tint,s.kind.x,s.uv,s.alpha,s.kind.z,s.room,s.kind.w);
+  return finish(s.p,s.n,s.tint,s.kind.x,s.uv,s.alpha,s.kind.z,s.room,s.kind.w,false);
 }

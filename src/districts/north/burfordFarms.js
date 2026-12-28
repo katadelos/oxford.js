@@ -2,6 +2,7 @@ import {burfordPastures} from './burfordPastures.js'
 import {run,gradedSill,stack,pi,sides,iron,oak} from '../../architecture/range.js'
 import {house,barn,boundary} from './ducklington.js'
 import {orchard94} from './asthallPastures.js'
+import {asthallFold} from './asthallFold.js'
 import {stoneRoof,rubble,honey,ashlar,green} from './burfordStone.js'
 import {plot,light,entry} from './burfordStreetsPlots.js'
 import {tree} from '../../landscape/trees.js'
@@ -154,9 +155,7 @@ function barrow(g){
 
 // SP2811 plots 70–71, orchard 94, and 124–125 on the Worsham lane.
 function asthallFields(g){
-  barn([-22228,-4604,-22200,-4605],7.11,4.06,2.47,stoneRoof)
-  barn([-22233,-4599,-22233,-4610],4.3,2.74,1.91,stoneRoof)
-  barn([-22204,-4592,-22215,-4592],5.19,2.83,2.17,stoneRoof)
+  asthallFold()
   barn([-22180,-4626,-22179,-4612],3.47,2.61,1.69,stoneRoof)
   house([-22150,-4597,-22162,-4596],6.92,4.57,2.54,'wdww','www-')
   path([[-22185,-4598],[-22209,-4598],[-22224,-4597]],2.69)

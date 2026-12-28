@@ -22,27 +22,33 @@ export const vision=`
   float scenePeak(float peak){return peak>.5?.25/max(.001,1.-peak):peak;}
   vec3 eyeResponse(vec3 c){
     vec3 state=texelFetch(pupil,ivec2(0),0).rgb;
-    float gain=exp2(eyeStops(state.xy));
-    if(night>0.){
-      // Warm reds grow dimmer, bluish detail persists. A visible flame
-      // retains its own colour.
-      float light=dot(c,vec3(.2126,.7152,.0722));
-      float rods=night*(1.-smoothstep(.001,.036,light));
-      float grey=dot(c,vec3(.085,.694,.221));
-      c=mix(c,grey*vec3(.88,.97,1.09),rods*.79);
-    }
+    float stops=eyeStops(state.xy);
+    float gain=exp2(stops);
+    // Under a roof the bright opening and the display both remain in
+    // view. Extend the toe as the pupil opens, leaving highlights alone.
+    float local=dot(c,vec3(.2126,.7152,.0722))*gain;
+    gain*=1.+.77*(1.-night)*smoothstep(.13,1.12,stops)*(.072/(.072+local));
     float peak=max(c.r,max(c.g,c.b));
     if(max(peak,peak*gain)>.5){
       float exposed=scenePeak(peak)*gain;
       gain=(exposed>.5?1.-.25/exposed:exposed)/peak;
     }
-    return c*gain+night*state.z*.00076;
+    c*=gain;
+    if(night<=0.)return c;
+    // A saturating rod response adds contrast below the cone range.
+    // Evaluate after adaptation. No signal stays black, even beside a
+    // bright window. Preserve the gas mantle's own colour above it.
+    float light=dot(c,vec3(.2126,.7152,.0722));
+    float grey=dot(c,vec3(.085,.694,.221));
+    vec3 blueGrey=grey*vec3(.84,.98,1.18);
+    float rods=night*(1.-smoothstep(.001,.045,light));
+    return mix(c,blueGrey,.74*rods)+blueGrey*(night*.030/((.0027+grey)*(1.+5.*light)));
   }
 `
 
 export function adaptation({night,flash,daypart,cycling},direct){
   let next=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-  let last=next.clone(),time=0,copy,lastDay
+  let last=next.clone(),time=0,lastDay
   const pupil={value:null},image={value:null},elapsed={value:0}
   const depth={value:null},uniforms={night,flash,pupil,image,depth,elapsed}
   const vertexShader='void main(){gl_Position=vec4(position.xy,0.,1.);}'
@@ -51,8 +57,7 @@ export function adaptation({night,flash,daypart,cycling},direct){
       fragmentShader:vision+`
         uniform sampler2D image;
         vec3 readScene(vec2 uv){
-          vec4 s=texture2D(image,uv);
-          return ${direct?'sRGBTransferEOTF(s)':'s'}.rgb;
+          return texture2D(image,uv).rgb;
         }
       `+shader})
   }
@@ -72,14 +77,17 @@ export function adaptation({night,flash,daypart,cycling},direct){
         float light=dot(scene,vec3(.2126,.7152,.0722));
         if(peak>.5)light*=scenePeak(peak)/peak;
         float w=1.-dot(uv-.5,uv-.5);
-        ${direct?'':'if(texture2D(depth,uv).r==1.)w*=.18;'}
+        if(texture2D(depth,uv).r==1.)w*=.18;
         sum+=w*vec3(log2(clamp(light,limits.x,1.8)),1.,smoothstep(limits.y,limits.z,light));
       }
       float level=sum.x/sum.y;
       float bright=sum.z/sum.y;
-      float day=${direct?'0.':'clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9)'};
+      // Let the eye open in a sustained low field, but hold exposure
+      // when a significant part of the frame is the sunlit street.
+      float shade=(1.-smoothstep(-5.6,-3.4,level))*(1.-smoothstep(.015,.11,bright));
+      float day=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9)+.64*shade;
       float glare=smoothstep(.002,.12,bright);
-      float dark=clamp(.38*(log2(.0045)-level)-1.1*glare,-1.55,1.6);
+      float dark=clamp(.36*(log2(.0055)-level)-.60*glare,-1.5,1.8);
       float desired=mix(day,dark,night);
       vec3 old=elapsed<0.?vec3(.5,0.,0.):texelFetch(pupil,ivec2(0),0).rgb;
       float stops=eyeStops(old.xy);
@@ -87,7 +95,7 @@ export function adaptation({night,flash,daypart,cycling},direct){
       float t=elapsed<0.?1.:(1.-exp(-rate*elapsed))*(1.-clamp(flash.w,0.,1.));
       // Two bytes let slow dark adaptation cross each stop smoothly.
       float encoded=(mix(stops,desired,t)+2.)*63.75;
-      gl_FragColor=vec4(floor(encoded)/255.,fract(encoded),mix(old.z,glare,t),1.);
+      gl_FragColor=vec4(floor(encoded)/255.,fract(encoded),0.,1.);
     }`)
   const finish=direct?pass(`
     void main(){
@@ -114,21 +122,6 @@ export function adaptation({night,flash,daypart,cycling},direct){
       }
     },
     draw(renderer,texture,sceneDepth){
-      if(direct&&night.value<=0.){
-        time=0
-        return
-      }
-      if(direct){
-        // Performance draws straight into the sRGB canvas. Capture only
-        // at night; retaining that path avoids new city shader variants.
-        const {width,height}=renderer.domElement
-        if(copy?.image.width!==width||copy?.image.height!==height){
-          copy?.dispose()
-          copy=new T.FramebufferTexture(width,height)
-        }
-        renderer.copyFramebufferToTexture(copy)
-        texture=copy
-      }
       const now=performance.now()
       if(lastDay!==daypart.value&&!cycling.value)time=0
       lastDay=daypart.value
@@ -151,7 +144,6 @@ export function adaptation({night,flash,daypart,cycling},direct){
     dispose(){
       next.dispose()
       last.dispose()
-      copy?.dispose()
       quad.geometry.dispose()
       meter.dispose()
       finish?.dispose()

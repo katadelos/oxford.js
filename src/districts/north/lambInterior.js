@@ -12,6 +12,8 @@ import {mouldings} from '../../architecture/nearby.js'
 import {revolve} from '../../architecture/geometry/surfaces.js'
 import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
 import {retain} from '../../core/placement.js'
+import {bottle} from '../../architecture/shopVessels.js'
+import {tankard as mug} from '../../architecture/innFittings.js'
 import {stairs} from '../../architecture/circulation/stairs.js'
 
 const plaster='#d9c9a6',oak='#765036',rail='#482d21',pine='#976a45'
@@ -45,13 +47,6 @@ function engine(f){
   for(let i=-9;i<=9;i++)casework.box(i*.057,.968,.46,.015,.013,.18,iron)
 }
 
-function mug(f,x,y,z){
-  turn(f,pewter,x,z,y,[[0,.065],[.016,.064],[.02,.058],[.134,.049],[.14,.053],[.148,.052],[.148,.046],[.04,.051]])
-  f.cyl(x,y+.102,z,.045,.045,.004,'#54331c')
-  f.box(x+.092,y+.084,z,.018,.095,.019,pewter)
-  for(const h of [.04,.128])f.box(x+.067,y+h,z,.062,.013,.018,pewter)
-}
-
 function dresser(f){
   mark(f,'beer-engine',3.12,2.37)
   const p=retain(f,'spirit-shelves')
@@ -78,12 +73,7 @@ function dresser(f){
       p.cyl(x,1.419,.394,.013,.013,.054,brass)
       p.cyl(x,1.554,.192,.143,.143,.017,mahogany,12)
     }
-    for(const [i,c] of ['#304537','#794523','#495239','#304537','#623522'].entries()){
-      const x=centre+(i-2)*.132
-      turn(p,c,x,.187,1.788,[[0,.048],[.201,.048],[.235,.023],[.323,.02],[.33,.025],[.344,.025]])
-      if(i!==2)p.cyl(x,1.897,.187,.049,.049,.087,'#cfb886',12)
-      p.cyl(x,2.139,.187,.018,.017,.018,pine,8)
-    }
+    for(let i=0;i<5;i++)bottle(p,centre+(i-2)*.132,1.7905,.187,i+(k<0?3:0),k<0?'beer':'wine',.925)
   }
   engine(f)
 }
@@ -110,8 +100,8 @@ function counter(f){
   runMoulding(p,{path:[[-1.6,1,-.025],[1.6,1,-.025]],
     section:profile(0,0).ovolo(.037,.031).astragal(.016).weather(.016,.007).points,colour:'#ac7750'})
   p.obstacle(0,-.31,w,.62)
-  mug(p,.97,1.072,-.219)
-  mug(p,-1.16,1.072,-.308)
+  mug(p,.97,1.0705,-.219)
+  mug(p,-1.16,1.0705,-.308)
 }
 
 function partition(p,l,r,z,d,h){

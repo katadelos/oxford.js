@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {nextInstance} from '../figures.js'
 import * as rig from './rig.js'
-import {palette} from './palette.js'
+import {palette,portraitIndex,occupation,vendor} from './palette.js'
 import {wardrobe,skinning} from './skin.js'
 import {traveller} from './patron.js'
 
@@ -32,7 +32,7 @@ function update(buffer,start,end){
 export function crowd(group,elevation,shade,air){
   const elapsed={value:0},all=[]
   const matrix=new T.Matrix4(),scale=new T.Vector3(),values=new Float32Array(stride)
-  const {poses,bodies,bag,umbrella,patron:outfit,bodyCount}=wardrobe()
+  const {poses,bodies,heads,bag,umbrella,patron:outfit,bodyCount}=wardrobe()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={CROWD:1}
   const colours=palette()
@@ -77,6 +77,8 @@ export function crowd(group,elevation,shade,air){
     return append
   }
   const figures=bodies.map(levels=>levels.map(g=>batch(g,levels[3])))
+  // The body proxy already includes the head in the lamp shadow.
+  const portraits=heads.map(level=>level.map(g=>batch(g,null,8)))
   const bags=batch(bag),umbrellas=batch(umbrella)
   const patron=traveller(outfit,bodyCount),player=batch(outfit,null,1)
   let frame,time,dt,focal,camera,view
@@ -209,7 +211,10 @@ export function crowd(group,elevation,shade,air){
     }
     const rain=air.wetness.value&&p.umbrella
     const talking=!sit&&(p.talking||p.speaking||chat>.1)
-    const rest=p.rest??(sit?rig.seated:talking?rig.talk:rig.idle)
+    const listening=p.focused||abs(p.socialLook??0)>.12
+    const still=!(p.id%4)?rig.restless:rig.idle
+    const seat=p.rider&&p.id%3===1?rig.sitWatch:rig.seated
+    const rest=p.rest??(sit?seat:talking?(p.id%2?rig.explain:rig.talk):listening?rig.listen:still)
     const clip=p.turning?rig.turn:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
     values[0]=clip*rows
@@ -225,12 +230,19 @@ export function crowd(group,elevation,shade,air){
     values[8]=rain?2:p.casework?1:0
     values[9]=rest*rows+fraction(p.restCycle??beat*.295)*rig.samples
     values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
-    if(p.counter){
-      p.reply=damp(p.reply??0,+talking,6,dt)
-      values[0]=rig.idle*rows
-      values[1]=fraction(beat*.295)
+    if(p.counter||p.route===false&&!mounted&&!p.passenger&&!sit){
+      const serving=occupation(p.style)===vendor
+      // Both sides of a counter heed the existing encounter clock. At
+      // the street corners the two stationary companions take turns.
+      const speech=p.counter?+talking:smoothstep(sin(now*1.29+Math.floor(p.id/2))*(p.id%2?1:-1),.04,.53)
+      p.reply=damp(p.reply??0,speech,6,dt)
+      const quiet=p.counter?serving?rig.sorting:rig.inspect:rig.listen
+      const reply=p.counter?serving?rig.offer:rig.enquire:p.id%2?rig.explain:rig.talk
+      values[0]=quiet*rows
+      values[1]=fraction(beat*(serving?.21:.15))
+      values[6]=0
       values[2]=1-p.reply
-      values[9]=rig.talk*rows+values[1]*rig.samples
+      values[9]=reply*rows+fraction(beat*.31)*rig.samples
     }
     if(near&&p.route&&!p.visit&&!sit){
       const hello=time-p.hello,adjust=(now+p.phase)%17
@@ -262,6 +274,7 @@ export function crowd(group,elevation,shade,air){
 
     const draw=append??figures[+p.lady][level]
     draw(p)
+    if(!append&&level<rig.headLevels)portraits[level][portraitIndex(p.style)](p)
     if(rain)umbrellas(p)
     else if(p.casework&&level<4)bags(p)
   }
@@ -288,7 +301,12 @@ export function crowd(group,elevation,shade,air){
 export function trackStride(p,frame,dt){
   if(p.clip===undefined){
     const pace=p.party?.pace??p.pace
-    p.clip=p.lady?(pace>1.24?rig.quickDress:rig.dress):pace<.91?rig.elder:pace<1.11?rig.stroll:pace>1.43?rig.brisk:p.id%3?rig.walk:rig.amble
+    if(p.child)p.clip=p.lady?rig.childDress:rig.hurry
+    else if(p.lady)p.clip=pace>1.24?rig.quickDress:pace<.94?rig.slowDress:rig.dress
+    else if(pace<.91)p.clip=rig.elder
+    else if(pace<1.11)p.clip=p.umbrella?rig.cautious:rig.stroll
+    else if(pace>1.43)p.clip=rig.brisk
+    else p.clip=p.casework||pace>1.31?rig.purposeful:p.id%3?rig.walk:rig.amble
     p.length=rig.stepLength[p.clip]*p.scale
   }
   const dx=p.x-p.poseX,dz=p.z-p.poseZ

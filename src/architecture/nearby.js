@@ -50,6 +50,7 @@ export function nearby(f,material,finish){
   const pose=new T.Matrix4().makeRotationY(f.yaw).setPosition(a,f.datum,b)
   if(!batch){
     batch={vertices:[],colours:[],indices:[],inverse:pose.clone().invert()}
+    if(material.startsWith('boards/'))batch.uv=[]
     batches.set(key,batch)
     f.beforeBatch(()=>{
       batches.delete(key)
@@ -133,13 +134,14 @@ function coating(id){
   return coverings.get(id)
 }
 function mouldingBatch(f,range,id){
-  const key='mouldings/'+range+(id?'/finish/'+id:'')
+  const key=(id===17||id===18?'boards/':'mouldings/')+range+(id?'/finish/'+id:'')
   return nearby(f,key,batch=>{
     const g=new T.BufferGeometry()
     if(import.meta.worldCompiler&&batch.buildings)joinBuildings(g,batch.buildings)
     else{
       g.setAttribute('position',new T.Float32BufferAttribute(batch.vertices,3))
       g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
+      if(batch.uv)g.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))
       g.setIndex(batch.indices)
     }
     indexedSurface(g)
@@ -153,7 +155,7 @@ function mouldingBatch(f,range,id){
 
 // Preserve Vector3.applyMatrix4's operation order, including its divide.
 // Append complete triples so the growing arrays need only one push each.
-function vertex({vertices,colours,pose,w},colour,p){
+function vertex({vertices,colours,pose,w,uv},colour,p){
   const e=pose.elements,x=p[0],y=p[1],z=p[2]
   w??=1/(e[3]*x+e[7]*y+e[11]*z+e[15])
   const a=(e[0]*x+e[4]*y+e[8]*z+e[12])*w
@@ -163,6 +165,7 @@ function vertex({vertices,colours,pose,w},colour,p){
   else{
     vertices.push(a,b,c)
     colours.push(colour.r,colour.g,colour.b)
+    if(uv)uv.push(...colour.grain(p))
   }
 }
 
@@ -298,18 +301,19 @@ function reliefSheets(form,names,collect,emit,distant){
     const finish=mesh.material.defines?.FINISH
     if(!key||(!glass&&mesh.material!==coating(finish)))throw Error('Unsupported relief sheet')
     return {key,glass,finish,range:mesh.userData.maxRange,matrix:new Float64Array(mesh.matrix.elements),
-      position:attributes.position.array,color:attributes.color.array,normal:attributes.normal.array,
+      position:attributes.position.array,color:attributes.color.array,normal:attributes.normal.array,uv:attributes.uv?.array,
       index:index.array,box:box&&new Float64Array([...box.min.toArray(),...box.max.toArray()]),
       sphere:sphere&&new Float64Array([...sphere.center.toArray(),sphere.radius])}
   }
   const sheets=constructionForm(form.name,form.keys,()=>({
     near:collect(emit).map(record),far:distant?collect(distant).map(record):null
   }))
-  function restore({key,glass,finish,range,matrix,position,color,normal,index,box,sphere}){
+  function restore({key,glass,finish,range,matrix,position,color,normal,uv,index,box,sphere}){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(position,3))
     g.setAttribute('color',new T.Float32BufferAttribute(color,3))
     g.setAttribute('normal',new T.BufferAttribute(normal.slice(),3))
+    if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setIndex(new T.BufferAttribute(index.slice(),1))
     if(box)g.boundingBox=new T.Box3(new T.Vector3().fromArray(box),new T.Vector3().fromArray(box,3))
     if(sphere)g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(sphere),sphere[3])

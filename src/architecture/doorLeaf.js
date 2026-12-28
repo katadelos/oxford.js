@@ -10,9 +10,29 @@ const paint=t=>[t,t,t]
 const brass=[-.56,.315,.086],polish=[-.91,.637,.23],bronze=[-.226,.099,.025]
 const iron=[-.04,.036,.03],steel=[-.118,.102,.078],black=[-.008,.006,.005]
 const glass=[-.045,-.077,.089],sky=[-.117,-.178,.201]
+const rebate=.059
+const opening=[.125+rebate,1.11+rebate,.875-rebate,2.035-rebate]
+
+// A furnished room has its own view through the moving door. Keep the
+// ground edge in the opaque joinery and submit only the plate as glass.
+export function doorPlate(count){
+  const [l,b,r,t]=opening
+  const shape=new T.PlaneGeometry(r-l,(t-b)/H).translate(.5,(t+b)/(2*H),.006)
+  const material=new T.MeshLambertMaterial({color:'#acbdb9',opacity:.18,transparent:true,
+    depthWrite:false,side:T.DoubleSide})
+  material.defines={SHOP_PLATE:1}
+  material.userData.transmit=true
+  material.forceSinglePass=true
+  const pane=new T.InstancedMesh(shape,material,count)
+  pane.userData.level=true
+  pane.userData.maxRange=95
+  pane.boundingSphere=new T.Sphere()
+  return pane
+}
 
 export function doorLeaf(kind,reverse=false){
-  if(kind!=='panelled'&&kind!=='glazed'&&kind!=='boarded')throw Error('Unknown door leaf '+kind)
+  const clear=kind==='clear',light=kind==='glazed'||clear
+  if(kind!=='panelled'&&!light&&kind!=='boarded')throw Error('Unknown door leaf '+kind)
   const positions=[],colors=[],indices=[]
   function vertex([x,y,z],color){
     positions.push(x,y/H,z)
@@ -45,10 +65,11 @@ export function doorLeaf(kind,reverse=false){
     if(glazed){
       // A ground edge picks up light at a different angle from the
       // plate. Keep both in the moving leaf, inside the glazing bead.
-      const edge=ring(.037,0),plate=ring(.059,.006)
+      const edge=ring(.037,0),plate=ring(rebate,.006)
       band(groove,edge,iron)
       band(edge,plate,sky,glass)
-      quad(...plate,glass,sky)
+      if(clear)band(plate,rect(.16,1.15,.84,2,back),paint(.42),paint(.77))
+      else quad(...plate,glass,sky)
     }else{
       const field=ring(.068,.022)
       band(groove,field,paint(.64),paint(.96))
@@ -57,12 +78,12 @@ export function doorLeaf(kind,reverse=false){
   }
   const boarded=kind==='boarded'
   if(!boarded)band(rect(0,0,1,H,back),rect(0,0,1,H,front),paint(.72))
-  if(kind==='glazed'){
+  if(light){
     face(1,0,0,1.15,paint(.74),back)
     face(1,1.15,.84,H,paint(.74),back)
     face(.16,1.15,0,H,paint(.74),back)
     face(.84,2,.16,H,paint(.74),back)
-    face(.84,1.15,.16,2,glass,back,sky)
+    if(!clear)face(.84,1.15,.16,2,glass,back,sky)
   }else if(!boarded)face(1,0,0,H,paint(.74),back)
 
   function strap(y){
@@ -118,7 +139,7 @@ export function doorLeaf(kind,reverse=false){
     for(const x of [0,.875])face(x,0,x+.125,H,paint(1))
     for(const [b,t] of [[0,.2],[.91,1.11],[2.035,H]])face(.125,b,.875,t,paint(.95))
     for(const [b,t] of [[.2,.91],[1.11,2.035]]){
-      if(kind==='glazed'&&b>1)panel(.125,b,.875,t,true)
+      if(light&&b>1)panel(.125,b,.875,t,true)
       else{
         face(.455,b,.545,t,paint(1))
         panel(.125,b,.455,t)

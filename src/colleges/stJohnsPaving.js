@@ -1,11 +1,11 @@
 import {cloister} from './stJohnsCanterbury.js'
-import {BufferGeometry,Color,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
+import {BufferGeometry,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {setts} from '../landscape/sett.js'
 import {bed,oval,gravel,lawn} from '../landscape/cover.js'
 import {world,angle} from '../survey/southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
 import {layFlag} from '../survey/streetProfile.js'
-import {mouldings} from '../architecture/nearby.js'
+import {layPaving} from '../survey/flagstones.js'
 
 // SJC Front Quad panorama and St John's Front Quad, view to NE.
 // The circular walk meets the cobbled corners of the court. Follow
@@ -13,9 +13,8 @@ import {mouldings} from '../architecture/nearby.js'
 // Stone sizes and the radius of the lawn in 1898 are estimates.
 export function johnsPaving(p){
   const centre=[21,2.9],radius=11.7,walk=2.92,tau=2*Math.PI
-  const colours=['#bcae98','#c7b599','#c7b89f','#bca78f','#c1b197'].map(c=>new Color(c))
-  const draw=mouldings(p,1220),point=(x,z,h)=>[x,heightAt(...world(...p.survey(x,z)))-p.datum+h,z]
-  const laid=(x,z,yaw,w,d)=>layFlag(...world(...p.survey(x,z)),yaw+p.yaw-angle,w,d,0,centre)
+  const data=[],point=(x,z,h)=>[x,heightAt(...world(...p.survey(x,z)))-p.datum+h,z]
+  const laid=(x,z,yaw,w,d,h)=>layFlag(...world(...p.survey(x,z)),yaw+p.yaw-angle,w,d,0,centre,h)
   // Each radial joint finishes at the grass. Half-bond the next ring.
   function radial(a,r){
     return [centre[0]+r*Math.cos(a),centre[1]+r*Math.sin(a)]
@@ -27,9 +26,8 @@ export function johnsPaving(p){
     for(let j=0;j<n;j++){
       const a=(j+i%2/2)*tau/n,b=a+tau/n
       const slab=(t,r)=>point(...radial(t,r),.051)
-      draw(colours[(i*2+j*3)%5],slab(a+.0006,r+.007),slab(b-.0006,r+.007),
-        slab(b-.0006,r+d-.007),slab(a+.0006,r+d-.007))
-      laid(...radial((a+b)/2,r+d/2),-(a+b)/2-Math.PI/2,r*tau/n,d)
+      data.push(...slab(b,r),...slab(a,r),...slab(a,r+d),...slab(b,r+d),(i*2+j*3)%8)
+      laid(...radial((a+b)/2,r+d/2),-(a+b)/2-Math.PI/2,(r+d/2)*tau/n,d,.051)
     }
   }
 
@@ -67,9 +65,9 @@ export function johnsPaving(p){
     for(let i=0;i<rows;i++){
       const v=width*(i/rows-.5),w=v+width/rows
       for(let j=0;j<n+i%2;j++){
-        const a=Math.max(0,j-i%2*.5)*l/n+.007,b=Math.min(n,j+1-i%2*.5)*l/n-.007
-        draw(colours[(i*3+j)%5],tile(a,v+.007),tile(a,w-.007),tile(b,w-.007),tile(b,v+.007))
-        laid(...pos((a+b)/2,(v+w)/2),yaw,b-a,w-v)
+        const a=Math.max(0,j-i%2*.5)*l/n,b=Math.min(n,j+1-i%2*.5)*l/n
+        data.push(...tile(a,v),...tile(b,v),...tile(b,w),...tile(a,w),(i*3+j*5)%8)
+        laid(...pos((a+b)/2,(v+w)/2),yaw,b-a,w-v,.068)
       }
     }
   }
@@ -99,4 +97,5 @@ export function johnsPaving(p){
     }
   }
   for(const z of [-7.105,24.905])flags(52.9,z,85.65,z,1.79,3)
+  layPaving(p,data)
 }

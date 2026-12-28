@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {reliefColour} from './materials.js'
 import {section,archPath} from './profiles.js'
 import {mouldings} from './nearby.js'
 import {trim} from './range.js'
@@ -11,7 +11,7 @@ export function hoodMould(f,{x=0,spring,radius,rise=0,pointed=false,drop=0,thick
     path.unshift([x-radius,spring-drop])
     path.push([x+radius,spring-drop])
   }
-  const t=thickness,quad=mouldings(f),paint=new T.Color(colour.tint??colour)
+  const t=thickness,quad=mouldings(f),paint=reliefColour(colour,'ashlar')
   const profile=[[-t/2,-.01],[-t/2,.105],[-t*.22,.142],[-t*.22,.183],[t*.27,.183],[t/2,.105],[t/2,-.01]]
   section(path,profile,(a,b,c,d)=>quad(paint,a,b,c,d))
 }

@@ -5,6 +5,7 @@ import {material} from '../../architecture/materials.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {historicDoor} from '../../architecture/craft/historicDoor.js'
 import {broadleaf} from '../../landscape/trees.js'
+import {fieldFlora} from './coggesFlora.js'
 import {path,parcel,gravel,lawn,clay} from '../../landscape/cover.js'
 
 // Cogges Manor Farm, 1913. OS SP3609. NHLE 1212301 (8/81) gives
@@ -308,6 +309,14 @@ export function coggesYards(ground){
   parcel([[-14815,-3161],[-14787,-3175],[-14761,-3191],[-14740,-3160],
     [-14781,-3151],[-14804,-3147]],clay)
   parcel([[-14723,-3138],[-14707,-3110],[-14734,-3102],[-14747,-3127]],clay)
+  // Loose hay on the clay is inferred. Centre each pitch on the
+  // feeding animal's lowered muzzle, leaving the trough accessible.
+  const feed=fieldFlora()
+  feed.fodder(-14739.85,-3117.62,.36,.53)
+  feed.fodder(-14736.16,-3120.10,.46,.25)
+  feed.fodder(-14730.51,-3117.76,.45,.36)
+  feed.fodder(-14727.27,-3125.47,.36,.44)
+  feed.finish()
   path([[-14824,-3170],[-14815,-3154],[-14812,-3146],[-14807.55,-3135.92]],2.73)
   path([[-14815,-3154],[-14788,-3161],[-14761,-3172],[-14748,-3180]],3.38,dirt)
   path([[-14762,-3172],[-14751,-3167],[-14730,-3153]],3.08,dirt)

@@ -33,14 +33,14 @@ function routes(bounds){
   }
   return rows
 }
-function mark(x,z,yaw,length,width,side,line,raised=false){
-  return {x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line,raised}
+function mark(x,z,yaw,length,width,side,line,raised=false,rise=.09,back=rise){
+  return {x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line,raised,rise,back}
 }
 export function pave(root,plotscape,plan){
   const saved=laidFlags.splice(0),old=recordFlag
   const flags=plan.flags.slice()
-  for(const {x,z,c,s,length,width,side} of flags)
-    laidFlags.push([x,z,c,s,length/2+.01,width/2,side])
+  for(const {x,z,c,s,length,width,side,rise,back} of flags)
+    laidFlags.push([x,z,c,s,length/2+.01,width/2,side,rise,back])
   collectFlags((...args)=>flags.push(mark(...args)))
   try{
     const result=plotscape(root,false,undefined,plan.worldBlocks,plan.blocks)

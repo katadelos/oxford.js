@@ -3,6 +3,8 @@ import {row,plot,entry,label,light,oval,archHead,fabric} from './burfordStreetsP
 import {face,stack,wall,gradedSill,pi,sides,trim,oak,iron} from '../../architecture/range.js'
 import {gableFace} from '../../architecture/gable.js'
 import {archPath,section} from '../../architecture/profiles.js'
+import {retain} from '../../core/placement.js'
+import {spray} from '../../architecture/beddingPlants.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
@@ -39,10 +41,24 @@ function gables(id,ends,depth,eaves,rise,tint,peaks,source,cover=stoneRoof){
 function lamb(){
   const source='Walker POX0063349, NHLE 1266455, SP2412 Lamb Inn'
   const {front:f,rear,ends}=plot('lamb',[-26050.21,-5734.66,-26029.93,-5722.33],
-    8.12,5.42,3.64,wash,{gableEnds:[-1],source,inferred:'Wash colour, mounting block and rear windows'})
-  const box=(side,x)=>{
+    8.12,5.42,3.64,wash,{gableEnds:[-1],source,inferred:'Wash colour, mounting block, planting, rear windows.'})
+  const box=(frame,x)=>{
+    const side=retain(frame,'lamb-flower-box')
     side.box(x,3.236,.149,1.448,.226,.337,green)
-    for(const k of sides)side.box(x+k*.527,3.068,.122,.088,.18,.219,iron)
+    side.box(x,3.336,.149,1.492,.043,.369,green)
+    side.box(x,3.356,.149,1.395,.012,.295,'#463425')
+    for(const k of sides){
+      const u=x+k*.527
+      side.box(u,3.068,.115,.088,.18,.254,iron)
+      side.beam(u,2.913,.004,u,3.121,.303,.052,iron)
+    }
+    // The plants are sparse and upright in Walker's view, leaving the
+    // upper windows open almost down to the meeting rail.
+    const n=Math.round(-x*3+23)
+    for(const [i,u] of [-.47,-.153,.243,.518].entries()){
+      if(i===2&&n%3===0)continue
+      spray(frame,x+u,3.36,.177,i+n,i%3?'#bd6960':'#e2cea1')
+    }
   }
   for(const [i,x] of [-8.478,-5.341,-2.826,1.299,5.369,9.288].entries()){
     if(i===1||i===5){

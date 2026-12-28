@@ -13,9 +13,23 @@ export const kingstonRoads=[
   [[[-536,-992],[-489,-993.4],[-451,-994]],5.9,true],
   [[[-529.5,-808.5],[-527,-818],[-509,-825],[-465,-845],[-431,-855]],6.2,true],
   [[[-436,-865],[-399,-884],[-359,-912],[-326,-936],[-293,-965],[-250,-987],[-207,-1007],[-157,-1028],[-139,-1031]],7.1,false],
-  [[[-326,-936],[-307,-891],[-289,-860]],6.4,true],
-  [[[-415,-812],[-384,-822],[-329,-843],[-289,-860],[-256,-867],[-193,-888],[-135,-911],[-95,-927]],5.7,true],
-  [[[-289,-860],[-282,-845],[-277,-824],[-272,-790]],2.1,false]
+  // North Ward 25-inch. Leckford Place opens west of the P.H. and
+  // the lane to St John's leaves a few yards further east. The narrow
+  // neck has no dotted kerbs. Divide the width between the walls.
+  profiledStreet([[-326,-936,6.4,1.7,1.8],[-314.1,-910.2,6.15,1.69,1.64],
+    [-304.53,-889.75,6.03,1.55,1.53],[-293.41,-854.67,5.96,1.47,1.63]],true),
+  profiledStreet([[-415.91,-806.8,5.7,1.54,1.6],[-384,-818.91,5.52,1.66,1.57],
+    [-329,-839.1,5.42,1.47,1.31],[-293.41,-854.67,5.51,1.45,1.34],
+    [-286.3,-858.82,4.41,1.04,1.03],[-281.5,-860.84,3.64,.94,.91],
+    [-256,-867,3.83,1.12,1.21],[-193,-888,5.7,1.51,1.53],
+    [-135,-911,5.7,1.92,1.92],[-95,-927,5.7,1.92,1.92]],true),
+  // The North Ward sheet shows a dogleg by the cross court. South of
+  // it the track fits the 2.99 m opening between the St John's gables,
+  // at john(9.235,v) in observatoryStreet. Seat the round end one
+  // radius back so the public flags and setts cross its mouth.
+  profiledStreet([[-286.3,-858.82,2.1,0,0],[-282.5,-846.4,1.79,0,0],
+    [-277.6,-836.9,1.79,0,0],[-273.325,-824.78,2.09,0,0],
+    [-272.68,-821.465,2.78,0,0],[-268.02,-797.49,2.78,0,0]],false)
 ]
 
 // OS 25-inch, North Ward, in survey metres. The 1876 town plan stops

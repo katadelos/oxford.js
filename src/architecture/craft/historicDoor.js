@@ -1,6 +1,6 @@
 // Masonry, rebate, leaf, boards and panel heads share a single traced arch.
 // Local x,y refer to the host elevation. Height includes the arch rise.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {costs} from '../../core/inspection.js'
 import {mouldings} from '../nearby.js'
 import {stoneTrace} from '../stoneTrace.js'
@@ -10,7 +10,7 @@ import {scroll} from './wrought.js'
 
 const sides=[-1,1]
 function furniture(f,{hardware,x,y,z,width,height,hand}){
-  const brass=hardware==='brass',colour=brass?'#b18a48':'#373636'
+  const brass=hardware==='brass',colour=brass?reliefColour('#b18a48','brass'):reliefColour('#373636','iron')
   const g=carving(f,{x,y,z,colour,range:125})
   const stop=Math.min(.19,width*.22),handle=hand*(width-stop),h=Math.min(1.17,height*.51)
   if(!brass){
@@ -48,7 +48,7 @@ export function historicDoor(f,{id,x=0,sill=.12,width,height,kind='boarded',pair
   const y=b+height/2,depth=f.cut?.(x,y,width,height)
   const item=f.part?.(id,{kind:'entrance',x,y,z,width,height,sill,paint,trim,leaf:kind,leafHeight:height,
     paired,head,rise,depth,hardware,boards,columns,rows,projection})
-  const draw=mouldings(f,640),trace=stoneTrace(draw),oak=new Color(paint),stone=new Color(trim)
+  const draw=mouldings(f,640),trace=stoneTrace(draw),oak=reliefColour(paint,'wood'),stone=reliefColour(trim,'ashlar')
   const shadow=oak.clone().multiplyScalar(.33),highlight=oak.clone().multiplyScalar(1.42)
   // A segmental soffit is a cut through a circle, with non-vertical
   // tangents where it meets the jambs.

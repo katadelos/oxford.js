@@ -30,7 +30,7 @@ function line(x,y,X,Y){
   return run(...p(x,y),...p(X,Y))
 }
 function spec(id,depth,eaves,rise,c,cover,source=''){
-  const role=c===flint?'rubble':c===brick?'brick':c===stone?'ashlar':'render'
+  const role=c===flint?'flint':c===brick?'brick':c===stone?'ashlar':'render'
   return {id:'wallingford/market/'+id,period:1905,source:'OS SU6089SE '+source,
     inferred:'Heights, colours, rear elevations and unidentified shop fittings',
     depth,eaves,wall:material(role,c),roof:{rise,cover}}
@@ -197,7 +197,9 @@ function hallArcade(s,m,w,d,wall){
 // north chancel door and dressings. NHLE 1182404 for bay counts and lights.
 function church(){
   const root=line(230,494,184,487.43),origin=face(root,-root.w/2,0)
-  const cover='#695445',wall=material('rubble',flint)
+  // NHLE 1182404 distinguishes Brandon's knapped flint from the
+  // mixed stone and flint of the earlier tower, approximated by rubble.
+  const cover='#695445',wall=material('flint',flint)
   const portal=portals({stone,trim})
   function plan(id,x,z,w,d,h,r){
     const f=face(origin,x+w/2,z)
@@ -301,6 +303,7 @@ function church(){
   porch.box(0,6.08,0,.56,.14,.16,stone)
 
   const {site,f}=plan('west-tower',10.35,-4.35,7.05,7.94,18.32,0)
+  site.wall=material('rubble',flint)
   const tower=hippedRange(site,f)
   for(const p of [tower.front,tower.left,tower.right,tower.rear]){
     // Paired squared belfry lights and a continuous parapet behind the merlons.
@@ -309,11 +312,11 @@ function church(){
     for(const k of sides)for(let i=0;i<9;i++)
       p.box(k*.46,14.96+i*.282,-.024,.78,.139,.16,oak,0,0,.42)
     for(const y of [10.44,14.17,17.93])p.box(0,y,.06,p.w,.16,.29,stone)
-    p.box(0,18.56,-.16,p.w,.59,.48,wall)
+    p.box(0,18.56,-.16,p.w,.59,.48,site.wall)
     p.box(0,18.85,-.16,p.w,.12,.58,stone)
     for(let i=-2;i<=2;i++){
       const x=i*p.w/5.7
-      p.box(x,19.18,-.16,.69,.69,.48,wall)
+      p.box(x,19.18,-.16,.69,.69,.48,site.wall)
       p.box(x,19.55,-.16,.76,.12,.57,stone)
     }
   }

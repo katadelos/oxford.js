@@ -10,9 +10,10 @@ import {witneyWheel} from './witneyWheel.js'
 
 // Only assemble moving instanced parts on approach. The floors above
 // and below stay out of the render list except on stair landings.
-export function millProduction(scene){
+export function millProduction(scene,nearby,photometric){
   // Frames, groups and callbacks belong to this scene only.
   const halls=millHalls.map(({room,floors})=>({room,floors:floors.map(({floor,layout})=>({floor,layout}))}))
+  const fittings=nearby.fittings={rooms:new Map(),revision:0}
   const wheel=witneyWheel(scene),tend=tenterHands(),visible=[]
   const clip=new Matrix4(),local=new Matrix4(),view=new Frustum(),bounds=new Box3()
   let time,eye
@@ -27,11 +28,24 @@ export function millProduction(scene){
     camera.updateMatrixWorld()
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const [a,b]=grid(eye.x,eye.z)
+    let litRoom,approach=12
     for(const {room,floors} of halls){
       const [x,z]=room.local(a,b)
       const dx=Math.max(0,Math.abs(x)-room.width/2),dz=Math.max(0,z,-room.depth-z)
       if(dx*dx+dz*dz>20*20)continue
-      if(!dx&&!dz)lightWorkroom(room,eye)
+      // The machines are visible through an open loading bay well
+      // before the eye crosses its sill. Follow the nearest entrance
+      // on approach, then keep that room lit throughout the interior.
+      if(!dx&&!dz){
+        litRoom=room
+        approach=0
+      }else if(dz&&dz<approach){
+        for(const door of room.doors){
+          if(door.rear!==(z<0))continue
+          const distance=Math.hypot(dz,Math.max(0,Math.abs(x-door.x)-door.width/2))
+          if(distance<approach){litRoom=room;approach=distance}
+        }
+      }
       for(const storey of floors){
         const {layout,floor}=storey
         if(Math.abs(eye.y-floor-1.51)>2.08)continue
@@ -54,6 +68,11 @@ export function millProduction(scene){
           storey.group=group
           storey.tick=blanketRoom(group,layout,room)
           storey.hands=millHands(room,floor,layout)
+          // The fixed ironwork still blocks light behind the eye. Only
+          // change the survey on assembly and removal, never on a turn.
+          const box=bounds.clone().applyMatrix4(storey.frame)
+          group.addEventListener('added',()=>{fittings.rooms.set(group,box);fittings.revision++})
+          group.addEventListener('removed',()=>{fittings.rooms.delete(group);fittings.revision++})
           scene.add(group)
           group.updateMatrixWorld(true)
         }
@@ -62,6 +81,7 @@ export function millProduction(scene){
         visible.push(storey)
       }
     }
+    if(litRoom)lightWorkroom(litRoom,eye,photometric.value*Math.min(1,(12-approach)/6))
   }
   function draw(){
     if(!visible.length)return
