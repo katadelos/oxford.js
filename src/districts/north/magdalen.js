@@ -1,3 +1,4 @@
+import {martyrsMemorial} from './martyrsMemorial.js'
 import {stoneWindow} from '../../core/sash.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
@@ -322,42 +323,9 @@ function churchyards(s){
   for(const [x,z,h] of [[245,-8,12],[252,-4,10],[246,7,13],[260,10,11],
     [258,51,9],[267,47,13],[269,63,11],[258,68,12]])tree(s,x,z,h)
 }
-function memorial(s){
-  const p=placed(s.level(243.62,-23.45),243.62,-23.45,-.11,0)
-  const {cyl}=p
-  p.block(0,0,8.33,8.33)
-  for(let j=0;j<9;j++)cyl(0,.093+j*.186,0,6.35-j*.39,6.35-j*.39,.192,stone,8,0,0,pi/8)
-  for(const [y,r,R,h] of [[1.67,2.72,2.62,4.12],[5.79,2.21,2.18,5.08],[10.87,1.62,1.54,4.42],[15.29,1.09,.19,5.52]]){
-    cyl(0,y+h/2,0,R,r,h,stone,6,0,0,pi/6)
-    for(const v of [0,.22])cyl(0,y+v,0,r+.22,r+.28,.19,trim,6,0,0,pi/6)
-    for(let i=0;i<6;i++){
-      const a=i*pi/3,f=placed(p,0,0,a,0)
-      const z=r*.868
-      if(y>15){
-        for(let k=0;k<8;k++)f.ball(0,y+.59*k,z*(1-.096*k),.123,.163,.13,trim)
-        continue
-      }
-      const w=r*.73
-      f.box(0,y+h*.44,z,w,h*.57,.17,shade)
-      for(const k of both){
-        f.box(k*w/2,y+h*.42,z+.1,.137,h*.67,.23,trim)
-        f.beam(k*w*.58,y+h*.73,z+.12,0,y+h*1.02,z+.12,.152,trim)
-      }
-      pinnacle(f,r*.5,y+h*.57,z,.29,h*.61)
-      if(y===5.79&&i%2===1){
-        f.cyl(0,y+1.89,z+.26,.3,.59,2.52,trim,9)
-        f.ball(0,y+3.39,z+.26,.278,.354,.28,trim)
-        f.box(0,y+.59,z+.27,1.27,.24,.9,trim)
-        for(const k of both)f.beam(k*.39,y+2.96,z+.32,k*.18,y+2.29,z+.74,.28,trim)
-      }
-    }
-  }
-  p.box(0,21.19,0,.23,1.51,.22,trim)
-  p.box(0,21.47,0,1.08,.21,.22,trim)
-}
 export function magdalen(s){
   church(s)
-  memorial(s)
+  martyrsMemorial(s)
   railings(s)
   churchyards(s)
 }

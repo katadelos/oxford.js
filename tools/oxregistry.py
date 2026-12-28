@@ -199,7 +199,10 @@ plots("districts/north/beaumont", "beaumont", "beaumont",
 plots("districts/north/beaumont", "beaumontNorthEast", "beaumont",
       "ne-1 ne-2 ne-3 ne-4", "beaumont beaumontEast stJohn")
 plots("districts/north/beaumontEast", "beaumontEast", "beaumont",
-      " ".join(f"se-{n}" for n in range(1, 12)), "beaumont beaumontNorthEast")
+      " ".join(f"se-{n}" for n in range(1, 12)), "beaumont beaumontNorthEast randolph")
+plots("districts/north/randolph", "randolph", "north", "randolph randolph/shops-1 randolph/shops-2",
+      "beaumontEast martyrsMemorial")
+plots("districts/north/martyrsMemorial", "martyrsMemorial", "north", "martyrs-memorial", "randolph")
 plots("districts/north/stJohnStreet", "stJohn", "st-john-street",
       " ".join(f"{side}-{n}" for side, a, b in (("east", 2, 33), ("west", 28, 33), ("west", 35, 63))
                for n in range(a, b+1)), "beaumont beaumontNorthEast")

@@ -1,134 +1,224 @@
 import {districtPlan} from '../../architecture/districtPlan.js'
+import {building} from '../../architecture/building.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
+import {recessedShop} from '../../architecture/shopfront.js'
+import {face,pi,sides as K} from '../../architecture/range.js'
+import {half,centre,wing,recess,east,west,back,porch,tower,cornice,lower,first,second,third,wall,
+  stone as dress,base,courses,eaves,drain,bay,roundel} from './randolphFabric.js'
+import {randolphLight as light,randolphDoor,randolphDetail} from './randolphLights.js'
+import {hotelRoofs} from './randolphRoof.js'
+import {balconies,carriageShelter} from './randolphIron.js'
+import {randolphPorch as entry,randolphPoint} from '../../survey/randolph.js'
 
-// Wilkinson's original hotel. Historic England 1369325, Illustrated London
-// News, 13 July 1868, and the Lucy ironwork described on 23 October 1889.
-// The later west extension and the cinema on Friars Entry are excluded.
-const pi=Math.PI,K=[-1,1],buff='#b99b6d',stone='#d7c5a3',pale='#e5d6b6'
-const red='#925039',tile='#754637',lead='#635e57',glass='#35444b',iron='#293632',oak='#503b2d'
+// Wilkinson's original hotel with Moore's 1889 additions, before the
+// post-war extension over the west yard. Taunt's 1908 view fixes the date.
+// Work in one rigid frame on the OS north plate. Widths from the surviving
+// wings and the cut over the reading rooms, aligned on the porch axis.
+function hotel(s){
+  const p=placed(s.level(entry.east,entry.south),entry.east,entry.south,entry.yaw,0)
+  const outline=[[-half,0],[half,0],[half,-west],[centre,-west],[centre,-21.98],
+    [-centre,-21.98],[-centre,-east],[-half,-east]]
+  const model=building(p,{id:'north/randolph',period:1908,base:-.77,width:2*half,
+    depth:east,eaves:cornice,wall,outline:outline.map(q=>p.survey(...q)),
+    source:'Taunt POX0104924 (1908), POX0146869 and POX0146872 (1890 coach and porch), POX0146874 (1915 corner), POX0131849 (1870s), Minn POX0102990 (west and rear). Historic England 1369325. Earth plan, LiDAR and Street View July 2026 and June 2022.',
+    inferred:'Yard and ballroom fabric, flue counts, ironwork sections, glazing, colours and small carvings. Sign letters from 1915.'})
+  entrance(p,model)
+  for(const k of K){
+    const name=k<0?'east':'west',depth=k<0?east:west
+    const end=face(p,k*(half+centre)/2,0)
+    end.block(0,-depth/2,wing,depth)
+    end.box(0,(cornice-.77)/2,-depth/2,wing-.32,cornice+.77,depth-.32,wall)
+    const g=model.elevation('beaumont-'+name,end,{skin:true,width:wing})
+    wingFront(model,g,name)
+    const cheek=model.elevation('recess-'+name,face(p,k*centre,-recess/2,-k*pi/2),
+      {width:recess,skin:true})
+    courses(cheek,[4.28,first,8.57,second,12.66,third],k<0?[1,-1]:[-1,1])
+    eaves(cheek,cornice,-recess/2,recess/2,k<0?[1,0]:[0,1])
+    // Above the lower pitched range the inner return continues to the court.
+    const neck=back-recess,span=depth-back,n=k<0?4:3
+    const blind=model.elevation('return-'+name,face(p,k*centre,-recess-neck/2,-k*pi/2),
+      {width:neck,skin:true,base:lower})
+    eaves(blind,cornice,-neck/2,neck/2,[0,0])
+    const inner=model.elevation('court-'+name,face(p,k*centre,-back-span/2,-k*pi/2),
+      {width:span,skin:true})
+    for(let i=0;i<n;i++)rearLights(inner,span*((i+.5)/n-.5),i,6.9)
+    courses(inner,[second,third],k<0?[-1,1]:[1,-1])
+    drain(inner,-k*(span/2-.745),cornice-.11,k<0?.008:6.828)
+    eaves(inner,cornice,-span/2,span/2,k<0?[0,1]:[1,0])
+    const south=model.elevation('south-'+name,face(end,0,-depth,pi),{width:wing,skin:true})
+    // The hotel attic clears the adjoining gable, the floor below does not.
+    for(let i=-1;i<=1;i++)rearLights(south,i*2.72,i+1,k<0?14:1.27)
+    const corner=k<0?[0,1]:[1,0]
+    base(south,corner)
+    courses(south,[4.28,first,8.57,12.66],corner)
+    courses(south,[second,third])
+    eaves(south,cornice)
+  }
+  magdalen(p,model)
+  yard(p,model)
+  hotelRoofs(p,model)
+}
+
+function wingFront(model,g,name){
+  for(const k of K){
+    const side=k<0?'left':'right'
+    randolphDetail(g,'dining-'+side,k*2.548)
+    randolphDetail(g,'first-'+side,k*2.984)
+    light(g,'second-'+side,k*2.984,10.823,1.078,2.629,'lancet',1,12.66,true)
+    for(let i=0;i<2;i++)light(g,'attic-'+side+i,k*(.973+1.94*i),14.395,.825,1.833,'attic')
+    drain(g,k*(wing/2-.172),cornice-.114)
+  }
+  bay(model,g,'oriel-'+name,0,'wing')
+  base(g,name==='east'?[1,0]:[0,1])
+  courses(g,[4.28,first,8.57,second,12.66,third])
+  eaves(g,cornice)
+}
+
+// The reading-room roof hides the feet of the mezzanine lights. The
+// asymmetric stair on the west rises through both upper storeys.
+function entrance(p,model){
+  const depth=back-recess
+  p.block(0,-recess-depth/2,2*centre,depth)
+  p.box(0,(lower-.77)/2,-recess-depth/2,2*centre,lower+.77,depth-.32,wall)
+  p.box(0,(lower+17.82)/2,-recess-depth/2,tower,17.82-lower,depth-.32,wall)
+  const g=model.elevation('front',face(p,0,-recess),{width:centre*2,skin:true,top:lower})
+  for(const k of K){
+    const name=k<0?'east':'west',w=centre-porch/2,x=k*(centre+porch/2)/2
+    const ground=face(p,x,0)
+    ground.block(0,-recess/2,w,recess)
+    ground.box(0,1.497,-1.4,w,4.534,recess-.16,wall)
+    const r=model.elevation('reading-'+name,ground,{width:w,top:3.824,skin:true})
+    base(r,[0,0])
+    // The later door in the west reading room cuts the middle pair.
+    const row=k<0?[[-1.196,2.498,3],[1.778,2.498,3]]:[[-2.318,1.531,2],[0,1.588,2],[2.318,1.531,2]]
+    for(const [i,[u,a,n]] of row.entries())light(r,'light-'+i,u,1.171,a,2.019,'flat',n)
+    r.box(0,3.809,-recess/2,w,.114,recess+.018,'#67635e')
+    r.box(0,3.714,.049,w,.141,.321,dress)
+    r.box(0,3.945,-.145,w,.223,.293,wall)
+    r.box(0,4.067,-.069,w,.103,.423,dress)
+    r.box(0,4.138,-.069,w,.057,.441,'#a59980')
+    for(let j=0;j<2;j++){
+      const u=k*(8.223-j*3.132),id=name+'-'+j
+      light(g,'mezzanine-'+id,u,3.997,k<0?2.421:1.887,1.572,'lancet',k<0?3:2,4.851)
+      if(k>0&&j===1){
+        randolphDetail(g,'stair',u)
+      }else{
+        light(g,'first-'+id,u,6.642,1.927,2.879,'lancet',2,8.57)
+        light(g,'second-'+id,u,10.827,1.882,2.107,'segmental',2,12.658)
+      }
+    }
+    // Two unusually narrow lights by the stair-side corner of the oriel.
+    if(k>0)for(const [i,u] of [2.668,3.479].entries())
+      light(g,'landing-'+i,u,6.827,.459,2.365,'narrow',1,8.57)
+    drain(g,k*6.657,lower-.08,4.036)
+    eaves(g,lower,Math.min(k*centre,k*tower/2),Math.max(k*centre,k*tower/2),[0,0])
+    const jamb=face(p,k*(porch+entry.width)/4,entry.front)
+    jamb.obstacle(0,-entry.depth/2,(porch-entry.width)/2,entry.depth)
+    // The round plinths pinch the opening only at the first two risers.
+    p.obstacle(k*(entry.width/2+.091),entry.front-.012,.467,.467)
+    const exposed=model.elevation('porch-'+name,face(p,k*porch/2,entry.front-entry.depth/2,k*pi/2),
+      {width:entry.depth,top:6.42,skin:true})
+    exposed.box(0,6.362,-.021,entry.depth,.126,.224,dress)
+  }
+  bay(model,g,'hall',0,'hall')
+  courses(g,[4.28,first,8.57,second,12.66,third],[-1,-1])
+  const front=face(p,0,entry.front)
+  front.footprint(0,-entry.depth/2,porch,entry.depth)
+  front.obstacle(0,-entry.depth+entry.screen/2,entry.width,entry.screen)
+  const door=model.elevation('porch',front,{width:porch,top:6.42,skin:true})
+  randolphDetail(door,'entrance',0)
+  front.box(0,6.351,-entry.depth/2,porch,.151,entry.depth,dress)
+  front.box(0,6.388,.016,porch,.121,.24,dress)
+  balconies(g,front)
+  carriageShelter(door)
+}
+
+function magdalen(p,model){
+  const g=model.elevation('magdalen',face(p,-half,-east/2,-pi/2),{width:east,skin:true})
+  bay(model,g,'north-bay',10.7,'north')
+  bay(model,g,'south-bay',-11.1,'south')
+  randolphDoor(g,'service',-7.922,1.4,4.78,'magdalen')
+  for(const [i,x] of [-4.205,.772,5.62].entries()){
+    light(g,'dining-'+i,x,1.18,1.956,3.997,'dining',2,4.28)
+    roundel(g,x+2.415)
+  }
+  roundel(g,-6.469)
+  for(const [i,[x,w,n]] of [[-7.922,1.017,1],[-4.205,3.01,3],[.772,1.051,1],[2.374,.546,1],[5.62,1.965,2]].entries()){
+    light(g,'first-'+i,x,6.673,w,2.876,'lancet',n,8.57)
+    if(i===3)light(g,'winder',x,11.584,w,1.635,'narrow',1,12.66)
+    else light(g,'second-'+i,x,10.827,w,2.625,'lancet',n,12.66,true)
+  }
+  light(g,'over-bay',10.7,10.827,1.954,2.625,'lancet',2,12.66,true)
+  for(const [i,x] of [-11.91,-10.73,-7.938,-5.916,-4.205,-2.555,.772,5.023,6.219,10.7].entries())
+    light(g,'attic-'+i,x,14.395,.825,1.833,'attic')
+  for(const x of [-6.82,-1.30])drain(g,x,cornice-.11)
+  base(g)
+  courses(g,[4.28,first,8.57,second,12.66,third])
+  eaves(g,cornice,-east/2,2.95,[1,0])
+  eaves(g,cornice,8.29,east/2,[0,1])
+  balconies(g)
+}
+
+function rearLights(g,x,i,low,high=cornice){
+  for(const [j,[sill,height]] of [[1.27,2.417],[4.38,1.31],[7.025,2.292],[10.88,2.131],[14.431,1.762]].entries()){
+    if(sill<low||sill+height>high)continue
+    const width=j===1?.756:1.034
+    g.opening({id:'room-'+i+'-'+j,x,y:sill+height/2,width,height,kind:'sash',lights:2,rows:4})
+    g.box(x,sill+height+.071,.012,width+.31,.134,.163,dress)
+  }
+}
+
+function yard(p,model){
+  // Minn's view past the fire station catches two trios and a stair
+  // light above the wall where the post-war west wing stands today.
+  const g=model.elevation('west',face(p,half,-west/2,pi/2),{width:west,skin:true})
+  for(const [i,[x,n]] of [[-5.91,3],[-1.773,1],[2.397,3],[7.328,2]].entries()){
+    const w=n*.994
+    light(g,'upper-'+i,x,10.82,w,2.624,'lancet',n,12.66,true)
+    light(g,'first-'+i,x,6.614,w,2.837,'lancet',n,8.57)
+    light(g,'lower-'+i,x,1.25,w,3.837,'dining',n,4.28)
+    for(let j=0;j<n;j++)light(g,'attic-'+i+'-'+j,x+(j-(n-1)/2)*1.24,14.395,.838,1.832,'attic')
+  }
+  base(g)
+  courses(g,[4.28,first,8.57,second,12.66,third])
+  eaves(g,cornice)
+  for(const x of [-2.94,4.91])drain(g,x,cornice-.11)
+  const rear=model.elevation('court',face(p,0,-back,pi),{width:centre*2,top:lower,skin:true})
+  for(let i=-3;i<=3;i++)rearLights(rear,i*2.74,i+3,6.9,lower)
+  courses(rear,[second,third],[-1,-1])
+  eaves(rear,lower,-centre,centre,[0,0])
+  for(const k of K)drain(rear,k*6.861,lower-.08,6.822)
+  const hall=face(p,0,-back,0)
+  hall.block(0,-5.06,centre*2,10.12)
+  hall.box(0,2.976,-4.98,centre*2,7.492,9.96,wall)
+  const end=model.elevation('hall-yard',face(hall,0,-10.12,pi),{width:centre*2,top:6.722,skin:true})
+  for(let j=-3;j<=3;j++)light(end,'hall-'+(j+3),j*2.748,1.138,1.56,3.732,'lancet',2,4.28)
+  end.box(0,6.612,.046,centre*2,.161,.244,dress)
+}
+
+const buff='#b99b6d',stone='#d7c5a3',pale='#e5d6b6'
+const red='#925039',lead='#635e57',glass='#35444b',iron='#293632',oak='#503b2d'
 function body(p,x,z,w,d,h,col=buff){
   masonry(p,x,(h-.92)/2,z,w,h+.92,d,col,0,'brick')
   p.block(x,z,w,d)
 }
-function roof(p,w,d,h,r,col=tile){
+function roof(p,w,d,h,r,col){
   p.gable(0,h,0,w,r,d,buff)
   for(const k of K)p.box(0,h+r/2,k*d/4,w+.23,.18,Math.hypot(r,d/2)+.43,col,0,0,k*Math.atan2(r,d/2))
   p.box(0,h+r,0,w+.28,.19,.26,lead)
 }
 function stack(p,x,z,y,n=3){
-  p.box(x,y,z,.92,4.65,n*.49+.29,buff)
-  for(const h of [1.74,2.18,2.41])p.box(x,y+h,z,1.25,.16,n*.49+.54,stone)
-  for(let j=0;j<n;j++)p.cyl(x,y+2.78,z+(j-(n-1)/2)*.49,.155,.19,.63,red,9)
-}
-function pointed(p,x,y,w,h,col){
-  // Two shallow sweeps meeting at the apex.
-  for(const k of K){
-    let u=x+k*w/2,v=y
-    for(let j=1;j<=5;j++){
-      const t=j/5,a=x+k*w*.5*(1-t*t),b=y+h*(1.39*t-.39*t*t)
-      p.beam(u,v,.25,a,b,.25,.137,col)
-      u=a;v=b
-    }
-  }
+  const cap=2.41
+  p.box(x,y,z,.92,2*(cap-.08),n*.49+.29,buff)
+  for(const h of [1.74,2.18,cap])p.box(x,y+h,z,1.25,.16,n*.49+.54,stone)
+  for(let j=0;j<n;j++)p.cyl(x,y+cap+.37,z+(j-(n-1)/2)*.49,.155,.19,.63,red,9)
 }
 function sash(p,x,y,w,h,lights=2){
   framedSash(p.box,x,y,0,w,h,glass,pale,stone,lights,4)
 }
-function pair(p,x,y,h,w=1.91){
-  sash(p,x,y,w,h)
-  const R=w/2,Y=y+h/2
-  for(const k of K){
-    const u=x+k*R/2
-    for(let i=0;i<7;i++){
-      const t=(i+.5)/7
-      p.box(u,Y+t*.71,.157,R*(1-t*t),.108,.078,glass)
-    }
-    pointed(p,u,Y,R,.73,stone)
-    p.box(x+k*R,Y,.23,.39,.19,.39,pale)
-  }
-  p.cyl(x,y,.28,.086,.11,h,pale,9)
-  for(const k of K)p.box(x,y+k*(h/2-.03),.24,.35,.19,.43,stone)
-  pointed(p,x,Y,w+.27,1.04,pale)
-}
-function dormer(p,x,y,z,w,r){
-  const f=placed(p,x,z,0,y)
-  f.box(0,.51,-.97,w,1.04,2.12,buff)
-  f.gable(0,1.03,-.98,2.15,r,w,stone,pi/2)
-  for(const k of K){
-    f.box(k*w/4,1.03+r/2,-.98,Math.hypot(w/2,r)+.2,.16,2.46,tile,0,-k*Math.atan2(r,w/2))
-    f.beam(k*(w/2+.11),.98,.22,0,1.1+r,.22,.16,pale)
-  }
-  sash(f,0,.79,w*.64,1.27)
-}
-function oriel(p,x){
-  p.box(x,6.68,.59,2.49,3.68,1.22,buff)
-  for(const y of [4.87,5.13,8.32,8.63])p.box(x,y,.58,2.89,.17,1.53,stone)
-  const front=placed(p,x,1.19,0,0)
-  sash(front,0,6.74,2.11,2.77,3)
-  for(const k of K){
-    const f=placed(p,x+k*1.25,.61,k*pi/2,0)
-    sash(f,0,6.74,.79,2.77,1)
-    p.beam(x+k*.93,3.77,.12,x+k*.93,4.79,1.23,.22,stone)
-    p.box(x+k*1.22,6.74,1.21,.17,3.26,.29,pale)
-  }
-}
-function elevation(p,w,n,wing,entry=false){
-  const step=w/n,h=wing?18.44:15.47
-  for(const y of [.59,4.66,8.69,12.59,15.48,h-.31,h])
-    p.box(0,y,.064,w+.07,.18,y>h-.36?.72:.36,stone)
-  for(let i=0;i<w/.49;i++)p.box(i*.49-w/2+.21,h-.53,.23,.16,.46,.41,pale)
-  for(let i=0;i<n;i++){
-    const x=step*(i-(n-1)/2),centre=i===(n-1)/2
-    if(!entry||!centre)pair(p,x,2.03,2.55,2.24)
-    if(wing&&centre)oriel(p,x)
-    else pair(p,x,6.37,2.2)
-    pair(p,x,10.37,2.04)
-    sash(p,x,14.03,1.68,1.69)
-    if(wing)sash(p,x,16.89,1.51,1.63)
-    if(centre&&wing){
-      p.gable(0,h,.04,.52,4.17,5.33,buff,pi/2)
-      for(const k of K)p.beam(k*2.82,h-.11,.35,0,h+4.31,.35,.19,stone)
-      const f=placed(p,0,.32,0,0)
-      sash(f,0,h+1.03,1.88,1.65,3)
-      f.cyl(0,h+2.56,.09,.34,.34,.21,stone,12,0,pi/2)
-      f.cyl(0,h+2.56,.22,.23,.23,.12,glass,12,0,pi/2)
-      f.cyl(0,h+4.56,0,.033,.11,.74,iron,7)
-    }else dormer(p,x,h+.29,-.99,1.77,1.39)
-  }
-  for(const k of K){
-    p.cyl(k*(w/2-.17),h/2,.13,.086,.1,h,iron,7)
-    for(let j=0;j<h/.76;j++)p.box(k*(w/2-.26),.34+j*.76,.04,.52,.32,.24,stone)
-  }
-}
-function entrance(p){
-  p.box(0,2.07,.04,3.18,4.14,.28,stone)
-  p.box(0,1.88,.21,2.72,3.76,.28,oak)
-  for(const k of K){
-    p.box(k*.67,2.22,.38,1.03,1.97,.11,glass)
-    p.box(k*.67,.61,.36,1.02,.81,.14,'#735239')
-    p.box(k*.19,1.39,.47,.075,.53,.085,'#c4984f')
-    p.cyl(k*1.55,2.13,.31,.14,.2,4.26,stone,12)
-  }
-  pointed(p,0,3.43,3.46,1.54,pale)
-  // Glazed carriage shelter, on iron columns at the kerb.
-  for(const k of K){
-    const x=k*2.19
-    p.cyl(x,1.95,3.81,.068,.098,4.04,iron,9)
-    for(const y of [.19,.61,3.73,3.94])p.cyl(x,y,3.81,.16,.16,.14,iron,10)
-    for(const j of K)p.beam(x,2.91,3.81,x-k*(j>0?.92:0),3.92,3.81-(j<0?.92:0),.088,iron)
-    p.box(x,4.02,2.11,.14,.29,4.23,iron)
-    p.box(k*1.11,4.42,2.07,2.36,.072,4.24,'#84908d',0,-k*.29)
-    for(let j=0;j<=8;j++)p.beam(0,4.79,.52*j,x,4.13,.52*j,.068,iron)
-    p.ball(k*1.93,3.05,.79,.26,.42,.26,'#f3dca4')
-    p.beam(k*1.93,3.66,.13,k*1.93,3.54,.79,.102,iron)
-    p.cyl(k*1.93,3.48,.79,.04,.24,.24,iron,8)
-  }
-  p.box(0,4.01,4.06,4.53,.26,.21,iron)
-  p.sign('RANDOLPH HOTEL',0,4.19,4.19,4.26,.52,iron,'#e6ce95',0)
-}
-
 function yardFace(p,w,n,h){
   for(let j=0;j<n;j++){
     const x=((j+.5)/n-.5)*w
@@ -136,55 +226,51 @@ function yardFace(p,w,n,h){
   }
   p.box(0,h,.09,w,.23,.29,lead)
 }
-function range(p,w,d,h,r,n){
-  body(p,0,-d/2,w,d,h)
-  roof(placed(p,0,-d/2,0,0),w,d,h,r)
-  yardFace(placed(p,0,-d,pi,0),w,n,h)
-}
-function hotel(s){
-  const p=placed(s.level(196,-23.1),196,-23.75,pi+.26,0)
-  const middle=placed(p,0,-.57,0,0)
-  range(middle,17.07,11.42,15.47,5.71,5)
-  elevation(middle,17.07,5,false,true)
-  entrance(middle)
-  for(const k of K){
-    const f=placed(p,k*13.68,0,0,0)
-    const d=k===1?21.37:27.21
-    body(f,0,-d/2,10.29,d,18.44)
-    const long=placed(f,0,-d/2,pi/2,0)
-    roof(long,d,10.29,18.44,4.32)
-    elevation(f,10.29,3,true)
-    yardFace(placed(f,0,-d,pi,0),10.29,3,18.44)
-    const length=d-12
-    for(const j of K){
-      const side=placed(f,j*5.145,-d+length/2,j*pi/2,0)
-      if(k===-1&&j===-1)continue
-      yardFace(side,length,Math.round(length/3.35),18.44)
+
+// The two plots against the south gable share a skew party wall.
+// POX0131849 and POX0146874 show the shallow setback at the end of
+// the dining room, before the cinema on Friars Entry.
+function adjoining(s){
+  const party=randolphPoint(-half+.68,-east),join=[221.47,3.91],end=[221.89,9.71]
+  for(const [i,from,to,depth,h,col,paint] of [
+    [1,join,party,12.17,10.01,'#cfc0a6','#3f4b44'],
+    [2,end,join,10.11,9.24,'#af8665','#704536']
+  ]){
+    const [a,b]=from,[A,B]=to,x=(a+A)/2,z=(b+B)/2
+    const f=placed(s.level(x,z),x,z,Math.atan2(b-B,A-a),0)
+    f.w=Math.hypot(A-a,B-b)
+    const edges=i===1?{previous:end,rightBoundary:randolphPoint(-centre,-east)}:
+      {leftBoundary:[end[0]-7.41,end[1]+.53],next:party}
+    const {front,rear,ridge}=mitredRange({id:'north/randolph/shops-'+i,from,to,...edges,
+      period:1908,frontDepth:.60,source:'OS north plate, POX0131849 and POX0146874',
+      inferred:'Shop fit, windows and yard depth. Tenant unknown.',depth,eaves:h,
+      wall:material(i===1?'render':'brick',col),roof:{rise:depth*.29,cover:lead}},f)
+    for(const k of K){
+      for(const [j,y] of [5.07,h-1.53].entries())
+        front.opening({id:'sash-'+k+'-'+j,x:k*f.w*.235,y,width:Math.min(1.39,f.w*.32),height:1.78,kind:'sash',lights:2,rows:4})
+      for(let j=0;j<2;j++)rear.opening({id:'yard-'+k+'-'+j,x:k*rear.w/4,y:2.2+3.95*j,width:1.34,height:1.91,kind:'sash',lights:2,rows:4})
     }
-    for(const i of [4.25,d-5.63])stack(long,i-d/2,0,22.48,4)
-    stack(middle,k*7.84,-5.36,20.38)
-  }
-  const east=placed(p,-18.825,-13.605,-pi/2,0)
-  elevation(east,27.21,7,true)
-  east.box(0,4.87,1,15.67,.22,2,stone)
-  for(const k of K){
-    east.box(k*7.79,5.58,1,.063,.084,2,iron)
-    east.box(k*4.62,5.58,1.94,6.39,.084,.085,iron)
-    for(let i=0;i<33;i++)east.box(k*(1.43+i*.2),5.23,1.94,.043,.74,.046,iron)
-    for(let j=0;j<5;j++)east.beam(k*(1.67+j*1.45),3.7,.21,k*(1.67+j*1.45),4.78,1.83,.14,iron)
-  }
-  // Low service rooms around the internal light court.
-  const inner=placed(p,0,-12.05,0,0)
-  body(inner,0,-5.12,17.01,10.23,6.24)
-  inner.box(0,6.28,-5.12,17.08,.19,10.31,lead)
-  for(const k of K){
-    inner.box(k*1.77,7.21,-5.12,4.04,.14,7.92,'#738183',0,-k*.467)
-    for(let j=0;j<11;j++)inner.beam(0,8.16,-1.18-j*.79,k*3.61,6.34,-1.18-j*.79,.082,iron)
+    recessedShop(front,{id:'case',setback:.44,shop:{tint:paint,entry:0,lights:2}})
+    front.box(0,h-.29,.13,f.w,.17,.46,stone)
+    stack(f,ridge[1]-.584,-depth/2,h+depth*.28-.72,2)
   }
 }
 
-// The frontage continuing to Friars Entry and the yard ranges are
-// reconstructed from plot divisions. The cinema postdates this view.
+function shop(f,w,h,paint){
+  for(const k of K){
+    f.box(k*w*.48,1.67,.08,.24,3.46,.46,stone)
+    const W=w/2-1
+    f.box(k*(W/2+.72),1.81,.13,W,2.12,.21,glass)
+    f.box(k*(W/2+.72),1.81,.27,.068,2.12,.09,paint)
+    f.box(k*(W/2+.72),.41,.15,W,.72,.29,paint)
+  }
+  f.box(0,1.47,.08,1.41,3,.31,paint)
+  f.box(0,1.96,.27,1.09,1.56,.11,glass)
+  for(const y of [.75,2.93,3.67,h-.29])f.box(0,y,.13,w,.17,.46,stone)
+  f.box(0,3.29,.18,w,.56,.41,paint)
+}
+
+// The remaining frontage and the yard ranges follow plot divisions.
 function returns(s){
   function plot(a,b,A,B,d,h,col){
     const w=Math.hypot(A-a,B-b),x=(a+A)/2,z=(b+B)/2
@@ -194,24 +280,12 @@ function returns(s){
     return {f,w}
   }
   for(const [x,z,X,Z,d,h,col,paint] of [
-    [221.47,3.91,220.36,-1.46,12.17,10.01,red,'#3f4b44'],
-    [221.89,9.71,221.47,3.91,10.11,9.24,'#af8665','#704536'],
     [222.42,17.12,221.89,9.71,10.97,11.31,buff,'#314648'],
     [222.91,21.27,222.42,17.12,11.03,9.54,red,'#5a4030']
   ]){
     const {f,w}=plot(x,z,X,Z,d,h,col)
-    for(const k of K){
-      for(const y of [5.07,h-1.53])sash(f,k*w*.235,y,Math.min(1.39,w*.32),1.78)
-      f.box(k*w*.48,1.67,.08,.24,3.46,.46,stone)
-      const W=w/2-1
-      f.box(k*(W/2+.72),1.81,.13,W,2.12,.21,glass)
-      f.box(k*(W/2+.72),1.81,.27,.068,2.12,.09,paint)
-      f.box(k*(W/2+.72),.41,.15,W,.72,.29,paint)
-    }
-    f.box(0,1.47,.08,1.41,3,.31,paint)
-    f.box(0,1.96,.27,1.09,1.56,.11,glass)
-    for(const y of [.75,2.93,3.67,h-.29])f.box(0,y,.13,w,.17,.46,stone)
-    f.box(0,3.29,.18,w,.56,.41,paint)
+    for(const k of K)for(const y of [5.07,h-1.53])sash(f,k*w*.235,y,Math.min(1.39,w*.32),1.78)
+    shop(f,w,h,paint)
     stack(f,w/2-.52,-d/2,h+d*.28-.72,2)
     yardFace(placed(f,0,-d,pi,0),w,2,h)
     if(z>20)yardFace(placed(f,-w/2,-d/2,-pi/2,0),d,4,h)
@@ -235,10 +309,11 @@ function returns(s){
 }
 
 export function randolph(s){
+  hotel(s)
+  adjoining(s)
   districtPlan(s,'north/randolph',drawDistrict)
 }
 
 export function drawDistrict(s){
-  hotel(s)
   returns(s)
 }

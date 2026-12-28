@@ -74,6 +74,19 @@ function construct(target,source,{building},{face,run},{gableFace}){
     return
   }
   if(target.building.startsWith('covered-market/'))return source[recipe](part)
+  if(recipe==='randolphDetail'){
+    const entrance=part==='entrance',frame=hostSite(0,0,0,0)
+    const [width,base,eaves]=entrance?[4.96,-.77,6.42]:part==='stair'?[2.8,6.37,14.53]:part==='rose'?[2.26,19.9,21.96]:
+      part==='dining-left'?[3.42,.825,6.37]:[2.41,6.37,10.56]
+    const backing=entrance?2.82:facingDepth,wall={role:'brick',tint:'#c4a783'}
+    const model=building(frame,{id:target.building,width,base,eaves,depth:backing+.36,wall,period:1908,
+      source:'Taunt POX0146869, POX0146872 and POX0146874. Profiles from Street View, June 2022 and July 2026.'})
+    frame.box(0,(base+eaves)/2,-backing-.18,width,eaves-base,.36,wall)
+    if(entrance)for(const k of [-1,1])frame.box(k*(width-facingDepth)/2,(base+eaves)/2,
+      -(backing+facingDepth)/2,facingDepth,eaves-base,backing-facingDepth,wall)
+    source.randolphDetail(model.elevation(elevation,frame,{skin:true}),part,0)
+    return backing
+  }
   if(recipe==='sixteenEntrance'){
     const spec=source.sixteenSite(),frame=run(...spec.from,...spec.to)
     const {f,backing}=wall({frame,spec},building,-1.3)

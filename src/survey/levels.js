@@ -19,7 +19,8 @@ import {broadHeight} from '../districts/radcliffe/broadLevels.js'
 import {maryDeck} from './maryDeck.js'
 import {examinationDeck} from './examinationPorch.js'
 import {schoolsHeight} from './radcliffeSurvey.js'
-import {grid} from './southRoads.js'
+import {grid,world} from './southRoads.js'
+import {randolphPorch,randolphRise} from './randolph.js'
 import {follyFloor} from './folly.js'
 import {balliolFloor} from './balliolSteps.js'
 import {orielFloor} from './orielPorch.js'
@@ -50,6 +51,11 @@ deck((a,b,h,x,z)=>{
 },[828,122,882,161])
 deck(motteLevel,[-68,266,4,338])
 deck(museumFloor,[143,-68,211,-30])
+const porch=world(randolphPorch.east,randolphPorch.south)
+deck((a,b)=>{
+  const step=randolphRise(a,b)
+  if(step!==undefined)return heightAt(...porch)+step
+},[194,-25,198,-20])
 deck(eagleFloor,[118,-264,154.1,-241])
 deck(lambFloor,[206,-289,264,-274])
 deck(terraceFloor,[-132,-24,-66,19])

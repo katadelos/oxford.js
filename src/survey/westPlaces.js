@@ -321,7 +321,7 @@ export const westPlaces=[
   view('Worcester Street',-64,119,61,8),
   view('Worcester College',-38,-5,275,14),
   view('Beaumont Street',70,-10,266,8),
-  view('Randolph Hotel',168,-31,112,14),
+  view('Randolph Hotel',224,-48,212,19),
   view('Ashmolean Museum',175,-30,346,14),
   view('Taylor Institution',242,-57,280,13),
   view('Ashmolean galleries',109,-142,144,-35,57),

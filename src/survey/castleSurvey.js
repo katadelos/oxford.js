@@ -1,4 +1,5 @@
 import {frontagePavement,profiledStreet} from './streetProfile.js'
+import {randolphPoint} from './randolph.js'
 // British National Grid metres east and south of E451000 N206500.
 export const streamLine=[[-258,75],[-229,92],[-201,115],[-183,133],[-172,156],[-164,183],[-155,211],[-149,233],[-149,242],[-147.9,254],[-145.1,271],[-141.7,281],[-135.1,292],[-124.5,307],[-115.7,320],[-107.3,332],[-102.1,343.6],[-93,360],[-86,377],[-81.8,389],[-78.6,400],[-71.6,415],[-70.5,429],[-71.5,455],[-71.2,477],[-70.5,495]]
 // The wheeled cabmen's shelter shares its position with the rank and
@@ -195,6 +196,45 @@ export const northRoads=[
   [[[557,-15],[577.1,-19.5],[601,-22.3],[622,-23.4],[645.6,-24.2],[662,-24.3],[675,-24]],7.25,true],
   [[[611.8,-190],[617.8,-171.6],[623.7,-152.3],[628.2,-145.3],[645.3,-150.7],[657.9,-151.6],[675,-149.4]],2.48,false],
  ]
+
+// OS north inset, Taunt POX0104924 (1908) and the kerbside standards
+// in POX0146872. The kerb rounds the hotel in front of the projecting
+// dining-room bay. The two runs share the joint on the corner bisector.
+const beaumont=northRoads[13],magdalen=northRoads[14],balliol=northRoads[16]
+const corner=randolphPoint(-19.22,0),mitre=[217.19,-31.97]
+frontagePavement(beaumont,'right',[159,-23.3],[221.7,-38.1],[
+  null,[[163.86,-15.16],[163.1,-18.48]],
+  [randolphPoint(19.22,0),randolphPoint(19.22,3.27)],
+  [randolphPoint(3,0),randolphPoint(3,3.65)],
+  [randolphPoint(-3,0),randolphPoint(-3,3.65)],
+  [corner,[214.08,-32.51]],[corner,[215.72,-32.74]],[corner,mitre]
+])
+frontagePavement(magdalen,'left',[231.1,13.3],[221.7,-38.1],[
+  null,[[221.89,9.71],[225.47,9.43]],[[221.47,3.91],[225.16,3.3]],
+  [randolphPoint(-18.54,-27.7),[224.97,-2.97]],
+  [randolphPoint(-19.22,-27.7),[224.97,-2.97]],
+  [randolphPoint(-19.22,-13.5),[221.65,-15.79]],
+  [corner,[218.88,-29.39]],[corner,[218.21,-30.97]],[corner,mitre]
+])
+
+// St Giles opens all the way to the railings. Interpolate under the
+// OS lettering from the churchyard fence to the hexagon (POX0064454).
+// Behind the monument a joint divides the walk between the two fences.
+const yard=[245.67,-14.57],rear=[244.37,-19.06]
+const crown=[[242.87,-27.84],[242.71,-28.79]]
+frontagePavement(magdalen,'right',[231.1,13.3],[221.7,-38.1],[
+  null,[[241.5,-1],[235.34,-2.1]],[[240,-13.2],[236.69,-12.42]],
+  [yard,[236.84,-14.44]],[rear,[237.06,-16.19]],
+  [[241.84,-18.63],[237.21,-17.39]],[[238.56,-22.58],[237.52,-22.4]],
+  [[240.33,-27.4],[239.66,-28.21]],crown
+])
+frontagePavement(balliol,'left',[265.6,1.7],[249.1,-43.6],[
+  null,[[257.1,-4.5],[259.26,-5.2]],[[252,-16.1],[254.2,-16.94]],
+  [yard,[253.41,-18.23]],[rear,[252.51,-19.19]],
+  [[246.91,-19.5],[251.96,-19.86]],[[248.68,-24.32],[249.72,-24.5]],
+  [[245.4,-28.27],[245.76,-29.26]],crown
+])
+
 export const castleRoads=[
   // Pacey's Bridge, New Road and the fork into Queen Street
   [[[-172,234],[-149,233],[-133,232],[-120,233],[-113,234],[-109,236]],11.2,true],

@@ -111,6 +111,10 @@ const lit=new T.MeshLambertMaterial()
 lit.defines={FIXTURES:1}
 const litBox=new T.MeshLambertMaterial()
 litBox.defines={FIXTURES:1,BOX:1}
+// An explicitly glazed batch keeps its glass finish in daylight even
+// when one of the rooms in it has been assigned a light after dusk.
+const litGlassBox=new T.MeshLambertMaterial()
+litGlassBox.defines={FIXTURES:1,BOX:1,BOND:-.25}
 const litPane=new T.MeshLambertMaterial()
 litPane.defines={FIXTURES:1,PANE:1}
 export function attachFixtures(mesh,fixtures){
@@ -126,7 +130,8 @@ export function attachFixtures(mesh,fixtures){
   for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
   mesh.geometry.boundingSphere=shape.boundingSphere
   mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
-  mesh.material=shape.type==='BoxGeometry'?litBox:shape.type==='WindowGlass'?litPane:lit
+  if(shape.type==='BoxGeometry')mesh.material=mesh.material.defines?.BOND===-.25?litGlassBox:litBox
+  else mesh.material=shape.type==='WindowGlass'?litPane:lit
 }
 
 export function lightPlan(assign=attachFixtures){

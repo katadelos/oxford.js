@@ -42,6 +42,13 @@ export function streetLamps(){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
       if(length<14)continue
+      // Only the two carriage-canopy lanterns beside the Randolph door
+      // (Taunt POX0146872). The churchyard arc follows the traced kerb.
+      if(line===northRoads[13][0]&&a===185)continue
+      if(line===northRoads[14][0]&&a===229.5){
+        lamp(236.65,-8.18,true,dz/length,-dx/length)
+        continue
+      }
       if(a<1300&&b<559&&plainStreets.some(([path])=>path===line))continue
       const side=(j%2?1:-1)/length
       // Inferred kerb positions along the surveyed carriageways.

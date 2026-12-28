@@ -87,6 +87,30 @@
     ]
   },
   {
+    "id":"north/randolph-porch","title":"Randolph Hotel porch","assembly":false,
+    "building":"north/randolph","module":"districts/north/randolphLights","recipe":"randolphDetail",
+    "variants":[{"id":"entrance","elevation":"porch","part":"entrance"}]
+  },
+  {
+    "id":"north/randolph-lights","title":"Randolph Hotel windows","assembly":false,
+    "building":"north/randolph","module":"districts/north/randolphLights","recipe":"randolphDetail",
+    "variants":[
+      {"id":"dining","elevation":"beaumont-east","part":"dining-left"},
+      {"id":"lancet","elevation":"beaumont-east","part":"first-left"},
+      {"id":"stair","elevation":"front","part":"stair"},
+      {"id":"rose","elevation":"tower","part":"rose"}
+    ]
+  },
+  {
+    "id":"north/martyrs-figures","title":"Martyrs' Memorial figures","assembly":true,
+    "building":"north/martyrs-memorial","module":"districts/north/martyrsMemorial","recipe":"martyrSeat",
+    "variants":[
+      {"id":"cranmer","elevation":"front","part":"cranmer","sample":{"width":1,"base":7.72,"height":3.3736,"depth":0.9,"args":{"name":"cranmer"}}},
+      {"id":"ridley","elevation":"balliol","part":"ridley","sample":{"width":1,"base":7.72,"height":3.3736,"depth":0.9,"args":{"name":"ridley"}}},
+      {"id":"latimer","elevation":"magdalen","part":"latimer","sample":{"width":1,"base":7.72,"height":3.3736,"depth":0.9,"args":{"name":"latimer"}}}
+    ]
+  },
+  {
     "id":"botanic/danby","title":"Danby Gate sculpture","assembly":true,
     "building":"botanic/danby","module":"university/danbyGate","recipe":"danbyDetail",
     "variants":[
