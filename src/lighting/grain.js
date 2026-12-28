@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {surfacePixels} from './surfaceCuts.js'
+import {roomArt} from './roomArt.js'
 
-// One seamless sample for the whole town. R carries the broken surface,
+// Loose mineral, mortar and weathering. R carries the broken surface,
 // G the finer inclusions, BA the slopes of the same relief. Filtering the
 // signed slopes along with the colour lets distant grit settle to flat.
 export function grainPixels(){
@@ -62,8 +64,12 @@ export function grainPixels(){
   return new Uint8Array(pixels.buffer)
 }
 
-export function surfaceGrain(){
-  const texture=new T.DataTexture(grainPixels(),512,512)
+export function surfaceGrain(rooms=!import.meta.webgpu){
+  // WebGL shares one array sampler with the room elevations. WebGPU
+  // has its own binding for the compiled interiors.
+  const pixels=surfacePixels(grainPixels(),rooms?2:0)
+  if(rooms)roomArt(pixels.subarray(-2*512*512*4))
+  const texture=new T.DataArrayTexture(pixels,512,512,pixels.length/(512*512*4))
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.generateMipmaps=true
   texture.minFilter=T.LinearMipmapLinearFilter

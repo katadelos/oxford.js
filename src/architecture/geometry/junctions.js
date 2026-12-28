@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {costs} from '../../core/inspection.js'
 import {mouldings} from '../nearby.js'
 import {cap} from './surfaces.js'
@@ -102,7 +102,7 @@ export function joinedCourse(f,face,spec){
   function emit(runs){
     if(!runs.length)return
     const {colour=face.wall,range=380,y,profile}=spec
-    const paint=new Color(colour.tint??colour),draw=mouldings(f,range)
+    const paint=reliefColour(colour),draw=mouldings(f,range)
     const points=profile[0][0]===profile.at(-1)[0]?profile:[...profile,[profile[0][0],profile.at(-1)[1]]]
     for(const spans of runs){
       const rings=[]

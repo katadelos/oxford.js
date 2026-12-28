@@ -1,3 +1,4 @@
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {millStairs} from '../../architecture/millStairs.js'
 import {workroom,workroomLight} from '../../architecture/workroom.js'
 import {millStorey,millTop,pendantDrop} from '../../survey/millLayout.js'
@@ -11,7 +12,7 @@ import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {run,wall,stack,trim,brick,slate,pi,sides,gradedSill} from '../../architecture/range.js'
+import {run,wall,stack,trim,brick,slate,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
 import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {puckLane,capeTerrace} from './puckLane.js'
 import {lowerMillStreet} from './millStreet.js'
@@ -240,8 +241,13 @@ function cottages(name,a,b,A,B,houses,depth,eaves,cover=tile,c=stone){
     if(party!==null)stack(f,party,eaves+rise-.48,-depth/2,4,brick)
     else if(index===houses-1&&hand>0)stack(f,width/2-.85,eaves+rise-.48,-depth/2,2,brick)
   }
-  front.box(0,eaves-.12,.15,width,.117,.136,iron)
-  for(const k of sides)front.cyl(k*(width/2-.17),eaves/2-.1,.14,.053,.053,eaves,iron,7)
+  for(const plane of [front,rear]){
+    eavesGutter(plane,width,eaves-.061)
+    for(const k of sides){
+      const u=k*(width/2-.17)
+      fallPipe(plane,u,eaves-.061,groundLevel(plane,u),.162,.14)
+    }
+  }
 }
 
 function millStreet(g){

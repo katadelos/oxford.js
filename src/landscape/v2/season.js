@@ -20,7 +20,8 @@ const dates={
   ash:[119,248,302],beech:[102,267,334],birch:[92,239,308],oak:[111,276,346],
   plane:[115,269,340],maple:[99,251,314],lime:[101,246,311],elm:[98,255,315],
   poplar:[97,255,316],alder:[91,268,335],willow:[80,265,339],pollard:[80,265,339],
-  hazel:[88,250,319],orchard:[91,259,325],blackthorn:[101,245,314],chestnut:[89,242,310]
+  hazel:[88,250,319],orchard:[91,259,325],blackthorn:[101,245,314],chestnut:[89,242,310],
+  hawthorn:[82,253,326],mixed:[92,252,325]
 }
 export const isConifer=species=>species==='yew'||species==='pine'||species==='cedar'||species==='sequoia'
 export const evergreen=species=>species==='holly'||isConifer(species)

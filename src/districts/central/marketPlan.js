@@ -1,4 +1,4 @@
-import {aisles,edge,north} from '../../survey/marketSurvey.js'
+import {aisles,edge,north,tileLevel} from '../../survey/marketSurvey.js'
 
 // World (0,0) falls in the second avenue at (-2.430,7.450).
 // Keep the service stair, aisle routes and crossing roofs in this frame.
@@ -73,7 +73,7 @@ export function* stalls(){
 // Council Heritage Statement pp.17,23. The individual stair positions
 // are conjectural. Use the four wide middle shops below the 1881 gallery.
 export const hasRoom=bay=>bay.x===aisles[0]&&bay.z>0&&!bay.corner&&(bay.k===3||bay.k===4)
-export const flight={base:.025,rise:2.8,run:3.16,count:15,width:.98,centre:2.37}
+export const flight={base:tileLevel,rise:2.8,run:3.16,count:15,width:.98,centre:2.37}
 export const upperShops=[...stalls()].filter(hasRoom)
 
 export function shopEntry(bay){

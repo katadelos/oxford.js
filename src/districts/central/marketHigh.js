@@ -1,3 +1,7 @@
+import {books} from '../../architecture/bookDisplay.js'
+import {parcels} from '../../architecture/drapery.js'
+import {bottle,china} from '../../architecture/shopVessels.js'
+import {clearPane} from '../../architecture/plateGlass.js'
 import {innPaving} from './mitreYard.js'
 import {facade} from '../../core/facade.js'
 import {cornerLights,diningLights} from './mitreWindows.js'
@@ -8,9 +12,10 @@ import {course} from '../../architecture/geometry/moulding.js'
 import * as T from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {face,gradedSill,groundLevel} from '../../architecture/range.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {face,gradedSill,groundLevel,pitch} from '../../architecture/range.js'
 import {placed,retain} from '../../core/placement.js'
-import {marketAngle} from '../../survey/marketSurvey.js'
+import {marketAngle,passageTop} from '../../survey/marketSurvey.js'
 
 const cream='#e5dabf',ash='#c7b597',chalk='#d8ccb3',slate='#525454',brick='#9b6552'
 const wine='#5c3429',iron='#333934',oak='#60402c',glass='#3d4c4f',gold='#ead098'
@@ -20,17 +25,18 @@ const marketSource='M. Graham, Oxoniensia XLIV (1979), p.83. OS city plate, Cove
 const mitreSource='Oxford History, 17–18 High Street. Frith postcard, 1907. POX0101602, 1907. OS city plate and EA surface at SP5145 0623.'
 const joinery={kind:'sash',trim:cream,glass,sill:ash,lights:3,rows:4}
 
-export function backElevation(model,s,x,z,w,h,id='rear',skin=false){
-  const f=model.elevation(id,face(s,x,z,pi),{width:w,top:h,skin})
+export function backElevation(model,s,x,z,w,h){
+  const f=model.elevation('rear',face(s,x,z,pi),{width:w,top:h,skin:true})
   const n=Math.max(1,Math.floor(w/2.3))
-  f.box(0,h-.12,.11,w,.18,.25,oak)
-  f.box(0,h,.22,w,.14,.14,iron)
-  f.box(w/2-.25,h/2,.21,.1,h,.12,iron)
+  f.box(0,h-.12,.027,w,.18,.143,material('wood',oak))
+  eavesGutter(f,w,h-.045)
+  const pipe=w/2-.214
+  fallPipe(f,pipe,h-.045,groundLevel(f,pipe))
   for(let j=0;j<n;j++){
     const u=w*(.5-(j+.5)/n)
     if(!j){
       const width=Math.min(1.01,w-.38)
-      const sill=skin?gradedSill(f,u,width,.151):.12
+      const sill=gradedSill(f,u,width,.151)
       f.door({id:'service',x:u,width,sill,height:2.21-sill,kind:'boarded',paint:oak,trim:ash})
       f.box(u,2.35,.1,1.45,.19,.34,ash)
     }else f.opening({...joinery,id:'ground-'+j,x:u,y:1.81,width:1.03,height:1.41})
@@ -43,16 +49,12 @@ export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wa
   const frame=face(s,x,z+d/2)
   const model=building(frame,{id,period:inn?1907:1909,width:w,depth:d,eaves:h,base:-.96,
     source,inferred:'Service doors, roof sections, rear windows and wings.',wall,roof:{kind:'pitched',rise:r,cover:slate}})
-  const inset=inn?.16:0
+  const front=inn?.16:0
   if(inn)frame.cut=facade(frame,w,h,-.96,wall)
-  frame.box(0,h/2-.48,-d/2,w,h+.96,d-2*inset,wall)
+  frame.box(0,h/2-.48,(-d+.16-front)/2,w,h+.96,d-.16-front,wall)
   frame.block(0,-d/2,w,d)
-  for(const k of [-1,1]){
-    frame.gable(k*(w/2-.08),h,-d/2,.16,r,d,wall)
-    frame.box(0,h+r/2,-d/2+k*d/4,w+.08,.13,Math.hypot(d/2,r)+.2,slate,0,0,k*Math.atan2(2*r,d))
-  }
-  if(inn)frame.box(0,h+r,-d/2,w+.095,.156,.17,'#676769')
-  backElevation(model,frame,0,-d,w,h,'rear',inn)
+  pitch(frame,0,h,-d/2,w,d,r,slate,wall)
+  backElevation(model,frame,0,-d,w,h)
   return {model,frame}
 }
 
@@ -77,51 +79,52 @@ export function passageFittings(market,portals,shoulder,front,avenues){
   }
   for(const [i,s] of avenues.entries()){
     const depth=front-35,mid=-depth+d/2
-    s.box(0,-.079,-depth/2,4,.208,depth,'#a89b89')
-    for(let j=1;j<22;j++)s.box(0,.028,-depth+j*depth/22,3.67,.009,.017,'#695f51')
+    // Break joints across the passage rather than spanning the whole
+    // width with one stone. Carry the outer three courses up to the High.
+    const flags=['#a89b89','#b1a28c','#a79984','#a09584','#aa9f8e']
+    const lengths=[0,-2.24/3,-4.48/3,-2.24]
+    for(let j=1;j<=19;j++)lengths.push(-2.24-(depth-2.24)*j/19)
+    s.box(0,-.091,-depth/2,4,.19,depth,'#5e5447')
+    for(let j=1;j<lengths.length;j++){
+      const a=lengths[j],b=lengths[j-1],y=passageTop(front+a),Y=passageTop(front+b)
+      const slope=-Math.atan2(Y-y,b-a),z=(a+b)/2,length=Math.hypot(b-a,Y-y)
+      const joints=j%2?[-1.55,-.54,.54,1.55]:[-1.55,-1.03,0,1.03,1.55]
+      for(let k=1;k<joints.length;k++){
+        const p=joints[k-1],q=joints[k]
+        s.box((p+q)/2,(y+Y)/2-.058,z,q-p-.008,.116,length-.007,flags[(j*3+k+i)%flags.length],0,0,slope)
+      }
+      for(const k of [-1,1])s.box(k*1.65,(y+Y)/2-.044,z,.19,.097,length-.005,'#72665a',0,0,slope)
+    }
     for(const k of [-1,1]){
       s.box(k*1.89,1.69,mid,.22,4.13,d,ash)
       s.block(k*1.89,mid,.22,d)
-      s.box(k*1.65,.03,-depth/2,.19,.018,depth,'#72665a')
       const paint=[iron,wine,'#35474c','#334a3c'][i]
       for(const z of [mid,shoulder-front+2.46,-2.64]){
         const panel=(u,y,t,w,h,l,c)=>s.box(k*u,y,z+t,w,h,l,c)
-        panel(1.74,1.49,0,.17,3.05,3.82,paint)
-        panel(1.64,1.72,0,.06,1.97,3.57,{display:'#374448'})
-        for(const y of [.16,.69,2.29,2.76,3.02])panel(1.59,y,0,.17,.08,3.9,oak)
-        for(let j=-3;j<=3;j++)panel(1.59,1.7,j*.59,.07,2.06,.052,paint)
-        // Trades on either side carry their displays round the corner.
-        // Drapery, flasks, china, a dyer’s swatches and books.
+        // Keep a lit transom above the lining. The shallow shelves and goods
+        // stand in front of it and behind one continuous clear plate.
+        panel(1.755,1.49,0,.102,3.05,3.82,paint)
+        panel(1.692,2.369,0,.024,.674,3.57,{display:'#374448'})
+        panel(1.681,1.484,0,.024,1.583,3.57,material('wood','#573f30'))
+        const shelf=face(s,k*1.568,z,-k*pi/2)
+        clearPane(face(shelf,0,.241),0,1.72,3.54,1.97)
+        for(const y of [.16,.69,2.29,2.76,3.02])panel(1.559,y,0,.24,.08,3.9,oak)
+        for(let j=-3;j<=3;j++)panel(1.453,1.7,j*.59,.044,2.06,.052,paint)
+        // Centre each group between the stiles. Both ranks stand on
+        // the boards, 1.45 m from the centreline at their closest.
         const trade=2*i+(k>0?1:0)
-        panel(1.57,1.47,0,.24,.062,3.44,oak)
-        for(let j=-2;j<=2;j++){
-          const t=j*.59,y=.75+(j%2===0?.75:0)
-          const c=[ash,wine,oak,'#b29163','#3f594f'][(j+i+3)%5]
-          const pot=(v,r,R,h,col)=>s.cyl(k*1.56,y+v,z+t,r,R,h,col)
-          if(trade===1){
-            pot(.17,.033,.09,.34,gold)
-            pot(.35,.2,.2,.043,c)
-            pot(.44,.12,.16,.15,c)
-            s.ball(k*1.43,y+.43,z+t,.035,.054,.075,cream)
-          }else if(trade===3){
-            pot(.19,.114,.118,.38,'#3a4c37')
-            pot(.43,.042,.11,.1,'#3a4c37')
-            pot(.55,.038,.038,.14,oak)
-            pot(.18,.123,.123,.15,cream)
-          }else if(trade===4){
-            pot(.07,.17,.095,.14,cream)
-            pot(.19,.071,.17,.12,cream)
-            pot(.29,.095,.071,.08,'#617783')
-            pot(.12,.166,.166,.025,'#617783')
-          }else if(trade===2){
-            for(let n=0;n<4;n++)panel(1.56,y+.047+n*.095,t,.12,.087,.46,[ash,wine,c,cream][n])
-          }else{
-            for(let n=-2;n<=2;n++){
-              const h=.29+.044*((j+n+6)%4)
-              panel(1.58,y+h/2,t+n*.092,.17,h,.083,n%2?wine:c)
-              panel(1.49,y+h*.73,t+n*.092,.026,.02,.081,gold)
-            }
+        panel(1.57,1.47,0,.24,.062,3.57,oak)
+        for(let j=0;j<6;j++)for(let row=0;row<2;row++){
+          if((j+row+(z===mid?0:1))%3===0)continue
+          const x=(j-2.5)*.59,y=row?1.501:.73,n=j+3*row+i
+          if(trade===1||trade===4){
+            china(shelf,x-.108,y,0,n,.59)
+            china(shelf,x+.103,y,0,n+1,.53)
           }
+          else if(trade===3){
+            for(const l of [-1,0,1])bottle(shelf,x+l*.128,y,0,n+(l?1:0),false,l?.94:1.12)
+          }else if(trade===2||trade===0)parcels(shelf,x,y,n,false,.167,0)
+          else books(shelf,x,y,n,true)
         }
       }
       s.box(k*.96,4.09,mid,2.15,.11,d,'#899798',0,-k*.32)

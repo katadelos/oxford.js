@@ -18,9 +18,11 @@ function repeat(texture){
 function granite(data){
   const rand=random(1898)
   let top=0
-  for(let row=0;row<31;row++){
-    const bottom=Math.round((row+1)*n/31+(row===30?0:rand()*5-2.5))
-    const h=bottom-top,count=22+Math.floor(rand()*6),pitch=n/count
+  // POX0098004. About six or seven faces between the two rails, with
+  // noticeably more length across the road than depth along it.
+  for(let row=0;row<36;row++){
+    const bottom=Math.round((row+1)*n/36+(row===35?0:rand()*4-2))
+    const h=bottom-top,count=19+Math.floor(rand()*5),pitch=n/count
     const start=Math.floor(pitch*rand())
     let left=start,slant=(rand()-.5)*3
     const first=slant
@@ -28,7 +30,7 @@ function granite(data){
       const right=start+Math.round(pitch*i+(i===count?0:rand()*8-4))
       const end=i===count?first:(rand()-.5)*3
       const base=126+rand()*36,warm=(rand()-.46)*14
-      const wear=2+rand()*2.4,crown=rand()*29
+      const wear=1.65+rand()*2,crown=rand()*31
       const bevel=rand()*1.9,tilt=rand()-.5,vein=rand()*(right-left),chip=rand()**3*3.7
       const quartz=rand()**4*27,press=rand()-.5
       for(let y=0;y<h;y++)for(let x=left-2;x<right+2;x++){
@@ -44,13 +46,14 @@ function granite(data){
         const rise=lip*(2-lip)
         const fleck=rand()-.5
         const seam=Math.max(0,1-Math.abs(dx-vein+tilt*y))
-        const polish=17*tilt*v+quartz*seam+press*(dx-rx)
-        const tone=94+(base-94+polish)*rise+fleck*26+(rand()-.5)*14+
+        const dome=1-4*v*v-((dx-rx)/(dx+rx))**2
+        const polish=17*tilt*v+quartz*seam+press*(dx-rx)+dome*8
+        const tone=82+(base-82+polish)*rise+fleck*26+(rand()-.5)*14+
           (fleck<-.41?-23:fleck>.39?12:0)
         data[k]=tone+warm+4+8*(1-rise)
         data[k+1]=tone
         data[k+2]=tone-warm-3-9*(1-rise)
-        data[k+3]=39+rise*(125+crown+polish*.65)+fleck*17
+        data[k+3]=42+rise*(117+crown+polish*.55+dome*21)+fleck*13
       }
       left=right
       slant=end

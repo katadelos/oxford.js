@@ -219,9 +219,10 @@ function shopCase(f,id,x,y,width,height,station){
   s.box(0,height-.04,.213,width+.074,.112,.638,colour)
   s.box(0,height/2,.479,.051,height,.073,colour)
   for(const h of [.09,.668,1.237])s.box(0,h,.218,width,.036,.449,colour)
+  const shelf=face(s,0,-.106)
   for(const k of sides){
-    goods(s,k*.236,.114,k+station,0,{trade:'parcels'})
-    goods(s,k*.256,.697,k+station,1,{trade:station===2?'hats':'cloth'})
+    goods(shelf,k*.236,.108,k+station,0,{trade:'parcels'})
+    goods(shelf,k*.256,.686,k+station,1,{trade:station===2?'hats':'parcels'})
   }
   clearPane(face(s,0,.606),0,height/2,width,height)
 }

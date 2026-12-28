@@ -82,3 +82,20 @@ export function clearPane(f,x,y,w,h){
     p.set(u*w/2,y+v*h/2,-.13).applyMatrix4(pose).toArray(vertices,vertices.length)
   indices.push(i,i+1,i+2,i,i+2,i+3)
 }
+
+// A bottle wall glints independently of the dark liquor within it.
+// Share the existing transmitting batch and wind the rings outwards.
+export function bottleGlass(f,x,y,z,profile,steps){
+  const {vertices,indices,pose}=nearby(f,'shop glass',plates)
+  const p=new T.Vector3()
+  for(const [j,[h,r]] of profile.entries()){
+    const start=vertices.length/3
+    for(let i=0;i<steps;i++){
+      const angle=i*2*Math.PI/steps
+      p.set(x+r*Math.sin(angle),y+h,z+r*Math.cos(angle)).applyMatrix4(pose).toArray(vertices,vertices.length)
+      if(!j)continue
+      const a=start+i,b=start+(i+1)%steps
+      indices.push(a-steps,b-steps,a,a,b-steps,b)
+    }
+  }
+}

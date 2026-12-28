@@ -42,7 +42,7 @@ export async function createViewer(canvas){
     }
     ;[accumulate,composite]=await Promise.all([pipeline('accumulate'),pipeline('composite')])
   }
-  const params=new Float32Array(36)
+  const params=new Float32Array(40)
   const uniforms=device.createBuffer({size:params.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
   const linear=device.createSampler({minFilter:'linear',magFilter:'linear'})
   const screen=new T.OrthographicCamera()

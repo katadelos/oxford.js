@@ -50,7 +50,7 @@ function mesh(parts){
   const colours=new Uint8Array(n*4),binding=new Uint8Array(n*4)
   const indices=new Uint16Array(count)
   let base=0,index=0
-  for(const {joint,dye,geometry} of parts){
+  for(const {joint,dye,geometry,lids} of parts){
     const {position,normal,color}=geometry.attributes
     const paint=rig.paints.indexOf(dye)
     if(paint<0||n>65535)throw Error('Invalid pedestrian mesh '+dye)
@@ -59,6 +59,9 @@ function mesh(parts){
       const j=4*(base+i)
       let [a,b=a,w=0]=weights(joint,position.getX(i),position.getY(i),position.getZ(i),dye)
       if(w===1&&a!==rig.skirt){a=b;w=0}
+      // Head vertices are rigid. Their unused second joint stores the
+      // travel to the closed lid in sixteenths of a millimetre.
+      if(lids?.[i]!==undefined)b=128+Math.round(lids[i]*16)
       binding.set([a,b,Math.round(255*w),paint],j)
       for(let k=0;k<3;k++){
         normals[j+k]=Math.round(normal.array[3*i+k]*127)

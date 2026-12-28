@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {material,reliefColour} from '../materials.js'
 import {placed} from '../../core/placement.js'
 import {face,sides,pi} from '../range.js'
 import {sweep,loft,samples,revolve} from '../geometry/surfaces.js'
@@ -9,9 +9,10 @@ import {mouldings} from '../nearby.js'
 import {brace,pendant} from './timber.js'
 import {hinge} from './wrought.js'
 
-const oak='#694631',heart='#855234',shadow='#462e23',edge='#a37249'
-const oil=colour=>({ornament:colour})
-const honey=new Color(edge),walnut=new Color(shadow)
+const oak=material('wood','#694631'),heart=material('wood','#855234')
+const shadow=material('wood','#462e23'),edge=material('wood','#a37249')
+const oil=c=>({ornament:c.tint??c,...(c.role?c:material('wood',c))})
+const honey=reliefColour(edge,'wood'),walnut=reliefColour(shadow,'wood')
 
 // A panel occupies local 0..height. The stiles stand in front of the
 // board and meet the rail mouldings on a common rectangular mitre.
@@ -32,14 +33,14 @@ export function panel(f,{width=.794,height=1.24,style='fielded',colour=oak,folds
         return [c+s*a*(.93-end*lobe*.17),b+.007+(t-b-.014)*v+(1-2*v)*lobe*end*a*.62,
           .009+d*(.78*lobe+.46*Math.sin(2*pi*u)**2+.46*end*lobe)]
       }))
-      loft(f,new Color(heart),rows,{closed:false,range:120})
+      loft(f,reliefColour(heart,'wood'),rows,{closed:false,range:120})
       for(const line of [rows[0],rows.at(-1)])loft(f,honey,
         [line,line.map(([x,y])=>[x,y,.006])],{closed:false,range:120})
     }
   }else{
     const sections=style==='raised'?[[0,.009],[d,.009],[1.16*d,.032],[1.61*d,.042]]:
       [[0,.008],[.43*d,.008],[1.75*d,.041],[1.92*d,.037]]
-    loft(f,new Color(heart),sections.map(([a,z])=>frame(a,z)),{smooth:false,caps:true,range:185})
+    loft(f,reliefColour(heart,'wood'),sections.map(([a,z])=>frame(a,z)),{smooth:false,caps:true,range:185})
   }
 }
 
@@ -61,7 +62,7 @@ export function screen(f,{width=3.24,height=2.36,count=6,colour=oak}={}){
     },true))
     for(const k of sides)holes.push([[x+k*r*.74,s+.217],[x+k*r*.972,s+.131],[x+k*r*.972,s+.33]])
   }
-  const wood=new Color(colour)
+  const wood=reliefColour(colour,'wood')
   for(const z of [.034,-.046])plane(wood,z,border,holes)
   bevel(wood,border,.034,border,-.046)
   for(const cut of holes){
@@ -81,13 +82,13 @@ export function oakDoor(f,{width=1.235,height=2.215,colour=oak,yaw=0}={}){
   }
   for(const y of [.22,height-.249])hinge(placed(jamb,.023,.074,0,y-.184),{length:width*.528})
   g.box(width/2-.075,rail-.1,.086,.11,.216,.038,oil(shadow))
-  g.ball(width/2-.075,rail-.072,.155,.054,.054,.067,oil('#af8652'))
+  g.ball(width/2-.075,rail-.072,.155,.054,.054,.067,oil(material('brass','#af8652')))
 }
 
 // Raked pew back, seat, shaped end standards and a book ledge.
 export function pew(f,{width=2.19,depth=.592,colour=oak,high=false}={}){
   const r=width/2,h=high?1.312:.993
-  const wood=new Color(colour)
+  const wood=reliefColour(colour,'wood')
   f.box(0,.445,depth*.476,width,.068,depth*.92,colour)
   f.box(0,.248,depth*.616,width,.339,.079,colour)
   f.box(0,(h+.31)/2,.062,width,h-.31,.058,colour,0,0,-.14)
@@ -130,7 +131,7 @@ export function shelves(f,{width=2.217,height=2.363,depth=.377,tiers=6,colour=oa
     f.box(0,y,depth/2,width,.046,depth,heart)
     course(f,honey,[[-r,y-.027,depth],[r,y-.027,depth]],profile().projection(.019).astragal(.027).points,{range:120})
   }
-  course(f,new Color(colour),[[-r,height-.12,0],[-r,height-.12,depth],[r,height-.12,depth],[r,height-.12,0]],
+  course(f,reliefColour(colour,'wood'),[[-r,height-.12,0],[-r,height-.12,depth],[r,height-.12,depth],[r,height-.12,0]],
     profile().projection(.027).cymaRecta(.066,.074).fillet(.043).points,{range:185})
 }
 
@@ -138,7 +139,7 @@ export function shelves(f,{width=2.217,height=2.363,depth=.377,tiers=6,colour=oa
 // ogee support and returns against mirrored side cheeks.
 export function consoleBracket(f,{width=.43,height=.908,depth=.502,colour=oak}={}){
   const trace=[[0,0],[0,1],[1,1],[1,.829],[.893,.71],[.628,.642],[.52,.51],[.51,.368],[.373,.149],[.277,0]]
-  loft(f,new Color(colour),sides.map(k=>trace.map(([z,y])=>[k*width*.416,y*height,z*depth])),
+  loft(f,reliefColour(colour,'wood'),sides.map(k=>trace.map(([z,y])=>[k*width*.416,y*height,z*depth])),
     {smooth:false,caps:true,range:185})
   for(const k of sides){
     const path=samples(36,t=>{

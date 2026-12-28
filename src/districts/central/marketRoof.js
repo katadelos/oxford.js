@@ -5,6 +5,9 @@ import {marketGrid,marketAngle,aisles,edge,north} from '../../survey/marketSurve
 import {avenues,depth,trussCount,upperShops} from './marketPlan.js'
 import {building} from '../../architecture/building.js'
 import {face,sides,pi} from '../../architecture/range.js'
+import {eavesGutter} from '../../architecture/roofs/eavesIron.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {timber} from '../../architecture/craft/timber.js'
 import {scroll,ironBar} from '../../architecture/craft/wrought.js'
@@ -32,14 +35,14 @@ function knee(f,x,y,z,dx,dz,drop,colour){
     const a=t*pi/2,r=1-Math.cos(a)
     return [x+r*dx,y-drop*(1-Math.sin(a)),z+r*dz]
   })
-  sweep(f,new THREE.Color(colour),path,[[-.073,-.06],[.073,-.06],[.073,.06],[-.073,.06]],
+  sweep(f,reliefColour(colour,'paint'),path,[[-.073,-.06],[.073,-.06],[.073,.06],[-.073,.06]],
     {up:dx?[0,0,1]:[1,0,0],closed:true,range:250,scale:t=>1+.36*(2*t-1)**4})
 }
 
 function post(f,x,tie,head){
   // Splay the foot for the two strut mortises, keep a shoulder at the head.
   const ring=(y,w)=>[[-w,-.082],[w,-.082],[w,.082],[-w,.082]].map(([u,z])=>[x+u,y,z])
-  loft(f,new THREE.Color(paint),[ring(tie+.084,.131),ring(tie+.31,.131),
+  loft(f,reliefColour(paint,'paint'),[ring(tie+.084,.131),ring(tie+.31,.131),
     ring(tie+.53,.076),ring(head-.29,.076),ring(head-.13,.115),ring(head,.115)],
     {smooth:false,range:250})
 }
@@ -49,7 +52,7 @@ function post(f,x,tie,head){
 function ironFrame(f,{ridge,eaves,tie}){
   const section=[[-.1,-.084],[.1,-.084],[.1,-.06],[.02,-.06],[.02,.06],[.1,.06],
     [.1,.084],[-.1,.084],[-.1,.06],[-.02,.06],[-.02,-.06],[-.1,-.06]]
-  sweep(f,new THREE.Color(cast),[[-3,tie,0],[3,tie,0]],section,
+  sweep(f,reliefColour(cast,'paint'),[[-3,tie,0],[3,tie,0]],section,
     {closed:true,caps:true,range:250})
   const bar=(a,h,b,y,width)=>ironBar(f,[[a,h,0],[b,y,0]],{width,depth:width,colour:cast})
   ironBar(f,[[-3,eaves-.16,0],[0,ridge-.16,0],[3,eaves-.16,0]],{width:.114,depth:.114,colour:cast})
@@ -63,11 +66,11 @@ function ironFrame(f,{ridge,eaves,tie}){
 
 function woodFrame(f,{ridge,eaves,tie,queen}){
   const rake=u=>ridge-.16-(ridge-eaves)*u/3
-  const beam=(a,y,b,h,width,depth=.15)=>timber(f,[a,y,0],[b,h,0],{width,depth,colour:paint,chamfer:.011,stop:0})
+  const beam=(a,y,b,h,width,depth=.15)=>timber(f,[a,y,0],[b,h,0],{width,depth,colour:material('paint',paint),chamfer:.011,stop:0})
   // Mitre the underside and both external chamfers through the apex.
   const section=[[-.084,-.075],[.084,-.075],[.095,-.064],[.095,.064],
     [.084,.075],[-.084,.075],[-.095,.064],[-.095,-.064]]
-  sweep(f,new THREE.Color(paint),[[-3,rake(3),0],[0,rake(0),0],[3,rake(3),0]],section,
+  sweep(f,reliefColour(paint,'paint'),[[-3,rake(3),0],[0,rake(0),0],[3,rake(3),0]],section,
     {up:[0,0,1],closed:true,caps:true,range:250})
   beam(-3.08,tie,3.08,tie,.212,.196)
   if(queen)beam(-1.26,rake(1.26)-.095,1.26,rake(1.26)-.095,.156)
@@ -101,19 +104,19 @@ function section(row,index){
 
 function support(f,{wyatt,tie},x){
   if(wyatt){
-    f.box(x,(tie-.63)/2,0,.41,tie-.63,.44,stone)
+    f.box(x,(tie-.63)/2,0,.41,tie-.63,.44,material('ashlar',stone))
     const square=(y,w)=>[[-w,-w],[w,-w],[w,w],[-w,w]].map(([u,v])=>[x+u,y,v])
-    loft(f,new THREE.Color(cream),[square(tie-.65,.22),square(tie-.58,.26),
+    loft(f,reliefColour(cream,'ashlar'),[square(tie-.65,.22),square(tie-.58,.26),
       square(tie-.51,.26),square(tie-.45,.33),square(tie-.38,.33),
       square(tie-.11,.142),square(tie-.083,.142)],{smooth:false,range:250})
   }else{
-    f.box(x,3.5,0,.34,.052,.34,iron)
+    f.box(x,3.5,0,.34,.052,.34,material('iron',iron))
   }
   f.block(x,0,wyatt?.41:.22,.42)
 }
 
 function shaft(f){
-  revolve(f,new THREE.Color(iron),[[.023,.155],[.136,.155],[.18,.128],[.65,.126],
+  revolve(f,reliefColour(iron,'iron'),[[.023,.155],[.136,.155],[.18,.128],[.65,.126],
       [.693,.142],[.735,.142],[.78,.099],[3.22,.073],[3.24,.096],[3.298,.096],
       [3.39,.148],[3.46,.148],[3.49,.165]],{steps:10,creases:[1,3,5,7,9,10,11],range:250})
 }
@@ -180,10 +183,17 @@ function gallery(s,model,q,d){
     else g.opening(spec)
   }
   const cap=profile(0,0).projection(.07).ovolo(.048,.06).fillet(.032).projection(.041).fillet(.037)
-  for(const y of [3.477,4.776])course(g,new THREE.Color(cream),[[-len/2,y,0],[len/2,y,0]],cap.points)
+  for(const y of [3.477,4.776])course(g,reliefColour(cream,'paint'),[[-len/2,y,0],[len/2,y,0]],cap.points)
   g.box(0,5.08,-.23,len,.52,.56,paint)
   g.box(0,5.31,-.03,len,.095,.34,cream)
 }
+
+// A pair of troughs, one each side of the party board. The aisle
+// sections change height independently. Keep the two beds and their
+// lining separate through those steps. Hidden valley profile inferred.
+const leadValley=stockSection('market-valley',[
+  [-.5,.5],[-.5,-.42],[.5,-.5],[.5,.37],[.416,.33],[.388,-.32],[-.387,-.27],[-.414,.5]
+])(material('lead','#686962'))
 
 export function marketRoofs(){
   const s=survey(),model=describe(s)
@@ -205,7 +215,7 @@ export function marketRoofs(){
     const pitch=Math.atan(rise/span)
     frames(s,model,q,shafts)
     roofPlanes(s,{wings:[{x,z,y:eaves+.07,width:len,depth:2*span,yaw:pi/2,rise}],
-      colour:slate,thickness:.18,lining:wyatt?'#544537':lining})
+      colour:material('slate',slate),thickness:.18,lining:wyatt?'#544537':lining})
     for(const d of sides){
       const X=t=>x+d*t,back=depth(x,d),run=(back-3)/2
       // Keep the ridge, lifting the inferred plate over the occupied
@@ -213,7 +223,7 @@ export function marketRoofs(){
       const rooms=upperShops.filter(b=>b.x===x&&b.d===d&&b.z>start&&b.z<end)
       const plate=rooms.length?4.94:4.45,pitchRise=5.44-plate
       roofPlanes(s,{wings:[{x:X(3+run),z,y:plate,width:len,depth:2*run,yaw:pi/2,rise:pitchRise}],
-        colour:slate,thickness:.14,lining:oak})
+        colour:material('slate',slate),thickness:.14,lining:oak})
       const fill=(a,b)=>s.box(X(3+run),4.02,(a+b)/2,run*2,.78,b-a,'#73543c')
       if(rooms.length){
         const first=rooms[0],last=rooms.at(-1)
@@ -221,7 +231,9 @@ export function marketRoofs(){
         fill(last.z+last.len/2,end)
       }else fill(start,end)
       for(const v of [start,end])s.gable(X(3+run),plate-.07,v,.14,pitchRise,run*2,oak,pi/2)
-      s.box(X(back-.15),plate-.03,z,.39,.14,len,'#484543')
+      s.box(X(back-.147),plate-.042,z,len,.188,.292,leadValley,d*pi/2)
+      s.box(X(back-.141),plate-.169,z,len,.092,.278,material('wood',oak),d*pi/2)
+      eavesGutter(face(s,X(3),z,d*pi/2),len,eaves-.035,.142)
       s.box(X(1.5),ridge-rise/2-.21,z,.145,.185,len,wyatt?oak:trim,0,-d*pitch)
       s.box(X(3),eaves,z,.2,.22,len,trim)
       s.box(X(3),5.43,z,.21,.21,len,trim)
@@ -252,7 +264,7 @@ export function marketRoofs(){
     }
     for(const v of [start,end]){
       s.gable(x,eaves,v,.12,rise,2*span,oak,Math.PI/2)
-      sweep(s,new THREE.Color(cream),[[x-span,eaves,v],[x,ridge,v],[x+span,eaves,v]],
+      sweep(s,reliefColour(cream,'paint'),[[x-span,eaves,v],[x,ridge,v],[x+span,eaves,v]],
         [[-.09,-.09],[.09,-.09],[.09,.09],[-.09,.09]],{up:[0,0,1],closed:true,caps:true,range:250})
       for(const d of sides)s.box(x+d*3,eaves-.106,v,.152,.24,.16,{ornament:trim})
       panes(x,(tie+eaves)/2,v,6,eaves-tie,0)

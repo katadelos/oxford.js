@@ -13,20 +13,28 @@ fn sceneLight(p:vec2i)->vec3f{
 fn rgb(p:vec2i)->vec3f{return sceneLight(bound(p));}
 
 @group(0) @binding(5) var priorDepth:texture_depth_2d;
+@group(0) @binding(10) var velocityField:texture_2d<f32>;
 @fragment fn resolveHDR(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let p=vec2i(pos.xy);
   let q=point(p);
   let fresh=contactLight(p,q);
+  if(u.weight==0.){return fresh;}
+  let velocity=textureLoad(velocityField,p,0).xy;
+  if(any(velocity!=vec2f(0.))){
+    let previous=(pos.xy+velocity-u.jitter.xy)*u.pixel;
+    if(any(abs(previous-.5)>=vec2f(.5))){return fresh;}
+    return blendHistory(pos.xy,fresh,previous,u.weight,true,0.,true);
+  }
   let clip=u.reproject*vec4f(q,1.);
-  if(u.weight==0.||clip.w<=0.||any(abs(clip.xy)>=clip.ww)){return fresh;}
+  if(clip.w<=0.||any(abs(clip.xy)>=clip.ww)){return fresh;}
   let uv=.5+vec2f(.5,-.5)*clip.xy/clip.w;
   // Compare against the depth paired with history, in the old lens.
   // A newly uncovered wall must not retain a passing cab's colour or AO.
-  let previous=textureLoad(priorDepth,bound(vec2i(uv/u.pixel)),0);
+  let previous=textureLoad(priorDepth,bound(vec2i(uv/u.pixel+u.jitter.xy)),0);
   let expected=clip.z/clip.w;
   let tolerance=max(1e-9,max(.012,3.*u.pixel.y)*expected);
   let mismatch=smoothstep(tolerance,tolerance*4.,abs(previous-expected));
   // Depth rejection alone cannot catch moving highlights or rain on glass.
   // Reuse the history tap in blendHistory for those radiance changes.
-  return blendHistory(pos.xy,fresh,uv,u.weight,true,mismatch);
+  return blendHistory(pos.xy,fresh,uv,u.weight,true,mismatch,false);
 }

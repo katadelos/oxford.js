@@ -4,7 +4,7 @@ import {placed} from '../core/placement.js'
 import {building} from './building.js'
 import {wallInfill} from './gable.js'
 import {stockSection} from './geometry/stock.js'
-import {covering,ridgeCap} from './roofs/cover.js'
+import {covering,ridgeCap,laidEaves} from './roofs/cover.js'
 import {material} from './materials.js'
 import {face,pitch,pi,groundLevel,gradedSill} from './range.js'
 
@@ -89,6 +89,12 @@ function rearWings(rear,plots,top,{id,width,depth,base,eaves,wall,groundInset=0,
     const reach=width+out
     f.box(party+k*(reach-thickness*Math.sin(angle))/2,ridge-(reach*slope+thickness*cos)/2,
       (d+out)/2,reach/cos,thickness,d+out,cover,0,-k*angle)
+    // The low edge follows the actual length of this wing. The
+    // kitchen side is a drip, the exposed garden end is a cut verge.
+    const tail=[party+k*reach,ridge-reach*slope]
+    laidEaves(f,[...tail,k>0?d+out:0],[...tail,k>0?0:d+out],slope,covering(cover))
+    f.box(party+k*reach/2,eaves+(width-out)*slope/2-.031,d+.033,
+      reach/cos,.133,.088,material('wood','#796855'),0,-k*angle)
     // A short turn-up under the stair sill. The slate-to-sill gap at
     // the uphill corner leaves just 53 mm over a brick window bed.
     f.box(party+k*reach/2,ridge-reach*slope/2+.015,.077,reach/cos,.058,.202,flashing,0,-k*angle)

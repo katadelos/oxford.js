@@ -10,13 +10,14 @@ export function timber(){
   function limb(a,b,r,t,count){
     const axis=b.clone().sub(a),length=axis.length();
     axis.normalize();
-    const cross=new V(0,0,1).cross(axis).normalize(),side=new V().crossVectors(axis,cross);
+    const cross=(Math.abs(axis.z)>.99?new V(1,0,0):new V(0,0,1)).cross(axis).normalize(),side=new V().crossVectors(axis,cross);
     for(let i=0;i<=count;i++){
       const angle=i*tau/count,v=cross.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle));
       const j=p.length/3;
+      const normal=v.clone().addScaledVector(axis,(r-t)/Math.max(length,.0001)).normalize()
       for(const [centre,radius] of [[a,r],[b,t]]){
         p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z);
-        n.push(v.x,v.y,v.z);
+        n.push(normal.x,normal.y,normal.z);
       }
       uv.push(i/count,0,i/count,length/(r*tau));
       if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
@@ -28,7 +29,10 @@ export function timber(){
     let across=new V(.31,.13,.94),distance=0
     for(let i=0;i<path.length;i++){
       const centre=path[i],radius=radii[i]
-      const dir=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize()
+      const lo=Math.max(0,i-1),hi=Math.min(i+1,path.length-1)
+      const dir=path[hi].clone().sub(path[lo])
+      const taper=(radii[lo]-radii[hi])/Math.max(.0001,dir.length())
+      dir.normalize()
       const side=new V().crossVectors(dir,across).normalize()
       across.crossVectors(side,dir)
       if(i)distance+=centre.distanceTo(path[i-1])
@@ -36,6 +40,7 @@ export function timber(){
         const a=tau*j/count,v=across.clone().multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a))
         const k=p.length/3
         p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z)
+        v.addScaledVector(dir,taper).normalize()
         n.push(v.x,v.y,v.z)
         uv.push(j/count,distance/(radii[0]*tau))
         if(i&&j)indices.push(k-count-2,k-count-1,k-1,k-count-1,k,k-1)
@@ -58,12 +63,18 @@ export function timber(){
 export function sprays(width,centre,draw,detailed=true,crown=false) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
   const offsets=[],folded=detailed||crown
-  // A fifth vertex holds the twig while the four leaf tips flex. The
-  // distant stand keeps simple quads with the same wind phase.
-  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  // Fold each side back to the growing point. From below the near
+  // crown the midrib remains visible edge-on between two curls.
+  const corners=detailed&&crown?
+    [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]:
+    [[-1,-1],[1,-1],[1,1],[-1,1]]
+  const rim=corners.length
   if(detailed)corners.push([0,0])
-  draw((x,y,z,r,h,a,tilt,tone)=>{
+  draw((x,y,z,r,h,a,tilt,tone,joint)=>{
+    // Garden stools use a shoot rooted at the lower edge of the
+    // image. A field cluster and the thorn maps grow from the centre.
     const base=pos.length/3;
+    const ox=joint?.x??x,oy=joint?.y??y,oz=joint?.z??z
     const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
     // Curl the blade ends about the twig and let opposite tips twist
     // out of its plane. A cluster seen along its edge retains some width.
@@ -73,11 +84,11 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
     const turn=crown?Math.sin(3*a+tilt):0
     const light=crown?.5+.5*Math.sin(11*x+9*z+17*y):.5
     for(const [u,v] of corners) {
-      const depth=bend*(detailed?u*v+.51*u*u:(u*v-1)*turn)
+      const depth=bend*(detailed?u*v+.64*u*u-.4*v*v-(joint?.24:0):(u*v-1)*turn)
       const dx=x+r*u*c+h*v*s*lean-depth*s*rise,dy=y+v*h*rise+depth*lean,
         dz=z+r*u*s-h*v*c*lean+depth*c*rise
       pos.push(dx,dy,dz);
-      offsets.push(dx-x,dy-y,dz-z)
+      offsets.push(dx-ox,dy-oy,dz-oz)
       const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
       if(folded){
         // Let each fork catch a different strip of sunlight. Keep the
@@ -89,12 +100,13 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
         n.normalize()
       }
       norm.push(n.x,n.y,n.z);
-      const t=tone*(.44+.81*dy+.067*v+.15*(light-.5))
+      const rimLight=crown?Math.min(1,Math.hypot(dx,dz)/width):1
+      const t=tone*(.44+.81*dy+.067*v+.15*(light-.5))*(.83+.21*rimLight)
       colors.push(t*(.98+.17*(light-.5)),t,t*(1.09-.17*dy-.21*(light-.5)))
       uv.push(.5+.5*u,.5+.5*v);
     }
     if(detailed){
-      for(let k=0;k<4;k++)indices.push(base+k,base+(k+1)%4,base+4)
+      for(let k=0;k<rim;k++)indices.push(base+k,base+(k+1)%rim,base+rim)
     }else indices.push(base,base+1,base+2,base,base+2,base+3);
   });
   for (const [key,a,k] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]]) {

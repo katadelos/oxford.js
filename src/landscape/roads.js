@@ -177,7 +177,7 @@ export function* roadSheet(bounds,regional){
     let count=0
     for(const {street,stone,blue} of finishes){
       if(++count%256===0)yield
-      const hard=stone&&stone!=='macadam'
+      const hard=stone&&stone!=='macadam'&&(stone!=='tram-setts'||band>=12)
       const rounded=stone==='cobbles'||(stone==='centre-setts'&&band<10)
       g.strokeStyle='rgb('+(band?48+band*15:15)+','+(hard?rounded?128:255:0)+','+(hard?blue:0)+')'
       drawStreet(g,street,band?1-(band-1)/14:1,band?0:1.35)

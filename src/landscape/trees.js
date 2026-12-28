@@ -58,7 +58,7 @@ const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x7
 
 // Low garden stools and cut hedges keep their own sections.
 function openCrown(){
-  const {limb,finish}=timber(),sample=random(287)
+  const {limb,sweep,finish}=timber(),sample=random(287)
   const foot=new V(0,-.08,0),width=.49,low=.09
   const leaves=sprays(width,.36,add=>{
     const n=7
@@ -69,7 +69,9 @@ function openCrown(){
       const elbow=start.clone().lerp(tip,.53)
       elbow.x+=.056*Math.sin(a)
       elbow.y-=.057
-      limb(start,elbow,.023,.007,4)
+      const heel=start.clone().lerp(elbow,.31)
+      heel.y=.021
+      sweep([start,heel,elbow],[.026,.019,.008],5)
       for(const k of [-1,1]){
         const end=tip.clone()
         end.x+=k*.064*Math.sin(a)
@@ -82,7 +84,7 @@ function openCrown(){
           const h=.22*(.72+.4*sample()),w=h*(.79+.41*sample())
           const p=elbow.clone().lerp(end,.32+.21*j)
           add(p.x+h*Math.sin(turn)*Math.sin(lean),p.y+h*Math.cos(lean),
-            p.z-h*Math.cos(turn)*Math.sin(lean),w,h,turn,lean,.9+.36*sample())
+            p.z-h*Math.cos(turn)*Math.sin(lean),w,h,turn,lean,.9+.36*sample(),p)
         }
       }
     }

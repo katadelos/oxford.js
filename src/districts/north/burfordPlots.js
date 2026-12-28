@@ -1,3 +1,4 @@
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {Color} from 'three'
 import {building} from '../../architecture/building.js'
 import {mouldings} from '../../architecture/nearby.js'
@@ -12,7 +13,7 @@ import {goods} from '../../architecture/shopStock.js'
 import {portals} from '../../architecture/portal.js'
 import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
 import {facingDepth} from '../../core/facade.js'
-import {placed} from '../../core/placement.js'
+import {placed,retain} from '../../core/placement.js'
 import {run,face,gradedSill,groundLevel,pediment,pi,sides,oak,iron,trim,cream} from '../../architecture/range.js'
 import {ashlar,rubble,honey,ochre,wash,green,stoneRoof,darkRoof} from './burfordStone.js'
 
@@ -131,7 +132,7 @@ export function roofscape(f,model,d,h,r,wall,s={}){
   function eaves(a,b){
     if(b-a<.09)return
     f.box((a+b)/2,h-.091,jet+.033,b-a,.151,.197,wall)
-    f.box((a+b)/2,h-.091,jet+.159,b-a,.088,.1,iron)
+    eavesGutter(f,b-a,h-.057,jet+.186,(a+b)/2)
   }
   for(const [i,[station,w,rise,window]] of gables.entries()){
     const x=station-half
@@ -153,23 +154,23 @@ export function roofscape(f,model,d,h,r,wall,s={}){
   }
   for(const [station,n=2,lift=1.49,shift=0,clay=false] of stacks){
     const x=station-half,w=n*.38+.163,top=h+r+lift,u=z+shift
-    const finish=clay?brick:stone
+    const finish=clay?brick:stone,head=retain(f,'stack-head',380)
     openings.push({plan:roofFootprint({x,z:u,width:w,depth:.69}),apron:.08,upstand:.112})
     f.box(x,(top+h)/2,u,w,top-h,.69,finish)
     for(const [drop,out] of [[.321,.07],[.126,.155],[.027,.098]])
-      f.box(x,top-drop,u,w+out,.102,.69+out,clay?brick:dress)
+      head.box(x,top-drop,u,w+out,.102,.69+out,clay?brick:dress)
     for(let j=0;j<n;j++){
       const a=x+.38*(j-(n-1)/2)
-      f.cyl(a,top+.228,u,.092,.133,.473,'#9e6144',8)
-      f.cyl(a,top+.455,u,.121,.121,.074,'#935739',8)
+      head.cyl(a,top+.228,u,.092,.133,.473,material('tile','#9e6144'),8)
+      head.cyl(a,top+.455,u,.121,.121,.074,material('tile','#935739'),8)
+      head.cyl(a,top+.493,u,.08,.08,.003,'#382e27',8)
       f.flue(a,top+.51,u)
     }
   }
   roofPlanes(f,{wings,openings,colour:cover,thickness:.105})
   if(s.pipe!==undefined){
     const x=s.pipe-half
-    f.box(x,h/2-.28,jet+.115,.081,h+.56,.087,iron)
-    for(const y of [1.15,h-.44])f.box(x,y,jet+.106,.143,.069,.164,iron)
+    fallPipe(f,x,h-.057,groundLevel(f,x,jet+.14),jet+.186,jet+.115)
   }
 }
 

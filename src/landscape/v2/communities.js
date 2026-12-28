@@ -119,9 +119,11 @@ function community(s,patch,u,v,rand,spring,short){
     // admitting side light. Leave the deep shade under beech nearly bare.
     const closed=smooth(cover+.095*Math.cos(u+2*v),beech?.32:.39,beech?.68:.78)
     const clearing=soilNoise(.17*u,.16*v)
-    if(!s.hedge&&s.trunk>1.15&&s.walk>1.12&&clearing>.12){
-      if(shade>.26&&overhead>.21&&patch>.51&&rand()<.29*shade)return 'holly'
-      if(shade>.065&&shade<.7&&patch>.34&&rand()<.16*(1-closed))return 'hazel'
+    const fringe=smooth(clearing,-.11,.48)*smooth(patch,.29,.72)
+    if(!s.hedge&&s.trunk>1.15&&s.walk>1.42&&fringe>0){
+      if(shade>.26&&overhead>.21&&rand()<.56*fringe*shade)return 'holly'
+      if(shade>.065&&shade<.7&&rand()<.47*fringe*(1-closed))return 'hazel'
+      if(!beech&&rand()<.68*fringe*(1-closed))return 'bramble'
     }
     if(rand()<closed*.98)return
     if((brush||s.walk<1.53||species==='birch'||shade<.26)&&patch>.41&&
@@ -246,7 +248,7 @@ export function communities(scene,clear){
         const patch=.5+.35*soilNoise(.23*u+.12*v,.27*v-.09*u)+.21*soilNoise(.87*u,.74*v)
         const grow=!mown&&space>.15&&s.wear<.55&&s.compaction<.67&&
           (cut===undefined||cut>.04||s.brush||s.use==='wood')
-        const short=cut<=.15&&!s.hedge&&s.wall>1
+        const short=cut<=.15&&!s.hedge&&s.wall>1&&s.use!=='wood'
         const sheltered=s.trunk<1.55||s.wall<.88
         const moss=sheltered&&s.moisture>.44&&s.shade>.22&&patch<.49
         const kind=grow&&(moss?'moss':community(s,patch,u,v,rand,spring,short))
@@ -268,7 +270,12 @@ export function communities(scene,clear){
           const reach=tall?fade:Math.min(fade,(radius*(.68+.32*rand())-distance)*.22)
           const vigour=reach*(.66+.46*rand()+.34*s.fertility)*(1-.27*s.exposure)
           let size=vigour,tint=0xffffff
-          if(kind==='holly'||kind==='hazel')size*=.92+rand()*(kind==='holly'?1.21:1.57)
+          if(kind==='holly'||kind==='hazel'){
+            size*=.79+(.43*rand()+.57*patch)*(kind==='holly'?1.61:2.14)
+            // On the edge of a ride, allow young growth only inside
+            // the remaining clearance, right down to the lowest sprays.
+            size=Math.min(size,.94*space/groups.get(kind).geometry.userData.radius)
+          }
           else if(kind==='mercury'){
             const leaf=smooth(current.day,54,109)*(1-smooth(current.day,265,333))
             size*=leaf<.05?0:.64+.36*leaf
@@ -284,12 +291,19 @@ export function communities(scene,clear){
           // A runner forks sideways across the slope. Keep the whole
           // daughter clump in its parent's clear circle, including tips.
           if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.68&&
-            (kind==='mercury'&&patch<.39||kind==='fern'&&patch>.63||kind==='rosette')){
+            (kind==='mercury'&&patch<.39||kind==='fern'&&patch>.48||kind==='rosette'||
+              kind==='hazel'||kind==='holly'||kind==='bramble')){
             const step=size*(.31+.36*rand()),direction=turn+1.3+rand()
             const X=x+step*Math.cos(direction),Z=z-step*Math.sin(direction)
             const [A,B]=grid(X,Z),child=1-smooth(distance,radius*.5,radius*.68)
-            if(growthAt(A,B)!==0&&clear(A,B,X,Z))
-              put(kind,X,heightAt(X,Z),Z,child*size*(.65+.48*rand()),turn+.56,tint,light*.93,space-step,dx,dz)
+            const cut=growthAt(A,B),lower=kind==='holly'||kind==='hazel'
+            const h=heightAt(X,Z)
+            if(cut!==0&&!(cut>.54)&&!(cut===undefined&&landUse(X,Z,A,B))&&
+                !bankSurface(A,B,h)&&!(channelAt(A,B)?.distance<1.25)&&clear(A,B,X,Z)){
+              const companion=lower?s.moisture>.47||current.growth<.6?'fern':'mercury':kind
+              const scale=lower?Math.min(1,size*.65):size
+              put(companion,X,h,Z,child*scale*(.65+.48*rand()),turn+2.17,tint,light*.93,space-step,dx,dz)
+            }
           }
         }
         if(dead)put('bough',x,y,z,fade*(.23+wood()**2*.97),tau*wood(),0xffffff,light,space-.19,dx,dz)

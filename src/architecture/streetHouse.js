@@ -1,8 +1,9 @@
 import {streetRange} from './stoneRange.js'
 import {material} from './materials.js'
+import {eavesGutter,fallPipe} from './roofs/eavesIron.js'
 import {stockSection} from './geometry/stock.js'
 import {retain} from '../core/placement.js'
-import {face,stack,pediment,arch,sides,pi,cream,trim,oak,stone,slate} from './range.js'
+import {face,groundLevel,stack,pediment,arch,sides,pi,cream,trim,oak,stone,slate} from './range.js'
 
 export const sash={kind:'sash',lights:3,rows:4}
 export const pedimented={...sash,pediment:true}
@@ -53,13 +54,14 @@ function partyWall(f,k,h,d,rise,wall){
     const end=mid-(sign<0?run:0),x=(end+.329)/2
     const length=(end-.329)/Math.cos(rake),top=h+rise-x*fall+.305
     side.box(sign*x,top-.202,0,length,.413,.218,brick,0,-sign*rake)
+    // Turn the lead into the party wall and run its lower edge
+    // down the slates. Stop beneath the breast at the ridge.
+    side.box(sign*x,top-.179,0,length+.054,.121,.248,material('lead','#767572'),0,-sign*rake)
+    side.box(sign*x,top-.202,0,length+.061,.037,.423,material('lead','#676b6a'),0,-sign*rake)
     side.box(sign*x,top+.043,0,length+.054,.12,.291,coping,0,-sign*rake)
   }
 }
 
-const trough=stockSection('house-gutter',[[-.5,.5],[-.5,-.04],[-.38,-.31],
-  [0,-.5],[.38,-.31],[.5,-.04],[.5,.5],[.395,.5],[.395,.04],
-  [.28,-.25],[0,-.36],[-.28,-.25],[-.395,.04],[-.395,.5]])(pipe)
 function rainwater(f,h,u){
   const iron=retain(f,'rainwater'),top=h-.321
   iron.cyl(u,top/2,.176,.052,.052,top,pipe,10)
@@ -180,11 +182,11 @@ export function streetHouse(site){
   if(site.cornice)cornice(front,h,site.dentils)
   upperFloors(model,front,rear,site)
   if(roof.kind==='pitched'&&site.eavesTrim!==false){
-    rear.box(0,h-.116,.159,w,.171,.175,trough)
+    eavesGutter(rear,w,h-.043)
     const u=rear.w/2-.157
     rear.beforeBatch(()=>{
       for(const o of rear.courseStops(0,h))if(Math.abs(o.x-u)<o.width/2+.122)return
-      rainwater(rear,h,u)
+      fallPipe(rear,u,h-.043,groundLevel(rear,u))
     })
   }
   if(site.pilasters)for(const k of sides)front.box(k*(w/2-.166),h/2,.139,.344,h,.316,trim)

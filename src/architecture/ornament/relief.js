@@ -1,6 +1,6 @@
 // Applied work in metres, facing +Z. On a ceiling Y on the drawing
 // becomes +Z in plan and positive relief projects down from the soffit.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {loft,samples,sweep} from '../geometry/surfaces.js'
 import {patch,mouldings} from '../nearby.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
@@ -18,7 +18,7 @@ export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc
     const rows=grid=>grid.map(row=>row.map(map))
     function child(x,y,z,scale=1,a=0,shade=1){
       return frame(([u,v,d])=>map([x+scale*(u*cos(a)-v*sin(a)),y+scale*(v*cos(a)+u*sin(a)),z+d*scale]),
-        k*scale,c.clone().multiplyScalar(shade))
+        k*scale,reliefColour(c).multiplyScalar(shade))
     }
     function skin(grid,closed=false,smooth=true,caps=false){
       loft(f,c,rows(grid),{closed,smooth,caps,range})
@@ -87,16 +87,21 @@ export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc
       }
       for(const {path,z,holes} of [stations[0],stations.at(-1)])trace.plane(c,z,path,holes)
     }
-    return {child,skin,tube,oval,slab,block,field,contour,tint:colour=>frame(map,k,new Color(colour))}
+    function tint(colour){
+      const next=reliefColour(colour)
+      next.finishId??=c.finishId
+      return frame(map,k,next)
+    }
+    return {child,skin,tube,oval,slab,block,field,contour,tint}
   }
-  return frame(transform?p=>transform(origin(p)):origin,scale,new Color(colour)).child(0,0,0,size,angle)
+  return frame(transform?p=>transform(origin(p)):origin,scale,reliefColour(colour,'ashlar')).child(0,0,0,size,angle)
 }
 
 // A sampled field can follow a traced boundary through its UV mapping.
 // Use separate patches at sharp ridges where normals should split.
 export function relief(f,{point,columns,rows,colour='#ebe0ca',range=185}){
   const grid=samples(rows,v=>samples(columns,u=>point(u,v)))
-  patch(f,range)(new Color(colour),grid)
+  patch(f,range)(reliefColour(colour,'ashlar'),grid)
   return grid
 }
 
@@ -160,6 +165,7 @@ export function medallion(f,o={}){
 // Moulded plaster panel in reflected plan. The rectangular border and
 // elliptical ribs share the same underside datum as the centre rose.
 export function plasterCeiling(f,{width=4.8,depth=3.6,y=1,colour='#eee6d5',rose=1.16}={}){
+  colour=reliefColour(colour,'render')
   const g=carving(f,{ceiling:true,y,colour})
   const a=width/2-.28,b=depth/2-.28
   if(Math.min(a,b)<rose*.71)throw Error('Rose exceeds ceiling panel')
@@ -167,11 +173,11 @@ export function plasterCeiling(f,{width=4.8,depth=3.6,y=1,colour='#eee6d5',rose=
   const rib=[[-1,-.1],[-1,.37],[-.66,.4],[-.43,.92],[0,1.12],[.43,.92],[.66,.4],[1,.37],[1,-.1]]
   for(const d of [.09,.185]){
     const path=rectangle(0,0,width-2*d,depth-2*d).map(([x,z])=>[x,y,z])
-    sweep(f,new Color(colour),path,rib.map(([u,v])=>[u*.037,v*.048]),{loop:true,closed:true,up:[0,-1,0],range:185})
+    sweep(f,colour,path,rib.map(([u,v])=>[u*.037,v*.048]),{loop:true,closed:true,up:[0,-1,0],range:185})
   }
   for(const k of [1,.91]){
     const path=ring(56).map(([u,v])=>[a*k*u,y,b*k*v])
-    sweep(f,new Color(colour),path,rib.map(([u,v])=>[u*.035,v*.035]),{loop:true,closed:true,up:[0,-1,0],range:185})
+    sweep(f,colour,path,rib.map(([u,v])=>[u*.035,v*.035]),{loop:true,closed:true,up:[0,-1,0],range:185})
   }
   for(const i of [-1,1])for(const j of [-1,1]){
     const t=Math.min(a,b)*.16

@@ -7,7 +7,10 @@ import {backElevation} from './marketHigh.js'
 import {site} from '../../core/site.js'
 
 import {building} from '../../architecture/building.js'
-import {face,pitch,pi,sides} from '../../architecture/range.js'
+import {roofStack} from '../../architecture/roofs/assembly.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {Color} from 'three'
+import {face,pi,sides} from '../../architecture/range.js'
 import {shopAlphabet} from '../../architecture/shopfront.js'
 import {storeyLight} from '../../architecture/streetHouse.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
@@ -28,9 +31,9 @@ export function pediment(s,x,y,z,w,h,c){
   s.box(x,y,z,w+.18,.19,.44,cream)
 }
 
-function cornerReturn(b,f,{depth,corner:k,shop,returnSign,south}){
+function cornerReturn(b,f,{depth,corner:k,shop,returnSign}){
   const bank=shop.trade==='bank'
-  const g=b.elevation('return',face(f,k*f.w/2,-depth/2,k*pi/2),{width:depth,skin:!!south})
+  const g=b.elevation('return',face(f,k*f.w/2,-depth/2,k*pi/2),{width:depth,skin:true})
   const n=Math.round(depth/3)
   for(let j=0;j<n;j++){
     const x=depth*((j+.5)/n-.5)
@@ -121,6 +124,23 @@ function upperFloors(b,f,plot){
   }
 }
 
+// The long stacks sit across the pitch. Retain the six metre station
+// from the street and fold the lead over the ridge where it crosses
+// the breast. Flaunching, offsets and flue sections are inferred.
+function shopRoof(s,w,d,h,rise,wall){
+  const openings=[]
+  for(const k of sides){
+    const x=k*(w/2-.43)
+    const fit=roofStack(s,{x,z:-6,yaw:pi/2,width:1.43,depth:.72,flues:3,
+      base:h-.25,shoulder:h+.24,sill:h+1.98,top:h+2.64,colour:new Color('#96573d')})
+    openings.push({...fit,apron:.068,upstand:.143})
+    s.flue(x,h+3.58,-6)
+    s.gable(k*(w/2-.096),h,-d/2,.2,rise,d,wall)
+  }
+  roofPlanes(s,{wings:[{width:w+.12,depth:d+.21,y:h+.042,z:-d/2,rise}],
+    thickness:.142,openings,colour:slate})
+}
+
 export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   const frame=site(...location)
   const s=offset?face(frame,...offset):frame
@@ -139,35 +159,30 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   // the first floor. Recess their backing and the actual collision together.
   // Cut the wall on both storeys of the overhang. At the bank and
   // Foster’s the return also has its own full-depth window reveals.
-  if(plot.south){
-    const end=plot.corner??0,side=end?facingDepth:0
-    function core(base,top,inset){
-      const start=inset+facingDepth
-      const back=d-(plot.city?facingDepth:0)
-      s.box(-end*side/2,(base+top)/2,-(back+start)/2,w-side,top-base,back-start,wall)
-    }
-    if(recess){
-      core(-.7,3.86,recess)
-      core(3.86,h,0)
-    }else core(-.7,h,0)
-  }else if(recess){
-    s.box(0,(3.86+h)/2,-d/2,w,h-3.86,d,wall)
-    s.box(0,1.58,-(d+recess)/2,w,4.56,d-recess,wall)
-  }else s.box(0,(h-.7)/2,-d/2,w,h+.7,d,wall)
+  const end=plot.corner??0,side=end?facingDepth:0
+  function core(base,top,inset){
+    const start=inset+facingDepth
+    const back=d-(plot.city||plot.rearWindows?facingDepth:0)
+    s.box(-end*side/2,(base+top)/2,-(back+start)/2,w-side,top-base,back-start,wall)
+  }
+  if(recess){
+    core(-.7,3.86,recess)
+    core(3.86,h,0)
+  }else core(-.7,h,0)
   s.block(0,-(d+recess)/2,w,d-recess)
   if(plot.city)alfredBack(b,s,w,plot)
   else if(plot.south&&plot.gables)crossRoofs({...s,w},plot)
-  else pitch(s,0,h,-d/2,w,d,rise,slate,wall)
+  else shopRoof(s,w,d,h,rise,wall)
   if(plot.rearWindows)backElevation(b,s,0,-d,w,h)
-  const f=b.elevation('front',s,{skin:!!plot.south,base:plot.south&&recess?3.86:-.7})
-  if(!plot.city)for(const k of sides){
+  const f=b.elevation('front',s,{skin:true,base:recess?3.86:-.7})
+  if(plot.south&&plot.gables&&!plot.city)for(const k of sides){
     const x=k*(w/2-.43)
     s.box(x,h+1.34,-6,.72,3.15,1.43,'#96573d')
     s.box(x,h+2.94,-6,.84,.19,1.54,stone)
     for(const z of [-6.42,-6,-5.58])s.cyl(x,h+3.28,z,.109,.143,.6,'#ac6547',8)
     s.flue(x,h+3.58,-6)
   }
-  const shopFront=recess?b.elevation('shop',face(s,0,-recess),{top:3.86,skin:!!plot.south}):f
+  const shopFront=recess?b.elevation('shop',face(s,0,-recess),{top:3.86,skin:true}):f
   if(plot.francis)return francis(b,f,plot,shopFront)
   if(plot.south){
     southFloors(b,f,plot)

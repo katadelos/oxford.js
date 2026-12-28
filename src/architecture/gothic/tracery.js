@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {archPath,section} from '../profiles.js'
 import {traceryLayout} from './traceryLayout.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
@@ -9,7 +9,7 @@ import {placed} from '../../core/placement.js'
 
 export {traceryLayout,cuspedHead,roundel} from './traceryLayout.js'
 
-const colour=c=>new Color(c.tint??c)
+const colour=c=>reliefColour(c,'ashlar')
 const mould=[[-.018,-.015],[-.018,.045],[.012,.077],[.047,.077],[.077,.043],[.109,.043],[.109,-.036]]
 // The same traced void drives the plate cut, splay, rebate and glass.
 // No backing sheet of glass behind the mullions or blind panels.

@@ -23,6 +23,13 @@ export function graphics(renderer,air,resize,surfaces,gpu){
   select.value=mobile?'Performance':'High'
   const direct=surfaces?null:forwardPrograms(renderer,null)
   let mode,finish,eye
+  const position=new T.Vector3(),orientation=new T.Quaternion()
+  let lastFrame=0,lastNear,lastWeather,lastDay
+  function reset(){
+    gpu?.city?.reset()
+    finish?.reset()
+    lastFrame=0
+  }
   function choose(){
     mode=modes[select.value]
     air.quality(mode)
@@ -30,10 +37,11 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     eye?.dispose()
     eye=gpu?.city?null:adaptation(air.uniforms,!mode.samples)
     if(mode.samples)surfaces?.release()
-    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms,gpu,eye):null
+    finish=mode.samples&&!gpu?.city?temporal(renderer,mode.samples,air.uniforms,gpu,eye):null
+    reset()
   }
   choose()
-  renderer.domElement.addEventListener('webglcontextrestored',()=>finish?.reset())
+  renderer.domElement.addEventListener('webglcontextrestored',reset)
   select.onchange=()=>{
     // Both Performance settings share the same shader layouts.
     const temporalPass=!!finish
@@ -41,6 +49,7 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     resize(temporalPass||!!finish)
   }
   return {
+    reset,
     get range(){return mode.range},
     *prepare(scene,camera,meshes){
       if(gpu?.city)return
@@ -65,6 +74,18 @@ export function graphics(renderer,air,resize,surfaces,gpu){
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
     render(scene,camera,desktop){
+      if(mode.samples&&air.sun.castShadow){
+        const now=performance.now(),u=air.uniforms
+        const weather=u.snow.value-u.wetness.value
+        // Cuts, disjoint depth ranges and resuming a suspended tab break
+        // correspondence. Continuous walking, turning and solar motion do not.
+        if(now-lastFrame>400||lastNear!==camera.near||position.distanceToSquared(camera.position)>64||
+           Math.abs(orientation.dot(camera.quaternion))<.95||Math.abs(weather-lastWeather)>.2||
+           lastDay!==u.daypart.value&&!u.cycling.value)reset()
+        position.copy(camera.position)
+        orientation.copy(camera.quaternion)
+        lastNear=camera.near;lastWeather=weather;lastDay=u.daypart.value;lastFrame=now
+      }else if(lastFrame)reset()
       if(gpu?.city&&air.sun.castShadow){
         return gpu.city.draw(scene,camera,desktop,gpu.city.size,air,mode.samples)
       }
@@ -173,7 +194,7 @@ function forwardPrograms(renderer,colour){
 // Sample a different point within each pixel each frame. The history
 // holds linear-light colour (sRGB storage) and contact shade in alpha.
 // Neither the scene nor its depth buffer needs multisample storage.
-const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
+export const pixelOffsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
 function temporal(renderer,samples,air,gpu,eye){
   const {horizon,haze,dusk,cloud,snow,wetness,night,riverDepth,riverScene,riverClip,riverEye,riverLens}=air
   // Fresh colour is only ever read at pixel centres. Only reprojected
@@ -193,7 +214,8 @@ function temporal(renderer,samples,air,gpu,eye){
   const uniforms={
     horizon,haze,dusk,cloud,snow,wetness,night,pupil:eye?.pupil,image:{value:colour.texture},depth:{value:colour.depthTexture},
     history:{value:null},resolved:{value:null},reproject:{value:new T.Matrix4()},phase:{value:0},weight:{value:0},
-    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()}
+    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
+    priorDepth:{value:null},priorOffset:{value:new T.Vector2()}
   }
   const vertexShader=`
     varying vec2 coord;
@@ -215,7 +237,8 @@ function temporal(renderer,samples,air,gpu,eye){
     return new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:common+fragment,depthTest:false,depthWrite:false})
   }
   const accumulate=pass(`
-    uniform sampler2D image,history;
+    uniform sampler2D image,history,priorDepth;
+    uniform vec2 priorOffset;
     uniform mat4 reproject;
     uniform float phase,weight,snow,wetness;
     float metresPerPixel(vec3 p){return -2.*lens.y*pixel.y*p.z;}
@@ -228,6 +251,12 @@ function temporal(renderer,samples,air,gpu,eye){
       if(weight==0.||clip.w<=0.||any(greaterThan(abs(clip.xy),clip.ww)))return;
       vec2 uv=.5+.5*clip.xy/clip.w;
       vec4 old=texture2D(history,uv);
+      // The resolved colour lives at pixel centres. Previous depth,
+      // like the river's reflection, lives on the shifted raster.
+      float z=.5+.5*clip.z/clip.w;
+      float previous=texture2D(priorDepth,uv+priorOffset*pixel).r;
+      float tolerance=max(2.e-7,.012*(1.-z));
+      float mismatch=smoothstep(tolerance,tolerance*4.,abs(previous-z));
       // Reject stale detail where moving objects or the camera expose
       // new surfaces. Only colours still present locally can survive.
       vec3 a=textureOffset(image,coord,ivec2(1,0)).rgb;
@@ -245,6 +274,10 @@ function temporal(renderer,samples,air,gpu,eye){
       old=vec4(centre+delta/max(1.,excess),clamp(old.a,fresh.a-.25,fresh.a+.25));
       float motion=length((uv-coord)/pixel);
       float keep=weight*(1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion));
+      float pivot=length(reproject[3].xyw);
+      float edge=smoothstep(.02,.10,length(hi-lo));
+      float coverage=edge*(1.-smoothstep(.0001,.008,pivot));
+      keep*=1.-mismatch*(1.-.75*coverage);
       // A stale sample on a newly revealed surface can be in range
       // for one channel. Discard its weight before reusing contact shade.
       float reject=smoothstep(1.2,3.,excess);
@@ -343,7 +376,9 @@ function temporal(renderer,samples,air,gpu,eye){
       uniforms.lens.value.set(1/m[0],1/m[5],m[10],m[14])
       // Jitter only the colour pass. Reprojection and controls use the
       // original pixel centres, even when changing the field of view.
-      const [x,y]=offsets[frame%offsets.length],left=m[8],top=m[9]
+      const [x,y]=pixelOffsets[frame%pixelOffsets.length],left=m[8],top=m[9]
+      const [px,py]=pixelOffsets[(frame+pixelOffsets.length-1)%pixelOffsets.length]
+      uniforms.priorOffset.value.set((x-px)/8,(y-py)/8)
       m[8]=x/(4*width)
       m[9]=y/(4*height)
       renderer.setRenderTarget(colour)
@@ -371,6 +406,7 @@ function temporal(renderer,samples,air,gpu,eye){
         return
       }
       uniforms.history.value=previous.texture
+      uniforms.priorDepth.value=frame?previousDepth:colour.depthTexture
       quad.material=accumulate
       renderer.setRenderTarget(current)
       renderer.render(quad,screen)

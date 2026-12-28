@@ -1,3 +1,4 @@
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {run,shell,face,pitch,passage,door,opening,sash,stack,pediment,pi,sides,trim,pane,iron,oak,slate} from '../../architecture/range.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
@@ -120,8 +121,8 @@ function front(f,d,h,r,ground,wall,style='',upper=ground.replace(/./g,'s'),paint
     for(let i=0;i<n;i++)dormer(f,(i+.5)*f.w/n-f.w/2,h,wall,roof)
   }
   if(name)fascia(f,name,style.includes('pent')?3.18:2.81,paint,Math.min(6.72,f.w-.48),style.includes('pent')?.98:.43)
-  f.box(-f.w/2+.175,h/2,.147,.081,h,.084,iron)
-  f.box(0,h-.105,.159,f.w,.11,.091,iron)
+  eavesGutter(f,f.w,h-.05)
+  fallPipe(f,-f.w/2+.175,h-.05,0,.162,.147)
   stack(f,-f.w/2+.59,h+r-.4,-d/2,f.w>8?3:2,wall===wash?clay:rubble)
   if(f.w>10.3)stack(f,f.w/2-.66,h+r-.47,-d/2,2,clay)
 }

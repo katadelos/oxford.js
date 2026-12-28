@@ -63,7 +63,7 @@ export function wardrobe(){
 const declarations=`
   uniform highp sampler2D movements;
   uniform highp sampler2D wardrobe;
-  uniform float elapsed;
+  uniform float elapsed,actorClock;
   attribute vec4 binding;
   attribute vec4 cycle, velocity, action;
   attribute vec3 leftFoot, rightFoot;
@@ -99,16 +99,54 @@ const skin=`
   vColor.rgb*=cloth.rgb*(255./128.);
   vec3 point=position;
   if(binding.x==${rig.head}.){
+    vec4 face=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('portrait')},int(cycle.w)),0);
     if(binding.w<9.){
       vec4 shape=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('features')},int(cycle.w)),0);
+      float child=max(0.,-face.w),age=max(0.,face.w);
       float jaw=1.-smoothstep(1.51,1.564,point.y);
-      float width=1.+.045*shape.x*(1.-smoothstep(1.585,1.65,point.y))+.092*jaw*shape.y;
+      float cheek=(1.-smoothstep(.006,.033,abs(point.y-1.55)))*smoothstep(.018,.06,abs(point.x));
+      float width=1.+.065*shape.x*(1.-smoothstep(1.585,1.65,point.y))+.102*jaw*shape.y+
+        .061*child+(.046*child-.035*age)*cheek+.063*age*jaw;
+      if(binding.y>2.){
+        // Close both lids onto the same seam. Shift the central iris
+        // vertices with the glance while keeping both canthi fixed.
+        float t=actorClock+5.*shape.x;
+        float blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
+        point.y+=(binding.y-128.)*.00006525*blink;
+        if(binding.w==0.){
+          float centre=1.-smoothstep(.005,.014,abs(abs(point.x)-.032));
+          point.x+=centre*(.0041*velocity.w+.00083*sin(t*2.8));
+          point.z-=.0017*blink;
+          vColor.rgb*=mix(vec3(1.),face.rgb,1.-smoothstep(.08,.15,vColor.r));
+        }else point.z+=.001*blink;
+      }
       float mouth=(1.-smoothstep(.002,.014,abs(point.y-1.519)))*smoothstep(.098,.12,point.z);
-      point.y+=.0025*shape.w*mouth*smoothstep(.004,.026,abs(point.x));
+      point.y+=.0035*shape.w*mouth*smoothstep(.004,.026,abs(point.x));
+      if(action.y>=${rig.talk*rows}.&&action.y<${(rig.talk+1)*rows}.){
+        float beat=(action.y-${rig.talk*rows}.)*${2*Math.PI/rig.samples};
+        float speech=.5+.32*sin(13.*beat)+.18*sin(7.*beat);
+        point.y-=.005*speech*(1.-cycle.z*(1.-action.z))*(1.-smoothstep(1.515,1.522,point.y))*smoothstep(.038,.101,point.z);
+      }
       point.z+=.004*shape.y*smoothstep(.097,.116,point.z)*(1.-smoothstep(1.498,1.514,point.y));
-      point.z+=.0045*shape.z*smoothstep(.13,.15,point.z)*(1.-smoothstep(.009,.027,abs(point.y-1.544)));
+      point.z+=(.006*shape.z-.008*child+.002*age)*smoothstep(.13,.15,point.z)*(1.-smoothstep(.009,.027,abs(point.y-1.544)));
+      if(binding.w==1.){
+        float r=abs(point.x);
+        float fold=(1.-smoothstep(.001,.006,abs(r-.017-.42*(1.54-point.y))))*(1.-smoothstep(.009,.023,abs(point.y-1.529)));
+        float socket=(1.-smoothstep(.001,.006,abs(point.y-1.569-.16*(r-.032))))*(1.-smoothstep(.009,.021,abs(r-.034)));
+        float crease=age*(fold+socket)*smoothstep(.078,.107,point.z);
+        point.z-=.0012*crease;
+        vColor.rgb*=1.-.23*crease-age*(.08*jaw+.1*cheek);
+      }else if(binding.w==2.){
+        float temple=smoothstep(1.609,1.618,point.y)*smoothstep(.036,.077,point.z);
+        point.y+=temple*(.008*age+.004*shape.w)*(1.-smoothstep(1.62,1.656,point.y));
+      }
+      point.y+=child*.16*clamp(1.558-point.y,0.,.09)-.005*age*cheek;
       point.x*=width;
       objectNormal.x/=width;
+    }
+    if(face.w<0.){
+      point.xz*=1.043;
+      point.y+=.011*smoothstep(1.585,1.665,point.y);
     }
     // Rotate about the base of the skull, with roll about the gaze axis.
     vec3 c=cos(vec3(incline,velocity.w)),s=sin(vec3(incline,velocity.w));
@@ -174,9 +212,9 @@ const vertex=`
   if(cloth.a==0.)transformed=vec3(0.);
 `
 
-export function skinning(poses,palette,elapsed){
+export function skinning(poses,palette,elapsed,actorClock){
   return shader=>{
-    Object.assign(shader.uniforms,{movements:{value:poses},wardrobe:{value:palette},elapsed})
+    Object.assign(shader.uniforms,{movements:{value:poses},wardrobe:{value:palette},elapsed,actorClock})
     shader.vertexShader=declarations+shader.vertexShader
       .replace('#include <beginnormal_vertex>',skin)
       .replace('#include <begin_vertex>',vertex)

@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {face} from '../range.js'
 import {stoneTrace} from '../stoneTrace.js'
 import {mouldings,repeatRelief} from '../nearby.js'
@@ -25,7 +25,7 @@ export function vaultedWalk(f,{pier,leaf,top,colour,trim,respond=.16,base=-.7,
   const plan=walkPlan(grid),{cells,edges,corners}=plan
   if(!(pier>0&&leaf>0&&respond>0&&grid.rise>0&&corners.every(p=>p.y>base&&top>p.y+grid.rise)))
     throw Error('Invalid cloister dimensions')
-  const stones=new Color(colour.tint??colour),dress=new Color(trim.tint??trim)
+  const stones=reliefColour(colour,'ashlar'),dress=reliefColour(trim,'ashlar')
   const arcs=[],supports=new Map()
   for(const e of edges){
     const {a,b,k,yaw,width}=e,kind=edge(e)

@@ -13,6 +13,27 @@ export function marketGrid(u,v){
   return [411.35+c*u-t*(v-35),276.5+t*u+c*(v-35)]
 }
 
+// One-foot quarry tiles fall to a pair of side channels. Leave the
+// last three metres before the passages at the sill datum. Falls
+// and the worn rise to the High are inferred from the two floor levels.
+export const tileLevel=.025,channelOffset=1.78,highMouth=51.6
+export function tileTop(u,v){
+  let d=Infinity
+  for(const x of aisles)d=Math.min(d,Math.abs(Math.abs(u-x)-channelOffset))
+  const fall=Math.max(0,1-d/1.66)*.011+Math.max(0,1-d/.096)*.009
+  return tileLevel-fall*Math.min(1,Math.max(0,32-v))
+}
+export function passageTop(v){
+  return tileLevel+.095*Math.max(0,1-(highMouth-v)/2.24)
+}
+export function marketPaving(a,b,h){
+  const c=Math.cos(marketAngle),s=Math.sin(marketAngle)
+  const u=c*(a-411.35)+s*(b-276.5),v=35-s*(a-411.35)+c*(b-276.5)
+  if(Math.abs(u)>edge||v<north(u)||v>highMouth)return
+  if(v<=35)return h+tileTop(u,v)
+  for(const x of portals)if(Math.abs(u-x)<1.8)return h+passageTop(v)
+}
+
 // Chainages from the Crown passage, x east across the frontage line,
 // z south along it. The rear boundaries skew away from this alignment.
 export function crownGrid(x,z){
@@ -27,6 +48,9 @@ export const marketRoads=[
   // Cornmarket, St Aldate's and the High
   // OS city plate. Follow the shop thresholds and allow the west flags
   // to spread under the Clarendon canopy. The Plough projects at the turn.
+  // Taunt POX0103780 (Sept 1907), POX0098004 (1900), POX0104141
+  // (1909). The transverse pitching ends a few stones outside each
+  // rail. Infer bound metal under the much smoother side traffic.
   profiledStreet([
     [255,96,9.8,4.1,3.27],[258.65,105.5,9.26,2.9,3.7],[261,114,8.4,3,3.88],
     [265.4,132,8.2,2.06,2.92],[270,148,8.1,3.05,2.48],[279,174,8.6,3.16,2.52],
@@ -34,7 +58,7 @@ export const marketRoads=[
     [298.5,225,11,2.22,3.46],[301,231,10.9,3.02,3.76],
     [309,254,10.6,3.52,3.61],[315,273,10.6,3.93,2.66],[322.67,293,10.47,3,3],
     [327,305,10.42,2.16,3.61],[333,323,10.6,2.2,2.2]
-  ],true),
+  ],'tram-setts'),
   [[[333,323],[336,326]],9.2,true],
   // NLS OS city plate. Flags narrow below All Saints' and the south
   // kerb draws in by King Edward Street. Infer the gap under the labels.

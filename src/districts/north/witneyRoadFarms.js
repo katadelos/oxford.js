@@ -2,6 +2,7 @@ import {coggesShores} from './coggesShores.js'
 import {house,barn,boundary} from './ducklington.js'
 import {stoneRoof} from './burfordStone.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
+import {farmTrack} from '../../landscape/v2/wear.js'
 import {standard} from '../../landscape/trees.js'
 
 // NLS OS 25-inch mosaic SP3610–3810, Newland to Hill Farm. Plots and
@@ -9,12 +10,15 @@ import {standard} from '../../landscape/trees.js'
 // elevations, tree spacing and the uses of individual sheds are inferred.
 function northfield(s){
   // The double line from Newland runs east of the dotted field path.
-  path([[-14558,-3454],[-14540,-3473],[-14500,-3486],[-14478,-3501],
+  // Infer the last turn round the gable to the house door. A straight
+  // continuation of the final bearing would run inside the wall.
+  farmTrack([[-14558,-3454],[-14540,-3473],[-14500,-3486],[-14478,-3501],
     [-14469,-3517],[-14469,-3531],[-14454,-3539],[-14435,-3544],
     [-14413,-3592],[-14387,-3630],[-14376,-3661],[-14363,-3679],
     [-14351,-3700],[-14336,-3719],[-14330,-3722],[-14321,-3747],
     [-14306,-3758],[-14272,-3795],[-14261,-3818],[-14244,-3846],
-    [-14226,-3867],[-14215,-3875],[-14212,-3899],[-14202,-3905]],3.7)
+    [-14226,-3867],[-14215,-3875],[-14212,-3899],[-14206,-3902],
+    [-14203,-3900.1],[-14198.9,-3902.7]],3.7)
   // Plots 221–224. Two small stock yards east of the long barn.
   house([-14204,-3902,-14196,-3907],12.1,5.23,3.16,'wdw','www',stoneRoof)
   barn([-14192,-3908,-14174,-3897],4.8,2.7,1.6)
@@ -25,7 +29,7 @@ function northfield(s){
   barn([-14152,-3967,-14136,-3982],5.6,3.2,1.92)
   parcel([[-14196,-3918],[-14148,-3963],[-14125,-3939],[-14172,-3898]],gravel)
   path([[-14226,-3867],[-14201,-3854],[-14191,-3857],[-14170,-3889],
-    [-14143,-3917],[-14129,-3920]],3.1)
+    [-14143,-3917],[-14129,-3920]],3.1,gravel,'track')
   boundary([[-14208,-3976],[-14181,-3961],[-14212,-3922]],1.05)
   for(const [a,b] of [[-14205,-3968],[-14194,-3959],[-14213,-3958],[-14210,-3946],
     [-14221,-3940],[-14232,-3927],[-14245,-3912],[-14255,-3900],[-14264,-3889],

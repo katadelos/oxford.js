@@ -1,3 +1,5 @@
+import {repeats} from './surfaceCuts.js'
+
 // Shared response of the dry substrate, before deposits or surface water.
 // Approximate perceptual roughness, capillary uptake, slope amplitude and
 // erosion susceptibility. Keep the constants in shader source so a known
@@ -21,7 +23,11 @@ const fabric={
 }
 
 export function fabricConstants(wgsl=false){
-  return Object.entries(fabric).map(([name,response])=>wgsl
+  const dry=Object.entries(fabric).map(([name,response])=>wgsl
     ?'const dry'+name+'=vec4f('+response+');\n'
     :'const vec4 dry'+name+'=vec4('+response+');\n').join('')
+  // xy in cycles/metre, z is the array layer on both renderers.
+  return dry+Object.entries(repeats).map(([name,[x,y]],i)=>
+    (wgsl?'const layer'+name+'=vec3f(':'const vec3 layer'+name+'=vec3(')+
+    [1000/x,1000/y,i+1+'.0']+');\n').join('')
 }

@@ -17,7 +17,7 @@ export function survey(device){
     usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST})
   const constants=`
     const origin=vec2f(${west}.,${north}.);
-    const step=${step}.;
+    const surveyStep=${step}.;
     const lastCell=vec2i(${width-1},${height-1});
     const columns=${columns}u;
     const valleyOrigin=vec2f(${left}.,${top}.);

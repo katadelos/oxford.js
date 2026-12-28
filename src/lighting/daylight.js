@@ -1,6 +1,7 @@
 import {churchBase,cryptCut} from '../colleges/stPeterPlan.js'
 import {reflections,reflectionField} from './reflections.js'
 import {transportShader} from './transport.js'
+import {windowSeed,roomShader} from './interior.js'
 import {surfacePass} from './surfaces.js'
 import {wallDeposits,wallVertex,wallSurface,wallFinish} from './masonry.js'
 import {surfaceGrain} from './grain.js'
@@ -38,7 +39,7 @@ export function daylight(scene,air,renderer,staged,initial){
     air.courses={value:table}
   }
   const lights=streetLights(scene,air,staged,initial)
-  const walls=wallDeposits(air,renderer),glass=reflections(air)
+  const walls=wallDeposits(air,renderer),glass=reflections(air,renderer)
   const deposits={
     update(eye,nearby){walls.update(eye,nearby);glass.update(eye,nearby)},
     invalidate(bounds){walls.invalidate(bounds);glass.invalidate(bounds)}
@@ -48,6 +49,7 @@ export function daylight(scene,air,renderer,staged,initial){
   const edges=`
     #ifdef BOX
       varying float vWall;
+      varying float boardPhase;
     #endif
     #if defined(BOX) || (NUM_DIR_LIGHT_SHADOWS == 2 && defined(MASONRY))
       varying vec4 panel;
@@ -62,10 +64,12 @@ export function daylight(scene,air,renderer,staged,initial){
       varying vec2 vPaving;
     #endif
     #ifdef DOOR
-      varying float doorGlass;
+      varying float doorFinish,boardPhase;
+      varying vec4 panel;
     #endif
     #ifdef PANE
       varying vec3 vPane;
+      varying vec2 vRoom;
     #endif
     #ifndef LEVEL
       varying float clearance;
@@ -77,6 +81,9 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
     ${location}
     ${windShader}
+    #if defined(PANE) || defined(BOX)
+      ${windowSeed}
+    #endif
     #ifdef PANE_GRID
       attribute vec2 paneGrid;
     #endif
@@ -103,7 +110,10 @@ export function daylight(scene,air,renderer,staged,initial){
       vPaving=uv;
     #endif
     #ifdef PANE
-      vPane=vec3(uv,fract(dot(instanceMatrix[3].xyz,vec3(.173,.137,.341))));
+      vec2 aperture=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      vec3 centre=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;
+      vPane=vec3(uv,roomChoice(centre,aperture,uv.x<0.));
+      vRoom=aperture*transformed.xy;
       #ifdef PANE_GRID
         vPane.x=uv.x<0.?(uv.x+1.)*paneGrid.x-1.:uv.x*paneGrid.x;
         vPane.y*=paneGrid.y;
@@ -180,6 +190,7 @@ export function daylight(scene,air,renderer,staged,initial){
     ${transportShader}
     ${cloudField}
     ${grainShader}
+    ${roomShader}
     ${reflectionField}
     ${wallSurface}
     ${import.meta.prebuilt&&!mobile?`
@@ -241,15 +252,35 @@ export function daylight(scene,air,renderer,staged,initial){
     vec3 axis=inverseTransformDirection(normal,viewMatrix);
     #endif
     vec3 face=abs(outward);
-    // Absolute elevation keeps the courses level across sloping pavements.
-    vec2 uvM=surfaceUV(site,axis,face,survey.y);
     #ifdef RESOLVE
-      if(colour.a>1.)uvM.x=facet.x+facet.z;
+      int encodedSurface=axes.w==4096.?8<<8:axes.w>=2304.?int(axes.w):axes.w>1.?int(axes.w)-1:0;
+    #elif defined(PAVING)
+      const int encodedSurface=8<<8;
+    #elif defined(STATIC_RECORDS)
+      int encodedSurface=surfaceCode;
+    #elif defined(FINISH)
+      int encodedSurface=FINISH<<8;
+    #elif defined(DOOR)
+      int encodedSurface=int(doorFinish+.5)<<8;
+    #else
+      const int encodedSurface=0;
+    #endif
+    int localBake=encodedSurface&255;
+    int materialTag=encodedSurface>>8;
+    // Absolute elevation keeps the courses level across sloping pavements.
+    vec2 uvM=surfaceUV(site,axis,face,survey.y,materialTag);
+    #ifdef RESOLVE
+      if(colour.a>1.&&face.y<.23)uvM.x=facet.x+facet.z;
+      if(roofCover(materialTag)&&facet.y<=-2.){
+        float fraction=-2.-facet.y;
+        uvM=vec2(facet.x+facet.z,round(site.y/length(axis.xz)-fraction)+fraction);
+      }
     #endif
     float distanceFade=1.-smoothstep(15.,75.,length(vViewPosition));
     float weather=1.,relief=0.;
     #ifdef RESOLVE
-      vec2 texel=span.xy;
+      vec2 apertureTexel=fwidth(uvM);
+      vec2 texel=colour.a==.5?apertureTexel:span.xy;
     #else
       vec2 texel=fwidth(uvM);
     #endif
@@ -260,8 +291,10 @@ export function daylight(scene,air,renderer,staged,initial){
       if(fine>0.)weather+=fine*.11*(mottled(uvM*95.)-.5);
       relief=.005*fleck;
     #endif
-    #ifdef BOX
+    #if defined(BOX) || defined(DOOR)
       vec2 panelWidth=fwidth(panel.xy);
+    #endif
+    #ifdef BOX
       if(axis.y>.92&&survey.y<.42)weather*=flagShade(panel,panelWidth);
     #endif
     #ifdef GROUND
@@ -269,22 +302,19 @@ export function daylight(scene,air,renderer,staged,initial){
     #elif defined(MASONRY) && !defined(BOND)
       relief-=.006*joints.a;
     #endif
-    #ifdef RESOLVE
-      int encodedSurface=axes.w==4096.?8<<8:axes.w>1.?int(axes.w)-1:0;
-    #elif defined(PAVING)
-      const int encodedSurface=8<<8;
-    #elif defined(STATIC_RECORDS)
-      int encodedSurface=surfaceCode;
-    #else
-      const int encodedSurface=0;
-    #endif
-    int localBake=encodedSurface&255;
-    int materialTag=encodedSurface>>8;
+    float intrinsicUptake=.62;
     ${wallFinish}
+    #if defined(BOX) || defined(RESOLVE)
+      // Keep the same substrate on a return or soffit without
+      // growing wall courses across it, even under a low roof.
+      if(!masonry&&fabric>.5&&materialTag==0)
+        materialTag=fabric==2.?11:fabric==3.?10:fabric==4.?12:fabric==5.?13:fabric==1.25?14:9;
+    #endif
     vec3 skylineUV=vec3(0.);
-    vec2 shelterLight=overhead(site,axis,length(vViewPosition),snow);
-    float vaultBlock=.64*shelterLight.x;
-    vec3 localExposure=1.-shelterLight.y*vec3(.30,.20,.36);
+    float vaultBlock;
+    vec3 returned;
+    vec2 shelterLight=overhead(site,axis,length(vViewPosition),snow,vaultBlock,returned);
+    vec3 localExposure=(1.-shelterLight.y*vec3(.30,.20,.36))*(1.+.62*returned/(1.-vaultBlock));
     float cloudLight=sunlightThroughCloud(site);
     if(localBake!=0){
       float block=float(localBake&7)/7.;
@@ -326,6 +356,7 @@ export function daylight(scene,air,renderer,staged,initial){
     #include <opaque_fragment>
   `
   const finish=`
+    float lampGloss=materialTag==5?.83:materialTag==3?.44:materialTag==6||materialTag==15?.32:0.;
     if(pendants[0].w>0.)
       outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
@@ -338,26 +369,38 @@ export function daylight(scene,air,renderer,staged,initial){
       // worn flagstones and the cleavage planes on slate.
       vec3 eye=normalize(vViewPosition);
       float glint=1.-clamp(dot(normal,eye),0.,1.);
-      float up=(reflect(-eye,normal)*mat3(viewMatrix)).y;
-      outgoingLight+=skyLight*(.004+.092*glint*glint*glint)*polish*smoothstep(-.26,.7,up)*(1.-night)*(1.-vaultBlock);
+      vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
+      float sky=smoothstep(-.26,.7,ray.y)*(1.-vaultBlock);
+      float sheen=(.004+.092*glint*glint*glint)*polish*(1.-night);
+      if(materialTag==3||materialTag==5||materialTag==6||materialTag==15){
+        bool brass=materialTag==5;
+        vec3 metal=brass?vec3(.78,.53,.22):vec3(.19,.18,.17);
+        vec3 environment=mix(.18*skyLight,reflectedSky(site,ray,polish),sky);
+        environment=streetImage(environment,site+outward*.36,ray,polish,brass?.11:.23,cloudLight);
+        outgoingLight=mix(outgoingLight,environment,metal*(.48*polish+sheen));
+      }else outgoingLight+=skyLight*sheen*sky;
     }
+    float roomPower=1.;
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       float came=0.;
       #ifndef OPAQUE_RECORDS
       #if defined(RESOLVE)
         bool glazed=colour.a==.5;
-        vec3 pane=facet.xyz;
+        vec3 pane=glazed||colour.a==.75?facet.xyz:vec3(0.,0.,.125);
       #elif defined(PANE)
         bool glazed=true;
         vec3 pane=vPane;
+      #elif defined(BOX)
+        bool glazed=false;
+        vec3 pane=vec3(panel.xy,boardPhase);
       #else
         bool glazed=false;
-        vec3 pane=vec3(0.);
+        vec3 pane=vec3(0.,0.,.125);
       #endif
       #ifdef SHOP_PLATE
         bool shopGlass=true;
       #elif defined(DOOR)
-        bool shopGlass=doorGlass>.5;
+        bool shopGlass=doorFinish<.5;
       #elif defined(RESOLVE)
         bool shopGlass=colour.a==.625;
       #else
@@ -375,6 +418,7 @@ export function daylight(scene,air,renderer,staged,initial){
         const bool leaded=false;
       #endif
       if(glazed||plate||leaded){
+        lampGloss=1.;
         vec3 eye=normalize(cameraPosition-site);
         #ifndef RESOLVE
           if(isOrthographic)eye=vec3(0.,0.,1.)*mat3(viewMatrix);
@@ -403,38 +447,20 @@ export function daylight(scene,air,renderer,staged,initial){
         float clarity=distanceFade*(1.-smoothstep(.036,.105,max(texel.x,texel.y)));
         vec2 slope=(wave*vec2(.038,.024)+tilt*.044)*(glazed?1.:leaded?.68:.14)*clarity;
         vec3 ray=reflect(-eye,normalize(outward+vec3(along.x*slope.x,slope.y,along.y*slope.x)));
-        float reach=0.;
-        vec4 hit=vec4(0.);
-        if(clarity>.035&&localBounce>0.)hit=streetHit(site+outward*.36,ray,reach);
-        hit.a*=localBounce;
-        float tone=dot(hit.rgb,vec3(.3,.5,.2));
-        float sky=smoothstep(-.08,.06,ray.y)*(1.-hit.a*clarity);
+        float sky=smoothstep(-.08,.06,ray.y);
         #ifdef STREET_FIELD
-          if(clarity>.035&&hit.a<1.)sky*=1.-clarity*skylineMask(skylineUV,ray,survey.y,.12);
+          sky*=1.-skylineMask(skylineUV,ray,survey.y,.09+.15*(1.-clarity));
         #endif
-        vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
-        if(leaded){
-          openSky=mix(horizon,zenith,smoothstep(0.,.9,ray.y));
-          if(sky>0.&&cloud>.2&&cloud<.9&&clarity>0.){
-            float cover=smoothstep(.43,.64,cloudBank(cloudBase(site,ray,windTime)).x);
-            openSky=mix(openSky,horizon*1.35,cover*clarity);
-          }
-        }
-        vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),openSky,sky);
+        sky*=1.-vaultBlock;
+        vec3 openSky=reflectedSky(site,ray,clarity);
+        vec3 reflected=mix(skyLight*vec3(.21,.18,.15)*(1.-vaultBlock),openSky,sky);
         reflected+=sunColor*sunlight*cloudLight*sky*pow(max(dot(ray,sunDir),0.),180.);
-        // Opposite panes and the roof line are in the reflection field.
-        // Keep a common incident light across all panes facing this way.
-        if(hit.a>0.){
-          float facing=max(0.,-dot(outward,sunDir));
-          vec3 street=hit.rgb*(skyLight*.52+sunColor*(.41*sunlight*facing*cloudLight));
-          reflected=mix(reflected,street,hit.a*clarity);
-        }
+        reflected=streetImage(reflected,site+outward*.36,ray,clarity,.015,cloudLight);
         // Thin vertical wash marks break up the reflected sky. Keep
         // the foreground display and the lights behind the glass clear.
         vec2 trail=vec2(.93,.103);
         vec2 dust=surfaceSample(uvM*trail,texel*trail).rg;
         reflected*=1.+clarity*(.27*dust.r+.12*dust.g);
-        reflected*=1.-.91*night*(1.-sky);
         if(leaded){
           vec3 enamel=diffuseColor.rgb;
           #ifdef GRISAILLE
@@ -448,7 +474,7 @@ export function daylight(scene,air,renderer,staged,initial){
           vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*angle)*photometric*.52;
           outgoingLight=mix(daylight,transmitted,dusk*occupied(21.5));
         }else if(shopGlass){
-          float sheen=.098+.72*pow(1.-angle,4.);
+          float sheen=.078+.86*pow(1.-angle,5.);
           #ifdef SHOP_PLATE
             // The displays have real stock behind the plate.
             outgoingLight=reflected;
@@ -459,34 +485,26 @@ export function daylight(scene,air,renderer,staged,initial){
             outgoingLight=mix(outgoingLight*.14,reflected,clamp(sheen*glassStrength,0.,1.));
           #endif
         }else{
-          // The sash anchors all three layers. Project a distant wall,
-          // shelving and a close curtain at different depths. Avoid an
-          // extra room sampler on the mobile deferred pass.
           vec3 inside=vec3(.022,.021,.018);
-          if(clarity>.01){
-            vec2 slopeIn=-vec2(dot(eye.xz,along),eye.y)/max(.18,angle);
-            vec2 origin=uvM+wave*.022;
-            float seed=glazed?pane.z:grain(floor(origin*.3));
-            vec2 room=origin+slopeIn*(3.45+1.65*seed);
-            vec2 shelf=origin+slopeIn*(1.4+.6*seed);
-            vec2 drape=origin+slopeIn*.16;
-            float blur=clamp(max(texel.x,texel.y)/max(.22,angle),.004,.21);
-            float corner=smoothstep(.37-blur,.43+blur,abs(fract(room.x*.26)-.5));
-            float panel=smoothstep(.26-blur,.30+blur,fract(room.y*.31));
-            vec3 decor=mix(vec3(.028,.016,.01),vec3(.14,.113,.084),panel)*(1.-corner*.62);
-            vec2 unit=fract(shelf*vec2(.57,.32)+seed);
-            float ledge=1.-smoothstep(.015,.035+blur,abs(unit.y-.36));
-            float books=(1.-smoothstep(.24,.31,abs(unit.x-.5)))*(1.-smoothstep(.03,.06+blur,abs(unit.y-.42)));
-            decor=mix(decor,vec3(.045,.021,.011),max(books,ledge));
-            float edge=abs(fract(drape.x*.63+seed)-.5);
-            float folds=cos(drape.x*52.)*(1.-smoothstep(.024,.067,blur));
-            vec3 cloth=mix(vec3(.066,.028,.026),vec3(.21,.17,.13),seed)*(.83+.17*folds);
-            decor=mix(decor,cloth,smoothstep(.33-blur,.39+blur,edge)*smoothstep(.4,.6,seed));
-            inside=mix(inside,decor*(.28+.54*skyLight),clarity);
+          if(clarity>.01&&angle>.015){
+            vec3 dir=vec3(-dot(eye.xz,along),-eye.y,max(.04,angle));
+            #ifdef RESOLVE
+              vec2 origin=glazed?span.xy:pane.xy;
+            #elif defined(PANE)
+              vec2 origin=vRoom;
+            #elif defined(BOX)
+              vec2 origin=panel.xy;
+            #else
+              vec2 origin=vec2(0.);
+            #endif
+            vec3 decor=interior(origin,dir,pane.z,max(texel.x,texel.y));
+            inside=mix(inside,decor*(.08+.24*skyLight),clarity);
+            roomPower=mix(1.,.09+2.85*decor.r,clarity*(1.-came));
           }
           inside*=1.-.92*night;
-          float sheen=.096+.81*pow(1.-angle,4.)+(.072*tilt.x+.049*draw+.027*bow)*clarity;
-          outgoingLight=mix(inside,reflected,clamp(sheen*glassStrength,0.,1.))+.12*outgoingLight;
+          float sheen=.085+.915*pow(1.-angle,5.);
+          roomPower*=1.-sheen;
+          outgoingLight=mix(inside*(1.-.55*vaultBlock)+.14*outgoingLight,reflected,clamp(sheen*glassStrength,0.,1.));
           if(glazed){
             outgoingLight*=mix(vec3(.88,1.,.97),vec3(1.04,1.01,.94),cut);
             vec2 margin=.5-abs(fract(coord)-.5);
@@ -533,24 +551,32 @@ export function daylight(scene,air,renderer,staged,initial){
         if(wet>0.)pool+=.54*surfaceSample(site.xz*.33,texel*.33).r;
       #endif
       float sheet=smoothstep(.36,.69,pool);
-      float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.);
       float shelter=float((localBake>>3)&3)/3.;
       float runoff=float((localBake>>6)&1);
-      float moisture=surfaceWater*clamp(1.-.72*max(shelter,shelterLight.x)+.32*runoff,0.,1.);
+      float moisture=surfaceWater*clamp(1.-.86*max(shelter,shelterLight.x)+.32*runoff,0.,1.);
       // Exposed, raised stones dry before the depressions beside them.
       moisture*=1.-(1.-surfaceWater)*.55*(1.-sheet);
-      vec3 wetSky=skyLight*(1.-vaultBlock)*(1.-.34*shelterLight.y);
-      #ifdef STREET_FIELD
-        if(wet>.05){
-          vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-          wetSky*=1.-.68*sheet*skylineMask(skylineUV,ray,survey.y,.22);
-        }
-      #endif
-      outgoingLight=mix(outgoingLight*(1.-.31*moisture),wetSky,wet*moisture*(.14+.86*sheet)*(.075+.64*grazing));
+      outgoingLight*=1.-(.1+.34*intrinsicUptake)*moisture;
+      lampGloss=max(lampGloss,wet*moisture*(.11+.53*sheet));
+      if(wet>.01){
+        vec3 eye=normalize(vViewPosition)*mat3(viewMatrix);
+        vec3 filmNormal=normalize(mix(normal*mat3(viewMatrix),vec3(0.,1.,0.),.74*wet*sheet*sheet*moisture));
+        float grazing=pow(1.-clamp(dot(eye,filmNormal),0.,1.),5.);
+        vec3 ray=reflect(-eye,filmNormal);
+        float film=sheet*wet*moisture;
+        float clarity=film*distanceFade*smoothstep(.003,.014,film*(.026+.76*grazing));
+        float sky=smoothstep(-.23,.26,ray.y)*(1.-vaultBlock)*(1.-.34*shelterLight.y);
+        #ifdef STREET_FIELD
+          sky*=1.-skylineMask(skylineUV,ray,survey.y,.29-.18*clarity);
+        #endif
+        vec3 wetSky=mix(skyLight*.13,reflectedSky(site,ray,clarity),sky);
+        wetSky=streetImage(wetSky,site+outward*.29,ray,clarity,.11,cloudLight);
+        outgoingLight=mix(outgoingLight,wetSky,wet*moisture*(.14+.86*sheet)*(.026+.76*grazing));
+      }
     }
     if(dusk>0.){
       if(survey.y<36.){
-        vec3 spill=streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);
+        vec3 spill=streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb,lampGloss);
         if(indoors)spill=spill/(1.+2.4*spill.r);
         outgoingLight+=dusk*spill*weather;
       }
@@ -558,8 +584,7 @@ export function daylight(scene,air,renderer,staged,initial){
         if(vFixture<0. && vFixture>=-1.5){
           outgoingLight+=burner(vFixture)*photometric*dusk;
         }else if(vFixture>0. && face.y<.15){
-          float folds=.78+.12*sin(uvM.x*13.)+.1*mottled(uvM*2.);
-          outgoingLight+=roomRadiance(vFixture,false)*photometric*dusk*folds;
+          outgoingLight+=roomRadiance(vFixture,false)*photometric*dusk*roomPower;
         }
       #endif
     }
@@ -662,6 +687,12 @@ export function daylight(scene,air,renderer,staged,initial){
       if(!fixed.has(original)){
         const material=original.clone()
         material.defines={...original.defines,LEVEL:1}
+        // One program per cut profile and vertex layout. The finish
+        // varies by draw, even when two streets share the same profile.
+        if(!nativeBuildings&&material.defines.FINISH){
+          material.userData.finish=material.defines.FINISH
+          material.defines.FINISH='cutFinish'
+        }
         // The mesh already carries every terrain sample. Leave the extra
         // texture unit free for the OS plates on 16-sampler devices.
         if(original.name==='Oxford ground'){
@@ -708,6 +739,7 @@ export function daylight(scene,air,renderer,staged,initial){
     }
     material.onBeforeCompile=shader=>{
       bind(shader)
+      if(material.userData.finish)shader.uniforms.cutFinish={value:material.userData.finish}
       if(skin)skin(shader)
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>','')
       if(material.isMeshBasicMaterial||material.defines?.CANOPY){
@@ -731,7 +763,10 @@ export function daylight(scene,air,renderer,staged,initial){
         // their own finish while moving with the leaf in the same draw.
         shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>', `
           vColor=color.r<0.?abs(color):color*instanceColor;
-          doorGlass=color.g<0.?1.:0.;
+          doorFinish=color.g<0.?0.:color.r>=0.?1.:abs(color.r)>.2?5.:3.;
+          vec2 leafSpan=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          panel=vec4((position.xy-.5)*leafSpan,.5*leafSpan);
+          boardPhase=.95*fract(dot((modelMatrix*instanceMatrix[3]).xyz,vec3(.731,.293,.857)));
         `)
       }
       if(material.defines?.CANOPY){
@@ -767,6 +802,9 @@ export function daylight(scene,air,renderer,staged,initial){
                 float scatter=.21+.6*forward*forward*forward*forward;
                 #ifdef LEAF_BLADE
                   scatter=(.24+.65*forward*forward*forward*forward)*blade.g;
+                #elif defined(LANDSCAPE_V2) && defined(USE_MAP)
+                  float fringe=1.-smoothstep(.42,.96,sampledDiffuseColor.a);
+                  scatter*=1.+.27*fringe*(1.-smoothstep(42.,94.,length(vViewPosition)));
                 #endif
                 reflectedLight.directDiffuse*=1.-back*range*.68;
                 reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color
@@ -798,7 +836,14 @@ export function daylight(scene,air,renderer,staged,initial){
         // Normalising it removes that scale without dividing all three axes.
         shader.vertexShader=edges+shader.vertexShader
           .replace('#include <defaultnormal_vertex>',`
-            vec3 transformedNormal=normalMatrix*(mat3(instanceMatrix)*objectNormal);
+            #ifdef PROFILE
+              // A stock section can have a very different depth and
+              // height. Transform its bevels by the inverse transpose.
+              vec3 transformedNormal=normalMatrix*(basis*(objectNormal/
+                max(vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2])),vec3(1e-12))));
+            #else
+              vec3 transformedNormal=normalMatrix*(mat3(instanceMatrix)*objectNormal);
+            #endif
             #ifdef FLIP_SIDED
               transformedNormal=-transformedNormal;
             #endif
@@ -806,6 +851,9 @@ export function daylight(scene,air,renderer,staged,initial){
           .replace('#include <beginnormal_vertex>',`
           #include <beginnormal_vertex>
           mat3 basis=mat3(instanceMatrix);
+          #ifdef BOX
+            boardPhase=.95*fract(dot((modelMatrix*instanceMatrix[3]).xyz,vec3(.731,.293,.857)));
+          #endif
           ${wallVertex}
           #if defined(BOX) && defined(LEVEL) && !defined(PROFILE)
             // Cross the two tangents so this also works for sheared paving.
@@ -825,6 +873,14 @@ export function daylight(scene,air,renderer,staged,initial){
             vec3 v=cross(objectNormal,u);
             vec2 span=vec2(length(basis*u),length(basis*v));
             panel=vec4(vec2(dot(transformed,u),dot(transformed,v))*span,.5*span);
+            #ifdef BOX
+              // A legacy glass box has the same local origin as a sash.
+              // Orient both axes from the street, including the back face.
+              if(vWall==-.25){
+                panel.xy*=sign(objectNormal.z-objectNormal.x);
+                boardPhase=roomChoice((modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,span,false);
+              }
+            #endif
           #endif
           #if NUM_DIR_LIGHT_SHADOWS == 2
             float thickness=min(min(span.x,span.y),length(basis*objectNormal));
@@ -882,24 +938,37 @@ export function daylight(scene,air,renderer,staged,initial){
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
-      if(material.defines?.CROWD){
-        shader.vertexShader='varying vec3 tailoring;\n'+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+      if(material.defines?.CROWD||material.defines?.SADDLERY){
+        const fibres='varying vec3 tailoring;\n#ifdef SADDLERY\nvarying vec3 coatFlow;\n#endif\n'
+        shader.vertexShader=fibres+'#ifdef SADDLERY\nattribute vec4 binding;\n#endif\n'+shader.vertexShader.replace('#include <beginnormal_vertex>',`
           #include <beginnormal_vertex>
           tailoring=vec3(position.x+.63*position.z,position.y,binding.w);
+          #ifdef SADDLERY
+            #ifdef USE_INSTANCING
+              coatFlow=normalize(instanceMatrix[0].xyz);
+            #else
+              coatFlow=normalize(modelMatrix[0].xyz);
+            #endif
+          #endif
         `)
-        shader.fragmentShader='varying vec3 tailoring;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        shader.fragmentShader=fibres+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           int dye=int(tailoring.z+.5);
           bool plantFibre=dye==15||dye==16||dye==26;
-          bool wool=dye==3||dye==4||dye==5||dye==14||dye==21||dye==23||dye==28;
-          bool hair=dye==2||dye==7||dye==8;
-          if(wool||plantFibre||hair){
-            float spread=max(length(dFdx(tailoring.xy)),length(dFdy(tailoring.xy)));
-            float fleck=mottled(tailoring.xy*166.)-.5;
-            float weave=mottled(tailoring.xy*vec2(29.,17.))-.5;
-            diffuseColor.rgb*=1.+.27*fleck*(1.-smoothstep(.0015,.008,spread))
-              +.125*weave*(1.-smoothstep(.014,.044,spread));
-            if(!hair)diffuseColor.rgb*=1.-surfaceWater*(.09+.11*(1.-smoothstep(.12,.39,tailoring.y)));
+          bool wool=dye==3||dye==4||dye==5||dye==14||dye==21||dye==23||dye==28||dye==31;
+          bool hair=dye==2||dye==7||dye==8||dye==33;
+          float spread=max(length(dFdx(tailoring.xy)),length(dFdy(tailoring.xy)));
+          if(dye==1){
+            float flush=(mottled(tailoring.xy*vec2(61.,83.))-.5)*(1.-smoothstep(.004,.017,spread));
+            float pore=(mottled(tailoring.xy*473.)-.5)*(1.-smoothstep(.0007,.0024,spread));
+            diffuseColor.rgb*=1.+vec3(.077,-.067,-.11)*flush+.092*pore;
+          }else if(wool||plantFibre||hair){
+            vec2 thread=tailoring.xy*(dye==33?vec2(.32,1.):hair?vec2(1.6,.31):vec2(1.));
+            float fleck=mottled(thread*166.)-.5;
+            float weave=mottled(thread*vec2(29.,17.))-.5;
+            diffuseColor.rgb*=1.+.34*fleck*(1.-smoothstep(.0015,.008,spread))
+              +.18*weave*(1.-smoothstep(.014,.044,spread));
+            if(!hair&&dye!=31)diffuseColor.rgb*=1.-surfaceWater*(.09+.11*(1.-smoothstep(.12,.39,tailoring.y)));
           }
         `).replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
@@ -907,18 +976,34 @@ export function daylight(scene,air,renderer,staged,initial){
           // cloud, lamp and moving sun occlusion as the garment.
           vec3 personEye=normalize(cameraPosition-site);
           float rim=pow(1.-clamp(dot(axis,personEye),0.,1.),5.);
-          float facing=clamp(dot(axis,normalize(personEye+sunDir)),0.,1.);
+          vec3 halfRay=normalize(personEye+sunDir);
+          float facing=clamp(dot(axis,halfRay),0.,1.);
           float wrap=1.-clamp(dot(axis,sunDir),0.,1.);
           if(dye==1){
             vec3 scatter=vec3(1.2,.68,.39)*wrap;
-            reflectedLight.indirectDiffuse*=1.+.21*scatter;
-            reflectedLight.directDiffuse*=1.+.23*scatter*wrap+.07*pow(facing,11.);
-          }else{
+            reflectedLight.indirectDiffuse*=1.+.13*scatter+.057*rim;
+            reflectedLight.directDiffuse*=1.+.23*scatter*wrap+.07*pow(facing,15.);
+          }else if(hair){
+            vec3 flow=vec3(0.,-1.,0.);
+            #ifdef SADDLERY
+              if(dye==33)flow=vec3(coatFlow.x,-.32,coatFlow.z);
+            #endif
+            vec3 strand=flow-dot(flow,axis)*axis;
+            float tilt=dot(halfRay,strand);
+            float sheen=pow(max(0.,1.-tilt*tilt/max(.04,dot(strand,strand))),12.)*facing*facing;
+            reflectedLight.indirectDiffuse*=1.+.24*rim;
+            reflectedLight.directDiffuse*=1.+sheen*(dye==33?.48:.36);
+          }else if(dye==24||dye==25||dye==22||dye==30||dye==32){
             bool brass=dye==22||dye==25;
+            float sky=.05+.24*smoothstep(-.14,.32,reflect(-personEye,axis).y);
+            vec3 polish=mix(vec3(.65),sqrt(diffuseColor.rgb),brass?.91:.32)/max(vec3(.024),diffuseColor.rgb);
+            reflectedLight.indirectDiffuse*=1.+polish*(rim+.08)*sky;
+            reflectedLight.directDiffuse*=1.+polish*(brass?.54:dye==30?.23:.084)*pow(facing,brass?64.:dye==30?49.:16.);
+          }else{
             bool ribbon=dye==10||dye==18||dye==19;
-            float shine=brass?.68:dye==24?.29:ribbon?.15:hair?.17:.012;
-            float focus=brass?42.:dye==24?15.:ribbon?25.:hair?12.:5.;
-            float nap=hair?.26:plantFibre||ribbon?.059:.114;
+            float shine=ribbon?.15:.012;
+            float focus=ribbon?25.:5.;
+            float nap=dye==31?.34:plantFibre||ribbon?.059:.114;
             reflectedLight.directDiffuse*=1.+shine*pow(facing,focus)+rim*nap;
             reflectedLight.indirectDiffuse*=1.+rim*nap;
           }

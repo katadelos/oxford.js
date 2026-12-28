@@ -1,3 +1,4 @@
+import {reliefColour} from '../materials.js'
 import {Color} from 'three'
 import {arcSteps,samples,stations,sweep} from '../geometry/surfaces.js'
 import {mouldings} from '../nearby.js'
@@ -5,8 +6,8 @@ import {course,profile} from '../geometry/moulding.js'
 import {archPath} from '../profiles.js'
 import {glassFaces} from './deepOpening.js'
 
-const tau=2*Math.PI,stone=new Color('#bfab8c'),dress=new Color('#ddc9a7'),shade=new Color('#95816b')
-const slate=new Color('#54555a'),glass=new Color('#768d93')
+const tau=2*Math.PI,stone=reliefColour('#bfab8c','ashlar'),dress=reliefColour('#ddc9a7','ashlar'),shade=reliefColour('#95816b','ashlar')
+const slate=reliefColour('#54555a','slate'),glass=new Color('#768d93')
 
 // Wall paths are [x,z] in walking order, with the exterior to the
 // right when viewed from above (+z outside for a path along +x).

@@ -10,7 +10,7 @@ export function flags(s,p,q,width){
   for(let i=0;i<n;i++){
     const t=(i+.5)/n,[x,z]=world(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t)
     layFlag(x,z,yaw,d/n-.013,width,0,p)
-    s.box(x,-.055,z,d/n-.013,.25,width,['#b6aa95','#cabda4','#b8ab91','#b9b09e','#c4b596'][i%5],yaw)
+    s.box(x,-.035,z,d/n-.013,.25,width,['#b6aa95','#cabda4','#b8ab91','#b9b09e','#c4b596'][i%5],yaw)
   }
 }
 export function lamp(p,lift=0,post=iron){

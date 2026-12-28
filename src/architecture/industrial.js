@@ -1,3 +1,4 @@
+import {eavesGutter} from './roofs/eavesIron.js'
 import {workroom,workroomLight} from './workroom.js'
 import {stockSection} from './geometry/stock.js'
 import {gaugedHead} from './masonry/gaugedHead.js'
@@ -23,11 +24,6 @@ const lintel=stockSection('works-lintel',[
 const plinth=stockSection('works-plinth',[
   [-.5,-.5],[.5,-.5],[.5,.43],[.1,.5],[-.5,.5]
 ])
-const gutter=stockSection('works-gutter',[
-  [-.5,.5],[-.5,-.06],[-.34,-.39],[0,-.5],[.34,-.39],[.5,-.06],[.5,.5],
-  [.39,.5],[.39,-.03],[.25,-.29],[0,-.37],[-.25,-.29],[-.39,-.03],[-.39,.5]
-])
-
 // The thick lower stage of a working stone mill takes the joist ends.
 // Return it through the cut leaf, including both cheeks of an open bay.
 // The smaller sheds only need the weathered foot. Dimensions inferred.
@@ -151,11 +147,21 @@ export function industrialRange(spec){
         f.box(x,eaves-.706,0,loadWidth+.46,.235,.33,beam)
         f.box(x,eaves-.31,.94,.19,.25,2.07,beam)
         f.beam(x,eaves-.703,.105,x,eaves-.38,1.26,.14,beam)
-        f.cyl(x,eaves-.57,1.8,.154,.154,.13,{ornament:iron.tint},10,Math.PI/2)
+        // Taunt POX0117058. The tackle stands clear of the wall.
+        // Infer a sheave held between a pair of straps through the jib.
+        const tackle=retain(f,'hoist')
+        for(const k of sides){
+          tackle.box(x+k*.086,eaves-.462,1.8,.024,.389,.116,iron)
+          tackle.cyl(x+k*.064,eaves-.602,1.8,.149,.149,.021,iron,14,Math.PI/2)
+        }
+        tackle.cyl(x,eaves-.602,1.8,.118,.118,.129,iron,14,Math.PI/2)
+        tackle.cyl(x,eaves-.602,1.8,.042,.042,.239,iron,8,Math.PI/2)
+        for(const k of sides)tackle.box(x+k*(loadWidth/2+.094),eaves-.847,.077,
+          .158,.428,.245,beam)
       }
     }
     if(!stone)brickPiers(f,n,entries,eaves,levels,back?spec.wall:spec.pier??spec.wall,back?ends.map(k=>-k):ends)
-    f.box(0,eaves-.11,.17,f.w,.151,.18,gutter(iron))
+    eavesGutter(f,f.w,eaves-.047,.184)
     const drains=Math.ceil(f.w/16)
     const rain=retain(f,'yard-drains')
     for(let i=0;i<=drains;i++){

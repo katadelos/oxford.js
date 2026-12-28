@@ -111,8 +111,10 @@ function plant(groups,run,local){
       }
       remaining-=length
       const age=rand()
-      const failure=type==='overgrown'?.24:name==='privet'?0:.09
-      variant=age<failure?2:age<(type==='laid'?.4:.64)?1:0
+      const failure=type==='overgrown'?.24:kinds[name].evergreen?0:.09
+      // Rotate the location of an old head within a length, including
+      // on county lines where many species share a single leaf map.
+      variant=age<failure?2:age<.43?1:type==='trimmed'||age<.68?0:age<.84?3:4
       // A stretch left between cuts rises as a group. Keep the woven
       // binder at the same height right through the next splice.
       if(type!=='laid')stature*=1+(type==='overgrown'?.16:.046)*soilNoise(x*.047,z*.047)
@@ -121,10 +123,6 @@ function plant(groups,run,local){
     // A county cell contains many short contours and small colonies of
     // thorn. Keep their actual tints on the instances, but draw them as
     // one mixed spray. The district surveys retain individual leaf cuts.
-    if(!local&&woody){
-      if(short)variant=1
-      else if(variant!==2)variant=type==='laid'?0:1
-    }
     if(type==='bank'&&dir<0)variant=(variant&1)*2+(variant>>1)
     const form=section(type,variant,woody,short)
     const key=local?[Math.floor(x/320),Math.floor(z/320),form.body.near.id,name].join():form

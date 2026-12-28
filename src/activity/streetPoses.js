@@ -9,7 +9,7 @@ export function streetPoses(){
     for(const p of people){
       const a=actors[p.id]??={
         id:p.id,phase:p.phase,style:p.style,scale:p.scale,build:p.build,lady:p.lady,
-        child:p.child,casework:p.casework,slot:p.slot,pace:p.pace,seed:p.seed,
+        child:p.child,counter:p.counter,casework:p.casework,slot:p.slot,pace:p.pace,seed:p.seed,
         party:p.party&&{id:p.party.id,pace:p.party.pace}
       }
       const continuous=a.generation===generation-1&&

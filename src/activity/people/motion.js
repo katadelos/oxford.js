@@ -172,7 +172,7 @@ function station(side,working,driving,sitting){
 // Carry both fronts and the vent with the cloth at the top of each
 // moving thigh. Seated tails flatten on the cushion while the fronts
 // turn up and lie forward on the lap.
-function coatTail(hip,thigh,side,sitting){
+function coatTail(hip,thigh,side,sitting,swing){
   if(sitting)return hip.clone().multiply(new T.Matrix4().set(
     1,0,0,0,
     0,.232,.393,.684,
@@ -180,7 +180,9 @@ function coatTail(hip,thigh,side,sitting){
     0,0,0,1))
   const hem=new T.Vector3(side*rig.hipOffset,.731,0)
   const depth=hem.clone().applyMatrix4(thigh).z-hem.applyMatrix4(hip).z
-  return shift(0,.26*abs(depth),.87*depth).multiply(hip)
+  // The opening quarter is carried by the thigh. The free edge
+  // continues outwards briefly after the leg starts to travel back.
+  return shift(.012*swing,.26*abs(depth),.87*depth-.021*side*swing).multiply(hip)
 }
 
 // Stand across the sloping punt floor. Local +Z faces the pole, -X
@@ -279,7 +281,7 @@ function pose(clip,phase){
   for(let i=0;i<2;i++){
     const side=i*2-1
     leg(out,i,hip,afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working,driving,sitting))
-    out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting)
+    out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
     if(!i&&(clip===rig.salute||clip===rig.gather)){
       // Reach the left hand to the brim or gather the folds by the knee.
       // Keep the other hand available for a bag or umbrella.
@@ -302,7 +304,7 @@ function pose(clip,phase){
     // inwards on the forward stroke. A conversation has a brief beat
     // of emphasis and a much slower return to the resting position.
     const beat=clip===rig.talk&&!i?smoothstep(sin(cycle-1),-.66,.81):0
-    const swing=side*effort*ease*cos(cycle-.09)
+    const swing=side*effort*ease*(1+side*.055)*cos(cycle-.09+.047*side)
     const pitch=.114-.231*swing-.214*beat+(rest?.021*sin(cycle+side):0)
     const open=.026+.015*effort+.073*beat
     out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,pitch,-side*.11,side*open))
@@ -326,12 +328,12 @@ function pose(clip,phase){
       back=max(back,-heel.z-.336)
     }
   }
-  const sweep=effort*cos(cycle-.38)
+  const sweep=effort*cos(cycle-.38),trail=effort*sin(cycle-.65)
   // The skinning pass bends the skirt all the way round the seated
   // knees. Keep the standing hem here so it only folds once on rising.
   const waist=sitting?new T.Matrix4():hip
-  out[rig.skirt]=waist.clone().multiply(pivot(0,.895,0,1.39*back,-.115*sweep,.039*sweep))
-  out[rig.frontHem]=waist.clone().multiply(pivot(0,.895,0,-1.14*front,-.066*sweep,-.052*sweep))
+  out[rig.skirt]=waist.clone().multiply(pivot(0,.895,0,1.39*back+.012*abs(trail),-.115*sweep+.043*trail,.039*sweep+.014*trail))
+  out[rig.frontHem]=waist.clone().multiply(pivot(0,.895,0,-1.14*front,-.066*sweep,-.052*sweep+.011*trail))
   const shoulder=new T.Vector3(.18,1.334,0).applyMatrix4(spine)
   handle(out,spine,new T.Vector3(shoulder.x+.107,shoulder.y-.638,
     shoulder.z+.049+.055*cos(cycle-.33)*effort),false,-.085*effort*cos(cycle-.83))

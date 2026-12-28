@@ -26,7 +26,11 @@ function roots(line,clear,eyeA,eyeB,radius){
       const l=rows[i-1].row,r=rows[i].row
       const n=Math.ceil((r[0][0]-l[0][0])*length*1.16)
       for(const side of [-1,1])for(let k=0;k<n;k++){
-        const f=(k+rand())/n,t=rand(),outside=rand()<.46
+        // Three tillers share a centre on the rough shoulder. Evaluate
+        // the bank, channel and path clearance at each root separately.
+        const group=side>0&&kind!=='trimmed'?3:1
+        const first=k-k%group,count=Math.min(group,n-first)
+        const f=(first+count*(.22+.56*rand()))/n,t=rand(),outside=rand()<.46
         const j=side>0?(outside?5:4):(outside?0:1)
         const at=p=>l[j][p]*(1-Math.max(t,f))+r[j+1][p]*Math.min(t,f)+
           (t>f?l[j+1][p]:r[j][p])*Math.abs(t-f)

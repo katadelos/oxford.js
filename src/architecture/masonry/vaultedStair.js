@@ -1,6 +1,6 @@
 import {retain} from '../../core/placement.js'
 import {facingDepth} from '../../core/facade.js'
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {patch,mouldings} from '../nearby.js'
 import {section} from '../profiles.js'
 
@@ -31,13 +31,13 @@ export function vaultedStair(f,mouth,{id,count,going,landing,end,spring,turn=0,
     f.box(x+k*(r+side/2),(base+ceiling)/2,-(z+facingDepth)/2,side,ceiling-base,z-facingDepth,wall)
     if(turn===k)f.box(x+k*(r+side/2),(spring+ceiling)/2,-(run+end)/2,side,ceiling-spring,end-run,wall)
   }
-  const stone=new Color(web.tint??web),lines=patch(f),draw=mouldings(f)
+  const stone=reliefColour(web,'ashlar'),lines=patch(f),draw=mouldings(f)
   const row=d=>intrados.map(([u,y])=>[x+u,y+lift(d),-d])
   const rows=[depth,run,end].map(row)
   lines(stone,rows)
   // A transverse rib bears on the same intrados at every depth through
   // its section, even where the rear half sits under the level landing.
-  const trim=new Color(rib.tint??rib),stops=retain(f,id)
+  const trim=reliefColour(rib,'ashlar'),stops=retain(f,id)
   const profile=[[.01,-.1],[-.034,-.1],[-.056,-.056],[-.088,-.044],[-.112,0],
     [-.088,.044],[-.056,.056],[-.034,.1],[.01,.1]]
   const path=[[-r,mouth.spring-drop],...intrados,[r,mouth.spring-drop]]

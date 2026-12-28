@@ -1,4 +1,5 @@
-import {Color,Vector3} from 'three'
+import {reliefColour} from '../../architecture/materials.js'
+import {Vector3} from 'three'
 import {placed} from '../../core/placement.js'
 import {mouldings,nearby,patch,repeatRelief} from '../../architecture/nearby.js'
 import {loft,revolve,samples,sweep} from '../../architecture/geometry/surfaces.js'
@@ -14,9 +15,9 @@ import {panes} from './cameraExteriorStone.js'
 // The 1905 lead joints and initial thickness of the rolls are uncertain.
 const {PI,sin,cos,sqrt}=Math,half=PI/8,sides=[-1,1]
 const sky=6400,detail=185
-const wall=new Color('#d4b888'),stone=new Color('#dfc99c'),trim=new Color('#ebd5a9')
-const lead=new Color('#858e97'),roll=new Color('#a7afb2'),seam=new Color('#616b75')
-const frame=new Color('#523f30'),blades=new Color('#61493a'),paint=new Color('#e0d7bf')
+const wall=reliefColour('#d4b888','ashlar'),stone=reliefColour('#dfc99c','ashlar'),trim=reliefColour('#ebd5a9','ashlar')
+const lead=reliefColour('#858e97','lead'),roll=reliefColour('#a7afb2','lead'),seam=reliefColour('#616b75','lead')
+const frame=reliefColour('#523f30','wood'),blades=reliefColour('#61493a','wood'),paint=reliefColour('#e0d7bf','paint')
 const bays=samples(8,t=>({yaw:t*2*PI}),true)
 
 // A segment cut straight back to the inner lining, including the top
@@ -236,7 +237,7 @@ function crowningLead(f){
   }
   revolve(f,lead,[[42.128,.316],[42.164,.401],[42.248,.386],[42.294,.259],
     [42.405,.172],[42.476,.132],[42.514,.164],[42.572,.134]],{steps:16,range:sky,caps:true})
-  revolve(f,new Color('#bb904f'),[[42.548,.133],[42.597,.218],[42.717,.268],[42.842,.262],
+  revolve(f,reliefColour('#bb904f','brass'),[[42.548,.133],[42.597,.218],[42.717,.268],[42.842,.262],
     [42.934,.176],[42.998,.077],[43.043,.075],[43.077,.147],[43.132,.111],
     [43.286,.043],[43.35,.075],[43.446,.037],[43.62,.012]],{steps:12,range:sky,caps:true})
 }

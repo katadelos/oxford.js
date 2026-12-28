@@ -13,7 +13,7 @@ export const samples=32
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',
   'hat','hatband','bowler','straw','cap','academic','apron','baker','flowers','rain','strawBand','distantHat',
-  'facing','finery','waistcoat','leather','metal','linen','features','breeches']
+  'facing','finery','waistcoat','leather','metal','linen','features','breeches','portrait']
 // Matches Motion in native.wgsl. One interleaved stream for both renderers.
 export const fields={cycle:4,velocity:4,action:4,leftFoot:3,rightFoot:3,incline:2,soleGrade:4}
 export const stride=Object.values(fields).reduce((a,b)=>a+b)

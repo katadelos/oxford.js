@@ -1,4 +1,7 @@
 import {placed} from '../../core/placement.js'
+import {Mesh} from 'three'
+import {cutPaving,pavingPaint} from '../../survey/flagstones.js'
+import {mitres} from '../../survey/streetProfile.js'
 import {material} from '../../architecture/materials.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {parcel,path} from '../../landscape/cover.js'
@@ -68,6 +71,14 @@ function channel(s,line){
 // Positive z faces the water. Fig 21 shows pale jointed masonry to
 // the north, a lower timber rubbing piece against the southern yard.
 function edge(s,points,timber=false){
+  const joints=mitres(points)
+  // The short nose on the tongue turns through 128 degrees. Parallel
+  // offsets would fold the second bed back through the first. Fan the
+  // closing stones to the meeting of the two long inland edges instead.
+  const closure=points===tongue?{
+    2:[-116.02,183.11],3:[-117.08,183.29],4:[-116.26,184.02]
+  }:{}
+  if(points===tongue)joints[3]=[-2.13,-.797]
   for(let i=1;i<points.length;i++){
     const f=stretch(s,points[i-1],points[i]),w=f.w
     // The submerged footing projects just beyond the dark splash
@@ -75,12 +86,41 @@ function edge(s,points,timber=false){
     f.box(0,-.684,-.188,w+.24,1.47,.663,wet)
     f.box(0,.106,-.188,w+.19,.11,.629,silt)
     f.box(0,.251,-.188,w+.16,.18,.62,brick)
-    f.box(0,-.08,-1.78,w+.82,1.18,3.12,granite)
+    f.box(0,-.184,-1.78,w+.82,1.18,3.12,granite)
+    // Keep the long coping blocks and break the bond on the broad
+    // bed behind them. The joint widths and courses are inferred.
+    // Project both ends onto the mitres of the surveyed channel.
+    const data=[],c=(points[i][0]-points[i-1][0])/w,t=(points[i][1]-points[i-1][1])/w
+    const bed=[.17,-.59,-1.26,-1.98,-2.66,-3.34]
+    function ends(j,z){
+      const [a,b]=points[j],[u,v]=joints[j]
+      const fan=closure[j],t=fan?Math.max(0,(-z-.59)/2.75):0
+      return t?[a-.59*u+t*(fan[0]-a+.59*u),b-.59*v+t*(fan[1]-b+.59*v)]:[a+z*u,b+z*v]
+    }
+    const lines=bed.map(z=>[ends(i-1,z),ends(i,z)])
+    function corner(v,z,y){
+      const [[a,b],[A,B]]=lines[z]
+      const u=a+v*(A-a)-points[i-1][0],d=b+v*(B-b)-points[i-1][1]
+      data.push(u*c+d*t-w/2,y,d*c-u*t)
+    }
+    for(let row=0;row<bed.length-1;row++){
+      const count=Math.ceil(w/(row?1.04:1.32)),y=row?.51:.54
+      let a=0
+      for(let j=1;j<=count;j++){
+        const b=j===count?1:(j-.44*(row%2))/count
+        corner(b,row,y);corner(a,row,y)
+        corner(a,row+1,y);corner(b,row+1,y)
+        data.push(row?[2,6,1,7,3,2,0][(i+row*3+j*5)%7]:8)
+        a=b
+      }
+    }
+    const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
+    flags.receiveShadow=true
+    f.add(flags)
     const n=Math.ceil(w/1.32)
-    for(let j=0;j<n;j++){
+    if(timber)for(let j=0;j<n;j+=2){
       const x=w*((j+.5)/n-.5)
-      f.box(x,.439,-.21,w/n-.019,.202,.76,granite)
-      if(timber&&j%2===0)f.box(x,.08,.209,.195,.98,.182,'#514439')
+      f.box(x,.08,.209,.195,.98,.182,'#514439')
     }
     if(timber)f.box(0,.23,.196,w+.083,.247,.185,'#544637')
   }

@@ -1,3 +1,4 @@
+import {reliefColour} from '../materials.js'
 import {Color} from 'three'
 import {mouldings} from '../nearby.js'
 import {through,intersect,line} from '../geometry/settingOut.js'
@@ -9,7 +10,7 @@ import {glassFaces} from '../masonry/deepOpening.js'
 export function leadRolls(f,{panels},{origin=[0,0],spacing=.68,radius=.027,across,
     colour='#828184',range=380}={}){
   if(!(spacing>2*radius&&radius>0))throw Error('Invalid lead sheet dimensions')
-  const lead=new Color(colour),draw=mouldings(f,range)
+  const lead=reliefColour(colour,'lead'),draw=mouldings(f,range)
   for(const poly of panels){
     // Use the area normal so a split at a collinear edge is harmless.
     let x=0,z=0
@@ -56,7 +57,7 @@ export function roofLight(f,{bearing,plan,upstand=.132,bars=2,
     const [,y]=intersect(line([x,0,z],[x,1,z]),slope)
     return [x,y+upstand,z]
   })
-  const draw=mouldings(f,range),rim=new Color(cover)
+  const draw=mouldings(f,range),rim=reliefColour(cover,'lead')
   glassFaces(f,range)(new Color(glass),...pane)
   const rail=([x,y,z],[X,Y,Z],r)=>{
     const k=r/Math.hypot(X-x,Z-z),u=k*(Z-z),v=k*(x-X)

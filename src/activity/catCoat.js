@@ -250,6 +250,12 @@ export function sleeves(scene,material){
   const hairs=guardHairs(g)
   const mesh=new T.Mesh(hairs.geometry,material)
   mesh.name='Street cat coat'
+  // The animated vertex positions are relative to the same elevated
+  // root as the skull and paws. Applying the land grid again splits
+  // the whole pelt away from them on either side of the 64 m contour.
+  mesh.userData.level=true
+  mesh.userData.animal=true
+  mesh.receiveShadow=true
   mesh.matrixAutoUpdate=false
   mesh.frustumCulled=false
   scene.add(mesh)

@@ -18,7 +18,9 @@ function stools({laid,wild,variant,count,edge,stake,half}){
     const k=i<0?i:i-count
     const rand=random(65981+Math.imul(k,0x9e3779b9)+(k<-4?variant*17453:0))
     const x=stake(i)+.32*(rand()-.5)
-    const old=!laid&&rand()<.34||variant===1
+    const shoulder=variant===3?.32:variant===4?.68:.5
+    const head=Math.max(0,1-Math.abs((i+.5)/count-shoulder)*5)
+    const old=!laid&&rand()<.34||variant===1||variant>2&&head>.46
     const failed=variant===2&&(i===gap||i===gap+1)
     const patch=variant===2&&(i===gap-1||i===gap+2)
     const size=(old?.077:.046)+.018*rand()
@@ -27,7 +29,7 @@ function stools({laid,wild,variant,count,edge,stake,half}){
     // Stock noses into a run of younger shoots, leaving a high bare
     // underside. Rank thorn beside it can spread down to the bank.
     // These patches and the age of the last cut are inferred.
-    const flush=.6*Math.sin(x*1.73+variant*3)+.4*Math.cos(x*3.36-variant)
+    const flush=.53*Math.sin(x*1.73+variant*3)+.31*Math.cos(x*3.36-variant)+.33*Math.sin(.82*x+variant)
     const browse=laid?Math.max(0,.32-.7*flush):0
     const top=(wild?.91+.26*flush:laid?.86+.138*flush+(old?.065:0):.927+.029*flush)*(patch?.56:1)
     const phase=6*rand(),reach=pitch*(k===-4?4:3.45+.62*Math.sin(phase))
@@ -46,7 +48,8 @@ function stools({laid,wild,variant,count,edge,stake,half}){
       radii.push(((laid?.035:size*.82)*(1-t)+.01*t)*(1+.16*Math.sin(phase+5*t)))
     }
     const leader=V(edge(x+lean),top,.146+.088*Math.cos(phase))
-    const peak=top+(wild?.22:laid?.134:.026)*rand()
+    const crown=variant>2?head**2*(wild?.46:laid?.29:0):0
+    const peak=top+(wild?.22:laid?.134:.026)*rand()+crown
     row.push({i,old,failed,patch,top,size,heel,root,spine,radii,phase,leader,peak,browse})
   }
   return row
@@ -172,6 +175,14 @@ function near(row,section,rand,add){
         const p=V(edge(tip.x+.27*rand()-.12),j===0?peak:tip.y+(wild?.15:.022)*rand(),tip.z+.045)
         limb(tip,p,.006,.002,3)
         add(p.x,p.y,p.z,.149,.132,phase,.46+.9*rand(),1.09)
+        if(j===0&&peak-top>.145){
+          const joint=tip.clone().lerp(p,.46)
+          for(const side of [-1,1]){
+            const spur=V(edge(joint.x+side*.154),joint.y+.065,joint.z-.122)
+            limb(joint,spur,.004,.001,3)
+            add(spur.x,spur.y,spur.z,.128,.095,phase+side,.53,1.06)
+          }
+        }
       }
     }
     // Shadowed dead thorn and a trailing cane rooted on the stock side.
@@ -225,7 +236,7 @@ function distant(row,{edge,half,laid,stake},horizon,add){
     if(failed)continue
     const first=spine[0],last=spine.at(-1)
     if(horizon){
-      if(i%3)continue
+      if(i%3&&peak-leader.y<.24)continue
       taper(first,last,.131,.8)
       if(i<0)continue
       taper(root,leader,.147,-.65)
@@ -240,6 +251,7 @@ function distant(row,{edge,half,laid,stake},horizon,add){
     }
     // Keep the same bite out of the stock face and the same high
     // shoot as the close section when the near stream gives way.
+    if(peak-leader.y>.13)taper(leader,V(leader.x,peak,leader.z+.045),.023,.4)
     const x=stake(i)+(horizon?.45:0),foot=.023+.19*browse
     const r=(horizon?.998:.442)*(patch?.74:1),tilt=.27*Math.sin(phase)
     add(x,(peak+foot)*.5,.142,r,(peak-foot)*.54,tilt,.31,.98)

@@ -9,7 +9,8 @@ const cols=across*block,rows=down*block
 export const townSide=mobile?240:384,townBase=Math.ceil(across*down/2),palette=townBase+townSide**2
 export const width=mobile?1024:2048,base=Math.ceil((palette+256)/width)*width
 export const laneBase=base+(mobile?3328:8192)*block**2/2
-export const words=laneBase+512*512
+const bedBase=laneBase+512*512
+export const words=bedBase+512*512
 
 // Blend the four *colours*, never the field identifiers. Stop the fine
 // drills first, then the grouped passes. A darker, short turning strip
@@ -50,9 +51,16 @@ fn fieldSwatch(code:u32)->vec4f{
 fn laneSample(k:u32)->vec4f{
   return unpack4x8unorm(fieldMap[${laneBase}u+k]);
 }
-fn countryLane(p:vec2f,lanes:vec3f)->vec4f{
+struct Lane {
+  profile:vec4f,
+  bed:vec2f,
+  dir:vec2f
+}
+fn countryLane(p:vec2f,lanes:vec3f)->Lane{
   let d=distance(p,view.eye.xz);
-  let farRoad=vec4f(lanes.rg,round(lanes.b*3.)*.78539816,0.);
+  let angle=round(lanes.b*3.)*.78539816;
+  let axis=vec2f(sin(angle),cos(angle));
+  let farRoad=Lane(vec4f(lanes.rg,0.,0.),mat2x2f(axis.y,axis.x,-axis.x,axis.y)*p,axis);
   if(d>=440.){return farRoad;}
   let key=fieldMap[${laneBase}u];
   let flight=(key&1u)!=0u;
@@ -69,10 +77,26 @@ fn countryLane(p:vec2f,lanes:vec3f)->vec4f{
   let e=laneSample(k+513u);
   var profile=mix(mix(a,b,f.x),mix(c,e,f.x),f.y);
   if(flight){profile.r=clamp(.17+.0068*(profile.r*255.-128.),0.,.95);}
-  let nearest=select(select(a,b,f.x>.5),select(c,e,f.x>.5),f.y>.5);
+  let nearest=select(select(a,b,f.x>=.5),select(c,e,f.x>=.5),f.y>=.5);
   let weight=1.-smoothstep(132.,220.,d*scale);
-  let angle=select(farRoad.b,nearest.b*3.12932081,weight>.5);
-  return vec4f(mix(lanes.rg,profile.rg,weight),angle,profile.a*15.9375*weight);
+  let rg=mix(lanes.rg,profile.rg,weight);
+  if(nearest.a==0.||weight<.5){return Lane(vec4f(rg,0.,0.),farRoad.bed,axis);}
+  let bearing=nearest.b*6.25864161;
+  let dir=vec2f(sin(bearing),cos(bearing));
+  let corner=step(vec2f(.5),f);
+  let keyUV=fieldMap[${bedBase}u+k+u32(dot(corner,vec2f(1.,512.)))];
+  let origin=vec2f(bitcast<vec2i>(vec2u(keyUV<<16u,keyUV))>>vec2u(16u))/1024.;
+  let delta=mat2x2f(dir.y,dir.x,-dir.x,dir.y)*(f-corner)/scale;
+  let bed=origin+delta+vec2f(0.,delta.x*(nearest.a*255.-128.)/192.);
+  // Fade out a side street's final course before changing charts.
+  // A hard nearest-sample cut here leaves a staircase at the junction.
+  let mark=abs(vec4f(a.g,b.g,c.g,e.g)*255.-192.)<vec4f(.5);
+  let m=select(vec4f(0.),vec4f(1.),mark);
+  let overlap=smoothstep(.02,.43,mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y));
+  // Only the main run has a meaningful offset from the rails. The
+  // side street fades to road metal, never a second strip of granite.
+  let tram=select(0.,1.,abs(nearest.g*255.-192.)<.5);
+  return Lane(vec4f(rg.x,rg.y*(1.-overlap),tram,abs(bed.x)),bed,dir);
 }
 fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec3f{
   let at=vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.));
@@ -121,12 +145,14 @@ export const farmShader=`
     return fieldHalf(landCover,${base*2}+tile*1024+(p.y&31)*32+(p.x&31));
   }
   vec4 fieldSwatch(sampler2D landCover,int code){return farmTexel(landCover,${palette}+(code&255));}
-  // Filter the profile, material coverage and transverse distance. Read
-  // the laying angle from a single run. Interpolating a direction code
-  // into a yard used to turn the setts through 45 degrees at the kerb.
-  vec4 countryLane(sampler2D landCover,vec2 p,vec3 lanes){
+  // Interpolate the margin, but evaluate laying coordinates in one
+  // run only. Neither the sixteen-bit wrap nor a crossing smears a row.
+  struct Lane {vec4 profile; vec2 bed; vec2 dir;};
+  Lane countryLane(sampler2D landCover,vec2 p,vec3 lanes){
     float d=distance(p,cameraPosition.xz);
-    vec4 farRoad=vec4(lanes.rg,round(lanes.b*3.)*.78539816,0.);
+    float angle=round(lanes.b*3.)*.78539816;
+    vec2 axis=vec2(sin(angle),cos(angle));
+    Lane farRoad=Lane(vec4(lanes.rg,0.,0.),mat2(axis.y,axis.x,-axis.x,axis.y)*p,axis);
     if(d>=440.||textureSize(landCover,0).x<2)return farRoad;
     vec4 key=round(farmTexel(landCover,${laneBase})*255.);
     float flight=mod(key.r,2.);
@@ -141,10 +167,21 @@ export const farmShader=`
     vec4 c=farmTexel(landCover,k+512),e=farmTexel(landCover,k+513);
     vec4 profile=mix(mix(a,b,f.x),mix(c,e,f.x),f.y);
     if(flight>0.)profile.r=clamp(.17+.0068*(profile.r*255.-128.),0.,.95);
-    vec4 nearest=f.y>.5?(f.x>.5?e:c):(f.x>.5?b:a);
+    vec4 nearest=f.y>=.5?(f.x>=.5?e:c):(f.x>=.5?b:a);
     float weight=1.-smoothstep(132.,220.,d*scale);
-    float angle=weight>.5?nearest.b*3.12932081:farRoad.b;
-    return vec4(mix(lanes.rg,profile.rg,weight),angle,profile.a*15.9375*weight);
+    vec2 rg=mix(lanes.rg,profile.rg,weight);
+    if(nearest.a==0.||weight<.5)return Lane(vec4(rg,0.,0.),farRoad.bed,axis);
+    float bearing=nearest.b*6.25864161;
+    vec2 dir=vec2(sin(bearing),cos(bearing));
+    vec2 corner=step(vec2(.5),f);
+    vec4 bytes=round(255.*farmTexel(landCover,k+512*512+int(dot(corner,vec2(1.,512.)))));
+    vec2 origin=mod(bytes.rb+256.*bytes.ga+32768.,65536.)/1024.-32.;
+    vec2 delta=mat2(dir.y,dir.x,-dir.x,dir.y)*(f-corner)/scale;
+    vec2 bed=origin+delta+vec2(0.,delta.x*(nearest.a*255.-128.)/192.);
+    vec4 m=1.-step(vec4(.5),abs(vec4(a.g,b.g,c.g,e.g)*255.-192.));
+    float overlap=smoothstep(.02,.43,mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y));
+    float tram=1.-step(.5,abs(nearest.g*255.-192.));
+    return Lane(vec4(rg.x,rg.y*(1.-overlap),tram,abs(bed.x)),bed,dir);
   }
   vec3 farmSurface(sampler2D landCover,vec2 at,float pixel,vec2 noise,out float sward){
     // The first workshop frame can precede the asynchronous OS sheet.

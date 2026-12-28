@@ -142,11 +142,13 @@ fn lanternHue(t:f32)->vec3f{
 // Trace only the segment to the flame through the local facade volume.
 // Start beyond the receiver voxel and stop before the lantern itself.
 fn lampOcclusion(p:vec3f,n:vec3f,l:vec3f,d:f32)->f32{
-  if(view.streetOrigin.w<=0.||d<1.2){return 1.;}
+  let local=view.streetOrigin.w*smoothstep(.85,1.55,d)*(1.-smoothstep(15.,24.,distance(p,view.eye.xyz)));
+  if(local<=0.){return 1.;}
   var reach=.72;
-  let hit=streetRay(p+n*.36,l,&reach);
+  let hit=streetRay(p+n*.36,l,d,&reach);
   let fade=1.-smoothstep(d-.75,d-.35,reach);
-  return 1.-fade*hit.a*view.streetOrigin.w;
+  let edge=distance(p.xz+l.xz*reach,view.eye.xz);
+  return 1.-fade*hit.a*local*(1.-smoothstep(21.,26.,edge));
 }
 fn lightCell(p:vec3f)->vec4f{
   let detached=p.z>16000.;
@@ -179,10 +181,11 @@ fn burner(fixture:f32)->vec3f{
   if(fixture< -1.06){return vec3f(1.,.61,.28)*56.;}
   return vec3f(1.,.66,.34)*80.;
 }
-fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,fixture:f32,interiorLight:f32)->vec3f{
+fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixture:f32,interiorLight:f32)->vec3f{
   let dusk=view.skyLight.w;
   if(dusk<=0.){return lit;}
-  let window=kind==4.||kind==6.;
+  let window=gloss==1.;
+  let diffuse=select(tint,.08*tint,window);
   let time=view.weather.w;
   var emission=vec3f(0.);
   if(fixture>0.&&abs(n.y)<.15){
@@ -220,21 +223,21 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,fixture
         let limit=.5*f32((bits>>((ray&3u)*6u))&63u);
         visibility=1.-smoothstep(limit+.35,limit+1.7,horizontal);
       }
-      if(visibility>0.&&incidence>0.){visibility*=lampOcclusion(p,n,l,d);}
+      if(visibility>0.){visibility*=lampOcclusion(p,n,l,d);}
       let flame=select(1.+.024*sin(6.*time+source.x)*sin(8.3*time+source.z),1.,k==2u);
       let cutoff=1.-smoothstep(.58*radius,radius,d);
       let beam=visibility*mix(.16,1.,smoothstep(-.55,.06,l.y))/max(.09,rr);
-      let bounce=lamp.w/(1.+rr*.12);
+      let bounce=lamp.w*visibility/(1.+rr*.12);
       var specular=0.;
-      if(incidence>0.&&(window||view.sun.w>0.)){
+      if(incidence>0.&&gloss>0.&&visibility>0.){
         let halfRay=eye+l;
         let cosine=saturate(dot(n,halfRay)*inverseSqrt(max(dot(halfRay,halfRay),.000001)));
-        let width=select(mix(13.,38.,view.sun.w),310.,window);
-        specular=select(view.sun.w,1.,window)*.024*(width+2.)*pow(cosine,width);
+        let width=select(13.+110.*gloss*gloss,310.,window);
+        specular=gloss*.024*(width+2.)*pow(cosine,width);
       }
       var intensity=lamp.rgb;
       if(source.w<0.){intensity=lanternHue(time-.18*d)*lamp.r;}
-      emission+=intensity*flame*cutoff*(tint*(beam*incidence+bounce)+beam*specular);
+      emission+=intensity*flame*cutoff*(diffuse*(beam*incidence+bounce)+beam*specular);
     }
     for(var i=span.y;i+1u<span.z;i+=2u){
       let source=lamps[i];
@@ -253,10 +256,16 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,fixture
       var spill=min(.92,abs(pane.w)/max(1.,delta.y))*.5*(angles.x-angles.y)/(1.+spread*spread);
       spill*=smoothstep(0.,.65,delta.y);
       spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
-      let l=delta*inverseSqrt(max(.001,dot(delta,delta)));
+      let d=max(.001,length(delta));
+      let l=delta/d;
       let incidence=max(0.,dot(l,n));
-      let shine=view.sun.w*.13*max(n.y,0.)*smoothstep(0.,.2,incidence);
-      emission+=roomRadiance(source.w,pane.w<0.)*spill*(tint*(.035+.76*incidence)+shine);
+      let radiance=roomRadiance(source.w,pane.w<0.);
+      // Stop outside the pane's own voxel, measured perpendicular to
+      // the facade. An oblique segment spends longer in this last cell.
+      let segment=d*(1.-.9/max(.9,depth));
+      if(radiance.r*spill>.001&&segment>.85){spill*=lampOcclusion(p,n,l,segment);}
+      let shine=gloss*.18*max(n.y,0.)*smoothstep(0.,.2,incidence);
+      emission+=radiance*spill*(diffuse*(.035+.76*incidence)+shine);
     }
   }
   return lit+emission*(dusk*view.eye.w);

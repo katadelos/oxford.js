@@ -2,6 +2,7 @@ import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {costs,profiles} from '../core/inspection.js'
 import {constructionForm} from './forms.js'
+import {reliefColour} from './materials.js'
 
 const workshops=new WeakMap(),patterns=new WeakMap()
 
@@ -117,22 +118,22 @@ function joinBuildings(g,buildings){
   g.setIndex(index)
 }
 
-// Opaque sweeps and applied relief share one material and one draw per
+// Sweeps and applied relief of the same finish share one draw per
 // detail distance in the cell. Separate face normals preserve the sharp
 // arris between the face, bevel and return of each moulding.
 const finish=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const coverings=new Map()
-function coating(roof){
-  if(!roof)return finish
-  if(!coverings.has(roof)){
+function coating(id){
+  if(!id)return finish
+  if(!coverings.has(id)){
     const paint=finish.clone()
-    paint.defines={ROOF_COVER:roof}
-    coverings.set(roof,paint)
+    paint.defines={FINISH:id}
+    coverings.set(id,paint)
   }
-  return coverings.get(roof)
+  return coverings.get(id)
 }
-function mouldingBatch(f,range,roof){
-  const key='mouldings/'+range+(roof?'/roof/'+roof:'')
+function mouldingBatch(f,range,id){
+  const key='mouldings/'+range+(id?'/finish/'+id:'')
   return nearby(f,key,batch=>{
     const g=new T.BufferGeometry()
     if(import.meta.worldCompiler&&batch.buildings)joinBuildings(g,batch.buildings)
@@ -142,7 +143,7 @@ function mouldingBatch(f,range,roof){
       g.setIndex(batch.indices)
     }
     indexedSurface(g)
-    const mesh=new T.Mesh(g,coating(roof))
+    const mesh=new T.Mesh(g,coating(id))
     profiles?.finish(mesh,batch.vertices)
     mesh.userData.maxRange=range
     mesh.userData.relief=true
@@ -165,15 +166,31 @@ function vertex({vertices,colours,pose,w},colour,p){
   }
 }
 
-export function mouldings(f,range=185,roof){
-  const batch=mouldingBatch(f,range,roof),{vertices,indices,pose}=batch
+// Select lazily: one pen can draw a metal cap and its stone bed. Keep
+// the same finish key through the pattern library and the horizon mesh.
+function pens(f,range,finish){
+  const batches=[]
+  return c=>{
+    const id=finish??c.finishId??0
+    return batches[id]??=mouldingBatch(f,range,id)
+  }
+}
+
+export function mouldings(f,range=185,finish){
+  const select=pens(f,range,finish)
   const quad=(c,...points)=>{
+    if(c.role)c=reliefColour(c)
+    const batch=select(c),{vertices,indices}=batch
     const i=vertices.length/3
     for(const p of points)vertex(batch,c,p)
     indices.push(i,i+1,i+2)
     if(points.length===4)indices.push(i,i+2,i+3)
   }
-  return profiles?profiles.pen(quad,vertices,pose):quad
+  if(profiles)quad.profile=c=>{
+    const {vertices,pose}=select(c.role?reliefColour(c):c)
+    profiles.pen(quad,vertices,pose)
+  }
+  return quad
 }
 
 // Each section row supplies the arguments for one open ring of local
@@ -181,8 +198,10 @@ export function mouldings(f,range=185,roof){
 // normals along a curved profile, splitting at each corner of the plan.
 // Start another strip at a sharp change of profile, even in the same stone.
 export function profiledSupport(f,ring,range=640){
-  const batch=mouldingBatch(f,range),{vertices,indices}=batch
+  const select=pens(f,range)
   return (colour,profile)=>{
+    if(colour.role)colour=reliefColour(colour)
+    const batch=select(colour),{vertices,indices}=batch
     const rows=profile.map(row=>ring(...row))
     for(let j=1;j<rows[0].length;j++){
       for(let k=0;k<rows.length;k++){
@@ -196,9 +215,11 @@ export function profiledSupport(f,ring,range=640){
 
 // Split a patch at a crease. Share seam indices when a complete row wraps
 // (a shaft) or the path closes (a torus).
-export function patch(f,range=640,roof){
-  const batch=mouldingBatch(f,range,roof),{vertices,indices}=batch
+export function patch(f,range=640,finish){
+  const select=pens(f,range,finish)
   return (colour,rows,{wrap=false,loop=false,stations}={})=>{
+    if(colour.role)colour=reliefColour(colour)
+    const batch=select(colour),{vertices,indices}=batch
     const n=rows[0].length,m=rows.length,start=vertices.length/3
     // Unequal rows share a parameter interval. Advance the nearer edge
     // midpoint first, keeping each boundary edge and sharing its normals.
@@ -274,9 +295,9 @@ function reliefSheets(form,names,collect,emit,distant){
   function record(mesh){
     const {attributes,index,boundingBox:box,boundingSphere:sphere}=mesh.geometry
     const key=names.get(mesh),glass=mesh.material===form.glass
-    const roof=mesh.material.defines?.ROOF_COVER
-    if(!key||(!glass&&mesh.material!==coating(roof)))throw Error('Unsupported relief sheet')
-    return {key,glass,roof,range:mesh.userData.maxRange,matrix:new Float64Array(mesh.matrix.elements),
+    const finish=mesh.material.defines?.FINISH
+    if(!key||(!glass&&mesh.material!==coating(finish)))throw Error('Unsupported relief sheet')
+    return {key,glass,finish,range:mesh.userData.maxRange,matrix:new Float64Array(mesh.matrix.elements),
       position:attributes.position.array,color:attributes.color.array,normal:attributes.normal.array,
       index:index.array,box:box&&new Float64Array([...box.min.toArray(),...box.max.toArray()]),
       sphere:sphere&&new Float64Array([...sphere.center.toArray(),sphere.radius])}
@@ -284,7 +305,7 @@ function reliefSheets(form,names,collect,emit,distant){
   const sheets=constructionForm(form.name,form.keys,()=>({
     near:collect(emit).map(record),far:distant?collect(distant).map(record):null
   }))
-  function restore({key,glass,roof,range,matrix,position,color,normal,index,box,sphere}){
+  function restore({key,glass,finish,range,matrix,position,color,normal,index,box,sphere}){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(position,3))
     g.setAttribute('color',new T.Float32BufferAttribute(color,3))
@@ -292,7 +313,7 @@ function reliefSheets(form,names,collect,emit,distant){
     g.setIndex(new T.BufferAttribute(index.slice(),1))
     if(box)g.boundingBox=new T.Box3(new T.Vector3().fromArray(box),new T.Vector3().fromArray(box,3))
     if(sphere)g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(sphere),sphere[3])
-    const mesh=new T.Mesh(g,glass?form.glass:coating(roof))
+    const mesh=new T.Mesh(g,glass?form.glass:coating(finish))
     mesh.matrix.fromArray(matrix)
     mesh.userData.maxRange=range
     if(!glass)mesh.userData.relief=true

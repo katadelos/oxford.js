@@ -7,6 +7,7 @@ import {profiles} from '../core/inspection.js'
 export function stoneTrace(quad){
   function plane(colour,z,outline,holes=[]){
     if(!Number.isFinite(z)||outline.length<3)throw Error('Invalid stone plane')
+    quad.profile?.(colour)
     profiles?.checkFace(outline,holes,quad,z)
     const points=[outline,...holes].flat().map(([x,y])=>[x,y,z])
     const loop=path=>path.map(([x,y])=>new Vector2(x,y))
@@ -14,6 +15,7 @@ export function stoneTrace(quad){
       quad(colour,points[a],points[b],points[c])
   }
   function bevel(colour,front,z,back,depth){
+    quad.profile?.(colour)
     profiles?.checkBevel(front,back,z,depth,quad)
     if(front.length<3||front.length!==back.length||!Number.isFinite(z+depth))
       throw Error('A stone bevel needs matching contours and finite depths')

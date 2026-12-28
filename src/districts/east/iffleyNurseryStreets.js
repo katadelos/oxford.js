@@ -1,6 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {ironwork} from '../../architecture/railings.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
+import {eavesGutter} from '../../architecture/roofs/eavesIron.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {projection,streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
@@ -108,7 +109,7 @@ function yard(p,length,close,{frame:f,end,flank,x:u,side,width:wing,depth:d,eave
   const door=-k*(d/2-.93)
   flank.door({id:'yard',x:door,sill:gradedSill(flank,door,1,.12),width:.91,height:1.94,
     kind:'boarded',paint})
-  f.box(side+k*.095,eaves-.025,d/2,.105,.109,d+.12,iron)
+  eavesGutter(flank,d+.105,eaves+.031,.126,-k*.1325)
   pipe(flank,k*(d/2-.41),eaves-.037,.099)
   const yardX=u+k*(wing+.76)/2
   path([f.survey(yardX,.48),f.survey(yardX,d+.88)],.97)
@@ -184,7 +185,7 @@ function terrace(id,line,start,offset,n,form,{length=16,depth=8.1,wing=4.35,
   const wings=rearWings({id:'scullery',width,depth:p=>Math.min(wing,garden(p)-1.85),
     base:-1.2,groundInset:.93,eaves:2.89-wingRise/2-thickness/(2*Math.cos(angle)),wall:red,
     roof:{rise:wingRise,cover:slates,thickness,out:.105}})
-  for(const plane of [f,rear])plane.box(0,h-.12,.098,s.w,.136,.182,iron)
+  for(const plane of [f,rear])eavesGutter(plane,s.w,h-.054,.142)
   if(pent){
     f.box(0,y+2.63,.463,s.w,.118,1.047,slates,0,0,.246)
     f.box(0,y+2.465,.998,s.w,.13,.128,iron)

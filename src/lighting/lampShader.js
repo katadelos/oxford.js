@@ -27,7 +27,16 @@ export const lightingShader=`
     vec4 room=recordAt(${cells*cells+townCells*townCells}+int(floor(code*1024.+.5)));
     return room.rgb*occupied(chapel?21.5:room.w);
   }
-  vec3 streetLight(vec3 p,vec3 n,vec3 albedo){
+  float lampOcclusion(vec3 p,vec3 n,vec3 l,float d){
+    float local=localBounce*smoothstep(.85,1.55,d)*(1.-smoothstep(15.,24.,distance(p,cameraPosition)));
+    if(local<=0.)return 1.;
+    float reach=.72;
+    vec4 hit=streetHit(p+.36*n,l,d,reach);
+    float edge=distance(p.xz+l.xz*reach,cameraPosition.xz);
+    return 1.-(1.-smoothstep(d-.75,d-.35,reach))*hit.a*local*(1.-smoothstep(21.,26.,edge));
+  }
+  vec3 streetLight(vec3 p,vec3 n,vec3 albedo,float gloss){
+    if(gloss==1.)albedo*=.08;
     bool detached=p.z>16000.;
     int width=detached?${townCells}:${cells};
     vec2 local=detached?p.xz-vec2(${townX}.,${townZ}.):p.xz;
@@ -67,15 +76,16 @@ export const lightingShader=`
         visibility=1.-smoothstep(limit+.35,limit+1.7,horizontal);
       }
       if(lampShadowsActive)visibility*=visibilityAt(float(code>>2),-delta,incidence);
+      else if(visibility>0.)visibility*=lampOcclusion(p,n,l,d);
       float flame=kind==2?1.:1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
       float cutoff=1.-smoothstep(.58*radius,radius,d);
       float beam=visibility*mix(.16,1.,smoothstep(-.55,.06,l.y))/max(.09,rr);
-      float bounce=lamp.w/(1.+rr*.12);
+      float bounce=lamp.w*visibility/(1.+rr*.12);
       float specular=0.;
-      if(surfaceWater>0.&&incidence>0.){
+      if(gloss>0.&&incidence>0.&&visibility>0.){
         vec3 halfDir=normalize(normalize(cameraPosition-p)+l);
-        float width=mix(13.,38.,surfaceWater);
-        specular=surfaceWater*.024*(width+2.)*pow(max(0.,dot(halfDir,n)),width);
+        float width=gloss==1.?310.:13.+110.*gloss*gloss;
+        specular=gloss*.024*(width+2.)*pow(max(0.,dot(halfDir,n)),width);
       }
       vec3 intensity=source.w<0.?shimmer(windTime-.18*d)*lamp.r:lamp.rgb;
       colour+=intensity*flame*cutoff*(albedo*(beam*incidence+bounce)+beam*specular);
@@ -103,10 +113,15 @@ export const lightingShader=`
       float spill=aperture*min(.92,abs(pane.w)/max(1.,delta.y))/(1.+spread*spread);
       spill*=smoothstep(0.,.65,delta.y);
       spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
-      vec3 l=delta*inversesqrt(max(.001,dot(delta,delta)));
+      float d=max(.001,length(delta));
+      vec3 l=delta/d;
       float incidence=max(0.,dot(l,n));
-      float shine=surfaceWater*.13*max(n.y,0.)*smoothstep(0.,.2,incidence);
-      colour+=roomRadiance(source.w,pane.w<0.)*spill*(albedo*(.035+.76*incidence)+shine);
+      vec3 radiance=roomRadiance(source.w,pane.w<0.);
+      // Leave the final pane voxel out of the test, also at a grazing angle.
+      float segment=d*(1.-.9/max(.9,depth));
+      if(radiance.r*spill>.001&&segment>.85)spill*=lampOcclusion(p,n,l,segment);
+      float shine=gloss*.18*max(n.y,0.)*smoothstep(0.,.2,incidence);
+      colour+=radiance*spill*(albedo*(.035+.76*incidence)+shine);
     }
     return colour*photometric;
   }

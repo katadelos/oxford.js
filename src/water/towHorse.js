@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {stepHorse,stride,jointCount} from '../activity/horse.js'
+import {stepHorse,stride,jointCount,carriage} from '../activity/horse.js'
 import {bay} from '../activity/coats.js'
 import {draughtHorse,horseTail} from '../activity/cart.js'
+import {finish} from '../activity/coachwork.js'
 
 // Local +X forward, +Z to the horse's right. Take the load through
 // the collar, paired traces and swingletree. Pontcysyllte World Heritage
@@ -9,25 +10,27 @@ import {draughtHorse,horseTail} from '../activity/cart.js'
 // The bay coat, brass fittings and spreader dimensions are illustrative.
 const centre=2.91,leather='#39271d',hemp='#a5895d',brass='#cc9e53',iron='#292a26'
 const material=new T.MeshLambertMaterial({vertexColors:true})
-material.defines={ACTOR:1}
+material.defines={ACTOR:1,SADDLERY:1}
 let shared
 
 // Reuse the cart horse's lofted hide, joints, bridle and collar. The
 // axle has its own joint. Omit the wagon, shafts, long reins and driver.
 // A single skin shares the same mesh across the moving horses.
 function horseSkin(){
-  const vertices=[],indices=[],colours=[],joints=[],weights=[]
+  const vertices=[],indices=[],colours=[],joints=[],weights=[],binding=[]
   const colour=new T.Color(),up=new T.Vector3(0,1,0)
   let joint=0
   function surface(shape,tint){
     if(joint===1||joint===11)return
     const start=vertices.length/3,p=shape.attributes.position
     colour.set(tint)
+    const slot=finish(tint,bay)
     for(let i=0;i<p.count;i++){
       vertices.push(p.getX(i)-centre,p.getY(i),p.getZ(i))
       const tone=shape.attributes.color?.getX(i)??1
       colours.push(colour.r*tone,colour.g*tone,colour.b*tone)
       joints.push(joint,0,0,0)
+      binding.push(joint,0,0,slot)
       weights.push(1,0,0,0)
     }
     for(const i of shape.index.array)indices.push(start+i)
@@ -70,16 +73,11 @@ function horseSkin(){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3))
   geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
+  geo.setAttribute('binding',new T.Uint8BufferAttribute(binding,4))
   geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
   geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
-}
-
-function pivot(matrix,x,y,angle){
-  matrix.makeRotationZ(angle)
-  const c=Math.cos(angle),s=Math.sin(angle)
-  matrix.setPosition(x*(1-c)+y*s,y*(1-c)-x*s,0)
 }
 
 // The towpath and street use the same shoe contacts and leg bends.
@@ -111,8 +109,7 @@ export function towHorse(){
     const phase=travel*2*Math.PI/stride
     group.updateMatrix()
     stepHorse(matrices,travel,pace,centre,elevation,group.matrix)
-    const nod=-.133+weight*.066*Math.sin(2*phase)+(1-weight)*.033*Math.sin(1.74*time)
-    pivot(bones[10].matrix,3.8-centre,1.95,nod)
+    carriage(matrices,time,travel,pace,centre)
     const swish=.079*Math.sin(2*phase)*weight+.32*Math.max(0,Math.cos(.83*time))**6*Math.sin(5*time)
     bones[12].matrix.makeRotationX(swish).setPosition(0,1.51*(1-Math.cos(swish)),-1.51*Math.sin(swish))
     for(const bone of bones)bone.matrixWorldNeedsUpdate=true

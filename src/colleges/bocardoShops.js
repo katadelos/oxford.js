@@ -3,6 +3,7 @@
 // the sale blind covers the plate. Jackson's Oxford Journal, 23 Oct
 // 1880, describes separate house doors off the central passage. Depth,
 // internal finishes, colours and the stock behind the first row inferred.
+import {plane,hammer} from '../architecture/workshopStock.js'
 import {Color} from 'three'
 import {face,sides,iron,oak,gilt,cream,pi} from '../architecture/range.js'
 import {retain} from '../core/placement.js'
@@ -140,15 +141,10 @@ function luggage(f,x,y,i,j){
 // planes on the bench and hammers are a choice of display.
 function tools(f,x,y,i){
   const g=retain(face(f,x,0),'foort-tools')
-  g.box(0,y+.067,.384,.363,.119,.136,wood)
-  g.box(0,y+.014,.376,.376,.029,.167,iron)
-  g.box(.023,y+.165,.372,.068,.185,.075,iron,0,.59)
-  g.ball(.107,y+.166,.381,.037,.061,.039,oak)
-  g.box(-.124,y+.175,.381,.044,.128,.058,oak,0,-.32)
+  plane(g,0,y,.382)
   const rail=y+.699
   g.box(0,rail,.294,.362,.062,.482,wood)
-  g.box(.031,rail+.051,.442,.312,.063,.068,'#b38755',0,.073)
-  g.box(-.113,rail+.089,.436,.077,.128,.143,iron)
+  hammer(g,-.137,rail+.031,.408)
   g.box(0,2.721,.259,.379,.068,.354,wood)
   g.cyl(0,2.719,.436,.022,.022,.128,brass,8,0,pi/2)
   const r=carving(g,{x:0,y:2.684,z:.446,angle:i%2?.102:-.123,colour:'#9b6537'})
@@ -212,11 +208,6 @@ function casework(f,a,b,tint,left,right,trade){
       }else{
         const variant=i+(cloth&&j&&mid>0?2:0)
         goods(g,a,y+.024,variant,j,{trade})
-        if(!cloth&&!j&&i%3===1)g.box(a+.104,y+.027,.552,.16,.014,.076,brass)
-        if(cloth&&j&&variant%3!==1){
-          const neck=y+.024+1.07-.079*(variant%3)
-          g.box(a,neck-.012,.492,.055,.054,.068,claret)
-        }
       }
     }
   }

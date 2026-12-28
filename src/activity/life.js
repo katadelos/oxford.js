@@ -70,7 +70,8 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
     return people.at(-1)
   }
   function inMarket(x,z,heading,vendor=false){
-    person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,true)
+    const p=person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,true)
+    p.counter=true
   }
   let dispatch
   function oxfordWalkers(){

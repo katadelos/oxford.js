@@ -1,17 +1,17 @@
-import {Color} from 'three'
+import {material,reliefColour} from '../materials.js'
 import {placed} from '../../core/placement.js'
 import {face,sides,pi} from '../range.js'
 import {mouldings} from '../nearby.js'
 import {samples,sweep,loft,revolve,arcSteps} from '../geometry/surfaces.js'
 
-const black='#2f3434',bronze='#917141',green='#415750'
-const paint=ornament=>({ornament})
+const black='#2f3434',bronze=material('brass','#917141'),green='#415750'
+const paint=c=>({ornament:c.tint??c,...(c.role?c:material('iron',c))})
 
 // Centre lines are [x,y,z]. The flat strip is edge-on to local z.
 // Scale and twist are evaluated by travelled distance, never knot index.
 export function ironBar(f,path,{width=.024,depth=.027,colour=black,turns=0,up=[0,0,1],scale}={}){
   const w=width/2,d=depth/2
-  return sweep(f,new Color(colour),path,[[-w,-d],[w,-d],[w,d],[-w,d]],
+  return sweep(f,reliefColour(colour,'iron'),path,[[-w,-d],[w,-d],[w,d],[-w,d]],
     {up,closed:true,twist:t=>turns*2*pi*t,scale,caps:true,range:185})
 }
 
@@ -35,12 +35,12 @@ export function scroll(f,{x=0,y=0,z=0,radius=.14,turns=1.17,start=0,hand=1,
 
 export function collar(f,{x=0,y=0,z=0,r=.029,colour=bronze}={}){
   const steps=[[-1,.86],[-.79,1],[-.57,.79],[.57,.79],[.79,1],[1,.86]]
-  revolve(f,new Color(colour),steps.map(([a,b])=>[y+a*r,r*b]),{x,z,steps:8,caps:true,range:125})
+  revolve(f,reliefColour(colour,'iron'),steps.map(([a,b])=>[y+a*r,r*b]),{x,z,steps:8,caps:true,range:125})
 }
 
 export function spear(f,{x=0,y=0,z=0,height=.154,colour=bronze}={}){
   const ring=(t,w)=>[[0,1],[1,0],[0,-1],[-1,0]].map(([u,v])=>[x+height*u*w,y+t*height,z+height*v*w*.43])
-  loft(f,new Color(colour),[ring(0,.064),ring(.156,.087),ring(.222,.276),ring(.426,.173),
+  loft(f,reliefColour(colour,'iron'),[ring(0,.064),ring(.156,.087),ring(.222,.276),ring(.426,.173),
     ring(1,.005)],{smooth:false,caps:true,range:185})
 }
 
@@ -53,7 +53,7 @@ export function castLeaf(f,{x=0,y=0,z=0,length=.173,width=.071,angle=0,colour=gr
     const p=(b,h)=>[x+a*s+b*c,y+a*c-b*s,z+length*(.45*t*t-.31*t**5)+h]
     return [p(-r,0),p(0,r*.58),p(r,0),p(0,-.006)]
   })
-  loft(f,new Color(colour),rings,{smooth:false,caps:true,range:125})
+  loft(f,reliefColour(colour,'iron'),rings,{smooth:false,caps:true,range:125})
 }
 
 export function picket(f,{x=0,y=0,z=0,height=1.12,colour=black,twisted=true,tip=.16}={}){
@@ -133,7 +133,7 @@ export function balcony(f,{width=2.7,depth=.93,base=-.61,height=1.066,colour=bla
 
 export function lamp(f,{height=2.66,colour=black}={}){
   const y=height-.688
-  revolve(f,new Color(colour),[[0,.168],[.083,.168],[.121,.134],[.174,.117],[.542,.097],[.629,.063],
+  revolve(f,reliefColour(colour,'iron'),[[0,.168],[.083,.168],[.121,.134],[.174,.117],[.542,.097],[.629,.063],
     [y-.23,.038],[y-.089,.053],[y,.16]],{steps:12,caps:true,range:250})
   for(const h of [.172,.573,y-.172])collar(f,{y:h,r:h<.5?.15:h<.8?.111:.064})
   const ring=(h,r)=>sides.flatMap(k=>[[k*r,y+h,k*r],[k*r,y+h,-k*r]])
@@ -142,8 +142,8 @@ export function lamp(f,{height=2.66,colour=black}={}){
   // same diagonals as the stiles so the panes meet the roof at night.
   f.cyl(0,y+.419/2,0,.205*Math.SQRT2,.134*Math.SQRT2,.419,{gas:'#f4d38e'},4,0,0,pi/4)
   for(let i=0;i<4;i++)ironBar(f,[bottom[i],top[i]],{colour,up:[1,0,0]})
-  loft(f,new Color(colour),[ring(-.035,.15),ring(.019,.15)],{smooth:false,caps:true,range:250})
-  loft(f,new Color(colour),[ring(.419,.232),ring(.468,.232),ring(.617,.061)],{smooth:false,caps:true,range:250})
+  loft(f,reliefColour(colour,'iron'),[ring(-.035,.15),ring(.019,.15)],{smooth:false,caps:true,range:250})
+  loft(f,reliefColour(colour,'iron'),[ring(.419,.232),ring(.468,.232),ring(.617,.061)],{smooth:false,caps:true,range:250})
   collar(f,{y:y+.627,r:.051})
 }
 
@@ -162,7 +162,7 @@ export function vane(f,{yaw=0,colour=bronze}={}){
   for(const a of [0,pi/2])face(f,0,0,a).box(0,.581,0,.987,.027,.023,paint(black))
   const g=face(f,0,0,yaw)
   g.box(0,.993,0,1.08,.032,.021,paint(colour))
-  const q=mouldings(g),c=new Color(colour)
+  const q=mouldings(g),c=reliefColour(colour,'iron')
   q(c,[.421,.889,0],[.632,.993,0],[.421,1.102,0])
   for(const k of sides)q(c,[-.526,.993,0],[-.591,.993+.132*k,0],[-.273,.993+.095*k,0],[-.179,.993,0])
 }

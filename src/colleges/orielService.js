@@ -1,11 +1,13 @@
 import {carving} from '../architecture/ornament/relief.js'
 import {Color} from 'three'
 import {hoodMould} from '../architecture/hood.js'
-import {run,face,wall,gradedSill,trim,stone,lead,iron} from '../architecture/range.js'
+import {run,face,wall,groundLevel,gradedSill,trim,stone,lead,iron} from '../architecture/range.js'
 import {streetRange,stoneLight} from '../architecture/stoneRange.js'
 import {material} from '../architecture/materials.js'
 import {openingContour,wallOpening,glassFaces} from '../architecture/masonry/deepOpening.js'
 import {roofStack} from '../architecture/roofs/assembly.js'
+import {eavesGutter} from '../architecture/roofs/eavesIron.js'
+import {flashBreast} from '../architecture/roofs/chimney.js'
 import {downpipe} from '../architecture/roofs/rainwater.js'
 import {ivy} from '../landscape/shoots.js'
 
@@ -57,9 +59,14 @@ function service(id,from,to,depth,eaves,rise,n,door,flue){
       if(tall)for(const [level,h] of [4.771,7.304].entries())
         stoneLight(f,'upper-'+level+'-'+i,x,h,w,1.428,2,0)
     }
-    if(!lane||j)downpipe(f,{path:[[-f.w/2+.28,eaves,.27],[-f.w/2+.28,eaves-.43,.16],[-f.w/2+.28,.14,.16]]})
+    if(!lane||j){
+      const x=-f.w/2+.28,y=groundLevel(f,x)
+      eavesGutter(f,f.w,eaves-.047)
+      downpipe(f,{path:[[x,eaves-.42,.164],[x,y+.17,.164],[x,y+.071,.274]]})
+    }
   }
   if(tall)for(const k of [-1,1])stoneLight(ends[k],'attic',0,eaves+.21,1.07,1.176,2,0)
+  if(flue!=null)flashBreast(s,flue,eaves+rise,-depth/2,1.12)
   if(flue!=null)roofStack(s,{x:flue,z:-depth/2,width:1.12,depth:.692,flues:2,
     base:eaves-.21,shoulder:eaves+rise-.27,sill:eaves+rise+.14,top:eaves+rise+1.26})
 }

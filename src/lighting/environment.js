@@ -249,7 +249,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       const {visible,shadow}=projections[i]
       if(!visible||shadow.needsUpdate)continue
       if(city){
-        if(city.contributedDepth(shadow,root))shadow.needsUpdate=true
+        city.retireDepth(shadow,root)
         continue
       }
       if(!shadow.map)continue
@@ -489,7 +489,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
         !wide.shadow.needsUpdate&&shift+streetRadius+60<radius*.76
       if(moveWide&&!deferredTown)projectTown(radius,x,height,z,reset)
       if(city)flushCasters()
-      renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate||wide.visible&&wide.shadow.needsUpdate
+      renderer.shadowMap.needsUpdate=needsDepth(sun)||wide.visible&&needsDepth(wide)
       dirty=false
     }
     // In fast mode, finish the view in haze before submitting distant
@@ -501,8 +501,11 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     }
     return 28000
   }
+  function needsDepth({shadow}){
+    return shadow.needsUpdate||!!city?.damaged(shadow)
+  }
   function shadowVolume(){
-    return (wide.visible&&wide.shadow.needsUpdate?wide:sun).shadow.getFrustum()
+    return (wide.visible&&needsDepth(wide)?wide:sun).shadow.getFrustum()
   }
   return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}
 }

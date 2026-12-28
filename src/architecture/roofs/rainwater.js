@@ -1,10 +1,10 @@
-import {Color} from 'three'
+import {material,reliefColour} from '../materials.js'
 import {profile,course} from '../geometry/moulding.js'
 import {loft,samples,sweep,revolve,stations} from '../geometry/surfaces.js'
 import {face} from '../range.js'
 import {mouldings} from '../nearby.js'
 
-const iron=new Color('#454545'),lead=new Color('#7b7b7b')
+const iron=material('iron','#454545'),lead=reliefColour('#7b7b7b','lead')
 const circle=r=>samples(10,t=>[r*Math.cos(t*2*Math.PI),r*Math.sin(t*2*Math.PI)],true)
 
 export function gutter(f,{path=[[-1.5,0,0],[1.5,0,0]],parapet=false,colour=lead}={}){
@@ -63,7 +63,7 @@ export function saddle(f,{width=1.4,depth=.75,y=0,rise=.55,colour=lead}={}){
   draw(colour,a,b,c)
 }
 
-export function tiles(f,{path=[[-1.4,0,0],[1.4,0,0]],length=.345,radius=.139,colour=new Color('#99593d')}={}){
+export function tiles(f,{path=[[-1.4,0,0],[1.4,0,0]],length=.345,radius=.139,colour=reliefColour('#99593d','brick')}={}){
   const track=stations(path),n=Math.ceil(track.length/length)
   for(let i=0;i<n;i++){
     const a=track.at(i*track.length/n).point,b=track.at((i+1)*track.length/n).point
@@ -74,10 +74,10 @@ export function tiles(f,{path=[[-1.4,0,0],[1.4,0,0]],length=.345,radius=.139,col
 }
 
 export function chimney(f,{width=1.5,depth=.73,height=2.4,count=3,colour='#a56c50',pitch=.68}={}){
-  const clay=new Color(colour),a=width/2,b=depth/2
-  f.box(0,(height-pitch*depth)/2,0,width,height+pitch*depth,depth,colour)
+  const clay=reliefColour(colour,'brick'),a=width/2,b=depth/2
+  f.box(0,(height-pitch*depth)/2,0,width,height+pitch*depth,depth,colour.role?colour:material('brick',colour))
   const rim=(r,y)=>[[-r-a,y,r+b],[a+r,y,b+r],[a+r,y,-b-r],[-r-a,y,-b-r]]
-  loft(f,new Color('#b9ab96'),[rim(.08,height),rim(.08,height+.1),rim(-.061,height+.215)],{smooth:false,caps:true})
+  loft(f,reliefColour('#b9ab96','render'),[rim(.08,height),rim(.08,height+.1),rim(-.061,height+.215)],{smooth:false,caps:true})
   for(let i=0;i<count;i++){
     const x=width*((i+.5)/count-.5),r=Math.min(.18,.41*width/count)
     const profile=[[.21,1.117],[.32,1.117],[.36,.966],[.83,.85],[.86,1.01],[.936,1.01],[.936,.711],[.712,.711]]
@@ -92,7 +92,7 @@ export function chimney(f,{width=1.5,depth=.73,height=2.4,count=3,colour='#a56c5
   flashing(f,{path:[[-a,-pitch*b,b],[a,-pitch*b,b]]})
 }
 
-export function scupper(f,{width=.26,length=.48,colour=new Color('#c4ad8c')}={}){
+export function scupper(f,{width=.26,length=.48,colour=reliefColour('#c4ad8c','ashlar')}={}){
   const a=width/2
   const section=[[-a,.084],[-a,-.078],[a,-.078],[a,.084],[a*.63,.084],[a*.63,-.026],[-a*.63,-.026],[-a*.63,.084]]
   sweep(f,colour,[[0,0,0],[0,-.047,length]],section,{closed:true,caps:true})

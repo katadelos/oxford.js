@@ -19,7 +19,11 @@ export function sculpt(level){
    if(!buffers.has(key))buffers.set(key,{joint:j,dye,vertices:[],colors:[],indices:[],seam:[]})
    g=buffers.get(key)
  }
- function point(x,y,z,c){
+ function point(x,y,z,c,lid){
+   if(lid!==undefined){
+     g.lids??=[]
+     g.lids[g.vertices.length/3]=lid
+   }
    g.vertices.push(x,y,z)
    const {r,g:green,b}=paint(c)
    g.colors.push(r,green,b)
@@ -98,7 +102,7 @@ export function sculpt(level){
       const normal=new T.Vector3().fromBufferAttribute(normals,a).add(new T.Vector3().fromBufferAttribute(normals,b)).normalize()
       normals.setXYZ(a,...normal);normals.setXYZ(b,...normal)
     }
-    result.push({joint:buf.joint,dye:buf.dye,geometry:geo})
+    result.push({joint:buf.joint,dye:buf.dye,geometry:geo,lids:buf.lids})
   }
   return result
  }
@@ -155,7 +159,7 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
    const f=i=>mix(a[i]??0,b[i]??0,q)
    return f(3)+side*f(2)*sqrt(max(0,1-(x/f(1))**2))
  }
- const panels=fine?36:12
+ const panels=fine?48:16
  function fitCoat(p,t){
    if(!p[0]&&!p[2])return
    const y=p[1],a=abs(t),back=gauss(PI-a,.96),waist=gauss(y-1.056,.18)
@@ -165,13 +169,20 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
    const tuck=gauss(a-2.49+.24*(y-1),.095)+.65*gauss(a-.72,.08)
    const pull=waist*cos(47*(y-1.04)+3*a+.7*sin(t))*gauss(a-1.14,.47)
    const pleats=lady?gauss(y-1.084,.058)*cos(15*t+.5):0
-   const fold=loose*(.005*pull-.004*tuck+.009*back*waist*cos(8*t)+.004*pleats)
+   // The cloth is restrained at the back seam, but pulled diagonally
+   // towards each armhole over the shoulder blades.
+   const blade=gauss(a-2.37,.44)*gauss(y-1.246,.113)
+   const drag=blade*cos(42*(y-1.24)+4.5*(a-2.37)+.41*sin(t))
+   const dart=gauss(a-2.23-.31*(y-1.03),.079)*gauss(y-1.048,.256)
+   const fold=loose*(.006*pull-.004*tuck+.009*back*waist*cos(8*t)+.005*pleats+
+     .005*drag+.008*blade-.004*dart)
    // Flare the quarters over the sides of the thigh, with a little
    // extra cloth behind the seat. Leave the front flat under the fly.
    p[0]+=(fold+.019*tail*cos(t)**2)*sin(t)
    p[2]+=(fold+.032*tail*sin(t)**2)*cos(t)
    p[1]+=tail*(.003*sin(3*t)-(lady?.038:.014)*gauss(a-.42,.43))
-   p[3].multiplyScalar(1-.32*shoulder-.24*tuck-.3*gauss(PI-a,.083)+.12*pull+.1*pleats+.11*back*waist*cos(8*t))
+   p[3].multiplyScalar(1-.32*shoulder-.22*tuck-.32*gauss(PI-a,.05)+.15*pull+.14*pleats+
+     .15*back*waist*cos(8*t)+.18*drag-.23*dart)
    // Keep the overlap on the actual panel as the vent opens with
    // the forward leg. The centre seam must bind to the same bone.
    if(a===PI)p[0]=0
@@ -185,6 +196,16 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
  // below the fastening. Both pieces share the same waist section.
  loft(jacket.slice(5),coat,panels,fitCoat,true)
  if(!aviator)joint(0,'facing')
+ if(!aviator){
+   // Turn the collar round the nape into the notch of the revers.
+   // The lower edge stands free, with a strip of shadow beneath.
+   const collar=[[1.358,.166,.113,.57],[1.366,.179,.119,.83],
+     [1.374,.175,.116,1.17],[1.411,.123,.093,1.03],[1.427,.087,.082,.76]]
+   surface(fine?28:14,collar.length-1,(u,v,i,j)=>{
+     const [y,w,r,k]=collar[j],a=(u-.5)*(4.14+.48*v),end=gauss(abs(a)-2,.38)
+     return [w*sin(a),y+.027*end*(1-v),-r*cos(a)-.006+.027*end,tint(coat,k)]
+   },false,true)
+ }
  // Fold the lining back up inside the garment to the bottom of the
  // seat. It closes the backlit silhouette below a raised arm or leg.
  loft([[.843,0,0,0,0,.24],[.827,.18,.12,-.008,0,.3],...jacket.slice(fine?0:1,6)],coat,panels,fitCoat,true)
@@ -372,7 +393,7 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
      [1.235,lady?.079:.069,.081,-.009,ax-.016*d],[1.293,lady?.086:.073,.09,-.004,ax-.028*d],
      [1.342,lady?.081:.072,.09,-.002,ax-.04*d],[1.368,lady?.075:.062,.078,-.001,ax-.052*d],
      [1.386,.05,.058,-.003,ax-.066*d],[1.395,.024,.036,-.001,ax-.076*d],[1.396,.001,.001,0,ax-.085*d]]
-   loft(fine?sleeve:sleeve.filter((_,i)=>!i||i%2||i===20),coat,fine?14:6,
+   loft(fine?sleeve:sleeve.filter((_,i)=>!i||i%2||i===20),coat,fine?20:8,
      (p,t)=>{
        const y=p[1],bend=gauss(y-1.039,.077),outer=d*sin(t)
        const fold=bend*cos(148*y+1.9*outer+.66*cos(t)+.34*d)*(.66+.42*cos(t))

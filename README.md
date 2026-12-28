@@ -171,7 +171,9 @@ The [physical survey](src/world/physical.js) reserves the active crowd radius pl
 
 For a desktop orbit within 14 m of the pivot at street level, the planner reserves the nearby streets around the whole circle. During turns faster than 90 degrees per second, distant packets keep their priorities until the turn slows for 80 ms or the eye leaves that circle. A destination, lens change or retry can still trigger a plan. Visibility and detail follow the actual camera every frame.
 
-WebGPU tracks which groups contributed to each sunlight projection. A streamed arrival adds depth to that projection. Evicting a contributor invalidates it. The masonry volume advances in two-metre strips. WebGL and WebGPU use the same tightly packed bytes. The WebGL [volume uploader](src/core/volume.js) expects unflipped R8 or RGBA8 data and uses the renderer’s texture binding cache.
+WebGPU tracks the [area of each sunlight projection](tools/webgpu/shadow.js) covered by a streamed group. Arrivals add depth. When a group leaves, the renderer clears its rectangle and redraws the overlapping casters. Moving the projection refreshes the whole map.
+
+The masonry volume advances in two-metre strips. WebGL and WebGPU use the same tightly packed bytes. The WebGL [volume uploader](src/core/volume.js) expects unflipped R8 or RGBA8 data and uses the renderer’s texture binding cache.
 
 WebGL reserves the filtered ground around a landing before showing the street. Each layer covers up to 256 neighbouring pages at quarter width and height. Four independently addressed bands of 64 pages let a nearby field arrive without the rest of the layer. The four-by-four filter averages premultiplied colour and keeps the crop tag from the centre sample. The camera angle, elevation and fog determine which further bands to request. Received bands stay available for return journeys and context restoration. `?world=full` reserves the complete overview.
 
@@ -206,6 +208,8 @@ On mobile, tap **Fast** above the left stick to speed up while walking or flying
 Tap the down chevron to collapse the bottom toolbar. The map stays in the bottom-right corner. Tap the up chevron to restore the toolbar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
+
+High and Ultra combine subpixel samples across frames. Both renderers check the previous depth when a surface comes into view. WebGPU also tracks the previous poses of pedestrians and the individual parts of street carriages and their horses. A newly visible part starts with the current frame.
 
 Phones and tablets start in **Performance**, with longer views, individual lamp shadows and denser snowfall. From a central street, you can explore while the outer districts finish loading. **Performance (fast)** keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
 

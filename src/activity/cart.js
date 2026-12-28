@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {seatHeight,driverTread} from './people/rig.js'
-import {legs,shoeJoint} from './horse.js'
+import {legs,shoeJoint,neckJoint} from './horse.js'
 import {axle,coachwork} from './coachwork.js'
 
 // Cart coordinates run along +X. The character rig faces +Z. Each
@@ -21,12 +21,12 @@ export function driverSeat(kind){
 
 // Cross-sections along the spine or down a limb. The last two dimensions
 // give depth in profile and half-width across the animal.
-function hide(s,coat,rows,z=0,down=false){
-  const points=[],faces=[],tints=[],n=down?10:16
+function hide(s,coat,rows,z=0,down=false,n=down?14:24){
+  const points=[],faces=[],tints=[]
   for(const [i,[x,y,r,w,offset=0]] of rows.entries()){
     for(let j=0;j<n;j++){
       const a=j*2*Math.PI/n,h=r*Math.cos(a)
-      const tone=down?.94+.065*Math.cos(a):.84+.17*Math.cos(a)
+      const tone=(down?.93+.077*Math.cos(a):.81+.2*Math.cos(a))*(rows[i][5]??1)
       tints.push(tone,tone,tone)
       points.push(x+(down?h:0),y+(down?0:h),z+offset+w*Math.sin(a))
       if(i){
@@ -94,7 +94,7 @@ export function tradeCart(s,joint,green,kind){
   }
 }
 
-export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
+export function draughtHorse(s,joint,{coat,mane,shade,blaze=0,dapple=false}){
   const {ball,beam:bar}=s
   const iron='#242824',leather='#39251d',brass='#c49042'
   // A high croup, shallow loin, deep ribcage and distinct withers.
@@ -105,9 +105,11 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     [3.511,1.283,.383,.326],[3.641,1.272,.308,.263],[3.713,1.29,.204,.18],[3.75,1.307,.084,.087]])
   // Let the lower neck sweep forward from the breast. The crest and
   // mane narrow towards the poll, leaving daylight below the jaw.
-  hide(s,coat,[[3.14,1.562,.058,.125],[3.266,1.578,.146,.203],[3.419,1.59,.184,.246],
-    [3.535,1.538,.302,.269],[3.636,1.608,.369,.245],[3.727,1.713,.358,.209],
-    [3.825,1.877,.255,.181],[3.917,1.988,.178,.149],[4.021,2.053,.121,.112]])
+  joint(neckJoint)
+  hide(s,coat,[[3.14,1.552,.058,.125],[3.266,1.555,.146,.203],[3.419,1.576,.184,.246],
+    [3.535,1.538,.302,.269],[3.636,1.608,.369,.245],[3.72,1.693,.368,.217],
+    [3.754,1.75,.332,.207],[3.782,1.811,.286,.196],[3.825,1.877,.255,.181],
+    [3.917,1.988,.178,.149],[4.021,2.053,.121,.112]])
   hide(s,mane,[[3.185,1.669,.009,.02],[3.314,1.731,.041,.073],[3.441,1.785,.068,.085],
     [3.572,1.897,.058,.082],[3.709,2.049,.061,.069],[3.825,2.131,.051,.054],
     [3.947,2.164,.025,.028]])
@@ -119,6 +121,7 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     hide(s,mane,[[x,y,.043,.029,.034],[x-.015,y-.061,.066,.055,w*.57],
       [x-.048,y-.148,.052,.045,w*.87],[x-.092,y-fall,.009,.01,w*1.05]],0,true)
   }
+  joint(0)
   // Saddle pad, belly band and breeching.
   for(const d of [-1,1]){
     bar(3.11,1.66,0,3.1,1.553,d*.294,.077,leather)
@@ -126,10 +129,21 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     bar(3.1,1.398,d*.376,3.1,1.09,d*.388,.077,leather)
     bar(3.1,1.09,d*.388,3.11,.923,d*.293,.077,leather)
     bar(3.11,.923,d*.293,3.11,.818,0,.077,leather)
-    bar(3.1,1.604,d*.19,2.35,1.613,d*.211,.031,leather)
-    bar(2.35,1.613,d*.211,2.253,1.31,d*.396,.037,leather)
-    bar(3.1,1.31,d*.39,2.22,1.31,d*.391,.059,leather)
-    bar(2.22,1.31,d*.391,1.89,1.28,d*.155,.063,leather)
+    // Back strap across the loin. Split the hip straps over the croup
+    // and carry the breeching round the quarters below the dock.
+    function strap(width,points){
+      for(let i=1;i<points.length;i++){
+        const [x,y,z]=points[i-1],[u,v,w]=points[i]
+        bar(x,y,d*z,u,v,d*w,width,leather)
+      }
+    }
+    strap(.032,[[3.1,1.63,.145],[2.84,1.603,.151],[2.675,1.602,.13],
+      [2.5,1.641,.094],[2.279,1.725,.048],[2.106,1.708,.028],[1.945,1.554,.038],[1.917,1.492,.047]])
+    strap(.037,[[2.279,1.725,.048],[2.28,1.689,.181],[2.27,1.621,.283],
+      [2.257,1.536,.352],[2.238,1.426,.391],[2.22,1.31,.395]])
+    strap(.06,[[3.1,1.31,.394],[2.72,1.308,.366],[2.41,1.31,.374],
+      [2.22,1.31,.395],[2.116,1.298,.376],[2.01,1.285,.321],
+      [1.937,1.28,.232],[1.905,1.28,.126],[1.898,1.28,0]])
     ball(3.1,1.33,d*.438,.046,.057,.02,brass)
     for(const side of [-1,1]){
       bar(3.1+.052*side,1.13,d*.424,3.1+.052*side,1.217,d*.424,.012,brass)
@@ -168,18 +182,28 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     bar(3.393,1.612,d*.336,3.498,1.308,d*.428,.025,brass)
     bar(3.498,1.308,d*.428,3.57,1.086,d*.334,.025,brass)
     ball(3.47,1.29,d*.438,.063,.063,.032,brass)
+    bar(3.364,1.616,d*.296,3.368,1.666,d*.336,.018,brass)
+    s.surface(new T.TorusGeometry(.033,.006,6,16).rotateY(Math.PI/2).translate(3.368,1.699,d*.336),brass)
   }
   joint(10)
   const head=[[3.982,2.208,.039,.075],[4.005,2.178,.115,.124],[4.029,2.121,.152,.154],
     [4.049,2.036,.173,.16],[4.06,1.937,.179,.15],[4.095,1.861,.162,.129],
     [4.163,1.812,.123,.103],[4.216,1.746,.101,.093],[4.241,1.706,.092,.089]]
-  hide(s,coat,head,0,true)
+  // A broad masseter below each eye and a hollow behind the cheek.
+  // Turn the cheek into the throat latch short of the noseband.
+  hide(s,coat,head.map((row,i)=>[...row,0,
+    (dapple?[.53,.58,.76,.81,.72,.61,.51,.35,.23]:[.78,.94,1,.91,1,.93,.9,.78,.65])[i]]),0,true,24)
+  for(const d of [-1,1]){
+    hide(s,coat,[[4.042,2.035,.074,.024,0,.75],[4.031,1.984,.12,.053,0,.85],
+      [4.017,1.906,.123,.069,0,.76],[4.042,1.842,.089,.054,0,.62],
+      [4.073,1.821,.038,.034,0,.45]],d*.095,true)
+  }
   // Follow the facets of the nasal bridge under the brow and nose bands.
   if(blaze){
     const points=[],indices=[]
     for(const [i,width] of [0,.85,1,.56,.38,.47,.32,0].entries()){
       const [x,y,r,w]=head[i+1],half=width*blaze
-      for(const z of [-half,0,half])points.push(x+r*(1-.325*Math.abs(z)/w)+.002,y,z)
+      for(const z of [-half,0,half])points.push(x+r*Math.sqrt(1-(z/w)**2)+.003,y,z)
       const j=i*3
       if(i)indices.push(j-3,j-2,j,j-2,j+1,j,j-2,j-1,j+1,j-1,j+2,j+1)
     }
@@ -189,28 +213,40 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     stripe.computeVertexNormals()
     s.surface(stripe,'#eee3cd')
   }
-  hide(s,shade,[[4.226,1.764,.084,.078],[4.239,1.736,.103,.093],[4.251,1.712,.115,.105],[4.266,1.664,.13,.117],
-    [4.26,1.628,.119,.102],[4.237,1.616,.089,.075]],0,true)
+  hide(s,shade,[[4.226,1.764,.084,.078],[4.239,1.736,.103,.093],[4.251,1.712,.115,.105],[4.266,1.671,.13,.117],
+    [4.266,1.654,.127,.112],[4.262,1.648,.12,.11,0,.43],[4.267,1.641,.118,.108,0,.61],
+    [4.26,1.628,.119,.102],[4.237,1.61,.085,.071],[4.218,1.607,.045,.033]],0,true,24)
   hide(s,mane,[[4.019,2.208,.04,.056],[4.105,2.16,.051,.073],[4.183,2.079,.024,.029]],0,true)
   for(const d of [-1,1]){
-    hide(s,coat,[[3.986,2.357,.007,.008],[3.981,2.307,.038,.027],[3.985,2.257,.05,.038],
-      [3.985,2.178,.034,.032],[3.983,2.143,.035,.034]],d*.09,true)
-    hide(s,mane,[[4.001,2.334,.006,.007],[4.026,2.269,.01,.021],[4.022,2.22,.004,.007]],d*.09,true)
-    ball(4.096,2.059,d*.14,.055,.017,.022,coat)
-    ball(4.113,2.032,d*.145,.043,.025,.018,'#211815')
-    ball(4.121,2.034,d*.161,.015,.014,.009,'#0e1013')
+    hide(s,coat,[[3.986,2.357,.007,.008,d*.024,.54],[3.981,2.307,.038,.027,d*.013,.78],
+      [3.985,2.257,.05,.038],[3.985,2.178,.034,.032],[3.983,2.143,.035,.034]],d*.09,true)
+    hide(s,mane,[[4.003,2.334,.006,.007,d*.021],[4.023,2.288,.01,.02,d*.009],
+      [4.026,2.25,.01,.021],[4.017,2.22,.008,.009]],d*.09,true)
+    ball(4.096,2.057,d*.141,.058,.021,.025,coat)
+    ball(4.113,2.032,d*.145,.039,.023,.018,'#322219')
+    ball(4.121,2.034,d*.161,.016,.01,.009,'#0e1013')
     ball(4.127,2.04,d*.168,.005,.005,.004,'#ddd6c3')
-    ball(4.334,1.693,d*.086,.046,.033,.027,shade)
-    ball(4.342,1.695,d*.101,.032,.019,.015,'#191415')
+    ball(4.334,1.693,d*.086,.048,.034,.03,shade)
+    ball(4.348,1.694,d*.099,.031,.02,.018,'#191415')
     bar(4.174,1.648,d*.092,4.351,1.648,d*.083,.009,'#231b19')
     bar(3.947,2.18,d*.127,4.032,1.912,d*.158,.031,leather)
     bar(4.032,1.912,d*.158,4.203,1.679,d*.115,.025,leather)
-    bar(4.044,2.099,d*.153,4.18,2.097,d*.071,.027,leather)
-    bar(4.18,2.097,d*.071,4.193,2.096,0,.027,leather)
-    bar(4.111,1.759,d*.086,4.254,1.802,d*.087,.024,leather)
-    bar(4.254,1.802,d*.087,4.315,1.818,0,.024,leather)
-    ball(4.203,1.679,d*.127,.029,.029,.012,brass)
-    bar(4.203,1.679,d*.13,3.45,1.56,d*.34,.014,leather)
+    // Wrap both bands over the bridge. Each end bears on the same
+    // cheek strap that carries the ring beside the corner of the mouth.
+    for(const [x,y,r,w,b] of [[4.038,2.098,.163,.157,.027],[4.174,1.8,.124,.103,.024]]){
+      let X=x,Y=y,Z=d*w
+      for(let j=1;j<=6;j++){
+        const a=Math.PI*j/12,u=x+r*Math.sin(a),v=y+.006*Math.sin(a),z=d*w*Math.cos(a)
+        bar(X,Y,Z,u,v,z,b,leather)
+        X=u;Y=v;Z=z
+      }
+    }
+    bar(4.038,2.098,d*.157,3.964,2.103,d*.145,.027,leather)
+    bar(4.174,1.8,d*.103,4.118,1.8,d*.14,.024,leather)
+    for(const y of [1.91,1.936])bar(4.006,y,d*.174,4.051,y,d*.174,.007,brass)
+    for(const x of [4.006,4.051])bar(x,1.908,d*.174,x,1.94,d*.174,.007,brass)
+    s.surface(new T.TorusGeometry(.035,.006,6,20).translate(4.203,1.679,d*.127),brass)
+    bar(4.203,1.679,d*.127,4.217,1.65,d*.085,.011,iron)
   }
   joint(0)
 }

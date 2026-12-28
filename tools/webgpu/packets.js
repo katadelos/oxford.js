@@ -17,7 +17,8 @@ export const layout=[
 
 // Keep shared vertex/index allocations across views. Geometry can exchange
 // its index when a relief band changes, or replace attributes on residency.
-export const shadowLayout=[layout[0],{arrayStride:48,stepMode:'instance',
+export const positions={arrayStride:12,attributes:[layout[0].attributes[0]]}
+export const shadowLayout=[positions,{arrayStride:48,stepMode:'instance',
   attributes:Array.from({length:4},(_,i)=>({format:'float32x3',offset:i*12,shaderLocation:6+i}))}]
 
 // Key by resource identity (attribute, mesh, archive span or model key).
@@ -78,7 +79,9 @@ function residentBuffers(){
     // unused copies, in small batches rather than a periodic full sweep.
     advance(){
       frame++
-      for(let i=0;i<64&&first&&frame-first.last>(bytes>limit?30:240);i++)drop(first.key)
+      // The sun can be still for minutes. Age alone does not make its
+      // casters cold. Real district disposal still releases them at once.
+      for(let i=0;i<64&&bytes>limit&&first&&frame-first.last>2;i++)drop(first.key)
     }
   }
 }
@@ -109,7 +112,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     raw.set(mesh.instanceMatrix.array.subarray(0,count*12),rawCount*12)
     const g=mesh.geometry
-    opaque.push({model:model.group,vertices:shape(g),index:g.index&&elements(g.index),length,start,count,base:rawCount})
+    opaque.push({model:model.group,vertices:depthShape(g),index:g.index&&elements(g.index),length,start,count,base:rawCount})
     rawCount+=count
   }
   // The compiler stores four packed columns per rigid instance. Keep the
@@ -212,6 +215,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   // stream/terrain cleanup before dispatching the dispose event.
   function retireShape({target}){
     resident.drop(target.attributes.position)
+    resident.drop(target.attributes.position?.array)
     resident.drop(target.index)
     target.removeEventListener('dispose',retireShape)
   }
@@ -228,6 +232,26 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     device.queue.writeBuffer(old,0,array)
     return old
+  }
+  // An opaque caster needs only XYZ. The district already owns exactly
+  // these bytes, even for an index cut sharing the full facade's vertices.
+  // Keep cutouts, section offsets and animated leaves on their own layout.
+  function depthShape(g){
+    const p=g.attributes.position
+    const version=p.version??p.data.version
+    let item=resident.get(p.array)
+    if(!item||item.version!==version){
+      let xyz=p.array
+      if(!(xyz instanceof Float32Array)||p.itemSize!==3||p.isInterleavedBufferAttribute||p.normalized){
+        xyz=new Float32Array(p.count*3)
+        for(let i=0;i<p.count;i++){
+          xyz[3*i]=p.getX(i);xyz[3*i+1]=p.getY(i);xyz[3*i+2]=p.getZ(i)
+        }
+      }
+      item=resident.set(p.array,{buffer:store(item?.buffer,xyz,GPUBufferUsage.VERTEX),version})
+      g.addEventListener('dispose',retireShape)
+    }
+    return item.buffer
   }
   function shape(g){
     const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex}=g.attributes
@@ -332,6 +356,28 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   const opaque=[],transparent=[],moving=[]
   let instances=new Float32Array(instanceWords*32768),instanceBuffer,instanceCount
   const motions=new Float32Array(motionWords*4096)
+  // A batch is compacted anew on every visibility change. Match the
+  // actor in this body / accessory mesh, never last frame's slot number.
+  // A newly visible actor or a change of geometry has no correspondence.
+  const poseWords=12+motionWords,prior=new Float32Array(poseWords*4096)
+  const parts=new Float32Array(12*4096),tracks=new WeakMap()
+  let colourFrame=0,partCount=0,track=false
+  function remember(mesh,j,k,rigged){
+    let actors=tracks.get(mesh)
+    if(!actors)tracks.set(mesh,actors=new WeakMap())
+    const actor=mesh.motionActors[j]
+    const dst=rigged?prior:parts,start=rigged?people*poseWords:partCount*12
+    let row=actors.get(actor)
+    if(!row){
+      row=new Float32Array(rigged?poseWords:12)
+      actors.set(actor,row)
+    }
+    if(row.frame===colourFrame-1)dst.set(row,start)
+    else dst.fill(0,start,start+12)
+    row.frame=colourFrame
+    for(let i=0;i<12;i++)row[i]=instances[k+i]
+    if(rigged)for(let i=0;i<motionWords;i++)row[12+i]=motions[people*motionWords+i]
+  }
   let people,rig,shadow,view
   // The archive and stream selector already use affine columns. Avoid
   // round-tripping these through Matrix4 for every selected fitting.
@@ -378,7 +424,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid,fixture,stroke}=g.attributes
     const count=mesh.isInstancedMesh?mesh.count:g.isInstancedBufferGeometry?g.instanceCount:1
     if(!count||!Number.isFinite(count)||!position?.count||!g.drawRange.count)return
-    if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return
+    if(shadow&&mesh.casterBounds){
+      if(!frustum.intersectsSphere(mesh.casterBounds))return
+    }else if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return
     const start=g.drawRange.start
     const length=Math.min(g.drawRange.count,(g.index??position).count-start)
     const water=m.isShaderMaterial&&m.uniforms.clock&&m.uniforms.terrain
@@ -386,7 +434,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     if(shadow){
       let root=mesh
       while(root&&!root.userData.assets)root=root.parent
-      if(root)shadow.add(root)
+      if(root)shadow.add(root,mesh.casterBounds)
     }
     let coverage=1
     if(!shadow&&mesh.arrival!==undefined){
@@ -412,7 +460,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     const d=m.defines??{},t=m.color
     let kind=d.BOND===-.25?4:d.BOND===4?5.5:d.BOND??0
-    if(d.PAVING)kind=.5
+    if(d.FINISH)kind=d.FINISH/32
+    else if(d.PAVING)kind=.5
     else if(d.QUARRY_FLOOR)kind=.75
     else if(water)kind=14
     else if(d.DOOR)kind=15
@@ -438,6 +487,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const map=(!shadow||m.alphaTest>0)&&kind!==8&&kind<=17&&g.attributes.uv&&m.map?.image&&
       (m.map.image.getContext||m.map.image.naturalWidth||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
     const cutoff=map&&m.alphaTest
+    const solid=shadow&&!cutoff&&!sectionOffset
     if(map)kind+=32
     const level=water||mesh.userData.level||d.LEVEL||mesh.poseAtlas?1:0
     const colour=mesh.instanceColor
@@ -459,7 +509,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
        count<=65536&&poses.version===0&&!colour?.version&&(shadow||!mesh.finishes)){
       const slot=archive.bind(mesh,kind,flags,coverage)
       const list=!shadow&&m.transparent?transparent:opaque
-      list.push({map,cutoff,emerging,archive:slot.group,vertices:shape(g),index:g.index&&elements(g.index),
+      list.push({map,cutoff,solid,emerging,archive:slot.group,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),
         length:paired?18:length,start,count,base:slot.index*65536,side:m.side,
         distance:list===opaque?0:depthOf(mesh)})
       return
@@ -471,7 +521,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     // Moving fittings and merged tree streams publish aligned attribute
     // ranges. Preserve resident prefixes on LOD changes. If more than one
     // version elapsed, the producer may have replaced the pending ranges.
-    const stream=!shadow&&!cycle&&t&&count>=32&&poses
+    const stream=!shadow&&!cycle&&!mesh.motionActors&&t&&count>=32&&poses
     const previous=stream&&resident.get(mesh)
     const base=stream?0:instanceCount
     let first=0,end=count,vertexBuffer=previous?.buffer
@@ -546,11 +596,17 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           a[k+12]=stroke.getX(j);a[k+13]=stroke.getY(j);a[k+14]=stroke.getZ(j)
         }
         a[k+15]=radii?radii.getX(j):paneGrid?paneGrid.getX(j)*256+paneGrid.getY(j)*2:
-          d.ROOF_COVER?56+d.ROOF_COVER:mesh.finishes?.[j]&63
+          mesh.finishes?.[j]&63
         a[k+16]=kind
         a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j])
         a[k+18]=m.transparent?m.opacity:coverage
-        a[k+19]=mesh.poseAtlas&&cycle?++people:kind===20?horseBase:radii?-radii.getY(j):0
+        if(mesh.poseAtlas&&cycle){
+          if(track)remember(mesh,j,k,true)
+          a[k+19]=++people
+        }else if(track&&mesh.motionActors&&partCount*12<parts.length){
+          remember(mesh,j,k,false)
+          a[k+19]=-(++partCount)
+        }else a[k+19]=kind===20?horseBase:radii?-radii.getY(j):0
       }
       if(stream){
         if(vertexBuffer&&vertexBuffer.size>=count*instanceWords*4){
@@ -591,7 +647,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       }
       return
     }
-    const draw={map,cutoff,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
+    const draw={map,cutoff,solid,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
       side:m.side,distance:target===opaque?0:depthOf(mesh)}
     target.push(draw)
     if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray))moving.push(draw)
@@ -604,12 +660,15 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     },
     prepareSign(mesh){return sign(mesh,true)},
     cull(encoder,pixel){orbit.encode(encoder,frustum,view,pixel)},
-    collect(scene,camera,casters){
+    collect(scene,camera,casters,temporal=false,region){
       orbit.reset()
       frame++
+      if(!casters)colourFrame++
+      track=temporal
       now=performance.now()
-      view=camera;shadow=casters;people=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=0
-      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      view=camera;shadow=casters;people=partCount=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=0
+      if(region)frustum.copy(region)
+      else frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       scene.traverseVisible(add)
       archive.flush()
       if(!casters)resident.advance()
@@ -617,10 +676,13 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(idCount)idBuffer=store(idBuffer,ids.subarray(0,idCount),GPUBufferUsage.VERTEX)
       if(instanceCount)instanceBuffer=store(instanceBuffer,instances.subarray(0,instanceCount*instanceWords),GPUBufferUsage.VERTEX)
       if(people)device.queue.writeBuffer(this.motionBuffer,0,motions,0,people*motionWords)
+      if(people&&track)device.queue.writeBuffer(this.priorBuffer,0,prior,0,people*poseWords)
+      if(partCount)device.queue.writeBuffer(this.priorBuffer,prior.byteLength,parts,0,partCount*12)
       transparent.sort((a,b)=>a.distance-b.distance)
       return rig
     },
     motionBuffer:device.createBuffer({size:motions.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
+    priorBuffer:device.createBuffer({size:prior.byteLength+parts.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
     get moving(){return moving.length>0},
     // Use the very same instance ranges, pose indices and step fractions
     // as the colour pass. Never traverse the city a second time for actors.
@@ -650,7 +712,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           const next=draw.water?waterGroup:draw.map?paintGroup(draw.map,draw.cutoff,shadow):group
           if(next!==paint){pass.setBindGroup(0,next);paint=next}
           const side=list===transparent?3:draw.side
-          const pipe=draw.cutoff?leaves[draw.stand?2:draw.archive?1:0]:draw.water?river:draw.emerging?arrival[draw.archive?1:0]:draw.stand?stands[side]:draw.archive?archivePipelines[side]:draw.page||draw.model?recordPipeline:pipelines[side]
+          const pipe=draw.cutoff?leaves[draw.stand?2:draw.archive?1:0]:
+            shadow?draw.model?recordPipeline:(draw.archive?archivePipelines:pipelines)[Number(draw.solid)]:
+            draw.water?river:draw.emerging?arrival[draw.archive?1:0]:draw.stand?stands[side]:draw.archive?archivePipelines[side]:draw.page?recordPipeline:pipelines[side]
           if(pipe!==current){pass.setPipeline(pipe);current=pipe}
           const binding=draw.water?reflection:draw.archive??draw.page??draw.model
           if(binding&&binding!==detail){pass.setBindGroup(1,binding);detail=binding}

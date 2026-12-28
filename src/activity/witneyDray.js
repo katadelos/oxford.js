@@ -82,7 +82,8 @@ export function drayModel(scene){
     if(i)root.add(b)
     return b
   })
-  const reins=sides.map(()=>cord(root,.019)),point=new T.Vector3(),hand=new T.Vector3()
+  const reins=sides.map(()=>[cord(root,.014),cord(root,.014)])
+  const point=new T.Vector3(),guide=new T.Vector3(),hand=new T.Vector3()
   // The walking team must leave no impression in the cached street map.
   for(const body of [root,horse.group])body.traverse(mesh=>{
     if(!mesh.isMesh)return
@@ -118,10 +119,12 @@ export function drayModel(scene){
     inverse.copy(root.matrix).invert()
     for(let i=0;i<2;i++){
       // Each cheek strap belongs to the nodding head joint (draughtHorse).
-      point.set(.54,1.56,-sides[i]*.34).applyMatrix4(horse.head)
+      point.set(1.258,1.679,-sides[i]*.127).applyMatrix4(horse.head)
         .applyMatrix4(horse.group.matrix).applyMatrix4(inverse)
+      guide.set(.458,1.699,-sides[i]*.336).applyMatrix4(horse.group.matrix).applyMatrix4(inverse)
       hand.copy(hands[i].point).applyMatrix4(inverse)
-      reins[i](point,hand)
+      reins[i][0](point,guide)
+      reins[i][1](guide,hand)
     }
   }
   return {pose,driver,root,bales,horse:horse.group}

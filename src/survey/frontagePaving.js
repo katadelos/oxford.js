@@ -101,15 +101,22 @@ export function pavingStones(paving,index){
     const count=Math.max(1,Math.round(span*(r-l)/1.14))
     // Catch runoff at a low point on longer made-up stretches. The
     // grate and spacing are inferred, not surveyed street furniture.
-    let drain=-1,low=Infinity
-    for(let i=1;i<count-1&&span>=16;i++){
-      const y=carriagewayHeight(...mid(l+(r-l)*(i+.5)/count))
-      if(y<low){low=y;drain=i}
+    const drains=new Set()
+    // Follow each sag, including compound slopes on a long run.
+    // A short final bay drains to the preceding gully.
+    const bays=span>=16?Math.max(1,Math.round(span/27)):0
+    for(let j=0;j<bays;j++){
+      let low=Infinity,drain
+      for(let i=1+Math.round(count*j/bays);i<Math.round(count*(j+1)/bays)-1;i++){
+        const y=carriagewayHeight(...mid(l+(r-l)*(i+.5)/count))
+        if(y<low){low=y;drain=i}
+      }
+      drains.add(drain)
     }
     let p=mid(l)
     for(let i=0;i<count;i++){
       const q=mid(l+(r-l)*(i+1)/count)
-      lay(outer(p),outer(q),p,q,i===drain)
+      lay(outer(p),outer(q),p,q,drains.has(i))
       p=q
     }
   }
@@ -150,8 +157,8 @@ export function pavingStones(paving,index){
     const len=(distance(p,q)+distance(r,s))/2
     if(len<.001)return
     const count=Math.max(1,Math.round(len/width))
-    // Stock lengths in alternating long and short pairs. Keep the
-    // course ends, jamb stations and the bond on the next row fixed.
+    // Break joints independently in each course. Preserve jamb cuts
+    // and at least a quarter of a flag between adjacent end joints.
     const seed=Math.floor(13*p[0]+29*p[1])+(j??0)*187
     function lot(k){
       let n=Math.imul(seed+k,0x45d9f3b)
@@ -161,9 +168,12 @@ export function pavingStones(paving,index){
     let l=0
     for(let k=0;k<count+offset;k++){
       const batch=lot(k)
-      const extra=colour||count<3||!(k%2)?0:((batch&3)-1.5)*.087
+      const extra=count<3?0:((batch&7)-3.5)*(colour?.022:.035)
       const u=Math.min(1,(k+1-offset+(k+1-offset<count?extra:0))/count)
-      stone(mix(p,q,l),mix(p,q,u),mix(s,r,u),mix(s,r,l),y,Y,colour??flags[(batch>>>2)%flags.length])
+      // A few millimetres of differential seating. The shop side stays
+      // level at a sill. Keep the open edge below it for drainage.
+      const seat=colour?0:(batch>>>8&3)*.0009
+      stone(mix(p,q,l),mix(p,q,u),mix(s,r,u),mix(s,r,l),y-seat,Y,colour??flags[(batch>>>3)%flags.length])
       l=u
     }
   }

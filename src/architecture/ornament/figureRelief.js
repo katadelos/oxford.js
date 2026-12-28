@@ -1,3 +1,4 @@
+import {reliefColour} from '../materials.js'
 import {Color,Matrix4,Vector3} from 'three'
 import {costs} from '../../core/inspection.js'
 import {posedBody,headPose} from '../../activity/people/posedBody.js'
@@ -15,7 +16,7 @@ export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,stan
   const body=posedBody(lady,hands,look,detail).filter(p=>Math.abs(p.joint)!==8)
   const pose=new Matrix4().makeRotationZ(lean).multiply(new Matrix4().makeRotationY(yaw))
   const nod=new Matrix4().makeRotationX(bow)
-  const draw=mouldings(f,range),stone=new Color(colour),c=new Color()
+  const draw=mouldings(f,range),stone=new Color(colour.tint??colour),c=reliefColour(colour,'ashlar')
   const a=new Vector3(),b=new Vector3()
   // A shallow carving may preserve facial volume while squeezing the
   // back into the wall. Apply the same depth map to attached props.

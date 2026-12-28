@@ -23,7 +23,11 @@ export function surveyed(a,b,x,z){
     a>=5350&&a<=8560&&b>=-810&&b<=1810|| // Shotover Common and Littleworth Lane
     a>=8560&&a<=9280&&b>=400&&b<=1810|| // Wheatley, south of the terrain cut
     a>=1200&&a<=4750&&b>=600&&b<=3900||
-    a>=3950&&a<=6850&&b>=850&&b<=2850
+    a>=3950&&a<=6850&&b>=850&&b<=2850||
+    // The Horspath–City Farm road crosses the Shotover and Garsington
+    // inset join at 2650. Keep both approaches to the manor walkable.
+    a>=6850&&a<=8550&&b>=1810&&b<=2650||
+    a>=4300&&a<=8550&&b>=2650&&b<=5750
   const approach=a>=1400&&a<=3000&&b>=-600&&b<=1400
   const southHinksey=b>=1500&&b<=3300&&a>=-1700&&a<=300
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400

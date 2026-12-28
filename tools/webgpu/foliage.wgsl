@@ -4,7 +4,12 @@ fn leafSample(uv:vec2f)->vec4f{
   let coord=select(uv,vec2f(uv.x,1.-uv.y),mapping[1].x>0.);
   // Preserve the narrow slots between leaflets when a spray is oblique.
   // Use the same footprint bias for the colour pass and both casters.
-  let pixel=textureSampleBias(painted,glassSampler,coord,-.32);
+  // The last mips average an entire spray below the alpha cut. Keep
+  // four samples across it, as in the WebGL colour and shadow passes.
+  let dx=dpdx(coord);
+  let dy=dpdy(coord);
+  let scale=inverseSqrt(max(1.56,16.*max(dot(dx,dx),dot(dy,dy))));
+  let pixel=textureSampleGrad(painted,glassSampler,coord,dx*scale,dy*scale);
   if(pixel.a<mapping[1].w){discard;}
   return pixel;
 }
@@ -108,7 +113,8 @@ fn sway(v:Vertex)->vec3f{
     let arm=basis*((vec3f(v.joints.xyz)-128.)/256.);
     let joint=vec3f(v.x.w,v.y.w,v.z.w)+basis*v.p-arm;
     let roll=sin(dot(joint,vec3f(1.73,.81,-.92))-5.7*view.weather.w);
-    return cross(vec3f(-.41,0.,.91),arm)*(.145*roll*strength);
+    let breeze=sin(dot(joint.xz,vec2f(.53,.38))+.39*joint.y-1.9*view.weather.w);
+    return cross(vec3f(-.41,0.,.91),arm)*((.108*roll+.075*breeze)*strength);
   }
   let h=length(v.y.xyz);
   let t=view.weather.w-.035*h;
@@ -130,7 +136,8 @@ fn sway(v:Vertex)->vec3f{
     if(spray){
       let arm=basis*offset;
       let flutter=sin(dot(twig,vec3f(1.73,.81,-.92))-5.7*view.weather.w);
-      motion+=cross(vec3f(-wind.z,0.,wind.x),arm)*(.045*flutter+.022*wave)*bend;
+      let twist=vec3f(-wind.z,0.,wind.x)*(.045*flutter+.022*wave)+wind*(.051*wave);
+      motion+=cross(twist,arm)*bend;
       motion.y+=.031*length(arm)*bend*sin(dot(twig.xz+arm.xz,vec2f(3.1,1.7))-7.2*view.weather.w);
     }
   }

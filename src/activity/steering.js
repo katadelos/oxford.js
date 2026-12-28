@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import {encounters,rendezvous,meetingStep} from './encounters.js'
+import {atCounter,encounters,rendezvous,meetingStep} from './encounters.js'
 import {planningWorker,trajectories} from './passing.js'
 
 const {damp,smoothstep,clamp}=MathUtils
@@ -828,7 +828,10 @@ export function streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,peopl
     carts.interact(near,time)
     index(near)
     plans.decisions(worker,choose)
-    for(const p of near)if(moving(p))prepare(p)
+    for(const p of near){
+      if(moving(p))prepare(p)
+      else if(p.counter)atCounter(p,now,dt)
+    }
     for(const p of near)if(moving(p))plan(p,eye,walking,flyer)
     plans.submit(worker)
     for(const p of near)if(moving(p))stride(p,eye,walking,flyer)

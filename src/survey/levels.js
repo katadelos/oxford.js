@@ -27,6 +27,7 @@ import {orielFloor} from './orielPorch.js'
 import {tomHeight} from './tomSurvey.js'
 import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
 import {bankHeight} from '../water/bankSurface.js'
+import {marketPaving} from './marketSurvey.js'
 
 const survey=surfaces(grid,heightAt)
 const {deck,grade,landing,paved,crossesWater}=survey
@@ -73,6 +74,7 @@ grade.inside((a,b,h)=>{const rise=tomHeight(a,b);if(rise)return h+rise},[400,445
 grade(follyFloor,[354,920,480,999])
 
 // The wharf and the Sheepwash crossing replace the pavement.
+landing(marketPaving,[366,180,441,300])
 landing.inside(canalWharfLevel,[-153,128,12,254])
 landing.inside(canalWharfLevel,[-230,110,-225,115])
 landing((a,b,h)=>{

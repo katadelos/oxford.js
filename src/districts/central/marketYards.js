@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
@@ -10,7 +11,7 @@ import {site} from '../../core/site.js'
 import {grid} from '../../survey/southRoads.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {roebuckDrive,roebuckStores} from './cornmarketEastHotel.js'
-import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane} from '../../architecture/range.js'
+import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane,groundLevel} from '../../architecture/range.js'
 
 const lime='#e0d2b8',tile='#854f39',green='#31433e'
 
@@ -29,6 +30,12 @@ function range(a,b,A,B,d,h,n,c=brick,{sign,rearFrom=0,above=Infinity}={}){
     }
     if(i===0)door(s,x,Math.min(1.59,s.w/n-.6),2.45,green)
     else opening(s,x,1.62,Math.min(sign?2.27:1.38,s.w/n-.54),sign?2:1.36,3,1,sign?green:oak)
+  }
+  for(const f of [s,rear]){
+    eavesGutter(f,s.w,h-.064)
+    const x=s.w/2-.157
+    if(!f.cut.openings.some(o=>x>o.left-.16&&x<o.right+.16))
+      fallPipe(f,x,h-.064,groundLevel(f,x))
   }
   if(h>5)stack(s,s.w/2-.84,h+d*.32,-d/2,2,brick)
   if(sign){

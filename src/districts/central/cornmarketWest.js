@@ -584,6 +584,7 @@ function grocers(s,a){
     // Keep the central lobby clear of the granite shaft. Signs over
     // the sales windows are inferred from the directory trades.
     casework(f,'shop-'+k,{name:'',trade:k<0?'beer':'tea',tint:green,shelves:3,
+      displayTrades:k<0?['jars','beer']:['tea','jars'],
       return:'splay',entry:-k,style:'iron',lights:3},.412,k*w,2*w)
     for(const j of [0,1]){
       const x=k*(j+.5)*w

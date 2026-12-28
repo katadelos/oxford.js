@@ -1,3 +1,4 @@
+import {churn} from '../../architecture/workshopStock.js'
 import {cow} from '../../activity/cattle.js'
 import {run,face,pi,sides,iron,oak} from '../../architecture/range.js'
 import {coggesManor} from './coggesManor.js'
@@ -47,12 +48,6 @@ function farmStock(g){
   const churns=run(-14758,-3144,-14755,-3145)
   churns.box(0,.38,0,3,.16,.95,wood)
   for(const k of sides)churns.box(1.24*k,.11,0,.15,.54,.8,oak)
-  for(let i=-2;i<3;i++){
-    const x=i*.55
-    churns.cyl(x,.81,0,.215,.246,.71,'#888983',12)
-    churns.cyl(x,1.21,0,.13,.216,.102,'#a4a29a',12)
-    churns.cyl(x,1.29,0,.17,.17,.079,iron,12)
-    for(const k of sides)churns.box(x+.218*k,1.1,0,.06,.079,.19,iron)
-  }
+  for(let i=-2;i<3;i++)churn(face(churns,i*.55,0,[.08,-.27,.37,0,.16][i+2]),0,.46)
   churns.obstacle(0,0,3,.95)
 }

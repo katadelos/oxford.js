@@ -168,8 +168,12 @@ function patch(x,z,step,field,clear){
   const shelter=1-smooth(Math.min(site.bottom,site.wall),.22,1.62)
   const hold=field?0:soilNoise(.31*a-.14*b,.18*b+.12*a)+.58*soilNoise(.81*a,.9*b)
   const margin=shelter*(site.brush||!site.managed?1:.52)*(1-wear)
+  // The outer edge of a wood receives light through the side of the
+  // crown. Keep low grass between the leaf mat and the open field.
+  const glade=!state&&!lawn&&!edge&&(site.use==='wood'||site.use==='rough')?
+    smooth(site.shade,.05,.34)*(1-smooth(site.overhead,.36,.83))*(1-wear):0
   const density=(.85+.18*wet+.09*current.growth+.06*wave)*light*(1-.68*wear)
-    *(grazed?.94+.055*wave:reaped?.86:1)
+    *(grazed?.94+.055*wave:reaped?.86:1)+.28*glade
   if(!plough&&roll>density+(field?.09:lawn?.13:.17*hold+.21*margin)-(edge?.39*edge.gravel:0))return
 
   let height=state?.height??cut??.18
@@ -193,7 +197,7 @@ function patch(x,z,step,field,clear){
     else if(!reaped){
       const tuft=smooth(hold,-.48,.61)
       height*=.71+.49*tuft
-      height+=margin*(.064+.21*tuft)*summer
+      height+=(margin+.54*glade)*(.064+.21*tuft)*summer
       if(edge)height*=.46+.57*(1-edge.gravel)
     }
     if(reaped){

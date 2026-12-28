@@ -4,7 +4,8 @@ import {laneIndex,halfWidth,aprons} from '../carriageway.js'
 // metalling is 5.3 m wide. One country road texel on touch can span
 // both hedges. Recover the surveyed shoulders and crown at the feet
 // without enlarging the county map or confusing footpaths with lanes.
-function stroke(data,{a,b,u,v,r,s,course,finish,centre,radius:span,length,left:lo,right:hi},left,top,step){
+function stroke(data,bed,line,left,top,step){
+  let {a,b,u,v,r,s,course,finish,centre,tram,radius:span,length,left:lo,right:hi,station,start,end}=line
   const len=u*u+v*v
   a-=left;b-=top
   const fringe=step===2?3.2:.7,pad=span+fringe
@@ -23,11 +24,27 @@ function stroke(data,{a,b,u,v,r,s,course,finish,centre,radius:span,length,left:l
     const red=Math.round(step===2?Math.min(255,128+40*inside):
       inside>0?48+195*inside/radius:48+69*inside)
     const k=(j*512+i)*4
+    // Run the rail bed through a side turning. The approach still
+    // supplies its full width, even near the crown of the other arm.
     if(red<=data[k])continue
+    if(!tram&&data[k+1]===192&&data[k]>=181){
+      data[k]=red
+      continue
+    }
     data[k]=red
-    data[k+1]=centre&&offset>radius*5/14?128:finish
+    data[k+1]=tram?192:centre&&offset>radius*5/14?128:finish
     data[k+2]=course
-    data[k+3]=Math.min(255,Math.round(offset*16))
+    // Unroll the road between the two mitres. A bearing alone turns
+    // a texture about the world origin at every station. Here the rows
+    // fan slightly, like wedges, and a joint stays put on a long bend.
+    const cross=(x*v-z*u)/length,depth=Math.max(.55*length,length+(start-end)*cross)
+    const t=((x*u+z*v)/length+cross*start)/depth
+    const skew=start+(end-start)*Math.max(0,Math.min(1,t))
+    data[k+3]=128+Math.round(192*skew)
+    // Millimetre precision, wrapping every sixteen repeats of granite.
+    // A fragment needs only the nearest chart, never two crossing runs.
+    bed[k/2]=Math.round(1024*cross)
+    bed[k/2+1]=Math.round(1024*(station+t*length))
   }
 }
 
@@ -53,7 +70,7 @@ function parcel(data,[line,paved],left,top,step){
         const a=(j*512+i)*4
         data[a]=paved?step===2?192:154:0
         data[a+1]=paved?255:0
-        data[a+2]=paved?128:0
+        data[a+2]=0
         data[a+3]=0
       }
     }
@@ -69,16 +86,18 @@ export function drawLanes(data,x,z,above){
   if(pixels===data&&u===cx&&v===cz&&next===step||Math.max(Math.abs(u),Math.abs(v))>32000)return false
   const index=laneIndex()
   cx=u;cz=v;pixels=data;step=next
-  data.fill(0)
+  const bed=new Uint16Array(data.buffer,data.byteOffset+512*512*4,512*512*2)
+  data.fill(0,0,512*512*4)
   const seen=new Set()
   const reach=256*step
   for(let j=v-reach;j<v+reach;j+=32)for(let i=u-reach;i<u+reach;i+=32){
     const bucket=index.at(i,j)
-    if(bucket)for(const line of bucket)if(!seen.has(line)){
-      seen.add(line)
-      stroke(data,line,u-reach,v-reach,step)
-    }
+    if(bucket)for(const line of bucket)seen.add(line)
   }
+  // Spatial bucket order changes when the window moves. Lay the
+  // through rails first and break equal-distance ties in survey order.
+  const lines=[...seen].sort((a,b)=>b.tram-a.tram||a.order-b.order)
+  for(const line of lines)stroke(data,bed,line,u-reach,v-reach,step)
   for(const override of aprons)parcel(data,override,u-reach,v-reach,step)
   // The first sample lies outside the circular 220-sample view.
   // The easting is always even, leaving its low bit for the scale.

@@ -42,10 +42,10 @@ function build({x,z,cuts},material){
     const rise=h-water
     const seam=.58*Math.sin((x+X)*2.1+(z+Z)*.83)+.42*Math.cos((x+X)*3.2-(z+Z)*4.1)
     const turf=edge??(firm?0:smooth(rise+.085*seam,.17,.41)*(1-gravel*.52))
-    const shingle=gravel*(1-turf)*(1-.81*tread)
+    const shingle=gravel*(1-turf)*(1-tread)-tread
     temp.copy(silt).lerp(loam,smooth(rise,.01,.23))
       .lerp(firm?grit:sand,gravel).lerp(moss,turf).lerp(track,tread)
-      .multiplyScalar(.90+.11*seam)
+      .multiplyScalar(.90+.11*seam-.12*tread)
     p.id=position.length/3
     position.push(X,h,Z)
     normal.push(dx*inv,2/perMetre*inv,dz*inv)
@@ -72,20 +72,24 @@ function build({x,z,cuts},material){
     const u=.24+rand()*.16,v=.24+rand()*.16
     const base=a.h+u*(b.h-a.h)+v*(c.h-a.h)
     const X=(a.i+u)/perMetre,Z=(a.j+v)/perMetre
-    const wet=base-a.bank.water
+    const water=a.bank.water+u*(b.bank.water-a.bank.water)+v*(c.bank.water-a.bank.water)
+    const wet=base-water
+    const gradeX=perMetre*(b.h-a.h),gradeZ=perMetre*(c.h-a.h)
+    if(wet<-.035||wet>.21||Math.hypot(gradeX,gradeZ)>.66)return
     const start=position.length/3
     temp.copy(sand).lerp(silt,.74*rand())
     position.push(X,base+.53*radius,Z)
     normal.push(0,1,0)
     colour.push(temp.r,temp.g,temp.b)
-    uv.push(wet,.14)
+    uv.push(wet+.53*radius,.14)
     for(let n=0;n<6;n++){
       const angle=n*Math.PI/3+turn,dx=Math.cos(angle),dz=Math.sin(angle)
       const r=radius*(.72+.28*rand())
-      position.push(X+r*dx,base-.33*r,Z+r*.74*dz)
+      const seat=r*(gradeX*dx+gradeZ*.74*dz-.26)
+      position.push(X+r*dx,base+seat,Z+r*.74*dz)
       normal.push(.8*dx,.6,.8*dz)
       colour.push(temp.r*.62,temp.g*.62,temp.b*.62)
-      uv.push(wet,.14)
+      uv.push(wet+seat,.14)
       index.push(start,start+1+(n+1)%6,start+1+n)
     }
   }

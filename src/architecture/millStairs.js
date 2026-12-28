@@ -23,8 +23,16 @@ export function millStairs(f,room){
     // Inferred 9-inch boards on the existing bearers. Stop each run at
     // the trimmed stair opening with the bearing and deck level intact.
     const count=Math.ceil((b-a)/.229),pitch=(b-a)/count
-    for(let i=0;i<count;i++)f.box(a+pitch*(i+.5),y-.079,-(z+Z)/2,
-      pitch-.002,.158,Z-z,floorboards[i%3])
+    for(let i=0;i<count;i++){
+      // Stagger the short ends, always sharing a joist underneath.
+      let start=z,seat=z+.35+1.25*(2+i%3)
+      for(let j=0;start<Z;j++,seat+=5){
+        const end=seat<Z-1.25?seat:Z
+        f.box(a+pitch*(i+.5),y-.079,-(start+end)/2,pitch-.002,.158,end-start-.003,
+          floorboards[(i+Math.floor(i/5)+2*j)%floorboards.length])
+        start=end
+      }
+    }
     for(let p=z+.35;p<Z-.08;p+=1.25)joists.box((a+b)/2,y-.234,-p,b-a,.157,.103,timber)
   }
   function guard(x,z,X,Z,y,Y){

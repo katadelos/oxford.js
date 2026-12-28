@@ -4,6 +4,7 @@ import {paints,complexions} from './rig.js'
 const coats=['#423934','#2c3441','#776454','#373739','#5d443a','#3c423d','#696968','#414d58']
 const gowns=['#5a3036','#3c5452','#534357','#334357','#6d5033','#7f4242','#425542','#675777']
 const hair=['#583826','#31231e','#765339','#3e2c21','#84776a','#a9a295','#79452e']
+const eyes=['#445562','#5e5039','#654430','#3f3129','#536354','#353939']
 const skin=['#c69272','#bc8664','#d3a485','#b78260','#95654b','#704a38']
 const shirts=['#dfd4bc','#b7bdc5','#dbbdab','#b9b092']
 const bands=['#68343b','#383544','#b69156','#394c4a']
@@ -49,13 +50,18 @@ export function palette(){
   const rows=styles*roles.length+1
   const data=new Float32Array(rows*paints.length*4)
   let offset=0
-  function row(colours,seed){
+  function row(colours,seed,age=0){
     for(const paint of paints){
       const colour=colours[paint]
       if(paint==='features'){
         // A single portrait mesh. Width, jaw, nose projection and rest
         // of the lips vary independently, including under facial hair.
         for(let k=0;k<4;k++)data[offset+k]=seed===undefined?0:((seed>>>(8*k))&255)/127.5-1
+      }else if(paint==='portrait'){
+        // Relative iris colour and age. Childhood changes the proportions
+        // of the face under the hat as well as the height of the figure.
+        relative(eyes[(seed>>>12)%eyes.length],'#5a4437').toArray(data,offset)
+        data[offset+3]=age
       }else if(colour){
         new T.Color(colour).toArray(data,offset)
         data[offset+3]=1
@@ -77,7 +83,8 @@ export function palette(){
     const felt=!mill&&!shop&&!scholar&&!cap&&!boater&&!bowler
     const hat=lady?gowns[seed>>16&7]:black,band=bands[seed>>22&3]
     const face=relative(skin[(seed>>>17)%skin.length],complexions[+lady])
-    const tint=hair[(seed>>>10)%(sport||youth?4:hair.length)]
+    const locks=(seed>>>10)%(sport||youth?4:hair.length),tint=hair[locks]
+    const age=youth?-1:locks===5?.95:locks===4?.67:(seed>>8&7)*.045
     const hatColour=field?['#233656','#703232','#225542','#48395d','#334c6c'][style%5]:suit
     const jacket=!mill&&!shop&&!sport&&!blouse
     const trousers=official?'#302828':field?'#e4dbc4':river?'#414353':coats[seed>>6&7]
@@ -91,7 +98,7 @@ export function palette(){
       straw:boater&&'#d5b880',strawBand:boater&&band,cap:cap&&hatColour,academic:scholar&&black,
       apron:mill?(lady?linen:seed&2?'#bba88b':'#6a6256'):shop&&linen,baker:(shop||mill&&lady)&&linen,flowers:lady&&felt&&white,
       rain:seed&1?'#36343b':'#253a40',distantHat:shop||mill&&lady?linen:boater?'#d5b880':cap?hatColour:hat
-    },seed)
+    },seed,age)
   }
   row({fixed:white,skin:white,hair:'#442e23',whiskers:'#442e23',top:'#74412a',trousers:'#494a43',leather:white,metal:white,linen:white})
   const texture=new T.DataTexture(data,paints.length,rows,T.RGBAFormat,T.FloatType)

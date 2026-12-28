@@ -1,4 +1,5 @@
 import {pi,sides} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
 import {course} from '../../architecture/geometry/moulding.js'
 import {sweep} from '../../architecture/geometry/surfaces.js'
 import {stonework,ash,stone,lip,soffit,colour,pediment,pane} from './cameraExteriorStone.js'
@@ -18,23 +19,31 @@ const courses=[7.794,8.083,8.37,8.67,8.97,9.31,9.68,10.018,10.37,
   10.692,11.014,11.341,11.617,11.894,12.18,12.522,12.828,13.14,13.492,
   13.823,14.127,14.47,14.758,15.06,15.424,15.801,16.12,16.524,16.91]
 const lime=['#d4b888','#ddc398','#d2b585','#d9bd91','#cfb285','#d7be93']
+const joint='#b09773',oak=material('wood','#574331')
 function skin(s,w,upper,far){
   const end=face*Math.sin(pi/16)
   function panel(l,r,y,h,n){
-    function run(c,a,b,low,top,count){
-      s.strip(c,count,t=>{
-        const x=l+(r-l)*(a+(b-a)*t)/n
-        return [[x,low,depth(x)],[x,top,depth(x)]]
-      })
-    }
-    if(far)return run(ash,0,n,y,h,2)
+    const xAt=i=>l+(r-l)*i/n
+    const point=(x,y,k=1)=>[x*k,y,depth(x)*k]
+    if(far)return s.strip(ash,2,t=>[point(xAt(n*t),y),point(xAt(n*t),h)])
+    // Estimated half joint and weathering. Sink the bed radially so
+    // adjacent bays meet on their common radius. Keep every chord end
+    // on the original grid, including the ones halfway along a stone.
+    const k=1-.005/face
     for(let i=1;i<courses.length;i++){
       const low=Math.max(y,courses[i-1]),top=Math.min(h,courses[i])
       if(low>=top)continue
+      const d=Math.min(.006,(top-low)/4)
       let a=0
       while(a<n){
         const b=Math.min(n,a+(a===0&&i%2?1:2))
-        run(lime[(i*5+a+(r<=0?2:0))%lime.length],a,b,low,top,b-a)
+        const c=lime[(i*5+a+(r<=0?2:0))%lime.length]
+        const X=t=>xAt(a+(b-a)*t),inset=t=>X(t)+d*(1-2*t)
+        s.strip(c,b-a,t=>[point(inset(t),low+d),point(inset(t),top-d)])
+        for(const [h,v] of [[low,low+d],[top,top-d]])
+          s.strip(joint,b-a,t=>[point(X(t),h,k),point(inset(t),v)])
+        for(const t of [0,1])s.plane(joint,point(X(t),low,k),point(X(t),top,k),
+          point(inset(t),top-d),point(inset(t),low+d))
         a=b
       }
     }
@@ -82,7 +91,7 @@ export function glazeSashes(f,low,high,w=jamb){
   pane(f,tracks[1],w,y,high)
 }
 function sash(s,w,low,high,nx,ny){
-  const oak='#574331',h=(high-low)/ny
+  const h=(high-low)/ny
   for(const [i,z] of tracks.entries()){
     const b=low+i*ny*h/2,t=b+ny*h/2
     for(let j=0;j<=nx;j++){

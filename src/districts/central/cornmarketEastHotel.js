@@ -2,6 +2,7 @@
 // (1907). Counting from the north there are three dormers, all to the
 // left of the little gable. The two Venetian windows above the ironwork
 // are different upstairs, where a rectangular sash replaces each fan.
+import {retain} from '../../core/placement.js'
 import {facade} from '../../core/facade.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -16,7 +17,7 @@ import {band,crown,archivolt,flowerBox,gallery} from './cornmarketEastJoinery.js
 const lime=material('render','#dfd2bc'),stone='#c6b69d',graphite='#3a4241'
 const coach=4.83,span=3.05,depth=10.8,eaves=10.68,rise=2.84
 function passage(f){
-  const s=face(f,coach,0)
+  const s=face(f,coach,0),gates=retain(s,'carriage-gates')
   // Shallow broken falls in the wheel courses follow the surveyed ground.
   const n=16
   for(let j=0;j<n;j++){
@@ -29,24 +30,24 @@ function passage(f){
   for(const k of sides){
     const x=k*(span/2-.066)
     for(const z of [-.25,-depth+.25]){
-      s.cyl(x,.294,z,.075,.143,.71,iron,10)
-      s.ball(x,.649,z,.086,.089,.086,iron)
+      gates.cyl(x,.294,z,.075,.143,.71,iron,10)
+      gates.ball(x,.649,z,.086,.089,.086,iron)
     }
     // An open leaf and its straps, folded round against the passage wall.
-    s.box(x,1.549,-1.22,.083,2.895,1.454,oak)
-    for(const y of [.421,2.623])s.box(x-k*.052,y,-1.22,.037,.092,1.463,iron)
-    for(let i=0;i<9;i++)s.box(x-k*.044,1.557,-.593-.158*i,.022,2.868,.017,'#312723')
+    gates.box(x,1.549,-1.22,.083,2.895,1.454,oak)
+    for(const y of [.421,2.623])gates.box(x-k*.052,y,-1.22,.037,.092,1.463,iron)
+    for(let i=0;i<9;i++)gates.box(x-k*.044,1.557,-.593-.158*i,.022,2.868,.017,'#312723')
   }
   // Taunt's hanging lamp stands just off the northern carriage jamb.
-  const u=-span/2+.06
-  s.beam(u,2.34,0,u,3.51,1.49,.047,iron)
-  s.box(u,3.544,.759,.059,.077,1.58,iron)
+  const u=-span/2+.06,lantern=retain(s,'drive-lantern')
+  lantern.beam(u,2.34,0,u,3.51,1.49,.047,iron)
+  lantern.box(u,3.544,.759,.059,.077,1.58,iron)
   s.cyl(u,3.149,1.518,.327,.235,.542,{gas:'#f3dca5'},4,0,0,pi/4)
-  s.cyl(u,3.512,1.518,.102,.425,.194,iron,4,0,0,pi/4)
-  s.cyl(u,2.847,1.518,.272,.245,.07,iron,4,0,0,pi/4)
-  s.ball(u,2.759,1.518,.072,.101,.072,iron)
+  lantern.cyl(u,3.512,1.518,.102,.425,.194,iron,4,0,0,pi/4)
+  lantern.cyl(u,2.847,1.518,.272,.245,.07,iron,4,0,0,pi/4)
+  lantern.ball(u,2.759,1.518,.072,.101,.072,iron)
   for(const k of sides)for(const j of sides)
-    s.beam(u+.166*k,2.87,1.518+.166*j,u+.232*k,3.412,1.518+.232*j,.026,iron)
+    lantern.beam(u+.166*k,2.87,1.518+.166*j,u+.232*k,3.412,1.518+.232*j,.026,iron)
 }
 
 function balcony(f){
@@ -122,8 +123,9 @@ export function roebuck(s){
     f.opening({id:'saloon-'+i,kind:'sash',x,y:1.937,width:w,height:2.147,lights:wide?2:1,rows:2,trim:graphite})
     band(f,.705,w+.218,x,stone)
     if(!wide){
-      for(let j=-3;j<=3;j++)f.box(x+j*.133,1.234,.045,.018,.599,.035,iron)
-      for(const y of [.944,1.535])f.box(x,y,.046,w,.045,.054,iron)
+      const guard=retain(f,'saloon-guard-'+i)
+      for(let j=-3;j<=3;j++)guard.box(x+j*.133,1.234,.045,.018,.599,.035,iron)
+      for(const y of [.944,1.535])guard.box(x,y,.046,w,.045,.054,iron)
     }
   }
   f.course({y:.109,z:.019,height:.41,depth:.162,material:stone})

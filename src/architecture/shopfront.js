@@ -1,8 +1,7 @@
-import * as T from 'three'
 import {costs} from '../core/inspection.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {face,sides,oak,gilt} from './range.js'
-import {material} from './materials.js'
+import {material,reliefColour} from './materials.js'
 import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
@@ -10,14 +9,15 @@ import {goods} from './shopStock.js'
 import {caseLining,shopJoinery} from './shopJoinery.js'
 import {mouldings} from './nearby.js'
 
-const brass={ornament:'#a38657'}
+const brass={...material('brass','#a38657'),ornament:'#a38657'}
+const joineryPaint=(style,tint)=>material(style==='oak'?'wood':style==='iron'?'iron':'paint',tint)
 const entryGap=1.184,pilaster=.235
 export const shopHeight=3.724
 
 // Sweep the exposed soffit, chamfer and face into the street's relief
 // batch. The case hides the back and the cornice covers the top.
 function archedLights(f,x,w,n,tint){
-  const width=w/n,r=width/2,quad=mouldings(f),paint=new T.Color(tint)
+  const width=w/n,r=width/2,quad=mouldings(f),paint=reliefColour(tint)
   for(let i=0;i<n;i++){
     const u=w*((i+.5)/n-.5)
     for(const k of sides){
@@ -38,7 +38,8 @@ function archedLights(f,x,w,n,tint){
 // Keep an unbroken dark lining behind the stock. At the entrance the
 // plate, transom and sill turn back to the jamb on the same radius.
 function display(f,x,w,left,right,spec,joinery){
-  const {tint,style,arched,lights,spacing,shelves,shuttered}=spec
+  const {style,arched,lights,spacing,shelves,shuttered}=spec
+  const tint=joineryPaint(style,spec.tint)
   const {centre:u,span}=plateGlass(f,x,w,spec,left,right)
   const n=lights??Math.max(1,Math.ceil(span/(style==='iron'?1.92:1.64)))
   if(spec.recessed&&!(n>0&&span/n>.074))
@@ -52,12 +53,24 @@ function display(f,x,w,left,right,spec,joinery){
   f.box(u,.587,.351,span+.025,.11,.673,tint)
   if(!shuttered&&!spec.trade&&shelves==null)caseLining(f,u,span,n,left,right,style)
   const count=Math.max(1,1+Math.floor((span-.61)/spacing))
+  const sections=Math.max(1,Math.ceil((span-.152)/1.16))
   for(let j=0;j<shelves&&!shuttered;j++){
     const y=.653+j*.684
-    f.box(u,y,.353,span-.062,.045,.42,oak)
+    f.box(u,y,.353,span-.062,.045,.42,material('wood',oak))
     f.box(u,y,.565,span-.062,.02,.023,brass)
-    for(let i=0;i<count;i++)
-      goods(f,u+spacing*(i-(count-1)/2),y+.023,i+(x>0?4:0),j,spec)
+    // Short angle brackets let daylight in under the shelf. Their tails
+    // pass the gap between its back edge and the lining.
+    if(j)for(let k=0;k<=sections;k++){
+      const a=u+(span-.152)*(k/sections-.5)
+      f.box(a,y-.082,.136,.036,.131,.017,brass)
+      f.box(a,y-.032,.29,.027,.02,.318,brass)
+      f.beam(a,y-.137,.141,a,y-.035,.338,.015,brass)
+    }
+    for(let i=0;i<count;i++){
+      const a=u+spacing*(i-(count-1)/2)
+      const stock=spec.displayTrades?{...spec,trade:spec.displayTrades[a<0?0:1]}:spec
+      goods(f,a,y+.0225,i+(x>0?4:0),j,stock)
+    }
   }
   // Behind the plate, a solid boarded shutter still reads at the end
   // of the street. The nearer joinery batch carries the board joints.
@@ -76,7 +89,8 @@ function display(f,x,w,left,right,spec,joinery){
   joinery(u,span,n,transom)
 }
 
-function fascia(f,w,{name,number,tint,style,font,recessed}){
+function fascia(f,w,{name,number,tint:background,style,font,recessed}){
+  const tint=joineryPaint(style,background)
   const pier=style==='stone'?'#cdbb9f':tint
   for(const k of sides){
     const u=k*(w/2-.135)
@@ -94,7 +108,7 @@ function fascia(f,w,{name,number,tint,style,font,recessed}){
   f.box(0,3.569,.397,recessed?w:w+.024,.135,.819,pier)
   f.box(0,3.664,.432,recessed?w:w+.031,.074,.965,pier)
   f.box(0,shopHeight-.012,.442,recessed?w:w+.052,.024,.979,'#56554c')
-  if(name)f.sign(name,0,3.249,.751,w-.578,.423,tint,gilt,0,{style,font,number})
+  if(name)f.sign(name,0,3.249,.751,w-.578,.423,background,gilt,0,{style,font,number})
 }
 
 // These are inferred defaults for a trade. A site's evidence can

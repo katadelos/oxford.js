@@ -1,3 +1,4 @@
+import {spray} from '../../architecture/beddingPlants.js'
 import {placed,retain} from '../../core/placement.js'
 import {face,iron,trim,sides,pi} from '../../architecture/range.js'
 import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
@@ -35,12 +36,13 @@ export function flowerBox(f,x,y,z,width){
   box.box(x,y+.098,z,width,.198,.272,'#53402d')
   box.box(x,y+.179,z,width+.046,.046,.304,'#745439')
   for(const k of sides)box.beam(x+k*width*.32,y-.139,z-.177,x+k*width*.32,y,z+.102,.044,iron)
+  box.box(x,y+.202,z,width-.032,.012,.244,'#32261d')
+  // POX0104141 and POX0103780 show foliage above and through the rail.
+  const phase=Math.abs(Math.round(5*x+3*y))
   for(let i=0;i<n;i++){
-    const u=x+width*((i+.5)/n-.5),h=.29+.047*(i%4)
-    box.ball(u,y+h,z,.173,.185,.172,i%2?'#52603a':'#37503a')
-    box.ball(u-.053,y+h-.032,z+.124,.078,.102,.094,'#62713b')
-    const tint=['#c2ac96','#a5473c','#d4c091','#883a39'][i%4]
-    for(const k of sides)box.ball(u+.063*k,y+h+.114+.045*k,z+.079,.049,.059,.058,tint)
+    const u=x+width*((i+.5)/n-.5),j=i+phase
+    const tint=['#b34739','#993832','#e3c19b','#bb6752','#f2dfbd'][Math.floor(j/2)%5]
+    spray(f,u,y+.207,z+(j%2?.044:-.049),j,tint)
   }
 }
 

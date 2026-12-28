@@ -48,6 +48,11 @@ export function fieldSpray(blade,seed,species){
     }
     g.restore()
   }
+  return sprayMap(g)
+}
+
+export function sprayMap(g){
+  const size=g.canvas.width
   // R stores blade reflectance. Fill the transparent texels too so a
   // filtered edge against bright sky has no dark fringe.
   const {data}=g.getImageData(0,0,size,size)

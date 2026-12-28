@@ -18,7 +18,10 @@ function blade(tri,p,a,len,width,rise,tone,prickly=false){
   const tip=move(p,a,len,rise),mid=move(p,a,.48*len,.66*rise+.008)
   for(const side of [-1,1]){
     const edge=move(mid,a+side*Math.PI/2,width,-.006)
-    if(!prickly)tri(p,edge,tip,tone)
+    if(!prickly){
+      tri(p,edge,mid,tone)
+      tri(mid,edge,tip,tone)
+    }
     else{
       const tooth=move(edge,a,-.27*len,.012),end=move(edge,a,.22*len,.007)
       tri(p,tooth,mid,tone)
@@ -111,16 +114,28 @@ function fern(tri,rand){
       const y=t===0?-.05:spent?.092*Math.sin(t*2.86):h*Math.sin(2.4*t)
       return move(move(new V(),a,d,y),a+Math.PI/2,s,-.15*Math.abs(s))
     }
-    const n=spent?5:9
+    const n=spent?6:13
     for(let j=0;j<n;j++){
-      const t=j/n,mid=at(t+.36/n),p=at(t),q=at(t+1/n)
-      tri(p,at(t,.007),q,colour)
-      tri(at(t,.007),q,at(t+1/n,.005),colour)
+      const t=j/n,p=at(t),q=at(t+1/n)
+      const edge=u=>at(u,.005-.003*u)
+      tri(p,edge(t),q,colour)
+      tri(edge(t),q,edge(t+1/n),colour)
       if(j<1)continue
+      // Alternate along the rachis. Each pinna rolls up out of the
+      // plane of the frond before the pointed end turns down again.
       for(const side of [-1,1]){
-        const w=side*(spent?.053:.104)*Math.sin(t*3.04)
-        tri(p,at(t+.077,w),mid,colour)
-        tri(at(t+.47/n),at(t+.115,w*.94),at(t+.83/n),colour)
+        if(spent&&j%3===1&&side===1)continue
+        const u=(j+(side<0?.13:.57))/n
+        const w=(spent?.059:.111)*Math.sin(3.04*u)
+        const root=p.clone().lerp(q,u*n-j)
+        const axis=a+side*(1.31-.44*u)
+        const mid=move(root,axis,w*.53,.12*w),tip=move(root,axis,w,-.23*w)
+        for(const sign of [-1,1]){
+          const lobe=move(mid,axis+sign*Math.PI/2,w*.16,-.056*w)
+          tri(root,lobe,mid,colour)
+          tri(mid,lobe,tip,colour)
+          if(!spent&&j<10)tri(root.clone().lerp(lobe,.48),move(lobe,axis,-.19*w,.034*w),lobe,colour)
+        }
       }
     }
   }

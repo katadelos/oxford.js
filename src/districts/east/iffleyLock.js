@@ -1,43 +1,82 @@
 import {site} from '../../core/site.js'
-import {iffleyBridges,lockHead,lockTail} from '../../survey/iffley.js'
+import {Mesh} from 'three'
+import {iffleyBridges,lockHead,lockTail,quayEdge,quayHeight} from '../../survey/iffley.js'
+import {cutPaving,pavingPaint} from '../../survey/flagstones.js'
 import {closeStand} from '../west/isisMeadows.js'
-import {masonry} from '../../architecture/materials.js'
+import {material,masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,run,opening,pi,sides,iron,oak,trim,slate} from '../../architecture/range.js'
-import {house,outbuilding,sign,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
+import {house,outbuilding,sign,stone,lime,brick} from './oldHeadingtonFabric.js'
 
 // Taunt 1882, Iffley Lock (Oxford City Council Iffley appraisal, p.7).
 // The white rails, wooden sluices and two-storey lock house stand on
 // the old alignment, before the new cut and roving bridge of 1923–24.
 const rail='#d4cfb8',plank='#7c6247',tar='#393430'
+function quay(f,w,y,Y){
+  const data=[],edge=w/2
+  function corner(u,v){
+    data.push(u-f.w/2,quayHeight(u,v,y,Y)-f.height,v)
+  }
+  // Straight coping on the river side. The three beds behind fan
+  // gently to take up the difference between the two alignments.
+  function joint(u,row){
+    return row===0?edge:edge-.37+(quayEdge(u)-edge+.37)*(row-1)/3
+  }
+  for(let row=0;row<4;row++)for(const [start,end] of [[-3,0],[0,f.w]]){
+    const n=Math.round((end-start)/(row?1.04:1.28))
+    let u=start
+    for(let i=1;i<=n;i++){
+      const U=i===n?end:start+(end-start)*(i-.42*(row%2))/n
+      corner(U,joint(U,row));corner(u,joint(u,row))
+      corner(u,joint(u,row+1));corner(U,joint(U,row+1))
+      data.push(row?(row*3+i*5+Math.floor(i/4))%8:8)
+      u=U
+    }
+  }
+  const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
+  flags.receiveShadow=true
+  f.add(flags)
+  const h=(y+Y)/2-f.height,slope=Math.atan2(Y-y,f.w)
+  masonry(f,0,h-1,0,f.w,1.78,w-.08,stone,0,'ashlar')
+  // Carry the masonry under the skew closing course to meet the wall.
+  for(let i=0;i<16;i++){
+    const u=f.w*(i+.5)/16,v=quayEdge(u)
+    f.box(u-f.w/2,h-1,(v-edge)/2,f.w/16,1.76,-v-edge+.17,stone,0,slope)
+  }
+  for(let i=0;i<6;i++){
+    const v=(i-2.5)*w/6,rise=y-quayHeight(-3,v,y,Y)
+    f.box(-f.w/2-1.5,y-rise/2-.46-f.height,v,Math.hypot(3,rise),.72,w/6,stone,0,Math.atan2(rise,3))
+  }
+}
 function crossings(){
   for(const [a,b,A,B,y,w,Y,kind] of iffleyBridges){
     const f=run(a,b,A,B),h=(y+Y)/2-f.height,n=Math.ceil(f.w/2.48),slope=Math.atan2(Y-y,f.w)
-    if(kind==='apron'){
-      const boards=6
-      for(let i=0;i<boards;i++){
-        const t=(i+.5)/boards-.5
-        f.box(f.w*t,h+(Y-y)*t-.054,0,Math.hypot(f.w,Y-y)/boards-.006,.108,w,plank,0,slope)
-      }
-      continue
-    }
     if(kind==='quay'){
-      f.box(0,h-.89,0,f.w+.11,1.78,w,stone,0,slope)
-      f.box(0,h-.085,0,f.w+.11,.174,w,buff,0,slope)
+      quay(f,w,y,Y)
       continue
     }
-    f.box(0,h-.139,0,f.w+.11,.278,w,plank,0,slope)
+    const boards=Math.ceil(f.w/.225),pitch=Math.hypot(f.w,Y-y)/boards
+    for(let i=0;i<boards;i++){
+      const t=(i+.5)/boards-.5
+      f.box(f.w*t,h+(Y-y)*t-.054,0,pitch-.005,.108,w,material('wood',i%5?plank:'#846a50'),0,slope)
+    }
+    if(kind==='apron'){
+      for(const k of sides)f.box(0,h-.21,k*(w/2-.17),Math.hypot(f.w,Y-y),.21,.15,tar,0,slope)
+      continue
+    }
+    f.box(0,h-.19,0,f.w,.176,w-.23,tar,0,slope)
     for(const k of sides){
       const z=k*(w/2-.055)
       f.box(0,h-.26,z,f.w,.33,.17,tar,0,slope)
-      // The lower-gate walk turns directly onto the quayside.
-      const end=a===1576&&k<0?1.8:0
-      for(const H of [.48,1.03])f.box(end/2,h+H,z,f.w-end,.09,.098,rail,0,slope)
+      // At the lower gates the walk turns off at opposite corners.
+      const start=a===1576&&k<0?1.8:0,end=a===1576&&k>0?1.43:0
+      const centre=(start-end)/2,length=f.w-start-end
+      for(const H of [.48,1.03])f.box(centre,h+H+(Y-y)*centre/f.w,z,length,.09,.098,rail,0,slope)
       for(let i=0;i<=n;i++){
-        const x=f.w*(i/n-.5),deck=h+(Y-y)*(i/n-.5)
-        if(i||!end)f.box(x,deck+.43,z,.123,1.43,.12,rail)
-        if(i%2===1)f.box(x,deck-1.72,z,.239,3.23,.23,tar)
+        const x=centre+length*(i/n-.5),deck=h+(Y-y)*x/f.w
+        f.box(x,deck+.43,z,.123,1.43,.12,rail)
+        if(i%2===1)f.box(f.w*(i/n-.5),h+(Y-y)*(i/n-.5)-1.72,z,.239,3.23,.23,tar)
       }
-      f.obstacle(end/2,z,f.w-.48-end,.11)
+      f.obstacle(centre,z,length-.48,.11)
     }
   }
 }

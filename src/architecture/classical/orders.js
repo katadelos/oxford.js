@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {costs} from '../../core/inspection.js'
 import {mobile} from '../../core/device.js'
 import {face,sides} from '../range.js'
@@ -10,7 +10,7 @@ import {shaft} from './shaft.js'
 export {shaft}
 
 const tau=Math.PI*2
-const stone=tint=>tint.isColor?tint:new Color(tint.tint??tint)
+const stone=tint=>reliefColour(tint,'ashlar')
 const capitalHeight={tuscan:.92,doric:1.02,ionic:1.18,corinthian:2.12,composite:2.22,gothic:1.45,'stiff-leaf':1.45,waterleaf:1.45}
 
 function square(y,r){

@@ -279,7 +279,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
     const length2=dx*dx+dz*dz,width2=wx*wx+wz*wz
     if(Math.max(length2,width2)>.01&&Math.max(Math.abs(mid-base),Math.abs(a+d-b-c)/4,
         Math.abs(carriagewayHeight(x-dx,z-dz)-(a+c)/2),Math.abs(carriagewayHeight(x+dx,z+dz)-(b+d)/2),
-        Math.abs(carriagewayHeight(x-wx,z-wz)-(a+b)/2),Math.abs(carriagewayHeight(x+wx,z+wz)-(c+d)/2))>.008){
+        Math.abs(carriagewayHeight(x-wx,z-wz)-(a+b)/2),Math.abs(carriagewayHeight(x+wx,z+wz)-(c+d)/2))>.003){
       for(const k of [-.5,.5]){
         if(length2>=width2)slab(x+k*dx,y,z+k*dz,dx/2,dz/2,wx,wz,h,color)
         else slab(x+k*wx,y,z+k*wz,dx,dz,wx/2,wz/2,h,color)
@@ -358,8 +358,11 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
         // Oxford History, Summertown postcard c.1905. The northern
         // loop ends opposite South Parade. Its length is approximate.
         function track(start,end){
-          rail(start+k*.61,end+k*.61,.014,.028,.104,'#443b33')
-          rail(start+k*.63,end+k*.63,.031,.009,.037,'#aaa9a1')
+          // Bed the iron into the setts. Leave the dark flangeway
+          // between the rubbed outer head and narrower check lip.
+          rail(start+k*.61,end+k*.61,-.009,.031,.108,'#372c23')
+          rail(start+k*.637,end+k*.637,.009,.015,.047,'#aaa9a1')
+          rail(start+k*.568,end+k*.568,.008,.012,.019,'#655548')
         }
         if(!deck&&rails.includes(street)||street===walton&&b> -865)track(0,0)
         if(street===banburyExtension&&b> -2649){

@@ -1,9 +1,11 @@
-import {Color,Vector3} from 'three'
+import {material,reliefColour} from '../materials.js'
+import {Vector3} from 'three'
 import {face,sides,pi} from '../range.js'
 import {loft,revolve,samples,sweep,arcSteps} from '../geometry/surfaces.js'
 import {profile,course} from '../geometry/moulding.js'
 
-const oak='#62412d',end='#895e3b'
+const oak=material('wood','#62412d'),end=material('wood','#895e3b')
+const pegFinish={...end,ornament:end.tint}
 const vec=p=>new Vector3(...p)
 
 // Stopped arrises. At the ends each pair of arrises nearly coincides,
@@ -24,7 +26,7 @@ export function timber(f,a,b,{width=.16,depth=.18,chamfer=.019,stop=.12,colour=o
   const s=Math.min(stop,length*.19),run=Math.min(.18*length,3*chamfer)
   const rings=chamfer&&s>0?[ring(0,.0001),ring(s,.0001),ring(s+run,chamfer),
     ring(length-s-run,chamfer),ring(length-s,.0001),ring(length,.0001)]:[ring(0,chamfer),ring(length,chamfer)]
-  return loft(f,new Color(colour),rings,{smooth:false,caps:true,range:250})
+  return loft(f,reliefColour(colour,'wood'),rings,{smooth:false,caps:true,range:250})
 }
 
 // The brace follows a quadratic centre line in any vertical plane.
@@ -35,19 +37,19 @@ export function brace(f,a,control,b,{width=.148,depth=.125,colour=oak}={}){
   const rail=samples(n,t=>p.clone().lerp(q,t).lerp(q.clone().lerp(r,t),t).toArray())
   const w=width/2,d=depth/2,c=Math.min(w,d)*.24
   const up=q.clone().sub(p).cross(r.clone().sub(p)).normalize().toArray()
-  return sweep(f,new Color(colour),rail,[[-w+c,-d],[w-c,-d],[w,-d+c],[w,d-c],
+  return sweep(f,reliefColour(colour,'wood'),rail,[[-w+c,-d],[w-c,-d],[w,-d+c],[w,d-c],
     [w-c,d],[-w+c,d],[-w,d-c],[-w,-d+c]],{up,closed:true,caps:true,range:250})
 }
 
 export function pendant(f,x,y,z,{radius=.105,length=.47,colour=end}={}){
   const p=profile(.09,0).ovolo(.48,.16).cavetto(-.34,.14).astragal(.054)
     .projection(.23).cymaRecta(.43,.39).fillet(.202)
-  revolve(f,new Color(colour),p.points.map(([r,h])=>[y+(h-1)*length,r*radius]),
+  revolve(f,reliefColour(colour,'wood'),p.points.map(([r,h])=>[y+(h-1)*length,r*radius]),
     {x,z,steps:8,faceted:true,caps:true,range:140})
 }
 
 function peg(f,x,y,z){
-  f.cyl(x,y,z,.021,.021,.024,{ornament:end},8,0,pi/2)
+  f.cyl(x,y,z,.021,.021,.024,pegFinish,8,0,pi/2)
 }
 
 // One transverse frame. The ridge runs along z. The short length of
@@ -105,7 +107,7 @@ export function corbel(f,{x=0,y=0,z=0,width=.224,height=.44,depth=.269,colour=oa
   const path=profile(0,0).projection(depth*.27).fillet(height*.123)
     .cymaReversa(depth*.54,height*.547).fillet(height*.088)
     .ovolo(depth*.19,height*.133).fillet(height*.109).projection(-depth).points
-  loft(f,new Color(colour),sides.map(k=>path.map(([d,h])=>[x+k*width/2,y-height+h,z+d])),
+  loft(f,reliefColour(colour,'wood'),sides.map(k=>path.map(([d,h])=>[x+k*width/2,y-height+h,z+d])),
     {smooth:false,caps:true,range:185})
 }
 
@@ -116,7 +118,7 @@ export function bressummer(f,{width=4.22,y=.16,z=0,height=.276,depth=.215,stop=.
   timber(f,[-width/2,y,z],[width/2,y,z],{width:height,depth,stop,colour})
   const section=profile(-.004,0).projection(.027).ovolo(.022,.021)
     .fillet(.012).cavetto(-.028,.036).astragal(.011).weather(.025,.014)
-  course(f,new Color(end),[[-r,y-height*.33,z+depth/2],[r,y-height*.33,z+depth/2]],section.points,{range:185})
+  course(f,reliefColour(end,'wood'),[[-r,y-height*.33,z+depth/2],[r,y-height*.33,z+depth/2]],section.points,{range:185})
   for(const k of sides)for(const h of [-1,1])peg(f,k*(r+stop/2),y+h*height*.202,z+depth/2)
 }
 
@@ -127,7 +129,7 @@ export function jetty(f,{width,height,projection=.63,spacing=.42,colour=oak}){
   for(let i=0;i<count;i++){
     const x=width*((i+.5)/count-.5)
     f.box(x,height-.252,projection/2,.13,.223,projection+.37,colour)
-    f.box(x,height-.252,projection+.191,.131,.212,.02,{ornament:end})
+    f.box(x,height-.252,projection+.191,.131,.212,.02,pegFinish)
   }
   f.box(0,height-.254,-.089,width,.236,.178,colour)
   f.box(0,height-.134,projection/2,width,.044,projection,oak)
@@ -149,7 +151,7 @@ export function bargeboard(f,{width,base,rise,z=0,colour=oak}){
       const d=.177+.069*Math.cos(2*pi*t*count)
       return [line(t,-.048,0),line(t,-.048,.106),line(t,d,.106),line(t,d,0)]
     })
-    loft(f,new Color(colour),rings,{smooth:false,caps:true,range:250})
+    loft(f,reliefColour(colour,'wood'),rings,{smooth:false,caps:true,range:250})
     timber(f,line(0,-.045,.09),line(1,-.045,.09),{width:.071,depth:.064,chamfer:.01,colour:end})
   }
   pendant(f,0,base+rise,z+.086)
@@ -157,6 +159,8 @@ export function bargeboard(f,{width,base,rise,z=0,colour=oak}){
 
 export function timberFrame(f,{style='close',width=4.22,storey=2.32,projection=.63,rise=1.47,colour=oak,plaster='#e1d2b8'}={}){
   const r=width/2,bays=4
+  if(!colour.role)colour=material('wood',colour)
+  if(!plaster.role)plaster=material('render',plaster)
   jetty(f,{width,height:storey,projection,colour})
   for(const i of [0,1]){
     const g=face(f,0,projection*i),y=i*storey,h=y+storey-(i?0:.37)
@@ -176,7 +180,7 @@ export function timberFrame(f,{style='close',width=4.22,storey=2.32,projection=.
         const count=Math.max(1,Math.round((h-y-.21)/.52)),pitch=(h-y-.21)/count
         for(let l=0;l<count;l++)for(const k of sides){
           const t=y+.166+l*pitch
-          g.beam(m,t+pitch*.81,0,m+k*(step/2-.065),t,0,.094,{ornament:colour})
+          g.beam(m,t+pitch*.81,0,m+k*(step/2-.065),t,0,.094,{...colour,ornament:colour.tint})
         }
       }else for(const t of [1/3,2/3])g.box(x+t*step,(y+h)/2,0,.084,h-y,.122,colour)
     }

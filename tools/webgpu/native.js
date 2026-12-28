@@ -22,8 +22,11 @@ import {rainfall} from './rain.js'
 import {snowfall} from './snow.js'
 import film from './film.wgsl'
 import temporal from './viewer.wgsl'
+import motion from './motion.wgsl'
+import {pixelOffsets} from '../../src/lighting/quality.js'
 import attachments from './attachments.wgsl'
-import {layout,shadowLayout,packets} from './packets.js'
+import {layout,positions,shadowLayout,packets} from './packets.js'
+import {shadowFootprints} from './shadow.js'
 import {texture,mipTexture} from './texture.js'
 import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
@@ -40,7 +43,7 @@ export async function nativeCity(canvas,device,context,format){
   const terrain=survey(device)
   // Store untonemapped scene colour. Only history also needs an AO channel.
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
-  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+waterConstants(true)+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader})
+  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+waterConstants(true)+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader+motion})
   const post=device.createShaderModule({code:temporal+attachments+film})
   for(const program of [module,post]){
     const info=await program.getCompilationInfo()
@@ -53,8 +56,10 @@ export async function nativeCity(canvas,device,context,format){
   const compilers=Array.from({length:3},()=>Promise.resolve())
   let nextCompiler=0
   function pipeline(vertex,fragment,cullMode='none',transparent=false,code=module,shared='auto',target=hdr){
-    const full=vertex==='screen',caster=!fragment||fragment==='leafDepth'
-    const buffers=vertex.startsWith('archive')?[layout[0]]:vertex.startsWith('affine')?shadowLayout:vertex==='building'||vertex==='stand'?[layout[0],{arrayStride:4,stepMode:'instance',
+    const full=vertex==='screen',caster=!fragment||fragment==='leafDepth',tracking=fragment==='velocity'
+    const clear=vertex==='clearShadow'
+    const buffers=clear?[]:vertex.startsWith('solidArchive')?[positions]:vertex.startsWith('solid')?[positions,layout[1]]:
+      vertex.startsWith('archive')?[layout[0]]:vertex.startsWith('affine')?shadowLayout:vertex==='building'||vertex==='stand'?[layout[0],{arrayStride:4,stepMode:'instance',
       attributes:[{format:'uint32',offset:0,shaderLocation:5}]}]:full?[]:layout
     const i=nextCompiler++%compilers.length
     return compilers[i]=compilers[i].then(()=>device.createRenderPipelineAsync({
@@ -62,7 +67,7 @@ export async function nativeCity(canvas,device,context,format){
       fragment:fragment?{module:code,entryPoint:fragment,targets:fragment==='leafDepth'?[]:[{format:target,blend:transparent?blend:undefined}]}:undefined,
       primitive:{topology:'triangle-list',cullMode},
       depthStencil:full&&code===post?undefined:{format:caster?'depth24plus':'depth32float',
-        depthWriteEnabled:!transparent&&!full,depthCompare:caster?'less':full?'greater-equal':'greater'}
+        depthWriteEnabled:!transparent&&!full&&!tracking,depthCompare:clear?'always':caster?'less':tracking?'equal':full?'greater-equal':'greater'}
     }))
   }
   // Pipeline variants share their bind groups. A shadow pass only needs
@@ -70,7 +75,8 @@ export async function nativeCity(canvas,device,context,format){
   const vs=GPUShaderStage.VERTEX,fs=GPUShaderStage.FRAGMENT
   const bindings=[
     {visibility:vs|fs,buffer:{}},{visibility:vs|fs,buffer:{type:'read-only-storage'}},
-    ...Array.from({length:3},()=>({visibility:fs,texture:{}})),
+    {visibility:fs,texture:{viewDimension:'2d-array'}},
+    {visibility:fs,texture:{}},{visibility:fs,texture:{}},
     {visibility:vs|fs,sampler:{}},{visibility:fs,texture:{sampleType:'depth'}},
     {visibility:fs,texture:{sampleType:'depth',viewDimension:'2d-array'}},{visibility:fs,sampler:{type:'comparison'}},
     {visibility:vs,buffer:{type:'read-only-storage'}},{visibility:vs,texture:{}},
@@ -98,6 +104,7 @@ export async function nativeCity(canvas,device,context,format){
   const modelLayout=device.createBindGroupLayout({entries:[{binding:1,visibility:vs,buffer:{}}]})
   const shadow=device.createPipelineLayout({bindGroupLayouts:[projection]})
   const movingBindings=bindings.filter(entry=>entry.visibility&vs)
+  movingBindings.push({binding:33,visibility:vs,buffer:{type:'read-only-storage'}})
   const actorLayout=device.createBindGroupLayout({entries:movingBindings})
   const actorSun=device.createPipelineLayout({bindGroupLayouts:[actorLayout]})
   const rawLayout=device.createPipelineLayout({bindGroupLayouts:[projection,modelLayout]})
@@ -108,11 +115,14 @@ export async function nativeCity(canvas,device,context,format){
   const reflection=device.createBindGroupLayout({entries:[
     {binding:4,visibility:fs,texture:{}},{binding:5,visibility:fs,texture:{sampleType:'depth'}}]})
   const riverLayout=device.createPipelineLayout({bindGroupLayouts:[riverMaterials,reflection]})
+  const actorMotion=device.createPipelineLayout({bindGroupLayouts:[actorLayout,reflection]})
   const leafBindings=device.createBindGroupLayout({entries:[0,1,15,18,19].map(i=>bindings[i])})
   const leafSun=device.createPipelineLayout({bindGroupLayouts:[leafBindings]})
   const leafArchive=device.createPipelineLayout({bindGroupLayouts:[leafBindings,archiveLayout]})
-  const [moving,leaves,leafClose,leafWide,river,nearArchive,farArchive,archiveDraws,arrival,stands,nearRaw,farRaw,building,close,wide,sky,draws,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
+  const [clearShadow,moving,velocity,leaves,leafClose,leafWide,river,nearArchive,farArchive,archiveDraws,arrival,stands,nearRaw,farRaw,building,close,wide,sky,draws,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
+    pipeline('clearShadow',null),
     pipeline('movingShadow',null,'none',false,module,actorSun),
+    pipeline('trackActor','velocity','none',false,module,actorMotion,'rg16float'),
     Promise.all([pipeline('forward','leaves','none',false,module,surface),
       pipeline('archiveColour','leaves','none',false,module,archivePaint),
       pipeline('stand','leaves','none',false,module,pages)]),
@@ -120,22 +130,23 @@ export async function nativeCity(canvas,device,context,format){
       pipeline('leaf'+distance,'leafDepth','none',false,module,leafSun),
       pipeline('archiveLeaf'+distance,'leafDepth','none',false,module,leafArchive)])),
     pipeline('forward','waterSurface','none',false,module,riverLayout),
-    pipeline('archiveClose',null,'none',false,module,archiveSun),
-    pipeline('archiveWide',null,'none',false,module,archiveSun),
+    ...['Close','Wide'].map(distance=>Promise.all(['archive','solidArchive'].map(prefix=>
+      pipeline(prefix+distance,null,'none',false,module,archiveSun)))),
     Promise.all(['back','front','none','none'].map((side,i)=>pipeline('archiveColour','colour',side,i===3,module,archivePaint))),
     Promise.all([pipeline('forward','emerging','none',false,module,surface),
       pipeline('archiveColour','emerging','none',false,module,archivePaint)]),
     Promise.all(['back','front','none','none'].map((side,i)=>pipeline('stand','colour',side,i===3,module,pages))),
     pipeline('affineClose',null,'none',false,module,rawLayout),pipeline('affineWide',null,'none',false,module,rawLayout),
     pipeline('building','colour','back',false,module,pages),
-    pipeline('closeShadow',null,'none',false,module,shadow),pipeline('wideShadow',null,'none',false,module,shadow),
+    ...['closeShadow','wideShadow'].map((vertex,i)=>Promise.all([vertex,i?'solidWide':'solidClose'].map(name=>
+      pipeline(name,null,'none',false,module,shadow)))),
     pipeline('screen','backdrop'),Promise.all(['back','front','none','none'].map((side,i)=>pipeline('forward','colour',side,i===3,module,surface))),
     pipeline('screen','resolveHDR','none',false,post,'auto','rgba16float'),
     pipeline('screen','extract','none',false,post),pipeline('screen','scatter','none',false,post),
     pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const view=uniform(688),params=new Float32Array(172),effects=uniform(144),resolve=new Float32Array(36)
+  const view=uniform(688),params=new Float32Array(172),effects=uniform(160),resolve=new Float32Array(40)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -168,7 +179,7 @@ export async function nativeCity(canvas,device,context,format){
       entries:Object.entries(entries).map(([binding,resource])=>({resource,binding:Number(binding)}))})
   }
   const base=[{buffer:view},{buffer:terrain.buffer}]
-  const caster=group(close,base)
+  const caster=group(close[0],base)
   let backdrop
   const resources=[...base,null,texture(device,setts().image.data,512,'rgba8unorm-srgb'),labels.createView(),
     device.createSampler({addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',maxAnisotropy:4}),
@@ -191,10 +202,8 @@ export async function nativeCity(canvas,device,context,format){
   resources[12]=lanes.createView()
   resources[13]=texture(device,road.subarray(0,layer),512,'rgba8unorm-srgb')
   resources[14]=texture(device,road.subarray(layer*2),512,'rgba8unorm-srgb')
-  const frontages=device.createTexture({size:[128,64,128],dimension:'3d',format:'rgba8unorm',usage:upload})
   const gaps=device.createTexture({size:[64,64],format:'rgba8unorm',usage:upload})
   resources[15]=resources[3]
-  resources[16]=frontages.createView()
   resources[17]=gaps.createView()
   resources[18]=linear
   resources[19]={buffer:uniform(32)}
@@ -296,11 +305,17 @@ export async function nativeCity(canvas,device,context,format){
     params[119]=u.surfaceWear.value
     u.flash.value.toArray(params,120)
   }
-  let reflectionVersion=0,stepsVersion=0
+  let frontages,reflectionVersion=-1,stepsVersion=0
   function reflectStreet(u){
     const field=u.frontages.value,steps=u.streetSteps.value
     if(field.version!==reflectionVersion){
-      device.queue.writeTexture({texture:frontages},field.image.data,{bytesPerRow:512,rowsPerImage:64},[128,64,128])
+      const {width,height,depth,data}=field.image
+      const size=[width,height,depth]
+      if(!frontages){
+        frontages=device.createTexture({size,dimension:'3d',format:'rgba8unorm',usage:upload})
+        resources[16]=frontages.createView()
+      }
+      device.queue.writeTexture({texture:frontages},data,{bytesPerRow:width*4,rowsPerImage:height},size)
       reflectionVersion=field.version
     }
     if(steps.version!==stepsVersion){
@@ -409,7 +424,7 @@ export async function nativeCity(canvas,device,context,format){
     resources[10]=poses.createView()
     resources[11]={buffer:palette}
     movingGroup=device.createBindGroup({layout:actorLayout,
-      entries:movingBindings.map(({binding})=>({binding,resource:resources[binding]}))})
+      entries:movingBindings.map(({binding})=>({binding,resource:binding===33?{buffer:batch.priorBuffer}:resources[binding]}))})
     bindMaterials()
   }
   const matrix=new T.Matrix4(),last=new T.Matrix4(),reproject=new T.Matrix4()
@@ -431,18 +446,19 @@ export async function nativeCity(canvas,device,context,format){
     const w=taa?width:1,h=taa?height:1
     targets=[attachment(width,height),attachment(width,height,'depth32float'),attachment(w,h,'depth32float'),
       attachment(w,h,'rgba16float'),attachment(w,h,'rgba16float'),
-      attachment(Math.ceil(w/4),Math.ceil(h/4)),attachment(Math.ceil(w/8),Math.ceil(h/8))]
+      attachment(Math.ceil(w/4),Math.ceil(h/4)),attachment(Math.ceil(w/8),Math.ceil(h/8)),
+      attachment(w,h,'rg16float')]
     const views=targets.map(t=>t.createView())
     raw=views[0]
     const depths=views.slice(1,3),history=views.slice(3,5),glints=views[5],spread=views[6]
     const uniforms={buffer:effects}
     groups=(taa?[0,1]:[0]).map(i=>({
-      target:history[i],depth:depths[i],glints,spread,
+      target:history[i],depth:depths[i],glints,spread,vectors:views[7],
       reflection:device.createBindGroup({layout:reflection,entries:[
         {binding:4,resource:history[1-i]},{binding:5,resource:depths[1-i]}]}),
       meter:group(meter,{0:uniforms,1:raw,4:depths[i],6:exposure}),
       direct:group(direct,{0:uniforms,1:raw,7:exposure}),
-      accumulate:group(accumulate,[uniforms,raw,history[1-i],linear,depths[i],depths[1-i]]),
+      accumulate:group(accumulate,{0:uniforms,1:raw,2:history[1-i],3:linear,4:depths[i],5:depths[1-i],10:views[7]}),
       extract:group(extract,{0:uniforms,2:history[i],3:linear,7:exposure}),
       scatter:group(scatter,{3:linear,8:glints}),
       develop:group(develop,{0:uniforms,2:history[i],3:linear,4:depths[i],7:exposure,9:spread})
@@ -455,7 +471,8 @@ export async function nativeCity(canvas,device,context,format){
   }
   // A streamed district can only add depth. Reuse the current projection
   // and let depth testing merge the new casters into the resident map.
-  // Movement, lighting changes and intersecting evictions still clear it.
+  // A moving projection or light change starts a new map. An eviction
+  // clears and repaints just the affected rectangle in a stationary one.
   const projections=new Map()
   const actorsLight=actorLight()
   let street,town,townDepth,movingDepth
@@ -488,24 +505,27 @@ export async function nativeCity(canvas,device,context,format){
   }
   let heavy=false
   function cast(scene,shadow,pipe,target,extend=false){
+    const refresh=shadow.needsUpdate
     const encoder=device.createCommandEncoder()
-    if(!extend)heavy=true
+    if(refresh)heavy=true
     const attachment=depth(target)
-    if(extend)attachment.depthLoadOp='load'
+    if(!refresh)attachment.depthLoadOp='load'
     const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:attachment})
     // Frustum intersection alone cannot tell which meshes survived the
     // caster LOD, layer and visibility tests when this depth was drawn.
-    const drawn=extend?projections.get(shadow).drawn:new WeakSet()
-    batch.collect(scene,shadow.camera,drawn)
+    const drawn=refresh?shadowFootprints(shadow.camera,pipe===close?street.width:town.width):projections.get(shadow).drawn
+    const region=!extend&&drawn.dirty?drawn.repair(pass,clearShadow):null
+    batch.collect(scene,shadow.camera,drawn,false,region)
     const fixed=pipe===close?nearArchive:farArchive
-    batch.submit(pass,[pipe,pipe,pipe],caster,pipe===close?nearRaw:farRaw,[fixed,fixed,fixed],pipe===close?leafClose:leafWide)
+    batch.submit(pass,pipe,caster,pipe===close?nearRaw:farRaw,fixed,pipe===close?leafClose:leafWide)
     pass.end()
     device.queue.submit([encoder.finish()])
-    if(!extend)projections.set(shadow,{pipe,target,drawn})
+    if(refresh)projections.set(shadow,{pipe,target,drawn})
     shadow.needsUpdate=false
   }
   return {
     hasSign:batch.hasSign,prepareSign:batch.prepareSign,
+    reset(){frame=0},
     arrive(meshes){
       // Only refine a live view. The initial scene and structural shells
       // must be fully opaque from their first frame.
@@ -514,7 +534,8 @@ export async function nativeCity(canvas,device,context,format){
         mesh.arrival=start
     },
     hasDepth(shadow){return projections.has(shadow)},
-    contributedDepth(shadow,root){return projections.get(shadow)?.drawn.has(root)},
+    retireDepth(shadow,root){projections.get(shadow)?.drawn.retire(root)},
+    damaged(shadow){return projections.get(shadow)?.drawn.dirty},
     extendDepth(patch,shadow){
       const {pipe,target}=projections.get(shadow)
       cast(patch,shadow,pipe,target,true)
@@ -532,8 +553,8 @@ export async function nativeCity(canvas,device,context,format){
       if(wideLight.visible)transform(wideLight.shadow.camera,48)
       params[99]=Number(wideLight.visible)
       device.queue.writeBuffer(view,0,params)
-      if(sun.shadow.needsUpdate)cast(scene,sun.shadow,close,resources[6])
-      if(wideLight.visible&&wideLight.shadow.needsUpdate)cast(scene,wideLight.shadow,wide,townDepth)
+      if(sun.shadow.needsUpdate||this.damaged(sun.shadow))cast(scene,sun.shadow,close,resources[6])
+      if(wideLight.visible&&(wideLight.shadow.needsUpdate||this.damaged(wideLight.shadow)))cast(scene,wideLight.shadow,wide,townDepth)
     },
     draw(scene,camera,desktop,{width,height},air,count){
       resize(width,height,!!count)
@@ -550,8 +571,8 @@ export async function nativeCity(canvas,device,context,format){
       weathering(u)
       if(lights.update(u,air.sun)&&material)bindMaterials()
       let actors
-      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera)}})
-      else actors=batch.collect(scene,camera)
+      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera,null,!!count)}})
+      else actors=batch.collect(scene,camera,null,!!count)
       bind(air,actors)
       // Keep the visibility frustum in Three's coordinates. Only the main
       // raster uses reversed floating depth. Subtract the eye before the
@@ -559,6 +580,18 @@ export async function nativeCity(canvas,device,context,format){
       // against millimetre-scale differences between a pane and its reveal.
       rasterProjection.multiplyMatrices(reversed,camera.projectionMatrix)
       const m=rasterProjection.elements
+      if(count){
+        // Resolve at pixel centres. Only the raster and the river's depth
+        // lookup use the displaced sample location, never the view frustum.
+        reproject.multiplyMatrices(last,camera.matrixWorld).toArray(resolve)
+        last.multiplyMatrices(rasterProjection,camera.matrixWorldInverse)
+        const [x,y]=pixelOffsets[frame%pixelOffsets.length]
+        m[8]=x/(4*width)
+        m[9]=y/(4*height)
+        resolve[36]=resolve[38]+x/8
+        resolve[37]=resolve[39]-y/8
+        resolve[38]=-x/8;resolve[39]=y/8
+      }
       rotation.copy(camera.matrixWorldInverse).setPosition(0,0,0)
       matrix.multiplyMatrices(rasterProjection,rotation).toArray(params,0)
       matrix.invert().toArray(params,16)
@@ -627,17 +660,24 @@ export async function nativeCity(canvas,device,context,format){
       if(u.wetness.value)drops(pass,scene,camera,u)
       if(u.snow.value)flakes(pass,scene,camera,u)
       pass.end()
+      if(count){
+        const vectors=encoder.beginRenderPass({label:'Actor motion',colorAttachments:color(g.vectors),
+          depthStencilAttachment:{view:g.depth,depthReadOnly:true}})
+        if(frame&&batch.moving){
+          vectors.setBindGroup(1,g.reflection)
+          batch.submitMoving(vectors,velocity,movingGroup)
+        }
+        vectors.end()
+      }
       const now=performance.now()
       resolve.set([Math.min(.1,(now-lastDraw)*.001),u.night.value,u.flash.value.w,Number(change)],32)
       lastDraw=now
       u.horizon.value.toArray(resolve,24)
       resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)
       if(count){
-        reproject.multiplyMatrices(last,camera.matrixWorld).toArray(resolve)
-        last.multiplyMatrices(rasterProjection,camera.matrixWorldInverse)
-        resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,0,Math.min(.84,frame/(frame+1))],16)
+        resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,frame*.618034%1,Math.min(.86,frame/(frame+1))],16)
         params.copyWithin(132,0,16)
-        params[148]=m[10];params[149]=m[14]
+        params[148]=m[10];params[149]=m[14];params[151]=params[98]
         camera.position.toArray(params,152)
       }
       device.queue.writeBuffer(effects,0,resolve)

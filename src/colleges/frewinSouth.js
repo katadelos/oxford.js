@@ -1,5 +1,9 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../architecture/materials.js'
+import {masonry,material} from '../architecture/materials.js'
+import {streetRange} from '../architecture/stoneRange.js'
+import {face,groundLevel} from '../architecture/range.js'
+import {eavesGutter,fallPipe} from '../architecture/roofs/eavesIron.js'
+import {flashBreast} from '../architecture/roofs/chimney.js'
 
 // South side of the passage. Jackson's Oxford Journal, 14 October 1865
 // (Oxford History, Frewin Court) gives the lodge and banquet room sizes.
@@ -105,25 +109,49 @@ export function frewinSouth(s){
   ballroom.f.box(0,4.62,ballroom.d,ballroom.w,.26,.41,buff)
   stack(ballroom,-11.98);stack(ballroom,11.98)
   // Kitchens, stabling and loading bays flanking the coach yard.
-  function service(x,z,X,Z,d,h,n,side){
-    const r=range(x,z,X,Z,d,h,d*.263,brick,'#70514a')
-    const v=side?d:0,k=side?1:-1
+  function service(id,x,z,X,Z,d,h,n){
+    const side=id!=='west'
+    const a=(x+X)/2,b=(z+Z)/2,w=Math.hypot(X-x,Z-z)
+    const f=placed(s.level(a,b),a,b,Math.atan2(z-Z,X-x),0)
+    const yard=face(f,0,side?d:0,side?0:pi)
+    yard.w=w
+    const {front}=streetRange({id:'clarendon/'+id,period:1911,
+      depth:d,eaves:h,wall:material('brick',brick),frontDepth:.282,
+      source:'OS city plate. Oxford History, 52 Cornmarket, 1876 plan and 1878 livery advertisement.',
+      inferred:'Stable divisions, paired cart doors, loft lights, bearing stones and drainage.',
+      roof:{rise:d*.263,cover:material('tile','#70514a')}},yard)
+    const bay=w/n,stone=material('ashlar',buff)
+    // Two western bays face under the bridge. The loft abuts them
+    // above the beam ends, leaving room only for the lower leaves.
+    const covered=side?0:2*bay
+    eavesGutter(front,w-covered,h-.063,.162,covered/2)
     for(let i=0;i<n;i++){
-      const u=r.w*((i+.5)/n-.5),width=r.w/n-.37
-      light(r.f,u,h-1.47,1.12,1.44,v)
-      r.f.box(u,1.62,v+k*.09,width,3.26,.19,dark)
-      for(let j=0;j<11;j++)r.f.box(u+width*((j+.5)/11-.5),1.57,v+k*.202,width/11-.016,3.09,.089,j%2?'#644834':'#604230')
-      for(const y of [.61,2.56])r.f.box(u,y,v+k*.26,width,.103,.054,iron)
+      const u=bay*(i+.5-n/2),width=bay-.48
+      const open=i*bay>=covered,head=open?3.165:2.79
+      if(open)front.opening({id:'loft-'+i,x:u,y:h-1.47,width:1.12,height:1.44,kind:'sash',lights:3,rows:4,trim:cream})
+      front.door({id:'cart-'+i,x:u,z:-.148,width,sill:.075,height:head-.075,kind:'boarded',paired:true,paint:'#684936',trim:dark})
+      front.box(u,head+.125,.009,width+.331,.25,.264,material('wood',dark))
+      if(open)front.box(u,head+.266,.059,width+.39,.051,.294,stone)
+      for(const k of D){
+        const post=u+k*(width/2+.081)
+        front.box(post,(head+.415)/2,-.021,.162,head-.415,.217,material('wood',dark))
+        front.box(post,.17,.005,.188,.528,.261,stone)
+      }
     }
-    stack(r,r.w*.37)
+    for(const i of [side?1:3,n-1]){
+      const u=bay*(i-n/2)
+      fallPipe(front,u,h-.063,groundLevel(front,u),.162,.131)
+    }
+    stack({f,h,d},w*.37)
+    flashBreast(yard,(side?1:-1)*w*.37,h+d*.263,-d/2,1.24)
   }
   // Clarendon Hotel and Shoe Lane, 25-inch OS. The south flank of
   // the assembly room meets a shallow kitchen range, then a cart yard,
   // then the long row on the north edge of the lane. No surviving hotel
   // backs here on the Earth plan. The looser roof divisions, stacks,
   // lanterns and use of the western buildings are inferred.
-  service(232.24,238.63,240.59,262.63,7.63,7.13,7,false)
-  service(241.99,248.05,269.24,238.57,5.97,5.97,7,true)
+  service('west',232.24,238.63,240.59,262.63,7.63,7.13,7)
+  service('north',241.99,248.05,269.24,238.57,5.97,5.97,7)
 
   // The hatched end of the narrow court is covered, with the open
   // through-way below the loft. Keep both passages clear of obstacles.
@@ -142,7 +170,7 @@ export function frewinSouth(s){
     bridge.beam(3.02,2.29,k*2.11,3.02,3.02,k*1.39,.19,dark)
   }
   bridge.box(3.02,3.14,0,.35,.32,4.42,dark)
-  bridge.box(-3.02,1.52,0,.26,3.69,8.06,ash)
+  // The western cart sheds themselves close this side at x = -2.96.
   bridge.block(-3.02,0,.26,8.06)
   bridge.box(0,7.34,0,.21,.17,8.32,buff)
   for(let j=-3;j<=3;j++)bridge.box(0,3.18,j*1.12,6.23,.22,.19,dark)
@@ -169,6 +197,6 @@ export function frewinSouth(s){
   }
   for(const y of [4.09,8.36])west.f.box(0,y,west.d+.09,west.w,.23,.46,buff)
   stack(west,-9.7)
-  service(233.14,265.23,247.31,260.28,11.82,6.97,5,true)
-  service(247.31,260.28,263.74,254.56,11.82,7.61,5,true)
+  service('shoe-west',233.14,265.23,247.31,260.28,11.82,6.97,5)
+  service('shoe-east',247.31,260.28,263.74,254.56,11.82,7.61,5)
 }

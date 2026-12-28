@@ -1,30 +1,8 @@
 import * as T from 'three'
 import {C,S,world} from '../../survey/southRoads.js'
-import {channelAt} from './channel.js'
+import {bankPoint,bankRows} from './channel.js'
 
 const mix=(a,b,t)=>a+(b-a)*t
-// Fair the two bank offsets separately. Limit the inward sweep so
-// the rendered shore stays within the width of the graded margin.
-function bankEnd(s,side){
-  const r=side*s.mitre*s.width*.5
-  return [s.a+s.dz*r,s.b-s.dx*r]
-}
-function bankPoint({s,e,length,slope},side,t){
-  const [a,b]=bankEnd(s,side),[u,v]=bankEnd(e,side)
-  let x=mix(a,u,t),z=mix(b,v,t)
-  if(slope<.02){
-    const h=Math.hypot(u-a,v-b)*.87
-    const dx=t*(1-t)*((1-t)*(s.dx*h-(u-a))-t*(e.dx*h-(u-a)))
-    const dz=t*(1-t)*((1-t)*(s.dz*h-(v-b))-t*(e.dz*h-(v-b)))
-    const f=1/Math.max(1,Math.hypot(dx,dz)/.86)
-    const station=s.station+length*t
-    const drift=side*Math.sin(Math.PI*t)*(.21*Math.sin(station*.493+side)+.1*Math.cos(station*1.167))
-    x+=f*dx+drift*mix(s.dz,e.dz,t)
-    z+=f*dz-drift*mix(s.dx,e.dx,t)
-  }
-  return [x,z]
-}
-
 // One cross-section defines the bed, the shoals and the shading stream.
 // UV = downstream velocity in world metres/sec. RGB = depth, turbulence,
 // channel marker. The shared lock chamber material has no channel marker.
@@ -63,22 +41,12 @@ export function channelSurface({segments},material){
   return mesh
 }
 
-// New Mill. The banks of the bywash start behind the masonry returns.
-// On the main stream take a separate bite out of the bank at the inlet.
-function inSluice(x,z){
-  if(Math.abs(x+16806.25)>10||Math.abs(z+4541)>10)return false
-  const a=x+16806.25,b=z+4541,w=Math.hypot(5.5,10)
-  const u=(5.5*a+10*b)/w,v=(5.5*b-10*a)/w
-  return v> -3.3&&v<2.25&&(Math.abs(u)<5.24||v< -2.19&&Math.abs(u)<6.1)
-}
-
 // Follow bends continuously. Drop the lip where a second channel cuts
 // through it. The innermost vertex is below the pool even on dry turns.
 function fringe(segment,material){
-  const {s,e,length}=segment
+  const {s}=segment
   const position=[],colour=[],index=[]
   const turb=s.turbulence
-  const slices=Math.ceil(length/.45)
   const origin=world(s.a,s.b)
   function vertex(a,b,y,c,light){
     const [x,z]=world(a,b)
@@ -92,26 +60,17 @@ function fringe(segment,material){
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   for(const side of [-1,1]){
     let prev=-1
-    for(let i=0;i<=slices;i++){
-      const t=i/slices,[x,z]=bankPoint(segment,side,t),y=mix(s.y,e.y,t)
-      const v=side*mix(s.dz,e.dz,t),w=-side*mix(s.dx,e.dx,t)
-      const station=mix(s.station,e.station,t)
-      const near=channelAt(x,z)
-      if(!near||near.distance< -1.18||Math.abs(near.y-y)>.19||inSluice(x,z)){prev=-1;continue}
-      const ledge=.12*Math.sin(station*1.56)+.13*Math.sin(station*.48)+.08*Math.sin(station*5.2)
+    for(const row of bankRows(segment,side)){
+      if(!row){prev=-1;continue}
+      const {x,z,y,v,w,station,bar,ledge,ht,points}=row
       const light=.82+.19*Math.sin(station*3.2)+.12*Math.sin(station*.56)
       const k=position.length/3
-      const bar=side*mix(s.bend,e.bend,t)<-.17
-      // Carry the turf back down into the coarse ground, not a vertical
-      // ribbon standing proud of the meadow. Low bars widen into fans.
-      const roll=Math.sin(station*.42+side),shelf=.17*Math.cos(station*.76)+.11*roll
-      const ht=(bar?.135:.28)+.086*roll+.046*Math.cos(station*4.71)
-      for(const [d,h,c] of [[-.67,-.21,wet],[-.18+ledge,.026,wet],
-        [.11+ledge,ht*.62,bar?gravel:loam],[.46+ledge+shelf*.6,ht,bar?gravel:turf],
-        [1.09+shelf,ht+.014,turf],[1.71+shelf,ht-.16,turf],[2.28+shelf,-.61,loam]]){
-        vertex(x+v*d,z+w*d,y+h,c,light)
+      const tints=[wet,wet,bar?gravel:loam,wet,bar?gravel:loam,bar?gravel:turf,turf,turf,loam]
+      for(let j=0;j<points.length;j++){
+        const [a,b,h]=points[j]
+        vertex(a,b,h,tints[j],light)
       }
-      if(prev!==-1)for(let j=1;j<7;j++){
+      if(prev!==-1)for(let j=1;j<points.length;j++){
         const l=prev+j,r=k+j
         if(side===-1)index.push(l-1,l,r-1,r-1,l,r)
         else index.push(l-1,r-1,l,r-1,r,l)
@@ -125,7 +84,8 @@ function fringe(segment,material){
         for(let j=0;j<4;j++){
           const r=.023+.084*rand(),d=rand()*.21+ledge
           const u=x+v*d+w*.32*(rand()-.5),l=z+w*d+v*.32*(rand()-.5)
-          const base=y+.046+Math.max(0,d-ledge+.16)*.27,p=position.length/3
+          // Bed each stone in the lip it actually rests on.
+          const base=mix(points[2][2],points[3][2],(d-ledge+.02)/.24)-.014,p=position.length/3
           vertex(u,l,base+r*.65,gravel,light*.85)
           for(let k=0;k<5;k++){
             const a=k*1.256637

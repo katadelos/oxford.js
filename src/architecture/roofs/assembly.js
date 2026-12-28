@@ -1,3 +1,4 @@
+import {reliefColour} from '../materials.js'
 // Junctions return the actual plan to remove from the host slate.
 // The pitched plane and the bearing are specified in the same frame.
 import {Color} from 'three'
@@ -12,8 +13,8 @@ import {roofPlanes,roofFootprint} from './roofPlanes.js'
 import {stagedTower} from './tower.js'
 import {gutter,downpipe,saddle,scupper} from './rainwater.js'
 
-const stone=new Color('#c9b391'),dress=new Color('#e4d1aa'),brick=new Color('#9e5c40')
-const metal=new Color('#787778'),glass=new Color('#849998')
+const stone=reliefColour('#c9b391','ashlar'),dress=reliefColour('#e4d1aa','ashlar'),brick=reliefColour('#9e5c40','brick')
+const metal=reliefColour('#787778','lead'),glass=new Color('#849998')
 
 // Offset is measured from the centre of the breast to the upper flues.
 // Pass the spring and crown in building levels, independently of pitch.

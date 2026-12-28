@@ -29,7 +29,7 @@ export function cow(s,x,z,yaw,seed,grazePhase){
   const size=.889+.106*rand(),coat=coats[Math.floor(rand()*coats.length)]
   const white=rand()<.42,face=white&&rand()<.73?cream:coat
   const turn=(rand()-.5)*.51,dip=pasture?.26:rand()**2*.7,step=(rand()-.5)*.23
-  const positions=[],colors=[],indices=[]
+  const positions=[],colors=[],indices=[],feet=[]
   // Rings advance from rump to brisket, or from hip to foot. Radii
   // describe the profile and the half-width independently at each station.
   function loft(rows,n,skin,down=false,transform=(u,h,v)=>[u,h,v]){
@@ -40,7 +40,7 @@ export function cow(s,x,z,yaw,seed,grazePhase){
         const a=j*2*Math.PI/n,p=r*Math.cos(a),q=w*Math.sin(a)
         const xyz=transform(u+(down?p:0),h+(down?0:p),v+q)
         positions.push(...xyz)
-        const tint=typeof skin==='function'?skin(i,Math.cos(a),Math.sin(a)):skin
+        const tint=typeof skin==='function'?skin(i,Math.cos(a),Math.sin(a),...xyz):skin
         const c=new T.Color(tint).multiplyScalar((down?.95:.84+.16*Math.cos(a))*(.94+.09*rand()))
         colors.push(c.r,c.g,c.b)
         if(i){
@@ -52,25 +52,47 @@ export function cow(s,x,z,yaw,seed,grazePhase){
     const end=start+(rows.length-1)*n
     for(let j=1;j<n-1;j++)indices.push(start,start+j+1,start+j,end,end+j,end+j+1)
   }
-  const mark=3+rand()*4
-  loft([[-.88,1.09,0,.12,.12],[-.83,1.02,0,.271,.262],[-.69,.986,0,.386,.336],
+  const mark=rand()*.54-.37
+  const trunk=[[-.88,1.09,0,.12,.12],[-.83,1.02,0,.271,.262],[-.69,.986,0,.386,.336],
     [-.52,.969,0,.428,.353],[-.36,.924,0,.42,.342],[-.14,.892,0,.451,.371],
     [.13,.893,0,.456,.385],[.34,.926,0,.439,.35],[.49,.975,0,.421,.325],
-    [.61,.976,0,.381,.296],[.735,.954,0,.265,.208],[.793,1.014,0,.156,.123]],16,
-    (i,y,v)=>white&&(y<-.82||Math.abs(i-mark+v*.7)<1.48-y*.64+.42*rand())?cream:coat)
+    [.61,.976,0,.381,.296],[.735,.954,0,.265,.208],[.793,1.014,0,.156,.123]]
+  // Evaluate markings over the shoulder as well as the barrel. A leg
+  // sliding under a broad patch should not cut a solid wedge out of it.
+  const base=new T.Color(coat),pale=new T.Color(cream),patch=new T.Color()
+  function hide(i,y,v,u,h,w){
+    if(!white)return coat
+    const edge=.043*Math.sin(h*14+w*9)+.018*Math.sin(29*h-17*w+u*21)
+    const side=.226+.23*(1-h)-Math.abs(u-mark+.22*w+edge)
+    const belly=.55+.088*Math.sin(6*u)-h
+    return patch.lerpColors(base,pale,T.MathUtils.smoothstep(Math.max(side,belly),-.025,.025))
+  }
+  function stations(rows){
+    if(!white)return rows
+    const rings=[]
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.029)
+      for(let j=0;j<n;j++)rings.push(a.map((v,k)=>T.MathUtils.lerp(v,b[k],j/n)))
+    }
+    rings.push(rows.at(-1))
+    return rings
+  }
+  loft(stations(trunk),white?72:28,hide)
   for(const k of [-1,1]){
     for(const rear of [false,true]){
       const u=rear?-.578:.535,shift=k*step*(rear?-1:1),v=k*.208
       const leg=white&&rand()<.61?cream:coat
       const foot=u+shift+(rear?-.056:0)
-      loft([[u,1.204,v,.142,.086],[u,1.015,v,.202,.142],
+      const start=positions.length/3
+      loft(stations([[u,1.204,v,.142,.086],[u,1.015,v,.202,.142],
         [u,.791,v,.204,.138],[u+(rear?.046:-.036),.615,v,.126,.108],
         [u+(rear?-.091:0)+shift*.48,.431,v,.076,.067],
         [u+(rear?-.125:.016)+shift*.66,.376,v,.063,.058],
-        [foot-.026,.209,v,.043,.039],[foot-.035,.152,v,.056,.048],[foot,.083,v,.048,.044]],9,
-        i=>i>4?leg:coat,true)
+        [foot-.026,.209,v,.043,.039],[foot-.035,.152,v,.056,.048],[foot,.083,v,.048,.044]]),white?22:12,
+        (i,y,t,x,h,w)=>h<.416?leg:hide(i,y,t,x,h,w),true)
       for(const t of [-1,1])loft([[foot,.116,v+t*.022,.049,.026],
         [foot+.018,.065,v+t*.027,.077,.032],[foot+.025,-.012,v+t*.029,.085,.033]],7,hoof,true)
+      feet.push({start,end:positions.length/3,u:foot+.025,v})
     }
   }
   const neck=positions.length/3,bend=turn*.29
@@ -121,27 +143,46 @@ export function cow(s,x,z,yaw,seed,grazePhase){
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
-  geometry.computeVertexNormals()
   const mesh=new T.Mesh(geometry,material)
   mesh.userData.cow=[x,z,yaw,seed,grazePhase]
   mesh.scale.setScalar(size)
   mesh.castShadow=mesh.receiveShadow=true
   if(pasture){
     const [X,Z]=world(x,z)
-    const [mx,mz]=world(x+size*Math.cos(yaw),z+size*Math.sin(yaw))
-    const slope=(heightAt(mx,mz)-heightAt(X,Z))/size
-    const down=T.MathUtils.clamp(1.34-slope*1.6,1.18,1.46)
+    const C=Math.cos(yaw),S=Math.sin(yaw),datum=heightAt(X,Z)
+    const level=(u,v)=>heightAt(...world(x+C*u-S*v,z+S*u+C*v))-datum
+    // Set the spine to the local fall. Resolve the residual at each
+    // cleft hoof through the lower leg, leaving the brisket rigid.
+    const slope=(level(.58*size,0)-level(-.58*size,0))/(1.16*size)
+    const bank=(level(0,.21*size)-level(0,-.21*size))/(.42*size)
+    mesh.rotation.set(-Math.atan(bank),0,Math.atan(slope),'ZXY')
+    mesh.updateMatrix()
+    const foot=new T.Vector3()
+    function rise(u,v){
+      foot.set(u,0,v).applyMatrix4(mesh.matrix)
+      return (level(foot.x,foot.z)-foot.y)/mesh.matrix.elements[5]
+    }
+    const {position}=geometry.attributes
+    for(const {u,v,start,end} of feet){
+      const shift=rise(u,v)+.007
+      for(let i=start;i<end;i++){
+        const h=position.getY(i)
+        position.setY(i,h+shift*(1-T.MathUtils.smoothstep(h,.13,.68)))
+      }
+    }
+    geometry.computeVertexNormals()
+    const {normal}=geometry.attributes
+    const down=T.MathUtils.clamp(1.316-1.6*rise(.984,bend),1.12,1.54)
     const period=14+rand()*11,phase=grazePhase*period
     // Keep the shoulders and hooves fixed. Weight the two neck lofts
     // towards the poll and turn the entire skull as a rigid unit.
-    const {position,normal}=geometry.attributes
     const rest=position.array.slice(3*neck),axes=normal.array.slice(3*neck)
     position.setUsage(T.DynamicDrawUsage)
     normal.setUsage(T.DynamicDrawUsage)
     geometry.computeBoundingSphere()
     geometry.boundingSphere.radius+=.4
     function pose(time){
-      const t=time+phase,cycle=t%period
+      const t=time+phase,cycle=t-period*Math.floor(t/period)
       const lift=T.MathUtils.smoothstep(cycle,0,1.65)-T.MathUtils.smoothstep(cycle,3.8,5.8)
       const delta=(down-dip)*(1-lift)+.025*Math.sin(4.7*t)+.013*Math.cos(7*t)
       const roll=delta*.84,co=Math.cos(roll),si=Math.sin(roll)
@@ -172,7 +213,7 @@ export function cow(s,x,z,yaw,seed,grazePhase){
     const animal={x:X,z:Z,pose,next:0}
     grazers.add(animal)
     geometry.addEventListener('dispose',()=>grazers.delete(animal))
-  }
+  }else geometry.computeVertexNormals()
   g.add(mesh)
   g.obstacle(.134*size,0,2.09*size,.712*size)
 }

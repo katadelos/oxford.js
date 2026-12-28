@@ -1,9 +1,11 @@
-import * as T from 'three'
+import {facade,facingDepth} from '../../core/facade.js'
+import {doorway} from '../../architecture/door.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {housePlan} from '../../architecture/housePlan.js'
 import {material,masonry} from '../../architecture/materials.js'
-import {eavesBoards} from '../../architecture/roofs/cover.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
-import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../../architecture/range.js'
+import {face,pitch,run,shell as pitchedShell,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -11,48 +13,29 @@ export const stone='#bba98a',buff='#cabea6',lime='#dfd5bd',reed='#8f795b',tile='
 export const brick='#99563f',red='#894e3c',gold='#e1bd78',green='#2d443a'
 
 export function sash(f,x,y,w=1.07,h=1.36,n=2){
-  framedSash(f.box,x,y,0,w,h,pane,lime,trim,n,4,1,.04)
+  framedSash(f.box,x,y,0,w,h,pane,lime,trim,n,4,1,f.cut?.(x,y,w,h)??.04)
   f.box(x,y+h/2+.135,.051,w+.37,.15,.18,trim)
 }
 
 // The two Georgian houses and the Britannia have hips all round.
 // Local zero is on the front wall, as for the village ranges.
 export function hip(f,w,d,h,r,c=slate){
-  const a=w/2+.14,b=d/2+.14,R=Math.max(0,a-b),D=Math.max(0,b-a)
-  const v=[],peak=(x,z)=>[x*R,h+r,z*D-d/2]
-  for(const k of sides){
-    const p=[a*k,h,.14],q=[-a*k,h,-d-.14]
-    const u=peak(k,1),t=peak(-k,-1)
-    f.beam(...p,...u,.12,c)
-    f.beam(...q,...t,.12,c)
-    if(k>0){
-      const i=[-a,h,.14],j=[a,h,-d-.14]
-      v.push(...i,...p,...u,...p,...j,...u,...j,...q,...t,...q,...i,...t)
-      if(D||R)v.push(...i,...u,...t,...j,...t,...u)
-      if(D||R)f.beam(...t,...u,.14,c)
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(v,3))
-  g.computeVertexNormals()
-  const roof=new T.Mesh(g,new T.MeshLambertMaterial({color:c,side:T.DoubleSide}))
-  roof.castShadow=roof.receiveShadow=true
-  f.add(roof)
+  const width=Math.max(w,d)+.28,depth=Math.min(w,d)+.28
+  roofPlanes(f,{wings:[{width,depth,z:-d/2,y:h,rise:r,hip:depth/2,yaw:d>w?pi/2:0}],
+    thickness:.112,colour:c})
 }
 
 export function shell(f,d,h,r,c=stone,roof=tile,hips=false){
   const w=f.w
   const wall=material(c===brick||c===red?'brick':c===buff?'ashlar':c===lime?'render':'rubble',c)
-  f.box(0,h/2-.7,-d/2,w,h+1.4,d,wall)
+  if(!hips)return pitchedShell(f,d,h,r,wall,roof)
+  const rear=face(f,0,-d,pi)
+  f.box(0,h/2-.7,-d/2,w,h+1.4,d-2*facingDepth,wall)
+  for(const plane of [f,rear])plane.cut=facade(plane,w,h,-1.4,wall)
   f.block(0,-d/2,w,d)
-  if(hips){
-    hip(f,w,d,h,r,roof)
-    f.box(0,h-.07,-d/2,w+.18,.16,d+.26,trim)
-  }else{
-    pitch(f,0,h,-d/2,w,d,r,roof,wall)
-    eavesBoards(f,d,h,r,roof,wall)
-  }
-  return face(f,0,-d,pi)
+  hip(f,w,d,h,r,roof)
+  f.box(0,h-.07,-d/2,w+.18,.16,d+.26,trim)
+  return rear
 }
 
 export function bay(f,x,h=2.82,w=2.55){
@@ -125,6 +108,16 @@ function drawHouse(f,width,d,h,r,c,n,style,paint){
     if(n===1||i%2===0)stack(f,n===1?-f.w/2+.76:x+u/2-.26,h+r-.4,-d/2,terrace?4:2,terrace?red:brick)
   }
   if(terrace)bed(width/2)
+  // Keep the open drip under thatch. Ironwork on the later brick
+  // terraces and villas is inferred from the Oxford rows. No yard
+  // outlet across a door, even on an unpaired end plot.
+  if(terrace||style==='villa')for(const plane of [f,rear]){
+    eavesGutter(plane,width,h-.065)
+    for(let i=0;i<n;i+=2){
+      const x=(plane===rear?-1:1)*(i*u-width/2+.168)
+      if(!plane.cut.openings.some(o=>x>o.left-.177&&x<o.right+.177))fallPipe(plane,x,h-.065,0)
+    }
+  }
   if(n===1&&f.w>9)stack(f,f.w/2-.82,h+r-.52,-d/2,3,brick)
 }
 
@@ -137,10 +130,16 @@ function drawOutbuilding(f,width,d,h,r,c){
   f.w=width
   const w=Math.min(3.18,f.w*.58)
   shell(f,d,h,r,c,tile)
-  f.box(0,h*.4,.042,w,h*.87,.18,'#503e2c')
-  for(const k of sides){
-    f.beam(0,.1,.17,k*(w/2-.12),h*.78,.17,.11,'#866546')
-    if(f.w>8)f.box(k*f.w*.36,h*.67,.046,.53,.82,.11,iron)
+  // Keep the old cart opening and the blind rear. Recess both leaves
+  // behind the jamb, with a continuous oak lintel across the head.
+  const top=h*.835
+  doorway(f,{x:0,width:w,height:top-.055,sill:.055,kind:'boarded',paired:true,paint:'#634e38',trim:'#503e2c'})
+  f.box(0,top+.115,.009,w+.41,.23,.286,material('wood','#68533f'))
+  if(f.w>8)for(const k of sides){
+    const x=k*f.w*.36
+    f.cut(x,h*.67,.53,.82)
+    f.box(x,h*.67,-.134,.53,.82,.036,iron)
+    for(let j=-2;j<=2;j++)f.box(x,h*.67+j*.143,-.032,.53,.155,.034,material('wood','#615443'),0,0,-.49)
   }
 }
 
@@ -151,6 +150,9 @@ export function sign(f,label,w,y=2.94,x=0){
 }
 
 // Subdivide long rubble walls so the plinth follows the hill.
+const cope=stockSection('field-wall-cope',[
+  [-.5,-.5],[.5,-.5],[.5,.05],[.43,.19],[.1,.5],[-.1,.5],[-.43,.19],[-.5,.05]
+])(material('ashlar',buff))
 export function boundary(points,h=1.5,rails=false){
   for(let i=1;i<points.length;i++){
     const [a,b]=points[i-1],[A,B]=points[i],n=Math.ceil(Math.hypot(A-a,B-b)/11)
@@ -158,7 +160,7 @@ export function boundary(points,h=1.5,rails=false){
     for(let j=0;j<n;j++){
       const f=run(...point(j),...point(j+1))
       masonry(f,0,h/2-.5,0,f.w+.04,h+1,.39,stone)
-      f.box(0,h,0,f.w+.07,.14,.48,buff)
+      f.box(0,h,0,f.w+.07,.14,.48,cope)
       f.obstacle(0,0,f.w,.39)
       if(rails){
         for(const y of [h+.21,h+.79])f.box(0,y,0,f.w,.05,.054,iron)

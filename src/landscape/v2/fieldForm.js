@@ -59,7 +59,7 @@ function branches(axes,height,species,groups){
     const lift=T.MathUtils.smoothstep(tip.y,.64*height,.92*height)
     const weight=radii[0]*Math.max(.07*height,length)*(1+lift*2)
     return {path,radii,stem,root,weight,length}
-  }).sort((a,b)=>b.stem-a.stem||b.weight-a.weight)
+  }).sort((a,b)=>b.stem-a.stem||b.root-a.root||b.weight-a.weight)
   // A vigorous replacement rod can outscore the short old spur that
   // bears it. Draw its parent first, right back to the split scaffold.
   const bearer=new Map(),ordered=new Set(),ranked=[]
@@ -80,9 +80,9 @@ function branches(axes,height,species,groups){
     for(const axis of ranked){
       if(count===limit)break
       const {path,radii,root}=axis
-      if(tier&&root)continue
+      if(tier===2&&root)continue
       const heavy=radii[0]>.009*height
-      const sides=axis.stem?stem:tier?3:heavy?5:3
+      const sides=axis.stem?stem:root&&!tier?7:tier?3:heavy?5:3
       const bends=Math.ceil(Math.min(8,2+12*axis.length/height))
       const segments=Math.min(path.length-1,axis.stem?rings:tier===2?1:tier===1?2:root?5:bends)
       const p=[],r=[]
@@ -90,14 +90,18 @@ function branches(axes,height,species,groups){
         // On a long root retain the tight turn down the flare before
         // sampling the shallow run across the bank more sparingly.
         const t=i/segments
-        const j=Math.round((root&&path.length>7?t**1.55:t)*(path.length-1))
+        const j=Math.max(i,Math.round((root&&path.length>7?t**1.55:t)*(path.length-1)))
         p.push(path[j].clone())
         r.push(radii[j])
-        if(root)p[i].y-=.029*height*t*t
+        if(root)p[i].y-=(tier?.045:.029)*height*t*t
       }
       if(axis.stem){
         // Bury the flare on a sloping verge. Keep the stem above it
         // upright even when the bank falls steeply to the water.
+        if(!tier&&p[0].y>-.025*height){
+          p.unshift(p[0].clone())
+          r.unshift(r[0]*1.1)
+        }
         p[0].y=Math.min(p[0].y,-height*.053)
       }else{
         // Sampling a sinuous bough removes the exact attachment point
@@ -115,9 +119,11 @@ function branches(axes,height,species,groups){
         for(let j=0;j<segments;j++)p[j].addScaledVector(joint,(1-j/segments)**3)
       }
       if(p[0].distanceToSquared(p[1])<1e-10)continue
-      for(let j=1;j<p.length;j++)lines.push(new T.Line3(p[j-1],p[j]))
+      // Keep each buttress on its own side of the bole. Roots never
+      // serve as supports for low shoots or the next buttress round.
+      if(!root)for(let j=1;j<p.length;j++)lines.push(new T.Line3(p[j-1],p[j]))
       branch(p,r,sides)
-      count++
+      if(!root)count++
     }
     if(!tier)outerForks(branch,lines,groups,height)
     return finish()

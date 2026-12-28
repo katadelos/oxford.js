@@ -545,6 +545,7 @@ cellarAction.onclick=()=>{
       writer=typewriter(basement,audio,canvas)
     }
     cab.controls(false)
+    display.reset()
     below=true
     pos.set(1.225,1.65,threshold[1])
     yaw=0;pitch=-.38
@@ -1010,7 +1011,7 @@ if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   production.update(0,camera,false)
   freight.update(0,camera.position)
 }
-if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
+if(surfaces&&display.range<=1)await startup(surfaces.prepareVehicles(camera),4)
 else if(!gpu?.city){
   // Vehicles arrive after the first compile. Submit their shaders even
   // if WebKit hasn't finished linking the street materials yet.

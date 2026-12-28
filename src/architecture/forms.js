@@ -9,7 +9,7 @@ export function constructionForm(name,inputs,create){
 // Three's Color.toJSON rounds to an sRGB hex value. Preserve the linear
 // components instead, including colours in individual stages and lights.
 function formInputs(value){
-  if(value?.isColor)return {linear:value.toArray()}
+  if(value?.isColor)return {linear:value.toArray(),finishId:value.finishId??0}
   if(Array.isArray(value))return value.map(formInputs)
   if(!value||typeof value!=='object')return value
   const result={}

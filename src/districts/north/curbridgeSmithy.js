@@ -1,3 +1,4 @@
+import {hammer,tongs} from '../../architecture/workshopStock.js'
 import {run,face,sides,oak,iron} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {roofFootprint,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
@@ -71,7 +72,19 @@ function forge(s,id){
   s.obstacle(.171,-3.124,.82,.859)
   s.box(-2.423,.863,-.853,2.357,.127,.892,oak)
   for(const x of [-3.444,-1.417])s.box(x,.279,-.849,.162,1.198,.698,board)
+  // Bench tools inferred. Keep a clear strip of board in front of
+  // the window and let the hand screw project under the rear edge.
   s.box(-1.523,.947,-1.193,.242,.225,.348,iron)
+  for(const z of [-1.281,-1.21]){
+    s.box(-1.523,1.078,z,.214,.091,.042,{ornament:iron})
+    s.box(-1.523,1.115,z,.219,.029,.046,{ornament:'#979286'})
+  }
+  s.cyl(-1.523,1.011,-1.395,.028,.028,.114,{ornament:iron},10,0,Math.PI/2)
+  s.beam(-1.651,.899,-1.42,-1.415,1.103,-1.42,.016,{ornament:iron})
+  hammer(s,-2.482,.9265,-1.079)
+  hammer(s,-2.236,.9265,-.794)
+  tongs(s,-3.145,.9265,-1.083)
+  tongs(s,-3.129,.9265,-.905)
   s.obstacle(-2.423,-.847,2.38,.895)
   bed(s,0,-2.65,s.w,5.5,{...apron,colour:'#716650'})
   path([s.survey(x,8),s.survey(x,0),s.survey(x,-2.74)],3.394,apron)

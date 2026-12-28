@@ -3,10 +3,10 @@ import {face,sides,pi,oak,iron,brick} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {sash,slateRoof} from '../../architecture/streetHouse.js'
 import {projection} from '../../architecture/stoneRange.js'
-import {column,repeatColumn} from '../../architecture/classical/orders.js'
+import {column,repeatColumn,plinthRadius} from '../../architecture/classical/orders.js'
 import {entablature} from '../../architecture/classical/portico.js'
 import {ionicPilaster} from '../../architecture/classical/pilaster.js'
-import {placed} from '../../core/placement.js'
+import {placed,retain} from '../../core/placement.js'
 import {archPath,section} from '../../architecture/profiles.js'
 import {repeatRelief,mouldings} from '../../architecture/nearby.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
@@ -25,12 +25,13 @@ function rim(f,r,y,h,fill){
 }
 function railing(f){
   const w=f.w-.127,n=Math.round(w/.166),z=.924
-  f.box(0,3.756,.457,w+.179,.093,1.028,iron)
+  const cage=retain(f,'balcony')
+  cage.box(0,3.756,.457,w+.179,.093,1.028,iron)
   for(const y of [3.84,4.565,4.684]){
-    f.box(0,y,z,w,.044,.046,iron)
-    for(const k of sides)f.box(k*w/2,y,z/2,.04,.045,z,iron)
+    cage.box(0,y,z,w,.044,.046,iron)
+    for(const k of sides)cage.box(k*w/2,y,z/2,.04,.045,z,iron)
   }
-  for(const k of sides)for(let j=0;j<6;j++)f.box(k*w/2,4.23,z*j/6,.029,.889,.029,iron)
+  for(const k of sides)for(let j=0;j<6;j++)cage.box(k*w/2,4.23,z*j/6,.029,.889,.029,iron)
   const bars=Array.from({length:n},(_,i)=>({x:w*((i+.5)/n-.5)}))
   repeatRelief(f,bars,g=>{
     const p=carving(g,{z,colour:iron,range:132})
@@ -38,7 +39,7 @@ function railing(f){
     p.tube(Array.from({length:10},(_,i)=>[.052*Math.cos(i*pi/5),4.621+.052*Math.sin(i*pi/5),0]),.011,{loop:true,steps:4})
     for(const k of sides)p.tube([[0,3.984,0],[k*.046,3.904,0],[k*.033,3.857,0]],.014,{steps:4})
   })
-  for(let j=0;j<=6;j++)f.box(w*(j/6-.5),4.232,z,.044,.95,.046,iron)
+  for(let j=0;j<=6;j++)cage.box(w*(j/6-.5),4.232,z,.044,.95,.046,iron)
 }
 
 // Oxford History 086_087_in_2018, HE 1047248. Seven Doric shafts,
@@ -54,10 +55,11 @@ function walford(premises){
   f.shop({name:'WALFORD  &  SPOKES',tint:oak,trade:'silver',style:'stone',return:'square',
     entry:-pitch/(f.w-1.554),lights:2,spacing:.683})
   const columns=Array.from({length:7},(_,i)=>({x:(i-3)*pitch}))
-  repeatColumn(f,columns,{horizon:false,y:.037,z:.893,height:2.879,radius:.263,order:'doric',
+  const radius=.263,bed=2*plinthRadius(radius)+.026
+  repeatColumn(f,columns,{horizon:false,y:.037,z:.893,height:2.879,radius,order:'doric',
     flutes:16,fillet:.074,ratio:.872,colour:'#bba481',trim:'#ccb493'})
   for(const {x} of columns){
-    f.box(x,.045,.886,.717,.225,.728,'#92836b')
+    f.box(x,-.076,.893,bed,.226,bed,material('ashlar','#92836b'))
     f.obstacle(x,.873,.55,.581)
   }
   entablature(f,{width:f.w,y:2.899,depth:1.219,height:.743,dentils:.264,colour:'#c6af8b'})
@@ -131,7 +133,11 @@ function grocers(premises){
   }
   entablature(f,{width:f.w,y:9.565,height:.225,depth:.159,colour:pale})
   const posts=[-3.421,-.849,.849,3.421].map(x=>({x}))
-  repeatColumn(f,posts,{horizon:false,y:.091,height:2.849,z:.685,radius:.236,order:'corinthian',
+  // 084_in_2018 shows dark square dies below the green mouldings.
+  // Infer the height, keeping the architrave and doorway on their axes.
+  const radius=.236,bed=2*plinthRadius(radius)+.018
+  for(const {x} of posts)f.box(x,.028,.685,bed,.396,bed,material('paint','#1f3433'))
+  repeatColumn(f,posts,{horizon:false,y:.226,height:2.714,z:.685,radius,order:'corinthian',
     colour:green,trim:brass,flutes:14,ratio:.943})
   entablature(f,{width:f.w,y:3.47,height:.243,depth:.872,dentils:.105,colour:green})
   const {model,front:c}=premises({
@@ -153,6 +159,10 @@ function grocers(premises){
     bay.opening({...sash,id:k<0?'east':'west',x:k*.981,y:5.237,width:.497,height:1.945,lights:1,rows:3})
   }
   bay.opening({...sash,id:'tripartite',x:0,y:5.237,width:1.033,height:1.945,lights:2,rows:3})
+  // Return the sill beneath the four shafts. Keep the field below
+  // the central sash behind the balcony bars, as in 083_in_2018.
+  bay.box(0,4.117,.132,3.112,.16,.362,material('ashlar',pale))
+  bay.box(0,3.908,.098,2.996,.258,.238,chalk)
   repeatRelief(bay,[-1.34,-.626,.626,1.34].map(x=>({x})),g=>{
     column(g,{y:4.197,z:.118,height:2.039,radius:.111,order:'ionic',colour:pale,trim:pale})
     rosette(g,{y:6.37,z:.189,size:.132,colour:'#b47e60'})

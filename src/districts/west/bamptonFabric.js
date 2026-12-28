@@ -1,3 +1,4 @@
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {Color} from 'three'
 import {sweep} from '../../architecture/geometry/surfaces.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
@@ -180,7 +181,18 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
     if(depth>6.41)light(end,'side',k*1.56,1.45,1.04,1.31,sash?'sash':'casement',2,3)
   }
   if(cover===reed)for(const z of [0,-depth])f.box(0,h-.118,z,f.w+.2,.387,.524,reed)
-  else f.box(0,h-.142,.139,f.w,.129,.134,'#5e5a50')
+  else for(const plane of [f,rear]){
+    eavesGutter(plane,plane.w,h-.083)
+    // Keep the pipe on a full pier. The rear follows the mitre and
+    // may have a very different last station from the street.
+    const cuts=plane.courseStops(0,h)
+    for(const k of sides){
+      const u=k*(plane.w/2-.199)
+      if(cuts.some(o=>Math.abs(o.x-u)<o.width/2+.183))continue
+      fallPipe(plane,u,h-.083,groundLevel(plane,u))
+      if(plane.w<13)break
+    }
+  }
   return f
 }
 

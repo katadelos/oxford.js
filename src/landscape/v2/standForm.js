@@ -4,6 +4,7 @@ import {isConifer} from './season.js'
 import {treeShape,treeWood,pendant} from './treeShapes.js'
 import {specimen} from './specimen.js'
 import {random} from './random.js'
+import {sprayMap} from './leaves.js'
 
 // Project the same leaf blades used within reach into small groups for
 // middle distance. Each cluster is positioned on actual terminal shoots.
@@ -18,7 +19,7 @@ function clusterMap(blade,seed,species){
     g.translate(96+rand()*15-7.5,96+rand()*15-7.5)
     g.rotate(2.4*i+.36*rand())
     const l=39+rand()*30
-    g.beginPath();g.moveTo(0,0);g.lineTo(0,l);g.strokeStyle='white';g.lineWidth=1.35;g.stroke()
+    g.beginPath();g.moveTo(0,0);g.lineTo(0,l);g.strokeStyle='#978777';g.lineWidth=1.35;g.stroke()
     for(let k=0;k<11;k++){
       g.save()
       g.translate(0,l*(.06+.94*k/12))
@@ -29,10 +30,7 @@ function clusterMap(blade,seed,species){
     }
     g.restore()
   }
-  g.globalCompositeOperation='source-in'
-  g.fillStyle='white'
-  g.fillRect(0,0,192,192)
-  return new T.CanvasTexture(canvas)
+  return sprayMap(g)
 }
 function reduce(tree,species,seed){
   const axes=[],buds=[]

@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {stable,dapples} from './coats.js'
 import {tradeCart,cabTypes,driverSeat,draughtHorse,horseTail} from './cart.js'
+import {finish} from './coachwork.js'
 import {character,carrier,coachman} from './people/palette.js'
 import {driving,waiting,palm,forearm} from './people/rig.js'
-import {legs as limbs,stepHorse,stride,shoeJoint,jointCount} from './horse.js'
+import {legs as limbs,stepHorse,stride,shoeJoint,neckJoint,jointCount,carriage} from './horse.js'
 import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../survey/castleSurvey.js'
@@ -52,27 +53,29 @@ function model(batches,build,legs,horse){
   const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
   function shape(type,x,y,z,w,h,d,tint){
     const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(w,h,d))
-    pieces.push({batch:batches[type],matrix,colour:new T.Color(tint),joint,size:Math.max(w,h,d)})
+    surface(batches[type].geometry.clone().applyMatrix4(matrix),tint)
     q.identity()
   }
   // Join curved coachwork by moving part. Each wheel pair or body uses
   // one instanced draw regardless of the number of trim pieces or colours.
   function surface(geometry,tint){
     const mottled=horse?.dapple&&joint!==10&&tint===horse.coat
-    if((legs?.[joint]&&!mottled)||joint>shoeJoint)return
-    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[],uv:[]})
-    const {vertices,normals,indices,colours,uv}=surfaces.get(joint)
+    if((legs?.[joint]&&!mottled)||joint>shoeJoint&&joint<neckJoint)return
+    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[],uv:[],binding:[]})
+    const {vertices,normals,indices,colours,uv,binding}=surfaces.get(joint)
     const start=vertices.length/3,{position,normal,color}=geometry.attributes
+    const slot=joint===12?2:finish(tint,horse)
     const c=new T.Color((joint>=2&&joint<=9&&!mottled)||joint===12?0xffffff:tint)
     for(let i=0;i<position.count;i++){
       vertices.push(position.getX(i),position.getY(i),position.getZ(i))
+      binding.push(0,0,0,slot)
       if(mottled){
         const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
         uv.push((x-1.8+.38*z)/2.56,(y-.4)/1.92)
-      }else if(horse?.dapple&&joint===0)uv.push(0,0)
+      }else if(horse?.dapple&&(joint===0||joint===neckJoint))uv.push(0,0)
       normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
       let tone=color?.getX(i)??1
-      if(joint>=3&&joint<=9&&joint%2)tone*=1-.94*T.MathUtils.smoothstep(position.getY(i),.45,.52)
+      if(joint>=3&&joint<=9&&joint%2)tone*=1-.34*T.MathUtils.smoothstep(position.getY(i),.45,.55)
       colours.push(c.r*tone,c.g*tone,c.b*tone)
     }
     const index=geometry.index
@@ -96,34 +99,35 @@ function model(batches,build,legs,horse){
     }
   },i=>joint=i)
   const white=new T.Color()
-  for(const [joint,{vertices,normals,indices,colours,uv}] of surfaces){
+  for(const [joint,{vertices,normals,indices,colours,uv,binding}] of surfaces){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+    geometry.setAttribute('binding',new T.Uint8BufferAttribute(binding,4))
     geometry.setIndex(indices)
-    if(horse&&joint<shoeJoint)geometry.userData.coat=true
+    if(horse&&joint!==shoeJoint)geometry.userData.coat=true
     const batch={geometry}
     if(uv.length){
       geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       batch.material=horse.material
     }
     batches.push(batch)
-    if((joint>=2&&joint<=9&&!uv.length)||joint>=shoeJoint)legs[joint]=batch
-    else pieces.push({batch,colour:white,joint,size:1})
+    if((joint>=2&&joint<=9&&!uv.length)||joint===shoeJoint)legs[joint]=batch
+    else pieces.push({batch,colour:white,joint})
   }
   if(!legs)return pieces
   // Plain upper legs and all cannons share meshes across coat colours.
   for(const [i] of limbs.entries()){
     const joint=2+i*2
-    if(!horse.dapple)pieces.push({batch:legs[joint],colour:new T.Color(horse.coat),joint,size:1})
+    if(!horse.dapple)pieces.push({batch:legs[joint],colour:new T.Color(horse.coat),joint})
     const shade=horse.socks?.[i]?'#e3dac6':horse.shade
-    pieces.push({batch:legs[joint+1],colour:new T.Color(shade),joint:joint+1,size:1})
+    pieces.push({batch:legs[joint+1],colour:new T.Color(shade),joint:joint+1})
   }
   // Four independent ankles, one shoe mesh across the entire street.
   for(const [i,limb] of limbs.entries()){
     const matrix=new T.Matrix4().makeTranslation(limb.ankle-limbs[0].ankle,0,limb.z-limbs[0].z)
-    pieces.push({batch:legs[shoeJoint],colour:white,joint:shoeJoint+i,matrix,size:.2})
+    pieces.push({batch:legs[shoeJoint],colour:white,joint:shoeJoint+i,matrix})
   }
   return pieces
 }
@@ -138,10 +142,11 @@ function pivot(m,x,y,r){
 // bridle, passing over the roof on the high rear seat of a hansom.
 function drivers(crowd,rails){
   const hands=[-1,1].map((side,i)=>crowd.attachment(forearm+i,palm(side)))
-  const bridle=new T.Vector3(),roof=new T.Vector3(),up=new T.Vector3(0,1,0)
+  const bridle=new T.Vector3(),guide=new T.Vector3(),roof=new T.Vector3(),up=new T.Vector3(0,1,0)
+  const bend=new T.Vector3(),last=new T.Vector3()
   const span=new T.Vector3(),centre=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3()
   const leather=new T.Color('#39251d')
-  function rein(a,b,width){
+  function strap(a,b,width){
     span.subVectors(b,a)
     scale.set(width,span.length(),width)
     centre.lerpVectors(a,b,.5)
@@ -149,6 +154,16 @@ function drivers(crowd,rails){
     const mesh=rails.mesh,i=nextInstance(mesh)
     mesh.setMatrixAt(i,matrix.compose(centre,rotation,scale))
     mesh.setColorAt(i,leather)
+  }
+  function rein(a,b,sag){
+    last.copy(a)
+    for(let i=1;i<=5;i++){
+      const t=i/5
+      bend.lerpVectors(a,b,t)
+      bend.y-=4*t*(1-t)*sag
+      strap(last,bend,.013)
+      last.copy(bend)
+    }
   }
   return (cart,time,weight,d,yaw)=>{
     const p=cart.driver,root=bones[0]
@@ -168,20 +183,22 @@ function drivers(crowd,rails){
     if(d>=48)return
     for(let i=0;i<2;i++){
       const side=i? -1:1
-      bridle.set(3.45,1.56,side*.34).applyMatrix4(bones[10])
+      bridle.set(4.176,1.679,side*.127).applyMatrix4(bones[10])
+      guide.set(3.368,1.699,side*.336).applyMatrix4(root)
+      const slack=.014+(1-weight)*(.032+.013*Math.sin(tau*p.restCycle+side))
+      rein(bridle,guide,slack)
       if(cart.kind==='hansom'){
-        roof.set(.88,2.39,side*.441).applyMatrix4(root)
-        rein(bridle,roof,.016)
-        rein(roof,hands[i].point,.016)
-      }else rein(bridle,hands[i].point,.014)
+        roof.set(.791,2.335,side*.347).applyMatrix4(root)
+        rein(guide,roof,slack*1.5)
+        rein(roof,hands[i].point,.012)
+      }else rein(guide,hands[i].point,slack)
     }
   }
 }
-function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver,elevation){
+function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
   const {odometer:travel,pieces}=cart
   const phase=travel*tau/stride,weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
-  const rest=1-weight,t=time+travel*.23
-  const dip=Math.max(0,Math.sin(.73*t))**6
+  const t=time+travel*.23
   const shake=Math.max(0,Math.sin(1.13*t))**8
   const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   // The two tyres follow different traces. A four-wheeler takes up
@@ -195,19 +212,23 @@ function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver,elevation){
   pivot(bones[1],0,.73,-travel/.73).premultiply(root)
   stepHorse(bones,travel,cart.pace,0,elevation)
   for(let i=2;i<=9;i++)bones[i].premultiply(root)
-  for(let i=shoeJoint;i<jointCount;i++)bones[i].premultiply(root)
+  for(let i=shoeJoint;i<neckJoint;i++)bones[i].premultiply(root)
   // The horse can nod and flick its tail while waiting at a rank.
-  const nod=weight*.062*Math.sin(2*phase)+rest*(.034*Math.sin(t*2)-.24*dip)
-  pivot(bones[10],3.8,1.95,nod).premultiply(root)
+  carriage(bones,time,travel,cart.pace,0,cart.driver.lead)
+  bones[neckJoint].premultiply(root)
+  bones[10].premultiply(root)
   const swish=.05*Math.sin(phase*2)*weight+(.12+.48*shake)*Math.sin(6*t)
   bones[12].makeRotationX(swish).setPosition(0,1.51*(1-Math.cos(swish)),-1.51*Math.sin(swish)).premultiply(root)
   seatDriver(cart,time,weight,d,yaw)
-  for(const {batch,matrix:local,colour,joint,size} of pieces){
-    if(size*800<d)continue
-    const mesh=batch.small&&size<small?batch.small.mesh:batch.mesh
+  for(const piece of pieces){
+    const {batch:{mesh},matrix:local,colour,joint}=piece
     const i=nextInstance(mesh)
     mesh.setMatrixAt(i,local?matrix.multiplyMatrices(bones[joint],local):bones[joint])
     mesh.setColorAt(i,colour)
+    // Four shoes share a mesh. Identify the joint on this particular
+    // horse even when nearer teams take its place in the batch.
+    mesh.motionActors??=[]
+    mesh.motionActors[i]=piece
   }
 }
 
@@ -223,7 +244,10 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   const horses=new Map()
   for(const coat of new Set(stable)){
     const horse={...coat}
-    if(horse.dapple)horse.material=new T.MeshLambertMaterial({vertexColors:true,map:dapples()})
+    if(horse.dapple){
+      horse.material=new T.MeshLambertMaterial({vertexColors:true,map:dapples()})
+      horse.material.defines={SADDLERY:1}
+    }
     horses.set(coat,model(batches,(s,joint)=>draughtHorse(s,joint,horse),legs,horse))
   }
   const tails=[false,true].map(short=>model(batches,(s,joint)=>horseTail(s,joint,'#ffffff',short))[0])
@@ -234,6 +258,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     const coat=stable[id%stable.length]
     const tail=tails[cart.kind&&cart.kind!=='hansom'?1:0]
     cart.pieces=(cart.kind?models[cart.kind]:freight).concat(horses.get(coat),{...tail,colour:new T.Color(coat.mane)})
+      .map(piece=>({...piece}))
     cart.driver=character(id,cart.kind?coachman:carrier)
     cart.driver.clip=driving
     cart.driver.rest=waiting
@@ -398,7 +423,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     }
     picture.h=elevation(horse.x,horse.z)
   }
-  function select(eye,visible,street,lamps,casters,smallRadius,alpha){
+  function select(eye,visible,street,lamps,casters,alpha){
     displayTime=time-(1-alpha)*interval
     lit.length=unlit.length=0
     for(const cart of carts){
@@ -424,7 +449,6 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
       if(hired&&cabs.riding||d<140&&(casting||visible(bounds))){
-        picture.small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
         picture.distance=d
         const list=casting||!lamps.length?lit:unlit
         list.push(picture)
@@ -441,11 +465,21 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,displayTime,seatDriver,elevation)
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation)
       if(cart.distance<70){
         shade(rear.x,y,rear.z,1.87,1.46,yaw)
         shade(horse.x,h,horse.z,1.71,.79,yaw)
         if(cart.distance<24){
+          // Reuse the measured wheel tracks, including the crossfall
+          // under the front axle, as the light closes beneath each tyre.
+          const grade=(h-y)/2.91
+          for(let i=0;i<(cart.frontY===undefined?1:2);i++){
+            const bank=-Math.tan(i?cart.frontRoll:cart.roll)
+            for(const side of [-.85,.85]){
+              shade(rear.x+i*1.38*u-side*v,(i?cart.frontY:y)+side*bank,
+                rear.z+i*1.38*v+side*u,.254,.102,yaw,grade,bank)
+            }
+          }
           // The shade directly beneath each shoe closes up as the hoof
           // takes the weight. Use the same joint as the iron shoe.
           for(const [i,leg] of limbs.entries()){

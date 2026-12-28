@@ -2,7 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from '../../lib/OrbitControls.js'
 import {nativeCity} from '../webgpu/native.js'
 import {environment} from '../../src/lighting/environment.js'
-import {grainPixels} from '../../src/lighting/grain.js'
+import {surfaceGrain} from '../../src/lighting/grain.js'
 import {pathView} from './path.js'
 import {woodland} from './woodland.js'
 import {birch} from '../../src/landscape/v2/birch.js'
@@ -62,7 +62,7 @@ async function start(){
   empty.onUpdate=()=>{}
   const value=v=>({value:v})
   Object.assign(air.uniforms,{
-    mineral:value(new T.DataTexture(grainPixels(),512,512)),frontages:value(empty),
+    mineral:value(surfaceGrain(false)),frontages:value(empty),
     deposits:value(empty),depositBase:value(new T.Vector3()),streetOrigin:value(new T.Vector3()),surfaceWear:value(0),
     roads:{image:{pixels:{copy(){}},width:1024,height:1024},userData:{bounds:new T.Vector4(-64,-64,128,128)}}
   })

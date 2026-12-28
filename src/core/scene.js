@@ -3,7 +3,7 @@ import {recorder,costs} from './inspection.js'
 import {doorcaseShape} from '../architecture/doorcase.js'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
-import {fabric as wallFabric} from '../architecture/materials.js'
+import {fabric as wallFabric,surfaceIds} from '../architecture/materials.js'
 import {stockGeometry} from '../architecture/geometry/stock.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
@@ -18,9 +18,6 @@ import {ground} from '../landscape/terrain.js'
 import * as T from 'three'
 // Store large forms first. Each distance band draws a shorter prefix of the
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
-// Keep explicit finishes across batches that share the same Lambert shader.
-// These IDs live only until the compiler packs the per-instance finish.
-const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 const sharedShapes=new Map(),palette=new Map()
 // A CSS string or hex number is just a tint. Keep these common inputs
 // out of the property lookups for glass, joinery and surface treatments.
@@ -117,9 +114,11 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(trim&&ranges[bandIndex]<=90&&!source&&!paint?.ornament)return
     const role=paint?.role
-    const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&
-      (key.startsWith('box')||key.startsWith('spandrel/')||key.startsWith('stock/')||key==='gable')
-      ?wallFabric(role,!key.startsWith('box')):paint?.fabric
+    const box=key.startsWith('box')
+    const packedRoof=import.meta.worldCompiler&&box&&(role==='slate'||role==='lead'||role==='tile')
+    const piece=role&&(key.startsWith('stock/')||key==='ball'||key[0]==='c'||key==='sill')
+    const fabric=role&&!packedRoof&&(box||piece||key.startsWith('spandrel/')||key==='gable')
+      ?wallFabric(role,!box,piece):paint?.fabric
     const shimmer=paint?.shimmer,burner=paint?.burner
     const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
     const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)

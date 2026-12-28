@@ -39,20 +39,38 @@ function flyingCap({joint,loft,oval,line,surface}){
  line(brass,.004,[[-.012,1.604,.108],[0,1.608,.119],[.012,1.604,.108]])
 }
 
-function hats({joint,loft,oval,line},type,fine){
+function hats({joint,loft,oval,line,surface},type,fine){
  const lady=type===1,boater=type===2
  joint(3,boater?'straw':'hat')
  const felt='#ffffff'
  const width=type===0?.147:lady?.204:.16
  const bend=(p,t,j)=>{
    p[1]+=((lady?-.022:.003)*sin(t)+(type===0?-.009:.003)*cos(2*t))*saturate(Math.hypot(p[0],p[2])/.125)
-   if(boater)p[3].multiplyScalar(1+.07*cos(39*t))
+   if(boater)p[3].multiplyScalar(1+.08*cos(17*t)+.05*cos(31*t))
  }
  loft([[1.659,.067,.068,0,0,.63],[1.661,width,width*1.024,0,0,.6],[1.664,width+.001,width*1.024+.001],[1.669,width,width*1.024],[1.667,.078,.082]],felt,fine?28:16,bend,true)
  const w=lady?.121:.097,h=type===0?1.805:1.753,r=type===0?.093:w
  loft([[1.662,w,.012+w],[1.689,r,r+.014],[(1.69+h)/2,r,r+.012],[h-.008,w,w+.013],[h,w-.003,w+.011],[h,.0001,.0001]],felt,fine?24:14,bend,true)
  joint(3,boater?'strawBand':'hatband')
  loft([[1.668,w+.002,.015+w],[1.672,w+.002,.015+w],[1.697,r+.003,r+.018],[1.7,r+.002,r+.017]],'#ffffff',fine?24:14,bend,true)
+ if(fine){
+   // A turned edge round the brim, with the ribbon folded back at the
+   // wearer's left temple and caught under a narrow keeper.
+   const points=Array.from({length:53},(_,i)=>{
+     const a=i*tau/52,p=[width*sin(a),1.666,width*1.024*cos(a),tint(felt,1)]
+     bend(p,a)
+     return p.slice(0,3)
+   })
+   if(!boater)line('#dfdfdf',.0028,points,0,4,96)
+   for(const d of sides)surface(8,3,(u,v)=>{
+     const a=-1.52+.44*u*d,fold=sin(PI*u),height=.024*(.68+.49*u)
+     const p=[(r+.006+.008*fold)*sin(a),1.684+height*(v-.5),
+       (r+.018+.006*fold)*cos(a),tint(felt,.65+.36*fold+.18*v)]
+     bend(p,a)
+     return p
+   },false,d<0)
+   oval(tint(felt,1.14),-r-.009,1.684+(lady?.025:0),.006,.005,.014,.008,12,8)
+ }
  if(lady){
   joint(3,'flowers')
   for(const [x,y,z,col] of [[.088,1.691,.109,'#7e3034'],[.127,1.698,.081,'#e9d7b7'],[.127,1.68,.036,'#a84f47']]){
@@ -86,8 +104,21 @@ function trimmings({joint,loft,oval,surface},lady,front,fine){
  oval(white,0,1.703,0,.11,.067,.128,16,9)
  if(!lady){
    joint(3,'cap')
-   oval(white,0,1.695,0,.119,.059,.141,18,9)
-   oval(white,0,1.666,.107,.092,.011,.071,15,7)
+   // Segmented cloth drawn down onto a curved peak.
+   loft([[1.647,.079,.09],[1.65,.095,.11],[1.662,.097,.113,0,0,.64],
+     [1.669,.114,.131,.011],[1.694,.118,.138,.017],[1.719,.102,.114,.015],
+     [1.738,.068,.074,.005],[1.747,.009,.009],[1.748,0,0]],white,fine?40:16,
+     (p,t,j)=>{
+       const gather=(j>2&&j<7)?cos(8*t):0
+       p[1]-=.017*cos(t)*sin(j*PI/8)+.002*gather
+       p[3].multiplyScalar(.93-.13*gather)
+     },true)
+   surface(fine?18:8,4,(u,v,i,j)=>{
+     const a=2*u-1,h=1-a*a,r=[.077,.153,.158,.155,.077][j]
+     return [a*.096,1.65+.013*h-.02*h*v+.005*(j<2?0:1),
+       .046+h*r*.81,tint(white,j<2?.52:j===2?.79:1)]
+   })
+   if(fine)oval(white,0,1.747,0,.009,.005,.009)
    joint(3,'academic')
    loft([[1.658,.093,.108],[1.764,.101,.118]],white,18)
    // A square board has four corners, even on the closest model.
@@ -145,7 +176,7 @@ function trimmings({joint,loft,oval,surface},lady,front,fine){
 // The handle, not the centre of the case, is the datum of both props.
 // Ordinary figured leather and fastening details are inferred.
 export function prop(rain){
- const b=sculpt(2),{joint,loft,surface}=b
+ const b=sculpt(2),{joint,loft,surface,line}=b
  if(rain){
    joint(10,'rain')
    // Cut gores between the ribs. A second, dark underside reads from
@@ -159,6 +190,13 @@ export function prop(rain){
      },true,underside)
    }
    joint(10,'metal')
+   for(let i=0;i<8;i++){
+     const a=i*PI/4,along=(y,r)=>[r*sin(a),y,r*cos(a)]
+     const rib=rows.map(([y,r])=>along(y-.011,r))
+     for(let j=1;j<rib.length;j++)line('#403a37',.004,[rib[j-1],rib[j]])
+     line('#45413e',.0035,[along(1.455,.005),rib[2]])
+   }
+   loft([[1.437,.012,.012],[1.464,.014,.014],[1.472,.01,.01]],'#805b36',8)
    loft([[.623,.009,.009],[1.86,.007,.007],[1.863,0,0]],'#413935',6)
    joint(10,'leather')
    loft([[.618,.001,.001],[.621,.015,.015],[.751,.012,.012],[.758,.009,.009]],'#65432b',8)

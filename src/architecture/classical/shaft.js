@@ -1,7 +1,7 @@
 // The survey is [height fraction, radius / foot radius], or a trace
 // in metres [y, radius]. Shape-preserving cubic tangents keep the swell
 // at the measured maximum. A section ends at its 'to' fraction.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {profiles} from '../../core/inspection.js'
 import {mobile} from '../../core/device.js'
 import {samples,arcSteps} from '../geometry/surfaces.js'
@@ -39,14 +39,14 @@ export function flute(u,t,stop,cable,reeded){
 export function shaft(f,{bottom,top,radius:r,ratio=.82,entasis=.028,flutes=0,
     fillet=.15,fluteDepth=.046,trace,profile,colour='#c8b491',engaged=0,pilaster=false,
     cable=0,reeded=false,sections=[{to:1}],drums=1,joint=.006,drumColours=[]}){
-  const h=top-bottom,c=new Color(colour.tint??colour),draw=patch(f)
+  const h=top-bottom,c=reliefColour(colour,'ashlar'),draw=patch(f)
   if(!(h>0&&r>0&&engaged>=0&&engaged<1&&ratio>0))throw Error('Invalid shaft dimensions')
   const data=trace?.map(([y,d])=>[(y-bottom)/h,d/r])??profile
   const radius=data?survey(data):t=>1+(ratio-1)*t+entasis*Math.sin(Math.PI*t)
   const knots=data?data.slice(1).flatMap(([u],i)=>samples(4,t=>data[i][0]+t*(u-data[i][0]),true)):
     samples(entasis?5:1,t=>t,true)
   if(!(Array.isArray(drums)||Number.isInteger(drums)&&drums>0))throw Error('Invalid shaft drums')
-  const colours=drumColours.map(t=>new Color(t.tint??t))
+  const colours=drumColours.map(t=>reliefColour(t,'ashlar'))
   const joints=Array.isArray(drums)?drums:samples(drums,t=>t,true).slice(1)
   if(joint<0||joint>=r*Math.min(1,ratio)||
     joints.some((t,i)=>!(t>(joints[i-1]??0)+joint/h&&t<1-joint/h)))throw Error('Invalid shaft drum beds')

@@ -36,8 +36,10 @@ export const windShader=`
       #endif
       #ifdef LEAF_BLADE
         vec3 blade=basis*twigOffset;
-        float roll=sin(dot(p-blade,vec3(1.73,.81,-.92))-5.7*windTime);
-        return cross(vec3(-downwind.y,0.,downwind.x),blade)*(.145*roll*windStrength());
+        vec3 joint=p-blade;
+        float roll=sin(dot(joint,vec3(1.73,.81,-.92))-5.7*windTime);
+        float breeze=sin(dot(joint,vec3(.53,.39,.38))-1.9*windTime);
+        return cross(vec3(-downwind.y,0.,downwind.x),blade)*((.108*roll+.075*breeze)*windStrength());
       #else
       vec2 delta=root-cameraPosition.xz;
       float distance2=dot(delta,delta);
@@ -72,7 +74,8 @@ export const windShader=`
           // Small rotation around the twig, plus a ripple at the tips.
           float flutter=sin(dot(twig,vec3(1.73,.81,-.92))-5.7*t);
           vec3 axis=vec3(-downwind.y,0.,downwind.x);
-          motion+=cross(axis,arm)*(.045*flutter+.022*wave)*bend;
+          vec3 twist=axis*(.045*flutter+.022*wave)+vec3(downwind.x,0.,downwind.y)*(.051*wave);
+          motion+=cross(twist,arm)*bend;
           motion.y+=.031*length(arm)*bend*sin(dot(p.xz,vec2(3.1,1.7))-7.2*t);
         #endif
       }

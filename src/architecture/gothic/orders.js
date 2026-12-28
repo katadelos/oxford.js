@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {face} from '../range.js'
 import {mouldings,repeatRelief} from '../nearby.js'
 import {reliefForm} from '../forms.js'
@@ -10,7 +10,7 @@ import {spire} from '../roofs/crowns.js'
 import {panelledBattlement} from './battlement.js'
 import {cuspedHead,traceryWindow,roundel} from './tracery.js'
 
-const paint=c=>new Color(c.tint??c)
+const paint=c=>reliefColour(c,'ashlar')
 // Representative label sections, in metres. Supply a measured section
 // on the individual opening wherever the site departs from the order.
 export const gothicProfiles={

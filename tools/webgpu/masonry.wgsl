@@ -2,7 +2,11 @@
 @group(0) @binding(22) var wallDeposits:texture_3d<f32>;
 struct Fabric { tint:vec3f, normal:vec3f, roughness:f32, uptake:f32 }
 fn mineral(uv:vec2f,width:vec2f)->vec4f{
-  return textureSampleGrad(grain,repeatSampler,uv,vec2f(width.x,0.),vec2f(0.,width.y))-.5;
+  return textureSampleGrad(grain,repeatSampler,uv,0,vec2f(width.x,0.),vec2f(0.,width.y))-.5;
+}
+fn cutSample(uv:vec2f,width:vec2f,layer:vec3f)->vec4f{
+  let w=width*layer.xy;
+  return textureSampleGrad(grain,repeatSampler,uv*layer.xy,i32(layer.z),vec2f(w.x,0.),vec2f(0.,w.y))-.5;
 }
 fn limestone(t:vec3f,seed:f32)->f32{
   if(seed>=16.){return (seed-16.)/1023.;}
@@ -30,7 +34,7 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
   if(kind==5.){dry=dryFlint;}
   if(kind==5.5){dry=dryRender;}
   let lime=select(0.,limestone(rgb,seed),!clay&&kind<3.5);
-  var colour=mix(rgb,vec3f(.776,.637,.419),.52*lime*select(select(1.,.61,rubble),.06,aged));
+  var colour=mix(rgb,vec3f(.776,.637,.419),.18*lime*select(select(1.,.61,rubble),.06,aged));
   let axis=normalize(vec3f(n.x,0.,n.z));
   let u=vec3f(axis.z,0.,-axis.x);
   let up=vec3f(0.,1.,0.);
@@ -43,7 +47,8 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
   var wash=.5;
   if(detail>0.){
     bed=mineral(uvM*.213,texel*.213)*detail;
-    rock=mineral(uvM*.897,texel*.897)*detail;
+    let layer=select(select(layerStone,layerClay,clay),layerPlaster,kind>3.5);
+    rock=cutSample(uvM,texel,layer)*detail;
     let run=vec2f(.73,.065);
     let drip=mineral(uvM*run,texel*run).r;
     cloud=saturate(.5+detail*(bank(uvM*.56)-.5)+.55*bed.r);
@@ -59,9 +64,9 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
   // vertical grain, keeping the exposed streak cleaner than its margins.
   let flow=runoff*smoothstep(.35,.82,streak+.18*bed.r);
   let damp=saturate((.68*base+.56*flow)*dry.y);
-  var grime=.075+.18*cloud+.075*streak+.26*base;
+  var grime=.071+.068*cloud+.048*streak+.28*base;
   grime+=deposit*(.57+.57*streak+.28*bed.r+.25*rock.r);
-  if(!clay){grime+=.09*(1.-smoothstep(2.,12.,h))-.12*wash;}
+  if(!clay){grime+=.09*(1.-smoothstep(2.,12.,h))-.067*wash;}
   var pores=.5;
   var patina=.5;
   var rough=dry.x;
@@ -97,19 +102,20 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     dry.y=mix(dryRender.y,dryFlint.y,core*shown);
     pores=mix(.5,grit,shown);
     patina=mix(.5,tone,shown);
-    let slope=chip*shown*(.21*core+.63*rim);
+    // The conchoidal fracture is in the flint only. Retain the
+    // granular lime and its broad reflection between the nodules.
+    let fracture=cutSample(uvM+tone,texel,layerSlate);
+    colour*=1.+shown*core*(.42*fracture.r+.14*fracture.g);
+    let slope=shown*(chip*(.21*core+.63*rim)-core*.57*fracture.ba);
     normal=normalize(normal+u*slope.x+up*slope.y);
   }else if(kind==5.5&&fade>0.){
-    let frequency=vec2f(2.4,6.8);
-    let rotation=mat2x2f(.8,.6,-.6,.8);
-    let stroke=billow(rotation*uvM*frequency+vec2f(cloud,.29*streak));
-    let sand=saturate(.5+rock.r+.42*rock.g);
-    let scour=smoothstep(.59,.83,.48*wash+.29*stroke.x+.23*sand);
-    pores=mix(.5,sand,.67*fade);
-    patina=mix(.5,stroke.x,fade);
-    colour*=1.+fade*(.17*(stroke.x-.5)+.09*(sand-.5)+.15*(wash-.5)-vec3f(.21,.24,.26)*scour);
-    let slope=(stroke.yz*frequency)*rotation*(.0037*fade);
-    normal=normalize(normal-u*slope.x-up*slope.y);
+    // Scouring opens the keys of the float at a drip or splash line.
+    let scour=smoothstep(.18,.54,.43*flow+.24*base-.71*rock.g+.06*streak);
+    pores=.5+rock.g;
+    patina=.5+rock.r;
+    colour*=1.+fade*(.26*rock.r+.063*rock.g+.055*(wash-.5)-vec3f(.14,.17,.19)*scour*view.depositBase.w);
+    rough+=fade*(.11*scour-.12*rock.g);
+    dry.y+=.13*scour;
   }else if(kind<3.5&&fade>0.){
     // Pair adjoining stones so each irregular joint has a single position on both sides.
     var uv=uvM+select(select(.006,.004,clay),.026,rubble)*bed.rg+.003*rock.rg;
@@ -167,29 +173,36 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     }
     let dist=border-joint-damage;
     let width=max(texel*.54,vec2f(.00075));
-    let groove=(1.-smoothstep(-width,width,dist))*min(vec2f(1.),(joint+.5*damage)/width);
+    let groove=smoothstep(-width,width,border+joint+damage)-smoothstep(-width,width,dist);
     let seam=max(groove.x,groove.y);
     rough+=fade*(.13*seam+.07*chip);
     let bevel=select(select(.005,.0035,clay),.013+.009*tint,rubble);
-    let shoulder=(1.-smoothstep(-width,bevel+width,dist))*min(vec2f(1.),(joint+bevel)/width);
+    let shoulder=smoothstep(-width-bevel,width,border+joint+damage)-smoothstep(-width,width+bevel,dist);
     let edge=max(shoulder.x,shoulder.y);
     let rim=(edge-seam)*(1.-chip);
-    pores=.5+.58*rock.r+.43*rock.g+.23*bed.g;
+    // Turn each bed a little within its own cut. A change of quarry
+    // or firing belongs to the unit; water and deposits cross the joint.
+    let bedding=vec2f(local.x,local.y+(.5-heat)*local.x*select(.16,.047,clay));
+    let cut=cutSample(bedding+vec2f(tint,patina),texel,select(layerStone,layerClay,clay));
+    rock=mix(rock,cut,fade*(1.-seam));
+    pores=.5+.48*rock.g+.18*rock.r;
+    dry.y=mix(dry.y,dryRender.y,seam*fade);
+    rough+=fade*(.11*seam-.16*cut.g);
     var unit=colour;
     if(clay){
       unit*=mix(vec3f(.72,.83,.94),vec3f(1.31,1.08,.9),heat)*(.74+.43*patina+.10*tint);
       if(patina<.065){unit*=vec3f(.64,.71,.82);}
-      unit*=1.+.45*bed.g+.23*rock.r;
+      unit*=1.+.49*cut.r+vec3f(.044,.13,.25)*cut.g+.055*bed.g;
+      let fire=1.-smoothstep(.002,.016+texel.y,min(border.x,border.y));
+      unit*=1.-vec3f(.053,.107,.125)*fire*(.3+heat);
     }else{
-      let freq=vec2f(.245,1.55+1.4*heat);
-      let bedding=vec2f(local.x,local.y+(.5-heat)*local.x*.16+.006*bed.r);
-      let layers=mineral(bedding*freq+patina,texel*freq).rg;
-      let seamTone=smoothstep(.08,.37,-layers.r+.25*layers.g);
+      let layers=cut.rg;
+      let seamTone=smoothstep(.13,.43,-layers.g+.41*layers.r);
       var buff=mix(vec3f(1.042,1.06,1.14),vec3f(1.012,.932,.795),heat);
-      buff*=1.+select(.175,.44,rubble)*(tint-.5)+.27*layers.r+.12*layers.g;
+      buff*=1.+select(.175,.44,rubble)*(tint-.5)+.46*layers.r+.095*layers.g;
       buff*=1.-vec3f(.064,.125,.205)*seamTone;
       var grey=mix(vec3f(.88,.935,1.025),vec3f(1.08,1.035,.91),heat);
-      grey*=1.+select(.32,.54,rubble)*(tint-.5)+.46*layers.r+.26*bed.g;
+      grey*=1.+select(.32,.54,rubble)*(tint-.5)+.49*layers.r+.12*layers.g;
       unit*=mix(grey,buff,lime);
       if(rubble){
         let iron=smoothstep(.52,.94,heat+.25*layers.g);
@@ -203,12 +216,13 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     // Capillary salts collect on drying edges and in porous lime mortar.
     let salts=smoothstep(.15,.36,damp)*(1.-smoothstep(.36,.61,damp));
     let chalk=salts*(.17*seam+.065*smoothstep(.07,.31,rock.g-bed.r));
-    var albedo=mix(unit,mortar*(1.+.65*rock.g),seam);
+    let sand=cutSample(uvM,texel,layerPlaster);
+    var albedo=mix(unit,mortar*(1.+.44*sand.g+.26*sand.r),seam);
     albedo=mix(albedo,vec3f(.74,.69,.58),chalk*view.depositBase.w);
     albedo*=1.-(.26-.08*lime)*edge+.24*rim-.19*chip*edge;
     if(rubble){albedo*=1.-.19*seam-.062*edge+.12*rim*faceSide.y;}
     colour=mix(colour,albedo,fade);
-    var slope=faceSide*(shoulder-groove*.84)*fade*select(.54,.66,rubble);
+    var slope=faceSide*(shoulder-groove*.96)*fade*select(.54,.66,rubble);
     if(rubble){
       let crown=local/size-.5;
       let tilt=vec2f(patina-.5,heat-.5)*vec2f(.165,.21);
@@ -216,9 +230,9 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     }
     normal=normalize(normal+u*slope.x+up*slope.y);
   }
-  let cut=dry.z*(rock.ba+.37*bed.ba);
+  let cut=dry.z*(rock.ba+.07*bed.ba);
   normal=normalize(normal-u*cut.x-up*cut.y);
-  var crust=clamp(grime*(.71+.48*cloud+.33*(patina-.5)-.42*bed.r-.31*rock.r),0.,.82);
+  var crust=clamp(grime*(.81+.32*cloud+.33*(patina-.5)-.17*bed.r-.2*rock.r),0.,.82);
   if(kind>3.5){crust*=select(.54,.68,kind==5.);}
   let sheltered=smoothstep(.11,.53,deposit+.13*(streak-.5)-.18*bed.r);
   let foot=base*smoothstep(.14,.67,base+.58*bed.r+.25*rock.g);
@@ -229,9 +243,11 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     crust=min(.82,crust*1.26+(.045+residue)*(.44+.83*streaking)+.105*detail*streaking*cloud);
   }
   crust*=1.-.28*flow;
-  let moss=smoothstep(.47,.75,base*.42+deposit*.27+bed.r*.74+rock.g*.47+.24*damp);
+  let moss=smoothstep(.47,.75,base*.36+deposit*.21+bed.r*.51+rock.g*.24+.3*damp);
   colour*=1.-view.depositBase.w*(.14*damp+.09*flow);
-  let weather=max(.34,.99+(.32*bed.r+.33*rock.r+.31*(pores-.5))*(1.-.55*lime)+.19*rock.g);
+  // Keep variation from rain local to the source of the water.
+  let waterPath=max(max(damp,flow),sheltered);
+  let weather=1.+view.depositBase.w*waterPath*(.16*bed.r+.14*(pores-.5));
   colour*=1.-vec3f(.41,.29,.46)*moss*view.depositBase.w;
   colour=mix(colour,vec3f(.036,.035,.031),min(.94,crust*view.depositBase.w));
   rough+=.16*(pores-.5)+.12*(patina-.5)+.16*crust*view.depositBase.w;
@@ -240,13 +256,11 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
 
 // Separate grain for exposed trim and roof coverings prevents a second
 // set of mortar joints running through carved mouldings.
-fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f32,size:vec2f,runoff:f32,roof:bool,
+fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,cover:f32,runoff:f32,roof:bool,
     p:vec3f,dx:vec3f,dy:vec3f)->Fabric{
   let fade=1.-smoothstep(15.,75.,d);
-  let paving=n.y>.92&&h<.42;
   let width=max(span,vec2f(.0005));
   if(roof){
-    let cleft=mineral(coords*vec2f(.56,1.36),width*vec2f(.56,1.36));
     let wash=mineral(coords*vec2f(.196,.112),width*vec2f(.196,.112));
     let clay=id==7.||(id==0.&&t.r>1.68*t.g);
     let lead=id==6.||(id==0.&&!clay&&n.y>.87&&t.g>.115&&t.g>.95*t.r);
@@ -274,7 +288,9 @@ fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f3
     // Split a pair of courses at a shared bed, then split pairs of
     // slates independently along that bed. No gaps between unequal pieces.
     let irregular=select(select(.16,.75,stone),0.,lead);
-    let uv=coords+(.002+.025*irregular)*cleft.rg+.051*irregular*wash.rg;
+    let layer=select(select(select(layerSlate,layerStone,stone),layerClay,clay),layerMetal,lead);
+    let cleft=cutSample(coords,width,layer);
+    let uv=coords+(.001+.012*irregular)*cleft.rg+.037*irregular*wash.rg;
     let y=uv.y/gauge.y;
     let pairY=floor(.5*y)*2.;
     let jointY=1.+irregular*.62*(paneNoise(vec2f(pairY,12.))-.5);
@@ -305,44 +321,66 @@ fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f3
     let roll=select(0.,(1.-smoothstep(.009,.028+blur.x,edge.x))*min(1.,.024/blur.x),lead);
     let seam=visible*joint;
     let lichen=view.depositBase.w*smoothstep(.12,.34,-wash.g-.6*cleft.r+.19*lift)*select(.11,.36,stone);
-    var value=1.+detail*(.52*cleft.r+.24*cleft.g+.53*wash.r)+shown*select(select(.39,.59,stone),.13,lead)*tone;
+    // Keep the surface of a slate independent of its neighbour, even
+    // where the hammer has left both tails on the same course.
+    let leaf=cutSample(local+vec2f(tone,lift),width,layer);
+    var value=1.+shown*(.41*leaf.r+.18*leaf.g+select(select(.39,.59,stone),.13,lead)*tone);
     value*=1.-.58*seam.x-.41*seam.y+.21*visible.y*lip;
     value+=visible.x*roll*select(-.22,.25,local.x<.1);
     let colour=t*(value+shown*vec3f(.109,0.,-.087)*tone-detail*vec3f(.72,.41,.83)*lichen);
     let bevel=sign(.5*spanM-local)*smoothstep(vec2f(0.),blur,edge)*seam;
-    let slope=detail*dry.z*cleft.ba+vec2f(.28,.15)*bevel+
+    let slope=-shown*dry.z*leaf.ba+vec2f(.28,.15)*bevel+
       vec2f(.35*visible.x*sign(.5*spanM.x-local.x)*roll,-.13*visible.y*lip)+shown*irregular*vec2f(.098*tone,.136*lift);
-    let rough=dry.x+shown*(.16*tone+.12*cleft.r+.12*joint.y)+.14*lichen;
+    let rough=dry.x+shown*(.16*tone-.19*leaf.g+.12*joint.y)+.14*lichen;
     return Fabric(max(colour,vec3f(0.)),normalize(n+u*slope.x+up*slope.y),rough,dry.y);
   }
-  let trim=id==1.||id==2.;
-  let timber=trim||(id==0.&&!paving&&t.r<.23&&t.g<.185&&t.b<.19);
-  let iron=id==3.;
-  let brass=id==5.;
-  var dry=select(select(dryAshlar,dryPaving,paving),dryTimber,timber);
-  if(id==1.){dry=dryPaint;}
-  if(iron||brass){dry=select(dryIron,dryBrass,brass);}
-  var freq=select(select(vec2f(.89),vec2f(1.33,.93),paving),vec2f(2.6,.16),timber);
-  if(timber&&size.x>size.y){freq=freq.yx;}
-  let detail=mineral(coords*freq,width*freq);
-  let worn=mineral(coords*.167,width*.167);
-  let grainTone=detail.r+.47*detail.g;
-  let age=view.depositBase.w*smoothstep(.17,.45,-worn.r-.32*grainTone+.11*runoff);
-  let mark=grainTone*select(.47,.36,timber)+worn.r*select(.29,.55,paving);
-  let lime=select(limestone(t,seed),0.,paving||timber||id!=0.);
-  let albedo=mix(t,max(t,mix(t,vec3f(.776,.637,.419),.52)),lime);
-  var colour=albedo*(1.+fade*(mark-vec3f(.2,.19,.16)*age)*(1.-.41*lime));
-  let wornArea=fade*age*dry.w*smoothstep(.06,.29,-detail.g+.16*runoff);
-  if(id==1.){colour=mix(colour,vec3f(.26,.144,.074),wornArea);}
-  if(iron||brass){
-    let oxide=select(vec3f(.18,.061,.023),vec3f(.056,.17,.14),brass);
-    colour=mix(colour,oxide,wornArea);
+  let timber=id==1.||id==2.;
+  let metal=id==3.||id==5.||id==6.||id==15.;
+  let fired=id==7.||id==11.;
+  let plaster=id==12.;
+  let stone=id==9.||id==10.||id==14.;
+  var dry=dryAshlar;
+  var layer=layerStone;
+  if(id==10.){dry=dryRubble;}
+  if(plaster){dry=dryRender;layer=layerPlaster;}
+  if(fired){dry=dryBrick;layer=layerClay;}
+  if(id==4.||id==13.){dry=select(drySlate,dryFlint,id==13.);layer=layerSlate;}
+  if(timber){dry=select(dryPaint,dryTimber,id==2.);layer=layerTimber;}
+  if(metal){dry=select(select(dryLead,dryIron,id==3.),dryBrass,id==5.);layer=layerMetal;}
+  // Project on fixed metric planes. Interpolating an azimuth on a
+  // rounded moulding used to sweep the sample across the entire map.
+  let w=abs(dx)+abs(dy);
+  let weights=smoothstep(vec3f(.23),vec3f(.84),abs(n));
+  let blend=weights/dot(weights,vec3f(1.));
+  var x=vec4f(0.);
+  var y=vec4f(0.);
+  var z=vec4f(0.);
+  if(blend.x>0.){x=blend.x*cutSample(select(p.zy,p.yz,timber),select(w.zy,w.yz,timber),layer);}
+  if(blend.y>0.){y=blend.y*cutSample(p.xz,w.xz,layer);}
+  if(blend.z>0.){z=blend.z*cutSample(select(p.xy,p.yx,timber),select(w.xy,w.yx,timber),layer);}
+  let face=x+y+z;
+  let gradient=select(vec3f(z.b+y.b,x.a+z.a,x.b+y.a),vec3f(z.a+y.b,x.b+z.b,x.a+y.a),timber);
+  let worn=view.depositBase.w*fade;
+  let foot=1.-smoothstep(.04,.88,h);
+  let lip=max(cover,max(0.,-n.y));
+  let water=saturate(.71*foot+.67*runoff);
+  let exposure=water*dry.y+.48*lip;
+  let holes=smoothstep(.08,.37,-face.g);
+  let age=worn*dry.w*exposure*(.47+.53*holes);
+  var colour=t*(1.+fade*select(.36,.14,id==1.||id==0.)*face.r-.25*age);
+  if(stone){
+    // A second, shallower lamina. Leave the measured beds and stone
+    // colours on the drum, the voussoirs and the returns intact.
+    let bed=cutSample(vec2f(.21*p.x+.173*p.z,.34*p.y),vec2f(.21*w.x+.173*w.z,.34*w.y),layerStone);
+    let crust=worn*(.14*lip+.035*foot+.055*runoff)*(.9-.48*bed.g);
+    colour*=1.+fade*(.38*bed.r+vec3f(.046,.092,.173)*bed.g)-crust;
   }
-  let rough=dry.x+fade*(.18*age+.16*grainTone)+.28*wornArea;
-  let along=select(normalize(vec3f(n.z+.000001,0.,-n.x)),vec3f(1.,0.,0.),abs(n.y)>.74);
-  let up=select(cross(n,along),vec3f(0.,0.,1.),abs(n.y)>.74);
-  let slope=fade*dry.z*detail.ba*min(freq,vec2f(1.));
-  return Fabric(colour,normalize(n-along*slope.x-up*slope.y),rough,dry.y);
+  if(id==3.||id==5.){
+    let oxide=select(vec3f(.18,.061,.023),vec3f(.056,.17,.14),id==5.);
+    colour=mix(colour,oxide,worn*holes*(.018+.24*water+.05*lip));
+  }
+  let rough=dry.x+fade*(.11*holes-.14*face.g)+.15*age;
+  return Fabric(colour,normalize(n-fade*dry.z*gradient),rough,dry.y);
 }
 
 // A rubbed face, with softer laminae opened by frost and heels. Keep the
@@ -353,32 +391,44 @@ fn pavingFinish(n:vec3f,t:vec3f,uv:vec2f,width:vec2f,slab:vec2f,laid:bool,fade:f
   let wash=mineral(uv*.137,width*.137);
   let freq=select(vec2f(.52,1.71),vec2f(1.85),clay);
   let bed=mineral((uv+.062*wash.rg)*freq,width*freq);
-  let pores=mineral(uv*2.09,width*2.09);
+  let pores=cutSample(uv+select(vec2f(.09),.18*slab,laid),width,select(layerStone,layerClay,clay));
   let edge=min(slab,1.-slab);
-  let rim=select(0.,1.-smoothstep(.012,.105,min(edge.x,edge.y)),laid);
-  let tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.34*rim);
-  let grit=pores.g+.41*pores.r;
+  let rim=select(0.,1.-smoothstep(.008,.084,min(edge.x,edge.y)+.021*pores.g),laid);
+  let tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.43*rim);
+  let grit=pores.r+.43*pores.g;
   let split=smoothstep(.125,.31,-bed.r-.41*grit)*(1.-.77*tread);
   let stain=view.depositBase.w*smoothstep(.035,.34,-wash.r+.14*rim-.38*bed.g);
-  let rough=select(.79,.69,clay)-.21*tread+.13*split+.07*rim+.06*grit;
+  let rough=select(.79,.69,clay)-.26*tread+.13*split+.105*rim+.06*grit;
   let scale=select(1.,.48,clay);
-  let colour=vec3f(1.+fade*(.16*wash.r+.28*grit+.083*tread-.16*rim))+
+  let colour=vec3f(1.+fade*(.14*wash.r+.33*grit+.096*tread-.21*rim))+
     fade*(scale*(vec3f(.34,.37,.43)*bed.r-.094*split)-vec3f(.19,.165,.14)*stain);
-  let slope=fade*(1.-.62*tread)*(.16*pores.ba+scale*vec2f(.14,.37)*bed.ba);
+  let slope=fade*(1.-.62*tread)*(.34*pores.ba+scale*vec2f(.12,.28)*bed.ba);
   let normal=normalize(n-vec3f(slope.x,0.,slope.y));
   return Fabric(t*max(colour,vec3f(.31)),normal,rough,.48+.27*split+.17*rim);
 }
 
-// Board faces follow the joiner's local long axis. Carry the latewood
-// streaks around a knot by bending both the fine and broad fibres.
-fn boardFinish(n:vec3f,t:vec3f,p:vec2f,width:vec2f,face:vec2f,size:vec2f,fade:f32)->Fabric{
+// Follow each board through its own frame. Roll the paint off the arris
+// before exposing wood. Loss is concentrated at the foot and drip line.
+fn boardFinish(n:vec3f,t:vec3f,face:vec2f,size:vec2f,fade:f32,paint:bool,phase:f32,h:f32,runoff:f32,
+    sx:vec2f,sy:vec2f,dx:vec3f,dy:vec3f)->Fabric{
   let wide=size.x>=size.y;
   let local=select(face.yx*size.yx,face*size,wide);
-  let offset=mineral(p*.129,width*.129);
-  let knot=mineral(local*vec2f(.61,2.7)+t.rg*9.,width*vec2f(.61,2.7));
-  let fibres=vec2f(.17,4.7);
-  let split=mineral((local+vec2f(0.,.019*knot.r+.007*offset.g))*fibres+t.gb*7.,width*fibres);
-  let wear=smoothstep(-.18,.22,offset.r+.18*knot.r);
-  let tone=.36*split.r+.25*split.g+.25*knot.r-.17*smoothstep(.18,.36,-knot.r);
-  return Fabric(t*(1.+fade*(tone+.105*wear)),n,.68-.2*wear+.086*split.g,.63);
+  let width=max(vec2f(.0002),(abs(sx)+abs(sy))*size);
+  let span=select(width.yx,width,wide);
+  let offset=vec2f(1.49,.69)*phase;
+  let split=cutSample(local+offset,span,layerTimber);
+  let margin=(.5-abs(face))*size;
+  let radius=select(vec2f(.005,.008),vec2f(.008,.005),wide);
+  let edge=(1.-smoothstep(-width,radius+width,margin))*min(vec2f(1.),radius/width);
+  let rim=max(edge.x,edge.y);
+  let loss=smoothstep(.16,.39,-split.r+.35*split.g);
+  let contact=.36*(1.-smoothstep(.1,.94,h))+.37*runoff;
+  let wear=view.depositBase.w*rim*(.27+.62*loss+contact);
+  let dry=select(dryTimber,dryPaint,paint);
+  let tone=select(.68,.15,paint)*split.r+select(.18,.046,paint)*split.g;
+  var colour=t*(1.+fade*(tone-.14*rim+.039*wear));
+  if(paint){colour=mix(colour,vec3f(.26,.144,.074),saturate(fade*wear*loss*.48));}
+  let slope=select(split.ab,split.ba,wide)*size*fade*dry.z;
+  let normal=cobbleNormal(n,dx,dy,vec2f(dot(slope,sx),dot(slope,sy)));
+  return Fabric(colour,normal,dry.x-.13*split.g+.13*wear,mix(dry.y,dryTimber.y,saturate(wear*loss)));
 }

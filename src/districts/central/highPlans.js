@@ -1,4 +1,4 @@
-import {marketAngle,marketGrid,portals,salterBearing} from '../../survey/marketSurvey.js'
+import {marketAngle,marketGrid,portals,salterBearing,highMouth} from '../../survey/marketSurvey.js'
 import * as shops from './highShops.js'
 
 // Oxford History, The High, 116–125. 1907, before Bellamy replaced
@@ -43,7 +43,7 @@ function alfredRows(eastOfWheatsheaf){
 // station. Keep the local offset instead of resampling the sloping street.
 export const marketSite=[0,35,...marketGrid(0,35),marketAngle]
 export const salterSite=[0,0,340.1,311.2,salterBearing]
-export const front=51.6,shoulder=41.8
+export const front=highMouth,shoulder=41.8
 
 function row({from:[a,b],to:[A,B],plots},side=-1){
   const bearing=Math.atan2(B-b,A-a),length=Math.hypot(A-a,B-b)

@@ -1,12 +1,14 @@
-import {Color,DoubleSide,Mesh,BufferGeometry,Float32BufferAttribute,MeshLambertMaterial,Vector3} from 'three'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {DoubleSide,Mesh,BufferGeometry,Float32BufferAttribute,MeshLambertMaterial,Vector3} from 'three'
 import {mouldings,nearby,patch} from '../../architecture/nearby.js'
 import {course} from '../../architecture/geometry/moulding.js'
 import {samples} from '../../architecture/geometry/surfaces.js'
 
-export const ash='#d4b888',stone='#dfc99c',lip='#ebd5a9',soffit='#bba079',lead='#747b80',iron='#252522'
+export const ash='#d4b888',stone='#dfc99c',lip='#ebd5a9',soffit='#bba079'
+export const lead=material('lead','#747b80'),iron=material('iron','#252522')
 const tints=new Map()
 export function colour(c){
-  if(!tints.has(c))tints.set(c,new Color(c))
+  if(!tints.has(c))tints.set(c,reliefColour(c,'ashlar'))
   return tints.get(c)
 }
 

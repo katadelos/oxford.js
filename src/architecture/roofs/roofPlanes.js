@@ -1,3 +1,4 @@
+import {reliefColour} from '../materials.js'
 import {Color,Vector3} from 'three'
 import {mouldings,patch} from '../nearby.js'
 import {covering,roofSheet,laidEaves,roofKind} from './cover.js'
@@ -193,7 +194,7 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     thickness=0,lining='#796952',seams=true,profiles}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
   if(profiles)for(const p of planes)p.edges=[]
-  const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=stone(flashing??'#858585'),back=stone(lining)
+  const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=reliefColour(flashing??'#858585','lead'),back=reliefColour(lining,'wood')
   const panels=[],joints=[],edges=[],boundary=[]
   const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
   for(const [i,p] of planes.entries()){

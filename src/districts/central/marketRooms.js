@@ -21,8 +21,14 @@ export function upperRoom(f,bay,back){
   const floor=(x,d,b,l)=>{
     const n=Math.ceil(l/.158),pitch=l/n
     f.box(x,level-.106,-d,b,.136,l,oak)
-    for(let j=0;j<n;j++)f.box(x,level-.019,-d+pitch*(j+.5)-l/2,b,.038,pitch-.002,
-      material('wood',j%3?board:'#a7774c'))
+    for(let j=0;j<n;j++){
+      const z=-d+pitch*(j+.5)-l/2
+      const joint=b>3.5?b/2+(j%3-1)*.61:b
+      f.box(x+(joint-b)/2,level-.019,z,joint-.002,.038,pitch-.002,
+        material('wood',(j+Math.floor(j/4))%3?board:'#a7774c'))
+      if(joint<b)f.box(x+joint/2,level-.019,z,b-joint-.002,.038,pitch-.002,
+        material('wood',j%4?board:'#a7774c'))
+    }
   }
   floor(0,near/2,w,near)
   floor(0,(back+far)/2,w,back-far)

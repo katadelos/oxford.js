@@ -123,20 +123,36 @@ export function iffleyWaters(add){
 export const iffleyBridges=[
   [1158,1796,1214,1818,-8.07,2.69,-8.29],
   [1546,2718,1575,2755,-8.69,2.49,-8.89],
-  [1590,2846,1576,2872,-8.62,2.58,-8.45,'quay'],
+  [1590,2846,1576,2872,-8.46,2.58,-8.45,'quay'],
   [1552,2870,1576,2872,-9.48,2.58,-8.45],
   // The turf at the west foot is 23 cm below the end of the span.
   // Short unrailed boarding inferred where the towpath turns off it.
   [1550.8,2869.9,1552,2870,-9.68,2.58,-9.48,'apron'],
   [1576,2872,1589,2878,-8.45,1.89,-8.67],
+  // The path turns south through the gap in the lower bridge rails.
+  // Inferred boarding over the 32 cm drop to the raised turf beyond it.
+  [1588.37,2878.7,1587.49,2881.12,-8.685,1.42,-8.78,'apron'],
   [1575,2943,1598,2945,-8.67,2.04,-8.57]
 ]
+// The tow line and the west chamber cheek diverge. Project the latter
+// (4.40 m from the gate axis) onto each perpendicular to the walk.
+// The skew closing flags and the short run up off the turf are inferred.
+const quayLength=Math.hypot(14,26)
+export function quayEdge(u){
+  return (4.4*Math.sqrt(5)-13-2*Math.max(0,u)/quayLength)*quayLength/66
+}
+export function quayHeight(u,v,y,Y){
+  return u<0?y+(y+8.82-.205*v)*u/3:y+(Y-y)*u/quayLength
+}
 export function iffleyDeck(a,b){
   if(a<1155||a>1600||b<1794||b>2948||b>1820&&b<2716)return null
-  for(const [x,z,X,Z,y,w,Y] of iffleyBridges){
+  for(const [x,z,X,Z,y,w,Y,kind] of iffleyBridges){
     const dx=X-x,dz=Z-z,d=Math.hypot(dx,dz)
     const t=((a-x)*dx+(b-z)*dz)/(d*d)
-    if(t>=-.06/d&&t<=1+.06/d&&Math.abs((a-x)*dz-(b-z)*dx)<d*w/2)return y+(Y-y)*t
+    const v=((b-z)*dx-(a-x)*dz)/d
+    if(kind==='quay'){
+      if(t*d>=-3&&t*d<=d+.06&&v>=quayEdge(t*d)&&v<=w/2)return quayHeight(t*d,v,y,Y)
+    }else if(t>=-.06/d&&t<=1+.06/d&&Math.abs(v)<w/2)return y+(Y-y)*t
   }
   return null
 }

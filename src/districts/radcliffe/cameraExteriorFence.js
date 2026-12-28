@@ -6,6 +6,7 @@ import {course} from '../../architecture/geometry/moulding.js'
 import {loft,revolve} from '../../architecture/geometry/surfaces.js'
 import {repeatRelief} from '../../architecture/nearby.js'
 import {colour,stone,ash,iron} from './cameraExteriorStone.js'
+import {reliefColour} from '../../architecture/materials.js'
 
 // OS 25-inch city sheet. The two straight runs converge slightly to
 // the north. The SW turn is far tighter than the SE. Keep the walk
@@ -37,7 +38,7 @@ function circuit(k){
 // Taunt POX0116676, POX0110019 (1901), low tie, knee and head rails,
 // heavier standards and alternating points on a stone sill. The collars
 // and pier profiles follow the surviving north gateway (2017).
-const metal=colour(iron),cap=colour('#504b40')
+const metal=colour(iron),cap=reliefColour('#504b40','iron')
 function finial(f){
   revolve(f,metal,[[0,.017],[1.263,.017]],{steps:4,start:Math.PI/4,range:185})
   revolve(f,metal,[[1.237,.037],[1.282,.045],[1.302,.026],[1.405,.004]],

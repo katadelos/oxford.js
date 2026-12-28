@@ -20,13 +20,16 @@ const capture=`
     varying vec2 vPaving;
   #endif
   #ifdef DOOR
-    varying float doorGlass;
+    varying float doorFinish,boardPhase;
+    varying vec4 panel;
   #endif
   #ifdef PANE
     varying vec3 vPane;
+    varying vec2 vRoom;
   #endif
   #ifdef BOX
     varying float vWall;
+    varying float boardPhase;
     varying vec4 panel;
   #endif
   #ifdef STATIC_RECORDS
@@ -56,15 +59,25 @@ const capture=`
     #else
       float h=clearance;
     #endif
-    vec2 uv=surfaceUV(site,axis,abs(outward),h);
-    // Quantise the roof bearing in world space. Rounding the camera
-    // normal instead would move the slate joints as the camera turned.
+    #ifdef STATIC_RECORDS
+      int tag=surfaceCode>>8;
+    #elif defined(FINISH)
+      int tag=FINISH;
+    #elif defined(DOOR)
+      int tag=int(doorFinish+.5);
+      if(tag!=0)f=float(tag*256+1);
+    #else
+      const int tag=0;
+    #endif
+    vec2 uv=surfaceUV(site,axis,abs(outward),h,tag);
     // Fixture powers occupy [-3,1]. A positive integer above one
     // identifies an unlit architectural record, exact in half precision.
     #ifdef STATIC_RECORDS
       if(f==0.&&surfaceCode!=0)f=float(surfaceCode+1);
-    #elif defined(ROOF_COVER)
-      f=float(ROOF_COVER*256+1);
+    #elif defined(FINISH)
+      // The low eleven bits already hold finish and exposure on static
+      // boxes. Cut pieces use exact multiples of 256 above that range.
+      f=float(FINISH*256+(FINISH<8?1:0));
     #elif defined(PAVING)
       // 2049 (material 8 plus one) would round down to 2048 in half.
       f=4096.;
@@ -73,6 +86,10 @@ const capture=`
     faceData=vec4(outward,h);
     #ifdef PAVING
       faceData.xz=vPaving;
+    #endif
+    // A mapped box takes USE_MAP below but still carries its panel.
+    #if defined(DOOR) || defined(BOX)
+      vec2 panelWidth=fwidth(panel.xy);
     #endif
     // Alpha selects sheltered wood and paintings, moving figures or
     // outdoor surfaces. Positive values also identify the wall bond.
@@ -85,40 +102,52 @@ const capture=`
     #elif defined(DOOR)
       // Distinguish moving door glass (.625) from flat glass boxes
       // (.75) and the sash sheets (.5) in the shared lighting pass.
-      gl_FragColor=vec4(vColor,1.-.375*doorGlass);
+      gl_FragColor=vec4(vColor,tag==0?.625:1.);
     #elif defined(LEADED_GLASS)
       gl_FragColor=vec4(vColor,.875);
     #elif defined(PANE)
       gl_FragColor=vec4(vColor,.5);
       faceData.xyz=vPane;
     #elif defined(BOX)
-      float wall=abs(outward.y)<.23?vWall:0.;
+      float wall=vWall>0.||abs(outward.y)<.23?vWall:0.;
       gl_FragColor=vec4(vColor,1.+wall);
-      vec2 panelWidth=fwidth(panel.xy);
+      if(wall==-.25)faceData.xyz=vec3(panel.xy,boardPhase);
       if(axis.y>.92&&h<.42)gl_FragColor.rgb*=flagShade(panel,panelWidth);
       // Reprojecting half-precision camera normals makes mortar swim,
       // especially far from the origin. Flat walls can use their spare
       // face components to carry the original position along the course.
-      if(wall>.5){
+      if(wall>.5&&abs(outward.y)<.23){
         float whole=unpackHalf2x16(packHalf2x16(vec2(uv.x,0.))).x;
         faceData.xz=vec2(whole,uv.x-whole);
       }
-      #ifdef STATIC_RECORDS
-        // Save the long and short axes of each floorboard, in metres.
-        // The face normal is already in basis on a horizontal box.
-        if((surfaceCode>>8)==2&&axis.y>.985){
-          faceData.xz=panel.z>=panel.w?panel.xy:panel.yx;
-          faceData.y=2.;
-        }
-      #endif
     #else
       gl_FragColor=vec4(vColor,1.);
     #endif
+    #if defined(DOOR) || (defined(BOX) && !defined(PROFILE))
+      if(tag==1||tag==2){
+        vec3 board=boardCoordinates(panel,panelWidth,boardPhase);
+        faceData.xz=board.xy;
+        faceData.y=2.+board.z;
+        uv=board.xy;
+      }
+    #endif
+    // The eave coordinate can exceed 25 km. Split it before rounding
+    // the normal, and retain the fractional metre up the pitch.
+    if(roofCover(tag)&&axis.y>.33&&axis.y<.985){
+      float whole=unpackHalf2x16(packHalf2x16(vec2(uv.x,0.))).x;
+      faceData.xyz=vec3(whole,-2.-fract(uv.y),uv.x-whole);
+    }
     // Preserve linear depth beyond half precision. Compute derivatives
     // here, before neighbouring pixels can belong to a different wall.
     float z=vViewPosition.z;
     float coarse=unpackHalf2x16(packHalf2x16(vec2(z,0.))).x;
-    footprint=vec4(fwidth(uv),coarse,z-coarse);
+    #ifdef PANE
+      // Store local metres across both leaves of the sash. The resolve
+      // can recover the screen footprint from the flat glass plane.
+      footprint=vec4(vRoom,coarse,z-coarse);
+    #else
+      footprint=vec4(fwidth(uv),coarse,z-coarse);
+    #endif
   }
 `
 
@@ -166,7 +195,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         float vFixture=axes.w>1.?0.:axes.w;
         vec3 axis=normalize(axes.xyz);
         vec3 normal=mat3(viewMatrix)*axis;
-        vec3 outward=axes.w==4096.||facet.y==2.||colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
+        vec3 outward=axes.w==4096.||abs(facet.y)>=2.||colour.a>1.||colour.a==.5||colour.a==.75?axis:normalize(facet.xyz);
         DirectionalLightShadow sun=directionalLightShadows[0];
         vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
         ${relief}
@@ -309,7 +338,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     })
     compile(camera)
   }
-  function prepareVehicles(camera){
+  function* prepareVehicles(camera){
     const maps=new Set()
     for(let i=roots;i<scene.children.length;i++)scene.children[i].traverse(mesh=>{
       sample(mesh,true)
@@ -318,9 +347,17 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     })
     for(const map of maps)renderer.initTexture(map)
     compile(camera)
-    // Three defers uniform and attribute discovery until the first draw.
-    // Finish that round trip before the camera can turn towards a vehicle.
-    for(const program of renderer.info.programs)program.getUniforms()
+    // Three discovers uniforms on first use. Asking for a link log too
+    // early can block input for seconds on a cold Metal shader cache.
+    const programs=renderer.info.programs
+    for(const program of programs){
+      while(program.program&&!program.isReady()){
+        yield new Promise(requestAnimationFrame)
+        if(programs!==renderer.info.programs||renderer.getContext().isContextLost())return
+      }
+      if(program.program)program.getUniforms()
+      yield
+    }
   }
   function partition(cells,tiles,root,retain){
     const managed=new Set(),stands=new Set()

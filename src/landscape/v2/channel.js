@@ -110,3 +110,90 @@ export function channelAt(a,b,grading=false){
   }
   return best
 }
+
+// Fair the two bank offsets separately. Limit the inward sweep so
+// the rendered shore stays within the width of the graded margin.
+function bankEnd(s,side){
+  const r=side*s.mitre*s.width*.5
+  return [s.a+s.dz*r,s.b-s.dx*r]
+}
+export function bankPoint({s,e,length,slope},side,t){
+  const [a,b]=bankEnd(s,side),[u,v]=bankEnd(e,side)
+  let x=mix(a,u,t),z=mix(b,v,t)
+  if(slope<.02){
+    const h=Math.hypot(u-a,v-b)*.87
+    const dx=t*(1-t)*((1-t)*(s.dx*h-(u-a))-t*(e.dx*h-(u-a)))
+    const dz=t*(1-t)*((1-t)*(s.dz*h-(v-b))-t*(e.dz*h-(v-b)))
+    const f=1/Math.max(1,Math.hypot(dx,dz)/.86)
+    const station=s.station+length*t
+    const drift=side*Math.sin(Math.PI*t)*(.21*Math.sin(station*.493+side)+.1*Math.cos(station*1.167))
+    x+=f*dx+drift*mix(s.dz,e.dz,t)
+    z+=f*dz-drift*mix(s.dx,e.dx,t)
+  }
+  return [x,z]
+}
+
+// New Mill. The banks of the bywash start behind the masonry returns.
+// On the main stream take a separate bite out of the bank at the inlet.
+function inSluice(x,z){
+  if(Math.abs(x+16806.25)>10||Math.abs(z+4541)>10)return false
+  const a=x+16806.25,b=z+4541,w=Math.hypot(5.5,10)
+  const u=(5.5*a+10*b)/w,v=(5.5*b-10*a)/w
+  return v> -3.3&&v<2.25&&(Math.abs(u)<5.24||v< -2.19&&Math.abs(u)<6.1)
+}
+
+// The upper Windrush has its own fair curve, including the low bar
+// inside a turn. Draw and walk the same strips even before streaming
+// the margin. Leave sluices and intersecting channels open.
+const strips=new WeakMap()
+export function bankRows(segment,side){
+  let pair=strips.get(segment)
+  if(!pair)strips.set(segment,pair={})
+  if(pair[side])return pair[side]
+  const {s,e,length}=segment,slices=Math.ceil(length/.45),rows=[]
+  for(let i=0;i<=slices;i++){
+    const t=i/slices,[x,z]=bankPoint(segment,side,t),y=mix(s.y,e.y,t)
+    const near=channelAt(x,z)
+    if(!near||near.distance< -1.18||Math.abs(near.y-y)>.19||inSluice(x,z)){
+      rows.push(null)
+      continue
+    }
+    const v=side*mix(s.dz,e.dz,t),w=-side*mix(s.dx,e.dx,t)
+    const station=mix(s.station,e.station,t)
+    const ledge=.12*Math.sin(station*1.56)+.13*Math.sin(station*.48)+.08*Math.sin(station*5.2)
+    const bend=side*mix(s.bend,e.bend,t),bar=bend<-.17
+    const fan=clamp(-bend*2.4),scour=clamp(bend*1.8)
+    const roll=Math.sin(station*.42+side),shelf=.17*Math.cos(station*.76)+.11*roll
+    const ht=.29-.14*fan+.052*scour+.067*roll+.032*Math.cos(station*4.71)
+    const foot=Math.max(.31,.44+.32*fan-.12*scour+.58*shelf)
+    const points=[[-.67,-.21],[-.18+ledge,.016],[-.02+ledge,.046],
+      [.22+ledge,Math.min(.092,ht*.77)],[foot+ledge,ht*.83],
+      [foot+.22+ledge,ht],[1.52+shelf,ht+.014],[1.84+shelf,ht-.16],[2.28+shelf,-.61]]
+      .map(([d,h])=>[x+v*d,z+w*d,y+h])
+    rows.push({x,z,y,v,w,station,bar,ledge,ht,points})
+  }
+  return pair[side]=rows
+}
+
+export function channelFoot(a,b,height){
+  function triangle(p,q,r){
+    const u=q[0]-p[0],v=q[1]-p[1],x=r[0]-p[0],z=r[1]-p[1]
+    const area=u*z-v*x
+    if(Math.abs(area)<1e-8)return
+    const s=((a-p[0])*z-(b-p[1])*x)/area,t=((b-p[1])*u-(a-p[0])*v)/area
+    if(s>=0&&t>=0&&s+t<=1)height=Math.max(height,p[2]+s*(q[2]-p[2])+t*(r[2]-p[2]))
+  }
+  for(const segment of cells.at(a,b))for(const side of [-1,1]){
+    const rows=bankRows(segment,side)
+    for(let i=1;i<rows.length;i++){
+      const row=rows[i],prev=rows[i-1]
+      if(!row||!prev||Math.abs(row.x-a)>4||Math.abs(row.z-b)>4)continue
+      const l=prev.points,r=row.points
+      for(let j=1;j<l.length;j++){
+        triangle(l[j-1],l[j],r[j-1])
+        triangle(r[j-1],l[j],r[j])
+      }
+    }
+  }
+  return height
+}

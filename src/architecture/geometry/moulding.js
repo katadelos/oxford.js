@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {samples,arcSteps,sweep,sweepSections,stations} from './surfaces.js'
 
 // All offsets are relative to the previous end. A section reads from
@@ -99,7 +99,7 @@ export function changingCourse(f,{path,sections,colour='#d4bf9e',matched=false,u
       .filter((u,i,a)=>u<1-1e-7&&(!i||u-a[i-1]>1e-7))
     rows=runs.map(r=>knots.map(t=>r.at(t*r.length).point))
   }
-  return sweep(f,new Color(colour),path,rows[0],{up,range,closed:true,caps:!loop,loop,sectionAt:i=>rows[i]})
+  return sweep(f,reliefColour(colour),path,rows[0],{up,range,closed:true,caps:!loop,loop,sectionAt:i=>rows[i]})
 }
 
 // In elevation the rail follows the jamb, horizontal bed and rake in one
@@ -117,5 +117,5 @@ export function runMoulding(f,{path,section,colour='#ddc99f',plane='plan',return
     if(i)rail.push(stop)
     else rail.unshift(stop)
   }
-  return course(f,new Color(colour),rail,section,{up,loop,caps:!loop})
+  return course(f,reliefColour(colour),rail,section,{up,loop,caps:!loop})
 }

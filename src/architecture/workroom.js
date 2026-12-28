@@ -3,6 +3,8 @@ import {panels,facingDepth} from '../core/facade.js'
 import {clearPane} from './plateGlass.js'
 import {sides} from './range.js'
 import {material} from './materials.js'
+import {Mesh} from 'three'
+import {cutPaving,pavingPaint} from '../survey/flagstones.js'
 
 const lime='#d2cbb6',wood='#695140',iron='#393c37'
 const casing={ornament:iron},linings=['#90755b','#94795f','#8d7359','#977d63'].map(c=>material('wood',c))
@@ -35,7 +37,25 @@ function entrance(f,id,x,door,base,level,plinthDepth){
   // Apron slopes down into the yard. Tuck a thick lower edge into
   // the ground even where the existing bank falls away underneath.
   const angle=-Math.atan2(dy,length)
-  f.box(x,base+dy/2-.16/Math.cos(angle),length/2,w+.24,.32,Math.hypot(length,dy),'#a69a81',0,0,angle)
+  f.box(x,base+dy/2-.25/Math.cos(angle),length/2,w+.21,.32,Math.hypot(length,dy),'#78664f',0,0,angle)
+  // Inferred loading flags. Follow the same plane as the hand cart
+  // right to the door. Keep the through stone under the two jambs.
+  const data=[],beds=Math.max(1,Math.round(length/.74)),width=w+.24
+  function corner(t,z){
+    data.push(x+width*(t-.5),base+dy*z/length,z)
+  }
+  for(let i=0;i<beds;i++){
+    const cuts=i%2?[0,.20,.5,.8,1]:[0,.34,.66,1]
+    const z=length*i/beds,Z=length*(i+1)/beds
+    for(let j=1;j<cuts.length;j++){
+      corner(cuts[j-1],z);corner(cuts[j],z)
+      corner(cuts[j],Z);corner(cuts[j-1],Z)
+      data.push((i*5+j*3)%8)
+    }
+  }
+  const flags=new Mesh(cutPaving(new Float32Array(data)),pavingPaint)
+  flags.receiveShadow=true
+  f.add(flags)
   if(dy<-.24){
     // Masonry foundation under the high side of long aprons.
     const n=Math.ceil(length)
@@ -96,7 +116,16 @@ export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHei
   const thick=base+1.42
   floor.box(0,-thick/2-.024,-d/2,w,thick-.048,d-.32,'#655749')
   const n=Math.ceil((d-.8)/.225),step=(d-.8)/n
-  for(let i=0;i<n;i++)floor.box(0,-.024,-.4-step*(i+.5),w-.79,.048,step-.003,linings[i%4])
+  for(let i=0;i<n;i++){
+    const end=(w-.79)/2
+    let left=-end,seat=left+1.22*(2+i%3)
+    for(let j=0;left<end;j++,seat+=4.88){
+      const right=seat<end-1.22?seat:end
+      floor.box((left+right)/2,-.024,-.4-step*(i+.5),right-left-.003,.048,step-.003,
+        linings[(i+Math.floor(i/6)+3*j)%linings.length])
+      left=right
+    }
+  }
   for(const {x,z,width,rear} of doors)
     floor.box(x,-.054,z+(rear?.2:-.2),width,.108,.41,'#b7aa90')
   if(!upstairs){

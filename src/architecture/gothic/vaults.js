@@ -1,6 +1,6 @@
 // A bay is centred in plan. The same height function sets the web,
 // the beds of the moulded ribs and the locations of carved intersections.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {patch} from '../nearby.js'
 import {dome} from '../roofs/crowns.js'
 import {loft,revolve,samples,sweep} from '../geometry/surfaces.js'
@@ -8,7 +8,7 @@ import {mobile} from '../../core/device.js'
 
 const half=Math.PI/2,tau=Math.PI*2,signs=[-1,1]
 const circle=u=>Math.sqrt(Math.max(0,1-u*u))
-const tint=c=>c.isColor?c:new Color(c.tint??c)
+const tint=c=>reliefColour(c,'ashlar')
 
 // Subdivide straight segments of a reflected ceiling plan on the surface.
 // Projected chords become spatial curves. Preserve the traced corners.

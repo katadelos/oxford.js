@@ -3,8 +3,21 @@ import {fabricConstants} from './fabric.js'
 // Capture and forward shading need the same metric projection before
 // taking derivatives, especially on foreshortened roof slopes.
 export const surfaceCoordinates=`
-  vec2 surfaceUV(vec3 site,vec3 axis,vec3 face,float height){
-    if(height>2.8&&axis.y>.33&&axis.y<.985){
+  #ifdef FINISH
+    uniform int cutFinish;
+  #endif
+  vec3 boardCoordinates(vec4 panel,vec2 width,float phase){
+    bool wide=panel.z>=panel.w;
+    vec2 local=wide?panel.xy:panel.yx;
+    vec2 radius=wide?vec2(.008,.005):vec2(.005,.008);
+    vec2 margin=panel.zw-abs(panel.xy);
+    width=max(width,vec2(.0002));
+    vec2 edge=(1.-smoothstep(-width,radius+width,margin))*min(vec2(1.),radius/width);
+    return vec3(local+phase*vec2(1.49,.69),max(edge.x,edge.y));
+  }
+  bool roofCover(int tag){return tag==4||tag==6||tag==7;}
+  vec2 surfaceUV(vec3 site,vec3 axis,vec3 face,float height,int tag){
+    if((height>2.8||roofCover(tag))&&axis.y>.33&&axis.y<.985){
       // Run along the eave, with rise divided by sin(pitch) up the slope.
       return vec2(dot(site.xz,vec2(axis.z,-axis.x)),site.y)/length(axis.xz);
     }
@@ -39,13 +52,17 @@ export const grainShader=`
     #define limestone(tint) pigmentLime(tint)
   #endif
   vec3 freestone(vec3 tint){
-    return mix(tint,vec3(.776,.637,.419),.52);
+    return mix(tint,vec3(.776,.637,.419),.18);
   }
-  uniform sampler2D mineral;
+  uniform highp sampler2DArray mineral;
   // In the combined pass adjacent pixels can belong to different objects.
   // Use the footprint recorded on the original face for all three scales.
   vec4 surfaceSample(vec2 uv,vec2 footprint){
-    return textureGrad(mineral,uv,vec2(footprint.x,0.),vec2(0.,footprint.y))-.5;
+    return textureGrad(mineral,vec3(uv,0.),vec2(footprint.x,0.),vec2(0.,footprint.y))-.5;
+  }
+  vec4 cutSample(vec2 uv,vec2 width,vec3 layer){
+    vec2 w=width*layer.xy;
+    return textureGrad(mineral,vec3(uv*layer.xy,layer.z),vec2(w.x,0.),vec2(0.,w.y))-.5;
   }
 `
 
@@ -59,39 +76,45 @@ export const exposedFinish=`
     float firing=grain(floor(vPaving))-.5;
     vec4 detail=surfaceSample(site.xz*.72,texel*.72);
     vec2 edge=.5-abs(fract(vPaving)-.5);
-    float gap=.009+.011*smoothstep(.17,.39,-detail.g);
+    vec4 clayFace=cutSample(site.xz+firing,texel,layerClay);
+    float gap=.007+.01*smoothstep(.14,.37,-clayFace.g);
     vec2 joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
     float fade=1.-smoothstep(.24,.74,max(blur.x,blur.y));
     float seam=fade*max(joint.x,joint.y);
     float rubbed=smoothstep(.026,.29,min(edge.x,edge.y))*fade;
-    diffuseColor.rgb*=1.+vec3(.21,.32,.38)*firing*fade+.22*detail.r+.13*detail.g+.061*rubbed;
+    diffuseColor.rgb*=1.+vec3(.28,.39,.42)*firing*fade+.14*detail.r+.28*clayFace.r+.11*clayFace.g+.084*rubbed;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.141,.103,.078),seam);
-    relief=.0017*detail.r-.004*seam-.0009*rubbed;
-    polish=.29-.12*seam+.19*rubbed-.062*detail.g;
+    relief=.0015*clayFace.r-.0045*seam-.0012*rubbed+.002*firing*fade;
+    polish=.29-.12*seam+.24*rubbed-.08*clayFace.g;
   #elif (defined(USE_COLOR) || defined(BOX)) && !defined(GROWTH) && !defined(GROUND) && !defined(AUDITORIUM) && !defined(ACTOR) && !defined(PANE) && !defined(SHOP_PLATE) && !defined(USE_MAP) && !defined(TREE)
     bool opaque=exterior&&!masonry;
     #if defined(RESOLVE)
-      opaque=opaque&&colour.a==1.;
+      opaque=opaque&&colour.a>=1.;
     #elif defined(BOX)
       opaque=opaque&&fabric>=0.;
     #elif defined(DOOR)
-      opaque=opaque&&doorGlass<.5;
-    #endif
-    #ifdef ROOF_COVER
-      materialTag=ROOF_COVER;
+      opaque=opaque&&doorFinish>.5;
     #endif
     vec3 finishTint=diffuseColor.rgb;
+    vec3 footprintM=abs(dFdx(site))+abs(dFdy(site));
+    vec3 board=vec3(0.,0.,-1.);
+    vec2 boardWidth=texel;
+    #if defined(RESOLVE)
+      if(facet.y>=2.)board=vec3(facet.xz,facet.y-2.);
+    #elif defined(DOOR) || (defined(BOX) && !defined(PROFILE))
+      board=boardCoordinates(panel,panelWidth,boardPhase);
+      boardWidth=panel.z>=panel.w?panelWidth:panelWidth.yx;
+    #endif
     bool reeds=materialTag==4&&finishTint.r>.21&&finishTint.b<.64*finishTint.g;
-    bool roof=reeds||(axis.y>.33&&(materialTag==4||materialTag==6||materialTag==7||
+    bool roof=reeds||(axis.y>.33&&(roofCover(materialTag)||
       (materialTag==0&&axis.y<.985&&survey.y>2.8&&finishTint.r<.36&&finishTint.g<.245&&finishTint.b<.23)));
     float reach=roof?1.-smoothstep(63.,145.,length(vViewPosition)):distanceFade;
     if(opaque&&reach>0.){
       vec3 tint=finishTint;
-      bool paving=axis.y>.92&&survey.y<.42;
+      float runoff=float((localBake>>6)&1);
       if(roof){
         vec2 uv=uvM;
         vec2 width=max(texel,vec2(.0005));
-        vec4 cleft=surfaceSample(uv*vec2(.56,1.36),width*vec2(.56,1.36));
         vec4 wash=surfaceSample(uv*vec2(.196,.112),width*vec2(.196,.112));
         bool clay=materialTag==7||(materialTag==0&&tint.r>1.68*tint.g);
         // Shallow lead roofs are laid in long bays with raised rolls.
@@ -111,7 +134,9 @@ export const exposedFinish=`
           // Split pairs at a shared joint. The courses stay continuous
           // while the slate widths and exposed tails follow the bedding.
           float irregular=lead?0.:stone?.75:.16;
-          uv+=(.002+.025*irregular)*cleft.rg+.051*irregular*wash.rg;
+          vec3 layer=lead?layerMetal:clay?layerClay:stone?layerStone:layerSlate;
+          vec4 cleft=cutSample(uv,width,layer);
+          uv+=(.001+.012*irregular)*cleft.rg+.037*irregular*wash.rg;
           float y=uv.y/gauge.y,pairY=floor(.5*y)*2.;
           float jointY=1.+irregular*.62*(grain(vec2(pairY,12.))-.5);
           bool second=y-pairY>=jointY;
@@ -136,12 +161,17 @@ export const exposedFinish=`
           float roll=lead?(1.-smoothstep(.009,.028+blur.x,edge.x))*min(1.,.024/blur.x):0.;
           vec2 seam=visible*joint;
           float lichen=surfaceWear*smoothstep(.12,.34,-wash.g-.6*cleft.r+.19*lift)*(stone?.36:.11);
-          float value=1.+reach*(.52*cleft.r+.24*cleft.g+.53*wash.r)+shown*(lead?.13:stone?.59:.39)*tone;
+          vec4 leaf=cutSample(local+vec2(tone,lift),width,layer);
+          float value=1.+shown*(.41*leaf.r+.18*leaf.g+(lead?.13:stone?.59:.39)*tone);
           value*=1.-.58*seam.x-.41*seam.y+.21*visible.y*lip;
           value+=visible.x*roll*(local.x<.1?.25:-.22);
           diffuseColor.rgb*=max(vec3(0.),value+shown*vec3(.109,0.,-.087)*tone-reach*vec3(.72,.41,.83)*lichen);
-          polish=shown*(1.-dry.x)*(.76+.39*tone);
-          relief=shown*(lap*(1.-local.y/spanM.y)-.005*joint.x+.006*cleft.r+.024*roll)-.006*seam.y;
+          intrinsicUptake=dry.y;
+          polish=shown*clamp(1.-dry.x-.16*tone+.19*leaf.g-.12*joint.y,0.,1.);
+          vec3 alongRoof=axis.y>=.985?vec3(1.,0.,0.):normalize(vec3(axis.z,0.,-axis.x));
+          vec3 rise=cross(axis,alongRoof);
+          normal=normalize(normal-mat3(viewMatrix)*(alongRoof*leaf.b+rise*leaf.a)*dry.z*shown);
+          relief=shown*(lap*(1.-local.y/spanM.y)-.005*joint.x+.024*roll)-.006*seam.y;
         }
       }else if(axis.y>.92&&(materialTag==8||(materialTag==0&&survey.y<.42))){
         // Cut and stock stones share one physical bed. Only the surveyed
@@ -156,72 +186,75 @@ export const exposedFinish=`
         vec4 wash=surfaceSample(uvM*.137,texel*.137);
         vec2 freq=clay?vec2(1.85):vec2(.52,1.71);
         vec4 bed=surfaceSample((uvM+.062*wash.rg)*freq,texel*freq);
-        vec4 pores=surfaceSample(uvM*2.09,texel*2.09);
+        vec4 pores=cutSample(uvM+.18*slab,texel,clay?layerClay:layerStone);
         vec2 edge=min(slab,1.-slab);
-        float rim=1.-smoothstep(.012,.105,min(edge.x,edge.y));
-        float tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.34*rim);
-        float grit=pores.g+.41*pores.r;
+        float rim=1.-smoothstep(.008,.084,min(edge.x,edge.y)+.021*pores.g);
+        float tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.43*rim);
+        float grit=pores.r+.43*pores.g;
         float split=smoothstep(.125,.31,-bed.r-.41*grit)*(1.-.77*tread);
         float stain=surfaceWear*smoothstep(.035,.34,-wash.r+.14*rim-.38*bed.g);
         float scale=clay?.48:1.;
-        vec3 colour=vec3(1.+distanceFade*(.16*wash.r+.28*grit+.083*tread-.16*rim))+
+        vec3 colour=vec3(1.+distanceFade*(.14*wash.r+.33*grit+.096*tread-.21*rim))+
           distanceFade*(scale*(vec3(.34,.37,.43)*bed.r-.094*split)-vec3(.19,.165,.14)*stain);
         diffuseColor.rgb*=max(colour,vec3(.31));
-        relief+=distanceFade*(1.-.62*tread)*(.002*pores.r+scale*.004*bed.r-.003*rim);
-        polish=distanceFade*((clay?.31:.21)+.21*tread-.13*split-.07*rim-.06*grit);
-      }else if(materialTag==2&&axis.y>.985){
-        vec2 local=uvM;
-        #ifdef RESOLVE
-          if(facet.y==2.)local=facet.xz;
-        #elif defined(BOX)
-          local=panel.z>=panel.w?panel.xy:panel.yx;
-        #endif
-        vec4 offset=surfaceSample(uvM*.129,texel*.129);
-        vec4 knot=surfaceSample(local*vec2(.61,2.7)+tint.rg*9.,texel*vec2(.61,2.7));
-        vec2 fibres=vec2(.17,4.7);
-        vec4 split=surfaceSample((local+vec2(0.,.019*knot.r+.007*offset.g))*fibres+tint.gb*7.,texel*fibres);
-        float wear=smoothstep(-.18,.22,offset.r+.18*knot.r);
-        float tone=.36*split.r+.25*split.g+.25*knot.r-.17*smoothstep(.18,.36,-knot.r);
-        diffuseColor.rgb*=1.+distanceFade*(tone+.105*wear);
-        relief+=distanceFade*.0017*split.r;
-        polish=distanceFade*(.32+.2*wear-.086*split.g);
+        relief+=distanceFade*(1.-.62*tread)*(.0017*pores.r+scale*.003*bed.r-.004*rim-.0025*split);
+        polish=distanceFade*((clay?.31:.21)+.26*tread-.13*split-.105*rim-.06*grit);
+      }else if((materialTag==1||materialTag==2)&&board.z>=0.){
+        bool painted=materialTag==1;
+        vec4 dry=painted?dryPaint:dryTimber;
+        vec4 split=cutSample(board.xy,boardWidth,layerTimber);
+        float loss=smoothstep(.16,.39,-split.r+.35*split.g);
+        float contact=.36*(1.-smoothstep(.1,.94,survey.y))+.37*runoff;
+        float wear=surfaceWear*board.z*(.27+.62*loss+contact);
+        float tone=(painted?.15:.68)*split.r+(painted?.046:.18)*split.g;
+        diffuseColor.rgb*=1.+distanceFade*(tone-.14*board.z+.039*wear);
+        if(painted)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.144,.074),clamp(distanceFade*wear*loss*.48,0.,1.));
+        intrinsicUptake=mix(dry.y,dryTimber.y,clamp(wear*loss,0.,1.));
+        relief+=distanceFade*(.00084*split.r-.0012*board.z);
+        polish=distanceFade*clamp(1.-dry.x+.13*split.g-.13*wear,0.,1.);
       }else{
-        bool timber=materialTag==1||materialTag==2||
-          (materialTag==0&&!paving&&tint.r<.23&&tint.g<.185&&tint.b<.19);
-        vec4 dry=timber?dryTimber:paving?dryPaving:dryAshlar;
-        if(materialTag==1)dry=dryPaint;
-        if(materialTag==3||materialTag==5)dry=materialTag==3?dryIron:dryBrass;
-        vec2 freq=timber?vec2(2.6,.16):paving?vec2(1.33,.93):vec2(.89);
-        #ifdef BOX
-          if(timber&&panel.z>panel.w)freq=freq.yx;
-        #endif
-        // On a rounded shaft the interpolated normal sweeps across the
-        // entire town when used as a projection axis. Project each facet
-        // onto a fixed plane so that the grain keeps its physical size.
-        vec2 uv=uvM,width=texel;
-        if(face.y<.74&&texel.x>max(.12,texel.y*8.)){
-          uv=face.x>face.z?site.zy:site.xy;
-          width.x=texel.y;
+        bool timber=materialTag==1||materialTag==2;
+        bool metal=materialTag==3||materialTag==5||materialTag==6||materialTag==15;
+        bool stone=materialTag==9||materialTag==10||materialTag==14;
+        vec4 dry=dryAshlar;
+        vec3 layer=layerStone;
+        if(materialTag==10)dry=dryRubble;
+        if(materialTag==12){dry=dryRender;layer=layerPlaster;}
+        if(materialTag==7||materialTag==11){dry=dryBrick;layer=layerClay;}
+        if(materialTag==4||materialTag==13){dry=materialTag==13?dryFlint:drySlate;layer=layerSlate;}
+        if(timber){dry=materialTag==2?dryTimber:dryPaint;layer=layerTimber;}
+        if(metal){dry=materialTag==5?dryBrass:materialTag==3?dryIron:dryLead;layer=layerMetal;}
+        // Fixed projections stay registered when the interpolated normal
+        // rolls under a cornice or turns through the back of a volute.
+        vec3 blend=smoothstep(vec3(.23),vec3(.84),abs(axis));
+        blend/=dot(blend,vec3(1.));
+        vec3 w=footprintM;
+        vec4 x=vec4(0.),y=vec4(0.),z=vec4(0.);
+        if(blend.x>0.)x=blend.x*cutSample(timber?site.yz:site.zy,timber?w.yz:w.zy,layer);
+        if(blend.y>0.)y=blend.y*cutSample(site.xz,w.xz,layer);
+        if(blend.z>0.)z=blend.z*cutSample(timber?site.yx:site.xy,timber?w.yx:w.xy,layer);
+        vec4 cut=x+y+z;
+        vec3 gradient=timber?vec3(z.a+y.b,x.b+z.b,x.a+y.a):vec3(z.b+y.b,x.a+z.a,x.b+y.a);
+        float worn=surfaceWear*distanceFade;
+        float foot=1.-smoothstep(.04,.88,survey.y);
+        float lip=max(float((localBake>>3)&3)/3.,max(0.,-axis.y));
+        float water=clamp(.71*foot+.67*runoff,0.,1.);
+        float exposure=water*dry.y+.48*lip;
+        float holes=smoothstep(.08,.37,-cut.g);
+        float age=worn*dry.w*exposure*(.47+.53*holes);
+        diffuseColor.rgb*=1.+distanceFade*(materialTag==1||materialTag==0?.14:.36)*cut.r-.25*age;
+        if(stone){
+          vec4 bed=cutSample(vec2(.21*site.x+.173*site.z,.34*site.y),vec2(.21*w.x+.173*w.z,.34*w.y),layerStone);
+          float crust=worn*(.14*lip+.035*foot+.055*runoff)*(.9-.48*bed.g);
+          diffuseColor.rgb*=1.+distanceFade*(.38*bed.r+vec3(.046,.092,.173)*bed.g)-crust;
         }
-        vec4 finish=surfaceSample(uv*freq,width*freq);
-        vec4 worn=surfaceSample(uv*.167,width*.167);
-        float textureGrain=finish.r+.47*finish.g;
-        float runoff=float((localBake>>6)&1);
-        float age=surfaceWear*smoothstep(.17,.45,-worn.r-.32*textureGrain+.11*runoff);
-        float mark=textureGrain*(timber?.36:.47)+worn.r*(paving?.55:.29);
-        float lime=paving||timber||materialTag!=0?0.:limestone(tint);
-        diffuseColor.rgb=mix(tint,max(tint,freestone(tint)),lime*smoothstep(0.,.12,distanceFade));
-        diffuseColor.rgb*=1.+distanceFade*(mark-vec3(.2,.19,.16)*age)*(1.-.41*lime);
-        relief+=distanceFade*((paving?.006:.002)*textureGrain+.002*worn.r);
-        float wornArea=distanceFade*age*dry.w*smoothstep(.06,.29,-finish.g+.16*runoff);
-        if(materialTag==1)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.144,.074),wornArea);
         if(materialTag==3||materialTag==5){
           vec3 oxide=materialTag==3?vec3(.18,.061,.023):vec3(.056,.17,.14);
-          diffuseColor.rgb=mix(diffuseColor.rgb,oxide,wornArea);
+          diffuseColor.rgb=mix(diffuseColor.rgb,oxide,worn*holes*(.018+.24*water+.05*lip));
         }
-        if(timber||materialTag==3||materialTag==5)
-          polish=distanceFade*clamp(1.7*(1.-dry.x)+.36*finish.r-.32*age-.28*wornArea,0.,1.);
-        if(paving)polish=distanceFade*.18;
+        normal=normalize(normal-mat3(viewMatrix)*gradient*distanceFade*dry.z);
+        intrinsicUptake=dry.y;
+        polish=distanceFade*clamp(1.-dry.x-.11*holes+.14*cut.g-.15*age,0.,1.);
       }
     }
   #endif

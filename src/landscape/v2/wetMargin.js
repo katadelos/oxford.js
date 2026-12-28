@@ -33,17 +33,32 @@ export function sedgeForm(tri,rand){
     }
     tri(p,q,point(1,0),tone)
   }
+  // The older seed stems hang on after leaf fall. Keep the drooping
+  // spikes attached to the firm centre of the stool.
+  if(current.day<104||current.day>145)for(let i=0;i<4;i++){
+    const a=i*2.4,h=.55+.25*rand(),r=.08+.15*rand(),u=Math.cos(a),v=Math.sin(a)
+    const at=(t,w=0)=>[u*r*t*t+v*w,h*t,v*r*t*t-u*w]
+    const seed=current.day<104||current.day>214?[.73,.48,.19]:[.87,.72,.29]
+    for(const t of [0,.5]){
+      tri(at(t,-.0025),at(t,.0025),at(t+.5,.002),seed)
+      tri(at(t,-.0025),at(t+.5,.002),at(t+.5,-.002),seed)
+    }
+    for(const t of [.79,.91,1]){
+      const [x,y,z]=at(t)
+      tri([x-.008*v,y,z+.008*u],[x+.008*v,y,z-.008*u],[x+.046*u,y-.094,z+.046*v],seed)
+    }
+  }
 }
 
 // The close, living edge of a bed. Grazed turf reaches the river in
 // places (Taunt, Crawley Bridge, POX0091306). Infer broken colonies in
 // the wetter, finer deposits. Leave stone, towing edges and livestock
 // access bare. Surveyed beds carry the longer silhouette in sedges.js.
-function colony(roots,a,b,rand,clear){
+function colony(roots,a,b,rand,clear,scale=1){
   const shore=shoreAt(a,b)
   if(!shore||shore.distance<-.44||shore.distance>1.38)return
   const [x,z]=world(a,b),h=heightAt(x,z),bank=bankSurface(a,b,h,shore)
-  if(!bank||bank.firm||bank.moisture<.12||bank.height<bank.water-.16)return
+  if(!bank||bank.firm||bank.tread>.08||bank.moisture<.12||bank.height<bank.water-.16)return
   const cut=growthAt(a,b)
   if(cut===0||cut>.54||cut===undefined&&landUse(x,z,a,b))return
   // Leave the whole offside open between the mapped beds and moorings.
@@ -54,15 +69,25 @@ function colony(roots,a,b,rand,clear){
   if(space<.2||!clear(a,b,x,z,true))return
   const bed=soilNoise(.16*a+.09*b,.19*b-.07*a)
   const patch=soilNoise(.59*a-.17*b,.51*b+.21*a)
-  const managed=cut<=.11||s.use==='garden'||s.use==='lawn'
+  const managed=cut<=.11||s.use==='garden'||s.use==='lawn'||s.use==='pasture'&&cut<=.15
   const hold=.52+.52*bed+.28*patch+.21*bank.moisture-.43*bank.gravel-.29*s.shade
   if(hold<.23||rand()>hold*(managed?.4:1))return
   const height=(.44+.53*hold)*(.61+.46*rand())*(managed?.34:1)
-  const size=height*(.68+.36*bank.moisture)*(.69+.31*current.growth)
+  const lip=Math.max(0,1-Math.abs(shore.distance-.27)/1.11)
+  const size=scale*height*(.42+.39*lip+.29*bank.moisture)*(.69+.31*current.growth)
   const light=(.76+.31*rand())*(1-.47*s.shadow)
   const tint=current.growth<.5?0xaa915f:bed>.1?0x71813c:0x88924c
   const y=bankHeight(x,z,h,a,b,heightAt,carriagewayHeight)
   roots.push({a,b,x,z,y,size,turn:rand()*2*Math.PI,tint,light,space})
+  // Rhizomes spread in the soft, wet band. Test every daughter against
+  // the bank and access masks again, even within a handspan of the parent.
+  if(scale===1&&!managed&&hold>.62&&lip>.35){
+    const angle=rand()*2*Math.PI
+    for(const side of [-1,1]){
+      const r=side*(.21+.24*rand())
+      colony(roots,a+r*Math.cos(angle),b+r*Math.sin(angle),rand,clear,.54+.34*rand())
+    }
+  }
 }
 
 // shoreAt reaches six metres beyond a bank. A five-metre square can

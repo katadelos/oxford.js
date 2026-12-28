@@ -36,12 +36,15 @@ export function crowd(group,elevation,shade,air){
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={CROWD:1}
   const colours=palette()
-  material.onBeforeCompile=skinning(poses,colours,elapsed)
+  material.onBeforeCompile=skinning(poses,colours,elapsed,air.windTime)
   const rigData=import.meta.webgpu?{poses,colours,elapsed}:null
   function batch(geometry,proxy,capacity=64){
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.sunDeform=material.onBeforeCompile
-    if(rigData)mesh.poseAtlas=rigData
+    if(rigData){
+      mesh.poseAtlas=rigData
+      mesh.motionActors=[]
+    }
     if(geometry===outfit)mesh.name='The Patron'
     mesh.frustumCulled=false
     mesh.receiveShadow=true
@@ -51,8 +54,9 @@ export function crowd(group,elevation,shade,air){
     mesh.userData={level:true,walkers:true,crowd:true,crowdProp:!proxy,crowdProxy:proxy}
     group.add(mesh)
     let data=stream(mesh)
-    function append(){
+    function append(actor){
       const i=nextInstance(mesh)
+      if(rigData)mesh.motionActors[i]=actor
       if(i===data.count)data=stream(mesh,data)
       mesh.setMatrixAt(i,matrix)
       data.array.set(values,i*stride)
@@ -221,6 +225,13 @@ export function crowd(group,elevation,shade,air){
     values[8]=rain?2:p.casework?1:0
     values[9]=rest*rows+fraction(p.restCycle??beat*.295)*rig.samples
     values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
+    if(p.counter){
+      p.reply=damp(p.reply??0,+talking,6,dt)
+      values[0]=rig.idle*rows
+      values[1]=fraction(beat*.295)
+      values[2]=1-p.reply
+      values[9]=rig.talk*rows+values[1]*rig.samples
+    }
     if(near&&p.route&&!p.visit&&!sit){
       const hello=time-p.hello,adjust=(now+p.phase)%17
       if(hello>=0&&hello<1.6&&!p.lady&&!p.child&&!rain){
@@ -250,9 +261,9 @@ export function crowd(group,elevation,shade,air){
     }
 
     const draw=append??figures[+p.lady][level]
-    draw()
-    if(rain)umbrellas()
-    else if(p.casework&&level<4)bags()
+    draw(p)
+    if(rain)umbrellas(p)
+    else if(p.casework&&level<4)bags(p)
   }
 
   function casters(start){

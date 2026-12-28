@@ -30,15 +30,15 @@ export function streetFigures(air,elevation,crowdRadius,sample){
   let carts,shadows,marker
   function attach(scene,traffic){
     carts=traffic
-    const small={geometry:new THREE.SphereGeometry(1,6,4)}
-    batches[0].small=small
-    batches.push(small)
     // The curved coachwork batches take one instance per carriage.
     // The common shapes include individual parts of every figure.
     const plain=new THREE.MeshLambertMaterial(),painted=new THREE.MeshLambertMaterial({vertexColors:true})
+    const team=painted.clone()
+    team.defines={SADDLERY:1}
     for(const b of batches){
       const count=b.geometry.attributes.color?8:512
-      b.mesh=new THREE.InstancedMesh(b.geometry,b.material??(b.geometry.attributes.color?painted:plain),count)
+      const material=b.material??(b.geometry.attributes.binding?team:b.geometry.attributes.color?painted:plain)
+      b.mesh=new THREE.InstancedMesh(b.geometry,material,count)
       b.mesh.count=0
       b.mesh.visible=false
       b.mesh.frustumCulled=false
@@ -91,10 +91,7 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     const eye=camera.position
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    // Use the coarser smooth sphere only for parts under three pixels
-    // across. Include perspective stretch at the sides of a wide view.
     const focal=.5*pixels*camera.projectionMatrix.elements[5]
-    const m=camera.matrixWorldInverse.elements
     const sun=air.sunDir.value,daylight=!air.fast.value&&air.sunlight.value>=.1&&sun.y>0
     function visible(body){
       if(view.intersectsSphere(body))return !hidden||!hidden(body)
@@ -105,10 +102,6 @@ export function streetFigures(air,elevation,crowdRadius,sample){
       sweep.center.copy(body.center).addScaledVector(sun,-length)
       sweep.radius=body.radius+length
       return view.intersectsSphere(sweep)&&(!hidden||!hidden(sweep))
-    }
-    function smallRadius({center,radius},distance){
-      const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
-      return 1.5*depth*depth/(focal*(distance+radius))
     }
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
@@ -170,7 +163,7 @@ export function streetFigures(air,elevation,crowdRadius,sample){
       const list=casting||!lamps.length?litRiders:unlitRiders
       list.push(p)
     }
-    carts.select(eye,visible,street,lamps,casters,smallRadius,alpha)
+    carts.select(eye,visible,street,lamps,casters,alpha)
     advancePeople(0)
     return casters
   }

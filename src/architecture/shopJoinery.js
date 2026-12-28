@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {reliefColour} from './materials.js'
 import {mouldings} from './nearby.js'
 import {section} from './profiles.js'
 import {sides,gilt} from './range.js'
@@ -9,7 +10,7 @@ export function caseMoulding(f){
   const quad=mouldings(f,28)
   const upright=([x,z,y])=>[x,y,z]
   return (tint,path,profile)=>{
-    const colour=new T.Color(tint)
+    const colour=reliefColour(tint,'paint')
     section(path,profile.map(([y,z])=>[z,y]),(a,b,c,d)=>
       quad(colour,upright(a),upright(b),upright(c),upright(d)))
   }
@@ -71,14 +72,15 @@ export function caseLining(f,x,span,lights,left,right,style){
 // in Oxford History, Cornmarket 43 and 62–65. Profiles, tile patterns,
 // gilding and the choice of painted colours are interpretations.
 export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
-  const quad=mouldings(f,28),paint=new T.Color(tint)
+  const quad=mouldings(f,28)
   const stone=style==='stone',iron=style==='iron',oak=style==='oak'
-  const base=stone?new T.Color('#d1bda0'):paint
-  const bevel=base.clone().lerp(new T.Color('#e2c397'),stone?.38:.093)
-  const rebate=paint.clone().multiplyScalar(.36)
-  const brass=new T.Color(oak||iron?'#b38950':'#856d49')
-  const line=stone?bevel:new T.Color(gilt)
-  const tile=new T.Color(stone?'#b7a999':'#d4c39e')
+  const paint=reliefColour(tint,iron?'iron':oak?'wood':'paint')
+  const base=stone?reliefColour('#d1bda0','ashlar'):paint
+  const bevel=reliefColour(base).lerp(new T.Color('#e2c397'),stone?.38:.093)
+  const rebate=reliefColour(paint).multiplyScalar(.36)
+  const brass=reliefColour(oak||iron?'#b38950':'#856d49','brass')
+  const line=stone?bevel:reliefColour(gilt,'brass')
+  const tile=reliefColour(stone?'#b7a999':'#d4c39e','tile')
   function strip(c,l,b,r,t,z){
     quad(c,[l,b,z],[r,b,z],[r,t,z],[l,t,z])
   }

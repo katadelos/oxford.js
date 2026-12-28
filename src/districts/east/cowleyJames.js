@@ -1,9 +1,10 @@
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {material} from '../../architecture/materials.js'
 import {ironwork} from '../../architecture/railings.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {retain} from '../../core/placement.js'
 import {Color} from 'three'
 import {run,face,groundLevel,gradedSill,brickHead,stack,slate,iron,sides} from '../../architecture/range.js'
 import {cowleyWest as w} from '../../survey/eastStreetSurvey.js'
@@ -50,7 +51,7 @@ function fence(f,x,width,door,z,wall,rail=false,flags=true){
   const k=door<x?-1:1,y=groundLevel(f,door,z),height=rail?.61:.91
   const post=door-k*.84,edge=x-k*width/2,len=Math.abs(edge-post),centre=(edge+post)/2
   f.box(centre,y+height/2-.19,z,len,height+.38,.205,wall)
-  f.box(centre,y+height,z,len,.086,.266,dress)
+  f.box(centre,y+height,z,len,.086,.266,coping)
   f.box(post,y+.36,z,.323,1.52,.323,wall)
   f.box(post,y+1.16,z,.397,.112,.397,stone)
   f.obstacle(centre,z,len+.22,.26)
@@ -66,21 +67,26 @@ function fence(f,x,width,door,z,wall,rail=false,flags=true){
 }
 
 function discharge(f,x,eaves){
-  const y=groundLevel(f,x,.22)+.123
-  const pipe=retain(f,'rainwater')
-  pipe.beam(x,eaves-.14,.171,x,eaves-.42,.096,.085,iron)
-  pipe.cyl(x,(eaves-.42+y)/2,.096,.046,.046,eaves-.42-y,iron,7)
-  pipe.beam(x,y,.096,x,y-.083,.236,.089,iron)
+  fallPipe(f,x,eaves-.075,groundLevel(f,x,.22))
 }
 
 function gutters(f,eaves){
-  f.box(0,eaves-.14,.153,f.w,.121,.135,iron)
+  eavesGutter(f,f.w,eaves-.075)
 }
+
+// The rounded nose throws the drip clear of the wall beneath the rail.
+// POX0027650 shows the raised bed. Its precise section is inferred.
+const coping=stockSection('james-garden-cope',[
+  [-.5,-.5],[.5,-.5],[.5,.14],[.38,.41],[.28,.5],[-.28,.5],[-.38,.41],[-.5,.14]
+])(dress)
+const apron=stockSection('james-roof-apron',[
+  [-.5,-.5],[.5,-.5],[.5,-.36],[-.31,-.11],[-.36,.5],[-.5,.5]
+])(material('lead','#706d69'))
 
 function gardenReturn(a,b,wall){
   const corner=run(...a,...b)
   corner.box(0,.148,0,corner.w,.918,.203,wall)
-  corner.box(0,.624,0,corner.w,.094,.261,dress)
+  corner.box(0,.624,0,corner.w,.094,.261,coping)
   corner.obstacle(0,0,corner.w,.24)
   ironwork(corner,{x:-corner.w/2,width:corner.w,height:1.113,rails:[1.049]})
 }
@@ -188,16 +194,24 @@ function yard(f,id,x,hand,width,length){
   returnWall.opening({id:'light',x:hand*.54,y:1.43,width:.858,height:.97,kind:'casement',lights:2,rows:2})
   f.box(wing,2.67+rise/2-.14,depth/2,w,.31,depth,brown,0,0,.152)
   f.box(wing,2.73+rise/2,depth/2+.031,w,.132,Math.hypot(depth,rise)+.15,cover,0,0,.152)
+  // The lean-to stops short of the upstairs sill. Fold a lead apron
+  // against the house and take each outlet at the party end, away
+  // from the turn into the scullery door.
+  f.box(wing,2.85+rise,.086,w,.162,.222,apron)
+  const lip=2.661,pipe=wing-hand*(w/2-.176)
+  f.box(wing,2.607,depth,w,.166,.072,material('wood','#776450'))
+  eavesGutter(f,w,lip,depth+.119,wing)
+  fallPipe(f,pipe,lip,groundLevel(f,pipe,depth+.14),depth+.119,depth+.091)
   const base=groundLevel(f,x,length)
   f.box(x,base+.53,length,width,1.79,.152,brown)
-  f.box(x,base+1.46,length,width,.093,.196,dress)
+  f.box(x,base+1.46,length,width,.093,.196,coping)
   f.obstacle(x,length,width,.16)
 }
 
 function divider(f,x,length){
   const y=groundLevel(f,x,length/2)
   f.box(x,y+.447,length/2,.135,1.97,length,clay)
-  f.box(x,y+1.461,length/2,.168,.084,length,dress)
+  f.box(x,y+1.461,length/2,length,.084,.168,coping,Math.PI/2)
   f.obstacle(x,length/2,.144,length)
 }
 

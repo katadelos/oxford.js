@@ -8,6 +8,21 @@ import * as T from 'three'
 const sides=[-1,1],iron='#202125',leather='#30251f',gold='#d8a651',oak='#956138'
 const satin='#923538',wine='#5b1f24',trim='#b77f39'
 
+// One material code per original surface, before lights or coat colours
+// are applied. Share the pedestrian slots for hair, leather and brass.
+const finishes=new Map([
+  [gold,25],[trim,25],['#c49042',25],['#cc9e53',25],
+  [iron,32],['#242824',32],['#292a26',32],
+  [leather,24],['#39251d',24],['#39271d',24],['#44332d',24],
+  ['#664432',24],['#773a39',24],[satin,31],
+  [wine,30],['#223830',30],['#1c3046',30],['#ac492a',30],['#294539',30]
+])
+export function finish(tint,horse){
+  if(tint===horse?.mane)return 2
+  if(tint===horse?.coat||tint===horse?.shade)return 33
+  return finishes.get(tint)??0
+}
+
 // Revolve an axial section about local Z. The tyre and painted felloe
 // share a bearing surface but have different widths and edge bevels.
 function rim(s,x,y,z,inner,outer,w,c){
@@ -28,14 +43,15 @@ export function axle(s,joint,x,r,paint){
     const count=x===0?16:12
     for(let i=0;i<count;i++){
       const angle=i*2*Math.PI/count
-      const spoke=new T.CylinderGeometry(.018,.031,r-.14,6)
-      spoke.scale(1,1,.76).translate(0,(r+.012)/2,0).rotateZ(angle)
+      const spoke=new T.CylinderGeometry(.016,.029,r-.14,10)
+      spoke.scale(1,1,.73).rotateX(-d*.058).translate(0,(r+.012)/2,d*.029).rotateZ(angle)
       s.surface(spoke.translate(x,r,z),paint)
     }
     const hub=new T.LatheGeometry([[0,-.129],[.091,-.129],[.127,-.03],[.116,.059],
       [.089,.088],[.075,.147],[0,.147]].map(([u,v])=>new T.Vector2(u,v)),16)
     s.surface(hub.rotateX(d*Math.PI/2).translate(x,r,z),paint)
     rim(s,x,r,z+d*.049,.108,.123,.017,iron)
+    rim(s,x,r,z+d*.128,.071,.084,.009,trim)
     s.cyl(x,r,d*.997,.071,.071,.036,paint===oak?iron:gold,12,0,Math.PI/2)
   }
   joint(0)
@@ -60,12 +76,31 @@ function seat(s,colour){
   box(-.194,.955,0,.492,.29,1.16,leather)
   box(-.184,1.12,0,.497,.093,1.158,colour)
   box(-.436,1.355,0,.124,.663,1.153,colour,0,.15)
-  for(let j=-4;j<=4;j++){
-    ball(-.37,1.439,j*.118,.069,.242,.082,colour)
-    ball(-.179,1.159,j*.12,.251,.044,.089,colour)
-    for(const y of [1.38,1.54])ball(-.306-(y-1.38)*.18,y,j*.118,.012,.012,.012,trim)
+  // Draw the back down to the buttons. The centre of each padded panel
+  // rises while a pinched diagonal crease runs to its four neighbours.
+  const cushion=new T.PlaneGeometry(1.11,.479,80,36)
+  const p=cushion.attributes.position,tones=[]
+  for(let i=0;i<p.count;i++){
+    const z=-p.getX(i),h=p.getY(i),a=z*Math.PI/.121,b=h*Math.PI/.115
+    const tuft=Math.cos(a)*Math.cos(b),pin=Math.max(0,tuft)**8
+    const fold=Math.abs(Math.sin(a+b)*Math.sin(a-b))
+    const loft=.023*(1-tuft)+.018*Math.sqrt(fold)-.015*pin
+    p.setXYZ(i,-.343-.15*h+loft,1.435+h,z)
+    const tone=.68+loft*6.4-.23*pin
+    tones.push(tone,tone,tone)
   }
+  cushion.setAttribute('color',new T.Float32BufferAttribute(tones,3))
+  cushion.computeVertexNormals()
+  s.surface(cushion,colour)
+  for(let j=-4;j<=4;j++){
+    ball(-.179,1.159,j*.12,.251,.044,.089,colour)
+    for(let k=-1;k<=1;k++)if(!((j+k)&1))
+      ball(-.351-.01725*k,1.435+.115*k,j*.121,.011,.012,.012,colour)
+  }
+  moulding(s,colour,.021,[-.55,-.28,0,.28,.55].map(z=>[-.376,1.67,z]))
+  moulding(s,colour,.013,[-.55,-.28,0,.28,.55].map(z=>[.062,1.157,z]))
   for(const d of sides){
+    moulding(s,colour,.019,[[-.3,1.205,.546*d],[-.34,1.44,.546*d],[-.376,1.664,.546*d]])
     box(-.146,1.353,d*.555,.51,.11,.087,colour)
     box(.043,1.224,d*.555,.054,.26,.072,oak)
     ball(.081,1.341,d*.552,.029,.041,.041,gold)
@@ -147,6 +182,8 @@ function covered(s,body,hansom){
     box(-.968,2.03,0,.428,.151,.929,leather)
     box(-.643,1.621,0,.243,.054,.858,iron)
     for(const k of sides){
+      beam(.791,2.25,k*.347,.791,2.307,k*.347,.018,iron)
+      s.surface(new T.TorusGeometry(.028,.006,6,16).rotateY(Math.PI/2).translate(.791,2.335,k*.347),gold)
       beam(-1.08,2.051,k*.409,-.448,.877,k*.417,.057,iron)
       beam(-.858,2.047,k*.411,-.51,1.959,k*.411,.057,iron)
     }

@@ -92,24 +92,28 @@ function fieldCrown({species,seed,tier},points){
         add(x,y,z,w,.5*(w+l),a+1.57,lean+.38*Math.cos(a),tone*1.04)
       }
     }
-  },false,true)
+  },tier===0,true)
 }
 
-// Two crossing sprays grow from each cluster. Keep the cluster centres
-// and the seed so the viewer can draw the same eight vertices per shoot.
+// Each pair shares a growing point. Keep the hanging rods tight while
+// the fans along a cedar branch spread nearly level, one above another.
 function clusterCrown({species,seed,radius},clusters){
   const h=habits[species],rand=random(seed)
   const rods=pendant(species,seed)
+  const shelf=species==='cedar'||species==='pine'
+  const fine=species==='birch'||species==='ash'
   const leaves=sprays(h.width,(1+h.low)/2,add=>{
     for(let j=0;j<clusters.length;j+=5){
       const r=radius*Math.min(1.28,.76+.14*Math.sqrt(clusters[j+4]))*(.85+.27*rand())
       const a=rand()*tau
       for(let i=0;i<2;i++){
-        const tilt=(rand()-.5)*(rods?.82:1.62)
-        add(clusters[j],clusters[j+1],clusters[j+2],rods?.71*r:r,rods?1.39*r:r,a+i*1.57,tilt,clusters[j+3])
+        const tilt=shelf?1.16+.63*rand():(rand()-.5)*(rods?.67:fine?2.13:1.62)
+        const width=rods?.65:fine?.86:shelf?1.12:1
+        const rise=rods?1.47:fine?1.07:1
+        add(clusters[j],clusters[j+1],clusters[j+2],width*r,rise*r,a+i*1.57,tilt,clusters[j+3])
       }
     }
-  },false,true)
+  },radius<.04,true)
   const color=leaves.attributes.color,base=new T.Color(h.tint)
   if(species==='ash'&&seed>2174)base.setHex(0x618638)
   for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))

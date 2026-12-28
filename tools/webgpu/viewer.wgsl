@@ -4,7 +4,9 @@ struct Params {
   pixel:vec2f,phase:f32,weight:f32,
   horizon:vec3f,samples:f32,
   cloud:f32,haze:f32,dusk:f32,precipitation:f32,
-  camera:vec4f
+  camera:vec4f,
+  // Prior minus current raster offset, then current offset, in pixels.
+  jitter:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Params;
 @group(0) @binding(2) var history:texture_2d<f32>;
@@ -75,9 +77,9 @@ fn contactLight(p:vec2i,q:vec3f)->vec4f{
   let clip=u.reproject*vec4f(q,1.);
   if(u.weight==0.||clip.w<=0.||any(abs(clip.xy)>clip.ww)){return fresh;}
   let uv=.5+vec2f(.5,-.5)*clip.xy/clip.w;
-  return blendHistory(pos.xy,fresh,uv,u.weight,false,0.);
+  return blendHistory(pos.xy,fresh,uv,u.weight,false,0.,false);
 }
-fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f32)->vec4f{
+fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f32,tracked:bool)->vec4f{
   let p=vec2i(pos);
   let a=rgb(p+vec2i(1,0));
   let b=rgb(p-vec2i(1,0));
@@ -121,11 +123,11 @@ fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f
     let across=select(a+b,c+d,pair.y>pair.x);
     let smoothLine=mix(line,neighbours,edge*.40*coverage);
     current=vec4f(mix(smoothLine,.5*across,.27*edge*thin),fresh.a);
-    // With no translation, depth changes across a turning silhouette
-    // need not indicate disocclusion. Retain bounded colour at edges
-    // during the turn. Stationary moving actors still reject stale depth.
+    // Alternating coverage of a wire or railing is signal. With a
+    // stationary eye, average the actual samples instead of widening it.
     let pivot=abs(u.reproject[3].w)+length(u.reproject[3].xy);
-    stable=edge*(1.-smoothstep(.0001,.008,pivot))*smoothstep(.025,.2,motion);
+    stable=select(edge*(1.-smoothstep(.0001,.008,pivot)),0.,tracked);
+    current=mix(current,fresh,max(stable,.75*trust*(1.-mismatch)));
   }
   let reactive=smoothstep(.24,.88,contrast)*.68;
   let moving=1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion);

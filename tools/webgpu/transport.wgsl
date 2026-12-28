@@ -32,18 +32,34 @@ fn transportProbe(p:vec3f,n:vec3f)->Probe{
   return Probe(visibility.x,visibility.yz-128./255.,bounce.rgb,visibility.w,saturate(bounce.w),vec3f(uv,(layer+6.5)*scaleZ),h);
 }
 
-// The 4–16 m horizon grid sees facing walls but cannot resolve a roof
-// over an open passage. Sample the local column survey on the free side
-// of the face. Fade it inside the margin kept during a six-metre scroll.
-fn overhead(p:vec3f,axis:vec3f,d:f32)->vec2f{
-  if(d>=23.||view.streetOrigin.w==0.){return vec2f(0.);}
-  let site=p-view.streetOrigin.xyz;
-  let uv=(site.xz+.64*axis.xz)/64.;
-  let field=textureSampleLevel(streetSteps,glassSampler,uv,0.);
+// Near the eye the horizon survey is supplemented by five sky lobes
+// from the actual cuts, including the inclined roof sheets. Sample on
+// the free side of each receiver. The rim absorbs a 6 m survey scroll.
+struct Aperture {roof:f32, leaf:f32, closed:f32, towards:vec2f, returned:vec4f}
+fn overhead(p:vec3f,axis:vec3f,d:f32)->Aperture{
+  if(d>=23.||view.streetOrigin.w==0.){return Aperture();}
+  let site=p-view.streetOrigin.xyz+.72*axis;
+  let field=textureSampleLevel(streetSteps,glassSampler,site.xz/64.,0.);
   let top=32.*field.b/max(field.g,.01);
-  let roof=smoothstep(.24,.96,field.g)*smoothstep(.15,1.65,top-site.y);
+  let broad=smoothstep(.24,.96,field.g)*smoothstep(.15,1.65,top-site.y);
   let leaf=field.a*(1.-smoothstep(5.,12.,site.y))*(1.-.85*view.weather.x);
-  return vec2f(roof,leaf)*view.streetOrigin.w*(1.-smoothstep(14.,23.,d));
+  let fade=view.streetOrigin.w*(1.-smoothstep(10.,23.,d));
+  let weight=smoothstep(0.,1.,site.y)*(1.-smoothstep(12.,15.,site.y));
+  let uv=vec3f(site.xz,128.5+clamp(site.y,0.,15.))/vec3f(128.,64.,144.);
+  let lobes=textureSampleLevel(frontages,glassSampler,uv,0.);
+  let returned=textureSampleLevel(frontages,glassSampler,uv+vec3f(.5,0.,0.),0.);
+  let roof=mix(broad,lobes.x,.82*weight);
+  let high=smoothstep(.32,.86,returned.a)*smoothstep(.015,.29,lobes.w)*weight;
+  return Aperture(roof*fade,leaf*fade,(1.-lobes.w)*fade*weight,
+    (lobes.yz-128./255.)*(255./127.*fade*weight),vec4f(returned.rgb*(fade*weight),high));
+}
+
+// Discount angular coverage shared with the skyline. A wall facing the
+// bright end of a passage receives more than the back of the same pier.
+fn localBlock(a:Aperture,n:vec3f,overlap:f32)->f32{
+  let opening=dot(a.towards,.42*n.xz+.57*exposure[0].xy);
+  let side=saturate(a.closed-opening);
+  return mix(.30*side*(1.-overlap),.28+.48*side-.27*a.returned.a,a.roof)*(1.-.42*overlap);
 }
 
 fn indirectLight(probe:Probe,n:vec3f,ambient:vec3f)->vec3f{
@@ -69,4 +85,59 @@ fn skylineMask(probe:Probe,ray:vec3f,blur:f32)->f32{
   let height=dot(pair,weights)/max(.001,weights.x+weights.y);
   let top=height*(1.-smoothstep(0.,2.6,probe.height));
   return smoothstep(.02,.24,top)*(1.-smoothstep(top-blur,top+blur,ray.y));
+}
+
+// The same low sun, cloud projection and scattering as the sky, without
+// marching the clouds again for each reflected ray. Leave the solar
+// disc to the material's specular lobe.
+fn reflectedSky(p:vec3f,ray:vec3f,clarity:f32)->vec3f{
+  let h=saturate(ray.y);
+  let transmission=exp2(-(.15+.35*view.solar.w)*(1.-h)/(h+.022));
+  let air=skyHorizon(saturate(dot(ray,view.solar.xyz)),solarStrength());
+  var sky=scatteredSky(ray,mix(air,view.zenith.rgb,transmission),clarity);
+  if(clarity>.02&&h>.04){
+    if(view.ambient.w>0.){sky+=northernLights(ray)*clarity;}
+    if(view.zenith.w>.14&&view.zenith.w<.78){
+      let cover=smoothstep(.43,.64,cloudBank(cloudBase(p,ray,view.weather.w)).x);
+      sky=mix(sky,view.horizon.rgb*1.18,cover*clarity*smoothstep(.04,.19,h));
+    }
+  }
+  return sky;
+}
+
+// Gather a tetrahedron about the first hit. Its alpha gradient gives the
+// opposite face normal, its premultiplied colour averages a wider patch
+// for a rougher receiver. Fade inside the area common to successive grids.
+fn streetImage(result:vec3f,p:vec3f,ray:vec3f,clarity:f32,width:f32,cloud:f32)->vec3f{
+  var weight=clarity*view.streetOrigin.w*(1.-smoothstep(15.,24.,length(p-view.eye.xyz)));
+  if(weight<=.02){return result;}
+  var reach=1.;
+  let hit=streetRay(p,ray,24.,&reach);
+  if(hit.a==0.){return result;}
+  let point=p+ray*reach;
+  let site=point-view.streetOrigin.xyz;
+  let edge=length(point.xz-view.eye.xz);
+  weight*=hit.a*(1.-smoothstep(21.,26.,edge))*(1.-smoothstep(19.,24.,reach));
+  let offset=vec2f(.22,-.22)*(1.+min(1.2,width*reach));
+  let a=frontageAt(site+offset.xxx);
+  let b=frontageAt(site+offset.xyy);
+  let c=frontageAt(site+offset.yxy);
+  let d=frontageAt(site+offset.yyx);
+  let sum=a+b+c+d;
+  let axis=(b.a+c.a+d.a-a.a)-2.*vec3f(b.a,c.a,d.a);
+  let normal=normalize(axis-ray*(.42+max(0.,dot(axis,ray))));
+  let tint=(sum.rgb+hit.rgb)/(sum.a+1.);
+  let face=site+.68*normal;
+  let uv=vec3f(clamp(face.xz,vec2f(.5),vec2f(63.5)),128.5+clamp(face.y,0.,15.))/vec3f(128.,64.,144.);
+  let lobes=textureSampleLevel(frontages,glassSampler,uv,0.);
+  let access=1.-lobes.r*(.71-.42*lobes.a)*(1.-smoothstep(12.,15.,face.y));
+  let sunward=saturate(dot(normal,view.sun.xyz));
+  var beam=cloud*sunward;
+  if(beam>0.){
+    let q=(view.light*vec4f(point+.24*normal,1.)).xyz;
+    let shadow=textureSampleCompareLevel(street,compare,q.xy*vec2f(.5,-.5)+.5,q.z-.00065);
+    beam*=mix(shadow,1.,shadowBorder(q));
+  }
+  let incident=view.ambient.rgb*(.72*access)+view.direct.rgb*(.78*beam);
+  return mix(result,tint*incident,weight);
 }

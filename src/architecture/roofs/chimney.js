@@ -1,4 +1,5 @@
 import {stockLoft,stockSection} from '../geometry/stock.js'
+import {material} from '../materials.js'
 
 // Only a shaft in the same rigid frame can inherit these slopes. A
 // return, dormer or rotated stack needs its own fitting plan. Ordinary
@@ -20,7 +21,7 @@ const saddle=stockSection('stack-saddle',[
 const rect=(y,x,z)=>[[-x,y,z],[x,y,z],[x,y,-z],[-x,y,-z]]
 const apron=stockLoft('stack-apron',[
   rect(-.5,.5,.5),rect(-.34,.5,.5),rect(-.29,.448,.398),rect(.5,.448,.398)])
-const lead='#706e69'
+const lead=material('lead','#706e69')
 export function flashBreast(s,x,y,z,width){
   const roofs=s[pitches]
   if(!roofs)return
@@ -53,15 +54,15 @@ const courses=stockLoft('stack-head',[
 const cap=stockLoft('stone-stack-head',[
   rect(-.5,.437,.426),rect(-.24,.441,.43),rect(-.05,.491,.491),
   rect(.32,.5,.5),rect(.5,.397,.402)])
-const lip={memberBand:6,finish:'#aa7051'}
+const pot=material('tile','#885640'),lip={memberBand:6,finish:material('tile','#aa7051')}
 export function stackHead(s,x,y,z,n,c){
   const stone=c.role==='ashlar'||c.role==='rubble'||c.role==='weatheredAshlar'
   const height=stone?.309:.418
-  const top=stone?cap('#c8b594'):courses(c)
+  const top=stone?cap(material('ashlar','#c8b594')):courses(c.role?c:material('brick',c))
   s.box(x,y+1.395-height/2,z,n*.396+.346,height,.888,top)
   for(let i=0;i<n;i++){
     const u=x+(i-(n-1)/2)*.386
-    s.cyl(u,y+1.73,z,.109,.143,.681,'#885640',8)
+    s.cyl(u,y+1.73,z,.109,.143,.681,pot,8)
     s.cyl(u,y+2.014,z,.134,.126,.077,lip,8)
   }
 }

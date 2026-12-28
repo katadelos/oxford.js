@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {material,reliefColour} from '../materials.js'
 import {facingDepth,panels} from '../../core/facade.js'
 import {mouldings,repeatRelief} from '../nearby.js'
 
@@ -10,7 +10,7 @@ function insert(f,positions,width,height,mortar,draw){
   if(!positions.length)return
   for(const {x,y} of positions){
     if(f.cut(x,y+height/2,width,height)>=0)throw Error('Brickwork outside the cut wall')
-    f.box(x,y+height/2,-(facingDepth+.005)/2,width,height,facingDepth-.005,mortar)
+    f.box(x,y+height/2,-(facingDepth+.005)/2,width,height,facingDepth-.005,material('render',mortar))
   }
   if(positions.length>1)repeatRelief(f,positions,g=>draw(mouldings(g,1600)))
   else{
@@ -23,7 +23,7 @@ function insert(f,positions,width,height,mortar,draw){
 // for stretchers, lowercase for headers. Repeat to the clipped end of
 // the panel. Mirror the bond at the opposite jamb, not the host frame.
 export function brickPanel(f,{width,rows,pattern,palette,positions,mirror=false,joint=.009,surface=false}){
-  const colours=new Map(Object.entries(palette).map(([key,tint])=>[key,new Color(tint)]))
+  const colours=new Map(Object.entries(palette).map(([key,tint])=>[key,reliefColour(tint,'brick')]))
   if(!pattern.length||pattern.some(row=>!row.length||[...row].some(c=>!colours.has(c.toLowerCase()))))
     throw Error('Unknown or empty brick pattern')
   const d=joint/2,sign=mirror?-1:1
@@ -55,7 +55,7 @@ export function brickPanel(f,{width,rows,pattern,palette,positions,mirror=false,
 export function flatArch(f,{width,positions,field,brick,bearing=.046,splay=.115,rows=3,joint=.008,camber=0}){
   const foot=width/2+bearing,head=foot+splay,height=rows*gauge
   const count=2*Math.round(foot/gauge)+1
-  const clay=new Color(brick),shade=clay.clone().multiplyScalar(.83),wall=new Color(field)
+  const clay=reliefColour(brick,'brick'),shade=reliefColour(clay).multiplyScalar(.83),wall=reliefColour(field,'brick')
   insert(f,positions,2*head,height+camber,'#ac967d',quad=>{
     const point=(u,h)=>[u*(foot+splay*h/height),h+camber*(1-u*u),0]
     // Leave the sash square. The bed and the crown follow the same
@@ -84,7 +84,7 @@ export function flatArch(f,{width,positions,field,brick,bearing=.046,splay=.115,
 export function bondRun(faces,{pattern,palette,beds,header=halfBrick,course=gauge,joint=.009,
     phase=0,reveal=0,mortar='#978673',rake}){
   const eps=1e-7,d=joint/2,h=pattern.length*course
-  const colours=new Map(Object.entries(palette).map(([key,c])=>[key,new Color(c.tint??c)]))
+  const colours=new Map(Object.entries(palette).map(([key,c])=>[key,reliefColour(c,'brick')]))
   if(!faces.length||!beds.length||!(h>0&&header>joint&&course>joint&&joint>=0))
     throw Error('Invalid masonry run')
   const source=[]
@@ -137,12 +137,12 @@ export function bondRun(faces,{pattern,palette,beds,header=halfBrick,course=gaug
   for(const [index,{f,left=-f.w/2,right=f.w/2}] of faces.entries()){
     const width=right-left,zero=left-station,z=rake ? .004 : 0
     if(!(width>0))throw Error('Reversed bond run')
-    const draw=mouldings(f,1600),bed=new Color(mortar)
+    const draw=mouldings(f,1600),bed=reliefColour(mortar,'render')
     const m=mitre(index,-1),n=mitre(index,1)
     function backing(x,v,w,H){
       const l=x-w/2,r=x+w/2
       const L=l<=left+eps?m:0,R=r>=right-eps?n:0
-      if(!L&&!R)return f.box(x,v,-(facingDepth+.005)/2,w,H,facingDepth-.005,mortar)
+      if(!L&&!R)return f.box(x,v,-(facingDepth+.005)/2,w,H,facingDepth-.005,mortar.role?mortar:material('render',mortar))
       const row=h=>[[l+.005*L,h,-.005],[r-.005*R,h,-.005],
         [r-facingDepth*R,h,-facingDepth],[l+facingDepth*L,h,-facingDepth]]
       const low=row(v-H/2),high=row(v+H/2)

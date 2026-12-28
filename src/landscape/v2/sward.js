@@ -66,7 +66,9 @@ export function sward(kind,close){
       }
       for(const sign of [-1,1]){
         const f=sign===1?.59:.28
-        const leaf=ribbon(x+(X-x)*f,z+(Z-z)*f,dir+sign*1.54,0)
+        // The buried end of the culm starts below local zero.
+        const along=(top*f+.16)/(top+.16)
+        const leaf=ribbon(x+(X-x)*along,z+(Z-z)*along,dir+sign*1.54,0)
         leaf(0,top*f,.006,.49)
         leaf(.074,top*(f+.19),.011,.85)
         leaf(.19,top*(f+.11),0,1.12)
@@ -81,6 +83,14 @@ export function sward(kind,close){
         spike(tilt*.83,h*.976,.01,.98)
         spike(tilt,h*1.04,0,1.37)
       }
+      // Alternate spikelets up the two ranks, close against the rachis.
+      for(let j=0;j<7;j++){
+        const t=j/7,offset=tilt*(.065+.91*t)
+        const seed=ribbon(X+offset*Math.cos(dir),Z+offset*Math.sin(dir),dir+(j%2?1:-1)*1.47,.49)
+        seed(0,h*(.871+.136*t),.0035,.86)
+        seed(.014-.005*t,h*(.891+.136*t),.005,1.13)
+        seed(.016-.006*t,h*(.921+.136*t),0,1.26)
+      }
     }
   }
 
@@ -91,26 +101,29 @@ export function sward(kind,close){
     const clump=i=>(i+.5+(rand()-.5)*(i===0||i===n-1?.95:1.47))/n-.5
     for(let i=0;i<n*n;i++){
       const x=clump(i%n),z=clump(Math.floor(i/n))
-      const scale=.44+.71*rand(),shade=.64+.4*rand(),dir=rand()*Math.PI*2
-      const count=close?(rush?9:4):2
+      // Neighbouring tillers lean away from a shared crown. Keep the
+      // smaller rosettes between the tall clumps, including in hay.
+      const vigour=.5+.29*Math.cos(14*x+7*z)+.21*Math.sin(19*z-5*x)
+      const scale=.27+.56*rand()+.48*vigour,shade=.61+.31*rand()+.15*vigour,dir=rand()*Math.PI*2
+      const count=close?(rush?9:vigour>.64?7:4):vigour>.57?3:2
       for(let j=0;j<count;j++){
         const a=dir+j*2.4+.84*rand(),dry=bent?.24+.58*rand():.09*rand()
-        const blade=ribbon(x,z,a,dry)
+        const spread=Math.min(.017,.5-Math.abs(x),.5-Math.abs(z))*Math.sin(j*1.41)
+        const blade=ribbon(x-spread*Math.sin(dir),z+spread*Math.cos(dir),a,dry)
         // Young upright leaves emerge from a lower fan of old blades.
-        // The latter lie across the neighbouring roots. Two single
-        // triangles here cost less than a third upright ribbon.
+        // The latter arch across the neighbouring roots.
         const low=!rush&&j%2===1
         const h=scale*(.57+.62*rand())*(low?.33+.24*rand():1)
         const r=(rush?.27:bent?.19:low?.145:.117)*(.41+.72*rand())
         const w=(close?(rush?.011:low?.007:.0045):.0095)*(.69+.58*rand())
         blade(0,low?-.11:-.2,w,shade*(rush?.34:.51))
-        if(close&&!low){
-          blade(r*(.28+.18*rand()),h*.61,w*.79,shade*.77)
+        if(close){
+          blade(r*(.28+.18*rand()),h*(low?.93:.61),w*.79,shade*.77)
           if(rush)blade(r*.63,h*.83,w*.49,shade)
         }
         blade(r,h*(bent?.43:rush?.69:low?.87:.71+.34*rand()),0,shade*(low?.84:1.02))
       }
-      if(heads&&rand()<(rush?.61:.19)){
+      if(heads&&rand()<(rush?.61:.066+.29*vigour)){
         const stalk=ribbon(x,z,dir,.32),h=.79+.43*rand(),curl=bent?.21:.039+.093*rand()
         stalk(0,-.12,close?.0025:.006,.41)
         stalk(curl*.61,h*.78,.0025,.81)

@@ -121,12 +121,13 @@ export function house(ends,d,h,r,down,up,roof=slab,stacks='lr'){
 
 export function barn(ends,d,h=2.67,r=1.46,roof=tile){
   const f=range(ends,d,h,r,roof),n=Math.ceil(f.w/6.42)
+  const boards=material('wood',oak),straps=material('iron',iron)
   for(let i=0;i<n;i++){
     const x=f.w*((i+.5)/n-.5),w=Math.min(f.w/n-.63,h>3?2.79:1.58),y=h/2-.035
     const z=f.cut(x,y,w,h-.23)
-    for(let j=0;j<8;j++)f.box(x+w*((j+.5)/8-.5),y,z,w/8-.012,h-.23,.083,oak)
-    for(const v of [.38,h-.54])f.box(x,v,z+.054,w,.077,.067,iron)
-    f.box(x,h-.114,.067,w+.41,.193,.22,honey)
+    for(let j=0;j<8;j++)f.box(x+w*((j+.5)/8-.5),y,z,w/8-.012,h-.23,.083,boards)
+    for(const v of [.38,h-.54])f.box(x,v,z+.054,w,.077,.067,straps)
+    f.box(x,h-.114,.067,w+.41,.193,.22,material('ashlar',honey))
   }
 }
 

@@ -5,7 +5,7 @@ import {placed} from '../../core/placement.js'
 import {ionicPilaster} from './pilaster.js'
 import {cofferedBarrel} from '../gothic/vaults.js'
 import {gutter,downpipe,flashing} from '../roofs/rainwater.js'
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {face,pi,sides} from '../range.js'
 import {course,profile} from '../geometry/moulding.js'
 import {column} from './orders.js'
@@ -13,7 +13,7 @@ import {samples,distribute,loft,sweep} from '../geometry/surfaces.js'
 import {mouldings} from '../nearby.js'
 import {stoneTrace} from '../stoneTrace.js'
 
-const stone=c=>c.isColor?c:new Color(c.tint??c)
+const stone=c=>reliefColour(c,'ashlar')
 const limestone='#d1bc99'
 
 // The rear of the section is local z=0. Width includes the two exposed
@@ -78,7 +78,7 @@ export function entablature(f,{path,width=8,y=0,depth=1,height=1.4,colour=limest
         if(at-joint/2<=span.at(-1)[0]||at+joint/2>=u)throw Error('Misplaced beam joint')
         const left=[at-joint/2,h,z],right=[at+joint/2,h,z]
         course(f,c,[...span,left],section,{range:1600})
-        course(f,c.clone().multiplyScalar(.75),[left,right],
+        course(f,stone(c).multiplyScalar(.75),[left,right],
           section.map(([d,y])=>[d*.99,y]),{caps:false,range:1600})
         span.splice(0,span.length,right)
       }
@@ -215,7 +215,7 @@ export function portico(f,{columns=[-4.5,-1.5,1.5,4.5],returns=[1.1],width=10.6,
   }
   const leaf=Math.min(projection*.37,.32),rear=projection-leaf
   pediment(f,{y:eave,z:projection,width,rise,depth:leaf,colour:trim})
-  const roof=mouldings(f,640),slate=stone('#676a6c')
+  const roof=mouldings(f,640),slate=reliefColour('#676a6c','slate')
   const ridge=[0,levels.ridge,0]
   roof(stone(colour),[-width/2,eave,0],[width/2,eave,0],ridge)
   for(const k of sides){

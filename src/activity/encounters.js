@@ -2,6 +2,28 @@ import {MathUtils} from 'three'
 
 const {damp,clamp,smoothstep}=MathUtils
 
+// A stallholder and the customer opposite can meet each other's eye
+// across the case. Stay on the same frontage and ignore the next aisle.
+// A passer-by gets a glance, a waiting customer gets a reply.
+export function atCounter(p,time,dt){
+  let look=0,other,nearest=3.25
+  for(let i=p.first;i<p.neighbours.length;i++){
+    const q=p.neighbours[i],dx=q.baseX-p.baseX,dz=q.baseZ-p.baseZ
+    if(dx>3.25)break
+    if(q.vendor===p.vendor||q.visit||Math.abs(q.y-p.y)>.24)continue
+    const along=p.sin*dx+p.cos*dz,across=p.cos*dx-p.sin*dz
+    if(along<.6||Math.abs(across)>1.48)continue
+    const distance=Math.hypot(along,across)
+    if(distance>=nearest||(!q.route&&q.sin*dx+q.cos*dz>-.6))continue
+    other=q;nearest=distance;look=Math.atan2(across,along)
+  }
+  p.socialLook=damp(p.socialLook,look,5,dt)
+  const waiting=other&&(!other.route||time<other.browseUntil)
+  // Take turns with a short listening pause. Both use the vendor's clock.
+  const turn=time+(p.vendor?p.phase:other?.phase??0)
+  p.talking=!!waiting&&Math.sin(turn*1.14)*(p.vendor?1:-1)>.17
+}
+
 // An acquaintance is a stable pair, independent of frame or camera order.
 // Meet only on a broad, clear walk. A nod in passing needs much less room.
 function meet(p,q,time,distance,mesh){

@@ -1,13 +1,13 @@
 // Engaged pilaster with hollow flutes on the face. The flutes die out in
 // rounded heads beneath the capital. Depth is measured from the wall.
-import {Color} from 'three'
+import {reliefColour} from '../materials.js'
 import {loft,samples} from '../geometry/surfaces.js'
 import {flute} from './shaft.js'
 import {carving,blade} from '../ornament/relief.js'
 
 export function ionicPilaster(f,{width:w=.3,height:h=2,depth:d=.156,flutes=5,colour='#d4bd97'}={}){
   if(!(w>0&&d>0&&h>w&&flutes>=1&&Number.isInteger(flutes)))throw Error('Invalid Ionic pilaster')
-  const c=new Color(colour),pitch=w*.88/flutes,r=pitch*.385,top=h-.54*w
+  const c=reliefColour(colour,'ashlar'),pitch=w*.88/flutes,r=pitch*.385,top=h-.54*w
   const g=carving(f,{colour,range:640})
   const stop=r/(top-.08*w)
   const section=t=>{
@@ -42,7 +42,7 @@ export function ionicPilaster(f,{width:w=.3,height:h=2,depth:d=.156,flutes=5,col
 // Cabled lower thirds have convex rods where the upper channels are hollow.
 export function flutedRespond(f,{width:w,depth:d,height:h,flutes=8,colour='#d5bf9b',cable=.307,reeded=false,
     joints=[],frontOnly=false}){
-  const c=new Color(colour),r=w/2
+  const c=reliefColour(colour,'ashlar'),r=w/2
   if(!(w>0&&d>0&&h>0&&flutes>0&&Number.isInteger(flutes)&&cable>=0&&cable<1))
     throw Error('Invalid fluted respond')
   const stop=Math.min(.12,.412*w/(flutes*h))

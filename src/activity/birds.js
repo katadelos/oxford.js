@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cats} from './cats.js'
+import {contactShadows} from './figures.js'
 import {grid,world} from '../survey/southRoads.js'
 import {nearbyStreets} from './routes.js'
 import {schoolsPoint,schoolsOrigin} from '../survey/radcliffeSurvey.js'
@@ -40,7 +41,7 @@ function shape(kind){
   // Cross sections from tail to bill. A heron folds its neck back over
   // the breast in flight, with both legs well beyond its short tail.
   function loft(rows,x=0){
-    const start=wing.length,n=kind===pigeon?12:8
+    const start=wing.length,n=kind===pigeon?16:8
     for(const [z,y,w,h,tint] of rows){
       const first=wing.length
       for(let j=0;j<n;j++){
@@ -64,8 +65,10 @@ function shape(kind){
       [-.058,.006,.059,.05,0x8990a1],[.011,-.005,.071,.068,back],
       [.057,-.011,.069,.073,0x858296],[.092,-.01,.057,.066,0x695d78],
       [.123,.004,.039,.044,0x535567],[.134,.015,0,0,0x4e5964]])
+    const neck=wing.length
     loft([[.052,.031,.027,.029,0x696778],[.083,.034,.049,.052,0x4c4565],
-      [.108,.047,.043,.046,head],[.131,.052,.039,.041,0x4d5263],
+      [.097,.04,.048,.05,0x305457],[.108,.047,.043,.046,head],
+      [.117,.052,.04,.044,0x525067],[.131,.052,.039,.041,0x4d5263],
       [.153,.05,.03,.031,0x444955],[.165,.044,.013,.01,0xd0c9be],
       [.172,.043,.011,.009,tip],[.196,.033,0,0,0x201d23]])
     for(const side of [-1,1]){
@@ -74,6 +77,7 @@ function shape(kind){
       loft([[.132,.059,0,0,tip],[.135,.059,.002,.003,0x110e0c],
         [.138,.059,0,0,tip]],side*.041)
     }
+    wing.fill(2,neck)
   }else{
     const face=kind===owl?.065:.041,bill=kind===rook?0xbab39d:tip
     loft([[-.144,.012,0,0,back],[-.057,.009,.05,.047,back],[.04,0,.065,.07,back],
@@ -156,7 +160,14 @@ function plumage(){
       }
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed=position;
-      if(wing>0.){
+      if(wing>1.){
+        // Peck from the base of the neck. The bill reaches the grain
+        // before the breast compresses against the ground.
+        float pitch=-instanceMatrix[2].y/length(instanceMatrix[2].xyz);
+        float dip=stroke.z*(.16+.84*smoothstep(-.39,.296,pitch));
+        vec2 pivot=vec2(.012,.061);
+        transformed.yz=pivot+hinge(dip)*(position.yz-pivot);
+      }else if(wing>0.){
         vec2 p=vec2(abs(position.x),position.y);
         vec2 wrist=vec2(.32,.013),shoulder=vec2(.025,.013);
         if(p.x>wrist.x)p=wrist+hinge(stroke.y)*(p-wrist);
@@ -164,11 +175,19 @@ function plumage(){
         transformed.xy=vec2(sign(position.x)*p.x,p.y);
         // Fold the primaries back along the flank as the feet drop.
         float reach=abs(position.x);
-        vec3 folded=vec3(sign(position.x)*(.046+.02*sin(6.*reach)),.22*position.z,.067-.54*reach);
+        float taper=smoothstep(.27,.49,reach);
+        vec3 folded=vec3(sign(position.x)*(.057+.018*sin(6.*reach)-.045*taper),
+          (.46-.39*taper)*position.z,.067-.54*reach+.024*taper);
         transformed=mix(transformed,folded,stroke.z);
       }else if(wing< -1.){
         transformed.y-=.33*position.z*stroke.z;
       }else if(wing<0.){
+        // Undo the breast's pitch below the hock. All three toes stay
+        // on the paving while the bill dips to it.
+        vec2 cs=normalize(vec2(instanceMatrix[1].y,instanceMatrix[2].y));
+        vec2 heel=vec2(-.132,-.018);
+        vec2 toe=heel+mat2(cs,-cs.y,cs.x)*(position.yz-heel);
+        transformed.yz=mix(position.yz,toe,stroke.z*(1.-smoothstep(-.124,-.06,position.y)));
         transformed*=stroke.z;
       }
     `)
@@ -492,6 +511,8 @@ export function birds(scene,air,nearby,elevation,free){
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()
   scene.add(group)
+  const shadows=contactShadows(88),patch=new T.Matrix4(),scale=new T.Vector3()
+  group.add(shadows)
   for(const [kind,capacity] of [[jackdaw,128],[rook,128],[heron,16],[kestrel,12],[owl,24],[magpie,56],[kite,14],[pigeon,88]]){
     const geometry=shape(kind)
     const stroke=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
@@ -515,7 +536,7 @@ export function birds(scene,air,nearby,elevation,free){
   const bounds=new T.Sphere(new T.Vector3(),48)
   const roofs=rooftops(nearby),cells=neighbourhood()
   let time=0,metresPerPixel
-  function draw(kind,phase,yaw,pitch,roll,strength,fold=0){
+  function draw(kind,phase,yaw,pitch,roll,strength,fold=0,perch){
     if(!view.intersectsSphere(body))return
     const {mesh,stroke,capacity}=batches.get(kind)
     if(mesh.count===capacity)return
@@ -525,9 +546,20 @@ export function birds(scene,air,nearby,elevation,free){
     const pixel=metresPerPixel*position.distanceTo(viewer)
     const size=T.MathUtils.clamp(pixel*(6+5*fold),span,span*1.55)
     pose.scale.setScalar(size)
-    // Pitch to peck around the planted toe, including the scale change
+    // Pitch to peck around the planted heel, including the scale change
     // used to preserve small silhouettes on distant cornices.
-    position.y+=fold*(size*(.132*cos(pitch)+.022*sin(pitch))-.133*kind.span)
+    if(fold){
+      const reach=fold*size*(.132*sin(pitch)-.018*(1-cos(pitch)))
+      if(kind===pigeon&&pixel<.052&&fold>.6){
+        const radius=size*(fold-.6)*2.5
+        patch.makeRotationY(yaw).scale(scale.set(.153*radius,1,.242*radius))
+          .setPosition(perch.x,perch.y+.012,perch.z)
+        shadows.setMatrixAt(shadows.count++,patch)
+      }
+      position.x+=sin(yaw)*reach
+      position.z+=cos(yaw)*reach
+      position.y+=fold*(size*(.132*cos(pitch)-.018*sin(pitch))-.133*kind.span)
+    }
     pose.rotation.set(pitch,yaw,roll,'YXZ')
     pose.updateMatrix()
     const beat=tau*kind.beat*time*(1+.044*sin(phase))+phase
@@ -576,7 +608,8 @@ export function birds(scene,air,nearby,elevation,free){
     }
     const swivel=resting?.08*sin(time*.5+seed):.43*sin(time*.9+seed)+.21*sin(time*2.9+seed)
     const peck=ground?Math.max(0,sin(time*3.8+seed))**6:0
-    draw(kind,seed,yaw+turn+fold*swivel,(-.47+peck*1.2)*fold-.38*(1-2*t)*(1-fold),0,1-fold,fold)
+    const pitch=ground?-.408+peck*.708:-.47
+    draw(kind,seed,yaw+turn+fold*swivel,pitch*fold-.38*(1-2*t)*(1-fold),0,1-fold,fold,t<.5?start:state.back?a:b)
   }
   function prune(state,seed){
     if(state.frame!==frame)states.delete(seed)
@@ -587,6 +620,7 @@ export function birds(scene,air,nearby,elevation,free){
     frame++
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(const {mesh} of batches.values())mesh.count=0
+    shadows.count=0
     const eye=camera.position,night=air.night.value
     viewer.copy(eye)
     metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
@@ -598,6 +632,8 @@ export function birds(scene,air,nearby,elevation,free){
       if(!night)for(const pair of streets.groups)perch(pair,night,eye,disturbance)
     }
     states.forEach(prune)
+    shadows.visible=shadows.count>0
+    if(shadows.visible)shadows.instanceMatrix.needsUpdate=true
     for(const cell of cells(eye.x,eye.z)){
       const {x,z,seed,open,water,ground}=cell
       if(night&&seed>2.8&&!water)continue

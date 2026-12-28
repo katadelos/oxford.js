@@ -3,7 +3,7 @@ import {material} from '../architecture/materials.js'
 import {face,pi} from '../architecture/range.js'
 import {workedField} from './v2/cultivation.js'
 import {cow} from '../activity/cattle.js'
-import {placed} from '../core/placement.js'
+import {placed,retain} from '../core/placement.js'
 import {tree as plant,broadleaf,standard} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
 import {channels,millStream,inChannel,level} from '../water/channelLevels.js'
@@ -77,10 +77,11 @@ export function meadow(s){
   reeds(isis,-1,942,1167)
   reeds(cherwell,1,578,1014)
   function railing(line,offset){
+    const fence=retain(s,'meadow-fence',380)
     let prev
     along(line,offset,3.2,(x,z)=>{
-      s.cyl(x,.59,z,.032,.041,1.22,iron,6)
-      if(prev)for(const y of [.4,.75,1.11])s.beam(prev[0],y,prev[1],x,y,z,.037,iron)
+      fence.cyl(x,.59,z,.032,.041,1.22,iron,6)
+      if(prev)for(const y of [.4,.75,1.11])fence.beam(prev[0],y,prev[1],x,y,z,.037,iron)
       prev=[x,z]
     })
   }

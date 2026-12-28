@@ -56,6 +56,10 @@ export function dapples(){
     for(let k=0;k<3;k++)pixels[i+k]=source[j+k]+grain
   }
   ctx.putImageData(coat,0,0)
+  // A neutral swatch for the mane and fittings on this same draw.
+  ctx.resetTransform()
+  ctx.fillStyle='#ffffff'
+  ctx.fillRect(0,height-12,12,12)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   return map

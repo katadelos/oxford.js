@@ -4,6 +4,7 @@ import {roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
+import {mitres} from '../survey/streetProfile.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -40,25 +41,37 @@ let runs
 export function laneIndex(){
   if(runs)return runs
   runs=spatialIndex(32)
-  for(const [line,width,stone,sections] of roadSurfaces)for(let i=1;i<line.length;i++){
-    const [a,b]=line[i-1],[x,z]=line[i],u=x-a,v=z-b
-    const r=(sections?.[i-1].width??width)/2,s=(sections?.[i].width??width)/2
-    const length=Math.hypot(u,v)
-    if(!length||!r||!s)continue
-    const c=u/length,t=v/length,walk=sections?.[i-1].pavements
-    const left=trace(walk?.left,a,b,c,t,-1),right=trace(walk?.right,a,b,c,t,1)
-    let radius=Math.max(r,s)
-    for(const edge of [left,right])if(edge){
-      // A single surveyed kerb stone can span a change of station.
-      radius=Math.max(radius,halfWidth(edge,0,r),halfWidth(edge,length,s))
-      for(const [d,w] of edge)if(d>0&&d<length)radius=Math.max(radius,w)
+  let order=0
+  for(const [line,width,stone,sections] of roadSurfaces){
+    const joints=mitres(line)
+    let station=0
+    for(let i=1;i<line.length;i++){
+      const [a,b]=line[i-1],[x,z]=line[i],u=x-a,v=z-b
+      const r=(sections?.[i-1].width??width)/2,s=(sections?.[i].width??width)/2
+      const length=Math.hypot(u,v)
+      if(!length||!r||!s)continue
+      const c=u/length,t=v/length,walk=sections?.[i-1].pavements
+      const left=trace(walk?.left,a,b,c,t,-1),right=trace(walk?.right,a,b,c,t,1)
+      let radius=Math.max(r,s)
+      for(const edge of [left,right])if(edge){
+        // A single surveyed kerb stone can span a change of station.
+        radius=Math.max(radius,halfWidth(edge,0,r),halfWidth(edge,length,s))
+        for(const [d,w] of edge)if(d>0&&d<length)radius=Math.max(radius,w)
+      }
+      // A narrow, unpitched walk has packed soil rather than road metal.
+      const finish=!stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
+      // Measure along the centreline. At each bend both sets of courses
+      // terminate on the same mitre as the rails and the kerb stones.
+      const bevel=j=>Math.max(-.65,Math.min(.65,joints[j][0]*c+joints[j][1]*t))||0
+      const start=bevel(i-1),end=bevel(i)
+      const course=Math.round(Math.atan2(u,v)*128/Math.PI)&255
+      const tram=stone==='tram-setts'
+      const pad=3.2+radius
+      runs.add({a,b,u,v,r,s,c,t,length,radius,left,right,course,finish,station,start,end,tram,order:order++,
+        flat:stone==='passage',centre:stone==='centre-setts'},
+        Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
+      station+=length
     }
-    // A narrow, unpitched walk has packed soil rather than road metal.
-    const finish=!stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
-    const course=Math.round(Math.atan2(u,v)*256/Math.PI)&255
-    const pad=3.2+radius
-    runs.add({a,b,u,v,r,s,c,t,length,radius,left,right,course,finish,flat:stone==='passage',centre:stone==='centre-setts'},
-      Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
   }
   return runs
 }
@@ -100,6 +113,11 @@ function section(x,z,base,terrain,separate){
     const earth=p.finish===24,stone=p.finish>=128
     const breadth=(left+right)*.5
     const rise=Math.min(stone?.106:.133,breadth*(earth?.014:stone?.016:.023))
+    // A shallow roll-down into the wheel paths, dying out at the lip.
+    // Keep the tram bed firm and the narrow single tread in an earth
+    // path. The one-metre grade grid carries the broad settlement only.
+    const track=earth?0:p.tram?2.24:.74
+    const wear=(earth?.014:stone?.005:.012)*Math.exp(-((Math.abs(across)-track)**2)/.49)
     const weight=(1-r2)*ease(clamp((radius-1.12)/.65))*(1-.82*ease(clamp((breadth-9)/12)))
     // Use *both* edge ordinates at the same station, including the
     // crossfall of a hillside. Correct shallow troughs in the coarse DTM
@@ -113,7 +131,7 @@ function section(x,z,base,terrain,separate){
     // Give the through road priority at a side entry. Round ends meet
     // without stacking two rises or cutting a transverse ditch.
     const priority=weight*weight*Math.min(6,breadth)
-    sum+=(rise*weight+cut*cap)*priority
+    sum+=((rise-wear)*weight+cut*cap)*priority
     total+=priority
     full=Math.max(full,weight)
   }

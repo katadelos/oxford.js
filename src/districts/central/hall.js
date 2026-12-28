@@ -11,7 +11,7 @@ import {avenues,partitions,ranges} from './marketPlan.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {timber as member} from '../../architecture/craft/timber.js'
 import {site} from '../../core/site.js'
-import {marketGrid,marketAngle,aisles,north,edge} from '../../survey/marketSurvey.js'
+import {marketGrid,marketAngle,aisles,north,edge,tileTop,channelOffset} from '../../survey/marketSurvey.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
 import * as THREE from 'three'
@@ -62,15 +62,20 @@ export function marketHall(){
   // that fragment across the hall on an estimated one-foot module.
   const tile=new THREE.MeshLambertMaterial({color:'#b37e67'})
   tile.defines={QUARRY_FLOOR:1}
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(edge*2,83),tile)
-  const {position,uv}=floor.geometry.attributes
-  for(let i=0;i<4;i++){
-    const z=position.getY(i)>0?north(position.getX(i)):35
-    position.setY(i,-z)
-    uv.setXY(i,(edge+position.getX(i))/.305,(35-z)/.305)
+  const cuts=[-edge,edge]
+  for(const x of aisles)for(const side of sides){
+    for(const dx of [-1.66,-.096,0,.096,1.66])cuts.push(x+side*(channelOffset+dx))
   }
+  const stations=[...new Set(cuts.map(x=>Math.round(1000*x)/1000))].sort((a,b)=>a-b)
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(edge*2,83,stations.length-1,3),tile)
+  const {position,uv}=floor.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const u=stations[i%stations.length],z=[north(u),31,32,35][Math.floor(i/stations.length)]
+    position.setXYZ(i,u,-z,tileTop(u,z))
+    uv.setXY(i,(edge+u)/.305,(35-z)/.305)
+  }
+  floor.geometry.computeVertexNormals()
   floor.rotation.x=-pi/2
-  floor.position.y=.025
   floor.receiveShadow=true
   s.add(floor)
 
@@ -83,7 +88,7 @@ export function marketHall(){
   const ctx=dust.getContext('2d')
   for(let i=0;i<5000;i++){
     const x=random()*256,y=random()*1024
-    ctx.globalAlpha=Math.min(1,y/95,(1024-y)/95)*(.035+Math.abs(x-128)/360)
+    ctx.globalAlpha=Math.min(1,y/95,(1024-y)/95)*(.017+Math.abs(x-128)/446)
     ctx.fillStyle=i%3?'#ebd2a2':'#caa670'
     ctx.beginPath()
     ctx.ellipse(x,y,random()*17,random()*10,random()*pi,0,2*pi)
@@ -104,25 +109,41 @@ export function marketHall(){
     ctx.fillStyle=fade
     ctx.fillRect(0,0,256,1024)
   }
+  for(const side of sides)ctx.clearRect(128+(side*channelOffset-.104)*256/4.66,0,.208*256/4.66,1024)
   const scatter=new THREE.CanvasTexture(dust)
   scatter.userData.local=true
   scatter.colorSpace=THREE.SRGBColorSpace
-  const litter=new THREE.Mesh(new THREE.PlaneGeometry(4.66,18),
+  // Follow the actual tile facets on each side of the drain. The
+  // three stretches lie entirely north of the level passage sills.
+  const across=stations.map(u=>u-aisles[1]).filter(u=>Math.abs(u)<2.33)
+  across.unshift(-2.33)
+  across.push(2.33)
+  const bed=new THREE.PlaneGeometry(4.66,18,across.length-1,1)
+  for(let i=0;i<bed.attributes.position.count;i++){
+    const dx=across[i%across.length]
+    bed.attributes.position.setX(i,dx)
+    bed.attributes.position.setZ(i,tileTop(aisles[1]+dx,11)+.0015)
+    bed.attributes.uv.setX(i,.5+dx/4.66)
+  }
+  bed.computeVertexNormals()
+  const litter=new THREE.Mesh(bed,
     new THREE.MeshLambertMaterial({map:scatter,transparent:true,depthWrite:false}))
   litter.rotation.x=-pi/2
   litter.receiveShadow=true
   for(const x of aisles.slice(1)){
     const mat=litter.clone()
-    mat.position.set(x,.029,x===aisles[1]?11:8)
+    mat.position.set(x,0,x===aisles[1]?11:8)
     s.add(mat)
   }
   for(const x of aisles)for(const d of sides){
-    const u=x+1.78*d,start=north(u)+.5
-    s.box(u,.026,(start+32)/2,.15,.012,32-start,'#604438')
-    for(const k of sides)s.box(u+k*.092,.032,(start+32)/2,.05,.013,32-start,'#bb866a')
-    for(let v=start+2;v<32;v+=5.4){
-      s.box(u,.036,v,.154,.012,.45,'#312e28')
-      for(let j=-3;j<=3;j++)s.box(u,.044,v+j*.062,.16,.01,.027,{ornament:'#756e5d'})
+    const u=x+channelOffset*d,start=north(u)+.5,end=31
+    // The trough lies below the tile shoulders. The grating bears on
+    // two clay rebates, with the dark channel visible between the bars.
+    s.box(u,.003,(start+end)/2,.15,.015,end-start,'#523b30')
+    for(const k of sides)s.box(u+k*.092,.008,(start+end)/2,.044,.018,end-start,'#995e43')
+    for(let v=start+2;v<end-.24;v+=5.4){
+      s.box(u,.01,v,.145,.006,.45,'#312e28')
+      for(let j=-3;j<=3;j++)s.box(u,.019,v+j*.062,.16,.01,.027,{ornament:'#756e5d'})
     }
   }
 

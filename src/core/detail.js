@@ -377,6 +377,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
       const fine=levels&&fineShape(mesh.geometry)
       const alternate=fine||(mesh.geometry.type==='DoorLeaf'&&distantLeaf)
       const alternateStream=stream&&alternate&&boxes.register(mesh,alternate)
+      // The two native sun projections select from the same visible set.
+      // Reuse the terrain-adjusted bounds for the narrower of the two.
+      if(nativeBuildings&&mesh.castShadow)mesh.casterBounds=sphere
       register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,alternateStream,plant,edges:0,shape:mesh.geometry,fine,direct:false})
     }
   }

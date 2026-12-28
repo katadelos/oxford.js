@@ -1,4 +1,5 @@
 import {mobile} from '../../core/device.js'
+import {reliefColour} from '../../architecture/materials.js'
 import {loft,revolve,samples,sweep} from '../../architecture/geometry/surfaces.js'
 import {mouldings,patch,repeatRelief} from '../../architecture/nearby.js'
 import {ash,colour,lead,lip,soffit,stone} from './cameraExteriorStone.js'
@@ -38,7 +39,14 @@ function shaft(f,far){
     {...arc,creases:[2,3,4,7,8,10,11]})
   const drums=[[bed+r,r],[8.81,r],[10.12,r],[11.36,.45],[11.98,.445],[12.58,.439],
     [13.86,.42],[15.13,.394],[15.69,.378]]
-  for(let i=1;i<drums.length;i++)revolve(f,i%2?cream:bath,[drums[i-1],drums[i]],arc)
+  // Keep the measured bed heights. The small weathered arris is estimated.
+  for(let i=1;i<drums.length;i++){
+    const [y,a]=drums[i-1],[h,b]=drums[i],last=i===drums.length-1
+    const profile=[[i===1?y:y+.004,a],[last?h:h-.004,b]]
+    if(i>1)profile.unshift([y,a-.004])
+    if(!last)profile.push([h,b-.004])
+    revolve(f,i%2?cream:bath,profile,{...arc,creases:profile.slice(2).map((_,j)=>j+1)})
+  }
   revolve(f,bath,[[15.69,.378],[15.719,.392],[15.727,.41],[15.758,.422],[15.79,.416],
     [15.806,.385],[15.821,.385],[15.821,.366]],{...arc,creases:[1,5,6]})
   revolve(f,under,[[15.821,.366],[16.12,.385],[16.455,.441],[16.64,.469],[16.725,.45]],arc)
@@ -244,7 +252,7 @@ function nicheDetails(f){
   for(let i=-5;i<=5;i++){
     const a=i*2*pitch
     const roll=(d,y)=>[d*Math.sin(a),y,d*Math.cos(a)-13.78]
-    sweep(f,colour('#90989b'),[roll(8.22,19.922),roll(8.58,19.896),roll(13.86,19.002)],
+    sweep(f,reliefColour('#90989b','lead'),[roll(8.22,19.922),roll(8.58,19.896),roll(13.86,19.002)],
       [[-.024,0],[0,.039],[.024,0]],{range:90})
   }
   const relief=patch(f,90)
