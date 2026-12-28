@@ -20,9 +20,9 @@ import {nearestBank} from '../water/valley.js'
 import {signedDistance} from '../water/channelLevels.js'
 
 const smooth=T.MathUtils.smoothstep
-const turf={radius:mobile?8:12,reach:mobile?23:34}
+const turf={radius:mobile?8:12,reach:mobile?28:43}
 const corn={radius:mobile?10:14,reach:mobile?39:54}
-const green=new T.Color('#82964a'),hay=new T.Color('#93994d')
+const green=new T.Color('#6e8944'),hay=new T.Color('#849149')
 const rush=new T.Color('#758648'),straw=new T.Color('#998653')
 const cycles=[]
 function cycle(tone){
@@ -83,7 +83,9 @@ function clippedWidth(x,z,step,distance,bearing,field){
   const width=Math.min(step,distance/.75)
   if(width<.12)return 0
   if(!edge(width*.51))return width
-  return edge(width*.19)?0:width*.36
+  if(!edge(width*.34))return width*.65
+  if(!edge(width*.19))return width*.36
+  return width>.66&&!edge(width*.098)?width*.18:0
 }
 
 // The mask stores centimetres. A pass of the same height over the base
@@ -188,13 +190,17 @@ function patch(x,z,step,field,clear){
         height=Math.max(.19,height)
       }else if(roll<(state?.heads??(rough?.65:.18)*current.bloom))kind='seed'
     }
-    if(kind!=='swath')bearing=(seed&3)*Math.PI*.5
+    if(kind!=='swath')bearing=(seed&3)*Math.PI*.5+(((seed>>>3)&255)/255-.5)*.43
     height*=vigour
   }
   if(height<.014)return
   const width=clippedWidth(x,z,step,Math.min(bank,site.trunk,clearance(a,b)),bearing,field)
   if(!width||plough&&width<.86*step)return
-  const tint=color.clone().lerp(green,field?0:wet*.23)
+  // At a trampled edge the roots are clipped in both horizontal axes.
+  // Shorten the leaves too, so a narrow bite of turf cannot stand out
+  // as a vertical bundle against an otherwise bare walk.
+  if(!field&&kind!=='rush')height*=.49+.51*smooth(width/step,.18,.92)
+  const tint=color.clone().lerp(green,field?0:reaped?.07*wet:.18+.22*wet)
   tint.multiplyScalar((.96+.07*wave+.06*roll)*(1-.44*shade))
   // Shear all the roots together to the local terrain tangent.
   const dx=heightAt(x+.5,z)-heightAt(x-.5,z)
@@ -242,7 +248,11 @@ export function growth(scene,clear){
       const key=(field?.id??0)*4294967296+(j+32768)*65536+i+32768
       let item=previous.get(key)
       if(item===undefined){
-        const [x,z]=field?world(i*field.c-j*field.s,i*field.s+j*field.c):[i,j]
+        // Sward drifts between drill stations. Move roots before testing
+        // the verge and the tangent, so no displaced square straddles a path.
+        const seed=Math.imul(i,73856093)^Math.imul(j,19349663)
+        const [x,z]=field?world(i*field.c-j*field.s,i*field.s+j*field.c):
+          [i+step*.138*((seed&255)/127.5-1),j+step*.138*(((seed>>>8)&255)/127.5-1)]
         item=patch(x,z,step,field,clear)??null
       }
       active.set(key,item)
@@ -253,10 +263,11 @@ export function growth(scene,clear){
       const stand=field?corn:turf,near=stand.radius**2,far=stand.reach**2
       const d=dist+(eye.y-y)**2
       const fade=step===1?1-smooth(d,.36*near,near):smooth(d,.21*near,.6*near)*(1-smooth(d,.23*far,far))
-      if(!fade)return
+      if(!fade||!field&&height*fade<.008)return
       // Lower the rigid slice into the ground as it meets the turning
       // strip. Scaling a blade to nothing would leave a floating plate.
-      const sink=kind==='plough'?height*(1.37*(1-fade)+.72*(1-smooth(margin,0,1.7))):0
+      const sink=kind==='plough'?height*(1.37*(1-fade)+.72*(1-smooth(margin,0,1.7))):
+        field?0:Math.min(.007*step,.12*height*fade)
       pose.set(c,0,-s,x,rise,height*fade,fall,y-sink,s,0,c,z,0,0,0,1)
       mesh.setMatrixAt(mesh.count,pose)
       mesh.setColorAt(mesh.count++,tint)

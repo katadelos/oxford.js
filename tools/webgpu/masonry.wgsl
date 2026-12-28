@@ -65,7 +65,7 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
   var pores=.5;
   var patina=.5;
   var rough=dry.x;
-  var scale=select(select(vec2f(.567,.258),vec2f(.36,.173),rubble),vec2f(.228,.076),clay);
+  var scale=select(select(vec2f(.567,.258),vec2f(.323,.162),rubble),vec2f(.228,.076),clay);
   let fade=detail*(1.-smoothstep(.24,.91,max(texel.x/scale.x,texel.y/scale.y)));
   if(kind==5.&&fade>0.){
     let grit=.5+rock.r+.33*rock.g;
@@ -112,7 +112,17 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     normal=normalize(normal-u*slope.x-up*slope.y);
   }else if(kind<3.5&&fade>0.){
     // Pair adjoining stones so each irregular joint has a single position on both sides.
-    var uv=uvM+select(select(.006,.004,clay),.028,rubble)*bed.rg+.003*rock.rg;
+    var uv=uvM+select(select(.006,.004,clay),.026,rubble)*bed.rg+.003*rock.rg;
+    var cleave=vec4f(0.);
+    var rake=vec2f(0.);
+    if(rubble){
+      let freq=vec2f(.41,1.62);
+      cleave=mineral(uvM*freq+bed.rg*.04,texel*freq);
+      let eye=normalize(view.eye.xyz-p);
+      rake=vec2f(dot(u,eye),eye.y)/max(.36,dot(axis,eye));
+      uv+=vec2f(.019,.009)*vec2f(rock.r,cleave.r)+vec2f(0.,.025*bed.r);
+      uv+=rake*(.012*cleave.r+.006*rock.g)*(1.-smoothstep(.006,.029,max(texel.x,texel.y)));
+    }
     let pairY=floor(.5*uv.y/scale.y);
     let splitY=1.+select(select(.32,.75,rubble),0.,clay)*(paneNoise(vec2f(pairY,12.))-.5);
     let secondY=select(0.,1.,uv.y/scale.y-2.*pairY>=splitY);
@@ -123,23 +133,44 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
     let pairX=floor(.5*uv.x/scale.x);
     let splitX=1.+select(select(.86,1.21,rubble),0.,clay)*(paneNoise(vec2f(pairX,level)+.31)-.5);
     let secondX=select(0.,1.,uv.x/scale.x-2.*pairX>=splitX);
-    let cell=vec2f(2.*pairX+secondX,level);
+    var cell=vec2f(2.*pairX+secondX,level);
     let split=vec2f(splitX,splitY);
     let side=vec2f(secondX,secondY);
-    let local=uv-scale*(2.*vec2f(pairX,pairY)+side*split);
-    let size=scale*mix(split,2.-split,side);
+    var local=uv-scale*(2.*vec2f(pairX,pairY)+side*split);
+    var size=scale*mix(split,2.-split,side);
+    // A short packing stone can divide a tall bed. Keep the two end
+    // joints in place and give the upper stone its own grain and colour.
+    if(rubble&&size.y>.153){
+      let wedge=paneNoise(cell+53.);
+      if(wedge<.32){
+        let part=size.y*(.29+.42*wedge/.32)+.016*(local.x/size.x-.5);
+        if(local.y<part){size.y=part;}
+        else{
+          local.y-=part;
+          size.y-=part;
+          cell.y+=127.;
+        }
+      }
+    }
     let tint=paneNoise(cell+29.);
     let heat=paneNoise(cell+3.);
     patina=paneNoise(cell+17.);
-    let chip=smoothstep(.135,.39,-bed.g-.54*rock.r);
-    let joint=select(select(.0031,.009,rubble),.0046,clay);
-    let damage=chip*select(.007,.023,rubble)*dry.w*(.54+patina+.31*damp);
-    let dist=min(local,size-local)-joint-damage;
+    let chip=smoothstep(.135,.39,-bed.g-.54*rock.r-.48*cleave.g);
+    let joint=select(select(.0031,.0045+.003*patina,rubble),.0046,clay);
+    let damage=chip*select(.007,.014,rubble)*dry.w*(.54+patina+.31*damp);
+    let faceSide=sign(local-.5*size);
+    var border=min(local,size-local);
+    if(rubble){
+      let corner=max(0.,(.024+.016*heat)-border.x-border.y);
+      border-=vec2f(.39*corner);
+      border+=clamp(rake*faceSide*.006,vec2f(-.004),vec2f(.006));
+    }
+    let dist=border-joint-damage;
     let width=max(texel*.54,vec2f(.00075));
     let groove=(1.-smoothstep(-width,width,dist))*min(vec2f(1.),(joint+.5*damage)/width);
     let seam=max(groove.x,groove.y);
     rough+=fade*(.13*seam+.07*chip);
-    let bevel=select(select(.005,.0035,clay),.012,rubble);
+    let bevel=select(select(.005,.0035,clay),.013+.009*tint,rubble);
     let shoulder=(1.-smoothstep(-width,bevel+width,dist))*min(vec2f(1.),(joint+bevel)/width);
     let edge=max(shoulder.x,shoulder.y);
     let rim=(edge-seam)*(1.-chip);
@@ -160,16 +191,29 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
       var grey=mix(vec3f(.88,.935,1.025),vec3f(1.08,1.035,.91),heat);
       grey*=1.+select(.32,.54,rubble)*(tint-.5)+.46*layers.r+.26*bed.g;
       unit*=mix(grey,buff,lime);
+      if(rubble){
+        let iron=smoothstep(.52,.94,heat+.25*layers.g);
+        let shell=smoothstep(.13,.37,-cleave.r-.56*layers.g);
+        unit*=mix(vec3f(.966,.983,1.026),vec3f(1.069,.99,.899),iron);
+        unit*=1.+.32*cleave.r+.18*layers.g+.21*rock.g-.17*shell;
+        pores+=cleave.g*.43;
+      }
     }
-    let mortar=select(colour*select(.67+.15*lime,1.19,rubble),vec3f(.29,.248,.201),clay);
+    let mortar=select(colour*select(.67+.15*lime,1.05,rubble),vec3f(.29,.248,.201),clay);
     // Capillary salts collect on drying edges and in porous lime mortar.
     let salts=smoothstep(.15,.36,damp)*(1.-smoothstep(.36,.61,damp));
     let chalk=salts*(.17*seam+.065*smoothstep(.07,.31,rock.g-bed.r));
     var albedo=mix(unit,mortar*(1.+.65*rock.g),seam);
     albedo=mix(albedo,vec3f(.74,.69,.58),chalk*view.depositBase.w);
     albedo*=1.-(.26-.08*lime)*edge+.24*rim-.19*chip*edge;
+    if(rubble){albedo*=1.-.19*seam-.062*edge+.12*rim*faceSide.y;}
     colour=mix(colour,albedo,fade);
-    let slope=sign(local-.5*size)*(shoulder-groove*.84)*fade*.54;
+    var slope=faceSide*(shoulder-groove*.84)*fade*select(.54,.66,rubble);
+    if(rubble){
+      let crown=local/size-.5;
+      let tilt=vec2f(patina-.5,heat-.5)*vec2f(.165,.21);
+      slope+=fade*(1.-seam)*(tilt+crown*.215-vec2f(.18,.48)*cleave.ba);
+    }
     normal=normalize(normal+u*slope.x+up*slope.y);
   }
   let cut=dry.z*(rock.ba+.37*bed.ba);
@@ -196,39 +240,80 @@ fn masonry(p:vec3f,n:vec3f,rgb:vec3f,kind:f32,uvM:vec2f,texel:vec2f,h:f32,d:f32,
 
 // Separate grain for exposed trim and roof coverings prevents a second
 // set of mortar joints running through carved mouldings.
-fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f32,size:vec2f,runoff:f32)->Fabric{
+fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f32,size:vec2f,runoff:f32,roof:bool,
+    p:vec3f,dx:vec3f,dy:vec3f)->Fabric{
   let fade=1.-smoothstep(15.,75.,d);
   let paving=n.y>.92&&h<.42;
   let width=max(span,vec2f(.0005));
-  let roof=id==4.||id==6.||id==7.||(id==0.&&n.y<.985&&h>2.8&&t.r<.32&&t.g<.17&&t.b<.21);
-  if(n.y>.33&&roof){
-    var uv=coords;
-    let cleft=mineral(uv*vec2f(.56,1.36),width*vec2f(.56,1.36));
-    let clay=id==7.||(id==0.&&t.r>1.3*t.g);
+  if(roof){
+    let cleft=mineral(coords*vec2f(.56,1.36),width*vec2f(.56,1.36));
+    let wash=mineral(coords*vec2f(.196,.112),width*vec2f(.196,.112));
+    let clay=id==7.||(id==0.&&t.r>1.68*t.g);
     let lead=id==6.||(id==0.&&!clay&&n.y>.87&&t.g>.115&&t.g>.95*t.r);
-    let dry=select(select(drySlate,dryTile,clay),dryLead,lead);
-    let gauge=select(select(vec2f(.264,.19),vec2f(.167,.115),clay),vec2f(.63,2.1),lead);
-    let row=floor((uv.y+.002*cleft.r)/gauge.y);
-    if(!lead){uv.x+=gauge.x*(fract(row*.5)+.085*paneNoise(vec2f(row,5.)));}
-    let tile=(uv+.002*cleft.r)/gauge;
-    let tone=paneNoise(floor(tile));
-    let local=fract(tile)*gauge;
-    let edge=min(local,gauge-local);
-    let blur=.001+.56*width;
-    let joint=(1.-smoothstep(-blur,blur,edge-vec2f(.0028,.0052)))*min(vec2f(1.),vec2f(.005,.01)/blur);
-    let lip=1.-smoothstep(.002,.008+blur.y,abs(local.y-.009));
-    let shown=fade*(1.-smoothstep(.4,1.28,max(width.x/gauge.x,width.y/gauge.y)));
-    var value=.98+select(.28,.13,lead)*(tone-.5);
-    value*=1.-.46*joint.x-.46*joint.y+.26*lip*min(1.,.009/blur.y);
-    let roll=select(0.,1.-smoothstep(.009,.028+blur.x,edge.x),lead);
-    value+=roll*select(-.22,.25,local.x<.1)*min(1.,.024/blur.x);
-    let tint=t*(1.+fade*(.43*cleft.r+.18*cleft.g))*mix(vec3f(1.),value+vec3f(.076,0.,-.064)*(tone-.5),shown);
     let u=select(normalize(vec3f(n.z+.000001,0.,-n.x)),vec3f(1.,0.,0.),n.y>=.985);
     let up=cross(n,u);
-    let seam=sign(local-.5*gauge)*joint;
-    let slope=shown*(dry.z*cleft.ba+.31*seam+vec2f(.35*sign(.5*gauge.x-local.x)*roll,-.22*lip));
-    let rough=dry.x+shown*(.17*(tone-.5)+.15*cleft.r+.13*joint.y);
-    return Fabric(tint,normalize(n+u*slope.x+up*slope.y),rough,dry.y);
+    let detail=1.-smoothstep(63.,145.,d);
+    // Straw runs down the fall. Keep the bundled fibre clear of the
+    // cross joints on the adjoining stone and clay roofs.
+    if(!clay&&!lead&&t.r>.21&&t.b<.64*t.g){
+      // Project from the site on curved skirts. The varying normal would
+      // otherwise swing the coordinates across miles of survey space.
+      let cut=1.-smoothstep(.17,.55,n.y);
+      let w=abs(dx)+abs(dy);
+      let face=smoothstep(.28,.72,abs(n.x));
+      let freq=vec2f(2.84,mix(.15,2.3,cut));
+      let stalk=mix(mineral(p.xy*freq,w.xy*freq),mineral(p.zy*freq,w.zy*freq),face);
+      let bundle=mix(mineral(p.xy*vec2f(.69,.087),w.xy*vec2f(.69,.087)),
+        mineral(p.zy*vec2f(.69,.087),w.zy*vec2f(.69,.087)),face);
+      let colour=t*max(.36,1.+detail*(1.17*stalk.r+.66*bundle.r+.49*stalk.g-.19*cut));
+      return Fabric(colour,normalize(n+detail*(.48*stalk.b*u+.22*bundle.a*up)),.91,.79);
+    }
+    let stone=!clay&&!lead&&t.r>1.2*t.b;
+    let dry=select(select(select(drySlate,vec4f(.79,.46,.29,.56),stone),dryTile,clay),dryLead,lead);
+    let gauge=select(select(select(vec2f(.264,.19),vec2f(.318,.222),stone),vec2f(.167,.115),clay),vec2f(.63,2.1),lead);
+    // Split a pair of courses at a shared bed, then split pairs of
+    // slates independently along that bed. No gaps between unequal pieces.
+    let irregular=select(select(.16,.75,stone),0.,lead);
+    let uv=coords+(.002+.025*irregular)*cleft.rg+.051*irregular*wash.rg;
+    let y=uv.y/gauge.y;
+    let pairY=floor(.5*y)*2.;
+    let jointY=1.+irregular*.62*(paneNoise(vec2f(pairY,12.))-.5);
+    let second=y-pairY>=jointY;
+    let row=pairY+select(0.,1.,second);
+    let run=gauge.x*(1.+irregular*.63*(paneNoise(vec2f(row,7.))-.5));
+    let x=uv.x/run+select(fract(.5*row)+irregular*paneNoise(vec2f(row,5.)),0.,lead);
+    let pairX=floor(.5*x)*2.;
+    let jointX=1.+irregular*(paneNoise(vec2f(pairX,row)+.91)-.5);
+    let right=x-pairX>=jointX;
+    let cell=vec2f(pairX+select(0.,1.,right),row);
+    let tone=paneNoise(cell)-.5;
+    let lift=paneNoise(cell+37.)-.5;
+    let extent=vec2f(run,gauge.y);
+    let cut=vec2f(jointX,jointY);
+    let local=(vec2f(x-pairX,y-pairY)-select(vec2f(0.),cut,vec2<bool>(right,second)))*extent;
+    let spanM=select(cut,2.-cut,vec2<bool>(right,second))*extent;
+    let edge=min(local,spanM-local);
+    // Integrate both sides of the joint over the pixel. A one-sided
+    // step and a normal flip at its centre alias at grazing incidence.
+    let blur=.003+.91*width;
+    let lap=select(select(select(.009,.007,clay),.011,stone)+irregular*.004*lift,.004,lead);
+    let gap=vec2f(select(select(.0055,.004,clay||lead),.009,stone),lap);
+    let joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
+    let lip=(1.-smoothstep(.002,lap+blur.y,abs(local.y-lap*2.3)))*min(1.,lap/blur.y);
+    let visible=detail*(1.-smoothstep(vec2f(.4),vec2f(1.13),width/gauge));
+    let shown=min(visible.x,visible.y);
+    let roll=select(0.,(1.-smoothstep(.009,.028+blur.x,edge.x))*min(1.,.024/blur.x),lead);
+    let seam=visible*joint;
+    let lichen=view.depositBase.w*smoothstep(.12,.34,-wash.g-.6*cleft.r+.19*lift)*select(.11,.36,stone);
+    var value=1.+detail*(.52*cleft.r+.24*cleft.g+.53*wash.r)+shown*select(select(.39,.59,stone),.13,lead)*tone;
+    value*=1.-.58*seam.x-.41*seam.y+.21*visible.y*lip;
+    value+=visible.x*roll*select(-.22,.25,local.x<.1);
+    let colour=t*(value+shown*vec3f(.109,0.,-.087)*tone-detail*vec3f(.72,.41,.83)*lichen);
+    let bevel=sign(.5*spanM-local)*smoothstep(vec2f(0.),blur,edge)*seam;
+    let slope=detail*dry.z*cleft.ba+vec2f(.28,.15)*bevel+
+      vec2f(.35*visible.x*sign(.5*spanM.x-local.x)*roll,-.13*visible.y*lip)+shown*irregular*vec2f(.098*tone,.136*lift);
+    let rough=dry.x+shown*(.16*tone+.12*cleft.r+.12*joint.y)+.14*lichen;
+    return Fabric(max(colour,vec3f(0.)),normalize(n+u*slope.x+up*slope.y),rough,dry.y);
   }
   let trim=id==1.||id==2.;
   let timber=trim||(id==0.&&!paving&&t.r<.23&&t.g<.185&&t.b<.19);

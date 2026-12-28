@@ -86,7 +86,9 @@ function gates(s){
   for(const k of sides){
     const j=k*(s.w/2+a)/2,w=s.w/2-a
     const h=low+.906
-    f.box(j,h-1.006,0,w,1.971,.359,gold)
+    // The wider course bears on the wall. Stop the core at its bed
+    // so only one material owns the exposed end by the gate.
+    f.box(j,h-1.194,0,w,1.595,.359,gold)
     f.box(j,h-.136,0,w,.521,.398,lime)
     f.box(j,h+.163,0,w+.037,.119,.487,trim)
     f.obstacle(j,0,w,.409)

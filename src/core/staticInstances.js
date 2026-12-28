@@ -4,7 +4,8 @@ import {mobile} from './device.js'
 
 // A 16-bit visible instance index addresses four RGBA32F texels. Group
 // uploads into 64 KiB layers so a new street never rewrites a whole page.
-export const nativeBuildings=import.meta.webgpu&&new URLSearchParams(location.search).get('native')==='1'
+// The loader selects the complete renderer before importing the viewer.
+export const nativeBuildings=import.meta.webgpu
 const layerSize=1024
 export const recordsPerPage=65536
 

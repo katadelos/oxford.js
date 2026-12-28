@@ -11,7 +11,9 @@ const fabric={
   Paint:[.43,.16,.066,.58],
   Timber:[.63,.72,.13,.56],
   Iron:[.49,.04,.08,.38],
-  Slate:[.57,.09,.18,.24],
+  // Weathered cleft slate scatters grazing reflections across the
+  // course. Reserve the tight highlight for a wet film.
+  Slate:[.69,.09,.21,.24],
   Brass:[.33,.02,.04,.14],
   Lead:[.49,.04,.09,.21],
   Tile:[.75,.59,.25,.59],

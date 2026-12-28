@@ -12,7 +12,7 @@ export const samples=32
 export const complexions=['#c38a6a','#deb095'],locks=['#442e23','#643823']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',
   'hat','hatband','bowler','straw','cap','academic','apron','baker','flowers','rain','strawBand','distantHat']
-export const levels=[240,104,44,15,0]
+export const levels=[205,82,39,15,0]
 
 // Distances measured from the centre line. Boots sit under the hips at
 // rest and follow two closer tracks while walking.

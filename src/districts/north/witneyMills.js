@@ -1,4 +1,6 @@
+import {Color} from 'three'
 import {millStairs} from '../../architecture/millStairs.js'
+import {mouldings} from '../../architecture/nearby.js'
 import {workroom,workroomLight} from '../../architecture/workroom.js'
 import {millStorey,millTop,pendantDrop} from '../../survey/millLayout.js'
 import {millRooms,millRace} from '../../survey/witneyMill.js'
@@ -11,13 +13,14 @@ import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {run,wall,stack,trim,brick,slate,pi,sides,gradedSill} from '../../architecture/range.js'
+import {run,wall,stack,trim,brick,slate,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
 import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {puckLane,capeTerrace} from './puckLane.js'
 import {lowerMillStreet} from './millStreet.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {millStreetCloses} from '../../survey/millMargins.js'
 import {millStand,thorn} from './millBanks.js'
+import {margin as bankFlora} from './crawleyFlora.js'
 
 // Witney Mills c.1904, before the fire. NLS OS 25-inch SP3510,
 // plots 99, 100, 101, 216 and 217. EA 1 m DSM less DTM gives the
@@ -105,6 +108,57 @@ function loadingYard(){
   for(const u of [-2.12,2.9])partition.box(u,1.79,.114,.38,3.75,.3,ash)
 }
 
+// SP3510, the 5 m leat contracts to 3.1 m between the works. The
+// inter-war aerials POX0122151/153 leave this strip open. Infer a low
+// pitched margin, worn access above it and weeds away from the bearings.
+function raceBanks(f){
+  const half=f.w/2,face=mouldings(f,380)
+  const wet=new Color('#514937'),loam=new Color('#766043'),grit=new Color('#9c8866')
+  const stations=[[-13.15,3.18,2.5],[-half,0,1.55],[half,0,1.55],[33.34,1.66,2.5],[48.11,1.31,2.5]]
+  // The ordinary bed is sampled every four metres. Bring the foot of
+  // each bank under the actual water ribbon and bury its upper edge
+  // in the graded slope. Die into the wing walls at the pinch.
+  for(const side of sides){
+    let last
+    const toe=stations.map(([x,z,r])=>f.survey(x,z+side*(r+1.48)))
+    for(let j=1;j<stations.length;j++){
+      const [a,b,r]=stations[j-1],[A,B,R]=stations[j]
+      if(a===-half){last=null;continue}
+      const count=Math.ceil((A-a)/.46)
+      for(let i=last?1:0;i<=count;i++){
+        const t=i/count,x=a+(A-a)*t
+        const edge=b+(B-b)*t+side*(r+(R-r)*t)
+        const water=windrushLevel(f.survey(x,edge)[1])-f.datum
+        const lap=.046*Math.sin(x*2.6+side)+.033*Math.cos(6*x)
+        const at=d=>edge+side*d
+        const row=[
+          [x,water-.23,at(-.43)],[x,water+.055+lap*.43,at(-.1+lap)],
+          [x,water+.17+lap,at(.23+lap)],[x,water+.21+lap,at(.69)],
+          [x,groundLevel(f,x,at(1.92))-.075,at(1.92)]
+        ]
+        const reach=Math.min(Math.abs(x)-half,x-stations[0][0],stations.at(-1)[0]-x)
+        if(reach<1.35)for(const p of row)
+          p[1]+=(groundLevel(f,x,p[2])-.075-p[1])*(1-reach/1.35)
+        if(last)for(let k=0;k<4;k++){
+          const c=k===0?wet:k===1?loam:grit
+          if(side>0)face(c,last[k],last[k+1],row[k+1],row[k])
+          else face(c,row[k],row[k+1],last[k+1],last[k])
+        }
+        last=row
+      }
+    }
+    path(toe,2.46,{colour:'#8c7959',height:0,priority:21},'bottom')
+  }
+  // Leave access to the axle clear. The high shoulder rounds the
+  // approach to the wing wall before straightening along the tail.
+  const line=points=>points.map(([x,z])=>f.survey(x,z))
+  const walk=line([[-14,9.1],[-9,8.06],[-4,6.72],[4,6.84],[14,7.57],[29,8.55],[43,8.94]])
+  path(walk,3.38,{colour:'#8e865c',height:.1,priority:21})
+  path(walk,1.54,{colour:'#ab9874',height:0,priority:22})
+  for(const patch of [[[-10,6.2],[-6,5.04],[-3.91,4.43]],[[3.2,4.62],[6.63,4.36],[9.87,4.81]],
+    [[15,5.34],[22,5.68]],[[8,-3.71],[12,-3.54]]])bankFlora(line(patch),true)
+}
+
 // Oxfordshire Blue Plaques, Charles Early. Fulling at Woodford,
 // combined spinning and weaving, 1896 boiler chimney. The Mill
 // Street wing still has its third floor, lost in 1905. The identity
@@ -161,7 +215,9 @@ function works(){
   // and mill, but cannot resolve the lost wheel or transmission.
   // Floats, bearings and guard inferred. The axle meets the main
   // range 4.897 m from its west end, between the first two windows.
-  millWheelPit(run(...millRace.from,...millRace.to),millRace)
+  const race=run(...millRace.from,...millRace.to)
+  millWheelPit(race,millRace)
+  raceBanks(race)
   // Wool Trail p.18 gives 110 ft (1895, dated 1896 by Blue
   // Plaques). Use this for the intact shaft. EA's modern 1 m
   // surface resolves only about 21 m here. Taper and bands inferred.

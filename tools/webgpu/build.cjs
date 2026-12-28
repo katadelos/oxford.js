@@ -12,7 +12,7 @@ const initial=JSON.parse(html.match(/^const worldFiles=(.+)$/m)[1])
 const catalogue=fs.readFileSync(path.join(site,initial['catalogue.bin']))
 const files={...initial,...JSON.parse(require('node:zlib').gunzipSync(catalogue))}
 fs.mkdirSync(output,{recursive:true})
-for(const name of ['people.bin','botanic.bin','crawley.bin','steps.bin','catalogue.bin'])
+for(const name of ['viewer.bin','people.bin','botanic.bin','crawley.bin','steps.bin','catalogue.bin'])
   fs.copyFileSync(path.join(site,files[name]),path.join(output,files[name]))
 const archive=path.join(output,'world')
 fs.cpSync(path.join(site,'world'),archive,{recursive:true,mode:fs.constants.COPYFILE_FICLONE})
@@ -27,6 +27,6 @@ buildSync({absWorkingDir:root,entryPoints:['tools/webgpu/street.js'],bundle:true
 fs.writeFileSync(path.join(walk,'index.html'),fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('HORIZON','../'+files['horizon.bin']).replace('WORLD_FILES',JSON.stringify(files)).replace('./street.js','../street.js'))
 // The viewer changes independently of the compiled district archive.
 const version=Math.trunc(fs.statSync(path.join(output,'viewer.bin')).mtimeMs)
-const dev={...initial,'viewer.bin':'viewer.bin?v='+version,'webgpu.bin':'viewer.bin?v='+version,'rooms.bin':'rooms.bin?v='+version}
+const dev={...initial,'webgpu.bin':'viewer.bin?v='+version,'rooms.bin':'rooms.bin?v='+version}
 fs.writeFileSync(path.join(output,'index.html'),html.replace(/^const worldFiles=.+$/m,'const worldFiles='+JSON.stringify(dev)).replace('<title>','<title>WebGPU · ').replace("'Oxford could not start. Please try again.'","error.message"))
 console.log(output)

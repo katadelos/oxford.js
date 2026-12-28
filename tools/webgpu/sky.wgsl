@@ -5,18 +5,32 @@ fn turbulence(p:vec3f)->f32{
   return textureSampleLevel(vapour,repeatSampler,p,0.).r-.5;
 }
 
-// A common condensation level gives each bank a flat, shaded base.
-// Smaller lobes erode the surface and shear as the cloud grows.
+// Along the prevailing wind, group the rising cells into moist
+// streets about 2 km long. X projects onto the ground and glass,
+// Y sets the condensation level and depth in the sky.
+fn cloudBank(p:vec2f)->vec2f{
+  let wind=mat2x2f(.949,-.316,.316,.949)*p;
+  let moisture=billow(wind*vec2f(.16,.31));
+  let core=billow(cloudTurn*(wind*vec2f(.72,1.04)+.41*moisture.yz)).x;
+  return vec2f(.5*(core+moisture.x)-.06,moisture.x);
+}
+
+// Low, deep towers in moist air, higher scraps at the edges of the
+// bank. Shear the tops downwind without moving the projected base.
 fn massAt(p:vec3f)->f32{
-  let q=p*.61+vec3f(0.,0.,view.weather.w*.003);
+  let xy=p.xy-vec2f(.27,.09)*p.z*p.z;
+  let column=cloudBank(xy);
+  let height=p.z-.15*(1.-column.y);
+  let rise=height*(1.65-.75*column.y);
+  let q=vec3f(xy,p.z)*.61+vec3f(0.,0.,view.weather.w*.003);
   let lumps=turbulence(q);
   let curls=turbulence(q.zxy*3.37+.38*lumps);
-  return .72*(bank(p.xy)-.47)+.30*lumps+.16*curls
-         -.68*p.z*p.z-.085*exp(-p.z*30.);
+  return .72*(column.x-.47)+.30*lumps+.16*curls
+         -.74*rise*rise-.085*exp(-height*28.);
 }
 fn cumulus(base:vec2f,d:vec3f,lit:vec3f,glow:f32,pixel:vec2f)->vec4f{
   let path=inverseSqrt(.10+d.y*d.y);
-  let run=vec3f(d.xz*.43*path,.54);
+  let run=vec3f(d.xz*.67*path,.84);
   let jitter=fract(52.982*fract(dot(pixel,vec2f(.06711,.00584))));
   // Performance modes have no temporal resolve. Vary their sample
   // positions smoothly in cloud space to avoid screen-door noise.
@@ -28,19 +42,21 @@ fn cumulus(base:vec2f,d:vec3f,lit:vec3f,glow:f32,pixel:vec2f)->vec4f{
   for(var i=0;i<14;i++){
     if(f32(i)>=steps||result.a>.992){break;}
     let phase=select(offset,.16+.68*fract(jitter+f32(i)*.618034),view.sunTint.w>.5);
-    let p=vec3f(base,0.)+run*((f32(i)+phase)/steps);
+    // Keep samples close around the bases, spreading out above them.
+    let t=(f32(i)+phase)/steps;
+    let p=vec3f(base,0.)+run*t*(.69+.31*t);
     var mass=massAt(p);
     if(mass<-.06){continue;}
     mass+=.082*turbulence(p*7.4)+.042*turbulence(p.yzx*17.1);
-    let density=smoothstep(-.044,.097,mass);
+    let density=smoothstep(-.044,.135,mass);
     if(density<=0.){continue;}
-    let alpha=1.-exp2(-density*12.*path/steps);
+    let alpha=1.-exp2(-density*(10.+9.*t)*path/steps);
     // Short-range self-shadowing resolves sunlit rims. A second
     // sample catches shadows cast by neighbouring towers at low sun.
     var shadow=max(0.,massAt(p+light*.105)+.025);
     if(view.sunTint.w>.5){shadow+=.66*max(0.,massAt(p+light*.29)+.02);}
     let beam=exp2(-13.*shadow-3.*max(0.,mass));
-    var c=mix(shade,lit,.07+.47*p.z+.64*beam);
+    var c=mix(shade,lit,.12+.34*p.z+.62*beam);
     c+=lit*(.12+1.45*glow)*beam*(1.-.7*density);
     result+=(1.-result.a)*alpha*vec4f(c,1.);
   }

@@ -5,7 +5,7 @@ import {axis,deckLevel} from '../survey/folly.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
-import {auroraField} from '../lighting/skyFields.js'
+import {waterFragment} from './surface.js'
 import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel,
   minsterPond,minsterPondLevel,ducklingtonPond,ducklingtonPondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonLevels.js'
@@ -14,7 +14,7 @@ import {radii,water} from '../districts/west/castleMillPlan.js'
 import {race,mouths} from '../districts/west/castleMillRace.js'
 import * as T from 'three'
 import {garden,basins,gardenBank,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
-import {gradeTerrainSteps,terrain,townTerrain,terrainShader} from '../landscape/terrain.js'
+import {gradeTerrainSteps,terrain,townTerrain} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 // Raise the gravel circuit above the flood meadow without filling the
 // river. Keep the inside drain shallow enough for the 4 m terrain grid.
@@ -129,6 +129,11 @@ export function* gradeSouth(){
 // both channels, with the banks providing the actual waterline.
 export function river(scene,air){
   const clock={value:0}
+  // The temporal pass fills these only when the paired view is valid.
+  Object.assign(air,{
+    riverScene:{value:null},riverDepth:{value:null},riverClip:{value:new T.Matrix4()},
+    riverEye:{value:new T.Vector3()},riverLens:{value:new T.Vector2()}
+  })
   const material=new T.ShaderMaterial({
     uniforms:{clock,terrain,townTerrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
     vertexColors:true,
@@ -145,46 +150,7 @@ export function river(scene,air){
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader:`varying vec3 p,profile;varying vec2 current;uniform float clock,wetness,sunlight,dusk,night,haze;
-    uniform vec3 skyLight,sunDir,sunColor;
-    uniform vec4 flash;
-    ${terrainShader}
-    ${auroraField}
-    #include <fog_pars_fragment>
-    void main(){
-      vec3 v=cameraPosition-p;float dist=length(v);v/=dist;
-      vec2 q=p.xz;
-      if(profile.b<0.)q-=current*(.26*sin(clock*.72));
-      float s=q.x*.79+q.y*.61,t=q.y*.79-q.x*.61;
-      s+=.16*sin(1.9*t+.38*s)+.14*sin(t*3.1-s*1.4)+.25*sin(1.6*s-.7*t);
-      float advection=profile.b<0.?dot(current,vec2(4.74,3.66))+.89*dot(current,vec2(-.61,.79)):2.;
-      float a=sin(s*6.+t*.89-clock*advection+sin(t*5.))+.6*sin(s*21.-t*3.-clock*3.4)+.45*sin(17.*t+s*37.-clock*4.);
-      a+=wetness*.62*sin(56.*s+clock*9.)*sin(81.*t-clock*14.);
-      // Depth gives both arms the same colour at a confluence, including
-      // where the water meshes overlap beneath the banks.
-      float shore=0.;
-      if(dist<200.){
-        float depth=profile.b<0.?profile.r:p.y-heightAt(p.xz);
-        shore=(1.-smoothstep(.04,.83,depth))*(1.-smoothstep(90.,200.,dist));
-      }
-      a*=1.-.42*shore;
-      vec3 n=normalize(vec3(.038*a,1.,.04*sin(t*3.+s*13.-clock*2.)));
-      vec3 r=reflect(-v,n);
-      float horizon=smoothstep(.04,.45,r.y+.07*sin(16.*r.x)+.08*sin(9.*r.z));
-      vec3 c=mix(vec3(.065,.106,.077),skyLight,horizon);
-      c=mix(vec3(.04,.088,.067),c,.32+.65*pow(1.-abs(v.y),3.));
-      c=mix(c,vec3(.036,.073,.034)+c*.34,shore*(.53+.12*sin(s*.52+t)));
-      c*=1.-.68*dusk-.18*wetness;
-      if(aurora>.5 && horizon>0.)c+=northernLights(r)*horizon*(1.-haze)*(.81-.53*abs(v.y));
-      if(flash.w>0.){
-        vec3 delta=r-normalize(flash.xyz-p);
-        c+=vec3(.52,.68,1.)*flash.w/(1.+65.*dot(delta,delta));
-      }
-      c+=sunColor*sunlight*pow(max(0.,dot(r,sunDir)),160.)+.007*a;
-      gl_FragColor=vec4((1.-.64*night)*mix(c,vec3(.045,.094,.081)*(1.-.7*dusk),smoothstep(200.,750.,dist)),1.);
-      #include <colorspace_fragment>
-      #include <fog_fragment>
-    }`
+    fragmentShader:waterFragment
   })
   // Profiled and fixed water share the lock chamber material.
   const positions=[],indices=[]

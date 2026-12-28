@@ -7,7 +7,7 @@ import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
 import {goods} from './shopStock.js'
-import {shopJoinery} from './shopJoinery.js'
+import {caseLining,shopJoinery} from './shopJoinery.js'
 import {mouldings} from './nearby.js'
 
 const brass={ornament:'#a38657'}
@@ -50,6 +50,7 @@ function display(f,x,w,left,right,spec,joinery){
   f.obstacle(u,.312,span,.656)
   f.box(u,.343,.326,span,.424,.578,tint)
   f.box(u,.587,.351,span+.025,.11,.673,tint)
+  if(!shuttered&&!spec.trade&&shelves==null)caseLining(f,u,span,n,left,right,style)
   const count=Math.max(1,1+Math.floor((span-.61)/spacing))
   for(let j=0;j<shelves&&!shuttered;j++){
     const y=.653+j*.684
@@ -149,7 +150,7 @@ export function recessedShop(f,{id,x=0,width=f.w,setback,base=-1.42,shop}){
 // Entry is left (-1), central (0), right (1), or 'both' for a central
 // showcase. Some shops also kept a separate door to the rooms above.
 export function shopfront(s,site){
-  const spec={style:'paint',return:'splay',spacing:.55,shelves:site.trade?2:0,...trades[site.trade],...site}
+  const spec={style:'paint',return:'splay',spacing:.55,shelves:site.trade?2:undefined,...trades[site.trade],...site}
   spec.font??=shopAlphabet(spec.name??'')
   const {id='shop',x:offset=0,width:w=s.w,tint,entry=0,lodging=false}=spec
   if(costs)s=costs.part(s,id)

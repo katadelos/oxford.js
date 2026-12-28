@@ -28,6 +28,23 @@ export function grainPixels(){
   }
   for(const size of [4,8,16,32,64,128,256])layer(field,size,size<32?.28:.21)
   for(const size of [32,64,128,256])layer(sand,size,.36)
+  // A broken inclusion has a lip on just part of its circumference.
+  // Cut these into the height before differentiating it, so that a
+  // pit catches the light on its far side as the sun moves. The same
+  // sample represents small voids or longer flakes at the bedding scale.
+  for(let i=0;i<1850;i++){
+    const x=Math.floor((.5+random())*n),y=Math.floor((.5+random())*n)
+    const a=2.1+7*(.5+random())**3,b=1.1+(.5+random())*1.9
+    const angle=random()*1.45,s=Math.sin(angle),c=Math.cos(angle)
+    const r=Math.ceil(a+b),depth=.13+.17*(.5+random())
+    for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){
+      const u=(c*k+s*j)/a,v=(c*j-s*k)/b
+      const at=((y+j)&mask)*n+((x+k)&mask)
+      const t=u*u+v*v+.43*sand[at]
+      if(t<1)field[at]-=depth*(1-t)
+      else if(t<1.65&&v>u)field[at]+=.43*depth*(1.65-t)
+    }
+  }
   const pixels=new Uint8ClampedArray(4*count)
   for(let i=0;i<count;i++){
     // Irregular hollows and small pale grains, clustered in the softer beds.

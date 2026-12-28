@@ -174,7 +174,8 @@ function forwardPrograms(renderer,colour){
 // holds linear-light colour (sRGB storage) and contact shade in alpha.
 // Neither the scene nor its depth buffer needs multisample storage.
 const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
-function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},gpu,eye){
+function temporal(renderer,samples,air,gpu,eye){
+  const {horizon,haze,dusk,cloud,snow,wetness,night,riverDepth,riverScene,riverClip,riverEye,riverLens}=air
   // Fresh colour is only ever read at pixel centres. Only reprojected
   // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
@@ -182,6 +183,9 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},
     minFilter:T.NearestFilter,magFilter:T.NearestFilter
   })
   const visibility=visibilityBuffer?visibilityTarget(colour):null
+  // The river reads last frame's resolved colour and its matching depth.
+  // Rotate just the depth attachment, leaving the raw colour target in place.
+  let previousDepth=new T.DepthTexture(1,1)
   let current=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,depthBuffer:false})
   let previous=current.clone()
   const lastView=new T.Matrix4()
@@ -321,10 +325,16 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},
       }
       yield* forward.prepare(scene,camera,meshes,programs)
     },
-    reset(){frame=0},
+    reset(){
+      frame=0
+      riverLens.value.set(0,0)
+      riverScene.value=riverDepth.value=null
+    },
     draw(scene,camera,forward){
       const {width,height}=gpu?gpu.prepare(renderer,true):renderer.domElement
-      if(colour.width!==width||colour.height!==height||Math.abs(cloud.value-lastCloud)>.08||Math.abs(dusk.value-lastDusk)>.08)frame=0
+      const resized=colour.width!==width||colour.height!==height
+      if(resized)previousDepth.dispose()
+      if(resized||Math.abs(cloud.value-lastCloud)>.08||Math.abs(dusk.value-lastDusk)>.08)this.reset()
       lastCloud=cloud.value
       lastDusk=dusk.value
       visibility?.setSize(width,height)
@@ -345,6 +355,13 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},
       try{
         if(forward)forward.render(camera,renderer,true,visibility)
         else renderer.render(scene,camera)
+        if(!gpu){
+          // Depth was rasterised with the jittered projection. Keep the
+          // eye separate to resolve small ripples far from the world origin.
+          riverClip.value.copy(camera.matrixWorldInverse).setPosition(0,0,0).premultiply(camera.projectionMatrix)
+          riverEye.value.copy(camera.position)
+          riverLens.value.set(m[10],m[14])
+        }
       }finally{
         m[8]=left
         m[9]=top
@@ -368,12 +385,19 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},
       renderer.setRenderTarget(null)
       renderer.render(quad,screen)
       ;[previous,current]=[current,previous]
+      ;[previousDepth,colour.depthTexture]=[colour.depthTexture,previousDepth]
+      if(visibility)visibility.depthTexture=colour.depthTexture
+      uniforms.depth.value=colour.depthTexture
+      riverDepth.value=previousDepth
+      riverScene.value=previous.texture
       frame++
     },
     dispose(){
+      this.reset()
       forward.dispose()
       visibility?.dispose()
       colour.dispose()
+      previousDepth.dispose()
       previous.dispose()
       current.dispose()
       quad.geometry.dispose()

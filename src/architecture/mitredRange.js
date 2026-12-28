@@ -7,6 +7,7 @@ import {building} from './building.js'
 import {prism} from './geometry/solids.js'
 import {fabric} from './materials.js'
 import {nearby} from './nearby.js'
+import {covering,roofSheet,stoneEaves} from './roofs/cover.js'
 import {face,run,pi} from './range.js'
 
 // Pool the small cut planes across a bend. Bound the distance from the
@@ -25,7 +26,6 @@ function section(s){
   return {origin:row.origin,transform:pose.premultiply(row.inverse)}
 }
 
-const roofing=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const finishes=new Map()
 function finish(role){
   if(!finishes.has(role)){
@@ -46,11 +46,6 @@ function profile({origin,transform},role,tint){
     g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
     g.setIndex(batch.indices)
     indexedSurface(g)
-    if(role==='slate'){
-      const mesh=new T.Mesh(g,roofing)
-      mesh.userData.maxRange=3200
-      return mesh
-    }
     const mesh=new T.InstancedMesh(g,finish(role),1)
     mesh.setColorAt(0,new T.Color(0xffffff))
     mesh.computeBoundingSphere()
@@ -168,7 +163,8 @@ export function mitredRange(spec,s=run(...spec.from,...spec.to)){
     v-u,eaves-base,coreDepth,wall)
 
   const row=section(s),masonry=profile(row,wall.role,wall.tint)
-  const sheet=profile(row,'slate',roof.cover.tint??roof.cover)
+  const skin=roofSheet(s,roof.cover,3200),tint=new T.Color(roof.cover.tint??roof.cover)
+  const sheet=(...points)=>skin(tint,...points)
   const mid=depth/2,peak=eaves+roof.rise,ridge=[left(mid),right(mid)]
   const A=[-half,eaves,0],B=[half,eaves,0],C=[R,eaves,-depth],D=[L,eaves,-depth]
   const P=[ridge[0],peak,-mid],Q=[ridge[1],peak,-mid]
@@ -245,6 +241,7 @@ export function mitredRange(spec,s=run(...spec.from,...spec.to)){
     draw(v,u,[left(d),h,-d],[right(d),h,-d])
     draw(u,p,[left(d),eaves,-d],[left(d),h,-d])
     draw(q,v,[right(d),h,-d],[right(d),eaves,-d])
+    stoneEaves(s,k>0?p:q,k>0?q:p,roof.rise/mid,covering(roof.cover))
   }
   if(roof.frontFascia!==false)fascia(0,1)
   if(roof.rearFascia!==false)fascia(depth,-1)

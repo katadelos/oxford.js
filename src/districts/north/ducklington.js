@@ -30,7 +30,8 @@ import {path,parcel,lawn,pasture,gravel,oval} from '../../landscape/cover.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {ducklingtonLanes} from '../../survey/ducklington.js'
 import {millCloses} from '../../survey/duckCloses.js'
-import {ducklingtonPond,ducklingtonPondLevel} from '../../water/valley.js'
+import {ducklingtonPond,ducklingtonPondLevel,ducklingtonCentre,ducklingtonDucks} from '../../water/valley.js'
+import * as T from 'three'
 import {mitres} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 
@@ -138,19 +139,89 @@ export function boundary(points,h=.98){
   }
 }
 
+// The flock, plumage and poses are inferred. Sections in centimetres,
+// tail towards bill. The raised tips of the folded wings sit above the
+// tail fan, leaving only the belly and lower breast in the water.
+function pondDucks(f,water){
+  const white={flank:0xece6d5,breast:0xf7f2e8,wing:0xe6e1d6,tip:0xc1baaa,rump:0xdad3c4,head:0xfffaee,bill:0xe39345}
+  const drake={flank:0xc4c1b4,breast:0x753927,wing:0x918b79,tip:0x373639,rump:0x22252b,head:0x145442,bill:0xe6b940}
+  const hen={flank:0xaa815a,breast:0xb6804f,wing:0x735439,tip:0x43352d,rump:0x694c35,head:0xbe9668,bill:0xb56b33}
+  // Size, neck angle, head turn and downward pitch. One skims the
+  // surface and one reaches back to preen between the folded wings.
+  const poses=[
+    [drake,.98,1.26,-.28,.09],[hen,.91,-.12,.04,.66],[white,1.04,1.57,.5,.18],
+    [white,.97,2.07,-2.56,.74],[white,1.03,1.08,-.36,.12],[hen,.92,1.49,.65,.22]
+  ]
+  const positions=[],colours=[],indices=[],p=new T.Vector3(),colour=new T.Color()
+  function loft(frame,sections,n=12){
+    const first=positions.length/3
+    for(const [x,y,h,w,tint,z=0] of sections){
+      const start=positions.length/3
+      colour.setHex(tint)
+      for(let j=0;j<n;j++){
+        const a=j*2*pi/n
+        p.set(x,y+h*Math.cos(a),z+w*Math.sin(a)).applyMatrix4(frame)
+        positions.push(p.x,p.y,p.z)
+        const light=.52+.48*T.MathUtils.smoothstep(p.y,-.018,.058)
+        colours.push(colour.r*light,colour.g*light,colour.b*light)
+        if(start===first)continue
+        const b=start+j,c=start+(j+1)%n
+        indices.push(b-n,c-n,b,c-n,c,b)
+      }
+    }
+    const last=positions.length/3-n
+    for(let j=1;j<n-1;j++)indices.push(first,first+j+1,first+j,last,last+j,last+j+1)
+  }
+  for(const [i,[x,z,heading]] of ducklingtonDucks.entries()){
+    const [coat,size,lift,turn,dip]=poses[i],{flank,breast,wing,tip,rump,head,bill}=coat
+    const body=new T.Matrix4().makeRotationY(heading).setPosition(x,0,z)
+    body.scale(new T.Vector3().setScalar(size*.01))
+    loft(body,[[-30,12,.35,3.1,flank],[-26,10.1,1.6,5.7,rump],[-21,6.7,5.4,7.5,rump],
+      [-15,4.4,8.6,9.8,flank],[-7,4,10.4,11.6,flank],[3,4.5,11.2,12,flank],
+      [9,4.8,11,11.3,flank],[12,5.2,10.8,10.7,breast],[18,5.6,9.6,8.8,breast],
+      [22,5.6,7.2,6.1,breast],[24,5.7,3.2,3.6,breast],[24.5,6,1,1,breast]],16)
+    for(const k of sides){
+      loft(body,[[-26,13.5,.4,1.1,tip,k*1.9],[-19,12.4,1.7,3.6,tip,k*4.8],
+        [-15,11.9,2.6,4.2,coat===white?wing:0x444b63,k*5.7],[-12,11.1,3.7,4.5,wing,k*6.9],
+        [-4,10.5,5,4.9,wing,k*7.4],[4,11,4.9,4.3,wing,k*7.8],[10,11.3,3,2.8,flank,k*7]])
+    }
+    const neck=new T.Matrix4().makeRotationZ(lift).setPosition(14,10.5,0).premultiply(body)
+    const reach=lift<0?12:16.5,collar=coat===drake?0xfcf8ea:head
+    loft(neck,[[-3,0,8.6,7.7,breast],[2,.4,7.6,7,breast],[reach*.48,1.1,5.4,5.4,breast],
+      [reach*.52,1,5.2,5.3,collar],[reach*.59,.9,5,5,collar],[reach*.63,.8,4.9,5,head],
+      [reach,.5,4.5,4.5,head]])
+    const skull=new T.Matrix4().makeRotationY(turn).multiply(new T.Matrix4().makeRotationZ(-dip))
+      .setPosition(14+reach*Math.cos(lift),10.5+reach*Math.sin(lift),0).premultiply(body)
+    loft(skull,[[-6.3,0,1.7,1.9,head],[-5.4,.6,3.7,3.5,head],[-3,1,5.3,4.7,head],
+      [.5,1.1,5.6,5.1,head],[3.2,.7,4.8,4.6,head],[5,-.4,3.3,3.4,head],[6,-1,1.9,2,head]])
+    loft(skull,[[4.6,-.7,2.4,2.6,bill],[7.1,-1.6,1.3,2,bill],[10.4,-1.9,.9,2.3,bill],
+      [12,-2,.8,2.1,bill],[12.9,-2.3,.45,.9,coat===white?0xcf7642:0x3a3028]],10)
+    for(const k of sides){
+      if(coat===hen)loft(skull,[[-5,1.4,.45,.28,tip,k*3.8],[.5,2,.87,.47,tip,k*4.9],
+        [4.4,1,.4,.3,tip,k*3.8]],6)
+      loft(skull,[[.6,2,.2,.2,0x211714,k*5],[1.4,2,.8,.69,0x191716,k*4.86],
+        [2.2,2,.2,.2,0x211714,k*4.7]],8)
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const material=new T.MeshLambertMaterial({vertexColors:true})
+  material.defines={ACTOR:1}
+  const flock=new T.Mesh(geometry,material)
+  flock.position.y=water
+  flock.castShadow=flock.receiveShadow=true
+  f.add(flock)
+}
+
 function pond(g){
   // POX0191358 and Elford POX0164549 (1904). The low bank opens
   // to the green. Use the same water level for the birds and rushes.
   const edge=ducklingtonPond,level=ducklingtonPondLevel
-  const a=-15149,b=-1054,f=site(0,0,a,b)
-  for(const [x,z,heading] of [[-7,2,.6],[-6.3,.8,.8],[-4.5,1.5,.4],[4,-6,2],[5,-5,2.3],[5.6,-6.3,2.14]]){
-    const duck=face(f,x,z,heading),y=level-f.height
-    duck.ball(0,y+.065,0,.297,.143,.153,ivory)
-    duck.ball(.168,y+.179,0,.079,.136,.076,ivory)
-    duck.ball(.203,y+.274,0,.098,.094,.082,ivory)
-    duck.ball(.312,y+.255,0,.08,.021,.059,'#d99540')
-    for(const k of sides)duck.ball(.247,y+.299,k*.068,.014,.014,.014,iron)
-  }
+  const [a,b]=ducklingtonCentre,f=site(0,0,a,b)
+  pondDucks(f,level-f.height)
   pondPlants(f,edge,a,b,level-f.height)
   wateringPlace()
   parcel(edge,{colour:'#716548',priority:22,height:0})
@@ -162,7 +233,7 @@ function pond(g){
   // the margin and a clear view to the school. Retain the open green.
   for(const [x,z,h] of [[-15131,-1063,1.59],[-15133,-1054.71,1.21],[-15134,-1052.45,.86],
     [-15137.96,-1036.88,.84],[-15135.98,-1043.8,.88]]){
-    shrub(site(0,0,x,z),0,0,h)
+    bush(g,x,z,h)
   }
   // Garden hedge beside the long, straight bank, broken at the
   // cottage entrance. The trampled margin stays open to the green.
@@ -248,14 +319,19 @@ export function ducklington(g){
 // A small flowering shrub. Vary the sprays below the eaves and
 // against walls. Varieties, colours and vigour are interpretive.
 export function shrub(f,x,z,h,flower){
+  // These beds use the house sill datum, including the flower stems.
+  // Keep both parts together on the terrace above the graded pasture.
+  bush(f,x,z,h,{level:true})
+  if(!flower)return
   for(let i=0;i<5;i++){
-    const t=i*2.4+x,a=x+.28*h*Math.cos(t),b=z+.203*h*Math.sin(t)
-    const y=h*(.56+.184*Math.sin(t*1.53))
-    f.beam(x,-.069,z,a,y,b,.054,oak)
-    f.ball(a,y,b,.293*h,.347*h,.291*h,['#627242','#465931','#70803d'][i%3])
-    if(flower)for(const k of sides){
-      f.ball(a+.176*h*k,y+.148*h,b+.213*h,.068,.047,.055,flower)
-      f.ball(a+.137*h*k,y+.199*h,b+.226*h,.044,.061,.042,flower)
+    const t=i*2.4+x,a=x+.31*h*Math.cos(t),b=z+.31*h*Math.sin(t)
+    const y=h*(.696+.153*Math.sin(t*1.53))
+    f.beam(x,.057,z,a,y,b,.013,'#576335')
+    for(const k of sides){
+      const u=a+.057*k,v=b+.037*Math.sin(t),top=y+.066+.034*k
+      f.beam(a,y,b,u,top,v,.006,'#68723a')
+      f.ball(u,top,v,.04,.036,.033,flower)
+      f.ball(u-.021*k,top+.023,v+.023,.023,.021,.019,flower)
     }
   }
 }
@@ -988,7 +1064,7 @@ function millMeadows(g){
     [-14881,-829,1.45],[-14884,-810,1.54],[-14884,-807,1.23],[-14876,-796,1.74],
     [-14870,-794,1.21],[-14843,-784,1.36],[-14840,-782,1.42],[-14840,-796,1.44],
     [-14802,-792,1.29],[-14891,-872,1.44],[-14881,-865,1.118],[-14872,-854,1.61],
-    [-14870,-855,1.19],[-14854,-874,1.87],[-14853,-873,1.44]])shrub(site(0,0,x,z),0,0,h)
+    [-14870,-855,1.19],[-14854,-874,1.87],[-14853,-873,1.44]])bush(g,x,z,h)
   for(const bank of [
     [[-14913,-947],[-14909,-911],[-14901,-863]],
     [[-14897,-834],[-14884,-807],[-14875,-796]],
@@ -1035,7 +1111,7 @@ function millMeadows(g){
   dryWall([[-14872.1,-772.68],[-14857,-767]],.81)
   path([[-14873.3,-776.23],[-14873.35,-773.34],[-14877,-765]],1.416)
   for(const [x,z] of [[-14880,-777.8],[-14878,-776.6],[-14876.6,-776],[-14870,-772.9],[-14863,-770.4]]){
-    shrub(site(0,0,x,z),0,0,1.013)
+    bush(g,x,z,1.013)
   }
   dryWall([[-14847,-767],[-14842,-776],[-14841,-781]],.93)
   beds(-14825,-767,-14817,-767,2)

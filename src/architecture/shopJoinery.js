@@ -15,6 +15,58 @@ export function caseMoulding(f){
   }
 }
 
+// An inferred display lining where the trade is unknown. Set a shorter
+// riser against the closed pier, keeping the view through the splayed
+// return clear. The cloth hangs behind the shelves, inside the case.
+export function caseLining(f,x,span,lights,left,right,style){
+  if(span<.45)return
+  const draw=mouldings(f,95),a=x-span/2+.054,b=x+span/2-.054
+  const stain=new T.Color(style==='oak'?'#694529':'#644831')
+  const shadow=stain.clone().multiplyScalar(.39),edge=new T.Color('#ab8b5b')
+  const linen=new T.Color(style==='iron'?'#948978':style==='oak'?'#b69c77':'#b6a888')
+  const fold=linen.clone().multiplyScalar(.58)
+  function step(l,r,y,z,h){
+    const d=.212
+    draw(stain,[l,y-h,z],[r,y-h,z],[r,y,z],[l,y,z])
+    draw(edge,[l,y,z],[r,y,z],[r,y,d],[l,y,d])
+    for(const u of [l,r])draw(shadow,[u,y-h,d],[u,y-h,z],[u,y,z],[u,y,d])
+  }
+  // The upper and lower pegs sit at the ends of a continuous brass
+  // rail. Between the pegs the linen sags slightly under its own weight.
+  const rail=span<2?.92:1.31
+  const length=b-a,full=left&&right
+  if(full||lights>2){
+    // Long cases take a panelled back. Line its stiles up behind the
+    // uprights and keep the upper shelf clear of the returns.
+    for(let i=0;i<lights;i++){
+      const l=a+length*i/lights,r=a+length*(i+1)/lights
+      draw(stain,[l,.65,.154],[r,.65,.154],[r,1.48,.154],[l,1.48,.154])
+      draw(shadow,[l+.054,.76,.157],[r-.054,.76,.157],[r-.054,1.41,.157],[l+.054,1.41,.157])
+    }
+    step(a+.08,b-.08,1.49,.365,.056)
+  }else{
+    const folds=Math.max(3,Math.round(length/.154))
+    for(let j=0;j<2*folds;j++){
+      function point(i,upper){
+        const t=i/(2*folds),crest=i%2,hang=Math.sin(t*Math.PI)
+        return [a+length*t,upper?rail-.026*hang:.651,
+          .151+crest*(.028+.013*Math.sin(i*1.17))+(upper?0:.014*hang)]
+      }
+      draw(j%2?linen:fold,point(j,false),point(j+1,false),point(j+1,true),point(j,true))
+    }
+    f.box(x,rail,.18,length,.028,.042,{ornament:'#a68750'})
+  }
+  for(const u of [a,b])f.box(u,1.591,.163,.047,1.912,.053,{inset:'#70543b'})
+  step(a,b,.728,.544,.085)
+  const width=length*(full?.61:lights<=2?.53:.67)
+  const start=full?x-width/2:left?b-width:a
+  step(start,start+width,.872,.445,.144)
+  if(length>1.75)step(start+.16*width,start+.84*width,.986,.354,.114)
+  // The head returns to the lining, darkening the strip just under the
+  // transom. Its front edge remains behind the rebate of the glass.
+  draw(shadow,[a,2.526,.136],[b,2.526,.136],[b,2.526,.531],[a,2.526,.531])
+}
+
 // Shop-scale details follow the close views of Morton's and Frank East's
 // in Oxford History, Cornmarket 43 and 62–65. Profiles, tile patterns,
 // gilding and the choice of painted colours are interpretations.
@@ -108,7 +160,11 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
         strip(rebate,u-.007,.63,u+.007,2.54,.469)
         strip(bevel,u+.007,.63,u+.014,2.54,.47)
       }
-      for(const y of [1.04,2.18])strip(base,a,y-.063,b,y+.063,.483)
+      for(const y of [1.04,2.18]){
+        strip(base,a,y-.063,b,y+.063,.483)
+        quad(bevel,[a,y+.063,.483],[b,y+.063,.483],[b,y+.063,.46],[a,y+.063,.46])
+        quad(rebate,[a,y-.063,.483],[b,y-.063,.483],[b,y-.063,.46],[a,y-.063,.46])
+      }
     }
     const pitch=width/n
     // Sloping weathered sill, drip and fillet over the raised panels.

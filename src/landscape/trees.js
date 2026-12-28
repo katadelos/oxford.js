@@ -86,27 +86,27 @@ function openCrown(){
         }
       }
     }
-  },false)
+  })
   return {wood:finish(),leaves,material:canopyMaterial(leafSpray(false),true,.27),stool:true}
 }
 
 let coppice
-export function shrub(s,x,z,height,{diameter=0}={}){
+export function shrub(s,x,z,height,{diameter=0,level=false}={}){
   if(diameter)s.block(x,z,height*diameter,height*diameter)
   const rand=random(treeSeed(x,z)),w=height*(.85+.28*rand())
   const matrix=new THREE.Matrix4().compose(new V(x,0,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),
     new V(w,height,w*(.83+.32*rand())))
   plantForm(s,x,z,height,coppice??=openCrown(),matrix,new THREE.Color(pick(trunks,rand)),
-    new THREE.Color(pick(greens,rand)).multiplyScalar(.88+.24*rand()))
+    new THREE.Color(pick(greens,rand)).multiplyScalar(.88+.24*rand()),level)
 }
 
 const patches=new WeakMap()
-export function plantForm(s,x,z,height,form,matrix,wood,leaves){
+export function plantForm(s,x,z,height,form,matrix,wood,leaves,level=false){
   if(!patches.has(s))patches.set(s,new Map())
   const patchesForSite=patches.get(s)
   const size=form.patchSize??180
-  const i=Math.floor(x/size),j=Math.floor(z/size),key=size+':'+i+':'+j
+  const i=Math.floor(x/size),j=Math.floor(z/size),key=size+':'+i+':'+j+':'+Number(level)
   let patch=patchesForSite.get(key)
   if(!patch||patch.count===64){
     const lod=new THREE.LOD(),near=new THREE.Group(),far=new THREE.Group()
@@ -127,6 +127,7 @@ export function plantForm(s,x,z,height,form,matrix,wood,leaves){
       mesh.count=0
       mesh.name=mat.defines.CANOPY?'Tree crowns':'Trunks and boughs'
       mesh.userData.plant=true
+      if(level)mesh.userData.level=true
       if(form.stool)mesh.userData.maxRange=175
       mesh.castShadow=mesh.receiveShadow=true
       mesh.boundingSphere=new THREE.Sphere()

@@ -40,6 +40,7 @@ export function crowd(group,elevation,shade,air){
   const rigData=import.meta.webgpu?{poses,colours,elapsed}:null
   function batch(geometry,proxy,capacity=64){
     const mesh=new T.InstancedMesh(geometry,material,capacity)
+    mesh.sunDeform=material.onBeforeCompile
     if(rigData)mesh.poseAtlas=rigData
     if(geometry===outfit)mesh.name='The Patron'
     mesh.frustumCulled=false

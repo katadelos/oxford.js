@@ -24,9 +24,9 @@ function emptySteps(){
   return {distance,texture,update}
 }
 
-// A camera-independent field of nearby massing. Rasterise upright ranges
-// (including those behind the viewer) once per street segment. Sub-cell
-// reveals and ironwork remain part of the glass shader.
+// A camera-independent field of nearby massing, including behind the eye.
+// Rasterise the roof pitches and actual apertures at the same scale as
+// the ranges. Finish with the panes so a solid room core cannot hide them.
 export function reflections(air){
   const size=128,rows=64,scale=2
   const pixels=new Uint8Array(size*size*rows*4)
@@ -38,19 +38,39 @@ export function reflections(air){
   air.frontages={value:map}
   air.streetOrigin={value:base}
   let x=Infinity,z=Infinity,dirty=true
-  function blocks(mesh){
+  function blocks(mesh,pane){
     if(cache.has(mesh))return cache.get(mesh)
     const out=[],attr=mesh.instanceMatrix,col=mesh.instanceColor
     for(let i=0;i<attr.count;i++){
       const j=i*attr.itemSize+attr.itemSize/4
-      if(attr.array[j+1]<.55||Math.abs(attr.array[j])+Math.abs(attr.array[j+2])>.01)continue
+      const upright=Math.abs(attr.array[j])+Math.abs(attr.array[j+2])<=.01
+      if(upright&&attr.array[j+1]<.35)continue
       mesh.getMatrixAt(i,matrix)
       matrix.premultiply(mesh.matrixWorld)
       const a=matrix.elements,w=Math.hypot(a[0],a[2]),d=Math.hypot(a[8],a[10])
-      if(Math.min(w,d)<.09||Math.max(w,d)<.46)continue
+      if(Math.max(w,d)<.38||!w||!d)continue
       const y=a[13]+(mesh.userData.level?0:heightAt(a[12],a[14]))
-      out.push({u:a[12],v:a[14],low:y-a[5]/2,high:y+a[5]/2,c:a[0]/w,s:a[2]/w,
-        w,d,r:Math.hypot(w,d)+1,tint:[col.getX(i),col.getY(i),col.getZ(i)].map(n=>Math.round(255*Math.min(1,n)))})
+      const tint=[col.getX(i),col.getY(i),col.getZ(i)].map(n=>Math.round(255*Math.min(1,n)))
+      const c=a[0]/w,s=a[2]/w
+      if(!upright){
+        // Only full pitched planes with a horizontal eave. Step across
+        // the fall by at most one cell, joining each strip to the next.
+        if(w<1.5||d<.8||Math.abs(a[1])>.01||Math.abs(a[9])<.65||Math.abs(a[5])>.36)continue
+        const count=Math.ceil(2*Math.max(d,Math.abs(a[9])))
+        const half=.14+Math.abs(a[9])/(2*count)
+        for(let k=0;k<count;k++){
+          const t=(k+.5)/count-.5,h=y+t*a[9]
+          out.push({u:a[12]+t*a[8],v:a[14]+t*a[10],low:h-half,high:h+half,
+            c,s,w,d:d/count,r:w+1.5,tint})
+        }
+      }else{
+        if(!pane&&Math.min(w,d)<.09)continue
+        // A half-metre voxel spans the recess and face. Fill enough of
+        // that depth to keep the opening legible on oblique reflections.
+        const depth=pane?Math.max(d,.89):d
+        out.push({u:a[12],v:a[14],low:y-a[5]/2,high:y+a[5]/2,c,s,
+          w,d:depth,r:Math.hypot(w,depth)+1,tint:pane?[14,18,22]:tint})
+      }
     }
     cache.set(mesh,out)
     return out
@@ -76,10 +96,15 @@ export function reflections(air){
     base.set(x-32,Math.round(heightAt(x,z))-4,z-32)
     pixels.fill(0)
     gap.distance.fill(64)
+    const apertures=[]
     nearby(x,z,46,mesh=>{
-      if(!mesh.material.defines?.BOX||!mesh.instanceColor||!mesh.instanceMatrix?.array.length)return
-      for(const block of blocks(mesh))paint(block)
+      const flags=mesh.material.defines
+      const pane=flags?.PANE||flags?.BOND===-.25
+      if(!(flags?.BOX||pane)||!mesh.instanceColor||!mesh.instanceMatrix?.array.length)return
+      if(pane)apertures.push(mesh)
+      else for(const block of blocks(mesh,false))paint(block)
     })
+    for(const mesh of apertures)for(const block of blocks(mesh,true))paint(block)
     gap.update()
     map.needsUpdate=true
     dirty=false

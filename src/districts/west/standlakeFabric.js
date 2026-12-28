@@ -4,6 +4,7 @@ import {material} from '../../architecture/materials.js'
 import {panels,facingDepth} from '../../core/facade.js'
 import {run,sides,gradedSill,groundLevel,stack,iron} from '../../architecture/range.js'
 import {patch} from '../../architecture/nearby.js'
+import {roofPatch,covering} from '../../architecture/roofs/cover.js'
 import {path,oval,clay,parcel} from '../../landscape/cover.js'
 
 export const rubble=material('rubble','#b7a78d'),dress=material('ashlar','#caba9f')
@@ -16,24 +17,31 @@ const sheet='NLS OS 25-inch, Standlake inset SP3803–4003, plots and bearings'
 // Lift only the outer thatch, fading into the unbroken plane above.
 function thatch(eyes){
   return (f,{width,depth,eaves,rise})=>{
-    const draw=patch(f,1600),half=depth/2,top=eaves+rise
+    const draw=roofPatch(f,straw),half=depth/2,top=eaves+rise
     const colour=new T.Color(straw),edge=new T.Color('#816b4b')
     for(const k of sides){
       const xs=[-width/2-.21,width/2+.21]
+      // The bundled ends are beaten to a curve over each light. Keep
+      // the cut line slightly proud of the compressed coat behind it.
+      const sheaves=Math.ceil((width+.42)/.142)
+      for(let j=1;j<sheaves;j++)xs.push((j/sheaves-.5)*(width+.42))
       if(k>0)for(const [x,w] of eyes)for(const j of sides)for(const r of [0,.08,.16,.28,.41,.5,.61])
         xs.push(x+j*(w/2+r))
       xs.sort((a,b)=>a-b)
       const ring=(t,h=0)=>xs.map(x=>{
         let lift=0
         if(k>0)for(const [u,w] of eyes)lift=Math.max(lift,Math.min(1,1-(Math.max(0,Math.abs(x-u)-w/2)/.59)**1.35))
-        return [x,top+.17-rise*t/half+h+lift*.55*(t/(half+.39))**3,-half+k*t]
+        const tail=t/(half+.39),bundle=Math.sin(17*x)+.6*Math.sin(6.17*x)
+        const swell=.042*Math.sin(Math.PI*tail)+.016*tail*bundle
+        return [x,top+.17-rise*t/half+h+lift*.55*tail**3+swell,-half+k*(t+.018*tail**4*bundle)]
       })
       const skirt=half+.39
       draw(colour,[ring(0),ring(half*.41),ring(half*.69),ring(half*.93),ring(skirt)])
-      draw(edge,[ring(skirt),ring(skirt+.014,-.22),ring(skirt-.035,-.42),ring(half-.12,-.41)])
+      draw(edge,[ring(skirt),ring(skirt+.036,-.081),ring(skirt+.041,-.176),
+        ring(skirt+.018,-.304),ring(skirt-.051,-.385),ring(half-.12,-.41)])
       for(const x of [0,xs.length-1])draw(edge,[[ring(0)[x],ring(skirt)[x]],[ring(0,-.38)[x],ring(skirt,-.41)[x]]])
       for(const t of [.35,.63,.94])draw(edge,[ring(half*t,.038),ring(half*t+.036,.039)])
-      f.box(0,top-.09,-half+k*.34,width+.49,.21,1.17,'#af9772',0,0,k*Math.atan2(rise,half))
+      f.box(0,top-.09,-half+k*.34,width+.49,.21,1.17,covering('#af9772'),0,0,k*Math.atan2(rise,half))
     }
   }
 }

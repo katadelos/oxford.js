@@ -36,9 +36,9 @@ export function sculpt(level){
      if(wrap)g.seam.push([start+j*(n+1),start+j*(n+1)+n])
    }
  }
- function loft(rows,c,n=24,adjust){
-   if(n>4)n=level===0?max(6,Math.round(n*.41)):level===1?max(5,Math.round(n*.225)):n
-   if(level===1&&rows.length>5){
+ function loft(rows,c,n=24,adjust,tailored=false){
+   if(!tailored&&n>4)n=level===0?max(6,Math.round(n*.41)):level===1?max(5,Math.round(n*.225)):n
+   if(!tailored&&level===1&&rows.length>5){
      const indices=rows.map((_,i)=>i).filter(i=>!i||i===rows.length-1||i%2)
      const original=rows
      rows=indices.map(i=>original[i])
@@ -108,16 +108,29 @@ const sides=[-1,1]
 const skinBase=complexions.map(paint)
 const hairBase=locks.map(paint)
 
+// Smooth over the advancing knee, gather the fullness behind the hips.
+// Follow the same folds through the intermediate street silhouette.
+function skirtFold(p,t,j){
+  const drop=saturate((.89-p[1])/.79)
+  const angle=t+.135*drop*sin(2*t)+.068*sin(t*3+.9)
+  const gather=.43+.57*saturate(.72-.68*cos(t))
+  const fold=cos(8*angle+.34*sin(t))+.31*cos(4*angle-.76)
+  const push=(.005+.023*drop)*gather*fold
+  p[0]+=push*sin(t)
+  p[2]+=push*cos(t)
+  p[1]+=drop*(.013*cos(t)+.009*sin(t*3)-.004*fold)
+  p[3].multiplyScalar(.94+.19*gather*fold)
+}
+
 function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
  const coat=paint('#ffffff'),trim=tint(coat,.53),flesh=skinBase[lady?1:0]
  const linen='#e7ddc7',gold='#c39a50',boot='#231e1c'
  joint(0,'top')
  function cloth(p,t,j,amplitude=.004){
-   const wave=sin(t*11.0+p[1]*12+.8*cos(5*t+p[1]*14))+.43*cos(t*23+p[1]*31)
+   const wave=sin(t*4+p[1]*8+.8*cos(3*t+p[1]*14))+.43*cos(t*6+p[1]*21)
    p[0]+=amplitude*wave*sin(t)
    p[2]+=amplitude*wave*cos(t)
    p[3].multiplyScalar(1+.098*wave)
-   p[3].multiplyScalar(.965+.053*sin(197*t+3*p[1])*cos(153*p[1]))
  }
  // Give the front a continuous fall from collar to hem. Take the
  // shoulder blades and the seat out of the back of the coat.
@@ -130,20 +143,36 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
    [1.021,.182,.131,-.002],[1.109,.18,.129,-.004],[1.186,.19,.13,-.009],[1.265,.203,.126,-.013],
    [1.322,.212,.117,-.014],[1.361,.212,.108,-.012],[1.394,.172,.1,-.006],[1.427,.085,.077,.005],[1.437,.063,.06,.002]
  ]
- const front=(x,y)=>{
+ const front=(x,y,side=1)=>{
    let j=1
    while(j<jacket.length-1&&jacket[j][0]<y)j++
    const a=jacket[j-1],b=jacket[j],q=saturate((y-a[0])/(b[0]-a[0]))
    const f=i=>mix(a[i]??0,b[i]??0,q)
-   return f(3)+f(2)*sqrt(max(0,1-(x/f(1))**2))
+   return f(3)+side*f(2)*sqrt(max(0,1-(x/f(1))**2))
  }
- loft(jacket,coat,48,(p,t,j)=>{
-   cloth(p,t,j,.0025)
+ const panels=fine?32:20
+ loft(jacket,coat,panels,(p,t,j)=>{
+   // Stop the folds at the fitted belt. Its inner edge lies only a
+   // few millimetres outside the bodice, including along the back seam.
+   const slack=lady?saturate((abs(p[1]-1.035)-.032)/.048):1
+   cloth(p,t,j,.0025*slack)
    p[3].multiplyScalar(1-.34*gauss(abs(t)-1.55,.51)*gauss(p[1]-1.23,.2))
    if(p[1]<(lady?.88:.85))p[1]-=(lady?.042:.032)*gauss(abs(t)-.34,.53)*(1-saturate((p[1]-(lady?.836:.737))*10))
    const crease=.9*sin(32*p[1]+cos(t*6))+.2*sin(87*p[1]+sin(7*t))
    p[3].multiplyScalar(1+.14*crease*gauss(abs(t)-1.15,.45))
- })
+   const back=gauss(PI-abs(t),.84),waist=gauss(p[1]-1.04,.22)
+   p[2]+=.009*back*waist*cos(9*t)*slack
+   p[3].multiplyScalar(1-.14*back*waist*cos(9*t)-.31*gauss(PI-abs(t),.106))
+ },true)
+ if(!lady&&!aviator){
+   // One side of the vent laps the other. A stitched edge catches the
+   // sun above the hem as the tails lift with the forward step.
+   const rows=[[.728,.019],[.764,.017],[.837,.011],[.945,.003],[1.008,.002]]
+   surface(3,rows.length-1,(u,v,i,j)=>{
+     const [y,x]=rows[j],a=mix(x,-.027,u)
+     return [a,y,front(a,y,-1)-.003-.011*(1-u)*(1-v),tint(coat,[.54,1.09,.99,.87][i])]
+   })
+ }
  function strip(c,rows,d,off,sharp=.05){
    surface(fine?4:2,rows.length-1,(u,v,i,j)=>{
      const [y,l,r,shading=1]=rows[j]
@@ -220,7 +249,7 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
   line(trim,.0018,[[0,.725,.154],[0,.83,.145],[0,.943,.14],[0,1.047,.132]])
  }else{
   for(let j=0;j<6;j++)oval(gold,0,1.089-.042*j,front(0,1.089-.042*j)+.008,.006,.006,.005)
-  loft([[1.01,.151,.125,0],[1.035,.149,.124,0],[1.06,.149,.122,0]],'#292622',56)
+  loft([[1.01,.151,.125,0],[1.035,.149,.124,0],[1.06,.149,.122,0]],'#292622',panels,null,true)
   oval(gold,0,1.035,.125,.041,.022,.008)
   oval('#413625',0,1.035,.13,.034,.016,.005)
  }
@@ -238,16 +267,11 @@ function clothes({joint,loft,oval,line,surface},lady,fine,aviator){
   joint(4,'suit')
   loft([[.096,.298,.327,-.065,0,.47],[.105,.312,.344,-.066],[.128,.313,.335,-.066],[.17,.307,.323,-.061],
     [.18,.305,.317,-.059,0,.72],[.194,.301,.317,-.059],[.23,.294,.302,-.054],[.372,.265,.263,-.048],
-    [.558,.232,.214,-.039],[.71,.205,.174,-.034],[.817,.173,.138,-.023],[.88,.153,.123,-.018,0,.59],[.957,.14,.12,-.012,0,.65]],coat,90,
+    [.558,.232,.214,-.039],[.71,.205,.174,-.034],[.817,.173,.138,-.023],[.88,.153,.123,-.018,0,.59],[.957,.14,.12,-.012,0,.65]],coat,fine?64:40,
     (p,t,j)=>{
-      const f=1-saturate((p[1]-.1)*1.25),ang=t+.112*f*cos(3*t)
-      const pleat=sin(ang*13)+.55*sin(ang*23)+.23*sin(ang*39)
-      p[0]+=.011*pleat*sin(t)*f
-      p[2]+=.016*pleat*cos(t)*f
-      p[1]+=.019*sin(t*3)*f
-      p[3].multiplyScalar(.89+pleat*.205)
-      if(j===2||j===5)p[3].multiplyScalar(.49)
-    })
+      skirtFold(p,t,j)
+      if(j===2||j===5)p[3].multiplyScalar(.64)
+    },true)
  }
  const trouser='#ffffff'
  for(const d of sides){
@@ -460,7 +484,7 @@ function portrait({joint,loft,oval,line,surface},type,fine){
 }
 
 function silhouette({joint,loft},lady,level){
- const white='#ffffff',tiny=level===3,n=tiny?5:9
+ const white='#ffffff',tiny=level===3,n=tiny?5:12
  joint(0,'top')
  loft(tiny?[[.76,.202,.16],[1.31,.214,.14],[1.43,.083,.07]]:[
    [.75,.21,.166],[.97,lady?.127:.17,.123],[1.13,.169,.137],
@@ -471,6 +495,7 @@ function silhouette({joint,loft},lady,level){
  loft(tiny?[[1.414,.048,.05],[1.55,.088,.108],[1.7,.07,.087]]:[
    [1.414,.046,.049],[1.486,.05,.062,.04],[1.58,.084,.111,.014],[1.668,.08,.096],[1.718,.02,.02]],skinBase[+lady],n)
  if(!tiny){
+   loft([[1.556,.013,.011,.11],[1.57,.014,.024,.113],[1.605,.007,.007,.111]],skinBase[+lady],5)
    joint(3,'hair')
    loft([[1.505,.068,.05,-.051],[1.611,.087,.066,-.05],[1.7,.075,.093]],hairBase[+lady],7)
    joint(3,'beard')
@@ -483,7 +508,7 @@ function silhouette({joint,loft},lady,level){
    joint(4,'suit')
    loft(tiny?[[.106,.31,.33,-.045],[.955,.156,.126]]:[
      [.106,.311,.33,-.047],[.156,.31,.318,-.046],[.51,.241,.232,-.03],
-     [.816,.194,.167,-.021],[.956,.152,.12]],white,tiny?6:15)
+     [.816,.194,.167,-.021],[.956,.152,.12]],white,tiny?8:28,tiny?null:skirtFold)
  }
  for(const d of sides){
    const x=d*.092,u=d*.235

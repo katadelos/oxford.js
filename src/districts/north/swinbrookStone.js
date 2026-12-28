@@ -1,6 +1,7 @@
 import {Color} from 'three'
 import {run,face,pitch,sides,pi,gradedSill,groundLevel,iron} from '../../architecture/range.js'
-import {gableFace} from '../../architecture/gable.js'
+import {returnWall} from '../../architecture/stoneRange.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
 import {material} from '../../architecture/materials.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
@@ -43,8 +44,10 @@ export function range(id,line,depth,eaves,rise,options={}){
   const ends={}
   for(const k of sides){
     const side=face(s,k*width/2,-depth/2,k*pi/2)
-    if(!hip)gableFace(side,{width:depth,base,eaves,rise,wall})
-    ends[k]=model.elevation(k>0?'right':'left',side,{width:depth,top:hip?eaves:eaves+rise,skin:!!hip})
+    const facing={depth:facingDepth,left:facingDepth,right:facingDepth}
+    returnWall(side,{width:depth,base,eaves,rise:hip?0:rise,wall},facing)
+    ends[k]=model.elevation(k>0?'right':'left',side,{width:depth,top:hip?eaves:eaves+rise})
+    ends[k].facing=facing
     const z=k<0?-depth:0
     s.box(0,eaves-.079,z,width,.133,.152,stone)
     s.box(0,eaves-.128,z+k*.078,width+.028,.07,.081,'#665d50')
@@ -53,6 +56,7 @@ export function range(id,line,depth,eaves,rise,options={}){
   if(lights.length||hip)cutRoof(s)
   else pitch(s,0,eaves,-depth/2,width,depth,rise,cover,wall,[])
   const r={model,front,rear,ends}
+  rubbleCorners(r,wall,eaves)
   if(room)openRoom(r,room,depth)
   return r
 }

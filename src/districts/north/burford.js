@@ -12,6 +12,7 @@ import {honey,rubble,ashlar,wash,ochre,green,lake,blue} from './burfordStone.js'
 import {policeCourt} from './burfordCivic.js'
 import {parcel,lawn} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 
 // Burford about 1913. OS 25-inch SP2512 and SP2511 for changes of
 // line, passages and yards, NHLE grid references for the numbering.
@@ -142,7 +143,8 @@ function theHill(g){
   greensward()
   for(const p of [[-25895,-5557,10.6],[-25903,-5531,8.4],[-25909.8,-5499,11.1],
     [-25917,-5464,8.4],[-25921,-5430,8.2],[-25881,-5539,8.2],
-    [-25894,-5493,7.7],[-25902,-5457,8.5]])broadleaf(g,...p,true)
+    [-25894,-5493,7.7]])broadleaf(g,...p,true)
+  landmarkTree(g,-25902,-5457,8.5,'oak',{spread:.94})
 }
 
 // SP2511 and Gretton frontispiece. A low lip of turf between the kerb
@@ -177,7 +179,9 @@ function greensward(){
           const t=i/7,u=x+(X-x)*t,v=vertices.length/3
           const crown=Math.min(end,1,t*w*2.1,(1-t)*w*2.1)
           const growth=.52+.26*Math.sin(2*u+z)+.22*Math.cos(5*u-3*z)
-          const h=groundLevel(f,u-east,z-south)-.018+crown*(.065+.033*growth)
+          // The short blades root in the terrain below this lip. Only
+          // lift the backing by a couple of centimetres at the crown.
+          const h=groundLevel(f,u-east,z-south)-.012+crown*(.026+.012*growth)
           vertices.push(u-east,h,z-south)
           tone.copy(edge).lerp(grass,crown).multiplyScalar(.72+.46*growth).toArray(colours,colours.length)
           if(i&&j){
@@ -186,7 +190,7 @@ function greensward(){
           }
         }
       }
-      parcel(inside.concat(outside.reverse()),lawn)
+      parcel(inside.concat(outside.reverse()),{...lawn,height:.118})
     }
   }
   const geometry=new BufferGeometry()

@@ -70,18 +70,22 @@ const fragmentShader=`
     return textureLod(vapour,p,0.).r-.5;
   }
 
-  // A common condensation level gives each bank a flat, shaded base.
-  // Smaller lobes erode the surface and shear as the cloud grows.
+  // Low, deep towers in moist air, higher scraps at the edges of the
+  // bank. Shear the tops downwind without moving the projected base.
   float massAt(vec3 p){
+    p.xy-=vec2(.27,.09)*p.z*p.z;
+    vec2 column=cloudBank(p.xy);
+    float height=p.z-.15*(1.-column.y);
+    float rise=height*(1.65-.75*column.y);
     vec3 q=p*.61+vec3(0.,0.,windTime*.003);
     float lumps=turbulence(q);
     float curls=turbulence(q.zxy*3.37+.38*lumps);
-    return .72*(bank(p.xy)-.47)+.30*lumps+.16*curls
-           -.68*p.z*p.z-.085*exp(-p.z*30.);
+    return .72*(column.x-.47)+.30*lumps+.16*curls
+           -.74*rise*rise-.085*exp(-height*28.);
   }
   vec4 cumulus(vec2 base,vec3 d,vec3 lit,float glow){
     float path=inversesqrt(.10+d.y*d.y);
-    vec3 run=vec3(d.xz*.43*path,.54);
+    vec3 run=vec3(d.xz*.67*path,.84);
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     // Performance modes have no temporal resolve. Vary their sample
     // positions smoothly in cloud space to avoid screen-door noise.
@@ -93,19 +97,21 @@ const fragmentShader=`
     for(int i=0;i<14;i++){
       if(float(i)>=steps||result.a>.992)break;
       float phase=detail>.5?.16+.68*fract(jitter+float(i)*.618034):offset;
-      vec3 p=vec3(base,0.)+run*((float(i)+phase)/steps);
+      // Keep samples close around the bases, spreading out above them.
+      float t=(float(i)+phase)/steps;
+      vec3 p=vec3(base,0.)+run*t*(.69+.31*t);
       float mass=massAt(p);
       if(mass<-.06)continue;
       mass+=.082*turbulence(p*7.4)+.042*turbulence(p.yzx*17.1);
-      float density=smoothstep(-.044,.097,mass);
+      float density=smoothstep(-.044,.135,mass);
       if(density<=0.)continue;
-      float alpha=1.-exp2(-density*12.*path/steps);
+      float alpha=1.-exp2(-density*(10.+9.*t)*path/steps);
       // Short-range self-shadowing resolves sunlit rims. A second
       // sample catches shadows cast by neighbouring towers at low sun.
       float shadow=max(0.,massAt(p+light*.105)+.025);
       if(detail>.5)shadow+=.66*max(0.,massAt(p+light*.29)+.02);
       float beam=exp2(-13.*shadow-3.*max(0.,mass));
-      vec3 c=mix(shade,lit,.07+.47*p.z+.64*beam);
+      vec3 c=mix(shade,lit,.12+.34*p.z+.62*beam);
       c+=lit*(.12+1.45*glow)*beam*(1.-.7*density);
       result+=(1.-result.a)*alpha*vec4(c,1.);
     }

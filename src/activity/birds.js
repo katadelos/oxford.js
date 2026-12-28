@@ -40,14 +40,14 @@ function shape(kind){
   // Cross sections from tail to bill. A heron folds its neck back over
   // the breast in flight, with both legs well beyond its short tail.
   function loft(rows,x=0){
-    const start=wing.length
+    const start=wing.length,n=kind===pigeon?12:8
     for(const [z,y,w,h,tint] of rows){
       const first=wing.length
-      for(let j=0;j<8;j++){
-        vertex(x+w*cos(j*tau/8),y+h*sin(j*tau/8),z,tint)
+      for(let j=0;j<n;j++){
+        vertex(x+w*cos(j*tau/n),y+h*sin(j*tau/n),z,tint)
         if(first===start)continue
-        const a=first+j,b=first+(j+1)%8
-        indices.push(a-8,b-8,a,b-8,b,a)
+        const a=first+j,b=first+(j+1)%n
+        indices.push(a-n,b-n,a,b-n,b,a)
       }
     }
   }
@@ -57,6 +57,23 @@ function shape(kind){
     loft([[.045,.041,0,0,tip],[.09,.069,.028,.028,head],[.136,.062,.023,.021,head],
       [.144,.059,.014,.013,0xd49633],[.246,.048,0,0,0xe9b246]])
     for(const x of [-.012,.012])loft([[-.33,-.034,0,0,tip],[-.27,-.036,.005,.005,tip],[-.071,-.023,.006,.009,tip]],x)
+  }else if(kind===pigeon){
+    // A blue-grey saddle, full breast, green neck and a shorter bill
+    // with a pale cere. Keep a step between the crown and the forehead.
+    loft([[-.158,.015,0,0,tip],[-.111,.012,.034,.029,0x616779],
+      [-.058,.006,.059,.05,0x8990a1],[.011,-.005,.071,.068,back],
+      [.057,-.011,.069,.073,0x858296],[.092,-.01,.057,.066,0x695d78],
+      [.123,.004,.039,.044,0x535567],[.134,.015,0,0,0x4e5964]])
+    loft([[.052,.031,.027,.029,0x696778],[.083,.034,.049,.052,0x4c4565],
+      [.108,.047,.043,.046,head],[.131,.052,.039,.041,0x4d5263],
+      [.153,.05,.03,.031,0x444955],[.165,.044,.013,.01,0xd0c9be],
+      [.172,.043,.011,.009,tip],[.196,.033,0,0,0x201d23]])
+    for(const side of [-1,1]){
+      loft([[.127,.059,0,0,tip],[.135,.059,.005,.007,0xd88433],
+        [.142,.059,0,0,tip]],side*.037)
+      loft([[.132,.059,0,0,tip],[.135,.059,.002,.003,0x110e0c],
+        [.138,.059,0,0,tip]],side*.041)
+    }
   }else{
     const face=kind===owl?.065:.041,bill=kind===rook?0xbab39d:tip
     loft([[-.144,.012,0,0,back],[-.057,.009,.05,.047,back],[.04,0,.065,.07,back],
@@ -83,11 +100,22 @@ function shape(kind){
   for(const side of [-1,1]){
     if(kind===jackdaw||kind===magpie||kind===owl||kind===pigeon){
       const first=wing.length
-      loft([[-.046,-.13,.004,.004,tip],[-.014,-.12,.009,.009,tip],[.001,-.043,.008,.008,tip]],side*.032)
+      const toes=kind===pigeon?0x9b4546:tip
+      loft([[-.043,-.129,.003,.003,toes],[-.018,-.124,.007,.007,toes],
+        [-.012,-.103,.005,.007,toes],[.004,-.048,.011,.011,tip]],side*.032)
+      for(const spread of [-1,0,1]){
+        const i=wing.length
+        vertex(side*.032-.004,-.13,-.019,toes)
+        vertex(side*.032+.004,-.13,-.019,toes)
+        vertex(side*.032+spread*.021,-.132,.022-.011*Math.abs(spread),toes)
+        indices.push(i,i+1,i+2)
+      }
       wing.fill(-1,first)
     }
     const cover=kind===magpie||kind===kite?0xf5eee1:back
-    const bars=kind===pigeon?[[.217,.103,-.08,tip],[.237,.106,-.075,back],[.262,.11,-.07,tip]]:[]
+    const bars=kind===pigeon?[[.192,.099,-.083,back],[.206,.101,-.082,tip],
+      [.224,.104,-.08,tip],[.234,.106,-.078,back],[.251,.107,-.075,back],
+      [.263,.11,-.07,tip],[.28,.113,-.067,tip],[.29,.116,-.064,back]]:[]
     const start=wing.length,wide=kind===heron||kind===owl||kind===kite
     for(const [x,front,rear,tint] of [[.025,.074,-.085,back],[.19,.098,wide?-.117:-.084,kind===magpie?cover:back],
       ...bars,[.32,.123,wide?-.101:-.06,cover],[.429,.092,wide?-.059:.006,tip]]){
@@ -111,6 +139,7 @@ function shape(kind){
   geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   geometry.setAttribute('wing',new T.Int8BufferAttribute(wing,1))
   geometry.setIndex(indices)
+  geometry.computeVertexNormals()
   return geometry
 }
 
@@ -469,6 +498,10 @@ export function birds(scene,air,nearby,elevation,free){
     geometry.setAttribute('stroke',stroke.setUsage(T.DynamicDrawUsage))
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.name=kind.name
+    mesh.userData.animal=true
+    mesh.userData.level=true
+    mesh.sunDeform=material.onBeforeCompile
+    mesh.receiveShadow=true
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
     mesh.count=0
@@ -490,7 +523,11 @@ export function birds(scene,air,nearby,elevation,free){
     // adjustment so distant birds still recede and near birds stay life-size.
     const span=kind.span*(1+.047*cos(phase))
     const pixel=metresPerPixel*position.distanceTo(viewer)
-    pose.scale.setScalar(T.MathUtils.clamp(pixel*(6+5*fold),span,span*1.55))
+    const size=T.MathUtils.clamp(pixel*(6+5*fold),span,span*1.55)
+    pose.scale.setScalar(size)
+    // Pitch to peck around the planted toe, including the scale change
+    // used to preserve small silhouettes on distant cornices.
+    position.y+=fold*(size*(.132*cos(pitch)+.022*sin(pitch))-.133*kind.span)
     pose.rotation.set(pitch,yaw,roll,'YXZ')
     pose.updateMatrix()
     const beat=tau*kind.beat*time*(1+.044*sin(phase))+phase

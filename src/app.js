@@ -50,6 +50,7 @@ import {touchControls} from './viewer/touch.js'
 import {installTransport} from './lighting/transport.js'
 import {roadMaterials} from './landscape/sett.js'
 import {daylight} from './lighting/daylight.js'
+import {movingSun} from './lighting/movingSun.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving} from './core/scene.js'
@@ -972,6 +973,7 @@ function move(a,b){
 const k=key=>Number(keys.has(key))
 let last=0
 const presentPeople=streetPeople(population,shadows,flyBirds,!!gpu?.city)
+const castPeople=!gpu?.city&&movingSun(scene,renderer,air.uniforms,freight)
 let lowOrbit=false
 const streetTime=streetClock(population,train,()=>({
   walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard,
@@ -1226,6 +1228,7 @@ function renderFrame(t){
   smoke(camera,sun.castShadow)
   presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
+  if(castPeople&&sun.castShadow)castPeople(camera)
   display.render(scene,camera,updateDetail.forward)
   if(pace){
     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)

@@ -86,43 +86,49 @@ export function sward(kind,close){
     const rush=kind==='rush',bent=kind==='bent',cut=kind==='swath'
     const heads=kind==='seed'||rush||bent
     const n=close?(rush?5:9):7
+    const clump=i=>(i+.5+(rand()-.5)*(i===0||i===n-1?.95:1.47))/n-.5
     for(let i=0;i<n*n;i++){
-      const x=(i%n+rand())/n-.5,z=(Math.floor(i/n)+rand())/n-.5
-      const scale=.58+.49*rand(),shade=.72+.48*rand(),dir=rand()*Math.PI*2
-      const count=close?(rush?9:3):2
+      const x=clump(i%n),z=clump(Math.floor(i/n))
+      const scale=.44+.71*rand(),shade=.64+.4*rand(),dir=rand()*Math.PI*2
+      const count=close?(rush?9:4):2
       for(let j=0;j<count;j++){
-        const a=dir+j*2.4+.53*rand(),dry=bent?.24+.58*rand():.18*rand()
+        const a=dir+j*2.4+.84*rand(),dry=bent?.24+.58*rand():.09*rand()
         const blade=ribbon(x,z,a,dry)
-        const h=scale*(.64+.52*rand()),r=(rush?.27:bent?.19:.09)*(.31+.74*rand())
-        const w=close?(rush?.011:.007):.015
-        blade(0,-.16,w,shade*.32)
-        if(close){
-          blade(r*.24,h*.61,w*.72,shade*.86)
-          if(rush)blade(r*.63,h*.83,w*.49,shade*1.06)
+        // Young upright leaves emerge from a lower fan of old blades.
+        // The latter lie across the neighbouring roots. Two single
+        // triangles here cost less than a third upright ribbon.
+        const low=!rush&&j%2===1
+        const h=scale*(.57+.62*rand())*(low?.33+.24*rand():1)
+        const r=(rush?.27:bent?.19:low?.145:.117)*(.41+.72*rand())
+        const w=(close?(rush?.011:low?.007:.0045):.0095)*(.69+.58*rand())
+        blade(0,low?-.11:-.2,w,shade*.33)
+        if(close&&!low){
+          blade(r*(.28+.18*rand()),h*.61,w*.79,shade*.77)
+          if(rush)blade(r*.63,h*.83,w*.49,shade)
         }
-        blade(r,h*(bent?.43:rush?.69:1),0,shade*1.24)
+        blade(r,h*(bent?.43:rush?.69:low?.87:.71+.34*rand()),0,shade*(low?.84:1.02))
       }
-      if(heads&&rand()<(rush?.61:.27)){
-        const stalk=ribbon(x,z,dir,.38),h=.94+.27*rand(),curl=bent?.21:.06
-        stalk(0,-.12,close?.003:.008,.41)
-        stalk(curl*.61,h*.78,.003,.94)
-        stalk(curl,h*(bent?.64:1),close?.008:.012,1.16)
-        stalk(curl*1.25,h*(bent?.47:1.09),0,1.56)
+      if(heads&&rand()<(rush?.61:.19)){
+        const stalk=ribbon(x,z,dir,.32),h=.79+.43*rand(),curl=bent?.21:.039+.093*rand()
+        stalk(0,-.12,close?.0025:.006,.41)
+        stalk(curl*.61,h*.78,.0025,.81)
+        stalk(curl,h*(bent?.64:1),close?.006:.011,.96)
+        stalk(curl*1.25,h*(bent?.47:1.09),0,1.16)
         if(close&&!rush&&!bent)for(const sign of [-1,1]){
           const u=.73*curl
-          const spikelet=ribbon(x+u*Math.cos(dir),z+u*Math.sin(dir),dir+sign*1.36,.69)
+          const spikelet=ribbon(x+u*Math.cos(dir),z+u*Math.sin(dir),dir+sign*1.36,.43)
           spikelet(0,h*.85,.002,.87)
-          spikelet(.022,h*.93,.007,1.27)
-          spikelet(.049,h*.99,0,1.48)
+          spikelet(.022,h*.93,.005,1.02)
+          spikelet(.049,h*.99,0,1.13)
         }
       }
       // White's Farm, Cowley, 1901 (Picture Oxon POX0111458): loose
       // straggling hay over short turf by the rick. Swaths inferred.
       if(cut&&rand()<.43){
-        const straw=ribbon(x,z,Math.PI*.5+(rand()-.5)*1.32,.47)
-        straw(0,.04,.006,.73)
-        straw(.11,.58,.007,1.18)
-        straw(.28,.11,0,1.06)
+        const straw=ribbon(x,z,Math.PI*.5+(rand()-.5)*1.79,.31)
+        straw(0,.04,.004,.64)
+        straw(.11,.2+.32*rand(),.005,.93)
+        straw(.17+.13*rand(),.11,0,.89)
       }
     }
   }

@@ -77,6 +77,7 @@ export function streetFigures(air,elevation,crowdRadius,sample){
   }
   const local=new THREE.Matrix4()
   const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
+  const sweep=new THREE.Sphere()
   const scale=new THREE.Vector3()
   const litWalkers=[],litRiders=[],unlitRiders=[]
   const withinLamp=lamp=>lamp.distanceToSquared(bounds.center)<144
@@ -91,6 +92,17 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     // across. Include perspective stretch at the sides of a wide view.
     const focal=.5*pixels*camera.projectionMatrix.elements[5]
     const m=camera.matrixWorldInverse.elements
+    const sun=air.sunDir.value,daylight=!air.fast.value&&air.sunlight.value>=.1&&sun.y>0
+    function visible(body){
+      if(view.intersectsSphere(body))return !hidden||!hidden(body)
+      // The upper body may be just outside the frame while the shadow
+      // reaches into the street. Include its sweep down to pavement level.
+      if(!daylight||eye.distanceToSquared(body.center)>55*55)return false
+      const length=Math.min(1.65,body.radius*.83)/Math.max(.13,sun.y)
+      sweep.center.copy(body.center).addScaledVector(sun,-length)
+      sweep.radius=body.radius+length
+      return view.intersectsSphere(sweep)&&(!hidden||!hidden(sweep))
+    }
     function smallRadius({center,radius},distance){
       const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
       return 1.5*depth*depth/(focal*(distance+radius))
@@ -125,7 +137,7 @@ export function streetFigures(air,elevation,crowdRadius,sample){
       bounds.radius=p.umbrella&&air.wetness.value?1.65:1.35
       const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
-      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
+      else if(!visible(bounds))continue
       if(casting)litWalkers.push(p)
       else pedestrians.pose(p)
     }
@@ -150,12 +162,12 @@ export function streetFigures(air,elevation,crowdRadius,sample){
       }
       const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
-      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
+      else if(!visible(bounds))continue
       p.rider=rider
       const list=casting||!lamps.length?litRiders:unlitRiders
       list.push(p)
     }
-    carts.select(eye,view,street,lamps,casters,hidden,smallRadius,alpha)
+    carts.select(eye,visible,street,lamps,casters,smallRadius,alpha)
     advancePeople(0)
     return casters
   }

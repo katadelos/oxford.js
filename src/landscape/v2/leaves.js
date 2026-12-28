@@ -10,10 +10,11 @@ export function fieldSpray(blade,seed,species){
   const needles=isConifer(species)
   const open=species==='ash'||species==='birch'
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
-  const size=192
+  const size=256
   canvas.width=canvas.height=size
   const palmate=species==='plane'||species==='maple'||species==='chestnut'
   const ratio=narrow?.31:open?.54:needles?.89:palmate?1:.71
+  g.scale(size/192,size/192)
   g.translate(96,96)
   g.strokeStyle='#978777'
   g.lineWidth=1.1
@@ -51,8 +52,13 @@ export function fieldSpray(blade,seed,species){
   // filtered edge against bright sky has no dark fringe.
   const {data}=g.getImageData(0,0,size,size)
   for(let i=0;i<data.length;i+=4){
-    const tone=data[i+3]?Math.max(92,194+(data[i]-191)*1.85):201
-    data[i]=data[i+1]=data[i+2]=tone
+    const tone=data[i+3]?Math.max(97,194+(data[i]-191)*1.63):201
+    // Pale, warm leaf tips over a quieter blue-green interior. Retain
+    // the markings of the blade atlas in both halves of each leaflet.
+    const warmth=(tone-194)*.25
+    data[i]=tone+warmth
+    data[i+1]=tone
+    data[i+2]=tone-warmth*1.8
   }
   const map=new T.DataTexture(new Uint8Array(data.buffer),size,size)
   map.flipY=true

@@ -15,6 +15,8 @@ import {paintCover,installCover,primeCover,dressFields,groundPlan,planting} from
 import {workedParcels} from './v2/husbandry.js'
 import {laneCut,surveyLanes} from './v2/lanes.js'
 import {roadSurfaces} from '../survey/plan.js'
+import {plainApron,churchyard} from '../survey/plainSurvey.js'
+import {world} from '../survey/southRoads.js'
 import {grounds} from './pitches.js'
 
 function complete(steps){
@@ -74,7 +76,7 @@ export function landUse(x,z,a,b){
 }
 
 export function groundAtlas(renderer){
-  surveyLanes(roadSurfaces)
+  surveyLanes(roadSurfaces,[[plainApron.map(p=>world(...p)),true],[churchyard.map(p=>world(...p)),false]])
   let regional=packed?.regional??localWindrush
   function* compileCover(restoring=false){
     const sheets=yield* (packed?packed.plants():paintCover())
@@ -154,18 +156,26 @@ export const groundShader=`
   paving.a=min(1.,paving.a*(255./191.));
   vec3 lanes=paving.rgb;
   if(any(lessThan(roadUV,vec2(0.)))||any(greaterThan(roadUV,vec2(1.))))lanes=vec3(0.);
-  #ifndef CENTRAL_PAVING
-    lanes.r=countryLane(landCover,p,lanes);
-  #endif
+  vec4 course=countryLane(landCover,p,lanes);
+  // Blue is yard coverage on bare ground and a direction code on
+  // stone. A rectified street edge must not spill that code onto turf.
+  lanes.b*=1.-smoothstep(.008,.15,lanes.g);
+  lanes.rg=course.rg;
   vec4 metal=texture(roadStone,vec3(p*.25,0.));
   float grit=metal.a-.5;
   float chips=texture(roadStone,vec3(turn*p*.104,0.)).a-.5;
   float stain=mottled(p*.28)-.5;
   float dust=bank(p*1.74)-.5;
-  float shoulder=smoothstep(.015,.06,lanes.r);
+  float brokenEdge=(.058*dust+.041*chips+.052*grit+.035*stain)*(1.-.86*lanes.g);
+  float margin=lanes.r+brokenEdge*smoothstep(0.,.052,lanes.r);
+  float shoulder=smoothstep(.045,.186,margin);
   vec4 treatment=groundLayer(land,shoulder,paving.a,growth);
-  float street=smoothstep(.10,.23,lanes.r);
-  float rut=1.-smoothstep(.03,.12,abs(lanes.r-.79+stain*.06));
+  float street=smoothstep(.115,.276,margin);
+  // Wear remains a wheel gauge apart as the street widens. Spread
+  // beyond the single pair where traffic can pass abreast.
+  float wheelGauge=abs(course.a+.13*stain+.041*dust-.74);
+  float wheel=min(wheelGauge,abs(course.a-.19*stain-2.24)+.049);
+  float rut=(1.-smoothstep(.035,.267,wheel))*(.66+.43*stain+.38*dust)*street;
   vec2 size=vec2(textureSize(planting,0).xy);
   vec2 leaves=p*.48*size.x/size;
   vec2 bladeDx=dFdx(leaves),bladeDy=dFdy(leaves);
@@ -211,9 +221,9 @@ export const groundShader=`
     float grass=grassCover*(1.-shoulder);
     float blades=textureGrad(planting,vec3(leaves,0.),bladeDx,bladeDy).r-.5;
     float tufts=textureGrad(planting,vec3(leaves*.245,0.),bladeDx*.245,bladeDy*.245).r-.5;
-    thatch=grass*(blades+.64*tufts);
+    thatch=grass*(blades+.64*tufts+.42*chips);
     float dry=grass*smoothstep(.11,.48,dust+tufts+.42*stain);
-    verge*=1.+thatch*1.02+dry*vec3(.29,.04,-.16);
+    verge*=1.+thatch*1.16+dry*vec3(.29,.04,-.16);
   }
   #ifdef CENTRAL_PAVING
   }
@@ -228,8 +238,8 @@ export const groundShader=`
   if(solid>.005){
     vec4 blocks=vec4(0.);
     if(pitched<1.){
-      vec2 uv=(p+.021*vec2(stain,dust))*.25;
-      vec2 dir=lanes.b<.167?vec2(0.,1.):lanes.b<.5?vec2(.707107):lanes.b<.833?vec2(1.,0.):vec2(.707107,-.707107);
+      vec2 uv=(p+.024*vec2(stain,dust))*.25;
+      vec2 dir=vec2(sin(course.b),cos(course.b));
       mat2 across=mat2(dir.y,dir.x,-dir.x,dir.y);
       blocks=textureGrad(roadStone,vec3(across*uv,1.),across*roadDx*.25,across*roadDy*.25);
     }
@@ -242,8 +252,12 @@ export const groundShader=`
   }
   // Dust in the joints, broken patches and compacted wheel tracks are
   // independent of the repeating sample of individual stones.
-  float dirt=smoothstep(.04,.43,-dust+.52*chips+.14*rut-.18*stain);
-  road*=.73+.29*lanes.r-.16*rut+stain*.34+dust*.25+.43*chips;
-  road*=1.-vec3(.13,.19,.26)*dirt;
+  float gutter=1.-smoothstep(.18,.42,margin+dust*.058);
+  float dirt=smoothstep(.04,.47,-dust+.52*chips+.14*rut-.18*stain+.19*gutter);
+  float fines=dirt*(.48+.34*gutter+.18*stain);
+  road=mix(road,yard,fines*(.42+.21*solid));
+  road*=.78+.24*lanes.r-.13*rut+stain*.29+dust*.22+.37*chips;
+  road*=1.-vec3(.12,.17,.24)*dirt;
+  roadHeight=roadHeight*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005;
   diffuseColor.rgb=mix(verge,mix(yard*.81,road,street),shoulder);
 `

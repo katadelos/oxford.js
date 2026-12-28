@@ -5,6 +5,7 @@ import {mouldings} from '../../architecture/nearby.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
 import {run,face,pi,sides,iron,slate,stack,trim,gradedSill,groundLevel} from '../../architecture/range.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {roofStack} from '../../architecture/roofs/assembly.js'
@@ -113,7 +114,9 @@ export function roundHead(f,x,y,r,out=.126){
 // OS divisions in frontage order, negative for a left entrance. Door
 // hands, party stacks and back doors inferred unless specified on site.
 export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,options={}){
-  const {front:f,rear,ends,model}=plot(name,line,depth,h,rise,wall,cover,options)
+  const host=plot(name,line,depth,h,rise,wall,cover,options)
+  const {front:f,rear,ends,model}=host
+  rubbleCorners(host,wall,h)
   const scale=f.w/widths.reduce((a,w)=>a+Math.abs(w),0)
   const sash=options.sash??(wall===ashlar||wall===wash||cover===slate)
   let left=-f.w/2
@@ -164,20 +167,15 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
 // Stable faces open towards their yard. Separate cart leaves and
 // narrow ledged doors. Only the taller lofts have a loading hatch.
 export function yard(name,line,d,h=3.16,r=d*.39,doors=[0],wall=rubble,options={}){
-  const {front:f,rear}=plot(name,line,d,h,r,wall,options.cover??tile,options)
+  const host=plot(name,line,d,h,r,wall,options.cover??tile,options)
+  const {front:f,rear}=host
+  rubbleCorners(host,wall,h)
   for(const [i,x] of doors.entries()){
     const cart=!i&&!options.stall,width=cart?Math.min(f.w*.592,3.07):1.09
     const height=cart?Math.min(h-.47,3.21):2.09
     const sill=gradedSill(f,x,width,.057)
     f.door({id:'gate-'+i,x,width,height,sill,kind:'boarded',paint:umber,trim:'#796042',paired:cart})
     f.box(x,sill+height+.124,.022,width+.439,.204,.238,'#66513f')
-    if(cart){
-      const straps=retain(f,'stable-straps')
-      for(const k of sides)for(const y of [.46,height-.38]){
-        straps.box(x+k*width*.342,sill+y,.008,width*.317,.053,.038,iron)
-        straps.box(x+k*width*.51,sill+y,.018,.076,.147,.059,iron)
-      }
-    }
   }
   if(h>=4.38)light(f,'hay',doors[0],h-.705,.98,.838,'fixed',3,2)
   let i=0

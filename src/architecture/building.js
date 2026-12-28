@@ -6,6 +6,7 @@ import {doorway} from './door.js'
 import {shopfront} from './shopfront.js'
 import {cantedBay} from './bay.js'
 import {material} from './materials.js'
+import {rubbleJambs} from './masonry/rubble.js'
 import {trim,pane,cream,stone} from './range.js'
 
 const glass=material('glass',pane),paint=material('paint',trim)
@@ -80,6 +81,13 @@ export function building(s,spec){
     costs?.tag(f,spec.id,id)
     if(face.skin)f.cut=facade(f,face.width,face.top,face.base,face.wall)
     if(f.rejectedCuts)face.rejectedCuts=f.rejectedCuts
+    // Only plain timber openings in a cut rubble wall. Custom glazing,
+    // stone orders and bay cheeks have their own surrounds.
+    const jambs=face.wall?.role==='rubble'&&f.cut&&face.base<=0&&[]
+    if(jambs)f.beforeBatch(()=>{
+      for(const p of face.parts)if(p.leaf==='boarded'&&p.depth<0&&!p.fanHeight)jambs.push(p)
+      if(jambs.length)rubbleJambs(f,face,jambs)
+    })
     // Centre and height include the head. Authors work in metres. Only the
     // instanced shape stores the head rise as a fraction of the aperture.
     function opening(o,glazier){
@@ -94,6 +102,7 @@ export function building(s,spec){
       // A painted panel with its own leading still takes the same wall
       // cut and survey dimensions as an instanced window.
       if(glazier)return glazier(item,face.wall)
+      if(jambs&&kind==='casement'&&item.depth<0&&!item.blind)jambs.push(item)
       f.box(x,y,0,w,h,.06,{window:{...item,rise:item.rise/h,wall:face.wall,record:s.describe&&item}})
     }
     return f

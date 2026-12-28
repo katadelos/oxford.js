@@ -230,7 +230,7 @@ export const wallFinish=`
       grime+=deposit*(.57+.57*streak+.28*bed.r+.25*rock.r);
       if(!clay)grime+=.09*(1.-smoothstep(2.,12.,survey.y))-.12*wash;
       float pores=.5,patina=.5;
-      vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.567,.258);
+      vec2 scale=clay?vec2(.228,.076):rubble?vec2(.323,.162):vec2(.567,.258);
       float fade=detail*(1.-smoothstep(.24,.91,max(texel.x/scale.x,texel.y/scale.y)));
       // Inferred tints stop at 3.75. Only specified walls and the
       // combined surface pass can contain flint or lime render.
@@ -295,7 +295,19 @@ export const wallFinish=`
       if(fabric<3.5&&fade>0.){
         // Position a joint in each pair of stones. Sharing the boundary
         // between the two keeps the bond continuous through window cuts.
-        vec2 uv=uvM+(rubble?.028:clay?.004:.006)*vec2(bed.r,bed.g)+.003*rock.rg;
+        vec2 uv=uvM+(rubble?.026:clay?.004:.006)*bed.rg+.003*rock.rg;
+        vec4 cleave=vec4(0.);
+        vec2 rake=vec2(0.);
+        if(rubble){
+          // Broad beds sag gently between levelling courses. The split
+          // rock has a much shorter vertical grain than the whole face.
+          vec2 freq=vec2(.41,1.62);
+          cleave=surfaceSample(uvM*freq+bed.rg*.04,texel*freq);
+          vec3 eye=normalize(cameraPosition-site);
+          rake=vec2(dot(U,eye),eye.y)/max(.36,dot(N,eye));
+          uv+=vec2(.019,.009)*vec2(rock.r,cleave.r)+vec2(0.,.025*bed.r);
+          uv+=rake*(.012*cleave.r+.006*rock.g)*(1.-smoothstep(.006,.029,max(texel.x,texel.y)));
+        }
         float course=uv.y/scale.y;
         float pairY=floor(course*.5);
         ${import.meta.prebuilt&&!mobile?`
@@ -325,19 +337,41 @@ export const wallFinish=`
         vec2 split=vec2(splitX,splitY),next=vec2(secondX,secondY);
         vec2 local=uv-scale*(2.*vec2(pairX,pairY)+next*split);
         vec2 size=scale*mix(split,2.-split,next);
+        if(rubble&&size.y>.153){
+          // Fill a high bed with a thinner packing stone. The short
+          // intermediate joint dies against its two full-height neighbours.
+          float wedge=grain(cell+53.);
+          if(wedge<.32){
+            float part=size.y*(.29+.42*wedge/.32)+.016*(local.x/size.x-.5);
+            if(local.y<part)size.y=part;
+            else{
+              local.y-=part;
+              size.y-=part;
+              cell.y+=127.;
+            }
+          }
+        }
         vec2 border=min(local,size-local);
         float tint=grain(cell+29.),heat=grain(cell+3.);
         patina=grain(cell+17.);
         // Recessed lime, granular chips at the arris, and a small bright
         // shoulder. Filter against the projected width on each axis.
-        float chip=smoothstep(.135,.39,-bed.g-.54*rock.r);
-        float joint=clay?.0046:rubble?.009:.0031;
-        float damage=chip*(rubble?.023:.007)*dry.w*(.54+patina+.31*damp);
+        float chip=smoothstep(.135,.39,-bed.g-.54*rock.r-.48*cleave.g);
+        float joint=clay?.0046:rubble?.0045+.003*patina:.0031;
+        float damage=chip*(rubble?.014:.007)*dry.w*(.54+patina+.31*damp);
+        vec2 side=sign(local-.5*size);
+        if(rubble){
+          // Clip spalled corners in both axes and let the nearer
+          // shoulder obscure the back of a deeply raked joint.
+          float corner=max(0.,(.024+.016*heat)-border.x-border.y);
+          border-=.39*corner;
+          border+=clamp(rake*side*.006,vec2(-.004),vec2(.006));
+        }
         vec2 dist=border-joint-damage;
         vec2 width=max(texel*.54,vec2(.00075));
         vec2 groove=(1.-smoothstep(-width,width,dist))*min(vec2(1.),(joint+.5*damage)/width);
         float seam=max(groove.x,groove.y);
-        float bevel=rubble?.012:clay?.0035:.005;
+        float bevel=rubble?.013+.009*tint:clay?.0035:.005;
         vec2 shoulder=(1.-smoothstep(-width,bevel+width,dist))*min(vec2(1.),(joint+bevel)/width);
         float edge=max(shoulder.x,shoulder.y);
         float rim=(edge-seam)*(1.-chip);
@@ -362,17 +396,34 @@ export const wallFinish=`
           vec3 grey=mix(vec3(.88,.935,1.025),vec3(1.08,1.035,.91),heat);
           grey*=1.+(rubble?.54:.32)*(tint-.5)+.46*layers.r+.26*bed.g;
           unit*=mix(grey,buff,limeStone);
+          if(rubble){
+            // Some beds are iron-rich, others grey and finely laminated.
+            // Preserve the author's quarry colour beneath both.
+            float iron=smoothstep(.52,.94,heat+.25*layers.g);
+            float shell=smoothstep(.13,.37,-cleave.r-.56*layers.g);
+            unit*=mix(vec3(.966,.983,1.026),vec3(1.069,.99,.899),iron);
+            unit*=1.+.32*cleave.r+.18*layers.g+.21*rock.g-.17*shell;
+            pores+=cleave.g*.43;
+          }
         }
-        vec3 lime=clay?vec3(.29,.248,.201):diffuseColor.rgb*(rubble?1.19:.67+.15*limeStone);
+        vec3 lime=clay?vec3(.29,.248,.201):diffuseColor.rgb*(rubble?1.05:.67+.15*limeStone);
         float salts=smoothstep(.15,.36,damp)*(1.-smoothstep(.36,.61,damp));
         float chalk=salts*(.17*seam+.065*smoothstep(.07,.31,rock.g-bed.r));
         vec3 albedo=mix(unit,lime*(1.+.65*rock.g),seam);
         albedo=mix(albedo,vec3(.74,.69,.58),chalk*surfaceWear);
         albedo*=1.-(.26-.08*limeStone)*edge+.24*rim-.19*chip*edge;
+        if(rubble)albedo*=1.-.19*seam-.062*edge+.12*rim*side.y;
         diffuseColor.rgb=mix(diffuseColor.rgb,albedo,fade);
         // Each neighbour can have a different colour and height. Take
         // the slope from the actual joint, not a difference across it.
-        vec2 slope=sign(local-.5*size)*(shoulder-groove*.84)*fade*.54;
+        vec2 slope=side*(shoulder-groove*.84)*fade*(rubble?.66:.54);
+        if(rubble){
+          // A split face sits at its own small batter. Tilt the broad
+          // face, then turn it out towards the shoulder on either side.
+          vec2 crown=local/size-.5;
+          vec2 tilt=vec2(patina-.5,heat-.5)*vec2(.165,.21);
+          slope+=fade*(1.-seam)*(tilt+crown*.215-vec2(.18,.48)*cleave.ba);
+        }
         normal=normalize(normal+mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
         relief=0.;
       }

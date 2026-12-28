@@ -55,7 +55,7 @@ export function timber(){
   return {limb,sweep,finish}
 }
 
-export function sprays(width,centre,draw,detailed=true) {
+export function sprays(width,centre,draw,detailed=true,folded=detailed) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
   const offsets=[]
   // A fifth vertex holds the twig while the four leaf tips flex. The
@@ -65,11 +65,22 @@ export function sprays(width,centre,draw,detailed=true) {
   draw((x,y,z,r,h,a,tilt,tone)=>{
     const base=pos.length/3;
     const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
+    // Curl the blade ends about the twig and let opposite tips twist
+    // out of its plane. A cluster seen along its edge retains some width.
+    const bend=folded?Math.min(r,h)*(.17+.067*Math.sin(a*4+tilt)):0
     for(const [u,v] of corners) {
-      const dx=x+r*u*c+h*v*s*lean,dy=y+v*h*rise,dz=z+r*u*s-h*v*c*lean;
+      const depth=bend*(u*v+(detailed?.51*u*u:0))
+      const dx=x+r*u*c+h*v*s*lean-depth*s*rise,dy=y+v*h*rise+depth*lean,
+        dz=z+r*u*s-h*v*c*lean+depth*c*rise
       pos.push(dx,dy,dz);
       offsets.push(dx-x,dy-y,dz-z)
       const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
+      if(folded){
+        n.x+=.23*u*c+.12*v*s*lean
+        n.y+=.12*v*rise
+        n.z+=.23*u*s-.12*v*c*lean
+        n.normalize()
+      }
       norm.push(n.x,n.y,n.z);
       const t=tone*(.44+.81*dy+.067*v);
       colors.push(t*.98,t,t*(1.09-.17*dy));

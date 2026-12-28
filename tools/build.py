@@ -206,7 +206,6 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
         selector = ("""if(!location.hash){
   const start=new URL(location.href)
   start.hash='horseshoe-willow'
-  if(!start.searchParams.has('native'))start.searchParams.set('native','1')
   history.replaceState(null,'',start)
 }
 """ + selector)

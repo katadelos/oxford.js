@@ -70,7 +70,7 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
   }
   // Sweep the chamfer, face and two returns together. Mitre successive
   // sections so curved labels meet at the crown without exposed box ends.
-  function mould(path,width,back,front,bevel,buried=0){
+  function mould(path,width,back,front,bevel){
     if(part!=='frame')return
     const r=width*.5,b=Math.min(r*.78,bevel)
     // Beyond the bevel range keep the outline of fine glazing bars
@@ -78,9 +78,6 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
     const profile=distant&&width<.055?[[-r,front],[r,front]]:
       distant?[[-r,back],[-r,front],[r,front],[r,back]]:
       [[-r,back],[-r,front-b],[b-r,front],[r-b,front],[r,front-b],[r,back]]
-    // An edge seated in the neighbouring lining has no visible return.
-    // Keep the arris on the street side of the joint.
-    if(!distant&&buried)profile.splice(buried<0?0:-1,1)
     // Retain cusps and right-angle corners. At distance the midpoint
     // of a smooth arc can be omitted when its chord misses by < 15 mm.
     if(distant&&path.length>3){
@@ -139,15 +136,44 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
     }
     rail(Tp-.018,L,R,.042,-.145,-.019,.006)
     rail(B+.017,L,R,.038,-.145,-.028,.008)
+    // A planted weather bar stops short of the hinge stile. Turn the
+    // underside up behind the nose, closing both ends against the rail.
+    function weatherBar(left,right,y,z){
+      const profile=[[.011,z],[.002,z+.043],[.017,z+.043],[.035,z]]
+      section([[left,y],[right,y]],profile,quad)
+      const end=x=>profile.map(([v,d])=>[x,y+v,d])
+      quad(...end(left))
+      quad(...end(right).reverse())
+    }
     function leaf(left,right,low,high,z,cols,lines,offset,top,bottom){
       const stile=.044
-      upright(left+stile/2,low,high,stile,z-.014,z+.026,.006,casement?0:1)
-      upright(right-stile/2,low,high,stile,z-.014,z+.026,.006,casement?0:-1)
       const x=left+stile,r=right-stile,y=low+bottom,t=high-top
-      rail(low+bottom/2,x,r,bottom,z-.014,z+.027,.005,low===B+.033?-1:0)
-      rail(high-top/2,x,r,top,z-.014,z+.027,.005,high===Tp-.036?1:0)
       sheet(x,y,r,t,z,cols,lines,offset)
-      if(part!=='frame'||cols===1&&lines===1)return
+      if(part!=='frame')return
+      if(distant){
+        upright(left+stile/2,low,high,stile,z-.014,z+.026,.006)
+        upright(right-stile/2,low,high,stile,z-.014,z+.026,.006)
+        rail(low+bottom/2,x,r,bottom,z-.014,z+.027,.005)
+        rail(high-top/2,x,r,top,z-.014,z+.027,.005)
+      }else{
+        // Run the stiles through, tenon the rails between them. The
+        // mitred rebate and putty form one continuous edge to the glass.
+        const face=z+.026,arris=.005
+        function member(a,b,width,exposed){
+          const edge=[[0,face-arris],[arris,face],[width-arris,face]]
+          if(exposed)edge.unshift([0,z-.014])
+          section([a,b],edge,quad)
+        }
+        member([left,high],[left,low],stile,casement)
+        member([right,low],[right,high],stile,casement)
+        member([x-arris,low],[r+arris,low],bottom,low!==B+.033)
+        member([r+arris,high],[x-arris,high],top,high!==Tp-.036)
+        const mid=(t+y)/2
+        section([[x,mid],[x,y],[r,y],[r,t],[x,t],[x,mid]],
+          [[-arris,face],[0,face-arris],[0,z+.013],[.006,z-.001]],quad)
+        if(casement)weatherBar(left+.011,right-.011,low,face)
+      }
+      if(cols===1&&lines===1)return
       // Sloped putty fillets shed water onto the glass. Only this fillet
       // and the narrow painted face of each glazing bar are exposed.
       const putty=distant?[[-.0095,z+.01],[.0095,z+.01]]:
@@ -165,13 +191,18 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
       const low=Math.floor(rows/2),meeting=B+.035+(H-.07)*low/rows
       leaf(L+.046,R-.046,B+.033,meeting+.025,-.13,n,low,0,.047,.076)
       leaf(L+.046,R-.046,meeting-.025,Tp-.036,-.081,n,rows-low,low,.046,.046)
-      if(!distant)rail(meeting-.022,L+.046,R-.046,.014,-.072,-.047,.004)
+      // The check on the outer meeting rail laps back over the inside
+      // sash. Its small weathering runs all the way into the lining.
+      if(!distant&&part==='frame')section([[L+.046,meeting],[R-.046,meeting]],
+        [[-.016,-.105],[-.03,-.047],[-.027,-.043],[-.017,-.043],[-.011,-.055]],quad)
     }else{
       const count=casement?(n>=4&&n%2===0?n/2:n):1,pitch=(W-.092)/count
+      // Keep the hinge knuckles above the weather bar on short lights.
+      const inset=.1+H*.08
       for(let i=0;i<count;i++){
         const x=L+.046+pitch*i
         leaf(x,x+pitch,B+.033,Tp-.036,-.085,n/count,rows,i*rows,.046,.056)
-        if(casement&&!distant)for(const y of [B+.21,Tp-.21]){
+        if(casement&&!distant)for(const y of [B+inset,Tp-inset]){
           const u=i%2?x+pitch-.014:x+.014
           upright(u,y-.043,y+.043,.014,-.061,-.042,.004)
         }

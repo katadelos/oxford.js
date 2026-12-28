@@ -33,14 +33,15 @@ async function loadViewer(inline){
     return start(await scriptBlob(new Response(bytes)))
   }
   const toggle=document.getElementById('useWebGPU')
-  const native=new URLSearchParams(location.search).get('native')==='1'
+  const choice=new URLSearchParams(location.search).get('native')
+  const native=choice===null?!!navigator.gpu:choice==='1'
   toggle.checked=native
   toggle.disabled=!native&&!navigator.gpu
   toggle.parentElement.hidden=false
   toggle.onchange=()=>{
     const url=new URL(location.href)
-    if(toggle.checked)url.searchParams.set('native','1')
-    else url.searchParams.delete('native')
+    if(toggle.checked)url.searchParams.delete('native')
+    else url.searchParams.set('native','0')
     location.assign(url)
   }
   const source=document.getElementById('terrain')

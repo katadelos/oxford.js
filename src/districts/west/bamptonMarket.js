@@ -43,7 +43,10 @@ function hallArch(f,x,width,usage,id){
   const a=retain(face(f,x,0),'market-hall-iron'),r=1.064,sill=-.75,depth=.58
   const cut=radius=>openingContour({x,width:radius*2,sill,head:impost+radius,rise:radius,steps:10})
   const throat=cut(r-.046)
-  wallOpening(f,{width,top:hallFloor,base:sill,depth,front:bed,back:bed,lining:dressed,
+  // The transverse arches meet at the outside arris. A dressed end cap
+  // would lie on the neighbouring rubble face. Only the middle pair
+  // projects beyond its neighbours and exposes a return.
+  wallOpening(f,{width,top:hallFloor,base:sill,depth,front:pale,back:pale,lining:dressed,endCaps:usage==='passage',
     layers:[{depth:0,cut:cut(r)},{depth:.09,cut:throat},{depth:depth-.08,cut:throat},{depth,cut:cut(r)}]})
   f.part(id,{kind:usage,x,y:(impost+r)/2,width:2*(r-.046),height:impost+r,depth,spring:impost,rise:r})
   for(const [k,edge] of [[-1,-width/2],[1,width/2]]){

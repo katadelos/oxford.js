@@ -31,14 +31,18 @@ export function cord(parent,width){
 }
 
 function bed(f){
-  f.box(0,1.12,0,3.96,.14,1.56,oak)
+  const boards=['#865732','#93613c','#84552e','#8d5f38','#84562d']
+  for(let i=0;i<10;i++)f.box(0,1.12,(i-4.5)*.156,3.96,.14,.151,boards[i%5])
   for(const k of sides){
     f.box(0,1.04,k*.68,4,.15,.11,paint)
     f.box(0,.936,k*.44,3.76,.163,.134,oak)
     f.box(-1.26,.688,k*.51,.45,.37,.134,iron)
     f.box(1.53,1.342,k*.52,.38,.314,.12,oak)
     f.box(1.985,1.06,k*.34,.065,.56,.057,iron)
-    for(const x of [-1.82,-.84,.17,1.17,1.88])f.box(x,1.129,k*.787,.068,.189,.031,iron)
+    for(const x of [-1.82,-.84,.17,1.17,1.88]){
+      f.box(x,1.129,k*.787,.068,.189,.031,iron)
+      for(const y of [1.076,1.164])f.box(x,y,k*.807,.025,.025,.012,'#777264')
+    }
   }
   f.box(1.53,1.49,0,.54,.1,1.38,paint)
   f.box(1.998,.809,0,.35,.074,1.04,oak)
@@ -77,6 +81,13 @@ export function drayModel(scene){
     return b
   })
   const reins=sides.map(()=>cord(root,.019)),point=new T.Vector3(),hand=new T.Vector3()
+  // The walking team must leave no impression in the cached street map.
+  for(const body of [root,horse.group])body.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    mesh.castShadow=false
+    mesh.userData.dray=true
+    mesh.userData.level=true
+  })
   let hands
   function pose(d,time){
     root.visible=horse.group.visible=d.visible
@@ -111,7 +122,7 @@ export function drayModel(scene){
       reins[i](point,hand)
     }
   }
-  return {pose,driver,root,bales}
+  return {pose,driver,root,bales,horse:horse.group}
 }
 export function carter(index){
   return {...character(201+index,carrier),clip:driving,rest:waiting}

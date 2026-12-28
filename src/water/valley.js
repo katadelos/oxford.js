@@ -24,6 +24,7 @@ import {burfordChannels} from '../survey/burfordRiver.js'
 import {valeWater} from '../survey/vale.js'
 import {standlakeWater} from '../survey/standlake.js'
 import {upperChannels,windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
+import {millRace as witneyRace} from '../survey/witneyMill.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {thruppCut,thruppLevel} from '../survey/thruppCanal.js'
@@ -73,6 +74,11 @@ export const minsterPond=[
 // boundary. The 4 m EA grid drops to 76.5 m OD in the middle and
 // rises to 77.5 m on the green. Water level within that range inferred.
 export const ducklingtonPondLevel=12.96
+// Local survey offsets and headings shared by the birds and their wakes.
+export const ducklingtonCentre=[-15149,-1054]
+export const ducklingtonDucks=[
+  [-7,2,.6],[-6.3,.8,.8],[-4.5,1.5,.4],[4,-6,2],[5,-5,2.3],[5.6,-6.3,2.14]
+]
 export const ducklingtonPond=[
   [-15166.3,-1063.9],[-15159.4,-1068.1],[-15154.2,-1070.1],
   [-15148.3,-1071.65],[-15142.8,-1071.8],[-15139.4,-1071.2],
@@ -493,6 +499,15 @@ export function valleyBed(x,z,h){
     y+Math.min(.46,Math.max(0,distance)*.34-.19-bank.depth)
   const t=clamp((distance-1)/5)
   const level=bed+(h-bed)*t*t*(3-2*t)
+  // Witney. Interpolation between the 4 m cells leaves less than the
+  // dip of the floats. Cut the inferred pit below the existing water,
+  // keeping the dry samples behind both retaining walls in place.
+  if(distance<0&&Math.abs(x-witneyRace.a)<6&&Math.abs(z-witneyRace.b)<6){
+    const u=x-witneyRace.a,v=z-witneyRace.b,c=Math.cos(witneyRace.yaw),s=Math.sin(witneyRace.yaw)
+    const along=clamp((4.5-Math.abs(c*u+s*v))/2)
+    const across=clamp((3.5-Math.abs(c*v-s*u))/1.5)
+    return level-(witneyRace.dip+.17)*along*across
+  }
   // The mill cart road turns on a narrow raised shoulder above the
   // headrace. Retain the natural section below the waterline.
   if(distance>0&&Math.abs(x+16791)<9&&Math.abs(z+4553)<9){

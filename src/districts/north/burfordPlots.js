@@ -6,6 +6,7 @@ import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
 import {plateGlass} from '../../architecture/plateGlass.js'
+import {caseLining} from '../../architecture/shopJoinery.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
 import {goods} from '../../architecture/shopStock.js'
 import {portals} from '../../architecture/portal.js'
@@ -85,11 +86,7 @@ function casework(f,id,x,w,tint,trade,turn,head){
       d.box(centre,1.174,.289,span,.061,.484,oak)
       for(let j=0;j<n;j++)goods(d,centre+(j-(n-1)/2)*.715,1.204,j,1,{trade})
     }
-  }else{
-    d.box(centre,.716,.211,span,.193,.284,oak)
-    d.box(centre,1.121,.136,span,.814,.041,'#867960')
-    d.box(centre,1.538,.19,span,.059,.161,tint)
-  }
+  }else caseLining(d,centre,span,n,true,true,'oak')
 }
 
 function bay(f,id,x,y,w,h,upper,paint,rect){

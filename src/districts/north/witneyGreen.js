@@ -11,7 +11,8 @@ import {ironwork} from '../../architecture/railings.js'
 import {finial,vane} from '../../architecture/roofs/crowns.js'
 import {caseMould,ledge,eavesLine} from './witneyDressings.js'
 import * as T from 'three'
-import {nearby,mouldings} from '../../architecture/nearby.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {roofSheet} from '../../architecture/roofs/cover.js'
 import {gableFace} from '../../architecture/gable.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -33,14 +34,8 @@ const tile='#766958',slate='#56575a',brick='#925943',green='#435449'
 function panels(f,points,colour){
   // Keep the Butter Cross roof and lead cap to one draw each, even in
   // long views from the mills. Each triangle retains its own normal.
-  const {vertices,pose}=nearby(f,'roof panels/'+colour,batch=>{
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(batch.vertices,3))
-    g.computeVertexNormals()
-    return new T.Mesh(g,new T.MeshLambertMaterial({color:colour,side:T.DoubleSide}))
-  })
-  const point=new T.Vector3()
-  for(const p of points)point.fromArray(p).applyMatrix4(pose).toArray(vertices,vertices.length)
+  const draw=roofSheet(f,colour,3200),tint=new T.Color(colour)
+  for(let i=0;i<points.length;i+=3)draw(tint,points[i],points[i+1],points[i+2])
 }
 
 // Taunt POX0116195 (1900). Scallops cut back from the lower edge of
@@ -120,7 +115,7 @@ function butterCross(){
     const ridge=[0,8.07,2.82],centre=[0,8.07,0]
     for(const k of sides){
       const corner=[k*2.81,4.16,2.81]
-      panels(side,[corner,ridge,centre],tile)
+      panels(side,k<0?[corner,ridge,centre]:[corner,centre,ridge],tile)
       side.beam(...corner,...ridge,.151,shade)
     }
     side.beam(...centre,...ridge,.149,tile)

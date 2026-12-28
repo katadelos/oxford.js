@@ -3,6 +3,7 @@ import {material} from './materials.js'
 
 const pi=Math.PI,sides=[-1,1]
 const masonry=material('rubble','#998971'),cap=material('ashlar','#c2b398')
+const soaked=material('rubble','#544f3e'),damp=material('rubble','#796e54')
 const iron='#393932',oak='#6e5338',wet='#4b402f'
 // Keep the lift mechanism connected in the compact workshop, including
 // the narrow collars and crank handles that carry the load.
@@ -64,10 +65,19 @@ export function sluiceGate(frame,{water,span=frame.w,bank=1.12}){
 export function millWheelPit(frame,{water,radius,width,dip,drive}){
   const f=placed(frame,0,0,0,water-frame.datum)
   const clear=width+.61,h=radius-dip
+  // The foot projects under the wash. Step back at the damp course,
+  // then oversail both faces with jointed coping, including the splays.
+  function cheek(wall,length,thickness,top){
+    wall.box(0,-1,0,length,2.24,thickness+.09,soaked)
+    wall.box(0,.228,0,length,.224,thickness+.036,damp)
+    wall.box(0,(top+.334)/2,0,length,top-.334,thickness,masonry)
+    const n=Math.ceil(length/.96),pitch=(length+.06)/n
+    for(let i=0;i<n;i++)
+      wall.box((i+.5-n/2)*pitch,top+.064,0,pitch-.009,.145,thickness+.1,cap)
+  }
   for(const k of sides){
     const z=k*(clear/2+.34)
-    f.box(0,-.48,z,frame.w,3.32,.68,masonry)
-    f.box(0,1.223,z,frame.w+.06,.145,.78,cap)
+    cheek(placed(f,0,z,0,0),frame.w,.68,1.159)
     f.obstacle(0,z,frame.w,.72)
     // Turn the retaining walls into the banks where the race widens.
     // Splays are inferred. Keep the southern path clear.
@@ -76,11 +86,8 @@ export function millWheelPit(frame,{water,radius,width,dip,drive}){
       const length=Math.hypot(reach,runout)
       const end=placed(f,j*(frame.w/2-.24+reach/2),z+k*(runout/2-.17),
         -j*k*Math.atan2(runout,reach),0)
-      end.box(0,-.54,0,length,3.29,.62,masonry)
-      end.box(0,1.158,0,length+.08,.15,.72,cap)
-      // Broad submerged footing with a low weathered course at the
-      // change of angle, where the water sheet meets the bank.
-      end.box(0,-.61,0,length+.12,1.54,.81,masonry)
+      cheek(end,length,.62,1.096)
+      end.box(0,-.61,0,length+.12,1.54,.81,soaked)
       end.obstacle(0,0,length+.12,.81)
     }
     f.box(0,(1.29+h)/2-.1,z,1.29,h-1.48,.71,masonry)
@@ -122,15 +129,25 @@ export function millWheelPit(frame,{water,radius,width,dip,drive}){
 
 // Both shrouds, spokes, paddles and bosses turn about local +Z.
 // The axle centre is the pivot, fixed bearings remain in the pit.
-export function millWheelRotor(f,{floats,radius,width}){
-  const step=2*pi/floats,r=radius-.13
+export function millWheelRotor(f,{floats,radius,width,dip},plank){
+  const step=2*pi/floats,r=radius-.19
   for(let i=0;i<floats;i++){
     const a=i*step,x=Math.cos(a),y=Math.sin(a)
-    f.box(x*radius,y*radius,0,.101,.38,width,i%2?oak:wet,0,a+.14)
+    // Two oak planks bolted to radial cleats. Leave a fine joint
+    // between them and keep their ends inside the iron shrouds.
+    for(const side of sides){
+      const u=r+side*.095
+      if(plank)plank(u,a,.187,.069,width-.26)
+      else f.box(x*u,y*u,0,.187,.069,width-.26,dip&&y*u<=dip-radius+.32?wet:oak,0,a)
+    }
     for(const k of sides){
-      const z=k*(width/2-.12)
+      const z=k*(width/2-.065)
       f.beam(r*x,r*y,z,r*Math.cos(a+step),r*Math.sin(a+step),z,.129,iron)
-      f.box(r*x,r*y,z,.342,.093,.085,iron,0,a)
+      f.box(r*x+.055*y,r*y-.055*x,z-k*.086,.344,.044,.151,iron,0,a)
+      for(const side of sides){
+        const u=r+side*.095
+        f.box(u*x-.041*y,u*y+.041*x,z-k*.113,.043,.021,.043,iron,0,a)
+      }
       if(i%3===0)f.beam(0,0,z,r*x,r*y,z,.136,oak)
     }
   }

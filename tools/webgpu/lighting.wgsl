@@ -78,6 +78,25 @@ fn penumbra(near:vec3f,p:vec3f)->f32{
   total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.1264736925,-0.9761007484),reference);
   return total/16.;
 }
+fn movingShade(p:vec3f,n:vec3f)->f32{
+  let radius=view.moving[3].w;
+  if(radius==0.){return 1.;}
+  let range=distance(p,view.eye.xyz)/radius;
+  if(range>=1.45){return 1.;}
+  let q=(view.moving*vec4f(p+.018*n,1.)).xyz;
+  let fade=max(smoothstep(1.1,1.45,range),shadowBorder(q));
+  if(fade>=1.){return 1.;}
+  let uv=q.xy*vec2f(.5,-.5)+.5;
+  let d=vec2f(.67,.31)/vec2f(textureDimensions(district));
+  let v=vec2f(-d.y,d.x);
+  let z=q.z-.00024;
+  let layer=i32(view.grid.w);
+  let shade=textureSampleCompareLevel(district,compare,uv+d,layer,z)+
+    textureSampleCompareLevel(district,compare,uv-d,layer,z)+
+    textureSampleCompareLevel(district,compare,uv+v,layer,z)+
+    textureSampleCompareLevel(district,compare,uv-v,layer,z);
+  return mix(.25*shade,1.,fade);
+}
 fn sunVisibility(p:vec3f,n:vec3f)->f32{
   let near=(view.light*vec4f(p+exposure[1].y*n,1.)).xyz;
   let blend=shadowBorder(near);
@@ -93,17 +112,17 @@ fn sunVisibility(p:vec3f,n:vec3f)->f32{
       let uv=far.xy*vec2f(.5,-.5)+.5;
       let stepUV=vec2f(.55)/vec2f(textureDimensions(district));
       let z=far.z-.00021;
-      let shadow=textureSampleCompareLevel(district,compare,uv+stepUV,z)+
-        textureSampleCompareLevel(district,compare,uv-stepUV,z)+
-        textureSampleCompareLevel(district,compare,uv+vec2f(stepUV.x,-stepUV.y),z)+
-        textureSampleCompareLevel(district,compare,uv+vec2f(-stepUV.x,stepUV.y),z);
+      let shadow=textureSampleCompareLevel(district,compare,uv+stepUV,0,z)+
+        textureSampleCompareLevel(district,compare,uv-stepUV,0,z)+
+        textureSampleCompareLevel(district,compare,uv+vec2f(stepUV.x,-stepUV.y),0,z)+
+        textureSampleCompareLevel(district,compare,uv+vec2f(-stepUV.x,stepUV.y),0,z);
       wide=mix(shadow*.25,1.,fade);
     }
   }
-  var beam=mix(local,wide,blend);
+  var beam=mix(local,wide,blend)*movingShade(p,n);
   let cloud=exposure[0].z;
   if(cloud>.2&&cloud<.55&&exposure[0].w>.4){
-    beam*=1.-.68*smoothstep(.43,.64,bank(cloudBase(p,view.sun.xyz,view.weather.w)));
+    beam*=1.-.68*smoothstep(.43,.64,cloudBank(cloudBase(p,view.sun.xyz,view.weather.w)).x);
   }
   return beam;
 }

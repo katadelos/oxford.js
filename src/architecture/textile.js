@@ -90,9 +90,13 @@ function strandRow(count,pitch,width){
     const vertex=i*position.count,offset=(i-(count-1)*.5)*pitch
     points.set(position.array,vertex*3)
     normals.set(normal.array,vertex*3)
-    centres.fill(offset,vertex,vertex+position.count)
+    // WebGPU draws complete boxes. The WebGL half-box shader needs the
+    // separate centre so it can turn each strand about its own axis.
+    if(import.meta.webgpu){
+      for(let j=vertex;j<vertex+position.count;j++)points[j*3]+=offset
+    }else centres.fill(offset,vertex,vertex+position.count)
     // Only moving parts use these rows. They never cast sun shadows.
-    for(let j=0;j<18;j++)indices.push(vertex+unit.index.array[j])
+    for(let j=0;j<(import.meta.webgpu?unit.index.count:18);j++)indices.push(vertex+unit.index.array[j])
   }
   row.setAttribute('position',new T.BufferAttribute(points,3))
   row.setAttribute('normal',new T.BufferAttribute(normals,3))
@@ -163,6 +167,8 @@ export function textileShop(parent){
     for(const batch of batches.values()){
       const {geometry,fixed,moving}=batch
       const mesh=new T.InstancedMesh(geometry,geometry.attributes.strand?boxPaint:paint,fixed.length+moving.length)
+      // The storey transform already includes the surveyed floor height.
+      mesh.userData.level=true
       if(batch===cube){
         mesh.onBeforeRender=frontFaces
         mesh.onAfterRender=allFaces

@@ -1,4 +1,5 @@
 import {face,pi,slate,stack,trim,iron,sides} from '../../architecture/range.js'
+import {covering} from '../../architecture/roofs/cover.js'
 import {gravel,parcel,path} from '../../landscape/cover.js'
 import {boundary} from '../east/oldHeadingtonFabric.js'
 import {ashlar,rubble,honey,brick,wash,green,blue,umber,tile,reed,plot,light,entry,
@@ -67,7 +68,7 @@ function pembreys(){
     else light(g,'case-'+x,x,1.426,1.726,1.612,'fixed',2,3)
     light(g,'attic-'+x,x,3.55,.906,.73,'casement',2,2)
   }
-  g.box(0,4.197,.011,g.w+.07,.398,.54,reed)
+  g.box(0,4.197,.011,g.w+.07,.398,.54,covering(reed))
   g.sign('T. W. PEMBREY',-.73,4.472,.392,7.43,.774,umber,'#ebdcbe')
   for(const k of sides)g.beam(-.73+k*3.364,3.978,.053,-.73+k*3.364,4.67,.38,.079,iron)
   stack(g,-5.61,7.16,-3.72,4,brick.tint)

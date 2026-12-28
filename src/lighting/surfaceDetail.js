@@ -62,38 +62,72 @@ export const exposedFinish=`
     #elif defined(DOOR)
       opaque=opaque&&doorGlass<.5;
     #endif
-    if(opaque&&distanceFade>0.){
-      vec3 tint=diffuseColor.rgb;
+    #ifdef ROOF_COVER
+      materialTag=ROOF_COVER;
+    #endif
+    vec3 finishTint=diffuseColor.rgb;
+    bool reeds=materialTag==4&&finishTint.r>.21&&finishTint.b<.64*finishTint.g;
+    bool roof=reeds||(axis.y>.33&&(materialTag==4||materialTag==6||materialTag==7||
+      (materialTag==0&&axis.y<.985&&survey.y>2.8&&finishTint.r<.36&&finishTint.g<.245&&finishTint.b<.23)));
+    float reach=roof?1.-smoothstep(63.,145.,length(vViewPosition)):distanceFade;
+    if(opaque&&reach>0.){
+      vec3 tint=finishTint;
       bool paving=axis.y>.92&&survey.y<.42;
-      bool roof=axis.y>.33&&(materialTag==4||materialTag==6||materialTag==7||
-        (materialTag==0&&axis.y<.985&&survey.y>2.8&&tint.r<.32&&tint.g<.17&&tint.b<.21));
       if(roof){
         vec2 uv=uvM;
         vec2 width=max(texel,vec2(.0005));
         vec4 cleft=surfaceSample(uv*vec2(.56,1.36),width*vec2(.56,1.36));
-        bool clay=materialTag==7||(materialTag==0&&tint.r>1.3*tint.g);
+        vec4 wash=surfaceSample(uv*vec2(.196,.112),width*vec2(.196,.112));
+        bool clay=materialTag==7||(materialTag==0&&tint.r>1.68*tint.g);
         // Shallow lead roofs are laid in long bays with raised rolls.
         bool lead=materialTag==6||(materialTag==0&&!clay&&axis.y>.87&&tint.g>.115&&tint.g>.95*tint.r);
-        vec4 dry=lead?dryLead:clay?dryTile:drySlate;
-        vec2 gauge=lead?vec2(.63,2.1):clay?vec2(.167,.115):vec2(.264,.19);
-        float row=floor((uv.y+.002*cleft.r)/gauge.y);
-        if(!lead)uv.x+=gauge.x*(.5*mod(row,2.)+.085*grain(vec2(row,5.)));
-        vec2 tile=(uv+.002*cleft.r)/gauge;
-        float tone=grain(floor(tile));
-        vec2 local=fract(tile)*gauge;
-        vec2 edge=min(local,gauge-local);
-        vec2 blur=.001+.56*width;
-        vec2 joint=(1.-smoothstep(-blur,blur,edge-vec2(.0028,.0052)))*min(vec2(1.),vec2(.005,.01)/blur);
-        float lip=1.-smoothstep(.002,.008+blur.y,abs(local.y-.009));
-        float visibility=distanceFade*(1.-smoothstep(.4,1.28,max(width.x/gauge.x,width.y/gauge.y)));
-        float value=.98+(lead?.13:.28)*(tone-.5);
-        value*=1.-.46*joint.x-.46*joint.y+.26*lip*min(1.,.009/blur.y);
-        float roll=lead?1.-smoothstep(.009,.028+blur.x,edge.x):0.;
-        value+=roll*(local.x<.1?.25:-.22)*min(1.,.024/blur.x);
-        diffuseColor.rgb*=1.+distanceFade*(.43*cleft.r+.18*cleft.g);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(value)+vec3(.076,0.,-.064)*(tone-.5),visibility);
-        polish=visibility*(1.-dry.x)*(.57+.39*tone);
-        relief=visibility*(.008*(local.y/gauge.y-joint.y)-.004*joint.x+.002*cleft.r+.024*roll);
+        if(!clay&&!lead&&tint.r>.21&&tint.b<.64*tint.g){
+          float ends=1.-smoothstep(.17,.55,axis.y);
+          vec2 stock=face.x>face.z?site.zy:site.xy;
+          vec2 size=vec2(width.y),freq=vec2(2.84,mix(.15,2.3,ends));
+          vec4 stalk=surfaceSample(stock*freq,size*freq);
+          vec4 bundle=surfaceSample(stock*vec2(.69,.087),size*vec2(.69,.087));
+          diffuseColor.rgb*=max(.36,1.+reach*(1.17*stalk.r+.66*bundle.r+.49*stalk.g-.19*ends));
+          relief=reach*(.009*stalk.r+.016*bundle.g);
+        }else{
+          bool stone=!clay&&!lead&&tint.r>1.2*tint.b;
+          vec4 dry=lead?dryLead:clay?dryTile:stone?vec4(.79,.46,.29,.56):drySlate;
+          vec2 gauge=lead?vec2(.63,2.1):clay?vec2(.167,.115):stone?vec2(.318,.222):vec2(.264,.19);
+          // Split pairs at a shared joint. The courses stay continuous
+          // while the slate widths and exposed tails follow the bedding.
+          float irregular=lead?0.:stone?.75:.16;
+          uv+=(.002+.025*irregular)*cleft.rg+.051*irregular*wash.rg;
+          float y=uv.y/gauge.y,pairY=floor(.5*y)*2.;
+          float jointY=1.+irregular*.62*(grain(vec2(pairY,12.))-.5);
+          bool second=y-pairY>=jointY;
+          float row=pairY+float(second);
+          float run=gauge.x*(1.+irregular*.63*(grain(vec2(row,7.))-.5));
+          float x=uv.x/run+(lead?0.:fract(.5*row)+irregular*grain(vec2(row,5.)));
+          float pairX=floor(.5*x)*2.;
+          float jointX=1.+irregular*(grain(vec2(pairX,row)+.91)-.5);
+          bool right=x-pairX>=jointX;
+          vec2 cell=vec2(pairX+float(right),row);
+          float tone=grain(cell)-.5,lift=grain(cell+37.)-.5;
+          vec2 extent=vec2(run,gauge.y),cut=vec2(jointX,jointY);
+          vec2 local=(vec2(x-pairX,y-pairY)-mix(vec2(0.),cut,bvec2(right,second)))*extent;
+          vec2 spanM=mix(cut,2.-cut,bvec2(right,second))*extent;
+          vec2 edge=min(local,spanM-local),blur=.003+.91*width;
+          float lap=lead?.004:(stone?.011:clay?.007:.009)+irregular*.004*lift;
+          vec2 gap=vec2(stone?.009:(clay||lead)?.004:.0055,lap);
+          vec2 joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
+          float lip=(1.-smoothstep(.002,lap+blur.y,abs(local.y-lap*2.3)))*min(1.,lap/blur.y);
+          vec2 visible=reach*(1.-smoothstep(vec2(.4),vec2(1.13),width/gauge));
+          float shown=min(visible.x,visible.y);
+          float roll=lead?(1.-smoothstep(.009,.028+blur.x,edge.x))*min(1.,.024/blur.x):0.;
+          vec2 seam=visible*joint;
+          float lichen=surfaceWear*smoothstep(.12,.34,-wash.g-.6*cleft.r+.19*lift)*(stone?.36:.11);
+          float value=1.+reach*(.52*cleft.r+.24*cleft.g+.53*wash.r)+shown*(lead?.13:stone?.59:.39)*tone;
+          value*=1.-.58*seam.x-.41*seam.y+.21*visible.y*lip;
+          value+=visible.x*roll*(local.x<.1?.25:-.22);
+          diffuseColor.rgb*=max(vec3(0.),value+shown*vec3(.109,0.,-.087)*tone-reach*vec3(.72,.41,.83)*lichen);
+          polish=shown*(1.-dry.x)*(.76+.39*tone);
+          relief=shown*(lap*(1.-local.y/spanM.y)-.005*joint.x+.006*cleft.r+.024*roll)-.006*seam.y;
+        }
       }else{
         bool timber=materialTag==1||materialTag==2||
           (materialTag==0&&!paving&&tint.r<.23&&tint.g<.185&&tint.b<.19);

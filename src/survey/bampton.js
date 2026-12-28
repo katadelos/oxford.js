@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement} from './streetProfile.js'
 
 // Bampton c.1905. OS 1899 BCA 2022.3831/2. Register on the NLS
 // 25-inch revision SP 30–32/03. The post-1906 hall steps and the war
@@ -6,6 +6,27 @@ import {profiledStreet} from './streetProfile.js'
 // widening outside the inn. Infer short gaps under lettering and BMs.
 const road=(w,...points)=>[points,w,false]
 const village=(...points)=>profiledStreet(points.map(([a,b,w])=>[a,b,w,0,0]),false)
+const market=profiledStreet([
+  [-19585,3236,7.1,1.22,1.31],[-19572,3245,6.7,1.44,1.18],[-19558,3255,6.9,1.34,1.37],
+  [-19543,3263,7.6,1.22,1.26],[-19542,3280,7.2,1.19,1.39],[-19541,3296,6.4,1.18,1.4],
+  [-19540,3311,6.3,1.17,1.39],[-19541,3326,6.7,1.15,1.4],[-19544,3335,7.4,1.27,1.17],
+  [-19557,3354,7.2,1.42,1.32],[-19574,3383,7.4,1.25,1.31],[-19582,3398,7.3,1.26,1.32],
+  [-19592,3407,7,1.21,1.28],[-19614,3421,6.8,1.34,1.2],[-19640,3438,6.6,1.29,1.25],
+  [-19669,3455,6.3,1.2,1.26],[-19688,3467,6.2,1.18,1.18]
+],false)
+// Infer a short return towards the open market. A 2.45 m outer radius
+// meets the line from Broad Street and clears the 7.6 m High Street
+// approach. Leave the gravel apron in front of the hall uninterrupted.
+frontagePavement(market,'left',[-19540,3311],[-19544,3335],[
+  null,
+  [[-19536.432,3324.747],[-19537.58,3324.685]],
+  [[-19536.359,3325.253],[-19537.442,3325.638]],
+  [[-19536.096,3325.691],[-19536.948,3326.464]],
+  [[-19535.685,3325.994],[-19536.173,3327.036]],
+  [[-19535.189,3326.116],[-19535.238,3327.265]],
+  [[-19534.684,3326.037],[-19534.287,3327.116]],
+  [[-19533.282,3325.52],[-19532.885,3326.599]]
+])
 export const bamptonRoads=[
   // Calais Farm and Aston Road, beyond the Rural District waterworks.
   road(6.3,[-18200,3381],[-18296,3338],[-18417,3295],[-18579,3237],[-18609,3229],
@@ -22,14 +43,7 @@ export const bamptonRoads=[
   road(7.6,[-19465,3292],[-19479,3301],[-19494,3317],[-19505,3323],
     [-19525,3328],[-19544,3335]),
   road(6,[-19465,3292],[-19471,3280],[-19478,3273],[-19495,3273],[-19517,3269],[-19543,3263]),
-  profiledStreet([
-    [-19585,3236,7.1,1.22,1.31],[-19572,3245,6.7,1.44,1.18],[-19558,3255,6.9,1.34,1.37],
-    [-19543,3263,7.6,1.22,1.26],[-19542,3280,7.2,1.19,1.39],[-19541,3296,6.4,1.18,1.4],
-    [-19540,3311,6.3,1.17,1.39],[-19541,3326,6.7,1.15,1.4],[-19544,3335,7.4,1.27,1.17],
-    [-19557,3354,7.2,1.42,1.32],[-19574,3383,7.4,1.25,1.31],[-19582,3398,7.3,1.26,1.32],
-    [-19592,3407,7,1.21,1.28],[-19614,3421,6.8,1.34,1.2],[-19640,3438,6.6,1.29,1.25],
-    [-19669,3455,6.3,1.2,1.26],[-19688,3467,6.2,1.18,1.18]
-  ],false),
+  market,
   // The road follows the outside of the Market Square and heads down
   // Bridge Street towards Mill Green. Bridge parapets are in bamptonEdges.js.
   village([-19688,3467,6.2],[-19715,3483,6.1],[-19739,3502,5.9],[-19754,3518,6],

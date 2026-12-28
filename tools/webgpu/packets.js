@@ -228,7 +228,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     return old
   }
   function shape(g){
-    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset}=g.attributes
+    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex}=g.attributes
     const version=(p.version??p.data.version)+(n?.version??0)+(c?.version??0)
     let item=resident.get(p)
     if(!item||item.version!==version){
@@ -246,6 +246,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         if(coords){data[k+9]=coords.getX(j);data[k+10]=coords.getY(j)}
         if(c?.itemSize===4&&!binding)bytes[k*4+44]=Math.round(c.getW(j)*255)
         if(binding)bytes.set(binding.array.subarray(j*4,j*4+4),k*4+44)
+        else if(wing)bytes[k*4+44]=wing.getX(j)+2
+        else if(skinIndex)bytes[k*4+44]=skinIndex.getX(j)
         // A spray has no skeleton. Store its local twig arm in tree
         // height units in the same four bytes as the crowd bindings.
         else if(twigOffset){
@@ -325,7 +327,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     return 64+entry.slot
   }
   const matrix=new T.Matrix4(),frustum=new T.Frustum(),projection=new T.Matrix4()
-  const opaque=[],transparent=[]
+  const opaque=[],transparent=[],moving=[]
   let instances=new Float32Array(instanceWords*32768),instanceBuffer,instanceCount
   const motions=new Float32Array(20*4096)
   let people,rig,shadow,view
@@ -371,7 +373,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     if(!mesh.isMesh||!mesh.layers.test(view.layers)||mesh.name==='Sky')return
     const g=mesh.geometry,m=mesh.material
     if(!m.visible||!m.colorWrite||m.opacity===0||shadow&&!mesh.castShadow)return
-    const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid,fixture}=g.attributes
+    const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid,fixture,stroke}=g.attributes
     const count=mesh.isInstancedMesh?mesh.count:g.isInstancedBufferGeometry?g.instanceCount:1
     if(!count||!Number.isFinite(count)||!position?.count||!g.drawRange.count)return
     if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return
@@ -416,8 +418,10 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.CANOPY)kind=10
     else if(d.TREE)kind=16
     else if(d.GROWTH)kind=18
-    else if(g.userData.coat||d.ACTOR)kind=17
-    else if(d.AUDITORIUM||d.CROWD)kind=11
+    else if(stroke)kind=19
+    else if(mesh.isSkinnedMesh&&d.ACTOR)kind=20
+    else if(g.userData.coat||mesh.userData.animal||mesh.userData.cow)kind=17
+    else if(d.AUDITORIUM||d.CROWD||d.ACTOR||mesh.userData.walkers||mesh.userData.dray)kind=11
     if(d.GROUND||mesh.userData.groundLevels||tileOrigin)kind=9
     if(m.map&&m.map===setts())kind=8
     if(!shadow&&mesh.userData.lazyTexture){
@@ -433,7 +437,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const level=water||mesh.userData.level||d.LEVEL||mesh.poseAtlas?1:0
     const colour=mesh.instanceColor
     const matrixWorld=mesh.matrixWorld
-    const paired=!shadow&&d.BOX&&d.LEVEL&&!d.PROFILE&&mesh.userData.rigidBox&&length===36
+    const paired=!shadow&&d.BOX&&d.LEVEL&&!d.PROFILE&&mesh.userData.rigidBox&&!mesh.userData.dray&&length===36
     const flags=level+(sectionOffset?2:0)+(radii?4:0)+(g.attributes.color?.itemSize===4?8:0)+(paired?16:0)
     if(mesh.stands){
       const list=m.transparent?transparent:opaque
@@ -494,6 +498,17 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       rig=mesh.poseAtlas
       motions.set(cycle.data.array.subarray(0,count*20),people*20)
     }
+    // Each vertex on a tow horse belongs to one rigid limb. Its bones
+    // are already model-relative, with an identity bind transform.
+    const horseBase=people+1
+    if(kind===20)for(const bone of mesh.skeleton.bones){
+      const e=bone.matrix.elements
+      const k=people++*20
+      for(let l=0;l<3;l++){
+        motions[k+4*l]=e[l];motions[k+4*l+1]=e[l+4]
+        motions[k+4*l+2]=e[l+8];motions[k+4*l+3]=e[l+12]
+      }
+    }
     if(end>first){
       const size=(end-first)*instanceWords
       if(offset+size>instances.length){
@@ -520,11 +535,17 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         a[k+12]=(t?.r??1)*(colour?colour.getX(j):1)
         a[k+13]=(t?.g??1)*(colour?colour.getY(j):1)
         a[k+14]=(t?.b??1)*(colour?colour.getZ(j):1)
-        a[k+15]=radii?radii.getX(j):paneGrid?paneGrid.getX(j)*256+paneGrid.getY(j)*2:mesh.finishes?.[j]&63
+        // Each flock carries its palette on the mesh. The three instance
+        // channels drive shoulder, wrist and tuck in both render passes.
+        if(stroke){
+          a[k+12]=stroke.getX(j);a[k+13]=stroke.getY(j);a[k+14]=stroke.getZ(j)
+        }
+        a[k+15]=radii?radii.getX(j):paneGrid?paneGrid.getX(j)*256+paneGrid.getY(j)*2:
+          d.ROOF_COVER?56+d.ROOF_COVER:mesh.finishes?.[j]&63
         a[k+16]=kind
         a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j])
         a[k+18]=m.transparent?m.opacity:coverage
-        a[k+19]=mesh.poseAtlas&&cycle?++people:radii?-radii.getY(j):0
+        a[k+19]=mesh.poseAtlas&&cycle?++people:kind===20?horseBase:radii?-radii.getY(j):0
       }
       if(stream){
         if(vertexBuffer&&vertexBuffer.size>=count*instanceWords*4){
@@ -565,8 +586,10 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       }
       return
     }
-    target.push({map,cutoff,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
-      side:m.side,distance:target===opaque?0:depthOf(mesh)})
+    const draw={map,cutoff,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
+      side:m.side,distance:target===opaque?0:depthOf(mesh)}
+    target.push(draw)
+    if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray))moving.push(draw)
   }
   return {
     hasSign(map){
@@ -580,7 +603,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       orbit.reset()
       frame++
       now=performance.now()
-      view=camera;shadow=casters;people=idCount=rawCount=instanceCount=opaque.length=transparent.length=0
+      view=camera;shadow=casters;people=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=0
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       scene.traverseVisible(add)
       archive.flush()
@@ -593,6 +616,21 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       return rig
     },
     motionBuffer:device.createBuffer({size:motions.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
+    get moving(){return moving.length>0},
+    // Use the very same instance ranges, pose indices and step fractions
+    // as the colour pass. Never traverse the city a second time for actors.
+    submitMoving(pass,pipe,group){
+      pass.setPipeline(pipe)
+      pass.setBindGroup(0,group)
+      for(const draw of moving){
+        pass.setVertexBuffer(0,draw.vertices)
+        pass.setVertexBuffer(1,draw.resident??instanceBuffer)
+        if(draw.index){
+          pass.setIndexBuffer(draw.index.buffer,draw.index.format)
+          pass.drawIndexed(draw.length,draw.count,draw.start,0,draw.base)
+        }else pass.draw(draw.length,draw.count,draw.start,draw.base)
+      }
+    },
     submit(pass,pipelines,group,recordPipeline,archivePipelines,leaves,stands,arrival,river,reflection,waterGroup,sky){
       pass.setBindGroup(0,group)
       let current,bound,vertices,index,detail,paint=group

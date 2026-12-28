@@ -21,6 +21,7 @@ import {ironwork} from '../../architecture/railings.js'
 import {bowWindow} from '../../architecture/bow.js'
 import {boundary,buff,lime,stone,tile} from '../east/oldHeadingtonFabric.js'
 import {tree,standard} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {lawn,parcel,path} from '../../landscape/cover.js'
 
 // St Mary, 1905. NHLE 1053559 and H. Taunt, BCA 2025.8021 (plate
@@ -604,7 +605,9 @@ function churchyard(s){
     }
   }
   for(const p of [[-19778,3176,11.4],[-19757,3209,9.7],[-19718,3181,5.1],
-    [-19710,3232,14.7],[-19701,3220,8.2],[-19716,3156,5.6],[-19793,3213,11.1]])tree(s,...p)
+    [-19716,3156,5.6],[-19793,3213,11.1]])tree(s,...p)
+  landmarkTree(s,-19710,3232,14.7,'oak',{spread:.76})
+  landmarkTree(s,-19701,3220,8.2,'beech',{spread:.77})
 }
 
 // The three former vicarages and school are separate plots. OS

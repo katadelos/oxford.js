@@ -3,8 +3,7 @@ import {standlakeMargins,standlakeTracks} from '../../survey/standlake.js'
 import {mitres} from '../../survey/streetProfile.js'
 import {parcel,path,oval,gravel,clay} from '../../landscape/cover.js'
 import {Color} from 'three'
-import {mouldings,patch} from '../../architecture/nearby.js'
-import {current} from '../../landscape/v2/season.js'
+import {patch} from '../../architecture/nearby.js'
 import {random} from '../../landscape/v2/wood.js'
 import {run,face,groundLevel,sides} from '../../architecture/range.js'
 import {fieldEntries,brightWalls,highWalls} from './standlakeWalls.js'
@@ -74,7 +73,7 @@ function guide(a,b,bearings){
 // OS margins on plots 99–104, 139, 143 and 241. Growth estimated.
 function turf(){
   const greens=['#868b46','#93924b','#777f3e','#8c9145'].map(c=>new Color(c))
-  const blade=new Color('#a8ae5d'),worn=new Color('#9e9557')
+  const crest={colour:'#808b46',height:.136,priority:5}
   for(const [a,b,A,B,left,right] of [
     [-12604.87,2897.4,-12605.41,2905.1,.93,.63],[-12604.37,2890.43,-12601.64,2876.46,.78,1.47],
     [-12595.7,2899.8,-12578,2905,.95,1.04],[-12594.71,2881,-12590,2872,.7,1.45],
@@ -89,12 +88,12 @@ function turf(){
     [-10916.5,3298.72,-10883.91,3316.71,1.01,2.2],[-10871.32,3323.8,-10831.3,3346,1.76,1.54],
     [-10842.61,3331.51,-10826.36,3339,1.12,.71],[-10755,3372.47,-10729,3384.14,1.4,.85]
   ]){
-    const f=run(a,b,A,B),draw=patch(f,280),tuft=mouldings(f,64)
-    const n=Math.ceil(f.w/.69),rows=[],rand=random(Math.floor(a*139+b))
+    const f=run(a,b,A,B),draw=patch(f,280)
+    const n=Math.ceil(f.w/.69),rows=[],inside=[],outside=[],rand=random(Math.floor(a*139+b))
     for(let i=0;i<=n;i++){
       const t=i/n,x=f.w*(t-.5),u=Math.sin(t*Math.PI),end=Math.min(1,u*4)
       const w=(left+(right-left)*t)*(.19+.81*Math.sqrt(u))*(.91+.14*Math.sin(x+a))
-      const h=.062*end+.027*Math.sin(t*11)*u-.061*(1-end)
+      const h=.034*end+.012*Math.sin(t*11)*u-.061*(1-end)
       const line=[[-1.11,-.056],[-.74,h*.61],[.04,h],[.77,h*.76],[1.06,-.054]]
         .map(([k,y])=>{
           const z=w*(k+.29*(rand()-.5))
@@ -102,14 +101,12 @@ function turf(){
         })
       rows.push(line)
       if(u<.08)continue
-      for(let j=0;j<8;j++){
-        const p=x-rand()*.67,z=w*(rand()-.5)*1.78
-        const y=groundLevel(f,p,z)-.008,l=(.092+rand()*.13)*current.growth
-        const lean=rand()*.09
-        tuft(j%3?greens[2]:blade,[p-.028,y,z],[p+.028,y,z+.025],[p+lean,y+l,z+.069])
-        tuft(j%2?worn:greens[0],[p+.017,y,z-.023],[p-.014,y,z+.012],[p-.078,y+l*.79,z-lean])
-      }
+      // Keep the grass roots on the low crest. The seasonal blade pass
+      // also clips them at the gravel, ditch and wheel tracks.
+      inside.push(f.survey(x,line[1][2]))
+      outside.push(f.survey(x,line[3][2]))
     }
+    parcel(inside.concat(outside.reverse()),crest)
     draw(greens[Math.floor(rand()*4)],rows)
   }
 }

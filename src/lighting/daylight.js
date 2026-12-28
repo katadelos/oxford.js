@@ -187,7 +187,7 @@ export function daylight(scene,air,renderer,staged,initial){
     }
     float sunlightThroughCloud(vec3 p){
       if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
-      return 1.-.68*smoothstep(.43,.64,bank(cloudBase(p,sunDir,windTime)));
+      return 1.-.68*smoothstep(.43,.64,cloudBank(cloudBase(p,sunDir,windTime)).x);
     }
     ${lightingShader}
     ${pendantShader}
@@ -393,29 +393,21 @@ export function daylight(scene,air,renderer,staged,initial){
         #ifdef STREET_FIELD
           if(clarity>.035&&hit.a<1.)sky*=1.-clarity*skylineMask(skylineUV,ray,survey.y,.12);
         #endif
-        float height=survey.y+ray.y*reach;
         vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
         if(leaded){
           openSky=mix(horizon,zenith,smoothstep(0.,.9,ray.y));
           if(sky>0.&&cloud>.2&&cloud<.9&&clarity>0.){
-            float cover=smoothstep(.43,.64,bank(cloudBase(site,ray,windTime)));
+            float cover=smoothstep(.43,.64,cloudBank(cloudBase(site,ray,windTime)).x);
             openSky=mix(openSky,horizon*1.35,cover*clarity);
           }
         }
         vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),openSky,sky);
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
-        // The different lights reflect the same opposite frontage. Its
-        // broken sash lines make the draw visible even on a dull day.
+        // Opposite panes and the roof line are in the reflection field.
+        // Keep a common incident light across all panes facing this way.
         if(hit.a>0.){
-          vec2 farSide=vec2(dot(site.xz+ray.xz*reach,along),height);
-          float storey=farSide.y/3.35;
-          vec2 light=abs(fract(vec2(farSide.x*.36,storey))-.5);
-          float sash=(1.-smoothstep(.187,.234,light.x))*(1.-smoothstep(.26,.314,light.y));
-          float bars=1.-smoothstep(.008,.037,min(light.x,light.y));
-          float wall=smoothstep(-.13,.14,storey);
-          float stripe=1.-smoothstep(.025,.075,abs(storey-1.));
-          float value=mix(.34,.16+.19*tone-.136*sash+.12*bars*sash+.23*stripe,wall);
-          vec3 street=mix(hit.rgb,skyLight,.24)*value*1.42;
+          float facing=max(0.,-dot(outward,sunDir));
+          vec3 street=hit.rgb*(skyLight*.52+sunColor*(.41*sunlight*facing));
           reflected=mix(reflected,street,hit.a*clarity);
         }
         // Thin vertical wash marks break up the reflected sky. Keep
@@ -437,7 +429,7 @@ export function daylight(scene,air,renderer,staged,initial){
           vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*angle)*photometric*.52;
           outgoingLight=mix(daylight,transmitted,dusk*occupied(21.5));
         }else if(shopGlass){
-          float sheen=.19+.47*pow(1.-min(angle,1.),3.);
+          float sheen=.098+.72*pow(1.-angle,4.);
           #ifdef SHOP_PLATE
             // The displays have real stock behind the plate.
             outgoingLight=reflected;
@@ -474,8 +466,8 @@ export function daylight(scene,air,renderer,staged,initial){
             inside=mix(inside,decor*(.28+.54*skyLight),clarity);
           }
           inside*=1.-.92*night;
-          float sheen=.18+.47*pow(1.-angle,2.)+(.185*tilt.x+.099*draw+.054*bow)*clarity;
-          outgoingLight=mix(inside,reflected,clamp(sheen*glassStrength,0.,1.))+.24*outgoingLight;
+          float sheen=.096+.81*pow(1.-angle,4.)+(.072*tilt.x+.049*draw+.027*bow)*clarity;
+          outgoingLight=mix(inside,reflected,clamp(sheen*glassStrength,0.,1.))+.12*outgoingLight;
           if(glazed){
             outgoingLight*=mix(vec3(.88,1.,.97),vec3(1.04,1.01,.94),cut);
             vec2 margin=.5-abs(fract(coord)-.5);
@@ -831,7 +823,7 @@ export function daylight(scene,air,renderer,staged,initial){
         .replace('#include <clipping_planes_fragment>',survey)
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
-          reflectedLight.directDiffuse*=sunlightThroughCloud(site);
+          reflectedLight.directDiffuse*=sunlightThroughCloud(site)*movingShade(site,axis);
           reflectedLight.indirectDiffuse*=skyExposure(normal);
           #if defined(STREET_FIELD) && !defined(ACTOR) && !defined(AUDITORIUM)
             reflectedLight.indirectDiffuse=streetIrradiance(survey,axis,reflectedLight.indirectDiffuse,
@@ -841,6 +833,24 @@ export function daylight(scene,air,renderer,staged,initial){
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
+      if(material.defines?.CROWD){
+        shader.vertexShader='varying vec3 tailoring;\n'+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+          #include <beginnormal_vertex>
+          tailoring=vec3(position.x+.63*position.z,position.y,binding.w);
+        `)
+        shader.fragmentShader='varying vec3 tailoring;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          int dye=int(tailoring.z+.5);
+          if(dye==3||dye==4||dye==5||dye==14||dye==15){
+            float spread=max(length(dFdx(tailoring.xy)),length(dFdy(tailoring.xy)));
+            float fleck=mottled(tailoring.xy*166.)-.5;
+            float weave=mottled(tailoring.xy*vec2(29.,17.))-.5;
+            diffuseColor.rgb*=1.+.27*fleck*(1.-smoothstep(.0015,.008,spread))
+              +.125*weave*(1.-smoothstep(.014,.044,spread));
+            diffuseColor.rgb*=1.-surfaceWater*(.09+.11*(1.-smoothstep(.12,.39,tailoring.y)));
+          }
+        `)
+      }
       if(!material.defines?.ACTOR&&!material.defines?.AUDITORIUM)snowCover(shader,air.snow)
       if(material.name==='Oxford ground')surveyShader(shader)
     }

@@ -1,5 +1,6 @@
 import {costs} from '../core/inspection.js'
 import {mouldings} from './nearby.js'
+import {covering,stoneEaves} from './roofs/cover.js'
 import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {framedSash,fixedLights,stoneWindow} from '../core/sash.js'
@@ -36,8 +37,12 @@ export function face(s,x,z,a=0){
   return f
 }
 export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides){
+  const cover=covering(c)
+  const angle=Math.atan2(2*rise,d),sin=Math.sin(angle),cos=Math.cos(angle)
   for(const k of sides){
-    f.box(x,y+rise/2,z+k*d/4,w+.12,.154,Math.hypot(rise,d/2)+.16,c,0,0,k*Math.atan2(2*rise,d))
+    f.box(x,y+rise/2,z+k*d/4,w+.12,.154,Math.hypot(rise,d/2)+.16,cover,0,0,k*angle)
+    const end=u=>[x+u*(w/2+.06),y-.08*sin+.077*cos,z+k*(d/2+.08*cos+.077*sin)]
+    stoneEaves(f,end(-k),end(k),2*rise/d,cover)
     if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,wall)
   }
   f.box(x,y+rise,z,w+.21,.163,.162,c)

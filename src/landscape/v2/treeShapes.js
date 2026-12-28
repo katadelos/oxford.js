@@ -65,15 +65,23 @@ function fieldCrown({species,seed,tier},points){
         // Keep isolated outer sprays small. A distant outlying twig
         // must not stretch one fan across the gap between two boughs.
         const size=.84+.31*(h.shade-.6)
-        const w=Math.min(.082,r*size),l=Math.min(.086,t*size)
-        add(x,y,z,w,l,a,1.32*Math.sin(a),tone)
-        if(i%3===0)add(x,y,z,w,l,a+1.57,1.25*Math.cos(a),tone)
+        const w=Math.min(.075,r*size),l=Math.min(.077,t*size)
+        // Keep the two ends of a spreading fork distinct in silhouette.
+        // They shade one another below and turn independently above.
+        if(w>.062||l>.064){
+          const u=.39*w*Math.cos(a),v=.39*w*Math.sin(a)
+          add(x-u,y-l*.13,z-v,w*.79,l*.81,a-.42,.97*Math.sin(a),tone*.93)
+          add(x+u,y+l*.15,z+v,w*.76,l*.85,a+.74,1.18*Math.cos(a),tone*1.04)
+        }else{
+          add(x,y,z,w,l,a,1.22*Math.sin(a),tone)
+          if(i%3===0)add(x,y,z,w*.91,l*.93,a+1.57,1.13*Math.cos(a),tone)
+        }
       }else{
         add(x,y,z,r,t,a,.38*Math.sin(a),tone)
         add(x,y,z,r,.5*(r+t),a+1.57,1.08+.35*Math.cos(a),tone)
       }
     }
-  },false)
+  },false,tier===0)
 }
 
 // Two crossing sprays grow from each cluster. Keep the cluster centres

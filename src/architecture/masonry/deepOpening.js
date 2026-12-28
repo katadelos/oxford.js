@@ -1,6 +1,7 @@
 import {indexedSurface} from '../../core/indexedSurface.js'
 import {Color,BufferGeometry,Float32BufferAttribute,Mesh,Vector3} from 'three'
 import {mouldings,nearby} from '../nearby.js'
+import {masonryFaces} from '../mitredRange.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
 import {archPath,section} from '../profiles.js'
 import {loft} from '../geometry/surfaces.js'
@@ -50,20 +51,31 @@ export function openingContour({x=0,width,sill,head,rise=0,pointed=false,steps=1
 // This builder owns the entire rectangular host, including both faces.
 // Omit the last section at full depth to leave a blind cut. A material
 // change in the reveals continues round the exposed ends of the wall.
-export function wallOpening(f,{width,top,base=0,depth,layers,front=stone,back=plaster,
+export function wallOpening(f,{width,top,base=0,depth,layers,front=stone,back=plaster,endCaps=true,
     id,range=1200,lining=stone,blindColour=shadow}){
   if(!(width>0&&top>base&&depth>0&&layers.length>=2&&layers[0].depth===0))throw Error('Invalid wall or reveal')
   const draw=mouldings(f,range),trace=stoneTrace(draw),w=width/2
   const frame=[[-w,base],[-w,top],[w,top],[w,base]]
   const first=layers[0],last=layers.at(-1),blind=last.depth<depth
   function skin(z,colour,cut){
-    if(!cut)return trace.plane(colour,z,frame)
-    if(cut[0][1]===base&&cut.at(-1)[1]===base){
-      trace.plane(colour,z,[...frame,...cut.slice().reverse()])
-    }else trace.plane(colour,z,frame,[cut])
+    // Carry the wall bond through the spandrels without putting courses
+    // on the dressed lining. The triangulator faces +z on both sides.
+    const fill=colour.role&&masonryFaces(f,colour)
+    const face=fill?stoneTrace((_,a,b,c,d)=>{
+      if(d)fill(a,b,c,d)
+      else if(z<0)fill(a,c,b)
+      else fill(a,b,c)
+    }):trace
+    if(!cut){
+      face.plane(colour,z,frame)
+      face.bevel(colour,frame,-last.depth,frame,z)
+    }else if(cut[0][1]===base&&cut.at(-1)[1]===base){
+      face.plane(colour,z,[...frame,...cut.slice().reverse()])
+    }else face.plane(colour,z,frame,[cut])
   }
   function ends(a,b,c){
     for(let j=0;j<4;j++){
+      if(!endCaps&&(j===0||j===2))continue
       const p=frame[j],q=frame[(j+1)%4]
       if(j===3&&a.cut[0][1]===base&&b.cut[0][1]===base){
         for(const [i,k] of [[0,0],[3,-1]]){
@@ -84,10 +96,7 @@ export function wallOpening(f,{width,top,base=0,depth,layers,front=stone,back=pl
   }
   skin(0,front,first.cut)
   skin(-depth,back,blind?null:last.cut)
-  if(blind){
-    trace.plane(blindColour,-last.depth,last.cut)
-    trace.bevel(back,frame,-last.depth,frame,-depth)
-  }
+  if(blind)trace.plane(blindColour,-last.depth,last.cut)
   if(id)f.part(id,{kind:'reveal',x:0,y:(top+base)/2,width,height:top-base,depth,blind,layers})
   return {draw,trace,first,last,blind}
 }

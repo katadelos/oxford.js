@@ -5,6 +5,7 @@ import * as T from 'three'
 // before normalising, leaving the mouldings and furniture at full depth.
 // Negative red bypasses the instance paint. Negative green marks glass.
 const H=2.15,front=.03,back=-.03
+export const strapInset=.32/H
 const paint=t=>[t,t,t]
 const brass=[-.56,.315,.086],polish=[-.91,.637,.23],bronze=[-.226,.099,.025]
 const iron=[-.04,.036,.03],steel=[-.118,.102,.078],black=[-.008,.006,.005]
@@ -54,19 +55,23 @@ export function doorLeaf(kind,reverse=false){
       quad(...field,paint(.91))
     }
   }
-  band(rect(0,0,1,H,back),rect(0,0,1,H,front),paint(.72))
+  const boarded=kind==='boarded'
+  if(!boarded)band(rect(0,0,1,H,back),rect(0,0,1,H,front),paint(.72))
   if(kind==='glazed'){
     face(1,0,0,1.15,paint(.74),back)
     face(1,1.15,.84,H,paint(.74),back)
     face(.16,1.15,0,H,paint(.74),back)
     face(.84,2,.16,H,paint(.74),back)
     face(.84,1.15,.16,2,glass,back,sky)
-  }else face(1,0,0,H,paint(.74),back)
+  }else if(!boarded)face(1,0,0,H,paint(.74),back)
 
   function strap(y){
-    const outline=z=>[[0,y-.032,z],[.465,y-.014,z],[.49,y,z],[.465,y+.014,z],[0,y+.032,z]]
-    const rim=outline(.039)
-    band(outline(front),rim,iron,steel)
+    // Fold the heel back to the hinge line inside the jamb clearance.
+    const outline=(x,z)=>[[x,y-.032,z],[.465,y-.014,z],[.49,y,z],[.465,y+.014,z],[x,y+.032,z]]
+    const rim=outline(.009,.039)
+    band(outline(0,front),rim,iron,steel)
+    band(rect(0,y-.032,.008,y+.032,0),rect(0,y-.032,.008,y+.032,front),iron)
+    face(.008,y-.032,0,y+.032,iron,0)
     const ids=rim.map(p=>vertex(p,iron))
     for(let i=1;i<4;i++)indices.push(ids[0],ids[i],ids[i+1])
     for(const x of [.048,.215,.422]){
@@ -75,17 +80,40 @@ export function doorLeaf(kind,reverse=false){
       for(let i=0;i<4;i++)indices.push(head[i],head[(i+1)%4],peak)
     }
   }
-  const boarded=kind==='boarded'
   if(boarded){
+    // Split the 60 mm leaf between the boarding and the ledges. Both
+    // arrises are eased, leaving a shallow V between abutting boards.
+    band(rect(.003,0,1,H,.005),rect(.003,0,1,H,.023),paint(.72))
     for(let i=0;i<6;i++){
-      const x=i/6,l=i?x+.005:0,r=i<5?(i+1)/6-.005:1
-      face(l,0,r,H,paint(i%2?.91:1))
-      if(i){
-        faceEdge(x-.005,front,x,.019)
-        faceEdge(x,.019,x+.005,front)
-      }
+      const l=i?i/6:.003,r=(i+1)/6
+      const outside=rect(l+.006,.003,r-.006,H-.003,front)
+      band(rect(l,0,r,H,.023),outside,paint(.51),paint(1.05))
+      quad(...outside,paint(1))
+      const inside=rect(r-.004,.003,l+.004,H-.003,0)
+      band(rect(r,0,l,H,.005),inside,paint(.46),paint(.78))
+      quad(...inside,paint(.78))
     }
-    strap(.32);strap(H-.32)
+    // Nail the straps through to the ledges. The brace bears from
+    // the lower hinge up to the latch side, including on mirrored pairs.
+    const low=H*strapInset,high=H-low,half=.076
+    function timber(path){
+      const outer=path.map(([x,y])=>[x,y,back])
+      band(path,outer,paint(.55),paint(.83))
+      quad(...outer,paint(.87))
+    }
+    for(const y of [low,high]){
+      strap(y)
+      timber(rect(.974,y-half,.026,y+half,0))
+    }
+    const foot=low+half,head=high-half
+    timber([[.176,foot,0],[.053,foot,0],[.824,head,0],[.947,head,0]])
+
+    // A weatherboard throws water clear of the foot. Stop both ends
+    // short of the rebates so it can turn with the leaf.
+    const bottom=rect(.034,.029,.966,.118,front)
+    const nose=rect(.034,.016,.966,.081,.086)
+    band(bottom,nose,paint(.83),paint(1.1))
+    quad(...nose,paint(.94))
   }else{
     for(const x of [0,.875])face(x,0,x+.125,H,paint(1))
     for(const [b,t] of [[0,.2],[.91,1.11],[2.035,H]])face(.125,b,.875,t,paint(.95))
@@ -101,9 +129,6 @@ export function doorLeaf(kind,reverse=false){
     band(rect(.382,.976,.618,1.044,front),flap,brass,polish)
     band(flap,rect(.404,.991,.596,1.029,.035),bronze,black)
     face(.404,.991,.596,1.029,brass,.035,polish)
-  }
-  function faceEdge(x,z,u,d){
-    quad([x,0,z],[u,0,d],[u,H,d],[x,H,z],paint(.53))
   }
 
   // Escutcheon and keyhole, then a turned knob with shared vertices

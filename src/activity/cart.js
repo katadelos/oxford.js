@@ -53,13 +53,23 @@ export function tradeCart(s,joint,green,kind){
   if(passenger)coachwork(s,joint,kind)
   else{
     axle(s,joint,0,.73,oak)
-    box(0,.9,0,2.36,.15,1.43,green)
+    // Deck boards sit on two painted bearers. The bolts through each
+    // upright and the corners of the tailboard take the side thrust.
+    const planks=['#80532f','#91613b','#86552e','#97643b']
+    for(let i=0;i<8;i++)box(0,.935,(i-3.5)*.178,2.36,.08,.173,planks[i%4])
     for(const d of [-1,1]){
+      box(0,.861,d*.633,2.36,.088,.148,green)
       for(let i=0;i<3;i++){
         box(0,1.04+i*.155,d*.69,2.35,.136,.055,green)
         box(1.14*d,1.04+i*.155,0,.065,.136,1.36,oak)
+        for(const x of [-1.04,0,1.04])ball(x,1.04+i*.155,d*.762,.018,.018,.009,iron)
       }
+      box(0,1.434,d*.69,2.38,.035,.072,oak)
       for(const x of [-1.04,0,1.04])box(x,1.23,d*.73,.086,.6,.06,oak)
+      for(const z of [-.49,.49]){
+        box(d*1.179,1.099,z,.015,.288,.058,iron)
+        box(d*1.182,.956,z,.052,.047,.16,iron)
+      }
     }
     for(const x of [-.73,.04])for(const z of [-.32,.32]){
       s.cyl(x,1.23,z,.319,.25,.51,'#b38650',14)
@@ -114,6 +124,11 @@ export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
     bar(3.1,1.31,d*.39,2.22,1.31,d*.391,.059,leather)
     bar(2.22,1.31,d*.391,1.89,1.28,d*.155,.063,leather)
     ball(3.1,1.33,d*.438,.046,.057,.02,brass)
+    for(const side of [-1,1]){
+      bar(3.1+.052*side,1.13,d*.424,3.1+.052*side,1.217,d*.424,.012,brass)
+      bar(3.048,1.173+.043*side,d*.424,3.152,1.173+.043*side,d*.424,.012,brass)
+    }
+    bar(3.1,1.13,d*.431,3.1,1.206,d*.431,.009,brass)
   }
   for(const [i,{hind,z,hip:x,knee:k,ankle:a}] of legs.entries()){
     joint(2+i*2)

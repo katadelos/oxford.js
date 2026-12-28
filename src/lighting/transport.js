@@ -25,7 +25,7 @@ export function installTransport(air,renderer){
 }
 
 export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`
-  #if defined(BOX) || defined(RESOLVE)
+  #if defined(BOX) || defined(RESOLVE) || defined(GROUND)
     uniform highp usampler2D lightPages;
     uniform highp sampler3D lightField;
     vec3 streetIrradiance(vec3 p,vec3 n,vec3 ambient,vec3 beam,float powder,out vec3 skyline){

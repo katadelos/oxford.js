@@ -633,7 +633,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       retry.textContent='Use WebGL'
       retry.onclick=()=>{
         const url=new URL(location.href)
-        url.searchParams.delete('native')
+        url.searchParams.set('native','0')
         location.assign(url)
       }
     }

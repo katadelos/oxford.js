@@ -29,22 +29,27 @@ function granite(data){
       const end=i===count?first:(rand()-.5)*3
       const base=126+rand()*40,warm=(rand()-.46)*21
       const wear=2+rand()*2.4,crown=rand()*29
+      const bevel=rand()*1.9,tilt=rand()-.5,vein=rand()*(right-left),chip=rand()**3*2.7
       for(let y=0;y<h;y++)for(let x=left-2;x<right+2;x++){
         const v=(y+.5)/h-.5
         const dx=x+.5-left-v*slant,rx=right+v*end-x-.5
         if(dx<0||rx<=0)continue
         const k=4*((top+y)*n+(x&mask))
         const l=Math.min(dx,rx),a=Math.min(y+.5,h-y-.5)
-        const d=Math.min(l,a,(l+a)*.72-wear*.49)+rand()*1.4-.7
+        const corner=.69*(l+a)-wear*.44-(dx<rx?bevel:.43*bevel)
+        const bruise=Math.max(0,chip-.74*Math.abs(dx-vein)-.51*y)
+        const d=Math.min(l,a,corner)+rand()*1.4-.7-bruise
         const lip=Math.min(1,Math.max(0,(d-.35)/wear))
         const rise=lip*(2-lip)
         const fleck=rand()-.5
-        const tone=78+(base-78)*rise+fleck*45+(rand()-.5)*22+
+        const seam=Math.max(0,1-Math.abs(dx-vein+tilt*y))
+        const polish=11*tilt*v+13*seam
+        const tone=83+(base-83+polish)*rise+fleck*36+(rand()-.5)*22+
           (y<h*.5?12:-12)*rise*(1-lip)+(fleck<-.38?-21:0)
-        data[k]=tone+warm+4
+        data[k]=tone+warm+4+8*(1-rise)
         data[k+1]=tone
-        data[k+2]=tone-warm-3
-        data[k+3]=29+rise*(136+crown)+fleck*19
+        data[k+2]=tone-warm-3-9*(1-rise)
+        data[k+3]=39+rise*(125+crown+polish)+fleck*19
       }
       left=right
       slant=end
@@ -109,19 +114,33 @@ function aggregate(data){
     const x=Math.floor(rand()*n),y=Math.floor(rand()*n)
     const r=.7+rand()**3*2.7,h=r*(.52+rand()*.52)
     const tilt=rand()-.5,tone=89+rand()*103
+    const warm=rand()*13-3,facet=rand()-.5
     for(let j=-3;j<=3;j++)for(let u=-4;u<=4;u++){
-      if(Math.abs((u+j*tilt)/r)+Math.abs(j/h)>1.22)continue
+      const side=(u+j*tilt)/r,end=j/h
+      const edge=.59*Math.hypot(side,end)+.41*(Math.abs(side)+Math.abs(end))
+      if(edge>1.19)continue
       const k=4*(((y+j)&mask)*n+((x+u)&mask))
-      const v=tone-17*j/h-11*u/r+13*(rand()-.5)
-      data[k]=v+4
+      const v=tone-8*end+facet*(side>.03?23:-17)-13*edge+13*(rand()-.5)
+      data[k]=v+4+warm
       data[k+1]=v
-      data[k+2]=v-5
-      data[k+3]=128+1.14*(v-141)
+      data[k+2]=v-5-warm
+      data[k+3]=134+1.04*(v-141)+28*(1-edge)
     }
   }
 }
 
-let stone,roads
+let stone,roads,deck
+// A bridge sits independently of terrain. Its ordinary colour map
+// shares the adjoining road metal but has no relief in the alpha channel.
+export function deckMetal(){
+  if(!deck){
+    const data=new Uint8ClampedArray(area*4)
+    aggregate(data)
+    for(let i=3;i<data.length;i+=4)data[i]=255
+    deck=repeat(new T.DataTexture(new Uint8Array(data.buffer),n,n))
+  }
+  return deck
+}
 export function setts(){
   if(!stone){
     const data=new Uint8ClampedArray(area*4)

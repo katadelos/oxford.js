@@ -1,8 +1,9 @@
 import {dormers} from './minsterRoofs.js'
-import {Color,Shape,ExtrudeGeometry,Vector3} from 'three'
+import {Color,Shape,ExtrudeGeometry,BufferGeometry,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {site} from '../../core/site.js'
 import {spans,deck,halfWidth} from './minsterBridgeLevels.js'
 import {ivy} from '../../landscape/shoots.js'
+import {deckMetal} from '../../landscape/sett.js'
 import {burfordLevel} from '../../survey/burfordRiver.js'
 import {building} from '../../architecture/building.js'
 import {run,face,pi,sides} from '../../architecture/range.js'
@@ -58,6 +59,44 @@ export function crossings(){
 // coping climbing to the middle eye and a splayed wing at the south.
 const source='OS SP3111 BM 295.5, NHLE 1300869, F J Hall POX0119132, 1890–1900'
 const palette=['#c2b394','#ccbb9c','#cabb9e','#c6b69b'].map(c=>new Color(c))
+// Infer a shallow camber and the same broken metal as on the approaches.
+// Hold the track gauge as the parapets splay. Damp grit collects against
+// the upstand and an irregular pair of polished lines runs over the brow.
+function carriageway(f,p,y,stations){
+  const positions=[],uv=[],indices=[],tints=[]
+  function section(x){
+    const w=halfWidth(p,x)-.23,h=y(x),drift=.071*Math.sin(.81*x)+.046*Math.sin(.35*x)
+    const strips=[-w,.22-w,-1.84,-1.03+drift,-.74+drift,-.51+drift,0,
+      .51+drift,.74+drift,1.03+drift,1.84,w-.22,w]
+    for(const [i,z] of strips.entries()){
+      const n=positions.length/3,edge=Math.min(1,(w-Math.abs(z))/.39)
+      const track=Math.max(0,1-Math.abs(Math.abs(z-drift)-.74)/.24)
+      const wear=track*(.62+.29*Math.sin(.9*x+.45*z)+.09*Math.cos(3.1*x))
+      const tone=(.57+.42*edge-.19*wear)*(1+.055*Math.cos(x*.77+z*2)+.041*Math.sin(x*2.7-z))
+      positions.push(x,h-.017*(z/w)**2-.007*wear,z)
+      uv.push((.8*x-.6*z)*.25,(.6*x+.8*z)*.25)
+      tints.push(tone*1.06,tone,tone*.9)
+      if(i&&n>=strips.length){
+        const a=n-strips.length
+        indices.push(a-1,a,n-1,n-1,a,n)
+      }
+    }
+  }
+  section(stations[0])
+  for(let i=1;i<stations.length;i++){
+    const u=stations[i-1],v=stations[i],steps=Math.ceil((v-u)/.76)
+    for(let j=1;j<=steps;j++)section(u+j*(v-u)/steps)
+  }
+  const road=new BufferGeometry()
+  road.setAttribute('position',new Float32BufferAttribute(positions,3))
+  road.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  road.setAttribute('color',new Float32BufferAttribute(tints,3))
+  road.setIndex(indices)
+  road.computeVertexNormals()
+  const surface=new Mesh(road,new MeshLambertMaterial({map:deckMetal(),vertexColors:true}))
+  surface.receiveShadow=true
+  f.add(surface)
+}
 function roadBridge(f,p,y){
   const {w,r}=p,base=y(0)-4.37
   const wall=material('weatheredAshlar',ash)
@@ -90,13 +129,7 @@ function roadBridge(f,p,y){
   const body=new ExtrudeGeometry(shape,{depth:w,bevelEnabled:false})
   body.translate(0,0,-w/2).applyMatrix4(pose)
   vertices.push(...body.attributes.position.array)
-  const road=wallInfill(f,material('render','#85765e'))
-  const edge=(x,k)=>new Vector3(x,y(x),k*(halfWidth(p,x)-.23)).applyMatrix4(road.pose).toArray()
-  for(let i=1;i<stations.length;i++){
-    const u=stations[i-1],v=stations[i]
-    const a=edge(u,-1),b=edge(u,1),c=edge(v,1),d=edge(v,-1)
-    road.vertices.push(...a,...b,...c,...c,...d,...a)
-  }
+  carriageway(f,p,y,stations)
   const water=burfordLevel(p.b,p.a)-f.height
   for(const k of sides){
     for(const x of [-12.43,-7.69]){

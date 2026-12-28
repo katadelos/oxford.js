@@ -60,6 +60,8 @@ const capture=`
     // identifies an unlit architectural record, exact in half precision.
     #ifdef STATIC_RECORDS
       if(f==0.&&surfaceCode!=0)f=float(surfaceCode+1);
+    #elif defined(ROOF_COVER)
+      f=float(ROOF_COVER*256+1);
     #endif
     basis=vec4(axis,f);
     faceData=vec4(outward,h);
@@ -155,7 +157,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         float incidence=max(0.,dot(normal,directionalLights[0].direction));
         vec3 direct=directionalLights[0].color*incidence;
         if(incidence>0.)direct*=sunlightAt();
-        direct*=sunlightThroughCloud(site);
+        direct*=sunlightThroughCloud(site)*movingShade(site,axis);
         vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal)*skyExposure(normal);
         #ifdef STREET_FIELD
           if(exterior)sky=streetIrradiance(survey,axis,sky,sunColor*sunlight*3.,snow,skylineUV);

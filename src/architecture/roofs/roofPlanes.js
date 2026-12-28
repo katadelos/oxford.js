@@ -1,5 +1,6 @@
 import {Color,Vector3} from 'three'
 import {mouldings,patch} from '../nearby.js'
+import {covering,roofSheet,stoneEaves} from './cover.js'
 import {samples,sweep,loft} from '../geometry/surfaces.js'
 
 const eps=1e-7
@@ -66,7 +67,7 @@ function plane(face){
   if(Math.abs(n.y)<eps)throw Error('Vertical or collapsed roof face')
   const height=(x,z)=>a.y-((x-a.x)*n.x+(z-a.z)*n.z)/n.y
   if(points.some(([x,y,z])=>Math.abs(y-height(x,z))>.001))throw Error('Non-planar roof face')
-  return {field:face.field,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height,normal:n}
+  return {field:face.field,cover:face.colour,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height,normal:n}
 }
 
 // A projection is used both for the bearing and for the actual cut.
@@ -192,10 +193,11 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     thickness=0,lining='#796952',seams=true,profiles}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
   if(profiles)for(const p of planes)p.edges=[]
-  const draw=mouldings(f,1600),c=stone(colour),lead=stone(flashing),back=stone(lining)
+  const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=stone(flashing),back=stone(lining)
   const panels=[],joints=[],edges=[],boundary=[]
   const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
   for(const [i,p] of planes.entries()){
+    let draw
     let parts=[p.plan]
     for(const {plan} of holes)parts=parts.flatMap(poly=>subtractPlan(poly,plan).scraps)
     for(const [j,q] of planes.entries()){
@@ -217,10 +219,11 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
       // Clockwise in plan, so the slate normals point upwards.
       if(area(poly)>0)points.reverse()
       panels.push(points)
+      draw??=roofSheet(f,p.cover??colour)
       for(let k=2;k<points.length;k++)draw(p.colour??c,points[0],points[k-1],points[k])
       if(thickness){
         const under=points.map(([x,y,z])=>[x,y-thickness,z])
-        for(let k=2;k<points.length;k++)draw(back,under[0],under[k],under[k-1])
+        for(let k=2;k<points.length;k++)edgeDraw(back,under[0],under[k],under[k-1])
       }
       for(let k=0;k<points.length;k++)edges.push({a:points[k],b:points[(k+1)%points.length],plane:p})
     }
@@ -241,14 +244,20 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
       return [x,plane.height(x,z)+lift,z]
     })
     if(!q){
-      if(thickness)draw(p.colour??c,a,b,[b[0],b[1]-thickness,b[2]],[a[0],a[1]-thickness,a[2]])
+      if(thickness)edgeDraw(p.colour??c,a,b,[b[0],b[1]-thickness,b[2]],[a[0],a[1]-thickness,a[2]])
       const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2
       const opening=holes.find(({plan})=>plan.some(([u,v],i)=>{
         const [U,V]=plan[(i+1)%plan.length]
         return Math.abs((x-u)*(V-v)-(z-v)*(U-u))<eps&&(x-u)*(x-U)+(z-v)*(z-V)<=eps
       }))
       boundary.push({a,b,opening})
-      if(!opening)return border(0)
+      if(!opening){
+        if(f.box&&thickness&&Math.abs(a[1]-b[1])<eps){
+          const fall=p.height(x+dz/length,z-dx/length)-a[1]
+          stoneEaves(f,a,b,fall,covering(p.cover??colour))
+        }
+        return border(0)
+      }
       const {apron=.136,upstand=.123}=opening
       if(!apron&&!upstand)return border(0)
       border(Math.max(apron,.012))

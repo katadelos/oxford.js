@@ -417,19 +417,32 @@ function cartDoors(f,x,bills){
   f.aperture({x,width:span,base:-1.22,top:h,part:'cart'})
   f.part('cart',{kind:'passage',x,y:h/2,width:span,height:h})
   f.box(x,h+.096,0,span+.725,.229,.316,oak)
+  // Inferred hanging detail. Keep the oak post end out of the gravel
+  // on a stone pad and clear the open leaf over the rise into the barn.
+  const iron={ornament:coal}
   for(const k of sides){
     const post=x+k*span/2,w=k*f.w/2-post
     f.obstacle(post+w/2,-.077,Math.abs(w),.166)
-    f.box(post,1.327,-.069,.186,3.089,.336,oak)
+    const bed=groundLevel(f,post,-.069)+.158
+    f.box(post+.015*k,bed-.195,-.069,.216,.39,.358,ashlar)
+    f.box(post,(bed+2.8715)/2,-.069,.186,2.8715-bed,.336,oak)
     const leaf=face(f,post-k*.046,-.233,k*1.36)
-    const half=span/4
-    for(let i=0;i<9;i++)leaf.box((i+.5)*k*span/18,1.418,0,span/18-.009,2.71,.066,oak)
+    const half=span/4,foot=gradedSill(leaf,k*half,2*half,.055,0),top=2.773
+    const gate=retain(leaf,'cart-door')
+    for(let i=0;i<9;i++)gate.box((i+.5)*k*span/18,(top+foot)/2,0,span/18-.005,top-foot,.066,oak)
+    gate.box(k*.061,(top+foot)/2,-.073,.122,top-foot,.08,oak)
     for(const y of [.386,2.447]){
-      leaf.box(half*k,y,0,2*half,.137,.144,oak)
-      leaf.box(.509*k,y,.082,1.071,.062,.029,{ornament:coal})
-      leaf.cyl(0,y,0,.044,.044,.224,{ornament:coal},8)
+      gate.box((half+.061)*k,y,-.073,2*half-.122,.152,.08,oak)
+      // The strap sits on the ledge on the opening side. Its eye
+      // turns on an upstanding pin cranked back into the fixed jamb.
+      gate.box(.529*k,y,-.122,1.058,.062,.018,iron)
+      gate.cyl(0,y,-.126,.035,.035,.076,iron,12)
+      gate.cyl(0,y+.008,-.126,.018,.018,.122,iron,10)
+      gate.box(-.032*k,y-.056,-.126,.096,.036,.04,iron)
+      gate.box(-.062*k,y-.056,-.062,.036,.036,.143,iron)
+      for(const u of [.079,.409,.963])gate.ball(u*k,y,-.131,.019,.019,.011,iron)
     }
-    leaf.beam(.071*k,.425,-.085,1.384*k,2.428,-.085,.079,oak)
+    gate.beam(.182*k,.435,-.072,1.386*k,2.402,-.072,.098,oak)
     leaf.obstacle(half*k,-.016,2*half,.126)
     if(bills)for(const [u,y,W,H] of [[.43,1.39,.553,.708],[1.013,1.675,.506,.845]]){
       leaf.box(k*u,y,.043,W,H,.018,'#e6d9c1')

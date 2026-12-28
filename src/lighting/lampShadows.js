@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {lampReach} from './night.js'
+import {movingShader} from './movingSun.js'
 import {spatialIndex} from '../core/spatial.js'
 
 // Each row holds the six directions seen from a lantern. The upper half
@@ -38,6 +39,8 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
   renderer.initRenderTarget(atlas)
   atlas.scissorTest=true
   air.lampDepth={value:depth}
+  air.movingProjection={value:new T.Matrix4()}
+  air.movingRange={value:0}
   air.lampRows={value:rows}
   air.lampIds={value:lampIds}
   air.lampShadowsActive={value:false}
@@ -439,6 +442,7 @@ const taps=Array.from({length:8},(_,i)=>{
 export const shadowShader=`
   const vec2 lampFilter[8]=vec2[8](${taps.join(',')});
   uniform highp sampler2DShadow lampDepth;
+  ${movingShader}
   uniform vec4 lampRows[${slots}];
   uniform vec4 lampIds;
   uniform int movingFaces[${slots}];

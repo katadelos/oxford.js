@@ -1,0 +1,106 @@
+import * as T from 'three'
+import {mobile} from '../core/device.js'
+
+// A moving figure cannot enter either cached sun cascade. Use the same
+// joint transforms as the colour pass, including the grounded foot and
+// the driver's seat. The day and lamp maps share one comparison sampler.
+function depthMaterial(deform){
+  const material=new T.ShaderMaterial({
+    colorWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      void main(){
+        vec3 vColor=vec3(1.);
+        #include <beginnormal_vertex>
+        #include <begin_vertex>
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(transformed,1.);
+      }`,
+    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+  })
+  if(deform)material.onBeforeCompile=deform
+  return material
+}
+
+export function actorLight(){
+  const radius=mobile?21:34
+  const eye=new T.OrthographicCamera(-radius,radius,radius,-radius,.1,120)
+  const aim=new T.Vector3()
+  return (camera,sun)=>{
+    camera.getWorldDirection(aim).multiplyScalar(radius*.49).add(camera.position)
+    eye.position.copy(aim).addScaledVector(sun,60)
+    eye.lookAt(aim)
+    eye.updateMatrixWorld()
+    return eye
+  }
+}
+
+export function movingSun(scene,renderer,air,freight){
+  const lamps=air.lampDepth.value
+  const size=mobile?768:1536
+  const depth=new T.DepthTexture(size,size)
+  depth.compareFunction=T.LessEqualCompare
+  depth.minFilter=depth.magFilter=T.LinearFilter
+  const target=new T.WebGLRenderTarget(size,size,{depthTexture:depth,format:T.RedFormat})
+  const light=actorLight(),stage=new T.Scene()
+  stage.matrixWorldAutoUpdate=false
+  const casters=[],materials=new Map(),original=[]
+  const freightDepth=new T.MeshDepthMaterial({colorWrite:false,side:T.DoubleSide})
+  function dray(mesh){
+    if(!mesh.isMesh)return
+    stage.children.push(mesh)
+    original.push(mesh.material)
+    mesh.material=freightDepth
+  }
+  scene.traverse(mesh=>{
+    if(!mesh.isInstancedMesh||!(mesh.userData.walkers||mesh.userData.animal))return
+    const deform=mesh.sunDeform
+    if(!materials.has(deform))materials.set(deform,depthMaterial(deform))
+    casters.push({mesh,material:materials.get(deform)})
+  })
+  return camera=>{
+    air.lampDepth.value=lamps
+    air.movingRange.value=0
+    if(air.lampShadowsActive.value||air.fast.value||air.sunlight.value<.1||air.sunDir.value.y<=0.)return
+    const list=stage.children
+    for(const {mesh,material} of casters){
+      if(!mesh.visible||!mesh.count)continue
+      list.push(mesh)
+      original.push(mesh.material)
+      mesh.material=material
+    }
+    freight.cast(dray)
+    if(!list.length)return
+    const eye=light(camera,air.sunDir.value)
+    air.movingProjection.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+    const current=renderer.getRenderTarget()
+    try{
+      renderer.setRenderTarget(target)
+      renderer.render(stage,eye)
+      air.lampDepth.value=depth
+      air.movingRange.value=eye.right
+    }finally{
+      renderer.setRenderTarget(current)
+      for(let i=0;i<list.length;i++)list[i].material=original[i]
+      list.length=original.length=0
+    }
+  }
+}
+
+export const movingShader=`
+  uniform mat4 movingProjection;
+  uniform float movingRange;
+  float movingShade(vec3 site,vec3 axis){
+    if(movingRange==0.)return 1.;
+    float range=length(site-cameraPosition)/movingRange;
+    if(range>=1.45)return 1.;
+    vec3 uv=.5+.5*(movingProjection*vec4(site+.018*axis,1.)).xyz;
+    vec3 edge=abs(2.*uv-1.);
+    float fade=max(smoothstep(1.1,1.45,range),smoothstep(.82,.99,max(edge.x,max(edge.y,edge.z))));
+    if(fade>=1.)return 1.;
+    uv.z-=.00024;
+    vec2 d=vec2(.67,.31)/vec2(textureSize(lampDepth,0));
+    vec2 v=vec2(-d.y,d.x);
+    float sum=texture(lampDepth,vec3(uv.xy+d,uv.z))+texture(lampDepth,vec3(uv.xy-d,uv.z))
+      +texture(lampDepth,vec3(uv.xy+v,uv.z))+texture(lampDepth,vec3(uv.xy-v,uv.z));
+    return mix(.25*sum,1.,fade);
+  }
+`

@@ -138,8 +138,8 @@ function near(row,section,rand,add){
       elbow.z+=.067*rand()-.026
       sweep([foot,bend,elbow,tip],[thickness,thickness*.76,.009,.0034],3)
       const light=rear?1.01:.93
-      add(tip.x,tip.y,tip.z,rear?.25:.209,.17,rand()*1.7-.85,rand()-.46,light)
-      add(elbow.x,elbow.y,elbow.z,rear?.265:.231,.191,rand()-.5,rand()-.42,.91*light)
+      add(tip.x,tip.y,tip.z,rear?.216:.173,.156,rand()*1.7-.85,rand()-.46,light)
+      add(elbow.x,elbow.y,elbow.z,rear?.228:.19,.172,rand()-.5,rand()-.42,.91*light)
       add(bend.x,bend.y,bend.z,.224,.174,1.04+rand(),rand()-.5,.83*light)
       for(let k=0;k<3;k++){
         const p=k===0?bend:k===1?elbow:elbow.clone().lerp(tip,.46)
@@ -150,7 +150,9 @@ function near(row,section,rand,add){
         const spur=p.clone().lerp(q,.38)
         const fork=V(edge(q.x+.16*rand()-.094),q.y+.083*rand(),q.z+.072*rand()-.036)
         limb(spur,fork,.0038,.001,3)
-        add(q.x,q.y,q.z,.179+.058*rand(),.169,rand()*2.6,rand()-.52,light*(.89+.31*rand()))
+        const r=.148+.057*rand(),angle=rand()*2.6,lean=rand()-.52,tone=light*(.89+.31*rand())
+        add(q.x,q.y,q.z,r,.14,angle,lean,tone)
+        if(k===2)add(fork.x,fork.y,fork.z,r*.72,.125,angle+1.27,lean+.82,1.06*tone)
       }
       // Flying brush above the heathering. On a trimmed line it is
       // the cut ends which catch the light.
@@ -252,19 +254,21 @@ export function thornSection(management,variant,detail,repeats=6){
   },close)
   const {position:p,normal:n,twigOffset:d,uv}=leaves.attributes
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const u=edge(x),v=laid||wild?y:Math.min(y,1+.018*Math.sin(3.4*x))
-    const w=Math.max(-.528,Math.min(.554,z))
-    // Clip the spray's UV too. Compressing a translucent fringe against
-    // each end makes every splice read as a slit from above.
-    if(x!==u&&d.getX(i)!==0){
-      const t=1+(u-x)/d.getX(i)
-      uv.setXY(i,.5+(uv.getX(i)-.5)*t,.5+(uv.getY(i)-.5)*t)
-    }
+    const dx=d.getX(i),dy=d.getY(i),dz=d.getZ(i)
+    const x=edge(p.getX(i)-dx),y=p.getY(i)-dy,z=Math.max(-.528,Math.min(.554,p.getZ(i)-dz))
+    // Clip each blade back towards its twig. Flattening the tips on a
+    // common plane used to turn a cut hedge into an opaque slab at a gate.
+    let t=1
+    if(dx)t=Math.min(t,((dx>0?half:-half)-x)/dx)
+    if(dz)t=Math.min(t,((dz>0?.554:-.528)-z)/dz)
+    const top=laid||wild?Infinity:1+.018*Math.sin(3.4*x)
+    if(dy>0)t=Math.min(t,Math.max(0,top-y)/dy)
+    if(t<1)uv.setXY(i,.5+(uv.getX(i)-.5)*t,.5+(uv.getY(i)-.5)*t)
+    const u=x+t*dx,v=Math.min(y,top)+t*dy,w=z+t*dz
     p.setXYZ(i,u,v,w)
-    d.setXYZ(i,d.getX(i)+u-x,d.getY(i)+v-y,d.getZ(i)+w-z)
-    const a=.19*Math.sin(u*8+w*7+v*4)
-    const normal=V(a,.14+Math.max(0,v-.51)*2.2,w*2.35).normalize()
+    d.setXYZ(i,t*dx,t*dy,t*dz)
+    const a=.21*Math.sin(u*8+w*7+v*4)
+    const normal=V(a+dx*.8,.14+Math.max(0,v-.51)*2.2+dy*.43,w*2.35+dz*.48).normalize()
     n.setXYZ(i,normal.x,normal.y,normal.z)
   }
   return {wood,leaves}

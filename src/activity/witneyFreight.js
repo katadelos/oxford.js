@@ -234,5 +234,13 @@ export function witneyFreight(scene,elevation,inView){
       if(d.loading||d.unloading)shade(d.hook.x,d.shadeY,d.hook.z,.716,.83,d.yaw)
     }
   }
-  return {drays,update,clear,renderDrivers}
+  function cast(visit){
+    if(!active)return
+    for(const d of nearby){
+      if((viewer.x-d.x)**2+(viewer.z-d.z)**2>55**2)continue
+      d.model.root.traverseVisible(visit)
+      d.model.horse.traverseVisible(visit)
+    }
+  }
+  return {drays,update,clear,renderDrivers,cast}
 }

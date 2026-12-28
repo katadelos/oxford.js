@@ -57,6 +57,9 @@ export function catRig(scene){
   function batch(geometry,n,mat=material){
     const mesh=new T.InstancedMesh(geometry,mat,n)
     mesh.name='Street cats'
+    mesh.userData.animal=true
+    mesh.userData.level=true
+    mesh.receiveShadow=true
     mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.count=0

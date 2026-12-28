@@ -2,7 +2,9 @@
 // and shadow use the same coverage test and mip selection.
 fn leafSample(uv:vec2f)->vec4f{
   let coord=select(uv,vec2f(uv.x,1.-uv.y),mapping[1].x>0.);
-  let pixel=textureSample(painted,glassSampler,coord);
+  // Preserve the narrow slots between leaflets when a spray is oblique.
+  // Use the same footprint bias for the colour pass and both casters.
+  let pixel=textureSampleBias(painted,glassSampler,coord,-.32);
   if(pixel.a<mapping[1].w){discard;}
   return pixel;
 }
@@ -39,21 +41,25 @@ fn leafSample(uv:vec2f)->vec4f{
   let eye=delta/d;
   let shell=select(1.,s.room.x,s.kind.x==42.);
   let top=select(1.,s.room.y,s.kind.x==42.);
-  let escape=.72+.17*shell+.11*top;
-  light*=mix(vec3f(.96,1.,.85),vec3f(1.),shell)*escape;
+  let escape=.62+.23*shell+.15*top;
+  let thin=1.-smoothstep(.42,.96,leaf.a);
+  let edge=thin*(1.-smoothstep(42.,94.,d));
+  light*=mix(vec3f(.89,.98,1.04),vec3f(1.),shell)*escape;
   let side=2.*smoothstep(-.19,.19,dot(n,eye))-1.;
   let sun=dot(n,view.sun.xyz);
   let facing=side*sun;
   let diffuse=max(0.,.91*facing+.09);
   if(diffuse>0.||d<115.){
     let back=max(0.,-facing)*(1.-smoothstep(65.,115.,d))*(1.-view.weather.x);
-    let thin=1.-smoothstep(.42,.96,leaf.a);
     let forward=saturate(dot(-eye,view.sun.xyz));
-    let scatter=(.25+.58*forward*forward*forward*forward)*(1.+.27*thin);
+    let scatter=(.25+.58*forward*forward*forward*forward)*(1.+.34*edge);
     // Short paths near the crown silhouette transmit warmer sunlight.
     let transmission=mix(vec3f(.58,.83,.36),vec3f(1.,1.08,.52),shell)*back*scatter;
     let beam=sunVisibility(s.p,select(-n,n,sun>0.));
-    light+=view.direct.rgb*(diffuse+transmission)*beam*escape;
+    // The pale crest of each blade catches a small waxy glint.
+    let gloss=pow(saturate(dot(reflect(-view.sun.xyz,n),eye)),15.)*diffuse;
+    let shine=gloss*(.044+.13*edge)*smoothstep(.52,.91,leaf.g);
+    light+=view.direct.rgb*(diffuse+transmission+shine)*beam*escape;
   }
   let lit=nightLighting(s.p,n,delta/d,tint,tint*light,10.,0.,1.);
   return vec4f(aerialLight(s.p,lit),1.);

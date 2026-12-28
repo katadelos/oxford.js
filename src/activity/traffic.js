@@ -371,7 +371,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     }
     return false
   }
-  const lit=[],unlit=[]
+  const lit=[],unlit=[],contact=new T.Vector3()
   function sample(cart,picture,alpha){
     // Sample both axles along the route, never across the chord of a turn.
     const delta=cart.odometer-picture.previous
@@ -382,7 +382,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     picture.y=elevation(picture.body.rear.x,picture.body.rear.z)
     picture.h=elevation(picture.body.horse.x,picture.body.horse.z)
   }
-  function select(eye,view,street,lamps,casters,hidden,smallRadius,alpha){
+  function select(eye,visible,street,lamps,casters,smallRadius,alpha){
     displayTime=time-(1-alpha)*interval
     lit.length=unlit.length=0
     for(const cart of carts){
@@ -407,7 +407,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
-      if(hired&&cabs.riding||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
+      if(hired&&cabs.riding||d<140&&(casting||visible(bounds))){
         picture.small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
         picture.distance=d
         const list=casting||!lamps.length?lit:unlit
@@ -429,6 +429,16 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       if(cart.distance<70){
         shade(rear.x,y,rear.z,1.87,1.46,yaw)
         shade(horse.x,h,horse.z,1.71,.79,yaw)
+        if(cart.distance<24){
+          // The shade directly beneath each shoe closes up as the hoof
+          // takes the weight. Use the same joint as the iron shoe.
+          for(const [i,leg] of limbs.entries()){
+            contact.set(leg.ankle+.034,.002,leg.z).applyMatrix4(bones[shoeJoint+i])
+            const floor=elevation(contact.x,contact.z)
+            const weight=1-T.MathUtils.smoothstep(contact.y-floor,.018,.165)
+            if(weight>.05)shade(contact.x,floor,contact.z,.247*weight,.181*weight,yaw)
+          }
+        }
       }
     }
   }

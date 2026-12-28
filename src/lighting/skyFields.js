@@ -30,6 +30,15 @@ export const cloudField=`
     vec3 a=billow(p);
     return .66*a.x+.34*billow(turn*(p*2.13+.15*a.yz)).x;
   }
+  // Along the prevailing wind, group the rising cells into moist
+  // streets about 2 km long. X projects onto the ground and glass,
+  // Y sets the condensation level and depth in the sky.
+  vec2 cloudBank(vec2 p){
+    vec2 wind=mat2(.949,-.316,.316,.949)*p;
+    vec3 moisture=billow(wind*vec2(.16,.31));
+    float core=billow(turn*(wind*vec2(.72,1.04)+.41*moisture.yz)).x;
+    return vec2(.5*(core+moisture.x)-.06,moisture.x);
+  }
 `
 
 // Tilt the ray columns towards the magnetic zenith. The river samples
