@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {retain} from '../../core/placement.js'
 import {salterLine} from '../../survey/marketSurvey.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -96,10 +97,11 @@ function bankingHall(model,s){
     jointedArch(face(s,x,.26),{width:1.643,spring:2.646,band:.333,depth:.354,rows:7})
     bow(model,k<0?'west':'east',face(s,k*w/4,0),w/2)
   }
-  for(const y of [.28,.93])s.box(0,y,.217,4.47,.127,.36,trim)
+  const guard=retain(s,'hall-balustrade')
+  for(const y of [.28,.93])guard.box(0,y,.217,4.47,.127,.36,trim)
   for(let i=-7;i<=7;i++){
-    s.cyl(i*.28,.594,.227,.047,.074,.589,trim,8)
-    s.cyl(i*.28,.47,.227,.086,.054,.223,trim,8)
+    guard.cyl(i*.28,.594,.227,.047,.074,.589,trim,8)
+    guard.cyl(i*.28,.47,.227,.086,.054,.223,trim,8)
   }
   s.box(0,4.167,.163,w,.412,.423,iron)
   s.sign('LLOYDS   BANK   LIMITED',0,4.163,.382,w-.47,.374,iron,gilt)
