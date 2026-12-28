@@ -111,12 +111,12 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady}={
       yield new Promise(resolve=>{wake=resolve})
       wake=null
     }
-    const {shapes,paints,textures}=resources??{
+    let {shapes,paints,textures}=resources??{
       shapes:shared?.shapes.slice(),paints:shared?.paints.slice(),textures:shared?.textures.slice()
     }
     const objects=[group],state=physical??{}
     if(shared)group.userData.buffers=[]
-    let page
+    let page,independent=false
     while((page=yield* read())){
       const {record:r,view}=page
       if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
@@ -167,6 +167,10 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady}={
           if(outlines.length%512===0)yield
         }
       }else{
+        if(r.independent&&!independent){
+          shapes=[];paints=[];textures=[]
+          independent=true
+        }
         function attribute([data,size,normalized]){
           return new T.BufferAttribute(view(data),size,normalized)
         }
@@ -314,7 +318,7 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady}={
     if(shared){
       // The tile owns only the tail of each dictionary. All its views
       // leave memory together, without a second copy per instance array.
-      group.userData.assets=[
+      group.userData.assets=independent?[...shapes,...paints,...textures]:[
         ...shapes.slice(shared.shapes.length),...paints.slice(shared.paints.length),
         ...textures.slice(shared.textures.length)
       ]

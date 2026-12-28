@@ -1,10 +1,8 @@
-import {material} from '../../architecture/materials.js'
-
 // Occupiers in 1909 from Oxford History, The High, north 1–18 and south
 // 116–143 (occupier tables, including the separate 1898 row for 127/129).
 // Weights apportion each surveyed run. Heights and depths are in metres.
 // The lettering and the arrangement of goods behind the glass are inferred.
-const render=tint=>material('render',tint),ashlar=tint=>material('ashlar',tint)
+const render=tint=>({role:'render',tint}),ashlar=tint=>({role:'ashlar',tint})
 
 export const gillShops=[
   {id:'high-street/4-5',rearWindows:true,weight:11.2,depth:12.3,eaves:13.47,bays:5,levels:3,wall:ashlar('#b79e7c'),

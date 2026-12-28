@@ -1,3 +1,4 @@
+import {material} from './materials.js'
 import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {nearby} from './nearby.js'
@@ -36,7 +37,7 @@ export function plateGlass(f,x,w,spec,left,right){
   sheet(l+(left&&r?0:.032),z,u-(right&&r?0:.032),z)
   function flank(k,edge){
     if(!r){
-      f.box(edge-k*.036,1.467,.362,.072,2.873,.508,tint)
+      f.box(edge-k*.036,1.467,.362,.072,2.873,.508,material('paint',tint))
       return
     }
     const path=[[edge,z]]

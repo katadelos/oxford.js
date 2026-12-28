@@ -3,6 +3,7 @@ import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {terrainTiles,tileSize,tiledSamples} from './terrainTiles.js'
+import {gridHeight,rangeCells} from './heightGrid.js'
 import {gradeRow,reliefHeight} from './grade.js'
 import {grid,world} from '../survey/southRoads.js'
 import {stream} from '../core/stream.js'
@@ -192,21 +193,14 @@ export function heightAt(x,z){
     return (u+v-1)*townHeight(i+1,j+1)+(1-v)*townHeight(i+1,j)+(1-u)*townHeight(i,j+1)
   }
   if(x<west||x>east||z<north||z>south)return valleyHeight(x,z)
-  const a=(x-west)/step,b=(z-north)/step
-  const i=Math.min(n-2,Math.floor(a)),j=Math.min(rows-2,Math.floor(b))
-  const u=a-i,v=b-j
-  if(u+v<=1)return (1-u-v)*sampleHeight(i,j)+u*sampleHeight(i+1,j)+v*sampleHeight(i,j+1)
-  return (u+v-1)*sampleHeight(i+1,j+1)+(1-v)*sampleHeight(i+1,j)+(1-u)*sampleHeight(i,j+1)
+  return gridHeight(x,z,sampleHeight)
 }
 // Compare the encoded extrema across contiguous runs within each page.
 // A district can be indexed before its terrain arrives. In that case
 // never infer a solid occluder from approximate, distant relief.
 export function groundRange({center,radius}){
   if(inTown(center.z))return [-32,224]
-  const start=T.MathUtils.clamp(Math.floor((center.x-radius-west)/step),0,n-1)
-  const end=T.MathUtils.clamp(Math.ceil((center.x+radius-west)/step),0,n-1)
-  const top=T.MathUtils.clamp(Math.floor((center.z-radius-north)/step),0,rows-1)
-  const bottom=T.MathUtils.clamp(Math.ceil((center.z+radius-north)/step),0,rows-1)
+  const [start,end,top,bottom]=rangeCells(center,radius)
   let low=Infinity,high=-Infinity
   for(let j=top;j<=bottom;j++){
     for(let i=start;i<=end;){

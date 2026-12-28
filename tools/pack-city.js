@@ -82,6 +82,17 @@ export async function packCity({local,group,surfaceBake,atlasBake,mark}){
   // The atlas owns the packet writer until this join.
   const [surfaces,tiles]=await Promise.all([surfaceBake,streetLayout(local,group),atlasBake])
   mark('bakes')
+  return packStreets(tiles,surfaces,local,mark)
+}
+
+// A separately compiled range has no indices into the city dictionary.
+// Its permanent fabric and close fittings can be loaded independently.
+export function packUnit(tile,surfaces){
+  return packStreets([tile],surfaces)
+}
+
+async function packStreets(tiles,surfaces,local,mark){
+  const independent=!local
 
   function paintRecord(m){
     const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
@@ -288,6 +299,7 @@ export async function packCity({local,group,surfaceBake,atlasBake,mark}){
   function flush(first,shapeCount){
     const packed=batches.finish(store)
     const page={shapes,paints,textures,nodes,packed,first,shapeCount}
+    if(independent)page.independent=true
     // Keep the mobile street budget independent of the visibility index.
     // Append the index after the compressed columns so it cannot change
     // a packet boundary, geometry offset or the cost of its metadata.
@@ -477,32 +489,34 @@ export async function packCity({local,group,surfaceBake,atlasBake,mark}){
       shapes=[]
     }
   }
-  // Give field shapes and paints the same IDs on both layouts, independent
-  // of changes to architectural detail. Close boughs remain lazy libraries.
-  // Their slots precede the small shared dictionary and can fill in any order.
-  for(const asset of fieldAssets)if(shared.has(asset)&&heavy.has(asset))register(asset)
-  const firstShared=reserveLibraries()
-  for(const asset of fieldAssets)if(shared.has(asset)&&!heavy.has(asset))register(asset)
-  for(const asset of shared)if(!fieldAssets.has(asset))register(asset)
-  let deferred=0
-  for(const {assets} of libraries.values())deferred+=assets.length
-  flush(firstShared,firstShared+shapes.length+deferred)
-  if(!mobile){
-    // Match the four heights of each survey cell, including the apron
-    // across terrain packet boundaries. The surface still uses the NE-SW cut.
-    const [west,north,step]=extent,{field,columns}=surveyGrid()
-    const apron=new Uint16Array(257*257)
-    for(let row=0;row<=256;row++){
-      const offset=((-512-north)/step+row)*columns+(-512-west)/step
-      apron.set(field.subarray(offset,offset+257),row*257)
+  if(!independent){
+    // Give field shapes and paints the same IDs on both layouts, independent
+    // of changes to architectural detail. Close boughs remain lazy libraries.
+    // Their slots precede the small shared dictionary and can fill in any order.
+    for(const asset of fieldAssets)if(shared.has(asset)&&heavy.has(asset))register(asset)
+    const firstShared=reserveLibraries()
+    for(const asset of fieldAssets)if(shared.has(asset)&&!heavy.has(asset))register(asset)
+    for(const asset of shared)if(!fieldAssets.has(asset))register(asset)
+    let deferred=0
+    for(const {assets} of libraries.values())deferred+=assets.length
+    flush(firstShared,firstShared+shapes.length+deferred)
+    if(!mobile){
+      // Match the four heights of each survey cell, including the apron
+      // across terrain packet boundaries. The surface still uses the NE-SW cut.
+      const [west,north,step]=extent,{field,columns}=surveyGrid()
+      const apron=new Uint16Array(257*257)
+      for(let row=0;row<=256;row++){
+        const offset=((-512-north)/step+row)*columns+(-512-west)/step
+        apron.set(field.subarray(offset,offset+257),row*257)
+      }
+      const courses=await post('/courses',apron)
+      emit({courses:store(new Float32Array(await courses.arrayBuffer()))})
     }
-    const courses=await post('/courses',apron)
-    emit({courses:store(new Float32Array(await courses.arrayBuffer()))})
+    if(!mobile)emit({programs:[...programs.values()]})
+    await write('shared')
+    reserveLibraries()
+    reservePages()
   }
-  if(!mobile)emit({programs:[...programs.values()]})
-  await write('shared')
-  reserveLibraries()
-  reservePages()
   const reset=[geometry.seal(),material.seal(),texture.seal()]
   const manifest=[]
   function assemble({root,items}){
@@ -529,6 +543,11 @@ export async function packCity({local,group,surfaceBake,atlasBake,mark}){
     for(const [o,herd] of herds)nodes.push({parent:branch(o),type:'Group',flags:12,data:{herd}})
     if(nodes.length)flush()
     return count+herds.size
+  }
+
+  if(independent){
+    const tile=tiles[0],nodes=assemble(tile)
+    return {bounds:streetBounds(tile),western:false,bytes:decoded,nodes}
   }
 
   // The same writer describes raw inputs for both queues. The layout

@@ -141,7 +141,8 @@ impl Page {
                     let b = a + 4 * stride * step;
                     for t in 1..step {
                         for c in 0..4 {
-                            let value = (step - t) * layer[a + c] as usize + t * layer[b + c] as usize;
+                            let value =
+                                (step - t) * layer[a + c] as usize + t * layer[b + c] as usize;
                             layer[a + 4 * stride * t + c] = ((value + step / 2) / step) as u8;
                         }
                     }
@@ -262,14 +263,102 @@ impl Page {
             }
         }
     }
+
+    // Each page stays in one strip. The packed layout is identical in
+    // both draws, apart from the height of the destination sheet.
+    fn rows(&self, mut slot: usize, rows: usize, mut put: impl FnMut(usize, &[u8])) {
+        let size = self.scale * (SLOT - 1) + 1;
+        for j in 0..self.scale {
+            for i in 0..self.scale {
+                let layer = slot / (ROW * rows) * LAYERS;
+                let x = slot % ROW * SLOT;
+                let y = slot / ROW % rows * SLOT;
+                // Place the three elevations of each quantity together for
+                // a single hardware trilinear lookup. Keep cache pages unchanged.
+                for k in 0..LAYERS {
+                    let slice = layer
+                        + if k == LAYERS - 1 {
+                            k
+                        } else {
+                            (k % 2) * HEIGHTS.len() + k / 2
+                        };
+                    for r in 0..SLOT {
+                        let a = ((k * size + j * (SLOT - 1) + r) * size + i * (SLOT - 1)) * 4;
+                        let b = ((slice * rows * SLOT + y + r) * WIDTH + x) * 4;
+                        put(b, &self.data[a..a + SLOT * 4]);
+                    }
+                }
+                slot += 1;
+            }
+        }
+    }
+}
+
+// An albedo edit preserves every slot and its sampling density. Recast
+// only the pages containing an edited solid, including the ray halo.
+// Use the full survey for edge spacing, even if the adjoining page lies
+// outside the clipped set of solids sent by the unit compiler.
+fn repaint(pages: Vec<Page>, walls: &[Wall], header: &[u8]) -> io::Result<()> {
+    let (grid, ids) = header.split_at(4 * GRID * GRID);
+    let word = |bytes: &[u8]| u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+    let mut changed = vec![false; walls.len()];
+    for id in ids.chunks_exact(4) {
+        changed[word(id)] = true;
+    }
+    let slot = |x: i32, z: i32| {
+        let a = (x + GRID as i32 / 2) as usize;
+        let b = (z + GRID as i32 / 2) as usize;
+        if a < GRID && b < GRID {
+            word(&grid[4 * (a + b * GRID)..])
+        } else {
+            0
+        }
+    };
+    let mut output = Vec::new();
+    let mut field = vec![[0.; 4]; STRIDE * STRIDE];
+    let rays = rays();
+    for mut p in pages {
+        if !p.walls.iter().any(|&i| changed[i]) {
+            continue;
+        }
+        let address = slot(p.x, p.z);
+        p.scale = address >> 24;
+        assert!(matches!(p.scale, 1 | 2 | 4));
+        let first = address & 0xffffff;
+        let mut scales = HashMap::new();
+        for (x, z) in [
+            (p.x - 1, p.z),
+            (p.x + 1, p.z),
+            (p.x, p.z - 1),
+            (p.x, p.z + 1),
+        ] {
+            let scale = slot(x, z) >> 24;
+            if scale != 0 {
+                scales.insert((x, z), scale);
+            }
+        }
+        p.bake(walls, &rays, &mut field);
+        p.align_edges(&scales);
+        p.rows(first % STRIP, STRIP / ROW, |offset, row| {
+            output.extend_from_slice(&((first / STRIP) as u32).to_le_bytes());
+            output.extend_from_slice(&(offset as u32).to_le_bytes());
+            output.extend_from_slice(row);
+        });
+    }
+    io::stdout().lock().write_all(&output)
 }
 
 pub fn compile() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().collect();
     let mut raw = Vec::new();
     io::stdin().read_to_end(&mut raw)?;
-    assert_eq!(raw.len() % 40, 0);
-    let walls: Vec<Wall> = raw
+    let prefix = if args[2] == "repaint" {
+        4 * (GRID * GRID + args[3].to_str().unwrap().parse::<usize>().unwrap())
+    } else {
+        0
+    };
+    assert_eq!((raw.len() - prefix) % 40, 0);
+    let walls: Vec<Wall> = raw[prefix..]
         .chunks_exact(40)
         .map(|chunk| {
             std::array::from_fn(|i| f32::from_le_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap()))
@@ -305,6 +394,9 @@ pub fn compile() -> io::Result<()> {
         }
     }
     let mut pages: Vec<_> = pages.into_values().collect();
+    if prefix > 0 {
+        return repaint(pages, &walls, &raw[..prefix]);
+    }
     let previous = fs::read(&args[2]).unwrap_or_default();
     let mut cursor = previous.as_slice();
     let mut cached = HashMap::new();
@@ -387,30 +479,10 @@ pub fn compile() -> io::Result<()> {
         cache.write_all(&(p.data.len() as u32).to_le_bytes())?;
         cache.write_all(&p.data)?;
         p.align_edges(&scales);
-        let mut slot = (grid[index(p)] & 0xffffff) as usize;
-        let size = p.scale * (SLOT - 1) + 1;
-        for j in 0..p.scale {
-            for i in 0..p.scale {
-                let layer = slot / (ROW * ROW) * LAYERS;
-                let x = slot % ROW * SLOT;
-                let y = slot / ROW % ROW * SLOT;
-                // Place the three elevations of each quantity together for
-                // a single hardware trilinear lookup. Keep cache pages unchanged.
-                for k in 0..LAYERS {
-                    let slice = layer + if k == LAYERS - 1 {
-                        k
-                    } else {
-                        (k % 2) * HEIGHTS.len() + k / 2
-                    };
-                    for r in 0..SLOT {
-                        let a = ((k * size + j * (SLOT - 1) + r) * size + i * (SLOT - 1)) * 4;
-                        let b = ((slice * WIDTH + y + r) * WIDTH + x) * 4;
-                        atlas[b..b + SLOT * 4].copy_from_slice(&p.data[a..a + SLOT * 4]);
-                    }
-                }
-                slot += 1;
-            }
-        }
+        let slot = (grid[index(p)] & 0xffffff) as usize;
+        p.rows(slot, ROW, |at, row| {
+            atlas[at..at + row.len()].copy_from_slice(row)
+        });
     }
     cache.flush()?;
     eprintln!(

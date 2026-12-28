@@ -2,6 +2,7 @@ import * as T from 'three'
 import {costs} from '../core/inspection.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {face,sides,oak,gilt} from './range.js'
+import {material} from './materials.js'
 import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
@@ -158,11 +159,14 @@ export function shopfront(s,site){
   const details=shopJoinery(f,w,entries,spec)
   s.part(id,{...spec,kind:'shopfront',x:offset,y:shopHeight/2,width:w,height:shopHeight,projection:.69})
   const width=.963,height=2.29,sill=.1,fanHeight=.47,head=sill+height+fanHeight
+  // A blue-grey painted backboard must stay opaque behind the stock.
+  // Only the plate in front is glazing, regardless of the shop colour.
+  const backboard=material('paint',tint)
   let backing=-w/2,pier=-w/2+pilaster
   for(let i=0;i<=entries.length;i++){
     const last=i===entries.length,x=entries[i]
     const stop=last?w/2:x-width/2,jamb=last?w/2-pilaster:x-gap/2
-    f.box((backing+stop)/2,1.533,.028,stop-backing,3.678,.089,tint)
+    f.box((backing+stop)/2,1.533,.028,stop-backing,3.678,.089,backboard)
     if(jamb>pier)display(f,(jamb+pier)/2,jamb-pier,i>0,!last,spec,details)
     if(last)break
     f.box(x,(3.372+head)/2,.038,width,3.372-head,.181,tint)

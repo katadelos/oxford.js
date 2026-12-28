@@ -20,7 +20,7 @@ import * as T from 'three'
 // Keep explicit finishes across batches that share the same Lambert shader.
 // These IDs live only until the compiler packs the per-instance finish.
 const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
-const shapes=new Map(),palette=new Map()
+const sharedShapes=new Map(),palette=new Map()
 // A CSS string or hex number is just a tint. Keep these common inputs
 // out of the property lookups for glass, joinery and surface treatments.
 function paintOptions(color){
@@ -71,7 +71,7 @@ function detail(m){
 let PlacementList
 export function compilePlacements(List){PlacementList=List}
 
-export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[]}={}){
+export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[],shapes=sharedShapes}={}){
   // The hosted city can page the shortest bands separately. Keep the
   // original fittings in the compiler even with compact affine storage.
   const trim=compact&&!(import.meta.worldCompiler&&architecture)
@@ -82,7 +82,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   let rigid
   function buildings(){
     if(!rigid){
-      rigid=workshop(scene,true,{compact,architecture,blocks,footprints})
+      rigid=workshop(scene,true,{compact,architecture,blocks,footprints,shapes})
     }
     return rigid
   }

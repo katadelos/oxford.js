@@ -1,3 +1,5 @@
+import {surveyUnits} from './unit-survey.js'
+import {lightContext} from './unit-light.js'
 import {districtArchive} from './district-plans.js'
 import {tree,shrub,standard} from '../src/landscape/trees.js'
 import {houseArchive} from './house-plans.js'
@@ -92,7 +94,7 @@ mark('westernStreets')
 const valleyGrade=gradeKey()
 await compileFields(local,true,streets,plots,valleyGrade,post,drawFields,readPlan)
 mark('westernFields')
-const doorSurveys=[]
+const units=surveyUnits(),doorSurveys=[]
 let surfaceStart=0
 async function capture(group,builder,western){
   // Both layouts use identical walking geometry. Only the mobile
@@ -100,6 +102,7 @@ async function capture(group,builder,western){
   detachHerds(group,mobile?null:recordProgram)
   group.updateMatrixWorld(true)
   group.traverse(lights.collect)
+  if(!western)units.separate()
   if(!mobile)return
   const state=captureCity(builder,western)
   doorSurveys.push([doorLayout(group),western])
@@ -113,7 +116,7 @@ async function capture(group,builder,western){
     graph=await walkArchive(plots,ground,grade,post)
     const clear=(x,z)=>plots.index.space(x,z)&&ground.streetClear(x,z)
     porters=porterPositions(clear)
-    resolveDoorAccess(doorSurveys.flatMap(([doors])=>doors),graph,clear)
+    resolveDoorAccess([...doorSurveys.flatMap(([doors])=>doors),...units.entries],graph,clear)
   }
   const pages=physicalPages(state,surfaces,western,graph?.[2])
   for(const page of pages){
@@ -164,6 +167,8 @@ async function atlas(regional,walls,grade){
   await writeGround(regional,grade)
   const field=new Float32Array(await (await request).arrayBuffer())
   if(field.length!==4*1025+12*lights.kinds.length)throw Error('Incomplete lamp field')
+  if(!regional&&unitWalls.length)
+    await post('/unit-light',lightContext(mainWalls,unitWalls,sources,field))
   map.set(field,4*(cells*cells+townCells*townCells))
   // The positions also drive the fixture geometry. Only the evening
   // shaders need the large per-cell lists of lamps and lit windows.
@@ -217,12 +222,15 @@ if(mobile){
 
 const trees=saveTrees(),forms=saveForms&&saveForms(),houses=saveHouses()
 const survey=mobile&&writeTerrain(grade)
-const walls=[westWalls,structuralSolids([group])]
+const mainWalls=[westWalls,structuralSolids([group])]
+const unitWalls=units.walls()
+const walls=[...mainWalls,...unitWalls.map(unit=>unit.walls)]
 const lighting=mobile&&bake('/transport',walls)
-const surfaceBake=bakeSurfaces([local,group],bake)
+const surfaceBake=bakeSurfaces([local,group,...units.roots()],bake)
 const atlasBake=(import.meta.windrushOnly?Promise.resolve():atlas(false,walls,grade)).then(()=>{lights=null})
 
 const {manifest,population}=await packCity({local,group,surfaceBake,atlasBake,mark})
+let doorStart
 if(mobile){
   const index=[]
   for(const [doors,western] of doorSurveys){
@@ -232,8 +240,14 @@ if(mobile){
       index.push(tile)
     }
   }
+  doorStart=index.length
+  await units.packEntries(units.entries,async tile=>{
+    await write('doors-'+index.length)
+    index.push(tile)
+  })
   await post('/city/doors.json',JSON.stringify(index))
 }
+await units.save(await surfaceBake,doorStart)
 await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
 await post('/city/tiles.json',JSON.stringify(manifest))
 export const stats={phases,tiles:manifest.length,instances:population}

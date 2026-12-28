@@ -192,7 +192,7 @@ async function survey(name,bytes){
 
 // Record the actual dependency graph for local viewer-only edits.
 const dependencies=new Set(['tools/world.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
-  'tools/build.py','tools/build-city.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
+  'tools/build.py','tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
 // The compiler needs the survey source and painting URLs, not the viewer UI.
 let html
 // Budget both unculled layouts before allocating private worker heaps.
@@ -217,13 +217,28 @@ function nodeInputs(files){
   return nodeGraphs.get(key)
 }
 const peopleFile='src/activity/people/assets.js',airFile='src/lighting/airData.js'
+const unitSource='src/districts/central/highShops.js'
 async function bundle(entry,prebuilt=false,gpu=false,name){
+  const unit=entry==='tools/unit-compiler.js'
   const result=await build({
     absWorkingDir:root,nodePaths:[path.join(root,'.cache/oxford/node_modules')],entryPoints:[entry],
     // Use the same installation whose version enters the packet recipe.
     // A pinned scene can also have a node_modules directory above it.
     alias:{three:'./lib/three.module.min.js',meshoptimizer:'./.cache/oxford/node_modules/meshoptimizer'},
     plugins:[{name:'world-inputs',setup(ctx){
+      if(unit){
+        ctx.onResolve({filter:/terrain\.js$/},args=>{
+          if(path.resolve(args.resolveDir,args.path)===path.join(root,'src/landscape/terrain.js'))
+            return {path:path.join(root,'tools/unit-terrain.js')}
+        })
+        ctx.onLoad({filter:/\/core\/device\.js$/},()=>({contents:"export const mobile=import.meta.url.endsWith('?mobile')"}))
+      }
+      if(name==='offline.bin'){
+        ctx.onLoad({filter:/\/highShops\.js$/},async()=>{
+          const names=Object.keys(await import(path.join(root,unitSource)))
+          return {contents:'export const {'+names.join(',')+'}=globalThis.oxfordUnits'}
+        })
+      }
       // The source viewer and compiler run the construction pass.
       // Hosted entry points receive its resolved products.
       if(prebuilt)ctx.onResolve({filter:/^\.\.?\/.*\.js$/},args=>{
@@ -237,7 +252,7 @@ async function bundle(entry,prebuilt=false,gpu=false,name){
       })
       // Preserve the material and recipe in city packets. Only a drawing
       // surface uses the pixels. A live compiler import fails the check below.
-      if(entry==='tools/compile-city.js')
+      if(unit||entry==='tools/compile-city.js')
         ctx.onResolve({filter:/\.pixels\.js$/},args=>({path:args.path,external:true,sideEffects:false}))
       // The regional pass never enters the Oxford building loop. Cut
       // the edge before traversal so a college edit doesn't invalidate
@@ -259,7 +274,7 @@ async function bundle(entry,prebuilt=false,gpu=false,name){
     // A shared package symlink must not change every street's cache key.
     bundle:true,format:'esm',write:false,metafile:true,minify:entry==='src/app.js',minifyWhitespace:true,
     loader:{'.wgsl':'text'},
-    define:{'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
+    define:{'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(unit||entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
   })
   if(entry==='tools/compile-city.js')graph=result.metafile.inputs
   if(Object.values(result.metafile.outputs).some(file=>file.imports.some(edge=>edge.external)))
@@ -273,7 +288,7 @@ async function bundle(entry,prebuilt=false,gpu=false,name){
   }
   // Installed dependencies are tracked by package and recipe.
   const files=[...inputs].filter(file=>!file.includes('node_modules/'))
-  if(name)bundleInputs[name]=files.sort()
+  if(name)bundleInputs[name]=files.filter(file=>file!==unitSource).sort()
   else for(const file of files)dependencies.add(file)
   return result.outputFiles[0].contents
 }
@@ -578,7 +593,14 @@ async function compile(browser,hasTouch,openings){
         total+=await archive(path.join(output,path.basename(url)),await buffer(req))
         return res.writeHead(204).end()
       }
-      if(url==='/city/tiles.json'||url==='/city/doors.json'){
+      if(url==='/unit-context'||url==='/unit-light'){
+        const name=url.slice(1)+'-'+layout
+        await fs.promises.writeFile(path.join(temp,name),await buffer(req))
+        newBakes.add(name)
+        products[name]=true
+        return res.writeHead(204).end()
+      }
+      if(url==='/city/units.json'||url==='/city/tiles.json'||url==='/city/doors.json'){
         const raw=await buffer(req)
         await write(path.join(output,path.basename(url)),raw)
         total+=raw.length
@@ -683,7 +705,8 @@ async function gradedRelief(previous){
 }
 async function city(){
   html=fs.readFileSync(path.join(temp,'compiler.html'),'utf8')
-  const scripts=await Promise.all([bundle('tools/compile-city.js'),bundle('tools/relief-worker.js')])
+  const scripts=await Promise.all([bundle('tools/compile-city.js'),bundle('tools/relief-worker.js'),
+    !windrushOnly&&bundle('tools/unit-compiler.js')])
   compiler=scripts[0]
   worker=scripts[1]
   terrain=fs.readFileSync(path.join(root,'src/data/terrain.bin'))
@@ -764,11 +787,26 @@ async function city(){
     dependencies.add(file)
     inputs.update(fs.readFileSync(path.join(root,file)))
   }
-  for(const file of ['tools/build.py','tools/build-city.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs'])
+  for(const file of ['tools/build.py','tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs'])
     inputs.update(fs.readFileSync(path.join(root,file)))
   // A new drawing may be entirely absent from the browser bundle.
   for(const name of districts.values())inputs.update(products[name])
+  if(!windrushOnly)inputs.update(scripts[2])
   const key=inputs.update(groundRecipe).update(html).update(compiler).update(terrain).digest('hex')
+  // An address edit reads only its survey and the light pages in play.
+  // Leave the full compiler's tile catalogue off this path.
+  const unitJobs=['unit-compiler','unit-light-mobile','unit-light-desktop','unit-context-mobile','unit-context-desktop']
+  async function saveUnits(){
+    if(windrushOnly)return
+    const data=await import(path.join(root,unitSource))
+    const survey=Object.fromEntries(unitJobs.map(name=>[name,bakes[name]]))
+    const prefix=path.relative(temp,folder)+'/'
+    for(const [file,id] of Object.entries(checksums)){
+      if(file.startsWith(prefix)&&/\/(lamps|transport|light-\d+)\.bin$/.test(file))
+        survey[file.slice(prefix.length)]=id
+    }
+    fs.writeFileSync(path.join(temp,'units.json'),JSON.stringify({data,state:{survey},sources:[unitSource]}))
+  }
   function saveDependencies(files){
     fs.writeFileSync(path.join(temp,'dependencies.json'),JSON.stringify(files))
   }
@@ -797,7 +835,7 @@ async function city(){
     if(last.recipe===recipe)priorTiles=last.compiled
     previousProducts=last.products??{}
     if(last!==other&&last.key===key&&last.dependencies.every(file=>dependencies.has(file))&&
-       Object.values(cached).every(valid)){
+       (windrushOnly||unitJobs.every(name=>bakes[name]&&valid(bakes[name])))&&Object.values(cached).every(valid)){
       const dirs=new Set()
       for(const name of Object.keys(cached)){
         const dest=path.join(temp,name),dir=path.dirname(dest)
@@ -808,9 +846,15 @@ async function city(){
         restore(name,dest)
       }
       saveDependencies([...dependencies].sort())
+      await saveUnits()
       console.log('Reusing compiled city')
       return
     }
+  }
+  if(!windrushOnly){
+    await fs.promises.writeFile(path.join(temp,'unit-compiler'),scripts[2])
+    products['unit-compiler']=true
+    newBakes.add('unit-compiler')
   }
   // The regional and full builds use identical western workshop frames.
   // Borrow by measurement across targets, retaining only requested cells.
@@ -860,6 +904,7 @@ async function city(){
       stamps[hash]=stamp(path.join(objects,hash))
     }
   }
+  await saveUnits()
   const keep=new Set([...Object.values(checksums),...Object.values(bakes)])
   for(const hash in stamps)if(!keep.has(hash))delete stamps[hash]
   const staged=path.join(temp,'city.json')

@@ -3,7 +3,7 @@ import argparse
 from base64 import b64encode
 from contextlib import contextmanager, ExitStack
 from gzip import compress
-from build_assets import compact, publish_asset, publish_world
+from build_assets import compact, publish_asset, publish_world, update_world
 from pathlib import Path
 import json
 import mmap
@@ -28,7 +28,27 @@ OFFLINE = OUTPUT.with_name('.offline.bin')
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin')
 
 
-def standalone(output, html, script, relief, reuse):
+def unit_script(data):
+    # Embedded shop signs can contain arbitrary text, including HTML.
+    return ('globalThis.oxfordUnits=' + compact(data).replace('<', r'\u003c') + ';\n').encode()
+
+
+def update_standalone(output, last, data):
+    # The program and all the base64 sheets are identical. Copy both
+    # spans directly, moving the offsets after the edited schedule.
+    left, right = last['encoded']['units']
+    payload = unit_script(data)
+    delta = len(payload) - (right - left)
+    with OUTPUT.open('rb') as src, output.open('wb') as dest:
+        with mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as mapping, memoryview(mapping) as view:
+            dest.write(view[:left])
+            dest.write(payload)
+            dest.write(view[right:])
+    return {name: [a + delta if a >= right else a, b + delta if b >= right else b]
+            for name, (a, b) in last['encoded'].items()}
+
+
+def standalone(output, html, script, relief, reuse, data_source):
     # One Unicode string containing all the encoded maps, scripts and music
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
@@ -75,6 +95,9 @@ def standalone(output, html, script, relief, reuse):
 
         before, after = html.split('loadViewer()')
         section(before)
+        start = dest.tell()
+        dest.write(unit_script(data_source))
+        encoded['units'] = [start, dest.tell()]
         write('loadViewer("data:application/octet-stream;base64,')
         dest.write(b64encode(script.read_bytes()))
         write('")')
@@ -88,7 +111,7 @@ def compiler_markup(html):
     return '<!doctype html>' + ''.join(tags)
 
 
-def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=None, retained=None):
+def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=None, retained=None, patch=None):
     target = SITE.with_name('windrush') if windrush else SITE
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
@@ -136,12 +159,25 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     loader = (ROOT / 'tools/loader.js').read_text()
     html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
     html = html.replace('<script type="module">', f'<script>\n{loader}')
+    if patch is not None:
+        units = dict(last['units'], data=patch['data'], state=patch.get('state'))
+    elif reuse:
+        units = last['units']
+    else:
+        units = {} if windrush else json.loads(site.with_name('units.json').read_bytes())
     encoded = {}
     if output:
         offline = site / 'offline.bin'
-        encoded = standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'), reuse)
+        if patch is not None:
+            encoded = update_standalone(output, last, units['data'])
+        else:
+            encoded = standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'),
+                                 reuse, units['data'])
         offline.rename(site.with_name('offline.bin'))
-    if reuse:
+    if patch is not None:
+        dependencies = last['dependencies']
+        archives = update_world(site.parent / 'units', target, site / 'world', last, patch['packets'], existing, retained)
+    elif reuse:
         dependencies = reuse['dependencies']
         archives = reuse['archives']
         print('Reusing terrain and both street layouts')
@@ -150,7 +186,7 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
         cache = ROOT / '.cache/oxford'
         manifest = cache / 'city' / ('windrush.json' if windrush else 'city.json')
         columns = share_columns(site / 'src/data', cache, manifest, target / 'world' if existing else None)
-        archives = publish_world(site / 'src/data', site / 'world', columns, existing, retained)
+        archives, units['offsets'] = publish_world(site / 'src/data', site / 'world', columns, existing, retained)
         shutil.rmtree(site / 'src')
     bundles = {name: publish_asset(site / name, site) for name in BUNDLES}
     # The HTML is the only mutable entry. A loaded document keeps a
@@ -177,7 +213,8 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     site_html = html.replace(loader, selector + 'const worldFiles=' + compact(initial | bundles) + '\n' + loader)
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
-    return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs, encoded=encoded)
+    return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs,
+                encoded=encoded, units=units)
 
 
 def stamp(path):
@@ -213,7 +250,8 @@ def sources(survey):
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
              ['world.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
-              'build-city.cjs', 'opening-jobs.cjs', 'district-jobs.cjs', 'build_assets.py', 'build_columns.py', 'loader.js'])
+              'build-city.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
+              'build_assets.py', 'build_columns.py', 'loader.js'])
     gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
     result = stamps([ROOT / 'index.html', *gpu, *(tools / name for name in names),
                      tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
@@ -282,6 +320,26 @@ def publish(temp):
         raise
 
 
+def compile_units(temp, last):
+    temp.mkdir()
+    units = last['units']
+    previous = dict(data=units['data'], state=units.get('state'))
+    (temp / 'previous.json').write_text(compact(previous))
+    # The worker consumes only the saved survey. Check the release while
+    # it draws, and discard the result if a published file has changed.
+    with subprocess.Popen(['node', ROOT / 'tools/build-units.cjs', temp], cwd=ROOT, env=browser_env()) as worker:
+        valid = last['outputs'] == outputs(False, last['full'], False)
+        result = worker.wait()
+    if not valid:
+        return {}, None
+    if result == 2:
+        # A changed physical contract requires the surrounding survey.
+        return last, None
+    if result:
+        raise subprocess.CalledProcessError(result, worker.args)
+    return last, json.loads((temp / 'units.json').read_bytes())
+
+
 def build(survey, pages_only, windrush):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
@@ -296,39 +354,51 @@ def build(survey, pages_only, windrush):
             last = json.loads(manifest.read_text())
         except json.JSONDecodeError:
             pass
-    if last and ((not survey and 'bundles' not in last) or last.get('compiler') != compiler or last.get('outputs') != outputs(survey, last.get('full'), windrush)):
+    if last and ((not survey and 'bundles' not in last) or last.get('compiler') != compiler):
         last = {}
     full = not (survey or pages_only or windrush)
     before = snapshot if survey else build_inputs(snapshot, last)
     same = last and last['inputs'] == before
+
+    def changes():
+        previous = last.get('inputs', {})
+        return {key for key in before.keys() | previous.keys() if before.get(key) != previous.get(key)}
+
+    independent = (not same and not survey and not windrush and last.get('units') and (not full or last['full'])
+                   and changes().issubset(last['units']['sources']))
+    if last and not independent and last.get('outputs') != outputs(survey, last.get('full'), windrush):
+        last = {}
+        same = False
     if same and (not full or last['full']):
         print(f'Oxford {name} is up to date')
         return
-    # The landscape compiler and its survey inputs are in the snapshot.
-    # On a miss, let it update the habitat modules before diffing sources.
-    if not same:
-        subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
-        snapshot = sources(survey)
-        before = snapshot if survey else build_inputs(snapshot, last)
     with tempfile.TemporaryDirectory(dir=dist) as folder:
         temp = Path(folder)
         pages, output = temp / 'pages', temp / 'index.html'
+        patch = None
+        if independent:
+            last, patch = compile_units(temp / 'units', last)
+        if not same and patch is None:
+            # Let changed landscape inputs update the generated habitat modules.
+            subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
+            snapshot = sources(survey)
+            before = snapshot if survey else build_inputs(snapshot, last)
         if survey:
             subprocess.run([sys.executable, ROOT / 'tools/heatmap.py', '-o', temp / 'heatmap.html',
                             '--city-output', temp / 'oxford-city.json'], check=True)
             metadata = {}
         else:
-            previous = last.get('inputs', {})
-            changed = {key for key in before.keys() | previous.keys() if before.get(key) != previous.get(key)}
+            # Independent schedules are separate from all JavaScript bundles.
+            changed = set() if patch is not None else changes()
             reuse = bool(last) and changed.isdisjoint(last['dependencies']) and not any(
                 key.startswith('.cache/') or key in ('tools/build_assets.py', 'tools/build_columns.py') for key in changed)
             existing = set()
-            if not reuse:
+            if not reuse or patch is not None:
                 prefix = f'dist/{target.name}/world/'
-                existing = {Path(name).name for name in last.get('outputs', {}) if name.startswith(prefix)}
+                existing = {name[len(prefix):] for name in last.get('outputs', {}) if name.startswith(prefix)}
             retained = set()
             metadata = compile_viewer(pages, output if full else None, last if reuse else None, last, changed,
-                                      windrush=windrush, existing=existing, retained=retained)
+                                      windrush=windrush, existing=existing, retained=retained, patch=patch)
 
         after = sources(survey)
         if not survey:
@@ -337,17 +407,25 @@ def build(survey, pages_only, windrush):
         if before != after or (not survey and compiler != compiler_inputs()):
             raise SystemExit('Sources changed during the build. Previous outputs preserved. Run again.')
         with publish(temp) as replace:
-            published = None
             if survey:
+                published = None
                 for item in ('heatmap.html', 'oxford-city.json'):
                     replace(temp / item, dist / item)
             else:
-                if reuse:
+                # The output check already measured every retained object.
+                # Scan only the staged changes before moving the world.
+                published = tree(pages, published_as=target)
+                prefix = f'dist/{target.name}/world/'
+                if reuse and patch is None:
+                    published.update((name, value) for name, value in last['outputs'].items()
+                                     if name.startswith(prefix))
                     # Move the complete archive once, only after the scripts
                     # and standalone file have all been built and verified.
                     replace(target / 'world', pages / 'world')
                 else:
                     if retained:
+                        for name in retained:
+                            published.setdefault(prefix + name, last['outputs'][prefix + name])
                         # Displace the small delta under the same rollback
                         # journal as the old directory and entry point.
                         incoming, retired = temp / 'incoming', temp / 'retired'
@@ -359,10 +437,8 @@ def build(survey, pages_only, windrush):
                         for file in list(incoming.iterdir()):
                             replace(file, pages / 'world' / file.name)
                         print(f'Kept {len(retained)} immutable world files in place')
-                    if not windrush:
+                    if not windrush and not reuse:
                         replace(temp / 'relief.bin', RELIEF)
-                # Renaming the staged directory preserves every file stamp.
-                published = tree(pages, published_as=target)
                 size = sum(info[1] for info in published.values())
                 print(f'Pages {size / 2**20:.1f} MiB')
                 if size > 2**30:
