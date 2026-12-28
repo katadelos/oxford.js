@@ -108,8 +108,16 @@ export const marketRoads=[
     [66.66,435.36,4.37,1.14,1.09],[60,450,6.1,1.32,1.19]
   ],false),
   // Crown passage and yard, between 58 and 59 Cornmarket.
-  [[[9.55,0],[0,0],[-16.5,0],[-28,-.28],[-43,-1.59],[-65,-3.98]].map(p=>crownGrid(...p)),2.31,true]
+  // Beyond the Crown the lane turns between the two long workshops.
+  [[[9.55,0],[0,0],[-16.5,0],[-28,-.28],[-43,-1.59],[-52.4,-1.647],[-65,-2.937]].map(p=>crownGrid(...p)),2.31,true]
 ]
+
+// Continue from the mitre at the barber's in castleSurvey. At the drug
+// company the footway contracts again against the face of the shop.
+frontagePavement(marketRoads[0],'left',[255,96],[261,114],[
+  [[264.49,94.59],[260.13,94.3]],[[265.53,99.27],[261.89,98.86]],
+  [[267.06,105.95],[263.43,104.18]],null
+])
 
 // 1909. Salter's shop thresholds use the retained eastern party line of
 // the High. OS city plate dotted kerbs, interpolated across the lettering

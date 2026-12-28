@@ -6,8 +6,8 @@ import {runMoulding} from '../../architecture/geometry/moulding.js'
 import {archPath} from '../../architecture/profiles.js'
 import {revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {pathWall} from '../../architecture/masonry/curvedRange.js'
-import {swag,scroll} from '../../architecture/ornament/relief.js'
-import {cornice,courses,feldon,glass,milton,reliefPanel,string} from './salterBays.js'
+import {swag,scroll,garland,rosette} from '../../architecture/ornament/relief.js'
+import {cornice,courses,feldon,glass,milton,string} from './salterBays.js'
 
 export function coping(f,line,z){
   runMoulding(f,{path:line.map(([x,y])=>[x,y,z]),colour:trim,plane:'elevation',
@@ -52,11 +52,20 @@ export function crown(model,id,s,w,hall=false){
     for(const k of sides)coping(f,[[k*.074,16.78],[k*.93,16.44]],.077)
   }else{
     f.opening({id:'attic',kind:'fixed',x:0,y:13.19,width:3.44,height:1.28,lights:6,rows:3,trim:iron})
-    for(const k of [-3,-1,1,3])f.box(k*.57,13.19,.041,.148,1.28,.273,trim)
+    for(const k of sides){
+      f.box(k*.729,13.19,.041,.149,1.28,.273,trim)
+      f.box(k*1.742,13.19,.023,.151,1.28,.213,trim)
+    }
     runMoulding(f,{path:[[-1.98,13.83,0],[1.98,13.83,0]],section:cornice,colour:trim})
-    coping(f,archPath(0,14.1,.54,.242,false),.048)
+    // Shallow lunette under the festoon (01_01a), set back behind
+    // the upper window cornice and divided by two narrow bars.
+    const segment=archPath(0,14.128,.462,.271,false)
+    holes.push(segment)
+    trace.plane(glass,-.114,segment)
+    for(const k of sides)f.box(k*.15,14.25,-.063,.031,.26,.042,iron)
+    coping(f,archPath(0,14.128,.526,.327,false),.048)
   }
-  const h=hall?15.48:15.05
+  const h=hall?15.48:15.338
   swag(f,{y:h,size:hall?1:.73,z:.045,colour:trim,folds:4})
   for(const k of sides)scroll(f,{x:k*(hall?1.31:.98),y:h-.32,size:.47,z:.028,colour:trim})
   trace.plane(milton,0,outline,holes)
@@ -89,7 +98,12 @@ export function lantern(model,door){
   }
   pathWall(centre,{plan,closed:true,thickness:.18,base:4.02,top:14.89,wall:milton,openings,
     courses:[...courses,{y:4.05,section:string,colour:feldon},{y:14.53,section:cornice,colour:feldon}]})
-  repeatRelief(centre,panels,reliefPanel)
+  // Taunt's date precedes the later beehive. Only the shallow
+  // hanging garlands of the original polygonal frieze encircle it.
+  repeatRelief(centre,panels,p=>{
+    garland(p,{y:.072,width:1.09,drop:.269,count:8,colour:trim})
+    rosette(p,{x:-.547,y:.092,z:.133,size:.207,petals:5,colour:trim})
+  })
   const copper='#5d796d'
   const bell=[[14.84,1.88],[14.96,1.88],[15.07,1.56],[15.39,1.22],[15.71,1.05],[15.99,1.02],
     [16.06,1.12],[16.19,1.12],[16.46,.947],[16.7,.614],[16.86,.26],[16.95,.14]]

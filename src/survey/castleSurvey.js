@@ -121,7 +121,10 @@ export const northRoads=[
     [229.5,-2,10.8,2.24,6.2],[226.8,-19,10.8,2.24,6.3],[224.1,-29,10.8,2.24,2.24],
     [221.7,-38.1,10.8,2.24,2.24]
   ],true),
-  [[[251,83.9],[261.4,80.2],[272.4,77.4],[280,75.7]],8.1,true],
+  profiledStreet([
+    [251,83.9,8.1,1.92,1.92],[261.4,80.2,8.1,1.92,3.83],
+    [272.4,77.4,8.1,1.92,3.36],[280,75.7,8.1,1.92,2]
+  ],true),
   // Magdalen Street East. OS north sheet, SP 512 065. Follow the
   // Balliol wall past Fisher and Salvin to the open space opposite
   // Beaumont. Infer the inner kerb at the memorial steps.
@@ -196,6 +199,18 @@ export const northRoads=[
   [[[557,-15],[577.1,-19.5],[601,-22.3],[622,-23.4],[645.6,-24.2],[662,-24.3],[675,-24]],7.25,true],
   [[[611.8,-190],[617.8,-171.6],[623.7,-152.3],[628.2,-145.3],[645.3,-150.7],[657.9,-151.6],[675,-149.4]],2.48,false],
  ]
+
+// Taunt POX0137316, 1912. The kerb sweeps across Martyr's corner.
+// The oblique shop door lies several flags behind the turning point.
+// Keep the common joint clear of both carriageways, OS city plate.
+const martyrTurn=[[263.94,92.13],[259.05,87.46]]
+frontagePavement(northRoads[14],'right',[255,96],[251,83.9],[
+  [[264.49,94.59],[260.13,94.3]],[[263.94,92.13],[258.67,89.36]],martyrTurn
+])
+frontagePavement(northRoads[15],'right',[251,83.9],[280,75.7],[
+  martyrTurn,[[265.44,90.54],[259.87,86.09]],[[268.09,87.74],[262.14,84.33]],
+  [[273,85.28],[271.82,81.75]],null
+])
 
 // OS north inset, Taunt POX0104924 (1908) and the kerbside standards
 // in POX0146872. The kerb rounds the hotel in front of the projecting

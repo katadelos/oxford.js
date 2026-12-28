@@ -1,4 +1,5 @@
 import {facade,facingDepth} from '../../core/facade.js'
+import {retain} from '../../core/placement.js'
 import {crownGrid} from '../../survey/marketSurvey.js'
 import {masonry} from '../../architecture/materials.js'
 import {run,face,pitch,stack,opening,door,sash,arch,pi,sides,cream,oak,iron,slate,pane,brick,gilt} from '../../architecture/range.js'
@@ -23,6 +24,7 @@ function shed(x,z,X,Z,d,h,r,c,roof=slate){
 
 // Loading leaves, strap hinges and the smaller shutter over the loft.
 function loading(f,x,w,h){
+  f=retain(f,'loading-shutters')
   f.box(x,1.18,.04,w+.22,3.08,.23,oak)
   for(const k of sides){
     const a=x+k*w/4
@@ -87,7 +89,7 @@ function crownYard(){
   }
   // The yard continues past the public rooms almost to Hyde’s works.
   workshop(-39.11,1.37,-67.2,-1.48,6.65,5.86,1.91,stock,clay)
-  workshop(-67.2,1.19,-67.1,-5.64,3.6,4.36,1.54,brick)
+  workshop(-67.2,1.19,-67.1,-4.677,3.6,4.36,1.54,brick)
   const stores=workshop(-52.43,-3.26,-16.21,-1.37,7.42,7.41,2.12,brick)
   for(let j=-5;j<=5;j++)sash(stores,3.14*j,6.21,1.08,1.31,2)
   workshop(-70.44,-5.01,-52.35,-3.23,11.88,5.86,2.85,red)
@@ -115,7 +117,9 @@ function crownYard(){
   workshop(-40.07,-13.04,-34.33,-12.19,3.83,4.14,1.12,red)
   // Return behind the banking hall. The north side of Shoe Lane
   // and the adjoining livery buildings belong to Frewin Court.
-  workshop(-16.24,-22.36,-70.64,-23.47,3.73,4.17,1.15,brick,clay)
+  // The long lean range faces north. The line against the two stores
+  // is its BACK wall. Carry the front almost to the end of the return.
+  workshop(-16.79,-25.772,-70.39,-26.614,3.286,4.17,1.15,brick,clay)
   workshop(-32.33,-29.94,-16.27,-30.24,9.61,6.77,2.4,stock)
   workshop(-32.32,-30.02,-32.4,-26.64,15.98,5.6,1.37,brick)
   workshop(-32.43,-39.55,-12.71,-39.78,4.1,5.98,1.46,red)
@@ -238,7 +242,7 @@ function hyde(){
   workshop(-87.39,-4.62,-70.54,-3.58,3.72,4.73,1.34,brick)
   workshop(-87.51,.71,-70.61,1.23,4.93,5.81,1.61,stock)
   workshop(-89.41,9.4,-89.77,19.02,7.6,5.31,2.09,red)
-  workshop(-81.53,9.51,-82.29,18.66,6.26,6.31,1.87,lime)
+  workshop(-81.53,9.51,-82.29,18.66,5.39,6.31,1.87,lime)
   workshop(-91.18,-8.83,-91.64,5.44,4.44,6.76,1.57,brick)
   const works=workshop(-89.61,-18.13,-70.47,-16.95,7.36,6.91,1.78,red)
   const end=face(works,-works.w/2,-3.68,-pi/2)
@@ -261,14 +265,14 @@ function queenBacks(){
   workshop(-76.04,8.74,-78.09,28.96,12.34,6.31,2.97,red)
   workshop(-64.08,9.57,-65.58,30.25,4.38,5.13,1.41,stock,clay)
   workshop(-59.58,10.06,-60.41,20.45,7.14,6.44,2.01,brick)
-  workshop(-58.34,30.41,-57.9,26.6,4.31,3.64,1.36,lime)
+  workshop(-58.34,30.41,-57.9,26.6,2.831,3.64,1.36,lime)
   workshop(-55.94,24.33,-56.3,31.62,2.65,4.81,1.19,red)
   workshop(-50.28,31.83,-50.32,15,1.68,3.26,.76,stock)
   workshop(-67.13,1.48,-74.64,.99,5.49,5.33,1.39,brick,clay)
   workshop(-52.1,7.91,-65.91,6.5,2.21,4.11,.81,stock)
   workshop(-50.35,24.02,-40.21,24.86,4.62,5.78,1.56,lime)
   workshop(-39.83,24.31,-50.37,23.82,10.38,7.31,3.24,red)
-  workshop(-39.86,21.16,-29.26,22.56,2.37,5.27,1.02,brick)
+  workshop(-39.86,21.637,-29.26,22.046,1.426,5.27,.716,brick)
   const threeCups=shed(-36.61,22.02,-37.26,27.79,6.01,7.89,2.05,stock)
   const inn=face(threeCups,threeCups.w/2,-3.005,pi/2)
   door(inn,0,1.37,2.48,ink)
@@ -283,8 +287,8 @@ function queenBacks(){
   door(east,1.82)
   for(const x of [-1.97,.12,2.17])sash(east,x,4.93,1.13,1.71,2)
   opening(east,-1.69,1.72,2.58,1.59,4,2,cream)
-  const wing=workshop(-37.11,33.83,-36.77,22.22,3.4,5.44,1.6,brick)
-  const court=face(wing,-wing.w/2,-1.7,-pi/2)
+  const wing=workshop(-37.11,33.83,-36.77,22.22,2.868,5.44,1.433,brick)
+  const court=face(wing,-wing.w/2,-1.434,-pi/2)
   door(court,0)
   sash(court,0,4.12,1.26,1.54,2)
   // Western end of the hotel roof steps out behind the bank.

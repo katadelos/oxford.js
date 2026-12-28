@@ -76,6 +76,7 @@
   "src/districts/broad/broadWest.js": [250, 50, 350, 150],
   "src/districts/broad/kettellHall.js": [400, 0, 500, 50],
   "src/districts/central/aldatesApproach.js": [300, 400, 450, 700],
+  "src/districts/central/carfax.js": [300, 300, 350, 350],
   "src/districts/central/cornmarketEast.js": [250, 150, 400, 350],
   "src/districts/central/cornmarketHead.js": [200, 50, 300, 200],
   "src/districts/central/cornmarketWest.js": [200, 100, 350, 350],

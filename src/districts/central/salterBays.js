@@ -1,4 +1,6 @@
 import {Color} from 'three'
+import {revolve} from '../../architecture/geometry/surfaces.js'
+import {balustrade} from '../../architecture/circulation/stairs.js'
 import {archPath} from '../../architecture/profiles.js'
 import {pathWall,wallPath} from '../../architecture/masonry/curvedRange.js'
 import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
@@ -44,7 +46,7 @@ export function reliefPanel(f,y=0){
 // The centre light is planar. The sidelights, glazing bars and stone
 // transoms all turn back together to the shared pilasters.
 export function bow(model,id,s,w){
-  const shop=w>6,top=shop?12.46:12.93
+  const shop=w>6,top=11.957
   const f=model.elevation(id+'-bay',s,{width:w,base:4.3,top})
   const edge=w/2,r=.79
   const half=[[.92,.56],[1.26,.526],[1.58,.43],[1.86,.284],[2.07,.08],[edge,0]]
@@ -68,7 +70,19 @@ export function bow(model,id,s,w){
       section:[[-.13,0],[.111,0],[.142,.043],[.142,.106],[.084,.15],[-.13,.15]]})
   }
   pathWall(f,{plan,thickness:.2,base:4.3,top:top-.04,openings,wall:milton,
-    courses:[...courses.slice(0,-1),{...courses.at(-1),y:top-.27}]})
+    courses:courses.filter(({y})=>y<11.8)})
+  // On the 1900 drawing and Samuels postcard there is daylight between
+  // turned balusters here. The solid fascia belongs to a later alteration.
+  const foot=11.951,height=shop?.592:.748
+  const path=plan.map(([x,z])=>[x,foot,z+.048])
+  balustrade(f,{path,spacing:.294,height,colour:trim})
+  runMoulding(f,{path:path.map(([x,y,z])=>[x,y+height+.073,z]),section:string,colour:trim})
+  for(const k of sides){
+    const x=k*(edge-.133)
+    f.box(x,foot+height/2,.102,.281,height+.11,.299,trim)
+    f.box(x,foot+height+.073,.12,.373,.139,.38,trim)
+    f.ball(x,foot+height+.264,.118,.137,.166,.137,trim)
+  }
   if(shop){
     repeatRelief(f,sides.map(k=>({x:k*2.53,y:10.76,z:.065})),p=>consoleBracket(p,{colour:trim}))
     for(const k of sides){
@@ -85,7 +99,11 @@ export function bow(model,id,s,w){
     f.box(x,(top+4.3)/2,.106,.266,top-4.3,.31,trim)
     for(let j=0;j<7;j++)f.box(x,5.02+j*.36,.256,.269,.21,.204,trim)
     for(const y of [4.58,7.72,8.67,11.75,top-.13])f.box(x,y,.163,.31,.204,.488,trim)
-    f.beam(x,9.19,.216,x,11.56,.426,.17,trim)
-    f.ball(x,9.18,.26,.143,.18,.153,trim)
+    // The pendant bulbs sit beneath the swept consoles, on the same
+    // axes as the alternating blocked orders below the carving.
+    f.beam(x,9.681,.216,x,11.56,.426,.17,trim)
+    revolve(f,feldon,[[9.027,.111],[9.091,.168],[9.186,.171],[9.263,.144],
+      [9.366,.097],[9.438,.081],[9.521,.112],[9.617,.147],[9.691,.137]],
+      {x,z:.252,steps:12,caps:true,range:480})
   }
 }

@@ -1,11 +1,15 @@
 import * as T from 'three'
 import {building} from '../../architecture/building.js'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
+import {retain} from '../../core/placement.js'
 import {elevation,sash as measuredSash} from './cornmarket.js'
+import {band} from './cornmarketEastJoinery.js'
 import {setts} from '../../landscape/sett.js'
 import {site} from '../../core/site.js'
 import {grid} from '../../survey/southRoads.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
+import {roebuckDrive,roebuckStores} from './cornmarketEastHotel.js'
 import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane} from '../../architecture/range.js'
 
 const lime='#e0d2b8',tile='#854f39',green='#31433e'
@@ -14,14 +18,14 @@ const lime='#e0d2b8',tile='#854f39',green='#31433e'
 // fig. 3, compared with the 25-inch City plate. Follow the later back
 // ranges but retain the inn yards and the narrow passage off Market St.
 // Lost roofs, service doors, stores and yard furniture are inferred.
-function range(a,b,A,B,d,h,n,c=brick,sign){
+function range(a,b,A,B,d,h,n,c=brick,{sign,rearFrom=0,above=Infinity}={}){
   const s=run(a,b,A,B)
   const rear=shell(s,d,h,d*.33,c,h>7?slate:tile)
   for(let i=0;i<n;i++){
     const x=((i+.5)/n-.5)*s.w
     for(let y=4.38;y<h-.48;y+=2.8){
       sash(s,x,y,1.06,1.43,2)
-      opening(rear,-x,y,.91,1.23,2)
+      if(i>=rearFrom||y-.615>above)opening(rear,-x,y,.91,1.23,2)
     }
     if(i===0)door(s,x,Math.min(1.59,s.w/n-.6),2.45,green)
     else opening(s,x,1.62,Math.min(sign?2.27:1.38,s.w/n-.54),sign?2:1.36,3,1,sign?green:oak)
@@ -40,31 +44,39 @@ export function marketYards(){
   range(318,219.82,325,217.4,11.8,8.47,3,lime)
   range(325,217.4,330,215.7,9.3,6.2,2)
   range(330,215.7,339.3,212.45,12.5,9.8,3,stone)
-  range(339.3,212.45,348,209.45,16.3,8.61,3,lime)
+  range(339.3,212.45,348,209.45,16.3,8.61,3,lime,{rearFrom:3})
   range(348,209.45,354.9,207.1,10.6,6.23,2,stone)
   // Stop at the party walls of the Bell and the Star & Garter.
-  range(313.98,206.91,321.3,204.46,9.91,5.82,3)
-  range(321.3,204.46,342.1,197.4,10.6,7.24,7,stone)
+  range(313.98,206.91,321.3,204.46,9.91,5.82,3,brick,{rearFrom:3})
+  // The deep east house on Market Street takes the last three metres
+  // of this wing. Turn the service openings onto its exposed gable.
+  range(321.3,204.46,334.917,199.838,9.956,7.24,5,stone,{rearFrom:5})
+  const store=run(333.96,197.019,341.143,194.581)
+  const end=streetRange({id:'market-street/north-store',period:1911,depth:6.969,eaves:7.24,
+    wall:material('ashlar',stone),roof:{kind:'pitched',rise:2.297,cover:slate},gableEnds:[1],
+    source:'OS city plate, stores between the Bell Inn and Jesus College.',
+    inferred:'Internal party line, door into the narrow court and gable fenestration.'},store).ends[1]
+  end.door({id:'store',x:1.379,width:1.436,height:2.285,kind:'boarded',paint:green,sill:.1,paired:true})
+  end.opening({id:'workroom',kind:'fixed',x:-1.397,y:1.58,width:1.283,height:1.433,lights:3,rows:2,trim:oak})
+  for(const side of sides)end.opening({id:'room-'+side,kind:'sash',x:1.397*side,y:4.716,width:1.101,height:1.625,lights:2})
   range(312.19,197,342.1,186.9,9.06,6.1,9,brick)
   range(341.7,185.9,347,184.1,9.7,5.9,2,lime)
-  range(342.5,188.8,348.2,186.84,3.6,3.52,2)
+  range(342.5,188.8,348.2,186.84,2.995,3.52,2)
   wall(354.9,207.1,350,192,2.15)
 
   // South side. The irregular gap beyond the vaults extends into
   // the former coaching yard. Oxford History, Inns and hotels, Roebuck.
-  range(332.2,224.44,322.3,228,13.7,8.4,3,lime)
+  range(332.2,224.44,322.3,228,13.7,8.4,3,lime,{rearFrom:2,above:5.79})
   range(339.5,221.9,332.2,224.44,10.3,6.12,2)
-  range(350.3,218.06,339.5,221.9,8.35,8.22,4,stone,'ROEBUCK VAULTS')
+  range(350.3,218.06,339.5,221.9,8.35,8.22,4,stone,{sign:'ROEBUCK VAULTS'})
   range(357.2,215.63,353.2,217.04,8.4,5.5,1,brick)
   range(370.7,210.98,360.1,214.73,10.35,6.37,3,lime)
-  range(331.4,245.7,344.3,241.2,6.6,5.79,4)
-  range(345,240.96,353.1,238.04,9.77,6.03,3,lime)
+  roebuckStores()
   range(367.1,224.7,372.7,223.1,2.6,4.86,2)
   range(367.9,237.5,374.85,235.9,12.16,5.17,2)
   range(360.4,240.1,369.4,237.4,5.54,6.29,3,stone)
-  range(357.5,234.93,327.39,245.97,6.03,8.33,9,lime)
-  range(360.2,240.7,339.2,248.31,4.86,5.91,6)
-  range(339.2,248.31,329.48,251.78,4.88,6.73,4,stone)
+  range(360.2,240.7,345.3,246.1,4.86,5.91,4)
+  roebuckDrive()
   range(342.5,257.14,331.74,260.47,3.83,4.53,3,brick)
   range(359.4,251.91,351.31,254.41,4.36,4.31,2,stone)
   range(369.5,246.3,377.27,243.99,8.11,4.21,3)
@@ -130,7 +142,6 @@ function goldenCross(){
   for(const k of sides)for(let i=0;i<38;i++)
     b((i+.5)*.92,.047,k*.93,.90,.039,.3,i%3?'#a49b8a':'#afa490')
   b(17.5,.056,0,35,.016,.11,'#675e4e')
-  goldenEntrance()
   innRanges(yard)
   // Tether rails and mounting block along the enclosed yard.
   for(const x of [16.25,27.41]){
@@ -217,34 +228,63 @@ function innRanges(yard){
   door(link,0);sash(link,0,4.28,1.04,1.46)
 }
 
+// POX0104085 (1907) shows the plain plaster above the Golden Cross
+// carriageway and the small Billiards board in its shade. Oxford History
+// 4, view north past City Restaurant: upper parapet still continuous.
+// Keep the older blind bay when Wilkins rebuilds the adjoining shops.
 export function goldenEntrance(){
-  const yard=site(0,0,327,278.5,-.3)
-  const plane=face(yard,0,0,-pi/2)
-  const model=building(plane,{id:'cornmarket/5',period:1908,width:3.85,depth:10.54,eaves:11,roof:{rise:2.38},
-    wall:material('render',lime),source:'Oxford History, Golden Cross. OS 1873–4, OXGOX19 fig. 3.',
-    inferred:'Timber braces and division of upper lights.'})
-  const entrance=elevation(model,'front',plane,{base:3.56,skin:true})
-  model.part('carriageway',{kind:'passage',width:2.62,height:3.24,x:0})
-  const e=entrance.box
-  e(0,7.28,-5.35,3.85,7.44,10.38,lime)
-  e(0,3.55,-5.27,3.89,.22,10.55,oak)
-  entrance.footprint(0,-5.27,3.89,10.54)
-  pitch(entrance,0,11,-5.27,3.85,10.54,2.38,slate,lime)
+  const plane=run(326.5,276.9,327.6,280.2)
+  const w=plane.w,d=10.54,h=10.088,base=3.474
+  const model=building(plane,{id:'cornmarket/5',period:1908,width:w,depth:d,eaves:h,roof:{rise:2.432},
+    wall:material('render',lime),source:'POX0104085 (1907), Oxford History 4 and 5, OS 1873–4, OXGOX19 fig. 3.',
+    inferred:'Bents and door boards, roof intersection, courtyard windows, paint and position of the suspended board.'})
+  const front=elevation(model,'front',plane,{base,skin:true})
+  const rear=elevation(model,'yard',face(plane,0,-d,pi),{base,skin:true})
+  const frame=retain(front,'golden-cross-coachway',380),b=frame.box
+  model.part('carriageway',{kind:'passage',width:2.62,height:3.16,x:0})
+  b(0,(h+base)/2,-d/2,w,h-base,d-.32,lime)
+  front.footprint(0,-d/2,w,d)
+  pitch(front,0,h,-d/2,w,d,2.432,slate,lime)
+  for(const y of [5.313,8.426])measuredSash(rear,0,y,1.311,1.769,2)
+  b(0,10.191,-.104,w,.381,.226,lime)
+  band(front,10.335)
+  // Jointed oak bressummer and boards under the rooms. The light
+  // stone bases leave the wheel courses free all the way to the court.
+  for(let j=-7;j<=7;j++)b(j*.196,3.447,-d/2,.192,.079,d,j%3?'#684a35':'#73523b')
   for(const k of sides){
-    e(k*1.87,1.41,-5.27,.69,4.37,10.55,stone)
-    entrance.block(k*1.87,-5.27,.69,10.55)
-    for(let z=0;z>=-10.5;z-=2.6){
-      e(k*1.49,1.52,z,.18,3.76,.21,oak)
-      e(k*1.5,.46,z,.29,.88,.36,stone)
-      entrance.beam(k*1.41,2.46,z,k*.74,3.33,z,.15,oak)
+    const thick=w/2-1.474
+    b(k*(1.474+thick/2),1.243,-d/2,thick,4.454,d,stone)
+    front.block(k*(1.474+thick/2),-d/2,thick,d,false)
+    for(const y of [.249,.751,2.822,3.274])b(k*1.485,y,-d/2,.1,.091,d,oak)
+    b(k*1.512,1.621,.024,.277,3.484,.334,oak)
+    for(const y of [.372,2.717,2.86,3.227])b(k*1.517,y,.064,.354,.142,.417,green)
+    for(let j=0;j<10;j++){
+      const z=-.28-j*.226
+      b(k*1.418,1.422,z,.074,2.587,.221,green)
+    }
+    for(const y of [.476,2.244]){
+      b(k*1.365,y,-1.259,.052,.085,2.219,iron)
+      for(let j=0;j<7;j++)frame.ball(k*1.324,y,-.287-j*.304,.021,.027,.026,gilt)
+    }
+    frame.cyl(k*1.465,.333,.176,.107,.162,.716,iron,10)
+    frame.ball(k*1.465,.694,.176,.109,.063,.109,iron)
+  }
+  for(let j=0;j<5;j++){
+    const z=-.128-j*(d-.256)/4
+    b(0,3.306,z,3.06,.244,.256,oak)
+    for(const k of sides){
+      b(k*1.444,1.632,z,.178,3.473,.244,oak)
+      b(k*1.45,.442,z,.276,.824,.355,stone)
+      frame.beam(k*1.431,2.538,z,k*.876,3.232,z,.141,oak)
+      b(k*1.379,2.614,z,.206,.216,.262,oak)
+      front.obstacle(k*1.45,z,.276,.355)
     }
   }
-  for(let z=0;z>=-10.5;z-=2.6)e(0,3.36,z,3.07,.24,.23,oak)
-  measuredSash(entrance,0,6.34,1.41,1.58)
-  measuredSash(entrance,0,8.96,1.41,2.05)
-  arch(entrance,0,2.45,1.52,.94,.15,.27,stone)
-  entrance.sign('GOLDEN CROSS HOTEL',0,3.96,.34,4.03,.66,green,gilt)
-  e(0,4.37,.31,4.14,.18,.7,oak)
-  e(0,4.86,.34,.16,.96,.15,gilt)
-  e(0,5.06,.34,.68,.16,.15,gilt)
+  b(0,3.443,.131,w,.524,.354,green)
+  for(const y of [3.168,3.71])b(0,y,.201,w+.022,.075,.438,oak)
+  front.sign('GOLDEN CROSS HOTEL',0,3.443,.313,w-.209,.391,green,gilt,0,{style:'oak',font:'roman'})
+  // Set the board on the north side, outside the clear central headroom.
+  b(-.799,2.992,.189,1.079,.281,.086,green)
+  for(const x of [-1.245,-.353])b(x,3.193,.189,.029,.185,.029,iron)
+  front.sign('BILLIARDS',-.799,2.992,.236,.991,.243,green,trim)
 }

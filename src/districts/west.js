@@ -184,7 +184,7 @@ import {balliol} from '../colleges/balliol.js'
 import {trinity} from '../colleges/trinity.js'
 import {broadNorth} from './broad/broadNorth.js'
 import {broadSouth} from './broad/broadSouth.js'
-import {northgate} from './central/northgate.js'
+import {michael,traders,northEnd} from './central/northgate.js'
 import {broadYards} from './broad/broadYards.js'
 import {oldAsh} from '../university/oldAsh.js'
 import {greenFront} from './central/greenFront.js'
@@ -349,7 +349,7 @@ export function* westSteps(s){
   broadNorth(lots);yield
   broadSouth(lots);yield
   broadYards(lots);yield
-  northgate(lots);yield
+  michael(lots);traders();northEnd();yield
   oldAsh(lots);yield
   exeter(lots);yield
   lincoln(lots);yield

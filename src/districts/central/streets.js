@@ -1,6 +1,6 @@
 import {cornmarketEast} from './cornmarketEast.js'
 import {cornmarketWest} from './cornmarketWest.js'
-import {marketYards} from './marketYards.js'
+import {marketYards,goldenEntrance} from './marketYards.js'
 import {shipNorth} from './shipNorth.js'
 import {shipSouth} from './shipSouth.js'
 
@@ -13,4 +13,5 @@ export function* streets(){
   cornmarketEast()
   yield
   marketYards()
+  goldenEntrance()
 }

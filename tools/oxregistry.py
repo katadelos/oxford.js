@@ -318,6 +318,7 @@ GROUPS = [
     (r"^(high-street|all-souls|brasenose|st-mary|university-college|magdalen|queens)/", HIGH),
     (r"^st-peter-east/", [("colleges/stPeterEast", "stPeter", "ground")]),
     (r"^st-edmund-hall/", [(CENTRAL+"highNorth", "stEdmund", "ground")]),
+    (r"^carfax/", builders(CENTRAL+"carfax", "carfax")),
     (r"^(cornmarket|queen-street)/", [
         *builders(CENTRAL+"northgate", "michael traders northEnd"),
         (CENTRAL+"cornmarketHead", "cornmarketHead", "headIds"),
