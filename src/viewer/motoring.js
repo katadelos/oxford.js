@@ -59,7 +59,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   const pilot=document.getElementById('motorPilot')
   let journey,command,elapsed=0,notice=''
   function book(trip){
-    journey=trip&&chauffeur(car,trip,clearArc)
+    journey=trip&&chauffeur(car,trip,clearArc,emptyRoad)
     command=null
     elapsed=0
     notice=''
@@ -174,6 +174,13 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     else machine?.group.traverseVisible(solid)
   }
 
+  function emptyRoad(radius){
+    const close=p=>(p.x-car.x)**2+(p.z-car.z)**2<radius*radius
+    for(const c of carts.fleet)if(c.body&&close(c.body))return false
+    for(const d of freight.drays)if(d.visible&&close(d.axle))return false
+    if(carts.fleet.walkers)for(const p of carts.fleet.walkers)if(close(p))return false
+    return true
+  }
   function unoccupied(){
     for(const c of carts.fleet)if(c.body&&!missesTeam(next,c.body))return false
     if(carts.fleet.walkers)for(const p of carts.fleet.walkers)
@@ -219,7 +226,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     const mid=car.heading+turn/2
     place(next,car.x+d*sin(mid)+axle*(sin(h)-car.s),car.z-d*cos(mid)-axle*(cos(h)-car.c),h)
   }
-  function clearArc(steer,reach,route,at){
+  function clearArc(steer,reach,lane,at){
     // On a tight turn a few inches either way can be the difference
     // between clearing the opposite kerb and stranding the car across it.
     const near=Math.min(reach,Math.max(18,speed*.85))
@@ -234,7 +241,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       const steps=Math.ceil((reach-near)/(car.spec.length-.7))
       const stride=(reach-near)/steps
       for(let i=1;i<=steps;i++){
-        const {x,z,heading}=route.at(at+near+i*stride)
+        const {x,z,heading}=lane(at+near+i*stride)
         place(next,x,z,Math.PI-heading)
         if(!valid(true))return near+(i-1)*stride
       }
