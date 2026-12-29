@@ -24,9 +24,6 @@ const sharedShapes=new Map(),palette=new Map()
 function paintOptions(color){
   return typeof color==='object'?color:null
 }
-function section(tint,role,measured=false){
-  return {fabric:cutPaint(tint,role,measured),tint:tint?.tint??tint}
-}
 function colour(tint){
   // Read a supplied linear colour directly. The page copies its three
   // components before the author can reuse or recolour it.
@@ -81,6 +78,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   // Leave source workshops and moving stock on their requested layout.
   const affine=mobile&&compact
   const Instances=affine?AffineInstances:T.InstancedMesh
+  function section(tint,role,measured=false){
+    return {fabric:cutPaint(tint,role,measured,fixed),tint:tint?.tint??tint}
+  }
   let rigid
   function buildings(){
     if(!rigid){
@@ -123,7 +123,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const piece=role&&(key.startsWith('stock/')||key==='ball'||key[0]==='c')
     if(paint?.finishId)paint=section(paint)
     const fabric=role&&!packedRoof&&(box||piece||key.startsWith('spandrel/')||key==='gable')
-      ?wallFabric(role,!box,piece):paint?.fabric
+      ?wallFabric(role,!box,piece,fixed):paint?.fabric
     const shimmer=paint?.shimmer,burner=paint?.burner
     const fine=import.meta.worldCompiler&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
     const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)

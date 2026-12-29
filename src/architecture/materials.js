@@ -7,7 +7,9 @@ const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,pai
 // piece carries the substance but no extra courses, laps or mortar.
 export const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 const cutIds={...surfaceIds,ashlar:9,rubble:10,brick:11,render:12,flint:13,weatheredAshlar:14,lead:15,tile:11,floorboard:19}
-const fabrics=new Map()
+// Daylight adds terrain displacement to the material itself. Rigid parts
+// such as a wagon side already travel at the surveyed rail height.
+const terrainFabrics=new Map(),levelFabrics=new Map()
 
 export function material(role,tint){
   if(!Object.hasOwn(bonds,role))throw Error('Unknown building material '+role)
@@ -40,7 +42,8 @@ export function boardColour(c,grain){
 
 // Window bars have a measured section offset. Don't send their bevels
 // through the box projection or lose JOINERY in a change of finish.
-export function cutPaint(tint,role,joinery=false){
+export function cutPaint(tint,role,joinery=false,level=false){
+  const fabrics=level?levelFabrics:terrainFabrics
   const id=tint?.finishId??cutIds[tint?.role??role]
   const key=(joinery?'joinery/':'piece/')+id
   if(!fabrics.has(key)){
@@ -52,7 +55,8 @@ export function cutPaint(tint,role,joinery=false){
   return fabrics.get(key)
 }
 
-export function fabric(role,profile=false,piece=false){
+export function fabric(role,profile=false,piece=false,level=false){
+  const fabrics=level?levelFabrics:terrainFabrics
   const bond=piece&&role!=='glass'?0:bonds[role]
   // Packed boxes have per-instance finishes. Stock sections, gable
   // returns and the live workshop carry theirs on the material.
