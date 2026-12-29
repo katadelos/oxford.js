@@ -387,7 +387,7 @@ fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,cover:f
   if(id==10.){dry=dryRubble;layer=layerRubble;}
   if(plaster){dry=dryRender;layer=layerPlaster;}
   if(fired){dry=dryBrick;layer=select(layerClay,layerBrick,id==11.);}
-  if(id==4.){dry=drySlate;layer=layerSlate;}
+  if(id==4.||id==22.){dry=drySlate;layer=layerSlate;}
   if(id==13.){dry=dryFlint;layer=layerFlint;}
   if(timber){dry=select(dryPaint,dryTimber,id==2.);layer=select(layerPaint,layerOak,id==2.);}
   if(metal){dry=select(select(dryLead,dryIron,id==3.),dryBrass,id==5.);layer=select(layerMetal,layerLead,id==6.||id==15.);}

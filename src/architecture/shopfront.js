@@ -1,14 +1,15 @@
 import {costs} from '../core/inspection.js'
 import {facade,facingDepth} from '../core/facade.js'
-import {face,sides,oak,gilt} from './range.js'
+import {face,sides,gilt} from './range.js'
 import {material,reliefColour} from './materials.js'
 import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
 import {goods} from './shopStock.js'
+import {windowDressing} from './shopDisplays.js'
 import {ironShelf} from './copperware.js'
 import {carboy} from './shopVessels.js'
-import {caseLining,shopJoinery} from './shopJoinery.js'
+import {caseLining,shelfFittings,shopJoinery} from './shopJoinery.js'
 import {mouldings} from './nearby.js'
 
 const brass={...material('brass','#a38657'),ornament:'#a38657'}
@@ -50,10 +51,11 @@ function display(f,x,w,left,right,spec,joinery){
   // A solid plinth, panel backing, and cap carry the display above the
   // paving. A stone foot extends under the flanks of the pilasters.
   f.box(u,.041,.312,span,.191,.656,style==='stone'?'#aa977b':'#393634')
-  f.obstacle(u,.312,span,.656)
+  if(!spec.displayOnly)f.obstacle(u,.312,span,.656)
   f.box(u,.343,.326,span,.424,.578,tint)
   f.box(u,.587,.351,span+.025,.11,.673,tint)
   if(!shuttered&&!spec.trade&&shelves==null)caseLining(f,u,span,n,left,right,style)
+  if(!shuttered&&!spec.displayTrades)windowDressing(f,u,span,n,spec)
   // A chemist's show bottle needs more than the ordinary 25 inches
   // between boards. Interrupt the middle shelf behind a whole light,
   // with an extra bracket under each cut end. Keep the upper run intact.
@@ -62,20 +64,11 @@ function display(f,x,w,left,right,spec,joinery){
   const bottle=u+(span>=2.34?light*span/n:(x>0?1:-1)*(span/2-.318))
   const board=[[u-span/2,u+span/2]]
   const divided=globe?[[u-span/2,bottle-.278],[bottle+.278,u+span/2]].filter(([a,b])=>b-a>.52):board
+  const fittings=shelfFittings(f,spec.trade==='hats'||spec.trade==='drugs')
   for(let j=0;j<shelves&&!shuttered;j++){
     const y=.653+j*.684
     for(const [a,b] of j===1?divided:board){
-      const centre=(a+b)/2,width=b-a,sections=Math.max(1,Math.ceil((width-.152)/1.16))
-      f.box(centre,y,.353,width-.062,.045,.42,material('wood',oak))
-      f.box(centre,y,.565,width-.062,.02,.023,brass)
-      // Short angle brackets let daylight in under the shelf. Their tails
-      // pass the gap between its back edge and the lining.
-      if(j)for(let k=0;k<=sections;k++){
-        const t=centre+(width-.152)*(k/sections-.5)
-        f.box(t,y-.082,.136,.036,.131,.017,brass)
-        f.box(t,y-.032,.29,.027,.02,.318,brass)
-        f.beam(t,y-.137,.141,t,y-.035,.338,.015,brass)
-      }
+      fittings((a+b)/2,b-a,y,j)
     }
     if(spec.trade==='iron'&&!spec.displayTrades&&span/n>1.31){
       ironShelf(f,u,y+.0225,span,n,j)
@@ -113,14 +106,14 @@ function display(f,x,w,left,right,spec,joinery){
   joinery(u,span,n,transom)
 }
 
-function fascia(f,w,{name,number,tint:background,style,font,recessed}){
+function fascia(f,w,{name,number,tint:background,style,font,recessed,displayOnly}){
   const tint=joineryPaint(style,background)
   const pier=style==='stone'?'#cdbb9f':tint
   for(const k of sides){
     const u=k*(w/2-.135)
     f.box(u,1.547,.326,.221,2.822,.704,pier)
     f.box(u,.146,.321,.264,.564,.764,style==='stone'?'#a5967e':tint)
-    f.obstacle(u,.321,.264,.764)
+    if(!displayOnly)f.obstacle(u,.321,.264,.764)
     f.box(u,.454,.589,.27,.085,.296,pier)
     f.box(u,2.836,.595,recessed?.27:.276,.149,.296,pier)
     f.box(u,3.249,.745,.236,.663,.052,pier)
@@ -166,7 +159,7 @@ export function recessedShop(f,{id,x=0,width=f.w,setback,base=-1.42,shop}){
     throw Error(id+': check shop extent, setback and backing depth')
   const start=Math.max(a,left-half),end=Math.min(b,half-right)
   const u=(start+end)/2,w=end-start
-  const doors=shop.entry==='both'||shop.lodging?2:1
+  const doors=shop.displayOnly?0:shop.entry==='both'||shop.lodging?2:1
   if(!(w>doors*entryGap+2*pilaster&&base<=0))
     throw Error(id+': no room for the shop after the corner reservations')
   if(!(f.aperture({part:id,x:u,width:w,base,top:shopHeight})<0))
@@ -177,7 +170,7 @@ export function recessedShop(f,{id,x=0,width=f.w,setback,base=-1.42,shop}){
   back.shop({...shop,x:0,width:w,recessed:true})
   const foot=Math.max(base,-.415),height=shopHeight-foot
   for(const k of sides)
-    f.box(u+k*(w/2-.025),foot+height/2,-setback/2,.05,height,setback,shop.tint)
+    f.box(u+k*(w/2-.029),foot+height/2,-setback/2,.05,height,setback,shop.tint)
   // Compare the entire occupied recess, including its backing, with
   // cases on other elevations in the same physical workshop.
   f.solid?.(id,{group:'shop recesses',x:u,y:(base+shopHeight)/2,z:-depth/2,
@@ -194,7 +187,8 @@ export function shopfront(s,site){
   if(costs)s=costs.part(s,id)
   const f=offset?face(s,offset,0):s
   const gap=entryGap,end=(w-gap-.37)/2
-  const entries=entry==='both'?[-end,end]:lodging?[-(gap+.14)/2,end]:[entry*end]
+  // A display-only return sits inside the existing solid shop footprint.
+  const entries=spec.displayOnly?[]:entry==='both'?[-end,end]:lodging?[-(gap+.14)/2,end]:[entry*end]
   const details=shopJoinery(f,w,entries,spec)
   s.part(id,{...spec,kind:'shopfront',x:offset,y:shopHeight/2,width:w,height:shopHeight,projection:.69})
   const width=.963,height=2.29,sill=.1,fanHeight=.47,head=sill+height+fanHeight

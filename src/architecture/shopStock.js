@@ -7,6 +7,7 @@ import {plane,hammer,pan} from './workshopStock.js'
 import {books,stationery,showCard,prints,faceOut} from './bookDisplay.js'
 import {bottles,bottle,shaving,groceries,groceryStacks,preserves,china,canister,dressPlate} from './shopVessels.js'
 import {coat,hat,parcels,umbrellas} from './drapery.js'
+import {clothRolls,hatBox,hangingSample,pharmacySet} from './shopDisplays.js'
 import {silverDisplay,clockDisplay} from './silverDisplay.js'
 import {bread,fish} from './foodDisplay.js'
 import {tradePrint} from './tradePrint.js'
@@ -143,7 +144,7 @@ export function narrowGoods(f,x,y,i,row,trade,bay){
   }
 }
 
-export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly,spacing}){
+export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly,spacing,shelves}){
   if(trade==='antiques'&&i%2)trade='clock'
   if(trade==='paper')trade=row===1?'stationer':'books'
   if(trade==='post'&&(row||i%4))trade=row?'stationer':'agent'
@@ -195,17 +196,29 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly,spacing}){
     case 'wool':case 'parcels':parcels(f,x,y,n);break
     case 'cloth':case 'tailor':
       if(row&&hatsOnly)hat(f,x,y,n)
+      else if(!row&&spacing>=.54&&n%3===0)clothRolls(f,x,y,n)
+      else if(row===1&&shelves===2&&spacing>=.57&&trade==='cloth'&&i%3===2)hangingSample(f,x,y,n)
       else if(row&&(i%3===0||trade==='tailor'&&i%3===2))coat(f,x,y,n)
       else if(row&&i%3===1)hat(f,x,y,n)
       else parcels(f,x,y,n)
       if(row&&i%4===1&&handbills)handbill(f,x,y+.637+.03*i,i%8===1?.16:-.12)
       break
-    case 'hats':hat(f,x,y,n);break
+    case 'hats':
+      if(!row&&i%2===0){
+        const lid=hatBox(f,x,y,n)
+        if(i%4===0)hat(f,x,y+lid,3)
+      }else if(row===2&&i%2)hatBox(f,x,y,n+1)
+      else hat(f,x,y,n)
+      break
     case 'boots':boot(f,x,y,n,leather[n%4]);break
     case 'trunks':trunk(f,x,y,n);break
     case 'agent':case 'photographs':mounted(f,x,y,n,trade==='photographs');break
     case 'beer':case 'pub':bottles(f,x,y,n,/WINE/.test(name)||trade==='pub'&&row?'wine':'beer');break
-    case 'drugs':bottles(f,x,y,n,/PERFUMER/.test(name)?'scent':'chemist');break
+    case 'drugs':
+      if(/PERFUMER/.test(name))bottles(f,x,y,n,'scent')
+      else if((n%2||!row)&&spacing>=.52)pharmacySet(f,x,y,n)
+      else bottles(f,x,y,n,'chemist')
+      break
     case 'barber':
       if(n%3)shaving(f,x,y,n)
       else bottles(f,x,y,n,'scent')

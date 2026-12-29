@@ -3,10 +3,8 @@ import {pavingStones} from './frontagePaving.js'
 import {pavementArchive} from './pavementArchive.js'
 import {pavementPlan,distance,mix} from './pavementPlan.js'
 import {plotIndex,plotGrid,plotCell} from './plotIndex.js'
-import {framedSash} from '../core/sash.js'
-import {placed,detailRanges} from '../core/placement.js'
-import {pitch} from '../architecture/range.js'
-import {material} from '../architecture/materials.js'
+import {drawPlot} from './plotArchitecture.js'
+import {detailRanges} from '../core/placement.js'
 import {drawStreet,laidFlags} from './streetProfile.js'
 import {northOxfordRoads} from './northStreetSurvey.js'
 import {clementRoads,cowleyRoads,linkRoads} from './eastStreetSurvey.js'
@@ -166,9 +164,8 @@ export function* buildPlots(s,mask,accepted,plan){
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
   const cells=plan?.cells??new Uint8Array(cellBytes),occupied=[]
-  const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
   for(let row=0;row<plots.length;row++){
-    const [a,b,bearing,w,d,ridge]=plots[row]
+    const [a,b,bearing,w,d]=plots[row]
     if(accepted){
       if(!accepted.has(a+','+b))continue
     }else if((row+1)%32===0)yield
@@ -202,25 +199,7 @@ export function* buildPlots(s,mask,accepted,plan){
       recorder?.mark(polygon)
       outlines.push(polygon)
     }
-    const seed=Math.round(Math.abs(a*13+b*23)),col=palette[seed%palette.length]
-    const building=placed(s.level(a,b),...point(0,0),-rad-angle,0)
-    const rise=Math.min(d*.28,ridge*.29),h=ridge-rise
-    const part=building.box,wall=material(col===palette[1]||col===palette[4]?'brick':'render',col)
-    part(0,h/2-.45,0,w,h+.9,d,wall)
-    pitch(building,0,h,0,w,d,rise,seed%4?'#514f4e':'#824d38',wall)
-    for(const k of [-1,1]){
-      const count=Math.floor(w/3)
-      for(let j=0;j<count;j++){
-        const x=w*((j+.5)/count-.5)
-        for(let y=h-1.62;y>1;y-=3.13){
-          framedSash(part,x,y,k*d/2,1.08,1.59,'#354344','#ddd1b9','#baa887',seed%3?2:1,2,k)
-        }
-      }
-    }
-    for(let i=3;i<w;i+=9){
-      part(i-w/2,ridge+.28,0,.85,2.16,1.23,'#87523f')
-      part(i-w/2,ridge+1.37,0,1,.16,1.36,'#c79975')
-    }
+    drawPlot(s,plots[row])
   }
   return cells
 }

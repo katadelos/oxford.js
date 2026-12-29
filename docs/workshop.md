@@ -23,20 +23,37 @@ npm install --prefix .cache/oxford/recipes --no-save --no-package-lock --ignore-
 ./oxford guide roofPlanes --limit 2
 ```
 
-`packet` gives a compact site summary. `work open` adds measurements, neighbouring plots and saved sources from the latest survey. `recipe` finds definitions and calls. Pass a returned source address to `./oxford recipe --example FILE:LINE:COLUMN`.
+`packet` gives a compact site summary. `work open` adds measurements, neighbouring plots and saved sources from the latest survey.
+
+Search `recipe` by symbol, caller, module, building or construction detail. For example, try `./oxford recipe quarry tiles`, `./oxford recipe chamberWindow` or `./oxford recipe shopfront --limit 2`. A `building` and `detail` beside a match point to a particular use worth inspecting with `check`. Related calls and plot records can explain a wrapper or the data it consumes. Check the receiver when methods share a name. Pass a returned `at` address to `./oxford recipe --example FILE:LINE:COLUMN` for the full source.
 
 ## Building workshop
 
-`./oxford check ID` selects a view for a building or component. For a specific question, choose the scale directly.
+`./oxford check ID` opens a touch sheet for a building. Add `--desktop` to compare geometry at the same scale. The default building sheet follows the elevation from the street down to a single joint. Each caption names the target. A terrace keeps the same close distances as one house.
+
+| View | What to inspect |
+| --- | --- |
+| `elevation` | Overall spacing, roof and silhouette |
+| `approach` | Obstructions and depth from eye height along the frontage |
+| `assembly` | A whole entrance or a low opening in its host |
+| `reveal` | Sill, jamb and return of a window, favouring exceptions to a repeated pattern |
+| `underside` | Projection from below, or the meeting of head and wall |
+| `joint` | Lock rail, springing or edge at hand scale. The caption gives the width at the target |
+
+`scope.focused` lists the parts targeted by the close cameras. `otherMeasured` counts other measured openings and parts on the selected frontage and its child planes. `stockOpenings` counts replayable window cuts. `sameDimensions` identifies the largest repeated group by type, dimensions and recorded divisions. `unlabelledGroundSpan_m` gives the longest stretch of 3 m or more without a marked ground-level feature, measured from the centre of the elevation. Look for a blank wall, bespoke work or missing geometry there. A face without measurements uses its own edges. Automatic views can be obstructed. Check the image and use `--elevation` and `--part` to inspect anything missed.
 
 ```sh
 ./oxford workshop list --components
 ./oxford component exeter/chamber-window --variants --touch --session stone
-./oxford sheet exeter/broad/west --part room-2-0 --views front,oblique --touch --session stone
+./oxford check new-botley/alexandra-east --session row
+./oxford sheet new-botley/alexandra-east --session row --touch --compare previous
+./oxford sheet exeter/broad/west --part room-2-0 --views front,oblique,joint --touch --session stone
 ./oxford sheet turl-street/17-19 --context --views elevation,left,right --session corner
 ```
 
-`component` isolates a detail in its host. [The catalogue](../tools/oxcomponents.json) specifies variants and [the component builders](../tools/oxcomponents.js) supply the mounting geometry. `sheet` shows the assembled building. `--part` frames one member and `--context` includes registered neighbours. For a section through a projecting window, try `./oxford sheet manchester/gate --elevation street --part oriel --cut-y 6 --cut-x 0 --cut-z .9 --touch`.
+`check --part` isolates a registered component or a current surveyed stock opening where possible. [The catalogue](../tools/oxcomponents.json) specifies variants and [the component builders](../tools/oxcomponents.js) supply the mounting geometry. `sheet --part` keeps the building around the member and defaults to `front,oblique,joint`. A unique part can select its own elevation. Use `--context` to include registered neighbours and two wider approaches on a whole building. Use `--views` to select cameras. `--compare previous` holds their positions across an edit in the same session.
+
+For a section through a projecting window, try `./oxford sheet manchester/gate --elevation street --part oriel --views section,vertical,transverse --cut-y 6 --cut-x 0 --cut-z .9 --touch`.
 
 ## Persistent street workshop
 

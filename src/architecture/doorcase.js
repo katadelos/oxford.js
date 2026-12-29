@@ -1,5 +1,7 @@
+import {arcSteps} from './geometry/curves.js'
 import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
+import {stockSection} from './geometry/stock.js'
 import {section} from './profiles.js'
 
 // Full-size joinery sections in metres. The workshop instances the frame as
@@ -7,11 +9,18 @@ import {section} from './profiles.js'
 // in local coordinates to keep its jambs within the same 105 mm allowance.
 const depth=.275
 const frame=[
-  [0,-.17],[0,.045],[-.014,.045],[-.014,.064],[.009,.064],
-  [.015,.072],[.039,.072],[.048,.088],[.059,.094],[.064,.105],
+  [0,-.17],[0,.031],[-.014,.031],[-.014,.038],[-.012,.041],[-.009,.043],
+  [-.009,.049],[-.014,.058],[-.014,.064],[.009,.064],
+  [.012,.07],[.016,.072],[.023,.072],[.024,.069],[.028,.069],
+  [.03,.074],[.034,.076],[.039,.076],[.048,.088],[.059,.094],[.064,.105],
   [.083,.105],[.093,.096],[.093,-.17]
 ]
 const bead=[[-.011,.001],[-.011,.036],[-.006,.043],[.006,.043],[.011,.036],[.011,.001]]
+// The planted stop bears on the face of the closed leaf. Above the
+// transom, bed the pane in a separate splayed fillet on all four edges.
+const putty=[[-.023,-.001],[-.011,.015],[-.011,.025],[-.008,.028],[0,.028]]
+const threshold=stockSection('doorcase/threshold',[[-.5,.5],[.13,.5],[.47,.36],[.5,.23],
+  [.5,-.44],[.46,-.5],[-.5,-.5]])
 const glass={inset:'#384954'},smoked={inset:'#29372a'},step={inset:'#a69a82'}
 
 // Rectangular Georgian fanlight on Turl Street. The outer scallops
@@ -42,7 +51,7 @@ export function doorcaseShape(kind){
   const square=kind.startsWith('square'),round=kind.startsWith('round')
   const diagonal=kind.startsWith('diagonal')
   const ornate=kind.startsWith('festoon')
-  const w=kind.endsWith('-wide')?2.33:1.2,h=ornate?.78:round?.56:square||diagonal?.36:2.4
+  const w=kind.endsWith('-wide')?2.33:1.2,h=ornate?.78:round?.56:square||kind.startsWith('plain')||diagonal?.36:2.4
   const l=-w/2,r=w/2,b=-h/2,t=h/2
   const positions=[],indices=[]
   function quad(a,b,c,d){
@@ -54,21 +63,24 @@ export function doorcaseShape(kind){
     // The backing is cut square. Fill both spandrels behind the archivolt
     // so daylight cannot leak past the radial glazing bars.
     const arc=[],rise=h-.048
-    for(let i=0;i<=12;i++){
-      const angle=i*Math.PI/12,x=-r*Math.cos(angle),y=b+rise*Math.sin(angle)
+    const n=6*Math.ceil(arcSteps(r,Math.PI,.0006)/6)
+    for(let i=0;i<=n;i++){
+      const angle=i*Math.PI/n,x=-r*Math.cos(angle),y=b+rise*Math.sin(angle)
       if(i){
         const [u,v]=arc[i-1]
         quad([u,v,.02],[x,y,.02],[x,t,.02],[u,t,.02])
       }
       arc.push([x,y])
-      if(i&&i<12&&i%2===0)section([[x*.14,b+(y-b)*.14],[x,y]],bead,quad)
+      if(i&&i<n&&i%(n/6)===0)section([[x*.14,b+(y-b)*.14],[x,y]],bead,quad)
     }
     section(arc,[[0,-.017],[0,.067],[.008,.078],[.031,.078],
       [.04,.09],[.058,.09],[.069,.079],[.069,.014]],quad)
-    const hub=arc.filter((_,i)=>i%2===0).map(([x,y])=>[x*.14,b+(y-b)*.14])
+    const hub=arc.map(([x,y])=>[x*.14,b+(y-b)*.14])
     section(hub,bead,quad)
   }else{
-    section([[l,b],[l,t],[r,t],[r,b]],frame,quad)
+    const opening=[[l,b],[l,t],[r,t],[r,b]]
+    section(opening,frame,quad)
+    if(!kind.startsWith('frame'))section([[0,b],...opening,[0,b]],putty,quad)
     if(ornate)festoon(r,b,h,quad)
     if(square)for(const x of [-w/6,w/6])section([[x,b],[x,t]],bead,quad)
     // St Michael's, Wallingford (NHLE 1182176). Take the diagonal
@@ -93,7 +105,7 @@ export function doorcaseShape(kind){
 export function doorcase(s,{x,z,width,height,sill,trim,fanlight,fanHeight}){
   const head=sill+height,size=width>1.35?'-wide':''
   s.box(x,sill+height/2,z,width,height,depth,{doorcase:'frame'+size,trim})
-  s.box(x,sill-.047,z-.023,width+.196,.084,.342,step)
+  s.box(x,sill-.047,z-.023,width+.196,.084,.342,threshold(step))
   if(fanlight){
     const rail=height*.093/2.4,h=fanHeight-rail,y=head+rail+h/2
     s.box(x,y,z-.014,width,h,.026,fanlight==='festoon'?smoked:glass)

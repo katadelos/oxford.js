@@ -89,8 +89,7 @@ export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
       groundLevel(f,pipe,.164),groundLevel(f,pipe,-d-.164)]
   })
   const inputs=[f.w,d,h,r,c,n,style,paint,bays,thresholds]
-  if(style==='villa'||style==='thatch')drawHouse(f,...inputs)
-  else housePlan(f,'districts/east/oldHeadingtonFabric#house',inputs,drawHouse)
+  housePlan(f,'districts/east/oldHeadingtonFabric#house',inputs,drawHouse)
   return f
 }
 

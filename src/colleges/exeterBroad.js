@@ -1,3 +1,6 @@
+import {pipeSocket,pipeShoe} from '../architecture/roofs/eavesIron.js'
+import {stockSection,stockLoft} from '../architecture/geometry/stock.js'
+import {loft} from '../architecture/geometry/surfaces.js'
 import {retain} from '../core/placement.js'
 import {drapedStatue} from '../architecture/ornament/figureRelief.js'
 import {headwear,mitre} from '../architecture/ornament/heraldry.js'
@@ -37,6 +40,17 @@ function span(s,left,right){
 export function westWall(s=plan()){
   return {frame:span(s,tower/2-1.13,s.w/2),spec:{...spec('west'),frontDepth:.48}}
 }
+// The side view of room-2-0 shows the shadow of the weathered string
+// twice, at the projecting nose and again under the little roll below.
+const string=stockSection('exeter/string',[[-.5,-.5],[.12,-.5],[.19,-.46],[.22,-.38],
+  [.22,-.28],[.286,-.28],[.32,-.19],[.32,-.14],[.278,-.074],[.27,.067],
+  [.362,.067],[.385,.153],[.415,.067],[.48,.067],[.5,.112],[.5,.278],[.453,.329],
+  [.12,.5],[-.5,.5]])(trim)
+const corbel=stockSection('exeter/breast-corbel',[[-.5,-.5],[-.12,-.5],[.033,-.462],
+  [.156,-.386],[.25,-.241],[.26,-.121],[.324,-.121],[.346,-.015],[.334,.09],
+  [.36,.177],[.46,.231],[.5,.334],[.5,.5],[-.5,.5]])(trim)
+const cope=stockSection('exeter/cope',[[-.5,-.5],[.39,-.5],[.393,-.27],[.471,-.27],
+  [.5,-.12],[.5,.249],[.4,.32],[.013,.5],[-.47,.273],[-.5,.19]])(trim)
 function wing(s,name){
   // The west wall of the Old Ashmolean meets the street line at a
   // slight angle. Follow it to the rear instead of crossing the basement.
@@ -46,8 +60,7 @@ function wing(s,name){
     from:s.survey(left,0),to:s.survey(right,0),leftBoundary:[480.084,60.595],
     next:s.survey(s.w/2,0)}):streetRange(site,p)
   for(const y of [.34,1.03,4.42,8.29,11.99]){
-    f.course({y,z:.037,height:.137,depth:.264,material:trim})
-    f.course({y:y+.084,z:.081,height:.052,depth:.239,material:drip})
+    f.course({y:y+.018,z:.057,height:.193,depth:.289,material:string})
   }
   // Staircase 12 and the Rector's Lodgings return across the end
   // bays on the court. Keep the party walls blind below their roofs.
@@ -62,11 +75,19 @@ function wing(s,name){
   return f
 }
 
+// The sockets and feet follow the uninterrupted fall beside the stairs.
+// The profile of the hopper above the string is inferred.
+const hopper=stockLoft('exeter/hopper',[
+  [-.5,.234],[-.416,.234],[-.279,.312],[-.17,.42],[.081,.46],[.162,.46],
+  [.208,.416],[.307,.42],[.37,.5],[.47,.5],[.5,.459]
+].map(([y,r])=>[[-r,y,-r],[r,y,-r],[r,y,r],[-r,y,r]]))(lead)
 function pipe(host,x){
-  const f=retain(host,'broad-pipe')
-  f.cyl(x,6,.208,.065,.065,12.06,lead,8)
-  for(const y of [1.19,4.59,8.44,11.88])f.cyl(x,y,.208,.102,.102,.144,lead,8)
-  f.box(x,12.14,.213,.276,.287,.272,lead)
+  const f=retain(host,'broad-pipe'),z=.269
+  f.cyl(x,6.08,z,.065,.065,11.718,lead,24)
+  for(const y of [.266,1.267,4.663,8.533,11.803])pipeSocket(f,x,y,z,.065,lead)
+  pipeShoe(f,x,.266,z,.065,lead)
+  f.box(x,12.122,z,.325,.394,.331,hopper)
+  f.box(x,12.218,z/2,.203,.133,z,lead)
 }
 
 // Two staircases with staggered landings, flanked by sash windows.
@@ -109,17 +130,24 @@ function westWing(f){
   let start=-f.w/2
   for(const end of [...dormers.map(x=>x-1.475),f.w/2]){
     f.box((start+end)/2,12.292,-.183,end-start,.48,.31,ash)
+    f.box((start+end)/2,12.552,-.183,end-start,.113,.422,cope)
     start=end+2.95
   }
   for(const x of [-5.24,5.24])for(const k of sides){
     f.box(x+k*.71,12.697,-.118,.723,.48,.3,ash)
-    f.box(x+k*.71,12.957,-.118,.788,.095,.418,trim)
+    f.box(x+k*.71,12.957,-.118,.788,.095,.418,cope)
   }
   // A continuous breast emerges from corbels between the two sets.
-  for(const k of [-1,0,1])f.box(k*.506,4.026,.158,.281,.48,.39,ash)
+  for(const k of [-1,0,1]){
+    f.box(k*.506,4.026,.158,.281,.488,.39,corbel)
+    f.box(k*.506,4.271,.13,.351,.091,.432,cope)
+  }
   f.box(0,8.26,.109,1.48,7.96,.366,ash)
   f.box(0,13.07,-.172,1.45,2.337,1.02,ash)
-  for(const y of [4.37,8.29,11.99,14.23])f.box(0,y,.039,1.62,.163,.791,trim)
+  // The projecting breast narrows above the last weathered cap.
+  for(const y of [4.37,8.29,11.99,14.23])f.box(0,y,.039,1.62,.163,.791,cope)
+  loft(f,ash,[[14.298,.762,.238],[14.359,.717,.219],[14.511,.592,.166]].map(([y,w,z])=>
+    [[-w,y,-.61],[w,y,-.61],[w,y,z],[-w,y,z]]),{smooth:false,caps:true})
   for(const k of sides)pipe(f,k*6.79)
   for(const x of [-f.w/2+.596,0,f.w/2-.596])chimneys(retain(f,'broad-flues'),x)
 }

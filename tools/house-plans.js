@@ -1,3 +1,4 @@
+import {planMesh,drawMesh} from './plan-mesh.js'
 import {useHousePlans} from '../src/architecture/housePlan.js'
 import {stock,keyPart} from './construction-forms.js'
 import {packForms,unpackForms} from './form-columns.js'
@@ -17,8 +18,8 @@ function pack(entries){
     }
     return ids.get(key)
   }
-  const rows=entries.map(([key,{values,end,paints}])=>
-    [key,{values,end,paints:Uint32Array.from(paints,index)}])
+  const rows=entries.map(([key,{values,end,paints,meshes}])=>
+    [key,{values,end,meshes,paints:Uint32Array.from(paints,index)}])
   return packForms([['palette',palette],...rows])
 }
 export function unpack(bytes){
@@ -32,9 +33,12 @@ export function unpack(bytes){
 // the actual frame keeps the workshop's rotation, the graded datum and
 // the district's ordering for footprints, doors and adjoining wall cuts.
 const BOX=1,GABLE=2,CYL=3,BEAM=4,BLOCK=5,OBSTACLE=6,FOOTPRINT=7,FLUE=8,BALL=9
-const LEVEL=10,FRAME=11,SIGN=12,TREE=13,SHRUB=14,DEFER=15,STANDARD=16
-function members(data,paint,beforeBatch){
+const LEVEL=10,FRAME=11,SIGN=12,TREE=13,SHRUB=14,DEFER=15,STANDARD=16,MESH=17,POLYGON=18
+function members(data,paint,meshes,beforeBatch){
   return {
+    yaw:0,datum:0,survey:(x,z)=>[x,z],
+    add(mesh){data.push(MESH,meshes.push(planMesh(mesh))-1)},
+    footprintPolygon(points){data.push(POLYGON,paint(points))},
     box(x,y,z,w,h,d,c,a=0,b=0,r=0){data.push(BOX,x,y,z,w,h,d,paint(c),a,b,r)},
     gable(x,y,z,w,h,d,c,a=0){data.push(GABLE,x,y,z,w,h,d,paint(c),a)},
     cyl(x,y,z,r,R,h,c,n=10,b=0,t=0,a=0){data.push(CYL,x,y,z,r,R,h,paint(c),n,b,t,a)},
@@ -50,7 +54,7 @@ function members(data,paint,beforeBatch){
 }
 
 function record(draw,inputs){
-  const data=[],paints=[],ids=new Map(),pending=[]
+  const data=[],paints=[],meshes=[],ids=new Map(),pending=[]
   function paint(value){
     if(!ids.has(value)){
       ids.set(value,paints.length)
@@ -59,7 +63,7 @@ function record(draw,inputs){
     return ids.get(value)
   }
   if(inputs){
-    draw(members(data,paint,fn=>pending.push(fn)),...inputs)
+    draw(members(data,paint,meshes,fn=>pending.push(fn)),...inputs)
   }else{
     // Survey origins and rotations are fixed. The terrain datum and the
     // identity shared by a building's openings belong to the live level.
@@ -69,7 +73,7 @@ function record(draw,inputs){
         if(active!==id)data.push(FRAME,active=id)
         data.push(...args)
       }
-      return members({push},paint,fn=>{
+      return members({push},paint,meshes,fn=>{
         push(DEFER,0,0)
         const at=data.length-2
         pending.push(()=>{
@@ -93,7 +97,7 @@ function record(draw,inputs){
   const end=data.length
   for(const finish of pending)finish()
   if(!data.every(Number.isFinite))throw Error('Invalid plan dimension')
-  return {values:new Float64Array(data),paints,end}
+  return {values:new Float64Array(data),paints,meshes,end}
 }
 export function districtBytes(id,draw){
   return pack([[id,record(draw)]])
@@ -118,6 +122,8 @@ export function placeDistrict(s,plan,parent,plants){
 function place(f,plan,i,end,frames,plants){
   const {values:d,paints:p}=plan
   while(i<end)switch(d[i++]){
+    case MESH:f.add(drawMesh(plan.meshes[d[i++]]));break
+    case POLYGON:f.footprintPolygon(p[d[i++]]);break
     case BOX:f.box(d[i++],d[i++],d[i++],d[i++],d[i++],d[i++],p[d[i++]],d[i++],d[i++],d[i++]);break
     case GABLE:f.gable(d[i++],d[i++],d[i++],d[i++],d[i++],d[i++],p[d[i++]],d[i++]);break
     case CYL:f.cyl(d[i++],d[i++],d[i++],d[i++],d[i++],d[i++],p[d[i++]],d[i++],d[i++],d[i++],d[i++]);break

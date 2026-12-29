@@ -127,8 +127,9 @@ function passage(f,r,arc){
   f.cut(0,(base+top)/2,2*r,top-base)
   f.part('passage',{kind:'passage',x:0,y:(top+base)/2,width:2*r,height:top-base})
   const draw=mouldings(f,950),trace=stoneTrace(draw),c=new Color(white)
+  const apex=(arc.length-1)/2
   for(const k of sides){
-    trace.plane(new Color(bath),0,[...(k<0?arc.slice(0,15):arc.slice(14)),[k*r,top]])
+    trace.plane(new Color(bath),0,[...(k<0?arc.slice(0,apex+1):arc.slice(apex)),[k*r,top]])
     f.box(k*1.56,2.546,.167,.491,.204,.516,dress)
     room(f,'porter-'+k,k*4.57,2.379,1.632,2.032)
     f.box(k*1.921,2.058,.163,.369,4.2,.51,wall)

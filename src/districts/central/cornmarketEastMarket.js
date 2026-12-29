@@ -9,6 +9,9 @@ import {shopBlind} from '../../architecture/shopBlind.js'
 import {groundLevel,face,pitch,stack,cream,oak,gilt,trim,slate,iron,brick,pi,sides} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {runMoulding} from '../../architecture/geometry/moulding.js'
+import {revolve} from '../../architecture/geometry/surfaces.js'
+import {bracket,collar} from '../../architecture/craft/wrought.js'
+import {placed,retain} from '../../core/placement.js'
 import {downpipe} from '../../architecture/roofs/rainwater.js'
 import {block,elevation,opening,sash,door} from './cornmarket.js'
 import {band,archivolt,ledge,crown,gallery,flowerBox} from './cornmarketEastJoinery.js'
@@ -18,29 +21,28 @@ export const chambers={id:'cornmarket/13-14',period:1911,depth:11.97,eaves:12.36
   inferred:'Radius of the bend, glazing, depth and pitch of roof.'}
 export const margetts={id:'cornmarket/12',period:1908,depth:12,eaves:12.387,wall:material('render','#c7bba5'),
   source:'Oxford History, 11–12, Taunt POX0103780 and advert of 3 Apr 1880. Private Market Street door.',
-  inferred:'Corner radius and return fenestration. Before the 1912 move to No. 2.'}
+  inferred:'Corner radius, return fenestration, window stock, lamp fittings and blind colour. Before the 1912 move to No. 2.'}
 
-// Each shop's corner blind has its own roller, arms and free edge. Run
-// the cloth across the last tangent and radially around the corner to
-// meet the roller on Market Street. Taunt: close stripes at Margetts.
-function blind(s,u,r,k,tint,width){
-  const draw=mouldings(s),canvas=new Color('#e4d3b2'),dye=new Color(tint)
-  const tints=k<0?[canvas,dye]:[canvas]
-  const n=k<0?26:6
-  function rib(t){
-    const a=k*t*pi/2
-    return [[.107,2.971],[.438,2.754],[.796,2.559],[1.257,2.461],[1.271,2.295]]
-      .map(([d,y])=>[u+(r+d)*Math.sin(a),y,-r+(r+d)*Math.cos(a)])
-  }
-  let last=rib(0)
-  for(let i=1;i<=n;i++){
-    const p=rib(i/n)
-    for(let j=1;j<p.length;j++)draw(tints[i%tints.length],last[j-1],p[j-1],p[j],last[j])
-    for(const j of [0,3])s.beam(...last[j],...p[j],.042,oak)
-    if(i===n/2||i===n)s.beam(p[0][0],2.061,p[0][2],...p[3],.043,iron)
-    last=p
-  }
-  s.part('corner-blind',{kind:'awning',x:u,y:2.646,width,height:.713,projection:1.281})
+// Taunt POX0103780. A single globe casts its shadow down the close-
+// striped canvas. Suspend the crown clear of the roller. At the wall
+// the foot bears on the solid masonry just outside the narrow light.
+function margettsLamp(f){
+  const x=f.w/2-.387,z=1.634
+  f.part('lamp',{kind:'bracket',x,y:3.46,width:.413,height:1.488,projection:z+.21})
+  const arm=placed(f,x,.016,-pi/2,3.762)
+  bracket(arm,{width:z+.012,height:.429,colour:iron})
+  const light=retain(face(f,x,z),'hatter-lamp')
+  const black=material('iron',iron),brass=material('brass','#b69056')
+  light.cyl(0,3.915,0,.018,.018,.572,black,12)
+  light.ball(0,2.967,0,.164,.209,.164,{gas:'#f4e7c8'})
+  revolve(light,black,[[3.074,.097],[3.102,.137],[3.144,.174],[3.16,.204],[3.186,.204],
+    [3.193,.147],[3.217,.116],[3.259,.093],[3.451,.088],[3.462,.108],[3.485,.108],
+    [3.498,.091],[3.554,.076],[3.588,.041],[3.707,.026]],{steps:28,range:185,caps:true})
+  for(const y of [3.212,3.463])
+    revolve(light,brass,[[y,.117],[y+.009,.117],[y+.015,.109]],{steps:24,range:185})
+  for(const y of [3.628,4.135])collar(light,{y,r:.037})
+  revolve(light,brass,[[2.715,.009],[2.733,.022],[2.754,.022],[2.766,.058],[2.784,.068]],
+    {steps:18,range:185,caps:true})
 }
 
 // Twin blind arches over straight timber transoms. POX0103780 and the
@@ -92,13 +94,22 @@ export function corner(s,spec,k,merchant,trade,tint){
       for(let i=0;i<n;i++)p.box((i+.5-n/2)*span,top-.147,reach/2-.028,span-.009,.294,reach,'#bbae97')
       layFlag(...world(...p.survey(0,reach/2-.028)),p.yaw-angle,width+.379,reach,0,route)
     }
-    p.box(0,(h+base)/2,-.798,width,h-base,1.278,wall)
+    const showcase=k<0&&j===1
+    const depth=showcase?seat:.16
+    p.box(0,(h+base)/2,-(1.437+depth)/2,width,h-base,1.437-depth,wall)
     p.obstacle(0,-.482,width,.964)
-    const f=elevation(model,'bend-'+j,p,{width,skin:true})
+    const f=elevation(model,'bend-'+j,p,{width,skin:!showcase})
     if(j!==1)continue
     for(const y of [4.896,8.341,11.097])sash(f,0,y,1.134,y<9?1.938:1.311,2)
     if(k>0)door(f,0,1.053,2.903,tint)
-    else opening(f,0,1.716,1.135,2.217,2,1,tint)
+    else{
+      // A narrow second case turns the window onto Market Street.
+      // Leave the stone cheeks where the deep backs meet at a skew.
+      f.cut=facade(f,width,h,base,wall,seat)
+      f.facing={left:0,right:0,depth:seat}
+      recessedShop(f,{id:'turn',width:1.135,setback:.643,base,shop:{trade,tint,style:'oak',
+        displayOnly:true,lights:1,shelves:3}})
+    }
   }
   for(const [y,colour,section] of [
     [2.939,tint,[[-.021,0],[.128,0],[.128,.067],[.093,.106],[.093,.563],[.142,.609],[.142,.672],[-.021,.719]]],
@@ -129,8 +140,11 @@ export function corner(s,spec,k,merchant,trade,tint){
   const entry=-k,striped=k<0
   recessedShop(front,{id:'case',setback:.643,base,shop:{name:merchant,trade,tint,entry,
     style:'oak',return:striped?'splay':'bow',lights:2,shelves:3}})
-  shopBlind(front,{id:'blind',width:front.w,tint,striped,head:[2.971,.107],rail:[2.461,1.257],pivot:[2.061,.066]})
-  blind(front,u-x,r,k,tint,r*2)
+  // Taunt POX0103780, September 1907. The close-spaced dark bars
+  // continue across the free edge. Dye and radial cutting are inferred.
+  shopBlind(front,{id:'blind',width:front.w,tint,striped,stripePitch:.174,head:[2.971,.107],
+    rail:[2.461,1.257],pivot:[2.061,.066],corner:{id:'corner-blind',radius:r,side:k,cheekAngle:turn}})
+  if(striped)margettsLamp(front)
   side.sign(merchant,0,3.271,.111,side.w-.705,.439,tint,gilt)
   side.box(-k*(side.w/2-1.63),6.638,.021,2.593,.327,.078,iron)
   side.sign('MARKET STREET',-k*(side.w/2-1.63),6.638,.066,2.528,.296,iron,cream)

@@ -1,3 +1,4 @@
+import {paintRecord} from '../src/core/archivePaint.js'
 import {attributeColumn} from './geometry-packing.js'
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
@@ -92,15 +93,6 @@ export function packUnit(tile,surfaces){
 
 async function packStreets(tiles,surfaces,local,mark){
   const independent=!local
-
-  function paintRecord(m){
-    const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
-      polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending}=m
-    return {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
-      forceSinglePass:m.forceSinglePass,
-      polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending,
-      color:m.color.toArray(),emissive:m.emissive?.toArray(),specular:m.specular?.toArray()}
-  }
 
   // Workshops author the same plain paint independently. Intern the complete
   // archive record before computing tile ownership so shared paint survives

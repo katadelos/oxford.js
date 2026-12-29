@@ -1,3 +1,10 @@
+import {facade} from '../../core/facade.js'
+import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
+import {profile,course} from '../../architecture/geometry/moulding.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {doorway} from '../../architecture/door.js'
+import {hoodMould} from '../../architecture/hood.js'
 import {districtPlan} from '../../architecture/districtPlan.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -16,34 +23,62 @@ function cross(f,x,y,w,h,d,c,roof){
   for(const k of sides)f.beam(x+k*w/2,y,.58,x,y+h,.58,.16,trim)
   sash(face(f,0,.46),x,y+.83,1.04,1.29,2)
 }
+// The depth and rise follow the existing survey. The small sections
+// of stone, leadwork and porch mouldings are construction inferences.
+const stone=reliefColour(trim,'ashlar'),bed=reliefColour(cream,'ashlar')
+const drip=profile(-.016,-.101).projection(.083).drip(.016,.009)
+  .projection(.024).fillet(.07).ovolo(.018,.018).fillet(.016).weather(.141,.021).points
+const crown=profile(-.014,-.139).projection(.056).astragal(.011).fillet(.012)
+  .cymaRecta(.071,.064).projection(.036).fillet(.049).weather(.163,.034).points
+const tread=stockSection('bradmore/tread',[[-.5,-.5],[.415,-.5],[.415,.25],[.485,.25],
+  [.5,.307],[.5,.398],[.491,.446],[.461,.468],[-.5,.5]])(trim)
 function bay(f,x,n,c){
-  const p=face(f,x,0)
-  for(const [u,v,a,w] of [[0,1.37,0,2.39],[-1.77,.69,-.87,1.78],[1.77,.69,.87,1.78]]){
-    const b=face(p,u,v,a)
-    b.box(0,1.79*n-.4,-.19,w+.13,3.58*n+1.41,.41,c)
-    for(let i=0;i<n;i++){
-      sash(b,0,2.14+i*3.48,u?1.03:1.87,i?1.85:2.13,u?2:3)
-      b.box(0,3.67+i*3.55,0,w+.2,.18,.34,cream)
+  const p=face(f,x,0),top=3.57*n+.25
+  const bay=projection(p,cantedPlan({width:4.68,frontWidth:2.39,projection:1.37}))
+  const wall=material(c===rose||c===brick?'brick':'render',c)
+  for(const [i,{plane,width}] of bay.facets.entries()){
+    plane.cut=facade(plane,width,top,-1.1,wall,.182)
+    for(let j=0;j<n;j++){
+      const y=2.14+j*3.48,w=i===1?1.87:1.03,h=j?1.85:2.13
+      sash(plane,0,y,w,h,i===1?3:2)
+      hoodMould(plane,{spring:y+h/2+.105,radius:w/2+.08,drop:.226,thickness:.104,colour:cream})
     }
   }
-  p.box(0,3.57*n+.25,.74,3.55,.15,1.64,slate)
+  for(let j=0;j<n;j++){
+    bay.band(2.14+j*3.48-(j?.925:1.065)-.051,bed,drip)
+    bay.band(3.67+j*3.55,stone,crown)
+  }
+  // Return the eaves and the hipped lead cap into the actual face of
+  // the house. The old rectangular slab missed both angled cheeks.
+  bay.roof({y:top+.014,out:.16,bed:top-.093,lining:cream,
+    ridge:[[-.953,top+.293,0],[.953,top+.293,0]],colour:material('lead','#6b6a6c'),
+    hip:{width:.038,material:material('lead','#787779')}})
 }
 function porch(f,x,gothic){
-  door(f,x,1.26,2.72)
+  const sill=.424
+  doorway(f,{x,width:1.26,sill,height:2.01,fanHeight:.355,fanlight:'square',trim:cream})
   const p=face(f,x,1.27)
   for(const k of sides){
-    p.box(k*1.06,1.35,-.55,.29,3.03,1.48,trim)
-    p.box(k*1.06,2.54,.07,.49,.21,.46,cream)
+    const u=k*1.06
+    p.box(u,1.35,-.55,.29,3.03,1.48,trim)
+    const perimeter=y=>[[u-.145,y,-1.27],[u-.145,y,.19],[u+.145,y,.19],[u+.145,y,-1.27]]
+    course(p,bed,perimeter(2.573),crown)
+    course(p,stone,perimeter(.47),drip)
   }
   if(gothic){
     p.gable(0,2.89,-.54,1.76,1.65,2.86,slate,pi/2)
     p.gable(0,2.89,.37,.14,1.47,2.53,trim,pi/2)
-    for(const k of sides)p.beam(k*.97,2.54,.47,0,3.57,.47,.21,cream)
+    hoodMould(face(p,0,.189),{spring:2.57,radius:.99,rise:.989,pointed:true,drop:.058,thickness:.196,colour:cream})
   }else{
     p.box(0,3.38,-.56,2.65,.24,1.74,trim)
     arch(p,0,2.57,.96,.79,.12,.21)
+    hoodMould(face(p,0,.146),{spring:2.57,radius:.966,rise:.79,thickness:.145,colour:cream})
+    course(p,bed,[[-1.325,3.417,-1.27],[-1.325,3.417,.31],[1.325,3.417,.31],[1.325,3.417,-1.27]],crown)
   }
-  for(let j=0;j<3;j++)p.box(0,.31-j*.13,.26+j*.31,2.22,.23,.35,trim)
+  // One landing and two treads meet the path. Stop them between
+  // the piers and set the door above the landing, clear of the plinth.
+  p.box(0,.146,-.513,1.83,.554,1.52,tread)
+  for(let j=0;j<2;j++)p.box(0,.156-j*.127,.403+j*.31,2.22,.264,.355,tread)
 }
 function front(s,u,v,a,d){
   const [x,z]=manorPoint([u,v])
@@ -102,10 +137,14 @@ function villa(s,road,[u,v,a,w,d,ridge,c,gable,bays,entry,span]){
   return surveyVilla(s,road,...manorPoint([u,v]),-a,w,d,ridge,c,gable,bays,entry,span)
 }
 export function surveyVilla(s,road,x,z,bearing,w,d,ridge,c,gable,bays,entry,span){
-  const f=placed(s.level(x,z),x,z,-bearing,0,0,-d/2)
+  // A deep plot can gain several risers between its centre and the
+  // street. Take the one rigid datum at the foot of the porch steps.
+  const entryX=(entry-(bays-1)/2)*(w/bays)
+  const foot=placed(s,x,z,-bearing,0,0,-d/2).point(entryX,2.14)
+  const f=placed(s.level(...foot),x,z,-bearing,0,0,-d/2)
   f.w=w
   housePlan(f,'districts/north/bradmore#villa',[w,d,ridge,c,gable,bays,entry],drawVilla)
-  if(road)drive(s,f.point((entry-(bays-1)/2)*(w/bays),.11),road,span,c)
+  if(road)drive(s,f.point(entryX,.11),road,span,c)
   return f
 }
 function drawVilla(f,w,d,ridge,c,gable,bays,entry){
@@ -134,7 +173,16 @@ function drawVilla(f,w,d,ridge,c,gable,bays,entry){
       cross(dormer,0,h+.92,2.36,1.84,2.47,c,roof)
     }
   }
-  for(const y of [.58,3.78,h-.49])f.box(0,y,.02,w+.06,.16,.31,gable?trim:warm)
+  const station=(entry-(bays-1)/2)*step
+  for(const y of [.58,3.78,h-.49]){
+    const limit=y<1?1.205:0
+    const line=(a,b)=>course(f,gable?stone:reliefColour(warm,'brick'),[[a,y,0],[b,y,0]],drip)
+    if(!limit)line(-w/2,w/2)
+    else{
+      line(-w/2,station-limit)
+      line(station+limit,w/2)
+    }
+  }
   for(const k of sides){
     const end=face(f,k*w/2,-d/2,k*pi/2)
     for(const x of [-d*.22,d*.22])for(let j=0;j<floors;j++)sash(end,x,2.15+j*3.43,1.02,1.69,2)

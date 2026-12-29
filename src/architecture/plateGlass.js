@@ -4,6 +4,7 @@ import * as T from 'three'
 import {nearby} from './nearby.js'
 import {caseMoulding} from './shopJoinery.js'
 import {face} from './range.js'
+import {arcSteps} from './geometry/curves.js'
 
 // Only the reflected light belongs to this sheet. The painted lining,
 // fittings, shelves and goods behind it are lit in the opaque pass.
@@ -42,29 +43,37 @@ export function plateGlass(f,x,w,spec,left,right){
     }
     const path=[[edge,z]]
     let a=edge,b=z
-    function turn(u,v){
+    function turn(u,v,foot=true){
       if(k>0)sheet(a,b,u,v)
       else sheet(u,v,a,b)
       path.push([u,v])
       // A plain base still closes the plinth outside the joinery range.
       const x=(a+u)/2,z=(b+v)/2,w=Math.hypot(u-a,v-b)+.009,yaw=Math.atan2(k*(b-v),k*(u-a))
       f.box(x,.298,z,w,.606,.052,{ornament:tint},yaw)
-      f.obstacle(x,z,w,.052,yaw)
+      if(foot)f.obstacle(x,z,w,.052,yaw)
       a=u;b=v
     }
     if(spec.return==='bow'){
-      for(let j=1;j<=5;j++){
-        const t=j*Math.PI/10
-        turn(edge+k*r*Math.sin(t),z-r*(1-Math.cos(t)))
+      const steps=arcSteps(r,Math.PI/2,.0008)
+      // Keep the existing five walking contacts on the same envelope.
+      const arc=t=>[edge+k*r*Math.sin(t),z-r*(1-Math.cos(t))]
+      for(let j=0;j<5;j++){
+        const [x,b]=arc(j*Math.PI/10),[u,v]=arc((j+1)*Math.PI/10)
+        f.obstacle((x+u)/2,(b+v)/2,Math.hypot(u-x,v-b)+.009,.052,Math.atan2(k*(b-v),k*(u-x)))
+      }
+      for(let j=1;j<=steps;j++){
+        turn(...arc(j*Math.PI/(2*steps)),false)
       }
     }
     turn(edge+k*r,.153)
     if(k<0)path.reverse()
     const mould=caseMoulding(f)
     mould(tint,path,[[.01,.047],[.129,.047],[.143,.028]])
-    mould(tint,path,[[.522,.023],[.562,.076],[.628,.076],[.642,-.041]])
-    mould('#b79451',path,[[.57,.077],[.588,.077]])
+    mould(tint,path,[[.5,.024],[.53,.078],[.546,.085],[.566,.097],[.588,.097],[.599,.086],
+      [.642,.021],[.66,.021],[.666,0]])
+    mould('#b79451',path,[[.571,.098],[.583,.098]])
     mould(tint,path,[[2.526,-.034],[2.526,.044],[2.602,.044],[2.602,-.034]])
+    mould(tint,path,[[2.504,0],[2.515,.041],[2.533,.065],[2.554,.071],[2.581,.071],[2.611,.035],[2.619,0]])
     mould(tint,path,[[2.811,-.03],[2.823,.044],[2.903,.044]])
     f.box(a,1.486,b,.068,2.87,.081,tint)
   }

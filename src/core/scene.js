@@ -36,13 +36,16 @@ function colour(tint){
   return c
 }
 const unitBall=()=>new T.SphereGeometry(1,9,6)
+// An illuminated globe reads in silhouette under the sign. Share a
+// smooth shade across the street, including in the close workshop.
+const globe=()=>new T.SphereGeometry(1,36,18)
 
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
 const streetCells=import.meta.worldCompiler||profile.compact
 function batchSize(key,band,rigid){
-  if(key==='ball')return streetCells?64:18
+  if(key==='ball'||key==='globe')return streetCells?64:18
   if(key==='box1,1'){
     // Large rigid boxes survive to the horizon. Give the dense permanent
     // shell its own street-sized cells without splitting sparse fabrics.
@@ -408,7 +411,10 @@ export function workshop(scene,fixed=false,{compact=profile.compact,architecture
       const r=Math.max(a,b), k=a/r,l=b/r
       place('c'+k+','+l+','+n,()=>new T.CylinderGeometry(k,l,1,n),x,y,z,r,h,r,c,ry,rz,rx)
     },
-    ball:(x,y,z,w,h,d,c,a=0)=>place('ball',unitBall,x,y,z,w,h,d,c,a),
+    ball(x,y,z,w,h,d,c,a=0){
+      if((c?.memberBand?c.finish:c)?.gas)return place('globe',globe,x,y,z,w,h,d,c,a)
+      place('ball',unitBall,x,y,z,w,h,d,c,a)
+    },
     beam(x,y,z,X,Y,Z,w,c){
       const dx=X-x,dy=Y-y,dz=Z-z
       box((x+X)/2,(y+Y)/2,(z+Z)/2,w,Math.hypot(dx,dy,dz),w,c,Math.atan2(dx,dz),0,Math.atan2(Math.hypot(dx,dz),dy))

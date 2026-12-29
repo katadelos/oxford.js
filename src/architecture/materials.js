@@ -2,11 +2,13 @@ import * as T from 'three'
 
 // Keep the authoring description serialisable. All tints of a given bond
 // share a single instanced draw and shader, including the panels of a cut.
-const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,paint:0,wood:0,floorboard:0,iron:0,slate:0,brass:0,lead:0,tile:0,glass:-.25}
+const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,paint:0,wood:0,floorboard:0,iron:0,slate:0,cutSlate:0,brass:0,lead:0,tile:0,glass:-.25}
 // 1–7 fit the three bits on rigid boxes. 8 belongs to paving. A cut
 // piece carries the substance but no extra courses, laps or mortar.
 export const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
-const cutIds={...surfaceIds,ashlar:9,rubble:10,brick:11,render:12,flint:13,weatheredAshlar:14,lead:15,tile:11,floorboard:19}
+// 4 projects a field of coursed slates. 22 retains the same mineral
+// grain on individually cut slates, without drawing a second set of seams.
+const cutIds={...surfaceIds,cutSlate:22,ashlar:9,rubble:10,brick:11,render:12,flint:13,weatheredAshlar:14,lead:15,tile:11,floorboard:19}
 // Daylight adds terrain displacement to the material itself. Rigid parts
 // such as a wagon side already travel at the surveyed rail height.
 const terrainFabrics=new Map(),levelFabrics=new Map()

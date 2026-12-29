@@ -1,4 +1,5 @@
 import {indexedSurface} from './indexedSurface.js'
+import {arcSteps} from '../architecture/geometry/curves.js'
 import {section,archPath} from '../architecture/profiles.js'
 import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
@@ -108,8 +109,9 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
   }else if(wood){
     if(fan){
       const crown=[],h=height-H
-      for(let i=0;i<=24;i++){
-        const t=Math.PI*i/24,x=-R*Math.cos(t),y=Tp+h*Math.sin(t)
+      const n=6*Math.ceil(arcSteps(Math.max(R,h),Math.PI,.001)/6)
+      for(let i=0;i<=n;i++){
+        const t=Math.PI*i/n,x=-R*Math.cos(t),y=Tp+h*Math.sin(t)
         if(i){
           const [u,v]=crown.at(-1)
           if(glass){
@@ -118,7 +120,7 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
           }else if(part==='spandrel')quad([u,v,0],[x,y,0],[x,B+height,0],[u,B+height,0])
         }
         crown.push([x,y])
-        if(i&&i<24&&i%4===0)mould([[0,Tp],[x,y]],.024,-.102,-.067,.005)
+        if(i&&i<n&&i%(n/6)===0)mould([[0,Tp],[x,y]],.024,-.102,-.067,.005)
       }
       mould(crown,.077,-.125,-.019,.014)
     }
@@ -128,11 +130,19 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
       // The staff bead overlaps the outside lining. Sweep the exposed
       // contour once, inwards from each jamb, avoiding two hidden faces.
       const back=casement?-.11:-.145
-      const jamb=[[-.003,back],[-.003,-.028],[.002,-.023],[.036,-.023],
+      const jamb=[[-.003,back],[-.003,-.028],[.002,-.023],[.02,-.023],
+        [.022,-.027],[.024,-.027],[.027,-.022],[.031,-.021],[.036,-.023],
         [.041,-.028],[.041,-.045],[.046,-.045],[.05,-.049],[.05,casement?-.099:-.117]]
       for(const k of [-1,1]){
         if(distant)upright(k*(R-.022),B,Tp,.05,back,-.023,.005)
-        else section([[k*R,B],[k*R,Tp]],k>0?jamb:jamb.map(([x,z])=>[-x,z]).reverse(),quad)
+        else{
+          const lining=profile=>section([[k*R,B],[k*R,Tp]],
+            k>0?profile:profile.map(([x,z])=>[-x,z]).reverse(),quad)
+          lining(jamb)
+          // The parting slip runs between the two sashes. It is exposed
+          // below the check rail when looking along the face of the glass.
+          if(sash)lining([[.05,-.103],[.059,-.103],[.061,-.101],[.061,-.099],[.05,-.097]])
+        }
       }
     }
     rail(Tp-.018,L,R,.042,casement?-.11:-.145,-.019,.006)
@@ -178,14 +188,23 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
       // Sloped putty fillets shed water onto the glass. Only this fillet
       // and the narrow painted face of each glazing bar are exposed.
       const putty=distant?[[-.0095,z+.01],[.0095,z+.01]]:
-        [[-.0095,z-.001],[-.0045,z+.01],[.0045,z+.01],[.0095,z-.001]]
+        [[-.0095,z-.001],[-.0045,z+.01],[-.0035,z+.012],[.0035,z+.012],[.0045,z+.01],[.0095,z-.001]]
+      const pitch=(r-x)/cols
       for(let i=1;i<cols;i++){
-        const u=x+(r-x)*i/cols
+        const u=x+pitch*i
         section([[u,y],[u,t]],putty,quad)
       }
       for(let j=1;j<lines;j++){
         const v=y+(t-y)*j/lines
-        section([[x,v],[r,v]],putty,quad)
+        if(distant||cols===1)section([[x,v],[r,v]],putty,quad)
+        else for(let i=0;i<cols;i++){
+          // Scribe each end into the continuous vertical ovolo. The full
+          // width of the putty stops before the narrow face of the bar.
+          const a=x+pitch*i,b=a+pitch
+          const end=(u,k)=>putty.map(([d,w])=>[u+k*Math.max(.0035,Math.abs(d)),v+d,w])
+          const left=end(a,i?1:0),right=end(b,i+1<cols?-1:0)
+          for(let k=1;k<left.length;k++)quad(left[k-1],right[k-1],right[k],left[k])
+        }
       }
     }
     if(sash){
@@ -205,7 +224,15 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
         leaf(x,x+pitch,B+.033,Tp-.036,-.085,n/count,rows,i*rows,.046,.056)
         if(casement&&!distant)for(const y of [B+inset,Tp-inset]){
           const u=i%2?x+pitch-.014:x+.014
-          upright(u,y-.043,y+.043,.014,-.061,-.042,.004)
+          if(part!=='frame')continue
+          // Three knuckles with two running clearances between the leaves.
+          const pin=Array.from({length:11},(_,j)=>{
+            const a=j*Math.PI/10
+            return [-.008*Math.cos(a),-.059+.008*Math.sin(a)]
+          })
+          for(const [a,b] of [[-.044,-.024],[-.022,.022],[.024,.044]])
+            section([[u,y+a],[u,y+b]],pin,quad)
+          upright(u,y-.046,y+.046,.008,-.061,-.054,.002)
         }
       }
     }
@@ -215,8 +242,18 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
     const arch=(x,y,r,h,steps)=>archPath(x,y,r,h,pointed,steps)
     const crown=arched?arch(0,spring,R,rise):[[L,Tp],[R,Tp]]
     const reveal=[[L,B],...crown,[R,B]]
-    mould(reveal,.124,-.15,.004,.033)
-    mould(reveal,.064,-.026,.031,.012)
+    if(distant){
+      mould(reveal,.124,-.15,.004,.033)
+      mould(reveal,.064,-.026,.031,.012)
+    }else if(part==='frame'){
+      // One continuous section through the lining, hollow and roll.
+      // A lap under the glass closes the inside corner at the springing.
+      section(reveal,[[-.062,-.15],[-.062,-.126],[-.052,-.113],[-.052,-.094],
+        [-.058,-.089],[-.058,-.071],[-.049,-.053],[-.045,-.027],[-.032,-.011],
+        [-.032,.014],[-.029,.022],[-.023,.028],[-.014,.031],[.013,.031],
+        [.023,.027],[.032,.014],[.032,.004],[.043,-.001],[.054,-.015],
+        [.062,-.032],[.062,-.15]],quad)
+    }
     rail(B+.015,L,R,.056,-.143,-.017,.012)
     // The soffit and spandrels close the rectangular wall cut above the arch.
     if(arched)for(let i=1;i<crown.length;i++){

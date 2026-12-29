@@ -44,7 +44,7 @@ Build as richly as the evidence and the construction allow. A plain shop can hav
 
 **There is no per-building geometry budget.** Workshop costs describe the source geometry. Never stop detailing, regularise an odd bay, flatten a return or shorten a viewing distance to hit a count. In handoffs, name visible omissions and uncertainties. A high count alone is no defect.
 
-If something looks bare on touch, compare the desktop view and use `--detail-loss`. Check whole assemblies. At [2–3 High Street](MODELLING.md#keep-a-small-support-with-its-assembly) the rail needs all fifteen balusters beneath it.
+If something looks bare on touch, compare the desktop view and use `--detail-loss`. Check whole assemblies. At [2–3 High Street](docs/inspect-model.md#keep-a-small-support-with-its-assembly) the rail needs all fifteen balusters beneath it.
 
 When performance is the task, reproduce the slowdown on a named device and route at matched settings. Look first for duplicate work, share genuinely identical parts and keep local exceptions. Check the gain in the viewer. Protect silhouettes, depth, shadows and the view through openings with the same close, oblique and distant views on affected profiles.
 
@@ -61,7 +61,7 @@ Enjoy making a good instrument. Another agent should get to spend their attentio
 
 ## Choose the smallest useful check
 
-New build / refit → [modelling guide](MODELLING.md) field checklist → matching Architecture V2 builder → relevant detail section before edit. One real example close + side before repetition.
+New build / refit → [modelling guide](MODELLING.md) → [choose the builder](docs/setting-out.md#choose-the-builder). Read the matching section. Follow a single bay from across the street to arm’s length before repeating it. Close the gap between the 150 mm member and its 5–20 mm edges, joints and fixings wherever the construction calls for them. A clean whole-building sheet can hide a blank reveal. Look along it from the pavement and under it, then check the exceptional bay in place.
 
 Name observable fault + nearest case to preserve. Start small. Expand when context can change the answer.
 
@@ -85,7 +85,7 @@ Upper window edit → skip road survey, repeat pavement lint, city rebuild, pack
 - Find the construction once. `./oxford recipe gothicOrder --limit 2` → signatures, production calls, importers. Narrow by caller or module. `./oxford recipe --example FILE:LINE:COLUMN` with a returned address → exact source. Check the receiver. Similar method names can belong to different orders.
 - `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. `--path E S E S` → numeric city audit. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](docs/workshop.md#start-a-modelling-task).
 - Open the returned board once. Read warnings even on a cache hit. Compact result → `./oxford explain RUN list` then `./oxford explain RUN FINDING` for a disputed contact or issue. Read one value with `./oxford explain RUN --field /views/0/file`. Compare findings with `list --new`, `--updated` or `--removed`. Full saved result → `./oxford explain RUN`. Machine consumers request `--full` up front. Preserve IDs in handoffs. An absent finding may simply have moved.
-- For repetition, test the awkward bay and reserve the passage before cutting. [Opening rows and measured joins](MODELLING.md#set-out-a-row-before-cutting-the-wall) allow a named omission, altered station, minimum pier or shared core axis. Keep source observations independent of generated counts.
+- For repetition, test the awkward bay and reserve the passage before cutting. [Opening rows and measured joins](docs/setting-out.md#set-out-a-row-before-cutting-the-wall) allow a named omission, altered station, minimum pier or shared core axis. Keep source observations independent of generated counts.
 
 ## Work a street between edits
 
@@ -114,7 +114,7 @@ Use the [persistent street workshop](docs/workshop.md#persistent-street-workshop
 
 [Workshop](docs/workshop.md#building-workshop) + [construction](MODELLING.md). Keep hard case on true host, material, aperture, orientation, depth. Front hides rebate. Take oblique or cut.
 
-- [Component commands and reading the cuts](MODELLING.md#inspect-an-opening-in-its-host). A stock cut uses recorded host dimensions. Refresh after a host edit. Use `sheet --part` for the whole assembly. Compare photographic controls on the same plane. Trace every opening and void, inspect the glass in section and check the attic exception in light.
+- [Component commands and reading the cuts](docs/setting-out.md#inspect-an-opening-in-its-host). A stock cut uses recorded host dimensions. Refresh after a host edit. Use `sheet --part` for the whole assembly. Compare photographic controls on the same plane. Trace every opening and void, inspect the glass in section and check the attic exception in light.
 - Distinctive part → same emitter production + workshop. Dimensions/placement in production. Addresses + variants `tools/oxcomponents.json`, smallest faithful host `tools/oxcomponents.js`. Attribute whole emitter incl. deferred mouldings. Independent ranges + required neighbour groups → `tools/oxregistry.py`. Exclude instrumentation + private photos from package.
 - Read `issues` and dimensions alongside the source. Start with the photograph and point out what is missing in the model. A clean sheet cannot flag a course or a whole family of windows you never drew.
 - Joined → `./oxford sheet turl-street/17-19 --context --views elevation,left,right --touch --session corner`. Read `built`, `joins`, evidence. Only declared seams measured. Empty list ≠ sound join. Keep bends, setbacks, gate projections.

@@ -5,7 +5,7 @@ function pointed({n,step,L,Tp,cap,start,crown,arch,mould,upright,kind}){
   const tracery=kind==='tracery'
   for(let i=0;i<n;i++){
     const x=L+(i+.5)*step
-    const head=arch(x,start,step*.5,cap,10)
+    const head=arch(x,start,step*.5,cap)
     mould(head,.074,-.135,-.024,.018)
     if(tracery){
       // Each cusp grows from the haunch and returns into the main
@@ -35,9 +35,9 @@ function pointed({n,step,L,Tp,cap,start,crown,arch,mould,upright,kind}){
     }
   }
   for(const k of [-1,1]){
-    const branch=arch(k*step*(n-1)/2,start,step*.5,cap,10)
-    const end=crown[k<0?7:21]
-    mould([branch[10],end],.058,-.132,-.036,.013)
+    const branch=arch(k*step*(n-1)/2,start,step*.5,cap)
+    const end=crown[Math.round((crown.length-1)*(k<0?.25:.75))]
+    mould([branch[(branch.length-1)/2],end],.058,-.132,-.036,.013)
   }
   const ring=[],foil=[]
   for(let i=0;i<=48;i++){
@@ -91,7 +91,7 @@ export function tracery(frame){
   const h=Math.min(cap,pattern.lightRise*height||cap)
   for(let i=0;i<n;i++){
     const x=L+step*(i+.5)
-    rib(arch(x,start,step/2,h,6))
+    rib(arch(x,start,step/2,h))
     for(const k of [-1,1]){
       const cusp=[[.5,0],[.46,.27],[.34,.42],[.17,.4],[.16,.67],[.09,.81],[0,.91]]
       fillet(cusp.map(([a,b])=>[x+k*a*step,start+h*b]))

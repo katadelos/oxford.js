@@ -3,6 +3,8 @@
 const fs=require('node:fs'),path=require('node:path')
 const acorn=require('../.cache/oxford/recipes/node_modules/acorn')
 function inspect(name,source){
+  // The browser bundle imports each shader as a single text export.
+  if(name.endsWith('.wgsl'))source='export default ""'
   const tree=acorn.parse(source,{sourceType:'module',ecmaVersion:'latest',locations:true})
   const imports=[],symbols=[],functions={},ids=[],points=[],anchors=[],calls=new Set()
   // Keep UTF-16 offsets into the unmodified source. The workshop can

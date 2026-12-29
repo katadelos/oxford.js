@@ -1,3 +1,5 @@
+import {arcSteps} from './geometry/curves.js'
+import {archBand,stockSection} from './geometry/stock.js'
 import {costs} from '../core/inspection.js'
 import {gaugedHead} from './masonry/gaugedHead.js'
 import {fabric,material} from './materials.js'
@@ -126,6 +128,14 @@ export function brickHead(f,x,y,w,tint='#964d34',limit=Infinity){
   const finish=tint.role?tint:material('brick',tint)
   f.box(x,y+.146,.013,Math.min(span+.17,limit),.294,.038,heads.get(n)(finish))
 }
+// Weather the exposed nose back to the wall. The small throat sits
+// outboard of the frame, clear of both leaf and fanlight.
+const lintel=stockSection('range/lintel',[
+  [-.5,-.5],[.104,-.5],[.135,-.42],[.146,-.337],[.177,-.311],
+  [.204,-.298],[.235,-.295],[.263,-.273],[.306,-.212],[.31,-.179],
+  [.385,-.179],[.4,-.102],[.419,-.102],[.436,-.179],[.487,-.179],
+  [.5,-.123],[.5,.217],[.472,.277],[-.312,.5],[-.5,.5]
+])(dressing)
 export function pediment(s,x,y,w,r,c=dressing){
   s.gable(x,y,.104,.257,r,w,c,pi/2)
   for(const k of sides)s.beam(x+k*w*.53,y,.229,x,y+r+.11,.229,.156,dressing)
@@ -136,13 +146,10 @@ export function door(s,x,w=1.23,h=2.64,c=oak){
   const fanHeight=h>2.55?Math.min(.54,h-2.25):0
   doorway(s,{x,width:w,height:h-sill-fanHeight,sill,paint:c,trim,paired,
     kind:paired?'boarded':'panelled',fanlight:fanHeight?'square':null,fanHeight})
-  s.box(x,h+.14,.178,w+.552,.169,.45,dressing)
+  s.box(x,h+.14,.178,w+.552,.169,.45,lintel)
 }
 export function arch(s,x,y,r,rise,d=.163,weight=.15,c=dressing){
-  for(let i=0;i<14;i++){
-    const t=i*pi/14,T=t+pi/14
-    s.beam(x+r*Math.cos(t),y+rise*Math.sin(t),d,x+r*Math.cos(T),y+rise*Math.sin(T),d,weight,c)
-  }
+  archBand(s,x,y,d,r,rise,weight,c)
 }
 // A genuine through-vault, with non-stepped soffit, occupied cheeks and
 // continuous head. The floor retains the underlying fall of the street.
@@ -155,8 +162,9 @@ export function passage(s,d,h,r,spring,rise,c=ash){
   }
   const section=new T.Shape()
   section.moveTo(-r,h)
-  for(let i=0;i<=20;i++){
-    const a=pi*i/20
+  const n=2*arcSteps(Math.max(r,rise),pi/2,.0015)
+  for(let i=0;i<=n;i++){
+    const a=pi*i/n
     section.lineTo(-r*Math.cos(a),spring+rise*Math.sin(a))
   }
   section.lineTo(r,h)

@@ -1,3 +1,5 @@
+import {arcSteps} from './curves.js'
+export {arcSteps}
 // Local coordinates in metres. Wrapping rings omit the duplicate last
 // point. Section samples and rail stations stay available for inspection.
 import {Vector3,Vector2,ShapeUtils,Quaternion} from 'three'
@@ -8,12 +10,6 @@ const tau=2*Math.PI
 const vector=p=>new Vector3(...p)
 const interpolate=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 export const samples=(n,fn,closed=false)=>Array.from({length:n+(closed?0:1)},(_,i)=>fn(i/n,i))
-
-// Chord error in metres sets the number of facets, even on partial arcs.
-export function arcSteps(radius,angle=tau,tolerance=.004){
-  if(!(radius>0&&tolerance>0))throw Error('Expected positive radius and chord tolerance')
-  return Math.max(2,Math.ceil(Math.abs(angle)/(2*Math.acos(Math.max(0,1-tolerance/radius)))))
-}
 
 export function stations(path,closed=false){
   const ends=closed?[...path,path[0]]:path

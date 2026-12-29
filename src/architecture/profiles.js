@@ -1,7 +1,9 @@
+import {arcSteps} from './geometry/curves.js'
+
 // Sweep a cross section along a path in the elevation plane. Both arrays
 // use metres. The two profile coordinates are normal offset and depth.
 // Limit acute mitres so cusp points cannot run beyond the head.
-export function section(path,profile,quad){
+export function section(path,profile,quad,cap){
   let last
   const normal=([x,y],[u,v])=>{
     const l=Math.hypot(u-x,v-y)
@@ -13,15 +15,18 @@ export function section(path,profile,quad){
     const [e,f]=next?normal(p,next):[a,c]
     const scale=1/Math.max(.5,1+a*e+c*f)
     const section=profile.map(([d,z])=>[p[0]+(a+e)*scale*d,p[1]+(c+f)*scale*d,z])
+    if(cap&&!j)cap(section.slice().reverse())
     if(last)for(let i=0;i<section.length-1;i++)quad(last[i],section[i],section[i+1],last[i+1])
     last=section
   }
+  if(cap)cap(last)
 }
 
 // Each pointed half is a circular arc tangent to the jamb.
-export function archPath(x,y,r,h,pointed,steps=14){
+export function archPath(x,y,r,h,pointed,steps){
   const peak=pointed?Math.max(h,r*1.42):h
   const path=[],radius=(r*r+peak*peak)/(2*r),angle=Math.acos(1-r/radius)
+  steps??=pointed?arcSteps(radius,angle,.0015):arcSteps(Math.max(r,Math.abs(h)),Math.PI/2,.0015)
   for(let i=-steps;i<=steps;i++){
     const u=1-Math.abs(i)/steps
     const dx=pointed?r-radius*(1-Math.cos(angle*u)):r*Math.cos(Math.PI*.5*u)

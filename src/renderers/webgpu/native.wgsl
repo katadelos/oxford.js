@@ -1344,7 +1344,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         if(n.y>.92&&(id==8.||(id==0.&&h<.42))){
           surface=pavingFinish(n,tint,p.xz,abs(dx.xz)+abs(dy.xz),tex,id==8.,fade);
           wetRoad.y=fade*(surface.uptake-.54)*.64;
-        }else if(id>=17.||((id==1.||id==2.)&&seed>=8.&&min(room.x,room.y)>0.)){
+        }else if((id>=17.&&id<=19.)||((id==1.||id==2.)&&seed>=8.&&min(room.x,room.y)>0.)){
           surface=boardFinish(n,tint,tex,room,fade,id==1.||id==17.,fract(seed),h,runoff,sx,sy,dx,dy,id>=17.);
         }else{
           surface=trimFinish(n,tint,uv,width,h,d,id,cover,runoff,roof,p,dx,dy);

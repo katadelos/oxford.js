@@ -18,15 +18,16 @@ const traces=['path','construction','reflected','radial']
 const diagrams=[...traces,'vertical','section','profile']
 const sectionViews=['section','vertical','transverse']
 let graded=false
-const stages=new Map()
+const stages=new Map(),shapes=new Map()
+let shapeRevision=0
 function build(fn,arg,partial=false){
   const root=new T.Group(),group=new T.Group()
-  const rigid=workshop(group,true,{architecture:true}),lots=workshop(group)
+  const rigid=workshop(group,true,{architecture:true,shapes}),lots=workshop(group,false,{shapes})
   const [x,z]=world(0,0)
   group.position.set(x,0,z)
   group.rotation.y=-angle
   root.add(group)
-  const ground=arg==='ground'?workshop(root,true):arg==='world'?workshop(root):null
+  const ground=arg==='ground'||arg==='world'?workshop(root,arg==='ground',{shapes}):null
   errors.length=0
   beginJoints()
   const marks=[],start=laidFlags.length,previous=recordFlag
@@ -232,9 +233,15 @@ async function load({id,versions,action,selection}){
   return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),
     buildMs:Math.round(performance.now()-before)}
 }
-function elevation(model,id){
+function elevation(model,id,part){
+  if(!id&&!model.elevations.length)return {...model,top:model.eaves,base:model.base??0,openings:[]}
   const face=model.elevations.find(f=>f.id===(id||'front'))??(!id&&model.elevations[0])
   if(!face)throw Error('Choose an elevation from '+model.elevations.map(f=>f.id).join(', '))
+  if(part&&!id&&!model.parts.some(p=>p.id===part)){
+    const hits=model.elevations.filter(f=>[...f.parts,...f.openings].some(p=>p.id===part))
+    if(hits.length===1)return hits[0]
+    if(hits.length>1&&!hits.includes(face))throw Error('Choose --elevation for '+part+' from '+hits.map(f=>f.id).join(', '))
+  }
   return face
 }
 let viewer
@@ -242,6 +249,14 @@ async function loadViewer(){
   return viewer??=await (await import('./oxviews.js')).viewer()
 }
 async function construct(req){
+  // A hot import can change a loft without changing its stock name.
+  // Reuse stock across builders in this revision. Cached units still
+  // own their old buffers, so do not dispose them when updating the map.
+  const revision=Math.max(0,...Object.values(req.versions))
+  if(revision!==shapeRevision){
+    for(const key of shapes.keys())if(key.startsWith('stock/'))shapes.delete(key)
+    shapeRevision=revision
+  }
   if(req.component){
     const {component}=await import('./oxcomponents.js')
     return component(req,build)
@@ -295,7 +310,7 @@ export async function query(req){
   }
   if(req.action==='sheet'){
     const sectionOnly=!detail&&req.views.every(n=>sectionViews.includes(n))
-    const face=sectionOnly&&!model.elevations.length&&!req.elevation?model:elevation(model,detail?.elevation??req.elevation)
+    const face=sectionOnly&&!model.elevations.length&&!req.elevation?model:elevation(model,detail?.elevation??req.elevation,req.part)
     result.elevation=face.id
     const start=performance.now()
     const tiles=[]
@@ -316,7 +331,9 @@ export async function query(req){
     if(views.length){
       const studio=await loadViewer()
       await studio.replace(neighbours,model,detail)
-      tiles.push(...await studio.sheet(model,face,{...req,views,detail}))
+      const sheet=await studio.sheet(model,face,{...req,views,detail})
+      tiles.push(...sheet.tiles)
+      if(sheet.scope)result.scope=sheet.scope
     }
     if(!detail&&views.length!==req.views.length){
       const {sections}=await import('./oxsection.js')

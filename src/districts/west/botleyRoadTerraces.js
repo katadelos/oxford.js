@@ -1,18 +1,24 @@
-import {run,face,pi,sides,gradedSill,groundLevel,slate,iron,stack,brickHead,pitch} from '../../architecture/range.js'
+import {run,face,pi,sides,gradedSill,groundLevel,slate,stack,brickHead,pitch} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {material} from '../../architecture/materials.js'
-import {retain} from '../../core/placement.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {gardenIron} from '../../architecture/railings.js'
+import {airBrick,approach,pairedHead,plainBayHead,sashDressings,wallCoping} from '../../architecture/masonry/terraceMasonry.js'
+import {brickPanel,brickFace} from '../../architecture/masonry/brickwork.js'
+import {mouldings,repeatRelief} from '../../architecture/nearby.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {bayDeck,bayEaves,bayOutlet} from '../../architecture/roofs/bayEaves.js'
 import {facingDepth} from '../../core/facade.js'
 import {crossGable} from '../../architecture/gable.js'
+import {shrub} from '../../landscape/trees.js'
 
 // 1914. OS 25-inch, Osney inset SP 499 061–500 062. City Engineers
 // Deposited Estate Plans 2 and 30 (Woolley & Smith, Kingerlee 150,
 // pp 26–28) set out the sales, not the limit of actual building.
 const red='#a4563c',clay='#994b38',buff='#b19768',pale='#ddc9a2'
-const blue='#49434a',white='#e8deca',rail='#3b3834',paint=['#31463f','#57352c']
-const stone=material('ashlar',pale),backBrick=material('brick','#a46247')
-function window(f,id,x,y,width,height,lights=1){
-  f.opening({id,x,y,width,height,kind:'sash',lights,rows:2,sill:stone})
+const white='#e8deca',paint=['#31463f','#493029']
+const stone=material('ashlar',pale),paleStone=material('ashlar',white),backBrick=material('brick','#a46247')
+function window(f,id,x,y,width,height,lights=1,sill=stone){
+  f.opening({id,x,y,width,height,kind:'sash',lights,rows:2,sill})
 }
 
 function fence(a,b){
@@ -45,34 +51,56 @@ function kitchens(f,model,id,axis,span,d,length,pair,tall){
       side.opening({id:'sink',x:-x,y:1.54,width:1.07,height:1.08,kind:'casement',lights:2,rows:2})
       window(side,'landing',-.32*k,h-1.23,.78,1.21)
     }
-    side.box(0,h-.05,.085,length,.11,.13,iron)
-    side.cyl(k*(length/2-.15),h/2-.03,.083,.043,.043,h,iron,6)
+    const outlet=k*(length/2-.15)
+    eavesGutter(side,length,h-.033)
+    fallPipe(side,outlet,h-.033,groundLevel(side,outlet))
   }
 }
 
-function garden(f,entry,x,w,k,g,wall,rails){
+function garden(f,entry,x,w,k,g,wall,rails,sill){
   const y=groundLevel(f,x,g),gate=1.48,m=x-k*gate/2,L=w-gate
   f.box(m,y-.145,g/2,L,.36,g,'#707446')
-  f.box(entry,y-.106,g/2,1.04,.36,g,'#a47e60')
+  approach(f,{x:entry,width:1.12,sill,threshold:-.245,stone,gate:g,level:groundLevel(f,entry,g)})
   f.box(m,y+.18,g,L,.91,.215,wall)
-  f.box(m,y+.68,g,L+.04,.102,.291,blue)
+  wallCoping(f,{x:m,y:y+.635,z:g,length:L+.015})
   f.block(m,g,L,.243,false)
-  const post=m+k*(L/2-.115)
-  f.box(post,y+.42,g,.27,1.22,.28,wall)
-  f.box(post,y+1.065,g,.32,.092,.34,blue)
-  if(rails){
-    const bars=retain(f,'parade-rail')
-    const n=Math.floor((L-.34)/.155)
-    for(let j=0;j<n;j++)bars.box(m-k*.12+(j-(n-1)/2)*.155,y+.96,g,.026,.56,.026,rail)
-    for(const h of [.78,1.14])bars.box(m-k*.12,y+h,g,L-.27,.04,.05,rail)
-  }
+  if(rails)gardenIron(f,{x:m,z:g,base:y,bed:y+.748,top:y+1.235,width:L,hand:k,leaf:1.28})
 }
 
 function division(f,edge,g,wall){
   const y=groundLevel(f,edge,g)
   f.box(edge,y+.144,g/2,.127,.85,g,wall)
-  f.box(edge,y+.61,g/2,.179,.082,g,blue)
+  wallCoping(face(f,edge,g/2,pi/2),{y:y+.569,length:g,round:true})
   f.block(edge,g/2,.127,g,false)
+}
+
+// Carry the bed joint round the mitres. Divide each facet between
+// whole and half bricks to avoid a finger-width slip on the last arris.
+// Two courses leave room for the cast grille under the centre light.
+function facingBricks(f,panels,colour){
+  const a=reliefColour(colour,'brick'),b=a.clone().multiplyScalar(.82)
+  for(const [width,{vent,positions}] of panels)repeatRelief(f,positions,g=>{
+    const draw=mouldings(g),n=Math.round(width/.114),pitch=width/n
+    const at=i=>(i-n/2)*pitch
+    for(let row=0;row<12;row++){
+      const clear=vent&&(row===5||row===6)
+      const low=row*.076+.004,high=low+.068
+      function lay(i,j){
+        const l=at(i)+.004,r=at(j)-.004
+        const face=z=>[[l,low,z],[r,low,z],[r,high,z],[l,high,z]]
+        brickFace(draw,(row+i)%5?a:b,face(.005),face(0))
+      }
+      let units=row%2?2:1
+      for(let i=0;i<n;){
+        const j=Math.min(n,i+units)
+        if(!clear||j<=n/2-1||i>=n/2+1)lay(i,j)
+        else if(i<n/2-1)lay(i,n/2-1)
+        else if(j>n/2+1)lay(n/2+1,j)
+        i=j
+        units=3-units
+      }
+    }
+  })
 }
 
 function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
@@ -83,9 +111,11 @@ function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
   const rise=ferry?2.44:roadside?2.78:2.31
   const {model,front,rear}=streetRange({id,period:1914,storeys:2,
     source:henry?'OS SP 500 062. Street View July 2014 from Henry Road, west gable and low square bays.':parade?'POX0146376, 1910–20 from Helen Road. OS 25-inch SP 499 062. Street View September 2024 and May 2019.':'OS 25-inch Osney inset SP 499 061. Kingerlee 150 pp 26–28. Street View Ferry Hinksey March 2026, Hill View and Oatlands July 2023, Alexandra June 2022.',
-    inferred:'Rear joinery, original pane divisions, brick and paint colours, exact wing and railing heights.',
+    inferred:'Rear joinery, original pane divisions, brick and paint colours, planting, exact wing and railing heights. Coping sections, quarry tile layout and drainage fittings reconstructed from surviving examples.',
     depth:d,eaves,wall,frontDepth:.49,roof:{type:'pitched',rise,cover:slate}},f)
-  for(const g of [front,rear])g.box(0,eaves-.056,.138,f.w,.116,.161,iron)
+  const lip=eaves-.033
+  const aprons=new Map(),reveals=[]
+  for(const g of [front,rear])eavesGutter(g,f.w,lip)
   for(let i=0;i<=n;i++){
     const l=(i-n/2)*w
     division(f,l,gardenDepth,wall)
@@ -94,16 +124,19 @@ function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
     const key='house-'+(i+1),x=l+w/2,k=i%2?-1:1
     const entry=x+k*(w/2-.76),u=x-k*.716
     const sill=gradedSill(f,entry,1.12,.161)
-    const top=roadside?2.8:2.62
-    front.door({id:key+'-door',x:entry,z:-.393,sill,width:1.04,height:top-sill-.38,
-      fanlight:ferry?'round':'square',fanHeight:.38,trim:white,paint:paint[i%2]})
-    f.box(entry,sill-.21,-.098,1.12,.411,.674,stone)
-    if(ferry)brickHead(front,entry,top,1.04,'#ae7651')
-    else {
-      f.box(entry,top+.112,.038,1.52,.224,.21,stone)
-      for(const side of sides)f.box(entry+side*.44,top-.058,-.121,.13,.116,.438,stone)
-    }
     const bayWidth=Math.min(roadside?2.95:2.62,w-1.76)
+    // On Alexandra the widest stone is over the pair of front doors.
+    // Its top bed meets both bays. One uninterrupted light over each leaf.
+    const top=roadside?2.8:ferry?2.62:2.47
+    front.door({id:key+'-door',x:entry,z:-.393,sill,width:1.04,height:top-sill-.36,
+      fanlight:ferry?'round':roadside?'square':'plain',fanHeight:.36,trim:white,paint:paint[i%2]})
+    if(ferry)brickHead(front,entry,top,1.04,'#ae7651')
+    else pairedHead(front,{x:entry,top,stone,hand:k,toBay:Math.abs(entry-u)-bayWidth/2})
+    if(!ferry)for(const side of sides){
+      const y=top-.16-15*.076
+      front.box(entry+side*.521,y,-.172,.005,30*.076,.342,'#907b6b')
+      reveals.push({x:entry+side*.5185,y:y-15*.076,z:-.172,yaw:-side*pi/2})
+    }
     if(ferry&&i<2){
       window(front,key+'-room',u,1.61,1.65,1.56,2)
       brickHead(front,u,2.39,1.65)
@@ -111,10 +144,20 @@ function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
       roadsideBay(front,key,u,bayWidth,wall,type==='gabled')
     }else{
       const base=-.27,projection=.917
+      const roof=henry?undefined:{out:.102,y:2.739,ridge:[[-.61,3.317,0],[.61,3.317,0]],colour:bayDeck,lining:white}
       front.aperture({x:u,width:bayWidth,base,top:2.66,part:key+'-bay'})
       front.bay({id:key+'-bay',x:u,width:bayWidth,frontWidth:henry?bayWidth:1.39,projection,lights:henry?3:1,columns:henry?1:2,
-        base,top:2.66,plinth:colour,surround:white,trim:white,y:1.62,height:1.62,
-        roof:henry?undefined:{out:.102,y:2.739,ridge:[[-.61,3.247,0],[.61,3.247,0]],colour:slate,lining:white}})
+        base,top:2.66,plinth:'#907b6b',surround:white,trim:white,y:1.62,height:1.62,roof,
+        head:henry?undefined:plainBayHead(paleStone,.23),
+        compose(bay){
+          for(const [i,{width,plane}] of bay.facets.entries()){
+            const [x,z]=plane.point(0,0)
+            if(!aprons.has(width))aprons.set(width,{vent:i===1,positions:[]})
+            aprons.get(width).positions.push({x:x+u,y:.7-12*.076,z,yaw:plane.yaw-front.yaw})
+          }
+          airBrick(bay.facets[1].plane,0,.244)
+          if(roof)bayEaves(face(front,u,0),bay,roof)
+        }})
       f.block(u,projection/2,bayWidth,projection,false)
     }
     if(ferry){
@@ -122,17 +165,25 @@ function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
       window(front,key+'-landing',entry,4.21,.725,1.45)
       for(const [v,width] of [[entry,.725],[u,1.15]])brickHead(front,v,4.96,width,'#a56140')
     }else if(type==='triple'){
-      // A broad middle box and two narrow side sashes under one lintel.
-      window(front,key+'-middle',u,4.27,1.03,1.54,2)
-      for(const side of sides)window(front,key+'-side-'+side,u+side*.821,4.27,.482,1.54)
-      front.box(u,5.143,.043,2.44,.193,.169,stone)
+      // The two thin stone uprights are planted on a continuous sill.
+      window(front,key+'-middle',u,4.27,1.03,1.54,2,false)
+      for(const side of sides)window(front,key+'-side-'+side,u+side*.852,4.27,.482,1.54,1,false)
+      sashDressings(front,{x:u,base:3.5,top:5.04,width:2.186,stone,
+        mullions:sides.map(k=>[u+k*.563,.096])})
     }else if(!parade){
       for(const [name,v] of [['chamber',u],['landing',entry]]){
-        window(front,key+'-'+name,v,4.27,1.025,1.5,2)
-        front.box(v,5.121,.033,1.322,.202,.154,stone)
+        window(front,key+'-'+name,v,4.27,1.025,1.5,2,false)
+        sashDressings(front,{x:v,base:3.52,top:5.02,width:1.025,stone})
       }
     }
-    garden(f,entry,x,w,k,gardenDepth,wall,roadside)
+    garden(f,entry,x,w,k,gardenDepth,wall,roadside,sill)
+    // Low planting against the side wall leaves the passage, ventilation
+    // grille and lower lights clear. Individual gardens are conjectural.
+    if(!roadside&&i%3!==0){
+      const bed=x-k*(w/2-.56)
+      shrub(f,bed,gardenDepth*.57,k>0?.91:1.14,{level:true})
+      if(i%3===1)shrub(f,bed+k*.44,gardenDepth-.46,.62,{level:true})
+    }
     const back=x-k*w*.26
     for(const y of [1.56,4.16])window(rear,key+'-back-'+y,-back,y,1.06,1.38,2)
     f.box(back,-.102,-d-2.72,w*.46,.32,5.44,'#948371')
@@ -143,10 +194,18 @@ function terrace(id,from,to,n,colour,gardenDepth,boundary,type){
       if(pair)fence(f.point(axis,-d-length),boundary(i+1,f,w))
       const flue=ferry?axis:l+(i?0:.41)
       stack(face(f,flue,-d/2,pi/2),0,eaves+rise-.27,0,4,clay)
-      for(const z of [.13,-d-.13])f.cyl(l+.11,eaves/2-.02,z,.046,.047,eaves,iron,7)
+      const outlet=i?l:l+.11
+      fallPipe(front,outlet,lip,groundLevel(front,outlet))
+      fallPipe(rear,-outlet,lip,groundLevel(rear,-outlet))
+      if(i&&!roadside&&(!ferry||i>=4))bayOutlet(front,l,2.721,w-1.432-bayWidth)
       if(i+2>=n&&pair&&!ferry)stack(face(f,f.w/2-.41,-d/2,pi/2),0,eaves+rise-.27,0,2,clay)
     }
   }
+  facingBricks(front,aprons,colour)
+  if(reveals.length)repeatRelief(front,reveals,g=>{
+    brickPanel(g,{width:.342,rows:30,surface:true,positions:[{x:0,y:0}],
+      pattern:['Aa','aA'],palette:{a:colour}})
+  })
   if(parade)front.course({y:3.149,height:.18,depth:.113,material:stone})
   front.course({y:.213,height:.33,depth:.077,material:material('brick','#75432f')})
 }
@@ -168,7 +227,7 @@ function roadsideBay(f,key,u,w,wall,gabled){
   if(gabled)tiers.push({y:6.94,height:1.51})
   f.aperture({x:u,width:w,base,top:Math.min(top,5.86),part:key+'-bay'})
   f.bay({id:key+'-bay',x:u,width:w,frontWidth:gabled?1.82:1.49,projection,
-    lights:gabled?2:1,columns:gabled?1:2,tiers,base,top,plinth:wall.tint,
+    lights:gabled?2:1,columns:gabled?1:2,tiers,base,top,plinth:wall,
     surround:pale,trim:white,courses:gabled?[.52,3.12,5.84]:[.52,3.12]})
   f.block(u,projection/2,w,projection,false)
   if(!gabled)return

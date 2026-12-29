@@ -266,7 +266,7 @@ export const exposedFinish=`
       }else if(materialTag==20||materialTag==21){
         intrinsicUptake=.04;
         polish=distanceFade*(materialTag==20?.96:.87);
-      }else if((materialTag==1||materialTag==2||materialTag>=17)&&board.z>=0.){
+      }else if((materialTag==1||materialTag==2||(materialTag>=17&&materialTag<=19))&&board.z>=0.){
         bool painted=materialTag==1||materialTag==17;
         vec4 dry=painted?dryPaint:dryTimber;
         vec3 wood=painted?layerOak:layerPlank;
@@ -306,7 +306,7 @@ export const exposedFinish=`
         if(materialTag==10){dry=dryRubble;layer=layerRubble;}
         if(materialTag==12){dry=dryRender;layer=layerPlaster;}
         if(materialTag==7||materialTag==11){dry=dryBrick;layer=materialTag==7?layerClay:layerBrick;}
-        if(materialTag==4){dry=drySlate;layer=layerSlate;}
+        if(materialTag==4||materialTag==22){dry=drySlate;layer=layerSlate;}
         if(materialTag==13){dry=dryFlint;layer=layerFlint;}
         if(timber){dry=materialTag==2?dryTimber:dryPaint;layer=materialTag==2?layerOak:layerPaint;}
         if(metal){dry=materialTag==5?dryBrass:materialTag==3?dryIron:dryLead;layer=materialTag==6||materialTag==15?layerLead:layerMetal;}

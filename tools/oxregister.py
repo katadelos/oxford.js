@@ -23,10 +23,11 @@ def signature(file):
 
 def graph(root, cache, override=None, *, staged=None):
     """Index each changed module once. A staged deletion shadows its old file."""
+    suffixes = (".js", ".wgsl")
     files = {str(p.relative_to(root)): p for folder in ("src", "lib")
-             for p in (root / folder).rglob("*.js")}
+             for p in (root / folder).rglob("*") if p.suffix in suffixes}
     for name, replacement in (override or {}).items():
-        if name.startswith(("src/", "lib/")) and name.endswith(".js"):
+        if name.startswith(("src/", "lib/")) and name.endswith(suffixes):
             if replacement:
                 files[name] = replacement
             else:

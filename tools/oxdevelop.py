@@ -14,7 +14,8 @@ from oxsession import CACHE, TOOLS, Session, lock
 
 COMPONENT_VIEWS = "front,oblique,below,night,path,section,profile,vertical,rear,plan,soffit,soffit-raking,neutral,raking,silhouette,distant,construction,reflected,radial"
 VIEWS = "elevation,street,left,right,entrance,roof,night,context,distant"
-SHEET_VIEWS = VIEWS + ",front,detail,oblique,below,section,vertical,transverse"
+INSPECTION = "approach,assembly,reveal,underside,joint"
+SHEET_VIEWS = VIEWS + "," + INSPECTION + ",front,detail,oblique,below,section,vertical,transverse"
 PLANES = {"y": "section", "x": "vertical", "z": "transverse"}
 
 
@@ -52,7 +53,7 @@ def add_parsers(commands):
             p.add_argument("--cut-x", type=float, help="vertical section offset from part or elevation centre (m)")
             p.add_argument("--cut-z", type=float, help="transverse section from elevation plane, positive outwards (m)")
         session_option(p)
-        p.add_argument("--touch", action="store_true", help="use mobile geometry")
+        p.add_argument("--touch", action="store_true", help="use the touch workshop profile")
         p.add_argument("--elevation", help="elevation ID (front, or first by default)")
         if name == "develop":
             p.add_argument("--survey", action="store_true", help="open the metric survey overlay")
@@ -190,7 +191,7 @@ def sheet(args, results, previous, folder, title):
     if photo:
         caption = " · ".join(filter(None, [source.get("copyright"), source.get("date"),
                                             source.get("role") or "Reference"]))
-    signature = [title, [t["key"] for _, row in rows for t, _, _ in row],
+    signature = [title, [[t["key"], t.get("caption")] for _, row in rows for t, _, _ in row],
                  [str(photo), photo.stat().st_mtime_ns, caption] if photo else None]
     prior = previous.get("board", {})
     last = Path(prior.get("file", ""))
@@ -198,10 +199,11 @@ def sheet(args, results, previous, folder, title):
         path = last
     else:
         from PIL import Image, ImageDraw, ImageFont, ImageOps
+        from textwrap import shorten
         width, height = args.size
         if len(rows) > 1 and len(rows[0][1]) == 1:
             rows = [("", [(dict(row[0][0], label=variant), *row[0][1:]) for variant, row in rows])]
-        columns = min(4, len(rows[0][1]))
+        columns = 3 if len(rows[0][1]) == 6 else min(4, len(rows[0][1]))
         levels = 2 if compare else 1
         lines = (len(rows[0][1]) + columns - 1) // columns
         board = Image.new("RGB", ((columns + bool(photo)) * width,
@@ -214,7 +216,6 @@ def sheet(args, results, previous, folder, title):
                 ref = ImageOps.contain(ImageOps.exif_transpose(original), (width, height))
                 board.paste(ref, ((width - ref.width) // 2, 36 + (height - ref.height) // 2),
                             ref if ref.mode == "RGBA" else None)
-            from textwrap import shorten
             caption = shorten(caption, width=width // 9, placeholder="…")
             draw.text((10, height + 40), caption, font=font, fill="#dfc79e")
         for j, (variant, row) in enumerate(rows):
@@ -230,7 +231,9 @@ def sheet(args, results, previous, folder, title):
                         else:
                             with Image.open(image) as frame:
                                 board.paste(frame, (x, y))
-                    text = " · ".join(filter(None, [tile.get("label", variant), tile["name"].title(), label if image else "No baseline"]))
+                    text = " · ".join(filter(None, [tile.get("label", variant), tile.get("caption", tile["name"].title()), label if image else "No baseline"]))
+                    if draw.textlength(text, font=font) > width - 16:
+                        text = shorten(text, width=width // 10, placeholder="…")
                     draw.text((x + 10, y + height + 4), text, font=font, fill="#dfc79e")
                     y += height + 26
         # An exported filename may be reused by a caller. Keep the internal
@@ -291,7 +294,7 @@ def preflight(args):
         if len(set(names)) != len(names) or set(names) - set(choices.split(",")):
             raise ValueError("Choose distinct views from " + choices)
         if op == "sheet" and set(names) & {"front", "detail", "oblique", "below"} and not args.part:
-            raise ValueError("Use --views elevation,left,right for a building. Detail views require --part ID.")
+            raise ValueError("These views require --part ID. Use --views " + INSPECTION + " for automatic close views.")
         if min(args.size) < 96 or max(args.size) > 2048 or (args.output and args.output.suffix.lower() != ".png"):
             raise ValueError("Use a PNG path and dimensions between 96 and 2048")
         if op == "component":
@@ -362,11 +365,14 @@ def run(args, *, scan=None):
         params.update(limit=args.limit)
     else:
         choices = COMPONENT_VIEWS if component else SHEET_VIEWS
-        defaults = "elevation,left"
         if component:
             defaults = "front" if args.variants else "front,path,oblique,section"
             if args.registered and args.views and not {"front", "path"}.intersection(args.views.split(",")):
                 raise ValueError("Include front or path for a registered comparison")
+        elif args.part:
+            defaults = "front,oblique,joint"
+        else:
+            defaults = ("elevation,left,right," if args.context else "elevation,") + INSPECTION
         views = (args.views or defaults).split(",")
         if len(set(views)) != len(views) or set(views) - set(choices.split(",")):
             raise ValueError("Choose distinct views from " + choices)
@@ -522,12 +528,12 @@ def open_work(args):
                               for name, item in evidence["selection"].items()},
                   referenceSheet=evidence["sheet"], schedule=evidence["schedule"],
                   checks=check_schedule(model, evidence["schedule"]) if model else [],
-                  guides=["MODELLING.md#diagnose-the-visible-fault", "docs/workshop.md#building-workshop"],
+                  guides=["docs/inspect-model.md#diagnose-the-visible-fault", "docs/workshop.md#building-workshop"],
                   **files(building))
     if not units:
         output["unsupported"] = data["unsupported"]
     if args.baseline:
         output["baseline"] = run(Namespace(command="sheet", building=building, session=session, touch=True,
-                                           context=False, elevation=None, views="elevation,left", part=None,
+                                           context=False, elevation=None, views=None, part=None,
                                            size=(480, 390), output=None, compare=None, full=False, reference=None))
     return output

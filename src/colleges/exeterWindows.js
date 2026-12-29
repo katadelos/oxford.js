@@ -1,4 +1,6 @@
-import {Color} from 'three'
+import {cubicPath,arcSteps} from '../architecture/geometry/curves.js'
+import {stockSection} from '../architecture/geometry/stock.js'
+import {reliefColour} from '../architecture/materials.js'
 import {costs} from '../core/inspection.js'
 import {hoodMould} from '../architecture/hood.js'
 import {mouldings} from '../architecture/nearby.js'
@@ -9,32 +11,54 @@ import {face,sides} from '../architecture/range.js'
 // Scott's Broad Street range, April 2026 Street View 12wCBYyeuzQY8HjEfOuqdg.
 // The square sash is behind the carved cusps. Blind trefoils occupy the
 // central spandrel downstairs, a pointed recess spans both attic lights.
-const honey=new Color('#baa17e'),edge=new Color('#decaab'),shade=new Color('#847059')
-const splay=new Color('#ae9068')
+const stone=tint=>reliefColour(tint,'ashlar')
+const honey=stone('#baa17e'),edge=stone('#decaab'),shade=stone('#847059')
+const splay=stone('#ae9068')
 const paint='#ede9d9',trim='#d8c4a2'
 
-// Small stone label stops. Taper the cheeks into a chin and cut back the
-// eye sockets under the brow. The individual likenesses are conjectural.
-function head(quad,x,y,k){
+// Stops in the room-2-0 registered view. A rounded boss with deeply
+// undercut, lobed edges. The individual curls and cuts are inferred.
+function labelStop(quad,x,y,k){
   const pt=(u,v,z)=>[x+u*k,y+v,z]
-  const bands=[[.097,.079,.151],[.047,.094,.19],[.012,.077,.16],[-.044,.071,.173],[-.093,.046,.151]]
-  for(let i=1;i<bands.length;i++){
-    const [t,w,d]=bands[i-1],[b,r,z]=bands[i]
-    quad(i===2?shade:edge,pt(-w,t,d),pt(w,t,d),pt(r,b,z),pt(-r,b,z))
-    for(const j of sides)quad(honey,pt(j*w,t,d),pt(j*r,b,z),pt(j*r,b,.069),pt(j*w,t,.069))
+  const count=36
+  let previous
+  for(const [r,z,flute,twist,c] of [[.081,.028,0,0,honey],[.091,.112,.026,0,honey],
+    [.108,.137,.065,0,edge],[.096,.167,.124,.069,honey],[.072,.177,.176,.118,edge],
+    [.059,.157,.095,.164,shade],[.046,.189,.048,.193,honey],[.023,.202,0,0,edge]]){
+    const row=Array.from({length:count},(_,i)=>{
+      const a=2*Math.PI*i/count,d=r*(1+flute*Math.cos(6*a))
+      return pt(d*Math.cos(a+twist),d*Math.sin(a+twist),z+.005*Math.cos(6*a))
+    })
+    if(previous)for(let i=0;i<count;i++){
+      const j=(i+1)%count
+      quad(c,previous[i],previous[j],row[j],row[i])
+    }
+    previous=row
   }
-  for(const j of sides){
-    quad(edge,pt(.066*j,.089,.16),pt(.109*j,.119,.116),pt(.109*j,.021,.124),pt(.073*j,-.042,.138))
-    quad(honey,pt(0,.041,.19),pt(.021*j,-.024,.172),pt(0,-.029,.213))
-    quad(shade,pt(.026*j,.009,.168),pt(.059*j,.014,.168),pt(.045*j,-.004,.169))
+  for(let i=0;i<count;i++)quad(edge,previous[i],previous[(i+1)%count],pt(0,0,.207))
+}
+
+const cill=stockSection('exeter/broad/sill',[[-.5,.5],[.15,.5],[.47,.26],[.5,.18],
+  [.5,-.18],[.46,-.23],[.39,-.23],[.35,-.135],[.31,-.23],[.29,-.36],[.21,-.5],[-.5,-.5]])
+// Keep joints at the same stations through each return. The arris of
+// the inner ogee recedes again before the long chamfer into the reveal.
+function dress(bevel,front,z,back,d){
+  let from=front,depth=z
+  for(const [t,u,c] of [[.13,.044,edge],[.19,.16,honey],[.21,.23,splay],[.87,.81,honey],[1,1,splay]]){
+    const row=t===1?back:front.map(([x,y],i)=>[x+(back[i][0]-x)*t,y+(back[i][1]-y)*t])
+    const next=z+(d-z)*u
+    bevel(c,from,depth,row,next)
+    from=row
+    depth=next
   }
-  quad(shade,pt(-.03,-.049,.173),pt(.029,-.049,.173),pt(.015,-.06,.17),pt(-.015,-.06,.17))
-  quad(edge,pt(-.095,.086,.164),pt(.095,.086,.164),pt(.075,.125,.09),pt(-.075,.125,.09))
 }
 
 // A half-light traced from the pointed crown to the outer jamb. Preserve
 // the little re-entrant corner where the side lobe meets the main arch.
-const cusp=[[0,1],[.45,.79],[.62,.57],[.61,.405],[.813,.35],[.955,.19],[1,0]]
+const cusp=cubicPath([0,1],[
+  [[.365,.837],[.697,.69],[.61,.405]],
+  [[.832,.373],[1,.207],[1,0]]
+],.0022)
 function light(x,bottom,top,radius,rise){
   const side=k=>cusp.map(([u,v])=>[x+k*u*radius,top-(1-v)*rise])
   return [[x-radius,bottom],...side(-1).reverse(),...side(1).slice(1),[x+radius,bottom]]
@@ -48,9 +72,21 @@ function cornerLight(k,w,t,back=false){
   return points.map(([u,v])=>[k*(w-u),t-v])
 }
 
+// The two upper lobes of the blind foil meet above its centre.
+// Follow the short cut down to a round third lobe at the foot.
+const trefoil=cubicPath([0,.554],[
+  [[.42,1.23],[1.36,.519],[.681,-.154]],
+  [[.653,-.178],[.607,-.199],[.534,-.191]],
+  [[.618,-.582],[.288,-.882],[0,-.882]]
+],.006)
 function foil(y,r,lobes=3){
-  return Array.from({length:6*lobes},(_,i)=>{
-    const a=i*Math.PI/(3*lobes),d=r*(.78+.22*(lobes===3?Math.sin(3*a):Math.cos(4*a)))
+  if(lobes===3){
+    const side=k=>trefoil.map(([a,b])=>[r*a*k,y+r*b])
+    return [...side(1),...side(-1).slice(1,-1).reverse()]
+  }
+  const n=4*arcSteps(.28,Math.PI/2,.0005)
+  return Array.from({length:n},(_,i)=>{
+    const a=i*2*Math.PI/n,d=r*(.78+.22*Math.cos(4*a))
     return [d*Math.cos(a),y+d*Math.sin(a)]
   })
 }
@@ -67,7 +103,7 @@ export function stairWindow(f,id,x){
   })
   function arch(inset){
     const w=r-inset
-    return [[-w,bottom+inset],...archPath(0,spring,w,.965-inset,true,5),[w,bottom+inset]]
+    return [[-w,bottom+inset],...archPath(0,spring,w,.965-inset,true,arcSteps(1,Math.PI/2,.001)),[w,bottom+inset]]
   }
   const mouth=arch(0),faceLine=arch(.098)
   for(const k of sides){
@@ -81,7 +117,7 @@ export function stairWindow(f,id,x){
   plane(honey,-.158,faceLine,openings)
   for(const [i,k] of sides.entries()){
     const back=light(k*.369,8.723,10.564,.294,.467)
-    bevel(honey,openings[i],-.158,back,-.294)
+    dress(bevel,openings[i],-.158,back,-.294)
     bevel(shade,back,-.294,back,-.404)
   }
   const back=foil(10.876,.237,4)
@@ -99,8 +135,8 @@ export function chamberWindow(f,id,x,y,width,height,attic=false){
   f.opening({id,kind:'sash',x,y,width,height,lights:2,rows:4,trim:paint,sill:false},item=>{
     // Bury the upper rail behind the lintel so the corner lights see glass.
     const lift=attic?0:.037
-    const sash={...item,width:2*w-(attic?0:.046),height:t-b+2*lift,record:f.describe&&item}
-    f.box(x,y+lift,-.292,sash.width,sash.height,.06,{window:sash})
+    const sash={...item,lights:1,width:w-.01,height:t-b+2*lift-.021,record:f.describe&&item}
+    for(const k of sides)f.box(x+k*w/2,y+lift+.01,-.292,sash.width,sash.height,.06,{window:sash})
   })
 
   const wall=face(f,x,0),quad=mouldings(wall)
@@ -138,20 +174,19 @@ export function chamberWindow(f,id,x,y,width,height,attic=false){
   for(const [i,k] of sides.entries()){
     const rebate=attic?light(k*w/2,b+.052,peak-.061,w/2-.074,rise-.04):
       light(k*w/2,b+.052,peak-.092,w/2-.079,rise-.053)
-    bevel(attic?honey:splay,openings[i],faceZ,rebate,throat)
+    dress(bevel,openings[i],faceZ,rebate,throat)
     bevel(shade,rebate,throat,rebate,-.357)
     if(!attic)bevel(splay,holes[i+3],faceZ,cornerLight(k,w,t,true),-.357)
   }
   if(!attic){
-    wall.box(0,y-h-.049,-.018,width+.079,.098,.213,trim)
+    wall.box(0,y-h-.074,-.019,width+.079,.15,.253,cill(trim))
     const back=foil(t-.184,.118)
-    bevel(shade,holes[2],faceZ,back,-.257)
+    dress(bevel,holes[2],faceZ,back,-.257)
     plane(edge,-.257,back)
-    hoodMould(wall,{spring:y+h+.083,radius:r+.09,drop:.586,thickness:.103,colour:trim})
+    hoodMould(wall,{spring:y+h+.062,radius:r+.054,drop:.595,thickness:.087,colour:trim})
     for(const k of sides){
-      const u=k*(r+.09)
-      wall.box(u,y+h-.513,.068,.173,.162,.157,trim)
-      head(quad,u,y+h-.575,k)
+      const u=k*(r+.054)
+      labelStop(quad,u,y+h-.575,k)
     }
   }
 }

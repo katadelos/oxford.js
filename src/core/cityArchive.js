@@ -1,3 +1,4 @@
+import {archivePaint} from './archivePaint.js'
 import {rasterPath} from '../engine/profile.js'
 import {unpackLights} from '../lighting/lightArchive.js'
 import {pageDoors} from '../activity/doors.js'
@@ -24,17 +25,11 @@ import {attachFixtures} from '../lighting/night.js'
 
 const restoreTexture=textureReader([lettering,tradePaper,books,canvasArt,almanack,presses,emblem])
 const arrays={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Uint8Array}
-const materials={MeshLambertMaterial:T.MeshLambertMaterial,MeshBasicMaterial:T.MeshBasicMaterial,
-  MeshPhongMaterial:T.MeshPhongMaterial,MeshStandardMaterial:T.MeshStandardMaterial}
-
 function sphere([x,y,z,r]){
   return new T.Sphere(new T.Vector3(x,y,z),r)
 }
-function paint({type,color,emissive,specular,map,...properties},textures){
-  const m=Object.assign(new materials[type](),properties)
-  m.color.fromArray(color)
-  if(emissive)m.emissive.fromArray(emissive)
-  if(specular)m.specular.fromArray(specular)
+function paint({map,...record},textures){
+  const m=archivePaint(record)
   if(map!==undefined)m.map=map===-1?setts():map===-2?deckMetal():textures[map]
   return m
 }

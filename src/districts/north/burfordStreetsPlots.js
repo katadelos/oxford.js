@@ -41,8 +41,9 @@ export function light(f,id,x,y,width,height,lights=2,bars=0,kind='square',option
 export function archHead(f,x,top,w,rise,pointed=false){
   const draw=mouldings(f,380),line=archPath(x,top-rise,w/2,rise,pointed)
   const trace=stoneTrace(draw)
+  const apex=(line.length-1)/2
   for(const k of sides){
-    const half=k<0?line.slice(0,15):line.slice(14)
+    const half=k<0?line.slice(0,apex+1):line.slice(apex)
     const outline=[...half,[x+k*w/2,top]]
     trace.plane(edge,.032,outline)
     trace.bevel(shadow,outline,.032,outline,-.038)

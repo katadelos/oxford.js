@@ -57,6 +57,11 @@ export function occlusion(origin,travel){
   function collect(mesh,cell){
     const {BOX,MASONRY}=mesh.material.defines||{}
     if(!(BOX||MASONRY)||mesh.material.transparent)return
+    // A gable carries the same masonry shader as the wall below it.
+    // Only a solid box fills the whole interval about its centre. Projecting
+    // a triangle or a cut profile as a rectangle hides the stack behind it.
+    // The lighting pass retains rigidBox even on a wrapped fixture mesh.
+    if(!mesh.userData.rigidBox&&mesh.geometry.type!=='BoxGeometry')return
     const first=mesh.userData.levels?.findLast(level=>level.range>800)
     if(!first)return
     const lod=mesh.parent.parent

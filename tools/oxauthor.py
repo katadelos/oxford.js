@@ -6,14 +6,14 @@ from oxsession import CACHE, TOOLS, Session, lock
 
 
 def parsers(commands):
-    p = commands.add_parser("recipe", help="look up production definitions, callers and dependent modules")
+    p = commands.add_parser("recipe", help="find construction examples, production definitions, callers and plots")
     p.add_argument("terms", nargs="*")
     p.add_argument("--example", help="src/path.js:line:column returned by recipe")
     p.add_argument("--limit", type=int, default=3)
     p = commands.add_parser("packet", help="compact ownership, evidence and next check")
     p.add_argument("name")
     p.set_defaults(session=None, gap=25, baseline=False)
-    p = commands.add_parser("check", help="choose a focused component, assembly or route check")
+    p = commands.add_parser("check", help="inspect a building from street to joint, a component or a route")
     p.add_argument("building")
     p.add_argument("--part")
     p.add_argument("--elevation")
@@ -111,13 +111,7 @@ def check(args, parser):
                     stock = len(hits) == 1 and hits[0].get("leaf")
                 if not args.context and (registered or stock):
                     cmd = ["component", "--building", name]
-                else:
-                    options.extend(["--views", "front,oblique"])
-            elif not args.context:
-                options.extend(["--views", "elevation,left"])
             if args.context:
                 options.append("--context")
-                if not args.part:
-                    options.extend(["--views", "elevation,left,right"])
     return parser.parse_args((["--scene", args.scene] if args.scene else []) + cmd + options +
                              (["--full"] if args.full else []))

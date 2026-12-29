@@ -52,20 +52,22 @@ export const westOfWheatsheaf=[
       shop:{name:'BOFFIN',font:'block',tint:'#2b4740',trade:'bread',entry:-1}}
   ]},
   {from:[344.6,332],to:[369,324],plots:[
-    {id:'high-street/143',weight:7.47,depth:12.65,eaves:12.88,bays:3,levels:3,wall:render('#a57d64'),
-      corner:1,returnSign:'WYATT & JACKSON     •     DRAPERS',roofPediment:true,
-      shop:{name:'WYATT & JACKSON',tint:'#364339',trade:'cloth',entry:-1,awning:true}},
+    {id:'high-street/143',weight:7.47,depth:12.65,eaves:12.88,bays:3,levels:3,wall:{role:'brick',tint:'#905d48'},
+      corner:1,returnSign:'WYATT & JACKSON     •     DRAPERS',
+      plate:'Taunt POX0103584 (1907), brick return and fascia. Bellamy POX0103621 (1902), High Street elevation.',
+      shop:{name:'WYATT & JACKSON',tint:'#364339',trade:'cloth',entry:-1,awning:true,return:'bow'}},
     {id:'high-street/142',weight:3.94,depth:13,eaves:12.02,bays:2,levels:3,wall:render('#d0b797'),
       hangingSign:'MORRELL’S',
       shop:{name:'MORRELL’S',tint:'#413933',trade:'beer',entry:1,awning:true}},
     {id:'high-street/141',weight:7.47,depth:14,eaves:10.74,bays:3,levels:2,wall:render('#cebda1'),
       dormers:true,
       shop:{name:'H. ANDREWS',tint:'#5b382c',return:'bow',trade:'saddles',entry:-1}},
-    {id:'high-street/140',weight:4.01,depth:12,eaves:12.81,bays:2,levels:3,wall:render('#bea281'),
-      shop:{name:'J. H. JESSOP',tint:'#304539',trade:'drugs',entry:1}},
-    {id:'high-street/139',weight:3.66,depth:15,eaves:10.16,bays:2,levels:2,wall:render('#e1cfae'),
-      hangingSign:'POST BOYS',
-      shop:{name:'POST BOYS INN',tint:'#61352a',trade:'beer',entry:-1}}
+    {id:'high-street/140',weight:4.01,depth:12,eaves:12.81,bays:1,levels:3,wall:render('#aa9175'),
+      plate:'Bellamy POX0103621 (1902), single bay, two segmental hoods and right-hand entrance.',
+      shop:{name:'J. H. JESSOP',font:'roman',tint:'#304539',trade:'drugs',entry:1,lights:1,shelves:3}},
+    {id:'high-street/139',weight:3.66,depth:15,eaves:12.81,bays:1,levels:3,wall:render('#e1cfae'),
+      plate:'Bellamy POX0103621 (1902), sign, arched entrance and hoods.',
+      shop:{name:'THE POST BOYS',tint:'#45332c'}}
   ]},
   {from:[369,324],to:[392,317],plots:[
     {id:'high-street/138',weight:4,depth:14,eaves:10.67,bays:2,levels:2,wall:render('#c5a47b'),

@@ -289,7 +289,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
     if(type!=='CylinderGeometry'&&type!=='SphereGeometry')return
     if(curves.has(geometry))return curves.get(geometry)
     let fine
-    if(type==='SphereGeometry')fine=new T.SphereGeometry(1,18,12)
+    // A globe or a custom turning can already exceed the near mesh.
+    if(type==='SphereGeometry'&&geometry.attributes.position.count<19*13)
+      fine=new T.SphereGeometry(1,18,12)
     if(type==='CylinderGeometry'&&parameters.radialSegments===10){
       fine=new T.CylinderGeometry(parameters.radiusTop,parameters.radiusBottom,1,20)
     }

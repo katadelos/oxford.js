@@ -4,7 +4,7 @@ const {createHash}=require('node:crypto')
 const {build}=require('esbuild')
 
 // Only the drawing is reachable. An accidental dependency on live ground,
-// render state or a custom mesh must fail here before we publish a plan.
+// render state must fail here before we publish a plan.
 module.exports=async function districtJobs(root,ids,local=false){
   // Match the layout engine's trigonometry exactly, including the last
   // bit of rotated footprint corners. Only bundle drawings we need,
@@ -23,7 +23,7 @@ module.exports=async function districtJobs(root,ids,local=false){
     define:{'import.meta.worldCompiler':'false'},
     plugins:[{name:'survey-drawing',setup(ctx){
       ctx.onResolve({filter:/\/landscape\/trees\.js$/},()=>({path:path.join(root,'tools/district-plans.js')}))
-      ctx.onResolve({filter:/\/(landscape\/terrain|core\/site|architecture\/nearby)\.js$/},
+      ctx.onResolve({filter:/\/(landscape\/terrain|core\/site)\.js$/},
         args=>({path:args.path,external:true,sideEffects:false}))
     }}]
   })

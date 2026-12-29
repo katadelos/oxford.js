@@ -9,6 +9,7 @@ Start with [How Oxford fits together](architecture.md). It follows the Union deb
 | Find a site in a map, directory or photograph | [Historical research](../research_material/README.md) |
 | Measure surviving fabric using Street View or Earth | [Modern references](references.md) |
 | Model a building, opening or architectural detail | [Modelling guide](../MODELLING.md) |
+| Follow real examples from a bay to an individual joint | [Close construction studies](close-work.md) |
 | Inspect a component or compare a street across edits | [Workshop](workshop.md) |
 | Check footprints, clearance, movement or terrain data | [Survey tools](survey.md) |
 

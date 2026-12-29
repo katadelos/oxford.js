@@ -1,6 +1,6 @@
 import {streetRange} from './stoneRange.js'
 import {material} from './materials.js'
-import {eavesGutter,fallPipe} from './roofs/eavesIron.js'
+import {eavesGutter,fallPipe,pipeSocket,pipeShoe} from './roofs/eavesIron.js'
 import {streetDormer} from './roofs/streetDormer.js'
 import {stockSection} from './geometry/stock.js'
 import {retain} from '../core/placement.js'
@@ -16,10 +16,17 @@ function lodgingDoor(f,x){
     kind:'panelled',paint:oak,trim,fanlight:'round',fanHeight:.67})
 }
 
+const head=stockSection('street/sash-head',[[-.5,-.5],[.24,-.5],[.318,-.429],
+  [.347,-.303],[.347,.221],[.393,.307],[.423,.324],[.464,.372],[.5,.5],[-.5,.5]
+])(material('ashlar','#ded4bd'))
+const weather=stockSection('street/sash-weather',[[-.5,-.5],[.281,-.5],[.307,-.241],
+  [.359,-.241],[.386,-.5],[.5,-.5],[.5,.132],[.445,.228],[-.381,.5],[-.5,.5]
+])(material('ashlar','#c8bca9'))
+
 function sashTrim(f,x,y,w,h){
   // The box, sash leaves and cill belong to the common joinery.
-  f.box(x,y+h/2+.063,.012,w+.207,.106,.134,'#ded4bd')
-  f.box(x,y+h/2+.125,.033,w+.249,.032,.153,'#c8bca9')
+  f.box(x,y+h/2+.063,.012,w+.207,.106,.134,head)
+  f.box(x,y+h/2+.125,.033,w+.249,.032,.153,weather)
 }
 
 // A two-way fall, with a drip clear of each face. Compare the
@@ -57,12 +64,11 @@ function partyWall(f,k,h,d,rise,wall){
 
 function rainwater(f,h,u){
   const iron=retain(f,'rainwater'),top=h-.321
-  iron.cyl(u,top/2,.176,.052,.052,top,pipe,10)
-  for(let y=.4;y<top-.15;y+=1.77){
-    iron.cyl(u,y,.176,.067,.072,.093,pipe,10)
-    iron.box(u,y,.079,.079,.039,.182,pipe)
-  }
-  iron.cyl(u,top,.176,.127,.06,.255,pipe,8)
+  const foot=groundLevel(f,u)+.212
+  iron.cyl(u,(top+foot)/2,.176,.052,.052,top-foot,pipe,20)
+  pipeShoe(iron,u,foot,.176,.052,pipe)
+  for(let y=foot;y<top-.15;y+=1.77)pipeSocket(iron,u,y,.176,.052,pipe)
+  iron.cyl(u,top,.176,.127,.06,.255,pipe,16)
 }
 
 function cornice(f,h,dentils){

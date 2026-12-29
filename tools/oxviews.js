@@ -10,6 +10,7 @@ import {environment} from '/src/lighting/environment.js'
 import {contactShade} from '/src/lighting/contact.js'
 import {daylight} from '/src/lighting/daylight.js'
 import {cameraKey,drawTree} from './oxgeometry.js'
+import {closeStudy} from './oxclose.js'
 import {lightPlan,attachFixtures} from '/src/lighting/night.js'
 
 const $=id=>document.getElementById(id)
@@ -37,7 +38,7 @@ async function ground([a,b],plan){
 }
 // A narrow lane can have no kerbs at all. Stop short of the first wall
 // between the chosen detail and the camera, including on oblique views.
-function clearFraction(units,model,x,z,dx,dz){
+function clearFraction(units,model,x,z,dx,dz,margin=.8){
   const length=Math.hypot(dx,dz)
   let fraction=1
   for(const unit of units)for(const other of unit.models){
@@ -50,18 +51,42 @@ function clearFraction(units,model,x,z,dx,dz){
       if(Math.abs(det)>1e-8){
         const t=((a-x)*ez-(b-z)*ex)/det
         const along=((a-x)*dz-(b-z)*dx)/det
-        if(t*length>.5&&along>=0&&along<=1)fraction=Math.min(fraction,Math.max(.5/length,t-.8/length))
+        if(t*length>.5&&along>=0&&along<=1)fraction=Math.min(fraction,Math.max(.5/length,t-margin/length))
       }
       a=u;b=v
     }
   }
   return fraction
 }
-function frame(model,face,name,aspect,part,pavement,units,saved,cutY,plane){
+function frame(model,face,name,aspect,part,pavement,units,saved,cutY,plane,shot){
+  if(shot)face=shot.face
   const {origin:[a,b],datum,width,yaw}=face,c=Math.cos(yaw),s=Math.sin(yaw)
   function point(x,y,z){
     const [X,Z]=world(a+c*x+s*z,b-s*x+c*z)
     return new T.Vector3(X,y+datum,Z)
+  }
+  if(shot){
+    const {x,y,z,offset,distance,drop}=shot
+    const target=saved?new T.Vector3(...saved.target):point(x,y,z)
+    const reach=saved?1:clearFraction(units,model,a+c*x+s*z,b-s*x+c*z,
+      c*offset+s*distance,c*distance-s*offset,.21)
+    const position=saved?new T.Vector3(...saved.position):
+      point(x+offset*reach,y-drop*reach,z+distance*reach)
+    if(!saved&&name==='approach')position.y=carriagewayHeight(position.x,position.z)+1.65
+    // Open the lens when a wall opposite a side door limits the step back.
+    const fov=saved?.fov??(name==='assembly'&&reach<1?
+      Math.min(100,Math.atan(Math.tan(shot.fov*Math.PI/360)/reach)*360/Math.PI):shot.fov)
+    const above=saved?.above??y
+    const span=2*aspect*target.distanceTo(position)*Math.tan(fov*Math.PI/360)
+    const camera=new T.PerspectiveCamera(fov,aspect,.01,200)
+    camera.position.copy(position)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    const targetPart=saved?.targetPart??shot.target
+    const pose={position:position.toArray(),target:target.toArray(),span,fov,above,targetPart}
+    const caption=[targetPart.label,name==='joint'?Math.round(span*100)+' cm across':null,
+      targetPart.part&&targetPart.elevation+'/'+targetPart.part].filter(Boolean).join(' · ')
+    return {camera,target,name,above,span,pose,caption}
   }
   // The same aperture frame can be checked in its isolated host and in the
   // assembled range. Eye height is relative to the part, even on upper floors.
@@ -581,18 +606,22 @@ export function viewer(){
     const [w,h]=req.size
     renderer.setSize(w,h,false)
     const result=[]
+    const study=!req.detail&&req.views.some(v=>['approach','assembly','reveal','underside','joint'].includes(v))
+      ?closeStudy(model,face,req):null
     for(const name of req.views){
-      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name],req.cutY,req.plane)
+      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,
+        street?.userData.pavement,sources,req.cameras?.[name],req.cutY,req.plane,study?.shots[name])
       time.value=name==='night'?'Night':'Midday'
       time.onchange()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)
       const tile={name,span:view.span,above:view.above,key,camera:view.pose}
+      if(view.caption)tile.caption=view.caption
       result.push(tile)
       if(!req.raw&&await (await fetch('/cached?key='+key)).json())continue
       draw(view)
       tile.png=canvas.toDataURL().split(',')[1]
     }
-    return result
+    return {tiles:result,scope:study?.scope(result)}
   }
   // Survey views share face coordinates. Positive depth runs into the building.
   function survey(face,mode,[x,y,w,h],cut,W,H,depth){

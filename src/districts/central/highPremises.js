@@ -12,9 +12,10 @@ import {roofStack} from '../../architecture/roofs/assembly.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {Color} from 'three'
 import {face,pi,sides} from '../../architecture/range.js'
-import {shopAlphabet} from '../../architecture/shopfront.js'
+import {shopAlphabet,shopHeight} from '../../architecture/shopfront.js'
 import {storeyLight} from '../../architecture/streetHouse.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
+import {wyatt,caseDepth,postBoysPair} from './carfaxShops.js'
 
 // The High in 1909. Stephanie Jenkins, Oxford History, The High Nos 1–18:
 // Mowbray replaced Standen at No. 9 this year, Johnson and Bradbury share
@@ -52,6 +53,8 @@ function cornerReturn(b,f,{depth,corner:k,shop,returnSign}){
 }
 
 function upperFloors(b,f,plot){
+  if(plot.id==='high-street/143')return wyatt(b,f,plot)
+  if(plot.id==='high-street/139'||plot.id==='high-street/140')return postBoysPair(f,plot)
   const {levels:floors,bays,eaves:h,wall,paired,webber,gables,market,shop}=plot,w=f.w
   for(const y of [3.94,h-.2,h+.12])f.box(0,y,.12,w,.18,.42,cream)
   if(!paired){
@@ -154,7 +157,7 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
     (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and July 2026 elevation.':
       plot.south&&recess?' Bellamy, POX0103632 (1900), sash arrangement.':
       plot.south?' July 2026 Street View for surviving opening groups.':'')
-  const b=building(s,{...plot,period:plot.city?1907:1909,source,
+  const b=building(s,{...plot,period:plot.city?1907:1909,source:source+(plot.plate?' '+plot.plate:''),
     inferred:'Apportioned plot widths, storey heights, colours, stock and rear joinery.',
     width:w,depth:d,base:-.7,storeys:levels+1,tenant:tenant.name,roof:{kind:'pitched',rise,cover:slate}})
   // At the narrow flags east of Alfred Street the showcases sit beneath
@@ -162,12 +165,15 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   // Cut the wall on both storeys of the overhang. At the bank and
   // Foster’s the return also has its own full-depth window reveals.
   const end=plot.corner??0,side=end?facingDepth:0
-  function core(base,top,inset){
+  function core(base,top,inset,edge=side){
     const start=inset+facingDepth
     const back=d-(plot.city||plot.rearWindows?facingDepth:0)
-    s.box(-end*side/2,(base+top)/2,-(back+start)/2,w-side,top-base,back-start,wall)
+    s.box(-end*edge/2,(base+top)/2,-(back+start)/2,w-edge,top-base,back-start,wall)
   }
-  if(recess){
+  if(id==='high-street/143'){
+    core(-.7,shopHeight,0,caseDepth)
+    core(shopHeight,h,0)
+  }else if(recess){
     core(-.7,3.86,recess)
     core(3.86,h,0)
   }else core(-.7,h,0)
@@ -193,5 +199,5 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
     if(plot.id==='high-street/123')fosterReturn(b,f,plot)
     else if(plot.corner)cornerReturn(b,f,plot)
   }else upperFloors(b,f,plot)
-  shopFront.shop(tenant)
+  if(id!=='high-street/139')shopFront.shop(tenant)
 }

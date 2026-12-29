@@ -3,16 +3,65 @@ import {reliefColour} from './materials.js'
 import {mouldings} from './nearby.js'
 import {section} from './profiles.js'
 import {sides,gilt} from './range.js'
+import {revolve,samples,sweep} from './geometry/surfaces.js'
+import {retain} from '../core/placement.js'
 
 // Sweep the sill around the horizontal plan of the plate, left to right
 // from the pavement. Its profile is [height, outward projection] in metres.
 export function caseMoulding(f){
-  const quad=mouldings(f,28)
+  const quad=mouldings(f,48)
   const upright=([x,z,y])=>[x,y,z]
   return (tint,path,profile)=>{
     const colour=reliefColour(tint,'paint')
     section(path,profile.map(([y,z])=>[z,y]),(a,b,c,d)=>
       quad(colour,upright(a),upright(b),upright(c),upright(d)))
+  }
+}
+
+// The rolled lip is above the wood, clear of the stock. The bracket
+// carries the board at the front as well as bearing on the wall plate.
+export function shelfFittings(f,guard){
+  const brass=reliefColour('#b29057','brass'),metal=reliefColour('#806241','brass')
+  const quad=mouldings(f,48)
+  const shelf=retain(f,'display-shelves')
+  const bead=samples(8,t=>[.006*Math.cos(t*2*Math.PI),.006*Math.sin(t*2*Math.PI)],true)
+  return (centre,width,y,upper)=>{
+    const sections=Math.max(1,Math.ceil((width-.152)/1.16))
+    const a=centre-width/2+.031,b=centre+width/2-.031
+    shelf.box(centre,y,.353,width-.062,.045,.42,{role:'wood',tint:'#5f3f29'})
+    shelf.box(centre,y,.565,width-.062,.02,.023,{role:'brass',tint:'#a38657'})
+    section([[a,y],[b,y]],[[-.022,.556],[-.022,.566],[-.014,.57],[-.013,.577],
+      [.013,.577],[.014,.57],[.021,.568],[.025,.574],[.029,.574],[.03,.564],[.022,.559]],
+      (...p)=>quad(brass,...p))
+    if(guard&&width>.32){
+      // The narrow gallery rail returns into the board. Both ends
+      // are clear of the glass and its upright glazing beads.
+      const rise=upper?.079:.094
+      sweep(f,brass,[[a+.023,y+rise,.567],[b-.023,y+rise,.567]],bead,
+        {closed:true,smooth:true,range:48})
+      for(let j=0;j<=sections;j++){
+        const x=a+.023+(b-a-.046)*j/sections
+        revolve(f,brass,[[y+.012,.014],[y+.031,.014],[y+.036,.009],
+          [y+rise-.012,.006],[y+rise,.012],[y+rise+.009,.009],[y+rise+.011,.003]],
+          {x,z:.567,steps:10,range:48,caps:true})
+      }
+    }
+    if(!upper)return
+    for(let k=0;k<=sections;k++){
+      const x=centre+(width-.152)*(k/sections-.5)
+      // Short angle brackets pass the gap to the case back. Keep
+      // these with the board on touch as well as on desktop.
+      const finish={role:'brass',tint:'#a38657'}
+      shelf.box(x,y-.082,.136,.036,.131,.017,finish)
+      shelf.box(x,y-.032,.29,.027,.02,.318,finish)
+      shelf.beam(x,y-.137,.141,x,y-.035,.338,.015,finish)
+      const scroll=samples(12,t=>{
+        const a=Math.PI*(2.5-t*1.52),r=.016+.014*t
+        return [x,y-.072+r*Math.cos(a),.216+r*Math.sin(a)]
+      })
+      sweep(f,metal,[...scroll,[x,y-.069,.285],[x,y-.046,.414],[x,y-.041,.471]],bead,
+        {closed:true,smooth:true,range:48,up:[1,0,0]})
+    }
   }
 }
 
@@ -72,7 +121,7 @@ export function caseLining(f,x,span,lights,left,right,style){
 // in Oxford History, Cornmarket 43 and 62–65. Profiles, tile patterns,
 // gilding and the choice of painted colours are interpretations.
 export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
-  const quad=mouldings(f,28)
+  const quad=mouldings(f,48)
   const stone=style==='stone',iron=style==='iron',oak=style==='oak'
   const paint=reliefColour(tint,iron?'iron':oak?'wood':'paint')
   const base=stone?reliefColour('#d1bda0','ashlar'):paint
@@ -96,7 +145,8 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
   const left=-w/2+.032,right=-left
   mould(base,[[left,3.505],[right,3.505]],
     [[0,.742],[.025,.803],[.049,.809],[.076,.846],[.089,.897],[.145,.903]])
-  strip(bevel,left,3.594,right,3.613,.906)
+  mould(bevel,[[left,3.59],[right,3.59]],
+    [[0,.896],[.002,.91],[.009,.914],[.017,.912],[.023,.904],[.023,.89]])
   for(const y of [3.024,3.472])strip(line,left,y-.006,right,y+.006,.752)
 
   for(const k of sides){
@@ -104,19 +154,26 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
     // A tapered console above each pilaster, with a chamfered throat
     // and a raised patera. Cut the two cheeks back to the fascia plane.
     const profile=stone?[[2.91,.751],[3.26,.846],[3.61,.89]]:
-      [[2.916,.749],[2.991,.814],[3.113,.801],[3.286,.92],[3.424,.934],[3.589,.859]]
+      [[2.916,.749],[2.954,.801],[2.99,.814],[3.018,.811],[3.05,.797],[3.082,.792],
+       [3.115,.801],[3.172,.846],[3.238,.896],[3.286,.92],[3.329,.935],[3.383,.942],
+       [3.424,.934],[3.461,.913],[3.521,.872],[3.589,.859]]
     let last
     for(const [y,z] of profile){
       if(last){
         const [b,d]=last,l=u-.111,r=u+.111
         quad(z>d?base:bevel,[l,b,d],[r,b,d],[r,y,z],[l,y,z])
-        for(const x of [l,r])quad(base,[x,b,.742],[x,b,d],[x,y,z],[x,y,.742])
+        for(const k of sides){
+          const x=u+k*.111
+          quad(base,[x,b,.742],[x,b,d],[x,y,z],[x,y,.742])
+          quad(bevel,[x,b,d],[x-k*.011,b,d+.009],[x-k*.011,y,z+.009],[x,y,z])
+          quad(base,[x-k*.011,b,d+.009],[x-k*.029,b,d],[x-k*.029,y,z],[x-k*.011,y,z+.009])
+        }
       }
       last=[y,z]
     }
     if(oak||iron){
       // Sunken rosette with eight facets cut about a brass centre.
-      const y=3.35,z=.938
+      const y=3.35,z=.943
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4,b=a+Math.PI/4
         quad(i%2?bevel:brass,[u+.073*Math.cos(a),y+.073*Math.sin(a),z],
@@ -125,7 +182,7 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
           [u+.019*Math.cos(a),y+.019*Math.sin(a),z+.037])
       }
     }else if(!stone){
-      const y=3.346,z=.94
+      const y=3.346,z=.942
       for(const j of sides)quad(j>0?line:brass,[u-.062,y,z],[u,y+j*.062,z],[u+.062,y,z],[u,y,z+.026])
     }
     if(iron){
@@ -136,21 +193,32 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
       const grooves=oak?3:2
       for(let j=0;j<grooves;j++){
         const x=u+(j-(grooves-1)/2)*.059
-        mould(bevel,[[x,.568],[x,2.688]],[[-.024,.677],[0,.704],[.024,.677]])
-        strip(stone?base:oak?brass:rebate,x-.011,.576,x+.011,2.68,.704)
+        mould(bevel,[[x,.56],[x,2.7]],[[-.025,.677],[-.023,.698],[-.019,.704],
+          [-.013,.706],[-.009,.693],[0,.688],[.009,.693],[.013,.706],[.019,.704],[.023,.698],[.025,.677]])
+        strip(stone?base:oak?brass:rebate,x-.007,.576,x+.007,2.68,.694)
       }
     }
     for(const y of [.477,2.809]){
-      strip(iron?brass:bevel,u-.129,y-.011,u+.129,y+.011,.746)
+      mould(iron?brass:bevel,[[u-.129,y],[u+.129,y]],
+        [[-.017,.736],[-.016,.75],[-.009,.759],[.002,.762],[.011,.758],[.016,.731]])
       strip(rebate,u-.126,y-.044,u+.126,y-.018,.746)
     }
   }
 
   // Encaustic entrance tiles laid above the stone step. Keep these in
   // the sill datum so the door leaf clears their surface as it opens.
-  for(const entry of entries)for(let i=-3;i<=3;i++)for(let j=0;j<2;j++){
-    const x=entry+i*.15,z=.393+j*.15,r=.071,y=.094
-    quad((i+j)%2?tile:brass,[x-r,y,z],[x,y,z+r],[x+r,y,z],[x,y,z-r])
+  const red=reliefColour('#994b35','tile'),slate=reliefColour('#3d403a','tile')
+  for(const entry of entries){
+    const y=.095
+    for(let i=-3;i<=3;i++)for(let j=0;j<3;j++){
+      const x=entry+i*.14,z=.274+j*.14,r=.068
+      quad((i+j)%2?slate:tile,[x-r,y,z],[x,y,z+r],[x+r,y,z],[x,y,z-r])
+      if(j&&i<3)quad((i+j)%2?tile:red,[x+.002,y,z-.07],[x+.07,y,z-.002],[x+.138,y,z-.07],[x+.07,y,z-.138])
+    }
+    for(const z of [.186,.642])for(const d of [-1,1])
+      for(const [l,r,c] of [[.007,.013,tile],[.003,.007,slate],[0,.003,red]])
+        quad(c,[entry-.507,y,z+l*d],[entry-.507,y,z+r*d],
+          [entry+.507,y,z+r*d],[entry+.507,y,z+l*d])
   }
 
   return (x,width,n,transom)=>{
@@ -170,30 +238,51 @@ export function shopJoinery(f,w,entries,{tint,style='paint',arched,shuttered}){
     }
     const pitch=width/n
     // Sloping weathered sill, drip and fillet over the raised panels.
-    mould(paint,[[a,.52],[b,.52]],[[0,.614],[.035,.663],[.046,.7],[.088,.706],[.121,.625]])
-    strip(oak?line:bevel,a,.581,b,.596,.707)
+    mould(paint,[[a,.5],[b,.5]],[[0,.614],[.008,.635],[.024,.649],[.029,.659],
+      [.03,.687],[.046,.687],[.046,.694],[.066,.706],[.088,.706],[.099,.695],
+      [.142,.63],[.16,.63],[.166,.609]])
+    strip(oak?line:bevel,a,.571,b,.583,.707)
+    if(!arched)mould(paint,[[a,transom],[b,transom]],
+      [[-.063,.608],[-.055,.626],[-.053,.65],[-.031,.674],[-.017,.68],[.016,.68],
+       [.024,.673],[.04,.674],[.056,.618],[.056,.608]])
     for(let i=0;i<=n;i++){
-      const x=a+i*pitch,r=i===0||i===n?.016:.012
-      strip(iron?brass:bevel,x-r,.653,x+r,2.55,.655)
+      const x=a+i*pitch,r=i===0||i===n?.037:iron?.022:.029
+      const head=arched?2.294:2.527
+      // The removable glazing beads bear on the plate. The strip
+      // between them projects past the face of the square timber.
+      for(const k of sides){
+        if(k===1&&!i||k===-1&&i===n)continue
+        mould(iron?brass:bevel,[[x,.645],[x,head]],
+          [[r+.012,.609],[r+.01,.621],[r+.004,.626],[r,.641],[r-.003,.657],
+           [r-.009,.661],[r-.014,.658],[r-.014,.654]].map(([a,b])=>[k*a,b]))
+      }
+      mould(iron?brass:bevel,[[x,.645],[x,head]],
+        [[-.012,.653],[-.009,.665],[0,.669],[.009,.665],[.012,.653]])
     }
     for(let i=0;i<n;i++){
       const l=a+i*pitch+.06,r=l+pitch-.12
       if(r-l>.21){
         // Close the mitres between the rails and stiles with one ring.
         const rim=(d,z)=>[[l+d,.177+d,z],[r-d,.177+d,z],[r-d,.47-d,z],[l+d,.47-d,z]]
-        const edge=rim(-.022,.614),peak=rim(0,.649),inside=rim(.036,.614)
-        for(let j=0;j<4;j++){
-          const k=(j+1)%4
-          quad(iron?brass:bevel,edge[j],edge[k],peak[k],peak[j])
-          quad(rebate,peak[j],peak[k],inside[k],inside[j])
+        let edge=rim(-.022,.614)
+        for(const [d,z,c] of [[-.021,.634,paint],[-.009,.637,bevel],[-.004,.646,base],
+          [.005,.649,iron?brass:bevel],[.017,.629,paint],[.031,.623,rebate],[.036,.614,bevel]]){
+          const ring=rim(d,z)
+          for(let j=0;j<4;j++){
+            const k=(j+1)%4
+            quad(c,edge[j],edge[k],ring[k],ring[j])
+          }
+          edge=ring
         }
         if(!stone&&r-l>.74&&i===Math.floor(n/2)){
           const x=(l+r)/2
-          strip(rebate,x-.169,.261,x+.169,.387,.622)
+          strip(rebate,x-.169,.261,x+.169,.387,.616)
           for(let j=-4;j<=4;j++){
             const v=x+j*.035
-            strip(oak?brass:bevel,v-.006,.272,v+.006,.376,.625)
+            mould(oak?brass:bevel,[[v,.27],[v,.378]],[[-.01,.614],[-.006,.626],[.006,.626],[.01,.614]])
           }
+          for(const y of [.267,.381])mould(brass,[[x-.169,y],[x+.169,y]],
+            [[-.007,.615],[-.006,.629],[.006,.629],[.007,.615]])
         }
       }
       if(arched)continue

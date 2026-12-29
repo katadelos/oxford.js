@@ -59,9 +59,15 @@ export function doorLeaf(kind,reverse=false){
   function panel(l,b,r,t,glazed=false){
     const ring=(d,z)=>rect(l+d,b+d,r-d,t-d,z)
     const bead=ring(.011,.043),step=ring(.024,.034),groove=ring(.032,.004)
-    band(ring(0,front),bead,paint(.94),paint(1.18))
-    band(bead,step,paint(1.07),paint(.84))
-    band(step,groove,paint(.78),paint(.37))
+    const fillet=ring(.004,.031),lip=ring(.006,.04),quirk=ring(.019,.036)
+    band(ring(0,front),fillet,paint(.7))
+    band(fillet,lip,paint(.93))
+    band(lip,bead,paint(1.09),paint(1.18))
+    band(bead,ring(.015,.042),paint(1.14))
+    band(ring(.015,.042),quirk,paint(.98),paint(.79))
+    band(quirk,step,paint(.91))
+    band(step,ring(.027,.015),paint(.78),paint(.55))
+    band(ring(.027,.015),groove,paint(.55),paint(.37))
     if(glazed){
       // A ground edge picks up light at a different angle from the
       // plate. Keep both in the moving leaf, inside the glazing bead.
@@ -72,7 +78,10 @@ export function doorLeaf(kind,reverse=false){
       else quad(...plate,glass,sky)
     }else{
       const field=ring(.068,.022)
-      band(groove,field,paint(.64),paint(.96))
+      const tongue=ring(.038,.005),shoulder=ring(.064,.018)
+      band(groove,tongue,paint(.39))
+      band(tongue,shoulder,paint(.7),paint(.96))
+      band(shoulder,field,paint(.83))
       quad(...field,paint(.91))
     }
   }
@@ -146,36 +155,68 @@ export function doorLeaf(kind,reverse=false){
         panel(.545,b,.875,t)
       }
     }
-    const flap=rect(.389,.983,.611,1.037,.041)
-    band(rect(.382,.976,.618,1.044,front),flap,brass,polish)
-    band(flap,rect(.404,.991,.596,1.029,.035),bronze,black)
-    face(.404,.991,.596,1.029,brass,.035,polish)
+    // A rebated flap pivots under the upper lip. Leave daylight between
+    // its three free edges and the dark throat of the letter plate.
+    const lip=rect(.377,.972,.623,1.048,.039)
+    band(rect(.372,.967,.628,1.053,front),lip,bronze,polish)
+    const mouth=rect(.395,.987,.605,1.033,.039)
+    band(lip,mouth,brass)
+    const slot=rect(.399,.991,.601,1.029,.033)
+    band(mouth,slot,bronze,black)
+    quad(...slot,black)
+    const flap=rect(.402,.994,.598,1.028,.037)
+    band(flap,rect(.405,.997,.595,1.025,.04),bronze,polish)
+    face(.405,.997,.595,1.025,brass,.04,polish)
+    for(const u of [.386,.614])screw(u,1.01,.039)
+    // Weather board with a projecting, undercut drip across the foot.
+    const wash=[[.026,front],[.021,.061],[.026,.067],[.048,.067],[.074,.039],[.074,front]]
+    const end=x=>wash.map(([v,z])=>[x,v,z])
+    const a=end(.01),b=end(.99)
+    for(let i=1;i<a.length;i++)quad(a[i-1],b[i-1],b[i],a[i],paint(.88),paint(.99))
+    quad(a[0],a[1],a[2],a[3],paint(.74))
+    quad(a[0],a[3],a[4],a[5],paint(.74))
+    quad(b[3],b[2],b[1],b[0],paint(.74))
+    quad(b[5],b[4],b[3],b[0],paint(.74))
   }
 
-  // Escutcheon and keyhole, then a turned knob with shared vertices
-  // round the circumference for smooth normals at arm's length.
+  function turn(x,y,profile,n=20){
+    let last
+    for(const [radius,z,tint] of profile){
+      if(!radius){
+        const cap=vertex([x,y,z],tint)
+        for(let i=0;i<n;i++)indices.push(last[i],last[(i+1)%n],cap)
+        break
+      }
+      const ring=[]
+      for(let i=0;i<n;i++){
+        const a=i*2*Math.PI/n
+        ring.push(vertex([x+radius*Math.cos(a),y+radius*Math.sin(a),z],tint))
+      }
+      if(last)for(let i=0;i<n;i++){
+        const j=(i+1)%n
+        indices.push(last[i],last[j],ring[j],last[i],ring[j],ring[i])
+      }
+      last=ring
+    }
+  }
+  function screw(x,y,z){
+    turn(x,y,[[.004,z,brass],[.003,z+.0015,polish],[0,z+.0017,brass]],10)
+    face(x-.0026,y-.0006,x+.0026,y+.0006,black,z+.0018)
+  }
   const x=boarded?.91:.936,y=1.006
   const metal=boarded?iron:brass,shine=boarded?steel:polish
   const plate=rect(x-.03,y-.133,x+.03,y+.043,.034)
   band(rect(x-.034,y-.137,x+.034,y+.047,front),plate,metal,shine)
   quad(...plate,metal)
-  face(x-.006,y-.1,x+.006,y-.088,black,.035)
-  face(x-.003,y-.115,x+.003,y-.1,black,.035)
-  let last
-  for(const [radius,z,tint] of [[.027,.034,metal],[.014,.057,boarded?iron:bronze],[.036,.079,metal],[.027,.101,shine]]){
-    const ring=[]
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4
-      ring.push(vertex([x+radius*Math.cos(a),y+radius*Math.sin(a),z],tint))
-    }
-    if(last)for(let i=0;i<8;i++){
-      const j=(i+1)%8
-      indices.push(last[i],last[j],ring[j],last[i],ring[j],ring[i])
-    }
-    last=ring
-  }
-  const cap=vertex([x,y,.11],metal)
-  for(let i=0;i<8;i++)indices.push(last[i],last[(i+1)%8],cap)
+  if(!boarded)for(const v of [y+.036,y-.124])screw(x,v,.034)
+  turn(x,y-.09,[[.012,.034,metal],[.009,.038,shine],[.006,.038,metal],[.006,.035,black],[0,.035,black]],14)
+  quad([x-.005,y-.114,.0385],[x+.005,y-.114,.0385],[x+.002,y-.094,.0385],[x-.002,y-.094,.0385],black)
+  // Turn the rose, neck, collar and grip. Separate the little fillets
+  // from the bell of the knob so the metal breaks the light twice.
+  turn(x,y,[[.029,.034,metal],[.029,.038,shine],[.025,.042,metal],[.022,.042,shine],[.017,.046,metal]])
+  turn(x,y,[[.017,.046,metal],[.013,.05,metal],[.013,.057,metal],[.017,.058,shine],
+    [.017,.062,metal],[.014,.064,metal],[.02,.067,metal],[.03,.072,metal],[.035,.079,shine],
+    [.036,.086,metal],[.034,.094,metal],[.027,.101,shine],[.018,.105,metal],[.009,.107,shine],[0,.108,metal]])
   if(reverse){
     for(let i=0;i<positions.length;i+=3)positions[i]=1-positions[i]
     for(let i=0;i<indices.length;i+=3)[indices[i],indices[i+1]]=[indices[i+1],indices[i]]
