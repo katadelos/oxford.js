@@ -1,5 +1,5 @@
 import {grid,world} from '../../survey/southRoads.js'
-import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
+import {heightAt} from '../../landscape/terrain.js'
 
 const a=-15236.6,b=-3689.8,t=-.956,c=Math.cos(t),s=Math.sin(t)
 const sides=[-1,1]
@@ -8,7 +8,7 @@ export {ends as witneyEnds}
 
 // The 4 m terrain grid interpolates the banks through the road ends.
 // Carry the surveyed street levels from beyond the cut to each abutment.
-export function gradeBridge(){
+export function gradeBridge(gradeTerrain){
   for(const k of sides)ends[Number(k>0)]=heightAt(...world(a+19*k*c,b+19*k*s))
   gradeTerrain(a-23,b-25,a+23,b+25,(u,v,h)=>{
     const [A,B]=grid(u,v)

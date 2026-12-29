@@ -1,34 +1,25 @@
 import * as T from 'three'
-import {mobile} from '../core/device.js'
-import {lampReach} from './night.js'
-import {movingShader} from './movingSun.js'
-import {spatialIndex} from '../core/spatial.js'
+import {profile} from '../../engine/profile.js'
+import {lampReach} from '../../lighting/night.js'
+import {movingShader} from '../../lighting/movingSun.js'
+import {slots,fullReach,compactReach} from '../../lighting/lampPools.js'
 
 // Each row holds the six directions seen from a lantern. The upper half
 // is redrawn for moving figures, leaving the street geometry cached.
-const slots=4,faceSize=192,near=.83,far=Math.max(...lampReach)+1,extent=1.04
-const fullReach=90,mobileReach=48
+const faceSize=192,near=.83,far=Math.max(...lampReach)+1,extent=1.04
 const width=faceSize*6,height=faceSize*slots*2
 const directions=[
   [1,0,0,0,1,0],[-1,0,0,0,1,0],[0,1,0,0,0,1],
   [0,-1,0,0,0,-1],[0,0,1,0,1,0],[0,0,-1,0,1,0]
 ]
 
-export function lampShadows(scene,air,lamps,renderer,prismatic){
-  const lights=spatialIndex(60)
-  let indexed=0
+export function lampShadows(scene,air,pools,renderer){
+  const {rows,select,lights}=pools
   function extend(group){
-    for(let i=indexed*3;i<lamps.length;i+=3){
-      const lamp=new T.Vector3().fromArray(lamps,i)
-      lamp.reach=lampReach[prismatic[indexed]>>1]+1
-      lamp.id=++indexed
-      lights.add(lamp,lamp.x-fullReach,lamp.z-fullReach,lamp.x+fullReach,lamp.z+fullReach)
-    }
+    pools.extend()
     if(group&&atlas.width===width)group.traverse(collectCaster)
   }
-  extend()
   const lampIds=new T.Vector4(0,0,0,0)
-  const rows=Array.from({length:slots},()=>new T.Vector4(0,0,0,0))
   const movingFaces=new Int32Array(slots)
   // Daylight needs a valid comparison sampler. Allocate the full atlas
   // only when the first visible lantern actually casts a shadow.
@@ -41,14 +32,12 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
   air.lampDepth={value:depth}
   air.movingProjection={value:new T.Matrix4()}
   air.movingRange={value:0}
-  air.lampRows={value:rows}
   air.lampIds={value:lampIds}
   air.lampShadowsActive={value:false}
   air.movingFaces={value:movingFaces}
 
   const eye=new T.PerspectiveCamera(2*Math.atan(extent)*180/Math.PI,1,near,far)
   const street=new T.Scene(),people=new T.Scene(),casters=new Map(),moving=[]
-  const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere()
   const cache=Array(slots).fill(null)
   renderer.domElement.addEventListener('webglcontextrestored',()=>{
     cache.fill(null)
@@ -328,35 +317,6 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
     street.clear()
   }
 
-  // Select by the visible pool, so a lantern behind the eye can still
-  // throw a pedestrian's shadow into the frame.
-  function select(camera){
-    for(const row of rows)row.w=0
-    const fast=air.fast.value
-    if(!air.dusk.value||fast&&!air.snow.value)return []
-    camera.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const small=mobile&&!air.detail.value&&!fast
-    const nearby=[],reach=fast?26:small?mobileReach:fullReach
-    for(const lamp of lights.at(camera.position.x,camera.position.z)??[]){
-      if(lamp.distanceToSquared(camera.position)>=reach*reach)continue
-      pool.center.copy(lamp)
-      pool.radius=lamp.reach-1
-      if(frustum.intersectsSphere(pool))nearby.push(lamp)
-    }
-    nearby.sort((a,b)=>a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))
-    // People casting into a selected pool need their full pose, even out
-    // of view. Limit that work to the closest pools on mobile Performance.
-    const selected=nearby.slice(0,small?2:slots)
-    if(!fast)return selected
-    // Light flakes in the camera's snow volume without rendering shadow
-    // faces or collecting extra pedestrians for the depth pass.
-    for(const [i,lamp] of selected.entries()){
-      const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),16,reach)
-      rows[i].set(lamp.x,lamp.y,lamp.z,weight)
-    }
-    return []
-  }
   // Keep nearby lamps warm when looking back and forth on a street.
   // A spare row costs no draw calls and saves six passes on a turn.
   function spareRow(selected,viewer){
@@ -411,7 +371,7 @@ export function lampShadows(scene,air,lamps,renderer,prismatic){
     for(const {copy} of moving)copy.count=0
     // Spread cache misses across frames during flights between districts.
     let baked=false,active=0
-    const reach=mobile&&!air.detail.value?mobileReach:fullReach
+    const reach=profile.compact&&!air.detail.value?compactReach:fullReach
     for(const lamp of selected){
       let row=cache.indexOf(lamp)
       if(row<0){

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {heightAt} from '../landscape/terrain.js'
 import {cloudField} from '../lighting/skyFields.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 
 // Domestic stacks are built as runs of matching tapered pots. Require a
 // neighbour at the same height to exclude finials, lamps and drainpipes.
@@ -42,10 +42,10 @@ function flues(mesh,industrial=false){
 }
 
 export function chimneys(scene,air,nearby){
-  const capacity=mobile?72:144,layers=24
+  const capacity=profile.compact?72:144,layers=24
   // Two consecutive groups per mill give half-step spacing at the lip
   // without spending any of the domestic draw budget.
-  const mills=mobile?8:16,millReach=720
+  const mills=profile.compact?8:16,millReach=720
   const quad=new T.PlaneGeometry(2,2),geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(quad.index)
   geometry.setAttribute('position',quad.attributes.position)
@@ -141,7 +141,7 @@ export function chimneys(scene,air,nearby){
   let previous=-1,refresh=0,range=0
   return (camera,enabled)=>{
     const eye=camera.position
-    const domestic=air.fast.value?74:mobile?100:146
+    const domestic=air.fast.value?74:profile.compact?100:146
     const radius=enabled&&eye.y<=domestic+80?domestic:0
     // The scene has no temperature reading. Use the weather and light
     // presets to infer demand, leaving a few cooking fires on clear days.

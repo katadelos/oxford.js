@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {grid,world,angle} from '../survey/southRoads.js'
 import {iffleyDeck,ferryDeck} from '../survey/iffley.js'
 import {cereals} from '../data/fields.js'
@@ -22,8 +22,8 @@ import {shoreAt,bankSurface,bankHeight} from '../water/bankSurface.js'
 import {lockCoping} from '../water/lockLevels.js'
 
 const smooth=T.MathUtils.smoothstep
-const turf={radius:mobile?8:12,reach:mobile?29:44}
-const corn={radius:mobile?10:14,reach:mobile?39:54}
+const turf={radius:profile.compact?8:12,reach:profile.compact?29:44}
+const corn={radius:profile.compact?10:14,reach:profile.compact?39:54}
 const green=new T.Color('#6e8944'),hay=new T.Color('#849149')
 const rush=new T.Color('#758648'),straw=new T.Color('#998653')
 const cycles=[]

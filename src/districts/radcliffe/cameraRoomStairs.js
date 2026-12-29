@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {portraitBust} from '../../architecture/ornament/figureRelief.js'
-import {mobile} from '../../core/device.js'
 import {almanack} from './cameraPaint.js'
 import {sweep,revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {stairs,spiral,oval,winding,gallery,reading,aisle,well,south,cut,entrance,store,storeSill,stepRadius,rx,rz,consoleShelf} from './cameraFloor.js'
@@ -34,7 +33,7 @@ function handrail(f){
       const cx=(l+r)/2
       f.beam(...point(cx,.18),...point(cx,.855),.014,iron)
       for(const k of [-1,1]){
-        const count=mobile?6:10
+        const count=10
         const curl=(i,w)=>{
           const t=i/count,angle=t*1.72*pi,r=.29*(1-t*.79)+w
           return at(r*Math.cos(angle),k*(.224+.34*r*Math.sin(angle)),.005)

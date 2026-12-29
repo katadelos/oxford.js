@@ -1,10 +1,9 @@
 import {unpackPhysical} from './physicalColumns.js'
 import {bucket} from './spatial.js'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 
-// The packed offline viewer also runs from file://. Build the worker from
-// this self-contained function so neither build needs a second script URL.
-function background(bucket,unpackPhysical,mobile){
+// Compile the decoder with the viewer so both use the same packet layout.
+function background(bucket,unpackPhysical,lowMemory){
   // Both the pavement and wall grids store [x,z,cos,sin,halfW,halfD].
   function rectangles(bytes,stride){
     const values=unpackPhysical(new Float64Array(bytes),stride),size=stride===7?2.5:6
@@ -113,11 +112,11 @@ function background(bucket,unpackPhysical,mobile){
     if(!packed)return bytes
     const {layout:[,start,length],offset}=packed
     const layout=new Uint32Array(bytes,start,length)
-    // The archive keeps full-precision tints. On touch, reserve only
+    // The archive keeps full-precision tints. In compact mode reserve only
     // three bytes per affine instance and align the next matrix to a word.
     // Tree batches use full matrices and keep their original colours.
     let saved=0
-    if(mobile)for(let i=0;i<length;i+=4){
+    if(lowMemory)for(let i=0;i<length;i+=4){
       layout[i]-=saved
       if(layout[i+2]===12&&layout[i+3]===4){
         const count=layout[i+1]
@@ -144,7 +143,7 @@ function background(bucket,unpackPhysical,mobile){
       for(let i=0;i<length;i+=4){
         const base=layout[i],count=layout[i+1],stride=layout[i+2]
         const tint=column===3
-        const compact=tint&&mobile&&stride===12&&layout[i+3]===4
+        const compact=tint&&lowMemory&&stride===12&&layout[i+3]===4
         if(compact)batches[i+3]=1
         const rgb=batches[i+3]
         if(tint&&!rgb)continue
@@ -228,8 +227,8 @@ function background(bucket,unpackPhysical,mobile){
       const [length,size]=new Uint32Array(header.buffer)
       let bytes=(await take(length)).buffer
       const record=JSON.parse(decoder.decode(await take(size)))
-      // The shared dictionary ends with desktop shader warmup and bond data.
-      if(mobile&&(record.courses||record.programs))continue
+      // The shared dictionary ends with full-profile shader warmup and bond data.
+      if(lowMemory&&(record.courses||record.programs))continue
       reader.credits--
       if(record.shapes)bytes=unpackMeshes(bytes,record)
       if(record.panels||record.walks)restorePhysical(bytes,record)
@@ -350,7 +349,7 @@ function background(bucket,unpackPhysical,mobile){
   }
 }
 function decoder(){
-  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',String(mobile),')'],{type:'text/javascript'}))
+  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',String(profile.compact),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
   let serial=0,failure

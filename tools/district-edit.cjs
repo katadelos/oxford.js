@@ -11,34 +11,23 @@ function record({contents,paints}){
   return {shape:createHash('sha256').update(shape).digest('hex'),paints}
 }
 
-function link(records,palette){
-  const marked=new Map()
-  function instrument(source,file,offline){
+function link(records){
+  return function instrument(source,file){
     if(source.includes('districtPlan')||file==='src/districts/north/eagle.js'||
       file.startsWith('src/districts/central/high'))return source
-    if(!marked.has(file))marked.set(file,colours(source,file))
-    const result=marked.get(file)
+    const result=colours(source,file)
     if(!result.paints.length)return source
-    if(offline){
-      // The download runs the actual builders. Expose the original CSS
-      // strings and keep the much larger executable stable on paint edits.
-      palette[file]=result.paints
-      let i=0
-      return result.contents.replace(/globalThis\.oxfordPaint\("[^"]+",'#[0-9a-fA-F]{6}'\)/g,
-        ()=>'globalThis.oxfordPaints['+JSON.stringify(file)+']['+(i++)+']')
-    }
     records[file]=record(result)
     const helper=path.relative(path.dirname(file),'tools/district-paint.js')
     return 'import {districtPaint as __streetTint} from '+JSON.stringify(helper)+';\n'+
       result.contents.replaceAll('globalThis.oxfordPaint(','__streetTint(')
   }
-  return {survey:(source,file)=>instrument(source,file,false),offline:(source,file)=>instrument(source,file,true)}
 }
 
 async function publish({state,files,city,object,packer,temp,packets}){
   const {survey}=state,active=state.paints??={}
-  const desktop=JSON.parse(fs.readFileSync(object(survey['paint-slots-desktop'])))
-  const mobile=JSON.parse(fs.readFileSync(object(survey['paint-slots-mobile'])))
+  const drawingSlots=JSON.parse(fs.readFileSync(object(survey['paint-slots-drawing'])))
+  const surveySlots=JSON.parse(fs.readFileSync(object(survey['paint-slots-survey'])))
   const changed=new Set(),affected=new Set()
   const {Color}=await import('../lib/three.module.min.js')
   const {finishCode}=await import('./finishes.js')
@@ -62,10 +51,10 @@ async function publish({state,files,city,object,packer,temp,packets}){
     for(const [i,css] of current.paints.entries()){
       const key=file+'#'+i,old=base.paints[i]
       if((active[key]??old)===css)continue
-      if(!desktop[key]?.length||mobile[key]===null)return false
+      if(!drawingSlots[key]?.length||surveySlots[key]===null)return false
       const a=tint(old),b=tint(css)
       if(a.glazed||b.glazed||(a.code&7)!==(b.code&7))return false
-      for(const [street] of desktop[key])affected.add(street)
+      for(const [street] of drawingSlots[key])affected.add(street)
       if(css===old)delete active[key]
       else active[key]=css
       changed.add(key)
@@ -78,17 +67,17 @@ async function publish({state,files,city,object,packer,temp,packets}){
   const tiles=new Map([...affected].map(i=>[i,[]]))
   for(const [key,css] of Object.entries(active)){
     const {rgb,code}=tint(css)
-    for(const [i,batch,row] of desktop[key])
+    for(const [i,batch,row] of drawingSlots[key])
       tiles.get(i)?.push([batch,row,...rgb,code])
   }
   const index=path.join(city,'city.json')
   if(!fs.existsSync(index))return false
   const {bakes,checksums}=JSON.parse(fs.readFileSync(index))
-  if(bakes['paint-slots-desktop']!==survey['paint-slots-desktop']||
-     checksums['pages/src/data/desktop/tiles.json']!==survey['paint-index'])return false
+  if(bakes['paint-slots-drawing']!==survey['paint-slots-drawing']||
+     checksums['pages/src/data/tiles.json']!==survey['paint-index'])return false
   const manifest=JSON.parse(fs.readFileSync(object(survey['paint-index'])))
   const repaint=require('./repaint.cjs')
-  const jobs=[...tiles].map(([i,changes])=>({i,changes,id:checksums['pages/src/data/desktop/'+i+'.bin']}))
+  const jobs=[...tiles].map(([i,changes])=>({i,changes,id:checksums['pages/src/data/'+i+'.bin']}))
   if(jobs.some(({id})=>!id||!fs.existsSync(object(id))))return false
   const queue=jobs.values()
   async function worker(){
@@ -100,7 +89,7 @@ async function publish({state,files,city,object,packer,temp,packets}){
         bytes+=adjustment
         await fs.promises.writeFile(dest,data)
       }else await fs.promises.link(object(id),dest)
-      packets['desktop/'+file]={file,bytes}
+      packets[file]={file,bytes}
     }
   }
   await Promise.all(Array.from({length:Math.min(8,jobs.length)},worker))

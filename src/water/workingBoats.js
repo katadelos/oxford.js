@@ -161,6 +161,6 @@ export function workingBoats(scene,material,elevation,shadeActor){
   }
   // Static source inspections can render any chamber before the first
   // animation frame. Packaged viewers have an eye at first presentation.
-  if(!import.meta.packed)frame(0)
+  if(!import.meta.prebuilt)frame(0)
   return {locks,frame,nextBoat,renderHands,cast}
 }

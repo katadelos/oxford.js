@@ -1,6 +1,5 @@
 import {reliefColour} from '../materials.js'
 import {costs} from '../../core/inspection.js'
-import {mobile} from '../../core/device.js'
 import {face,sides} from '../range.js'
 import {arcSteps,loft,revolve,samples,sweep} from '../geometry/surfaces.js'
 import {profile} from '../geometry/moulding.js'
@@ -23,7 +22,7 @@ function plinth(f,c,b,r,levels){
 // Turn a moulding section around the shaft, keeping lands sharp. Radius
 // changes are dimensionless multiples of the measured lower shaft radius.
 function segments(r,limit){
-  return Math.min(limit,Math.max(8,arcSteps(r,tau,mobile?.005:.002)))
+  return Math.min(limit,Math.max(8,arcSteps(r,tau,.002)))
 }
 function turn(f,c,b,r,points,options={}){
   const creases=[]
@@ -31,7 +30,7 @@ function turn(f,c,b,r,points,options={}){
     const [x,y]=points[i],[u,v]=points[i-1],[w,h]=points[i+1]
     if((x-u)*(w-x)+(y-v)*(h-y)<.7*Math.hypot(x-u,y-v)*Math.hypot(w-x,h-y))creases.push(i)
   }
-  revolve(f,c,points.map(([d,y])=>[b+y*r,d*r]),{steps:segments(r*1.4,mobile?20:32),creases,...options})
+  revolve(f,c,points.map(([d,y])=>[b+y*r,d*r]),{steps:segments(r*1.4,32),creases,...options})
 }
 
 export const plinthRadius=radius=>1.43*radius
@@ -52,9 +51,9 @@ export function columnBase(f,{y=0,radius:r=.5,order='ionic',colour='#d2be99',squ
 // returning face of a corner capital turn the outer eye through 45°.
 function eye(f,c,y,r,sign,x,z,scale=1){
   const q=r*scale
-  const ring=(d,k)=>samples(mobile?16:24,t=>[x+q*k*Math.sin(t*tau),y+q*k*Math.cos(t*tau),z+d*q],true)
+  const ring=(d,k)=>samples(24,t=>[x+q*k*Math.sin(t*tau),y+q*k*Math.cos(t*tau),z+d*q],true)
   loft(f,c,[ring(-.54,.246),ring(-.28,.304),ring(-.032,.36),ring(0,.34)],{caps:true})
-  const path=samples(mobile?23:36,t=>{
+  const path=samples(36,t=>{
     const a=t*tau*1.72,d=q*(.334-.301*t)
     return [x+sign*Math.sin(a)*d,y+Math.cos(a)*d,z+.008*q]
   })
@@ -222,6 +221,6 @@ export function column(f,{x=0,z=0,y=0,height=8,radius=.5,order='ionic',colour='#
 // beds, leaf traces and colours. Keep the surveyed axes on the host.
 // Shopfronts with no distant replacement retain just their near sheet.
 export function repeatColumn(f,places,{horizon=true,...spec}){
-  const form=import.meta.worldCompiler&&reliefForm('architecture/classical/orders#column',[mobile,horizon,spec])
+  const form=import.meta.worldCompiler&&reliefForm('architecture/classical/orders#column',[horizon,spec])
   repeatRelief(f,places,g=>column(g,spec),horizon?g=>column(g,{...spec,distant:true}):undefined,form)
 }

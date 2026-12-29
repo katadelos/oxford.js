@@ -46,7 +46,7 @@ export function physicalWorld(plots,reach,read){
   function reserve(x,z,includeWest=false,speed){
     const radius=Math.min(640,landing+(speed??0)*5)
     const pending=[]
-    // The regional viewer and full-world inspections use the valley
+    // Full-world inspections use the valley
     // immediately, even when the opening camera looks in from outside.
     if(includeWest&&western&&!western.ready)pending.push(western.pending??=load(western))
     for(const page of cells.collect(new Set(),x,z,radius)){

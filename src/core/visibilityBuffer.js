@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 
-// Desktop record pages give each visible box a stable 16-bit address.
+// Full precision record pages give each visible box a stable 16-bit address.
 // Positive X, Y and Z quads occupy vertex groups 0, 2 and 4. The same
 // face selection and camera jitter run in both passes. Raster replay
 // retains perspective interpolation and derivatives across thin mouldings.
-export const visibilityBuffer=import.meta.prebuilt&&!mobile&&new URLSearchParams(location.search).get('visibility')==='1'
+export const visibilityBuffer=!import.meta.webgpu&&import.meta.prebuilt&&!profile.compact&&new URLSearchParams(location.search).get('visibility')==='1'
 const winners={value:null}
 
 export function visibilityTarget(colour){

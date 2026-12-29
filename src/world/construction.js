@@ -1,6 +1,7 @@
 // The source viewer and the archive compiler share the same physical
 // resolution pass. Staging changes the yield points, never the order of
 // tracing footprints, recording fittings and building the street plan.
+import {gradeTerrain} from '../landscape/terrain.js'
 import {gradeDuckRoad} from '../districts/north/duckRoadLevels.js'
 import {gradeMarket} from '../districts/north/witneyHillLevels.js'
 import {gradeWitneyStation} from '../districts/north/witneyStation.js'
@@ -16,10 +17,10 @@ export {drawFields}
 export {buildWindrush} from '../districts/windrush.js'
 
 export function gradeWindrush(){
-  gradeMarket()
-  gradeBridge()
+  gradeMarket(gradeTerrain)
+  gradeBridge(gradeTerrain)
   gradeWitneyStation()
-  gradeDuckRoad()
+  gradeDuckRoad(gradeTerrain)
 }
 
 export function* resolveStreets(scene,builder,western,previous,physical){

@@ -1,6 +1,5 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial,Vector3} from 'three'
 import {face,pi,sides} from '../architecture/range.js'
-import {mobile} from '../core/device.js'
 import {nearby,mouldings,repeatRelief} from '../architecture/nearby.js'
 import {section} from '../architecture/profiles.js'
 import {samples,cap} from '../architecture/geometry/surfaces.js'
@@ -51,18 +50,9 @@ export function glass(f,lights,z=-.342){
 // the crossing ribs leave acute panes under the falling head.
 function cuts(gate){
   const holes=[]
-  function cusp(x,y,r,h,foils){
-    // Keep all five lobes on touch. Pick a point in each lobe and
-    // keep the actual cusp positions, spending the extra cuts on the
-    // deeper openings seen from the seats.
-    if(!mobile||foils===5)return cuspedHead(x,y,r,h,foils)
-    const half=[[-1,0],[-.84,.35],[-.456,.326],[-.327,.791],[0,1]]
-    return [...half,...half.slice(0,-1).reverse().map(([u,v])=>[-u,v])]
-      .map(([u,v])=>[x+u*r,y+v*h])
-  }
   function light(x,r,bottom,top,h,foils,tail=0){
-    const crown=cusp(x,top-h,r,h,foils)
-    const foot=tail?cusp(x,bottom+tail,r,tail,3)
+    const crown=cuspedHead(x,top-h,r,h,foils)
+    const foot=tail?cuspedHead(x,bottom+tail,r,tail,3)
       .map(([u,v])=>[u,2*(bottom+tail)-v]).reverse():[[x+r,bottom],[x-r,bottom]]
     holes.push([...crown,...foot])
   }

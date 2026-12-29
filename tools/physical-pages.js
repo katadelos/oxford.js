@@ -37,8 +37,7 @@ export function physicalPages(state,panels,western,fittings){
     if(fittings)for(let i=0;i<fittings.length;i+=6)count(fittings[i],fittings[i+1])
   }
   function locate(x,z,left,top,right,bottom){
-    // The valley fits in one packet. Both the regional viewer and a
-    // journey from Oxford use its complete survey, in the original order.
+    // The western survey fits in a single packet, in its original order.
     const key=address(x,z)
     let p=pages.get(key)
     if(!p)pages.set(key,p={key,bounds:[left,top,right,bottom],yards:[],sites:[],panels:[],order:[],fittings:[],ids:[]})

@@ -29,8 +29,8 @@ export function* doorPages(doors,western){
     for(const {x,y,z,s,c,w,h,color,accessId} of list){
       const id=JSON.stringify(color)
       if(!keys.has(id)){keys.set(id,styles.length);styles.push(color)}
-      if(!import.meta.windrushOnly&&!Number.isInteger(accessId))throw Error('Unresolved door approach')
-      poses.set([x,y,z,s,c,w,h,keys.get(id),import.meta.windrushOnly?-1:accessId],i)
+      if(!Number.isInteger(accessId))throw Error('Unresolved door approach')
+      poses.set([x,y,z,s,c,w,h,keys.get(id),accessId],i)
       i+=doorStride
       west=Math.min(west,x-w);north=Math.min(north,z-w)
       east=Math.max(east,x+w);south=Math.max(south,z+w)

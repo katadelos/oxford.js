@@ -1,5 +1,4 @@
 import {bearing,distance,excursion,quietSpot,random} from './catTrips.js'
-import {catRig} from './catRig.js'
 import * as T from 'three'
 
 const {sin,cos,atan2,hypot}=Math
@@ -13,8 +12,8 @@ const coats=[
 ]
 
 const angle=a=>atan2(sin(a),cos(a))
-export function cats(scene,elevation,free,shadeActor){
-  const model=catRig(scene,shadeActor),families=new Map(),active=[]
+export function cats(model,elevation,free){
+  const families=new Map(),active=[]
   function pet(site,adult,time){
     const {x,z,dx,dz,width,seed}=site
     const kitten=!!adult,phase=seed+(kitten?4:0)
@@ -298,7 +297,7 @@ export function cats(scene,elevation,free,shadeActor){
       cat.elapsed=0
     }
     for(const cat of active)if(distance(cat,eye)<48)model.draw(cat,time,view,eye)
-    model.finish()
+    model.finish?.()
   }
   function startles(point){
     for(const cat of active){

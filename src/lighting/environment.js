@@ -5,7 +5,7 @@ import {illuminance,luminance} from './photometry.js'
 import {developerTools} from './developer.js'
 import {thunderstorm} from './storm.js'
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
@@ -197,7 +197,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     }
   }
   function addCasters(root){
-    if(city)return queueCasters(root)
+    if(import.meta.webgpu)return queueCasters(root)
     if(dirty||!sun.castShadow||renderer.shadowMap.needsUpdate)return
     for(const {visible,shadow} of projections){
       if(!visible||shadow.needsUpdate||!shadow.map)continue
@@ -261,9 +261,11 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       }
     }
   }
-  renderer.shadowMap.enabled=true
-  renderer.shadowMap.type=T.PCFShadowMap
-  renderer.shadowMap.autoUpdate=false
+  if(!import.meta.webgpu){
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.type=T.PCFShadowMap
+    renderer.shadowMap.autoUpdate=false
+  }
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const lux={}
@@ -297,7 +299,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   let density,dirty,flakes,panorama,streetRadius,townRadius
   // The camera may still be inside the cached shadow projection after
   // a restore, but the depth used by sunlight and snow shelter is gone.
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{dirty=true})
+  if(!import.meta.webgpu)renderer.domElement.addEventListener('webglcontextrestored',()=>{dirty=true})
   const clouds=new T.Color(0xe7f0ff),diffuse=new T.Color(0xe4eefb),stone=new T.Color(0xa6a098)
   const cloudsTop=new T.Color(0x586574),cloudsRim=new T.Color(0xa5b2bb),powder=new T.Color(0xe0eaff)
   const shade=new T.Color(),overhead=new T.Vector3(0,1,0),projected=new T.Vector3()
@@ -433,7 +435,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       rim.copy(restingRim).lerp(glow,.24*pulse)
       uniforms.skyLight.value.copy(restingSky).lerp(glow,.61*pulse)
     }
-    if(!city&&uniforms.aurora.value&&sun.castShadow){
+    if(!import.meta.webgpu&&uniforms.aurora.value&&sun.castShadow){
       panorama??=auroraPanorama(renderer,uniforms)
       panorama()
     }
@@ -449,7 +451,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     }
     if(flakes){
       flakes.visible=!!uniforms.snow.value&&sun.castShadow
-      const count=fast?(mobile?5000:10000):flakes.geometry.attributes.position.count
+      const count=fast?(profile.compact?5000:10000):flakes.geometry.attributes.position.count
       flakes.geometry.setDrawRange(0,Math.round(uniforms.snow.value*count))
     }
     wide.visible=!!uniforms.detail.value&&sun.castShadow
@@ -495,7 +497,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     // In fast mode, finish the view in haze before submitting distant
     // districts. Lift the horizon with the camera for flight and maps.
     if(fast){
-      const horizon=mobile?400+distance*3.3:620+distance*4
+      const horizon=profile.compact?400+distance*3.3:620+distance*4
       scene.fog.density=Math.max(scene.fog.density,2.3/horizon)
       return Math.min(28000,2.3/scene.fog.density)
     }

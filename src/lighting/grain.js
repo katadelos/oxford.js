@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {repeats} from './surfaceCuts.js'
 import {roomArt} from './roomArt.js'
 import {roadMaterials} from '../landscape/sett.js'
@@ -11,7 +11,7 @@ export const roadLayer=1+cuts+Math.ceil(cuts/4)
 function roadPixels(pixels,n){
   const {data,width,depth}=roadMaterials().image
   const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*new T.Color(i/255,0,0).convertSRGBToLinear().r))
-  // Repeat whole swatches at desktop resolution. Filtering and mipmaps
+  // Repeat whole swatches at full resolution. Filtering and mipmaps
   // then wrap at precisely the original 512-pixel boundary.
   for(let k=0;k<depth;k++)for(let y=0;y<width;y++){
     const row=((roadLayer+k)*n+y)*n*4
@@ -100,11 +100,11 @@ async function sourceScans(){
 // over four half-width ones (RGB residuals, roughness). Decode at the
 // selected device scale. Data stays linear through upload and mips.
 async function readScans(rooms,texture=new T.DataArrayTexture()){
-  const bytes=await (import.meta.packed?document.getElementById('terrain').payload('scans.bin'):sourceScans())
+  const bytes=await (import.meta.prebuilt?document.getElementById('terrain').payload('scans.bin'):sourceScans())
   let at=4+new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)
   const directory=JSON.parse(new TextDecoder().decode(bytes.subarray(4,at))).scans
   const names=Object.keys(repeats),count=names.length
-  const n=mobile?512:1024,half=n/2,stride=n*n*4
+  const n=profile.mineralSize,half=n/2,stride=n*n*4
   const layers=roadLayer+(rooms?3+24*512*512*4/stride:0)
   const pixels=new Uint8Array(stride*layers)
   const canvas=new OffscreenCanvas(2*n,2*n+half)

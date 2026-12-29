@@ -1,5 +1,6 @@
 // Metres from the timetable datum. A motor changes driving ends. The
 // tank runs round its coaches, leaving the passenger datum stationary.
+export const driverRadius=kind=>kind==='local'?.7874:kind==='motor'?.6096:.70485
 export const coachLength=16.8,bogieOffset=5.41
 export const coachCount=kind=>kind==='motor'?1:kind==='local'?2:3
 const prairie={length:10.668,pivot:4.09},branch={length:8.65,pivot:2.3622}

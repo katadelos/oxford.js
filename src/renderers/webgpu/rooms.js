@@ -1,4 +1,4 @@
-import {roomWidth as width,roomHeight as height} from '../../src/lighting/roomArt.js'
+import {roomWidth as width,roomHeight as height} from '../../lighting/roomArt.js'
 
 export async function rooms(device){
   const url=document.getElementById('terrain').asset('rooms.bin')

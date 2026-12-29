@@ -4,7 +4,6 @@
 // Monumentum 6 fig. 4 and Diliff's two interior views. Web camber and
 // moulding depths are inferred between the measured deck and window heads.
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {mouldings,patch,repeatRelief} from '../architecture/nearby.js'
 import {samples,sweep} from '../architecture/geometry/surfaces.js'
 import {vaultRib} from '../architecture/gothic/vaults.js'
@@ -32,7 +31,7 @@ function outer(i,k,j){
   return (x,z)=>bed(i*x*span,k*(centre+j*z*flank))
 }
 function panel(f){
-  const draw=patch(f,range),n=mobile?7:10
+  const draw=patch(f,range),n=10
   const s=t=>Math.sin(t*Math.PI/2)
   for(const i of sides)for(const k of sides){
     for(const j of [-1,0,1]){
@@ -73,11 +72,11 @@ function ribs(f){
       }
     }
     rail.push(point(...path.at(-1)))
-    if(!mobile&&w>.085)vaultRib(f,rail,stone,w,[0,1,0],range)
+    if(w>.085)vaultRib(f,rail,stone,w,[0,1,0],range)
     else sweep(f,fillet,rail,[[-.5,.18],[-.30,-.49],[.30,-.49],[.5,.18]]
       .map(([x,y])=>[x*w,y*w]),{mitre:false,range})
   }
-  const corner=[1,1],axis=[[0,0],[1,0]],n=mobile?6:9
+  const corner=[1,1],axis=[[0,0],[1,0]],n=9
   for(const k of sides){
     rib((x,z)=>bed(x,k*z),.143,[[0,0],[0,wall]])
     for(const z of [0,centre,-centre])rib((x,d)=>bed(k*x*half,d+z),z?.109:.14,axis)
@@ -138,17 +137,15 @@ const radius=(4.36-shoulder)/(1-Math.sin(join))
 const spring=soffit(shoulder)-radius*Math.cos(join)
 function transverse(f){
   const side=[
-    ...samples(mobile?6:9,t=>[0,soffit(shoulder*t),shoulder*t]),
-    ...samples(mobile?6:9,t=>{
+    ...samples(9,t=>[0,soffit(shoulder*t),shoulder*t]),
+    ...samples(9,t=>{
       const a=join+t*(Math.PI/2-join)
       return [0,spring+radius*Math.cos(a),4.36+radius*(Math.sin(a)-1)]
     }).slice(1),
     [0,.08,4.36]
   ]
   const rail=[...side.slice(1).reverse().map(([x,y,z])=>[x,y,-z]),...side]
-  const trace=mobile?[[.053,0],[.087,.066],[.18,.108],[.227,.151],[.239,.23],
-    [.165,.324],[.165,.382],[.21,.418],[.21,.486],[.131,.493],[.131,.685]]:
-    [[.053,0],[.083,.024],[.087,.066],[.142,.105],[.185,.113],
+  const trace=[[.053,0],[.083,.024],[.087,.066],[.142,.105],[.185,.113],
     [.228,.153],[.239,.215],[.218,.275],[.168,.317],[.165,.39],
     [.208,.418],[.21,.486],[.131,.493],[.131,.685]]
   const opposite=trace.slice().reverse().map(([x,y])=>[-x,y])
@@ -161,19 +158,18 @@ function transverse(f){
     const rows=base.map(([y,w])=>foot.map(([x,z])=>[w*x,y,k*(4.4+w*z)]))
     patch(f,range)(stone,rows)
     const arc=t=>bed(half,k*(centre+t*flank))
-    const path=samples(mobile?12:16,t=>arc(Math.sin(Math.PI*(t-.5))))
+    const path=samples(16,t=>arc(Math.sin(Math.PI*(t-.5))))
     // Hollow over the low arch, with two narrow branching mullions.
     // There is light between them right through to the following bay.
     const rim=path.map(([,y,z])=>[0,y-.039,z])
-    const profile=mobile?[[-.5,-.35],[0,-.55],[.5,-.35],[.5,.4],[-.5,.4]]:
-      [[-.5,-.35],[-.29,-.55],[.29,-.55],[.5,-.35],[.5,.35],[0,.54],[-.5,.35]]
+    const profile=[[-.5,-.35],[-.29,-.55],[.29,-.55],[.5,-.35],[.5,.35],[0,.54],[-.5,.35]]
     const bar=(path,w)=>sweep(f,stone,path,profile.map(([d,h])=>[d*w,h*w]),
       {up:[1,0,0],closed:true,range})
     bar(rim,.153)
     for(const j of sides){
       const z=centre+j*.34,y=j<0?6.28:5.84
       const stem=[[0,y,k*z],[0,6.66,k*z]]
-      const head=(end,h)=>samples(mobile?5:7,t=>{
+      const head=(end,h)=>samples(7,t=>{
         const a=t*Math.PI/2
         return [0,6.66+(h-6.66)*Math.sin(a)*(1-.33*Math.cos(a)),
           k*(z+(end-z)*(1-Math.cos(a)))]

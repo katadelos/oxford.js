@@ -38,7 +38,7 @@ export function motorLayout(number){
     const place={x:k*.548,z:row.z,get forward(){return row.dir>0?Math.PI:0}}
     if(row.fixed){
       if(k===row.dir)occupied.push({x:k*.984,z:row.z,yaw:row.dir>0?0:Math.PI})
-    }else place.turn=()=>row.turn()
+    }else place.turn=()=>{row.dir*=-1}
     seats.push(place)
   }
   // One place on the bench alongside the vestibule exchanges at stops.

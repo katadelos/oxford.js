@@ -1,3 +1,5 @@
+import {branchDeck as deck,branchCab} from './cabs.js'
+import {driverRadius} from './dimensions.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {crew} from './crew.js'
@@ -18,16 +20,9 @@ import {firebox,gauge} from './footplate.js'
 // and the Witney duty are interpretations. No auto apparatus until 1931.
 const pi=Math.PI,both=[-1,1],green='#234632',iron='#383839',black='#1d1e20',
   brass='#daa953',copper='#bd6f44',steel='#a8a79e',red='#a52c1c',wood='#745137'
-const r=.7874,pony=.5588,crank=.3048
+const r=driverRadius('local'),pony=.5588,crank=.3048
 const axles=[-2.3622,.127,2.3622],coupled=axles.slice(1)
-const deck=1.3716,floor=deck+.03,beam=3.8
-
-// The fireman can stand beside the boiler or cross behind the driver.
-function free(x,z){
-  if(Math.abs(x)>.942||z< -2.726||z> -1.669)return false
-  if(x<-.48&&z> -2.46||Math.abs(x)>.53&&z< -2.618)return false
-  return x>.736||z< -2.148
-}
+const floor=branchCab.floor,beam=3.8
 
 function runningPlate(f,fine,m){
   f.box(0,deck-.034,0,2.34,.068,2*beam,black)
@@ -446,7 +441,7 @@ export function branchTank(number,distant){
     })
   })
   const steam=exhaust(group,stack,3.784,r,fine?24:6)
-  const tank={group,axles,exhaustStride:pi*r/2,cab:{x:.839,z:-2.418,floor,free}}
+  const tank={group,axles,exhaustStride:pi*r/2,cab:branchCab}
   if(distant)return {...tank,update:steam}
   const roll=axleMotion(group),signal=lamp(group,'#ffe9ac')
   function update(distance,speed,dt,leading){

@@ -107,9 +107,9 @@ export function* centre(builder){
 }
 
 // The hosted city compiler and the live viewer build the same districts
-// in the same order. A regional start already owns the Windrush streets.
-export function* architecture(builder,group,fromWindrush){
-  if(fromWindrush){
+// in the same order. The compiler has already built the western streets.
+export function* architecture(builder,group,westernBuilt){
+  if(westernBuilt){
     yield* centre(builder)
     yield* westSteps(builder)
     yield
@@ -118,6 +118,6 @@ export function* architecture(builder,group,fromWindrush){
   }
   yield* northOxfordSteps(builder)
   yield
-  yield* outskirts(builder,!fromWindrush)
+  yield* outskirts(builder,!westernBuilt)
   yield* builder.finishSteps()
 }

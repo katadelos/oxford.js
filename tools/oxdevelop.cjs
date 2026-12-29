@@ -44,7 +44,6 @@ function instrument(file,source){
     "export * as profiles from '/tools/oxprofiles.js'",
     "export const queries=null,preview=true"
   ].join('\n')
-  if(file==='src/core/device.js')return "export const mobile=new URLSearchParams(location.search).has('touch')"
   return trace.workshop(file,source,dep=>{
     if(!parents.has(dep))parents.set(dep,new Set())
     parents.get(dep).add(file)
@@ -104,6 +103,7 @@ exports.command=async(req,browser)=>{
     origin='http://127.0.0.1:'+server.address().port
   }
   const params=new URLSearchParams({id:req.id})
+  params.set('capacity',req.touch?'compact':'full')
   if(req.touch)params.set('touch','1')
   if(req.elevation)params.set('elevation',req.elevation)
   if(req.action==='develop'){

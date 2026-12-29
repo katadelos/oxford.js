@@ -1,4 +1,4 @@
-import * as T from '../../../lib/three.module.min.js'
+import * as T from '../../../lib/three.core.min.js'
 import * as rig from './rig.js'
 import {cricketPose} from './cricketPose.js'
 

@@ -523,8 +523,8 @@ function feedingPlaces(elevation){
   }
 }
 
-export function birds(scene,air,nearby,elevation,free,shadeActor){
-  const streetCats=cats(scene,elevation,free,shadeActor)
+export function birds(scene,air,nearby,elevation,free,catModel){
+  const streetCats=cats(catModel,elevation,free)
   // A fixed pool shared across the whole view. Upload just the visible
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()

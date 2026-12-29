@@ -1,9 +1,16 @@
+import {store} from './city-packets.js'
 import {bytePlanes} from '../src/landscape/pageColumns.js'
 
 // Each group is a square of eight by eight 192 m habitat cells. Keep
 // all references of a border crown, including its original identity, so
 // a query spanning two groups still counts a single tree.
-export function* habitatPages(region,store,regional){
+export function* habitatPages(region,measurements){
+  // Both paint passes use the same planted coordinates. Only the survey
+  // publishes the packet, independently of cover texture resolution.
+  function column(array){
+    measurements.push(array)
+    if(import.meta.surveyCompiler)return store(array)
+  }
   const groups=new Map()
   for(const [key,refs] of region.pages){
     const a=key<<16>>16,b=(key-a)/65536
@@ -33,12 +40,12 @@ export function* habitatPages(region,store,regional){
     }
     const identities=[]
     for(const [id,local] of ids)identities.push(local,id)
-    const cover={refs:store(bytePlanes(new Uint32Array(rows),1)),
-      ids:store(bytePlanes(new Uint32Array(identities),2)),
-      stems:store(bytePlanes(new Uint32Array(stems),5)),
-      edges:store(bytePlanes(new Uint32Array(edges),5)),
-      specimens:store(bytePlanes(new Float64Array(specimens),9))}
-    yield {name:(regional?'west-stand-':'stand-')+key,cover}
+    const cover={refs:column(bytePlanes(new Uint32Array(rows),1)),
+      ids:column(bytePlanes(new Uint32Array(identities),2)),
+      stems:column(bytePlanes(new Uint32Array(stems),5)),
+      edges:column(bytePlanes(new Uint32Array(edges),5)),
+      specimens:column(bytePlanes(new Float64Array(specimens),9))}
+    if(import.meta.surveyCompiler)yield {name:'stand-'+key,cover}
   }
   return new Int32Array(groups.keys())
 }

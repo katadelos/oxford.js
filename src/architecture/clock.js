@@ -1,7 +1,7 @@
 import {pi,trim} from './range.js'
 
 // A dial in the elevation plane. Keep the hour strokes and hands at
-// close range on touch devices, including on small rooftop clocks.
+// close range, including on small rooftop clocks.
 export function clock(f,y,z,r,{rim=trim,face='#2a3639',marks='#d0b174'}={}){
   const paint={ornament:marks}
   f.cyl(0,y,z,r+.12,r+.12,.18,rim,32,0,pi/2)

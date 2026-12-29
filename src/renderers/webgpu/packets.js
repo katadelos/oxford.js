@@ -1,11 +1,11 @@
 import {archivePages} from './archive.js'
 import {visibility} from './visibility.js'
 import * as T from 'three'
-import {mobile} from '../../src/core/device.js'
-import {extent} from '../../src/data/heights.js'
-import {setts} from '../../src/landscape/sett.js'
+import {profile} from '../../engine/profile.js'
+import {extent} from '../../data/heights.js'
+import {setts} from '../../landscape/sett.js'
 
-import {stride as motionWords} from '../../src/activity/people/rig.js'
+import {stride as motionWords} from '../../activity/people/rig.js'
 
 const vertexWords=12,instanceWords=20
 // Freshly grown wood and many large static surfaces are already dense
@@ -39,7 +39,7 @@ export const shadowLayout=[positions,{arrayStride:48,stepMode:'instance',
 // Keep an intrusive recency list: touching thousands of visible attributes
 // must not allocate iterators or rehash an entire Map on every orbit frame.
 function residentBuffers(){
-  const cache=new Map(),limit=(mobile?64:160)*1024*1024
+  const cache=new Map(),limit=profile.webgpuCacheMB*1024*1024
   let first,last,bytes=0,frame=0
   function unlink(item){
     const {older,newer}=item
@@ -388,7 +388,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     return 64+entry.slot
   }
   const matrix=new T.Matrix4(),frustum=new T.Frustum(),projection=new T.Matrix4()
-  const opaque=[],transparent=[],moving=[]
+  const opaque=[],transparent=[],moving=[],ground=[]
   let instances=new Float32Array(instanceWords*32768),instanceBuffer,instanceCount
   const motions=new Float32Array(motionWords*4096)
   // A batch is compacted anew on every visibility change. Match the
@@ -711,6 +711,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const draw={map,cutoff,solid,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
       side:m.side,distance:target===opaque?0:depthOf(mesh)}
     target.push(draw)
+    if(!shadow&&kind===9)ground.push(draw)
     if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray||mesh.railBody?.active))moving.push(draw)
   }
   return {
@@ -727,7 +728,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(!casters)colourFrame++
       track=temporal
       now=performance.now()
-      view=camera;shadow=casters;people=partCount=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=0
+      view=camera;shadow=casters;people=partCount=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=ground.length=0
       if(region)frustum.copy(region)
       else frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       scene.traverseVisible(add)
@@ -748,9 +749,16 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     // Use the very same instance ranges, pose indices and step fractions
     // as the colour pass. Never traverse the city a second time for actors.
     submitMoving(pass,pipe,group){
+      this.submitInstances(pass,pipe,group,moving)
+    },
+    submitGround(pass,pipe,group,sheets){
+      pass.setBindGroup(1,sheets)
+      this.submitInstances(pass,pipe,group,ground)
+    },
+    submitInstances(pass,pipe,group,draws){
       pass.setPipeline(pipe)
       pass.setBindGroup(0,group)
-      for(const draw of moving){
+      for(const draw of draws){
         pass.setVertexBuffer(0,draw.vertices)
         pass.setVertexBuffer(1,draw.resident??instanceBuffer)
         if(draw.index){

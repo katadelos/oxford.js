@@ -128,8 +128,7 @@ export function scholarPanel(f,k){
   scholars(p,k)
 }
 
-// Keep the small teeth in the relief batch. Isolated boxes this small
-// are culled by the touch renderer even when the viewer is close.
+// Keep the small teeth in the relief batch so they share its draw range.
 function dentilBand(p,edge,spacing,height){
   const placements=[]
   return {

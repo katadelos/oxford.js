@@ -112,7 +112,7 @@ export function prepareRelief(g){
     count=indices.length
     levels.push({index:compact(indices,g.attributes.position.count),error})
   }
-  // The finest desktop projection spans 192 m across 4096 texels.
+  // The finest full projection spans 192 m across 4096 texels.
   // Shadow depth has no paint seams. Budget under a quarter texel.
   const [shadow]=reduce(g,.01,true)
   if(shadow.length&&shadow.length<g.index.count*.85)

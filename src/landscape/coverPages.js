@@ -1,10 +1,10 @@
 import {pageReader,pageQueue} from './pageReader.js'
+import {rasterPath} from '../engine/profile.js'
 import {coverStack,overviewBands} from './coverGrid.js'
 import {groundRuns} from './groundRuns.js'
 
-// Keep exact colour, clipping and height data together. A transfer in
-// progress belongs to this directory even during a Windrush upgrade.
-export function coverPages(sheet,view,regional,dress,atlas){
+// Keep exact colour, clipping and height data together.
+export function coverPages(sheet,view,dress,atlas){
   const {side,stack}=sheet,area=side*side
   const header=groundRuns(sheet.data,view,dress)
   const pages=[],groups=new Map(),resident=new Set()
@@ -16,7 +16,7 @@ export function coverPages(sheet,view,regional,dress,atlas){
   const overview=atlas?sheet.overview.map((bounds,i)=>({bounds,key:'overview-'+i})):[]
   let revision=0,last,lastRadius
   const transfers=pageQueue(async group=>{
-    const {cover,view}=await pageReader((regional?'west-cover-':'cover-')+group.key)
+    const {cover,view}=await pageReader(rasterPath('cover-'+group.key))
     const count=group.bounds?coverStack/overviewBands:group.ids.length
     if(cover.length!==count*area)throw Error('Wrong cover extent')
     group.data=groundRuns(cover,group.bounds?atlas(view,cover):view,dress)

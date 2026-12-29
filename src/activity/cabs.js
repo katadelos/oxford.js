@@ -4,7 +4,7 @@ import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
 import {atGate,body,clearStart,gateLane,track} from './vehicleSpacing.js'
-import {cabTypes} from './cart.js'
+import {cabTypes} from './cabSeats.js'
 
 const {clamp,smoothstep}=MathUtils
 const length=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -167,7 +167,7 @@ export function cabService(carts,elevation,roads,drivable){
     end=run
     regular=parked||offer.route?null:{route,start:start+run,name:c.name,length:route.length}
     Object.assign(vehicle,{kind:c.kind,driver:c.driver,route,start,travel:0,pace:run?c.pace:0,odometer:c.odometer,
-      active:true,speed:3.6,pieces:c.pieces,body:null,overtake:null})
+      active:true,speed:3.6,body:null,overtake:null})
     state=run?'coming':'waiting'
     return true
   }

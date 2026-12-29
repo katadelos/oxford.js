@@ -1,6 +1,6 @@
 import {MathUtils} from 'three'
 import {atCounter,encounters,rendezvous,meetingStep} from './encounters.js'
-import {planningWorker,trajectories} from './passing.js'
+import {trajectories} from './passing.js'
 
 const {damp,smoothstep,clamp}=MathUtils
 const byX=(p,q)=>p.baseX-q.baseX||p.id-q.id
@@ -838,5 +838,5 @@ export function streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,peopl
     for(const p of near)if(moving(p))clearance(p)
     for(const p of near)if(moving(p))advance(p)
   }
-  return {step,worker:planningWorker}
+  return {step}
 }

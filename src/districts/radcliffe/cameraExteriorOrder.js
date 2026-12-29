@@ -1,4 +1,3 @@
-import {mobile} from '../../core/device.js'
 import {reliefColour} from '../../architecture/materials.js'
 import {loft,revolve,samples,sweep} from '../../architecture/geometry/surfaces.js'
 import {mouldings,patch,repeatRelief} from '../../architecture/nearby.js'
@@ -25,7 +24,7 @@ function square(f,c,profile){
 // A plain, diminishing shaft. The bottom third holds its diameter. Follow
 // the horizontal beds in Sullivan's north view (Bluffton, whole2det).
 function shaft(f,far){
-  const arc={steps:far?8:mobile?12:18,start:-2.33,angle:4.66,range:sky}
+  const arc={steps:far?8:18,start:-2.33,angle:4.66,range:sky}
   square(f,cream,[[bed,.602],[7.941,.602],[7.956,.585]])
   if(far){
     revolve(f,bath,[[7.956,.56],[bed+r,r],[10.65,r],[15.72,.378],[16.7,.57],[soffitY,.63]],arc)
@@ -64,7 +63,7 @@ function acanthus(f){
         [16.072,.089,.409],[16.146,.118,.438],[16.167,.073,.498],[16.093,.045,.53]]
     for(let i=-2;i<=(upper?3:2);i++){
       const a=(i-(upper?.5:0))*pi/4,s=Math.sin(a),c=Math.cos(a)
-      const rows=blade.map(([y,w,d],j)=>(mobile?[-1,0,1]:[-1,-.28,0,.28,1]).map(k=>{
+      const rows=blade.map(([y,w,d],j)=>([-1,-.28,0,.28,1]).map(k=>{
         const u=k*w,v=d+(k===0?.034:Math.abs(k)===1?.009:-.013)
         return [s*v+c*u,y+Math.abs(k)*w*(j>5?-.21:.21),c*v-s*u]
       }))
@@ -104,7 +103,7 @@ function capital(f){
       }
       const stem=outer?[point(.148,16.238),point(.364,16.545)]:
         [[d*.266,16.372,.316],point(.216,16.579)]
-      const spiral=samples(mobile?10:15,t=>{
+      const spiral=samples(15,t=>{
         const a=t*2.56*pi-.58,k=w*(1-.87*t)
         return point((outer?.51:.091)+(outer?1:-1)*k*Math.sin(a),(outer?16.597:16.622)+k*Math.cos(a))
       })
@@ -139,7 +138,7 @@ function pedestal(f,far){
     [21.29,.208],[21.449,.319],[21.555,.343],[21.654,.322],[21.757,.166],
     [21.853,.121],[21.87,.185],[21.908,.185],[21.977,.135],[22.014,.048],
     [22.062,.057],[22.093,.019]],
-    {steps:mobile?8:12,creases:[1,2,3,8,9,10,11,13],caps:true,range:sky})
+    {steps:12,creases:[1,2,3,8,9,10,11,13],caps:true,range:sky})
 }
 
 // Plate VI shows seven turned balusters over the niches and ten over
@@ -148,7 +147,7 @@ function baluster(f,far){
   const slab=far?[[19.788,.104],[20.08,.094],[20.42,.062],[20.597,.101]]:
     [[19.788,.103],[19.865,.103],[19.934,.066],[20.064,.112],
       [20.349,.048],[20.372,.079],[20.433,.065],[20.477,.103],[20.597,.103]]
-  revolve(f,bath,slab,{steps:far?5:mobile?6:8,creases:far?[]:[1,2,4,5,7]})
+  revolve(f,bath,slab,{steps:far?5:8,creases:far?[]:[1,2,4,5,7]})
 }
 
 // XXI A. The lower and upper scrolls of each modillion are different
@@ -164,7 +163,7 @@ function modillion(f){
     const w=j%2?.068:.047
     return [[-w,y+.016,z],[0,y-.029,z],[w,y+.016,z]]
   }))
-  if(!mobile)for(const d of sides){
+  for(const d of sides){
     for(const [y,z,k] of [[18.315,14.698,.053],[18.341,14.955,.031]]){
       leaf(bath,samples(7,t=>{
         const a=2.5*pi*t
@@ -181,8 +180,7 @@ function modillion(f){
     return [.264+k*Math.sin(a),18.39,14.828+k*Math.cos(a)]
   },true)
   for(let i=0;i<10;i++)draw(cream,flower[i],flower[(i+1)%10],[.264,18.328,14.828])
-  const bands=mobile?[[18.037,14.526,4]]:
-    [[16.947,14.373,5],[17.158,14.414,4],[18.037,14.526,4]]
+  const bands=[[16.947,14.373,5],[17.158,14.414,4],[18.037,14.526,4]]
   for(const [y,z,n] of bands){
     const w=pitch*z/(2*n)
     for(let i=0;i<n;i++){
@@ -198,7 +196,7 @@ function modillion(f){
 }
 
 function cornice(f,far){
-  const arc={start:-6*pitch,angle:pi/4,steps:far?6:mobile?11:22,range:sky}
+  const arc={start:-6*pitch,angle:pi/4,steps:far?6:22,range:sky}
   function turn(c,section){
     revolve(f,c,section,{...arc,creases:section.slice(2).map((_,i)=>i+1)})
   }

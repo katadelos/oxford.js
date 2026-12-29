@@ -149,7 +149,7 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
   const protect=gatekeeper()
   let clock=2
   const {carts,walk,trips,people:actors,meetTraffic,interactionRange:radius,advanceCrossingWalkers}=life(new T.Group(),elevation,streetClear,
-    openRoads?()=>true:streetClear,air,footways,openRoads?()=>false:pavement,kerb,openRoads?{...city.index,walks:null}:city.index,false,doors)
+    openRoads?()=>true:streetClear,air,footways,openRoads?()=>false:pavement,kerb,openRoads?{...city.index,walks:null}:city.index,doors)
   const network={fittings:city.index.fittings?.length/6,links:0,metres:0,doors:0,anchors:{},people:actors.length,station:actors.filter(p=>p.arrival).length}
   for(const q of trips.nodes){
     network.doors+=q.doors.length

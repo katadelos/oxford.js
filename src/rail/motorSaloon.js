@@ -90,7 +90,6 @@ function seatLinkage(group,plan,dusk){
       back.rotation.x=-.098*hand
     }
     swing()
-    row.turn=()=>{row.dir*=-1}
     moving.push(dt=>{
       if(hand===row.dir)return
       hand+=T.MathUtils.clamp(row.dir-hand,-dt*4.6,dt*4.6)

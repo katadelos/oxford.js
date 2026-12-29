@@ -1,4 +1,4 @@
-import {mipChain} from '../../src/core/mipChain.js'
+import {mipChain} from '../../core/mipChain.js'
 
 // Scan channels are linear. A bilinear sample halfway between four texel
 // centres is their area mean. Build each level across every layer at once

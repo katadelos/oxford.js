@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {streamMaterial} from '../core/visible.js'
-import {recordSample} from '../core/staticInstances.js'
-import {sunShadows} from './sun.js'
-import {snowCover} from './snow.js'
-import {glazing} from './glass.js'
-import {surfaceCoordinates} from './surfaceDetail.js'
+import {streamMaterial} from '../../core/visible.js'
+import {recordSample} from '../../core/staticInstances.js'
+import {sunShadows} from '../../lighting/sun.js'
+import {snowCover} from '../../lighting/snow.js'
+import {glazing} from '../../lighting/glass.js'
+import {surfaceCoordinates} from '../../lighting/surfaceDetail.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel

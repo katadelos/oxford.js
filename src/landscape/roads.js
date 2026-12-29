@@ -1,5 +1,5 @@
 import {drawStreet} from '../survey/streetProfile.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
@@ -50,15 +50,15 @@ function drainage(data,width,west,north,sx,sz){
 // Atlas in projected survey coordinates. Red is carriageway profile,
 // green selects road metal, pitched pebbles or granite. Blue encodes
 // one of four course directions, or yard coverage off the carriageway.
-export function* roadSheet(bounds,regional){
+export function* roadSheet(bounds){
   const canvas=document.createElement('canvas')
   const {x:west,y:north,z:spanX,w:spanZ}=bounds
-  const density=mobile&&regional?.25:.5
-  // Keep square samples and cap mobile road paint at 32 MiB of RGBA.
+  const density=.5
+  // Keep square samples and cap compact road paint at 32 MiB of RGBA.
   const budget=32*1024*1024
-  const scale=mobile?Math.min(density,Math.sqrt(budget/(4*spanX*spanZ))):density
-  canvas.width=Math.min(Math.floor(scale*spanX),mobile?4096:7936)
-  canvas.height=Math.min(Math.floor(scale*spanZ),mobile?4096:6532)
+  const scale=profile.compact?Math.min(density,Math.sqrt(budget/(4*spanX*spanZ))):density
+  canvas.width=Math.min(Math.floor(scale*spanX),profile.compact?4096:7936)
+  canvas.height=Math.min(Math.floor(scale*spanZ),profile.compact?4096:6532)
   const g=canvas.getContext('2d',{willReadFrequently:true})
   g.fillStyle='black'
   g.fillRect(0,0,canvas.width,canvas.height)

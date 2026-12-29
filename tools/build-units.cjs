@@ -70,30 +70,32 @@ async function rebuild(){
   const program=rebundle?await require('./build-city.cjs').unitCompiler():await read('unit-compiler')
   if(!rebundle&&require('node:crypto').createHash('sha256').update(program).digest('hex')!==survey['unit-compiler'])return false
   fs.writeFileSync(script,program)
-  for(const layout of ['mobile','desktop']){
+  const editsByStage=state.edits??={}
+  for(const stage of ['survey','drawing']){
+    const surveying=stage==='survey'
     // Module state (including Three materials and door registrations) is
-    // private to the target, just as it is in the two survey pages.
-    const url=pathToFileURL(script).href+'?'+layout
-    const context=readJSON(object(survey['unit-context-'+layout]))
-    const products=state[layout]??={}
-    if(layout==='mobile')for(const r of context.records){
+    // private to each stage, just as it is in the two compiler pages.
+    const url=pathToFileURL(script).href+'?'+stage
+    const context=readJSON(object(survey['unit-context-'+stage]))
+    const products=editsByStage[stage]??={}
+    if(surveying)for(const r of context.records){
       const old=products[r.id]
       if(old)r.doors.forEach((d,i)=>d.color=old.colors[i])
     }
-    const edits=await units.compile(url,layout,changes,context,(name,bytes,tile)=>{
-      const file=layout+'-'+name
-      packets[layout+'/'+name]={file,tile}
-      const packed=layout==='mobile'?gzip(bytes,{level:6,chunkSize:128*1024}):
+    const edits=await units.compile(url,stage,changes,context,(name,bytes,tile)=>{
+      const file=stage+'-'+name
+      packets[name]={file,tile}
+      const packed=surveying?gzip(bytes,{level:6,chunkSize:128*1024}):
         packer.pack(bytes).then(({data,adjustment})=>{tile.bytes+=adjustment;return data})
       writes.push(packed.then(buffer=>fs.promises.writeFile(path.join(temp,file),buffer)))
     })
     if(!edits){await Promise.all(writes);return false}
     for(const {id,walls} of edits){
       products[id]={walls:walls.toString('base64')}
-      if(layout==='mobile')products[id].colors=context.records.find(r=>r.id===id).doors.map(d=>d.color)
+      if(surveying)products[id].colors=context.records.find(r=>r.id===id).doors.map(d=>d.color)
     }
     const walls=Object.entries(products).map(([id,item])=>({id,walls:Buffer.from(item.walls,'base64')}))
-    const updated=await light.update(temp,fs.readFileSync(object(survey['unit-light-'+layout])),walls,layout,read)
+    const updated=await light.update(temp,fs.readFileSync(object(survey['unit-light-'+stage])),walls,stage,read)
     if(!updated){await Promise.all(writes);return false}
     Object.assign(lighting,updated)
   }

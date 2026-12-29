@@ -196,8 +196,8 @@ export function recordMargins(runs,local=false){
   }
   habitatRevision++
 }
-export function captureHabitat(partition,store,regional){
-  return partition(region,store,regional)
+export function captureHabitat(partition,measurements){
+  return partition(region,measurements)
 }
 export function restoreHabitat(groups,replace){
   if(replace){

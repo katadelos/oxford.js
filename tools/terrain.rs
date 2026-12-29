@@ -27,7 +27,7 @@ fn planes(samples: &[i16], dest: &mut [u8]) {
     }
 }
 
-// The standalone reader restores the grid in place, one pair of byte
+// Both compiler stages restore the grid in place, one pair of byte
 // planes per row. The fine grid and the horizon have different widths.
 fn relief(
     samples: &mut [i16],
@@ -188,7 +188,7 @@ pub fn compile() -> io::Result<()> {
         "wallingford" => sheet(&mut samples, width),
         _ => return Err(invalid()),
     };
-    // The horizon is on every startup path. The two standalone sheets
+    // The horizon is on every startup path. The two large sheets
     // can afford a stronger search than the hundreds of streamed tiles.
     out.write_all(Compressor::new(10)?.gzip(&data)?)
 }

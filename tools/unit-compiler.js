@@ -6,7 +6,8 @@ import {lightPlan} from '../src/lighting/night.js'
 import {fixtures} from './pack-city.js'
 import {structuralSolids} from './transport.js'
 import {packets,resetPacket} from './city-packets.js'
-import {mobile} from '../src/core/device.js'
+
+const surveying=import.meta.surveyCompiler
 
 function contents(){
   const bytes=Buffer.concat(packets.map(p=>Buffer.from(p.buffer,p.byteOffset,p.byteLength)))
@@ -35,7 +36,7 @@ async function build(plans,{ground,records,doorStart},save){
     if(await physicalInputs(unit)!==record.inputs)return null
     const solids=structuralSolids([unit.group])
     walls.push({id:plan.id,walls:Buffer.from(solids.buffer)})
-    if(mobile){
+    if(surveying){
       unit.doors.forEach(({color},i)=>record.doors[i].color=color)
       continue
     }
@@ -48,7 +49,7 @@ async function build(plans,{ground,records,doorStart},save){
   }
   // Independent workers only measure their own hinges. The caller merges
   // the colours in survey order before writing the shared door pages.
-  if(mobile&&doorStart!==undefined)await packEntries(records.flatMap(r=>r.doors),tile=>{
+  if(surveying&&doorStart!==undefined)await packEntries(records.flatMap(r=>r.doors),tile=>{
     save('doors-'+(doorStart++)+'.bin',contents(),tile)
   })
   return walls

@@ -1,4 +1,3 @@
-import {mobile} from '../core/device.js'
 import {retain} from '../core/placement.js'
 import {Color} from 'three'
 import {face,pi,sides} from '../architecture/range.js'
@@ -124,7 +123,7 @@ export function hallWalls(m){
 function baluster(f){
   revolve(f,wood,[[.746,.045],[.796,.045],[.818,.023],[.886,.041],[.94,.026],
     [1.021,.066],[1.081,.031],[1.147,.054],[1.204,.025],[1.273,.044],[1.312,.044]],
-    {steps:mobile?5:7,range:48})
+    {steps:7,range:48})
 }
 
 function bank(f,w){

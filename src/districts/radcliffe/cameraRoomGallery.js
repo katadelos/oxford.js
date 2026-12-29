@@ -1,5 +1,4 @@
 import {Color} from 'three'
-import {mobile} from '../../core/device.js'
 import {placed} from '../../core/placement.js'
 import {profile} from '../../architecture/geometry/moulding.js'
 import {roundAperture} from '../../architecture/geometry/aperture.js'
@@ -162,7 +161,7 @@ function archway(f){
     const x=r*sin(a)
     return [x,spring+r*cos(a),chord(v,x)]
   }
-  const end=16.68,n=mobile?16:22
+  const end=16.68,n=22
   const rings=[[arch,back],[arch,front-.065],[arch+.09,front-.065],
     [arch+.09,front],[arch+.23,front],[arch+.29,front-.09],
     [arch+.39,front-.09],[arch+.39,front]]
@@ -274,13 +273,13 @@ function balustrade(f){
   repeatRelief(f,spindles,g=>revolve(g,new Color(white),[
     [.151,.067],[.201,.067],[.246,.035],[.363,.074],[.415,.074],[.616,.035],
     [.682,.064],[.724,.052],[.776,.067]
-  ],{steps:mobile?5:7,creases:[1,3,6],range:48}))
+  ],{steps:7,creases:[1,3,6],range:48}))
 }
 
 function scroll(f,x,y,z,r,k,s=z>centre?1:-1){
   const rim=a=>[x+r*sin(a),y+r*cos(a),z+s*.028]
   for(let j=0;j<10;j++)f.tri(shade,[x,y,z],rim(j*PI/5),rim((j+1)*PI/5))
-  band(f,pale,mobile?10:15,t=>{
+  band(f,pale,15,t=>{
     const a=t*PI*3.18,d=r*(1-.86*t)
     return [d,d-.22*r].map(v=>[x+k*v*sin(a),y+v*cos(a),z+s*(.045-.012*t)])
   })

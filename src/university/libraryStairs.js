@@ -1,5 +1,4 @@
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {face,pi,sides} from '../architecture/range.js'
 import {loft,revolve,samples} from '../architecture/geometry/surfaces.js'
 import {course} from '../architecture/geometry/moulding.js'
@@ -15,7 +14,7 @@ const turn=new Color(oak)
 // RCHME, Staircase, SW Angle. The square stock remains above and below
 // the barley twist. The bottom bead and the neck are turned, not twisted.
 function twist(g){
-  const n=mobile?7:12
+  const n=12
   const square=(y,r,t)=>samples(4,u=>{
     const a=(u+t*.75)*2*pi+pi/4
     return [r*Math.cos(a),y,r*Math.sin(a)]

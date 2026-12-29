@@ -1,7 +1,7 @@
-import {mobile} from '../../src/core/device.js'
+import {profile} from '../../engine/profile.js'
 
 export async function aurora(device,module,view){
-  const width=mobile?1536:3072,interval=1/(mobile?15:30)
+  const width=profile.auroraWidth,interval=1/profile.auroraHz
   // The sky and river both sample up to level five. Each successive
   // level is an exact 2x2 reduction at either panorama resolution.
   const format='rgba8unorm',mipLevelCount=6

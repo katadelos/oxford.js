@@ -1,14 +1,14 @@
 import * as T from 'three'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 import {stream} from './stream.js'
 import {registerBatch,unregisterBatch} from '../world/placements.js'
 
 // One archive per street cell. Only plain, static workshop attributes
 // participate. Levels, bounds, fixtures and collision records stay live.
 let serial=0
-const budget=(mobile?10:48)*1024*1024
+const budget=profile.chunkBytes
 const chunkSize=512*1024
-const empty=new Float32Array(0),emptyColors=mobile?new Uint8Array(0):empty
+const empty=new Float32Array(0),emptyColors=profile.compact?new Uint8Array(0):empty
 
 function store(chunk){
   const bytes=new ArrayBuffer(chunk.size),data=new Uint8Array(bytes)

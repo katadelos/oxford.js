@@ -22,9 +22,9 @@ function complete(steps){
 // Cut after drainage and wall shading so each side of a page boundary
 // has exactly the pixels of the continuous survey. A bare verge is black
 // with the neutral water level in alpha. Omit it from the directory.
-async function captureRoads(regional){
+async function captureRoads(){
   const batch=atlasBatch(),side=256,directory=[]
-  const {data,width,height,mask}=complete(roadSheet(boundsFor(regional),regional))
+  const {data,width,height,mask}=complete(roadSheet(boundsFor()))
   const pixels=new Uint32Array(data.buffer)
   for(let y=0;y<height;y+=side)for(let x=0;x<width;x+=side){
     const right=Math.min(x+side,width),bottom=Math.min(y+side,height)
@@ -52,7 +52,7 @@ async function captureRoads(regional){
   const packed=await batch.pack()
   for(const [key] of directory){
     emit({road:packed.page()})
-    await write((regional?'west-road-':'road-')+key)
+    await write('road-'+key)
   }
   const occupancy=packed.page(store,false,true)
   packed.finish()
@@ -151,8 +151,8 @@ function readHeader(buffer){
   return JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4+size)))
 }
 
-async function* coverArchive(regional,habitat){
-  const path=regional?'/west-cover-match':'/cover-match'
+async function* coverArchive(habitat){
+  const path='/cover-match'
   const plan=coverPlan(),drawings=new Map()
   const saved=await post(path,coverInputs(plan,habitat,drawings))
   if(saved.status===200){
@@ -166,35 +166,32 @@ async function* coverArchive(regional,habitat){
     columns.push([view[1],array])
     return view
   }
-  const plants=yield* coverPages(painted,regional,header)
+  const plants=yield* coverPages(painted,header)
   await post(path+'/save',saveHeader(plants,columns))
   return plants
 }
 
-async function* captureGround(regional){
+async function* captureGround(){
   // Finish all independent transfers before storing any directory
   // offsets. Each yield closes one packet and resets the writer.
   const rows=[]
-  const groups=yield* captureHabitat(habitatPages,array=>{
-    rows.push(array)
-    return store(array)
-  },regional)
-  const plants=yield* coverArchive(regional,rows)
+  const groups=yield* captureHabitat(habitatPages,rows)
+  const plants=yield* coverArchive(rows)
   const habitat=store(groups)
-  return {regional,pitches:grounds.slice(),plants,
+  return {pitches:grounds.slice(),plants,
     habitat,worked:workedParcels.slice(),enclosures:captureEnclosures(store)}
 }
 
 // Include the graded heights used by drainage, before any subsequent
-// region edits the elevation array. Both layouts share the final survey.
+// region edits the elevation array. Both stages share the final survey.
 export async function gradeKey(){
   const {field,valley,town,columns,size}=surveyGrid()
   const sums=await Promise.all([field,valley,town].map(async data=>
     Array.from(new Uint32Array(await crypto.subtle.digest('SHA-256',data)))))
   return [columns,size,...sums]
 }
-async function roads(regional,grade){
-  const path=regional?'/west-roads':'/roads'
+async function roads(grade){
+  const path='/roads'
   // The painted mask reads every projected outline and the full kerb
   // profile. An upstairs window cannot change it, a moved wall can.
   const input=JSON.stringify([await grade,outlines,roadSurfaces])
@@ -206,23 +203,23 @@ async function roads(regional,grade){
   // The ground and road directories share the atlas with the lamps.
   // Keep them out of the independently compressed road pages.
   const header=packets.splice(0)
-  emit({roads:await captureRoads(regional)})
+  emit({roads:await captureRoads()})
   await post(path+'/save',new Blob(packets))
   packets.unshift(...header)
 }
 
-export async function writeGround(regional,grade){
-  const ground=captureGround(regional)
+export async function writeGround(grade){
+  const ground=captureGround()
   for(;;){
     const {value,done}=await ground.next()
     if(done){emit({ground:value});break}
     emit({cover:value.cover})
     await write(value.name)
   }
-  await roads(regional,grade)
+  await roads(grade)
 }
 
-// Both layouts share the finished survey. Capture it after the railways,
+// Both stages share the finished survey. Capture it after the railways,
 // banks, streets and foundations have been graded. Limit each transfer to
 // one row of tiles, including the final partial row.
 export async function writeTerrain(grade){

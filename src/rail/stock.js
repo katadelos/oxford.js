@@ -1,8 +1,10 @@
 import * as T from 'three'
-import {engine,cabFloor,cabFree,exhaustStride,prairieAxles,part,lamp} from './engine.js'
+import {engine,exhaustStride,prairieAxles,part,lamp} from './engine.js'
 import {exhaust} from './exhaust.js'
 import {branchTank} from './branchTank.js'
-import {coach,axleOffset,coachLayout} from './coach.js'
+import {coach} from './coach.js'
+import {axleOffset,coachLayout} from './coachLayout.js'
+import {prairieCab} from './cabs.js'
 import {railMotor} from './motor.js'
 import {coachCount,bogieOffset,locomotiveDimensions} from './dimensions.js'
 
@@ -26,8 +28,7 @@ export function rollingStock(kind,number,dusk,distant=false){
   })
   if(local)return {cars,engines:[{...branchTank(number,distant),sign:1}]}
   const tank=distant?prairieOutline():engine(number)
-  const cab={x:.9,z:-3.47,floor:cabFloor,free:cabFree}
-  return {cars,engines:[{...tank,sign:1,cab,exhaustStride}]}
+  return {cars,engines:[{...tank,sign:1,cab:prairieCab,exhaustStride}]}
 }
 
 // Keep other trains inexpensive. One batch of opaque panels plus wheels,

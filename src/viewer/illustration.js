@@ -4,7 +4,7 @@ import {streets,outlines} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/channelLevels.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {mainLines} from '../rail/line.js'
 import {extensions} from '../rail/formation.js'
 
@@ -74,7 +74,7 @@ export function illustrationMap(canvas){
     g.restore()
   }
   return (cx,cy,scale,w,h)=>{
-    const d=Math.min(devicePixelRatio,mobile?1.25:2)
+    const d=Math.min(devicePixelRatio,profile.compact?1.25:2)
     // Canvas dimensions truncate fractions. Round down so a fractional
     // pixel ratio cannot force a new backing store on every drag.
     const width=Math.floor(w*d),height=Math.floor(h*d)

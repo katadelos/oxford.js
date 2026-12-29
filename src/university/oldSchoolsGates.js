@@ -8,7 +8,6 @@ import {revolve,samples} from '../architecture/geometry/surfaces.js'
 import {vaultRib} from '../architecture/gothic/vaults.js'
 import {armorialShield} from '../architecture/ornament/heraldry.js'
 import {carving} from '../architecture/ornament/relief.js'
-import {mobile} from '../core/device.js'
 import {retain} from '../core/placement.js'
 import {pendant} from '../districts/central/pavement.js'
 
@@ -95,7 +94,7 @@ function stairDoor(g){
 // liernes, then a second set of pointed cells on the axes. The
 // narrow corridors have three separate stars rising off corbels.
 function vault(f,a,b,spring,hall,first){
-  const n=mobile?6:9,grid=patch(f,185)
+  const n=9,grid=patch(f,185)
   const point=(x,z)=>{
     const u=Math.abs(x/a),v=Math.abs(z/b),s=Math.min(u,v)
     const rise=hall?2.16:1.36,drop=hall?.085:.14

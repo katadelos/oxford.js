@@ -16,12 +16,12 @@ export function districtPaint(key,css){
   return c
 }
 
-export function paintSlots(mobile){
+export function paintSlots(surveying){
   const result=Object.create(null)
   for(const [key,c] of colours){
     const {uses,placed,slots,blocked}=c.districtPaint
-    if(blocked||placed<uses||(!mobile&&placed!==slots.length))result[key]=null
-    else if(!mobile)result[key]=slots
+    if(blocked||placed<uses||(!surveying&&placed!==slots.length))result[key]=null
+    else if(!surveying)result[key]=slots
   }
   return result
 }

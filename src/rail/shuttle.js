@@ -1,7 +1,10 @@
 import {Frustum,MathUtils,Matrix4,Sphere} from 'three'
 import {timetable} from './timetable.js'
 import {local,platformPoint} from './network.js'
-import {contact,consist} from './consist.js'
+import {consist} from './consist.js'
+import {rollingStock} from './stock.js'
+import {contact,carriageLight} from './finish.js'
+import {railSound} from './sound.js'
 import {shunting} from './shunting.js'
 import {movingSwitches} from './switchwork.js'
 import {signals} from './signals.js'
@@ -58,7 +61,8 @@ export function shuttle(scene,camera,air,audio,elevation){
   let crossing
   const vacant=Array.from({length:riderCount},()=>({hidden:true}))
   let aboard,nearest,selected,station,elapsed
-  const make=(f,distant)=>consist(scene,camera,air,audio,shadow,f.run,distant,elevation)
+  const view={scene,camera,elevation,rollingStock,railSound,air,audio,shadow,carriageLight}
+  const make=(f,distant)=>consist(view,f.run,distant)
   function step(dt,walker,skipBy){
     elapsed=dt
     const pause=aboard?.model.doorway&&aboard.run.state.wait<=2

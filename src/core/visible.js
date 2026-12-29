@@ -1,11 +1,11 @@
 import {visibilityBuffer,writeVisibility} from './visibilityBuffer.js'
 import * as T from 'three'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 import {disposeInstanceShape} from './instanceGeometry.js'
 import {timberGlass,windowShape} from './windowShapes.js'
 import {appendCompiledRuns,extendRuns,prepareCompiledRuns,profiled,wallFitting} from './instanceRuns.js'
 import {appendAerial} from './aerial.js'
-import {nativeBuildings,staticInstances,recordsPerPage,usesRecords,selectFinish} from './staticInstances.js'
+import {staticInstances,recordsPerPage,usesRecords,selectFinish} from './staticInstances.js'
 
 // Only planes which cut the parent bound can cut a child. Return -1
 // outside, zero for a fully enclosed sphere, or the remaining plane bits.
@@ -254,8 +254,8 @@ export function visibleInstances(scene,nearest,invalidate){
       // WebGPU orbit produces IDs on the device. Only street-level wall
       // culling needs a CPU list, often just a handful of a page's IDs.
       // WebGL still uploads a fixed-size attribute for each draw.
-      const stream=slots[0]??=allocate(source,group,nativeBuildings?0:recordsPerPage,item.shape)
-      if(nativeBuildings&&walls){
+      const stream=slots[0]??=allocate(source,group,import.meta.webgpu?0:recordsPerPage,item.shape)
+      if(import.meta.webgpu&&walls){
         const needed=stream.mesh.count+source.count
         if(needed>stream.capacity){
           const ids=stream.ids
@@ -281,14 +281,14 @@ export function visibleInstances(scene,nearest,invalidate){
     // Leave room for adjoining streets. The first district to arrive
     // often has only a handful of instances of an otherwise common shape.
     const needed=item.row?item.row.end-item.row.first:source.count
-    const capacity=Math.min(Math.max(count,128),source.geometry.attributes.fixture?16384:mobile?4096:8192)
+    const capacity=Math.min(Math.max(count,128),source.geometry.attributes.fixture?16384:profile.instanceBatch)
     if(needed>capacity&&!item.row)return
     // Dense frame styles get a separate page for the distant section.
     // One close sash should not promote every sash along a street.
     if(count>=64&&profiled(item.shape)&&source.geometry!==item.shape)tile+=2
     // Static batches can fall back to their own draw when the phone's
     // pages fill up. A door row always needs a slot for its visible copy.
-    const limit=mobile&&!item.row?(split?2:count>=16384?4:1):Infinity
+    const limit=profile.compact&&!item.row?(split?2:count>=16384?4:1):Infinity
     for(let page=0;page<limit;page++,tile+=4){
       let stream=slots[tile]
       if(!stream){
@@ -338,15 +338,15 @@ export function visibleInstances(scene,nearest,invalidate){
       for(let i=dst;i<mesh.count;i++)radii.setXY(i,radiusTop,radiusBottom)
     }
   }
-  // Desktop masonry keeps its original draw and matrix attributes.
+  // Full precision masonry keeps its original draw and matrix attributes.
   // It can still use the compiled bounds and compact run history.
   function compiledAttributes({mesh,shape}){
-    return mesh.staticRuns&&(wallFitting(shape)||!mobile&&mesh.userData.rigidBox)
+    return mesh.staticRuns&&(wallFitting(shape)||!profile.compact&&mesh.userData.rigidBox)
   }
   // Build just the run bounds ahead of a skyline reveal. Never change
   // the current draw count, geometry or stream offsets during preparation.
   function prepare(item,distance){
-    if(nativeBuildings&&item.stream.rigid)return
+    if(import.meta.webgpu&&item.stream.rigid)return
     if(item.row||!item.stream.rigid&&item.stream.batches<3&&!wallFitting(item.shape))return
     const levels=item.levels
     let i=levels.length-1
@@ -399,7 +399,7 @@ export function visibleInstances(scene,nearest,invalidate){
       append(stream,source,item.row)
       return
     }
-    if(nativeBuildings&&stream?.ids&&!walls){
+    if(import.meta.webgpu&&stream?.ids&&!walls){
       // Keep page-local source spans until the next selection. A reused
       // selection can still be culled against the current orbit camera.
       const target=stream.mesh

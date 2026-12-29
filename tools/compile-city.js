@@ -23,7 +23,6 @@ import {PlacementList} from './placement-list.js'
 import {compileOpenings} from '../src/core/reveals.js'
 import {openingArchive} from './opening-archive.js'
 import {captureCity,detachHerds} from '../src/core/cityState.js'
-import {mobile} from '../src/core/device.js'
 import {lightPlan,cells,townCells} from '../src/lighting/night.js'
 import {bakeSurfaces} from './surfaces.js'
 import {structuralSolids} from './transport.js'
@@ -34,6 +33,8 @@ import {fittingArchive} from './fitting-archive.js'
 import {walkArchive} from './walk-archive.js'
 import {post,store,emit,write,finishWrites} from './city-packets.js'
 import {packCity,fixtures,recordProgram} from './pack-city.js'
+
+const surveying=import.meta.surveyCompiler
 
 function rectangles(key,rows,stride){
   store(packPhysical(rows,stride))
@@ -52,8 +53,8 @@ async function bake(path,columns){
   return saved.status===200?saved:post(path,new Blob(columns))
 }
 
-// The valley is playable with its own terrain and atlas. Its plots and
-// door markers are also part of the full world, so record them only once.
+// Resolve the western districts first. Their plots, doors, trees and
+// lights stay live through the Oxford survey and the single world atlas.
 compilePlacements(PlacementList)
 compileOpenings(openingArchive)
 let lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
@@ -62,12 +63,12 @@ const phases={},mark=name=>{phases[name]=Math.round(performance.now())}
 mark('source')
 const fieldMap=globalThis.fieldsReady?null:compileFieldMap().then(bytes=>post('/city/fields.bin',bytes))
 fieldMap?.catch(()=>{}) // Joined with the remaining writes before publication.
-const drawings=import.meta.windrushOnly?null:districtArchive(post,{tree,shrub,standard})
-drawings?.catch(()=>{}) // Joined before the first Oxford building.
+const drawings=districtArchive(post,{tree,shrub,standard})
+drawings.catch(()=>{}) // Joined before the first Oxford building.
 const [saveTrees,saveForms,saveHouses]=await Promise.all([
-  treeArchive(post,mobile),
-  !import.meta.windrushOnly&&constructionArchive(post),
-  houseArchive(post,mobile)
+  treeArchive(post,surveying),
+  constructionArchive(post),
+  houseArchive(post,surveying)
 ])
 // Only pause at compiler dependencies. The interactive scheduler also
 // yields between groups of masonry to keep the source viewer responsive.
@@ -85,9 +86,9 @@ await build(windrush.finishSteps())
 mark('westernBuildings')
 // The page that writes the walking survey resolves the physical plans.
 // The other page consumes them before batching its own drawing detail.
-const readPlan=mobile?null:async path=>(await post('/plan'+path)).arrayBuffer()
+const readPlan=surveying?null:async path=>(await post('/plan'+path)).arrayBuffer()
 function resolve(group,builder,western,previous){
-  const fittings=mobile?fittingArchive(group,western,post):null
+  const fittings=surveying?fittingArchive(group,western,post):null
   return build(resolveStreets(group,builder,western,previous,{fittings,readPlan}))
 }
 const plots=await resolve(local,windrush,true)
@@ -98,13 +99,13 @@ mark('westernFields')
 const units=surveyUnits(),doorSurveys=[]
 let surfaceStart=0
 async function capture(group,builder,western){
-  // Both layouts use identical walking geometry. Only the mobile
-  // compiler writes it, while both still collect lamps and detach herds.
-  detachHerds(group,mobile?null:recordProgram)
+  // The survey writes walking geometry. Both stages collect lamps
+  // and detach herds before the drawing records its shaders.
+  detachHerds(group,surveying?null:recordProgram)
   group.updateMatrixWorld(true)
   group.traverse(lights.collect)
   if(!western)units.separate()
-  if(!mobile)return
+  if(!surveying)return
   const state=captureCity(builder,western)
   const doors=doorLayout(group)
   doorSurveys.push([western?doors:units.sharedDoors(doors),western])
@@ -154,7 +155,7 @@ async function capture(group,builder,western){
   emit({cells:western?undefined:store(plots.index.cells),paths,walks,porters})
 }
 
-async function atlas(regional,walls,grade){
+async function atlas(walls,grade){
   // Share the structural survey with the daylight bake. Lamp records
   // precede the lists, so streamed tile addresses remain independent.
   const sources=new Float32Array(1+4*lights.kinds.length)
@@ -164,45 +165,40 @@ async function atlas(regional,walls,grade){
     sources[4+4*i]=lights.kinds[i]
   }
   // Paint the ground and index the lamps while the host bakes their field.
-  const request=bake(regional?'/west-lanterns':'/lanterns',[sources,...walls])
+  const request=bake('/lanterns',[sources,...walls])
   const map=lights.lightMap()
-  await writeGround(regional,grade)
+  await writeGround(grade)
   const field=new Float32Array(await (await request).arrayBuffer())
   if(field.length!==4*1025+12*lights.kinds.length)throw Error('Incomplete lamp field')
-  if(!regional&&unitWalls.length)
+  if(unitWalls.length)
     await post('/unit-light',lightContext(mainWalls,unitWalls,sources,field))
   map.set(field,4*(cells*cells+townCells*townCells))
   // The positions also drive the fixture geometry. Only the evening
   // shaders need the large per-cell lists of lamps and lit windows.
-  const evening=regional?'west-lamps.bin':'lamps.bin'
+  const evening='lamps.bin'
   const lists=post('/city/'+evening,packLights(map,lights.lamps.length))
   emit({evening,lamps:store(new Float64Array(lights.lamps)),prismatic:store(new Uint8Array(lights.prismatic))})
-  await Promise.all([lists,write(regional?'windrush':'atlas')])
+  await Promise.all([lists,write('atlas')])
 }
 await capture(local,windrush,true)
-if(mobile)await write('western')
+if(surveying)await write('western')
 const westWalls=structuralSolids([local])
-await atlas(true,[westWalls],valleyGrade)
-mark('valley')
 const group=new T.Group()
-let grade=valleyGrade
-if(!import.meta.windrushOnly){
-  for(const _ of gradeOxford()){}
-  mark('grade')
-  const builder=workshop(group,false,{blocks:windrush.blocks})
-  await drawings
-  await build(architecture(builder,group,true))
-  mark('buildings')
-  await resolve(group,builder,false,plots)
-  mark('streets')
-  grade=gradeKey()
-  await compileFields(group,false,streets,plots,grade,post,drawFields,readPlan)
-  mark('fields')
-  await capture(group,builder,false)
-  if(mobile)await write('oxford')
-  mark('city')
-}
-if(mobile){
+for(const _ of gradeOxford()){}
+mark('grade')
+const builder=workshop(group,false,{blocks:windrush.blocks})
+await drawings
+await build(architecture(builder,group,true))
+mark('buildings')
+await resolve(group,builder,false,plots)
+mark('streets')
+const grade=gradeKey()
+await compileFields(group,false,streets,plots,grade,post,drawFields,readPlan)
+mark('fields')
+await capture(group,builder,false)
+if(surveying)await write('oxford')
+mark('city')
+if(surveying){
   // Maps and the visiting aircraft need polygons. Walking uses the
   // exact collision grid and can start without any map outlines.
   const sizes=Uint32Array.from(outlines,p=>p.length)
@@ -222,19 +218,19 @@ if(mobile){
   await write('outlines')
 }
 
-const trees=saveTrees(),forms=saveForms&&saveForms(),houses=saveHouses()
-const survey=mobile&&writeTerrain(grade)
+const trees=saveTrees(),forms=saveForms(),houses=saveHouses()
+const survey=surveying&&writeTerrain(grade)
 const mainWalls=[westWalls,structuralSolids([group])]
 const unitWalls=units.walls()
 const walls=[...mainWalls,...unitWalls.filter(unit=>!unit.shared).map(unit=>unit.walls)]
-const lighting=mobile&&bake('/transport',walls)
-const surfaceBake=!mobile&&bakeSurfaces([local,group,...units.roots()],bake)
-const atlasBake=(import.meta.windrushOnly?Promise.resolve():atlas(false,walls,grade)).then(()=>{lights=null})
+const lighting=surveying&&bake('/transport',walls)
+const surfaceBake=!surveying&&bakeSurfaces([local,group,...units.roots()],bake)
+const atlasBake=atlas(walls,grade).then(()=>{lights=null})
 
 // The survey supplies the physical world, doors and compact lighting.
 // Publish the full architectural meshes and placement streams just once.
 let doorStart,tiles=0,instances=0
-if(mobile){
+if(surveying){
   await atlasBake
   mark('bakes')
   const index=[]
@@ -258,6 +254,6 @@ if(mobile){
   await post('/city/tiles.json',JSON.stringify(manifest))
 }
 await units.save(await surfaceBake,doorStart)
-if(!import.meta.windrushOnly)await post('/paint-slots',JSON.stringify(paintSlots(mobile)))
+await post('/paint-slots',JSON.stringify(paintSlots(surveying)))
 await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
 export const stats={phases,tiles,instances}

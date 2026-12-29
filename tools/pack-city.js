@@ -169,7 +169,7 @@ async function packStreets(tiles,surfaces,local,mark){
       if(mesh.material.map?.image&&mesh.material.map!==setts()&&mesh.material.map!==deckMetal())use(mesh.material.map)
     })
   }
-  // One immutable dictionary per layout. Assign tile-local IDs after its
+  // One immutable street dictionary. Assign tile-local IDs after its
   // last entry without cloning every shared asset for every probe and pack.
   function catalogue(save){
     let shared,local=new Map(),base=0
@@ -293,7 +293,7 @@ async function packStreets(tiles,surfaces,local,mark){
     if(packed)Object.assign(packed,{offset:bytes,words:0,positions:0,size:bytes+batches.bytes})
     const page={shapes,paints,textures,nodes,packed,first,shapeCount}
     if(independent)page.independent=true
-    // Keep the mobile street budget independent of the visibility index.
+    // Keep the street budget independent of the visibility index.
     // Append the index after the compressed columns so it cannot change
     // a packet boundary, geometry offset or the cost of its metadata.
     let extra=0
@@ -489,8 +489,8 @@ async function packStreets(tiles,surfaces,local,mark){
     }
   }
   if(!independent){
-    // Give field shapes and paints the same IDs on both layouts, independent
-    // of changes to architectural detail. Close boughs remain lazy libraries.
+    // Keep field shape and paint IDs stable across architectural edits.
+    // Detailed boughs remain lazy libraries.
     // Their slots precede the small shared dictionary and can fill in any order.
     for(const asset of fieldAssets)if(shared.has(asset)&&heavy.has(asset))register(asset)
     const firstShared=reserveLibraries()

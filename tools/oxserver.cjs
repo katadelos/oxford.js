@@ -29,7 +29,8 @@ function stale(state){
 
 // Re-import movement together so cars and pedestrians share the same
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
-const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|doorAccess|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
+const movement=file=>file.startsWith('src/engine/simulation/')||
+  /^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|doorAccess|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs|cabSeats)\.js$/.test(file)
 
 async function load(kind,force=[],fresh=false){
   const old=pages.get(kind)
@@ -118,7 +119,8 @@ async function load(kind,force=[],fresh=false){
         await route.abort().catch(()=>{})
       }
     })
-    await page.goto(origin+'/index.html?lint=pavements&format=server'+(survey?'&agent=1':''),{waitUntil:'commit'})
+    const capacity=kind==='touch'?'compact':'full'
+    await page.goto(origin+'/index.html?lint=pavements&format=server&capacity='+capacity+(survey?'&agent=1':''),{waitUntil:'commit'})
     await page.waitForFunction(()=>!!window.ox||document.querySelector('#retry')?.hidden===false,null,{timeout:120000})
     if(!await page.evaluate(()=>!!window.ox))throw failure??Error('Scene failed to start')
     // The atlas loads the terrain mask asynchronously. The first exposure

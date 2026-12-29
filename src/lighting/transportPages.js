@@ -13,8 +13,7 @@ export const localAtlas={slices:25}
 // only once sky, diffuse, solar and skyline layers are resident.
 export async function transportPages(setup){
   const source=document.getElementById('terrain')
-  const read=async name=>import.meta.prebuilt?stream({op:'transport',url:source.asset(name+'.bin').href}):
-    (await source.payload(name+'.bin')).buffer
+  const read=name=>stream({op:'transport',url:source.asset(name+'.bin').href})
   const table=new Uint32Array(await read('transport'))
   if(table.length!==grid*grid)throw Error('Invalid light directory')
   const active=new Uint32Array(table.length),packets=[]

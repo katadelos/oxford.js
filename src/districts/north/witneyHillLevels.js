@@ -1,4 +1,4 @@
-import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
+import {heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 
 // The Hill, west Market Square c.1912. OS SP3509N and POX0170232
@@ -40,7 +40,7 @@ function interpolate(b,i){
 
 // Remove the interpolated bank from the lower footway. Leave the
 // threshold samples along the shopfronts and the east kerb untouched.
-export function gradeMarket(){
+export function gradeMarket(gradeTerrain){
   gradeTerrain(-15432,-3235,-15404,-3125,(x,z,h)=>{
     const [a,b]=grid(x,z),u=a-edge(b)
     const weight=Math.max(0,Math.min(1,(u+8)/4,(13-u)/6,(b+3230)/8,(-3130-b)/8))

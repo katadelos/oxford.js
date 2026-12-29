@@ -1,4 +1,3 @@
-import {mobile} from '../core/device.js'
 import {retain} from '../core/placement.js'
 import {Color} from 'three'
 import {face,sides,pi} from '../architecture/range.js'
@@ -191,7 +190,7 @@ function bay(f){
     return [x,4.09+2.99*Math.sqrt(Math.max(0,1-slope*slope))*(1-.13*slope)+.42*(1-edge),z]
   }
   const draw=patch(f,48)
-  const rib=(line,w)=>vaultRib(f,projectPath(line,point,mobile?.313:.23),arris,w,[0,1,0],48)
+  const rib=(line,w)=>vaultRib(f,projectPath(line,point,.23),arris,w,[0,1,0],48)
   const rose=(x,z,r)=>{
     const y=point(x,z)[1]
     revolve(f,bed,[[y-r*.81,r*.74],[y-r*.71,r*.91],[y-r*.57,r*.86],[y-r*.47,r],
@@ -218,7 +217,7 @@ function bay(f){
   for(const i of sides)for(const j of sides){
     const x=a*i,z=b*j
     for(const v of [true,false]){
-      const rows=samples(mobile?8:10,s=>samples(mobile?6:8,t=>{
+      const rows=samples(10,s=>samples(8,t=>{
         const u=Math.sin(pi*.5*s)
         return v?point(x*u,z*t*u):point(x*t*u,z*u)
       }))

@@ -1,23 +1,8 @@
 import * as T from 'three'
-import {seatHeight,driverTread} from './people/rig.js'
+import {driverSeat} from './cabSeats.js'
+import {driverTread} from './people/rig.js'
 import {axle,coachwork} from './coachwork.js'
 import {traceEye} from './harness.js'
-
-// Cart coordinates run along +X. The character rig faces +Z. Each
-// transform locates the character on the corresponding seat cushion.
-function perch(x,top,z){
-  return new T.Matrix4().makeRotationY(Math.PI/2).setPosition(x,top-seatHeight,z)
-}
-const carrierSeat=perch(.878,1.5255,0),boxSeat=perch(1.1,1.433,.25)
-export const cabTypes={
-  hansom:{driver:perch(-1.123,2.1055,0),seat:[0,1.94,-.27],name:'Hansom'},
-  victoria:{driver:boxSeat,seat:[-.12,1.97,-.32],name:'Victoria'},
-  brougham:{driver:boxSeat,seat:[-.12,1.92,-.32],name:'Brougham'}
-}
-
-export function driverSeat(kind){
-  return kind?cabTypes[kind].driver:carrierSeat
-}
 
 // Local +x points towards the horse.
 export function tradeCart(s,joint,green,kind){
@@ -88,7 +73,7 @@ export function tradeCart(s,joint,green,kind){
     box(.84,1.48,0,.49,.091,1.53,oak)
     // Inferred footboard beyond the headboard, braced back to the
     // bed. Its tread is one seated leg drop below the perch.
-    const tread=carrierSeat.elements[13]+driverTread
+    const tread=driverSeat(kind).elements[13]+driverTread
     box(1.335,tread-.022,0,.306,.044,.808,oak)
     for(const d of [-1,1])bar(1.14,.923,d*.34,1.423,tread-.054,d*.34,.032,iron)
   }

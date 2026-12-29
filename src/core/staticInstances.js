@@ -1,18 +1,16 @@
 import {visibilityBuffer,identify} from './visibilityBuffer.js'
 import * as T from 'three'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 
 // A 16-bit visible instance index addresses four RGBA32F texels. Group
 // uploads into 64 KiB layers so a new street never rewrites a whole page.
-// The loader selects the complete renderer before importing the viewer.
-export const nativeBuildings=import.meta.webgpu
 const layerSize=1024
 export const recordsPerPage=65536
 
 function createPage(id,lit){
   const layers=recordsPerPage/layerSize
   const texture=new T.DataArrayTexture(new Float32Array(16*recordsPerPage),256,16,layers)
-  const page={id,lit,texture,features:nativeBuildings?null:new Uint32Array(recordsPerPage),dirty:new Uint8Array(layers),
+  const page={id,lit,texture,features:import.meta.webgpu?null:new Uint32Array(recordsPerPage),dirty:new Uint8Array(layers),
     available:recordsPerPage,free:[{start:0,end:recordsPerPage}]}
   texture.type=T.FloatType
   texture.onUpdate=()=>{page.resident=true}
@@ -78,7 +76,7 @@ function materialFor(source,page,features){
 
 export function usesRecords(mesh){
   const {material}=mesh
-  return !!mesh.staticRuns&&(nativeBuildings?!!mesh.orbitClusters:!!mesh.finishes||!!mesh.surfaceBake&&material.defines.BOND!==undefined)&&!!mesh.instanceColor&&mesh.userData.rigidBox&&!mesh.bindInstances&&
+  return !!mesh.staticRuns&&(import.meta.webgpu?!!mesh.orbitClusters:!!mesh.finishes||!!mesh.surfaceBake&&material.defines.BOND!==undefined)&&!!mesh.instanceColor&&mesh.userData.rigidBox&&!mesh.bindInstances&&
     !material.transparent&&material.depthWrite&&
     !material.defines.AUDITORIUM&&!material.map
 }
@@ -110,7 +108,7 @@ function allocate(source,n,geometry){
   const ids=new T.InstancedBufferAttribute(new Uint32Array(n),1).setUsage(T.DynamicDrawUsage)
   shape.setAttribute('recordId',ids)
   const page=source.staticPage
-  const variants=mobile||nativeBuildings||source.material.defines.BOND!==undefined?[materialFor(source.material,page,mixedRecords)]:
+  const variants=profile.compact||import.meta.webgpu||source.material.defines.BOND!==undefined?[materialFor(source.material,page,mixedRecords)]:
     [0,1,2,mixedRecords].map(features=>materialFor(source.material,page,features))
   const mesh=new T.Mesh(shape,variants.at(-1))
   if(import.meta.webgpu)mesh.recordPage=page
@@ -166,7 +164,7 @@ function pack(mesh,page,start,n){
     // Positive tags use the exact 24-bit integer range of f32. Explicit
     // bonds retain their signed fractional code in the low four bits.
     const surface=surfaceBake?.[slot]??0
-    if(nativeBuildings){
+    if(import.meta.webgpu){
       // The native finish and surface already occupy all 24 integer
       // bits in paint.w. Share paint.r with the fixture on lit instances.
       // 2040 is an exact multiple of the archive's 255 colour steps.
@@ -244,7 +242,7 @@ export function staticInstances(){
   }
   function release(mesh){
     const {staticPage:page,staticOffset:start,staticLength}=mesh
-    if(nativeBuildings)mesh.releaseClusters?.()
+    if(import.meta.webgpu)mesh.releaseClusters?.()
     mesh.staticPage=null
     page.available+=staticLength
     if(page.available===recordsPerPage){
@@ -272,7 +270,7 @@ export function staticInstances(){
   // Submit up to eight speculative layers (512 KiB) from one page per
   // spare frame. If it becomes visible first, upload() takes over.
   function preparePage(renderer){
-    if(nativeBuildings)return
+    if(import.meta.webgpu)return
     for(const page of pages){
       const {dirty,texture,resident}=page
       // Let the first real draw restore this whole page after context loss.

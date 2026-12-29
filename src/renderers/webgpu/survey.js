@@ -1,6 +1,6 @@
-import {extent,horizon} from '../../src/data/heights.js'
-import {bounds} from '../../src/data/wallingfordTerrain.js'
-import {surveyGrid,terrainRevision,townTerrain,townReady} from '../../src/landscape/terrain.js'
+import {extent,horizon} from '../../data/heights.js'
+import {bounds} from '../../data/wallingfordTerrain.js'
+import {surveyGrid,terrainRevision,townTerrain,townReady} from '../../landscape/terrain.js'
 
 // Mirror the compiler's packed survey. The address table occupies layer
 // zero, followed by the permanent horizon, reusable tiles and detached town.

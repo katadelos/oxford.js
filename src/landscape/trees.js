@@ -1,7 +1,6 @@
 import {dressCanopy,current} from './v2/season.js'
 import {dressCollection} from './v2/collections.js'
 import * as THREE from 'three'
-import {nativeBuildings} from '../core/staticInstances.js'
 import {standRecords} from './standRecords.js'
 import {foliage,hedgeUv} from './v2/hedgeLeaves.js'
 import {groundRange} from './terrain.js'
@@ -158,7 +157,7 @@ export function plantForm(s,x,z,height,form,matrix,wood,leaves,level=false){
 // Keep shadow casters and each patch's LOD switch intact. In the colour
 // pass draw the surviving trees together by shape, material and survey frame.
 export function visiblePlants(scene){
-  const records=nativeBuildings&&standRecords()
+  const records=import.meta.webgpu&&standRecords()
   const streams=new Map(),sources=new WeakMap(),updated=new Set(),active=[]
   const switches=[],centre=new THREE.Vector3()
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()

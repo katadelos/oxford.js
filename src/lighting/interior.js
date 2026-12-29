@@ -53,7 +53,7 @@ vec3 roomChoice(vec3 centre,vec2 size,bool leaded,vec2 offset,float chamber){
 `
 
 // WebGL shares the last 24 MiB of the normal material array. One
-// layer is 2 × 2 squares on touch, 4 × 4 on desktop.
+// layer is 2 × 2 squares in compact mode, 4 × 4 at full resolution.
 export const roomShader=`
 vec4 interiorTile(float index,vec2 uv,float lod){
   float pad=exp2(ceil(lod))*.5/256.;

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {angle,grid,world} from '../../survey/southRoads.js'
 import {heightAt,terrainRevision} from '../terrain.js'
 import {growthAt} from '../cover.js'
-import {mobile} from '../../core/device.js'
+import {profile} from '../../engine/profile.js'
 import {habitat,nearHabitat,nearbyTrees} from './habitat.js'
 import {habitatRevision,soilNoise} from './groundRegion.js'
 import {landRevision,landUse} from '../ground.js'
@@ -196,8 +196,8 @@ function releases(t){
 }
 
 export function communities(scene,clear,cultivated){
-  const radius=mobile?15:23
-  const bankRadius=mobile?38:48
+  const radius=profile.compact?15:23
+  const bankRadius=profile.compact?38:48
   const wet=wetMargin(bankRadius,clear)
   const groups=new Map(),pose=new T.Object3D(),colour=new T.Color()
   const feet=hedgeFeet(clear,kind=>groups.get(kind).geometry.userData.radius)
@@ -210,10 +210,10 @@ export function communities(scene,clear,cultivated){
   }
   cells.sort((a,b)=>a.d2-b.d2)
   const spring=Math.max(0,1-((current.day-126)/21)**2)
-  const capacities={fall:mobile?132:256,litter:mobile?3800:7000,bluebell:280,
-    cocksfoot:mobile?280:420,cowParsley:mobile?120:220,
-    tussock:mobile?390:840,dock:180,rosette:340,twig:180,moss:140,
-    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,...wetForms,flower:mobile?52:112,nettle:mobile?36:76}
+  const capacities={fall:profile.compact?132:256,litter:profile.compact?3800:7000,bluebell:280,
+    cocksfoot:profile.compact?280:420,cowParsley:profile.compact?120:220,
+    tussock:profile.compact?390:840,dock:180,rosette:340,twig:180,moss:140,
+    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,...wetForms,flower:profile.compact?52:112,nettle:profile.compact?36:76}
   let lastA=Infinity,lastB=Infinity,revision,land,stands,weather,lastHeight,active=false,falling=[]
   let previous=new Map(),samples=new Map()
   // Bind wind and snow when daylight traverses the scene. The moving

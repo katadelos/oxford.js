@@ -4,13 +4,12 @@
 // Relief is abbreviated at this scale, particularly the small badges,
 // beasts, supporters and the imagery in the pendant housings.
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {mouldings,patch,repeatRelief} from '../architecture/nearby.js'
 import {samples,sweep} from '../architecture/geometry/surfaces.js'
 
 const stone=new Color('#d9c39f'),edge=new Color('#ebd7af'),hollow=new Color('#816b4e')
 const bed=new Color('#b79e79'),sides=[-1,1],pi=Math.PI
-const n=mobile?8:12
+const n=12
 
 // RCHME (1939) notes empty niches. Keep the two clear absences in
 // Diliff's opposed views. The other figure placements are inferred.
@@ -47,8 +46,7 @@ function housing(f){
   skin(hollow,[square(5.676,.1),square(6.138,.1)],{wrap:true})
   skin(stone,[square(6.006,.106),square(6.11,.162),square(6.182,.156),square(6.29,.115)],{wrap:true})
   for(const [x,z] of angles){
-    const shaft=mobile?[[5.555,.024],[5.69,.019],[5.989,.019],[6.06,.032],[6.206,.002]]:
-      [[5.552,.014],[5.585,.034],[5.674,.029],[5.694,.019],
+    const shaft=[[5.552,.014],[5.585,.034],[5.674,.029],[5.694,.019],
       [5.989,.019],[6.018,.034],[6.056,.029],[6.109,.031],[6.206,.002]]
     skin(edge,shaft.map(([y,r])=>square(y,r).map(([u,y,v])=>[u+x*.133,y,v+z*.133])),{wrap:true})
     const tip=[.152*x,5.51,.152*z]
@@ -75,8 +73,8 @@ function doctor(f){
   const draw=mouldings(f,48),skin=patch(f,48)
   const fold=(profile,col,count)=>skin(col,profile.map(([y,w,d])=>samples(count,t=>
     [w*Math.cos(2*pi*t),y,.127+d*Math.sin(2*pi*t)],true)),{wrap:true})
-  fold([[5.669,.081,.053],[5.73,.057,.04],[5.859,.066,.052],[5.892,.032,.035]],stone,mobile?4:7)
-  fold([[5.876,.013,.02],[5.914,.045,.05],[5.967,.047,.045],[6.002,.003,.004]],bed,mobile?4:6)
+  fold([[5.669,.081,.053],[5.73,.057,.04],[5.859,.066,.052],[5.892,.032,.035]],stone,7)
+  fold([[5.876,.013,.02],[5.914,.045,.05],[5.967,.047,.045],[6.002,.003,.004]],bed,6)
   for(const k of sides){
     draw(edge,[k*.057,5.669,.163],[k*.027,5.761,.175],[k*.016,5.69,.188])
     draw(stone,[k*.057,5.84,.159],[k*.071,5.766,.18],[k*.01,5.772,.202],[0,5.818,.196])
@@ -95,10 +93,6 @@ function carving(draw,point){
   }
   function crease(a,b,w,d=1.14){
     const [x,y]=a,[u,v]=b,len=Math.hypot(u-x,v-y),r=(v-y)*w/len,h=(x-u)*w/len
-    if(mobile){
-      draw(edge,point(x+r,y+h,d-.079),point(x-r,y-h,d),point(u-r,v-h,d),point(u+r,v+h,d-.079))
-      return
-    }
     for(const k of sides)draw(k>0?edge:stone,point(x+k*r,y+k*h,d-.065),point(x,y,d),
       point(u,v,d),point(u+k*r,v+k*h,d-.065))
   }
@@ -121,24 +115,18 @@ function wreath(f,r,detail){
   const point=(x,y,d)=>[r*x,-r*d,r*y]
   const on=(t,r,d)=>point(r*Math.cos(2*pi*t),r*Math.sin(2*pi*t),d)
   const ring=(a,d)=>samples(n,t=>on(t,a,d),true)
-  const rows=[ring(.45,-.08),ring(.88,.84)]
-  if(!mobile)rows.splice(1,0,ring(.94,.53))
+  const rows=[ring(.45,-.08),ring(.94,.53),ring(.88,.84)]
   skin(bed,rows,{wrap:true})
   const foot=point(0,0,.48)
   for(let i=0;i<n;i++){
     const t=i/n,u=(i+1)/n
     draw(hollow,foot,on(t,.88,.84),on(u,.88,.84))
     const a=on(t,.88,.84),b=on(u,.88,.84),c=on(u+.051,.744,1.016),d=on(t+.051,.744,1.016)
-    if(mobile){
-      draw(edge,a,b,c)
-      draw(stone,a,c,d)
-    }else{
-      const leaf=on(t+.053,1.052,.977)
-      draw(edge,a,b,leaf)
-      draw(stone,b,c,leaf)
-      draw(stone,leaf,c,d)
-      draw(edge,a,leaf,d)
-    }
+    const leaf=on(t+.053,1.052,.977)
+    draw(edge,a,b,leaf)
+    draw(stone,b,c,leaf)
+    draw(stone,leaf,c,d)
+    draw(edge,a,leaf,d)
   }
   const {crease,bead}=carving(draw,point)
   if(detail==='torse')return

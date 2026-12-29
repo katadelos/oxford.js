@@ -13,7 +13,7 @@ export function streamStands(x,z,reserve=false){
   return soil&&stands?Promise.all([soil,stands]):soil??stands
 }
 
-export async function standPages(keys,regional){
+export async function standPages(keys){
   const directory=new Map(Array.from(keys,key=>[key,{key}]))
   const groups=new Map()
   let lastX,lastZ,pinned=new Set(),visible=new Set()
@@ -26,7 +26,7 @@ export async function standPages(keys,regional){
   }
   async function load(item){
     try{
-      const {cover,view}=await pageReader((regional?'west-stand-':'stand-')+item.key)
+      const {cover,view}=await pageReader('stand-'+item.key)
       const refs=restoreRows(view(cover.refs),1),keys=restoreRows(view(cover.ids),2)
       const ids=new Map(),pages=new Map()
       for(let i=0;i<keys.length;i+=2)ids.set(keys[i],keys[i+1])

@@ -45,6 +45,5 @@ export function streetPoses(){
     }
     return visible
   }
-  function reset(){actors.length=visible.length=0}
-  return {publish,sample,reset}
+  return {publish,sample}
 }

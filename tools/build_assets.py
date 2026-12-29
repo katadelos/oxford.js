@@ -2,7 +2,6 @@
 from gzip import compress, decompress
 from hashlib import blake2b, sha256
 import json
-from pathlib import Path
 
 
 def compact(value):
@@ -68,20 +67,15 @@ def publish_world(data, folder, manifest, existing, retained):
             tile['packet'] = files.pop(f'{prefix}{i}.bin')
         return tiles
 
-    streets = read('desktop/tiles.json', 'desktop/')
-    units = read('desktop/units.json', 'desktop/unit-')
-    doors = read('mobile/doors.json', 'mobile/doors-')
+    streets = read('tiles.json', '')
+    units = read('units.json', 'unit-')
+    doors = read('doors.json', 'doors-')
     offsets = [len(streets), len(streets) + len(units)]
     for name, payload in street_directory(streets + units + doors).items():
         file = data / (name + '.bin')
         file.write_bytes(compress(payload, compresslevel=6, mtime=0))
-        files['desktop/' + file.name] = publish_asset(file, folder)
+        files[file.name] = publish_asset(file, folder)
 
-    # Both device catalogues resolve to the same directory, dictionary
-    # and lazy libraries. Ground and evening lighting remain independent.
-    for key, name in list(files.items()):
-        if key in ('desktop/tiles.bin', 'desktop/packets.bin', 'desktop/shared.bin') or key.startswith('desktop/shapes-'):
-            files['mobile/' + Path(key).name] = name
     return {k: 'world/' + v for k, v in files.items()}, offsets
 
 
@@ -96,8 +90,8 @@ def update_world(temp, target, folder, last, packets, existing, retained):
         return name
 
     units, doors = last['units']['offsets']
-    names = bytearray(decompress((target / archives['desktop/packets.bin']).read_bytes()))
-    old = decompress((target / archives['desktop/tiles.bin']).read_bytes())
+    names = bytearray(decompress((target / archives['packets.bin']).read_bytes()))
+    old = decompress((target / archives['tiles.bin']).read_bytes())
     index = json.loads(old)
     for slot, change in packets.items():
         path = temp / change['file']
@@ -106,18 +100,18 @@ def update_world(temp, target, folder, last, packets, existing, retained):
             archives[slot] = 'world/' + name
             continue
         kind, number = slot.removesuffix('.bin').split('-')
-        if kind == 'desktop/street':
+        if kind == 'street':
             i, limit = int(number), units
-        elif kind == 'desktop/unit':
+        elif kind == 'unit':
             i, limit = units + int(number), doors
-        elif kind == 'mobile/doors':
+        elif kind == 'doors':
             i, limit = doors + int(number), len(index['kinds'])
         else:
             raise ValueError(f'Unknown independent street slot {slot}')
         if i >= limit:
             raise ValueError(f'Invalid independent street slot {slot}')
         names[i * 12:i * 12 + 12] = bytes.fromhex(name[:-4])
-        if kind == 'desktop/street':
+        if kind == 'street':
             index['sizes'][i] = change['bytes']
             continue
         tile = change['tile']
@@ -137,7 +131,7 @@ def update_world(temp, target, folder, last, packets, existing, retained):
         file = temp / key
         file.write_bytes(compress(data, compresslevel=6, mtime=0))
         name = stage(file, asset_name(file, '.bin'))
-        archives['desktop/' + key] = archives['mobile/' + key] = 'world/' + name
+        archives[key] = 'world/' + name
     retained.update(names[i:i+12].hex() + '.bin' for i in range(0, len(names), 12))
     retained.update(path.removeprefix('world/') for path in archives.values())
     retained.intersection_update(existing)

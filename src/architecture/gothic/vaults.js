@@ -4,7 +4,6 @@ import {reliefColour} from '../materials.js'
 import {patch} from '../nearby.js'
 import {dome} from '../roofs/crowns.js'
 import {loft,revolve,samples,sweep} from '../geometry/surfaces.js'
-import {mobile} from '../../core/device.js'
 
 const half=Math.PI/2,tau=Math.PI*2,signs=[-1,1]
 const circle=u=>Math.sqrt(Math.max(0,1-u*u))
@@ -45,7 +44,7 @@ function boss(f,c,[x,y,z],r,pendant){
 // A panel callback draws tracery in the developed coordinates of one cell,
 // u across the fan between adjacent ribs and t up its meridian.
 function fan(f,{a,b,y,rise,web,rib,width,count,pendant,throat,fall,radii,panel,springer}){
-  const grid=patch(f),[rx,rz]=radii,n=mobile?9:14
+  const grid=patch(f),[rx,rz]=radii,n=14
   const rim=[]
   for(const [i,j] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
     const point=(alpha,t)=>{
@@ -273,7 +272,7 @@ export function vault(f,{style='fan',springCorners,width=5,depth=5,y=2.7,rise=2.
     for(const p of bosses)boss(f,rib,point(...p),ribWidth,false)
     return
   }
-  const n=mobile?10:16
+  const n=16
   const cfg={style,a,b,y,rise,web,rib,width:ribWidth,drop,n,domeRise,oculus}
   const traces=point=>{
     for(const nodes of paths)vaultRib(f,projectPath(nodes,point),rib,ribWidth)

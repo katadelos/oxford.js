@@ -1,53 +1,31 @@
 import * as T from 'three'
 import {coachLength,motorOffset} from './dimensions.js'
 import {local,platformPoint} from './network.js'
-import {rollingStock} from './stock.js'
-import {carriageLight} from './finish.js'
-import {railSound} from './sound.js'
 import {passengers,seatPosition} from './passengers.js'
-import {coachFloor,aisle as corridor,lavatoryZ} from './coach.js'
+import {coachFloor,aisle as corridor,lavatoryZ} from './coachLayout.js'
 
 const {clamp,smoothstep}=T.MathUtils
-
-// Soft contact on the sleepers under the moving underframes. The static
-// sun projection may be reused for many seconds between shadow updates.
-export function contact(){
-  const image=document.createElement('canvas')
-  image.width=64;image.height=128
-  const g=image.getContext('2d')
-  for(let i=0;i<15;i++){
-    g.fillStyle='rgba(20,16,12,.057)'
-    g.fillRect(i,i,64-i*2,128-i*2)
-  }
-  const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(image),transparent:true,depthWrite:false})
-  return (body,length,offset=0)=>{
-    const mesh=new T.Mesh(new T.PlaneGeometry(3.92,length+.32),material)
-    mesh.rotation.x=-Math.PI/2
-    mesh.position.set(0,-.054,offset)
-    body.add(mesh)
-  }
-}
 
 function alignment(group,body){
   group.position.set(body.x,body.y,body.z)
   group.rotation.set(body.pitch,body.yaw,0,'YXZ')
 }
 
-export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
+export function consist({scene,camera,elevation,rollingStock,railSound,air,audio,shadow,carriageLight},run,distant=false){
   const {service}=run
   const train=new T.Group()
   scene.add(train)
-  const {cars,engines}=rollingStock(service.kind,service.number,air.dusk,distant)
+  const {cars,engines}=rollingStock(service.kind,service.number,air?.dusk,distant)
   const motor=service.kind==='motor',count=cars.length,half=count*coachLength/2
   const saloon=cars[0].saloon,aisle=saloon?0:corridor
   const centre=i=>(i+.5)*coachLength-half
   const middle=cars[Math.floor(count/2)].group
   const bodies=motor?cars:[...cars,...engines],batches=[],signs=[]
-  const lighting=distant?[]:bodies.map((body,i)=>carriageLight(body,motor?4:i===count?3:i,air))
+  const lighting=distant||!carriageLight?[]:bodies.map((body,i)=>carriageLight(body,motor?4:i===count?3:i,air))
   const plume=[],gauges=[],facing=new T.Quaternion()
   const frames=run.resolve()
   for(const [i,body] of bodies.entries()){
-    shadow(body.group,frames[i].length,frames[i].datum)
+    shadow?.(body.group,frames[i].length,frames[i].datum)
     train.add(body.group)
   }
   for(const body of bodies)body.group.traverse(m=>{
@@ -137,7 +115,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
       })
       if(!motor)offer(end.open?'Close gate':'Open gate',()=>{
         end.open=!end.open
-        sound.fitting(end.open?'latch':'close')
+        sound.fitting?.(end.open?'latch':'close')
         return face(cab.x>0?Math.PI/2:-Math.PI/2,-.55)
       })
       return
@@ -163,7 +141,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
       })
       else offer(door.open?'Close lavatory':'Open lavatory',()=>{
         door.open=!door.open
-        sound.fitting(door.open?'latch':'close')
+        sound.fitting?.(door.open?'latch':'close')
         passenger.z=centre(i)+lavatoryZ[lav]
         passenger.x=-.94
         return face(Math.PI/2,-.32)
@@ -178,7 +156,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
       })
       offer(end.open?'Close door':'Open engine door',()=>{
         end.open=!end.open
-        sound.fitting(end.open?'latch':'close')
+        sound.fitting?.(end.open?'latch':'close')
         passenger.x=aisle
         passenger.z=saloon?(k>0?saloon.front-.64:saloon.rear+.64):k*(half-1.75)
         return face(k>0?Math.PI:0,-.1)
@@ -197,7 +175,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
         })
         if(place.turn)offer('Reverse seat',()=>{
           place.turn()
-          sound.fitting('seat')
+          sound.fitting?.('seat')
           return face(Math.sign(place.x)*Math.PI/2,-.78)
         })
       }
@@ -237,7 +215,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
     }
     state=next
     for(const hinge of hinges)hinge.step(dt)
-    saloon?.step(dt)
+    saloon?.step?.(dt)
     cars.forEach(({group,bogies,doors,tailLamp},i)=>{
       const body=poses[i],d=s+body.offset
       alignment(group,body)
@@ -263,12 +241,13 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
     }
     for(const {group,sign,update} of engines){
       if(!motor)alignment(group,poses[count])
-      update(sign*engineMotion.s,sign*engineMotion.speed,dt,sign===dir)
+      update?.(sign*engineMotion.s,sign*engineMotion.speed,dt,sign===dir)
     }
     train.updateMatrixWorld(true)
     for(const light of lighting)light(near)
     if(near){
       travellers?.step(dt,available(),speed!==0,passenger)
+      if(!air)return
       const frames=air.trainFrames.value
       for(let i=0;i<3;i++)frames[i].copy((cars[i]??cars[0]).group.matrixWorld).invert()
       if(motor)frames[1].elements[14]-=2*motorOffset
@@ -374,7 +353,7 @@ export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
     }
     const facing=passenger.seat?passenger.seat.forward:outside?insideLook[0]:yaw+azimuth
     const grade=passenger.cab?0:cars[index(z)].group.rotation.x*Math.cos(facing)
-    patron.ride(eye,angle-facing+Math.PI,!outside,!!passenger.seat,grade,passenger.step)
+    patron?.ride(eye,angle-facing+Math.PI,!outside,!!passenger.seat,grade,passenger.step)
     yaw+=azimuth-angle
     azimuth=angle
     camera.position.copy(eye)

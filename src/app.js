@@ -1,26 +1,27 @@
+import {catRig} from './activity/catRig.js'
 import {streetPeople} from './viewer/streetPeople.js'
-import {gradeWindrush,gradeOxford,buildWindrush,centre,westSteps,northOxfordSteps,
+import {gradeWindrush,gradeOxford,centre,westSteps,northOxfordSteps,
   outskirts,southSteps,architecture,resolveStreets,traceOutskirts,farmland} from './world/construction.js'
 import {streetClock} from './activity/streetClock.js'
 import {workingBoats} from './water/workingBoats.js'
 import {lockKeeper} from './viewer/lockKeeper.js'
 import {districts,startup} from './core/districts.js'
-import {nearGarden,gardenFloor} from './colleges/worcesterLevels.js'
-import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
-import {nearMill,millLevel} from './survey/millLevels.js'
+import {walker,eyeHeight} from './engine/simulation/walking.js'
+import {nearMill} from './survey/millLevels.js'
 import {millProduction} from './activity/millProduction.js'
 import {witneyFreight} from './activity/witneyFreight.js'
-import {millViews,landscapeVisit,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
+import {millViews,landscapeVisit,anchorFor} from './survey/windrushPlaces.js'
 import {northOxfordViews} from './survey/northOxfordViews.js'
 import {atlas} from './viewer/atlas.js'
 import {growth} from './landscape/growth.js'
 import {aggregate} from './landscape/aggregate.js'
 import {laneWindow} from './landscape/v2/fieldMap.js'
-import {mobile} from './core/device.js'
+import {profile} from './engine/profile.js'
+import {createRenderer} from './renderers/index.js'
 import {sceneDetail} from './core/detail.js'
 import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
-import {crossingViews,crossingClear} from './rail/crossings.js'
+import {crossingViews} from './rail/crossings.js'
 import {yardViews} from './rail/shunting.js'
 import {stationView,stationViews,shuttle} from './rail/shuttle.js'
 import {osneyWalk} from './districts/west/osneyStreets.js'
@@ -28,10 +29,10 @@ import {plainViews,plainWestViews,plainSouthViews,plainEastViews} from './distri
 import {highSouthViews,highNorthViews} from './districts/central/highViews.js'
 import {eastViews} from './survey/eastSurvey.js'
 import {botanicViews} from './survey/botanicSurvey.js'
-import {churchBase,churchViews,churchLevel,nearChurch} from './colleges/stPeterPlan.js'
-import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
-import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
-import {cameraViews,cameraDatum,cameraFloor,nearCamera} from './districts/radcliffe/cameraFloorWalk.js'
+import {churchBase,churchViews} from './colleges/stPeterPlan.js'
+import {theatreViews} from './university/sheldonianPlan.js'
+import {libraryViews} from './university/libraryPlan.js'
+import {cameraViews,cameraDatum} from './districts/radcliffe/cameraFloorWalk.js'
 import {radcliffeViews,bodleianView,schoolsWalkViews} from './survey/radcliffeViews.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites,freeYards} from './world/obstacles.js'
@@ -49,18 +50,14 @@ import {river} from './water/waterways.js'
 import {southPlaces} from './survey/southPlaces.js'
 import {westPlaces} from './survey/westPlaces.js'
 import {touchControls} from './viewer/touch.js'
-import {installTransport} from './lighting/transport.js'
-import {streamTransport} from './lighting/transportPages.js'
 import {prepareMinerals} from './lighting/grain.js'
-import {prepareLanterns} from './lighting/night.js'
 import {daylight} from './lighting/daylight.js'
-import {movingSun} from './lighting/movingSun.js'
-import {heightAt,uploadTerrain} from './landscape/terrain.js'
+import {heightAt} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving} from './core/scene.js'
 import {disposeInstanceShape} from './core/instanceGeometry.js'
 import {cellar} from './districts/central/cellar.js'
-import {clearCellar,threshold,outside} from './districts/central/cellarPlan.js'
+import {threshold,outside} from './districts/central/cellarPlan.js'
 import {typewriter} from './activity/typewriter.js'
 import {graze,castCattle} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
@@ -68,60 +65,19 @@ import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
-const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,expandWorld,loadFailed)
-// Let WebKit present completed frames independently of scene
-// submission. Keep layout and gestures on the original canvas element.
-const gpu=import.meta.webgpu?await (await import('../tools/webgpu/viewer.js')).createViewer(canvas):null
-const buffer=gpu?new OffscreenCanvas(1,1):canvas.transferControlToOffscreen()
-const renderer=new T.WebGLRenderer({canvas:buffer})
-// The native city presents directly. Allocate the separate GL drawing
-// buffer only while a map or interior is actually rendered through GL.
-let nativeRatio=1
-function nativeSize(width,height,ratio){
-  nativeRatio=ratio
-  viewport.width=Math.floor(width*ratio)
-  viewport.height=Math.floor(height*ratio)
-}
-const gl=renderer.getContext(),inFlight=[]
-let warmup
-// On reload the next city can start building before WebKit has collected
-// this one. Release the GL context early unless Back can resume the page.
-addEventListener('pagehide',event=>{
-  if(event.persisted)return
-  renderer.setAnimationLoop(null)
-  buffer.removeEventListener('webglcontextlost',releaseBuffers)
-  gpu?.dispose()
-  renderer.dispose()
-  renderer.forceContextLoss()
-})
+const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,loadFailed)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
-// Detach Three's resource listeners while their GL context is lost. A
-// later district retirement or sign eviction would otherwise delete old
-// handles in the new context. Keep the CPU data for the first redraw.
-function releaseBuffers(){
-  inFlight.length=0
-  warmup=null
-  if(gpu?.city)return
-  const resources=new Set()
-  scene.traverse(mesh=>{
-    if(mesh.isInstancedMesh)mesh.dispose()
-    if(mesh.geometry)resources.add(mesh.geometry)
-    if(mesh.material?.map)resources.add(mesh.material.map)
-    // Include relief variants and detached source meshes of streamed runs.
-    const assets=mesh.userData.assets
-    if(assets)for(const asset of assets)if(asset.isBufferGeometry||asset.isTexture)resources.add(asset)
-  })
-  for(const resource of resources)resource.dispose()
-}
-buffer.addEventListener('webglcontextlost',releaseBuffers)
-const air=environment(scene,renderer,gpu?.city,landscapeVisit?'Scattered':undefined),{sun}=air
+let warmup
+const backend=await createRenderer(canvas,scene,()=>{warmup=null})
+const {renderer,viewport,city,shadowView}=backend
+const air=environment(scene,renderer,city,landscapeVisit?'Scattered':undefined),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...yardViews,...crossingViews,...westPlaces
-].filter(place=>(!import.meta.windrushOnly||inWindrush(place[0]))&&!stationViews.some(view=>view!==place&&view[0]===place[0]))
+].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
 }
@@ -131,13 +87,10 @@ function centralView([,x,z,,height=1.7]){
 }
 // The local review tool needs every district and the full instance buffers
 // before the first frame applies distance culling.
-const review=!import.meta.packed&&import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
+const review=!import.meta.prebuilt&&import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
   ?await import('../tools/pavements.js'):null
-// The hash can change during the horizon download. Finish the selected
-// regional layout before a cross-region visit requests the larger survey.
-const requested=places[linkedIndex()]
-const start=localWindrush&&!inWindrush(requested[0])?places.find(([name])=>inWindrush(name)):requested
-const staged=localWindrush||!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
+const start=places[linkedIndex()]
+const staged=!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
 const outer=(staged||towns)&&new T.Group()
 const build=steps=>startup(steps,review?Infinity:48)
 const splash=$('#loading'),enter=$('#enter'),progress=splash.querySelector('progress')
@@ -160,8 +113,8 @@ function loading(percent,message){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Preparing '+start[0]+'…')
-const materials=import.meta.packed&&prepareMinerals()
-const inspection=import.meta.packed?null:globalThis.oxWorkshop
+const materials=import.meta.prebuilt&&prepareMinerals()
+const inspection=import.meta.prebuilt?null:globalThis.oxWorkshop
 let plots,lighting,streetSolids,population,train
 let staticRoots,movingRoots,vehiclesAt
 function populate(){
@@ -169,12 +122,12 @@ function populate(){
   index.blocks=s.blocks
   const parts=inspection?.parts
   const {elevation,streetClear}=walkingGround(s.blocks,plots,parts?(a,b)=>clearSites(a,b)&&parts.free(a,b):clearSites)
-  if(inspection?.phase==='simulation'){
+  if(!import.meta.prebuilt&&inspection?.phase==='simulation'){
     return inspection.ready({scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms})
   }
   if(inspection)staticRoots=scene.children.slice()
   const free=(x,z)=>train.clear(x,z)&&streetClear(x,z)
-  const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index,localWindrush)
+  const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index)
   delete s.blocks.fittings
   population={elevation,free,...people}
 }
@@ -184,49 +137,43 @@ if(import.meta.prebuilt){
     paving(s)
     populate()
   }),
-    import.meta.webgpu?gpu.prepareCity():installTransport(air.uniforms,renderer)])
+    backend.prepare(air)])
   for(const group of outer.children)if(group.userData.doors)population.addDoors(null,group.userData.doors)
 }else{
-  if(import.meta.packed)await Promise.all([installTransport(air.uniforms,renderer),prepareLanterns()])
   gradeWindrush()
-  if(localWindrush){
-    await build(buildWindrush(s))
-  }else{
-    await build(gradeOxford())
-    await build(centre(s))
-    await loading(35,'Building the colleges and streets…')
-    await build(westSteps(s))
-    if(!staged){
-      await build(northOxfordSteps(s))
-      await build(outskirts(s))
-    }
+  await build(gradeOxford())
+  await build(centre(s))
+  await loading(35,'Building the colleges and streets…')
+  await build(westSteps(s))
+  if(!staged){
+    await build(northOxfordSteps(s))
+    await build(outskirts(s))
   }
   await build(s.finishSteps())
-  if(!localWindrush)await build(southSteps(scene))
+  await build(southSteps(scene))
   await loading(55,'Laying out streets and terrain…')
   paving(s)
-  plots=await build(resolveStreets(scene,s,localWindrush))
+  plots=await build(resolveStreets(scene,s,false))
   // Record static geometry before moving actors enter the scene.
   streetSolids=review?.solids(scene)
   await loading(70,'Adding people, fields and lighting…')
   await populate()
 }
-const viewport=gpu?.city?.size??buffer
 if(import.meta.prebuilt)await loading(70,'Adding fields and lighting…')
 const {inPlot,pavement,footways}=plots
-const {elevation,free,observe,occupations,carts,patron,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=population
-if(inspection?.phase==='survey'){
+const {elevation,free,observe,occupations,carts,patron,disturbance,crowded,addDoors,walkingRoutes}=population
+if(!import.meta.prebuilt&&inspection?.phase==='survey'){
   train=shuttle(scene,camera,air.uniforms,audio,elevation)
   scene.children=staticRoots
   await inspection.ready({places,world,grid,angle,elevation,free,parts:inspection.parts,
     lint:review.survey(scene,walkingRoutes(),places,elevation)})
 }
-if(inspection?.phase==='render')movingRoots=scene.children.slice(staticRoots.length).filter(o=>!o.bindInstances)
+if(!import.meta.prebuilt&&inspection?.phase==='render')movingRoots=scene.children.slice(staticRoots.length).filter(o=>!o.bindInstances)
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)
 const unsurfaced=(a,b,x,z)=>clearField(a,b)&&s.free(x,z)&&!pavement(x,z)
 const vegetation=growth(scene,unsurfaced,pavement)
 const gravel=aggregate(scene,unsurfaced,elevation)
-if(!import.meta.prebuilt&&(localWindrush||!staged))await build(farmland(scene,clearField,true))
+if(!import.meta.prebuilt&&!staged)await build(farmland(scene,clearField,true))
 let expansion,construction
 let pending=staged
 if(import.meta.prebuilt||outer){
@@ -237,24 +184,16 @@ await materials
 const {shadows,surfaces,deposits,extend,refreshGround,shadeActor}=await daylight(scene,air.uniforms,renderer,staged,lighting)
 air.uniforms.mineral.onError=loadFailed
 function drawingSuspended(){
-  return gl.isContextLost()||air.uniforms.mineral.restoring
+  return backend.lost||air.uniforms.mineral.restoring
 }
 let districtPrograms=lighting?.programs
 lighting=null
 function* surroundings(group,builder){
-  yield* architecture(builder,group,localWindrush)
+  yield* architecture(builder,group,false)
   addDoors(builder)
   yield
-  if(localWindrush){
-    yield* resolveStreets(group,builder,false,plots)
-    yield
-    addOxfordPeople()
-    delete builder.blocks.fittings
-    yield
-  }else{
-    traceOutskirts(group,builder)
-    yield* farmland(group,clearField,true)
-  }
+  traceOutskirts(group,builder)
+  yield* farmland(group,clearField,true)
   yield* farmland(group,clearField)
 }
 function* attach(group,lighting){
@@ -263,7 +202,7 @@ function* attach(group,lighting){
   const meshes=yield* extend(group,lighting)
   yield* display.prepare(scene,camera,meshes)
   yield* updateDetail.extend(group,meshes,roof,camera)
-  if(gpu?.city&&lighting===null)gpu.city.arrive(meshes)
+  if(lighting===null)city?.arrive(meshes)
   group.visible=true
 }
 function installDistrict(group,steps){
@@ -279,7 +218,7 @@ function retireDistrict(group){
   const nodes=new Set()
   group.traverse(node=>nodes.add(node))
   updateDetail.remove(group,nodes)
-  shadows.remove(nodes)
+  shadows.remove?.(nodes)
   for(const mesh of nodes){
     if(mesh.isInstancedMesh)mesh.dispose()
     if(mesh.userData.cow)mesh.retireAnimal()
@@ -308,19 +247,10 @@ function schedule(...tasks){
     }
   })
 }
-async function expandWorld(archive){
+async function buildOutskirts(){
   const group=new T.Group(),builder=workshop(group,false,{blocks:s.blocks})
-  if(import.meta.prebuilt){
-    const lighting={}
-    await schedule(archive({group,builder,plots,lighting}))
-    addDoors(builder)
-    addOxfordPeople()
-    await schedule(refreshGround(),attach(group,lighting))
-  }else{
-    if(localWindrush)await schedule(gradeOxford())
-    await schedule(surroundings(group,builder))
-    await schedule(attach(group),refreshGround())
-  }
+  await schedule(surroundings(group,builder))
+  await schedule(attach(group),refreshGround())
   pending=false
 }
 // A posted task can be delivered after its frame's deadline on WebKit.
@@ -347,7 +277,7 @@ function buildMore(start,seconds,waiting=false){
 work.port1.onmessage=()=>{
   queued=false
   const now=performance.now()
-  if(construction&&!gpu?.saturated&&now<deadline&&!drawingSuspended())advance(Math.min(deadline,now+4))
+  if(construction&&!backend.saturated&&now<deadline&&!drawingSuspended())advance(Math.min(deadline,now+4))
 }
 function advance(end){
   const {jobs,resolve,reject}=construction
@@ -394,7 +324,8 @@ function loadFailed(error){
   return false
 }
 function prepareRoute(){
-  return expansion??=expandWorld().catch(loadFailed)
+  if(import.meta.prebuilt)return
+  return expansion??=buildOutskirts().catch(loadFailed)
 }
 const {flow,material:canalSurface}=river(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
@@ -402,8 +333,8 @@ const touch=touchControls()
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(group=>group.children)
 const nav=orbit(camera,canvas,elevation,ground)
 function layout(){
-  const mobile=document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
-  if(!mobile&&touch.fast)touch.release()
+  const touchLayout=document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
+  if(!touchLayout&&touch.fast)touch.release()
 }
 addEventListener('pointerdown',layout)
 // Submit all links before the first frame with a new output format.
@@ -416,28 +347,11 @@ function submitPrograms(meshes,previous){
     if(step.value)return previous?(function*(){yield* previous;yield* work})():work
   }
 }
-const display=graphics(renderer,air,prepare=>{
+const display=graphics(backend,air,prepare=>{
   resize()
   if(prepare)warmup=submitPrograms()
-},surfaces,gpu)
+},surfaces)
 surfaces?.prepare(camera,sun,display.range<=1)
-let maxRatio,minRatio,frames=0,elapsed=0,slowest=0
-function adaptResolution(ms){
-  if(minRatio===maxRatio||ms<=0||ms>250)return
-  slowest=Math.max(slowest,ms)
-  elapsed+=ms
-  if(++frames<30)return
-  // An isolated upload should not resize every render target twice.
-  const average=(elapsed-slowest)/(frames-1)
-  elapsed=frames=slowest=0
-  const ratio=gpu?.city?nativeRatio:renderer.getPixelRatio()
-  const next=average>24?Math.max(minRatio,ratio*.84)
-    :average<18?Math.min(maxRatio,ratio*1.08):ratio
-  if(Math.abs(next-ratio)>.01){
-    if(gpu?.city)nativeSize(document.documentElement.clientWidth,document.documentElement.clientHeight,next)
-    else renderer.setPixelRatio(next)
-  }
-}
 function resize(){
   layout()
   // Pin the CSS dimensions before resizing the backing store. Otherwise
@@ -445,10 +359,7 @@ function resize(){
   const {clientWidth:width,clientHeight:height}=document.documentElement
   canvas.style.width=width+'px'
   canvas.style.height=height+'px'
-  ;[minRatio,maxRatio]=display.resolution(width,height)
-  elapsed=frames=slowest=0
-  if(gpu?.city)nativeSize(width,height,maxRatio)
-  else renderer.setDrawingBufferSize(width,height,maxRatio)
+  display.setSize(width,height)
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
@@ -461,11 +372,8 @@ if(districtPrograms){
 }
 const updateDetail=sceneDetail(scene,surfaces,deposits,air)
 const roof=skyline(updateDetail.nearby)
-// An ArrayCamera with no colour views lets Three update the sun map
-// without compiling and drawing a second, forward version of the city.
-const shadowView=new T.ArrayCamera()
 const vehicleStart=scene.children.length
-if(inspection?.phase==='render')vehiclesAt=scene.children.length
+if(!import.meta.prebuilt&&inspection?.phase==='render')vehiclesAt=scene.children.length
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface,elevation,shadeActor)
 const keeper=lockKeeper(boats,canvas)
@@ -476,7 +384,7 @@ let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,shadeActor)
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,catRig(scene,shadeActor))
 const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
 const production=millProduction(scene,updateDetail.nearby,air.uniforms.photometric)
 const freight=witneyFreight(scene,elevation,updateDetail.inView,shadeActor)
@@ -611,12 +519,12 @@ function setMode(next){
   canvas.focus()
 }
 let indoorFloor
-function walkable(x,z,from){
-  if(import.meta.prebuilt&&!plots.physical.ready(x,z))return false
-  return crossingClear(x,z,from)&&carts.clearForWalker(x,z)&&freight.clear(x,z)&&free(x,z)
-}
+const {walkable,indoorLevel,move:walk}=walker({
+  elevation,free,carts,freight,
+  ready:import.meta.prebuilt?(x,z)=>plots.physical.ready(x,z):undefined
+})
 function startWalking(floor){
-  pos.y=1.65
+  pos.y=eyeHeight
   setMode('walk')
   indoorFloor=floor
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
@@ -729,11 +637,11 @@ function visit(i,instant=false){
   dismissVisit?.()
   const ticket=++destination
   i=(i+places.length)%places.length
-  const outside=pending&&(localWindrush?!inWindrush(places[i][0]):!centralView(places[i]))
+  const outside=pending&&!centralView(places[i])
   // Only the opening location has already been installed. A changed
   // hash during startup still needs the usual destination reservation.
   const opening=ticket===1&&places[i]===start
-  const preparation=towns&&!opening?towns.destination(places[i],outside,flying):outside?prepareRoute():null
+  const preparation=towns&&!opening?towns.destination(places[i],flying):outside?prepareRoute():null
   if(preparation&&!flying){
     const help=$('small'),previous=help.textContent
     const status='Preparing '+places[i][0]+'…'
@@ -865,7 +773,7 @@ mode.onclick=()=>{
     pitch=0
   }else if(!nav.controls.enabled)return enableOrbit()
   else{
-    const floor=indoorLevel(pos.x,pos.z,camera.position.y-1.65,true)
+    const floor=indoorLevel(pos.x,pos.z,camera.position.y-eyeHeight,true)
     if(floor!=null)return startWalking(floor)
     if(walkable(pos.x,pos.z))return startWalking()
     const {x,z}=nav.controls.target
@@ -949,51 +857,16 @@ canvas.onpointermove=e=>{
   yaw+=dx*.0035
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.012:1.54)
 }
-function indoorLevel(x,z,feet,snap=false){
-  if(nearGarden(x,z))return gardenFloor(x,z,feet)
-  if(nearMarketRooms(x,z))return marketLevel(x,z,feet,heightAt(x,z),snap)
-  if(nearMill(x,z))return millLevel(...grid(x,z),feet,snap)
-  if(nearChurch(x,z)){
-    const base=heightAt(...churchBase)
-    return churchLevel(x,z,snap?feet:indoorFloor??base,base,walkable)
-  }
-  if(nearCamera(x,z))return cameraFloor(x,z,feet,snap)
-  return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
-}
-function indoorStep(x,z){
-  if(below){
-    if(clearCellar(x,z)){
-      pos.x=x;pos.z=z
-      indoorFloor=basement.level(z)
-    }
-    return
-  }
-  const floor=indoorLevel(x,z,indoorFloor??elevation(pos.x,pos.z))
-  if(floor===null||floor===undefined&&!walkable(x,z))return
-  if(floor!==undefined&&nearMill(x,z)&&!freight.clear(x,z))return
-  indoorFloor=floor
-  pos.x=x;pos.z=z
-}
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearGarden(pos.x,pos.z)||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)||nearCamera(pos.x,pos.z)){
-    // Sample even a running diagonal more finely than the narrow winders.
-    const steps=Math.ceil(Math.hypot(dx,dz)/.075)
-    for(let i=0;i<steps;i++){
-      indoorStep(pos.x+dx/steps,pos.z)
-      indoorStep(pos.x,pos.z+dz/steps)
-    }
-    return
-  }
-  if(walkable(pos.x+dx,pos.z,pos))pos.x+=dx
-  if(walkable(pos.x,pos.z+dz,pos))pos.z+=dz
-  if(!cabs.busy&&train.entry(pos.x,pos.z,dx,dz))embark(true)
+  indoorFloor=walk(pos,dx,dz,indoorFloor,below&&basement)
+  if(indoorFloor==null&&!cabs.busy&&train.entry(pos.x,pos.z,dx,dz))embark(true)
 }
 const k=key=>Number(keys.has(key))
 let last=0
-const presentPeople=streetPeople(population,shadows,flyBirds,!!gpu?.city)
-const castPeople=!gpu?.city&&movingSun(scene,renderer,air.uniforms,freight,boats,castCattle)
+const presentPeople=streetPeople(population,shadows,flyBirds,!!city)
+const castPeople=backend.actorShadows?.(scene,air,freight,boats,castCattle)
 let lowOrbit=false
 const streetTime=streetClock(population,train,()=>({
   walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard,
@@ -1002,14 +875,14 @@ const streetTime=streetClock(population,train,()=>({
 function linkedView(){
   visit(linkedIndex(),!last)
 }
-if(inspection?.phase==='render'){
+if(!import.meta.prebuilt&&inspection?.phase==='render'){
   await inspection.ready({places,world,grid,angle,elevation,T,scene,renderer,updateDetail,shadows,vegetation,
     flow,air,patron,deposits,display,shadowView,camera,nav,anchorFor,
     moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])})
 }
 linkedView()
 addEventListener('hashchange',linkedView)
-if(mobile&&!gpu?.city)shadows.prepare(camera)
+if(profile.compact)shadows.prepare?.(camera)
 if(review){
   await loading(95,'Checking pavements and pedestrian routes…')
   review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
@@ -1022,16 +895,16 @@ if(review){
   streetSolids=null
 }
 flyer()
-// Include the starting workshop and carts in the mobile shader warmup.
+// Include the starting workshop and carts in the compact shader warmup.
 // Walking normally places the eye on the first animation frame.
-if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
+if(profile.compact&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   camera.position.set(pos.x,indoorFloor+1.65,pos.z)
   camera.rotation.set(pitch,-yaw,0,'YXZ')
   production.update(0,camera,false)
   freight.update(0,camera.position)
 }
 if(surfaces&&display.range<=1)await startup(surfaces.prepareVehicles(camera),4)
-else if(!gpu?.city){
+else if(!import.meta.webgpu){
   // Vehicles arrive after the first compile. Submit their shaders even
   // if WebKit hasn't finished linking the street materials yet.
   renderer.initTexture(aircraft.machine.card.material.map)
@@ -1058,7 +931,7 @@ if(!enter.hidden){
 await entry
 await loading(100,'Opening Oxford…')
 audio.prepare(pavement,roof)
-const inspector=!import.meta.packed&&new URLSearchParams(location.search).get('inspect')==='walkers'
+const inspector=!import.meta.prebuilt&&new URLSearchParams(location.search).get('inspect')==='walkers'
   ?(await import('../tools/walkInspector.js')).inspectWalkers(canvas,camera,observe,plots.index):null
 if(!review?.batch){
   function resume(){
@@ -1070,19 +943,19 @@ if(!review?.batch){
   addEventListener('pageshow',e=>{if(e.persisted)resume()})
   resume()
 }
-if(!review?.batch)renderer.setAnimationLoop(t=>{
+if(!review?.batch)backend.animate(t=>{
   // OffscreenCanvas keeps delivering frames between loss and restore.
   // Don't queue fences or compile programs against the lost context.
   if(drawingSuspended())return
   if(guide.open){
     audio.map();last=t;return
   }
-  if(gpu&&!gpu.begin())return
-  try{renderFrame(t)}finally{gpu?.end()}
+  if(!backend.beginFrame(display.range,!below&&sun.castShadow))return
+  try{renderFrame(t)}finally{backend.endFrame()}
 })
 function renderFrame(t){
   const frameStart=performance.now()
-  // An explicit jump out of the standalone starting area waits for the
+  // An explicit jump out of the source viewer’s starting area waits for the
   // whole county. Give that work the intervening frames while the old
   // view is still on screen. Keep servicing input, uploads and animation.
   const jumping=!import.meta.prebuilt&&dismissVisit&&construction
@@ -1090,14 +963,7 @@ function renderFrame(t){
     buildMore(frameStart,0,true)
     return
   }
-  // A saturated GPU can accept several stale views in a burst, then
-  // block the next frame. Poll the oldest fence without waiting.
-  const pace=!gpu?.city&&!mobile&&display.range>1&&!below&&sun.castShadow
-  if(inFlight.length===2){
-    if(pace&&gl.clientWaitSync(inFlight[0],0,0)===gl.TIMEOUT_EXPIRED)return
-    gl.deleteSync(inFlight.shift())
-  }
-  if(last&&!jumping)adaptResolution(t-last)
+  if(last&&!jumping)display.adaptResolution(t-last)
   const elapsed=last?Math.min(2,(t-last)/1000):0
   const seconds=Math.min(.25,elapsed)
   const dt=Math.min(.05,seconds);last=t
@@ -1166,7 +1032,7 @@ function renderFrame(t){
       pos.y-=elevation(pos.x,pos.z)
     }else{
       const ground=elevation(pos.x,pos.z)
-      pos.y=1.65+(indoorFloor??ground)-ground
+      pos.y=eyeHeight+(indoorFloor??ground)-ground
       camera.position.set(pos.x,pos.y+ground,pos.z)
       camera.rotation.set(pitch,-yaw,0,'YXZ')
     }
@@ -1174,11 +1040,6 @@ function renderFrame(t){
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
   offerAction(walking)
   writer?.tick(t,below)
-  if(gpu?.city){
-    const glView=below||!sun.castShadow
-    const w=glView?viewport.width:1,h=glView?viewport.height:1
-    if(buffer.width!==w||buffer.height!==h)renderer.setDrawingBufferSize(w,h,1)
-  }
   if(below){
     const room=audio.frame(null,true,true,pavement,roof)
     room?.walk(walked,dt,true)
@@ -1188,9 +1049,7 @@ function renderFrame(t){
       camera.position.set(0,-.25+distance*.49,-1.28+distance)
       camera.lookAt(0,-.25,-1.28)
     }
-    gpu?.prepare(renderer,false)
-    renderer.render(basement.scene,camera)
-    gpu?.present(buffer)
+    backend.auxiliary(basement.scene,camera)
     return
   }
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
@@ -1216,11 +1075,10 @@ function renderFrame(t){
   lowOrbit=nav.controls.enabled&&pos.y<(lowOrbit?240:180)
   const {x,z}=lowOrbit?pos:focus
   const height=lowOrbit?camera.position.y-pos.y:elevation(x,z)
-  const leaving=pending&&(leavingWindrush(focus)||lowOrbit&&leavingWindrush(pos))
   const drop=towns&&nav.controls.enabled?nav.predict(t,pos.y):null
-  if(towns)towns.update(x,z,lowOrbit?pos.y:distance,display.range,leaving,flying&&aircraft.travelling,camera,lowOrbit?focus:null,drop)
-  else if(pending&&!expansion&&(!localWindrush||leaving))prepareRoute()
-  if(!gpu?.city||!sun.castShadow)uploadTerrain(renderer)
+  if(towns)towns.update(x,z,lowOrbit?pos.y:distance,display.range,flying&&aircraft.travelling,camera,lowOrbit?focus:null,drop)
+  else if(pending&&!expansion)prepareRoute()
+  backend.terrain?.()
   boats.frame(elapsed,camera.position)
   keeper.update(focus,(walking||nav.controls.enabled)&&distance<85&&!cabs.busy&&$('#blend').hidden&&!toolbar.classList.contains('open'))
   flow(t*.001,camera.position)
@@ -1228,7 +1086,6 @@ function renderFrame(t){
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
-  if(import.meta.packed&&!import.meta.prebuilt)streamTransport(camera.position.x,camera.position.z)
   gravel(camera)
   if(sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
   else laneWindow(camera.position)
@@ -1237,35 +1094,26 @@ function renderFrame(t){
   production.update(worksClock,camera,casting)
   if(casting){
     updateDetail(camera,true,viewport.height,display.range,air.shadowVolume())
-    if(gpu?.city){
-      gpu.city.shadow(scene,air)
-      renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate=false
-    }else renderer.render(scene,shadowView.copy(camera,false))
+    backend.shadow(scene,camera,air)
   }
   const hidden=updateDetail(camera,sun.castShadow,viewport.height,display.range,null,walking&&indoorFloor!=null)
   ship.display(updateDetail.inView)
   production.draw()
-  if(sun.castShadow&&(!gpu?.city||camera.position.y-heightAt(camera.position.x,camera.position.z)<50))
+  if(sun.castShadow&&(!city||camera.position.y-heightAt(camera.position.x,camera.position.z)<50))
     deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
   presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
   if(castPeople&&sun.castShadow)castPeople(camera,train.cast)
   display.render(scene,camera,updateDetail.forward)
-  if(pace){
-    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
-    if(fence)inFlight.push(fence)
-    // Hand the completed view to the driver before the next CPU solve.
-    gl.flush()
-  }
   if(splash.open){
     splash.close()
     splash.remove()
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds,!!jumping)
-  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&(gpu?.city||!mobile&&display.range>1)))
-    updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)),gpu?.city)
+  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&(city||!profile.compact&&display.range>1)))
+    updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)),city)
   // Show the first street before compiling materials for other views.
-  if(warmup&&(mobile||performance.now()-frameStart<12)&&warmup.next().done)warmup=null
+  if(warmup&&(profile.compact||performance.now()-frameStart<12)&&warmup.next().done)warmup=null
 }

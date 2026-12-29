@@ -1,13 +1,13 @@
 import {uploadVolume} from '../core/volume.js'
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
 
 // Project the undersides of sills, string courses and eaves into a small
 // world-aligned volume. Keep the grid fixed to the survey as it scrolls.
 // The vertical falloff is broad, so it needs fewer samples than the plan.
-const span=48,height=24,scale=mobile?5:6,rise=4
+const span=48,height=24,scale=profile.compact?5:6,rise=4
 const width=span*scale,rows=height*rise
 export function wallDeposits(air,renderer){
   const bytes=new Uint8Array(width*width*rows)
@@ -86,7 +86,7 @@ export function wallDeposits(air,renderer){
         for(let k=0;k<w/2;k++)band[j++]=pairs[i+k]
       data=column
     }else data=bytes.subarray(z*rows*width,(z+d)*rows*width)
-    if(texture.userData.writeStrip)texture.userData.writeStrip(data,dx?x:0,dz?z:0,w,d)
+    if(import.meta.webgpu)texture.userData.writeStrip(data,dx?x:0,dz?z:0,w,d)
     else uploadVolume(renderer,texture,data,dx?x:0,0,dz?z:0,w,rows,d)
   }
   function update(eye,nearby){
@@ -322,7 +322,7 @@ export const wallFinish=`
         }
         float course=uv.y/scale.y;
         float pairY=floor(course*.5);
-        ${import.meta.prebuilt&&!mobile?`
+        ${import.meta.prebuilt&&!profile.compact?`
         int row=int(pairY)+512;
         ivec2 address=ivec2(2*(row&127),row>>7);
         vec4 lower=texelFetch(courses,address,0);

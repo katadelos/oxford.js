@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bays} from './coach.js'
+import {bays} from './coachLayout.js'
 import {movingShader} from '../lighting/movingSun.js'
 
 // Measure the light from the same ceiling stations as the globe castings.
@@ -123,3 +123,22 @@ const finish=`
   }
 }
 `
+
+// Soft contact on the sleepers under the moving underframes. The static
+// sun projection may be reused for many seconds between shadow updates.
+export function contact(){
+  const image=document.createElement('canvas')
+  image.width=64;image.height=128
+  const g=image.getContext('2d')
+  for(let i=0;i<15;i++){
+    g.fillStyle='rgba(20,16,12,.057)'
+    g.fillRect(i,i,64-i*2,128-i*2)
+  }
+  const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(image),transparent:true,depthWrite:false})
+  return (body,length,offset=0)=>{
+    const mesh=new T.Mesh(new T.PlaneGeometry(3.92,length+.32),material)
+    mesh.rotation.x=-Math.PI/2
+    mesh.position.set(0,-.054,offset)
+    body.add(mesh)
+  }
+}

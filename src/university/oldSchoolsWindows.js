@@ -1,5 +1,4 @@
 import {Color,MeshLambertMaterial} from 'three'
-import {mobile} from '../core/device.js'
 import {placed} from '../core/placement.js'
 import {face,sides} from '../architecture/range.js'
 import {gothicOrder} from '../architecture/gothic/orders.js'
@@ -47,7 +46,7 @@ function head(u,spring,r,rise,came,eye){
   const point=(x,y)=>[u+x*r,spring+y*rise]
   const a=point(-.685,.354),b=point(-.267,.632)
   const half=sample([through(point(-1,0),point(-.902,.313),a),
-    through(a,point(-.56,.758),b),through(b,point(-.174,.939),point(0,1))],mobile?.009:.005)
+    through(a,point(-.56,.758),b),through(b,point(-.174,.939),point(0,1))],.005)
   section(archPath(u,spring,eye,eye,false,4),[[-.006,-.252],[.006,-.252]],
     (...p)=>came(lead,...p))
   for(const [x,y] of [a,b])for(const k of sides){
@@ -156,9 +155,7 @@ function pinnacle(f,near){
     const holes=[]
     for(const k of sides){
       const u=k*r*.47,a=r*.376
-      const open=mobile?[[u-a,y+.021],[u-a,top-.153],[u-a*.43,top-.118],[u,top-.034],
-        [u+a*.43,top-.118],[u+a,top-.153],[u+a,y+.021]]:
-        [[u-a,y+.021],[u-a,top-.153],[u-a*.72,top-.096],
+      const open=[[u-a,y+.021],[u-a,top-.153],[u-a*.72,top-.096],
         [u-a*.43,top-.118],[u-a*.35,top-.062],[u,top-.034],
         [u+a*.35,top-.062],[u+a*.43,top-.118],[u+a*.72,top-.096],
         [u+a,top-.153],[u+a,y+.021]]
@@ -188,8 +185,7 @@ function pinnacle(f,near){
       const h=3.084+j*.322,r=j===0?.389:(.27-.217*(h-3.18)/1.769)*Math.SQRT2
       const leaf=(u,v,w,d)=>[[-w,h+v,r+u],[0,h+v+d,r+u],[w,h+v,r+u],[0,h+v-d,r+u]]
       const tip=leaf(.196,.091,.057,.055)
-      const sections=mobile?[leaf(-.074,0,.086,.08),tip,leaf(.165,.137,.009,.011)]:
-        [leaf(-.074,0,.086,.08),leaf(.112,.012,.094,.072),tip,leaf(.165,.137,.009,.011)]
+      const sections=[leaf(-.074,0,.086,.08),leaf(.112,.012,.094,.072),tip,leaf(.165,.137,.009,.011)]
       loft(g,dress,sections,{range:900})
     }
   }

@@ -77,7 +77,7 @@ export function atlasBatch(){
 // Keep the issued 128 m survey pages and their four-pixel gutters intact.
 // A transfer groups at most eight by eight neighbours. Its local ordering
 // follows the ground, independent of the order in which plots were drawn.
-export async function* coverPages({data,heights,side,stack},regional,header){
+export async function* coverPages({data,heights,side,stack},header){
   const area=side*side,base=stack*area,grid=new Uint16Array(data.buffer,0,columns*directoryRows)
   const colour=new Uint32Array(data.buffer),buckets=new Map()
   const pages=[]
@@ -105,10 +105,9 @@ export async function* coverPages({data,heights,side,stack},regional,header){
   }
   batch.add(colour.subarray(0,base),heights.subarray(0,base))
   const {page,finish}=await batch.pack(side,overview.length)
-  const prefix=regional?'west-cover-':'cover-'
-  for(const [key] of directory)yield {name:prefix+key,cover:page(store,true)}
+  for(const [key] of directory)yield {name:'cover-'+key,cover:page(store,true)}
   for(let slot=0;slot<overview.length;slot++)
-    yield {name:prefix+'overview-'+slot,cover:page()}
+    yield {name:'cover-overview-'+slot,cover:page()}
   const stamp=page(header)
   finish()
   return {side,stack,directory,overview,data:stamp}

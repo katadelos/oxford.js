@@ -12,7 +12,7 @@ import {AffineInstances,unitBox} from './instanceGeometry.js'
 import {lettering,signWidth} from './signs.js'
 import {clearance} from '../world/obstacles.js'
 import {spatialIndex} from './spatial.js'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 import {level,detailRanges as ranges} from './placement.js'
 import {ground} from '../landscape/terrain.js'
 import * as T from 'three'
@@ -40,7 +40,7 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
-const streetCells=import.meta.worldCompiler||mobile
+const streetCells=import.meta.worldCompiler||profile.compact
 function batchSize(key,band,rigid){
   if(key==='ball')return streetCells?64:18
   if(key==='box1,1'){
@@ -60,7 +60,7 @@ function detail(m){
   // Split distant shells by projected face area. Preserve tall spires
   // and narrow towers even when a whole street is barely a pixel high.
   if(a>=16){
-    if(!mobile||a>=1024||Math.max(x,y,z)>=24**2)return 0
+    if(!profile.compact||a>=1024||Math.max(x,y,z)>=24**2)return 0
     return a>=256?1:a>=64?2:3
   }
   return a>=1?4:a>=.0625?5:a>=.004?6:a>=.00025?7:a>=.000016?8:9
@@ -70,13 +70,11 @@ function detail(m){
 let PlacementList
 export function compilePlacements(List){PlacementList=List}
 
-export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[],shapes=sharedShapes}={}){
-  // The hosted city can page the shortest bands separately. Keep the
-  // original fittings in the compiler even with compact affine storage.
-  const trim=compact&&!(import.meta.worldCompiler&&architecture)
-  // Both city layouts store static architecture as four xyz columns.
+export function workshop(scene,fixed=false,{compact=profile.compact,architecture=!fixed,blocks=[],footprints=[],shapes=sharedShapes}={}){
+  // Storage precision never decides which members the workshop draws.
+  // The city archive stores static architecture as four xyz columns.
   // Leave source workshops and moving stock on their requested layout.
-  const affine=mobile&&compact
+  const affine=profile.compact&&compact
   const Instances=affine?AffineInstances:T.InstancedMesh
   function section(tint,role,measured=false){
     return {fabric:cutPaint(tint,role,measured,fixed),tint:tint?.tint??tint}
@@ -115,8 +113,6 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const normal=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     const bandIndex=minimum?Math.min(normal,minimum):normal
-    // Omit small ornaments, keeping the aircraft and lights intact.
-    if(trim&&ranges[bandIndex]<=90&&!source&&!paint?.ornament)return
     const role=paint?.role
     const box=key.startsWith('box')
     const packedRoof=import.meta.worldCompiler&&box&&(role==='slate'||role==='lead'||role==='tile')
@@ -174,12 +170,6 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   // and -0 distinct so the affine columns retain the same sign bits.
   let yaw=0,cos=1,sin=0
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
-    // Reject fine fittings by their unrotated dimensions before doing
-    // any trigonometry. Retain lights and borderline sizes for detail().
-    if(trim&&Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324){
-      const paint=paintOptions(color)
-      if(!paint?.memberBand&&!paint?.gas&&!paint?.display&&!paint?.pendant&&!paint?.ornament)return
-    }
     if(!rx&&!rz){
       if(!Object.is(ry,yaw)){
         yaw=ry;cos=Math.cos(ry);sin=Math.sin(ry)
@@ -369,7 +359,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(column===4)poses[p+3]=1
         for(let k=0;k<3;k++){
           const tint=page[start+12+k]
-          colors[offset*3+k]=mobile?Math.round(255*T.MathUtils.clamp(tint,0,1)):tint
+          colors[offset*3+k]=profile.compact?Math.round(255*T.MathUtils.clamp(tint,0,1)):tint
         }
         if(centred)instance.center.set(x,y,z)
         else{
@@ -477,7 +467,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
-      const list=import.meta.worldCompiler&&architecture&&used?new PlacementList(used,mobile):null
+      const list=import.meta.worldCompiler&&architecture&&used?new PlacementList(used,profile.compact):null
       let processed=0
       for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count,trace} of batches){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
@@ -488,11 +478,11 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
           mesh=list.append(geometry,paint,count)
           rows=mesh.rows
         }else{
-          rows=placements(count,affine,mobile)
+          rows=placements(count,affine,profile.compact)
           mesh=new Instances(geometry,paint,0)
           mesh.count=count
           mesh.instanceMatrix=new T.InstancedBufferAttribute(rows.positions,rows.stride)
-          mesh.instanceColor=new T.InstancedBufferAttribute(rows.colours,3,mobile)
+          mesh.instanceColor=new T.InstancedBufferAttribute(rows.colours,3,profile.compact)
           mesh.receiveShadow=mesh.castShadow=true
         }
         registerBatch(mesh,rows,geometry.type)

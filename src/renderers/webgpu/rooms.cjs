@@ -6,7 +6,7 @@ const path=require('node:path')
 const {gzipSync}=require('node:zlib')
 
 module.exports=function bake(site){
-  const {roomArt,roomWidth:width,roomHeight:height}=require('../../src/lighting/roomArt.js')
+  const {roomArt,roomWidth:width,roomHeight:height}=require('../../lighting/roomArt.js')
   const bytes=Buffer.alloc(width*height*4)
   roomArt(bytes,width)
   // Height-integrated atmosphere. Each axis is a ray
@@ -25,7 +25,7 @@ module.exports=function bake(site){
   }
   // The clear atmosphere uses the rightmost 64 columns. Sky and
   // geometry sample the same transfer at the horizon.
-  const air=require('../../src/lighting/airData.js').default
+  const air=require('../../lighting/airData.js').default
   for(let y=0;y<32;y++){
     bytes.set(air.subarray(y*256,(y+1)*256),start+4*(y*width+columns))
   }

@@ -57,7 +57,7 @@ module.exports=async function districtModules(root,cache){
   async function load(source,name,current){
     const code=await compile(source,name)
     if(stamp(source)!==current)throw Error('District changed while compiling '+name)
-    const record={stamp:current,code,profiles:modules.get(name)?.profiles??0}
+    const record={stamp:current,code}
     modules.set(name,record)
     return record
   }
@@ -72,38 +72,27 @@ module.exports=async function districtModules(root,cache){
     }
     return record
   }
-  // The linked survey and downloadable viewer share even an in-flight
-  // transform. Neither link can change the other's target-specific code.
   function plugin(instrument){
     return {name:'district-modules',setup(ctx){
       ctx.onLoad({filter:/\/src\/(districts|colleges|university|union)\/.*\.js$/,namespace:'file'},async({path:source})=>{
         const name=path.relative(root,source)
         if(!name.startsWith('src/'))return
         const record=await get(name)
-        const contents=instrument?instrument(record.code.toString(),name):record.code
+        const contents=instrument(record.code.toString(),name)
         return {contents,loader:'js'}
       })
     }}
   }
-  async function finish(graph,windrush){
-    const profile=windrush?2:1
-    // Retire removed imports without evicting streets from the other
-    // survey. A Windrush build visits only a fraction of the city.
-    let total=0,compiled=0,changed=pending.size>0
-    for(const [name,record] of modules){
-      // An independent edit has no complete graph. Preserve other
-      // districts and both sets of imports until the next survey.
-      if(!graph&&!pending.has(name))continue
-      const active=!graph||Object.hasOwn(graph,name)
-      if(active){
-        total++
-        if(pending.has(name))compiled++
-      }
-      const profiles=active?record.profiles|profile:record.profiles&~profile
-      if(profiles!==record.profiles)changed=true
-      if(profiles)record.profiles=profiles
-      else modules.delete(name)
+  async function finish(graph){
+    // A full survey can retire removed districts. An independent edit
+    // only knows about the modules whose paint it has read.
+    let changed=pending.size>0
+    if(graph)for(const name of modules.keys()){
+      if(Object.hasOwn(graph,name))continue
+      modules.delete(name)
+      changed=true
     }
+    const compiled=pending.size,total=graph?modules.size:compiled
     if(changed){
       await fs.promises.mkdir(cache,{recursive:true})
       const pending=`${file}.${process.pid}.${serial++}.tmp`

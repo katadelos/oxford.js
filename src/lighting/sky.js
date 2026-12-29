@@ -19,7 +19,7 @@ const vertexShader=`
 
 // Tile four octaves in a 256 KiB volume. Trilinear reads let adjacent
 // slices share the same curls, including along the light ray.
-function cloudNoise(){
+export function cloudNoise(){
   const n=64, bytes=new Uint8Array(n*n*n)
   let seed=7159
   for(let step=8;step>=1;step/=2){

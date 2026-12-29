@@ -42,7 +42,7 @@ export function installTransport(air,renderer){
   })
 }
 
-export const transportShader=import.meta.packed&&!import.meta.webgpu?`
+export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`
   #if defined(BOX) || defined(RESOLVE) || defined(GROUND) || defined(PAVING) || defined(QUARRY_FLOOR) || defined(ACTOR) || defined(PANE) || defined(SHOP_PLATE) || defined(LEADED_GLASS) || defined(DOOR) || defined(WATER_REFLECTION)
     uniform highp sampler3D lightField;
     uniform vec4 localOrigin;

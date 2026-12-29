@@ -1,3 +1,4 @@
+import {zLookout} from './coachLayout.js'
 import {placed} from '../core/placement.js'
 import {gauge} from './footplate.js'
 import {mahogany,figuredOak,burrWalnut,lower,inset} from './coachFinish.js'
@@ -10,11 +11,6 @@ import {metalwork} from './metalwork.js'
 const both=[-1,1],pi=Math.PI,iron='#302f30',black='#1c1818',steel='#757678',
   oak='#a16a41',wood='#6c4029',dark='#412719',cream='#efdfb8',brass='#cf9f54',
   brassLight='#e8b85c',red='#9e3324'
-
-const zLookout=3.09375
-export function atLookout(x,z){
-  return x< -1.045&&x>=-1.419&&Math.abs(z-zLookout)<.159
-}
 
 export function brakeSide(f,k,{body,upper},glass){
   const z=zLookout,w=.8375

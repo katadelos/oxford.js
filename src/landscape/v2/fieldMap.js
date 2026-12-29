@@ -2,7 +2,7 @@ import * as T from 'three'
 import {west,north,pitch,block,across,down,townSide,townBase,palette,base,width,laneBase,words} from './fieldSurface.js'
 import {drawLanes} from './lanes.js'
 export {fieldShader} from './fieldSurface.js'
-import {mobile} from '../../core/device.js'
+import {profile,rasterPath} from '../../engine/profile.js'
 import {raster} from '../../core/raster.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../terrain.js'
@@ -142,7 +142,7 @@ export function fieldOverlay(texture){
 // every angle between two adjacent fields. Never extend the last field
 // beyond the edge of a sheet.
 async function surveyFields(){
-  const image=await raster(document.getElementById('blend').dataset.cover,mobile?2048:0,3,4)
+  const image=await raster(document.getElementById('blend').dataset.cover,profile.compact?2048:0,3,4)
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=16000/pitch
   const g=canvas.getContext('2d',{willReadFrequently:true})
@@ -200,7 +200,7 @@ export async function compileFieldMap(){
 }
 
 async function loadFields(){
-  const bytes=await document.getElementById('terrain').payload((mobile?'mobile':'desktop')+'/fields.bin')
+  const bytes=await document.getElementById('terrain').payload(rasterPath('fields.bin'))
   const sheet=grid(),{map,cells}=sheet
   const n=(bytes.length-palette*4)/3
   if(!Number.isInteger(n)||n<=0)throw Error('Invalid field survey')

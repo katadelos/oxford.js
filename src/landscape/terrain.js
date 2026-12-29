@@ -3,13 +3,12 @@ import {roadMesh} from './roadMesh.js'
 import {uploadVolume} from '../core/volume.js'
 import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
-import {localWindrush} from '../survey/windrushPlaces.js'
 import {terrainTiles,tileSize,tiledSamples} from './terrainTiles.js'
 import {gridHeight,rangeCells} from './heightGrid.js'
 import {gradeRow,reliefHeight} from './grade.js'
 import {grid,world} from '../survey/southRoads.js'
 import {stream} from '../core/stream.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import * as T from 'three'
 import {extent,horizon} from '../data/heights.js'
 
@@ -26,8 +25,8 @@ export const inTown=z=>z>(maxZ+townZ)/2
 export const viewX=(x,z)=>inTown(z)?T.MathUtils.clamp(x,townX+100,townX+span-100):T.MathUtils.clamp(x,minX+100,maxX-100)
 export const viewZ=z=>inTown(z)?T.MathUtils.clamp(z,townZ+100,townZ+span-100):T.MathUtils.clamp(z,minZ+100,maxZ-100)
 
-// The source and compiler grade the survey once. The download carries
-// the graded grid. The hosted viewer starts with just the horizon.
+// Source runs grade the raw survey. The compiler reads the graded grid
+// and the published viewer starts with just the horizon.
 const encode=h=>Math.round((h+32)*256)
 const smooth=T.MathUtils.smoothstep
 export let terrainRevision=0,groundRevision=0
@@ -40,7 +39,7 @@ if(import.meta.prebuilt){
   field=cache.field
   valley=cache.valley
 }else{
-  const graded=import.meta.packed||import.meta.worldCompiler
+  const graded=import.meta.worldCompiler
   const samples=new Uint16Array(await stream({op:graded?'relief':'terrain',url:source.href,grids:[n,n*rows,across]}))
   valley=samples.subarray(n*rows)
   if(valley.length!==across*down)throw Error('Unexpected survey dimensions')
@@ -110,7 +109,7 @@ export function streamTerrain(x,z,target){
   cache?.update(x,z,target)
 }
 
-// The standalone renderer uses the unpartitioned survey. Fold its rows
+// The source viewer uses the unpartitioned survey. Fold its rows
 // across layers to fit devices with a maximum texture dimension of 4096.
 const strips=Math.ceil(n/8192)
 function groundTexture(){
@@ -142,10 +141,8 @@ export function uploadTerrain(renderer){
     uploadRows(renderer,y,end)
   }
   dirty.length=0
-  for(const refresh of patches)refresh()
   terrainRevision++
 }
-const patches=[]
 
 // Project the four survey corners before iterating the rotated height field.
 export function gradeTerrain(...args){
@@ -298,12 +295,12 @@ export function gridShader(shader){
       ivec2 w=cell-ivec2(1,0),e=cell+ivec2(1,0),n=cell-ivec2(0,1),s=cell+ivec2(0,1);
       float dx=sampleGround(w,edge.x==0?terrainSlot(w):layer)-sampleGround(e,edge.x==255?terrainSlot(e):layer);
       float dz=sampleGround(n,edge.y==0?terrainSlot(n):layer)-sampleGround(s,edge.y==255?terrainSlot(s):layer);
-      vec3 objectNormal=round(normalize(vec3(dx,${2*step*(mobile?.25:1)}.,dz))*127.)/127.;
+      vec3 objectNormal=round(normalize(vec3(dx,${2*step*(profile.compact?.25:1)}.,dz))*127.)/127.;
     `)
     .replace('#include <begin_vertex>',`
       vec2 p=vec2(cell)*${step}.+vec2(${west}.,${north}.);
       float y=sampleGround(cell,layer);
-      vec3 transformed=${mobile?'vec3(p.x*32.,round(y*128.),p.y*32.)':'vec3(p.x,y,p.y)'};
+      vec3 transformed=${profile.compact?'vec3(p.x*32.,round(y*128.),p.y*32.)':'vec3(p.x,y,p.y)'};
     `)
 }
 
@@ -474,7 +471,7 @@ function groundMesh(s,detached){
   const grids=new Map(),plans=new Map(),horizons=new Map()
   // A tile spans at most 64 × 30 m. Signed shorts centred on the tile
   // leave room for the widest valley grid and preserve 1/128 m heights.
-  const horizontal=mobile?32:1,vertical=mobile?128:1
+  const horizontal=profile.compact?32:1,vertical=profile.compact?128:1
   // One immutable grid per resolution and seam pattern. Changing the
   // view uploads just two small integers per visible tile.
   const instanced=new T.MeshLambertMaterial()
@@ -561,7 +558,7 @@ function groundMesh(s,detached){
       const dz=(point(a,u)-point(a,t))/(zs[t]-zs[u])
       const y=point(a,b)
       const scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
-      if(mobile){
+      if(profile.compact){
         groundXZ.setXY(offset,xs[a]*horizontal,zs[b]*horizontal)
         position.setX(offset,Math.round(y*vertical))
       }else position.setXYZ(offset,xs[a],y,zs[b])
@@ -576,7 +573,7 @@ function groundMesh(s,detached){
     sample(i,j,w,d)
     const count=(w+1)*(d+1)
     const norm=geo.attributes.normal?.array??new Int8Array(count*3)
-    const pos=geo.attributes.position??(mobile?new GroundPosition(plan(i,j,w,d,x0,z0)):new T.BufferAttribute(new Float32Array(count*3),3))
+    const pos=geo.attributes.position??(profile.compact?new GroundPosition(plan(i,j,w,d,x0,z0)):new T.BufferAttribute(new Float32Array(count*3),3))
     let k=0
     for(let b=j;b<=j+d;b++){
       const row=(b-j+1)*pitch+1-i
@@ -588,7 +585,7 @@ function groundMesh(s,detached){
         const dz=(heights[prev+a]-heights[next+a])/depth
         // Compensate for the normal matrix's inverse scale.
         const scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
-        if(mobile)pos.array[k]=Math.round(heights[p]*vertical)
+        if(profile.compact)pos.array[k]=Math.round(heights[p]*vertical)
         else pos.setXYZ(k,xs[a],heights[p],zs[b])
         norm[3*k]=Math.round(dx*scale)
         norm[3*k+1]=Math.round(up*scale)
@@ -601,7 +598,7 @@ function groundMesh(s,detached){
       geo.setAttribute('position',pos)
       geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     }
-    if(mobile)geo.setAttribute('groundXZ',pos.plan)
+    if(profile.compact)geo.setAttribute('groundXZ',pos.plan)
     tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
     delete tile.userData.prepare
   }
@@ -629,7 +626,7 @@ function groundMesh(s,detached){
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
     const geo=new T.BufferGeometry()
-    const x0=mobile?(xs[i]+xs[i+w])*.5:0,z0=mobile?(zs[j]+zs[j+d])*.5:0
+    const x0=profile.compact?(xs[i]+xs[i+w])*.5:0,z0=profile.compact?(zs[j]+zs[j+d])*.5:0
     geo.setIndex(index)
     geo.setDrawRange(0,levels[0].count)
     const tile=new T.Mesh(geo,mat)
@@ -638,7 +635,7 @@ function groundMesh(s,detached){
     tile.userData.level=true
     tile.userData.groundLevels=levels
     tile.userData.revision=0
-    if(mobile){
+    if(profile.compact){
       // When the whole block uses one stride, only its outer boundaries
       // can meet a finer grid. Preserve every sample along those seams.
       const edges=((i&511)===0?1:0)|((i&511)===448?2:0)|
@@ -649,7 +646,7 @@ function groundMesh(s,detached){
     }
     if(i>left&&i+w+1<left+n&&j>top&&j+d+1<top+rows){
       const draws=[null,batch(index,levels[1]),batch(index,levels[2]),batch(index,levels[3])]
-      if(mobile)draws.push(batch(tile.userData.horizonIndex))
+      if(profile.compact)draws.push(batch(tile.userData.horizonIndex))
       tile.userData.grid={x:i-left,z:j-top,draws}
     }else tile.userData.distant=(...args)=>distant(i,j,w,...args)
     // Only meshes that enter the view need vertex buffers. Start
@@ -668,7 +665,7 @@ function groundMesh(s,detached){
       checked=true
       // Keep the compact plan and the base tile's transform on touch.
       // One 1/128 m step would swallow a worn course or a shallow wheel cut.
-      const packed=mobile?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2),new Float32Array(count)):null
+      const packed=profile.compact?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2),new Float32Array(count)):null
       tile.geometry=roadMesh(geo,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,carriagewayHeight,packed)??geo
     }
     function releaseRoad(){
@@ -712,7 +709,6 @@ function groundMesh(s,detached){
       tile.userData.revision=(tile.userData.revision??0)+1
     }
     if(!detached&&cache)cache.watch(i-left-9,j-top-9,w+18,d+18,refresh)
-    else if(localWindrush)patches.push(refresh)
     tile.receiveShadow=true
     block(i,j).add(tile)
   }

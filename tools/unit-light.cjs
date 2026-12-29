@@ -42,13 +42,13 @@ async function daylight(walls,changed,read,save){
   for(const [name,{data,dirty}] of strips)if(dirty)await save(name,data)
 }
 
-async function lanterns(walls,lamps,records,layout,read,save){
+async function lanterns(walls,lamps,records,stage,read,save){
   if(!lamps.length)return
   const positions=Buffer.allocUnsafe(4+lamps.length*16)
   positions.writeFloatLE(lamps.length)
   for(let i=0;i<lamps.length;i++)records.copy(positions,4+i*16,i*64,i*64+16)
   const field=await run(['lanterns',devNull,devNull],[positions,walls])
-  const name=layout+'/lamps.bin'
+  const name=(stage==='survey'?'compact':'full')+'/lamps.bin'
   let lights
   for(let i=0;i<lamps.length;i++){
     const row=field.subarray(roomBytes+i*48,roomBytes+(i+1)*48)
@@ -61,7 +61,7 @@ async function lanterns(walls,lamps,records,layout,read,save){
   if(lights)await save(name,lights)
 }
 
-exports.update=async function update(temp,saved,changes,layout,read){
+exports.update=async function update(temp,saved,changes,stage,read){
   const size=saved.readUInt32LE()
   const {units,lamps}=JSON.parse(saved.toString('utf8',4,4+size))
   const offset=4+Math.ceil(size/4)*4
@@ -90,11 +90,11 @@ exports.update=async function update(temp,saved,changes,layout,read){
   const packets={}
   if(!changed.length)return packets
   async function save(name,data){
-    const file='repaint-'+layout+'-'+path.basename(name)
+    const file='repaint-'+stage+'-'+path.basename(name)
     await fs.writeFile(path.join(temp,file),gzipSync(data,{level:6,chunkSize:128*1024}))
     packets[name]={file}
   }
-  await Promise.all([layout==='mobile'&&daylight(walls,changed,read,save),
-    lanterns(walls,lamps,records,layout,read,save)])
+  await Promise.all([stage==='survey'&&daylight(walls,changed,read,save),
+    lanterns(walls,lamps,records,stage,read,save)])
   return packets
 }

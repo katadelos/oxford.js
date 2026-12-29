@@ -1,5 +1,4 @@
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {face,sides,pi} from '../architecture/range.js'
 import {archPath,section} from '../architecture/profiles.js'
 import {mouldings,repeatRelief} from '../architecture/nearby.js'
@@ -125,9 +124,7 @@ function hook(f){
   const leaf=carving(f,{colour:honey,range:380})
   const rows=[[0,.059,-.061],[.124,.104,.033],[.141,.14,.183],[.102,.123,.261],
     [.039,.081,.232],[.062,.038,.184]]
-  leaf.skin(rows.map(([y,w,z])=>mobile?
-    [[0,y-.045,z],[w,y,z],[0,y+.072,z],[-w,y,z]]:
-    [[0,y-.045,z],[w,y-.021,z],[w*.87,y+.049,z],[0,y+.072,z],[-w*.87,y+.049,z],[-w,y-.021,z]]
+  leaf.skin(rows.map(([y,w,z])=>[[0,y-.045,z],[w,y-.021,z],[w*.87,y+.049,z],[0,y+.072,z],[-w*.87,y+.049,z],[-w,y-.021,z]]
   ),true,true,true)
 }
 
@@ -170,7 +167,7 @@ function pinnacleBase(f,b,t,r){
       g.box(k*r,(b+gable)/2,r,.082,gable-b,.092,pale)
       for(const y of [b,(b+gable)/2]){
         const h=(gable-b)/2
-        const path=archPath(k*r/2,y+h-.23,r*.398,.177,true,mobile?2:4)
+        const path=archPath(k*r/2,y+h-.23,r*.398,.177,true,4)
         section([[k*r/2-r*.398,y],...path,[k*r/2+r*.398,y]],
           [[-.021,r-.008],[-.021,r+.046],[.009,r+.061],[.036,r+.022],[.036,r]],
           (a,b,c,d)=>draw(edge,a,b,c,d))

@@ -1,7 +1,7 @@
 import {doppler} from '../activity/samples.js'
 import {Vector3,MathUtils} from 'three'
 import {bogieOffset,motorDimensions} from './dimensions.js'
-import {axleOffset} from './coach.js'
+import {axleOffset} from './coachLayout.js'
 import {panelLength as joint} from './trackPanel.js'
 import {voices} from './voices.js'
 export {samples} from './voices.js'

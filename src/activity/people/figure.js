@@ -1,6 +1,6 @@
 // Model-space tailoring profiles. The packager turns these surfaces into
 // indexed, palette-tinted meshes with the same pivot points at every scale.
-import * as T from '../../../lib/three.module.min.js'
+import * as T from '../../../lib/three.core.min.js'
 import {complexions,locks,hipOffset} from './rig.js'
 import {portrait} from './portrait.js'
 const {cos,sin,abs,PI,pow,sqrt,exp,max,min}=Math

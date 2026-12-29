@@ -1,11 +1,9 @@
 import {standPages} from './v2/standPages.js'
 import {coverPages} from './coverPages.js'
-import {nativeBuildings} from '../core/staticInstances.js'
 import {groundRuns,atlasView} from './groundRuns.js'
 import {roadPages} from './roadPages.js'
-import {localWindrush,windrushWindow} from '../survey/windrushPlaces.js'
 import {restoreEnclosures,cropAt,builtUp,fieldOverlay,landCover} from './v2/fieldMap.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {preview} from '../core/inspection.js'
 import {extent} from '../data/heights.js'
 import * as T from 'three'
@@ -22,25 +20,23 @@ function complete(steps){
   return result.value
 }
 
-export function boundsFor(regional){
+export function boundsFor(){
   if(preview)return new T.Vector4(-1100,-1000,2350,1700)
   const [west,north,step,cols,rows]=extent
-  const [top,right,bottom]=windrushWindow
-  return regional?new T.Vector4(west,top,right-west,bottom-top)
-    :new T.Vector4(west,north,step*(cols-1),step*(rows-1))
+  return new T.Vector4(west,north,step*(cols-1),step*(rows-1))
 }
 
 let packed
-export function restoreGround({regional,pitches,plants,habitat,worked,enclosures},view,roads,roadView){
+export function restoreGround({pitches,plants,habitat,worked,enclosures},view,roads,roadView){
   grounds.splice(0,grounds.length,...pitches)
   workedParcels.splice(0,workedParcels.length,...worked)
-  const planting=standPages(view(habitat),regional)
+  const planting=standPages(view(habitat))
   restoreEnclosures(view(enclosures))
-  const runs=coverPages(plants,atlasView(view,plants.data),regional,dressFields,nativeBuildings?null:atlasView)
-  const pages=roadPages(roads,boundsFor(regional),regional)
+  const runs=coverPages(plants,atlasView(view,plants.data),dressFields,import.meta.webgpu?null:atlasView)
+  const pages=roadPages(roads,boundsFor())
   const mask=groundRuns(roads.mask,roadView).mask
   packed={
-    regional,pages,mask,
+    pages,mask,
     *plants(){return {side:plants.side,stack:plants.stack,runs}}
   }
   return Promise.all([primeCover(runs),planting,pages.prime()])
@@ -72,15 +68,14 @@ export function landUse(x,z,a,b){
 }
 
 export function groundAtlas(renderer){
-  let regional=packed?.regional??localWindrush
   function* compileCover(restoring=false){
     const sheets=yield* (packed?packed.plants():paintCover())
-    yield* installCover(restoring&&!sheets.runs?null:renderer,sheets,mobile||!!packed)
+    yield* installCover(restoring&&!sheets.runs?null:renderer,sheets,profile.compact||!!packed)
   }
   function* streets(){
-    const bounds=boundsFor(regional)
+    const bounds=boundsFor()
     const {data,width,height,mask,pixels}=packed?
-      {...packed.pages.image,mask:packed.mask}:yield* roadSheet(bounds,regional)
+      {...packed.pages.image,mask:packed.mask}:yield* roadSheet(bounds)
     roadBounds.copy(bounds)
     access={width,height,mask}
     landRevision++
@@ -109,11 +104,10 @@ export function groundAtlas(renderer){
       cover.value.dispose()
       cover.value=landCover(ready)
     }else{
-      regional=false
       fieldOverlay(cover.value)
     }
     // A context restore rebuilds the whole map. Discard any partial
-    // regional upload still waiting to resume on the next frame.
+    // upload still waiting to resume on the next frame.
     for(const pause of compileCover(restoring)){
       yield pause
       if(current!==generation)return
@@ -125,7 +119,7 @@ export function groundAtlas(renderer){
     atlas.needsUpdate=true
     if(packed)packed.pages.install(renderer,atlas)
   }
-  if(mobile||packed){
+  if(!import.meta.webgpu&&(profile.compact||packed)){
     // Recreate the road sheet from the packed runs after context loss.
     atlas.onUpdate=texture=>{texture.image.data=null}
     // Detach Three's disposal listeners before the replacement context
@@ -266,7 +260,7 @@ export const groundShader=`
   }
   #endif
   // Allow a ragged edge to the strip of dressed stone. Keep transitions
-  // short so whole pebbles survive even on the smaller mobile road map.
+  // short so whole pebbles survive even on the smaller compact road map.
   float pitched=(1.-tram)*(1.-smoothstep(.742,.831,lanes.g+.127*dust));
   vec2 roadDx=dFdx(p),roadDy=dFdy(p);
   if(solid>.005){

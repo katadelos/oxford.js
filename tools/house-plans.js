@@ -147,7 +147,7 @@ function place(f,plan,i,end,frames,plants){
   }
 }
 
-export async function houseArchive(post,mobile){
+export async function houseArchive(post,surveying){
   const library=await stock(post,'/houses',{pack,unpack})
   const recipes=globalThis.houseRecipes
   let count=0
@@ -161,6 +161,6 @@ export async function houseArchive(post,mobile){
   })
   return ()=>{
     useHousePlans(null)
-    return library.finish('House plans ('+count+' buildings)',mobile)
+    return library.finish('House plans ('+count+' buildings)',surveying)
   }
 }

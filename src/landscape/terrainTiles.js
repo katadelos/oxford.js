@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {extent,horizon} from '../data/heights.js'
 import {stream} from '../core/stream.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 
 // 4 m samples, 1024 m per tile. Two unsigned 16-bit samples share one
 // RGBA texel. Layer zero addresses the resident layers, followed by the
@@ -13,7 +13,7 @@ const [left,top,interval,across,down]=horizon
 const width=tileSize/2,area=tileSize*tileSize,span=step*tileSize
 const nx=Math.ceil(columns/tileSize),nz=Math.ceil(rows/tileSize)
 const first=1+Math.ceil(across*down/area)
-const capacity=mobile?48:64
+const capacity=profile.terrainPages
 
 export function terrainTiles(asset,coarse,changed){
   const field=new Uint16Array((first+capacity)*area)

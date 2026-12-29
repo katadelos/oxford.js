@@ -1,5 +1,4 @@
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {pi,sides} from '../architecture/range.js'
 import {columnRow} from '../architecture/classical/completeOrder.js'
 import {column,columnBase,shaft,capital} from '../architecture/classical/orders.js'
@@ -34,7 +33,7 @@ function barrel(f,r,bottom,neck,j,ratio){
   const start=j===1?.4:.318
   const radius=shaft(f,{bottom,top:neck,radius:r,ratio,colour:honey,fillet:.22,
     sections:[{to:start,steps:32,levels:[start/2]},
-      {to:1,flutes:16,steps:mobile?3:4,levels:[.66],cutDepth:r*.078,stopLength:r*.148,stops:[1]}]})
+      {to:1,flutes:16,steps:4,levels:[.66],cutDepth:r*.078,stopLength:r*.148,stops:[1]}]})
   function point(a,t,d){
     const k=radius(t)+d
     return [k*sin(a),bottom+h*t,k*cos(a)]

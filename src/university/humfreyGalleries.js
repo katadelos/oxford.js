@@ -1,5 +1,4 @@
 import {Color} from 'three'
-import {mobile} from '../core/device.js'
 import {retain} from '../core/placement.js'
 import {face,pi,sides} from '../architecture/range.js'
 import {course,profile} from '../architecture/geometry/moulding.js'
@@ -48,7 +47,7 @@ function columns(g,z,axes,selden,supports){
   for(let i=1;i<axes.length;i++){
     const a=axes[i-1],b=axes[i],w=b-a,x=(a+b)/2
     if(selden){
-      const path=samples(mobile?9:14,t=>[x-w/2*Math.cos(t*pi),2.456+.367*Math.sin(t*pi),z])
+      const path=samples(14,t=>[x-w/2*Math.cos(t*pi),2.456+.367*Math.sin(t*pi),z])
       sweep(g,wood,path,[[-.048,-.118],[-.048,.118],[.067,.118],[.067,-.118]],
         {up:[0,0,1],closed:true,range:54})
       for(const k of sides){
@@ -228,16 +227,13 @@ export function galleries(f,art,selden){
     balustrade(bridge,0,[-2.49,-.83,.83,2.49],true,turns)
     deck(-40.28,k*12.64,-33.63,k*13.044,libraryLevel+y)
   }
-  // The square post and rail keep their full breadth on touch. Sample
-  // the narrow baluster at its extrema and share the turning across
+  // Sample the narrow baluster at its extrema and share the turning across
   // both sides of the room, the two bridges and the stair heads.
-  const vase=mobile?[[.126,.068],[.234,.04],[.416,.096],[.68,.039],[.779,.069],[.93,.062]]:
-    [[.126,.064],[.226,.064],[.269,.031],[.396,.088],[.475,.082],
+  const vase=[[.126,.064],[.226,.064],[.269,.031],[.396,.088],[.475,.082],
       [.671,.036],[.74,.066],[.807,.042],[.854,.063],[.93,.063]]
-  const slim=mobile?[[.126,.053],[.235,.036],[.816,.032],[.929,.054]]:
-    [[.124,.054],[.201,.054],[.241,.035],[.811,.029],[.867,.057],[.93,.057]]
-  repeatRelief(f,turns,p=>revolve(p,wood,selden?vase:slim,{steps:mobile?4:5,range:54}))
+  const slim=[[.124,.054],[.201,.054],[.241,.035],[.811,.029],[.867,.057],[.93,.057]]
+  repeatRelief(f,turns,p=>revolve(p,wood,selden?vase:slim,{steps:5,range:54}))
   repeatRelief(f,supports,p=>revolve(p,wood,[[.65,.119],[.704,.119],[.733,.084],
     [.78,.103],[.823,.089],[2.241,.069],[2.291,.091],[2.351,.085],[2.415,.129]],
-    {steps:mobile?6:8,range:54}))
+    {steps:8,range:54}))
 }

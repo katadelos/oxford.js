@@ -1,5 +1,15 @@
 import {rectangleAt,spatialIndex} from '../core/spatial.js'
 
+// Fully resident surveys can have thousands of pages. Narrow the query
+// to the containing cell while retaining the original overlap priority.
+export function residentObstacles(blocks,rows){
+  blocks.survey=rows
+  if(!rows?.length)return
+  const pages=spatialIndex(128)
+  for(const page of rows)pages.add(page,page.west,page.north,page.east,page.south)
+  blocks.pages=pages
+}
+
 // Survey-space solids have one index per physical collection. Independent
 // mesh writers for adjacent districts can append to the same collection.
 const indexes=new WeakMap()
@@ -9,7 +19,8 @@ export function clearance(blocks){
   const walls=spatialIndex(12)
   let indexed=0
   function free(x,z){
-    if(blocks.survey&&rectangleAt(blocks.survey,x,z))return false
+    const pages=blocks.pages?blocks.pages.at(x,z):blocks.survey
+    if(pages&&rectangleAt(pages,x,z))return false
     // Some districts append the bridge obstacles after building the streets.
     while(indexed<blocks.length){
       const block=blocks[indexed++]

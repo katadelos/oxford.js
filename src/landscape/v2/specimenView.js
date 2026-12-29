@@ -1,6 +1,5 @@
 import * as T from 'three'
-import {mobile} from '../../core/device.js'
-import {nativeBuildings} from '../../core/staticInstances.js'
+import {profile} from '../../engine/profile.js'
 import {heightAt,carriagewayHeight} from '../terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {shoreAt,bankHeight} from '../../water/bankSurface.js'
@@ -56,7 +55,7 @@ function nursery(){
         map.userData=userData
         if(levels){
           Object.assign(map,{wrapS,wrapT,flipY:true})
-          if(nativeBuildings)map.preparedMips=levels
+          if(import.meta.webgpu)map.preparedMips=levels
           map.colorSpace=colorSpace
           map.generateMipmaps=true
           map.minFilter=T.LinearMipmapLinearFilter
@@ -89,7 +88,7 @@ function nursery(){
       worker.onmessage=null
       ready(tree)
     }
-    worker.postMessage({species,seed,gpu:nativeBuildings,sheet},sheet?[sheet]:[])
+    worker.postMessage({species,seed,gpu:import.meta.webgpu,sheet},sheet?[sheet]:[])
   }
 }
 
@@ -102,14 +101,14 @@ function growModel(model,{species,height},canopy){
       if(species==='birch')mat.alphaTest=.19
       mat.defines.LANDSCAPE_V2=1
       dressCanopy(m,species)
-      if(!nativeBuildings){
+      if(!import.meta.webgpu){
         // These shoots arrive after the district lighting pass. Use the
         // same canopy shader and wind clock as their reduced crown.
         mat.defines={...mat.defines,TREE:1,LEVEL:1,LEAF_BLADE:1}
         mat.onBeforeCompile=canopy.onBeforeCompile
         m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:mat.map,alphaTest:mat.alphaTest,side:T.DoubleSide})
       }
-    }else if(!nativeBuildings&&mat.map?.userData.triplanar){
+    }else if(!import.meta.webgpu&&mat.map?.userData.triplanar){
       mat.onBeforeCompile=shader=>{
         shader.vertexShader='varying vec3 barkPosition,barkNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nbarkPosition=(modelMatrix*vec4(position,1.)).xyz;barkNormal=normalize(mat3(modelMatrix)*normal);')
@@ -190,7 +189,7 @@ export function specimenView(){
     image.src=document.getElementById('treeBark').href
     await image.decode()
     sheet=await createImageBitmap(image)
-    if(!import.meta.packed)setBarkSheet(sheet)
+    if(!import.meta.prebuilt)setBarkSheet(sheet)
     decoded=true
     pending=false
   }
@@ -212,7 +211,7 @@ export function specimenView(){
       library.set(key,growModel(tree,spec,leaves.material))
       pending=false
     }
-    if(import.meta.packed){
+    if(import.meta.prebuilt){
       grow??=nursery()
       grow(spec,ready,sheet)
       sheet=undefined
@@ -244,11 +243,10 @@ export function specimenView(){
       lod.visible=visible&&d<1150
       if(!lod.visible)continue
       const [fine,mid,far]=lod.levels
-      // Beyond the outer branches a touch screen resolves a spray,
-      // not the folds of every leaflet. Keep the folded blades within
+      // Keep the folded blades within
       // reach, allowing taller trees their overhang and the original
       // close study distance for the curated garden.
-      const range=mobile&&!lod.userData.specimen.garden?8+.56*lod.scale.y:mid.distance
+      const range=profile.compact&&!lod.userData.specimen.garden?8+.56*lod.scale.y:mid.distance
       const high=d<range*(fine.object.visible?1.08:1)
       if(high){
         // Score at crown height. Keep overhanging branches at the edge of
@@ -262,7 +260,7 @@ export function specimenView(){
         item.inFrame=outside<=(item.inFrame?.07*lod.scale.y:0)
         item.distance=d
         close.push(item)
-      }else if(import.meta.packed&&d-range<lead&&!fine.object.children.length){
+      }else if(import.meta.prebuilt&&d-range<lead&&!fine.object.children.length){
         next=item
         lead=d-range
       }
@@ -272,7 +270,7 @@ export function specimenView(){
       mid.object.children[0].visible=true
     }
     close.sort((a,b)=>a.range-b.range)
-    const limit=mobile?3:7
+    const limit=profile.compact?3:7
     // Use the last four metres of approach to seat one tree before the
     // first draw. Avoid preparing an entire stand beside a narrow path.
     if(next&&close.length<limit)close.push(next)
@@ -282,7 +280,7 @@ export function specimenView(){
     for(const item of close.slice(0,limit)){
       const {lod,key,leaves,distance}=item
       const {species,garden}=lod.userData.specimen
-      const touch=mobile&&!garden
+      const thinLeaves=profile.compact&&!garden
       const [fine,mid]=lod.levels
       let model=fine.object.children[0]
       if(!model){
@@ -306,7 +304,7 @@ export function specimenView(){
             mesh.instanceColor=part.instanceColor
             mesh.count=part.count
             if(mesh.count)mesh.computeBoundingSphere()
-            if(mesh.count&&touch){
+            if(mesh.count&&thinLeaves){
               // One set of bounds per shoot group, shared between sites.
               if(!part.boundingBox)part.computeBoundingBox()
               blades.set(mesh,{bounds:part.boundingBox,folded:mesh.geometry,flat:flatShoot(mesh.geometry)})
@@ -341,7 +339,7 @@ export function specimenView(){
       // On a ride, several trunks can frame the same view and the tips
       // of all their crowns can overlap. Keep their individual bark but
       // only resolve separate blades on the nearest foreground tree.
-      const individual=!touch||item===close[0]&&(item.inFrame||distance<4.5)
+      const individual=!thinLeaves||item===close[0]&&(item.inFrame||distance<4.5)
       for(const mesh of model.children)if(mesh.isInstancedMesh||mesh.userData.deciduous){
         mesh.visible=individual&&leaves.material.visible&&phenology(species).leaf>0
         const shoot=blades.get(mesh)

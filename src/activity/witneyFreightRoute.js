@@ -96,3 +96,60 @@ export function freightLeg(points){
   }
   return {length,position,distance}
 }
+
+// Follow both axle centres through a bend. The forecarriage pivots
+// under the footboard and the horse follows the line of the shafts.
+export function locate(d,legs,time,eye,elevation){
+  const home=time>=720,leg=legs[+home],clock=time%720
+  const t=Math.max(0,clock-30),travel=leg.distance(t)
+  d.loading=!home&&clock<30
+  d.unloading=home&&clock<30
+  d.bales=home?Math.max(0,5-Math.floor(clock/5)):Math.min(6,Math.floor(clock/5))
+  d.pace=d.speed=t===0?0:(travel-leg.distance(Math.max(0,t-.04)))/.04
+  d.odometer=d.travel=travel+(home?legs[0].length:0)
+  leg.position(travel,d)
+  const dx=d.x-eye.x,dz=d.z-eye.z
+  d.visible=dx*dx+dz*dz<165*165
+  if(!d.visible)return
+  const {axle,front,body,horse,rear}=d
+  leg.position(travel-1.26,axle)
+  leg.position(travel+1.26,front)
+  leg.position(travel+4.17,horse)
+  d.x=(axle.x+front.x)/2;d.z=(axle.z+front.z)/2
+  d.yaw=Math.atan2(axle.z-front.z,front.x-axle.x)
+  const yaw=Math.atan2(front.z-horse.z,horse.x-front.x)
+  d.steer=Math.atan2(Math.sin(yaw-d.yaw),Math.cos(yaw-d.yaw))
+  body.u=Math.cos(yaw);body.v=-Math.sin(yaw)
+  rear.x=front.x;rear.z=front.z
+  horse.x=d.horseX=front.x+2.91*body.u
+  horse.z=d.horseZ=front.z+2.91*body.v
+  // The rear wheels follow the bed, the forward pair the pivot.
+  const u=.9*Math.cos(d.yaw),v=.9*Math.sin(d.yaw)
+  const l=elevation(axle.x-v,axle.z-u),r=elevation(axle.x+v,axle.z+u)
+  const L=elevation(front.x+.9*body.v,front.z-.9*body.u)
+  const R=elevation(front.x-.9*body.v,front.z+.9*body.u)
+  const a=(l+r)/2,b=(L+R)/2
+  d.roll=Math.atan2(l-r,1.8)
+  d.foreRoll=Math.atan2(L-R,1.8)
+  d.y=(a+b)/2
+  d.slope=Math.atan2(b-a,2.52)
+  const c=elevation(horse.x-.62*body.u,horse.z-.62*body.v)
+  const e=elevation(horse.x+.54*body.u,horse.z+.54*body.v)
+  d.h=(c+e)/2
+  d.pitch=Math.atan2(e-c,1.16)
+}
+
+// Body, shafts and horse occupy different angles around a bend.
+export function clearDrays(teams,x,z){
+  for(const d of teams){
+    if(!d.visible)continue
+    const dx=x-d.x,dz=z-d.z
+    if(dx*dx+dz*dz>49)continue
+    const c=Math.cos(d.yaw),s=Math.sin(d.yaw)
+    if(Math.abs(dx*c-dz*s)<2.27&&Math.abs(dx*s+dz*c)<1.28)return false
+    const {u,v}=d.body,a=x-d.front.x,b=z-d.front.z
+    const t=a*u+b*v
+    if(t>0&&t<4.62&&Math.abs(b*u-a*v)<.8)return false
+  }
+  return true
+}

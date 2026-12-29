@@ -1,43 +1,44 @@
 import * as T from 'three'
 import foliage from './foliage.wgsl'
 import nativeSource from './native.wgsl'
-import {paints} from '../../src/activity/people/rig.js'
+import {paints} from '../../activity/people/rig.js'
 import snow from './snow.wgsl'
 import rain from './rain.wgsl'
 import curtains from './aurora.wgsl'
 import {aurora} from './aurora.js'
 import water from './water.wgsl'
-import {waterConstants} from '../../src/water/disturbances.js'
+import {waterConstants} from '../../water/disturbances.js'
 import masonry from './masonry.wgsl'
-import {fabricConstants} from '../../src/lighting/fabric.js'
+import {fabricConstants} from '../../lighting/fabric.js'
 import finishes from './materials.wgsl'
 import indirect from './transport.wgsl'
 import {transport} from './transport.js'
 import {rooms} from './rooms.js'
-import {roomSchedule} from '../../src/lighting/roomPlans.js'
+import {roomSchedule} from '../../lighting/roomPlans.js'
 import atmosphere from './sky.wgsl'
 import illumination from './lighting.wgsl'
 import {lighting} from './lighting.js'
-import {lampTable} from '../../src/lighting/photometry.js'
-import {actorLight,actorMode} from '../../src/lighting/movingSun.js'
+import {lampTable} from '../../lighting/photometry.js'
+import {actorLight,actorMode} from '../../lighting/movingSun.js'
 import {rainfall} from './rain.js'
 import {snowfall} from './snow.js'
 import film from './film.wgsl'
 import temporal from './viewer.wgsl'
 import motion from './motion.wgsl'
-import {pixelOffsets} from '../../src/lighting/quality.js'
+import {pixelOffsets} from '../sampling.js'
 import attachments from './attachments.wgsl'
 import {layout,positions,shadowLayout,packets} from './packets.js'
 import {shadowFootprints} from './shadow.js'
 import {texture,mipTexture,mineralTexture} from './texture.js'
-import {prepareMinerals} from '../../src/lighting/grain.js'
-import {setts,roadMaterials} from '../../src/landscape/sett.js'
+import {prepareMinerals} from '../../lighting/grain.js'
+import {setts,roadMaterials} from '../../landscape/sett.js'
 import {survey} from './survey.js'
-import {surfacePage,nearPlan} from '../../src/landscape/v2/landUse.js'
-import {fieldBuffer,fieldShader} from '../../src/landscape/v2/fieldMap.js'
-import {coverWindow} from '../../src/landscape/cover.js'
-import {mobile} from '../../src/core/device.js'
-import {grid,C,S} from '../../src/survey/southRoads.js'
+import {mapOverlay} from './map.js'
+import {surfacePage,nearPlan} from '../../landscape/v2/landUse.js'
+import {fieldBuffer,fieldShader} from '../../landscape/v2/fieldMap.js'
+import {coverWindow} from '../../landscape/cover.js'
+import {profile} from '../../engine/profile.js'
+import {grid,C,S} from '../../survey/southRoads.js'
 
 const shader=`const dyesPerStyle=${paints.length}u; const faceShape=${paints.indexOf('features')}u;`+lampTable(true)+roomSchedule(true)+nativeSource
 const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
@@ -110,6 +111,7 @@ export async function nativeCity(canvas,device,context,format){
   const movingBindings=bindings.filter(entry=>entry.visibility&vs)
   movingBindings.push({binding:33,visibility:vs,buffer:{type:'read-only-storage'}})
   const actorLayout=device.createBindGroupLayout({entries:movingBindings})
+  const overlay=mapOverlay(device,module,actorLayout,format)
   const actorSun=device.createPipelineLayout({bindGroupLayouts:[actorLayout]})
   const rawLayout=device.createPipelineLayout({bindGroupLayouts:[projection,modelLayout]})
   const archiveLayout=device.createBindGroupLayout({entries:[2,3].map(binding=>({
@@ -171,6 +173,7 @@ export async function nativeCity(canvas,device,context,format){
     }
     return labels
   }
+  const drawMap=await overlay
   const batch=await packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup)
   const linear=device.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'})
   function attachment(width,height,type=hdr){
@@ -266,8 +269,7 @@ export async function nativeCity(canvas,device,context,format){
       allocateCover(side)
       if(material)bindMaterials()
     }else if(sheet!==next.runs){
-      // The Oxford survey supersedes the valley, including the fine cut
-      // pages. A formerly painted slot needs a clear even if now empty.
+      // A replaced atlas can leave a previously painted slot empty.
       slots.fill(NaN)
     }
     if(fine){
@@ -451,11 +453,14 @@ export async function nativeCity(canvas,device,context,format){
   const rasterProjection=new T.Matrix4(),rotation=new T.Matrix4()
   let reflectedScene
   function resize(width,height,taa){
+    // A resize in map or cellar view can leave the canvas and the
+    // cached city targets at different sizes.
+    if(canvas.width!==width)canvas.width=width
+    if(canvas.height!==height)canvas.height=height
     if(taa===temporalMode&&targets.length&&width===targets[0].width&&height===targets[0].height)return
     heavy=true
     temporalMode=taa
     for(const tex of targets)tex.destroy()
-    canvas.width=width;canvas.height=height
     // In Performance modes the river still binds a valid previous view,
     // but no full-sized temporal or bloom targets are needed.
     const w=taa?width:1,h=taa?height:1
@@ -498,11 +503,11 @@ export async function nativeCity(canvas,device,context,format){
   const actorsLight=actorLight()
   let street,town,townDepth,movingDepth
   function shadowTargets(sun,wideLight){
-    const near=mobile?Math.min(2048,sun.shadow.mapSize.x):4096
+    const near=profile.compact?Math.min(profile.shadowNear,sun.shadow.mapSize.x):profile.shadowNear
     const far=wideLight.visible?wideLight.shadow.mapSize.x:0
     // The colour pass already uses all sixteen sampled textures. Keep the
     // moving map in the same array as the optional wide static projection.
-    const edge=far||(mobile?768:1536),layers=far?2:1
+    const edge=far||profile.shadowFar,layers=far?2:1
     const resizeTown=town?.width!==edge||town.depthOrArrayLayers!==layers
     if(street?.width===near&&!resizeTown)return
     if(street?.width!==near){
@@ -565,7 +570,6 @@ export async function nativeCity(canvas,device,context,format){
     // label uploads and work performed after the colour submission.
     heavy(){return heavy},
     begin(){heavy=false},
-    size:{width:1,height:1},
     shadow(scene,air){
       const sun=air.sun,wideLight=scene.children.find(m=>m.isDirectionalLight&&m!==sun)
       shadowTargets(sun,wideLight)
@@ -577,7 +581,9 @@ export async function nativeCity(canvas,device,context,format){
       if(sun.shadow.needsUpdate||this.damaged(sun.shadow))cast(scene,sun.shadow,close,resources[6])
       if(wideLight.visible&&(wideLight.shadow.needsUpdate||this.damaged(wideLight.shadow)))cast(scene,wideLight.shadow,wide,townDepth)
     },
-    draw(scene,camera,desktop,{width,height},air,count){
+    draw(scene,camera,forward,{width,height},air,count){
+      // The OS map can be opened before the first shadow frame.
+      if(!street)shadowTargets(air.sun,scene.children.find(m=>m.isDirectionalLight&&m!==air.sun))
       resize(width,height,!!count)
       const u=air.uniforms,dome=scene.children.find(m=>m.isHemisphereLight)
       const change=lastDay!==u.daypart.value&&!u.cycling.value
@@ -592,7 +598,7 @@ export async function nativeCity(canvas,device,context,format){
       weathering(u)
       if(lights.update(u,air.sun)&&material)bindMaterials()
       let actors
-      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera,null,!!count)}})
+      if(forward)forward.render(camera,{render(list){actors=batch.collect(list,camera,null,!!count)}})
       else actors=batch.collect(scene,camera,null,!!count)
       bind(actors)
       // Keep the visibility frustum in Three's coordinates. Only the main
@@ -717,8 +723,8 @@ export async function nativeCity(canvas,device,context,format){
         postPass(encoder,direct,g.direct,output)
         frame=0
       }
+      drawMap(encoder,output,g.depth,batch,movingGroup)
       device.queue.submit([encoder.finish()])
-
     }
   }
 }

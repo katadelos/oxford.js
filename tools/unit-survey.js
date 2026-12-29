@@ -6,8 +6,9 @@ import {withSite} from '../src/core/site.js'
 import {drawUnit,unitGround} from './unit-construction.js'
 import {physicalInputs,placeUnit,finishes,packBuilding,packEntries} from './unit-products.js'
 import {structuralSolids} from './transport.js'
-import {mobile} from '../src/core/device.js'
 import {post,write,finishWrites} from './city-packets.js'
+
+const surveying=import.meta.surveyCompiler
 
 export function surveyUnits(){
   const units=[],entries=[]
@@ -15,7 +16,7 @@ export function surveyUnits(){
     // The shared workshop cuts openings and resolves containment across
     // property lines in author order. Its survey is authoritative. Keep
     // an isolated copy of just these districts to map later material edits.
-    const shared=mobile&&district
+    const shared=surveying&&district
     const unit=drawUnit(plan,build,shared?null:district)
     if(shared){
       build(plan,district)
@@ -32,12 +33,12 @@ export function surveyUnits(){
 
   function separate(){
     setUnitCompiler(null)
-    const local=mobile&&lightPlan((mesh,values)=>fixtures.set(mesh,values))
+    const local=surveying&&lightPlan((mesh,values)=>fixtures.set(mesh,values))
     for(const unit of units){
       unit.matrix=(unit.frame??unit.group).matrixWorld.toArray()
       placeUnit(unit,unit.matrix)
       if(unit.frame)unit.group.traverse(local.collect)
-      if(mobile)entries.push(...unit.doors)
+      if(surveying)entries.push(...unit.doors)
     }
   }
 
@@ -47,15 +48,15 @@ export function surveyUnits(){
       const {matrix,plan,group,doors}=unit
       const inputs=await physicalInputs(unit)
       const first=tiles.length
-      const surface=mobile?undefined:finishes(group,surfaces)
-      if(!mobile)await packBuilding(unit,surfaces,async tile=>{
+      const surface=surveying?undefined:finishes(group,surfaces)
+      if(!surveying)await packBuilding(unit,surfaces,async tile=>{
         await write('unit-'+tiles.length)
         tiles.push(tile)
       })
       const ground=unit.district?unitGround([],unit.anchors):undefined
       records.push({id:plan.id,matrix,inputs,surface,doors,first,count:tiles.length-first,ground})
     }
-    if(!mobile){
+    if(!surveying){
       await finishWrites()
       await post('/city/units.json',JSON.stringify(tiles))
     }

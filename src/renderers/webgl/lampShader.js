@@ -1,7 +1,7 @@
-import {mobile} from '../core/device.js'
-import {lampTable} from './photometry.js'
+import {profile} from '../../engine/profile.js'
+import {lampTable} from '../../lighting/photometry.js'
 import {shadowShader} from './lampShadows.js'
-import {cells,step,townCells,pageSide,shimmerShader} from './night.js'
+import {cells,step,townCells,pageSide,shimmerShader} from '../../lighting/night.js'
 
 export const lightingShader=`
   ${lampTable(false)}
@@ -82,7 +82,7 @@ export const lightingShader=`
       header=recordAt(cell.y*size.x+cell.x-block.y);
     }else header=recordAt(cell.y*${cells}+cell.x);
     if(header.w==0.||p.y>=header.z)return vec3(0.);
-    ${mobile?'':`
+    ${profile.compact?'':`
     if(header.w<0.){
       ivec2 child=min(ivec2(fract(local)*2.),ivec2(1));
       header=recordAt(int(-header.w)+child.y*2+child.x);

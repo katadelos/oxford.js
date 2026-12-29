@@ -1,10 +1,9 @@
 import {stream} from '../core/stream.js'
-import {mobile} from '../core/device.js'
 
 const arrays={Uint8Array,Uint16Array,Uint32Array,Float64Array}
 export async function pageReader(name){
   const source=document.getElementById('terrain')
-  const url=source.asset((mobile?'mobile/':'desktop/')+name+'.bin')
+  const url=source.asset(name+'.bin')
   const bytes=await stream({op:'cover',url:url.href})
   const [length,size]=new Uint32Array(bytes,0,2)
   if(bytes.byteLength!==8+length+size)throw Error('Invalid landscape page '+name)

@@ -3,7 +3,6 @@
 // at the measured maximum. A section ends at its 'to' fraction.
 import {reliefColour} from '../materials.js'
 import {profiles} from '../../core/inspection.js'
-import {mobile} from '../../core/device.js'
 import {samples,arcSteps} from '../geometry/surfaces.js'
 import {patch} from '../nearby.js'
 
@@ -52,7 +51,7 @@ export function shaft(f,{bottom,top,radius:r,ratio=.82,entasis=.028,flutes=0,
     joints.some((t,i)=>!(t>(joints[i-1]??0)+joint/h&&t<1-joint/h)))throw Error('Invalid shaft drum beds')
   if(sections.at(-1)?.to!==1)throw Error('Shaft sections must reach the neck')
   const arc=Math.PI*(1-engaged)
-  const n=Math.min(mobile?24:40,Math.max(8,arcSteps(r,tau,mobile?.005:.002)))
+  const n=Math.min(40,Math.max(8,arcSteps(r,tau,.002)))
   const unique=values=>values.sort((a,b)=>a-b).filter((t,i,a)=>!i||t-a[i-1]>1e-7)
   const plans=[]
   let start=0,square=Number((sections[0].shape??(pilaster?'square':'round'))==='square')
@@ -62,7 +61,7 @@ export function shaft(f,{bottom,top,radius:r,ratio=.82,entasis=.028,flutes=0,
     const end=Number(shape==='square'),round=!(square||end)
     // Steps span one hollow, or the visible arc when the stone is plain.
     const plain=round?n:square&&end?8:Math.ceil(n/8)*8
-    const steps=section.steps??(count?(mobile?4:6):plain)
+    const steps=section.steps??(count?(6):plain)
     if(!(to>start&&to<=1&&fill>=0&&fill<1&&Number.isInteger(count)&&(count===0||count>=3)&&
       Number.isInteger(steps)&&steps>=(count?2:3)&&fillet>=0&&fillet<1&&['square','round'].includes(shape)))
       throw Error('Invalid shaft section')

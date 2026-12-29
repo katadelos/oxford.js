@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 
 // Draw the regular grid by instancing. Along the outer valley strips
 // the sample spacing changes. Share a compact vertex buffer per block
@@ -42,7 +42,7 @@ export function valleyDraws(){
   }
   function allocate(page){
     const geometry=new T.BufferGeometry()
-    if(mobile){
+    if(profile.compact){
       geometry.setAttribute('groundXZ',new T.BufferAttribute(new Float32Array(page.size*2),2).onUpload(uploaded))
       geometry.setAttribute('position',new T.BufferAttribute(new Int16Array(page.size),1).onUpload(uploaded))
     }else geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(page.size*3),3).onUpload(uploaded))
@@ -93,7 +93,7 @@ export function valleyDraws(){
     return origins
   }
   // Cache the origin pairs in the same order as individual submissions.
-  // On mobile a single block can use several boundary seam patterns.
+  // On compact profiles a single block can use several boundary seam patterns.
   function block(patches,sparse){
     const key=sparse?'sparse':'full'
     let runs=patches[key]

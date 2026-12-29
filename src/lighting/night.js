@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {cells,townCells,pageSide,unpackLights} from './lightArchive.js'
-import {mobile} from '../core/device.js'
+import {cells,townCells,pageSide} from './lightArchive.js'
+import {profile} from '../engine/profile.js'
 import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
 import {roomStation,chamberKey} from './roomPlans.js'
@@ -19,7 +19,7 @@ const shimmerShader=`
 // through the ends of the spiral so that recycling a spark is invisible.
 function lanternSparks(air,x,y,z){
   const geometry=new T.BufferGeometry(),seeds=[]
-  const count=mobile?48:72
+  const count=profile.nightLights
   for(let i=0;i<count;i++)seeds.push(i/count,i*2.39996,i*.754878%1)
   geometry.setAttribute('position',new T.Float32BufferAttribute(seeds,3))
   geometry.boundingSphere=new T.Sphere(new T.Vector3(),2.25)
@@ -74,15 +74,6 @@ function scalePoints(renderer,scene,camera){
 const step=8
 const headers=cells*cells+townCells*townCells
 const lampsBase=headers+1025
-// The download constructs districts in walking order. Match the compiler's
-// lamps by position rather than assuming the same instance numbering.
-const lampKey=(x,y,z)=>[x,y,z].map(v=>Math.round(Math.fround(v)*1000)).join(',')
-let lanterns
-export async function prepareLanterns(){
-  const bytes=await document.getElementById('terrain').payload('desktop/lamps.bin')
-  lanterns=new Map()
-  unpackLights(new Uint32Array(bytes.buffer),(x,y,z,row)=>lanterns.set(lampKey(x,y,z),row))
-}
 // Order is shared with the street-light shaders. Bound the outer fringe
 // of the 35, 60, 1200 and 15 candlepower pools at compile time.
 export const lampReach=[11,14,30,9]
@@ -262,7 +253,7 @@ export function lightPlan(assign=attachFixtures){
         const shop=source==='display'||(!chamber&&width>2.3&&h<3)
         power=roomCode(X,Z,H,shop)
         if(!power)continue
-        if(h<5.8&&(!mobile||shop||width>=1.2)){
+        if(h<5.8&&(!profile.compact||shop||width>=1.2)){
           const u=w>d?0:8
           const aperture=m[5]*Math.min(1,2.3/h)
           register(x,y,z,6+width*.55,[power,m[u]/width,m[u+2]/width,width*.5,aperture])
@@ -295,7 +286,7 @@ export function lightPlan(assign=attachFixtures){
       const {lamps,panes}=cell
       panes.sort((a,b)=>b[1]-a[1])
       const cost=lamps.length+2*panes.length
-      if(mobile||cost<18)continue
+      if(profile.compact||cost<18)continue
       const {x,z}=cell
       const parts=[]
       let words=0
@@ -337,9 +328,7 @@ export function lightPlan(assign=attachFixtures){
       }
       for(let i=0;i<kinds.length;i++){
         const p=lampsBase*4+i*12
-        const row=lanterns?.get(lampKey(lamps[i*3],lamps[i*3+1],lamps[i*3+2]))
-        if(row)data.set(row,p)
-        else data.fill(16777215,p+4,p+12)
+        data.fill(16777215,p+4,p+12)
       }
     }
     let offset=lampsBase+lamps.length

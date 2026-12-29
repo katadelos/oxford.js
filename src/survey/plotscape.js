@@ -251,20 +251,20 @@ function tracedWalk({points},line,side,paving,between){
 
 // A later Oxford build adds to the same indexes held by the map, walking
 // camera and route planner. Only the newly painted flags enter its group.
-export function plotscape(scene,localWindrush=false,previous,worldBlocks,districts){
-  const steps=plotscapeSteps(scene,localWindrush,previous,worldBlocks,districts)
+export function plotscape(scene,western=false,previous,worldBlocks,districts){
+  const steps=plotscapeSteps(scene,western,previous,worldBlocks,districts)
   for(;;){
     const step=steps.next()
     if(step.done)return step.value
   }
 }
 
-export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks,...(queries?.districts??[])],readPlan){
+export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks,...(queries?.districts??[])],readPlan){
   const group=new T.Group(),s=workshop(group)
   group.userData.surveyed=true
   const result=previous??plotIndex(),{index}=result
   // Local workshops reconstruct accepted plots separately via buildPlots.
-  if(!preview&&!localWindrush)index.cells=yield* centralPlots(s,readPlan)
+  if(!preview&&!western)index.cells=yield* centralPlots(s,readPlan)
   if(!readPlan)for(const flag of laidFlags)index.hand(...flag)
   laidFlags.length=0
   const {footways}=index
@@ -319,16 +319,16 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
   // The archive follows the ordered cuts below. Include the roads singled
   // out by identity for joints, separate kerbs, continuations and decks.
-  const approaches=localWindrush?streets:[...streets,cartEntrance]
+  const approaches=western?streets:[...streets,cartEntrance]
   const layout=import.meta.worldCompiler
-    ?yield pavementArchive(localWindrush?'/west-pavement':'/pavement',readPlan,outlines,approaches,paved,worldBlocks,districts,[
+    ?yield pavementArchive(western?'/west-pavement':'/pavement',readPlan,outlines,approaches,paved,worldBlocks,districts,[
       gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,
       lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads])
     :pavementPlan(outlines,approaches,paved,worldBlocks,districts)
   const {between,section}=layout,stones=pavingStones(paving,readPlan?null:index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
-    if(localWindrush&&!windrush||previous&&windrush)continue
+    if(western&&!windrush||previous&&windrush)continue
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
     const {sides,offsets}=section(street),traced=[]
     // The through route shifts west across the head of Magdalen Street
@@ -353,7 +353,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
         const length=Math.hypot(dx,dz),count=Math.ceil(length/2),half=(length/count+.025)*.5
         const turn=-angle-Math.atan2(dz,dx),c=Math.cos(turn),s=Math.sin(turn)
         // Keep head, check lip and bed together. A cut at a change of
-        // grade can put even the running head below the touch area limit.
+        // grade can leave the running head in a shorter distance band.
         const iron={memberBand:detailRanges.indexOf(185),finish:tint}
         for(let j=0;j<count;j++){
           const t=(j+.5)/count,[X,Z]=world(x+t*dx,z+t*dz)

@@ -1,6 +1,6 @@
 // Moving portraits. The head carries its own skin map and expression
 // targets. Clothes, hands and headgear can be shared across sitters.
-import * as T from '../../../lib/three.module.min.js'
+import * as T from '../../../lib/three.core.min.js'
 import {sculpt,blend,tint} from './figure.js'
 import {quads,sitters,reduced} from './portraitData.js'
 import {headTypes} from './rig.js'

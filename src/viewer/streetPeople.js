@@ -1,7 +1,7 @@
 import {Quaternion,Vector3} from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 
-// Presentation can retain the last street crowd between mobile poses.
+// Presentation can retain the last street crowd between compact poses.
 // Riders, moving shadows, turns and location changes need a fresh pose.
 export function streetPeople(population,shadows,flyBirds,native){
   const eye=new Vector3(),facing=new Quaternion()
@@ -13,7 +13,7 @@ export function streetPeople(population,shadows,flyBirds,native){
       street?.finish()
       return
     }
-    if(mobile&&(range<=1||cost>=5)&&elapsed<1/24&&seconds&&!casting&&
+    if(profile.compact&&(range<=1||cost>=5)&&elapsed<1/24&&seconds&&!casting&&
       eye.distanceToSquared(camera.position)<=1&&facing.angleTo(camera.quaternion)<=.09){
       population.advancePeople(elapsed,alpha)
       return

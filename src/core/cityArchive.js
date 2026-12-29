@@ -1,3 +1,4 @@
+import {rasterPath} from '../engine/profile.js'
 import {unpackLights} from '../lighting/lightArchive.js'
 import {pageDoors} from '../activity/doors.js'
 import {mapFields} from '../survey/mapFields.js'
@@ -145,7 +146,7 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
         }
       }else if(r.evening){
         const source=document.getElementById('terrain')
-        const url=source.asset(source.city.directory+r.evening).href
+        const url=source.asset(rasterPath(r.evening)).href
         lighting.evening=async()=>unpackLights(new Uint32Array(await stream({op:'lamps',url})))
         if(new URLSearchParams(location.search).get('world')==='full')
           yield lighting.evening().then(map=>{lighting.atlas=map})

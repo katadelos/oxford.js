@@ -1,5 +1,5 @@
-import {width,height,grid,layers} from '../../src/lighting/transportLayout.js'
-import {transportPages} from '../../src/lighting/transportPages.js'
+import {width,height,grid,layers} from '../../lighting/transportLayout.js'
+import {transportPages} from '../../lighting/transportPages.js'
 
 export function transport(device,resources){
   return transportPages((table,depth)=>{

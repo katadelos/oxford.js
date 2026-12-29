@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from '../../lib/OrbitControls.js'
-import {nativeCity} from '../webgpu/native.js'
+import {nativeCity} from '../../src/renderers/webgpu/native.js'
 import {environment} from '../../src/lighting/environment.js'
 import {prepareMinerals} from '../../src/lighting/grain.js'
 import {pathView} from './path.js'

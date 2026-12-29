@@ -5,7 +5,7 @@ import {transportShader} from '../lighting/transport.js'
 import {terrainShader} from '../landscape/terrain.js'
 import {waterConstants} from './disturbances.js'
 
-// WebGL counterpart to tools/webgpu/water.wgsl. Depth is conventional
+// WebGL counterpart to src/renderers/webgpu/water.wgsl. Depth is conventional
 // OpenGL here and the scene textures have their origin at bottom left.
 export const waterFragment=`
   varying vec3 p,profile;

@@ -6,9 +6,8 @@ import {workedCycle} from './v2/husbandry.js'
 import {current} from './v2/season.js'
 import * as T from 'three'
 import {meadowSoil} from './v2/soil.js'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 import {C,S,grid} from '../survey/southRoads.js'
-import {nativeBuildings} from '../core/staticInstances.js'
 import {coverCache,coverTiles,tileSampling} from './coverTiles.js'
 
 // Surface plans use survey metres. Only pages touched by a plan consume
@@ -16,11 +15,11 @@ import {coverCache,coverTiles,tileSampling} from './coverTiles.js'
 // A gutter lets a footprint cross a page without sampling its neighbour.
 const span=128,border=4
 // Reserve enough overscan for a change of density during staged loading.
-const minDensity=mobile?.5:1
+const minDensity=profile.compact?.5:1
 let growthSheet
 const pages=new Map()
 // Two 16-bit layer numbers per texel keep the whole survey directory
-// on the first mobile page, including the upper Windrush and east Oxford.
+// on the first compact page, including the upper Windrush and east Oxford.
 const key=(i,j)=>i< -offsetX||i>=columns-offsetX||j< -offsetZ||j>=directoryRows-offsetZ?-1:
   i+offsetX+(j+offsetZ)*columns
 export const groundPlan={value:null},planting={value:null}
@@ -126,18 +125,18 @@ function thatch(g,side){
 
 export function coverPlan(){
   // Bound the combined RGBA + R8 sheets before mipmaps. A full
-  // valley at two texels/metre exceeds a GiB on desktop. Keep the
-  // higher density for regional views with fewer resident pages.
+  // valley at two texels/metre exceeds a GiB at full resolution. Keep the
+  // higher density for views with fewer resident pages.
   // Reserve a full directory even on the smallest pages. The first
   // layer of the height texture repeats thatch across this same stack.
-  const budget=(mobile?32:384)*1024*1024
+  const budget=profile.coverBytes
   let stack,depth
-  let side=span*(mobile?1:2)+2*border
+  let side=span*(profile.compact?1:2)+2*border
   for(;;side-=4){
     stack=Math.max(1,Math.ceil(pages.size/255),Math.ceil(columns*directoryRows/(2*side*side)))
     // WebKit builds a full mip chain for each layer. Pack several more
     // pages vertically to keep the layer count low at the same density.
-    if(mobile)stack=Math.max(stack,Math.min(Math.floor(4096/side),Math.ceil(pages.size/24)))
+    if(profile.compact)stack=Math.max(stack,Math.min(Math.floor(4096/side),Math.ceil(pages.size/24)))
     depth=1+Math.ceil(pages.size/stack)
     if(5*stack*depth*side*side<=budget||side<=minDensity*span+2*border)break
   }
@@ -263,20 +262,22 @@ export function streamCover(x,z,reserve,reach){
 
 export function* installCover(renderer,sheet,release){
   const {side,runs}=sheet
-  const area=side*side
-  let directory,update
+  const directory=runs?new Uint16Array(columns*directoryRows):
+    new Uint16Array(sheet.data.buffer,sheet.data.byteOffset,columns*directoryRows).slice()
+  if(runs)runs.copy(new Uint32Array(directory.buffer),0,0,directory.length/2)
+  if(import.meta.webgpu&&import.meta.prebuilt)growthSheet={side,directory,runs}
+  else yield* installTextures(renderer,sheet,directory,release)
+}
+
+function* installTextures(renderer,sheet,directory,release){
+  const {side,runs}=sheet,area=side*side
+  let update
   if(runs){
-    directory=new Uint16Array(columns*directoryRows)
-    runs.copy(new Uint32Array(directory.buffer),0,0,directory.length/2)
-    if(nativeBuildings){
-      growthSheet={side,directory,runs}
-      return
-    }
     const tiles=coverTiles(sheet)
     update=coverCache(renderer,sheet,directory,tiles.base,key)
     update(centreX,centreZ,tiles.data,tiles.heights)
     sheet=tiles
-  }else directory=new Uint16Array(sheet.data.buffer,sheet.data.byteOffset,columns*directoryRows).slice()
+  }
   const {stack,depth,data,heights}=sheet
   function upload(bytes,format){
     const texture=new T.DataArrayTexture(bytes,side,side*stack,depth)

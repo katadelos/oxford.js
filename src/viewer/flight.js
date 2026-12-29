@@ -1,3 +1,4 @@
+import {landingSites} from '../engine/simulation/landing.js'
 import * as T from 'three'
 import {aerialScrew,deckHeight,topSpeed} from '../activity/aerialScrew.js'
 import {controls} from '../activity/people/rig.js'
@@ -101,25 +102,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
   const motion={spin:0,phase:0,travel:0,pilot:false}
   let heading,turn,look,tilt,inside,range,grounded,approach,notice=0
 
-  function clear(x,z){
-    if(!free(x,z)||crowded(x,z))return false
-    const y=elevation(x,z)
-    if(roof(x,z)>y+.4)return false
-    for(let i=0;i<12;i++){
-      const a=x+1.45*Math.cos(i*Math.PI/6),b=z+1.45*Math.sin(i*Math.PI/6)
-      if(!free(a,b)||Math.abs(elevation(a,b)-y)>.055)return false
-    }
-    return true
-  }
-  function site(x,z){
-    if(clear(x,z))return {x,z}
-    for(let r=1;r<=80;r+=1.5){
-      for(let a=0;a<Math.PI*2;a+=1.6/r){
-        const u=x+r*Math.cos(a),v=z+r*Math.sin(a)
-        if(clear(u,v))return {x:u,z:v}
-      }
-    }
-  }
+  const {clear,site}=landingSites({free,elevation,crowded,roof})
   function changeView(on){
     inside=on
     camera.fov=inside?82:54

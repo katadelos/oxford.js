@@ -93,7 +93,9 @@ export function conifer(scene,species,seed){
   const arms=redwood?42:cedar?19:upright?23:29
   for(let j=0;j<arms;j++){
     const t=j/(arms-1),a=bearing+j*2.4+rand()*.4
-    const k=redwood?9+Math.round(51*t):cedar?18+Math.round(j/4)*10:
+    // The top table ends at the last ring. Its final arm can sit on
+    // the secondary leader, but still draws its radius from this stem.
+    const k=redwood?9+Math.round(51*t):cedar?Math.min(spine.length-1,18+Math.round(j/4)*10):
       upright?27+Math.round(33*t):8+Math.round(52*t**1.58)
     const secondary=fork&&k>20&&Math.cos(a)>.36
     const start=secondary?fork[Math.round(11+23*t)]:spine[k]

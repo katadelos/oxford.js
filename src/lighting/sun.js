@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mobile} from '../core/device.js'
+import {profile} from '../engine/profile.js'
 
 // Both shadow coordinates are orthographic. Fade across the perimeter and
 // depth limits, including the end of the volume at low solar elevations.
@@ -75,7 +75,7 @@ const cascade=`
       DirectionalLightShadow s=directionalLightShadows[0];
       // Weight each adjacent depth comparison by its coverage. Spreading
       // these few samples apart leaves a repeating grid on sunlit walls.
-      const int side=${mobile?2:3};
+      const int side=${profile.compact?2:3};
       const float radius=float(side)*.5;
       vec2 pixel=p.xy*s.shadowMapSize-.5;
       vec2 start=floor(pixel+1.-radius);

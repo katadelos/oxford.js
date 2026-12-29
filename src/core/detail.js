@@ -1,10 +1,9 @@
 import {distantLeaf} from '../architecture/doorLeaf.js'
 import {windowShape} from './windowShapes.js'
-import {nativeBuildings} from './staticInstances.js'
 import {buildingChunks} from './chunks.js'
 import {unitBox} from './instanceGeometry.js'
 import * as T from 'three'
-import {mobile} from './device.js'
+import {profile} from '../engine/profile.js'
 import {boxDepth,clipSphere,visibleInstances} from './visible.js'
 import {eyeCell,occlusion} from './occlusion.js'
 import {specimenView} from '../landscape/v2/specimenView.js'
@@ -107,14 +106,14 @@ function buildingSelection(mesh,shape){
     }
     if(!mixed){
       mixed=variant()
-      if(nativeBuildings){
+      if(import.meta.webgpu){
         // Each selection references resident, immutable index spans. A
         // mixed cut needs no scratch index buffer or per-turn upload.
         mixed.setIndex(shape.index)
         mixed.reliefCut={levels,spans,size:0}
       }else mixed.setIndex(new T.BufferAttribute(new shape.index.array.constructor(shape.index.count),1).setUsage(T.DynamicDrawUsage))
     }
-    if(nativeBuildings){
+    if(import.meta.webgpu){
       mixed.reliefCut.size=size
       return mixed
     }
@@ -138,7 +137,7 @@ function buildingSelection(mesh,shape){
   }
 }
 
-// Desktop colour can submit the selected streets without walking every
+// The full colour pass can submit the selected streets without walking every
 // source batch again. Keep the original tree for maps and shadow draws.
 function colourView(scene){
   const view=new T.Scene(),streets=new T.Group()
@@ -234,7 +233,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   // Rigid buildings, water and animated instances have static parent
   // transforms. Only the lights and their targets move in world space.
   scene.matrixWorldAutoUpdate=false
-  const desktop=mobile?null:colourView(scene)
+  const forwardView=profile.compact?null:colourView(scene)
   const chunks=buildingChunks()
   let lastPixels=0
   let groundVersion=groundRevision
@@ -334,7 +333,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
       const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
       const {min,max}=box
-      if(mobile)box.getBoundingSphere(sphere)
+      if(profile.compact)box.getBoundingSphere(sphere)
       const tile={mesh,levels:groundLevels,sphere,low:min.y,high:max.y,revision:mesh.userData.revision}
       tiles.push(tile)
       if(!groundBlocks.has(mesh.parent))groundBlocks.set(mesh.parent,[])
@@ -379,7 +378,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       const alternateStream=stream&&alternate&&boxes.register(mesh,alternate)
       // The two native sun projections select from the same visible set.
       // Reuse the terrain-adjusted bounds for the narrower of the two.
-      if(nativeBuildings&&mesh.castShadow)mesh.casterBounds=sphere
+      if(import.meta.webgpu&&mesh.castShadow)mesh.casterBounds=sphere
       register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,alternateStream,plant,edges:0,shape:mesh.geometry,fine,direct:false})
     }
   }
@@ -399,7 +398,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       return true
     }
     mesh.geometry=shape
-    if(nativeBuildings&&maxRange>0&&maxRange<800&&!mesh.material.transparent){
+    if(import.meta.webgpu&&maxRange>0&&maxRange<800&&!mesh.material.transparent){
       // Selection uses a swept eye and can be reused across frames.
       // Fade against the actual eye, using the same world-space bounds.
       mesh.reliefBounds=sphere
@@ -536,7 +535,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     // surface capture needs a fresh list for its material substitutions.
     const refresh=!pending||invalid||!lastNear||surfaces&&lastRange<=1
     surfaces?.partition(cells,tiles,root,!refresh)
-    desktop?.attach(cells,root)
+    forwardView?.attach(cells,root)
     let added=0
     for(const cell of cells.values()){
       allCells.add(cell)
@@ -591,7 +590,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       plants.remove(mesh)
     }
     surfaces?.remove(nodes)
-    desktop?.remove(nodes)
+    forwardView?.remove(nodes)
     invalid=true
   }
   const last=new T.Vector3(Infinity,Infinity,Infinity)
@@ -630,7 +629,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   function* skyline(source){
     // The 54° chase view can bring distant streets into range as soon
     // as the camera clears the roofs. Include its offset from the pilot.
-    const chase=!mobile&&lastRange>1
+    const chase=!profile.compact&&lastRange>1
     const reach=chase?1700:900,margin=chase?20:0
     const scale=chase?Math.min(lastScale,Math.tan(27*Math.PI/180)/(.58*lastRange)):lastScale
     let n=0
@@ -652,7 +651,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   }
   update.prepareSkyline=(camera,renderer,deadline,city)=>{
     if(performance.now()>=deadline)return
-    if(!city)boxes.preparePage(renderer)
+    if(!import.meta.webgpu)boxes.preparePage(renderer)
     const now=performance.now()
     if(now>=deadline)return
     if(now>=nextLook){
@@ -663,8 +662,8 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // The chase camera pitches down in narrow streets. Keep preparing
       // the skyline in the direction of travel through that brief swing.
       bearing.copy(aim)
-      if(!mobile&&lastRange>1&&Math.abs(aim.y)<.9999)bearing.setY(0).normalize()
-      if(!city&&(preparedRange!==lastRange||origin.distanceToSquared(eye)>64**2||heading.dot(bearing)<.85)){
+      if(!profile.compact&&lastRange>1&&Math.abs(aim.y)<.9999)bearing.setY(0).normalize()
+      if(!import.meta.webgpu&&(preparedRange!==lastRange||origin.distanceToSquared(eye)>64**2||heading.dot(bearing)<.85)){
         preparedRange=lastRange
         origin.copy(eye)
         heading.copy(bearing)
@@ -685,7 +684,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     while(pendingSigns.length&&performance.now()<deadline){
       const item=pendingSigns.pop(),{mesh}=item
       if(!lettering.has(item)||mesh.material.map.image)continue
-      if(city){
+      if(import.meta.webgpu){
         if(!city.prepareSign(mesh))pendingSigns.length=0
         continue
       }
@@ -693,7 +692,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       renderer.initTexture(mesh.material.map)
       signs.add(item)
     }
-    if(city)return
+    if(import.meta.webgpu)return
     if(!preparing&&skylineArrivals.size)preparing=skyline(skylineArrivals)
     while(preparing&&performance.now()<deadline){
       if(preparing.next().done)preparing=null
@@ -737,9 +736,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // Allow for that accumulated drift from the straight segment.
       // A steady climb can reuse many frames. Limit the swept angle
       // independently so banking doesn't pull entire side streets in.
-      const bank=!mobile&&lastRange>1&&elevated&&angle>.003&&levelTurn(attitude,rotation)
+      const bank=!profile.compact&&lastRange>1&&elevated&&angle>.003&&levelTurn(attitude,rotation)
       const steps=indoors&&!climbing?Math.min(9,.26/angle,.54/distance):
-        Math.min(elevated||climbing?32:6,(mobile?.19:bank?.21:.14)/angle,28/distance)
+        Math.min(elevated||climbing?32:6,(profile.compact?.19:bank?.21:.14)/angle,28/distance)
       drift=(elevated?.45:.11)+.5*steps*(steps+1)*distance*angle
       radius=steps*distance+drift
       // Centre the angular allowance halfway between the current and
@@ -794,7 +793,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   update.nearby.outlets=visit=>outlets.forEach(visit)
   // Keep recent ground around the eye. A full aerial view may require
   // more than this target, so only reclaim tiles outside the current pass.
-  const recent=new Map(),groundBudget=(mobile?12:48)*1024*1024
+  const recent=new Map(),groundBudget=profile.groundBytes
   const valley=valleyDraws()
   let resident=0
   function touchGround(mesh){
@@ -869,7 +868,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       }
       trimGround()
       surfaces?.clear()
-      if(desktop)desktop.selected.length=0
+      if(forwardView)forwardView.selected.length=0
       boxes.clear()
       plants.clear()
       invalid=true
@@ -926,7 +925,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,perspective&&moved&&near>0,far,mobile&&indoors&&range===1)
+      setView(camera,diagonal,perspective&&moved&&near>0,far,profile.compact&&indoors&&range===1)
       // The sun uses the full far plane. A shadow refresh must not
       // invalidate the predicted colour frustum on the following frame.
       if(!shadowView)lens.copy(clip)
@@ -980,14 +979,14 @@ export function sceneDetail(scene,surfaces,deposits,air){
       boxes.clear(!!shadowView)
       plants.clear()
       surfaces?.clear()
-      if(desktop)desktop.selected.length=0
+      if(forwardView)forwardView.selected.length=0
     }
     const pass=near?(range<=1?surfaces:surfaces?.forward):null
-    const direct=near&&desktop?.selected
+    const direct=near&&forwardView?.selected
     // A separate sun pass can reject whole districts outside the light's
     // projection. Keep the eye's distance bands for the remaining casters.
     if(shadowView)view.copy(shadowView)
-    const skyline=mobile&&near&&range===1
+    const skyline=profile.compact&&near&&range===1
     const focal=pixels*camera.projectionMatrix.elements[5]
     // Limit estimated displacement to half a pixel at the screen edge.
     const projectionLimit=perspective?focal*diagonal:Infinity
@@ -1083,6 +1082,6 @@ export function sceneDetail(scene,surfaces,deposits,air){
   for(const root of scene.children)if(root.userData.districts){
     for(const group of root.children)for(const _ of attach(group)){}
   }
-  update.forward=desktop
+  update.forward=forwardView
   return update
 }

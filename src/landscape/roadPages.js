@@ -1,11 +1,10 @@
-import {nativeBuildings} from '../core/staticInstances.js'
 import {atlasView,groundRuns} from './groundRuns.js'
 import {pageQueue,pageReader} from './pageReader.js'
+import {rasterPath} from '../engine/profile.js'
 
 let active,landing
 
-// Record the destination before its atlas arrives. An Oxford expansion
-// can be preparing its own sheet while Windrush is still on screen.
+// Record the destination before its atlas arrives.
 export function streamRoads(x,z,reserve,reach){
   if(reserve)landing=[x,z,true,reach]
   return active?.(x,z,reserve,reach)
@@ -49,7 +48,7 @@ function roadTexture(renderer,atlas,side){
   }
 }
 
-export function roadPages({width,height,side,directory},bounds,regional){
+export function roadPages({width,height,side,directory},bounds){
   const columns=Math.ceil(width/side),dx=bounds.z/width,dz=bounds.w/height
   const pages=[],dirty=[]
   for(const [key,l,t,r,b] of directory){
@@ -59,7 +58,7 @@ export function roadPages({width,height,side,directory},bounds,regional){
   const occupied=pages.filter(Boolean)
   let upload,revision=0,deadline=0
   const transfers=pageQueue(async page=>{
-    const {road,view}=await pageReader((regional?'west-road-':'road-')+page.key)
+    const {road,view}=await pageReader(rasterPath('road-'+page.key))
     if(road.length!==page.w*page.h)throw Error('Wrong road extent')
     page.data=groundRuns(road,atlasView(view,road))
     if(!dirty.length)deadline=performance.now()+250
@@ -112,14 +111,15 @@ export function roadPages({width,height,side,directory},bounds,regional){
     }
   }
   return {
-    image:{width,height,pixels:nativeBuildings?{copy,get revision(){return revision}}:undefined},
+    image:{width,height,pixels:import.meta.webgpu?{copy,get revision(){return revision}}:undefined},
     prime(){if(landing)return request(...landing)},
     install(renderer,atlas){
       active=request
-      if(nativeBuildings)return
-      upload=roadTexture(renderer,atlas,side)
-      upload(occupied.filter(p=>p.data))
-      dirty.length=0
+      if(!import.meta.webgpu){
+        upload=roadTexture(renderer,atlas,side)
+        upload(occupied.filter(p=>p.data))
+        dirty.length=0
+      }
     }
   }
 }

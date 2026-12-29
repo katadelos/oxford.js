@@ -131,7 +131,7 @@ async function resolveFields(path,western,streets,plots,grade,post,sheets,tiles)
     const buffer=await response.arrayBuffer()
     const [end,size]=new Uint32Array(buffer,0,2)
     // An unchanged site already has a published placement prefix. A
-    // changed site must pass every query before the other layout sees it.
+    // changed site must pass every query before the drawing stage sees it.
     if(buffer.byteLength===end)return place(buffer,tiles)
     const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,size)))
     if(matches(new Float64Array(buffer,end),header,clear,signature)){

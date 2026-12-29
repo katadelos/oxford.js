@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aisle as corridor,bays,coachFloor} from './coach.js'
+import {aisle as corridor,bays,coachFloor} from './coachLayout.js'
 import {stepLength,stroll,travel as footTravel,trackOffset} from '../activity/people/rig.js'
 
 // Up to six pairs exchange at each stop. Three more travellers per car

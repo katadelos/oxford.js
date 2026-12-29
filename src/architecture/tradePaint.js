@@ -12,7 +12,7 @@ export const tradePaper=lazyTexture('trade-print',mesh=>{
   }
   const map=mesh.material.map=sheet
   if(!import.meta.worldCompiler&&!map.ready){
-    const src=import.meta.packed?document.getElementById('tradePaper').href:'assets/props/trade.webp'
+    const src=import.meta.prebuilt?document.getElementById('tradePaper').href:'assets/props/trade.webp'
     map.ready=new ImageLoader().loadAsync(src).then(image=>{
       const canvas=document.createElement('canvas')
       canvas.width=image.width

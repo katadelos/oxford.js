@@ -218,19 +218,7 @@ export const windrushPlaces=[
   ['Ducklington',-15174,-1038,43,4],
 ]
 export const anchorFor=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
-const anchors=new Set(windrushPlaces.map(([name])=>anchorFor(name)))
-export const inWindrush=name=>anchors.has(anchorFor(name))
-// World metres on the 4 m grid. The western edge is the terrain limit.
-// Crossing this window brings in the wider street and lighting survey.
-export const windrushWindow=[-13380,-10500,-2500]
-export function leavingWindrush({x,z}){
-  const [north,east,south]=windrushWindow
-  return x>east-750||z<north+500||z>south-500
-}
-
-const query=new URLSearchParams(location.search)
 const anchor=location.hash.slice(1)
 const selected=([name])=>anchorFor(name)===anchor
 export const landscapeVisit=/^(botanic-|danby-gate|the-glasshouses)/.test(anchor)||
   valleyViews.some(selected)||countrysideViews.some(selected)
-export const localWindrush=import.meta.windrushOnly||anchors.has(anchor)&&!query.has('lint')&&query.get('world')!=='full'

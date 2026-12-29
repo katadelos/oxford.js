@@ -1,14 +1,14 @@
-import {mobile} from '../../core/device.js'
+import {profile} from '../../engine/profile.js'
 
 // Keep the diagonal sweep of a headland without allocating all the
 // empty ground between the Vale and detached Wallingford. Each occupied
 // tile holds 32 by 32 two-byte samples, shared with the planting window.
-export const west=-27000,north=-14500,pitch=mobile?12.5:7.8125
+export const west=-27000,north=-14500,pitch=profile.compact?12.5:7.8125
 export const block=32,across=Math.ceil(38400/(pitch*block)),down=Math.ceil(32800/(pitch*block))
 const cols=across*block,rows=down*block
-export const townSide=mobile?240:384,townBase=Math.ceil(across*down/2),palette=townBase+townSide**2
-export const width=mobile?1024:2048,base=Math.ceil((palette+256)/width)*width
-export const laneBase=base+(mobile?3328:8192)*block**2/2
+export const townSide=profile.compact?240:384,townBase=Math.ceil(across*down/2),palette=townBase+townSide**2
+export const width=profile.compact?1024:2048,base=Math.ceil((palette+256)/width)*width
+export const laneBase=base+(profile.compact?3328:8192)*block**2/2
 const bedBase=laneBase+512*512
 export const words=bedBase+512*512
 

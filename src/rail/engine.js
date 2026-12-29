@@ -1,3 +1,5 @@
+import {prairieCab} from './cabs.js'
+import {driverRadius} from './dimensions.js'
 import * as T from 'three'
 import {exhaust} from './exhaust.js'
 import {workshop} from '../core/scene.js'
@@ -19,14 +21,7 @@ import {footplate} from './footplate.js'
 const pi=Math.PI,sides=[-1,1]
 const black='#222325',iron='#414143',tyre='#767573',steel='#b5b3a8',
   green='#234632',lining='#dd872f',brass='#d6aa52',red='#b72b1d'
-export const cabFloor=1.5
-export function cabFree(x,z){
-  if(Math.abs(x)>1.03||z< -3.87||z> -2.4)return false
-  if(Math.abs(x)>.49&&z< -3.61)return false // open gate leaves
-  if(x<-.47&&z> -3.29)return false // driver
-  return x>.794||z< -2.94 // regulator and firebox
-}
-const drivers=[-1.9812,-.1524,1.524],r=.70485,pony=.4826
+const drivers=[-1.9812,-.1524,1.524],r=driverRadius('prairie'),pony=.4826
 export const prairieAxles=[-4.1148,...drivers,4.064]
 export const exhaustStride=pi*r/2 // four beats per driving wheel revolution
 
@@ -267,7 +262,7 @@ function cab(f,number,m){
     for(const z of [-4.115,-2.101])f.box(x,(3.51+y)/2,z,.201,y-3.49,.06,green)
   }
   // Driver at the right hand position. Leave the fireman's side free.
-  crew(f,'prairie',-.923,cabFloor,-2.835)
+  crew(f,'prairie',-.923,prairieCab.floor,-2.835)
 }
 
 function spectacles(f,m,k){

@@ -1,8 +1,11 @@
+import {driverRadius} from './dimensions.js'
+import {motorCab} from './cabs.js'
+import {coachFloor} from './coachLayout.js'
 import {motorLayout} from './motorLayout.js'
 import {motorInterior,bell} from './motorSaloon.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {bogie,coachFloor,glass,parts} from './coach.js'
+import {bogie,glass,parts} from './coach.js'
 import {part} from './engine.js'
 import {exhaust} from './exhaust.js'
 import {insignia} from './motorInsignia.js'
@@ -19,7 +22,7 @@ import {lowerPanel,motorRoof,endFittings,controls} from './motorBody.js'
 // 1912 services with Gloucester Q and Swindon Q1 and R cars. Fleet
 // assignments, paint history, dirt and blind positions are illustrative.
 const pi=Math.PI,both=[-1,1]
-const radius=.6096,axle=1.2192
+const radius=driverRadius('motor'),axle=1.2192
 const gold='#e2b968',brass='#d7a455',iron='#27272a',steel='#aaa89c',
   wood='#8c4929',oak='#b87946',cream='#f4dda8'
 
@@ -284,7 +287,8 @@ function desk(f,power){
   }
 }
 
-function cab(group,sign,roll,steam,distant,{half,datum:offset,pivot:bogieOffset}){
+function cab(group,sign,roll,steam,distant,plan){
+  const {half,datum:offset}=plan
   const frame=new T.Group(),power=sign===1
   frame.position.z=offset+sign*half
   if(!power)frame.rotation.y=pi
@@ -301,14 +305,8 @@ function cab(group,sign,roll,steam,distant,{half,datum:offset,pivot:bogieOffset}
     roll?.(distance,dt,speed)
     steam(distance,speed,dt)
   }
-  function free(x,z){
-    if(Math.abs(x)>1.042||z>-.507)return false
-    if(!power)return z>-.773
-    if(z< -4.38||z< -3.651&&x>-.246)return false
-    return Math.hypot(x,z+half-bogieOffset)>.92
-  }
   return {group:frame,integral:true,sign,exhaustStride:radius*pi/2,
-    cab:{x:power?-.75:.604,z:power?-1.067:-.611,floor:coachFloor,free},update}
+    cab:motorCab(sign,plan),update}
 }
 
 function entrance(group,dusk,paint,{entry,width,gloucester}){

@@ -229,7 +229,7 @@ export function reflections(air,renderer){
     const data=gap.texture.image.data
     for(let j=0;j<64;j++)
       pixels.set(data.subarray(j*256,(j+1)*256),((144*rows+j)*size)*4)
-    if(partial)uploadVolume(renderer,map,data,0,0,144,64,64,1)
+    if(!import.meta.webgpu&&partial)uploadVolume(renderer,map,data,0,0,144,64,64,1)
   }
   air.frontages={value:map}
   air.streetOrigin={value:base}

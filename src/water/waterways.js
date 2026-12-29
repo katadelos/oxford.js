@@ -133,7 +133,7 @@ export function* gradeSouth(){
 export function river(scene,air){
   const clock={value:0}
   const material=new T.ShaderMaterial({
-    uniforms:{clock,terrain,townTerrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    uniforms:{clock,terrain,townTerrain,...air,...(import.meta.webgpu?{}:T.UniformsUtils.clone(T.UniformsLib.fog))},fog:true,side:T.DoubleSide,
     vertexColors:true,
     vertexShader:`
       varying vec2 current;

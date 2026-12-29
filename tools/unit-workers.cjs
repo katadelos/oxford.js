@@ -1,14 +1,14 @@
 const {availableParallelism}=require('node:os')
 const {Worker,isMainThread,parentPort}=require('node:worker_threads')
 
-// Each lane loads the compiler once per layout. Pass only the record being
+// Each lane loads the compiler once per stage. Pass only the record being
 // drawn: the other districts' ground and finish columns stay in the host.
-async function draw({url,plan,record,ground,mobile}){
+async function draw({url,plan,record,ground,surveying}){
   const {compile}=await import(url)
   const packets=[]
   const edits=await compile([plan],{ground,records:[record]},(...args)=>packets.push(args))
   if(!edits)return null
-  return {walls:edits[0].walls,packets,colors:mobile?record.doors.map(d=>d.color):undefined}
+  return {walls:edits[0].walls,packets,colors:surveying?record.doors.map(d=>d.color):undefined}
 }
 
 if(!isMainThread)parentPort.on('message',async job=>{
@@ -47,14 +47,14 @@ function start(){
 
 module.exports=function unitWorkers(){
   const workers=[]
-  async function compile(url,layout,plans,context,save){
+  async function compile(url,stage,plans,context,save){
     // Amortise loading Three and the compiler over at least two districts
     // or four shopfronts. A single edit never starts worker threads.
     const work=plans.reduce((n,p)=>n+(p.bytes?2:1),0)
     const count=Math.min(3,availableParallelism()-1,Math.floor(work/4))
     if(count<1)return (await import(url)).compile(plans,context,save)
     while(workers.length<count)workers.push(start())
-    const mobile=layout==='mobile'
+    const surveying=stage==='survey'
     const records=new Map(context.records.map(r=>[r.id,r]))
     // Start the long terraces first. The output slots below retain the
     // original plan order even when a small neighbour finishes earlier.
@@ -68,11 +68,11 @@ module.exports=function unitWorkers(){
         const {i,plan,record}=jobs[next++]
         if(!record){valid=false;return}
         const ground=record.ground?undefined:context.ground
-        const result=await run({url,plan,record,ground,mobile})
+        const result=await run({url,plan,record,ground,surveying})
         if(!result){valid=false;return}
         const {walls,colors,packets}=result
         edits[i]={id:plan.id,walls:Buffer.from(walls.buffer,walls.byteOffset,walls.byteLength)}
-        if(mobile)record.doors.forEach((d,j)=>d.color=colors[j])
+        if(surveying)record.doors.forEach((d,j)=>d.color=colors[j])
         // Start compression as soon as the next consecutive unit arrives.
         ready[i]=packets
         while(ready[sent]){
@@ -83,7 +83,7 @@ module.exports=function unitWorkers(){
     }
     await Promise.all([lane(draw),...workers.map(worker=>lane(worker.draw))])
     if(!valid)return null
-    if(mobile)await (await import(url)).compile([],context,save)
+    if(surveying)await (await import(url)).compile([],context,save)
     return edits
   }
   return {compile,close:()=>Promise.all(workers.map(worker=>worker.close()))}

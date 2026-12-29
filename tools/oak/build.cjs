@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path')
 const output='dist/oak'
 fs.mkdirSync(output,{recursive:true})
-require('../webgpu/rooms.cjs')(output)
+require('../../src/renderers/webgpu/rooms.cjs')(output)
 fs.mkdirSync(output+'/assets/materials',{recursive:true})
 fs.copyFileSync('assets/materials/scans.bin',output+'/assets/materials/scans.bin')
 fs.copyFileSync("assets/landscape/oak.jpg",output+"/bark.jpg")

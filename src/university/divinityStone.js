@@ -1,4 +1,3 @@
-import {mobile} from '../core/device.js'
 import {Color} from 'three'
 import {face,sides,pi} from '../architecture/range.js'
 import {glass as glaze} from './divinityLights.js'
@@ -17,8 +16,7 @@ export function string(f,l,r,y,z=0){
 
 export function order(f,line,z,w,d,col=arris,range=185){
   const r=w*.5
-  const section=mobile?[[-r,-d*.6],[-r*.61,d],[r*.61,d],[r,-d*.6]]:
-    [[-r,0],[-r*.48,d],[r*.48,d],[r,0],[r,-d*.6],[-r,-d*.6]]
+  const section=[[-r,0],[-r*.48,d],[r*.48,d],[r,0],[r,-d*.6],[-r,-d*.6]]
   sweep(f,col,line.map(([x,y])=>[x,y,z]),section,
     {up:[0,0,1],closed:true,range})
 }
@@ -45,9 +43,7 @@ export function cusps(x,y,w,h,five){
   const half=five?[[-1,0],[-.94,.23],[-.77,.41],[-.56,.43],[-.68,.54],[-.59,.72],
     [-.4,.78],[-.25,.74],[-.24,.88],[0,1]]:
     [[-1,0],[-.91,.32],[-.65,.51],[-.38,.49],[-.49,.62],[-.34,.81],[0,1]]
-  // Keep each cusp and the extrema of the lobes on the shorter section.
-  const edge=mobile?half.filter((_,i)=>five?![1,5,8].includes(i):i!==1&&i!==5):half
-  return [...edge,...edge.slice(0,-1).reverse().map(([u,v])=>[-u,v])].map(([u,v])=>[x+u*w/2,y+v*h])
+  return [...half,...half.slice(0,-1).reverse().map(([u,v])=>[-u,v])].map(([u,v])=>[x+u*w/2,y+v*h])
 }
 
 export function arcade(f,x,y,z,w,h,n,short=false){
@@ -231,7 +227,7 @@ function tracery(f,path,n,r,sill,bar,z,rise,point){
 }
 
 export function light(f,{w,sill,top,base=7.66,ceiling,d,n,rise,point=.24,bar=0,open=false,glass},placements){
-  const r=w/2,y=top-rise,z=-d*.48,steps=mobile&&n===2?12:20,path=head(r,y,rise,point,0,steps)
+  const r=w/2,y=top-rise,z=-d*.48,steps=20,path=head(r,y,rise,point,0,steps)
   function casing(m){
     through(m,path,ceiling,d)
     for(const g of [m,face(m,0,-d,pi)]){
