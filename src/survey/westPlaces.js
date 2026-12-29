@@ -7,6 +7,8 @@ import {evenlodeFarmPlaces} from './evenlodeFarms.js'
 import {eynshamFarmPlaces} from './eynshamFarms.js'
 import {cassingtonValePlaces} from './cassingtonVale.js'
 import {freelandPlaces} from './freeland.js'
+import {evenlodeUplandsPlaces} from './evenlodeUplands.js'
+import {evenlodeSouthPlaces} from './evenlodeUplandsSouth.js'
 import {northLeighPlaces} from './northLeigh.js'
 import {leighFieldPlaces} from './leighFields.js'
 import {eynshamParkPlaces} from './eynshamPark.js'
@@ -95,6 +97,7 @@ export const westPlaces=[
   ...eynshamFarmPlaces.map(p=>view(...p)),
   ...cassingtonValePlaces.map(p=>view(...p)),
   ...freelandPlaces.map(p=>view(...p)),
+  ...evenlodeUplandsPlaces.map(p=>view(...p)),...evenlodeSouthPlaces.map(p=>view(...p)),
   ...northLeighPlaces.map(p=>view(...p)),
   ...leighFieldPlaces.map(p=>view(...p)),
   ...eynshamParkPlaces.map(p=>view(...p)),

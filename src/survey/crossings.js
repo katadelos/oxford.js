@@ -19,6 +19,7 @@ import {kidlingtonStationDeck} from '../districts/north/kidlingtonStationLevels.
 import {horspathDeck} from '../districts/east/horspathLevels.js'
 import {iffleyDeck,ferryDeck} from './iffley.js'
 import {villageStationDeck} from '../districts/north/villageStationLevels.js'
+import {uplandDeck} from './evenlodeUplandsWater.js'
 import {hanboroughDeck} from '../districts/north/hanboroughLevels.js'
 import {windrushCrossing} from '../districts/north/windrushCrossingLevels.js'
 import {burfordDeck} from '../districts/north/burfordBridgeLevels.js'
@@ -47,6 +48,8 @@ import {bridgeLevel} from '../districts/west/valeBridgeLevels.js'
 import {brookBridges} from '../districts/west/berkshireLevels.js'
 import {valeDeck} from '../districts/west/newbridgeLevels.js'
 import {standlakeDeck} from '../districts/west/standlakeLevels.js'
+import {swinfordDeck} from '../districts/west/swinfordLevels.js'
+import {swinfordLockDeck} from '../districts/west/swinfordLockLevels.js'
 import {hardwickDeck} from '../districts/west/hardwickLevels.js'
 
 // Preserve the surveyed order where a landing intersects a second deck.
@@ -56,6 +59,11 @@ export function registerCrossings({deck,paved}){
     const r=Math.max(q.east,q.west)+q.w/2
     deck((a,b)=>bridgeLevel(q,a,b),[q.a-r,q.b-r,q.a+r,q.b+r],true)
   }
+  deck(swinfordDeck,[-7235,-2548,-7040,-2410],true) // Eynsham railway
+  deck(swinfordDeck,[-7030,-2430,-6960,-2360],true) // Wharf Stream
+  deck(swinfordDeck,[-6825,-2240,-6550,-1950],true) // Toll bridge
+  deck(swinfordLockDeck,[-7082,-662,-6905,-552],true) // Pinkhill
+  deck(swinfordLockDeck,[-7210,108,-7145,210],true) // Langley Weir
   deck(hardwickDeck,[-14017,-355,-13998,-344],true)
   deck(wallingfordDeck,[9887,17544,9893,17559],true) // Wharf
   deck(wallingfordDeck,[9954,16977,10197,17104],true) // Stairs, landing and spans
@@ -75,10 +83,12 @@ export function registerCrossings({deck,paved}){
   deck(southDeck,[1135,1782,1161,1798],true)
   deck(southDeck,[270,1847,411,1929],true)
   // Standlake includes the wheel floor and the separate Rack End plank.
+  deck(standlakeDeck,[-11968,1644,-11926,1688],true)
+  deck(standlakeDeck,[-11376,971,-11293,1047],true)
   deck(standlakeDeck,[-11598,2040,-11138,2920],true)
   deck(standlakeDeck,[-10744,2189,-10501,2591],true)
   deck(standlakeDeck,[-10626,3439,-10501,3620],true)
-  deck(valeDeck,[-11695,1038,-11660,1049],true) // Hardwick
+  deck(valeDeck,[-11597,1038,-11564,1049],true) // Hardwick
   deck(valeDeck,[-10869,4620,-10609,5192],true) // Mill, bridge, inns and landing
   deck(littlemoreDeck,[2494,3885,2686,4055])
   // The halt sampler also owns the detached southern platform and Redbridge.
@@ -120,6 +130,8 @@ export function registerCrossings({deck,paved}){
   deck(crawleyDeck,[-16813,-4550,-16738,-4480],true)
   deck(crawleyDeck,[-17126,-5669,-17108,-5650],true)
   deck(crawleyDeck,[-17058,-5293,-17017,-5252],true)
+  deck(uplandDeck,[-12435,-9061,-12402,-9019],true)
+  deck(uplandDeck,[-11685,-9971,-11673,-9923],true)
   deck(coggesDeck,[-16818,-4542,-14717,-3140],true)
   // The steps to the chapel lie beyond the canted market frontage.
   deck(marketDeck,[-15578,-3082,-15574,-3078])

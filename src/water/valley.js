@@ -20,10 +20,12 @@ import {evenlodeFord} from '../survey/evenlodeFarms.js'
 import {cityFarmHead} from '../survey/hanboroughFarms.js'
 import {cityBrook,fordBrook} from '../survey/eynshamFarms.js'
 import {millBrook,millBywash,meadowDrain,islandChannel} from '../survey/cassingtonVale.js'
+import {uplandWaters} from '../survey/evenlodeUplandsWater.js'
 import {evenlode,lowerEvenlode,chilBrook} from '../survey/hanborough.js'
 import {curbridgeBrooks} from '../survey/curbridge.js'
 import {burfordChannels} from '../survey/burfordRiver.js'
 import {valeWater} from '../survey/vale.js'
+import {swinfordWater} from '../survey/swinfordWater.js'
 import {standlakeWater} from '../survey/standlake.js'
 import {upperChannels,windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
 import {millRace as witneyRace} from '../survey/witneyMill.js'
@@ -374,6 +376,7 @@ for(const [line,width,level] of upperChannels){
 }
 valeWater(add)
 standlakeWater(add)
+swinfordWater(add)
 add(windrush,10,windrushLevel)
 for(const [width,line] of millChannels)add(line,width,windrushLevel)
 add(coggesStream,10,windrushLevel)
@@ -381,6 +384,7 @@ add(thruppCut,10,()=>thruppLevel)
 for(const channel of kidlingtonChannels)add(...channel)
 for(const channel of eatonChannels)add(...channel)
 const evenlodeLevel=b=>2.04-(b+7737)*.00089-1.18*clamp((b+4310)/28)
+for(const channel of uplandWaters)add(...channel)
 add(evenlode,15,evenlodeLevel)
 add(lowerEvenlode,14,evenlodeLevel)
 add(evenlodeFord,11,evenlodeLevel)

@@ -1,9 +1,11 @@
 import {lowerPaths,lowerBanks,newbridgeHedges,hytheTrees,millTrees,moretonTrees,stantonTrees} from './lowerMeadows.js'
 import {hardwickMasks} from './hardwickMasks.js'
 import {standlakeMasks} from './standlakeMasks.js'
+import {suttonPaths} from './sutton.js'
 
 export const lowerMasks=[
   ...hardwickMasks,...standlakeMasks,
+  ...suttonPaths.map(({points,width})=>({points,width:width+4})),
   ...lowerPaths.map(({points,width})=>({points,width:width+5})),
   // A mapped line of elms runs alongside the drain of Stanton 28.
   // Suppress the inferred standards there but retain the mapped stems.

@@ -1,5 +1,11 @@
 import {profiledStreet} from './streetProfile.js'
 
+// Swinbrook inset SP27 13. The cartway opens onto Handley Plain
+// between the two walls and bends north below Faws Grove.
+export const handleyPlain=[[-23496,-6323],[-23485,-6340],[-23469,-6359],[-23418,-6407],
+  [-23369,-6449],[-23324,-6478],[-23284,-6509],[-23270,-6512],[-23138,-6510],
+  [-23107,-6513],[-23076,-6523],[-23022,-6543]]
+
 // 1913. Registered OS 25-inch SP2412–2813. Dotted wheelway, then
 // grass or beaten earth to left and right boundary, looking along line.
 // These are NOT raised walks. The outer lines continue past field mouths.

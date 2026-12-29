@@ -1,3 +1,7 @@
+import {buildEvenlodeUplands} from './north/evenlodeUplands.js'
+import {buildEvenlodeSouth} from './north/evenlodeUplandsSouth.js'
+import {buildEvenlodeNorth} from './north/evenlodeUplandsNorth.js'
+import {buildWilcote} from './north/evenlodeUplandsWilcote.js'
 import {witneyRoadFarms} from './north/witneyRoadFarms.js'
 import {westEndYards} from './north/westEndYards.js'
 import {woodGreen} from './north/woodGreen.js'
@@ -16,13 +20,24 @@ import {duckRoad} from './north/duckRoad.js'
 import {windrushChurches} from './north/windrushChurches.js'
 import {windrushCrossings} from './north/windrushCrossings.js'
 import {swinbrook} from './north/swinbrook.js'
+import {leafieldForest} from './north/leafieldForest.js'
+import {leafieldFields} from './north/leafieldFields.js'
+import {leafieldSouth} from './north/leafieldSouth.js'
+import {leafieldVillage} from './north/leafieldVillage.js'
 import {asthall} from './north/asthall.js'
 import {worsham} from './north/worsham.js'
 import {fulbrook} from './north/fulbrook.js'
+import {fulbrookUplandsWest} from './fulbrookUplandsWest.js'
+import {fulbrookUplandsEast} from './fulbrookUplandsEast.js'
+import {fulbrookUplandsShipton} from './north/fulbrookUplandsShipton.js'
+import {fulbrookUplandsFields} from './north/fulbrookUplandsFields.js'
 import {towerFields} from './north/towerFields.js'
 import {windrushOutskirts} from './north/windrushOutskirts.js'
 import {curbridge} from './north/curbridge.js'
 import {crawleyNorth} from './north/crawleyNorth.js'
+import {haileyUplands} from './north/haileyUplands.js'
+import {haileyVillage} from './north/haileyVillage.js'
+import {haileyNorthVillages} from './north/haileyNorthVillages.js'
 import {ducklingtonOuter} from './north/ducklingtonOuter.js'
 import {burfordFarms} from './north/burfordFarms.js'
 import {burford} from './north/burford.js'
@@ -52,9 +67,13 @@ import {district} from './district.js'
 
 // The staged valley and the full outskirts survey run the same builders in order.
 export const windrushBuilders=[
+  buildEvenlodeUplands,buildWilcote,buildEvenlodeNorth,buildEvenlodeSouth,
   witneyRoadFarms,
   towerFields,curbridge,crawleyNorth,ducklingtonOuter,windrushOutskirts,
+  haileyUplands,haileyVillage,haileyNorthVillages,
+  leafieldFields,leafieldForest,leafieldSouth,leafieldVillage,
   fulbrook,swinbrook,asthall,worsham,burfordFarms,
+  fulbrookUplandsWest,fulbrookUplandsEast,fulbrookUplandsShipton,fulbrookUplandsFields,
   windrushCrossings,windrushChurches,burford,burfordLanes,minsterLovell,minsterFarm,minsterChurch,minsterHall,charterville,
   westEndYards,woodGreen,crawleyMill,crawleyMeadows,buryCroft,
   windrushFields,witneyBacks,witneyGardens,coggesGardens,

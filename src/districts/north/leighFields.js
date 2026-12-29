@@ -2,6 +2,8 @@ import {run,face,arch,opening,door,stack,pitch,slate,brick,trim,iron,pane,sides,
 import {northLeighRoads} from '../../survey/northLeigh.js'
 import {witneyRoads} from '../../survey/witney.js'
 import {leighPlot,coggesPlot,leighFieldRoads} from '../../survey/leighFields.js'
+import {evenlodeSouthRoads,leighWalks} from '../../survey/evenlodeUplandsSouth.js'
+import {evenlodeUplandsRoads} from '../../survey/evenlodeUplands.js'
 import {estatePlanting} from './blenheimWoods.js'
 import {house,barn,rubble,thatch,stoneSlate} from './wolvercotHouses.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
@@ -106,7 +108,8 @@ function farms(){
 export function leighFields(g){
   farms()
   northLodge()
-  const planting=estatePlanting(g,[leighFieldRoads,northLeighRoads,witneyRoads])
+  const planting=estatePlanting(g,[leighFieldRoads,northLeighRoads,witneyRoads,evenlodeSouthRoads,evenlodeUplandsRoads])
+  for(const {points,width} of leighWalks)planting.reserve(points,width)
   coggesWood(planting)
   enclosures(planting)
   const {wood,line,stand}=planting

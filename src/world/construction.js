@@ -13,7 +13,7 @@ export {architecture,centre,gradeOxford,westSteps,outskirts,southSteps,northOxfo
 import {fieldSurvey,planFields,fieldBatches} from '../landscape/fields.js'
 import {fieldMargins} from '../landscape/v2/fieldMasks.js'
 import {drawFields} from '../landscape/drawFields.js'
-export {drawFields}
+export {drawFields,fieldSurvey}
 export {buildWindrush} from '../districts/windrush.js'
 
 export function gradeWindrush(){

@@ -8,7 +8,7 @@ import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {current} from '../../landscape/v2/season.js'
 import {mitres} from '../../survey/streetProfile.js'
-import {northBank,rise,westRoad,westhall,schoolHill} from '../../survey/fulbrook.js'
+import {northBank,rise,westRoad,westhall,schoolHill,handleyPlain as plain} from '../../survey/fulbrook.js'
 import {fieldWall,clumps,quick} from './fulbrookFieldsBanks.js'
 import {dryWall} from './duckWalls.js'
 import {rubble,ashlar} from './burfordStone.js'
@@ -173,8 +173,6 @@ function upland(g){
   dryWall([[-23824,-6285.09],[-23832,-6284.7]],1.18)
   gate([-23824,-6285.09],[-23820,-6285.32])
   path([[-23822,-6292],[-23822,-6276]],2.83,scuff)
-  const plain=[[-23496,-6323],[-23485,-6340],[-23469,-6359],[-23418,-6407],
-    [-23369,-6449],[-23324,-6478],[-23284,-6509],[-23270,-6512],[-23100,-6512],[-23022,-6512]]
   farmlandV2(g,{parcels:[],paths:[{points:plain,width:3.23}],boundaries:[
     {id:'cartway',kind:'fence',points:[[-23489,-6328],[-23465,-6356],[-23366,-6445],
       [-23320,-6475],[-23282,-6503]],gaps:[[74,3.8],[174,4.35]]},

@@ -9,6 +9,11 @@ import {rackWalk} from '../../survey/standlake.js'
 // F.B. crossings to the north of Underdown and Cutmill use the
 // same graded bearings as the bridges, with handrails on wood piles.
 export const crossings=[
+  // SP3904–05. Mill approach levels interpolated from the road
+  // BMs and adjacent dry banks. The parapet forms are inferred.
+  [-11947,1666,-.79,3.8,5.1,6.38],
+  [-11355,1027,-.6,4.2,4.9,6.3],
+  [-11314,992,-.676,4.3,6.1,6.54],
   [-11576,2062,-.99,1.59,5.02,4.51],
   [-10541,2211,.28,1.55,4.59,3.42],
   [-11442,2373.71,-.31,5.4,5,4.77],
@@ -21,7 +26,6 @@ export const crossings=[
 ].map(bridgeSite)
 
 function bridgeDeck(u,v){
-  if(u< -11598||u> -10501||v<2040||v>3620)return null
   for(const q of crossings){
     const y=bridgeLevel(q,u,v)
     if(y!=null)return y

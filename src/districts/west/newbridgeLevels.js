@@ -136,10 +136,10 @@ function millFloor(e,n){
   return null
 }
 
-// Existing Hardwick crossing belongs to the Vale assembly. Keep its
-// surveyed axis, deck and approach recipe independent of the Thames.
+// OS SP3905, BM 231.8. The crossing is on the straight carrier at
+// the west end of 230, just east of the footpath down to 273.
 export const hardwickBridges=[
-  [-11676.6,1043.65,15,-.1,4.6,6.09,1,7,4.72]
+  [-11580.5,1043,15,-.1,4.6,6.09,1,7,4.72]
 ].map(([a,b,da,db,width,y,n,apron,bed])=>{
   const length=Math.hypot(da,db)
   return {a,b,c:da/length,s:db/length,angle:Math.atan2(db,da),width,y,n,apron,bed,r:length/2}
@@ -157,7 +157,7 @@ export function valeDeck(a,b){
     if(a>=-10823&&a<=-10790&&b>=4620&&b<=4647)return millFloor(a,b)
     return bridgeDeck(a,b)??innFloor(a,b)??landingDeck(a,b)
   }
-  if(a< -11695||a> -11660||b<1038||b>1049)return null
+  if(a< -11597||a> -11564||b<1038||b>1049)return null
   for(const q of hardwickBridges){
     const u=a-q.a,v=b-q.b,x=u*q.c+v*q.s,z=v*q.c-u*q.s
     if(Math.abs(x)<=q.r+q.apron&&Math.abs(z)<=q.width/2+.05)

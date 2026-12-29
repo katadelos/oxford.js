@@ -11,7 +11,7 @@ import {slots,contours,mapOpacity} from '../lighting/surveyShader.js'
 import {grid,angle,world} from '../survey/southRoads.js'
 
 const valePlates=new Set(['abconnection','boarshill','abingdon','standlake','bampton','southmoor','newbridge','yarnton','cassington','begbroke','worton','cassbridges'])
-const woodstockPlates=new Set(['woodstock','blenheimwest','blenheimnorth'])
+const northernPlates=new Set(['wychwood','leafield','ramsden','woodstock','blenheimwest','blenheimnorth'])
 const burfordPlates=new Set(['burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad'])
 const easternPlates=new Set(['wheatley','shotover','garsington','garsingtonvillage','shotoverpark','woodeaton','elsfield','oldheadington','quarry','foresthill','horspath','iffley','cowley'])
 // Project the survey at display resolution. A city-sized texture loses
@@ -154,7 +154,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const limit=key==='wide'?2048:(key==='vale'||key==='berkshire'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
+        const limit=key==='wide'?2048:(key==='vale'||key==='berkshire'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||northernPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
         const image=await raster(sources[key],profile.compact?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
@@ -184,7 +184,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         if((x< -2200||z>2900)&&distance<last.y)insets.push({i,distance:distance+.5})
       }else if(key==='windrush'||key==='vale'){
         if(x< -5850&&distance<last.y)insets.push({i,distance:distance+1})
-      }else if((burfordPlates.has(key)||easternPlates.has(key)||key==='evenlode'||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington')&&distance<last.y)insets.push({i,distance})
+      }else if((burfordPlates.has(key)||easternPlates.has(key)||key==='evenlode'||key==='wallingford'||northernPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington')&&distance<last.y)insets.push({i,distance})
       else if(key==='botley'&&x-last.y< -2200&&distance<last.y)insets.push({i,distance:0})
       else if(key==='southhinksey'&&z+last.y>2900&&distance<last.y)insets.push({i,distance:0})
       else if(key==='marston'&&z-last.y< -2100&&distance<last.y)insets.push({i,distance:0})

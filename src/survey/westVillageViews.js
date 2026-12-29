@@ -36,6 +36,14 @@ export const abWestViews=[
 ]
 
 export const berkshireViews=[
+  ['Sutton Green',-9532,-150,92,6],
+  ['Sutton',-9365,240,60,7],
+  ['Blackditch',-10054,850,69,6],
+  ['Beard Mill',-11319,995,327,7],
+  ['Pinkhill Farm',-7398,-694,66,6],
+  ['Swinford Bridge',-6712.86,-2128.43,320,3],
+  ['Pinkhill Lock',-6946,-643,157,4],
+  ['Farmoor',-5778,-142,30,6],
   ['Stanton Harcourt',-9373,818,114,10],
   ['Harcourt Arms, Stanton Harcourt',-9448,775,231,8],
   ['Northmoor',-8933,3589,151,7],

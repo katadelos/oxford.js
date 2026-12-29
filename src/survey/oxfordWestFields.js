@@ -34,7 +34,7 @@ export const westFields=[
 
 // Broadleaf symbols on the same plate. Generalised margins, inferred
 // stocking and crown sizes. Keep the clear rides between the copses.
-const woods=[
+export const woods=[
   // Plantation on the fall to Botley
   [-2707,-980,-2623,-893,-2490,-720,-2413,-590,-2347,-330,-2523,-390,-2647,-443,-2623,-793],
   [-3110,-273,-3013,-210,-2957,-127,-2977,-27,-3050,-170],

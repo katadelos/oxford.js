@@ -1,9 +1,19 @@
 import {fieldLines} from '../survey/mapFields.js'
+import {leighWalks} from '../survey/evenlodeUplandsSouth.js'
+import {commonPaths,berkshireParcels} from '../survey/berkshireFields.js'
+import {westPaths,woods as westWoods} from '../survey/oxfordWestFields.js'
+import {woods as wythamWoods} from '../survey/eynshamApproach.js'
+import {southCopses} from '../survey/wythamCopses.js'
+import {rides} from '../survey/wythamRides.js'
+import {lowerPaths} from '../survey/lowerMeadows.js'
+import {leighWood} from '../survey/lowerFields.js'
+import {suttonPaths} from '../survey/sutton.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {streets,outlines} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/channelLevels.js'
+import {hardwickStreams} from '../survey/hardwick.js'
 import {profile} from '../engine/profile.js'
 import {mainLines} from '../rail/line.js'
 import {extensions} from '../rail/formation.js'
@@ -19,15 +29,31 @@ export function illustrationMap(canvas){
     for(let i=1;i<line.length;i++)p.lineTo(line[i][0],line[i][1])
   }
   const fields=new Path2D(),roads=[new Path2D(),new Path2D()],water=[new Path2D(),new Path2D(),new Path2D()]
-  for(const line of fieldLines()){
-    fields.moveTo(line[0],line[1])
-    for(let i=2;i<line.length;i+=2)fields.lineTo(line[i],line[i+1])
+  function outline(path,line){
+    path.moveTo(line[0],line[1])
+    for(let i=2;i<line.length;i+=2)path.lineTo(line[i],line[i+1])
   }
+  for(const line of fieldLines())outline(fields,line)
+  const woodland=new Path2D(),paths=new Path2D()
+  for(const line of [leighWood,...wythamWoods,...westWoods]){
+    outline(woodland,line)
+    woodland.closePath()
+  }
+  for(const line of [...southCopses,...berkshireParcels.filter(p=>p.use==='wood').map(p=>p.points)]){
+    trace(woodland,line)
+    woodland.closePath()
+  }
+  // A number of through lanes are laid on the farmland itself. Keep
+  // the cart roads continuous and distinguish the dotted ways on foot.
+  for(const {points,width} of [...lowerPaths,...westPaths,...commonPaths,...suttonPaths])
+    trace(width>=2.5?roads[0]:paths,points)
+  for(const {points} of [...rides,...leighWalks])trace(paths,points)
   for(const [line,width] of streets)if(line.length)trace(roads[+(width>7)],line)
   const railway=new Path2D()
   for(const line of [mainLines[0],mainLines[4],...extensions.map(section=>section.down)])trace(railway,line)
   for(const {points,width} of reaches)trace(water[width>18?2:width>8?1:0],points)
   for(const line of channels)trace(water[line[0][2]>11?2:line[0][2]>5?1:0],line)
+  for(const line of hardwickStreams)trace(water[0],line)
   const lakes=new Path2D()
   for(const line of [blenheimLake,worcesterLake,hinkseyLake]){trace(lakes,line);lakes.closePath()}
   const blocks=Array.from({length:4},()=>new Path2D())
@@ -86,8 +112,14 @@ export function illustrationMap(canvas){
     g.lineCap=g.lineJoin='round'
     for(const [x,y,r] of [[-700,1080,900],[-940,-300,900],[814,875,470],[1160,-640,840],[1835,238,570],[75,2200,900],[2210,-1900,1070]])wash(x,y,r,'#89ae66df')
     wash(330,220,770,'#ffe5b3df')
-    line(fields,'#8d93517a',1.3/scale)
     const pen=1/scale
+    g.fillStyle='#82974957'
+    g.fill(woodland)
+    line(woodland,'#73814291',1.2*pen)
+    line(fields,'#8d93517a',1.3*pen)
+    g.setLineDash([3*pen,3*pen])
+    line(paths,'#896035aa',1.1*pen)
+    g.setLineDash([])
     for(const [i,path] of water.entries()){
       const size=[7,17,31][i]+4*pen
       line(path,'#588984',size+2*pen);line(path,'#8ec6c0',size)

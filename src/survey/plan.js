@@ -21,14 +21,17 @@ import {wolvercotRoads} from './wolvercot.js'
 import {westEndRoads} from './westEndYards.js'
 import {woodGreenRoads} from './woodGreen.js'
 import {crawleyNorthTracks} from './crawleyNorth.js'
+import {haileyUplandsRoads,haileyPaths} from './haileyUplands.js'
 import {towerTracks} from './towerFields.js'
 import {curbridgeRoads,outskirtsPaths} from './curbridge.js'
 import {ducklingtonTracks} from './ducklingtonOuter.js'
 import {crawleyRoads} from './crawleyMill.js'
 import {upperWindrushRoads} from './upperWindrush.js'
 import {burfordRoadLinks,burfordWalks} from './burfordRoad.js'
+import {fulbrookUplandsRoads,fulbrookUplandsWalks} from './fulbrookUplands.js'
 import {burfordRoads} from './burford.js'
 import {burfordLanes} from './burfordLanes.js'
+import {leafieldRoads,leafieldPaths} from './leafield.js'
 import {minsterLovellRoads,minsterLovellPaths} from './minsterLovell.js'
 import {towerHillRoads} from './towerHill.js'
 import {windrushPaths} from './windrushFields.js'
@@ -42,6 +45,9 @@ import {evenlodeFarmRoads} from './evenlodeFarms.js'
 import {eynshamFarmRoads} from './eynshamFarms.js'
 import {cassingtonValeRoads} from './cassingtonVale.js'
 import {freelandRoads} from './freeland.js'
+import {evenlodeUplandsRoads} from './evenlodeUplands.js'
+import {evenlodeSouthRoads} from './evenlodeUplandsSouth.js'
+import {evenlodeNorthRoads} from './evenlodeUplandsNorth.js'
 import {northLeighRoads} from './northLeigh.js'
 import {leighFieldRoads} from './leighFields.js'
 import {eynshamParkRoads} from './eynshamPark.js'
@@ -69,6 +75,8 @@ import {bamptonRoads} from './bampton.js'
 import {southmoorRoads} from './southmoor.js'
 import {appletonRoads} from './appleton.js'
 import {cumnorRoads} from './cumnor.js'
+import {suttonRoads} from './sutton.js'
+import {swinfordRoads} from './swinford.js'
 import {stantonRoads} from './stanton.js'
 import {marchamRoads} from './marcham.js'
 import {quarryRoads} from './quarry.js'
@@ -119,14 +127,18 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...forestHillRoads,
   ...southeastRoads,
   ...valeRoads,...standlakeRoads,...bamptonRoads,...southmoorRoads,
+  ...suttonRoads,...swinfordRoads,
   ...stantonRoads,...appletonRoads,...cumnorRoads,...marchamRoads,
   ...quarryRoads,...elsfieldRoads,...woodeatonRoads,...oldHeadingtonRoads,
   ...hanboroughFarmRoads,...evenlodeFarmRoads,...eynshamFarmRoads,...cassingtonValeRoads,
+  ...evenlodeUplandsRoads,...evenlodeSouthRoads,...evenlodeNorthRoads,
   ...freelandRoads,...northLeighRoads,...leighFieldRoads,...eynshamParkRoads,
   ...barnardGateRoads,
   ...eynshamRoads,...longHanboroughRoads,...churchHanboroughRoads,...hanboroughRoads,
   ...curbridgeRoads,...ducklingtonTracks,...towerTracks,...crawleyNorthTracks,
-  ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,
+  ...haileyUplandsRoads,
+  ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,...leafieldRoads,
+  ...fulbrookUplandsRoads,
   ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...wallingfordRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
   // Bulwarks Lane between the high school and the coal wharf (OS 1900).
   [[[41,227],[42.09,245.12],[59,252.02],[66,254.94],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
@@ -173,7 +185,7 @@ southRoads(street=>{
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
+const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...haileyPaths,...burfordWalks,...fulbrookUplandsWalks,...minsterLovellPaths,...leafieldPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]

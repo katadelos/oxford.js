@@ -285,6 +285,10 @@ berks = mosaic('berks-hills',-12000,7500,12000,9500)
 # the Vale survey. Blend the cropped edges well beyond the High Street.
 cotswolds = lidar(cache,'upperwindrush-dtm',420800,217000,11500,19000,step=5)
 cotswolds = cv2.GaussianBlur(cotswolds,(0,0),1.35)
+# North of the Windrush the Vale survey stops at N216500. Overlap
+# its last 500 m and the western hills east of E431000.
+uplands = lidar(cache,'windrush-uplands-dtm',424000,218500,16000,2500,step=5)
+uplands = cv2.GaussianBlur(uplands,(0,0),1.35)
 villages = []
 for name,left,top,w,d in [('burford',-26700,-6650,1800,2100),
                           ('swinbrook',-23800,-6550,1500,2000),
@@ -318,6 +322,7 @@ def district_heights(x,z,city=None):
     for dem, left, top, weight in [
         (vale,-27000,-10000,np.maximum((-a-19300)/650,(b-7800)/650)*np.clip((-a-5250)/750,0,1)),
         (cotswolds,-30200,-10500,(-a-26100)/800),
+        (uplands,-27000,-12000,np.minimum.reduce([(-b-9500)/500,(a+27000)/300,(-a-11000)/500])),
         (berks,-12000,7500,np.minimum((b-7640)/660,(a+11900)/1100))]:
         surface = cv2.remap(dem,(a-left)/5-.5,(b-top)/5-.5,cv2.INTER_LINEAR,
                             borderMode=cv2.BORDER_REPLICATE)
@@ -336,8 +341,9 @@ def district_heights(x,z,city=None):
     assert h.min()>40 and h.max()<240, (h.min(),h.max(),np.unravel_index(h.argmin(),h.shape))
     return h
 
-# The 8704 by 6144 survey packs into four 2176 by 3072 RGBA layers.
-west_edge,north_edge,east_edge,south_edge = -26116,-13380,8696,11192
+# The atlas corner (-26700,-11500) rotates to z=-17790. Extend by
+# whole 256-row tiles to preserve the existing 4 m sample positions.
+west_edge,north_edge,east_edge,south_edge = -26116,-18500,8696,11192
 data = np.empty(((south_edge-north_edge)//step+1,(east_edge-west_edge)//step+1),'<u2')
 left,top = (-3800-west_edge)//step,(-3000-north_edge)//step
 for start in range(0,len(data),256):
@@ -347,13 +353,13 @@ for start in range(0,len(data),256):
     part[:] = np.rint((y-40)*16)
 
 # Resample the surrounding valley into the same local axes as the town.
-z,x = np.mgrid[-14400:12001:20,-26700:9201:20].astype('float32')
+z,x = np.mgrid[-19520:12001:20,-26700:9201:20].astype('float32')
 hills = district_heights(x,z)
 assert hills.min()>40 and hills.max()<240
 out = DATA / 'heights.js'
 out.write_text('// Environment Agency LiDAR composite DTM, Open Government Licence v3.0\n'
                f'export const extent=[{west_edge},{north_edge},{step},{data.shape[1]},{data.shape[0]}]\n'
-               f'export const horizon=[-26700,-14400,20,{hills.shape[1]},{hills.shape[0]}]\n'
+               f'export const horizon=[-26700,-19520,20,{hills.shape[1]},{hills.shape[0]}]\n'
                "export const relief='"+base64.b64encode(relief).decode()+"'\n")
 
 # One lossless stream, with the detailed grid first and the valley second.

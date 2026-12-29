@@ -137,3 +137,6 @@ if __name__ == '__main__':
     fields.mkdir(exist_ok=True)
     north_sheet(fields, 'berkshire', 441300, 206500, 10500, layers=('berkshire', GAPS, 'oxford'))
     north_sheet(cache, 'windrush', 435000, 215000, 14000, zoom=15)
+    # Overlap by 750 m along the north edge of the Windrush valley insets.
+    for name, west in [('wychwood', 424300), ('leafield', 429250), ('ramsden', 434200)]:
+        north_sheet(cache, name, west, 218000, 5700, layers=(GAPS, 'oxford'))

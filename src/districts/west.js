@@ -107,6 +107,9 @@ import {berkshire} from './west/berkshire.js'
 import {marcham} from './west/marcham.js'
 import {appleton} from './west/appleton.js'
 import {cumnor} from './west/cumnor.js'
+import {sutton} from './west/sutton.js'
+import {swinford} from './west/swinford.js'
+import {swinfordLocks} from './west/swinfordLocks.js'
 import {stanton} from './west/stanton.js'
 import {southmoor} from './west/southmoor.js'
 import {oldHeadington} from './east/oldHeadington.js'
@@ -252,6 +255,7 @@ export function* outskirts(s,includeWindrush=true){
     bampton,
     vale,
     standlake,
+    sutton,swinford,swinfordLocks,
     southmoor,berkshire,stanton,cumnor,appleton,marcham,
     oldHeadington,newHeadington,elsfield,woodeaton,quarry,barton,
     headingtonHall,headington,clemLink,clemChurch,marstonFerry,
