@@ -172,7 +172,12 @@ export function crowd(group,elevation,shade,air){
     anchor.setFromMatrixPosition(matrix)
     p.x=anchor.x;p.y=anchor.y;p.z=anchor.z
     p.distance=camera.position.distanceTo(anchor)
-    pose(p,true)
+    // At the reins, retain the seated pose and moving hands but omit
+    // the driver's head, just as at the steering wheel.
+    if(p.firstPerson){
+      outfit.setDrawRange(0,bodyCount)
+      pose(p,true,player)
+    }else pose(p,true)
     if(attachments)for(const item of attachments)item.update()
   }
 

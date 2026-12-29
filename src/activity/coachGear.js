@@ -4,6 +4,7 @@ export const sides=[-1,1],iron='#202125',gold='#d8a651',oak='#956138',trim='#b77
   silver='#bfbeb0',ivory='#edddb9',black='#16181a',red='#b74331'
 
 export function axle(s,joint,x,r,paint,line){
+  if(x>0)joint(12)
   s.box(x,r,0,.111,.103,1.48,iron)
   for(const k of sides){
     s.turn([x,r,k*.68],[0,0,k],iron,[[0,.067],[.043,.067],[.063,.045],[.207,.038]],16)

@@ -15,7 +15,7 @@ const paths={
   train:'<rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 11h14M5 6h14m-7 0v5m-4 7-3 4m11-4 3 4m-12-1h10M9 14.5h.1m5.9 0h.1"/>',
   carriage:'<circle cx="7" cy="17" r="4"/><circle cx="18" cy="18" r="3"/><path d="M3 5h13L13 16H9M5 5l1 8m8-1h5l2-4m-7 7.5h3M9 5v5h5"/>',
   hide:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/>',
-  check:'<path d="m4 12 5 5L20 6"/>'
+  camera:'<path d="M2 7h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="13" r="4"/>'
 }
 export function icon(name){
   return `<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24">${paths[name]}</svg>`
@@ -36,7 +36,7 @@ function controls(state,art){
   const {layout,mode,action,place,riding}=state
   const flight=mode==='fly'
   const placeName=`<span class="placeName" dir="auto"></span>`
-  const placeButton=control('places','Choose a place',layout==='pocket'?icon('pin'):art(place),
+  const placeButton=control('map','Choose a place',layout==='pocket'?icon('pin'):art(place),
     'destinationKey',placeName+icon(layout==='guide'?'search':'down'))
   const map=round('map','Map'),settings=round('scene','Settings')
   if(layout==='dock')return `
@@ -57,20 +57,20 @@ function controls(state,art){
       ${map}${settings}
     </div>
     <div class="guideKeys">
-      ${round('prev','Previous viewpoint')}${placeButton}${round('next','Next viewpoint')}
+      ${round('mainMenu','Main menu','menu')}${placeButton}${round('snapshot','Save screenshot','camera')}
     </div>${land}`
 }
 
 function travel(state){
   const row=(cmd,label,glyph=cmd)=>control(cmd,label,icon(glyph),'sheetRow',label+icon('next'))
   return `${state.layout==='dock'?'':'<div class="modeKeys">'+modeButtons(state)+'</div>'}
-    ${state.layout==='pocket'?row('places','Find a place','search')+row('map','Illustrated map'):''}
+    ${state.layout==='pocket'?row('map','Illustrated map'):''}
     ${state.hail?row('hail',state.hail,'carriage'):''}
     ${!state.riding?row('train',state.mode==='fly'?'Fly to Oxford station':'Go to Oxford station'):''}
-    ${row('scene','Settings','scene')}${row('hide','Hide controls')}`
+    ${row('snapshot','Save screenshot','camera')}${row('mainMenu','Main menu','menu')}${row('scene','Settings','scene')}${row('hide','Hide controls')}`
 }
 
-export function mount(root,{art,places,run,settings}){
+export function mount(root,{art,run,settings}){
   const doc=root.ownerDocument
   const keys=doc.createElement('div')
   keys.className='keys'
@@ -93,32 +93,6 @@ export function mount(root,{art,places,run,settings}){
     name.textContent=state.place
     name.parentElement.setAttribute('aria-label','Find a place, selected viewpoint '+state.place)
   }
-  function search(){
-    content.innerHTML=`<label class="searchKey">${icon('search')}<input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off"></label>
-      <div class="resultsList"></div>`
-    const input=content.querySelector('input'),list=content.lastElementChild
-    function filter(){
-      const query=input.value.toLowerCase().trim()
-      const rows=doc.createDocumentFragment()
-      for(const [i,name] of places.entries()){
-        if(!name.toLowerCase().includes(query))continue
-        const row=doc.createElement('button')
-        row.className='sheetRow'
-        row.dataset.do='visit'
-        row.dataset.index=i
-        row.innerHTML=art(name)
-        row.append(name)
-        row.insertAdjacentHTML('beforeend',icon(name===state.place?'check':'next'))
-        rows.append(row)
-      }
-      if(!rows.childElementCount)rows.append('No matching places')
-      list.replaceChildren(rows)
-      list.scrollTop=0
-    }
-    input.oninput=filter
-    input.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click()}
-    filter()
-  }
   const home=settings.parentElement
   function returnSettings(){
     if(settings.parentElement===content)home.append(settings)
@@ -127,10 +101,9 @@ export function mount(root,{art,places,run,settings}){
   function open(cmd){
     returnSettings()
     content.replaceChildren()
-    const title={more:'Explore',scene:'Settings',places:state.mode==='fly'?'Fly to':'Choose a place'}[cmd]
+    const title={more:'Explore',scene:'Settings'}[cmd]
     sheet.setAttribute('aria-label',title)
     sheet.querySelector('h2').textContent=title
-    if(cmd==='places')search()
     if(cmd==='more')content.innerHTML=travel(state)
     if(cmd==='scene')content.append(settings)
     if(!sheet.open)sheet.showModal()
@@ -140,10 +113,10 @@ export function mount(root,{art,places,run,settings}){
     const button=e.target.closest('[data-do]')
     if(!button)return
     const cmd=button.dataset.do
-    if(['more','scene','places'].includes(cmd))return open(cmd)
+    if(['more','scene'].includes(cmd))return open(cmd)
     if(sheet.open)sheet.close()
     if(cmd==='hide')root.classList.add('quiet')
-    else if(cmd!=='close'&&cmd!==state.mode)run(cmd,Number(button.dataset.index))
+    else if(cmd!=='close'&&cmd!==state.mode)run(cmd)
   }
   keys.onclick=act
   sheet.onclick=e=>{

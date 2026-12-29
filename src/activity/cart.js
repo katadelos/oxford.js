@@ -1,4 +1,4 @@
-import {driverSeat} from './cabSeats.js'
+import {driverSeat,rearAxle} from './cabSeats.js'
 import {driverTread} from './people/rig.js'
 import {coachwork} from './coachwork.js'
 import {axle,sides} from './coachGear.js'
@@ -100,12 +100,13 @@ function marketCart(s,joint){
   }
 }
 
-// Local +X points towards the horse. The pulling gear always belongs
-// to the fixed body, independently of which wheels the carriage has.
+// Local +X points towards the horse. The shafts of a two-wheeler are
+// fixed to the bed. On four wheels they follow the turning forecarriage.
 export function tradeCart(s,joint,kind){
   if(!kind)marketCart(s,joint)
   else if(kind==='landau')landau(s,joint)
   else if(kind==='wagonette')wagonette(s,joint)
   else coachwork(s,joint,kind)
+  if(rearAxle(kind))joint(12)
   draught(s,kind)
 }

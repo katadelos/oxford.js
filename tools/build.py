@@ -16,7 +16,7 @@ from paths import ROOT
 from oxsession import browser_env, lock
 
 SITE = ROOT / 'dist/pages'
-IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
+IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')

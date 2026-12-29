@@ -77,9 +77,9 @@ export function towHorse(dray=false){
   }
   // Road teams can enter view halfway through a round. Their shoe
   // positions and audible impacts share one absolute distance.
-  function pose(time,travel,pace,elevation){
+  function pose(time,travel,pace,elevation,team){
     group.updateMatrix()
-    stepHorse(matrices,travel,pace,centre,elevation,group.matrix)
+    stepHorse(matrices,travel,pace,centre,elevation,group.matrix,team)
     carriage(matrices,time,travel,pace,centre)
     for(const bone of bones)bone.matrixWorldNeedsUpdate=true
   }

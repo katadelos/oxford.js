@@ -13,29 +13,32 @@ paint(scarlet,wine,berry,black,buff,green)
 // tipped front wings, double screen, external gas generator and colour
 // follow Hagerty Marketplace 6kwGKtTS98kzDZQc3J5zFw photo 2 (1910).
 export const hupmobile={
+  make:'Hupmobile Model 20',
   wheelbase:2.184,track:1.422,radius:.356,width:1.68,length:3.13,frame:.53,
   colour:scarlet,spokes:12,tyre:hornbeam,number:'BW 398',driver:[.242,.842,.489],
   tube:.368,front:[.349,-1.483],rear:[.44,1.51],
-  build(){return twoSeater('Hupmobile Model 20',hupmobile,hupBody)}
+  build(){return twoSeater(this,hupBody)}
 }
 
 // The Motor, 11 March 1913, pp.247–8 (side photograph, chassis details,
 // 650 x 65 tyres). Axle dimensions Auta5P 27945. Buff inferred from tone.
 export const humberette={
+  make:'Humber Humberette',
   wheelbase:2.261,track:1.067,radius:.325,width:1.28,length:3.12,frame:.481,
   colour:iron,body:buff,wire:true,springs:false,number:'BW 712',driver:[.202,.718,.455],
   tube:.34,front:[.361,-1.275],rear:[.436,1.546],
-  build(){return twoSeater('Humber Humberette',humberette,humberBody)}
+  build(){return twoSeater(this,humberBody)}
 }
 
 // The Motor, same issue p.249. Sankey detachable wheels, 700 x 80,
 // 7 ft 6 in by 3 ft 6 in, low seat, wells sunk forward of squab.
 // The dark finish and screen follow the car pictured passing the trap.
 export const singer={
+  make:'Singer Ten',
   wheelbase:2.286,track:1.067,radius:.35,width:1.29,length:3.24,frame:.495,
   colour:green,spokes:10,tyre:'#d4caba',number:'FC 583',driver:[.209,.715,.454],
   tube:.228,front:[.365,-1.524],rear:[.443,1.594],
-  build(){return twoSeater('Singer Ten',singer,singerBody)}
+  build(){return twoSeater(this,singerBody)}
 }
 
 // De Dion-Bouton 8 CV Type K1, 1902. Short 1.65 m chassis. Alligator
@@ -44,10 +47,11 @@ export const singer={
 // for lamps, ironwork, louvers, rails and tufting. Here a two-seater,
 // omitting the museum car's rear tonneau. Track and rear deck estimated.
 export const deDion={
+  make:'De Dion-Bouton Type K1',
   wheelbase:1.65,track:1.19,radius:.366,width:1.44,length:2.54,frame:.603,
   colour:wine,spokes:12,tyre:'#cbb38a',number:'A 162',driver:[.227,.955,.617],
   tube:.451,front:[.53,-1.213],rear:[.53,1.244],
-  build(){return twoSeater('De Dion-Bouton Type K1',deDion,dionBody)}
+  build(){return twoSeater(this,dionBody)}
 }
 
 // A brass script on the diagonal of the Hupmobile radiator. Thin

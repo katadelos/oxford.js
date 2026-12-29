@@ -42,6 +42,7 @@ export function createBackend(canvas,scene,onLost){
     passes(air,surfaces){return framePasses(renderer,air,surfaces)},
     get pixelRatio(){return renderer.getPixelRatio()},
     setSize(width,height,ratio){renderer.setDrawingBufferSize(width,height,ratio)},
+    snapshot(){return viewport.convertToBlob()},
     // A saturated GPU can accept several stale views in a burst, then
     // block the next frame. Poll the oldest fence without waiting.
     beginFrame(range,street){

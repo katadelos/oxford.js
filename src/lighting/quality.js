@@ -1,12 +1,11 @@
 import * as T from 'three'
 import {profile,qualityModes} from '../engine/profile.js'
+import {pixelOffsets} from '../renderers/sampling.js'
 
 // Both backends use the same display budget and camera-cut rules. Each
 // backend owns its frame history and any programs affected by a mode.
 export function graphics(backend,air,resize,surfaces){
   const select=document.getElementById('quality')
-  for(const name in qualityModes)select.add(new Option(name))
-  select.value=profile.quality
   const passes=backend.passes(air,surfaces)
   let mode,width,height,minRatio,maxRatio,frames=0,elapsed=0,slowest=0
   const position=new T.Vector3(),orientation=new T.Quaternion()
@@ -49,6 +48,25 @@ export function graphics(backend,air,resize,surfaces){
       ;[minRatio,maxRatio]=resolution(width,height)
       elapsed=frames=slowest=0
       backend.setSize(width,height,maxRatio)
+    },
+    // Redraw the last composed frame. No simulation steps between samples,
+    // so a wheel, a passing train and the camera all stay at the same instant.
+    photograph(draw){
+      const ratio=backend.pixelRatio
+      const edge=profile.compact?2560:3840
+      const scale=Math.min(edge/Math.max(width,height),Math.sqrt(edge*edge*9/16/(width*height)))
+      const w=Math.round(width*scale),h=Math.round(height*scale)
+      try{
+        backend.setSize(w,h,1)
+        reset()
+        // Even without temporal AA the second pass picks up reflections.
+        const count=air.sun.castShadow?(mode.samples?pixelOffsets.length:2):1
+        for(let i=0;i<count;i++)draw()
+        return backend.snapshot()
+      }finally{
+        backend.setSize(width,height,ratio)
+        reset()
+      }
     },
     adaptResolution(ms){
       if(minRatio===maxRatio||ms<=0||ms>250)return

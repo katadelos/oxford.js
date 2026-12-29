@@ -17,7 +17,7 @@ import {nextInstance} from './figures.js'
 const tau=Math.PI*2
 const rigs=pair.map(()=>Array.from({length:jointCount},()=>new T.Matrix4()))
 const root=new T.Matrix4(),matrix=new T.Matrix4()
-const frames={0:root,1:new T.Matrix4(),11:new T.Matrix4()}
+const frames={0:root,1:new T.Matrix4(),11:new T.Matrix4(),12:new T.Matrix4()}
 function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
@@ -120,10 +120,15 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   root.makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   // The two tyres follow different traces. A four-wheeler takes up
   // the difference between axles on its fore springs.
+  let shafts=root
   if(cart.frontY!==undefined){
-    const front=frames[11].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
-    front.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
-    front.multiply(pivot(matrix,1.38,.47,-travel/.47))
+    shafts=frames[12].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
+    shafts.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
+    if(source.steer){
+      const a=source.steer
+      shafts.multiply(matrix.makeRotationY(a).setPosition(1.38*(1-Math.cos(a)),0,1.38*Math.sin(a)))
+    }
+    frames[11].copy(shafts).multiply(pivot(matrix,1.38,.47,-travel/.47))
   }
   root.multiply(matrix.makeRotationX(cart.roll))
   pivot(frames[1],rearAxle(cart.kind),.73,-travel/.73).premultiply(root)
@@ -131,8 +136,8 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   if(cart.kind==='hansom')hansomDoors(frames,source.passenger?.board)
   for(const {bones,offset,phase} of horses){
     const run=travel+phase*stride+(source.strideOffset??0)
-    bones[0].copy(root).multiply(matrix.makeTranslation(0,0,offset))
-    stepHorse(bones,run,cart.pace,0,elevation)
+    bones[0].copy(shafts).multiply(matrix.makeTranslation(0,0,offset))
+    stepHorse(bones,run,cart.pace,0,elevation,bones[0],cart.backing?cart:null)
     carriage(bones,time+phase*11,run,cart.pace,0,cart.driver.lead)
     // Keep the long brush out of the forward footboard on box-seat cabs.
     if(cart.frontY!==undefined&&horses.length===1){
@@ -166,7 +171,9 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
   const seatDriver=drivers(crowd,reins)
   const white=new T.Color()
   function vehicle(kind){
-    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind))
+    // Offline clips run straight ahead. Only the live road controller
+    // needs the shafts and fore axle to turn separately from the body.
+    const parts=coachParts((s,joint)=>tradeCart(s,i=>joint(i===12&&!motors?0:i),kind))
     return parts.map(({geometry,joint})=>{
       const batch={geometry}
       batches.push(batch)
@@ -190,8 +197,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
   const loose=stableHorses(batches,elevation,horse)
   const hands=stableHands(batches,crowd,elevation)
   const costumes=new Map()
-  for(const cart of carts){
-    if(cart===cabs.vehicle||cart.motor)continue
+  function outfit(cart){
     const {driver,kind}=cart
     const pieces=(kind?models[kind]:freight).map(piece=>({...piece}))
     const paired=isPair(kind)
@@ -202,6 +208,19 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     costumes.set(driver,pieces)
     driver.clip=kind==='hansom'?cab:driving
     driver.rest=kind==='hansom'?rankSeat:waiting
+  }
+  for(const cart of carts)if(cart!==cabs.vehicle&&!cart.motor)outfit(cart)
+  // The player steers on the display clock. Share the street's coachwork,
+  // horses and reins without assigning this team a scheduled route.
+  const displayed=[...carts]
+  function hitch(team){
+    if(!team.dray)outfit(team)
+    displayed.push(team)
+    return ()=>{
+      displayed.splice(displayed.indexOf(team),1)
+      costumes.delete(team.driver)
+      team.body=null
+    }
   }
   const bounds=new T.Sphere(new T.Vector3(),3.8)
   let time=0,interval=0,displayTime=0
@@ -233,7 +252,11 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     picture.body=offset?body(cart,cart.backing?-offset:offset,picture.sample??={}):cart.body
     picture.odometer=cart.odometer+offset
     picture.pace=cart.pace
-    if(!cart.motor)carriagePose(picture,elevation)
+    picture.backing=cart.group&&cart.backing
+    if(cart.dray){
+      picture.y=cart.dray.y
+      picture.h=cart.dray.h
+    }else if(!cart.motor)carriagePose(picture,elevation)
   }
   function select(eye,visible,street,lamps,casters,alpha){
     displayTime=time-(1-alpha)*interval
@@ -260,8 +283,8 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       bounds.radius=3.8
     }
     motors?.hide()
-    for(const cart of carts){
-      if(!cart.body)continue
+    for(const cart of displayed){
+      if(!cart.body||cart.group&&!cart.group.visible)continue
       const {rear,horse,u:c,v:direction}=cart.body
       if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
       const s= -direction,hired=cart===cabs.vehicle
@@ -269,8 +292,8 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       // Successive fares share a vehicle slot, but may hire different
       // drivers, horses and types of carriage.
       if(!picture||picture.driver!==cart.driver){
-        const pieces=cart.motor?[]:costumes.get(cart.driver)
-        picture={source:cart,pieces,horses:pieces.filter(piece=>piece.bones),driver:cart.driver,kind:cart.kind}
+        const pieces=cart.motor||cart.dray?[]:costumes.get(cart.driver)
+        picture={source:cart,pieces,horses:cart.dray?single:pieces.filter(piece=>piece.bones),driver:cart.driver,kind:cart.kind}
         pictures.set(cart,picture)
       }
       sample(cart,picture,alpha)
@@ -295,7 +318,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
         casters.push(new T.Vector3(rear.x,y+1,rear.z))
         for(const {offset} of picture.horses)casters.push(new T.Vector3(horse.x+s*offset,h+1,horse.z+c*offset))
       }
-      if(hired&&cabs.riding||d<140&&(casting||visible(bounds))){
+      if(hired&&cabs.riding||cart.group&&cart.seated||d<140&&(casting||visible(bounds))){
         picture.distance=d
         const list=casting||!lamps.length?lit:unlit
         list.push(picture)
@@ -319,6 +342,10 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       if(reuse)sample(cart.source,cart,alpha)
       if(cart.source.motor){
         motors.draw(cart,shade)
+        continue
+      }
+      if(cart.source.dray){
+        cart.source.draw(crowd,shade,displayTime)
         continue
       }
       const {rear,horse,u,v}=cart.body
@@ -348,5 +375,5 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       }
     }
   }
-  return {...service,advance,select,render,costumes,motors}
+  return {...service,advance,select,render,costumes,motors,hitch}
 }

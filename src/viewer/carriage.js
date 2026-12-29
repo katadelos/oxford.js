@@ -4,7 +4,7 @@ export function carriage(cabs,camera,free,air){
   const {clamp}=MathUtils,$=id=>document.getElementById(id)
   const panel=$('cab'),hail=$('hail'),info=$('cabInfo')
   const map=$('cabMap'),route=$('cabRoute'),view=$('cabView'),exit=$('cabLeave')
-  let look=0,tilt=0
+  let look=0,tilt=0,position
   const target=new Vector3(),bank=new Euler(0,0,0,'YXZ')
   function offer(pos,kind){
     const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -51,6 +51,7 @@ export function carriage(cabs,camera,free,air){
   }
   function ride(pos,patron){
     const p=cabs.pose(),s=Math.sin(p.heading),c=Math.cos(p.heading)
+    position=p
     const yaw=Math.PI-p.heading+look
     camera.rotation.set(tilt,-yaw,0,'YXZ')
     const [x,y,z]=cabs.seat
@@ -86,5 +87,6 @@ export function carriage(cabs,camera,free,air){
     pos.set(p.x-2*s,1.65,p.z-2*c)
     return Math.PI-p.heading
   }
-  return {offer,controls,ride,reset,drag,alight}
+  return {offer,controls,ride,reset,drag,alight,
+    get car(){return cabs.riding?position:null},get speed(){return cabs.vehicle.pace}}
 }

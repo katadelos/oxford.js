@@ -15,10 +15,11 @@ import {witneyFreight} from './activity/witneyFreight.js'
 import {millViews,landscapeVisit,anchorFor} from './survey/windrushPlaces.js'
 import {northOxfordViews} from './survey/northOxfordViews.js'
 import {atlas} from './viewer/atlas.js'
+import {minimap} from './viewer/minimap.js'
 import {growth} from './landscape/growth.js'
 import {aggregate} from './landscape/aggregate.js'
 import {laneWindow} from './landscape/v2/fieldMap.js'
-import {profile} from './engine/profile.js'
+import {profile,qualityModes} from './engine/profile.js'
 import {createRenderer} from './renderers/index.js'
 import {sceneDetail} from './core/detail.js'
 import {graphics} from './lighting/quality.js'
@@ -66,7 +67,7 @@ import {birds} from './activity/birds.js'
 import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
-const $=q=>document.querySelector(q),canvas=$('canvas')
+const $=q=>document.querySelector(q),canvas=$('#view')
 const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,loadFailed)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 let warmup
@@ -80,8 +81,8 @@ const places=[
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...yardViews,...crossingViews,...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
-function linkedIndex(){
-  return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
+function linkedPlace(){
+  return places.find(([name])=>anchorFor(name)===location.hash.slice(1))??places[0]
 }
 function centralView([,x,z,,height=1.7]){
   const [a,b]=grid(x,z)
@@ -91,27 +92,40 @@ function centralView([,x,z,,height=1.7]){
 // before the first frame applies distance culling.
 const review=!import.meta.prebuilt&&import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
   ?await import('../tools/pavements.js'):null
-const start=places[linkedIndex()]
+const splash=$('#loading'),progress=splash.querySelector('progress'),status=$('#preparing span')
+const guide=atlas(places,visit,stationViews)
+for(const name in qualityModes)$('#quality').add(new Option(name))
+$('#quality').value=profile.quality
+const square=places.find(([name])=>name==='Radcliffe Camera')
+const panorama=places.find(([name])=>name==='Radcliffe Square from above')
+let launch
+function explore(place,message){
+  if(splash.open)guide.explore(place,launch,splash.menu,message)
+  else guide.explore(place,launch,()=>canvas.focus(),message,motor.active?motor.car.spec:null)
+}
+// The map and settings work before any street packets are installed.
+// Reserve the first neighbourhood around the player's actual destination.
+const entry=await new Promise(resolve=>{
+  launch=(place,travel)=>{
+    audio.start()
+    resolve({place,travel})
+  }
+  splash.connect(action=>{
+    if(action==='explore')return explore(square)
+    launch(action==='railway'?stationView:action==='orbit'?panorama:places[0],action)
+  })
+  if(review||location.hash)resolve({place:linkedPlace()})
+})
+const start=entry.place
+splash.wait('Preparing '+start[0]+'…')
 const staged=!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
 const outer=(staged||towns)&&new T.Group()
 const build=steps=>startup(steps,review?Infinity:48)
-const splash=$('#loading'),enter=$('#enter'),progress=splash.querySelector('progress')
-const entry=new Promise(resolve=>{
-  if(review)return resolve()
-  enter.hidden=false
-  enter.focus()
-  splash.onclick=()=>{
-    splash.onclick=null
-    enter.hidden=true
-    resolve()
-    audio.start()
-  }
-})
 // Give WebKit a paint between passes, before the next district allocates
 // its temporary instance buffers.
 function loading(percent,message){
   progress.value=percent
-  splash.querySelector('span').textContent=message
+  status.textContent=message
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Preparing '+start[0]+'…')
@@ -337,6 +351,14 @@ const nav=orbit(camera,canvas,elevation,ground)
 function layout(){
   const touchLayout=document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
   if(!touchLayout&&touch.fast)touch.release()
+  arrangeToolbar()
+}
+function arrangeToolbar(){
+  const tools=$('#tools'),fly=$('#fly'),rail=$('#train'),more=$('#more')
+  const narrow=innerWidth<=520
+  const flightPanel=narrow||document.body.classList.contains('flying')
+  if(narrow!==(rail.parentNode===tools))narrow?tools.prepend(rail):more.before(rail)
+  if(flightPanel!==(fly.parentNode===tools))flightPanel?tools.prepend(fly):rail.before(fly)
 }
 addEventListener('pointerdown',layout)
 // Submit all links before the first frame with a new output format.
@@ -379,8 +401,8 @@ if(!import.meta.prebuilt&&inspection?.phase==='render')vehiclesAt=scene.children
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface,elevation,shadeActor)
 const keeper=lockKeeper(boats,canvas)
-const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
-const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
+const mooringPlace=places.find(place=>place[0]===mooring[0])
+const pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
 let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
@@ -408,6 +430,35 @@ const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
 const ready=import.meta.prebuilt?(x,z)=>plots.physical.ready(x,z):undefined
 const motor=motoring(scene,camera,elevation,free,ready,freight,carts,shadeActor)
+const updateMap=minimap(motor,cab)
+const shutter=$('#snapshot'),photoStatus=$('#photoStatus')
+let photograph=false,clearPhotoStatus
+shutter.onclick=()=>{
+  options(false)
+  canvas.focus()
+  clearTimeout(clearPhotoStatus)
+  photoStatus.textContent='Taking photograph…'
+  shutter.disabled=photograph=true
+}
+async function savePhoto(){
+  photograph=false
+  try{
+    const blob=await display.photograph(()=>below?backend.auxiliary(basement.scene,camera)
+      :display.render(scene,camera,updateDetail.forward))
+    const link=document.createElement('a')
+    link.download='Oxford-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.png'
+    link.href=URL.createObjectURL(blob)
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    photoStatus.textContent='Photograph saved'
+  }catch(error){
+    console.error(error)
+    photoStatus.textContent='Could not save photograph'
+  }finally{
+    shutter.disabled=false
+    clearPhotoStatus=setTimeout(()=>{photoStatus.textContent=''},2400)
+  }
+}
 let inCab=false
 const toolbar=$('nav'),more=$('#more')
 function options(open){
@@ -512,8 +563,7 @@ function setMode(next){
   document.body.classList.toggle('flying',flying)
   mode.textContent=walking?'Orbit':'Walk'
   fly.textContent=flying?'Orbit':'Fly'
-  if(flying)$('#tools').prepend(fly)
-  else more.before(fly)
+  arrangeToolbar()
   if(!flying)aircraft?.hide()
   $('small').classList.remove('notice')
   $('small').textContent=flying?'E to lift off · Q to descend · W/S to fly · A/D to turn · Shift for speed'
@@ -535,11 +585,14 @@ function startWalking(floor){
   camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
 }
 $('#drive').onclick=()=>{
-  if(!motor.board(pos))return canvas.focus()
+  if(motor.board(pos))startDriving()
+  else canvas.focus()
+}
+function startDriving(){
   setMode('drive')
   document.body.classList.add('riding')
   camera.near=.035;camera.fov=72;camera.updateProjectionMatrix()
-  $('small').textContent='W/S to drive or reverse · A/D to steer · Space to brake · Drag to look · C for view · E to get out'
+  $('small').textContent=(motor.team?'W/S for pace':'W/S to drive or reverse')+' · A/D to steer · Space to brake · Drag to look · C for view · E to get out'
 }
 $('#motorView').onclick=()=>{motor.toggle();canvas.focus()}
 $('#motorExit').onclick=()=>{
@@ -562,7 +615,7 @@ function embark(walkIn=false){
 }
 function alight(){
   const station=train.alight(pos)
-  selectPlace(places.indexOf(station))
+  selectPlace(station)
   pitch=0
   startWalking()
 }
@@ -579,7 +632,7 @@ function boardShip(tour){
 $('#gondola').onclick=()=>boardShip(false)
 $('#tour').onclick=()=>boardShip(true)
 $('#shipView').onclick=()=>{ship.toggle();canvas.focus()}
-$('#disembark').onclick=()=>visit(mooringIndex,true)
+$('#disembark').onclick=()=>visit(mooringPlace,true)
 const hire=$('#hire'),hireForm=$('#hireForm')
 function updateSummons(){
   $('#summon').textContent=hireForm.querySelector(':checked').dataset.call
@@ -624,7 +677,7 @@ function leaveCarriage(){
   canvas.focus()
 }
 $('#cabLeave').onclick=leaveCarriage
-$('#train').onclick=()=>visit(places.indexOf(stationView))
+$('#train').onclick=()=>visit(stationView)
 $('#whistle').onclick=()=>{
   train.whistle()
   canvas.focus()
@@ -653,19 +706,19 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
   if(look)[yaw,pitch]=look
   canvas.focus()
 }
-let destination=0,dismissVisit
-function visit(i,instant=false){
+let destination=0,dismissVisit,currentPlace
+function visit(place,instant=false,travel,vehicle=guide.vehicle){
   dismissVisit?.()
   const ticket=++destination
-  i=(i+places.length)%places.length
-  const outside=pending&&!centralView(places[i])
+  const outside=pending&&!centralView(place)
   // Only the opening location has already been installed. A changed
   // hash during startup still needs the usual destination reservation.
-  const opening=ticket===1&&places[i]===start
-  const preparation=towns&&!opening?towns.destination(places[i],flying):outside?prepareRoute():null
-  if(preparation&&!flying){
+  const opening=ticket===1&&place===start
+  const flightTrip=flying&&!travel
+  const preparation=towns&&!opening?towns.destination(place,flightTrip):outside?prepareRoute():null
+  if(preparation&&!flightTrip){
     const help=$('small'),previous=help.textContent
-    const status='Preparing '+places[i][0]+'…'
+    const status='Preparing '+place[0]+'…'
     help.textContent=status
     help.classList.add('notice')
     dismissVisit=()=>{
@@ -678,17 +731,38 @@ function visit(i,instant=false){
     preparation.then(result=>{
       if(ticket!==destination)return
       dismissVisit()
-      if(result!==false)visit(i,instant)
+      if(result!==false)visit(place,instant,travel,vehicle)
+      else if(splash.open)splash.failed(new Error('Could not prepare '+place[0]))
     })
     return
   }
-  const [name,x,z,heading,y=1.7,tilt=0]=places[i]
+  const [name,x,z,heading,y=1.7,tilt=0]=place
   const works=millViews.some(view=>view[0]===name)
-  const church=churchViews.includes(places[i])
-  const cameraRoom=cameraViews.includes(places[i])
-  const indoor=church||cameraRoom||theatreViews.includes(places[i])||libraryViews.includes(places[i])
+  const church=churchViews.includes(place)
+  const cameraRoom=cameraViews.includes(place)
+  const indoor=church||cameraRoom||theatreViews.includes(place)||libraryViews.includes(place)
   const bearing=T.MathUtils.degToRad(heading)
-  if(flying){
+  function retry(message){
+    // A first selection without a clear landing has no previous view.
+    // Give the streaming loop a valid camera while a new area is prepared.
+    if(!currentPlace){
+      setMode('orbit')
+      nav.visit(x,z,elevation(x,z)+60,bearing,-1,0)
+    }
+    explore(place,message)
+  }
+  if(travel==='drive'){
+    if(!motor.startAt(x,z,bearing,vehicle))
+      return retry('No clear road nearby. Choose another place or walk.')
+    startDriving()
+  }else if(travel==='walk'&&!indoor&&!works&&!stationViews.includes(place)){
+    const floor=indoorLevel(x,z,elevation(x,z)+y-eyeHeight,true)
+    const landing=floor!=null?[x,z]:findLanding(x,z)
+    if(!landing)return retry('No clear ground nearby. Choose another place.')
+    pos.set(landing[0],eyeHeight,landing[1])
+    yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
+    startWalking(floor??undefined)
+  }else if(flightTrip){
     options(false)
     if(!$('#blend').hidden)$('#survey').click()
     aircraft.travelTo(x,z,bearing,y,preparation)
@@ -697,16 +771,16 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(name===garageView[0]||works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||
+  }else if(name===garageView[0]||works||indoor||yardViews.includes(place)||crossingViews.includes(place)||
     cabWalks.some(v=>v[0]===name)||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
     startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:cameraRoom?cameraDatum()+y:indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(name===garageView[0]&&camera.aspect<.8?-3:tilt)
-  }else if(stationViews.includes(places[i])){
+  }else if(stationViews.includes(place)){
     if(!$('#blend').hidden)$('#survey').click()
     startWalking()
-    yaw=train.nextTrain(pos,places[i]);pitch=0
+    yaw=train.nextTrain(pos,place);pitch=0
   }else if(name===bodleianView[0]){
     // Look back at the pilot from the Arts End, low over the paving.
     board(x,z,bearing,{look:-2.36,tilt:.26})
@@ -714,34 +788,49 @@ function visit(i,instant=false){
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+Math.max(y,1.7),bearing,T.MathUtils.degToRad(tilt),instant?0:1200)
   }
-  selectPlace(i)
+  selectPlace(place)
 }
-function selectPlace(i){
-  const [name,x,z,heading]=places[i]
+function selectPlace(place){
+  currentPlace=place
+  const [name,x,z,heading]=place
   const [lat,lon]=coordinates(x,z)
-  menu.selectedIndex=i
-  const anchor=anchorFor(name)
-  history.replaceState(null,'','#'+anchor)
+  const url=new URL(location.href)
+  url.hash=places.includes(place)?anchorFor(name):''
+  history.replaceState(null,'',url)
+  $('#atlasButton').title=name+' · Map (G)'
   $('#street').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon+'&heading='+(heading+360-angle*180/Math.PI)%360
   $('#earth').href='https://earth.google.com/web/@'+lat+','+lon+',65a,225d,35y,346h,55t,0r'
 }
-places.forEach(([name])=>menu.add(new Option(name)))
-menu.onchange=()=>visit(menu.selectedIndex)
-const guide=atlas(places,visit,stationViews)
-$('#atlasButton').onclick=()=>{
+function pauseControls(){
   options(false)
   if(!$('#blend').hidden)$('#survey').click()
   keys.clear()
   touch.release()
   drag=null
-  guide.show(nav.controls.enabled?nav.controls.target:pos,flying,cabs.busy&&!cabs.destination?cabs:null,train.itinerary)
+}
+$('#mainMenu').onclick=()=>{
+  pauseControls()
+  splash.menu()
+}
+$('#resume').onclick=()=>{
+  splash.close()
+  canvas.focus()
+}
+$('#atlasButton').onclick=()=>{
+  pauseControls()
+  const trip=train.itinerary
+  if(!nav.controls.enabled&&!flying&&!ship.aboard&&!trip&&!cabs.busy&&!below){
+    const {x,z}=motor.active?motor.car:pos
+    return explore(['Map point',x,z,0])
+  }
+  guide.show(nav.controls.enabled?nav.controls.target:cab.car??pos,flying,cabs.busy&&!cabs.destination?cabs:null,trip)
 }
 function enableOrbit(top=false){
   if(below){
     pos.set(outside[0],1.65,outside[1])
     yaw=Math.PI/2;pitch=0
   }
-  if(ship.aboard)return visit(mooringIndex,true)
+  if(ship.aboard)return visit(mooringPlace,true)
   if(inCab)leaveCarriage()
   if(nav.controls.enabled)return
   if(flying)pitch=top?-Math.PI/2:aircraft.grounded?0:-.55
@@ -782,8 +871,18 @@ canvas.addEventListener('wheel',e=>{
   e.preventDefault()
   aircraft.zoom(Math.exp(Math.sign(e.deltaY)*.1))
 },{passive:false})
+// A roof or wall may be under an elevated viewpoint or orbit target.
+function findLanding(x,z){
+  if(walkable(x,z))return [x,z]
+  for(let radius=1;radius<=24;radius++){
+    for(let j=0;j<24;j++){
+      const a=x+Math.cos(j*Math.PI/12)*radius,b=z+Math.sin(j*Math.PI/12)*radius
+      if(walkable(a,b))return [a,b]
+    }
+  }
+}
 mode.onclick=()=>{
-  if(ship.aboard)return visit(mooringIndex,true)
+  if(ship.aboard)return visit(mooringPlace,true)
   if(inCab)return leaveCarriage()
   if(flying){
     if(!aircraft.grounded){
@@ -799,15 +898,7 @@ mode.onclick=()=>{
     if(floor!=null)return startWalking(floor)
     if(walkable(pos.x,pos.z))return startWalking()
     const {x,z}=nav.controls.target
-    let landing=walkable(x,z)?[x,z]:null
-    // A roof or yard wall can be under the orbit target. Look for a nearby
-    // open point before dropping the eye to pedestrian height.
-    for(let radius=1;!landing&&radius<=24;radius++){
-      for(let j=0;j<24;j++){
-        const a=x+Math.cos(j*Math.PI/12)*radius,b=z+Math.sin(j*Math.PI/12)*radius
-        if(walkable(a,b)){landing=[a,b];break}
-      }
-    }
+    const landing=findLanding(x,z)
     if(!landing){
       $('small').textContent='Move closer to the modelled streets to walk'
       return
@@ -851,24 +942,20 @@ addEventListener('keydown',e=>{
     e.preventDefault();return
   }
   if(e.key==='Escape'&&cabs.busy){leaveCarriage();return}
-  if(e.key==='Escape'){enableOrbit();return}
+  if(e.key==='Escape'){if(nav.controls.enabled)$('#mainMenu').click();else enableOrbit();return}
   if(flying&&e.code==='KeyL'&&!aircraft.grounded){
     if(!e.repeat)mode.click()
     return
   }
   const platform=!$('#rail').hidden&&!$('#boarding').hidden?'boarding':null
-  const action={KeyG:'atlasButton',KeyF:train.riding||inCab||ship.aboard||motor.active?null:'fly',KeyT:'train',
+  const action={KeyG:'atlasButton',KeyP:'snapshot',KeyF:train.riding||inCab||ship.aboard||motor.active?null:'fly',KeyT:'train',
     KeyC:flying?'viewpoint':ship.aboard?'shipView':inCab?'cabView':train.riding?'carriageView':null,
     KeyH:train.riding?'whistle':flying||cabs.busy||ship.aboard?null:'hail',
     KeyB:platform,KeyE:train.riding?'interact':platform,KeyR:train.riding?'connect':null
   }[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
   if(action){if(!e.repeat)$('#'+action).click();e.preventDefault();return}
-  if(e.key==='Home'){visit(0);return}
-  if(nav.controls.enabled){
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-      visit(menu.selectedIndex+(e.key==='ArrowLeft'?-1:1));e.preventDefault()
-    }
-  }else{
+  if(e.key==='Home'){visit(places[0]);return}
+  if(!nav.controls.enabled){
     if((flying||motor.active)&&e.code==='Space'&&e.target===canvas)e.preventDefault()
     keys.add(e.code)
   }
@@ -902,23 +989,31 @@ let lowOrbit=false
 const streetTime=streetClock(population,train,()=>({
   walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active,
   below,indoors:indoorFloor!=null,eye:camera.position,pos,night:air.uniforms.night.value,flyerPosition
-}),()=>guide.open||document.hidden,()=>inspector?.())
+}),()=>guide.open||splash.open||document.hidden,()=>inspector?.())
 function linkedView(){
-  visit(linkedIndex(),!last)
+  visit(linkedPlace(),!last)
 }
 if(!import.meta.prebuilt&&inspection?.phase==='render'){
   await inspection.ready({places,world,grid,angle,elevation,T,scene,renderer,updateDetail,shadows,vegetation,
     flow,air,patron,deposits,display,shadowView,camera,nav,anchorFor,
     moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])})
 }
-linkedView()
+launch=(place,travel)=>{
+  if(splash.open){
+    splash.wait('Preparing '+place[0]+'…')
+    progress.removeAttribute('value')
+  }
+  visit(place,true,travel)
+}
+if(entry.travel)visit(start,true,entry.travel)
+else linkedView()
 addEventListener('hashchange',linkedView)
 if(profile.compact)shadows.prepare?.(camera)
 if(review){
   await loading(95,'Checking pavements and pedestrian routes…')
   review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
     setMode('orbit')
-    menu.selectedIndex=places.findIndex(([name])=>name===near)
+    currentPlace=places.find(([name])=>name===near)
     nav.visit(x,z,elevation(x,z)+1.7,heading,-.09,0)
     nav.controls.target.set(focus.x,elevation(focus.x,focus.z)+1.05,focus.z)
     nav.controls.update()
@@ -943,23 +1038,7 @@ else if(!import.meta.webgpu){
   for(let i=vehicleStart;i<scene.children.length;i++)scene.children[i].traverse(mesh=>meshes.push(mesh))
   warmup=submitPrograms(meshes,warmup)
 }
-if(!enter.hidden){
-  await loading(100,start[0]+' is ready')
-  // Finish linked shader uniforms while the visitor is reading. Leave
-  // pending programs for the normal frame budget once Enter is pressed.
-  function prepareView(){
-    if(enter.hidden||!warmup||drawingSuspended())return
-    const end=performance.now()+4
-    do{
-      const step=warmup.next()
-      if(step.done){warmup=null;return}
-      if(step.value)break
-    }while(performance.now()<end)
-    requestAnimationFrame(prepareView)
-  }
-  if(warmup)requestAnimationFrame(prepareView)
-}
-await entry
+if(!entry.travel&&!review)audio.start()
 await loading(100,'Opening Oxford…')
 audio.prepare(pavement,roof)
 const inspector=!import.meta.prebuilt&&new URLSearchParams(location.search).get('inspect')==='walkers'
@@ -978,11 +1057,17 @@ if(!review?.batch)backend.animate(t=>{
   // OffscreenCanvas keeps delivering frames between loss and restore.
   // Don't queue fences or compile programs against the lost context.
   if(drawingSuspended())return
-  if(guide.open){
+  if(guide.open||splash.open&&$('#preparing').hidden){
     audio.map();last=t;return
   }
   if(!backend.beginFrame(display.range,!below&&sun.castShadow))return
-  try{renderFrame(t)}finally{backend.endFrame()}
+  try{
+    if(photograph){
+      savePhoto()
+      last=t
+    }
+    renderFrame(t)
+  }finally{backend.endFrame()}
 })
 function renderFrame(t){
   const frameStart=performance.now()
@@ -1003,7 +1088,7 @@ function renderFrame(t){
   const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active&&!below&&indoorFloor==null
   train.step(seconds,onStreet?pos:null)
   const stop=train.currentStop
-  if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
+  if(stop&&stop!==currentPlace)selectPlace(stop)
   if(cabs.riding&&!inCab){
     setMode('carriage')
     document.body.classList.add('riding','exterior')
@@ -1074,6 +1159,7 @@ function renderFrame(t){
     }
   }
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active
+  updateMap(!below&&$('#blend').hidden&&(walking||motor.active||inCab),pos,yaw)
   offerAction(walking)
   writer?.tick(t,below)
   if(below){
@@ -1145,9 +1231,9 @@ function renderFrame(t){
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
   if(castPeople&&sun.castShadow)castPeople(camera,train.cast,motor.cast)
   display.render(scene,camera,updateDetail.forward)
-  if(splash.open){
+  if(splash.open&&!dismissVisit){
     splash.close()
-    splash.remove()
+    $('#resume').hidden=false
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds,!!jumping)

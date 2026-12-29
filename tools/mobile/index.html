@@ -60,7 +60,7 @@
       }
     }
     const splash=doc.querySelector('#loading')
-    if(splash)splash.addEventListener('close',start,{once:true})
+    if(splash.open)splash.addEventListener('close',start,{once:true})
     else start()
   }
   frame.src='../../'+(location.hash||'#radcliffe-camera')

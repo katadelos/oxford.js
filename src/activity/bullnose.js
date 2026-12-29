@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {coachbuilder,both} from './bullnoseMetal.js'
-import {chassis,runningGear} from './bullnoseWheels.js'
+import {base,track,chassis,runningGear} from './bullnoseWheels.js'
 import {frontEnd} from './bullnoseBonnet.js'
 import {coachwork,registration} from './bullnoseBody.js'
 import {cockpit} from './bullnoseCockpit.js'
@@ -11,6 +11,8 @@ import {cockpit} from './bullnoseCockpit.js'
 // paint, spare and screen follow the preserved example. Tyre sections,
 // inaccessible underframe and fine fittings estimated from those views.
 // Local origin on the road between the axles, +X right, −Z forward.
+export const morris={make:'Morris Oxford',width:1.3,length:3.18,track,wheelbase:base,build:bullnose}
+
 export function bullnose(){
   const group=new T.Group(),b=coachbuilder(group)
   const rolling=runningGear(group,b)
@@ -24,5 +26,5 @@ export function bullnose(){
   letters.finish()
   plates.name='Registration'
   group.add(plates)
-  return {group,update}
+  return {...morris,group,update,driver:[.205,.674,.615],wheel:[.205,1.135,.171],wheelRadius:.178}
 }

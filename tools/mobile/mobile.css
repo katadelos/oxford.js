@@ -40,7 +40,7 @@
 }
 .handset .keys .destinationKey:focus-visible,.handset .travelSheet :focus-visible{outline-color:#876322}
 .handset .placeName{font:19px/1.15 var(--title);text-overflow:ellipsis;overflow:hidden;letter-spacing:-.4px}
-.handset :is(.destinationKey,.resultsList) svg:not(.glyph){width:46px;height:36px;stroke:#483221;stroke-width:1.4;fill:none;flex:none}
+.handset .destinationKey svg:not(.glyph){width:46px;height:36px;stroke:#483221;stroke-width:1.4;fill:none;flex:none}
 .handset .destinationKey>.glyph:first-child{margin-left:6px}
 .handset :is(.destinationKey,.tripKey)>.glyph:last-child{width:17px}
 .handset .headKeys :last-child.round{margin-left:auto}
@@ -74,7 +74,6 @@
 .handset[data-layout=pocket] #scale{bottom:calc(var(--bottom) + 80px)}
 .handset[data-layout=pocket] #orbit{bottom:calc(var(--bottom) + 134px)}
 
-/* The two ends of the plate turn through the viewer's ordered viewpoints. */
 .handset .guideKeys{
   background:#fff5dc;color:var(--ink);border:1px solid #926e3c;
   outline:1px solid #bc985e;outline-offset:-5px;border-radius:13px;padding:4px;min-height:70px
@@ -155,10 +154,6 @@
 .handset .travelSheet .sheetRow:last-child{border-bottom:none}
 .handset .travelSheet .sheetRow>.glyph:last-child{width:18px;margin-left:auto;opacity:.65}
 .handset .travelSheet .modeKeys{margin-bottom:8px}
-.handset .searchKey{display:flex;gap:10px;align-items:center;padding:0 13px;background:white;border-radius:14px;border:1px solid #a79d80}
-.handset .searchKey input{color:inherit;min-width:0;flex:1;background:none;border:none;height:46px;font-size:16px}
-.handset .resultsList{height:min(51dvh,420px);margin-top:9px;overflow:auto;overscroll-behavior:contain}
-.handset .resultsList .glyph:first-child{width:46px}
 .handset .travelSheet #settings{display:block;color:var(--ink);font-weight:550}
 .handset .travelSheet #settings label{padding-inline:3px;min-height:52px;border-bottom:1px solid #887b572e}
 .handset .travelSheet #settings select{background-color:#e9e4d2;color-scheme:light;max-width:65%}
@@ -214,6 +209,5 @@
   .handset[data-layout=guide] :is(#rail,#cab,#airship,#cellarAction){right:calc(var(--side) + 112px);max-width:calc(100% - var(--side) * 2 - 260px)}
   .handset .travelSheet{max-height:100%}
   .handset .travelSheet header{padding-block:3px}
-  .handset .travelSheet .resultsList{height:calc(100dvh - 138px)}
   .handset[data-layout=pocket]:not(.walking,.flying) .thumbKeys{right:50%;transform:translateX(50%)}
 }

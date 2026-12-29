@@ -36,7 +36,7 @@ async function loadViewer(){
     location.assign(url)
   }
   // The module and horizon unblock the first terrain samples, choice
-  // of landing streets and the Enter gesture. Let them finish first.
+  // of landing streets and the illustrated map. Let them finish first.
   const capacity=viewerCapacity()
   source.asset=key=>{
     const file=worldFiles[key]

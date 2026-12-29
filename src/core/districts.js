@@ -10,8 +10,8 @@ import {cityArchive} from './cityArchive.js'
 import {profile,rasterPath} from '../engine/profile.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
-// Yield between construction passes so Enter responds even while the
-// source viewer is building whole districts on the main thread.
+// Yield between construction passes while the source viewer builds
+// whole districts on the main thread.
 export async function startup(steps,budget=12){
   let limit=performance.now()+budget
   for(;;){

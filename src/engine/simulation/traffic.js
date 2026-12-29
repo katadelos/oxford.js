@@ -191,5 +191,5 @@ export function streetTraffic(elevation,free,paved,motors){
     return false
   }
   return {fleet:carts,interact,publish,predict,advance,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet,
-    yard:duty.yard,stationArrival:duty.arrival}
+    roads,yard:duty.yard,stationArrival:duty.arrival}
 }

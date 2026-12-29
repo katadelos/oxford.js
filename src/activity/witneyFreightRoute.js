@@ -111,7 +111,7 @@ export function locate(d,legs,time,eye,elevation){
   const dx=d.x-eye.x,dz=d.z-eye.z
   d.visible=dx*dx+dz*dz<165*165
   if(!d.visible)return
-  const {axle,front,body,horse,rear}=d
+  const {axle,front,horse}=d
   leg.position(travel-1.26,axle)
   leg.position(travel+1.26,front)
   leg.position(travel+4.17,horse)
@@ -119,6 +119,12 @@ export function locate(d,legs,time,eye,elevation){
   d.yaw=Math.atan2(axle.z-front.z,front.x-axle.x)
   const yaw=Math.atan2(front.z-horse.z,horse.x-front.x)
   d.steer=Math.atan2(Math.sin(yaw-d.yaw),Math.cos(yaw-d.yaw))
+  drayPose(d,elevation)
+}
+
+export function drayPose(d,elevation){
+  const {axle,front,body,horse,rear}=d
+  const yaw=d.yaw+d.steer
   body.u=Math.cos(yaw);body.v=-Math.sin(yaw)
   rear.x=front.x;rear.z=front.z
   horse.x=d.horseX=front.x+2.91*body.u

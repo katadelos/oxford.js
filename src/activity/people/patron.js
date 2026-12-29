@@ -7,6 +7,7 @@ import {controls,idle,pilot,motorist,seatHeight,seated,walk,stepLength} from './
 export function traveller(geometry,bodyCount){
   const actor=character(0,aviator)
   const root=new T.Matrix4(),offset=new T.Matrix4()
+  const reach=new T.Vector3()
   const deck=new T.Matrix4().makeRotationY(Math.PI).setPosition(controls.centre,0,0)
   const rotation=new T.Euler(0,0,0,'YXZ')
   let visible=false,last=0,walking=false
@@ -32,10 +33,14 @@ export function traveller(geometry,bodyCount){
       walking=true
     }
   }
-  function drive(frame,inside,steer){
+  function drive(frame,inside,steer,{driver,wheel,wheelRadius}){
     show(inside,motorist)
     actor.restCycle=.5+steer*.8
-    root.multiplyMatrices(frame,offset.makeRotationY(Math.PI).setPosition(.205,.674-seatHeight,.615))
+    const [x,y,z]=driver
+    // The driving pose is measured at the Morris rim. Keep the hips
+    // on the cushion as the reach and handwheel vary between cars.
+    reach.set(Math.min(1.1,wheelRadius/.178),1,(z-wheel[2])/.444)
+    root.multiplyMatrices(frame,offset.makeRotationY(Math.PI).scale(reach).setPosition(x,y-seatHeight,z))
   }
   function fly(frame,inside){
     show(inside,pilot)

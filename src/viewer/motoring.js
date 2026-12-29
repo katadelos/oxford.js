@@ -1,18 +1,15 @@
 import {contactShadows} from '../activity/figures.js'
 import {MathUtils,Matrix4,Vector3} from 'three'
-import {bullnose} from '../activity/bullnose.js'
-import {base,track} from '../activity/bullnoseWheels.js'
+import {morris} from '../activity/bullnose.js'
+import {horseTeam} from './horseTeam.js'
 import {cabGap} from '../activity/vehicleSpacing.js'
-import {crossingClear} from '../rail/crossings.js'
+import {crossingClear,nearCrossing} from '../rail/crossings.js'
 import {world,angle} from '../survey/southRoads.js'
 import {bearing,garagePoint,showroom} from '../survey/morris.js'
 import {heightAt} from '../landscape/terrain.js'
 
 const {clamp,damp}=MathUtils
 const home=world(...garagePoint(0,.84)),start=bearing+Math.PI+angle
-const axle=base/2,halfTrack=track/2
-const stations=[-1.54,-1.1,-.66,-.22,.22,.66,1.1,1.54]
-const shoulders=[-.64,0,.64]
 const {sin,cos,abs}=Math
 const toward=(v,t,d)=>v+clamp(t-v,-d,d)
 
@@ -24,14 +21,17 @@ function place(p,x,z,heading){
 }
 function clear(p,x,z,r=.22){
   const a=x-p.x,b=z-p.z
-  return abs(a)>2+r||abs(b)>2+r||abs(a*p.s-b*p.c)>1.59+r||abs(a*p.c+b*p.s)>.65+r
+  return abs(a*p.s-b*p.c)>p.spec.length/2+r||abs(a*p.c+b*p.s)>p.spec.width/2+r
 }
 function missesTeam(p,b,margin=0){
-  if(abs(p.x-b.x)>7+margin||abs(p.z-b.z)>7+margin)return true
-  // cabGap already includes a shoulder. Cover the extra breadth of
-  // the wings at both axles and the narrower nose and tail.
-  for(let j=-2;j<=2;j++){
-    if(cabGap(b,p.x+.61*j*p.s,p.z-.61*j*p.c)<.45+margin)return false
+  const {width,length}=p.spec
+  const reach=length/2+5.5+margin
+  if(abs(p.x-b.x)>reach||abs(p.z-b.z)>reach)return true
+  // cabGap already includes a pedestrian's shoulder.
+  const half=length/2-.37,count=Math.ceil(2*half/.62)
+  for(let j=0;j<=count;j++){
+    const v=half*(2*j/count-1)
+    if(cabGap(b,p.x+v*p.s,p.z-v*p.c)<width/2-.2+margin)return false
   }
   return true
 }
@@ -40,9 +40,9 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   // A driver can remain at the wheel at the kerb. Give a momentary
   // stop or gear change time to clear before a team pulls out.
   let stationary=0
-  const car={get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
+  const car={spec:morris,get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
   let speed=0,steer=0,travel=0,driving=false,inside=false,look=0,tilt=0,gear=1,rpm=0
-  let machine,display
+  let machine,garage,display
   const shade=contactShadows(7),matrix=new Matrix4()
   function contact(u,v,w,d){
     const y=height(car,u,v)+.023
@@ -53,7 +53,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   const panel=document.getElementById('motor'),enter=document.getElementById('drive')
   const view=document.getElementById('motorView'),leave=document.getElementById('motorExit')
   const brake=document.getElementById('motorBrake')
-  const info=document.getElementById('motorSpeed')
+  const info=document.getElementById('motorGear')
   place(car,...home,start)
   car.clear=(x,z)=>clear(car,x,z)
   car.misses=(b,margin)=>missesTeam(car,b,margin)
@@ -65,14 +65,18 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     const along=a*car.s-b*car.c,across=a*car.c+b*car.s
     const sign=(v,target)=>Math.sign(abs(v)>.2?v:target)||1
     const dx=p.goalX-p.baseX,dz=p.goalZ-p.baseZ
-    const u=1.13*sign(across,dx*car.c+dz*car.s)
-    const v=2.06*sign(along,dx*car.s-dz*car.c)
+    const u=(car.spec.width/2+.48)*sign(across,dx*car.c+dz*car.s)
+    const v=(car.spec.length/2+.47)*sign(along,dx*car.s-dz*car.c)
     return [car.x+u*car.c+v*car.s,car.z+u*car.s-v*car.c]
   }
   car.avoid=(p,plans)=>{
     if(abs(p.baseX-car.x)>12||abs(p.baseZ-car.z)>12)return
-    for(let j=-1;j<=1;j++)plans.include(car.x+j*car.s-p.baseX,car.z-j*car.c-p.baseZ,
-      speed*car.s,-speed*car.c,1.23,2)
+    const half=car.spec.length/2-.59,n=Math.ceil(half)
+    for(let j=-n;j<=n;j++){
+      const v=j*half/n
+      plans.include(car.x+v*car.s-p.baseX,car.z-v*car.c-p.baseZ,
+        speed*car.s,-speed*car.c,car.spec.width/2+.58,2)
+    }
   }
   carts.fleet.motor=car
   carts.motors.attach(scene,shadeActor)
@@ -80,48 +84,81 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   function height(p,u,v){
     return elevation(p.x+u*p.c+v*p.s,p.z+u*p.s-v*p.c)
   }
-  function settle(){
+  function settle(seconds=0){
+    const {group,wheelbase,track}=machine,axle=wheelbase/2,halfTrack=track/2
     const fl=height(car,-halfTrack,axle),fr=height(car,halfTrack,axle)
     const rl=height(car,-halfTrack,-axle),rr=height(car,halfTrack,-axle)
-    const pitch=Math.atan2(fl+fr-rl-rr,2*base),bank=Math.atan2(fr+rr-fl-rl,2*track)
-    const {group}=machine
+    const pitch=Math.atan2(fl+fr-rl-rr,2*wheelbase),bank=Math.atan2(fr+rr-fl-rl,2*track)
     group.position.set(car.x,(fl+fr+rl+rr)*.25+.004,car.z)
     group.rotation.set(pitch,-car.heading,bank,'YXZ')
-    shade.count=0
-    for(const v of [-axle,axle])for(const u of [-halfTrack,halfTrack])contact(u,v,.228,.379)
-    for(const v of [-.88,0,.88])contact(0,v,.964,1.186)
-    shade.instanceMatrix.needsUpdate=true
-    machine.update(travel,steer,speed)
+    if(car.spec.kind)machine.update(travel,steer,speed,inside,driving,seconds)
+    else{
+      shade.count=0
+      for(const v of [-axle,axle])for(const u of [-halfTrack,halfTrack])contact(u,v,.228,.379)
+      for(const v of [-.82*axle,0,.82*axle])contact(0,v,track*.95,wheelbase*.56)
+      shade.instanceMatrix.needsUpdate=true
+      machine.update(travel,steer,speed)
+    }
     group.updateMatrixWorld(true)
+  }
+  function park(spec){
+    if(machine&&car.spec!==spec){
+      scene.remove(machine.group)
+      shade.removeFromParent()
+      if(car.spec.kind)machine.dispose()
+      else if(machine!==garage){
+        // Wheels and spares on one car share their indexed geometry.
+        const geometry=new Set()
+        machine.group.traverse(o=>{if(o.geometry)geometry.add(o.geometry)})
+        for(const g of geometry)g.dispose()
+      }
+      machine=null
+    }
+    car.spec=spec
+    place(car,next.x,next.z,next.heading)
+    steer=speed=travel=rpm=0
+    gear=1
+    if(machine)machine.group.visible=false
   }
   function displayCars(eye){
     const near=driving||(eye.x-car.x)**2+(eye.z-car.z)**2<185**2
     const show=(eye.x-showroom.x)**2+(eye.z-showroom.z)**2<105**2
-    if(!machine){
-      if(!near&&!show)return
-      machine=bullnose()
-      display=machine.group.clone()
-      machine.group.traverse(shadeActor)
+    if(!garage&&(show||near&&car.spec===morris)){
+      garage=morris.build()
+      display=garage.group.clone()
+      garage.group.traverse(shadeActor)
       display.traverse(shadeActor)
       display.getObjectByName('Registration').visible=false
       display.rotation.y=showroom.yaw
       display.position.set(showroom.x,heightAt(...showroom.origin)+showroom.floor,showroom.z)
       display.updateMatrixWorld(true)
-      shade.visible=true
-      machine.group.add(shade)
-      machine.group.visible=false
-      scene.add(machine.group,display)
+      scene.add(display)
     }
-    if(near&&!machine.group.visible)settle()
-    machine.group.visible=near
-    display.visible=show
+    if(display)display.visible=show
+    if(!near){
+      if(machine)machine.group.visible=false
+      return
+    }
+    if(!machine){
+      if(car.spec.kind)machine=horseTeam(car.spec.kind,carts,elevation,shadeActor)
+      else{
+        machine=car.spec===morris?garage:car.spec.build()
+        if(machine!==garage)machine.group.traverse(shadeActor)
+        shade.visible=true
+        machine.group.add(shade)
+      }
+      machine.group.visible=false
+      scene.add(machine.group)
+    }
+    if(!machine.group.visible)settle()
+    machine.group.visible=true
   }
   function cast(part){
     const solid=mesh=>{if(mesh.userData.motor)part(mesh)}
     carts.motors.group.traverseVisible(solid)
-    if(!machine)return
-    machine.group.traverseVisible(solid)
-    display.traverseVisible(solid)
+    display?.traverseVisible(solid)
+    if(machine?.cast&&machine.group.visible)machine.cast(part)
+    else machine?.group.traverseVisible(solid)
   }
 
   function unoccupied(){
@@ -130,15 +167,57 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       if(!clear(next,p.x,p.z))return false
     return true
   }
-  function valid(){
-    for(const v of stations)for(const u of shoulders){
+  function valid(arriving=false){
+    const {length,width}=next.spec
+    const depth=length-.1,n=Math.ceil(depth/.44),across=width>1.8?4:2
+    for(let i=0;i<=n;i++)for(let j=0;j<=across;j++){
+      const v=depth*(i/n-.5),u=(width-.02)*(j/across-.5)
       const x=next.x+u*next.c+v*next.s,z=next.z+u*next.s-v*next.c
       if(ready&&!ready(x,z)||!free(x,z)||!crossingClear(x,z,car)||!freight.clear(x,z))return false
+      if(arriving&&!carts.cabs.drivable(x,z))return false
     }
+    if(!unoccupied())return false
+    if(arriving)return true
+    const axle=machine.wheelbase/2,halfTrack=machine.track/2
     for(const v of [-axle,axle])for(const u of [-halfTrack,halfTrack]){
       if(abs(height(next,u,v)-height(car,u,v))>.173)return false
     }
-    return unoccupied()
+    return true
+  }
+  // A pin often marks a courtyard or an upper room. Start on a connected
+  // road nearby, on the left, with room for the whole team to pull away.
+  function startAt(x,z,bearing,spec){
+    const options=[]
+    const end=spec.length/2+2
+    for(const {a,b,length,width} of carts.roads.edges){
+      if(length<2*end||width<2*spec.width+.4)continue
+      const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+      const d=clamp((x-a.x)*dx+(z-a.z)*dz,end,length-end)
+      if((a.x+d*dx-x)**2+(a.z+d*dz-z)**2>140**2)continue
+      const lane=Math.min(2.6,width/4)
+      for(const sign of [-1,1]){
+        const heading=Math.atan2(sign*dx,-sign*dz)
+        for(const offset of [0,-7,7]){
+          const t=d+offset
+          if(t<end||t>length-end)continue
+          const u=a.x+t*dx+sign*lane*dz,v=a.z+t*dz-sign*lane*dx
+          if(carts.roads.junction(u,v)||nearCrossing(u,v))continue
+          const cost=Math.hypot(u-x,v-z)-4*cos(heading-bearing)
+          options.push({u,v,heading,cost})
+        }
+      }
+    }
+    next.spec=spec
+    for(const {u,v,heading} of options.sort((a,b)=>a.cost-b.cost)){
+      place(next,u+2*sin(heading),v-2*cos(heading),heading)
+      if(!valid(true))continue
+      place(next,u,v,heading)
+      if(!valid(true))continue
+      park(spec)
+      return takeSeat()
+    }
+    next.spec=car.spec
+    return false
   }
   // Bicycle kinematics about the rear axle. Reversing changes the yaw
   // rate, never the sign of the steering column. Sample the entire body
@@ -146,15 +225,21 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   function tick(dt,pedal,wheel,brake){
     const limit=.601/(1+.009*speed*speed)
     steer=toward(steer,wheel*limit,dt*(wheel?1.38:2.28))
-    const v=abs(speed),thrust=abs(pedal)
-    if(gear===1&&v>4.27||gear===2&&v>8.61)gear++
-    if(gear===3&&v<7.24||gear===2&&v<3.34)gear--
     const stopping=brake||speed*pedal<0
-    const acceleration=gear===1?2.32:gear===2?1.61:1.05
-    const target=brake?0:pedal*(pedal<0?3.74:14.53)
-    speed=toward(speed,target,dt*(stopping?5.73:thrust?acceleration:.68+.008*v*v))
-    rpm=damp(rpm,Math.max(530+(stopping?0:thrust*280),v*[0,427,224,141][gear]),8,dt)
+    if(car.spec.kind){
+      const target=brake?0:pedal*(pedal<0?.85:5.35)
+      speed=toward(speed,target,dt*(stopping?2.6:1.16))
+    }else{
+      const v=abs(speed),thrust=abs(pedal)
+      if(gear===1&&v>4.27||gear===2&&v>8.61)gear++
+      if(gear===3&&v<7.24||gear===2&&v<3.34)gear--
+      const acceleration=gear===1?2.32:gear===2?1.61:1.05
+      const target=brake?0:pedal*(pedal<0?3.74:14.53)
+      speed=toward(speed,target,dt*(stopping?5.73:thrust?acceleration:.68+.008*v*v))
+      rpm=damp(rpm,Math.max(530+(stopping?0:thrust*280),v*[0,427,224,141][gear]),8,dt)
+    }
     if(!speed)return
+    const base=machine.wheelbase,axle=base/2
     const d=speed*dt,turn=d*Math.tan(steer)/base,h=car.heading+turn
     const mid=car.heading+turn/2
     place(next,car.x+d*sin(mid)+axle*(sin(h)-car.s),car.z-d*cos(mid)-axle*(cos(h)-car.c),h)
@@ -163,8 +248,10 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     travel+=d
   }
   function resetLook(){
-    look=inside?0:-.18
-    tilt=inside?-.176:-.308
+    // Look past the two tiers of blanket bales to the horse and road.
+    const dray=car.spec.kind==='dray'
+    look=inside?0:dray?-.44:-.18
+    tilt=inside?-.176:dray?-.51:-.308
     view.textContent=inside?'Outside':'Driver’s seat'
   }
   function drag(dx,dy){
@@ -175,33 +262,42 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     const count=Math.max(1,Math.ceil(seconds*Math.max(32,abs(speed)*8)))
     for(let i=0;i<count;i++)tick(seconds/count,clamp(forward,-1,1),clamp(turn,-1,1),brake)
     stationary=speed?0:stationary+seconds
-    settle()
-    const {group}=machine
+    settle(seconds)
+    const {group,driver}=machine
     const yaw=car.heading+look
     if(inside){
-      camera.position.set(.205,1.46,.503).applyMatrix4(group.matrixWorld)
+      if(car.spec.kind)camera.position.fromArray(machine.view)
+      else camera.position.set(driver[0],driver[1]+.786,driver[2]-.112)
+      camera.position.applyMatrix4(group.matrixWorld)
       camera.rotation.set(tilt+group.rotation.x,-yaw,group.rotation.z,'YXZ')
     }else{
       target.copy(group.position)
-      target.y+=.98
-      const reach=4.32/Math.min(1,camera.aspect*1.27)
+      target.y+=car.spec.kind?1.53:driver[1]+.306
+      const reach=Math.max(4.32,car.spec.length*1.33)/Math.min(1,camera.aspect*1.27)
       camera.rotation.set(tilt,-yaw,0,'YXZ')
       const delta=camera.position.set(0,0,1).applyQuaternion(camera.quaternion)
       let r=reach
-      for(let d=.72;d<reach;d+=.18){
-        if(!free(target.x+d*delta.x,target.z+d*delta.z)){r=d-.18;break}
+      // The collision line is at pavement level. Leave room for string
+      // courses and projecting bays at the height of the chase camera.
+      const margin=1.26
+      for(let d=.72;d<reach+margin;d+=.18){
+        if(!free(target.x+d*delta.x,target.z+d*delta.z)){
+          r=Math.max(.54,d-margin)
+          break
+        }
       }
       // At a wall, rise over the rear deck instead of going through it.
       delta.multiplyScalar(r).add(target)
-      if(r<2.56){
-        camera.position.y+=2.56-r
+      const rear=car.spec.length/2+.97
+      if(r<rear){
+        camera.position.y+=rear-r
         camera.lookAt(target)
       }
     }
-    patron.drive(group.matrixWorld,inside,steer)
+    if(!car.spec.kind)patron.drive(group.matrixWorld,inside,steer,machine)
     pos.copy(camera.position)
     pos.y-=elevation(pos.x,pos.z)
-    const label=(speed<0?'R':speed?gear:'N')+' · '+Math.round(abs(speed)*2.23694)+' mph'
+    const label=speed<0?'Reverse':speed?'Gear '+gear:'Neutral'
     if(info.value!==label)info.value=label
     return yaw
   }
@@ -211,39 +307,48 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     panel.hidden=map||!(driving||close||homeView)
     if(panel.hidden)return false
     enter.hidden=driving
-    info.hidden=leave.hidden=view.hidden=brake.hidden=!driving
-    const label=close?'Drive Morris Oxford':'Return car to garage'
-    if(!driving&&enter.textContent!==label)enter.textContent=label
+    leave.hidden=view.hidden=brake.hidden=!driving
+    info.hidden=!driving||!!car.spec.kind
+    const label=close?'Drive '+car.spec.make:'Return Morris to garage'
+    if(!driving&&enter.textContent!==label){
+      enter.textContent=label
+      enter.title=label+' (E)'
+    }
+    return true
+  }
+  function takeSeat(){
+    next.spec=car.spec
+    driving=true;inside=false
+    stationary=0
+    rpm=car.spec.kind?0:530
+    resetLook()
+    displayCars(car)
     return true
   }
   function board(pos){
     if((pos.x-car.x)**2+(pos.z-car.z)**2>=7**2){
       // Keep the footway free if someone has crossed into the empty
       // stand. The recessed positions are inside the same straight drive.
+      next.spec=morris
       for(const back of [0,1.8,3.7,5.7]){
         place(next,home[0]-back*sin(start),home[1]+back*cos(start),start)
         if(!clear(next,pos.x,pos.z)||!unoccupied())continue
-        place(car,next.x,next.z,start)
-        steer=speed=travel=0
-        gear=1
-        if(machine)settle()
+        park(morris)
         break
       }
       return false
     }
-    driving=true;inside=false
-    stationary=0
-    rpm=530
-    resetLook()
-    return true
+    return takeSeat()
   }
   function stop(){
     if(!driving)return
     driving=false;speed=rpm=0
+    if(car.spec.kind)settle()
     panel.hidden=true
   }
   function alight(pos,walkable){
-    for(const r of [1.18,1.57,2.14,2.87,3.65,4.64])for(const side of [1,-1])for(const v of [-.4,.38,-1.25,1.25]){
+    for(const gap of [.53,.92,1.49,2.22,3,3.99])for(const side of [1,-1])for(const v of [-.4,.38,-1.25,1.25]){
+      const r=car.spec.width/2+gap
       const x=car.x+r*side*car.c+v*car.s,z=car.z+r*side*car.s-v*car.c
       if(walkable(x,z)){
         pos.set(x,1.65,z)
@@ -251,6 +356,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       }
     }
   }
-  return {controls,drive,displayCars,cast,drag,board,stop,alight,clear:car.clear,
+  return {controls,drive,displayCars,cast,drag,board,stop,alight,startAt,clear:car.clear,car,
+    get team(){return !!car.spec.kind},get speed(){return speed},
     toggle(){inside=!inside;resetLook()},get active(){return driving},get rpm(){return rpm}}
 }

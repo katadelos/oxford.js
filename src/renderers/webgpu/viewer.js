@@ -13,7 +13,7 @@ export async function createBackend(canvas){
     if(disposed||failed)return
     failed=error
     const splash=document.getElementById('loading')
-    if(splash)return splash.failed(error)
+    if(splash?.open)return splash.failed(error)
     console.error('WebGPU stopped',error)
     const help=document.querySelector('small')
     help.textContent='Graphics stopped. Reload to try again.'
@@ -51,6 +51,7 @@ export async function createBackend(canvas){
       }
     },
     get pixelRatio(){return pixelRatio},
+    snapshot(){return new Promise(resolve=>canvas.toBlob(resolve))},
     setSize(width,height,ratio){
       pixelRatio=ratio
       viewport.width=Math.floor(width*ratio)

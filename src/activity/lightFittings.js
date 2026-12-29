@@ -7,9 +7,9 @@ import {motorGear,plate} from './motorGear.js'
 
 // Common fittings on the four light cars. All stations measured from
 // midway between axles. A seat datum is the crown of the stuffed cushion.
-export function twoSeater(name,spec,build){
+export function twoSeater(spec,build){
   const group=new T.Group(),b=coachbuilder(group)
-  group.name=name
+  group.name=spec.make
   const {driver,number,front,rear}=spec,[x,y,z]=driver
   const rolling=motorGear(group,b,spec)
   const wheel=[x,y+.461,z-.444],wheelRadius=.178

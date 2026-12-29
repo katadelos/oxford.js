@@ -13,7 +13,7 @@ import {bit,terret,traceEye} from './harness.js'
 // blankets. One horse in shafts, low platform, smaller forewheels,
 // tied canvas bales. The perch and colours are inferred.
 const iron='#32302a',oak='#84552e',paint='#44352a',sides=[-1,1]
-const seat=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(1.685,1.54-seatHeight,0)
+export const draySeat=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(1.685,1.54-seatHeight,0)
 const up=new T.Vector3(0,1,0),span=new T.Vector3()
 let rod,leather
 export function cord(parent,width){
@@ -51,7 +51,7 @@ function bed(f){
   }
   f.box(1.53,1.49,0,.54,.1,1.38,paint)
   // Upper tread between the head irons, above the mounting step.
-  f.box(2.141,seat.elements[13]+driverTread-.024,0,.314,.048,.728,oak)
+  f.box(2.141,draySeat.elements[13]+driverTread-.024,0,.314,.048,.728,oak)
   f.box(1.998,.809,0,.35,.074,1.04,oak)
   f.box(1.26,.733,0,.37,.406,.43,iron)
   f.box(1.26,.58,0,.92,.094,.96,paint)
@@ -100,7 +100,9 @@ export function drayModel(scene,shadeActor){
     if(i)root.add(b)
     return b
   })
-  const reins=sides.map(()=>[cord(root,.014),cord(root,.014)])
+  const leathers=new T.Group()
+  root.add(leathers)
+  const reins=sides.map(()=>[cord(leathers,.014),cord(leathers,.014)])
   const point=new T.Vector3(),guide=new T.Vector3(),hand=new T.Vector3()
   // The walking team must leave no impression in the cached street map.
   // Meshes in a pooled dray share the driver identity, including the
@@ -121,6 +123,7 @@ export function drayModel(scene,shadeActor){
     root.visible=horse.group.visible=d.visible
     if(!d.visible)return
     owner[0]=d
+    leathers.visible=d.seated!==false
     root.position.set(d.x,d.y,d.z)
     root.rotation.set(d.roll,d.yaw,d.slope,'YZX')
     pivot.rotation.set(d.foreRoll-d.roll,d.steer,0,'YXZ')
@@ -128,7 +131,7 @@ export function drayModel(scene,shadeActor){
     front.rotation.z=-d.travel/.43
     horse.group.position.set(d.horse.x,d.h,d.horse.z)
     horse.group.rotation.set(0,d.yaw+d.steer,d.pitch,'YXZ')
-    horse.pose(time,d.odometer,d.pace,elevation)
+    horse.pose(time,d.odometer,d.pace,elevation,d)
     for(let i=0;i<bales.length;i++)bales[i].visible=i<d.bales
     root.updateMatrixWorld(true)
     // The axle rocks on the loading apron, but the two shaft tugs
@@ -151,7 +154,7 @@ export function drayModel(scene,shadeActor){
     p.restCycle=time*.1+p.phase
     p.weight=Math.min(1,d.pace/1.9)
     hands??=sides.map((side,i)=>crowd.attachment(forearm+i,palm(side)))
-    crowd.seated(p,root.matrix,seat,hands)
+    crowd.seated(p,root.matrix,draySeat,hands)
     inverse.copy(root.matrix).invert()
     for(let i=0;i<2;i++){
       // The bit follows the poll. The guide moves with the hame.

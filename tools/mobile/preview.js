@@ -9,11 +9,10 @@ export function preview(doc){
   style.href=new URL('./mobile.css',import.meta.url)
   doc.head.append(style)
   root.classList.add('mobile','touch')
-  const select=doc.querySelector('.destination select'),settings=$('settings')
-  const places=Array.from(select.options,o=>o.text)
+  const settings=$('settings')
   const drawings=new Map(landmarks.map(([place,key])=>[place,illustration(key)]))
   const art=name=>drawings.get(name)||icon('pin')
-  const ui=mount(root,{places,settings,art,run})
+  const ui=mount(root,{settings,art,run})
   const look=doc.createElement('div')
   look.className='lookHint'
   root.append(look)
@@ -48,18 +47,12 @@ export function preview(doc){
     const action=$('mode').textContent
     camera.querySelector('span').textContent=$('viewpoint').querySelector('span').textContent
     camera.ariaLabel=camera.querySelector('span').textContent
-    ui.render({layout,mode,action,place:select.value,riding:has('riding'),
+    ui.render({layout,mode,action,place:$('atlasButton').title.split(' · ')[0],riding:has('riding'),
       // The carriage offer can change as the player walks. Read it on opening.
       get hail(){return $('cab').hidden||$('hail').hidden?'':$('hail').textContent}
     })
   }
-  function run(cmd,i){
-    if(cmd==='visit'||cmd==='next'||cmd==='prev'){
-      const index=cmd==='visit'?i:select.selectedIndex+(cmd==='next'?1:-1)
-      select.selectedIndex=(index+places.length)%places.length
-      select.dispatchEvent(new Event('change'))
-      return
-    }
+  function run(cmd){
     const ids={map:'atlasButton',land:'mode',walk:'mode',orbit:mode==='fly'?'fly':'mode',leave:'mode'}
     $(ids[cmd]||cmd).click()
   }
