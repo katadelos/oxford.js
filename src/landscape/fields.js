@@ -14,6 +14,8 @@ import {kidlingtonFields} from '../survey/kidlingtonFields.js'
 import {hanboroughFields} from '../survey/hanboroughFields.js'
 import {wolvercotFields,wolvercotTrees} from '../survey/wolvercotFields.js'
 import {valeBoundaries} from '../data/valeBoundaries.js'
+import {berkshireBoundaries} from '../data/berkshireBoundaries.js'
+import {berkshireTrees} from '../survey/berkshireFields.js'
 import {windrushBoundaries} from '../data/windrushBoundaries.js'
 import {burfordFields} from '../survey/burfordFields.js'
 import {thruppFields} from '../survey/thruppFields.js'
@@ -82,7 +84,8 @@ export function fieldSurvey(western){
       [-11912,8073,-11897,8159,-11905,8168,-11981,8218,-11987,8226,-11988,8235,
         -11984,8238,-11944,8242,-11914,8238,-11879,8225,-11839,8225,-11822,8223,-11804,8225]
     ],management:'trimmed'},
-    {lines:boundaries,auto:true,enclose:false},{lines:valeBoundaries,auto:true,rings:true}
+    {lines:boundaries,auto:true,enclose:false},{lines:valeBoundaries,auto:true,rings:true},
+    {lines:berkshireBoundaries,auto:true,rings:true}
   ]
 }
 
@@ -96,7 +99,7 @@ function plantations(western){
     [wolvercotTrees,-1548,-3528],[northTrees,2154,-3068],[westTrees,-2707,-980],
     [eastTrees,4244,-695],[southTrees,55,2480],[ockTrees,-2132,9737],
     [lowerTrees,-10978,-60],[wallingfordTrees,10312,16519],[approachTrees,-4559,-5869],
-    [woodstockTrees,-6112,-8418],[eynshamTrees,-4518,-2801]
+    [woodstockTrees,-6112,-8418],[eynshamTrees,-4518,-2801],[berkshireTrees,-7175,2010]
   ]
 }
 

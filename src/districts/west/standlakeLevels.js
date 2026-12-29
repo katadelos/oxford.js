@@ -1,3 +1,4 @@
+import {bridgeSite,bridgeLevel} from './valeBridgeLevels.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {rackWalk} from '../../survey/standlake.js'
@@ -17,20 +18,13 @@ export const crossings=[
   // Land before the acute turn to Gaunthouse Mill. The longer
   // western approach on the island takes the full 11.2 m run.
   [-10528,3592,.45,5.25,8.4,2.67,6.9]
-].map(([a,b,angle,w,r,y,east=11.2])=>({a,b,angle,w,r,y,c:Math.cos(angle),s:Math.sin(angle),
-  west:r+11.2,east:r+east}))
-
-export function level({a,b,c,s,r,west,east,y},x){
-  if(Math.abs(x)<=r)return y
-  const length=x<0?west:east,end=Math.sign(x)*length,t=(Math.abs(x)-r)/(length-r)
-  return y+(heightAt(...world(a+end*c,b+end*s))+.048-y)*t
-}
+].map(bridgeSite)
 
 function bridgeDeck(u,v){
   if(u< -11598||u> -10501||v<2040||v>3620)return null
-  for(const f of crossings){
-    const a=u-f.a,b=v-f.b,x=a*f.c+b*f.s,z=b*f.c-a*f.s
-    if(x>=-f.west&&x<=f.east&&Math.abs(z)<=f.w/2+.04)return Math.max(level(f,x),heightAt(...world(u,v)))
+  for(const q of crossings){
+    const y=bridgeLevel(q,u,v)
+    if(y!=null)return y
   }
   return wheelDeck(u,v)
 }

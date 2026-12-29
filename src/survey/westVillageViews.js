@@ -35,6 +35,25 @@ export const abWestViews=[
   ['Conduit Road Infants',-1718,9412,300,7]
 ]
 
+export const berkshireViews=[
+  ['Stanton Harcourt',-9373,818,114,10],
+  ['Harcourt Arms, Stanton Harcourt',-9448,775,231,8],
+  ['Northmoor',-8933,3589,151,7],
+  ['Cumnor',-4856,2316,181,10],
+  ['The Bear, Cumnor',-5076,2398,226,7],
+  ['Appleton',-6657,4906,145,10],
+  ['Bessels Leigh',-5316,5418,260,7],
+  ['Wootton',-3353,5122,267,9],
+  ['Dry Sandford',-4236,6146,340,7],
+  ['Dry Sandford Mill',-4439,6832.5,249,3],
+  ['Appleton Common from above',-7830,7270,25,-28,340],
+  ['Tubney Wood',-6783,6588,68,2],
+  ['Tubney',-7422,7283,313,7],
+  ['Fyfield',-8653,7766,25,5],
+  ['Marcham',-5718,9685,271,9],
+  ['Marcham from above',-5280,10085,312,-27,321]
+]
+
 export const cherwellValeViews=[
   ['Cherwell Tavern',126,-3326,93,7],
   ['Sunnymead boathouses',159,-3234,136,2],

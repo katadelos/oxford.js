@@ -43,6 +43,8 @@ import {canalDeck} from '../water/canalLevels.js'
 import {crossings,parksBridgeHeight} from '../university/parksLevels.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
 import {plainWestDeck} from '../districts/east/plainWestLevels.js'
+import {bridgeLevel} from '../districts/west/valeBridgeLevels.js'
+import {brookBridges} from '../districts/west/berkshireLevels.js'
 import {valeDeck} from '../districts/west/newbridgeLevels.js'
 import {standlakeDeck} from '../districts/west/standlakeLevels.js'
 import {hardwickDeck} from '../districts/west/hardwickLevels.js'
@@ -50,6 +52,10 @@ import {hardwickDeck} from '../districts/west/hardwickLevels.js'
 // Preserve the surveyed order where a landing intersects a second deck.
 // Regional envelopes include the complete walkable map, not only the road.
 export function registerCrossings({deck,paved}){
+  for(const q of brookBridges){
+    const r=Math.max(q.east,q.west)+q.w/2
+    deck((a,b)=>bridgeLevel(q,a,b),[q.a-r,q.b-r,q.a+r,q.b+r],true)
+  }
   deck(hardwickDeck,[-14017,-355,-13998,-344],true)
   deck(wallingfordDeck,[9887,17544,9893,17559],true) // Wharf
   deck(wallingfordDeck,[9954,16977,10197,17104],true) // Stairs, landing and spans

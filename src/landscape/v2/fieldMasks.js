@@ -21,6 +21,7 @@ import {evenlodeMasks} from '../../survey/evenlodeLandscape.js'
 import {astonMargins} from '../../survey/astonCloses.js'
 import {turnpikeMasks} from '../../survey/turnpikeLandscape.js'
 import {lowerMasks} from '../../survey/lowerMasks.js'
+import {berkshireParcels,commonPaths} from '../../survey/berkshireFields.js'
 
 // Keep ownership in survey space. District geometry may be built after
 // the western fields, or streamed from an archive in a different order.
@@ -28,6 +29,9 @@ import {lowerMasks} from '../../survey/lowerMasks.js'
 // (including its ends). An unqualified cut reserves all three layers.
 // Use auto:true on an inset where a hand survey replaces the raster.
 const margins=[
+  ...commonPaths.map(({points,width})=>({points,width:width+5})),
+  // Clear the court where the lodge and the manor meet Colliers Wood.
+  {points:[[-5756,5421],[-5701,5465]],width:37},
   ...upperMasks,...minsterMasks,...curbridgeMargins,...coggesMasks,...millMargins,...bamptonMasks,
   ...astonMargins,...lowerMasks,...turnpikeMasks,
   ...hanboroughMasks,...rideClearances,...meadMasks,...yarntonMasks,...kidlingtonMasks,...cherwellMargins,
@@ -49,6 +53,7 @@ const margins=[
 // Hand traces on the insets replace the mosaic in these plots. Keep
 // their cut gates, individual rows of fruit trees and perimeter fences.
 const automatic=[
+  ...berkshireParcels.map(({points})=>points),
   // Elsfield SP5310, c.1904. The raster follows the lettering of
   // Bayswater Brook east into 99 and the acreage of 1 west into 6.
   // Retain the hand-set western bank and the splay just north of 1.

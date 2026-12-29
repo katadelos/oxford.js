@@ -18,7 +18,7 @@ import {countrysideViews} from './countrysideViews.js'
 import {jerichoPoint} from './westStreetSurvey.js'
 import {angle,world} from './southRoads.js'
 import {abWestViews,cherwellValeViews,begbrokeViews,cassingtonViews,yarntonViews,
-  wortonViews,bamptonViews,valeViews,standlakeViews,southmoorViews} from './westVillageViews.js'
+  wortonViews,bamptonViews,valeViews,standlakeViews,southmoorViews,berkshireViews} from './westVillageViews.js'
 import {oldHeadingtonViews,elsfieldViews,woodeatonViews,horspathViews,cowleyVillageViews,
   iffleyViews,forestHillViews,southeastViews,marstonViews} from './eastVillageViews.js'
 
@@ -220,6 +220,7 @@ export const westPlaces=[
   ...valeViews.map(row=>view(...row)),
   ...standlakeViews.map(row=>view(...row)),
   ...southmoorViews.map(row=>view(...row)),
+  ...berkshireViews.map(row=>view(...row)),
   ...oldHeadingtonViews.map(row=>view(...row)),
   ...elsfieldViews.map(row=>view(...row)),
   ...woodeatonViews.map(row=>view(...row)),

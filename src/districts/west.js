@@ -103,6 +103,11 @@ import {newHeadington} from './east/newHeadington.js'
 import {bampton} from './west/bampton.js'
 import {vale} from './west/vale.js'
 import {standlake} from './west/standlake.js'
+import {berkshire} from './west/berkshire.js'
+import {marcham} from './west/marcham.js'
+import {appleton} from './west/appleton.js'
+import {cumnor} from './west/cumnor.js'
+import {stanton} from './west/stanton.js'
 import {southmoor} from './west/southmoor.js'
 import {oldHeadington} from './east/oldHeadington.js'
 import {elsfield} from './east/elsfield.js'
@@ -247,7 +252,7 @@ export function* outskirts(s,includeWindrush=true){
     bampton,
     vale,
     standlake,
-    southmoor,
+    southmoor,berkshire,stanton,cumnor,appleton,marcham,
     oldHeadington,newHeadington,elsfield,woodeaton,quarry,barton,
     headingtonHall,headington,clemLink,clemChurch,marstonFerry,
     woodstockGas,woodstockNorth,woodstockSchool,woodstockMarket,bladonRectory,bladonCentre,blenheimGrounds,blenheimPalace,blenheimPark,

@@ -138,6 +138,14 @@ export function* ockTrees(rand){
   // The Wilderness, the east side of Ladygrove, the Ock above
   // the brewery and the broken line down to the Wilts & Berks Canal.
   for(const [species,a,b,h] of [
+    // SP5000. Mixed broadleaf and conifer marks in 194 above the
+    // Sunningwell drive, the south lawn and the lodge entrance.
+    ['oak',-391,5764,15],['pine',-383,5771,13],['ash',-386,5782,12],
+    ['elm',-342,5766,17],['pine',-331,5776,16],['beech',-325,5765,14],
+    ['pine',-312,5767,15],['pine',-303,5774,12],['ash',-286,5769,13],
+    ['oak',-277,5770,16],['pine',-263,5769,12],['elm',-246,5768,13],
+    ['ash',-313,5804,12],['beech',-307,5811,14],['pine',-287,5819,17],
+    ['oak',-267,5796,13],['pine',-261,5811,14],
     // SU4897, mixed symbols on the small wedge (27) at the
     // end of the tree strip behind St Helen's School.
     ['pine',-2220,8578,11],['ash',-2212,8569,13],['pine',-2211,8586,9],

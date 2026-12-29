@@ -2,6 +2,7 @@
 
 import math
 
+from paths import OVERVIEWS
 from oxquery import compact
 
 import cv2
@@ -41,7 +42,7 @@ def masks(data, bounds, padding, *, scan=None):
     for key, x, y, w, h in (() if scan is not None else data["plates"]):
         left, top = max(a, 2 * x), max(b, 2 * y)
         right, bottom = min(A, 2 * (x + w)), min(B, 2 * (y + h))
-        if key in ("wide", "windrush", "vale", "woodstock", "kidlington") or right <= left or bottom <= top:
+        if key in OVERVIEWS or right <= left or bottom <= top:
             continue
         src = np.s_[top - 2 * y : bottom - 2 * y, left - 2 * x : right - 2 * x]
         dst = np.s_[top - b : bottom - b, left - a : right - a]

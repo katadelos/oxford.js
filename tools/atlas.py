@@ -10,16 +10,13 @@ from tempfile import NamedTemporaryFile
 import cv2
 import numpy as np
 
-from paths import MAPS, ROOT
+from paths import MAPS, OVERVIEWS, ROOT
 import oxhatch
 import oxnative
 import oxreference
 
 CACHE = ROOT / ".cache/oxford/atlas"
 WORKERS = min(4, os.cpu_count() or 1)
-# Match the agent CLI. Overview mosaics are for navigation. In particular
-# Windrush alone would contribute 784 million low-resolution samples.
-OVERVIEWS = {"wide", "windrush", "vale", "woodstock", "kidlington"}
 
 
 def prepare(plate):

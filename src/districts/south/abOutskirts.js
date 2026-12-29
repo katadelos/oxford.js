@@ -1,5 +1,5 @@
 import {broadleaf,tree} from '../../landscape/trees.js'
-import {parcel,lawn,gravel} from '../../landscape/cover.js'
+import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {ockLandscape} from './ockLandscape.js'
 import {house,boundary,outbuilding,brick,red,lime,buff,stone} from '../east/oldHeadingtonFabric.js'
 import {run,shell,door,opening,sash,stack,slate} from '../../architecture/range.js'
@@ -22,8 +22,14 @@ function approach(){
   }
   house(-202,4535,-209,4518,6.63,4.9,2.37,brick,2)
   house(-3,5194,11,5192,7.4,5.23,2.74,stone,2)
-  house(-380,5758,-361,5759,8.7,6.47,3.31,buff)
-  house(-351,5770,-323,5771,8.22,5.27,2.77,red,5)
+  // OS Berkshire SP5000, 194–195. The northern frontage is a belt
+  // of trees. The drive drops behind it to the back of Sunningwell
+  // House. House and west service range elevations conjectural.
+  house(-365,5815,-340,5816,12.6,6.47,3.31,buff,1,'villa')
+  house(-411,5781,-406,5769,8.22,5.27,2.77,red,2)
+  path([[-400,5750],[-401,5773],[-397,5784],[-390,5791],[-375,5794],
+    [-361,5796],[-343,5797],[-324,5796],[-290,5784],[-262,5775],[-240,5771],[-225,5773]],3.42,gravel)
+  path([[-354,5796],[-354,5804]],2.6,gravel)
   house(-213,5778,-222,5802,7.29,5.09,2.83,brick,4)
   house(-364,6987,-387,6987,7.16,5.48,2.22,buff,4)
 }

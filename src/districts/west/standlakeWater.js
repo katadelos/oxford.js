@@ -1,58 +1,35 @@
-import {crossings,level} from './standlakeLevels.js'
+import {bridge} from './valeBridge.js'
+import {crossings} from './standlakeLevels.js'
 import {churchMill} from './standlakeMill.js'
-import {site} from '../../core/site.js'
-import {trim,iron,sides} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
-import {stone,buff,belt} from '../east/oldHeadingtonFabric.js'
-import {range,cottage,shed,carts,light,straw,boards,rubble} from './standlakeFabric.js'
+import {groundLevel,iron,run,sides} from '../../architecture/range.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {placed} from '../../core/placement.js'
+import {buff,belt} from '../east/oldHeadingtonFabric.js'
+import {cottage,shed,carts,light,straw,boards,rubble} from './standlakeFabric.js'
 import {boundary,gate} from './standlakeWalls.js'
 import {path,parcel,gravel,clay} from '../../landscape/cover.js'
 
-function bridge(q){
-  const {a,b,angle,w,r,y}=q,f=site(0,0,a,b,angle)
-  const plank=w<3,t=y-f.height,wood='#736145'
-  f.box(0,t-.15,0,2*r,.3,w+.7,plank?wood:'#ae9e80')
-  for(const k of sides){
-    const length=k<0?q.west:q.east
-    const end=level(q,k*length)-f.height,z=k*(w/2+.17)
-    const slope=k*Math.atan2(end-t,length-r)
-    f.box(k*(length+r)/2,(t+end)/2-.17,0,Math.hypot(length-r,end-t)+.02,.34,w+.67,'#baaa89',0,slope)
-    const step=(length-r)/11
-    for(let i=0;i<11;i++)masonry(f,k*(r+(i+.5)*step),t+(end-t)*(i+.5)/11-1.74,0,step+.02,3,w+.56,stone)
-    f.obstacle(0,z,r*2+.6,.32)
-    if(plank){
-      for(const j of sides)f.box(0,t+.68+j*.28,z,2*r,.094,.14,wood)
-      for(let i=-4;i<=4;i++)f.box(i*r/4,t-.93,z,.17,3.92,.17,wood)
-    }else{
-      masonry(f,0,t+.21,z,2*r+.57,1.28,.33,stone)
-      f.box(0,t+.88,z,2*r+.71,.15,.42,trim)
-      for(const j of sides)f.box(j*r,t+.22,z,.57,1.45,.61,buff)
-      masonry(f,k*(r-.63),t-2.34,0,1.26,4.13,w+.62,stone)
-      const span=r-1.26
-      for(let i=-10;i<=10;i++){
-        const x=i*span/10.5,h=1.26*(1-Math.sqrt(1-(x/span)**2))
-        f.box(x,t-.44-h/2,0,span/10.5+.012,.38+h,w+.48,stone)
-        f.box(x,t-.52-h,k*(w/2+.28),span/10.5-.014,.44,.16,buff,0,-Math.atan(2.52*x/span**2))
-      }
-    }
-  }
-}
-
-// The two outlying corn mills are drawn across their leats. The hatches and
+// The corn mills are drawn across their leats. The hatches and
 // wheel housings are reconstructed, as are the lost loading doors.
-function mill(id,ends,d,storeys){
-  const h=storeys*2.74,f=range(id,ends,d,h,d*.38,rubble,'#81654f',{
-    source:'OS 25-inch Underdown and Gaunthouse mills, SP3804 and SP4002',
-    inferred:'Number of storeys, lucam, hoisting tackle, casements, apron and pentrough.'})
+export function cornMill(id,ends,d,storeys,source){
+  // The centre of the range is in the stream. Set the timber floor
+  // above both banks, carrying the masonry down either side of the pit.
+  const g=run(...ends),h=storeys*2.74
+  const lift=Math.max(...sides.flatMap(k=>[0,-d].map(z=>groundLevel(g,k*g.w/2,z))))+.08
+  const f=placed(g,0,0,0,lift)
+  f.w=g.w
+  const {front,rear,ends:returns}=streetRange({id,source,period:1910,depth:d,eaves:h,
+    wall:rubble,roof:{rise:d*.38,cover:'#81654f'},gableEnds:sides,gableBase:-.27,
+    inferred:'Number of storeys, floor level, lucam, hoisting tackle, casements, apron and pentrough.'},f)
   const n=Math.round(f.w/3.25)
   for(let j=0;j<n;j++){
     const x=f.w*((j+.5)/n-.5)
     for(let i=0;i<storeys;i++){
       const name=i+'-'+j
-      light(f.rear,'race-'+name,-x,i*2.74+1.42,1.04,1.26)
-      if(j!==1)light(f.front,'yard-'+name,x,i*2.74+1.45,1.18,1.33)
+      light(rear,'race-'+name,-x,i*2.74+1.42,1.04,1.26)
+      if(j!==1)light(front,'yard-'+name,x,i*2.74+1.45,1.18,1.33)
       else{
-        f.front.door({id:'load-'+i,x,width:1.96,height:2.21,sill:i*2.74+.04,
+        front.door({id:'load-'+i,x,width:1.96,height:2.21,sill:i*2.74+.04,
           paired:true,kind:'boarded',paint:boards})
         f.box(x,i*2.74+.02,.22,2.27,.18,.66,buff)
         for(const k of sides)f.box(x,i*2.74+1.09+.78*k,.043,1.81,.09,.09,iron)
@@ -64,13 +41,14 @@ function mill(id,ends,d,storeys){
       }
     }
   }
-  for(const g of Object.values(f.ends)){
+  for(const g of Object.values(returns)){
     for(let i=0;i<storeys;i++)light(g,'floor-'+i,0,i*2.74+1.46,1.15,1.37)
     light(g,'attic',0,h+.56,.76,.85,1)
   }
   // The two cheeks continue below water. The narrow throat is clear
   // between them, with the rack and penstock on the upstream face.
-  for(const k of sides)f.box(k*1.83,-1.72,-d/2,.53,2.92,d+.63,rubble)
+  const cheek=(f.w-3.13)/2
+  for(const k of sides)f.box(k*(f.w-cheek)/2,-1.72,-d/2,cheek,2.92,d+.14,rubble)
   f.box(0,-.51,-d-.36,4.28,.25,.26,boards)
   for(let i=-6;i<=6;i++)f.box(i*.22,-1.63,-d-.53,.093,2.27,.081,iron,0,0,-.211)
 }
@@ -79,7 +57,7 @@ export function standlakeMills(s){
   for(const q of crossings)bridge(q)
   // Underdown, field 265. Keep the bypass to the right of the
   // long mill and the bridge at the hand of the cart track.
-  mill('standlake/underdown-mill',[-11595,2074,-11585.8,2060.6],7.9,2)
+  cornMill('standlake/underdown-mill',[-11595,2074,-11585.8,2060.6],7.9,2,'OS 25-inch Underdown Mill, SP3804')
   cottage('standlake/underdown-house',[-11579,2074,-11570,2079],5.6,4.9,2)
   shed('standlake/underdown-yard',[-11551,2090,-11574,2080],4.02,2.87)
   shed('standlake/underdown-store',[-11607,2111,-11607,2121],4.35,2.61)
@@ -100,7 +78,7 @@ export function standlakeMills(s){
   gate([-10522,2243],[-10518,2241],1)
   belt(s,[[-10570,2250],[-10572,2271],[-10563,2309]],8.7,9)
   // Gaunthouse Mill at Broad Bridges.
-  mill('standlake/gaunthouse-mill',[-10551,3512,-10536,3509],6.1,3)
+  cornMill('standlake/gaunthouse-mill',[-10551,3512,-10536,3509],6.1,3,'OS 25-inch Gaunthouse Mill, SP4002')
   cottage('standlake/gaunthouse-mill-house',[-10505,3527,-10512,3529],9.3,4.93,2.76)
   shed('standlake/gaunthouse-byre',[-10504,3481,-10501,3500],4.9)
   shed('standlake/gaunthouse-yard',[-10523,3482,-10504,3480],4.1)

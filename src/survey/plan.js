@@ -67,6 +67,10 @@ import {valeRoads} from './vale.js'
 import {standlakeRoads} from './standlake.js'
 import {bamptonRoads} from './bampton.js'
 import {southmoorRoads} from './southmoor.js'
+import {appletonRoads} from './appleton.js'
+import {cumnorRoads} from './cumnor.js'
+import {stantonRoads} from './stanton.js'
+import {marchamRoads} from './marcham.js'
 import {quarryRoads} from './quarry.js'
 import {elsfieldRoads} from './elsfield.js'
 import {woodeatonRoads} from './woodeaton.js'
@@ -115,6 +119,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...forestHillRoads,
   ...southeastRoads,
   ...valeRoads,...standlakeRoads,...bamptonRoads,...southmoorRoads,
+  ...stantonRoads,...appletonRoads,...cumnorRoads,...marchamRoads,
   ...quarryRoads,...elsfieldRoads,...woodeatonRoads,...oldHeadingtonRoads,
   ...hanboroughFarmRoads,...evenlodeFarmRoads,...eynshamFarmRoads,...cassingtonValeRoads,
   ...freelandRoads,...northLeighRoads,...leighFieldRoads,...eynshamParkRoads,

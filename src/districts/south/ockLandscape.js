@@ -5,6 +5,7 @@ import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {random} from '../../landscape/v2/wood.js'
 import {bagley,townRoads} from '../../survey/abingdonApproach.js'
+import {cumnorRoads} from '../../survey/cumnor.js'
 import {andersey,caldecottFields,draycott,shippon,wootton} from '../../survey/ockLandscape.js'
 import {rides,woods} from '../../survey/ockMasks.js'
 
@@ -27,7 +28,7 @@ const rideMouth=[
 // from the cottages above Three Corner Piece to the old turnpike.
 // Keep the first standards at the ride mouth clear of the high canopy.
 export function ockWoods(g){
-  const plant=estatePlanting(g,[townRoads])
+  const plant=estatePlanting(g,[townRoads,cumnorRoads])
   farmlandV2(g,{parcels:[],boundaries:[],paths:rides.map(points=>({points,width:2.85}))})
   for(const points of rides)plant.reserve(points,5)
   plant.reserve([[-270,4514],[-214,4516]],44)

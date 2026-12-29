@@ -154,7 +154,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const limit=key==='wide'?2048:(key==='vale'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
+        const limit=key==='wide'?2048:(key==='vale'||key==='berkshire'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
         const image=await raster(sources[key],profile.compact?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
@@ -180,6 +180,8 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
       if(valePlates.has(key)){
         // At Begbroke two overlapping overview sheets cover the village.
         if(distance<last.y)insets.push({i,distance:distance-1})
+      }else if(key==='berkshire'){
+        if((x< -2200||z>2900)&&distance<last.y)insets.push({i,distance:distance+.5})
       }else if(key==='windrush'||key==='vale'){
         if(x< -5850&&distance<last.y)insets.push({i,distance:distance+1})
       }else if((burfordPlates.has(key)||easternPlates.has(key)||key==='evenlode'||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington')&&distance<last.y)insets.push({i,distance})

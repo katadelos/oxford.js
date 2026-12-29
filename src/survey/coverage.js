@@ -37,8 +37,9 @@ export function surveyed(a,b,x,z){
     a>=-15000&&a<=-9900&&b>=-700&&b<2000||
     a>=-12700&&a<=-9100&&b>=4400&&b<=9500||
     a>=-14000&&a<=-12700&&b>=4400&&b<=4860|| // Old Shifford meadow paths
-    a>=-9900&&a<=-7850&&b>=800&&b<=4400|| // Stanton Harcourt, Northmoor and the ferry
-    a>=-7950&&a<=-3950&&b>=350&&b<=2470 // Bablock Hythe, Long Leys and Farmoor
+    a>=-9900&&a<=-1300&&b>=350&&b<=3050|| // Stanton Harcourt, the ferry and Cumnor
+    a>=-9900&&a<=-2150&&b>=3050&&b<=4400|| // Northmoor and Eaton
+    a>=-9100&&a<=-2150&&b>=4400&&b<=10500 // Appleton Common to Marcham and Shippon
   const windrush=b>=-8500&&b<=350&&(a>=-16500||a>=-18100&&b>=-6100&&b<=-550)&&a<=-2200||
     a>=-26700&&a< -18100&&b>=-6750&&b<=-3050
   const abingdon=b>=3050&&b<7900&&a>=-2150&&a<=1050||

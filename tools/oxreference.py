@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 import cv2
 import numpy as np
 
-from paths import MAPS, ROOT
+from paths import MAPS, OVERVIEWS, ROOT
 import oxhatch
 import oxnative
 
@@ -161,7 +161,7 @@ def reference_stamp(plates):
     sources = [Path(__file__), Path(oxhatch.__file__)]
     if any(name == "college" for name, *_ in plates):
         sources.extend([Path(oxnative.__file__), oxnative.PATH])
-    sources.extend(MAPS / (name + ".webp") for name, *_ in plates if name not in ("wide", "windrush", "vale", "woodstock", "kidlington"))
+    sources.extend(MAPS / (name + ".webp") for name, *_ in plates if name not in OVERVIEWS)
     return tuple((info.st_mtime_ns, info.st_size) for info in map(Path.stat, sources))
 
 

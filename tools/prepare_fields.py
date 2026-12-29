@@ -42,6 +42,15 @@ def mosaic(cache):
     return project_sheet(pixels, SIZE, 'L', tile)
 
 
+def in_oxford_crop(metres):
+    """The central field survey ends on a rotated terrain cut."""
+    east, south = metres.T - [[336], [326]]
+    angle = np.arctan2(0.235, 0.972)
+    x = east * np.cos(angle) - south * np.sin(angle) - 83
+    z = east * np.sin(angle) + south * np.cos(angle) + 58
+    return x.max() >= -6200 and x.min() <= 9200 and z.max() >= -5600 and z.min() <= 6400
+
+
 def field_map(sheet, heights):
     # Isolate fine dark lines against varying paper and scan exposures.
     # Remove detached lettering, bridge small gaps and retract from roads.
@@ -120,12 +129,7 @@ def field_map(sheet, heights):
         outline = max(outlines, key=cv2.contourArea)
         points = cv2.approxPolyDP(outline, 2.2, True)[:, 0]
         metres = np.rint((points + 0.5) * SPAN / SIZE - [7750, 7500]).astype(int)
-        # Cull parcels entirely outside the rotated terrain mesh.
-        east, south = metres.T - [[336], [326]]
-        angle = np.arctan2(0.235, 0.972)
-        x = east * np.cos(angle) - south * np.sin(angle) - 83
-        z = east * np.sin(angle) + south * np.cos(angle) + 58
-        if x.max() < -6200 or x.min() > 9200 or z.max() < -5600 or z.min() > 6400:
+        if not in_oxford_crop(metres):
             continue
         colour, bearing, _ = palette[index]
         if 130 <= colour < 201:
@@ -175,6 +179,7 @@ def land_cover(cache, cover, heights):
     # use the field boundaries only, with the terrain's default meadow.
     western_fields('windrush', 14000, (-16000, -8500), (-14500, -5000, 6750, 5000), atlas[:1024, 1024:])
     western_fields('vale', 12000, (-21000, -1500), (-21000, 0, 12000, 10000))
+    western_fields('berkshire', 10500, (-9700, 0), (-9700, 0, 7800, 10500))
     return atlas
 
 
@@ -225,6 +230,17 @@ def western_fields(name, span, origin, bounds, layer=None):
             u, v = metres.mean(axis=0)
             if not (1750 < v < 4550 or -15000 < u < -11600 and v < 1750 or
                     -12700 < u < -9100 and v > 4550):
+                continue
+        if name == 'berkshire':
+            # Meet the Vale sheet at the Kingston road. The Oxford crop
+            # already owns lines inside its rotated terrain cut (field_map).
+            u, v = metres.mean(axis=0)
+            if u < (-9000 if 1750 < v < 4550 else -9100) or v < 350 or (v > 7900 and u > -2800):
+                continue
+            # A contour following the edge of the paper is not a hedge.
+            if metres[:, 1].max() >= 10497:
+                continue
+            if u > -7750 and v < 8500 and in_oxford_crop(metres):
                 continue
         if layer is not None:
             # OS does not identify the crop or distinguish every fence from a hedge.

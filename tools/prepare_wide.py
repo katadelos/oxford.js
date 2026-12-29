@@ -94,14 +94,14 @@ def main(cache):
     sheet.save(MAPS / 'wide.webp', quality=92, method=6)
 
 
-def north_sheet(cache, name, west, north, span, zoom=ZOOM):
+def north_sheet(cache, name, west, north, span, zoom=ZOOM, layers=('oxford', GAPS, 'berkshire')):
     """Resolve the Oxford, Berkshire and England layers across County Series joins."""
     from urllib.error import HTTPError
 
     def read(pair):
         x, y = pair
         image = Image.new('RGBA', (256, 256))
-        for layer in ('oxford', GAPS, 'berkshire'):
+        for layer in layers:
             path = cache / f'{layer}-{zoom}-{x}-{y}.png'
             if not path.exists():
                 try:
@@ -117,7 +117,7 @@ def north_sheet(cache, name, west, north, span, zoom=ZOOM):
         return image
 
     sheet = project_sheet(control_points(west, north, span, zoom=zoom), SIZE, 'RGBA', read)
-    if name == 'wallingford':
+    if name in ('wallingford', 'berkshire'):
         # Tiny pinholes at the county sheet seam. Keep the paper visible.
         paper = Image.new('RGB', sheet.size, (245, 243, 228))
         paper.paste(sheet, mask=sheet.getchannel('A'))
@@ -133,4 +133,7 @@ if __name__ == '__main__':
     north_sheet(cache, 'woodstock', 443500, 218000, 5500)
     north_sheet(cache, 'kidlington', 446500, 213500, 5500)
     north_sheet(cache, 'vale', 430000, 208000, 12000, zoom=15)
+    fields = cache / 'fields'
+    fields.mkdir(exist_ok=True)
+    north_sheet(fields, 'berkshire', 441300, 206500, 10500, layers=('berkshire', GAPS, 'oxford'))
     north_sheet(cache, 'windrush', 435000, 215000, 14000, zoom=15)

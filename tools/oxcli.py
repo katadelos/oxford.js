@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import tempfile
 
+from paths import OVERVIEWS
 from oxquery import (
     DISTRICTS,
     architecture,
@@ -534,7 +535,7 @@ def run(args):
             )
         )
     sheets = [
-        key for key, a, b, w, h in data["plates"] if key not in ("wide", "windrush", "vale", "woodstock", "kidlington") and overlaps(box, [a, b, a + w, b + h])
+        key for key, a, b, w, h in data["plates"] if key not in OVERVIEWS and overlaps(box, [a, b, a + w, b + h])
     ]
     lidar = []
     for tile in sorted((CACHE / "lidar").glob("*_*")):
