@@ -6,7 +6,7 @@ import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/
 import {signedDistance,level as riverLevel} from '../water/channelLevels.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
-import {legs,stride,trot,contact,landing,single} from './horse.js'
+import {legs,stride,trot,hoofPhase,landing,single} from './horse.js'
 import {sampler,rate,doppler,impacts} from './samples.js'
 
 const {smoothstep,clamp}=MathUtils
@@ -214,30 +214,34 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   }
   const rolling=new Map()
   function cart(vehicle,horse,rear,h,y,horses=single){
-    const {pace,odometer:travel}=vehicle,now=context.currentTime,eye=camera.position
+    const {pace}=vehicle,now=context.currentTime,eye=camera.position
+    const travel=vehicle.odometer+(vehicle.source?.strideOffset??0)
+    const led=vehicle.away===false,backing=vehicle.backing,turn=led&&vehicle.turn
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,run:trot(pace),time:now,
+      track={wheel:led?null:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,turn,backing,run:trot(pace),time:now,
         pitch:random(.87,1.02),take:Math.floor(random(0,hooves.length))}
       rolling.set(vehicle,track)
     }
     track.active=true
-    const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
-    const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
     const strength=Math.min(1,pace/1.7)
-    const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
-    track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
+    if(track.wheel){
+      const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
+      const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
+      const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
+      track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
+    }
 
     const shift=track.horseShift(now,eye,horse.x,h,horse.z)
     const run=trot(pace),elapsed=now-track.time,delta=travel-track.travel
-    if(elapsed<.35&&delta>0&&delta<1.5){
+    if(elapsed<.35&&Math.abs(delta)<1.5&&track.backing===backing&&!!turn===!!track.turn){
       const {u,v}=vehicle.body
       for(const {offset,phase:beat} of horses)for(const leg of legs){
-        const last=track.travel/stride+beat-contact(leg,track.run)
-        const phase=travel/stride+beat-contact(leg,run)
+        const last=hoofPhase(leg,track.travel+beat*stride,track.run,backing,track.turn)
+        const phase=hoofPhase(leg,travel+beat*stride,run,backing,turn)
         if(Math.floor(last)>=Math.floor(phase))continue
         const late=(phase-Math.floor(phase))/(phase-last)
-        const along=landing(leg,run,smoothstep(pace,0,.76))-late*delta
+        const along=turn?leg.ankle:landing(leg,run,smoothstep(pace,0,backing?.46:.76),backing)-late*delta
         const x=rear.x+u*along-v*(leg.z+offset),z=rear.z+v*along+u*(leg.z+offset)
         const range=Math.hypot(x-eye.x,h-eye.y,z-eye.z)
         const level=strength/(1+(range/8)**1.85),side=pan(x,z,range)
@@ -251,6 +255,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
       }
     }
     track.run=run
+    track.backing=backing
+    track.turn=turn
     track.travel=travel
     track.time=now
   }
@@ -259,7 +265,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     right(.16*nearRight/(nearRight+4),1.04,.58)
     for(const [vehicle,track] of rolling){
       if(track.active){track.active=false;continue}
-      track.wheel.stop()
+      track.wheel?.stop()
       rolling.delete(vehicle)
     }
   }

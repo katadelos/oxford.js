@@ -3,6 +3,13 @@ import {crossViews} from '../survey/stCrossSurvey.js'
 import {mansfieldAt,norhamPoint} from '../survey/centralStreetSurvey.js'
 import {norhamEastPoint,norhamNorthPoint} from '../survey/norhamSurvey.js'
 import {marketGrid,aisles,crownGrid,portals} from '../survey/marketSurvey.js'
+import {yardPoint} from '../survey/newInnYard.js'
+
+export const cabWalks=[
+  ['Taylor’s stables',...yardPoint(1.76,1.38),317,1.65,-4],
+  ['Station cab rank',-505.32,159.9,27,1.65,0],
+  ['New Inn Yard',...yardPoint(4.93,11.15),222,1.7,0]
+]
 
 export const townViews=[
   ['Covered Market',...marketGrid(aisles[1],17),347.57,1.7,5],
@@ -42,7 +49,8 @@ export const townViews=[
   ['City Brewery',224,415,137,1.7,17],
   ['Pembroke Street west',269,466.8,73,1.7,11],
   ['Royal Blenheim',211,464,50,1.7,18],
-  ['New Inn Yard',325,407,272,1.7,9],
+  cabWalks[2],
+  cabWalks[0],
   ['Frank East',337,323,307,1.7,17],
   ['Cornmarket from above',367,211,259,85,-42],
   ['St Michael at the North Gate',270,159,11,1.7,18],
@@ -87,7 +95,7 @@ export const townViews=[
   ['Turl colleges from above',439,246,353,146,-59],
   ['Broad Street cab rank',375,51,215,1.7,-3],
   ['Balliol cab stand',394.3,68.7,326,1.66,1],
-  ['Station cab rank',-500,139,284,1.7,-3],
+  cabWalks[1],
   ['St Giles cab rank',202,-117,136,1.7,-3],
   ['Broad Street',316,70,98,1.7,9],
   ['Balliol back gate',237.74,-39.42,77.62,1.7,17],

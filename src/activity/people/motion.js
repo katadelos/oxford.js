@@ -1,6 +1,7 @@
 import * as T from '../../../lib/three.core.min.js'
 import * as rig from './rig.js'
 import {cricketPose} from './cricketPose.js'
+import {stableGrip,stepUp} from './stablePose.js'
 
 const {sin,cos,PI,min,max,sqrt,abs}=Math
 const {smoothstep}=T.MathUtils
@@ -265,6 +266,9 @@ function pose(clip,phase){
   const keys=gestures[clip],child=clip===rig.hurry||clip===rig.childDress
   const steering=clip===rig.tiller
   const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
+  const stable=clip>=rig.leadHorse&&clip<=rig.offerPail
+  const hitching=clip>=rig.rubDown&&clip<=rig.offerPail
+  const climbing=clip===rig.boardCab||clip===rig.climbBox,ducking=clip===rig.stoop
   const carrying=clip===rig.carry||clip===rig.hold
   const cab=clip===rig.rank||clip===rig.cab
   const motoring=clip===rig.motorist
@@ -278,14 +282,16 @@ function pose(clip,phase){
   // Move the centre of mass over the planted leg. During single support
   // the unloaded hip drops while the shoulder above it rises. The lowest
   // point follows heel strike as the knee accepts the weight.
-  const weight=rest?.039*sin(cycle)+.012:working?.032*sin(cycle-.23):steering?.017*sin(cycle):0
+  const weight=rest?.039*sin(cycle)+.012:working||hitching?.032*sin(cycle-.23):steering?.017*sin(cycle):0
   const balance=weight-(turning?.079:.033)*sway
   const drop=max(.013,.105*length*length-.013)+(child?.016:0)
-  const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:0
+  const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:
+    clip===rig.hookTrace?.144:clip===rig.bellyBand?.063:clip===rig.liftShaft?.171*max(0,1-6*phase):
+    climbing?.109+.045*cos(2*cycle):ducking?.226:0
   const lift=sitting?(driving?rig.seatHeight+.09:.548)-.86:
     effort?-.01-drop*cos(cycle+.13)**2:
-    working?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
-  const retreat=working&&!watch?-.041-load*.61:carrying?-.017:steering?-.031:0
+    working||hitching||climbing||ducking?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
+  const retreat=working&&!watch||hitching||ducking?-.041-load*.61:carrying?-.017:steering?-.031:0
   const hip=out[rig.pelvis]=shift(balance,lift,retreat)
     .multiply(pivot(0,.86,0,0,.103*reach+.55*weight,-.042*sway+.83*weight))
   let lean=slow?.128:clip===rig.brisk?.098:.057,twist=-.103*reach,roll=.03*sway
@@ -313,6 +319,17 @@ function pose(clip,phase){
     lean=.141+.018*cos(2*cycle)
     twist=-.056*reach
     scan=.27*sin(cycle)
+  }else if(stable){
+    // Brace across the pull and lean right down for the trace eye.
+    // The leading hand stays clear of the front of the moving shoulder.
+    if(hitching){
+      lean=clip===rig.hookTrace?.84:clip===rig.bellyBand?.57:clip===rig.gatherReins?.121:
+        clip===rig.liftShaft?.097+.73*max(0,1-6*phase):.204+.073*sin(cycle)
+      twist=.095*cos(cycle)
+      roll=.038*sin(cycle)
+    }else scan=-.66+.27*cos(cycle)
+  }else if(climbing||ducking){
+    lean=ducking?.937+.04*cos(cycle):.36+.065*sin(cycle)
   }else if(working){
     lean=watch?.085:clip===rig.tend?.342+.052*cos(cycle):.224-.108*sin(cycle)
     twist=clip===rig.liftCloth?.021*sin(cycle):.126*cos(cycle)
@@ -373,16 +390,23 @@ function pose(clip,phase){
     .multiply(pivot(0,.96,0,lean,twist,roll))
   // The neck takes up part of the vertical travel and shoulder twist.
   const nod=.016*sin(2*cycle-.72)*effort+(rest?.014*sin(2*cycle+.42):0)
-  const pitch=working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):
+  const pitch=hitching?(clip===rig.gatherReins?-.251:clip===rig.liftShaft?.25-1.07*phase:.141-.47*lean):
+    working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):
     clip===rig.sorting||clip===rig.inspect?.22+.047*cos(cycle):clip===rig.cautious?.052:-.69*lean
   out[rig.head]=shift(0,-.17*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
     pitch+nod,.081*cos(cycle-.22)*effort*ease+.31*scan,-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
-    leg(out,i,hip,motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering,driving,sitting))
+    leg(out,i,hip,climbing?stepUp(i,phase,clip):
+      motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):
+      length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
     if(keys){
       gesture(out,i,spine,keys,phase)
+      continue
+    }
+    if(stable||climbing||ducking){
+      stableGrip(out,i,spine,clip,phase,reachHand)
       continue
     }
     if(steering){
@@ -450,8 +474,10 @@ function pose(clip,phase){
   out[rig.skirt]=waist.clone().multiply(pivot(0,.895,0,1.39*back+.012*abs(trail),-.115*sweep+.043*trail,.039*sweep+.014*trail))
   out[rig.frontHem]=waist.clone().multiply(pivot(0,.895,0,-1.14*front,-.066*sweep,-.052*sweep+.011*trail))
   const shoulder=new T.Vector3(.18,1.334,0).applyMatrix4(spine)
-  handle(out,spine,new T.Vector3(shoulder.x+.107,shoulder.y-.638,
-    shoulder.z+.049+.055*cos(cycle-.33)*effort),false,-.085*effort*cos(cycle-.83))
+  const caseGrip=clip===rig.seated?new T.Vector3(.216,.411,.526):
+    climbing?new T.Vector3(.076,.97,.424):
+    new T.Vector3(shoulder.x+.107,shoulder.y-.638,shoulder.z+.049+.055*cos(cycle-.33)*effort)
+  handle(out,spine,caseGrip,false,-.085*effort*cos(cycle-.83))
   const adjust=clip===rig.adjust
   handle(out,spine,new T.Vector3(.27-.013*sway,adjust?1.038:.969+.43*lift,
     adjust?.319:.35+.016*reach),true)
@@ -472,7 +498,7 @@ function pose(clip,phase){
       const cloth=new T.Vector3(side*rig.hipOffset,.56,.179).applyMatrix4(out[rig.coatHem+i])
       easeHem=max(easeHem,leg.z-cloth.z)
     }
-    const curl=driving||carrying||steering&&!i?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
+    const curl=driving||carrying||steering&&!i||stable?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
     out[rig.tips+i]=out[rig.fingers+i].clone().multiply(pivot(.216*side,.671,.103,0,0,-side*curl))
   }
   // A fastening just above the knees lifts both quarters together.

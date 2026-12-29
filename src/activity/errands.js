@@ -174,13 +174,14 @@ export function errands([vertices,edges],doors,paved,clear,air){
 // Small parties leave the forecourt a few seconds apart after a scheduled
 // Oxford arrival. A timetable jump does not reset anybody already walking.
 const arrivals=timetable.filter(t=>t.origin==='Oxford')
-export function stationFlow(passengers){
+export function stationFlow(passengers,callCab){
   let last
   return (clock,time)=>{
     for(const train of arrivals){
       const since=((clock-train.phase)%train.period+train.period)%train.period
       if(since>15||last===train)continue
       last=train
+      callCab()
       let slot=0
       for(const p of passengers){
         if(p.release!==undefined&&!p.finished)continue

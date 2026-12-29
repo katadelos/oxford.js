@@ -12,6 +12,7 @@ import {abingdonRoads} from '../../survey/southStreetSurvey.js'
 import {advanceTraffic,body,clearOfCab,gateLane} from '../../activity/vehicleSpacing.js'
 import {rightOfWay} from '../../activity/rightOfWay.js'
 import {cabService} from '../../activity/cabs.js'
+import {cabDuty,stationStand} from '../../activity/cabDuty.js'
 import {cabRoads} from '../../activity/cabRoads.js'
 import {centreline,round,neighbourhoods} from '../../activity/carriageways.js'
 import {crossingRoad,lane,path,roundPoints} from '../../activity/routes.js'
@@ -60,25 +61,28 @@ export function streetTraffic(elevation,free,paved,motors){
   // St Sepulchre’s Cemetery, Jesse & Eliza Barguss. Individual standings
   // and carriage types are illustrative. Leave room to pull out between cabs.
   const ranks=spatialIndex(8)
-  function rank(name,line,offset,kinds,spacing=13){
-    const drive=path(lane(line,offset))
+  function rank(name,drive,kinds,spacing=13){
     for(let d=-1.5;d<=(kinds.length-1)*spacing+5;d+=1){
       const p=drive.at(d)
       ranks.add(p,p.x-1.48,p.z-1.48,p.x+1.48,p.z+1.48)
     }
-    kinds.forEach((kind,i)=>{
+    return kinds.map((kind,i)=>{
       const {x,z,heading}=drive.at(i*spacing)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
-      add({name,route,kind,parked:true,start:0,travel:0,speed:0,pace:0})
+      return {name,route,kind,parked:true,start:0,travel:0,speed:0,pace:0}
     })
   }
   // Broad Street photographs show a file of cabs beside the shelter.
   // Keep the last horse clear of its wheels and room to pull into a lane.
   const {a,b}=broadShelter
-  rank('Broad Street',[[a-33,b+4.2],[a-15,b+2.1],[a,b]],0,['hansom','victoria','brougham'],11)
-  rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','landau'])
-  rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','wagonette'])
-  const stands=carts.map(c=>body(c))
+  const broad=path(lane([[a-33,b+4.2],[a-15,b+2.1],[a,b]],0))
+  const giles=path(lane([[216,-110],[208.8,-144],[203.7,-167.2]],7.6))
+  rank('Broad Street',broad,['hansom','victoria','brougham'],11).forEach(add)
+  rank('St Giles',giles,['brougham','hansom','landau']).forEach(add)
+  const station=rank('Oxford station',stationStand,['hansom','hansom','hansom','brougham'])
+  const hire=station.pop()
+  station.forEach(add)
+  const stands=[...carts,hire].map(c=>body(c))
   function walkable(x,z){
     if(!free(x,z))return false
     for(const b of stands)if(!clearOfCab(b,x,z))return false
@@ -142,17 +146,22 @@ export function streetTraffic(elevation,free,paved,motors){
   }
   cityTraffic()
   motors?.join(roads,drivable,add)
+  // Register the extra cab last to preserve the other drivers' IDs.
+  add(hire)
+  const duty=cabDuty(station,roads,drivable,elevation)
   const cabs=cabService(carts,elevation,roads,drivable)
   carts.push(cabs.vehicle)
   const street=rightOfWay(carts,cabs,elevation,free)
   const {nearby,interact,publish,predict,quiet,clear}=street
   function advance(dt,eye,night,walking){
+    duty.advance(dt,night,walking?eye:null)
     advanceTraffic(carts,cabs,dt,eye,night,walking)
     street.advance(eye,dt)
   }
   // Use the live poses, even between frames or when entering Walk from
   // a distant orbit. The render list belongs to the previous camera.
   function clearForWalker(x,z){
+    if(!duty.yard.clear(x,z))return false
     for(const {body:b} of carts){
       if(b&&Math.abs(b.x-x)<5&&Math.abs(b.z-z)<5&&!clearOfCab(b,x,z))return false
     }
@@ -181,5 +190,6 @@ export function streetTraffic(elevation,free,paved,motors){
     }
     return false
   }
-  return {fleet:carts,interact,publish,predict,advance,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
+  return {fleet:carts,interact,publish,predict,advance,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet,
+    yard:duty.yard,stationArrival:duty.arrival}
 }

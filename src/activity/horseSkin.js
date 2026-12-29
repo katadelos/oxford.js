@@ -8,7 +8,7 @@ import {harness} from './harness.js'
 // One continuous weighted skin, including the metalwork on the moving
 // cheek. Cart coordinates are absolute. The dray and canal rigs pivot
 // about a local origin below the saddle, 2.91 m from the axle.
-export function horseSkin(coat,centre=0,gear,{pattern,pair=false}={}){
+export function horseSkin(coat,centre=0,gear,{pattern,pair=false,part}={}){
   const points=[],normals=[],colours=[],uv=[],faces=[],details=[],binding=[],joints=[],weights=[]
   const colour=new T.Color(),up=new T.Vector3(0,1,0)
   let joint=0
@@ -45,11 +45,14 @@ export function horseSkin(coat,centre=0,gear,{pattern,pair=false}={}){
     surface(rod.translate((x+X)/2,(y+Y)/2,(z+Z)/2),tint)
   }
   const skin={surface,beam},select=i=>joint=i
-  equine(skin,select,coat)
-  horseTail(skin,select,coat.mane,pair)
-  harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0)
-  gear?.(skin,select)
+  if(!part){
+    equine(skin,select,coat)
+    horseTail(skin,select,coat.mane,pair)
+  }
   const g=new T.BufferGeometry()
+  g.userData.hide=pattern?pattern.userData.hide:{faces:faces.length,details:details.length}
+  harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0,part)
+  gear?.(skin,select)
   g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
   if(pattern){
     for(const name of ['position','normal','uv','binding','skinWeight'])g.setAttribute(name,pattern.attributes[name])
@@ -83,6 +86,32 @@ export function horseBatches(coat,pair){
   const pattern=!coat.dapple&&patterns.get(pair)
   const near=horseSkin(coat,0,null,{pattern,pair})
   if(!coat.dapple&&!pattern)patterns.set(pair,near)
+  return distances(near)
+}
+
+// The same individual on the road and in a stall. Share the vertex
+// buffers and index only the hide, hair, face and shoes. The harness
+// can then go on and come off one piece at a time, across all coats.
+export function looseHorseBatches(road){
+  const g=new T.BufferGeometry(),hide=road.userData.hide
+  for(const [name,attr] of Object.entries(road.attributes))g.setAttribute(name,attr)
+  if(!hide.index){
+    const {array}=road.index,offset=road.userData.distant
+    const bare=new array.constructor(hide.faces+hide.details)
+    bare.set(array.subarray(0,hide.faces))
+    bare.set(array.subarray(offset,offset+hide.details),hide.faces)
+    hide.index=new T.BufferAttribute(bare,1)
+  }
+  g.setIndex(hide.index)
+  g.userData.distant=hide.faces
+  return distances(g)
+}
+
+export function tackBatch(part){
+  return horseBatch(horseSkin(null,0,null,{part}))
+}
+
+function distances(near){
   const far=new T.BufferGeometry()
   for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr)
   far.setIndex(near.index)

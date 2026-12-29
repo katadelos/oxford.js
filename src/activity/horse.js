@@ -21,9 +21,20 @@ export function contact(leg,run){
   // the opposite hind at a trot, leaving a slight separation of impacts.
   return (leg.side>0?.5:0)+(leg.hind?0:.241+.244*run)
 }
-export function landing(leg,run,weight){
+// A short rein-back alternates diagonal pairs without suspension (FEI
+// Dressage Rules, art. 406). In the half turn the near fore moves out
+// before the off fore comes across. Both the skin and sound count these
+// contacts forwards, even as the distance to the cab decreases.
+const backStride=.98,turnStep=PI/4
+const turnOffset=leg=>leg.side<0?(leg.hind?.075:.5):(leg.hind?.54:.12)
+export function hoofPhase(leg,travel,run,backing,turn){
+  if(turn)return turn/turnStep+turnOffset(leg)
+  if(backing)return -travel/backStride-contact(leg,1)
+  return travel/stride-contact(leg,run)
+}
+export function landing(leg,run,weight,backing=false){
   const rest=leg.side*(leg.hind?.062:-.044)
-  return leg.ankle+rest*(1-weight)+weight*stride*(.29-.076*run)
+  return leg.ankle+rest*(1-weight)+weight*(backing?-backStride:stride)*(.29-.076*run)
 }
 
 // Fit a model-space limb segment to its two moving endpoints. Preserve
@@ -48,32 +59,53 @@ function footLevel(floor,frame,x,z){
 // Muybridge, Animal Locomotion, plate 585 (Katydid in a sulky) and
 // Wellcome V0048729 (cart horse). Match the heel roll, folded foreleg
 // and lag of the hock. Timing and the change into road trot are inferred.
-export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0]){
-  const run=trot(pace),weight=ease(pace/.76),support=.58-.152*run
-  const cycle=travel/stride,beat=cycle*2*PI
+export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0],inHand){
+  const turn=inHand?.turn,backing=!turn&&inHand?.backing
+  const run=trot(pace),weight=ease(pace/(backing?.46:.76)),support=.58-.152*run
+  const length=backing?-backStride:stride
+  const cycle=turn?turn/turnStep:travel/length,beat=cycle*2*PI
+  // In a long stand let one hind heel come up, weight passing over
+  // the opposite hip. Keep the toe on the same spot on the bedding.
+  const shift=inHand?.tie&&inHand.rest>35?sin(inHand.rest*.034+inHand.phase*6):0
+  const rest=shift?ease((Math.abs(shift)-.68)/.045)*ease((inHand.rest-35)/3)
+    *(1-ease(inHand.harness/.15))*(1-ease(pace/.23)):0
   // Pelvis and withers rise almost alternately in walk. At trot the
   // diagonal pair loads both ends of the back together.
   for(let i=0;i<2;i++){
     const phase=beat-(i?.241+.244*run:0)*2*PI
     const sink=weight*((.016+.017*run)*cos(2*phase-.27)-.005)
     const sway=weight*(.024-.018*run)*sin(phase-.11)
-    bones[croupJoint+i].makeTranslation(weight*.012*sin(2*phase),sink,sway)
+    bones[croupJoint+i].makeTranslation(weight*.012*sin(2*phase),sink,sway-(i?0:.034*rest*Math.sign(shift)))
   }
   for(let i=0;i<4;i++){
     const leg=legs[i],{hind}=leg
-    const t=cycle-contact(leg,run),phase=t-Math.floor(t)
-    const swing=Math.max(0,(phase-support)/(1-support)),lift=sin(PI*swing)**2*weight
+    const t=hoofPhase(leg,travel,run,backing,turn),phase=t-Math.floor(t)
+    const swing=Math.max(0,(phase-support)/(1-support))
+    const lift=sin(PI*swing)**2*(turn?.83:backing?.76*weight:weight)
     const load=weight*sin(PI*Math.min(1,phase/support))**2
-    const foot=landing(leg,run,weight)-centre+stride*weight*(ease(swing)-phase)
-    const rise=floor?footLevel(floor,frame,foot+.034,leg.z):0
-    const roll=lift*(-.24-.85*cos(PI*swing))
-    const clearance=(roll<0?.124:.062)*Math.abs(sin(roll))
+    let foot=landing(leg,run,weight,backing)-centre+length*weight*(ease(swing)-phase)
+    const prop=hind&&leg.side*shift>0?rest:0,tip=.49*prop
+    if(prop)foot+=.134*(1-cos(tip))+.135*sin(tip)
+    let angle=0,across=0
+    if(turn){
+      // Hold the foot on its own circle about the saddle until lift.
+      // Both the first and last placements are the standing stance.
+      const n=Math.floor(t),mid=n-turnOffset(leg)+support/2
+      const from=n===0?0:n===4?4:mid,to=n>=3?4:mid+1
+      angle=turnStep*(from+(to-from)*ease(swing))-turn
+      const radius=landing(leg,0,0)-2.91
+      foot=2.91+radius*cos(angle)+leg.z*sin(angle)
+      across=leg.z*(cos(angle)-1)-radius*sin(angle)
+    }
+    const rise=floor?footLevel(floor,frame,foot+.034,leg.z+across):0
+    const roll=lift*(turn?-.12:backing?-.18+.44*cos(PI*swing):-.24-.85*cos(PI*swing))-tip
+    const clearance=prop?.134*sin(tip)+.135*(cos(tip)-1):(roll<0?.124:.062)*Math.abs(sin(roll))
     const y=.136+rise+lift*(hind?.109:.144)*(1+.36*run)+clearance
     const hip=leg.hip-centre,knee=leg.knee-centre,ankle=leg.ankle-centre
     const j=2+i*2,delta=foot-ankle
     const m=bones[hind?croupJoint:witherJoint].elements
-    const u=knee+delta*.544+lift*(hind?.064:.223)+m[12]
-    const v=.58+.53*rise+lift*(hind?.127:.101)-delta*delta*.074-.026*load
+    const u=knee+delta*.544+lift*(hind?.064:.223)+m[12]-.076*prop
+    const v=.58+.53*rise+lift*(hind?.127:.101)-delta*delta*.074-.026*load+.037*prop
     if(hind){
       const stifle=2.306-centre
       const k=stifle+delta*.285+.119*lift+m[12],h=.959+.102*lift-.052*delta+.38*rise+m[13]
@@ -83,8 +115,17 @@ export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0]){
       fit(bones[j],hip,1.187,knee,.58,hip+delta*.227+m[12],1.187+m[13]+.043*lift,u,v)
     }
     fit(bones[j+1],knee,.58,ankle,.136,u,v,foot,y)
-    bones[shoeJoint+i].makeRotationZ(roll).setPosition(foot-ankle*cos(roll)+.136*sin(roll),
-      y-ankle*sin(roll)-.136*cos(roll),0)
+    const shoe=bones[shoeJoint+i],heel=ankle*cos(roll)-.136*sin(roll)
+    const height=y-ankle*sin(roll)-.136*cos(roll)
+    if(turn){
+      // Let the knee take some lateral movement, the fetlock the rest.
+      const a=bones[j].elements,b=bones[j+1].elements,top=hind?.959:1.187
+      a[6]=.41*across/(.58-top);a[14]=-a[6]*top
+      b[6]=.59*across/(.136-.58);b[14]=across-b[6]*.136
+      const c=cos(angle),s=sin(angle),r=cos(roll),q=sin(roll)
+      shoe.set(c*r,-c*q,s,foot-c*heel-s*leg.z, q,r,0,height,
+        -s*r,s*q,c,across+s*heel+(1-c)*leg.z, 0,0,0,1)
+    }else shoe.makeRotationZ(roll).setPosition(foot-heel,height,0)
   }
 }
 
@@ -94,12 +135,17 @@ function swish(m,parent,h,angle){
 
 // Lower the crest under draught, then flex the poll a fraction of a beat
 // later. Blend the root of the neck into the near shoulder at the collar.
-export function carriage(bones,time,travel,pace,centre=0,turn=0){
+export function carriage(bones,time,travel,pace,centre=0,turn=0,feed=0,drink=0){
   const weight=ease(pace/1.24),phase=4*PI*travel/stride,t=time+.23*travel
   const rest=1-weight,dip=Math.max(0,sin(.73*t))**6
   const load=centre?.12:.07
-  const reach=weight*((.078-.041*trot(pace))*sin(phase)-load)+rest*(.017*sin(1.64*t)-.246*dip)
-  const nod=weight*.045*sin(phase-.61)+rest*(.028*sin(1.95*t)-.107*dip)
+  // Reach over the manger by lowering the neck while opening the angle
+  // at the poll. The lower lip then works at about .95 m above the bed.
+  const water=rest*drink,down=(rest-water)*feed
+  const reach=weight*((.078-.041*trot(pace))*sin(phase)-load)+(rest-down-water)*(.017*sin(1.64*t)-.246*dip)
+    +down*(-.889+.019*sin(2.17*t)+.053*dip)+water*(-1.145+.005*sin(3.3*t))
+  const nod=weight*.045*sin(phase-.61)+(rest-down-water)*(.028*sin(1.95*t)-.107*dip)
+    +down*(.46+.022*sin(5.62*t)-.059*dip)+water*(1+.009*sin(3.3*t-.4))
   const look=rest*.173*sin(.84*t)+.23*turn
   const neck=bones[neckJoint].makeRotationZ(reach),head=bones[10]
   const x=3.43-centre,y=1.58

@@ -193,7 +193,7 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
         arrivals.push(p)
       }
     }
-    dispatch=stationFlow(arrivals)
+    dispatch=stationFlow(arrivals,carts.stationArrival)
     const porters=import.meta.prebuilt?index.porters:porterPositions(streetClear)
     for(const [x,z,heading] of porters){
       const p=person(x,z,heading)

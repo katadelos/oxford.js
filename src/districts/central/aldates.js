@@ -2,7 +2,10 @@ import {follyIsland} from './follyIsland.js'
 import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
+import {newInnOffice} from './newInnOffice.js'
 import {towerHill} from './towerHill.js'
+import {newInnStables} from './newInnYard.js'
+import {newInnFront,betweenShops} from './newInnFront.js'
 import {aldatesStreet} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
@@ -366,6 +369,9 @@ export function aldates(s) {
   const plaster='#ddd1b9', buff='#c2a379', soot='#54463e', green='#28463d'
   function premises(x,z,X,Z,h,n,floors,col,paint,label,form,depth=12,side=-1){
     const f=range(x,z,X,Z,side,depth,h,col,form==='gable'?3.63:2.29,form==='gable'?'#855744':lead)
+    return dressShop(f,h,n,floors,col,paint,label,form,depth)
+  }
+  function dressShop(f,h,n,floors,col,paint,label,form,depth,stackX=f.w/2-.72){
     const step=(h-3.48)/floors,pitch=f.w/n
     shopfront(f,n,paint,label)
     const door=.89-f.w/2
@@ -388,8 +394,8 @@ export function aldates(s) {
         f.sash(u,y,w,t,wide?3:1,light,fwd)
         for(let d of [-1,1])f.b(u,y+d*t*.29,.241+fwd,w,.029,.035,light)
         if(!wide)f.b(u,y,.251+fwd,.034,t,.036,light)
-        if(form==='corner'||form==='black'||form==='inn'){
-          f.b(u,y+t/2+.17,.18,w+.5,.245,.33,form==='inn'?'#a04e33':ash)
+        if(form==='corner'||form==='black'){
+          f.b(u,y+t/2+.17,.18,w+.5,.245,.33,ash)
           f.b(u,y+t/2+.16,.34,.24,.34,.12,light)
         }
       }
@@ -399,26 +405,18 @@ export function aldates(s) {
         f.b(u,h+1.56,-1.31,1.95,.19,1.79,lead)
       }
     }
-    if(form==='gable'||form==='inn'){
+    if(form==='gable'){
       f.peak(0,h-.14,f.w,3.47,col)
       f.sash(0,h+1,1.45,1.5,2,light,.26)
-      for(let d of [-1,1])f.b(d*(f.w/2-.18),h/2+1.63,.12,.16,h-3.1,.19,form==='inn'?brick:oak)
-    }
-    if(form==='inn'){
-      for(let y of [3.57,6.64,9.87]){
-        f.b(0,y,.22,f.w,.25,.53,'#b15d40')
-        for(let k=-8;k<=8;k++)f.b(k*.34,y-.21,.22,.17,.24,.31,buff)
-      }
-      f.b(0,4.17,.29,3.23,.49,.24,'#b15d40')
-      f.sign('1897',0,4.17,.431,1.17,.42,'#a95137',light)
+      for(let d of [-1,1])f.b(d*(f.w/2-.18),h/2+1.63,.12,.16,h-3.1,.19,oak)
     }
     if(form==='parapet'||form==='black'||form==='corner'){
       f.b(0,h+.3,-.11,f.w,.72,.38,col)
       for(let y of [h-.25,h+.66])f.b(0,y,.07,f.w,.14,.53,ash)
     }
-    f.b(f.w/2-.72,h+2.28,-depth*.51,.87,3.15,1.61,brick)
-    f.b(f.w/2-.72,h+3.74,-depth*.51,1.09,.2,1.86,stone)
-    for(let j=-1;j<=1;j++)f.column(f.w/2-.72,h+4.14,-depth*.51+j*.52,.14,.18,.66,'#ac6947')
+    f.b(stackX,h+2.28,-depth*.51,.87,3.15,1.61,brick)
+    f.b(stackX,h+3.74,-depth*.51,1.09,.2,1.86,stone)
+    for(let j=-1;j<=1;j++)f.column(stackX,h+4.14,-depth*.51+j*.52,.14,.18,.66,'#ac6947')
     return f
   }
   premises(334,346,336.5,353.5,10.86,3,2,plaster,green,'','bay')
@@ -427,63 +425,23 @@ export function aldates(s) {
   premises(340,364,342.6,372,10.69,3,2,ash,oak,'','bay',18)
   premises(342.6,372,344.7,377.5,9.9,2,2,plaster,iron,'','gable')
   premises(344.7,377.5,347.6,385.6,12.46,3,3,buff,green,'','parapet')
-  premises(347.6,385.6,350,392,10.39,2,2,plaster,oak,'','bay')
-  premises(350,392,352.1,398,10.07,2,2,brick,'#502e2a','NEW INN','inn',16)
-  // The entrance to New Inn Yard passes below the upper rooms.
-  const over=range(352.1,398,353.65,402,-1,10,9.74,brick,2.3,lead,3.64)
-  for(let y of [5.53,8.02])over.sash(0,y,1.49,1.77)
-  over.sign('NEW INN YARD',0,3.91,.27,4,.39,oak,light)
+  // The two shop backs stop at the workshop gable and the rear rooms
+  // returning on the north cheek of the inn passage respectively.
+  premises(347.6,385.6,350,392,10.39,2,2,plaster,oak,'','bay',8.19)
+  premises(350,392,352.1,398,10.07,2,2,brick,'#502e2a','','plain',6.31)
+  newInnFront(s)
   // New Inn Yard: Oxford Heritage Walks 6 p.55 and Kelly's p.222,
   // Taylor & Co. cab and omnibus proprietors. The surviving stables
   // are the south side. Infer lost roofs and the office from the 1876
   // plan in Graham fig.5, before the later large north-side premises.
-  const stable=range(304.67,416.74,336.63,410.88,-1,5.16,4.91,brick,2.07,lead)
-  for(let i=-3;i<=3;i++){
-    const u=i*4.47
-    stable.b(u,1.43,.08,3.76,2.96,.21,oak)
-    for(let j=-7;j<=7;j++)stable.b(u+j*.243,1.43,.21,.028,2.91,.047,iron)
-    for(const y of [.38,2.62])stable.b(u,y,.25,3.58,.091,.06,iron)
-    stable.b(u,3.87,.14,1.41,1.13,.13,iron)
-    for(let j=-2;j<=2;j++)stable.b(u,3.87+j*.204,.22,1.36,.097,.173,stone,.49)
-  }
-  const office=range(295.37,409.68,295.93,421.83,-1,5.51,6.77,stone,2.67,tiles)
-  office.peak(0,6.64,5.33,2.57,brick)
-  office.sash(0,7.47,1.21,1.27,2,light,.21)
-  for(const u of [-3.86,0,3.86]){
-    office.sash(u,5.07,1.43,1.76)
-    if(u)office.sash(u,1.67,2.87,1.84,4,oak)
-    else office.b(0,1.35,.12,1.67,2.73,.23,oak)
-  }
-  office.sign('TAYLOR & CO.   •   OMNIBUS OFFICE',0,3.26,.31,10.75,.69,oak,light)
-  // Double-height cart entry beneath the link to the stable loft.
-  const linkYard=range(296.41,414.01,303.45,413.16,-1,6.88,5.76,brick,1.97,lead,3.65)
-  for(const u of [-2.14,2.14]){
-    linkYard.sash(u,4.83,1.51,1.14)
-    linkYard.line(u-1.52,3.68,u+1.52,5.78,.166,.131,oak)
-  }
-  linkYard.column(-3.65,1.74,.04,.132,.184,4.11,iron)
-  court(295.93,421.83,307.69,420.12,6.74,6.16,1.84,3,-1)
-  court(337.17,411.05,342.91,409.33,6.09,5.26,1.97,2,-1)
-  court(297.47,406.36,311.52,403.37,9.57,5.33,2.74,4,1,brick,lead)
-  court(311.52,403.37,327.8,399.83,6.14,7.37,2.53,5,1,ash)
-  court(327.8,399.83,341.64,398.09,9.32,6.02,2.61,4)
-  court(297.63,393.08,313.28,389.31,3.99,5.86,2.47,4)
-  court(313.28,389.31,332.6,385.34,4.11,6.27,2.21,5,1,stone,lead)
-  // Glazed slopes over the narrow workshops behind the carriage sheds.
-  // These are separate roofs on the early layout, before the enlarged
-  // north range shown as a single building on the city plate.
-  const shop=court(313.54,389.32,332.74,385.29,6.56,6.72,1.97,5,-1,brick,lead)
-  for(let i=-2;i<=2;i++)shop.b(i*3.71,7.84,-1.62,2.78,.14,2.89,'#778788',.54)
-  court(297.13,393.15,312.66,389.67,3.29,4.52,1.23,4,-1,brick,lead)
-  const innBack=range(340.85,395.55,342.9,400.53,1,3.39,7.24,brick,1.24,lead)
-  innBack.sash(0,5.49,1.59,1.81)
-  innBack.b(0,1.36,.12,1.61,2.97,.32,oak)
-  innBack.b(0,3.18,.44,2.34,.21,1.16,lead)
+  newInnStables(s)
+  newInnOffice(s)
   // Rear of the postal buildings and the narrow plots beyond Rochester House.
   court(308.73,430.04,327.52,427.51,3.17,4.38,1.34,5,1,stone,lead)
   court(336.29,418.63,344.61,417.02,3.98,5.71,1.49,2,-1)
-  premises(353.65,402,355.2,406.6,9.07,2,2,plaster,green,'','plain')
-  premises(355.2,406.6,358.75,417.1,12.13,4,3,ash,iron,'','parapet',15)
+  const shop=face(357.182,411.115,358.75,417.1,-1)
+  const ridge=betweenShops(shop,13.3,12.13,ash,lead)
+  dressShop(shop,12.13,2,3,ash,iron,'','parapet',13.3,ridge-.72)
   // Oxford Heritage Walks 6 p.54 and Kelly's Oxfordshire p.222:
   // the former Unicorn (lodgings), the square house on the Bull site,
   // then the Christ Church boundary. Neither is still an inn in 1897.

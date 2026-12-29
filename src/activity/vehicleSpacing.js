@@ -54,6 +54,7 @@ export function body(cart,advance=0,out={}){
   out.x=motor?rear.x+dx*.5-1.45*out.u:rear.x
   out.z=motor?rear.z+dz*.5-1.45*out.v:rear.z
   out.envelope=motor?motor.envelope:cart.kind?coaches[cart.kind]:freight
+  if(cart.duty)out.unhitched=!cart.attached
   return out
 }
 
@@ -122,7 +123,7 @@ export function cabGap(b,x,z){
   if(b.envelope.motor)return Math.max(Math.abs(along-1.45)-b.envelope.halfLength,side-b.envelope.halfWidth)
   if(b.envelope.pair)return Math.max(Math.abs(along-1.45)-3.25,side-1.32)
   return Math.min(Math.max(-along-b.envelope.back,along-1.94,side-1.29),
-    Math.max(Math.abs(along-3.3)-1.4,side-.72))
+    Math.max(1.9-along,along-(b.unhitched?3.64:4.7),side-.72))
 }
 export const clearOfCab=(b,x,z)=>cabGap(b,x,z)>=0
 
@@ -368,6 +369,7 @@ function giveWay(c,other,nearby){
 }
 
 function backUp(c,eye,dt,motor,limit=5){
+  if(c.duty&&c.travel<dt*.75)return false
   const step=dt*.75,next=body(c,-step,c.probe??={})
   if(c.retreat>=limit||atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
     c.neighbours.some(q=>q!==c&&overlap(next,q.body)))return false
@@ -457,7 +459,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(c.body)body(c,0,c.body)
       if(c.parked)c.pace=0
     }
-    if(hired?!c.active:c.away||!c.parked&&!c.home&&night&&i%3){
+    if(hired?!c.active:c.away||!c.duty&&!c.parked&&!c.home&&night&&i%3){
       c.body=null
       c.overtake=null
       if(!hired&&!c.away)c.travel+=dt*c.speed
@@ -468,7 +470,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     if(c.renew&&!c.home&&!c.overtake&&c.start+c.travel>=c.route.length)
       c.travel=(c.start+c.travel)%c.route.length-c.start
     if(c.body)active.push(c)
-    else if(hired||c.parked||c.home)joining.unshift(c)
+    else if(hired||c.duty||c.parked||c.home)joining.unshift(c)
     else joining.push(c)
   }
   // Daylight can bring a whole round back into view. Only rejoin in a
@@ -477,7 +479,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     if(clearStart(active,c,walking?eye:null,carts.walkers,carts.motor)){
       c.body=body(c)
       active.push(c)
-    }else if(c!==cabs.vehicle&&!c.home)c.travel+=dt*c.speed
+    }else if(c!==cabs.vehicle&&!c.home&&!c.duty)c.travel+=dt*c.speed
   }
   if(carts.indexed?.length!==active.length||active.some((c,i)=>carts.indexed[i]!==c||moved(c))){
     carts.indexed=active
@@ -509,7 +511,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     }else c.held+=dt
     const {x,z,u,v}=c.body
     c.passWait=Math.max(0,(c.passWait??0)-dt)
-    const remaining=hired?cabs.remaining:c.home?homeDistance(c):Infinity
+    const remaining=hired?cabs.remaining:c.home?homeDistance(c):c.duty?Math.max(0,c.stopAt-c.travel):Infinity
     let room=Math.min(crossingRoom(c,active),remaining)
     const carGap=parkedGap(c,carts.motor,remaining)
     c.motorStop=false
@@ -535,6 +537,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       const b=other.body
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
       nearby.push(b)
+      // The way out of the yard curves round the other standings.
+      // Still test the swept wheels against them, without joining a
+      // road queue or trying to overtake on the stable apron.
+      if(c.duty&&other.duty&&c.stage==='out'&&c.travel<c.clearOfGate&&other.parked)continue
       if(!hired&&!c.home&&!other.parked&&other!==cabs.vehicle&&!other.home)giveWay(c,other,nearby)
       if(carGap||c.overtake||c.backing||c.yieldWalker!=null||!other.parked&&u*b.u+v*b.v<.91)continue
       const gap=(b.x-x)*u+(b.z-z)*v

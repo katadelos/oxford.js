@@ -4,11 +4,13 @@ import {tradeCart} from './cart.js'
 import {cabTypes,driverSeat,isPair,rearAxle,carriagePose} from './cabSeats.js'
 import {horseBatches} from './horseSkin.js'
 import {bit,terret,padRing} from './harness.js'
-import {coachParts} from './coachwork.js'
+import {coachParts,hansomDoors} from './coachwork.js'
+import {stableHorses,tipHansom,shoeShadows} from './stableHorses.js'
+import {stableHands} from './stableHands.js'
 import {streetTraffic} from '../engine/simulation/traffic.js'
 import {body} from './vehicleSpacing.js'
 import {driving,waiting,cab,rank as rankSeat,palm,forearm} from './people/rig.js'
-import {legs as limbs,stepHorse,stride,shoeJoint,jointCount,carriage,witherJoint,brushJoint,
+import {stepHorse,stride,jointCount,carriage,witherJoint,brushJoint,
   single,pair} from './horse.js'
 import {nextInstance} from './figures.js'
 
@@ -112,8 +114,8 @@ function drivers(crowd,rails){
     }
   }
 }
-function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
-  const {odometer:travel,pieces,horses}=cart
+function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
+  const {odometer:travel,pieces,horses,source}=cart
   const weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
   root.makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   // The two tyres follow different traces. A four-wheeler takes up
@@ -125,8 +127,10 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
   }
   root.multiply(matrix.makeRotationX(cart.roll))
   pivot(frames[1],rearAxle(cart.kind),.73,-travel/.73).premultiply(root)
+  if(source.lift)tipHansom(root,source.lift)
+  if(cart.kind==='hansom')hansomDoors(frames,source.passenger?.board)
   for(const {bones,offset,phase} of horses){
-    const run=travel+phase*stride
+    const run=travel+phase*stride+(source.strideOffset??0)
     bones[0].copy(root).multiply(matrix.makeTranslation(0,0,offset))
     stepHorse(bones,run,cart.pace,0,elevation)
     carriage(bones,time+phase*11,run,cart.pace,0,cart.driver.lead)
@@ -136,7 +140,9 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
       bones[brushJoint].multiply(matrix)
     }
   }
-  seatDriver(cart,time,weight,d,yaw)
+  if(source.seated!==false)seatDriver(cart,time,weight,d,yaw)
+  else if(source.coachman?.action==='climb')hands.groom(source.coachman,null,time,shade,root)
+  if(source.passenger)hands.fare(source.passenger,root,time,shade)
   for(const piece of pieces){
     const {batch,colour,joint,bones}=piece
     const part=piece.far&&d>46?piece.far:batch,mesh=part.mesh
@@ -180,14 +186,16 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     return cache.get(coat)
   }
   const service=streetTraffic(elevation,free,paved,motors)
-  const {fleet:carts,cabs}=service
+  const {fleet:carts,cabs,yard}=service
+  const loose=stableHorses(batches,elevation,horse)
+  const hands=stableHands(batches,crowd,elevation)
   const costumes=new Map()
   for(const cart of carts){
     if(cart===cabs.vehicle||cart.motor)continue
     const {driver,kind}=cart
     const pieces=(kind?models[kind]:freight).map(piece=>({...piece}))
     const paired=isPair(kind)
-    const coats=paired?pairs[driver.id%pairs.length]:[stable[driver.id%stable.length]]
+    const coats=cart.duty?[]:paired?pairs[driver.id%pairs.length]:[stable[driver.id%stable.length]]
     coats.forEach((coat,i)=>{
       pieces.push({...horse(coat,paired),...(paired?pair:single)[i],bones:rigs[i]})
     })
@@ -208,8 +216,17 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     }
     service.advance(dt,eye,night,walking)
   }
-  const lit=[],unlit=[],contact=new T.Vector3()
+  const lit=[],unlit=[]
+  let yardLight
   function sample(cart,picture,alpha){
+    if(cart.duty){
+      const mount=cart.attached?cart.mount:null
+      if(picture.mount!==mount){
+        picture.mount=mount
+        picture.horses=mount?[{...horse(stable[mount.coat],false),offset:0,phase:mount.phase,bones:rigs[0]}]:[]
+        picture.pieces=costumes.get(cart.driver).concat(picture.horses)
+      }
+    }
     // Sample both axles along the route, never across the chord of a turn.
     const delta=cart.odometer-picture.previous
     const offset=cart!==cabs.vehicle&&Math.abs(delta)<.5&&cart.travel>=Math.abs(delta)?(alpha-1)*delta:0
@@ -221,6 +238,27 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
   function select(eye,visible,street,lamps,casters,alpha){
     displayTime=time-(1-alpha)*interval
     lit.length=unlit.length=0
+    const middle=yard.horses[3].ring
+    yardLight=undefined
+    if((eye.x-middle.x)**2+(eye.z-middle.z)**2<112**2){
+      bounds.center.set(middle.x,middle.y,middle.z)
+      bounds.radius=27
+      if(visible(bounds)||lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<39**2)){
+        yardLight=!lamps.length||lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<39**2)
+        for(const h of yard.horses)if(!h.away){
+          const y=elevation(h.x,h.z)
+          h.distance=eye.distanceTo(bounds.center.set(h.x,y+1,h.z))
+          if(yardLight&&lamps.length)casters.push(bounds.center.clone())
+          if(h.distance<50&&h.pace>.1&&street){
+            const b=h.body??={}
+            b.u=Math.cos(h.yaw);b.v=-Math.sin(h.yaw)
+            b.x=h.x-2.91*b.u;b.z=h.z-2.91*b.v
+            street.cart(h,h,b,y,y,h.beats??=[{offset:0,phase:h.phase}])
+          }
+        }
+      }
+      bounds.radius=3.8
+    }
     motors?.hide()
     for(const cart of carts){
       if(!cart.body)continue
@@ -249,6 +287,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
         // The horse leads the vehicle. Include the rear wheel and the
         // elevated driver's seat in the wall, frustum and lamplight tests.
         bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
+        if(cart.passenger)bounds.radius=8
       }
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting&&cart.motor)casters.push(bounds.center.clone())
@@ -261,12 +300,20 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
         const list=casting||!lamps.length?lit:unlit
         list.push(picture)
       }
+      bounds.radius=3.8
     }
   }
   // Visibility, lamp selection and sound run on the street tick. Sample
   // the actual axles for each display frame, including on bends and stops.
   function render(casting,shade,reuse,alpha){
     if(reuse)displayTime=time-(1-alpha)*interval
+    if(casting===yardLight){
+      for(const h of yard.horses)if(!h.away)loose.draw(h,displayTime,shade,h.distance)
+      for(const p of yard.hands){
+        if(p.cart?.seated||p.action==='climb'||p.x===undefined)continue
+        hands.groom(p,p.horse,displayTime,shade)
+      }
+    }
     for(const cart of casting?lit:unlit){
       if(!cart.source.body)continue
       if(reuse)sample(cart.source,cart,alpha)
@@ -277,7 +324,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation)
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation,hands,shade)
       if(cart.distance<70){
         const axle=rearAxle(cart.kind)
         shade(rear.x+axle*u,cart.rearY,rear.z+axle*v,1.87,1.46,yaw)
@@ -296,12 +343,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
           }
           // The shade directly beneath each shoe closes up as the hoof
           // takes the weight. Use the same joint as the iron shoe.
-          for(const {bones} of cart.horses)for(const [i,leg] of limbs.entries()){
-            contact.set(leg.ankle+.034,.002,leg.z).applyMatrix4(bones[shoeJoint+i]).applyMatrix4(bones[0])
-            const floor=elevation(contact.x,contact.z)
-            const weight=1-T.MathUtils.smoothstep(contact.y-floor,.018,.165)
-            if(weight>.05)shade(contact.x,floor,contact.z,.247*weight,.181*weight,yaw)
-          }
+          for(const {bones} of cart.horses)shoeShadows(bones,elevation,yaw,shade)
         }
       }
     }

@@ -9,6 +9,7 @@ const leather='#30251f',edge='#493127',lining='#664432',brass='#c49042',iron='#2
 const {PI}=Math
 const fore=[1,0,0],up=[0,1,0],across=[0,0,1]
 export const bit=[4.195,1.703,.11],terret=[3.356,1.722,.297]
+export const halterRing=[4.11,1.715,0]
 export const traceEye=[1.223,.714,.397]
 export const padRing=[3.1,1.727,.194],rollerBolt=[1.861,.832,.413]
 export const poleRing=[3.859,1.046]
@@ -50,7 +51,7 @@ function fittings(type,axle){
   const [a,b,c]=pair?rollerBolt:traceEye
   const traceHold=x=>T.MathUtils.clamp((3.49-x)/(3.49-a),0,1)
   const parts=[]
-  let joint=0
+  let joint=0,part='saddle'
   function add(shape,tint,anchored){
     if(!joint){
       // Follow the loaded shoulder and opposite haunch. A strap over
@@ -67,7 +68,7 @@ function fittings(type,axle){
     }
     if(shape.type==='SphereGeometry'||shape.type==='CylinderGeometry')
       shape.userData.detail=true
-    parts.push({shape,tint,joint})
+    parts.push({shape,tint,joint,part})
   }
   function strap(points,axis,width,depth=.012,tint=leather,anchored){
     add(band(points,axis,width,depth),tint,anchored)
@@ -82,6 +83,7 @@ function fittings(type,axle){
   strap([[3.107,1.627,0],[2.92,1.608,0],[2.73,1.622,0],[2.52,1.679,0],
     [2.31,1.71,0],[2.19,1.71,0],[2.08,1.685,0]],across,.048,.018)
   for(const d of [-1,1]){
+    part='saddle'
     const on=(x,y,clear=.01)=>[x,y,d*(hideWidth(x,y,d)+clear)]
     const buckle=(x,y,z,w,h)=>{
       const r=.0045
@@ -132,14 +134,22 @@ function fittings(type,axle){
         on(2.04,1.288,.021),hip,on(2.226,1.29,.024),
         on(2.37,1.285,.034),tip],up,.074,.03)
       ring(2.566,1.256,d*.402,.036,.006,iron)
+      part=d<0?'nearHold':'offHold'
       strap([[2.59,1.245,d*.414],[2.744,1.185,d*.449],[2.92,1.116,d*.499],
         [2.981,1.119,d*.522]],up,.039,.015,leather,x=>T.MathUtils.smoothstep(x,2.6,2.93))
       // The shaft passes through a tug, below the backband buckle.
+      part='tugs'
       strap([[3.093,1.375,d*.37],[3.093,1.26,d*.44],[3.093,1.207,d*.514],
         [3.093,1.135,d*.533],[3.093,1.069,d*.495],[3.093,1.088,d*.435],
         [3.093,1.2,d*.428],[3.093,1.33,d*.392]],fore,.061,.015,edge,
         (x,y)=>1-T.MathUtils.smoothstep(y,1.2,1.38))
       buckle(3.093,1.245,d*.477,.072,.061)
+      // Keep the separate bellyband clear of the saddle girth. Its
+      // ends pass round the shafts once the holdbacks are secured.
+      part='bellyband'
+      strap([[3.002,1.152,d*.478],[3.002,1.09,d*.464],
+        on(3.002,.974,.028),[3.002,.857,d*.264],[3.002,.813,d*.142],[3.002,.799,0]],
+        fore,.045,.014,edge,(x,y)=>T.MathUtils.smoothstep(y,.98,1.1))
     }else{
       // There are no shafts to hold back on the canal. A single strap
       // over the quarters supports each trace alongside the rollers.
@@ -147,11 +157,13 @@ function fittings(type,axle){
         .map(y=>on(2.218,y,.015)),[2.218,1.055,d*.464]],fore,.034,.014)
       ring(2.218,1.038,d*.464,.039,.007,iron,PI/2)
     }
+    part='saddle'
     button(3.096,1.409,d*.36,.043,brass)
     button(3.096,1.409,d*.373,.025,leather)
     button(3.096,1.409,d*.381,.012,brass)
     // Padded collar bears on the shoulders. The curved hame lies along
     // its front seam. Both traces leave at the same height on the hames.
+    part='collar'
     const collar=[[3.326,1.777,0],[3.349,1.752,d*.122],on(3.379,1.666,.048),
       on(3.43,1.538,.049),on(3.487,1.4,.051),on(3.54,1.265,.049),
       on(3.598,1.142,.053),on(3.651,1.071,.053),[3.701,1.034,d*.166],[3.732,1.039,0]]
@@ -177,6 +189,7 @@ function fittings(type,axle){
     if(road){
       // A loaded trace pulls straight between hame and swingletree.
       // Keep the eye on the steered axle as the withers rise and fall.
+      part=d<0?'nearTrace':'offTrace'
       const line=pair?[[3.328,1.2,.441],[3.1,1.143,.434],[2.53,1,.426],[2.218,.921,.419]]:
         [[3.328,1.202,.429],[3.1,1.15,.401],[2.53,1.018,.405],[1.948,.881,.4]]
       strap([[3.491,1.24,d*.463],...line.map(([x,y,z])=>[x,y,d*z]),[a+.035,b+.006,d*c],[a,b,d*c]],
@@ -185,6 +198,7 @@ function fittings(type,axle){
     }
     // Cheek pieces clear the eye, turn onto the bit, and hold both
     // noseband and browband. A dished leather blinker shades the rear.
+    part='bridle'
     joint=10
     strap([[3.947,2.208,0],on(3.952,2.182),on(3.983,2.134),on(4.002,2.049),
       on(4.018,1.965),on(4.053,1.887),on(4.105,1.816),[4.181,1.729,d*.107]],fore,.031)
@@ -207,10 +221,43 @@ function fittings(type,axle){
   return parts
 }
 
-export function harness(s,select,type,axle){
+// In hand, leave out the bit, blinkers and driving bridle. The lead
+// takes the underside of the noseband through a single chin ring.
+function headcollar(s,select){
+  select(10)
+  const web='#a18151'
+  for(const d of [-1,1]){
+    const on=(x,y)=>[x,y,d*(hideWidth(x,y,d)+.012)]
+    s.surface(band([[3.946,2.214,0],on(3.952,2.181),on(3.976,2.129),
+      on(4.003,2.026),on(4.051,1.928),on(4.115,1.812)],fore,.033,.013),web)
+    s.surface(band([[4.326,1.841,0],[4.316,1.839,d*.044],on(4.284,1.83),
+      on(4.231,1.824),on(4.176,1.819),on(4.113,1.812),[4.093,1.783,d*.088],
+      [4.099,1.746,d*.043],[4.11,1.735,0]],up,.035,.013),web)
+    s.surface(new T.TorusGeometry(.022,.004,5,14).translate(...on(4.113,1.812)),brass)
+  }
+  s.surface(new T.TorusGeometry(.027,.005,5,16).rotateY(PI/2).translate(...halterRing),iron)
+  select(0)
+}
+
+// Double the loose trace back on the pad so the horse can walk
+// without stepping through it. Keep the hame end at the loaded eye.
+function foldedTrace(s,select,d){
+  select(witherJoint)
+  s.surface(band([[3.491,1.24,d*.463],[3.178,1.21,d*.435],
+    [2.707,1.19,d*.428],[2.51,1.067,d*.416],[2.465,.963,d*.418],
+    [2.522,.895,d*.422],[2.744,.931,d*.431],[3.04,1.201,d*.444],
+    [3.077,1.427,d*.389],[3.119,1.429,d*.379],[3.137,1.285,d*.42]],up,.046,.017),edge)
+  select(0)
+}
+
+export function harness(s,select,type,axle,part){
+  if(part==='halter')return headcollar(s,select)
+  if(part==='nearLoop'||part==='offLoop')return foldedTrace(s,select,part==='nearLoop'?-1:1)
   const key=type+axle
   if(!cache.has(key))cache.set(key,fittings(type,axle))
-  for(const {shape,tint,joint} of cache.get(key)){
+  for(const piece of cache.get(key)){
+    if(part&&piece.part!==part)continue
+    const {shape,tint,joint}=piece
     select(joint)
     s.surface(shape,tint)
   }

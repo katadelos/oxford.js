@@ -200,13 +200,26 @@ function rearPanel(s,body,hansom){
   }
 }
 
+// Both half doors swing forward about the axes of the brass hinges.
+// The driver trips the catch as the passenger steps up from the kerb.
+export function hansomDoors(frames,board=0){
+  const open=T.MathUtils.smoothstep(board,.36,.48)*(1-T.MathUtils.smoothstep(board,.955,1))
+  for(const k of sides){
+    const x=.723,z=.583*k,angle=-k*1.49*open,c=Math.cos(angle),s=Math.sin(angle)
+    const leaf=frames[k<0?2:3]??=new T.Matrix4()
+    leaf.makeRotationY(angle).setPosition(x-x*c-z*s,0,z+x*s-z*c).premultiply(frames[0])
+  }
+}
+
 // Front half doors, steps on gravel irons, high perch and operating
 // handle after Forder's cab, c. 1900 (NT 272938.1). Cabmen passed
 // fares through the roof. The linkage and finish are inferred.
-function hansomBox(s,body){
+function hansomBox(s,body,joint){
   const {box,bar,turn}=s
   const bow=(y,z)=>.755-.137*z*z-.223*(y-1.186)**2
   for(const k of sides){
+    box(.692,1.17,k*.586,.069,.654,.052,body)
+    joint(k<0?2:3)
     const face=(z,y)=>[bow(y,z)+.03,y,z*k]
     panel(s,0,1.18,k*.294,.058,.652,.579,body,(x,y,z)=>[x+bow(y+1.18,z+.294*k),y,z])
     panel(s,0,1.173,k*.298,.022,.507,.454,black,(x,y,z)=>[x+bow(y+1.173,z+.298*k)+.034,y,z])
@@ -215,19 +228,26 @@ function hansomBox(s,body){
     s.pipe(row(10,t=>face(.007+.566*t,1.497)),.015,trim)
     // The stile closes the joint where the apron bows ahead of the
     // corner post. Carry the lever back to a rose on the inside skin.
-    box(.692,1.17,k*.586,.069,.654,.052,body)
     turn([.728,1.38,k*.097],[-1,0,0],trim,[[0,.029],[.019,.031],[.027,.013],[.039,.01]],12)
     bar([.691,1.377,.097*k],[.679,1.432,.097*k],.01,gold)
     bar([.679,1.432,.055*k],[.679,1.432,.177*k],.014,gold)
     for(const y of [.96,1.351]){
-      const x=bow(y,.56)
+      const x=.701
       turn([x+.022,y,k*.583],axis.y,gold,[[-.054,0],[-.054,.013],[.054,.013],[.054,0]],10)
       box(x+.029,y,k*.542,.011,.026,.077,trim)
       for(const z of [.515,.555])s.ball(x+.036,y,k*z,.006,.006,.006,gold)
     }
+    joint(0)
     s.pipe([[.566,.781,k*.501],[.817,.476,k*.502],[.839,.372,k*.502],
       [.836,.156,k*.502],[.789,.138,k*.502]],.022,iron)
     box(.792,.138,k*.502,.134,.022,.062,iron)
+    // Inferred tread extensions. Leave the trace eyes accessible on
+    // either side of the centre tread, below the sweep of the doors.
+    s.pipe([[.843,.459,k*.501],[1.197,.439,k*.597],[1.4,.391,k*.688],
+      [1.4,.507,k*.66],[1.179,.692,k*.553]],.022,iron)
+    box(1.4,.403,k*.69,.232,.028,.286,iron)
+    for(let i=-3;i<=3;i++)box(1.4+.031*i,.417,k*.69,.014,.006,.266,black)
+    bar([1.178,.693,k*.275],[1.474,.682,k*.275],.022,iron)
     // The driver's toes land just behind the body, above the inside
     // of each spring. The stays meet the underside of his seat board.
     s.pipe([[-.45,.825,k*.411],[-.584,1.076,k*.422],[-.976,1.616,k*.413],
@@ -238,12 +258,26 @@ function hansomBox(s,body){
     for(const x of [-1.25,-.794])turn([x,1.948,k*.48],axis.y,trim,[[0,.021],[.053,.022],[.061,.016]],12)
     box(-1.014,1.935,k*.49,.564,.009,.006,ivory)
   }
+  box(1.38,.701,0,.238,.029,.686,iron)
+  for(let i=-3;i<=3;i++)box(1.38+.031*i,.717,0,.013,.006,.663,black)
   box(.75,.846,0,.121,.026,1.182,black)
   box(.87,.463,0,.288,.053,1.084,iron)
   for(let i=0;i<7;i++)box(.75+i*.038,.493,0,.014,.012,1.052,black)
   box(1.011,.474,0,.015,.039,1.066,trim)
   box(-1.008,1.935,0,.575,.048,.977,body)
   squab(s,-1.025,2.1055,.511,.929,.151,leather,7)
+  // Cabman's offside climbing irons. The stays return under the box
+  // and pass behind the wheel. Exact number and spacing inferred.
+  for(const x of [-1.137,-.943]){
+    s.pipe([[x,1.93,.431],[x,1.76,.508],[x,1.24,.55],
+      [x,.824,.62],[x,.397,.689]],.016,iron)
+    bar([x,.824,.62],[-.556,1.311,.493],.013,iron)
+  }
+  for(const [y,z] of [[.42,.735],[.84,.661],[1.26,.595]]){
+    box(-1.04,y-.015,z,.237,.029,.132,iron)
+    for(const x of [-1.137,-.943])s.ball(x,y,z-.041,.011,.006,.011,trim)
+    for(let j=-3;j<=3;j++)box(-1.04+.024*j,y,z,.013,.007,.117,black)
+  }
   box(-.657,1.625,0,.268,.053,.887,iron)
   for(let i=0;i<6;i++)box(-.767+i*.038,1.655,0,.013,.009,.849,tan)
   bar([-1.245,2.198,-.481],[-1.245,2.198,.481],.017,black)
@@ -344,14 +378,14 @@ function cabinSide(s,body,k,hansom){
   }
 }
 
-function covered(s,body,hansom){
+function covered(s,body,hansom,joint){
   rearPanel(s,body,hansom)
   roof(s,hansom)
   for(const k of sides)cabinSide(s,body,k,hansom)
   s.box(.696,2.163,0,.062,.108,1.221,body)
   s.cyl(.654,2.112,0,.036,.036,1.145,hansom?leather:cloth,16,0,Math.PI/2)
   s.box(.627,2.085,0,.018,.014,1.115,trim)
-  if(hansom)hansomBox(s,body)
+  if(hansom)hansomBox(s,body,joint)
   else broughamBoot(s,body)
   lamps(s,.716,1.751)
 }
@@ -420,5 +454,5 @@ export function coachwork(s,joint,kind){
   if(!hansom)s.box(-.694,.792,0,.206,.107,1.253,body)
   s.placed(hansom?0:-.143,0,0,0,()=>seat(s,open?satin:hansom?tan:cloth))
   if(open)victoria(s,body)
-  else covered(s,body,hansom)
+  else covered(s,body,hansom,joint)
 }

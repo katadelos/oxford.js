@@ -11,8 +11,10 @@ export const salute=19,gather=20,adjust=21,amble=22,punt=23,puntSeat=24,fielding
 export const offer=26,enquire=27,explain=28,sorting=29,inspect=30,listen=31
 export const hurry=32,childDress=33,purposeful=34,cautious=35,rank=36,cab=37,restless=38,sitWatch=39,slowDress=40
 export const tiller=41,motorist=42
+export const leadHorse=43,holdHorse=44,rubDown=45,buckle=46,hookTrace=47,bellyBand=48,
+  gatherReins=49,liftShaft=50,offerPail=51,boardCab=52,stoop=53,climbBox=54
 export const stepLength=[0,.555,.68,.749,.555,.483,0,0,0,.66,0,0,0,0,0,0,0,.555,0,0,0,0,.604,0,0,0,
-  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0,0]
+  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0,0,.582,0,0,0,0,0,0,0,0,0,0,0]
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',
@@ -41,5 +43,15 @@ export function travel(t,length){
 // Seat contact and palm anchors in the undeformed character mesh.
 export const seatHeight=.42,driverTread=-.032
 export const palm=side=>[side*.22,.718,.103]
+// Transfer the weight to the outside step before clearing the shaft.
+// Both the baked shoes and the passenger root follow this same transfer.
+export function cabStep(t){
+  const rise=(a,b)=>{
+    const u=Math.max(0,Math.min(1,(t-a)/(b-a)))
+    return u*u*(3-2*u)
+  }
+  const step=rise(.15,.39),over=rise(.45,.84)
+  return {y:.42*step+.3*over,z:1.109-.347*step-.562*over}
+}
 // Aerial screw crossbar in pilot coordinates, forward along +Z.
 export const controls={centre:-.62,span:.24,height:1.205,reach:.44}

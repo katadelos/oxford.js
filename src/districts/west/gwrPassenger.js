@@ -1,3 +1,4 @@
+import {floor,portal,noticeCase,hallLining,dado,ticketWindow,stationLight,canopyJoinery,privateRooms} from './gwrBooking.js'
 import {platformSeat} from '../../rail/stationFurniture.js'
 import {roofDrain,rainTray,eavesDrain,drainArm} from '../../rail/stationCanopy.js'
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
@@ -21,10 +22,10 @@ import {placed,retain} from '../../core/placement.js'
 // pre-demolition POX0106615, POX0106620 and POX0203172. Omit later fittings.
 const source='OS 25-inch Jericho. Taunt POX0089686, 1897. Culham Ticket Office, Oxford General Station, Botley Road, 1902 and 1908 postcard captions.'
 const inferred='Board widths, bay pitches outside the photographed run, paint and fittings. Hall and private partitions inferred. Widths reconcile the survey with the fixed platform edges.'
-const wood=material('wood','#d8c9ad'),brick=material('brick','#895441'),glass=material('glass','#415156')
+const wood=material('wood','#d8c9ad'),brick=material('brick','#895441')
 const cream='#eee1bf',chocolate='#513629',iron='#493b34',slate='#625f5b',lead='#78736b',plinth='#72594b'
-const sash=material('paint',chocolate),ledge=material('paint','#845e45'),trim=material('paint',cream)
-const floor=.77,head=4.92,doorV=143.5
+const ledge=material('paint','#845e45'),trim=material('paint',cream)
+const head=4.92,doorV=143.5
 const part=(f,id,kind,x,y,z,width,height,depth)=>f.part(id,{kind,x,y,z,width,height,depth})
 
 function boarding(f,top,street,end=false){
@@ -42,37 +43,6 @@ function boarding(f,top,street,end=false){
     f.course({y,height:.019,depth:.026,z:.005,material:{ornament:'#99836c'}})
   f.box(0,top-.087,0,f.w,.173,.214,cream)
   for(const k of sides)f.box(k*(f.w/2-.071),(top+floor)/2,.014,.142,top-floor,.096,cream)
-}
-
-function light(f,x,id,width=1.34,n=2){
-  f.opening({id,kind:'sash',x,y:floor+1.79,width,height:1.98,lights:n,rows:2,glass,trim:sash,sill:ledge})
-  f.box(x,floor+2.841,.029,width+.22,.118,.17,ledge)
-  f.box(x,floor+2.923,.072,width+.29,.052,.207,cream)
-}
-
-function portal(f,x){
-  const w=2.86
-  f.aperture({x,width:w,base:floor,top:floor+3.11,part:'entrance'})
-  part(f,'entrance','entrance',x,floor+1.555,0,w,3.11,.18)
-  for(const k of sides){
-    f.box(x+k*(w/2-.06),floor+1.555,-.066,.123,3.11,.23,chocolate)
-    f.box(x+k*(w/2+.049),floor+1.555,.019,.1,3.11,.131,ledge)
-    // Both leaves folded back into the jambs. Keep the opening hollow.
-    const leaf=face(f,x+k*1.27,-.713,-k*pi/2)
-    leaf.box(0,floor+1.255,0,1.283,2.51,.074,chocolate)
-    for(const j of sides){
-      leaf.box(j*.286,floor+.473,.041,.477,.674,.04,'#78513a')
-      leaf.box(j*.286,floor+1.658,.041,.474,1.46,.041,glass)
-    }
-    const handle=retain(leaf,'entrance')
-    handle.cyl(-k*.486,floor+1.064,.114,.025,.025,.315,'#c8a256',8)
-    for(const y of [.943,1.185])handle.box(-k*.486,floor+y,.083,.038,.039,.081,'#c8a256')
-  }
-  f.box(x,floor+2.811,-.088,w-.22,.57,.034,glass)
-  const bars=retain(f,'entrance')
-  for(let i=-2;i<=2;i++)bars.box(x+i*.443,floor+2.811,-.042,.044,.571,.087,cream)
-  for(const y of [2.535,3.082])f.box(x,floor+y,-.027,w,.092,.19,chocolate)
-  f.box(x,floor+3.165,.021,w+.46,.123,.234,cream)
 }
 
 // The casting is pierced, with daylight through the eye and the two
@@ -97,6 +67,7 @@ function verandah(f,positions){
   const y=head-.48
   f.box(x,y+.211,1.465,w,.118,2.96,lead,0,0,.056)
   f.box(x,y+.101,2.905,w,.261,.117,cream)
+  canopyJoinery(f,positions,y,x,w)
   rainTray(face(f,x,0),w+.072,y+.157,2.924)
   // Pick clear posts between the lights and carry the rainwater
   // against the wall, clear of the booking-hall queue.
@@ -133,22 +104,33 @@ function sign(f,x,y,z,title,w){
   for(const k of sides)f.sign(title,x,y,z+k*.058,w-.063,.276,chocolate,cream,k<0?pi:0)
 }
 
-function projectingSign(f,x,title,width=2.09){
+function projectingSign(f,x,title,bearing,width=2.09){
   const fixture=face(f,x,width/2+.21,pi/2)
-  const chains=retain(fixture,'board')
   sign(fixture,0,3.662,0,title,width)
-  for(const k of sides)chains.cyl(k*width*.393,4.09,0,.019,.019,.53,iron,6)
-}
-
-function noticeCase(f,x,w=.911){
-  const v=retain(f,'notice')
-  v.box(x,2.46,.049,w,1.611,.111,chocolate)
-  v.box(x,2.435,.114,w-.099,1.394,.032,'#dfd3b6')
-  for(const k of sides)v.box(x+k*(w/2-.031),2.46,.127,.062,1.64,.052,ledge)
-  v.box(x,2.96,.137,w*.74,.076,.021,plinth)
-  // Compressed rows within the glazed timetable. Avoid inventing trains.
-  for(const k of sides)for(let i=0;i<8;i++)
-    v.box(x+k*w*.21,2.768-i*.123,.134,w*.34,.031,.013,i%4? '#ad9f84':plinth)
+  const chains=retain(fixture,'board')
+  for(const k of sides){
+    chains.box(0,3.662+k*.147,0,width+.013,.029,.127,ledge)
+    chains.box(k*(width/2-.021),3.662,0,.042,.276,.128,ledge)
+  }
+  // Alternate the planes of the links so the eyes can take the weight
+  // of the double-sided board. Both end links pass through a lug.
+  const h=bearing-3.857,n=8,pitch=h/n
+  const wire=samples(7,t=>[.0048*Math.cos(t*pi*2),.0048*Math.sin(t*pi*2)],true)
+  for(const k of sides){
+    const g=placed(chains,k*width*.393,0,0,3.847)
+    for(const y of [0,h+.01]){
+      g.box(0,y,0,.036,.049,.008,iron)
+      g.box(0,y?y+.014:-.012,0,.083,.011,.077,iron)
+      g.cyl(0,y,0,.009,.009,.018,ledge,8,0,pi/2)
+    }
+    for(let i=0;i<n;i++){
+      const link=samples(16,t=>{
+        const a=t*2*pi,u=.015*Math.cos(a),v=(i+.5)*pitch+(.010+pitch/2)*Math.sin(a)
+        return i%2?[u,v,0]:[0,v,u]
+      },true)
+      sweep(g,new Color(iron),link,wire,{up:i%2?[0,0,1]:[1,0,0],closed:true,smooth:true,loop:true,range:65})
+    }
+  }
 }
 
 function hall(model,g,x,d,east){
@@ -156,36 +138,20 @@ function hall(model,g,x,d,east){
   // with a real recess so the counter and its brass screen have parallax.
   const hall=face(g,x,-d/2)
   const inner=2.32
-  hall.box(0,floor-.078,0,inner*2,.182,d,'#91775c')
+  hallLining(hall,inner*2,d)
   hall.box(0,head-.117,0,inner*2,.195,d,wood)
   for(const k of sides){
     const side=face(hall,k*inner,0,-k*pi/2)
     const f=model.elevation(k>0?'tickets':'lobby',side,
       {skin:true,width:d-.32,base:floor,wall:material('paint','#cfbb95')})
-    f.box(0,1.23,.024,d-.32,.92,.068,ledge)
-    f.box(0,1.694,.057,d-.32,.091,.139,chocolate)
-    f.box(0,4.502,.031,d-.32,.11,.084,cream)
+    dado(f,d-.32)
     if(k<0){
-      noticeCase(f,-.59)
-      noticeCase(f,.59)
+      noticeCase(f,-.59,2.62)
+      noticeCase(f,.59,2.62)
       continue
     }
     const n=east?2:1
-    for(let i=0;i<n;i++){
-      const t=(i-(n-1)/2)*1.61
-      f.aperture({x:t,width:1.32,base:1.81,top:3.165,part:'wicket-'+i})
-      part(f,'wicket-'+i,'counter',t,2.48,0,1.32,1.35,.56)
-      f.box(t,1.79,-.094,1.546,.125,.824,chocolate)
-      f.box(t,3.189,-.112,1.478,.108,.65,chocolate)
-      for(const j of sides)f.box(t+j*.654,2.49,-.168,.093,1.411,.623,chocolate)
-      f.box(t,2.511,-.48,1.369,1.434,.047,'#352b24')
-      const screen=retain(f,'wicket-'+i)
-      for(let j=-4;j<=4;j++){
-        const b=Math.abs(j)<2?2.149:1.84
-        screen.cyl(t+j*.143,(b+3.144)/2,.026,.013,.013,3.144-b,'#bf9755',6)
-      }
-      for(const y of [2.153,2.984])screen.box(t,y,.026,1.31,.041,.043,'#bf9755')
-    }
+    for(let i=0;i<n;i++)ticketWindow(f,(i-(n-1)/2)*1.61,i)
     f.box(0,3.589,.051,2.12,.382,.104,chocolate)
     f.sign('BOOKING OFFICE',0,3.591,.107,1.988,.325,chocolate,cream)
   }
@@ -228,7 +194,7 @@ const down=[
 function fittings(f,x,list,street=false){
   for(const [v,w,n] of list){
     const u=x(v)
-    if(typeof w==='number')light(f,u,'sash-'+v,w,n)
+    if(typeof w==='number')stationLight(f,u,'sash-'+v,w,n)
     else{
       f.door({id:'door-'+v,kind:'glazed',x:u,width:w==='pair'?2.22:1.273,height:2.38,
         sill:floor,paired:w==='pair',fanlight:'square',fanHeight:.445,paint:chocolate,trim:ledge})
@@ -260,10 +226,15 @@ function mainRange(p,k){
     const a=model.elevation(j===k?'north':'south',face(g,end,-depth/2,j*pi/2),
       {width:depth-.32,skin:true})
     boarding(a,head,true,true)
-    if(j===k)for(const s of sides)light(a,s*depth*.212,'end-'+s,1.19)
-    else light(a,0,'end',1.44,3)
+    if(j===k)for(const s of sides)stationLight(a,s*depth*.212,'end-'+s,1.19)
+    else stationLight(a,0,'end',1.44,3)
   }
   g.box(0,(floor-.871)/2,-depth/2,width-.32,floor+.871,depth-.32,brick)
+  // The leaf faces are closer than the booking hall partitions.
+  // Close the narrow pockets between the jambs and those partitions.
+  for(const j of sides)for(const z of [-.685,.685-depth])
+    g.obstacle(door+j*1.635,z,.874,1.37)
+  privateRooms(g,width,depth,door,(east?[107,117.34,128.11,148.63,161.75]:[108,116.6,130.7,149.5,163]).map(x),x(124))
   portal(street,door)
   portal(rear,-door)
   hall(model,g,door,depth,east)
@@ -283,7 +254,7 @@ function mainRange(p,k){
       149.28,152.57,156.05,159.51,163.03,167.05,170.04]
   part(street,'casting','bracket',x(141.48),head-1.036,.61,.77,1.26,1.45)
   verandah(street,bearings.map(x).sort((a,b)=>a-b))
-  projectingSign(street,door,'BOOKING OFFICE')
+  projectingSign(street,door,'BOOKING OFFICE',4.248)
   noticeCase(street,x(east?138.11:138))
   noticeCase(street,x(east?131.49:134.3))
   for(const v of [115,152,166])pendant(street,x(v),1.62,4.624,.585)
@@ -291,7 +262,7 @@ function mainRange(p,k){
   for(const [v,title] of [[118.7,'WAITING ROOM'],[143.5,'WAY OUT']]){
     const u=-x(v)
     rear.box(u,4.369,1.23,.084,.112,2.48,iron)
-    projectingSign(rear,u,title)
+    projectingSign(rear,u,title,4.313)
   }
   for(const v of (east?[117.19,133.72,135.18,151.9]:[116.31,130.51,152.5]))noticeCase(rear,-x(v))
   roof(g,width,depth,head,(east?[112,125,155.15,166.87]:[108,122,137,160.11]).map(x))
@@ -311,7 +282,7 @@ function wing(p,{id,k,start,end,front,back,eaves,schedule,attached=false}){
   for(const j of sides){
     const a=model.elevation(j===k?'north':'south',face(g,j*width/2,-depth/2,j*pi/2),
       {width:depth-.32,skin:true})
-    if(j!==k||!attached)light(a,0,'end',depth*.32,2)
+    if(j!==k||!attached)stationLight(a,0,'end',depth*.32,2)
     boarding(a,eaves,true,true)
   }
   const f=model.elevation('front',g,{skin:true})

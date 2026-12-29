@@ -54,6 +54,11 @@ plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
 plots(CENTRAL+"lowerAldates", "lowerAldates", "lower-aldates", "old-anchor dolphin")
+plots(CENTRAL+"newInnOffice", "newInnOffice", "new-inn-yard",
+      "office loft-link west-store east-store inn-return north-rooms north-west north-east "
+      "back-west back-east roof-shop back-store", "newInnStables")
+plots(CENTRAL+"newInnFront", "newInnFront", "new-inn-yard", "107 108", "newInnStables")
+plots(CENTRAL+"newInnYard", "newInnStables", "new-inn-yard", "stables")
 plots("districts/west/mill", "parkEnd", "park-end",
       "railway-hotel railway-wing rewley-house railway-tap north-82 north-88.7 north-94.1 north-99.3 north-104 "
       "north-109.6 north-116.8 north-122.5 north-127.2 north-133 north-138.2 north-143")

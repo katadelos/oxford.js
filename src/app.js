@@ -36,7 +36,7 @@ import {theatreViews} from './university/sheldonianPlan.js'
 import {libraryViews} from './university/libraryPlan.js'
 import {cameraViews,cameraDatum} from './districts/radcliffe/cameraFloorWalk.js'
 import {radcliffeViews,bodleianView,schoolsWalkViews} from './survey/radcliffeViews.js'
-import {townViews} from './viewer/registration.js'
+import {townViews,cabWalks} from './viewer/registration.js'
 import {clearSites,freeYards} from './world/obstacles.js'
 import {airship,mooring} from './viewer/airship.js'
 import {carriage} from './viewer/carriage.js'
@@ -697,7 +697,8 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(name===garageView[0]||works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(name===garageView[0]||works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||
+    cabWalks.some(v=>v[0]===name)||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
     startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:cameraRoom?cameraDatum()+y:indoor?y:undefined)

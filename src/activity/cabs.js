@@ -91,7 +91,7 @@ export function cabService(carts,elevation,roads,drivable){
   function rank(eye,kind){
     let best=14,found
     for(const c of carts){
-      if(!c.parked||!c.body||c.away||kind&&kind!==c.kind)continue
+      if(!c.parked||!c.body||c.duty||c.away||kind&&kind!==c.kind)continue
       const d=Math.min(length(c.body.rear,eye),length(c.body.horse,eye))
       if(d<best){best=d;found=c}
     }
@@ -161,7 +161,7 @@ export function cabService(carts,elevation,roads,drivable){
     const parked=rank(eye,kind)
     const stop=pickup(eye)??(rank(eye)&&roads.nearest(eye.x,eye.z))
     if(!stop)return false
-    const fleet=carts.filter(c=>c!==vehicle&&c.kind&&(!kind||kind===c.kind)&&!c.away&&!c.home&&!c.overtake)
+    const fleet=carts.filter(c=>c!==vehicle&&c.kind&&!c.duty&&(!kind||kind===c.kind)&&!c.away&&!c.home&&!c.overtake)
     const offer=parked?{c:parked,run:0}:passing(fleet,eye)??dispatch(fleet,eye,stop,visible)
     if(!offer)return false
     const {c,run,route=c.route,start=c.start+c.travel}=offer
@@ -210,7 +210,7 @@ export function cabService(carts,elevation,roads,drivable){
     return cost
   }
   function reconsider(c){
-    if(!c.body||!c.kind||c.home||c.parked||c.away||c.overtake)return
+    if(!c.body||!c.kind||c.duty||c.home||c.parked||c.away||c.overtake)return
     const hired=c===vehicle
     const remaining=hired?end-c.travel:Infinity
     const rejoin=!(hired&&goal.to)
