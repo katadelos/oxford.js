@@ -142,18 +142,23 @@ export function rightOfWay(fleet,cabs,elevation,free){
       c.encounters??=new Map()
       c.moving=!c.parked&&(c!==cabs.vehicle||cabs.moving)
       c.crawl=c.pace<.34?(c.crawl??0)+dt:0
+      project(c,c.moving?Infinity:0,Infinity)
+      // Look through the bend, before the wheels have swung in after
+      // the horse. Include straight approaches to a street junction.
+      const open=c.moving&&!c.backing&&c.roadRoom>1.2
+      const ahead=c.sweep[Math.min(12,c.samples)]
+      c.junction=open&&(c.body.u*ahead.u+c.body.v*ahead.v<.97||
+        cabs.junction(horse.x,horse.z)||cabs.junction(ahead.horse.x,ahead.horse.z))
       // A stream of pedestrians should not keep a driver conceding to
       // every new arrival. Once checked for several seconds, ask for
       // enough room to pass one team. Never claim a blocked road.
-      const open=c.moving&&!c.backing&&c.roadRoom>1.2
       if(!open||c.odometer>=c.clearAt||time>=c.clearBy)c.takingTurn=false
       if(!open||c.takingTurn)c.delay=0
       else if(c.yieldWalker!=null&&c.pace<.82)c.delay=(c.delay??0)+dt
       else c.delay=Math.max(0,(c.delay??0)-dt*(c.pace>1?2:.25))
-      if(c.delay>3.4){
+      if(c.delay>(c.junction?1.25:2.3)){
         c.takingTurn=true;c.clearAt=c.odometer+6.6;c.clearBy=time+9
       }
-      project(c,c.moving?Infinity:0,Infinity)
       nearby.push(c)
     }
   }
@@ -206,7 +211,7 @@ export function rightOfWay(fleet,cabs,elevation,free){
     const teams=p.teams??=[]
     teams.push(c)
     const pace=p.approachPace
-    const i=conflict(c,p,pace,.37)
+    const i=conflict(c,p,pace,c.junction?.68:.37)
     const current=cabGap(c.body,x,z)
     const sx=x-c.body.x,sz=z-c.body.z
     const front=sx*c.body.u+sz*c.body.v
@@ -225,13 +230,24 @@ export function rightOfWay(fleet,cabs,elevation,free){
       side*(p.approachX*c.body.v-p.approachZ*c.body.u)<-.3
     if(!i&&!trapped&&!approaching)return
     const b=c.sweep[Math.min(i||1,c.samples)],t=(i||1)*interval
-    const dx=x-b.x,dz=z-b.z
-    const lateral=dx*b.v-dz*b.u
-    const across=p.approachX*b.v-p.approachZ*b.u
+    // On a bend the first conflicting heading can point straight at
+    // someone still on the corner. Use the closest part of the sweep
+    // to decide whether that person is already in the lane.
+    let lane=b
+    if(c.junction&&i&&ahead){
+      let nearest=cabGap(b,x,z)
+      for(let j=i+1;j<=c.samples;j++){
+        const q=c.sweep[j],gap=cabGap(q,x,z)
+        if(gap<nearest){nearest=gap;lane=q}
+      }
+    }
+    const dx=x-lane.x,dz=z-lane.z
+    const lateral=dx*lane.v-dz*lane.u
+    const across=p.approachX*lane.v-p.approachZ*lane.u
     const e=encounter(c,p,time,tick)
     // Walk up to the edge of the moving lane. A companion in the lane
     // keeps the right to finish crossing, even during the driver's turn.
-    if(front>1.8&&front<10&&shoulder<1.58)e.occupied=true
+    if(front>1.8&&front<10&&shoulder<1.58&&(!ahead||Math.abs(lateral)<1.65))e.occupied=true
     if(approaching)e.approachLimit=Math.min(e.approachLimit,Math.max(0,shoulder-1.93))
     if(trapped){
       e.wheelsUntil=time+3
@@ -244,7 +260,7 @@ export function rightOfWay(fleet,cabs,elevation,free){
       e.first=p
     }
     e.stop=Math.min(e.stop,Math.max(0,b.advance-.55))
-    const oblique=e.phase==='waiting'?.3:e.phase==='passing'?.48:.4
+    const oblique=e.phase==='waiting'?.3:c.junction?.34:e.phase==='passing'?.48:.4
     const crosses=Math.abs(across)>oblique&&lateral*across<=.1
     if(!e.side){
       const side=dx*p.approachZ-dz*p.approachX
@@ -259,6 +275,17 @@ export function rightOfWay(fleet,cabs,elevation,free){
     // Once across the edge of the swept lane, clear it in one motion.
     // Never stop beside a shaft because the wheels behind are wider.
     if(ahead&&Math.abs(lateral)<1.65)e.entered=true
+    // A team about to start still needs its lane. A pedestrian can
+    // approach the edge but should leave room for the outside wheel
+    // on a turn. Measure that edge at the predicted meeting point.
+    if((ahead||e.phase==='waiting')&&!c.backing&&c.roadRoom>1.2&&i<=c.samples&&
+      (c.junction||t<=3.4||c.pace<.55)&&Math.abs(lateral)>=1.65){
+      const edge=c.junction?2.18:1.94
+      const distance=Math.max(0,Math.abs(lateral)-edge)/Math.abs(across)
+      e.approachLimit=Math.min(e.approachLimit,distance)
+      e.gap=false
+      return
+    }
     // Can the whole party pass in front if the horse checks its
     // pace slightly? Every member must make the same gap safely.
     if(!ahead||t<1.25||conflict(c,p,pace,.46,true))e.gap=false
@@ -340,11 +367,11 @@ export function rightOfWay(fleet,cabs,elevation,free){
     // while another is halfway across. Keep the party's accepted gap for
     // the time needed to clear the wheels, including when the horse stops.
     const clearing=previous==='committed'&&time<e.clearBy
-    const giveWay=e.approachLimit<Infinity&&!e.occupied&&!e.trapped&&!clearing
+    const giveWay=e.approachLimit<Infinity&&!e.occupied&&!e.entered&&!e.trapped&&!clearing
     if(e.trapped)phase='passing'
     else if(clearing)phase='committed'
     else if(wheels||giveWay)phase='waiting'
-    else if(e.entered||e.close&&e.crossing||previous==='committed'&&c.moving&&(e.ahead||c.crawl<=.5)||crossing){
+    else if(e.entered||e.occupied&&e.crossing||e.close&&e.crossing||previous==='committed'&&c.moving&&(e.ahead||c.crawl<=.5)||crossing){
       phase='committed'
     }else if(c.crawl>.5){
       phase='passing'

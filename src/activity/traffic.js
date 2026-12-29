@@ -150,7 +150,7 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
   }
 }
 
-export function traffic(batches,elevation,crowd,free,paved){
+export function traffic(batches,elevation,crowd,free,paved,motors){
   const geometry=new T.BoxGeometry()
   const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
   for(let i=0;i<binding.count;i++)binding.setW(i,24)
@@ -179,11 +179,11 @@ export function traffic(batches,elevation,crowd,free,paved){
     }
     return cache.get(coat)
   }
-  const service=streetTraffic(elevation,free,paved)
+  const service=streetTraffic(elevation,free,paved,motors)
   const {fleet:carts,cabs}=service
   const costumes=new Map()
   for(const cart of carts){
-    if(cart===cabs.vehicle)continue
+    if(cart===cabs.vehicle||cart.motor)continue
     const {driver,kind}=cart
     const pieces=(kind?models[kind]:freight).map(piece=>({...piece}))
     const paired=isPair(kind)
@@ -216,11 +216,12 @@ export function traffic(batches,elevation,crowd,free,paved){
     picture.body=offset?body(cart,cart.backing?-offset:offset,picture.sample??={}):cart.body
     picture.odometer=cart.odometer+offset
     picture.pace=cart.pace
-    carriagePose(picture,elevation)
+    if(!cart.motor)carriagePose(picture,elevation)
   }
   function select(eye,visible,street,lamps,casters,alpha){
     displayTime=time-(1-alpha)*interval
     lit.length=unlit.length=0
+    motors?.hide()
     for(const cart of carts){
       if(!cart.body)continue
       const {rear,horse,u:c,v:direction}=cart.body
@@ -230,20 +231,28 @@ export function traffic(batches,elevation,crowd,free,paved){
       // Successive fares share a vehicle slot, but may hire different
       // drivers, horses and types of carriage.
       if(!picture||picture.driver!==cart.driver){
-        const pieces=costumes.get(cart.driver)
+        const pieces=cart.motor?[]:costumes.get(cart.driver)
         picture={source:cart,pieces,horses:pieces.filter(piece=>piece.bones),driver:cart.driver,kind:cart.kind}
         pictures.set(cart,picture)
       }
       sample(cart,picture,alpha)
       const {y,h}=picture
-      bounds.center.set(horse.x,h+1,horse.z)
-      const d=eye.distanceTo(bounds.center)
-      if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
-      // The horse leads the vehicle. Include the rear wheel and the
-      // elevated driver's seat in the wall, frustum and lamplight tests.
-      bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
+      let d
+      if(cart.motor){
+        bounds.center.set((rear.x+horse.x)/2,elevation(rear.x,rear.z)+1.1,(rear.z+horse.z)/2)
+        d=eye.distanceTo(bounds.center)
+        if(d<56)street?.passingMotor(picture,bounds.center,d)
+      }else{
+        bounds.center.set(horse.x,h+1,horse.z)
+        d=eye.distanceTo(bounds.center)
+        if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
+        // The horse leads the vehicle. Include the rear wheel and the
+        // elevated driver's seat in the wall, frustum and lamplight tests.
+        bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
+      }
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
-      if(casting){
+      if(casting&&cart.motor)casters.push(bounds.center.clone())
+      else if(casting){
         casters.push(new T.Vector3(rear.x,y+1,rear.z))
         for(const {offset} of picture.horses)casters.push(new T.Vector3(horse.x+s*offset,h+1,horse.z+c*offset))
       }
@@ -261,6 +270,10 @@ export function traffic(batches,elevation,crowd,free,paved){
     for(const cart of casting?lit:unlit){
       if(!cart.source.body)continue
       if(reuse)sample(cart.source,cart,alpha)
+      if(cart.source.motor){
+        motors.draw(cart,shade)
+        continue
+      }
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
@@ -293,5 +306,5 @@ export function traffic(batches,elevation,crowd,free,paved){
       }
     }
   }
-  return {...service,advance,select,render,costumes}
+  return {...service,advance,select,render,costumes,motors}
 }

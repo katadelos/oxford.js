@@ -31,7 +31,8 @@ function corridor(line,clear,survey){
     const [a,b,w]=line[i-1],[x,z,width]=line[i]
     const [p,q]=normals[i-1],[r1,r2]=normals[i]
     const length=hypot(x-a,z-b)
-    const n=max(1,Math.ceil(length/(max(w,width)>12?.68:12)))
+    const widest=max(w,width)
+    const n=max(1,Math.ceil(length/(widest>12?.68:widest>7.5?3:12)))
     for(let j=i===1?0:1;j<=n;j++){
       const t=j/n,X=a+t*(x-a),Z=b+t*(z-b)
       // Follow both mitres all the way around a bend. Switching back
@@ -46,7 +47,17 @@ function corridor(line,clear,survey){
       // the route-specific steering limits replace either side below.
       const row=r>6&&survey?.rows.get(X)
       const reuse=row&&row.z===Z&&row.u===u&&row.v===v&&row.r===r
-      const spaces=r<=6?narrow:reuse?row.spaces.slice():[[],[]]
+      let spaces=r<=6?narrow:reuse?row.spaces.slice():[[],[]]
+      // A fitted kerb can cut inside the nominal section (notably
+      // outside H. Samuel). Keep the outside wheel on the road before
+      // a driver even considers whether there's room to pull out.
+      if(r<=6&&outer>inner)for(const k of [-1,1]){
+        let hi=outer
+        while(hi>inner&&!clear(X+k*u*(hi+1.2),Z+k*v*(hi+1.2)))hi-=.25
+        if(hi===outer)continue
+        if(spaces===narrow)spaces=[[],[]]
+        spaces[k===1?0:1].push([inner,max(inner,hi)])
+      }
       if(!reuse&&r>6){
         const centre=clear(X,Z)
         for(const k of [-1,1]){

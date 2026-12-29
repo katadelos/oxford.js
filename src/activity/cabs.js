@@ -1,5 +1,6 @@
 import {MathUtils} from 'three'
 import {drivingLine} from './carriageways.js'
+import {queueDelay} from './cabRoads.js'
 import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
@@ -204,7 +205,7 @@ export function cabService(carts,elevation,roads,drivable){
       if(!samples.length)for(let d=9;d<Math.min(155,range);d+=3)samples.push(point(d))
       const {x,z,u,v}=c.body
       if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<2.6**2&&u*Math.sin(p.heading)+v*Math.cos(p.heading)>.7))
-        cost+=40*(1-c.pace/2.8)**2
+        cost+=queueDelay(c)
     }
     return cost
   }
@@ -382,7 +383,7 @@ export function cabService(carts,elevation,roads,drivable){
     scheduled=goal=regular=null
     view=false
   }
-  return {vehicle,drivable,pickup,rank,hail,arrive,leave,pose,plan,book,
+  return {vehicle,drivable,pickup,junction:roads.junction,rank,hail,arrive,leave,pose,plan,book,
     get name(){return cabTypes[vehicle.kind].name},
     get seat(){return cabTypes[vehicle.kind].seat},
     get look(){return cabTypes[vehicle.kind].look},

@@ -9,12 +9,15 @@ export const sky='#abcdd7',enamel='#c1dfe4',lip='#d7ebef',shade='#688491',
   ash='#ba743a',oak='#803d1a',silver='#deded6',glass='#a7ced4'
 export {row,axis,arc} from './coachMetal.js'
 
-const finishes=new Map()
+const finishes=new Map(),paints=new Set([sky,enamel,lip,shade])
+export function paint(...colours){
+  for(const colour of colours)paints.add(colour)
+}
 function surface(colour){
   // Separate polished brass (20) and coach enamel (21) from the
   // weathered iron, door furniture and painted timber in the street.
   const id=colour===brass||colour===gold?20:colour===patina?5:[iron,steel,silver].includes(colour)?3:
-    [sky,enamel,lip,shade].includes(colour)?21:colour===glass?12:0
+    paints.has(colour)?21:colour===glass?12:0
   if(finishes.has(id))return finishes.get(id)
   const [specular,shininess]=({21:['#7f8589',83],3:['#75716b',48],5:['#c8aa74',45],20:['#ffedbf',102],
     12:['#ffffff',93],0:['#262324',23]})[id]

@@ -75,6 +75,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       speed*car.s,-speed*car.c,1.23,2)
   }
   carts.fleet.motor=car
+  carts.motors.attach(scene,shadeActor)
 
   function height(p,u,v){
     return elevation(p.x+u*p.c+v*p.s,p.z+u*p.s-v*p.c)
@@ -116,8 +117,9 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     display.visible=show
   }
   function cast(part){
-    if(!machine)return
     const solid=mesh=>{if(mesh.userData.motor)part(mesh)}
+    carts.motors.group.traverseVisible(solid)
+    if(!machine)return
     machine.group.traverseVisible(solid)
     display.traverseVisible(solid)
   }

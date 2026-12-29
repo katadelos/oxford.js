@@ -58,25 +58,25 @@ function horn(b){
   b.ring([.468,1.214,-.126],d,.043,.0019,brass,40)
 }
 
-function handwheel(group,b){
-  const centre=[.205,1.135,.171],normal=new T.Vector3(0,.62,.785).normalize()
+export function handwheel(group,b,centre,radius=.178,length=.791,normal=new T.Vector3(0,.62,.785).normalize(),paint){
   const wheel=new T.Group()
   wheel.position.set(...centre)
+  wheel.scale.set(radius/.178,radius/.178,1)
   wheel.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal)
   group.add(wheel)
-  b.turn(centre,normal.toArray(),iron,[[-.791,.036],[-.727,.036],[-.695,.022],[-.097,.022],[-.094,.024],[-.073,.024],[-.07,.013],[-.009,.013]])
+  b.turn(centre,normal.toArray(),iron,[[-length,.036],[.064-length,.036],[.096-length,.022],[-.097,.022],[-.094,.024],[-.073,.024],[-.07,.013],[-.009,.013]])
   const m=coachbuilder(wheel)
   // Laminated rim with a shallower groove between each finger grip.
-  m.sheet(ash,arc(160,t=>arc(20,a=>{
+  m.sheet(paint??ash,arc(160,t=>arc(20,a=>{
     const finger=.0012*Math.cos(40*t)*Math.max(0,-Math.sin(a))
     const r=.178+(.014+finger)*Math.cos(a)
     const stain=.937+.053*Math.sin(7*a+2*t)+.04*Math.sin(5*t+.3*Math.sin(19*a))
     return [r*Math.cos(t),r*Math.sin(t),(.014+finger)*Math.sin(a),stain]
   })),true,true)
-  for(const h of [-.004,.004])m.ring([0,0,h],axis.z,.191,.00053,oak,100,5)
+  for(const h of [-.004,.004])m.ring([0,0,h],axis.z,.191,.00053,paint??oak,100,5)
   for(const t of arc(4,t=>t+.093)){
     const c=Math.cos(t),s=Math.sin(t)
-    m.sheet(steel,[[.013,.017,-.012],[.037,.011,-.009],[.112,.007,-.006],[.151,.009,-.004],
+    m.sheet(paint??steel,[[.013,.017,-.012],[.037,.011,-.009],[.112,.007,-.006],[.151,.009,-.004],
       [.163,.013,-.002],[.172,.013,-.002]].map(([r,w,z])=>arc(12,a=>{
         const d=w*Math.cos(a)
         return [c*r-s*d,s*r+c*d,z+.0045*Math.sin(a)]
@@ -91,28 +91,8 @@ function handwheel(group,b){
   return wheel
 }
 
-function instruments(group,b){
-  for(const k of both){
-    b.slab(oak,[[0,.988,-.098],[k*.357,.988,-.098],[k*.362,1.124,-.098],
-      [k*.333,1.16,-.098],[k*.267,1.181,-.098],[0,1.181,-.098]],[0,0,.034])
-    // Cut each half of the board along its horizontal grain, easing
-    // the top corner into the line of the scuttle.
-    b.sheet(oak,row(105,t=>row(42,u=>{
-      const y=t*.191+.988
-      const inset=.087*Math.max(0,(y-1.126)/.055)**2
-      const wave=Math.sin(t*184+3*u+.48*Math.sin(10*u+3*t))+.5*Math.cos(327*t-u*5)
-      return [k*u*(.355-inset),y,-.0634,.98+.061*wave]
-    })))
-    b.pipe([[0,1.18,-.064],[k*.256,1.18,-.064],[k*.332,1.159,-.064],[k*.36,1.124,-.064],[k*.357,.992,-.064]],.004,ash)
-    b.bar([0,.993,-.062],[k*.349,.993,-.062],.0046,ash)
-    for(const u of [.098,.305])for(const h of [1.013,1.141]){
-      b.turn([k*u,h,-.064],axis.z,brass,[[0,.005],[.002,.005],[.003,0]],10)
-      b.bar([k*u-.002,h,-.061],[k*u+.002,h,-.061],.0005,iron,4)
-    }
-  }
-  // One inclined ivory dial. The scale, switches and key
-  // positions are inferred from the Museum car's rear three-quarter view.
-  const origin=new T.Vector3(-.007,1.051,-.023)
+export function speedometer(group,centre){
+  const origin=new T.Vector3(...centre)
   const dial=new T.Group()
   dial.position.copy(origin)
   dial.rotation.x=-.58
@@ -152,6 +132,31 @@ function instruments(group,b){
   n.slab(iron,[[-.0013,-.008,.003],[.0013,-.008,.003],[0,.031,.003]],[0,0,.0006])
   n.turn(c,axis.z,brass,[[.003,.003],[.005,.003],[.005,0]],12)
   n.finish()
+  return needle
+}
+
+function instruments(group,b){
+  for(const k of both){
+    b.slab(oak,[[0,.988,-.098],[k*.357,.988,-.098],[k*.362,1.124,-.098],
+      [k*.333,1.16,-.098],[k*.267,1.181,-.098],[0,1.181,-.098]],[0,0,.034])
+    // Cut each half of the board along its horizontal grain, easing
+    // the top corner into the line of the scuttle.
+    b.sheet(oak,row(105,t=>row(42,u=>{
+      const y=t*.191+.988
+      const inset=.087*Math.max(0,(y-1.126)/.055)**2
+      const wave=Math.sin(t*184+3*u+.48*Math.sin(10*u+3*t))+.5*Math.cos(327*t-u*5)
+      return [k*u*(.355-inset),y,-.0634,.98+.061*wave]
+    })))
+    b.pipe([[0,1.18,-.064],[k*.256,1.18,-.064],[k*.332,1.159,-.064],[k*.36,1.124,-.064],[k*.357,.992,-.064]],.004,ash)
+    b.bar([0,.993,-.062],[k*.349,.993,-.062],.0046,ash)
+    for(const u of [.098,.305])for(const h of [1.013,1.141]){
+      b.turn([k*u,h,-.064],axis.z,brass,[[0,.005],[.002,.005],[.003,0]],10)
+      b.bar([k*u-.002,h,-.061],[k*u+.002,h,-.061],.0005,iron,4)
+    }
+  }
+  // One inclined ivory dial. The scale, switches and key
+  // positions are inferred from the Museum car's rear three-quarter view.
+  const needle=speedometer(group,[-.007,1.051,-.023])
   for(const k of both){
     const x=k===1?.216:-.178
     b.slab(patina,[[x-.059,1.011,-.064],[x+.059,1.011,-.064],[x+.063,1.017,-.064],
@@ -186,13 +191,20 @@ function instruments(group,b){
   return needle
 }
 
-export function cockpit(group,b){
+export function cockpit(group,b,rolling){
   screen(b)
   horn(b)
-  const wheel=handwheel(group,b)
+  const wheel=handwheel(group,b,[.205,1.135,.171])
   const needle=instruments(group,b)
-  return (steer,speed)=>{
+  return motorControls(rolling,wheel,needle)
+}
+
+export function motorControls(rolling,wheel,needle){
+  function update(distance,steer,speed){
+    rolling(distance,steer)
     wheel.rotation.z=-steer*1.6
-    needle.rotation.z=(.5-Math.min(1,Math.abs(speed)*2.23694/50))*pi*1.54
+    if(needle)needle.rotation.z=(.5-Math.min(1,Math.abs(speed)*2.23694/50))*pi*1.54
   }
+  update(0,0,0)
+  return update
 }

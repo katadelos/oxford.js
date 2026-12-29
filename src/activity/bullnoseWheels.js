@@ -7,12 +7,12 @@ export const track=1.016,base=2.134,radius=.35
 // Right-hand Sankey wheel. The sidewalls turn back into the bead
 // beneath the wired rim. The two rows of blocks stop short of the
 // narrow circumferential groove on the running face.
-function sankey(){
+function roadWheel({colour,spokeColour=colour,edge=colour,spokes=10,wire=false,tyre=rubber}){
   const group=new T.Group()
-  const {turn,ring,sheet,finish}=coachbuilder(group)
+  const {turn,ring,sheet,bar,finish}=coachbuilder(group)
   const hub=[0,0,0]
   const rim=(colour,trace,n=80)=>turn(hub,axis.x,colour,trace,n)
-  rim(rubber,[[-.021,.28],[-.031,.289,.6],[-.037,.298],[-.039,.312],[-.037,.322],
+  rim(tyre,[[-.021,.28],[-.031,.289,.6],[-.037,.298],[-.039,.312],[-.037,.322],
     [-.029,.336],[-.023,.342],[-.018,.344],[0,.344],[.018,.344],[.023,.342],
     [.029,.336],[.037,.322],[.039,.312],[.037,.298],[.031,.289,.6],[.021,.28]])
   for(const k of both){
@@ -20,28 +20,43 @@ function sankey(){
     for(let i=0;i<76;i++){
       const a=tau*(i+.12*k)/76
       const tread=(x,t,r,f)=>[k*x,r*Math.sin(a+t),r*Math.cos(a+t),f]
-      sheet(tar,[[.001,.027,.343,.49],[.002,.023,radius,1],[.019,.023,.349,1],
+      sheet(tyre===rubber?tar:tyre,[[.001,.027,.343,.49],[.002,.023,radius,1],[.019,.023,.349,1],
         [.027,.024,.345,.85],[.031,.027,.332,.57]].map(([x,t,r,f])=>
         [tread(x,-t,r-.007,.54),tread(x,-t,r,f),tread(x,t,r,f),tread(x,t,r-.007,.54)]))
     }
   }
-  rim(sky,[[-.034,.29],[-.034,.28],[-.031,.275],[-.014,.27,.76],[0,.267,.7],
+  rim(colour,[[-.034,.29],[-.034,.28],[-.031,.275],[-.014,.27,.76],[0,.267,.7],
     [.014,.27,.82],[.031,.275],[.034,.28],[.034,.29],[.029,.293],[.024,.29],[-.034,.29]])
   for(const k of both){
-    ring([k*.033,0,0],axis.x,.281,.0026,lip,96,6)
-    ring([k*.029,0,0],axis.x,.276,.0021,sky,96,6)
+    ring([k*.033,0,0],axis.x,.281,.0026,edge,96,6)
+    ring([k*.029,0,0],axis.x,.276,.0021,colour,96,6)
   }
-  rim(enamel,[[-.02,.089],[-.023,.085],[-.026,.071],[-.029,.056],[.029,.056],
-    [.028,.068],[.024,.082],[.017,.088],[0,.09],[-.02,.089]])
-  // The ends flare out to the nave and to a fillet cast into the felloe.
-  for(const a of arc(10,t=>t)){
-    const c=Math.cos(a),s=Math.sin(a)
-    sheet(enamel,[[.079,.021,.026],[.094,.017,.017],[.116,.015,.014],[.235,.012,.011],
-      [.257,.013,.011],[.267,.016,.014],[.274,.018,.021]].map(([r,w,h])=>arc(12,t=>{
-        const q=h*Math.sin(t)
-        return [w*Math.cos(t),r*c-q*s,r*s+q*c]
-      })),true)
-    turn([.031,.284*c,.284*s],axis.x,sky,[[0,.005],[.005,.004],[.006,0]],8)
+  if(wire){
+    // Crossed tension spokes from the two flanges to alternate nipples.
+    rim(iron,[[-.036,.04],[-.034,.068],[-.028,.068],[-.025,.048],[.025,.048],
+      [.028,.068],[.034,.068],[.036,.04]],40)
+    for(const k of both)for(const a of arc(16,t=>t+(k>0?pi/16:0))){
+      for(const hand of both){
+        const u=a+hand*.74,t=a+hand*pi/64
+        const foot=[k*.031,.064*Math.cos(u),.064*Math.sin(u)]
+        const head=[k*.008,.27*Math.cos(t),.27*Math.sin(t)]
+        bar(foot,head,.0016,steel,6)
+        bar([k*.01,.255*Math.cos(t),.255*Math.sin(t)],head,.0034,patina,6)
+      }
+    }
+  }else{
+    rim(spokeColour,[[-.02,.089],[-.023,.085],[-.026,.071],[-.029,.056],[.029,.056],
+      [.028,.068],[.024,.082],[.017,.088],[0,.09],[-.02,.089]])
+    // The ends flare out to the nave and to a fillet cast into the felloe.
+    for(const a of arc(spokes,t=>t)){
+      const c=Math.cos(a),s=Math.sin(a)
+      sheet(spokeColour,[[.079,.021,.026],[.094,.017,.017],[.116,.015,.014],[.235,.012,.011],
+        [.257,.013,.011],[.267,.016,.014],[.274,.018,.021]].map(([r,w,h])=>arc(12,t=>{
+          const q=h*Math.sin(t)
+          return [w*Math.cos(t),r*c-q*s,r*s+q*c]
+        })),true)
+      turn([.031,.284*c,.284*s],axis.x,colour,[[0,.005],[.005,.004],[.006,0]],8)
+    }
   }
   rim(iron,[[-.054,.026],[-.049,.035],[-.032,.044],[-.031,.062],[.032,.062],[.036,.057],
     [.036,.035],[.047,.031],[.049,.024]],40)
@@ -58,7 +73,26 @@ function sankey(){
 }
 
 export function runningGear(group,b){
-  const wheel=sankey(),wheels=[],pin=.426
+  const wheel=roadWheel({colour:sky,spokeColour:enamel,edge:lip})
+  const spare=wheel.clone()
+  spare.position.set(.515,.673,.267)
+  spare.rotation.x=pi/9
+  group.add(spare)
+  b.turn([.425,.673,.267],axis.x,iron,[[0,.065],[.011,.065],[.013,.031],[.082,.029]])
+  for(const a of both)b.bar([.43,.56,.267+a*.16],[.491,.67,.267],.008,iron)
+  return steering(group,wheel,base,track,radius)
+}
+
+export function motorWheels(group,options){
+  const wheel=roadWheel(options)
+  wheel.scale.setScalar(options.radius/radius)
+  const rolling=steering(group,wheel,options.wheelbase,options.track,options.radius)
+  rolling.wheel=wheel
+  return rolling
+}
+
+function steering(group,wheel,base,track,radius){
+  const wheels=[],pin=track/2-.082
   // Stub axles steer about the vertical kingpins, inboard of the hubs.
   // The track rod follows both ball joints under the engine.
   const joints=[]
@@ -86,12 +120,6 @@ export function runningGear(group,b){
     spin.rotation.y=k===1?0:pi
     wheels.push({k,front,pivot,spin})
   }
-  const spare=wheel.clone()
-  spare.position.set(.515,.673,.267)
-  spare.rotation.x=pi/9
-  group.add(spare)
-  b.turn([.425,.673,.267],axis.x,iron,[[0,.065],[.011,.065],[.013,.031],[.082,.029]])
-  for(const a of both)b.bar([.43,.56,.267+a*.16],[.491,.67,.267],.008,iron)
   // Keep each tyre's travelled arc through a turn. The inner front
   // knuckle has more lock, while the rear wheels share a fixed axis.
   let last=0

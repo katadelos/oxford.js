@@ -138,8 +138,29 @@ export function corners(route){
   return out
 }
 
+// Compare delay in metres, with the same allowance for a stationary
+// line when pricing a new journey and when reconsidering a round.
+// A brief stop for a crossing costs less than a detour round the block.
+export function queueDelay(c){
+  const wait=Math.max(0,(c.held??0)-6)
+  return 40*(1-c.pace/2.8)**2+Math.min(150,wait*3)
+}
+
 export function cabRoads(){
   const edges=network()
+  // Include the mouths of side streets, even when the approaching
+  // horse is following the straight arm of a junction.
+  const junctions=spatialIndex(16)
+  for(const edge of edges)for(const p of [edge.a,edge.b]){
+    if(p.links.length<3||p.links[0]!==edge)continue
+    const r=3+Math.max(...p.links.map(e=>e.a===p?e.first:e.last))/2
+    junctions.add({x:p.x,z:p.z,r},p.x-r,p.z-r,p.x+r,p.z+r)
+  }
+  function junction(x,z){
+    const near=junctions.at(x,z)
+    if(near)for(const p of near)if((p.x-x)**2+(p.z-z)**2<p.r*p.r)return true
+    return false
+  }
   // Include the pavement up to three metres beyond either kerb.
   const pickups=spatialIndex(16)
   edges.forEach(({a,b,first,last},i)=>{
@@ -175,7 +196,7 @@ export function cabRoads(){
       if(Math.abs(along)<.7)continue
       const edge=edges[p.edge]
       if(!queues.has(edge))queues.set(edge,[])
-      queues.get(edge).push({at:project(p,edge),forward:along>0,delay:4+40*(1-c.pace/2.8)**2})
+      queues.get(edge).push({at:project(p,edge),forward:along>0,delay:4+queueDelay(c)})
     }
     return queues
   }
@@ -220,5 +241,5 @@ export function cabRoads(){
     points.push(from)
     return corners(points.reverse())
   }
-  return {nearest,trip,edges}
+  return {nearest,trip,edges,junction}
 }

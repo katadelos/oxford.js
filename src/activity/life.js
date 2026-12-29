@@ -1,6 +1,7 @@
 import {streetPoses} from './streetPoses.js'
 import {streetFigures} from '../viewer/streetFigures.js'
 import {buildingDoors,releaseDoors} from './doors.js'
+import {motorTraffic} from './motorTraffic.js'
 import {traffic} from './traffic.js'
 import {planningWorker} from './passing.js'
 import {pedestrians} from '../engine/simulation/pedestrians.js'
@@ -10,7 +11,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
   const poses=streetPoses()
   const figures=streetFigures(air,elevation,profile.crowdRadius,poses.sample)
   const {batches,pedestrians:actors,photograph,occupations,advancePeople}=figures
-  const carts=traffic(batches,elevation,actors,ground,onFootway)
+  const carts=traffic(batches,elevation,actors,ground,onFootway,motorTraffic(actors,elevation))
   const population=pedestrians({elevation,unoccupied,ground,air,footways,onFootway,kerb,index,
     doors,poses,carts,photograph,plan:planningWorker})
   figures.setPassengers(population.people.length)

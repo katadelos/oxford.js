@@ -41,7 +41,7 @@ function carrierRound(p){
 
 // Build in the same order on every client. The vehicle IDs bind a
 // driver's route to the corresponding artwork on web and Metal.
-export function streetTraffic(elevation,free,paved){
+export function streetTraffic(elevation,free,paved,motors){
   // Reserve the big pairs for the through roads. Most passing cabs
   // and all the short neighbourhood rounds are single-horse vehicles.
   const singles=Object.keys(cabTypes).filter(kind=>!isPair(kind))
@@ -50,7 +50,8 @@ export function streetTraffic(elevation,free,paved){
   const carts=[]
   function add(cart){
     const id=carts.length
-    cart.driver=character(id,cart.kind?coachman:carrier)
+    if(cart.driver)cart.driver.id=id
+    else cart.driver=character(id,cart.kind?coachman:carrier)
     cart.odometer=id*1.323
     carts.push(cart)
   }
@@ -140,6 +141,7 @@ export function streetTraffic(elevation,free,paved){
     survey.record=false
   }
   cityTraffic()
+  motors?.join(roads,drivable,add)
   const cabs=cabService(carts,elevation,roads,drivable)
   carts.push(cabs.vehicle)
   const street=rightOfWay(carts,cabs,elevation,free)

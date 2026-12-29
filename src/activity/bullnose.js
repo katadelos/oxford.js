@@ -17,17 +17,12 @@ export function bullnose(){
   chassis(b)
   frontEnd(b)
   coachwork(b)
-  const drive=cockpit(group,b)
+  const update=cockpit(group,b,rolling)
   b.finish()
   const plates=new T.Group(),letters=coachbuilder(plates)
   for(const k of both)registration(letters,k)
   letters.finish()
   plates.name='Registration'
   group.add(plates)
-  function update(distance,steer,speed){
-    rolling(distance,steer)
-    drive(steer,speed)
-  }
-  update(0,0,0)
   return {group,update}
 }

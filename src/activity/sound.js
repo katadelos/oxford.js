@@ -276,17 +276,34 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   }
   // Four-cylinder four-stroke. Two exhaust pulses per revolution,
   // with a different attack on each of the four successive beats.
-  let exhaust
-  function motor(rpm){
-    if(rpm&&!exhaust)exhaust=loop(make(2,(t,l,m,h)=>{
+  let exhaust,pulses
+  function engine(){
+    pulses??=make(2,(t,l,m,h)=>{
       const beat=t*32,u=beat%1,stroke=Math.floor(beat)%4
       const burst=Math.exp(-5.2*u)*(1+.084*Math.cos(stroke*Math.PI/2))
       return burst*(.47*Math.sin(tau*3*u)+.28*Math.sin(tau*5*u)+.55*m+.96*l)
         +.13*Math.sin(tau*beat*2)+.046*h*Math.exp(-24*((u+.38)%1))
-    }))
+    })
+    return loop(pulses)
+  }
+  function motor(rpm){
+    if(rpm)exhaust??=engine()
     exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm/960:1)
   }
-  const listeners={walk,person,cart,finish,thunder,motor,mill:millSound(camera,make,voice,pan,cart)}
+  function passingMotor(vehicle,point,d){
+    let track=rolling.get(vehicle)
+    if(!track){
+      track={wheel:engine(),shift:doppler()}
+      rolling.set(vehicle,track)
+    }
+    track.active=true
+    const {x,y,z}=point,ratio=track.shift(context.currentTime,camera.position,x,y,z)
+    const {pace,source:{motor:{cylinders}}}=vehicle
+    const rpm=420+pace*112
+    const gain=(.108+pace*.012)*(1-smoothstep(d,32,56))/(1+(d/8)**1.85)
+    track.wheel(gain,rpm*cylinders/3840*ratio,pan(x,z,d))
+  }
+  const listeners={walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
   return (flight,inside,covered)=>{
     enclosed=inside
     const {position:eye}=camera,now=context.currentTime
