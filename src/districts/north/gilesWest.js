@@ -7,7 +7,9 @@ import {section,archPath} from '../../architecture/profiles.js'
 import {samples,loft} from '../../architecture/geometry/surfaces.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {run,face,pediment,pitch,stack,sides,pi,oak,iron,slate} from '../../architecture/range.js'
+import {districtUnit} from '../../architecture/constructionUnit.js'
 import {eagleAndChild} from './eagle.js'
+import {yardLane} from './eagleYardLane.js'
 
 const white='#dfd5be',buff='#cdb999',pale='#e7d8ba',ash='#bdaa8b',green='#284137'
 const brick=material('brick','#985d47'),stone=material('ashlar',buff),cap=material('ashlar',pale)
@@ -399,7 +401,8 @@ export function gilesWest(s){
   band(f,6.173)
   cornice(f,10.65,true)
   // No 47 gave way to Wellington Place c.1840 (Insall, pp.27–29).
-  eagleAndChild(s)
+  districtUnit(s,'north/eagle',eagleAndChild)
+  yardLane(s)
 
   // Insall pls 2.21 and 2.23. The narrow blocked sashes flank the two
   // houses, not each window. Godfrey replaced Bellamy in 1898.

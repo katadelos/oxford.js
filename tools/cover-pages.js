@@ -1,4 +1,5 @@
 import {directoryRows,columns,offsetX,offsetZ,overviewPages} from '../src/landscape/coverGrid.js'
+import {post,store} from './city-packets.js'
 
 // Split on whole overview bands. Keep neighbours close in both dimensions
 // even along a narrow river. The first slots hold the directory and thatch.
@@ -25,10 +26,58 @@ function arrange(pages,stack){
   return bounds
 }
 
+// Send runs instead of the entire RGBA and height textures. Keep the
+// raster order across adjacent pages, including runs crossing a boundary.
+// Rust builds each packet palette and downsamples the same measurements.
+export function atlasBatch(){
+  const parts=[]
+  let count=0
+  function add(samples,growth,ids=[]){
+    const bytes=new Uint8Array(samples.length*6)
+    let pos=0
+    for(let i=0;i<samples.length;){
+      const pixel=samples[i],height=growth?growth[i]:0,start=i++
+      const end=Math.min(samples.length,start+255)
+      while(i<end&&samples[i]===pixel&&(!growth||growth[i]===height))i++
+      bytes[pos++]=pixel
+      bytes[pos++]=pixel>>>8
+      bytes[pos++]=pixel>>>16
+      bytes[pos++]=pixel>>>24
+      bytes[pos++]=height
+      bytes[pos++]=i-start
+    }
+    parts.push(new Uint32Array([samples.length,pos/6,ids.length,...ids]),new Blob([bytes.subarray(0,pos)]))
+    count++
+  }
+  async function pack(side=0,bands=0){
+    const request=new Blob([new Uint32Array([side,overviewPages,bands,count]),...parts])
+    parts.length=0
+    const bytes=await (await post('/cover',request)).arrayBuffer()
+    let offset=0
+    function read(Type,n){
+      const column=new Type(bytes,offset,n)
+      offset+=(column.byteLength+3)&~3
+      return column
+    }
+    function page(save=store,detail=false,mask=false){
+      const [length,n,size]=read(Uint32Array,3)
+      const runs=save(read(Uint8Array,n))
+      const codes=save(read(mask?Uint8Array:Uint16Array,n))
+      const pixels=save(read(Uint8Array,mask?size:4*size))
+      const growth=side?save(read(Uint16Array,size)):undefined
+      return {length,runs,[detail?'codePlanes':'codes']:codes,pixels,growth}
+    }
+    return {page,finish(){
+      if(offset!==bytes.byteLength)throw Error('Unexpected ground archive length')
+    }}
+  }
+  return {add,pack}
+}
+
 // Keep the issued 128 m survey pages and their four-pixel gutters intact.
 // A transfer groups at most eight by eight neighbours. Its local ordering
 // follows the ground, independent of the order in which plots were drawn.
-export function* coverPages({data,heights,side,stack},pack,regional,header,atlas){
+export async function* coverPages({data,heights,side,stack},regional,header){
   const area=side*side,base=stack*area,grid=new Uint16Array(data.buffer,0,columns*directoryRows)
   const colour=new Uint32Array(data.buffer),buckets=new Map()
   const pages=[]
@@ -42,7 +91,7 @@ export function* coverPages({data,heights,side,stack},pack,regional,header,atlas
     pages.push(page)
   }
   const overview=arrange(pages,stack)
-  const directory=[]
+  const directory=[],batch=atlasBatch()
   for(const [key,items] of buckets){
     const pixels=new Uint32Array(area*items.length),growth=new Uint8Array(pixels.length)
     items.forEach(({id,layer,index},i)=>{
@@ -50,37 +99,17 @@ export function* coverPages({data,heights,side,stack},pack,regional,header,atlas
       pixels.set(colour.subarray(layer*area,(layer+1)*area),i*area)
       growth.set(heights.subarray(layer*area,(layer+1)*area),i*area)
     })
-    const name=(regional?'west-cover-':'cover-')+key
-    directory.push([key,items.map(p=>p.id)])
-    yield {name,cover:pack(pixels,growth)}
+    const ids=items.map(p=>p.id)
+    directory.push([key,ids])
+    batch.add(pixels,growth,ids)
   }
-  // Texture order lets a late band land in two uploads without
-  // disturbing any surrounding field or rebuilding the mip chains.
-  const small=side/4,size=overviewPages*small*small
-  const pixels=new Uint32Array(size),tags=new Uint8Array(size)
-  pages.sort((a,b)=>a.id-b.id)
-  let next=0
-  for(let slot=0;slot<overview.length;slot++){
-    pixels.fill(0);tags.fill(0)
-    while(next<pages.length&&pages[next].id<(slot+1)*overviewPages){
-      const {layer,id}=pages[next++],cell=id%overviewPages
-      // Filter premultiplied channels. Give the centre sample ownership
-      // of the seasonal tag. A blend must never invent a different crop.
-      const offset=(cell>>2)*side*small+(cell&3)*small
-      for(let j=0;j<side;j+=4)for(let k=0;k<side;k+=4){
-        const start=layer*area+j*side+k
-        let r=8,g=8,b=8,a=8
-        for(let row=0;row<4;row++)for(let col=0;col<4;col++){
-          const value=colour[start+row*side+col]
-          r+=value&255;g+=value>>>8&255;b+=value>>>16&255;a+=value>>>24
-        }
-        const dest=offset+(j>>2)*side+(k>>2)
-        pixels[dest]=r>>>4|(g>>>4)<<8|(b>>>4)<<16|(a>>>4)<<24
-        tags[dest]=heights[start+side*2+2]
-      }
-    }
-    yield {name:(regional?'west-cover-':'cover-')+'overview-'+slot,cover:atlas(pixels,tags)}
-  }
-  return {side,stack,directory,overview,
-    data:header(colour.subarray(0,base),heights.subarray(0,base),base)}
+  batch.add(colour.subarray(0,base),heights.subarray(0,base))
+  const {page,finish}=await batch.pack(side,overview.length)
+  const prefix=regional?'west-cover-':'cover-'
+  for(const [key] of directory)yield {name:prefix+key,cover:page(store,true)}
+  for(let slot=0;slot<overview.length;slot++)
+    yield {name:prefix+'overview-'+slot,cover:page()}
+  const stamp=page(header)
+  finish()
+  return {side,stack,directory,overview,data:stamp}
 }

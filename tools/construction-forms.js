@@ -4,7 +4,9 @@ import {packForms,unpackForms} from './form-columns.js'
 // Encode the exact numeric inputs. A function or class instance might
 // read mutable model state, so it cannot identify a persistent pattern.
 export function keyPart(key,value){
-  if(this[key]?.toJSON)throw Error('Use plain construction inputs at '+key)
+  // A tagged survey colour serialises to the author's literal and marks
+  // itself dependent on this drawing. Only the literal enters the key.
+  if(this[key]?.toJSON&&!this[key].districtPaint)throw Error('Use plain construction inputs at '+key)
   if(typeof value==='number'){
     if(Object.is(value,-0))return JSON.rawJSON('-0')
     if(Number.isFinite(value))return value

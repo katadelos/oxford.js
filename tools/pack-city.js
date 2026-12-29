@@ -1,4 +1,4 @@
-import {packPositions,packNormals} from './geometry-packing.js'
+import {attributeColumn} from './geometry-packing.js'
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
 import {visibility} from './visibility.js'
@@ -13,7 +13,7 @@ import {streetLayout} from './street-layout.js'
 import {instancePage} from './instance-packing.js'
 import {placementColumns} from '../src/world/placements.js'
 import {compileJobs} from './compile-jobs.js'
-import {post,store,emit,write,decoded,bytes,charge} from './city-packets.js'
+import {post,store,emit,write,decoded,bytes,charge,finishWrites} from './city-packets.js'
 
 export const fixtures=new WeakMap()
 const programs=new Map()
@@ -194,15 +194,9 @@ async function packStreets(tiles,surfaces,local,mark){
     return id
   }
   const sphere=s=>s&&[...s.center.toArray(),s.radius]
+  const commands=[]
   function attribute(a,index=false){
-    let data=a.array
-    // Difference neighbouring indices only for compression. The cache
-    // key can consume the original index column directly.
-    if(index&&!probing){
-      data=data.slice()
-      for(let i=data.length-1;i>0;i--)data[i]-=data[i-1]
-    }
-    return [store(data),a.itemSize,a.normalized]
+    return attributeColumn(a,store,probing?null:commands,index?'index':null)
   }
   const prepared=new WeakMap()
   // Distant frontages use the welded high-detail faces of their shared
@@ -230,7 +224,7 @@ async function packStreets(tiles,surfaces,local,mark){
     return frontageShapes.get(g)
   }
   const frontageInputs=new Set()
-  let probing=null
+  let probing=null,street,ordinal
   let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
   const geometry=catalogue((g,slot)=>{
     const page=pageable.get(g)
@@ -265,8 +259,7 @@ async function packStreets(tiles,surfaces,local,mark){
     const {attributes:columns,index}=shape??g
     const attributes={}
     for(const [name,a] of Object.entries(columns))
-      attributes[name]=!probing&&name==='position'?packPositions(a,store):
-        !probing&&name==='normal'?packNormals(a,store):attribute(a)
+      attributes[name]=attributeColumn(a,store,probing?null:commands,name)
     const levels=shape?.variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
     shapes.push({type:g.type,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
       parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
@@ -296,7 +289,8 @@ async function packStreets(tiles,surfaces,local,mark){
   })
   const indices=[]
   function flush(first,shapeCount){
-    const packed=batches.finish(store)
+    const {packed,input}=batches.finish(store)??{}
+    if(packed)Object.assign(packed,{offset:bytes,words:0,positions:0,size:bytes+batches.bytes})
     const page={shapes,paints,textures,nodes,packed,first,shapeCount}
     if(independent)page.independent=true
     // Keep the mobile street budget independent of the visibility index.
@@ -310,14 +304,14 @@ async function packStreets(tiles,surfaces,local,mark){
         record.runs=length
         extra+=',"runs":'.length+String(length).length
       }
-      attach(packed,bytes)
+      attach(packed,0)
       for(const [node,runs] of indices){
         attach(node,runs.byteLength)
         store(runs)
       }
       indices.length=0
     }
-    emit(page,extra)
+    emit(page,extra,commands,input)
     shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
   }
   let count=0,instances=0,compactSaving=0
@@ -381,6 +375,12 @@ async function packStreets(tiles,surfaces,local,mark){
         if(surfaces.has(o))node.surface=store(surfaces.get(o))
         if(probing){
           const {count,instanceMatrix:m,instanceColor:c}=o
+          if(o.paintSlots)for(const [slot,paint] of o.paintSlots){
+            if(c?.array instanceof Float32Array&&!c.normalized&&!o.userData.source)
+              paint.slots.push([street,ordinal,slot])
+            else paint.blocked=true
+          }
+          ordinal++
           node.source=[count,m.itemSize,c?.normalized,c?.array.constructor.name,
             activeColumn(m,count),c&&activeColumn(c,count),o.surfaceIds&&store(o.surfaceIds)]
         }else{
@@ -484,7 +484,7 @@ async function packStreets(tiles,surfaces,local,mark){
     }
     if(first!==undefined)flush(first)
     else{
-      emit({shapes,pixels,paints:[],textures:[],nodes:[]})
+      emit({shapes,pixels,paints:[],textures:[],nodes:[]},0,commands)
       shapes=[]
     }
   }
@@ -518,7 +518,9 @@ async function packStreets(tiles,surfaces,local,mark){
   }
   const reset=[geometry.seal(),material.seal(),texture.seal()]
   const manifest=[]
-  function assemble({root,items}){
+  function assemble({root,items,index}){
+    street=index
+    ordinal=0
     instances=compactSaving=0
     for(const clear of reset)clear()
     count=0
@@ -591,7 +593,9 @@ async function packStreets(tiles,surfaces,local,mark){
     const hits=await compiler.run('/libraries',jobs,assembleLibrary,packLibraries)
     console.log('Shape libraries',hits,'reused of',jobs.length)
     mark('libraries')
+    tiles.forEach((tile,index)=>tile.index=index)
     await compiler.run('/tiles',tiles,assemble,pack,missing=>visibility(missing,post))
+    await finishWrites()
     mark('tiles')
     return {manifest,population}
   }finally{

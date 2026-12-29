@@ -1,3 +1,4 @@
+import {paintSlots} from './district-paint.js'
 import {surveyUnits} from './unit-survey.js'
 import {lightContext} from './unit-light.js'
 import {districtArchive} from './district-plans.js'
@@ -105,7 +106,8 @@ async function capture(group,builder,western){
   if(!western)units.separate()
   if(!mobile)return
   const state=captureCity(builder,western)
-  doorSurveys.push([doorLayout(group),western])
+  const doors=doorLayout(group)
+  doorSurveys.push([western?doors:units.sharedDoors(doors),western])
   const surfaces=plots.index.surfaces.slice(surfaceStart)
   surfaceStart=plots.index.surfaces.length
   // Walking choices can involve a door or lodge outside the loaded
@@ -224,7 +226,7 @@ const trees=saveTrees(),forms=saveForms&&saveForms(),houses=saveHouses()
 const survey=mobile&&writeTerrain(grade)
 const mainWalls=[westWalls,structuralSolids([group])]
 const unitWalls=units.walls()
-const walls=[...mainWalls,...unitWalls.map(unit=>unit.walls)]
+const walls=[...mainWalls,...unitWalls.filter(unit=>!unit.shared).map(unit=>unit.walls)]
 const lighting=mobile&&bake('/transport',walls)
 const surfaceBake=!mobile&&bakeSurfaces([local,group,...units.roots()],bake)
 const atlasBake=(import.meta.windrushOnly?Promise.resolve():atlas(false,walls,grade)).then(()=>{lights=null})
@@ -256,5 +258,6 @@ if(mobile){
   await post('/city/tiles.json',JSON.stringify(manifest))
 }
 await units.save(await surfaceBake,doorStart)
+if(!import.meta.windrushOnly)await post('/paint-slots',JSON.stringify(paintSlots(mobile)))
 await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
 export const stats={phases,tiles,instances}

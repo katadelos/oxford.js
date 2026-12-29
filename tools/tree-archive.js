@@ -5,47 +5,48 @@ import {treeShape} from '../src/landscape/v2/treeShapes.js'
 
 // Cache growth in tree coordinates. World bounds, placement, light
 // competition and the selection of a growth variant remain live.
+// The field and stand variants share one spray atlas per species.
+// Restore the same texture identity so a warm build partitions shapes
+// exactly as it would after growing all forms together.
 function encode(forms){
-  const index=[]
+  const index=[],images=new Map()
   for(const [key,{height,width,map,shapes}] of forms){
     const model={height,width,shapes:shapes.map(g=>g.userData.treeShape)}
     if(map){
-      const {width:w,height:h,data}=map.image
-      const pixels=data??map.image.getContext('2d').getImageData(0,0,w,h).data
-      model.image=[w,h,!!data,new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength)]
+      const species=model.shapes[0].form.species
+      if(!images.has(species)){
+        const {width,height,data}=map.image
+        images.set(species,[width,height,data])
+      }
+      model.spray=species
     }
     index.push([key,model])
   }
-  return packForms(index)
+  return packForms([['images',[...images]],...index])
 }
 
 function decode(bytes){
-  const entries=unpackForms(bytes)
+  const entries=unpackForms(bytes),maps=new Map()
+  for(const [species,[w,h,data]] of entries.get('images')){
+    const map=new T.DataTexture(data,w,h)
+    map.flipY=true
+    map.generateMipmaps=true
+    map.minFilter=T.LinearMipmapLinearFilter
+    map.magFilter=T.LinearFilter
+    maps.set(species,map)
+  }
   return key=>{
     const row=entries.get(key)
     if(!row)return
-    const {height,width,image,shapes}=row
-    let map
-    if(image){
-      const [w,h,field,data]=image
-      // Only the compiler reads these images. Preserve straight alpha
-      // without passing the texels through a second canvas.
-      map=field?new T.DataTexture(data,w,h):new T.CanvasTexture({data,width:w,height:h})
-      if(field){
-        map.flipY=true
-        map.generateMipmaps=true
-        map.minFilter=T.LinearMipmapLinearFilter
-        map.magFilter=T.LinearFilter
-      }
-    }
-    return {height,width,map,shapes:shapes.map(({form,points})=>treeShape(form,points))}
+    const {height,width,spray,shapes}=row
+    return {height,width,map:maps.get(spray),shapes:shapes.map(({form,points})=>treeShape(form,points))}
   }
 }
 
 export async function treeArchive(post,writer){
   const response=await post('/trees')
   const read=response.status===200&&decode(await response.arrayBuffer())
-  const forms=new Map()
+  const forms=new Map(),sprays=new Map()
   let reused=0
   useTreeLibrary({
     get(family,id,grow){
@@ -55,6 +56,11 @@ export async function treeArchive(post,writer){
       const saved=read&&read(key)
       if(saved)reused++
       const value=saved||grow()
+      if(value.map){
+        const species=value.shapes[0].userData.treeShape.form.species
+        if(!sprays.has(species))sprays.set(species,value.map)
+        value.map=sprays.get(species)
+      }
       forms.set(key,value)
       return value
     }

@@ -15,10 +15,17 @@ export function store(array){
   bytes+=array.byteLength+pad
   return [array.constructor.name,offset,array.length]
 }
-export function emit(record,unbudgeted=0){
+export function emit(record,unbudgeted=0,commands,columns){
   const json=encoder.encode(JSON.stringify(record))
   decoded+=8+(record.packed?.size??bytes)+json.length-unbudgeted
-  packets.push(new Uint32Array([bytes,json.length]),...parts,json)
+  if(commands?.length||columns){
+    const header=new Uint32Array([bytes|0x80000000,json.length,commands.length/3,
+      columns?.length??0,record.packed?.offset??bytes,...commands])
+    packets.push(header,...parts)
+    if(columns)packets.push(columns)
+    packets.push(json)
+    commands.length=0
+  }else packets.push(new Uint32Array([bytes,json.length]),...parts,json)
   parts=[]
   bytes=0
 }
@@ -41,7 +48,7 @@ async function sendFiles(){
   const task=post('/city/packets',body)
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
-  if(pending.size>=4)await Promise.race(pending)
+  if(pending.size>=(globalThis.reliefWorkers>3?6:4))await Promise.race(pending)
 }
 export async function write(name,info){
   const data=new Blob(packets)

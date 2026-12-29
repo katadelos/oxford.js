@@ -1,4 +1,6 @@
+import {OutsideSurvey} from './unit-terrain.js'
 import {draw} from './unit-draw.js'
+import {placeDistrict,unpack} from './house-plans.js'
 import {physicalInputs,placeUnit,restoreFinishes,packBuilding,packEntries} from './unit-products.js'
 import {lightPlan} from '../src/lighting/night.js'
 import {fixtures} from './pack-city.js'
@@ -12,13 +14,22 @@ function contents(){
   return bytes
 }
 
-export async function compile(plans,{ground,records,doorStart},save){
+export async function compile(plans,context,save){
+  try{return await build(plans,context,save)}
+  catch(error){
+    if(error instanceof OutsideSurvey)return null
+    throw error
+  }
+}
+
+async function build(plans,{ground,records,doorStart},save){
   const walls=[]
   const lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
   for(const plan of plans){
     const record=records.find(r=>r.id===plan.id)
     if(!record)return null
-    const unit=draw(plan,ground)
+    const drawing=plan.bytes&&unpack(plan.bytes).get(plan.district)
+    const unit=draw(plan,record.ground??ground,drawing&&((s)=>placeDistrict(s,drawing)))
     placeUnit(unit,record.matrix)
     unit.group.traverse(lights.collect)
     if(await physicalInputs(unit)!==record.inputs)return null
@@ -30,12 +41,14 @@ export async function compile(plans,{ground,records,doorStart},save){
     }
     const surfaces=restoreFinishes(unit.group,record.surface)
     let n=0
-    await packBuilding(unit.group,surfaces,tile=>{
+    await packBuilding(unit,surfaces,tile=>{
       save('unit-'+(record.first+n++)+'.bin',contents(),tile)
     })
     if(n!==record.count)return null
   }
-  if(mobile)await packEntries(records.flatMap(r=>r.doors),tile=>{
+  // Independent workers only measure their own hinges. The caller merges
+  // the colours in survey order before writing the shared door pages.
+  if(mobile&&doorStart!==undefined)await packEntries(records.flatMap(r=>r.doors),tile=>{
     save('doors-'+(doorStart++)+'.bin',contents(),tile)
   })
   return walls

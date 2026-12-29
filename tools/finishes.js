@@ -11,6 +11,13 @@ function smooth(a,b,value){
 function limestone(r,g,b){
   return r<=.19?0:smooth(.19,.39,r)*smooth(.04,.14,r-b)*smooth(.5,.69,g/r)*smooth(.21,.38,b/r)
 }
+export function finishCode(r,g,b){
+  let kind=0
+  if(r>f(.216)&&g<f(r*f(.54))&&b<f(g*f(.87)))kind=2
+  else if(r>f(.235)&&g>f(r*f(.54))&&g<f(r*f(.94))&&b<f(g*f(.88)))kind=r>f(.65)&&g>f(r*f(.82))?3:1
+  else if(r<f(.09)&&g>=r&&b>f(f(1.09)*r))kind=4
+  return (Math.round(1023*limestone(r,g,b))<<6)|kind
+}
 function face(span,depth,h,kind){
   if(span<f(.256)||h<f(.256))return 0
   if(kind!==4)return kind
@@ -35,11 +42,8 @@ export function finishes({geometry,instanceMatrix,instanceColor,count,material,s
     }
     const r=f(c[k]*scale),g=f(c[k+1]*scale),b=f(c[k+2]*scale)
     const h=Math.abs(m[j+step/4+1])
-    let kind=0
-    if(r>f(.216)&&g<f(r*f(.54))&&b<f(g*f(.87)))kind=2
-    else if(r>f(.235)&&g>f(r*f(.54))&&g<f(r*f(.94))&&b<f(g*f(.88)))kind=r>f(.65)&&g>f(r*f(.82))?3:1
-    else if(r<f(.09)&&g>=r&&b>f(f(1.09)*r))kind=4
-    let code=Math.round(1023*limestone(r,g,b))<<6
+    const finish=finishCode(r,g,b),kind=finish&7
+    let code=finish&~7
     if(kind&&h>=f(.256)){
       const x=width(m,j),z=width(m,j+step/2)
       code|=face(z,x,h,kind)|(face(x,z,h,kind)<<3)

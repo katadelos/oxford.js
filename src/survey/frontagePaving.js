@@ -284,7 +284,7 @@ export function pavingStones(paving,index){
       }
       const ramp=panels[start].drop?crossing(panels,start,end):null
       if(ramp)ramps.push(ramp)
-      course(panels,start,end,side,ramp)
+      if(paving)course(panels,start,end,side,ramp)
       start=end
     }
     if(index)for(const {left,right,drop,start,end} of walk){

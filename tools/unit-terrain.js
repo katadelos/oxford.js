@@ -2,12 +2,13 @@ import {gridHeight,rangeCells} from '../src/landscape/heightGrid.js'
 
 // Node construction samples the same graded values as the originating
 // survey. Keep their global indices so the cut has no independent datum.
+export class OutsideSurvey extends Error {}
 let patch
 export function useGround(ground){patch=ground}
 function sampleHeight(i,j){
   const {left,top,width,rows,values}=patch
   const x=i-left,z=j-top
-  if(x<0||x>=width||z<0||z>=rows)throw Error('Unit beyond recorded ground at '+i+','+j)
+  if(x<0||x>=width||z<0||z>=rows)throw new OutsideSurvey('Unit beyond recorded ground at '+i+','+j)
   return values[z*width+x]/256-32
 }
 export function heightAt(x,z){return gridHeight(x,z,sampleHeight)}

@@ -142,7 +142,8 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
       }else{
         // Keep small putty bars with the glass on compact builds. A stone
         // mullion keeps its full section and stands forward of the cames.
-        if(Math.min(b.w,b.h)<=.058&&b.d<.09&&typeof b.color==='string'){
+        if(Math.min(b.w,b.h)<=.058&&b.d<.09&&
+          (typeof b.color==='string'||import.meta.worldCompiler&&b.color?.districtPaint)){
           if(b.h>b.w)b.w=Math.min(b.w,.026)
           else b.h=Math.min(b.h,.026)
           b.color={ornament:b.color}

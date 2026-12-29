@@ -1,3 +1,4 @@
+import {placed} from '../../core/placement.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 
@@ -13,6 +14,11 @@ function station(x,z){
 }
 const sill=world(...station(entry,0))
 export const floorHeight=()=>heightAt(...sill)+2*step
+
+export function eagleFrame(s){
+  const base=s.level(...origin)
+  return placed(base,...origin,yaw,floorHeight()-base.datum)
+}
 
 // The registered lane continues west from the junction along the
 // cottage gardens. The short run of stone flags ends at that junction.

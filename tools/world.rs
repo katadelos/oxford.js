@@ -1,59 +1,62 @@
 // Input is a sequence of independent tiles. All coordinates stay f64 in
 // survey space. No scene graph, graphics API or persistent object IDs.
+use std::ffi::c_void;
 use std::io::{self, Read, Write};
+mod attributes;
+mod cover;
+mod instances;
+mod repaint;
+mod tiles;
+mod tile_workers;
 mod lanterns;
 mod surfaces;
+mod terrain;
 mod transport;
 
-// Each street stays independently addressable. Reuse one compressor and
-// output buffer for the whole transfer from the compiler page.
-fn streets() -> io::Result<()> {
-    use std::ffi::c_void;
+#[link(name = "deflate")]
+extern "C" {
+    fn libdeflate_alloc_compressor(level: i32) -> *mut c_void;
+    fn libdeflate_free_compressor(c: *mut c_void);
+    fn libdeflate_gzip_compress_bound(c: *mut c_void, n: usize) -> usize;
+    fn libdeflate_gzip_compress(
+        c: *mut c_void, src: *const u8, n: usize, dst: *mut u8, cap: usize,
+    ) -> usize;
+}
 
-    #[link(name = "deflate")]
-    extern "C" {
-        fn libdeflate_alloc_compressor(level: i32) -> *mut c_void;
-        fn libdeflate_free_compressor(c: *mut c_void);
-        fn libdeflate_gzip_compress_bound(c: *mut c_void, n: usize) -> usize;
-        fn libdeflate_gzip_compress(
-            c: *mut c_void, src: *const u8, n: usize, dst: *mut u8, cap: usize,
-        ) -> usize;
-    }
+// Each worker owns a compressor and reuses its buffer between packets.
+struct Compressor {
+    handle: *mut c_void,
+    output: Vec<u8>,
+}
 
-    let mut input = Vec::new();
-    io::stdin().read_to_end(&mut input)?;
-    let mut data = input.as_slice();
-    let mut output = Vec::new();
-    let mut dest = io::BufWriter::new(io::stdout().lock());
-    let compressor = unsafe { libdeflate_alloc_compressor(10) };
-    if compressor.is_null() {
-        return Err(io::Error::other("Cannot allocate street compressor"));
-    }
-    let result = (|| {
-        while !data.is_empty() {
-            let mut header = [0; 4];
-            data.read_exact(&mut header)?;
-            let size = u32::from_le_bytes(header) as usize;
-            let (street, rest) = data.split_at_checked(size)
-                .ok_or_else(|| io::Error::other("Truncated street"))?;
-            data = rest;
-            // The library supplies the maximum gzip size for this input.
-            // Both slices remain live and disjoint throughout the call.
-            let capacity = unsafe { libdeflate_gzip_compress_bound(compressor, size) };
-            output.resize(capacity, 0);
-            let n = unsafe {
-                libdeflate_gzip_compress(compressor, street.as_ptr(), size, output.as_mut_ptr(), capacity)
-            };
-            if n == 0 || n > u32::MAX as usize {
-                return Err(io::Error::other("Invalid compressed street size"));
-            }
-            dest.write_all(&(n as u32).to_le_bytes())?;
-            dest.write_all(&output[..n])?;
+impl Compressor {
+    fn new(level: i32) -> io::Result<Self> {
+        let handle = unsafe { libdeflate_alloc_compressor(level) };
+        if handle.is_null() {
+            return Err(io::Error::other("Cannot allocate compressor"));
         }
-        dest.flush()
-    })();
-    unsafe { libdeflate_free_compressor(compressor) };
-    result
+        Ok(Self { handle, output: Vec::new() })
+    }
+
+    fn gzip(&mut self, input: &[u8]) -> io::Result<&[u8]> {
+        // The library supplies the maximum gzip size for this input.
+        // Both slices remain live and disjoint throughout the call.
+        let capacity = unsafe { libdeflate_gzip_compress_bound(self.handle, input.len()) };
+        self.output.resize(capacity, 0);
+        let n = unsafe {
+            libdeflate_gzip_compress(self.handle, input.as_ptr(), input.len(), self.output.as_mut_ptr(), capacity)
+        };
+        if n == 0 {
+            return Err(io::Error::other("Cannot compress packet"));
+        }
+        Ok(&self.output[..n])
+    }
+}
+
+impl Drop for Compressor {
+    fn drop(&mut self) {
+        unsafe { libdeflate_free_compressor(self.handle) };
+    }
 }
 
 fn round(x: f64) -> f64 {
@@ -121,21 +124,57 @@ fn visibility(targets: &[f64], walls: &[f64]) -> Vec<f64> {
     result
 }
 
+// Match the source viewer's fittingMask in survey order. The first
+// enclosing rectangle owns its ground. A raised sill can remove another
+// raised fitting, but cannot remove the plinth below it.
+fn fittings(values: &[f64]) -> io::Result<()> {
+    use std::collections::HashMap;
+    let (rows, tail) = values.as_chunks::<7>();
+    if !tail.is_empty() {
+        return Err(io::Error::other("Incomplete street fitting"));
+    }
+    let cell = |x: f64| (x / 3.0).floor() as i64;
+    let mut cells = HashMap::<(i64, i64), Vec<usize>>::new();
+    let mut mask = vec![0u8; rows.len().div_ceil(8)];
+    for (id, &[x, z, c, s, w, d, raised]) in rows.iter().enumerate() {
+        if let Some(nearby) = cells.get(&(cell(x), cell(z))) {
+            let contained = nearby.iter().any(|&k| {
+                let [a, b, l, t, width, depth, upper] = rows[k];
+                if raised == 0.0 && upper != 0.0 {
+                    return false;
+                }
+                let (dx, dz) = (x - a, z - b);
+                let cos = (l * c + t * s).abs();
+                let sin = (l * s - t * c).abs();
+                (l * dx - t * dz).abs() + w * cos + d * sin <= width + 0.003
+                    && (t * dx + l * dz).abs() + w * sin + d * cos <= depth + 0.003
+            });
+            if contained {
+                continue;
+            }
+        }
+        let u = (c * w).abs() + (s * d).abs();
+        let v = (s * w).abs() + (c * d).abs();
+        for j in cell(z - v)..=cell(z + v) {
+            for i in cell(x - u)..=cell(x + u) {
+                cells.entry((i, j)).or_default().push(id);
+            }
+        }
+        mask[id / 8] |= 1 << (id % 8);
+    }
+    io::stdout().lock().write_all(&mask)
+}
+
 fn main() -> io::Result<()> {
-    if std::env::args().nth(1).as_deref() == Some("streets") {
-        return streets();
-    }
-    if std::env::args().nth(1).as_deref() == Some("lanterns") {
-        return lanterns::compile();
-    }
-    if std::env::args().nth(1).as_deref() == Some("surfaces") {
-        return surfaces::compile();
-    }
-    if std::env::args().nth(1).as_deref() == Some("transport") {
-        return transport::compile();
-    }
-    if std::env::args().nth(1).as_deref() == Some("courses") {
-        return courses();
+    match std::env::args().nth(1).as_deref() {
+        Some("streets") => return tile_workers::compile(),
+        Some("cover") => return cover::compile(),
+        Some("terrain") => return terrain::compile(),
+        Some("lanterns") => return lanterns::compile(),
+        Some("surfaces") => return surfaces::compile(),
+        Some("transport") => return transport::compile(),
+        Some("courses") => return courses(),
+        _ => {}
     }
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input)?;
@@ -144,6 +183,9 @@ fn main() -> io::Result<()> {
         .chunks_exact(8)
         .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
         .collect();
+    if std::env::args().nth(1).as_deref() == Some("fittings") {
+        return fittings(&values);
+    }
     if std::env::args().nth(1).as_deref() == Some("layout") {
         return layout(&values);
     }

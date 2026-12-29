@@ -98,8 +98,22 @@ function record(draw,inputs){
 export function districtBytes(id,draw){
   return pack([[id,record(draw)]])
 }
-export function placeDistrict(s,plan,plants){
-  place(s,plan,0,plan.end,[s],plants)
+export function placeDistrict(s,plan,parent,plants){
+  if(s===parent)return place(s,plan,0,plan.end,[s],plants)
+  // Plant geometry remains in the shared canopy. Flush preceding walls
+  // before claiming a bole so the collision survey retains author order.
+  function plant(kind,args){
+    s.plantings.push([kind,s.blocks.length,s.footprints.length,...args])
+    if(s.publish){
+      s.publish()
+      plants[kind](parent,...args)
+    }
+  }
+  place(s,plan,0,plan.end,[s],{
+    tree:(_, ...args)=>plant('tree',args),
+    shrub:(_, ...args)=>plant('shrub',args),
+    standard:(_, ...args)=>plant('standard',args)
+  })
 }
 function place(f,plan,i,end,frames,plants){
   const {values:d,paints:p}=plan

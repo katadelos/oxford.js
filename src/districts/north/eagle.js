@@ -1,12 +1,12 @@
-import {placed,retain} from '../../core/placement.js'
+import {retain} from '../../core/placement.js'
 import {stairs} from '../../architecture/circulation/stairs.js'
 import {facade} from '../../core/facade.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {face,pi} from '../../architecture/range.js'
-import {origin,width,yaw,entry,depth,north,south,barEnd,floorHeight,step} from './eagleLevels.js'
+import {eagleFrame,width,entry,depth,north,south,barEnd,step} from './eagleLevels.js'
 import {paintedBoard} from './eagleSign.js'
-import {passage,stairWall,approach} from './eaglePassage.js'
+import {passage,stairWall} from './eaglePassage.js'
 import {casement,entryDoor,rearLight} from './eagleJoinery.js'
 import {masonryAssembly} from '../../architecture/geometry/assembly.js'
 import {prism} from '../../architecture/geometry/solids.js'
@@ -23,8 +23,7 @@ const centre=-width/2
 // lease gives 18 ft 9 in to the passage. Only the upper storeys run
 // across both the lane and the narrow ground-floor extension of No 50.
 export function eagleAndChild(s){
-  const base=s.level(...origin)
-  const f=placed(base,...origin,yaw,floorHeight()-base.datum)
+  const f=eagleFrame(s)
   const model=building(face(f,centre,0),{
     id:'st-giles/49',period:1911,width,depth,eaves,roof:{rise:top-eaves},base:-.42,wall:lime,
     source:'Insall, 49–51 St Giles (2024), 2.20–25, 3.3–8, 3.13, GF p.62. Minn, July 1911.',
@@ -46,7 +45,6 @@ export function eagleAndChild(s){
   entryDoor(front,entry-centre)
   paintedBoard(front,-3.075-centre)
   passage(f,front)
-  approach(f)
   front.sign('ST GILES STREET',-1.6-centre,.689,.014,1.05,.18,'#f0e6cc','#2b3030')
   f.footprintPolygon([[-5.71,0],[0,0],[north(-depth),-depth],[-5.71,-depth]])
   f.obstacle((-5.71+entry-.545)/2,-.16,entry-.545+5.71,.32)
@@ -58,7 +56,7 @@ export function eagleAndChild(s){
   eagleRoof(model,f,front,lime)
   model.part('servery',{x:-2.81-centre,y:1.11,z:-7.21,width:1.98,height:2.22,depth:1.7})
   eagleInterior(f,(x,y,z)=>f.ball(x,y,z,.085,.106,.085,{gas:'#ffe6bb',burner:3}))
-  eagleYard(s,f)
+  eagleYard(f)
 }
 
 function floor(f){

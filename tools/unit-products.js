@@ -12,8 +12,8 @@ function measured(value){
   return JSON.stringify(value,(_,v)=>typeof v==='number'?Math.round(v*1e9)/1e9:v)
 }
 
-export async function physicalInputs({group,blocks,footprints,doors}){
-  const parts=[measured([blocks,footprints,doors.map(({color,accessId,...d})=>[d,color.walkThrough])])]
+export async function physicalInputs({group,blocks,footprints,doors,plantings}){
+  const parts=[measured([blocks,footprints,plantings,doors.map(({color,accessId,...d})=>[d,color.walkThrough])])]
   group.traverse(o=>{
     if(o.userData.openings)parts.push(measured(o.userData.openings))
     if(!o.isInstancedMesh)return
@@ -56,8 +56,8 @@ export function restoreFinishes(group,rows){
 
 // Split by reach within the address. A distant view should never request
 // the stock, lettering or individual mouldings just to draw the roof.
-export async function packBuilding(group,surfaces,save){
-  const shell=[],details=[]
+export async function packBuilding({group,district},surfaces,save){
+  const shell=new Map(),detail=new Map()
   const root=group.parent
   const sphere=new Sphere()
   function gather(o){
@@ -74,14 +74,17 @@ export async function packBuilding(group,surfaces,save){
     })
     const {x,z}=bounds.center,d=o.userData
     const near=d.maxRange<=380||d.sign||d.fittings&&d.levels?.[0]?.range<=380
-    const items=near?details:shell
-    items.push({o,x,z,r:bounds.radius})
+    // A long district must stream locally, even when one author owns
+    // both ends. Keep a single building together in its original two slots.
+    const cell=district?Math.floor(x/96)+','+Math.floor(z/96):''
+    const cells=near?detail:shell
+    if(!cells.has(cell))cells.set(cell,[])
+    cells.get(cell).push({o,x,z,r:bounds.radius})
   }
   gather(group)
-  for(const items of [shell,details]){
-    if(!items.length)continue
+  for(const cells of [shell,detail])for(const items of cells.values()){
     const tile=await packUnit({root,items},surfaces)
-    if(items===details)Object.assign(tile,{kind:'ornament',reach:380})
+    if(cells===detail)Object.assign(tile,{kind:'ornament',reach:380})
     await save(tile)
   }
 }

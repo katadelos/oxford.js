@@ -134,7 +134,7 @@ export function compileJobs(probe,prepared){
   // emitted them. With hits we can amortise more lookups per round trip.
   // Only the oldest batch writes files, in the original survey order.
   async function run(path,list,draw,write,prepare){
-    const cold=24
+    const cold=globalThis.reliefWorkers>3?72:24
     let next=await lookup(path,list,draw,0,cold),current,reused=0
     while(next){
       const {first,batch,missing}=next

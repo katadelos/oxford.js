@@ -24,6 +24,8 @@ export function structuralSolids(roots){
       const x=m[origin],z=m[origin+2],top=m[origin+1]+h*.5-(level?heightAt(x,z):0)
       if(top<=1)continue
       const c=o.instanceColor
+      const paint=o.paintSlots?.get(i)
+      if(paint)paint.blocked=true
       walls.push(x,z,m[right]/w,m[right+2]/w,w*.5,d*.5,top,c.getX(i),c.getY(i),c.getZ(i))
     }
   })

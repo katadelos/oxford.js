@@ -1,11 +1,7 @@
-import {Color} from 'three'
-import {recordFlag} from '../../survey/streetProfile.js'
-import {world,angle} from '../../survey/southRoads.js'
-import {mouldings} from '../../architecture/nearby.js'
 import {retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {face,groundLevel,pi,sides} from '../../architecture/range.js'
-import {depth,width,flagRise,apron,apronRise} from './eagleLevels.js'
+import {depth,width,flagRise} from './eagleLevels.js'
 
 const iron=material('iron','#332e28'),pine=material('wood','#64503c')
 const lime=material('render','#ded3bb'),brick=material('brick','#decdb6')
@@ -109,29 +105,4 @@ export function stairWall(model,f){
   p.box(x-.321,.957,-.084,.108,.139,.043,iron)
   p.ball(x-.321,.964,-.037,.034,.034,.031,'#a08a58')
   f.obstacle(-5.57,-depth/2,.28,depth)
-}
-
-// Pl. 2.22. Flags from the doorstep to the existing pavement. Meet
-// the angled street course with three diminishing rows of cut stone.
-export function approach(f){
-  const draw=mouldings(f,640),line=[f.survey(-width,0),f.survey(0,0)]
-  const flags=['#b0a490','#b9ae97','#b4a792','#bbae99'].map(t=>new Color(t))
-  const side=new Color('#8e816e'),sink=([x,y,z])=>[x,y-.143,z]
-  function corner(x,t){
-    const z=t*apron(x)
-    return [x,groundLevel(f,x,z)+apronRise(x,z),z]
-  }
-  for(let j=0;j<3;j++)for(let i=0;i<8+j%2;i++){
-    const a=Math.max(-width,width*((i-j%2*.5)/8-1))+.004
-    const b=Math.min(0,width*((i+1-j%2*.5)/8-1))-.004
-    const low=j/3+.0015,high=(j+1)/3-.0015
-    const row=[corner(a,low),corner(a,high),corner(b,high),corner(b,low)]
-    draw(flags[(i+2*j)%4],...row)
-    for(const [k,u] of row.entries()){
-      const v=row[(k+1)%4]
-      draw(side,u,v,sink(v),sink(u))
-    }
-    const x=(a+b)/2
-    recordFlag?.(...world(...f.survey(x,apron(x)*(j+.5)/3)),f.yaw-angle,b-a,apron(x)/3,0,line)
-  }
 }

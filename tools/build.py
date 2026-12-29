@@ -27,17 +27,30 @@ OFFLINE = OUTPUT.with_name('.offline.bin')
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')
 
 
-def unit_script(data):
+def unit_script(data, palette):
     # Embedded shop signs can contain arbitrary text, including HTML.
-    return ('globalThis.oxfordUnits=' + compact(data).replace('<', r'\u003c') + ';\n').encode()
+    script = ('globalThis.oxfordUnits=' + compact(data) + ';\n' +
+              'globalThis.oxfordPaints=' + compact(palette) + ';\n')
+    return script.replace('<', r'\u003c').encode()
 
 
-def update_standalone(output, last, data):
+def update_standalone(output, last, data, palette):
     # The program and all the base64 sheets are identical. Copy both
     # spans directly, moving the offsets after the edited schedule.
     left, right = last['encoded']['units']
-    payload = unit_script(data)
+    payload = unit_script(data, palette)
     delta = len(payload) - (right - left)
+    if not delta:
+        # The staged file must remain independent of the live release.
+        # A copy-on-write clone need only dirty the palette's own pages.
+        if sys.platform == 'darwin':
+            subprocess.run(['cp', '-c', OUTPUT, output], check=True)
+        else:
+            shutil.copyfile(OUTPUT, output)
+        with output.open('r+b') as dest:
+            dest.seek(left)
+            dest.write(payload)
+        return last['encoded']
     with OUTPUT.open('rb') as src, output.open('wb') as dest:
         with mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as mapping, memoryview(mapping) as view:
             dest.write(view[:left])
@@ -47,7 +60,7 @@ def update_standalone(output, last, data):
             for name, (a, b) in last['encoded'].items()}
 
 
-def standalone(output, html, script, relief, reuse, data_source, packets):
+def standalone(output, html, script, relief, reuse, data_source, palette, packets):
     # One Unicode string containing all the encoded maps, scripts and music
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
@@ -95,12 +108,13 @@ def standalone(output, html, script, relief, reuse, data_source, packets):
         before, after = html.split('loadViewer()')
         section(before)
         start = dest.tell()
-        dest.write(unit_script(data_source))
+        dest.write(unit_script(data_source, palette))
         encoded['units'] = [start, dest.tell()]
         write('loadViewer("data:application/octet-stream;base64,')
         dest.write(b64encode(script.read_bytes()))
         write('",{')
-        for name, path in packets.items():
+        # Filesystem and worker completion order may differ across builds.
+        for name, path in sorted(packets.items()):
             write(f'"{name}":"')
             embed(name, path)
             write('",')
@@ -150,9 +164,18 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     wanted = (*BUNDLES, 'offline.bin') if output else BUNDLES
     recipes = last.get('bundle_inputs', {})
     bundle_inputs = {}
-    if not any(key.startswith('.cache/') or key == 'tools/build-city.cjs' for key in changed):
-        bundle_inputs = {name: recipes[name] for name in wanted
-                         if name in recipes and changed.isdisjoint(recipes[name])}
+    # Only edits accepted by the street worker are independent of the
+    # downloaded program. A changed drawing still requires a new link.
+    paint_files = changed.intersection(patch['state']['colours']) if patch else set()
+    offline_inputs = changed - paint_files
+    link_tools = {'tools/build-city.cjs', 'tools/district-modules.cjs',
+                  'tools/district-edit.cjs', 'tools/district-colours.cjs'}
+    if changed.isdisjoint(link_tools) and not any(key.startswith('.cache/') for key in changed):
+        for name in wanted:
+            inputs = offline_inputs if name == 'offline.bin' else changed
+            if name in recipes and inputs.isdisjoint(recipes[name]):
+                bundle_inputs[name] = recipes[name]
+    same_program = 'offline.bin' in bundle_inputs
     if not reuse or len(bundle_inputs) < len(wanted):
         options = ['--windrush'] if windrush else [] if output else ['--pages-only']
         if reuse:
@@ -176,16 +199,24 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
         units = last['units']
     else:
         units = {} if windrush else json.loads(site.with_name('units.json').read_bytes())
-    encoded = {}
+    encoded, palette = {}, {}
     if output:
+        if same_program:
+            palette = last['palette'].copy()
+            for file in paint_files.intersection(palette):
+                state = patch['state']
+                palette[file] = [state['paints'].get(f'{file}#{i}', css)
+                                 for i, css in enumerate(state['colours'][file]['paints'])]
+        else:
+            palette = dict(sorted(json.loads(site.with_name('palette.json').read_bytes()).items()))
         offline = site / 'offline.bin'
         # The downloaded viewer builds its own streets but samples the same
         # measured light field. A repainted return invalidates its strip too.
         lighting = re.compile(r'(?:transport|light-\d+|desktop/lamps)\.bin')
         repaint = {name: site.parent / 'units' / packet['file']
                    for name, packet in (patch or {}).get('packets', {}).items() if lighting.fullmatch(name)}
-        if patch is not None and not repaint:
-            encoded = update_standalone(output, last, units['data'])
+        if patch is not None and not repaint and same_program:
+            encoded = update_standalone(output, last, units['data'], palette)
         else:
             if reuse:
                 packets = {key: target / path for key, path in reuse['archives'].items() if lighting.fullmatch(key)}
@@ -196,7 +227,7 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
                 packets.update({p.name: p for p in data.glob('light-*.bin')})
             packets['scans.bin'] = site / 'scans.bin'
             encoded = standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'),
-                                 reuse, units['data'], packets)
+                                 reuse, units['data'], palette, packets)
         offline.rename(site.with_name('offline.bin'))
     if patch is not None:
         dependencies = last['dependencies']
@@ -236,7 +267,7 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
     return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs,
-                encoded=encoded, units=units)
+                encoded=encoded, units=units, palette=palette)
 
 
 def stamp(path):
@@ -271,8 +302,10 @@ def sources(survey):
               'oxindex.js', 'oxowners.js',
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
-             ['world.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
+             ['world.rs', 'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
+              'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
+              'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
               'build_assets.py', 'loader.js'])
     gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
     result = stamps([ROOT / 'index.html', *gpu, *(tools / name for name in names),
@@ -342,10 +375,10 @@ def publish(temp):
         raise
 
 
-def compile_units(temp, last):
+def compile_units(temp, last, changed):
     temp.mkdir()
     units = last['units']
-    previous = dict(data=units['data'], state=units.get('state'))
+    previous = dict(data=units['data'], state=units['state'], changed=sorted(changed))
     (temp / 'previous.json').write_text(compact(previous))
     # The worker consumes only the saved survey. Check the release while
     # it draws, and discard the result if a published file has changed.
@@ -399,7 +432,7 @@ def build(survey, pages_only, windrush):
         pages, output = temp / 'pages', temp / 'index.html'
         patch = None
         if independent:
-            last, patch = compile_units(temp / 'units', last)
+            last, patch = compile_units(temp / 'units', last, changes())
         if not same and patch is None:
             # Let changed landscape inputs update the generated habitat modules.
             subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
@@ -410,9 +443,10 @@ def build(survey, pages_only, windrush):
                             '--city-output', temp / 'oxford-city.json'], check=True)
             metadata = {}
         else:
-            # Independent schedules are separate from all JavaScript bundles.
-            changed = set() if patch is not None else changes()
-            reuse = bool(last) and changed.isdisjoint(last['dependencies']) and not any(
+            # The offline viewer imports the live district sources. Rebuild
+            # its program even when the hosted city needs only a few tiles.
+            changed = changes()
+            reuse = patch is not None or bool(last) and changed.isdisjoint(last['dependencies']) and not any(
                 key.startswith('.cache/') or key == 'tools/build_assets.py' for key in changed)
             existing = set()
             if not reuse or patch is not None:

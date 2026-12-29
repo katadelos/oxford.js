@@ -3,8 +3,7 @@ import {post,store,emit,write,packets} from './city-packets.js'
 import {surveyGrid} from '../src/landscape/terrain.js'
 import {outlines,roadSurfaces} from '../src/survey/plan.js'
 import {habitatPages} from './habitat-pages.js'
-import {coverPages} from './cover-pages.js'
-import {bytePlanes} from '../src/landscape/pageColumns.js'
+import {coverPages,atlasBatch} from './cover-pages.js'
 import {boundsFor} from '../src/landscape/ground.js'
 import {coverPlan,paintCover} from '../src/landscape/cover.js'
 import {roadSheet} from '../src/landscape/roads.js'
@@ -20,92 +19,11 @@ function complete(steps){
   return result.value
 }
 
-// Neighbouring palette entries have almost identical colours. Difference
-// each channel separately, so a carry in red cannot change green. The
-// literal tail must stay in encounter order. Predict its premultiplied
-// green from opacity, then red and blue from green. All residuals wrap.
-function atlasColours(pixels){
-  const n=pixels.length,planes=new Uint8Array(4*n)
-  let r=0,g=0,b=0,a=0
-  for(let i=0;i<n;i++){
-    const value=pixels[i]
-    const red=value&255,green=value>>>8&255,blue=value>>>16&255,alpha=value>>>24
-    if(i<65535){
-      planes[i]=red-r
-      planes[n+i]=green-g
-      planes[2*n+i]=blue-b
-      planes[3*n+i]=alpha-a
-      r=red;g=green;b=blue;a=alpha
-    }else{
-      planes[i]=red-green
-      planes[n+i]=green-(alpha>>1)
-      planes[2*n+i]=blue-(green>>1)
-      planes[3*n+i]=alpha
-    }
-  }
-  return planes
-}
-
-// The crop rule and paint change at the same edges. Store a run once
-// for both sheets. The ninth growth bit distinguishes the seasonal
-// field palette from unmodified thatch samples on the directory page.
-function packer(store,detail=false){
-  function pack(samples,growth,firstField=0){
-    // Two linear passes avoid retaining a JS number and a length per
-    // run while the entire colour sheet is still resident.
-    function scan(visit){
-      for(let i=0;i<samples.length;){
-        const pixel=samples[i],height=growth?.[i],start=i++
-        const end=Math.min(start<firstField?firstField:samples.length,start+255)
-        while(i<end&&samples[i]===pixel&&(!growth||growth[i]===height))i++
-        const tag=start>=firstField&&height>=192&&height<255?height+256:height
-        visit(growth?pixel*512+tag:pixel,i-start)
-      }
-    }
-    const frequency=new Map()
-    let count=0
-    scan(value=>{
-      count++
-      frequency.set(value,(frequency.get(value)??0)+1)
-    })
-    // Reserve the last index for literal values beyond the palette.
-    const palette=[...frequency.keys()].sort((a,b)=>frequency.get(b)-frequency.get(a)).slice(0,65535)
-    const planar=samples instanceof Uint32Array
-    // Preserve frequency selection. Only change the order of the chosen
-    // colours, keeping crop tags together at both resolutions.
-    if(planar)palette.sort(growth?(a,b)=>(a&511)-(b&511)||a-b:(a,b)=>a-b)
-    let size=palette.length+count
-    for(const value of palette)size-=frequency.get(value)
-    const runs=new Uint8Array(count),codes=samples instanceof Uint8Array?new Uint8Array(count):new Uint16Array(count)
-    const pixels=new samples.constructor(size),tags=growth&&new Uint16Array(size)
-    const lookup=new Map()
-    let cursor=0,n=0
-    function write(value){
-      pixels[cursor]=growth?Math.floor(value/512):value
-      if(tags)tags[cursor]=value&511
-      return cursor++
-    }
-    for(const value of palette)lookup.set(value,write(value))
-    scan((value,length)=>{
-      const id=lookup.get(value)
-      if(id===undefined)write(value)
-      runs[n]=length
-      codes[n++]=id??65535
-    })
-    // On the large, detailed pages the high byte changes much less
-    // often than the low byte, especially across a single worked field.
-    return {length:samples.length,runs:store(runs),
-      [detail?'codePlanes':'codes']:store(detail?bytePlanes(codes,1):codes),
-      pixels:store(planar?atlasColours(pixels):pixels),growth:tags&&store(tags)}
-  }
-  return pack
-}
-
 // Cut after drainage and wall shading so each side of a page boundary
 // has exactly the pixels of the continuous survey. A bare verge is black
 // with the neutral water level in alpha. Omit it from the directory.
 async function captureRoads(regional){
-  const pack=packer(store),side=256,directory=[]
+  const batch=atlasBatch(),side=256,directory=[]
   const {data,width,height,mask}=complete(roadSheet(boundsFor(regional),regional))
   const pixels=new Uint32Array(data.buffer)
   for(let y=0;y<height;y+=side)for(let x=0;x<width;x+=side){
@@ -128,10 +46,17 @@ async function captureRoads(regional){
     for(let j=t;j<b;j++)page.set(pixels.subarray(j*width+l,j*width+r),(j-t)*(r-l))
     const key=y/side*Math.ceil(width/side)+x/side
     directory.push([key,l,t,r,b])
-    emit({road:pack(page)})
+    batch.add(page)
+  }
+  batch.add(mask)
+  const packed=await batch.pack()
+  for(const [key] of directory){
+    emit({road:packed.page()})
     await write((regional?'west-road-':'road-')+key)
   }
-  return {width,height,side,directory,mask:pack(mask)}
+  const occupancy=packed.page(store,false,true)
+  packed.finish()
+  return {width,height,side,directory,mask:occupancy}
 }
 
 // Capture the actual coordinates, transforms and stroke settings produced
@@ -236,12 +161,12 @@ async function* coverArchive(regional,habitat){
   }
   const painted=complete(paintCover(true,plan,drawings))
   const columns=[]
-  const header=packer(array=>{
+  const header=array=>{
     const view=store(array)
     columns.push([view[1],array])
     return view
-  })
-  const plants=yield* coverPages(painted,packer(store,true),regional,header,packer(store))
+  }
+  const plants=yield* coverPages(painted,regional,header)
   await post(path+'/save',saveHeader(plants,columns))
   return plants
 }

@@ -7,7 +7,6 @@ import {masonryAssembly} from '../../architecture/geometry/assembly.js'
 import {prism,block} from '../../architecture/geometry/solids.js'
 import {loft} from '../../architecture/geometry/surfaces.js'
 import {retain} from '../../core/placement.js'
-import {yardLane} from './eagleYardLane.js'
 
 // July 1911. Insall, 49–51 St Giles, phase plan p.49, GF p.62 and
 // pls.2.20, 2.24–25. Set the skew off the *rear* of the street house.
@@ -217,7 +216,7 @@ function barn(f){
   for(const b of [z-.12,Z+.12])f.obstacle((l+r)/2+.16*b,b,w,.24)
 }
 
-export function eagleYard(s,f){
+export function eagleYard(f){
   const plan=[at(south,-6.35),at(0,-6.35),at(0,-8.35),at(bar+.11,-8.35),
     at(bar+.11,-14.15),at(-1.32,-18.32),at(-4.50,-18.32),at(south,-14.15)]
   const model=building(f,{id:'st-giles/49/wing',width:-south,depth:11.97,eaves:2.62,
@@ -230,5 +229,4 @@ export function eagleYard(s,f){
   formerDairy(f,model)
   washHouse(f,model)
   barn(f)
-  yardLane(s,f)
 }

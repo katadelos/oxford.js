@@ -21,15 +21,35 @@ export function lightContext(main,unitWalls,sources,field){
   const pages=new Set(),units=[]
   for(const {walls} of unitWalls)
     for(let i=0;i<walls.length;i+=10)neighbours(walls,i,pages,true)
+  // Surveyed districts are interleaved with neighbouring walls. Resolve
+  // their exact slots once, preserving tie order in the native light bake.
+  const slots=new Map()
+  for(const {walls,shared} of unitWalls)if(shared){
+    for(let i=0;i<walls.length;i+=10)slots.set(walls[i],new Map())
+  }
   const selected=[]
   for(const rows of main){
     for(let i=0;i<rows.length;i+=10){
-      if(neighbours(rows,i,pages,false))
-        for(let k=i;k<i+10;k++)selected.push(rows[k])
+      if(!neighbours(rows,i,pages,false))continue
+      const column=slots.get(rows[i])
+      if(column){
+        const key=rows.subarray(i,i+10).join(',')
+        if(!column.has(key))column.set(key,[])
+        column.get(key).push(selected.length/10)
+      }
+      for(let k=i;k<i+10;k++)selected.push(rows[k])
     }
   }
   let length=selected.length
-  for(const {id,walls} of unitWalls){
+  for(const {id,walls,shared} of unitWalls){
+    if(shared){
+      const indices=[]
+      for(let i=0;i<walls.length;i+=10)
+        indices.push(slots.get(walls[i]).get(walls.subarray(i,i+10).join(','))?.pop()??-1)
+      if(indices.includes(-1))console.log('Shared wall cuts',id,indices.filter(i=>i<0).length)
+      units.push({id,indices,count:indices.length})
+      continue
+    }
     units.push({id,first:length/10,count:walls.length/10})
     length+=walls.length
   }
@@ -50,7 +70,8 @@ export function lightContext(main,unitWalls,sources,field){
   }
   values.set(selected,p)
   p+=selected.length
-  for(const {walls} of unitWalls){
+  for(const {walls,shared} of unitWalls){
+    if(shared)continue
     values.set(walls,p)
     p+=walls.length
   }

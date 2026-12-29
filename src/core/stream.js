@@ -56,10 +56,10 @@ function background(bucket,unpackPhysical,mobile){
   async function read(stream){
     return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   }
-  // Undo tools/instance-packing.js directly into a single transferable
+  // Undo tools/instances.rs directly into a single transferable
   // GPU layout. The prefix holds shared shapes, materials and batch bounds.
   function unpackMeshes(bytes,{shapes,packed}){
-    // tools/geometry-packing.js separates one code per component from
+    // tools/attributes.rs separates one code per component from
     // literal deltas. Decode the exact IEEE words into XYZ order.
     function positions(descriptor){
       const [,offset,n]=descriptor

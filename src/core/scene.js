@@ -156,6 +156,11 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       page[j]=m[i];page[j+1]=m[i+1];page[j+2]=m[i+2]
     }
     page[start+12]=c.r;page[start+13]=c.g;page[start+14]=c.b
+    if(import.meta.worldCompiler&&c.districtPaint){
+      c.districtPaint.placed++
+      const bindings=page.paintSlots??=new Map()
+      bindings.set(slot,c.districtPaint)
+    }
     if(import.meta.worldCompiler&&role&&surfaceIds[role]&&key.startsWith('box')){
       const ids=page.surfaceIds??=new Uint8Array(capacity)
       ids[slot]=surfaceIds[role]
@@ -340,6 +345,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(page.chambers&&geometry.type==='WindowGlass'){
           const chamber=page.chambers.get(index%capacity)
           if(chamber)(mesh.chambers??=[])[offset]=chamber
+        }
+        if(import.meta.worldCompiler&&page.paintSlots){
+          const paint=page.paintSlots.get(index%capacity)
+          if(paint)(mesh.paintSlots??=new Map()).set(offset,paint)
         }
         if(import.meta.worldCompiler&&page.surfaceIds?.[index%capacity]){
           const ids=mesh.surfaceIds??=new Uint8Array(count)

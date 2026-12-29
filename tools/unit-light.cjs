@@ -73,7 +73,9 @@ exports.update=async function update(temp,saved,changes,layout,read){
     const unit=units.find(u=>u.id===id)
     if(!unit||next.length!==unit.count*40)return null
     for(let i=0;i<unit.count;i++){
-      const start=(unit.first+i)*40
+      const slot=unit.indices?unit.indices[i]:unit.first+i
+      if(slot<0)return null
+      const start=slot*40
       const source=original.subarray(start,start+40)
       const row=next.subarray(40*i,40*i+40)
       if(source.equals(row))continue
@@ -82,7 +84,7 @@ exports.update=async function update(temp,saved,changes,layout,read){
       if(!source.subarray(0,28).equals(row.subarray(0,28)))return null
       walls??=Buffer.from(original)
       walls.set(row,start)
-      changed.push(unit.first+i)
+      changed.push(slot)
     }
   }
   const packets={}

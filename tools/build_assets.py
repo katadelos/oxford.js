@@ -106,7 +106,9 @@ def update_world(temp, target, folder, last, packets, existing, retained):
             archives[slot] = 'world/' + name
             continue
         kind, number = slot.removesuffix('.bin').split('-')
-        if kind == 'desktop/unit':
+        if kind == 'desktop/street':
+            i, limit = int(number), units
+        elif kind == 'desktop/unit':
             i, limit = units + int(number), doors
         elif kind == 'mobile/doors':
             i, limit = doors + int(number), len(index['kinds'])
@@ -115,6 +117,9 @@ def update_world(temp, target, folder, last, packets, existing, retained):
         if i >= limit:
             raise ValueError(f'Invalid independent street slot {slot}')
         names[i * 12:i * 12 + 12] = bytes.fromhex(name[:-4])
+        if kind == 'desktop/street':
+            index['sizes'][i] = change['bytes']
+            continue
         tile = change['tile']
         for field, key in [('bytes', 'sizes'), ('compactSaving', 'compactSavings'), ('nodes', 'nodes')]:
             if field in tile:

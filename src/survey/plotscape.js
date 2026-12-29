@@ -271,7 +271,10 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   // Bake the road furniture into world space. Keep vertical edges plumb,
   // fitting a plane to the four corners. Split only where a change of grade
   // would leave a visible gap between that plane and the terrain triangles.
-  const paving=workshop(group,true),transform=new T.Matrix4()
+  // Only the drawing pass emits flags, channels and tram rails. The
+  // survey still resolves the bed, crossing slopes and walking anchors.
+  const paving=import.meta.worldCompiler&&!readPlan?null:workshop(group,true)
+  const transform=new T.Matrix4()
   function slab(x,y,z,dx,dz,wx,wz,h,color){
     const a=carriagewayHeight(x-dx-wx,z-dz-wz),b=carriagewayHeight(x+dx-wx,z+dz-wz)
     const c=carriagewayHeight(x-dx+wx,z-dz+wz),d=carriagewayHeight(x+dx+wx,z+dz+wz)
@@ -362,6 +365,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
         // Oxford History, Summertown postcard c.1905. The northern
         // loop ends opposite South Parade. Its length is approximate.
         function track(start,end){
+          if(!paving)return
           // Bed the iron into the setts. Leave the dark flangeway
           // between the rubbed outer head and narrower check lip.
           rail(start+k*.61,end+k*.61,-.009,.031,.108,'#372c23')
@@ -417,7 +421,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   }
   if(import.meta.worldCompiler&&layout.finish)yield layout.finish()
   yield* stones.finish()
-  yield* paving.finishSteps()
+  if(paving)yield* paving.finishSteps()
   yield* s.finishSteps()
   scene.add(group)
   return result

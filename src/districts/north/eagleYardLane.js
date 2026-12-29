@@ -8,7 +8,7 @@ import {prism} from '../../architecture/geometry/solids.js'
 import {mitres,recordFlag} from '../../survey/streetProfile.js'
 import {angle,world} from '../../survey/southRoads.js'
 import {shrub} from '../../landscape/trees.js'
-import {yardLine,flagRise,width,depth} from './eagleLevels.js'
+import {eagleFrame,yardLine,flagRise,width,depth,apron,apronRise} from './eagleLevels.js'
 
 const rubble=material('rubble','#b5a489'),cap=material('ashlar','#c9b996')
 const tar='#594a37',earth='#66503b',oak='#74563a',iron='#3b3830'
@@ -19,6 +19,31 @@ function station(s,[a,b],[A,B]){
   const p=placed(s.level(x,z),x,z,Math.atan2(b-B,A-a),0)
   p.w=Math.hypot(A-a,B-b)
   return p
+}
+
+// Pl. 2.22. Flags from the doorstep to the existing pavement. Meet
+// the angled street course with three diminishing rows of cut stone.
+function approach(f){
+  const draw=mouldings(f,640),line=[f.survey(-width,0),f.survey(0,0)]
+  const flags=['#b0a490','#b9ae97','#b4a792','#bbae99'].map(t=>new Color(t))
+  const side=new Color('#8e816e'),sink=([x,y,z])=>[x,y-.143,z]
+  function corner(x,t){
+    const z=t*apron(x)
+    return [x,groundLevel(f,x,z)+apronRise(x,z),z]
+  }
+  for(let j=0;j<3;j++)for(let i=0;i<8+j%2;i++){
+    const a=Math.max(-width,width*((i-j%2*.5)/8-1))+.004
+    const b=Math.min(0,width*((i+1-j%2*.5)/8-1))-.004
+    const low=j/3+.0015,high=(j+1)/3-.0015
+    const row=[corner(a,low),corner(a,high),corner(b,high),corner(b,low)]
+    draw(flags[(i+2*j)%4],...row)
+    for(const [k,u] of row.entries()){
+      const v=row[(k+1)%4]
+      draw(side,u,v,sink(v),sink(u))
+    }
+    const x=(a+b)/2
+    recordFlag?.(...world(...f.survey(x,apron(x)*(j+.5)/3)),f.yaw-angle,b-a,apron(x)/3,0,line)
+  }
 }
 
 // Carry the fall of the drawn flags through each turn. At the covered
@@ -152,7 +177,11 @@ function palings(s){
   }
 }
 
-export function yardLane(s,f){
+// The apron, planting and lane belong to the shared street survey.
+// Use the same doorstep datum even when the house comes from cache.
+export function yardLane(s){
+  const f=eagleFrame(s)
+  approach(f)
   stairReturn(s,f)
   garden(s,f)
   // Bound the southern court short of the common turning space. The
