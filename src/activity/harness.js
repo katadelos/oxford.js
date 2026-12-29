@@ -10,11 +10,13 @@ const {PI}=Math
 const fore=[1,0,0],up=[0,1,0],across=[0,0,1]
 export const bit=[4.195,1.703,.11],terret=[3.356,1.722,.297]
 export const traceEye=[1.223,.714,.397]
+export const padRing=[3.1,1.727,.194],rollerBolt=[1.861,.832,.413]
+export const poleRing=[3.859,1.046]
 const cache=new Map()
 
 // A strap has a broad face and a rolled edge. Carry its width around
 // the bend instead of making a succession of square bars.
-function band(points,axis,width,depth){
+export function band(points,axis,width,depth){
   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
   const section=[[-.82,-1],[.82,-1],[1,-.53],[1,.53],[.82,1],[-.82,1],[-1,.53],[-1,-.53]]
   const vertices=[],indices=[],tones=[]
@@ -43,7 +45,10 @@ function band(points,axis,width,depth){
   return g
 }
 
-function fittings(road,axle){
+function fittings(type,axle){
+  const pair=type==='pair',road=type!=='tow'
+  const [a,b,c]=pair?rollerBolt:traceEye
+  const traceHold=x=>T.MathUtils.clamp((3.49-x)/(3.49-a),0,1)
   const parts=[]
   let joint=0
   function add(shape,tint,anchored){
@@ -88,15 +93,28 @@ function fittings(road,axle){
     }
     const saddle=[[3.1,1.634,0],[3.1,1.625,d*.086],on(3.1,1.584,.023),
       on(3.1,1.52,.028),on(3.1,1.44,.028),on(3.1,1.359,.021)]
-    strap(saddle,fore,.204,.044,lining)
-    strap(saddle.map(([x,y,z])=>[x,y+.013,z+d*.01]),fore,.16,.04)
+    strap(saddle,fore,pair?.153:.204,.044,lining)
+    strap(saddle.map(([x,y,z])=>[x,y+.013,z+d*.01]),fore,pair?.116:.16,.04)
     const girth=[...saddle.map(([x,y,z])=>[x,y+.021,z+d*.023]),
       ...[1.278,1.198,1.11,1.019,.96,.91].map(y=>on(3.1,y,.025)),
       [3.1,.868,d*.253],[3.1,.838,d*.192],[3.1,.823,d*.112],[3.1,.818,0]]
     strap(girth,fore,.074,.021)
     strap([[2.08,1.685,0],[2.019,1.63,d*.053],[1.959,1.578,d*.093],
       [1.915,1.501,d*.091],[1.94,1.452,d*.058],[1.976,1.437,0]],up,.025)
-    if(road){
+    if(pair){
+      // C. Morley Knight, Hints on Driving (1902), ch. III. The
+      // bearing strap steadies the loaded trace without lifting it.
+      const [x,y,z]=padRing
+      strap([[x,1.623,d*.126],[x,1.651,d*z],[x,y-.031,d*z]],fore,.024,.019,brass)
+      ring(x,y,d*z,.032,.006,brass,PI/2)
+      const support=(x,y)=>traceHold(x)*(1-T.MathUtils.smoothstep(y,1,1.25))
+      strap([[2.218,1.713,0],[2.218,1.7,d*.115],
+        ...[1.66,1.61,1.54,1.46,1.382,1.29,1.21].map(y=>on(2.218,y,.015)),
+        [2.218,1.083,d*.397],[2.218,.936,d*.396],[2.218,.895,d*.403],
+        [2.218,.895,d*.434],[2.218,.971,d*.443],[2.218,1.05,d*.407]],
+        fore,.035,.013,edge,support)
+      buckle(2.218,1.159,d*.412,.043,.041)
+    }else if(road){
       // Hip straps carry the breeching at the widest part of the quarters.
       // A separate holdback passes forward and down to the shaft.
       const hip=on(2.115,1.29,.024),tip=[2.545,1.259,d*.392]
@@ -147,13 +165,22 @@ function fittings(road,axle){
     ring(u,v,d*w,.034,.006,brass,PI/2)
     button(3.557,1.255,d*.458,.055,brass)
     ring(3.511,1.244,d*.46,.042,.009,iron)
+    if(pair){
+      // Both lower hame eyes connect to the pole piece. Let the
+      // leather flex with the shoulder, fixing only its forward end.
+      const [x,y]=poleRing
+      ring(3.78,1.048,d*.159,.03,.007,brass)
+      strap([[3.769,1.064,d*.16],[3.801,1.04,d*.151],
+        [3.821,1.024,d*.086],[x-.03,y,d*.018],[x-.03,y,0]],
+        up,.037,.019,leather,u=>T.MathUtils.smoothstep(u,3.794,x-.03))
+    }
     if(road){
       // A loaded trace pulls straight between hame and swingletree.
       // Keep the eye on the steered axle as the withers rise and fall.
-      const [a,b,c]=traceEye
-      strap([[3.491,1.24,d*.463],[3.328,1.202,d*.429],[3.1,1.15,d*.401],
-        [2.53,1.018,d*.405],[1.948,.881,d*.4],[a+.035,b+.006,d*c],[a,b,d*c]],
-        up,.048,.018,edge,x=>T.MathUtils.clamp((3.49-x)/(3.49-a),0,1))
+      const line=pair?[[3.328,1.2,.441],[3.1,1.143,.434],[2.53,1,.426],[2.218,.921,.419]]:
+        [[3.328,1.202,.429],[3.1,1.15,.401],[2.53,1.018,.405],[1.948,.881,.4]]
+      strap([[3.491,1.24,d*.463],...line.map(([x,y,z])=>[x,y,d*z]),[a+.035,b+.006,d*c],[a,b,d*c]],
+        up,.048,.018,edge,traceHold)
       for(const x of [3.315,3.351,3.387])button(x,1.207+(x-3.35)*.23,d*(.444+(x-3.35)*.21),.006,brass)
     }
     // Cheek pieces clear the eye, turn onto the bit, and hold both
@@ -180,9 +207,9 @@ function fittings(road,axle){
   return parts
 }
 
-export function harness(s,select,road,axle){
-  const key=road?axle:'tow'
-  if(!cache.has(key))cache.set(key,fittings(road,axle))
+export function harness(s,select,type,axle){
+  const key=type+axle
+  if(!cache.has(key))cache.set(key,fittings(type,axle))
   for(const {shape,tint,joint} of cache.get(key)){
     select(joint)
     s.surface(shape,tint)

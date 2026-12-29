@@ -1,22 +1,27 @@
 import * as T from 'three'
+import {row,axis,coachTools} from './coachMetal.js'
+import {sides,iron,gold,oak,trim,silver,ivory,black,red} from './coachGear.js'
+import {underframe,seat,squab,panel,lamps,leather,cloth,tan} from './coachTrim.js'
+import {foldingHead} from './foldingHead.js'
+import {rearAxle} from './cabSeats.js'
+import {indexedSurface} from '../core/indexedSurface.js'
 
 // Francis Frith 45181, Oxford High Street (1905), hansoms at Queen's.
 // National Trust Carriage Museum, Arlington Court guide pp. 6–8, Turrill
 // single brougham and early 1900s Chevening Victoria. The latter two are
 // private types. Their availability for hire, trim and dimensions are
 // illustrative. +X faces the horse, +Z is the coachman's right.
-const sides=[-1,1],iron='#202125',leather='#30251f',gold='#d8a651',oak='#956138'
-const satin='#923538',wine='#5b1f24',trim='#b77f39'
+const satin='#923538',wine='#5b1f24'
 
 // One material code per original surface, before lights or coat colours
 // are applied. Share the pedestrian slots for hair, leather and brass.
 const finishes=new Map([
-  [gold,25],[trim,25],['#c49042',25],['#cc9e53',25],
-  [iron,32],['#242824',32],['#292a26',32],
+  [silver,25],[gold,25],[trim,25],['#c49042',25],['#cc9e53',25],
+  [black,24],[iron,32],['#242824',32],['#292a26',32],
   [leather,24],['#493127',24],['#39251d',24],['#39271d',24],['#44332d',24],
-  ['#664432',24],['#773a39',24],[satin,31],
-  [oak,37],['#84552e',37],['#8a572e',37],['#8b623d',37],
-  [wine,30],['#223830',30],['#1c3046',30],['#ac492a',30],['#294539',30]
+  [tan,24],['#773a39',24],[cloth,31],[satin,31],['#625146',31],['#733634',31],
+  [oak,37],['#84552e',37],['#8a572e',37],['#8b623d',37],['#bd874e',37],
+  [red,30],['#4e1727',30],[wine,30],['#223830',30],['#1c3046',30],['#ac492a',30],['#294539',30]
 ])
 export function finish(tint,horse){
   if(tint===horse?.mane)return 2
@@ -36,22 +41,38 @@ export function coachParts(build){
   }
   // Join curved coachwork by moving part. Each wheel pair or body uses
   // one instanced draw regardless of the number of trim pieces or colours.
+  function part(){
+    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],indices:[],colours:[],binding:[]})
+    return surfaces.get(joint)
+  }
+  function batch(tint,count,slot=finish(tint)){
+    const mesh=part()
+    for(let i=0;i<count;i++)mesh.binding.push(0,0,0,slot)
+    return mesh
+  }
   function surface(geometry,tint){
-    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[],binding:[]})
-    const {vertices,normals,indices,colours,binding}=surfaces.get(joint)
-    const start=vertices.length/3,{position,normal,color}=geometry.attributes
-    const slot=geometry.userData.finish??finish(tint),c=new T.Color(tint)
+    const {position,color}=geometry.attributes
+    const {vertices,indices,colours}=batch(tint,position.count,geometry.userData.finish)
+    const start=vertices.length/3,c=new T.Color(tint)
     for(let i=0;i<position.count;i++){
       vertices.push(position.getX(i),position.getY(i),position.getZ(i))
-      binding.push(0,0,0,slot)
-      normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
       colours.push(c.r*(color?.getX(i)??1),c.g*(color?.getY(i)??1),c.b*(color?.getZ(i)??1))
     }
     const index=geometry.index
     for(let i=0;i<(index?.count??position.count);i++)indices.push(start+(index?index.getX(i):i))
   }
   build({
-    surface,
+    ...coachTools(batch),surface,
+    placed(x,y,z,ry,fn){
+      const {vertices}=part(),from=vertices.length,c=Math.cos(ry),s=Math.sin(ry)
+      fn()
+      for(let i=from;i<vertices.length;i+=3){
+        const a=vertices[i],b=vertices[i+2]
+        vertices[i]=x+a*c+b*s
+        vertices[i+1]+=y
+        vertices[i+2]=z-a*s+b*c
+      }
+    },
     box(x,y,z,w,h,d,tint,ry=0,rz=0,rx=0){
       q.setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))
       shape(block,x,y,z,w,h,d,tint)
@@ -68,309 +89,336 @@ export function coachParts(build){
       shape(block,(x+u)/2,(y+v)/2,(z+w)/2,size,l,size,tint)
     }
   },i=>joint=i)
-  for(const [joint,{vertices,normals,indices,colours,binding}] of surfaces){
+  for(const [joint,{vertices,indices,colours,binding}] of surfaces){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.setAttribute('binding',new T.Uint8BufferAttribute(binding,4))
     geometry.setIndex(indices)
+    indexedSurface(geometry)
     pieces.push({geometry,joint})
   }
   return pieces
 }
 
-// Revolve an axial section about local Z. The tyre and painted felloe
-// share a bearing surface but have different widths and edge bevels.
-function rim(s,x,y,z,inner,outer,w,c){
-  const section=[[inner,-w],[outer-.004,-w],[outer,.004-w],[outer,w-.004],
-    [outer-.004,w],[inner,w],[inner,-w]].map(([a,b])=>new T.Vector2(a,b))
-  const ring=new T.LatheGeometry(section,outer<.2?20:64)
-  s.surface(ring.rotateX(Math.PI/2).translate(x,y,z),c)
+// Lay out the coach line on the surface itself so it holds its distance
+// down the tumblehome, round the back and across the bowed half doors.
+function border(s,face,a,b,h,H,colour,r=.004){
+  const points=[]
+  for(const [x,y,u,v] of [[a,h,b,h],[b,h,b,H],[b,H,a,H],[a,H,a,h]]){
+    const d=Math.hypot(u-x,v-y),t=.017/d
+    for(const q of [t,.21,.5,.79,1-t])points.push(face(x+q*(u-x),y+q*(v-y)))
+  }
+  s.pipe(points,r,colour,6,44,true)
 }
 
-export function axle(s,joint,x,r,paint){
-  s.box(x,r,0,.17,.16,1.92,iron)
-  joint(x===0?1:11)
-  wheelPair(s,x,r,paint,.85,x===0?16:12)
-  joint(0)
-}
-
-// Dished spokes draw the narrow felloe back towards the hub. The iron
-// tyre runs uninterrupted over the mitred ends of each wooden segment.
-export function wheelPair(s,x,r,paint,offset,count){
-  for(const d of sides){
-    const z=d*offset
-    rim(s,x,r,z,r-.023,r,.041,iron)
-    rim(s,x,r,z,r-.077,r-.023,.037,paint)
-    rim(s,x,r,z+d*.037,r-.052,r-.042,.005,trim)
-    for(let i=0;i<count;i++){
-      const angle=i*2*Math.PI/count
-      const spoke=new T.LatheGeometry([[.025,.063],[.033,.096],[.029,.126],[.025,.159],
-        [.017,r-.135],[.021,r-.078],[.019,r-.068]].map(([a,b])=>new T.Vector2(a,b)),10)
-      spoke.scale(1,1,.68).rotateX(-d*.052).translate(0,0,d*.052*(r-.072)).rotateZ(angle)
-      s.surface(spoke.translate(x,r,z),paint)
-      const u=Math.sin(angle),v=Math.cos(angle)
-      s.ball(x-u*(r-.046),r+v*(r-.046),z+d*.041,.009,.009,.004,iron)
-      if(i%2===0){
-        const a=angle+Math.PI/count,U=Math.sin(a),V=Math.cos(a)
-        s.beam(x-U*(r-.074),r+V*(r-.074),z+d*.037,
-          x-U*(r-.024),r+V*(r-.024),z+d*.037,.003,iron)
+function roof(s,hansom){
+  const a=hansom?-.646:-.984,b=hansom?.883:.804,w=.706
+  const skin=(x,z,depth=0)=>{
+    const corner=Math.max(0,Math.abs(z)-.58)**2*3
+    return [x-corner*x,(hansom?2.319:2.352)-.132*z*z-.052*x*x-depth,z]
+  }
+  const interval=(start,end)=>row(Math.ceil((end-start)*12),t=>start+t*(end-start))
+  // The lining sits higher at mid-span. Let the upper rails rise
+  // into it so the back and the corners have no slit of sky.
+  const seat=hansom?-.501:-.797
+  for(const k of sides){
+    panel(s,0,2.166,.61*k,.715-seat,.099,.083,black,
+      (x,y,z)=>{
+        const u=x+(.715+seat)/2
+        return [u,y>0?skin(u,.61*k,.057)[1]-2.166:y,z]
+      })
+  }
+  for(const x of [seat,.695]){
+    panel(s,x,2.166,0,.054,.099,1.226,black,
+      (u,y,z)=>[u,y>0?skin(x,z,.056)[1]-2.166:y,z])
+  }
+  // The roof, lining and returns share one camber. Cut right through
+  // both skins at the fare hatch just forward of the high rear box.
+  const xs=hansom?[a,-.417,-.131,b]:[a,b],zs=hansom?[-w,-.187,.187,w]:[-w,w]
+  for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+    if(i===2&&j===2)continue
+    const u=interval(xs[i-1],xs[i]),v=interval(zs[j-1],zs[j])
+    s.sheet(black,u.map(x=>v.map(z=>skin(x,z))))
+    s.sheet(hansom?tan:cloth,u.reverse().map(x=>v.map(z=>skin(x,z,.072))))
+  }
+  for(const [x0,x1,z0,z1] of [[a,b,-w,w],...(hansom?[[-.131,-.417,-.187,.187]]:[])]){
+    for(const k of sides){
+      const u=interval(z0,z1),v=interval(Math.min(x0,x1),Math.max(x0,x1))
+      const end=u.map(z=>[skin(k<0?x0:x1,z),skin(k<0?x0:x1,z,.072)])
+      const edge=v.map(x=>[skin(x,k<0?z0:z1),skin(x,k<0?z0:z1,.072)])
+      s.sheet(black,k>0?end.reverse():end)
+      s.sheet(black,k*(x1-x0)>0?edge:edge.reverse())
+      for(const seam of [end,edge]){
+        s.pipe(seam.map(([p])=>p),.009,black)
+        s.pipe(seam.map(([,p])=>p),.006,hansom?tan:trim)
       }
-    }
-    const hub=new T.LatheGeometry([[0,-.129],[.091,-.129],[.127,-.03],[.116,.059],
-      [.089,.088],[.075,.147],[0,.147]].map(([u,v])=>new T.Vector2(u,v)),16)
-    s.surface(hub.rotateX(d*Math.PI/2).translate(x,r,z),paint)
-    rim(s,x,r,z+d*.049,.108,.123,.017,iron)
-    rim(s,x,r,z+d*.128,.071,.084,.009,trim)
-    s.cyl(x,r,z+d*.148,.071,.071,.036,paint===oak?iron:gold,12,0,Math.PI/2)
-    rim(s,x,r,z+d*.166,.041,.059,.004,trim)
-    s.ball(x,r,z+d*.167,.042,.042,.018,iron)
-  }
-}
-
-// Cambered panels are subdivided across the bend before the normals are
-// calculated. Keep the roof lining visible from the passenger's seat.
-function panel(s,x,y,z,w,h,d,c,bend){
-  const geo=new T.BoxGeometry(w,h,d,w>.3?10:1,h>.3?6:1,d>.3?12:1)
-  const p=geo.attributes.position
-  for(let i=0;i<p.count;i++)p.setXYZ(i,...bend(p.getX(i),p.getY(i),p.getZ(i)))
-  geo.computeVertexNormals()
-  s.surface(geo.translate(x,y,z),c)
-}
-function moulding(s,c,r,points){
-  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  s.surface(new T.TubeGeometry(curve,points.length*3,r,6),c)
-}
-
-// A continuous cover stitched into longitudinal flutes. Let the seams
-// die into the welt at each end, keeping the driver's seat datum.
-function squab(s,x,y,depth,width,thickness,colour,flutes){
-  const cover=new T.PlaneGeometry(depth,width,14,flutes*8).rotateX(-Math.PI/2)
-  const p=cover.attributes.position,tones=[]
-  const roll=(u,v)=>Math.min(1,Math.sqrt(Math.min((1-u*u)*2.6,(1-v*v)*4.8)))
-  for(let i=0;i<p.count;i++){
-    const u=T.MathUtils.clamp(2*p.getX(i)/depth,-1,1),v=T.MathUtils.clamp(2*p.getZ(i)/width,-1,1)
-    const ridge=Math.abs(Math.cos(flutes*v*Math.PI/2))**.53
-    const loft=roll(u,v)*(.43+.57*ridge),shade=.6+.4*loft
-    p.setY(i,loft*.041)
-    tones.push(shade,shade,shade)
-  }
-  cover.setAttribute('color',new T.Float32BufferAttribute(tones,3))
-  cover.computeVertexNormals()
-  s.surface(cover.translate(x,y-.041,0),colour)
-  s.box(x,y-(thickness+.041)/2,0,depth,thickness-.041,width,colour)
-  for(const d of sides){
-    const a=x+d*depth/2,z=d*width/2
-    moulding(s,colour,.009,[[a,y-.043,-width/2],[a,y-.043,0],[a,y-.043,width/2]])
-    moulding(s,colour,.009,[[x-depth/2,y-.043,z],[x,y-.043,z],[x+depth/2,y-.043,z]])
-  }
-}
-
-function seat(s,colour){
-  const {box,ball}=s
-  box(-.194,.955,0,.492,.29,1.16,leather)
-  squab(s,-.184,1.203,.497,1.158,.1295,colour,9)
-  box(-.436,1.355,0,.124,.663,1.153,colour,0,.15)
-  // Draw the back down to the buttons. The centre of each padded panel
-  // rises while a pinched diagonal crease runs to its four neighbours.
-  const cushion=new T.PlaneGeometry(1.11,.479,80,36)
-  const p=cushion.attributes.position,tones=[]
-  for(let i=0;i<p.count;i++){
-    const z=-p.getX(i),h=p.getY(i),a=z*Math.PI/.121,b=h*Math.PI/.115
-    const tuft=Math.cos(a)*Math.cos(b),pin=Math.max(0,tuft)**8
-    const fold=Math.abs(Math.sin(a+b)*Math.sin(a-b))
-    const loft=.023*(1-tuft)+.018*Math.sqrt(fold)-.015*pin
-    p.setXYZ(i,-.343-.15*h+loft,1.435+h,z)
-    const tone=.68+loft*6.4-.23*pin
-    tones.push(tone,tone,tone)
-  }
-  cushion.setAttribute('color',new T.Float32BufferAttribute(tones,3))
-  cushion.computeVertexNormals()
-  s.surface(cushion,colour)
-  for(let j=-4;j<=4;j++){
-    for(let k=-1;k<=1;k++)if(!((j+k)&1))
-      ball(-.351-.01725*k,1.435+.115*k,j*.121,.011,.012,.012,colour)
-  }
-  moulding(s,colour,.021,[-.55,-.28,0,.28,.55].map(z=>[-.376,1.67,z]))
-  for(const d of sides){
-    moulding(s,colour,.019,[[-.3,1.205,.546*d],[-.34,1.44,.546*d],[-.376,1.664,.546*d]])
-    box(-.146,1.353,d*.555,.51,.11,.087,colour)
-    box(.043,1.224,d*.555,.054,.26,.072,oak)
-    ball(.081,1.341,d*.552,.029,.041,.041,gold)
-  }
-}
-
-function lamps(s,x,h){
-  for(const d of sides){
-    const z=d*.729
-    s.beam(x,h-.159,d*.586,x,h-.13,z,.035,iron)
-    s.cyl(x,h-.095,z,.038,.038,.143,gold)
-    s.box(x,h,z,.121,.168,.126,iron)
-    s.box(x+.064,h,z,.015,.122,.102,'#ffe4a2')
-    s.box(x,h,z+d*.064,.095,.117,.014,'#e7bb75')
-    s.box(x,h+.086,z,.156,.021,.16,gold)
-    s.cyl(x,h+.121,z,.048,.048,.062,iron)
-    s.ball(x,h+.164,z,.019,.023,.019,gold)
-  }
-}
-
-// Enclosed compartment, open window apertures and bowed roof. The hansom
-// has front half doors and the driver sits high behind the passengers.
-function covered(s,body,hansom){
-  const {box,beam,ball}=s
-  const h=hansom?2.258:2.29
-  const bow=(x,y,z)=>[x-.17*(.4-z*z),y,z]
-  panel(s,-.499,1.54,0,.076,1.46,1.266,body,bow)
-  panel(s,-.454,1.953,0,.035,.519,1.123,hansom?'#44392f':'#704835',bow)
-  const crown=(x,y,z)=>[x*(1-1.3*Math.max(0,Math.abs(z)-.56)**2),y-.132*z*z-.052*x*x,z]
-  panel(s,.126,h+.03,0,1.50,.065,1.41,iron,crown)
-  panel(s,.126,h-.011,0,1.393,.032,1.28,'#805f45',crown)
-  for(const d of sides){
-    moulding(s,trim,.012,[-.69,-.35,0,.35,.69].map(x=>[.126+x,h-.034-.052*x*x,d*.703]))
-    moulding(s,trim,.012,[-.59,-.3,0,.3,.59].map(z=>[-.538-.17*(.4-z*z),1.52,z]))
-  }
-  // Pelmet over the forward opening, with the leather blind rolled up.
-  box(.704,h-.115,0,.068,.079,1.21,body)
-  s.cyl(.651,h-.135,0,.034,.034,1.145,leather,12,0,Math.PI/2)
-  box(.623,h-.164,0,.018,.021,1.117,trim)
-  for(const d of sides){
-    const z=d*.609
-    const bevel=(x,y,v)=>[x,y,v+d*(.044-.325*y*y)]
-    panel(s,.11,1.188,z,1.213,.736,.059,body,bevel)
-    box(.104,1.532,z,1.227,.051,.087,oak)
-    box(.104,2.179,z,1.27,.069,.097,body)
-    for(const x of [-.447,.692]){
-      box(x,1.863,z,.081,.692,.072,body)
-      box(x+.041,1.872,z,.009,.582,.074,trim)
-    }
-    for(const y of [.901,1.474])box(.098,y,z+d*.049,1.09,.012,.012,gold)
-    if(hansom){
-      // Folding apron, windows at the sides and front step.
-      box(-.34,1.845,z,.212,.671,.049,body)
-      box(.705,1.153,.296*d,.058,.662,.575,body)
-      box(.705,1.493,.295*d,.067,.032,.568,trim)
-      box(.736,1.147,.286*d,.018,.531,.471,leather)
-      ball(.67,1.416,.064*d,.028,.031,.032,gold)
-      box(.67,1.421,.155*d,.026,.026,.178,trim)
-      for(const y of [.974,1.32])s.cyl(.659,y,.545*d,.019,.019,.092,gold,10)
-      beam(.886,.459,d*.479,.587,.851,d*.491,.042,iron)
-    }else{
-      // The door's fixed quarter light, raised window sash, pull and step.
-      box(.108,1.486,z,.055,1.373,.088,body)
-      for(const y of [.924,1.45])box(.398,y,z+d*.058,.464,.021,.012,trim)
-      for(const x of [.165,.632])panel(s,x,1.187,z+d*.033,.016,.543,.012,trim,bevel)
-      box(.496,1.379,z,.157,.029,.16,gold)
-      ball(.496,1.384,z+d*.078,.092,.024,.019,gold)
-      box(.82,.54,d*.782,.188,.057,.264,iron)
-      box(.82,.572,d*.798,.164,.026,.227,oak)
-      beam(.816,.514,d*.665,.513,.807,d*.46,.04,iron)
-      box(.689,1.138,.309*d,.072,.667,.618,body)
-      box(.641,1.486,.296*d,.085,.034,.591,oak)
-      box(.603,1.457,.296*d,.016,.013,.591,trim)
     }
   }
   if(hansom){
-    box(.87,.467,0,.288,.057,1.05,iron)
-    box(.993,.498,0,.037,.022,1.044,trim)
-    squab(s,-.968,2.1055,.428,.929,.151,leather,7)
-    box(-.643,1.621,0,.243,.054,.858,iron)
+    s.box(-.275,2.351,0,.314,.025,.418,black,0,-.206)
     for(const k of sides){
-      beam(.791,2.25,k*.347,.791,2.307,k*.347,.018,iron)
-      s.surface(new T.TorusGeometry(.028,.006,6,16).rotateY(Math.PI/2).translate(.791,2.335,k*.347),gold)
-      beam(-1.08,2.051,k*.409,-.448,.877,k*.417,.057,iron)
-      beam(-.858,2.047,k*.411,-.51,1.959,k*.411,.057,iron)
+      s.bar([-.127,2.331,k*.101],[-.127,2.331,k*.185],.011,gold)
+      s.box(-.175,2.345,k*.139,.089,.009,.021,trim,0,-.206)
+      s.bar([-.401,2.39,k*.064],[-.401,2.422,k*.064],.007,gold)
+      s.bar([.791,2.255,k*.347],[.791,2.307,k*.347],.01,iron)
+      s.ring([.791,2.335,k*.347],axis.x,.028,.006,gold,18,6)
     }
+    s.bar([-.401,2.422,-.064],[-.401,2.422,.064],.007,gold)
   }else{
-    // Bell pull for the coachman, as in the Arlington Court brougham.
-    beam(.089,2.145,.517,.104,1.846,.519,.013,trim)
-    s.cyl(.104,1.826,.519,.026,.026,.062,gold,10)
-    for(const d of [-1,0,1])beam(.104,1.798,.519,.11+d*.024,1.734,.519,.016,wine)
+    // Wallington's single brougham has the roof staples, basket removed.
+    for(const x of [-.623,.493])for(const k of sides){
+      const p=skin(x,k*.551)
+      s.pipe([[-.046,0],[-.038,.035],[.038,.035],[.046,0]]
+        .map(([u,h])=>[x+u,p[1]+h,p[2]]),.006,iron)
+    }
   }
-  lamps(s,.722,1.713)
+}
+
+function rearPanel(s,body,hansom){
+  const x=hansom?-.506:-.814
+  const bow=(y,z)=>x-.18*(.4-z*z)+(hansom?0:.18*(y-1.7)**2)
+  panel(s,0,1.512,0,.076,1.415,1.26,body,(u,y,z)=>[u+bow(y+1.512,z),y,z])
+  const lining=hansom?tan:cloth
+  panel(s,0,1.943,0,.02,.522,1.155,lining,
+    (u,y,z)=>[u+bow(y+1.943,z)+.046,y,z])
+  const edge=(z,y)=>[bow(y,z)-.039,y,z]
+  for(const k of sides){
+    s.pipe(row(18,t=>edge(k*.588,.832+1.375*t)),.017,black)
+    s.pipe(row(18,t=>edge(k*.555,.897+1.267*t)),.004,hansom?ivory:red)
+  }
+  for(const y of [.86,1.529,2.181]){
+    s.pipe(row(14,t=>edge(t*1.18-.59,y)),.016,black)
+  }
+  border(s,(z,y)=>[bow(y,z)+.058,y,z],-.535,.535,1.733,2.135,lining,.01)
+  if(!hansom){
+    border(s,edge,-.526,.526,.942,1.462,red)
+    panel(s,0,1.875,0,.017,.633,1.078,black,
+      (u,y,z)=>[u+bow(y+1.875,z)-.044,y,z])
+    s.box(-.716,1.669,0,.272,.035,1.151,cloth)
+    s.bar([-.617,1.691,-.564],[-.617,1.691,.564],.012,leather)
+  }
+}
+
+// Front half doors, steps on gravel irons, high perch and operating
+// handle after Forder's cab, c. 1900 (NT 272938.1). Cabmen passed
+// fares through the roof. The linkage and finish are inferred.
+function hansomBox(s,body){
+  const {box,bar,turn}=s
+  const bow=(y,z)=>.755-.137*z*z-.223*(y-1.186)**2
+  for(const k of sides){
+    const face=(z,y)=>[bow(y,z)+.03,y,z*k]
+    panel(s,0,1.18,k*.294,.058,.652,.579,body,(x,y,z)=>[x+bow(y+1.18,z+.294*k),y,z])
+    panel(s,0,1.173,k*.298,.022,.507,.454,black,(x,y,z)=>[x+bow(y+1.173,z+.298*k)+.034,y,z])
+    border(s,face,.055,.542,.906,1.439,tan,.009)
+    border(s,(z,y)=>[bow(y,z)+.046,y,z*k],.084,.51,.946,1.402,ivory,.003)
+    s.pipe(row(10,t=>face(.007+.566*t,1.497)),.015,trim)
+    // The stile closes the joint where the apron bows ahead of the
+    // corner post. Carry the lever back to a rose on the inside skin.
+    box(.692,1.17,k*.586,.069,.654,.052,body)
+    turn([.728,1.38,k*.097],[-1,0,0],trim,[[0,.029],[.019,.031],[.027,.013],[.039,.01]],12)
+    bar([.691,1.377,.097*k],[.679,1.432,.097*k],.01,gold)
+    bar([.679,1.432,.055*k],[.679,1.432,.177*k],.014,gold)
+    for(const y of [.96,1.351]){
+      const x=bow(y,.56)
+      turn([x+.022,y,k*.583],axis.y,gold,[[-.054,0],[-.054,.013],[.054,.013],[.054,0]],10)
+      box(x+.029,y,k*.542,.011,.026,.077,trim)
+      for(const z of [.515,.555])s.ball(x+.036,y,k*z,.006,.006,.006,gold)
+    }
+    s.pipe([[.566,.781,k*.501],[.817,.476,k*.502],[.839,.372,k*.502],
+      [.836,.156,k*.502],[.789,.138,k*.502]],.022,iron)
+    box(.792,.138,k*.502,.134,.022,.062,iron)
+    // The driver's toes land just behind the body, above the inside
+    // of each spring. The stays meet the underside of his seat board.
+    s.pipe([[-.45,.825,k*.411],[-.584,1.076,k*.422],[-.976,1.616,k*.413],
+      [-1.157,1.939,k*.413]],.028,body)
+    s.pipe([[-.534,1.532,k*.407],[-.828,1.734,k*.407],[-.888,1.944,k*.407]],.021,iron)
+    s.pipe([[-.789,1.958,k*.481],[-.814,2.159,k*.481],[-.987,2.19,k*.481],
+      [-1.247,2.202,k*.481],[-1.25,1.949,k*.481]],.017,black)
+    for(const x of [-1.25,-.794])turn([x,1.948,k*.48],axis.y,trim,[[0,.021],[.053,.022],[.061,.016]],12)
+    box(-1.014,1.935,k*.49,.564,.009,.006,ivory)
+  }
+  box(.75,.846,0,.121,.026,1.182,black)
+  box(.87,.463,0,.288,.053,1.084,iron)
+  for(let i=0;i<7;i++)box(.75+i*.038,.493,0,.014,.012,1.052,black)
+  box(1.011,.474,0,.015,.039,1.066,trim)
+  box(-1.008,1.935,0,.575,.048,.977,body)
+  squab(s,-1.025,2.1055,.511,.929,.151,leather,7)
+  box(-.657,1.625,0,.268,.053,.887,iron)
+  for(let i=0;i<6;i++)box(-.767+i*.038,1.655,0,.013,.009,.849,tan)
+  bar([-1.245,2.198,-.481],[-1.245,2.198,.481],.017,black)
+  s.pipe([[-.51,1.73,.455],[-.604,1.862,.497],[-.7,2.101,.514],[-.812,2.24,.517]],.011,iron)
+  s.turn([-.808,2.229,.517],[-.6,.8,0],tan,[[-.042,.015],[.047,.017],[.052,0]],12)
+}
+
+// Two stirrup irons, leather toe piece and ribbed plate tread.
+// The front and back wheels leave this strip clear at the sill.
+function stirrup(s,x,k){
+  for(const i of sides){
+    const u=x+i*.148
+    s.pipe([[u,.77,k*.519],[u,.707,k*.594],[u,.476,k*.733],
+      [u,.451,k*.83]],.018,iron)
+  }
+  s.box(x,.469,k*.788,.446,.044,.227,iron)
+  for(let i=-6;i<=6;i++)s.box(x+.032*i,.496,k*.788,.017,.014,.217,black)
+  s.box(x,.484,k*.904,.432,.011,.006,silver)
+  s.box(x,.542,k*.682,.443,.131,.019,leather)
+  s.box(x,.61,k*.682,.441,.01,.026,tan)
+}
+
+// NT 582146, single front light, blue panels and red lining, elliptic
+// springs. Fittings combine the Turrill examples (NT 272873 and 582146):
+// inside the front boot are three open pockets, a drawer and a bell.
+function broughamBoot(s,body){
+  s.box(.7,1.182,0,.071,.676,1.227,body)
+  s.box(.753,1.066,0,.077,.458,1.143,body)
+  s.box(.654,1.177,0,.035,.638,1.161,cloth)
+  s.box(.659,1.507,0,.134,.043,1.147,oak)
+  s.box(.61,1.309,0,.074,.202,1.029,leather)
+  s.box(.573,1.23,0,.021,.044,1.056,tan)
+  for(const z of [-.511,-.168,.168,.511]){
+    s.box(.565,1.312,z,.086,.149,.018,tan)
+    for(const y of [1.268,1.345])s.ball(.523,y,z,.014,.015,.015,ivory)
+  }
+  for(const y of [1.268,1.345])s.bar([.521,y,-.518],[.521,y,.518],.008,ivory)
+  s.box(.612,1.098,0,.072,.19,1.042,'#713721')
+  border(s,(z,y)=>[.574,y,z],-.498,.498,1.03,1.164,oak,.005)
+  for(const k of sides){
+    s.turn([.578,1.096,k*.26],[-1,0,0],ivory,[[0,.019],[.018,.009],[.034,.018],[.038,0]],14)
+    stirrup(s,.431,k)
+  }
+  s.turn([.614,1.436,.394],[-1,0,0],gold,[[-.042,.019],[.009,.022],[.014,.011],[.045,.01]],12)
+  s.ball(.562,1.436,.394,.022,.025,.025,ivory)
+  s.pipe([[.708,2.154,.469],[.571,2.119,.489],[.541,1.98,.49],[.541,1.774,.491]],.005,trim)
+  s.turn([.541,1.769,.491],axis.y,gold,[[-.049,.017],[-.023,.024],[0,.017],[.02,.008]],12)
+  for(let i=-2;i<=2;i++)s.bar([.541,1.735,.491],[.541,1.66,.491+.013*i],.009,wine,7)
+}
+
+function cabinSide(s,body,k,hansom){
+  const start=hansom?-.518:-.815
+  const width=y=>.681-.31*(y-1.195)**2
+  const edge=(x,y)=>[x,y,k*(width(y)+.002)]
+  for(const [a,b] of hansom?[[start,.708]]:[[start,.15],[.157,.686]]){
+    panel(s,(a+b)/2,1.18,0,b-a,.726,.053,body,(x,y,z)=>[x,y,z+k*(width(y+1.18)-.026)])
+    border(s,edge,a+.044,b-.044,.91,1.461,hansom?ivory:red)
+    const face=(x,y)=>[x,y,k*(width(y)-.059)]
+    panel(s,(a+b)/2,1.194,0,b-a-.064,.566,.02,hansom?tan:cloth,
+      (x,y,z)=>[x,y,z+k*(width(y+1.194)-.061)])
+    border(s,face,a+.043,b-.043,.91,1.46,leather,.012)
+  }
+  const w=.718-start,mid=(.718+start)/2,z=.611*k
+  for(const [y,h,c] of [[1.522,.055,body],[1.55,.021,oak],[2.163,.076,body]]){
+    s.box(mid,y,z,w,h,.092,c)
+    s.box(mid,y+.011,.66*k,w,.009,.008,hansom?ivory:red)
+  }
+  for(const x of [start+.038,hansom?-.206:.13,.692]){
+    s.box(x,1.854,z,.061,.606,.075,body)
+    for(const u of [-.026,.026])s.box(x+u,1.84,k*.648,.008,.567,.014,black)
+  }
+  if(hansom){
+    s.box(-.341,1.823,z,.26,.64,.068,body)
+    s.box(-.34,1.843,k*.571,.247,.579,.018,tan)
+    border(s,(x,y)=>[x,y,.646*k],-.448,-.238,1.588,2.102,black,.01)
+    return
+  }
+  // Fixed rear quarter, raised sash, inside hand hold and brass T pull.
+  panel(s,.151,1.175,0,.028,.68,.031,black,(x,y,z)=>[x,y,z+k*(width(y+1.175)-.027)])
+  s.box(-.651,1.852,z,.27,.609,.071,black)
+  s.box(-.514,1.843,z,.037,.602,.082,body)
+  for(const [a,b] of [[-.495,.099],[.162,.661]]){
+    s.box((a+b)/2,2.109,k*.577,b-a,.05,.054,cloth)
+    s.box((a+b)/2,1.573,z,b-a,.029,.048,body)
+    const point=(x,y)=>[x,y,k*.628]
+    border(s,point,a+.007,b-.007,1.584,2.127,oak,.01)
+  }
+  s.pipe([[.138,2.086,k*.572],[.111,1.899,k*.518],[.132,1.798,k*.521],
+    [.162,1.893,k*.518],[.139,2.089,k*.573]],.011,cloth)
+  s.turn([.139,2.094,k*.607],[0,0,-k],gold,[[0,.021],[.037,.023],[.045,.015],[.047,0]],10)
+  for(const side of sides){
+    const pos=k*side,dep=side>0?width(1.366)-.006:width(1.366)-.047
+    const point=[.57,1.366,dep*k]
+    s.turn(point,[0,0,pos],gold,[[0,.027],[.016,.024],[.022,.011],[.049,.011]],14)
+    const u=point[2]+.05*pos
+    s.turn([.57,1.366,u],axis.x,side>0?gold:ivory,
+      [[-.074,0],[-.073,.014],[-.055,.011],[.055,.011],[.073,.014],[.074,0]],14)
+  }
+}
+
+function covered(s,body,hansom){
+  rearPanel(s,body,hansom)
+  roof(s,hansom)
+  for(const k of sides)cabinSide(s,body,k,hansom)
+  s.box(.696,2.163,0,.062,.108,1.221,body)
+  s.cyl(.654,2.112,0,.036,.036,1.145,hansom?leather:cloth,16,0,Math.PI/2)
+  s.box(.627,2.085,0,.018,.014,1.115,trim)
+  if(hansom)hansomBox(s,body)
+  else broughamBoot(s,body)
+  lamps(s,.716,1.751)
 }
 
 function victoria(s,body){
-  const {box,beam,ball}=s
-  // Folded leather head and hinged stays above the sprung seat.
-  for(let i=0;i<4;i++){
-    const x=-.702+i*.061,h=1.489+i*.066
-    const fold=[[-.022,1.246,-.61],[x+.154,h-.046,-.635],[x,h,-.57],
-      [x-.048,h+.049,0],[x,h,.57],[x+.154,h-.046,.635],[-.022,1.246,.61]]
-    moulding(s,i%2?leather:'#44332d',.055,fold)
+  // The low waist sweeps down to a clear step between the wheels.
+  // NT 272903: single straight head joints, welted valance, leather
+  // apron, hand brake and wooden blocks. Lamp pair and livery inferred.
+  const side=new T.Shape()
+  side.moveTo(-.819,1.531)
+  side.bezierCurveTo(-.37,1.581,.026,1.526,.133,1.31)
+  side.bezierCurveTo(.24,1.094,.225,.88,.438,.88)
+  side.bezierCurveTo(.739,.88,.65,1.245,.858,1.353)
+  side.lineTo(.858,.758)
+  side.lineTo(-.596,.758)
+  side.bezierCurveTo(-.821,.804,-.82,1.043,-.819,1.531)
+  const back=(x,y,z)=>[x-.23*(.4-z*z)+.37*y*y,y,z]
+  panel(s,-.791,1.202,0,.067,.699,1.258,body,back)
+  panel(s,-.687,1.269,0,.206,.498,1.173,satin,back)
+  for(const h of [.989,1.451]){
+    s.pipe(row(16,u=>{
+      const z=1.204*u-.602
+      return [-.825-.23*(.4-z*z)+.37*(h-1.202)**2,h,z]
+    }),.006,red)
   }
-  for(const d of sides){
-    const z=.638*d
-    // Swept cutaway at the boarding step, edged with a narrow gilt bead.
-    const bodySide=new T.Shape()
-    bodySide.moveTo(-.58,1.36)
-    bodySide.bezierCurveTo(-.22,1.4,.12,1.4,.186,1.29)
-    bodySide.bezierCurveTo(.27,1.13,.212,.90,.428,.90)
-    bodySide.bezierCurveTo(.77,.90,.675,1.29,.878,1.355)
-    bodySide.lineTo(.878,.789)
-    bodySide.lineTo(-.426,.789)
-    bodySide.quadraticCurveTo(-.59,.868,-.58,1.36)
-    const cheek=new T.ExtrudeGeometry(bodySide,{depth:.052,bevelSize:.013,bevelThickness:.012,bevelSegments:2,curveSegments:7})
+  for(const k of sides){
+    const z=.625*k
+    const cheek=new T.ExtrudeGeometry(side,{depth:.052,bevelSize:.012,bevelThickness:.012,bevelSegments:3,curveSegments:10})
     s.surface(cheek.translate(0,0,z-.026),body)
-    moulding(s,gold,.012,[[-.52,1.32],[-.15,1.34],[.147,1.27],[.255,.92],
-      [.428,.862],[.672,.909],[.84,1.264]].map(([x,y])=>[x,y,z+d*.041]))
-    beam(-.642,1.677,z,-.077,1.258,z,.026,gold)
-    beam(-.44,1.701,z,-.077,1.258,z,.027,gold)
-    ball(-.077,1.258,z+d*.048,.042,.042,.026,gold)
-    box(.478,.658,z,.729,.066,.252,iron)
-    box(.478,.696,z,.651,.022,.224,trim)
+    const rim=[[-.802,1.499],[-.407,1.501],[-.128,1.455],[.082,1.311],
+      [.206,.978],[.309,.87],[.441,.847],[.626,.908],[.803,1.248]]
+    for(const [d,c,r] of [[0,red,.007],[-.024,trim,.003]])
+      s.pipe(rim.map(([x,y])=>[x,y+d,k*.664]),r,c,6,44)
+    s.pipe([[-.743,.97],[-.667,.845],[-.519,.806],[.431,.806],[.791,.8]]
+      .map(([x,y])=>[x,y,k*.664]),.006,red)
+    stirrup(s,.482,k)
   }
-  lamps(s,.93,1.562)
+  foldingHead(s,-1,-.129,-.797)
+  // The apron is strapped into a roll on the rear of the panel boot.
+  s.box(.819,1.061,0,.039,.47,1.199,body)
+  s.box(.793,1.033,0,.014,.377,1.116,cloth)
+  for(const y of [.886,1.112])s.box(.784,y,0,.008,.009,1.112,tan)
+  s.bar([.745,1.194,-.53],[.745,1.194,.53],.06,black,18)
+  for(const k of sides){
+    const z=.343*k
+    s.turn([.745,1.194,z],axis.z,tan,[[-.017,.058],[-.017,.066],[.017,.066],[.017,.058]],16)
+    s.box(.677,1.21,z,.009,.042,.042,gold)
+    s.box(.676,1.21,z,.013,.026,.03,tan)
+  }
+  s.bar([.286,.685,-.855],[.286,.685,.855],.027,iron)
+  for(const k of sides){
+    s.box(.281,.709,k*.851,.065,.186,.102,oak)
+    s.box(.306,.709,k*.851,.033,.147,.117,iron)
+  }
+  s.pipe([[.284,.683,.634],[.716,.648,.632],[1.118,.794,.614],
+    [1.172,1.314,.627],[1.202,1.498,.62]],.015,iron)
+  s.turn([1.178,1.358,.62],[.148,1,0],leather,[[0,.019],[.012,.023],[.14,.024],[.156,.026],[.16,0]],14)
+  s.turn([1.169,1.312,.594],axis.z,silver,[[0,.029],[.052,.025],[.055,.014],[.06,0]],14)
+  lamps(s,.934,1.556)
 }
 
 export function coachwork(s,joint,kind){
   const hansom=kind==='hansom',open=kind==='victoria'
   const body=hansom?'#223830':open?wine:'#1c3046'
-  const {box,beam}=s
-  axle(s,joint,0,.73,open?'#ac492a':body)
-  box(.13,.792,0,1.442,.107,1.256,body)
-  box(.315,.86,0,.738,.031,1.119,hansom?'#625146':'#733634')
-  for(const d of sides){
-    const z=d*.684
-    // Graduated spring leaves and their binding clips.
-    for(let i=0;i<3;i++){
-      const y=.73+i*.032,l=.61-i*.078
-      panel(s,.07,y,z+.028*d,l*2,.029,.074,iron,(u,v,w)=>[u,v+.36*u*u,w])
-    }
-    for(const x of [-.28,.28])box(.07+x,.79,z+.028*d,.037,.125,.093,trim)
-    // Curled splash board over each rear wheel, with a rolled outer edge.
-    const arc=[-1.14,-.82,-.42,0,.42,.68]
-    if(hansom)arc.push(.93,1.14)
-    const radius=.807,start=arc[0],end=arc.at(-1)
-    const guard=new T.BoxGeometry(radius*(end-start),.029,.193,24,1,1)
-    const p=guard.attributes.position
-    for(let i=0;i<p.count;i++){
-      const a=p.getX(i)/radius+(end+start)/2,r=radius+p.getY(i)
-      p.setXYZ(i,r*Math.sin(a),.73+r*Math.cos(a),d*.836+p.getZ(i))
-    }
-    guard.computeVertexNormals()
-    s.surface(guard,iron)
-    moulding(s,trim,.009,arc.map(a=>[radius*Math.sin(a),.73+radius*Math.cos(a),d*.935]))
-    // The Victoria's front stay lands behind the boarding cutaway.
-    for(const x of [-.45,.45]){
-      const foot=open&&x>0?.185:x*.76
-      beam(foot,1.11,d*.649,x,.73+Math.sqrt(radius*radius-x*x),d*.773,.031,iron)
-    }
-  }
-  seat(s,open?satin:hansom?'#664432':'#773a39')
-  if(!hansom){
-    axle(s,joint,1.38,.47,open?'#ac492a':body)
-    panel(s,1.133,1.092,0,.589,.511,1.134,body,(x,y,z)=>[x*(1+.52*y),y,z*(1+.29*y)])
-    squab(s,1.162,1.433,.506,1.158,.098,leather,9)
-    box(1.516,.947,0,.429,.074,1.166,iron)
-    panel(s,1.713,1.071,0,.046,.342,1.18,leather,(x,y,z)=>[x-.16*z*z-.64*y*y,y,z])
-    moulding(s,gold,.019,[-.59,-.3,0,.3,.59].map(z=>[1.697-.16*z*z,1.237,z]))
-    for(const d of sides){
-      beam(.362,.759,.54*d,1.403,.47,.54*d,.083,iron)
-      beam(1.378,.47,.54*d,1.149,.966,.54*d,.069,iron)
-      box(1.133,1.276,.597*d,.53,.022,.024,trim)
-    }
-  }
+  underframe(s,joint,body,body,hansom,rearAxle(kind))
+  if(!hansom)s.box(-.694,.792,0,.206,.107,1.253,body)
+  s.placed(hansom?0:-.143,0,0,0,()=>seat(s,open?satin:hansom?tan:cloth))
   if(open)victoria(s,body)
   else covered(s,body,hansom)
 }

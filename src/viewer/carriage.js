@@ -1,11 +1,11 @@
-import {MathUtils,Vector3,Frustum,Matrix4,Sphere} from 'three'
+import {MathUtils,Vector3,Frustum,Matrix4,Sphere,Euler} from 'three'
 
 export function carriage(cabs,camera,free,air){
   const {clamp}=MathUtils,$=id=>document.getElementById(id)
   const panel=$('cab'),hail=$('hail'),info=$('cabInfo')
   const map=$('cabMap'),route=$('cabRoute'),view=$('cabView'),exit=$('cabLeave')
   let look=0,tilt=0
-  const target=new Vector3()
+  const target=new Vector3(),bank=new Euler(0,0,0,'YXZ')
   function offer(pos,kind){
     const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const team=new Sphere(new Vector3(),6)
@@ -42,7 +42,7 @@ export function carriage(cabs,camera,free,air){
     if(!route.hidden)route.title=cabs.routeName
   }
   function reset(){
-    look=cabs.outside?.35:cabs.vehicle.kind==='hansom'?0:-.52
+    look=cabs.outside?.35:cabs.look
     tilt=cabs.outside?-.28:-.09
   }
   function drag(dx,dy){
@@ -54,10 +54,8 @@ export function carriage(cabs,camera,free,air){
     const yaw=Math.PI-p.heading+look
     camera.rotation.set(tilt,-yaw,0,'YXZ')
     const [x,y,z]=cabs.seat
-    const rise=Math.sin(p.grade),run=Math.cos(p.grade)
-    const dx=x*run-y*rise
-    camera.position.set(p.x+dx*s-c*z,p.y+y*run+x*rise,p.z+dx*c+s*z)
-    patron.ride(camera.position,p.heading,!cabs.outside,true,p.grade)
+    camera.position.set(-z,y,x).applyEuler(bank.set(-p.grade,p.heading,p.roll)).add(p)
+    patron.ride(camera.position,p.heading,!cabs.outside,true,p.grade,0,p)
     if(cabs.outside){
       target.set(p.x+1.32*s,p.y+1.39,p.z+1.32*c)
       const range=6.9/Math.min(1,camera.aspect*1.52)

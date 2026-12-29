@@ -32,6 +32,7 @@ function at(c,t){
   const k=Math.floor(i),f=i-k,a=c.sweep[k]
   if(!f)return a
   const b=c.sweep[k+1],q=c.projection
+  q.envelope=a.envelope
   q.x=a.x+f*(b.x-a.x)
   q.z=a.z+f*(b.z-a.z)
   const u=a.u+f*(b.u-a.u),v=a.v+f*(b.v-a.v),length=Math.sqrt(u*u+v*v)
@@ -215,7 +216,7 @@ export function rightOfWay(fleet,cabs,elevation,free){
     // to contact would ask them to cross back as soon as it stopped.
     const withdrawing=p.stepAside===c&&time<p.stepAsideUntil
     const shafts=!c.backing&&front>1.92&&front<=4.7&&shoulder<(withdrawing?1.72:1.46)
-    const ahead=c.backing?front<=-1.54:front>=4.7
+    const ahead=c.backing?front<=-c.body.envelope.back:front>=4.7
     let room=c.samples&&!ahead?wheelSweep(c,x,z,current):Infinity
     if(c.samples&&shafts)room=Math.min(room,Math.max(0,front-2.35))
     if(room<Infinity){p.stepAside=c;p.stepAsideUntil=time+.65}

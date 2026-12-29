@@ -1,6 +1,7 @@
 import {broadShelter} from '../survey/castleSurvey.js'
 import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
+import {cabTypes,isPair,rearAxle} from './cabSeats.js'
 
 // The rank occupies the centre of the carriageway. Use the same clear
 // lane for a booked cab and a scheduled cart. Include the approach where
@@ -10,11 +11,19 @@ export function atRank(x,z){
   return (x-east)**2+(z-south)**2<42**2
 }
 
-// The rigid model looks from the rear axle to the horse, even on a bend.
+// The rigid model looks from the carriage origin to the horse, even on a bend.
 // Cover the two wheels, shafts and horse separately so opposing horses
 // can pass in a narrower gap than the coachwork.
-const offsets=[-.48,.5,1.38,2.36,3.25,4.08]
-const radii=[1.07,1.09,1.06,.75,.68,.56]
+function envelope(kind){
+  const axle=rearAxle(kind),pair=isPair(kind)
+  // Keep the rear corners of the four-wheelers inside the rear disc
+  // even on the short wheelbase. A pair fills the track up to the bits.
+  const rear=axle?Math.min(-.59,axle):-.48
+  return {back:axle?1.8:1.54,pair,
+    offsets:[rear,axle?(rear+1.38)/2:.5,1.38,2.36,3.25,pair?3.78:4.08],
+    radii:[axle?1.09:1.07,1.09,1.06,pair?1.08:.75,pair?1.09:.68,pair?.92:.56]}
+}
+const freight=envelope(),coaches=Object.fromEntries(Object.keys(cabTypes).map(kind=>[kind,envelope(kind)]))
 
 // Follow the same lateral curve with both axles and the horse. Oxford
 // keeps left, so the offside lies along the right normal (-v,u).
@@ -24,7 +33,7 @@ export function track(cart,advance=0,out){
   const p=route.at((at+route.length)%route.length,out)
   if(overtake){
     const d=travel+advance-overtake.start
-    const t=Math.max(0,Math.min(1,(d-2.91)/7,(overtake.span-d)/9))
+    const t=Math.max(0,Math.min(1,(d-2.91)/overtake.pullOut,(overtake.span-d)/overtake.pullIn))
     const offset=overtake.shift*t*t*(3-2*t)
     p.x-=overtake.v*offset
     p.z+=overtake.u*offset
@@ -40,17 +49,18 @@ export function body(cart,advance=0,out={}){
   const dx=horse.x-rear.x,dz=horse.z-rear.z,l=Math.hypot(dx,dz)
   out.x=rear.x;out.z=rear.z
   out.u=dx/l;out.v=dz/l
+  out.envelope=cart.kind?coaches[cart.kind]:freight
   return out
 }
 
 // A team can be queried by several drivers and by pedestrians before it
-// moves. Reuse the sampled poses until any input to track() changes.
+// moves. Reuse the sampled poses until any input to body() changes.
 // The probes never alias the live body or the driver's scratch pose.
 export function forecast(cart){
-  const {route,start,travel,backing,overtake}=cart
+  const {route,start,travel,backing,overtake,kind}=cart
   const f=cart.prediction??={braking:[],crossing:[]}
-  if(f.travel!==travel||f.route!==route||f.start!==start||f.backing!==backing||f.overtake!==overtake){
-    f.route=route;f.start=start;f.travel=travel;f.backing=backing;f.overtake=overtake
+  if(f.travel!==travel||f.route!==route||f.start!==start||f.backing!==backing||f.overtake!==overtake||f.kind!==kind){
+    f.route=route;f.start=start;f.travel=travel;f.backing=backing;f.overtake=overtake;f.kind=kind
     f.brakes=f.crossings=0
   }
   return f
@@ -70,23 +80,24 @@ function crossingSample(cart,f,i,d){
   return f.crossing[i]
 }
 
-function overlap(a,b){
+function overlap(a,b,margin=0){
   const dx=a.x-b.x,dz=a.z-b.z
-  // Each of the six discs fits inside 3.15 m about the team centre.
+  // Each of the six discs fits inside 3.25 m about the team centre.
   // Most probes are a carriage length apart or in parallel lanes.
-  const cx=dx+1.55*(a.u-b.u),cz=dz+1.55*(a.v-b.v)
-  if(cx*cx+cz*cz>6.3*6.3)return false
+  const cx=dx+1.45*(a.u-b.u),cz=dz+1.45*(a.v-b.v)
+  if(cx*cx+cz*cz>(6.5+margin)**2)return false
   const side=dx*a.v-dz*a.u,turn=b.u*a.v-b.v*a.u
-  if(Math.abs(side-1.8*turn)>2.34+2.28*Math.abs(turn))return false
+  if(Math.abs(side-1.7*turn)>2.18+margin+2.38*Math.abs(turn))return false
+  const {offsets,radii}=a.envelope,other=b.envelope
   for(let i=0;i<offsets.length;i++){
     const x=dx+offsets[i]*a.u,z=dz+offsets[i]*a.v
     // Reject the whole row of disc tests against the second team's
     // centreline and its longitudinal extent, including both end caps.
-    const along=x*b.u+z*b.v,radius=radii[i]
-    if(along< -1.55-radius||along>4.65+radius||Math.abs(x*b.v-z*b.u)>1.09+radius)continue
-    for(let j=0;j<offsets.length;j++){
-      const r=radii[i]+radii[j]
-      if((x-offsets[j]*b.u)**2+(z-offsets[j]*b.v)**2<r*r)return true
+    const along=x*b.u+z*b.v,radius=radii[i]+margin
+    if(along< -1.77-radius||along>4.7+radius||Math.abs(x*b.v-z*b.u)>1.09+radius)continue
+    for(let j=0;j<other.offsets.length;j++){
+      const r=radius+other.radii[j]
+      if((x-other.offsets[j]*b.u)**2+(z-other.offsets[j]*b.v)**2<r*r)return true
     }
   }
   return false
@@ -99,12 +110,13 @@ function occupied(team,others,people){
 }
 
 // Signed clearance for a pedestrian, including their shoulder. The
-// shafts and horse have a narrower envelope than the wheels and step.
+// shafts and single horse have a narrower envelope than the wheels and step.
 // Keep that distinction behind the shoulder of a turning horse too.
 export function cabGap(b,x,z){
   const dx=x-b.x,dz=z-b.z
   const along=dx*b.u+dz*b.v,side=Math.abs(dx*b.v-dz*b.u)
-  return Math.min(Math.max(Math.abs(along-.2)-1.74,side-1.29),
+  if(b.envelope.pair)return Math.max(Math.abs(along-1.45)-3.25,side-1.32)
+  return Math.min(Math.max(-along-b.envelope.back,along-1.94,side-1.29),
     Math.max(Math.abs(along-3.3)-1.4,side-.72))
 }
 export const clearOfCab=(b,x,z)=>cabGap(b,x,z)>=0
@@ -118,11 +130,11 @@ export function driverPace(pace,target,room,dt){
 const roadGates=crossings.filter(p=>!p.foot)
 // Leave 0.8 m beyond the widest wheel for the footway by the posts.
 export const gateLane=p=>Math.min(1.58,p.width/2-1.97)
-// The carriage extends 1.6 m behind the axle, the horse 4.7 m ahead.
+// The carriage extends up to 1.8 m behind the origin, the horse 4.7 m ahead.
 // Centre the clearance check between them, including for a backing cab.
 function gateGap(p,b){
-  const [along,across]=crossingLocal(p,b.x+1.55*b.u,b.z+1.55*b.v)
-  return Math.max(Math.abs(along)-p.reach-3.2,Math.abs(across)-p.width/2-1.25)
+  const [along,across]=crossingLocal(p,b.x+1.45*b.u,b.z+1.45*b.v)
+  return Math.max(Math.abs(along)-p.reach-3.3,Math.abs(across)-p.width/2-1.25)
 }
 export function atGate(b){
   for(const p of roadGates){
@@ -169,49 +181,76 @@ export function clearStart(carts,cart,eye,people=carts.walkers,motor=carts.motor
   })
 }
 
+// A following team can run alongside. For traffic crossing or coming
+// towards us, check every position it could reach, from a halt through
+// full pace. Leave two seconds in hand to get back to the left.
+// Allow for the wheels closing up between samples on a bend.
+const passMargin=2,passSpeed=4.3,passClearance=.25
+const turnRoom=10
+function passBlocked(p,other,u,v,seconds,future){
+  const b=other.body,crossing=u*b.u+v*b.v<.65
+  const run=crossing?(seconds+passMargin)*Math.max(other.pace,other.overtake?.speed??other.speed):seconds*other.pace
+  if(Math.abs(b.x-p.x)>run+9||Math.abs(b.z-p.z)>run+9)return false
+  for(let at=crossing?0:Math.max(0,run-1);at<run;at++)
+    if(overlap(p,body(other,at,future),passClearance))return true
+  return overlap(p,body(other,run,future),passClearance)
+}
+
+// A car tight to the kerb may already be outside the wheel tracks.
+// Test the unaltered round, including any curve beside the parked car.
+function parkedGap(c,motor,remaining){
+  if(!motor?.parked||c.backing||c.overtake)return
+  const {x,z,u,v}=c.body,dx=motor.x-x,dz=motor.z-z
+  if(dx*dx+dz*dz>20**2)return
+  const gap=dx*u+dz*v
+  if(gap<2||gap>18)return
+  const probe=c.probe??={}
+  for(let d=Math.max(0,gap-7);d<=Math.min(remaining,gap+4);d+=.6)
+    if(!motor.misses(body(c,d,probe)))return gap
+}
+
 // Try a swept path, not an empty rectangle around the entire queue.
 // A parallel team can be alongside during a pass. On a broad street a
 // driver boxed in on the right can also go round on the kerb side.
-function tryPass(c,lead,gap,active,cabs,eye,remaining){
+function tryPass(c,lead,gap,active,cabs,eye,motor,remaining){
   const {x,z,u,v}=c.body
-  const speed=Math.min(4.3,c.speed+1.28)
-  const slower=lead.parked?0:lead.pace<.25?.6:lead.speed
+  const car=lead===motor
+  const speed=car?c.speed:Math.min(passSpeed,c.speed+1.28)
+  const slower=lead.parked?0:lead.speed
+  if(speed<=slower)return
   const delay=(speed-c.pace)**2/(2*1.16)
-  const span=Math.ceil((gap+8+delay)*speed/(speed-slower)+9)
-  if(span>72||span+6>remaining||speed<=slower)return
-  const across=(lead.body.z-z)*u-(lead.body.x-x)*v
-  const traffic=active.filter(o=>o!==c&&Math.abs(o.body.x-x)<2*span+16&&Math.abs(o.body.z-z)<2*span+16)
+  const span=car?Math.min(Math.ceil(gap+14),Math.floor(remaining)):
+    Math.ceil((gap+8+delay)*speed/(speed-slower)+9)
+  if(!car&&(span>72||span+6>remaining))return
+  // Clear the wing with the smallest useful deviation. Start the
+  // turn more promptly if the driver has only just drawn up.
+  const pullOut=car?Math.min(7,Math.max(3,gap-6.5)):7
+  const pullIn=car?Math.min(9,span-gap-4):9
+  const across=car?0:(lead.body.z-z)*u-(lead.body.x-x)*v
+  const widths=car?[.5,1,1.5,2,2.5,3,3.5]:[3.12]
+  const step=car?.5:1,end=Math.min(span+3,remaining)
+  const range=span+12+((span+3+delay)/speed+passMargin)*passSpeed
+  const traffic=active.filter(o=>o!==c&&Math.abs(o.body.x-x)<range&&Math.abs(o.body.z-z)<range)
   const probe={},future={}
-  for(const side of [1,-1]){
-    const shift=across+side*3.12
+  for(const width of widths)for(const side of [1,-1]){
+    const shift=across+side*width
     if(Math.abs(shift)>4.6)continue
-    c.overtake={start:c.travel,span,shift,u,v,speed}
+    c.overtake={start:c.travel,span,shift,u,v,speed,pullOut,pullIn}
     let valid=true
-    for(let d=1;valid&&d<=span+3;d++){
+    for(let d=step;valid&&d<=end;d+=step){
       const p=body(c,d,probe),road=cabs.pickup(p)
-      // A stopped team can start towards us before we pull back in.
-      // Keep the wheels on our half of the road throughout the pass.
-      if(!road||u*p.u+v*p.v<.72||atGate(p)||eye&&!clearOfCab(p,eye.x,eye.z)||
-        (p.x-road.x)*p.v-(p.z-road.z)*p.u<1.25||
-        Math.hypot(road.x-p.x,road.z-p.z)+1.25>road.width/2||
-        !cabs.drivable(p.x,p.z)||!cabs.drivable(p.x-v,p.z+u)||!cabs.drivable(p.x+v,p.z-u)){
+      // On a 4.8 m street the usual line is only 1.08 m from the
+      // kerb. Keep the tyre inside it as the team leaves and returns.
+      if(!road||u*p.u+v*p.v<.72||atGate(p)||eye&&!clearOfCab(p,eye.x,eye.z)||motor&&!motor.misses(p,passClearance)||
+        Math.hypot(road.x-p.x,road.z-p.z)+(car?1.05:1.25)>road.width/2||
+        !cabs.drivable(p.x,p.z)||!cabs.drivable(p.x-p.v,p.z+p.u)||!cabs.drivable(p.x+p.v,p.z-p.u)){
         valid=false
         break
       }
       const seconds=(d+delay)/speed
-      for(const o of traffic){
-        const run=seconds*o.pace
-        if(Math.abs(o.body.x-p.x)>run+9||Math.abs(o.body.z-p.z)>run+9)continue
-        // A driver can slow down or stop while we are passing. Keep
-        // the opposing path clear even if either team reaches it late.
-        if(u*o.body.u+v*o.body.v<-.65){
-          const dx=o.body.x-p.x,dz=o.body.z-p.z
-          if(Math.abs(dx*v-dz*u)<3.1&&dx*u+dz*v> -6){valid=false;break}
-        }
-        if(overlap(p,body(o,run,future))||run>1&&overlap(p,body(o,run-1,future))){
-          valid=false
-          break
-        }
+      for(const o of traffic)if(passBlocked(p,o,u,v,seconds,future)){
+        valid=false
+        break
       }
     }
     if(valid)return
@@ -282,6 +321,18 @@ function giveWay(c,other,nearby){
   for(let i=0,d=.8;i<13;i++,d+=.8)nearby.push(crossingSample(other,q,i,d))
 }
 
+function backUp(c,eye,dt,motor){
+  const step=dt*.75,next=body(c,-step,c.probe??={})
+  if(c.retreat>=5||atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
+    c.neighbours.some(q=>q!==c&&overlap(next,q.body)))return false
+  c.travel-=step
+  c.retreat=(c.retreat??0)+step
+  c.odometer-=step
+  c.probe=c.body
+  c.body=next
+  return true
+}
+
 // Two teams may already be committed when the street fills or a cab
 // pulls out. Back the yielding team just far enough to open the crossing.
 // Keep the horse, axle and clock on the same curve throughout.
@@ -295,30 +346,23 @@ function makeRoom(c,eye,dt,motor){
     if(along< -1)continue
     // When the driver in front needs to reverse, let the queue give
     // ground in turn. Each driver still checks their own space behind.
-    const following=other.retreat&&other.yieldTo&&along>3&&a.u*b.u+a.v*b.v>.7&&
+    const following=other.retreat&&along>3&&a.u*b.u+a.v*b.v>.7&&
       overlap(body(other,-.6,probe),a)
     if(!following&&!yields(c,other)&&!other.overtake)continue
     let blocks=following
     const path=forecast(other)
     for(let i=0,d=.6;!blocks&&d<7;i++,d+=.6)blocks=overlap(brakeSample(other,path,i,d),a)
     if(!blocks)continue
-    const step=dt*.75,next=body(c,-step,probe)
-    if(c.retreat>=5||atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
-      c.neighbours.some(q=>q!==c&&overlap(next,q.body))){
+    if(!backUp(c,eye,dt,motor)){
       if(!following&&c.yieldTo===other){
         c.yieldTo=null
         other.yieldTo=c
       }
       return false
     }
-    c.travel-=step
-    c.retreat=(c.retreat??0)+step
     // Continue to give this team room while it starts moving, instead
     // of immediately advancing back into the space we just vacated.
     c.yieldTo=other
-    c.odometer-=step
-    c.body=next
-    c.probe=a
     return true
   }
   return false
@@ -412,6 +456,25 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     if(c.parked||hired&&!cabs.moving)continue
     const {x,z,u,v}=c.body
     c.passWait=Math.max(0,(c.passWait??0)-dt)
+    const remaining=hired?cabs.remaining:c.home?homeDistance(c):Infinity
+    let room=Math.min(crossingRoom(c,active),remaining)
+    const carGap=parkedGap(c,carts.motor,remaining)
+    c.motorStop=false
+    if(carGap&&remaining<carGap+8){
+      // A new route starts at the stop and cannot back up beyond
+      // its first point. Leave room to pull out again after boarding.
+      const stop=Math.max(0,carGap-turnRoom)
+      room=Math.min(room,stop)
+      c.motorStop=stop<.1
+    }else if(carGap){
+      if(carGap>=8.5&&!c.passWait&&c.yieldWalker==null){
+        c.passWait=.85
+        tryPass(c,carts.motor,carGap,active,cabs,walking?eye:null,carts.motor,remaining)
+      }
+      // While opposing traffic clears, leave room for the horse
+      // to steer away before its shoulder reaches the rear wing.
+      if(!c.overtake)room=Math.min(room,Math.max(0,carGap-13.5))
+    }
     nearby.length=0
     for(const other of c.neighbours){
       if(other===c)continue
@@ -419,12 +482,12 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
       nearby.push(b)
       if(!hired&&!c.home&&!other.parked&&other!==cabs.vehicle&&!other.home)giveWay(c,other,nearby)
-      if(c.overtake||c.passWait||c.backing||other.overtake||c.yieldWalker!=null||
+      if(carGap||c.overtake||c.passWait||c.backing||other.overtake||c.yieldWalker!=null||
         !other.parked&&(c.speed-other.speed<.25&&other.pace>.25||u*b.u+v*b.v<.91))continue
       const gap=(b.x-x)*u+(b.z-z)*v
       if(gap<7||gap>15||Math.abs((b.z-z)*u-(b.x-x)*v)>1.65)continue
       c.passWait=.85
-      tryPass(c,other,gap,active,cabs,walking?eye:null,hired?cabs.remaining:c.home?homeDistance(c):Infinity)
+      tryPass(c,other,gap,active,cabs,walking?eye:null,carts.motor,remaining)
     }
     // Do not swing into the path of a team already crossing our turn.
     if(hired||c.home){
@@ -443,11 +506,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(Math.abs(driver.body.x-x)<25&&Math.abs(driver.body.z-z)<25&&
           !ahead.some(b=>overlap(c.body,b)))nearby.push(...ahead)
     }
-    let room=Math.min(crossingRoom(c,active),hired?cabs.remaining:c.home?homeDistance(c):Infinity)
     if(walking){
       const dx=eye.x-x,dz=eye.z-z,ahead=dx*u+dz*v
-      if(Math.abs(dx*v-dz*u)<1.24){
-        if(c.backing&&ahead<0&&ahead> -5)room=Math.min(room,Math.max(0,-ahead-1.8))
+      if(Math.abs(dx*v-dz*u)<1.32){
+        if(c.backing&&ahead<0&&ahead> -5)room=Math.min(room,Math.max(0,-ahead-2))
         if(!c.backing&&ahead>3&&ahead<9)room=Math.min(room,Math.max(0,ahead-5))
       }
     }
@@ -480,7 +542,14 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       // Count that as a halt too, so the driver can give way and back up.
       c.pace=0
       c.waited=(c.waited??0)+dt
-      if(!hired&&c.yieldWalker==null&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt,motor)&&moved(c))indexTraffic(active)
+      if(c.yieldWalker==null&&c.waited>1.5){
+        // A car can park just as the team draws level. Back up only
+        // until the horse can turn, and stay on the booked approach.
+        const reverse=carGap<turnRoom&&!c.motorStop&&!c.overtake&&!atGate(c.body)&&
+          (!(hired||c.home)||c.start+c.travel>=dt*.75)
+        const retreated=reverse?backUp(c,walking?eye:null,dt,motor):!hired&&makeRoom(c,walking?eye:null,dt,motor)
+        if(retreated&&moved(c))indexTraffic(active)
+      }
     }else{
       c.waited=0
       c.roadRoom-=step
@@ -496,7 +565,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       c.body=next
       if(c.renew&&!c.home&&!c.overtake&&c.start+c.travel>=c.route.length){
         const route=c.renew(),start=c.start+c.travel-c.route.length
-        const entry=body({route,start,travel:0})
+        const entry=body({route,start,travel:0,kind:c.kind})
         if(Math.hypot(entry.x-next.x,entry.z-next.z)<.15&&
           Math.hypot(entry.horse.x-next.horse.x,entry.horse.z-next.horse.z)<.25&&
           (!motor||motor.misses(entry))&&!occupied(entry,nearby,c.people)&&(!walking||clearOfCab(entry,eye.x,eye.z))){

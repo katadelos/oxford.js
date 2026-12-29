@@ -1,18 +1,21 @@
 import * as T from 'three'
-import {stable} from './coats.js'
+import {stable,pairs} from './coats.js'
 import {tradeCart} from './cart.js'
-import {driverSeat} from './cabSeats.js'
+import {cabTypes,driverSeat,isPair,rearAxle,carriagePose} from './cabSeats.js'
 import {horseBatches} from './horseSkin.js'
-import {bit,terret} from './harness.js'
+import {bit,terret,padRing} from './harness.js'
 import {coachParts} from './coachwork.js'
-import {streetTraffic,carriagePose} from '../engine/simulation/traffic.js'
+import {streetTraffic} from '../engine/simulation/traffic.js'
 import {body} from './vehicleSpacing.js'
 import {driving,waiting,cab,rank as rankSeat,palm,forearm} from './people/rig.js'
-import {legs as limbs,stepHorse,stride,shoeJoint,jointCount,carriage,witherJoint,brushJoint} from './horse.js'
+import {legs as limbs,stepHorse,stride,shoeJoint,jointCount,carriage,witherJoint,brushJoint,
+  single,pair} from './horse.js'
 import {nextInstance} from './figures.js'
 
 const tau=Math.PI*2
-const bones=Array.from({length:jointCount},()=>new T.Matrix4()),matrix=new T.Matrix4()
+const rigs=pair.map(()=>Array.from({length:jointCount},()=>new T.Matrix4()))
+const root=new T.Matrix4(),matrix=new T.Matrix4()
+const frames={0:root,1:new T.Matrix4(),11:new T.Matrix4()}
 function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
@@ -22,34 +25,45 @@ function pivot(m,x,y,r){
 function drivers(crowd,rails){
   const hands=[-1,1].map((side,i)=>crowd.attachment(forearm+i,palm(side)))
   const bridle=new T.Vector3(),guide=new T.Vector3(),roof=new T.Vector3(),up=new T.Vector3(0,1,0)
-  const bend=new T.Vector3(),last=new T.Vector3()
+  const bend=new T.Vector3(),last=new T.Vector3(),coupling=new T.Vector3()
   const span=new T.Vector3(),centre=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3()
-  const leather=new T.Color('#39251d')
+  const leather=new T.Color('#39251d'),brass=new T.Color('#c49042')
   let links,index
-  function strap(a,b){
+  function strap(a,b,width=.017,depth=.006,colour=leather){
     span.subVectors(b,a)
-    scale.set(.006,span.length()+.001,.017)
+    scale.set(depth,span.length()+.001,width)
     centre.lerpVectors(a,b,.5)
     rotation.setFromUnitVectors(up,span.normalize())
     const mesh=rails.mesh,i=nextInstance(mesh)
     mesh.setMatrixAt(i,matrix.compose(centre,rotation,scale))
-    mesh.setColorAt(i,leather)
+    mesh.setColorAt(i,colour)
     mesh.motionActors??=[]
     mesh.motionActors[i]=links[index]??={}
     index++
   }
-  function rein(a,b,sag){
+  function rein(a,b,sag,n=5){
     last.copy(a)
-    for(let i=1;i<=5;i++){
-      const t=i/5
+    for(let i=1;i<=n;i++){
+      const t=i/n
       bend.lerpVectors(a,b,t)
       bend.y-=4*t*(1-t)*sag
       strap(last,bend)
       last.copy(bend)
     }
   }
+  function toPad(bones,side,slack,paired){
+    const frame=bones[0]
+    bridle.set(bit[0]-.032,bit[1],side*bit[2]).applyMatrix4(bones[10]).applyMatrix4(frame)
+    guide.set(terret[0],terret[1],side*terret[2]).applyMatrix4(bones[witherJoint]).applyMatrix4(frame)
+    rein(bridle,guide,slack)
+    if(paired){
+      bridle.copy(guide)
+      guide.set(padRing[0],padRing[1],side*padRing[2]).applyMatrix4(bones[witherJoint]).applyMatrix4(frame)
+      rein(bridle,guide,.002,2)
+    }
+  }
   return (cart,time,weight,d,yaw)=>{
-    const p=cart.driver,root=bones[0]
+    const p=cart.driver
     // Follow bends with the gaze. Ignore the heading jump when a team
     // returns to view after a long stretch outside the camera.
     const dt=time-p.lastTime
@@ -66,13 +80,27 @@ function drivers(crowd,rails){
     if(d>=48)return
     links=p.reinLinks??=[]
     index=0
+    const paired=cart.horses.length===2
     for(let i=0;i<2;i++){
       const side=i? -1:1
-      bridle.set(bit[0]-.032,bit[1],side*bit[2]).applyMatrix4(bones[10]).applyMatrix4(root)
-      guide.set(terret[0],terret[1],side*terret[2]).applyMatrix4(bones[witherJoint]).applyMatrix4(root)
       const slack=.014+(1-weight)*(.032+.013*Math.sin(tau*p.restCycle+side))
-      rein(bridle,guide,slack)
-      if(cart.kind==='hansom'){
+      toPad(rigs[paired?1-i:0],side,slack,paired)
+      if(paired){
+        // Each hand works the same side of both mouths. The short
+        // inside reins cross between the pads and the two buckles.
+        coupling.lerpVectors(guide,hands[i].point,.57)
+        rein(guide,coupling,slack*.12,3)
+        rein(coupling,hands[i].point,slack*.08,3)
+        // Doubled leather and the two ends of the buckle frame.
+        strap(last.lerpVectors(coupling,guide,.048),bend.lerpVectors(coupling,hands[i].point,.126),.026,.011)
+        for(const t of [-.014,.014]){
+          last.lerpVectors(coupling,guide,t)
+          bend.lerpVectors(coupling,guide,t+.005)
+          strap(last,bend,.033,.016,brass)
+        }
+        toPad(rigs[i],side,slack,true)
+        rein(guide,coupling,slack*.17+.008*(1+side))
+      }else if(cart.kind==='hansom'){
         roof.set(.791,2.335,side*.347).applyMatrix4(root)
         rein(guide,roof,slack*1.5)
         rein(roof,hands[i].point,.012)
@@ -85,32 +113,36 @@ function drivers(crowd,rails){
   }
 }
 function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation){
-  const {odometer:travel,pieces}=cart
+  const {odometer:travel,pieces,horses}=cart
   const weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
-  const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
+  root.makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   // The two tyres follow different traces. A four-wheeler takes up
   // the difference between axles on its fore springs.
   if(cart.frontY!==undefined){
-    const front=bones[11].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
+    const front=frames[11].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
     front.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
     front.multiply(pivot(matrix,1.38,.47,-travel/.47))
   }
   root.multiply(matrix.makeRotationX(cart.roll))
-  pivot(bones[1],0,.73,-travel/.73).premultiply(root)
-  stepHorse(bones,travel,cart.pace,0,elevation)
-  carriage(bones,time,travel,cart.pace,0,cart.driver.lead)
-  // Keep the long brush out of the forward footboard on box-seat cabs.
-  if(cart.kind&&cart.kind!=='hansom'){
-    matrix.makeScale(1,.69,1).setPosition(.061,.31*1.066,0)
-    bones[brushJoint].multiply(matrix)
+  pivot(frames[1],rearAxle(cart.kind),.73,-travel/.73).premultiply(root)
+  for(const {bones,offset,phase} of horses){
+    const run=travel+phase*stride
+    bones[0].copy(root).multiply(matrix.makeTranslation(0,0,offset))
+    stepHorse(bones,run,cart.pace,0,elevation)
+    carriage(bones,time+phase*11,run,cart.pace,0,cart.driver.lead)
+    // Keep the long brush out of the forward footboard on box-seat cabs.
+    if(cart.frontY!==undefined&&horses.length===1){
+      matrix.makeScale(1,.69,1).setPosition(.061,.31*1.066,0)
+      bones[brushJoint].multiply(matrix)
+    }
   }
   seatDriver(cart,time,weight,d,yaw)
   for(const piece of pieces){
-    const {batch,colour,joint}=piece
+    const {batch,colour,joint,bones}=piece
     const part=piece.far&&d>46?piece.far:batch,mesh=part.mesh
     const i=nextInstance(mesh)
     part.pose?.(i,bones)
-    mesh.setMatrixAt(i,bones[joint])
+    mesh.setMatrixAt(i,bones?bones[0]:frames[joint])
     mesh.setColorAt(i,colour)
     // Track this team through changes in the visible draw order.
     mesh.motionActors??=[]
@@ -127,25 +159,25 @@ export function traffic(batches,elevation,crowd,free,paved){
   batches.push(reins)
   const seatDriver=drivers(crowd,reins)
   const white=new T.Color()
-  function vehicle(paint,kind){
-    const parts=coachParts((s,joint)=>tradeCart(s,joint,paint,kind))
+  function vehicle(kind){
+    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind))
     return parts.map(({geometry,joint})=>{
       const batch={geometry}
       batches.push(batch)
       return {batch,colour:white,joint}
     })
   }
-  const freight=vehicle('#294539')
-  const models={
-    hansom:vehicle('#1b3436','hansom'),
-    victoria:vehicle('#6c2327','victoria'),
-    brougham:vehicle('#243952','brougham')
-  }
-  const horses=new Map()
-  for(const coat of new Set(stable)){
-    const [batch,far]=horseBatches(coat)
-    batches.push(batch,far)
-    horses.set(coat,{batch,far,colour:white,joint:0})
+  const freight=vehicle()
+  const models=Object.fromEntries(Object.keys(cabTypes).map(kind=>[kind,vehicle(kind)]))
+  const singles=new Map(),teams=new Map()
+  function horse(coat,paired){
+    const cache=paired?teams:singles
+    if(!cache.has(coat)){
+      const [batch,far]=horseBatches(coat,paired)
+      batches.push(batch,far)
+      cache.set(coat,{batch,far,colour:white,joint:0})
+    }
+    return cache.get(coat)
   }
   const service=streetTraffic(elevation,free,paved)
   const {fleet:carts,cabs}=service
@@ -153,8 +185,12 @@ export function traffic(batches,elevation,crowd,free,paved){
   for(const cart of carts){
     if(cart===cabs.vehicle)continue
     const {driver,kind}=cart
-    const coat=stable[driver.id%stable.length]
-    const pieces=(kind?models[kind]:freight).concat(horses.get(coat)).map(piece=>({...piece}))
+    const pieces=(kind?models[kind]:freight).map(piece=>({...piece}))
+    const paired=isPair(kind)
+    const coats=paired?pairs[driver.id%pairs.length]:[stable[driver.id%stable.length]]
+    coats.forEach((coat,i)=>{
+      pieces.push({...horse(coat,paired),...(paired?pair:single)[i],bones:rigs[i]})
+    })
     costumes.set(driver,pieces)
     driver.clip=kind==='hansom'?cab:driving
     driver.rest=kind==='hansom'?rankSeat:waiting
@@ -194,19 +230,23 @@ export function traffic(batches,elevation,crowd,free,paved){
       // Successive fares share a vehicle slot, but may hire different
       // drivers, horses and types of carriage.
       if(!picture||picture.driver!==cart.driver){
-        picture={source:cart,pieces:costumes.get(cart.driver),driver:cart.driver,kind:cart.kind}
+        const pieces=costumes.get(cart.driver)
+        picture={source:cart,pieces,horses:pieces.filter(piece=>piece.bones),driver:cart.driver,kind:cart.kind}
         pictures.set(cart,picture)
       }
       sample(cart,picture,alpha)
       const {y,h}=picture
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
-      if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y)
+      if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
       // The horse leads the vehicle. Include the rear wheel and the
       // elevated driver's seat in the wall, frustum and lamplight tests.
       bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
-      if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
+      if(casting){
+        casters.push(new T.Vector3(rear.x,y+1,rear.z))
+        for(const {offset} of picture.horses)casters.push(new T.Vector3(horse.x+s*offset,h+1,horse.z+c*offset))
+      }
       if(hired&&cabs.riding||d<140&&(casting||visible(bounds))){
         picture.distance=d
         const list=casting||!lamps.length?lit:unlit
@@ -226,22 +266,24 @@ export function traffic(batches,elevation,crowd,free,paved){
       const {y,h}=cart
       draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation)
       if(cart.distance<70){
-        shade(rear.x,y,rear.z,1.87,1.46,yaw)
-        shade(horse.x,h,horse.z,1.71,.79,yaw)
+        const axle=rearAxle(cart.kind)
+        shade(rear.x+axle*u,cart.rearY,rear.z+axle*v,1.87,1.46,yaw)
+        for(const {offset} of cart.horses)shade(horse.x-offset*v,h,horse.z+offset*u,1.71,.79,yaw)
         if(cart.distance<24){
           // Reuse the measured wheel tracks, including the crossfall
           // under the front axle, as the light closes beneath each tyre.
           const grade=(h-y)/2.91
           for(let i=0;i<(cart.frontY===undefined?1:2);i++){
+            const at=i?1.38:axle
             const bank=-Math.tan(i?cart.frontRoll:cart.roll)
             for(const side of [-.85,.85]){
-              shade(rear.x+i*1.38*u-side*v,(i?cart.frontY:y)+side*bank,
-                rear.z+i*1.38*v+side*u,.254,.102,yaw,grade,bank)
+              shade(rear.x+at*u-side*v,(i?cart.frontY:cart.rearY)+side*bank,
+                rear.z+at*v+side*u,.254,.102,yaw,grade,bank)
             }
           }
           // The shade directly beneath each shoe closes up as the hoof
           // takes the weight. Use the same joint as the iron shoe.
-          for(const [i,leg] of limbs.entries()){
+          for(const {bones} of cart.horses)for(const [i,leg] of limbs.entries()){
             contact.set(leg.ankle+.034,.002,leg.z).applyMatrix4(bones[shoeJoint+i]).applyMatrix4(bones[0])
             const floor=elevation(contact.x,contact.z)
             const weight=1-T.MathUtils.smoothstep(contact.y-floor,.018,.165)

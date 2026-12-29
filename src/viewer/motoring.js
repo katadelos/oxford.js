@@ -26,18 +26,21 @@ function clear(p,x,z,r=.22){
   const a=x-p.x,b=z-p.z
   return abs(a)>2+r||abs(b)>2+r||abs(a*p.s-b*p.c)>1.59+r||abs(a*p.c+b*p.s)>.65+r
 }
-function missesTeam(p,b){
-  if(abs(p.x-b.x)>7||abs(p.z-b.z)>7)return true
+function missesTeam(p,b,margin=0){
+  if(abs(p.x-b.x)>7+margin||abs(p.z-b.z)>7+margin)return true
   // cabGap already includes a shoulder. Cover the extra breadth of
   // the wings at both axles and the narrower nose and tail.
   for(let j=-2;j<=2;j++){
-    if(cabGap(b,p.x+.61*j*p.s,p.z-.61*j*p.c)<.45)return false
+    if(cabGap(b,p.x+.61*j*p.s,p.z-.61*j*p.c)<.45+margin)return false
   }
   return true
 }
 
 export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeActor){
-  const car={},next={},target=new Vector3()
+  // A driver can remain at the wheel at the kerb. Give a momentary
+  // stop or gear change time to clear before a team pulls out.
+  let stationary=0
+  const car={get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
   let speed=0,steer=0,travel=0,driving=false,inside=false,look=0,tilt=0,gear=1,rpm=0
   let machine,display
   const shade=contactShadows(7),matrix=new Matrix4()
@@ -53,7 +56,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   const info=document.getElementById('motorSpeed')
   place(car,...home,start)
   car.clear=(x,z)=>clear(car,x,z)
-  car.misses=b=>missesTeam(car,b)
+  car.misses=(b,margin)=>missesTeam(car,b,margin)
   car.corner=p=>{
     if(clear(car,p.baseX,p.baseZ,.31))return
     // Step along the side that stopped the walker, away from the
@@ -169,6 +172,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   function drive(seconds,forward,turn,brake,pos,patron){
     const count=Math.max(1,Math.ceil(seconds*Math.max(32,abs(speed)*8)))
     for(let i=0;i<count;i++)tick(seconds/count,clamp(forward,-1,1),clamp(turn,-1,1),brake)
+    stationary=speed?0:stationary+seconds
     settle()
     const {group}=machine
     const yaw=car.heading+look
@@ -226,6 +230,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       return false
     }
     driving=true;inside=false
+    stationary=0
     rpm=530
     resetLook()
     return true

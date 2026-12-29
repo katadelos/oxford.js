@@ -6,7 +6,7 @@ import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/
 import {signedDistance,level as riverLevel} from '../water/channelLevels.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
-import {legs,stride,trot,contact,landing} from './horse.js'
+import {legs,stride,trot,contact,landing,single} from './horse.js'
 import {sampler,rate,doppler,impacts} from './samples.js'
 
 const {smoothstep,clamp}=MathUtils
@@ -213,7 +213,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     foot(p,d,side,level*random(.82,1),pitch*random(.97,1.03),boards,context.currentTime+d/343)
   }
   const rolling=new Map()
-  function cart(vehicle,horse,rear,h,y){
+  function cart(vehicle,horse,rear,h,y,horses=single){
     const {pace,odometer:travel}=vehicle,now=context.currentTime,eye=camera.position
     let track=rolling.get(vehicle)
     if(!track){
@@ -232,13 +232,13 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const run=trot(pace),elapsed=now-track.time,delta=travel-track.travel
     if(elapsed<.35&&delta>0&&delta<1.5){
       const {u,v}=vehicle.body
-      for(const leg of legs){
-        const last=track.travel/stride-contact(leg,track.run)
-        const phase=travel/stride-contact(leg,run)
+      for(const {offset,phase:beat} of horses)for(const leg of legs){
+        const last=track.travel/stride+beat-contact(leg,track.run)
+        const phase=travel/stride+beat-contact(leg,run)
         if(Math.floor(last)>=Math.floor(phase))continue
         const late=(phase-Math.floor(phase))/(phase-last)
         const along=landing(leg,run,smoothstep(pace,0,.76))-late*delta
-        const x=rear.x+u*along-v*leg.z,z=rear.z+v*along+u*leg.z
+        const x=rear.x+u*along-v*(leg.z+offset),z=rear.z+v*along+u*(leg.z+offset)
         const range=Math.hypot(x-eye.x,h-eye.y,z-eye.z)
         const level=strength/(1+(range/8)**1.85),side=pan(x,z,range)
         // Place frame-crossing impacts on the audio clock in contact order.

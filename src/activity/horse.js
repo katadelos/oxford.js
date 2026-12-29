@@ -11,6 +11,10 @@ export const croupJoint=18,witherJoint=19,stifleJoint=20,earJoint=22,lidJoint=24
 export const trunkWeight=x=>ease((x-2.45)/.89)
 // Let the hind toe clear the rising fore heel on its own track.
 export const stride=1.84
+// The pair share a draught bar. Keep the feet, shoe sounds and
+// head movement on the same distance clock for each horse.
+export const single=[{offset:0,phase:0}]
+export const pair=[{offset:-.535,phase:0},{offset:.535,phase:.203}]
 export const trot=pace=>ease((pace-1.84)/.79)
 export function contact(leg,run){
   // Hind, then fore on each side at a walk. The forefoot moves towards

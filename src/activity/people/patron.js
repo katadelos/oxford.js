@@ -19,10 +19,11 @@ export function traveller(geometry,bodyCount){
     actor.clip=walk
     walking=false
   }
-  function ride(eye,heading,inside,sitting=false,grade=0,step=0){
+  function ride(eye,heading,inside,sitting=false,grade=0,step=0,cab){
     show(inside,sitting?seated:idle)
-    root.makeRotationFromEuler(rotation.set(-grade,heading,0)).setPosition(eye)
-      .multiply(offset.makeTranslation(0,sitting?-1.17:-1.61,sitting?-.045:-.18))
+    root.makeRotationFromEuler(rotation.set(-grade,heading,cab?.roll??0)).setPosition(eye)
+    if(cab?.facing)root.multiply(offset.makeRotationY(cab.facing))
+    root.multiply(offset.makeTranslation(0,sitting?-1.17:-1.61,sitting?-.045:-.18))
     // The seat datum is over the hips. Put the lens ahead of the scarf
     // so looking down shows the lap without cutting through the collar.
     if(inside&&sitting)eye.set(0,1.22,.19).applyMatrix4(root)

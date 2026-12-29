@@ -1,4 +1,4 @@
-import {cabTypes} from '../../activity/cabSeats.js'
+import {cabTypes,isPair} from '../../activity/cabSeats.js'
 import {character,carrier,coachman} from '../../activity/people/palette.js'
 import {marketRoads} from '../../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../../survey/castleSurvey.js'
@@ -42,7 +42,11 @@ function carrierRound(p){
 // Build in the same order on every client. The vehicle IDs bind a
 // driver's route to the corresponding artwork on web and Metal.
 export function streetTraffic(elevation,free,paved){
-  const types=Object.keys(cabTypes)
+  // Reserve the big pairs for the through roads. Most passing cabs
+  // and all the short neighbourhood rounds are single-horse vehicles.
+  const singles=Object.keys(cabTypes).filter(kind=>!isPair(kind))
+  const through=[null,'hansom','victoria','landau',null,'brougham','hansom','wagonette',
+    null,'victoria','brougham','hansom']
   const carts=[]
   function add(cart){
     const id=carts.length
@@ -71,8 +75,8 @@ export function streetTraffic(elevation,free,paved){
   // Keep the last horse clear of its wheels and room to pull into a lane.
   const {a,b}=broadShelter
   rank('Broad Street',[[a-33,b+4.2],[a-15,b+2.1],[a,b]],0,['hansom','victoria','brougham'],11)
-  rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','victoria'])
-  rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','hansom'])
+  rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','landau'])
+  rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','wagonette'])
   const stands=carts.map(c=>body(c))
   function walkable(x,z){
     if(!free(x,z))return false
@@ -95,7 +99,7 @@ export function streetTraffic(elevation,free,paved){
     const build=carrier?()=>line:round(centreline(line),drivable,survey)
     for(let i=0;i<count;i++){
       const route=build(carts.length)
-      const kind=carrier||i%4===0?null:types[(i-1)%types.length]
+      const kind=carrier?null:through[i%through.length]
       const cruise=speed*(kind?1+.08*(i%3):.8)
       const start=(carrierStart??(.18+.45*(i*.754878%1))*route.length/count)+i*route.length/count
       add({route,kind,name,speed:cruise,pace:cruise,start,travel:0})
@@ -125,7 +129,7 @@ export function streetTraffic(elevation,free,paved){
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     railwayTraffic()
     neighbourhoods(roads.edges,drivable,(line,next,place)=>{
-      const id=carts.length,kind=id%3?types[id%4%3]:null
+      const id=carts.length,kind=id%3?singles[id%4%singles.length]:null
       const speed=kind?2.3+place*.65:1.95
       const build=points=>round(points,drivable,survey)(id)
       const route=build(line)
@@ -176,20 +180,4 @@ export function streetTraffic(elevation,free,paved){
     return false
   }
   return {fleet:carts,interact,publish,predict,advance,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
-}
-
-// A four-wheeler's front axle can be on a different crossfall from the
-// rear pair. Both renderers sample exactly the same tyre contacts.
-export function carriagePose(picture,elevation){
-  const {rear,horse,u,v}=picture.body
-  const l=elevation(rear.x+v*.85,rear.z-u*.85),r=elevation(rear.x-v*.85,rear.z+u*.85)
-  picture.y=(l+r)/2
-  picture.roll=Math.atan2(l-r,1.7)
-  if(picture.kind&&picture.kind!=='hansom'){
-    const x=rear.x+1.38*u,z=rear.z+1.38*v
-    const left=elevation(x+v*.85,z-u*.85),right=elevation(x-v*.85,z+u*.85)
-    picture.frontY=(left+right)/2
-    picture.frontRoll=Math.atan2(left-right,1.7)
-  }
-  picture.h=elevation(horse.x,horse.z)
 }

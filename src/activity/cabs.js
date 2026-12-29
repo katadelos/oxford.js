@@ -4,7 +4,7 @@ import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
 import {atGate,body,clearStart,gateLane,track} from './vehicleSpacing.js'
-import {cabTypes} from './cabSeats.js'
+import {cabTypes,carriagePose} from './cabSeats.js'
 
 const {clamp,smoothstep}=MathUtils
 const length=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -77,10 +77,14 @@ export function cabService(carts,elevation,roads,drivable){
   const trip=(from,to,driver=vehicle)=>roads.trip(from,to,carts,driver)
   const at=d=>vehicle.route.at((vehicle.start+d)%vehicle.route.length)
   function pose(){
-    const {rear,horse}=body(vehicle)
-    rear.heading=Math.atan2(horse.x-rear.x,horse.z-rear.z)
-    rear.y=elevation(rear.x,rear.z)
-    rear.grade=Math.atan2(elevation(horse.x,horse.z)-rear.y,2.91)
+    const picture={body:body(vehicle),kind:vehicle.kind}
+    carriagePose(picture,elevation)
+    const {rear,u,v}=picture.body
+    rear.heading=Math.atan2(u,v)
+    rear.y=picture.y
+    rear.roll=picture.roll
+    rear.grade=Math.atan2(picture.h-picture.y,2.91)
+    rear.facing=cabTypes[vehicle.kind].facing??0
     return rear
   }
   function rank(eye,kind){
@@ -139,7 +143,7 @@ export function cabService(carts,elevation,roads,drivable){
       for(let run=30;run<=last&&(!best||run<best.run);run+=4){
         const start=last-run,p=route.at(start),d=length(p,eye)
         if(d<26||d<150&&visible(p.x,elevation(p.x,p.z)+1,p.z))continue
-        if(!clearStart(carts,{route,start,travel:0},eye))continue
+        if(!clearStart(carts,{route,start,travel:0,kind:c.kind},eye))continue
         const approach=drawUp(route,start,run,eye)
         if(!approach)continue
         best={c,route,start,run:approach.run}
@@ -167,7 +171,7 @@ export function cabService(carts,elevation,roads,drivable){
     end=run
     regular=parked||offer.route?null:{route,start:start+run,name:c.name,length:route.length}
     Object.assign(vehicle,{kind:c.kind,driver:c.driver,route,start,travel:0,pace:run?c.pace:0,odometer:c.odometer,
-      active:true,speed:3.6,body:null,overtake:null})
+      active:true,speed:3.6,body:null,overtake:null,motorStop:false})
     state=run?'coming':'waiting'
     return true
   }
@@ -285,13 +289,16 @@ export function cabService(carts,elevation,roads,drivable){
   }
   function arrive(dt,eye){
     diversions(dt)
-    // The caller can step into the approach after hailing. Treat a halt
-    // within boarding distance as a pickup and start the queued journey
-    // at the actual axle position, preserving the first few metres.
+    // A parked motor can occupy the last few yards of either leg.
+    // Keep a diversion's rejoin point fixed until its lane clears.
+    const short=vehicle.motorStop&&vehicle.pace<.1&&vehicle.body&&!atGate(vehicle.body)
+    if(short&&state==='riding'&&!goal.resume)end=vehicle.travel
+    // A caller can also step into the approach. Start the booked
+    // journey from the actual stopping point in either case.
     if(state==='coming'&&vehicle.travel<end){
       const near=vehicle.body&&length(vehicle.body,eye)<10
       blocked=near&&vehicle.pace<.1&&!vehicle.overtake&&!atGate(vehicle.body)?blocked+dt:0
-      if(blocked<.75)return
+      if(!short&&blocked<.75)return
       end=vehicle.travel
       if(regular)regular.start=vehicle.start+end
       if(scheduled?.point)scheduled=plan(scheduled.point)
@@ -378,12 +385,13 @@ export function cabService(carts,elevation,roads,drivable){
   return {vehicle,drivable,pickup,rank,hail,arrive,leave,pose,plan,book,
     get name(){return cabTypes[vehicle.kind].name},
     get seat(){return cabTypes[vehicle.kind].seat},
+    get look(){return cabTypes[vehicle.kind].look},
     get state(){return state},get busy(){return state!=='idle'},
     get riding(){return state==='riding'||state==='arrived'},
     get moving(){return state==='coming'||state==='riding'},
     get remaining(){return vehicle.active?end-vehicle.travel:0},
     get distanceLeft(){return this.remaining+(goal?.resume?goal.resume.end-goal.resume.travel:0)},
-    get covered(){return vehicle.active&&vehicle.kind!=='victoria'},
+    get covered(){return vehicle.active&&!!cabTypes[vehicle.kind].covered},
     get inside(){return this.riding&&!view&&this.covered},
     get outside(){return view},toggle(){view=!view},
     get destination(){return scheduled??goal},

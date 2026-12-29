@@ -501,6 +501,11 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
           <path d="M109 30Q92 36 52 25M91 37L43 42" fill="none"/>
           <circle cx="107" cy="24" r="1" fill="#161410"/>
         </g>
+        <g id="cabPair">
+          <use href="#cabHorse" x="4" y="-7" opacity=".76"/>
+          <use href="#cabHorse" x="-3" y="1"/>
+          <path d="M54 33L92 38M53 35L99 32" stroke="#483425" fill="none"/>
+        </g>
         <g id="coachman" stroke="#241d18" fill="#243334" stroke-width="1.3">
           <path d="M-5 0H5L4 8H-4Z"/><path d="M-7 8H8" stroke-width="2.5"/>
           <path d="M-3 9H4L6 13L1 15H-3Z" fill="#aa7651"/>
@@ -548,6 +553,28 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
         </svg>
         <span>Brougham<em>A private, enclosed carriage</em></span>
         <input type="radio" name="kind" value="brougham" data-call="Hail a Brougham">
+      </label>
+      <label>
+        <svg viewBox="0 0 120 66" aria-hidden="true">
+          <use href="#cabPair"/>
+          <path d="M2 25Q11 22 18 30H25L30 23L37 25L36 37Q16 52 2 33Z" fill="#642238"/>
+          <path d="M1 21Q13 19 18 29L3 26ZM24 29Q30 19 37 19L37 25Z" fill="#262123"/>
+          <path d="M4 24L18 30V41H25V30L35 23M21 33H24" stroke="#e3b868" fill="none"/>
+          <use href="#cabFront"/><use href="#coachWheel" transform="translate(13 48) scale(1.1)"/>
+        </svg>
+        <span>Landau<em>Two horses and facing seats</em></span>
+        <input type="radio" name="kind" value="landau" data-call="Hail a Landau">
+      </label>
+      <label>
+        <svg viewBox="0 0 120 66" aria-hidden="true">
+          <use href="#cabPair"/>
+          <path d="M4 28V21H33V30M18 21V27M2 45H7L9 38" fill="none"/>
+          <path d="M3 25H37V39H5Z" fill="#aa6935"/>
+          <path d="M4 28H36M4 32H36M19 35H36" stroke="#edc483"/>
+          <use href="#cabFront"/><use href="#coachWheel" transform="translate(14 48) scale(1.1)"/>
+        </svg>
+        <span>Wagonette<em>Two horses and side benches</em></span>
+        <input type="radio" name="kind" value="wagonette" data-call="Hail a Wagonette">
       </label>
       <label>
         <svg viewBox="0 0 120 66" aria-hidden="true"><use href="#cabHorse" x="-27" y="-5"/></svg>

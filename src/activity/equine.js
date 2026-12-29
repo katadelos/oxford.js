@@ -295,17 +295,23 @@ function mane(){
   return locks
 }
 
-function tailLocks(){
+function tailLocks(short){
   const locks=[]
   for(let i=0;i<23;i++){
     const f=2.4*i,u=cos(f),v=sin(f),r=i===0?0:i<8?.53:1
     const end=.265+.077*sin(i*1.44)+.047*v
-    const path=[[1.961,1.54,.046*v*r],[1.906+.051*u*r,1.511,.071*v*r],
+    // Gather the pair's switches between the quarters and dashboard.
+    // A full-length brush here would fall across the roller bolts.
+    const path=short?[[1.961,1.54,.046*v*r],[1.912+.037*u*r,1.512,.062*v*r],
+      [1.852+.031*u*r,1.419,.058*v*r],[1.841+.028*u*r,1.287,.059*v*r],
+      [1.843+.034*u*r,1.147,.067*v*r],[1.844+.044*u*r,1.052,.082*v*r],
+      [1.847+.047*u*r,.988+.043*v,.09*v*r+.017*u]]:
+      [[1.961,1.54,.046*v*r],[1.906+.051*u*r,1.511,.071*v*r],
       [1.841+.067*u*r,1.433,.081*v*r],[1.792+.078*u*r,1.31,.077*v*r],
       [1.766+.073*u*r,1.152,.079*v*r],[1.704+.09*u*r,.963,.087*v*r],
       [1.687+.075*u*r,.754,.107*v*r],[1.642+.087*u*r,.58,.11*v*r+.019*u],
       [1.63+.093*u*r,.413,.096*v*r-.029*u],[1.607+.082*u*r,end,.083*v*r-.046*u]]
-    const h=i===0?.105:i<8?.051:.033
+    const h=(i===0?.105:i<8?.051:.033)*(short?.72:1)
     const hank=lock(path,h,h*.895,.97+.27*sin(i*1.48),i,true)
     hank.userData.detail=i>7&&i%2===1
     locks.push(hank)
@@ -330,7 +336,8 @@ function feathering(leg){
   return tufts
 }
 
-let crestLocks,switchLocks,tufts
+let crestLocks,tufts
+const switches=[]
 export function equine(s,joint,horse){
   s.surface(livery(body(),horse),'#ffffff')
   tufts??=legs.map(feathering)
@@ -344,7 +351,7 @@ export function equine(s,joint,horse){
   joint(0)
 }
 
-export function horseTail(s,joint,mane){
-  for(const g of switchLocks??=tailLocks())s.surface(g,mane)
+export function horseTail(s,joint,mane,short){
+  for(const g of switches[+short]??=tailLocks(short))s.surface(g,mane)
   joint(0)
 }

@@ -10,6 +10,7 @@ const chestnut={coat:'#c66d41',mane:'#955333',shade:'#82492e',blaze:.043,socks:[
 const black={coat:'#373337',mane:'#201d20',shade:'#2d2725',blaze:.021,socks:[.21,0,0,0]}
 const flaxen={coat:'#cb8654',mane:'#f0d7a5',shade:'#804f39',blaze:.036,socks:[.37,0,.246,0]}
 export const stable=[grey,bay,chestnut,seal,black,grey,flaxen,bay,seal,bay,chestnut]
+export const pairs=[[black,seal],[seal,bay],[chestnut,bay]]
 
 let map
 export function dapples(){

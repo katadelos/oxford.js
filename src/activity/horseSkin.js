@@ -8,7 +8,7 @@ import {harness} from './harness.js'
 // One continuous weighted skin, including the metalwork on the moving
 // cheek. Cart coordinates are absolute. The dray and canal rigs pivot
 // about a local origin below the saddle, 2.91 m from the axle.
-export function horseSkin(coat,centre=0,gear,pattern){
+export function horseSkin(coat,centre=0,gear,{pattern,pair=false}={}){
   const points=[],normals=[],colours=[],uv=[],faces=[],details=[],binding=[],joints=[],weights=[]
   const colour=new T.Color(),up=new T.Vector3(0,1,0)
   let joint=0
@@ -46,8 +46,8 @@ export function horseSkin(coat,centre=0,gear,pattern){
   }
   const skin={surface,beam},select=i=>joint=i
   equine(skin,select,coat)
-  horseTail(skin,select,coat.mane)
-  harness(skin,select,!gear,centre?1:0)
+  horseTail(skin,select,coat.mane,pair)
+  harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0)
   gear?.(skin,select)
   const g=new T.BufferGeometry()
   g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
@@ -76,12 +76,13 @@ export function horseMaterial(){
 
 // Same three influences in the street, depth and velocity passes. Every
 // instance owns one row. Slots 1 and 11 drive the carriage axles only.
-let pointCoat
-export function horseBatches(coat){
+const patterns=new Map()
+export function horseBatches(coat,pair){
   // Bay, seal, black, chestnut and flaxen have the same atlas layout.
   // Keep the grey's wider photographic island separate.
-  const near=horseSkin(coat,0,null,coat.dapple?null:pointCoat)
-  if(!coat.dapple)pointCoat??=near
+  const pattern=!coat.dapple&&patterns.get(pair)
+  const near=horseSkin(coat,0,null,{pattern,pair})
+  if(!coat.dapple&&!pattern)patterns.set(pair,near)
   const far=new T.BufferGeometry()
   for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr)
   far.setIndex(near.index)
