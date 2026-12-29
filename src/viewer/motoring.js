@@ -219,13 +219,25 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     const mid=car.heading+turn/2
     place(next,car.x+d*sin(mid)+axle*(sin(h)-car.s),car.z-d*cos(mid)-axle*(cos(h)-car.c),h)
   }
-  function clearArc(steer,reach){
+  function clearArc(steer,reach,route,at){
     // On a tight turn a few inches either way can be the difference
     // between clearing the opposite kerb and stranding the car across it.
-    const n=Math.ceil(abs(reach)/(abs(speed)<1.6?.22:1.35))
+    const near=Math.min(reach,Math.max(18,speed*.85))
+    const n=Math.ceil(abs(near)/(abs(speed)<1.6?.22:1.35))
     for(let i=1;i<=n;i++){
-      arc(reach*i/n,steer)
-      if(!valid(true))return abs(reach)*(i-1)/n
+      arc(near*i/n,steer)
+      if(!valid(true))return abs(near)*(i-1)/n
+    }
+    // A fast car needs more than 200 m of clear road. Follow the
+    // planned lane beyond the immediate arc, overlapping body samples.
+    if(reach>near){
+      const steps=Math.ceil((reach-near)/(car.spec.length-.7))
+      const stride=(reach-near)/steps
+      for(let i=1;i<=steps;i++){
+        const {x,z,heading}=route.at(at+near+i*stride)
+        place(next,x,z,Math.PI-heading)
+        if(!valid(true))return near+(i-1)*stride
+      }
     }
     return abs(reach)
   }
