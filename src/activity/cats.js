@@ -1,4 +1,5 @@
-import {bearing,distance,excursion,quietSpot,random} from './catTrips.js'
+import {bearing,distance,excursion,homeWalk,quietSpot,random} from './catTrips.js'
+import {roadMargin} from '../landscape/carriageway.js'
 import * as T from 'three'
 
 const {sin,cos,atan2,hypot}=Math
@@ -12,15 +13,11 @@ const coats=[
 ]
 
 const angle=a=>atan2(sin(a),cos(a))
-export function cats(model,elevation,free){
+export function cats(model,elevation,free,walks){
   const families=new Map(),active=[]
-  function pet(site,adult,time){
-    const {x,z,dx,dz,width,seed}=site
+  function pet({x,z},seed,adult,time){
     const kitten=!!adult,phase=seed+(kitten?4:0)
-    const offset=(cos(seed)>0?-1:1)*(width*.5-(kitten?.8:.38))
-    const u=x+dz*offset-dx*(kitten?1.32:.82),v=z-dx*offset-dz*(kitten?1.32:.82)
-    if(!free(u,v))return
-    return {x:u,z:v,y:elevation(u,v),home:{x:u,z:v},yaw:atan2(dx,dz),site,
+    return {x,z,y:elevation(x,z),home:{x,z},yaw:phase,
       coat:adult?.coat??coats[Math.floor(Math.abs(seed*13))%coats.length],
       iris:adult?.iris??(sin(phase*7)>0?0xa0b86b:0xd8a347),size:(kitten?.59:1)+sin(phase*5)*.09,
       seed:phase,rng:Math.floor(phase*1e6),adult,kitten,speed:0,step:0,stride:.38,
@@ -29,14 +26,14 @@ export function cats(model,elevation,free){
       elapsed:0,seek:time+2,social:time+2,alert:time,stops:[],range:kitten?6:95+125*cos(seed)**2}
   }
 
-  // A short sight line for social invitations and prey. Check actual
-  // steps again as obstacles (including the train) can move.
+  // A clear destination on the far pavement can still lead straight
+  // through traffic. Check the intervening ground as well.
   function clear(cat,p){
     const n=Math.ceil(distance(cat,p)/.24)
     let y=cat.y
     for(let i=1;i<=n;i++){
       const x=cat.x+(p.x-cat.x)*i/n,z=cat.z+(p.z-cat.z)*i/n
-      if(!free(x,z))return false
+      if(!free(x,z)||(i%4===0||i===n)&&roadMargin(x,z)<.15)return false
       const h=elevation(x,z)
       if(Math.abs(h-y)>.18)return false
       y=h
@@ -69,26 +66,23 @@ export function cats(model,elevation,free){
       cat.nap=cat.until+45+random(cat)*65
       return
     }
-    if(cat.mode==='explore'&&random(cat)<.6&&excursion(cat,time,clear))return
+    if(cat.mode==='explore'&&random(cat)<.6&&excursion(cat,time,clear,walks))return
     const r=random(cat)
     cat.mode=r<.5?'sniff':r<.83?'watch':'groom'
     cat.until=time+(r<.83?1+random(cat)*2:4+random(cat)*6)
     cat.chase=null
   }
-  // Pick a heading, then shorten the leg at walls. Bias successive
-  // trips towards the same kerb, but let cats cross and explore yards.
+  // Follow the cat's bearing around walls and stop short of traffic.
   function roam(cat,time,mode='roam',heading){
     const home=cat.adult||cat.home,back=distance(cat,home)>cat.range
-    const road=atan2(cat.site.dx,cat.site.dz)
-    const a=heading??(back?bearing(cat,home):random(cat)<.48?
-      road+(random(cat)<.5?Math.PI:0)+(random(cat)-.5)*.72:cat.yaw+(random(cat)-.5)*4.8)
+    const a=heading??(back?bearing(cat,home):cat.yaw+(random(cat)-.5)*4.8)
     const length=mode==='roam'?(cat.kitten?1+2*random(cat):3+8*random(cat)):3+3*random(cat)
     for(const turn of [0,1,-1,1.8,-1.8,Math.PI]){
       const dx=sin(a+turn),dz=cos(a+turn)
       let end=0,y=cat.y
       for(let d=.25;d<=length;d+=.25){
         const x=cat.x+d*dx,z=cat.z+d*dz
-        if(!free(x,z))break
+        if(!free(x,z)||roadMargin(x,z)<.3)break
         const h=elevation(x,z)
         if(Math.abs(h-y)>.18)break
         y=h;end=d
@@ -215,26 +209,44 @@ export function cats(model,elevation,free){
     cat.alarm=damp(cat.alarm,cat.mode==='flee'?1:0,7,dt)
   }
 
-  function update(dt,time,eye,view,streets,states,disturbance){
+  // Look just beyond drawing distance. A family keeps its home and
+  // trail when the camera passes into the next street.
+  let lastX=Infinity,lastZ=Infinity
+  function settle(eye,time,disturbance){
+    if(hypot(eye.x-lastX,eye.z-lastZ)<9)return
+    lastX=eye.x;lastZ=eye.z
+    const reach=65
+    walks.visit(eye.x,eye.z,reach,(nodes,key)=>{
+      if(families.has(key))return
+      const site=homeWalk(nodes)
+      if(!site||distance(eye,site)>reach||!free(site.x,site.z))return
+      site.y=elevation(site.x,site.z)
+      site.rng=key
+      const home=quietSpot(site,clear,free,elevation,disturbance,eye,active)
+      if(!home)return
+      const {seed}=site,cat=pet(home,seed,null,time)
+      if(sin(seed*7)>.5){
+        const child={x:home.x-.62*sin(seed),z:home.z-.62*cos(seed)}
+        if(clear(cat,child)){
+          cat.child=pet(child,seed,cat,time)
+          cat.trail=[]
+        }
+      }
+      families.set(key,cat)
+    })
+  }
+  function update(dt,time,eye,view,groups,states,disturbance){
     model.reset()
+    if(groups)settle(eye,time,disturbance)
     for(const cat of active)cat.active=false
     active.length=0
-    if(streets)for(const site of streets.sites){
-      if(distance(eye,site)>42||families.has(site.seed))continue
-      const cat=pet(site,null,time)
-      if(!cat)continue
-      if(sin(site.seed*7)>.5)cat.child=pet(site,cat,time)
-      if(cat.child)cat.trail=[]
-      families.set(site.seed,cat)
-    }
-    // Keep a roaming family alive across changes of pigeon neighbourhood.
-    for(const [seed,cat] of families){
+    for(const [key,cat] of families){
       if(distance(eye,cat.home)>320&&distance(eye,cat)>110&&
         (!cat.child||distance(eye,cat.child)>47)){
-        families.delete(seed)
+        families.delete(key)
         continue
       }
-      if(!streets)continue
+      if(!groups)continue
       active.push(cat)
       if(cat.child)active.push(cat.child)
     }
@@ -280,11 +292,11 @@ export function cats(model,elevation,free){
       if(!cat.chase&&time>=cat.social&&time>=cat.seek)invite(cat,time)
       if(cat.pair)continue
       if(states&&distance(cat,eye)<45&&!cat.kitten&&time>=cat.hunt&&!cat.chase){
-        hunt(cat,streets.groups,states,time)
+        hunt(cat,groups,states,time)
       }
       if(time>=cat.until){
         if(cat.chase||cat.mode==='explore'||cat.mode==='roam'||cat.mode==='flee')rest(cat,time)
-        else if(cat.kitten||random(cat)<.22||!excursion(cat,time,clear))roam(cat,time)
+        else if(cat.kitten||random(cat)<.22||!excursion(cat,time,clear,walks))roam(cat,time)
       }
     }
     // Distant trips keep their clocks, without posing every frame.

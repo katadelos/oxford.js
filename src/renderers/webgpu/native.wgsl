@@ -590,7 +590,17 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
   // Negative values identify wardrobe slots without another varying.
   if(draft>0.){pane.x=dot(v.uv,vec2f(256.,1.))/32768.;}
   let textile=select(floor(v.flags.y/64.)*256.,-1.-f32(v.joints.w)-64.*draft,tack||(v.flags.w>0.&&!horse));
-  return Surface(view.clip*vec4f((centre-view.eye.xyz)+delta,1.),site,n,tint,vec4f(kind,v.flags.z,seed,textile),pane,select(1.,f32(v.joints.x)/255.,(u32(v.flags.y)&8u)!=0u),room);
+  var coverage=v.flags.z;
+  if(coverage<0.){
+    // Ground flora has negative range limits in place of finish and
+    // opacity. Measure at the root so entire stems stay together.
+    let d=distance(centre,view.eye.xyz);
+    let far=-coverage;
+    let near=-v.paint.w;
+    coverage=saturate((far-d)/(.32*far));
+    if(near>0.){coverage=-min(coverage,saturate((d-.68*near)/(.32*near)));}
+  }
+  return Surface(view.clip*vec4f((centre-view.eye.xyz)+delta,1.),site,n,tint,vec4f(kind,coverage,seed,textile),pane,select(1.,f32(v.joints.x)/255.,(u32(v.flags.y)&8u)!=0u),room);
 }
 @vertex fn screen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
   return vec4f(vec2f(f32((i<<1u)&2u),f32(i&2u))*2.-1.,0.,1.);
@@ -982,8 +992,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   }
   var snowLane=vec2f(0.);
   var foot=0.;
-  // Only architectural relief uses the arrival pass. Exclude the
-  // terrain shader from that program at compile time on both layouts.
+  // Exclude the terrain shader from the coverage pass on both layouts.
   if(terrain&&kind==9.){
     let detail=textureSampleGrad(grain,repeatSampler,p.xz*.83,0,dx.xz*.83,dy.xz*.83)-.5;
     let coords=(p.xz-view.roads.xy)/view.roads.zw;
@@ -1644,10 +1653,15 @@ fn caster(v:Affine)->vec4f{
 @vertex fn affineClose(v:Affine)->@builtin(position) vec4f{return view.light*caster(v);}
 @vertex fn affineWide(v:Affine)->@builtin(position) vec4f{return view.town*caster(v);}
 
-// Use the same screen-space threshold through all layers of an arriving
-// carving. Only temporary draws need a discard-capable fragment shader.
-@fragment fn emerging(s:Surface)->@location(0) vec4f{
+// All layers share a threshold. Outer grass patches use the complementary
+// pixels as the close blades take over, leaving the ground covered.
+fn screenDoor(s:Surface){
+  if(abs(s.kind.y)>=1.){return;}
+  let coverage=smoothstep(0.,1.,abs(s.kind.y));
   let threshold=fract(52.982*fract(dot(floor(s.clip.xy),vec2f(.06711056,.00583715))));
-  if(threshold>=smoothstep(0.,1.,s.kind.y)){discard;}
+  if(select(threshold>=coverage,threshold<1.-coverage,s.kind.y<0.)){discard;}
+}
+@fragment fn emerging(s:Surface)->@location(0) vec4f{
+  screenDoor(s);
   return finish(s.p,s.n,s.tint,s.kind.x,s.uv,s.alpha,s.kind.z,s.room,s.kind.w,false);
 }

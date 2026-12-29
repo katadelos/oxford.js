@@ -3,9 +3,9 @@ import {world} from '../survey/southRoads.js'
 import {roads} from '../survey/plan.js'
 import {spatialIndex} from '../core/spatial.js'
 
-// Both the patrol and the birds pick streets within 55 m. Index the
-// individual segments so a long country road doesn't bring the entire
-// route into either search. Preserve survey order for the seeded flocks.
+// The patrol looks for long streets and rooks need open ground.
+// Index individual segments so a long country road doesn't bring the
+// entire route into either search.
 const streets=spatialIndex(128)
 for(const [line,width] of roads){
   if(width<3.25)continue

@@ -54,8 +54,7 @@ function roots(line,clear,reach,eyeA,eyeB,radius){
     const tall=rank?cover>-.31&&chance<.63:!outside&&!inner&&chance<.29+.21*colony
     const form=nettle?'nettle':parsley?'cowParsley':dock?'dock':rosette?'rosette':tall?'cocksfoot':'tussock'
     const scale=inner?(rosette?1.04:.83):tall?(rank?1.04:.58):nettle?.81:parsley||dock?1:rosette?1.19:rank?1.31:1.12
-    // Keep the swept tips inside the planted shoulder before applying
-    // distance fade. A turn towards the gate cannot open a new gap.
+    // Keep the swept tips inside the planted shoulder.
     const room=Math.min(edge.walk,edge.ditch,edge.wall,site.trunk,
       start?distance:Infinity,end?line.length-distance:Infinity)-.06
     const size=Math.min(room/reach(form),scale*(.78+.46*rand()+.21*cover)*(1-.36*site.shade))
@@ -143,8 +142,7 @@ export function hedgeFeet(clear,span){
         // Carry the taller tufts down the line. Stagger the last
         // visible patch by a persistent property of each plant.
         const reach=radius*(.65+.35*p.turn/6.28)
-        const size=p.size*Math.min(1,(reach-d)*.13)
-        if(size>.06)put(p.form,p.X,p.Y,p.Z,size,p.turn,p.tint,p.light,Infinity,p.slopeX,p.slopeZ)
+        if(p.size>.06&&d<reach)put(p.form,p.X,p.Y,p.Z,p.size,p.turn,p.tint,p.light,reach,Infinity,p.slopeX,p.slopeZ)
       }
     }
     cache=next

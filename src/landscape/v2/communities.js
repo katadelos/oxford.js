@@ -195,6 +195,30 @@ function releases(t){
   return result
 }
 
+// The moving window selects roots. Keep their transforms in metres and
+// let the renderers trade coverage continuously between window updates.
+// Field rings share one pair of limits. Wild plants supply their own.
+export function plantBatch(scene,name,shape,material,capacity,range){
+  const mesh=new T.InstancedMesh(shape,material,capacity)
+  mesh.name=name
+  mesh.count=0
+  mesh.userData.level=mesh.receiveShadow=true
+  mesh.frustumCulled=mesh.visible=false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,new T.Color())
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  if(range){
+    const limits=new T.InstancedBufferAttribute(new Float32Array(2*capacity),2)
+    if(range.length)for(let i=0;i<capacity;i++)limits.setXY(i,...range)
+    else limits.setUsage(T.DynamicDrawUsage)
+    shape.setAttribute('plantRange',limits)
+    material.defines??={}
+    material.defines.PLANT_RANGE=1
+  }
+  scene.add(mesh)
+  return mesh
+}
+
 export function communities(scene,clear,cultivated){
   const radius=profile.compact?15:23
   const bankRadius=profile.compact?38:48
@@ -217,24 +241,16 @@ export function communities(scene,clear,cultivated){
   let lastA=Infinity,lastB=Infinity,revision,land,stands,weather,lastHeight,active=false,falling=[]
   let previous=new Map(),samples=new Map()
   // Bind wind and snow when daylight traverses the scene. The moving
-  // window then needs to update only instance transforms and colours.
+  // window then needs to update only the instance attributes.
   for(const [kind,capacity] of Object.entries(capacities)){
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     const herb=kind==='flower'||kind==='nettle'||kind==='fern'
     const shape=herb?wildPlant(kind,material):form(kind==='fall'?'litter':kind,material)
     if(!material.defines?.CANOPY&&!shape.userData.rigid)material.defines={GROWTH:1}
-    const mesh=new T.InstancedMesh(shape,material,capacity)
-    mesh.count=0
-    mesh.name='Understorey · '+kind
-    mesh.userData.level=mesh.receiveShadow=true
-    mesh.frustumCulled=mesh.visible=false
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.setColorAt(0,colour)
-    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    const mesh=plantBatch(scene,'Understorey · '+kind,shape,material,capacity,kind==='litter'||kind==='fall'?null:[])
     groups.set(kind,mesh)
-    scene.add(mesh)
   }
-  function put(kind,x,y,z,size,turn,tint,light,space=Infinity,dx=0,dz=0,roll=0){
+  function put(kind,x,y,z,size,turn,tint,light,reach,space=Infinity,dx=0,dz=0,roll=0){
     const mesh=groups.get(kind)
     if(mesh.count===mesh.instanceMatrix.count||size*mesh.geometry.userData.radius>space)return
     if(roll){
@@ -248,29 +264,31 @@ export function communities(scene,clear,cultivated){
       const c=size*Math.cos(turn),s=size*Math.sin(turn)
       pose.matrix.set(c,0,s,x,dx*c-dz*s,size,dx*s+dz*c,y,-s,0,c,z,0,0,0,1)
     }
+    // Leave one cell diagonal for the eye and root within their
+    // respective metre squares before retiring an invisible plant.
+    mesh.geometry.attributes.plantRange?.setY(mesh.count,reach-1.5)
     mesh.setMatrixAt(mesh.count,pose.matrix)
     mesh.setColorAt(mesh.count++,colour.setHex(tint).multiplyScalar(light))
   }
   function publish(mesh){
     mesh.visible=mesh.count>0
-    if(mesh.visible)for(const attr of [mesh.instanceColor,mesh.instanceMatrix]){
+    if(mesh.visible)for(const attr of [mesh.instanceColor,mesh.instanceMatrix,mesh.geometry.attributes.plantRange]){
+      if(!attr)continue
       attr.clearUpdateRanges()
       attr.addUpdateRange(0,mesh.count*attr.itemSize)
       attr.needsUpdate=true
     }
   }
-  function refresh(a,b,above,near,banks,changed){
+  function refresh(a,b,above,near,verges,banks,changed){
     for(const mesh of groups.values())mesh.count=0
     falling=[]
-    for(const {kind,x,y,z,size,scale,turn,tint,light,space} of banks){
-      // Clearance constrains the adult silhouette before distance fade.
-      // Otherwise a full shoot can disappear as one walks towards it.
+    for(const {kind,x,y,z,size,reach,turn,tint,light,space} of banks){
       const span=size*groups.get(kind).geometry.userData.radius
       const fit=Math.min(1,.99*space/span)
-      if(fit>.45)put(kind,x,y,z,scale*fit,turn,tint,light,space)
+      if(fit>.45)put(kind,x,y,z,size*fit,turn,tint,light,reach,space)
     }
+    if(verges)feet(a,b,above,radius*2,changed,put)
     if(near){
-      feet(a,b,above,radius*2,changed,put)
       const trees=nearbyTrees(a,b,radius).filter(t=>phenology(t.species).fall)
       trees.sort((u,v)=>(u.a-a)**2+(u.b-b)**2-(v.a-a)**2-(v.b-b)**2)
       for(const tree of trees){
@@ -280,8 +298,7 @@ export function communities(scene,clear,cultivated){
       for(const cell of cells){
         const i=a+cell.i,j=b+cell.j
         const distance=Math.sqrt(cell.d2+above**2)
-        const fade=Math.min(1,(radius-distance)*.25)
-        if(fade<=0)break
+        if(distance>=radius)break
         const rand=random(i,j),u=i+rand(),v=j+rand(),cut=growthAt(u,v)
         if(cut>.54)continue
         const [x,z]=world(u,v)
@@ -321,9 +338,8 @@ export function communities(scene,clear,cultivated){
           // Keep woody silhouettes. Stagger the disappearance of low
           // herbs so a whole colony never vanishes in one stride.
           const tall=kind==='holly'||kind==='hazel'||kind==='bramble'
-          const reach=tall?fade:Math.max(0,Math.min(fade,(radius*(.68+.32*rand())-distance)*.22))
-          const vigour=reach*(.66+.46*rand()+.34*s.fertility)*(1-.27*s.exposure)
-          let size=vigour,tint=0xffffff,leafLight=light
+          const reach=radius*(tall?1:.68+.32*rand())
+          let size=(.66+.46*rand()+.34*s.fertility)*(1-.27*s.exposure),tint=0xffffff,leafLight=light
           if(kind==='holly'||kind==='hazel'){
             size*=.79+(.43*rand()+.57*patch)*(kind==='holly'?1.61:2.14)
             // On the edge of a ride, allow young growth only inside
@@ -350,34 +366,34 @@ export function communities(scene,clear,cultivated){
           }
           else if(kind==='bluebell')size*=.71+.29*spring
           const turn=rand()*tau
-          if(size>.04)put(kind,x,y,z,size,turn,tint,leafLight,space,dx,dz)
+          if(size>.04&&distance<reach)put(kind,x,y,z,size,turn,tint,leafLight,reach,space,dx,dz)
           // A runner forks sideways across the slope. Keep the whole
           // daughter clump in its parent's clear circle, including tips.
-          if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.68&&
+          if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.68+size*.67&&
             (kind==='nettle'||kind==='flower'&&patch>.68||kind==='mercury'&&patch<.39||kind==='fern'&&patch>.48||
               kind==='hazel'||kind==='holly'||kind==='bramble')){
             const step=size*(.31+.36*rand()),direction=turn+1.3+rand()
             const X=x+step*Math.cos(direction),Z=z-step*Math.sin(direction)
-            const [A,B]=grid(X,Z),child=1-smooth(distance,radius*.5,radius*.68)
+            const [A,B]=grid(X,Z)
             const cut=growthAt(A,B),lower=kind==='holly'||kind==='hazel'
             const h=heightAt(X,Z)
             if(cut!==0&&!(cut>.54)&&!(cut===undefined&&landUse(X,Z,A,B))&&!cultivated(A,B,cut)&&
                 !bankSurface(A,B,h)&&!(channelAt(A,B)?.distance<1.25)&&clear(A,B,X,Z)){
               const companion=lower?s.moisture>.47||current.growth<.6?'fern':'mercury':kind
               const scale=lower?Math.min(1,size*.65):size
-              put(companion,X,h,Z,child*scale*(.65+.48*rand()),turn+2.17,tint,light*.93,space-step,dx,dz)
+              put(companion,X,h,Z,scale*(.65+.48*rand()),turn+2.17,tint,light*.93,radius*.68,space-step,dx,dz)
             }
           }
         }
-        if(dead)put('bough',x,y,z,fade*(.23+wood()**2*.97),tau*wood(),0xffffff,light,space-.19,dx,dz)
-        if(twig)put('twig',x,y,z,fade*(.43+.72*wood()),tau*wood(),0xffffff,light,space,dx,dz)
+        if(dead)put('bough',x,y,z,.23+wood()**2*.97,tau*wood(),0xffffff,light,radius,space-.19,dx,dz)
+        if(twig)put('twig',x,y,z,.43+.72*wood(),tau*wood(),0xffffff,light,radius,space,dx,dz)
         for(let k=0;k<n;k++){
           const X=x+deposit()-.5,Z=z+deposit()-.5
           const [easting,southing]=grid(X,Z)
           if(!ride&&growthAt(easting,southing)===0)continue
           const fresh=deposit()<floor.fresh,fragment=deposit()
           put('litter',X,heightAt(X,Z)+.012,Z,(fresh?.92:.74)+deposit()*.46,deposit()*tau,
-            fresh?0xd88632:fragment<.37?0x542811:0x865431,light,Infinity,dx,dz)
+            fresh?0xd88632:fragment<.37?0x542811:0x865431,light,null,Infinity,dx,dz)
         }
       }
     }
@@ -395,9 +411,11 @@ export function communities(scene,clear,cultivated){
     if(a!==lastA||b!==lastB||above!==lastHeight||changed||weather!==weatherStep){
       if(changed)previous.clear()
       const near=above<radius&&nearHabitat(a,b,radius)
+      // Verge tufts remain visible beyond the woodland sampling window.
+      const verges=near||above<radius*2&&nearHabitat(a,b,radius*2)
       const banks=wet(a,b,above,changed)
-      if(active||near||banks.length)refresh(a,b,above,near,banks,changed)
-      lastA=a;lastB=b;active=near||banks.length>0;lastHeight=above
+      if(active||verges||banks.length)refresh(a,b,above,near,verges,banks,changed)
+      lastA=a;lastB=b;active=verges||banks.length>0;lastHeight=above
       revision=terrainRevision;land=landRevision;stands=habitatRevision;weather=weatherStep
     }
     const leaves=groups.get('fall')
@@ -408,7 +426,7 @@ export function communities(scene,clear,cultivated){
       const X=x+.26*wind*age+.32*(Math.sin(age*2+p)-Math.sin(p))
       const Z=z+.12*wind*age+.24*(Math.cos(age*1.7+p)-Math.cos(p))
       const floor=heightAt(X,Z)+.014,Y=Math.max(floor,y-age)
-      put('fall',X,Y,Z,size,p+age,tint,1,Infinity,0,0,Y<=floor?0:age*2.4)
+      put('fall',X,Y,Z,size,p+age,tint,1,null,Infinity,0,0,Y<=floor?0:age*2.4)
     }
     publish(leaves)
   }

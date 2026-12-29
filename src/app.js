@@ -408,7 +408,7 @@ let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,catRig(scene,shadeActor))
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,catRig(scene,shadeActor),plots.index,population.trips.nodes)
 const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
 const production=millProduction(scene,updateDetail.nearby,air.uniforms.photometric)
 const freight=witneyFreight(scene,elevation,updateDetail.inView,shadeActor)

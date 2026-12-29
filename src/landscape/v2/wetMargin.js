@@ -164,9 +164,8 @@ export function wetMargin(radius,clear){
         if(roots)for(const root of roots){
           const d=Math.hypot(root.a-a,root.b-b,above)
           const edge=radius*(root.kind==='waterMint'?.68:root.kind==='sedge'?.88:1)
-          const fade=Math.min(1,(edge-d)*.094)
-          if(fade<=.04)continue
-          root.scale=root.size*fade*fade*(3-2*fade)
+          if(d>=edge)continue
+          root.reach=edge
           visible.push(root)
         }
       }

@@ -9,7 +9,7 @@ import {current} from './v2/season.js'
 import {habitat} from './v2/habitat.js'
 import {habitatRevision,soilNoise} from './v2/groundRegion.js'
 import {treeSeed} from './v2/random.js'
-import {communities} from './v2/communities.js'
+import {communities,plantBatch} from './v2/communities.js'
 import {clearance} from './v2/landUse.js'
 import {workedParcels,workedAt,grainCycle,hayCycle,pastureWave} from './v2/husbandry.js'
 import {cropAt,laneWindow} from './v2/fieldMap.js'
@@ -315,7 +315,7 @@ export function growth(scene,clear,pavement){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const soil=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
   material.defines={GROWTH:1}
-  const batches=[],pose=new T.Matrix4(),white=new T.Color()
+  const batches=[],pose=new T.Matrix4()
   const last=new T.Vector3(Infinity,0,0)
   const herbs=communities(scene,(a,b,x,z,wet=false)=>
     !lockStone(a,b)&&!onRailway(a,b)&&(wet||(shoreAt(a,b)?.distance??6)>0)&&
@@ -328,15 +328,11 @@ export function growth(scene,clear,pavement){
       const stand=tilth||kind==='grain'||kind==='shoot'||kind==='stubble'?corn:turf
       const r=step===1?stand.radius:stand.reach/2
       const shape=tilth?furrows(step===1):sward(kind,step===1)
-      const mesh=new T.InstancedMesh(shape,tilth?soil:material,Math.ceil(3.4*(r+1)**2))
-      mesh.name='Field · '+kind+(step===1?'':' · outer')
-      mesh.userData.level=mesh.receiveShadow=true
-      mesh.frustumCulled=mesh.visible=false
-      mesh.count=0
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.setColorAt(0,white)
-      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
-      scene.add(mesh)
+      // One metre covers the .6 m update stride and the jittered root.
+      // Both detail levels exchange coverage at the same distance.
+      const range=step===1?[0,stand.radius-1]:[stand.radius-1,stand.reach-1]
+      const name='Field · '+kind+(step===1?'':' · outer')
+      const mesh=plantBatch(scene,name,shape,tilth?soil:material,Math.ceil(3.4*(r+1)**2),range)
       batches.push(mesh)
       meshes[kind]=mesh
     }
@@ -360,17 +356,14 @@ export function growth(scene,clear,pavement){
       const {x,y,z,c,s,rise,fall,height,lean,tint,kind}=item
       const mesh=meshes[kind]
       if(mesh.count>=mesh.instanceMatrix.count)return
-      const stand=field?corn:turf,near=stand.radius**2,far=stand.reach**2
+      const stand=field?corn:turf
       const d=dist+(eye.y-y)**2
-      const fade=step===1?1-smooth(d,(field?.36:.51)*near,near):
-        smooth(d,.21*near,.6*near)*(1-smooth(d,(field?.23:.36)*far,far))
-      if(!fade||!field&&height*fade<.008)return
-      // Lower the rigid slice into the ground as it meets the turning
-      // strip. Scaling a blade to nothing would leave a floating plate.
-      const sink=kind==='plough'?height*(1.37*(1-fade)+.72*(1-smooth(margin,0,1.7))):
-        field?0:Math.min(.007*step,.12*height*fade)
-      const bend=lean*height*fade
-      pose.set(c,.91*bend,-s,x,rise,height*fade,fall,y-sink,s,.41*bend,c,z,0,0,0,1)
+      if(step===1?d>=stand.radius**2:d>=stand.reach**2||d<(.45*stand.radius)**2)return
+      // Lower the rigid slice only where it meets the turning strip.
+      const sink=kind==='plough'?height*.72*(1-smooth(margin,0,1.7)):
+        field?0:Math.min(.007*step,.12*height)
+      const bend=lean*height
+      pose.set(c,.91*bend,-s,x,rise,height,fall,y-sink,s,.41*bend,c,z,0,0,0,1)
       mesh.setMatrixAt(mesh.count,pose)
       mesh.setColorAt(mesh.count++,tint)
     }

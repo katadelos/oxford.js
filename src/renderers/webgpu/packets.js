@@ -493,7 +493,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(remaining<=0)return
       coverage=Math.min(coverage,remaining/Math.min(12,range*.06))
     }
-    const emerging=coverage<1
+    const plantRange=g.attributes.plantRange
+    const emerging=coverage<1||!!plantRange
     if(recordId){
       const group=pageGroup(mesh)
       const draw={page:group,vertices:shape(g),index:elements(g.index),start,
@@ -644,6 +645,12 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         a[k+16]=kind
         a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j],a,k,kind)
         a[k+18]=m.transparent?m.opacity:coverage
+        // Ground flora uses the finish and coverage slots for the two
+        // view limits. These update with the instance transforms.
+        if(plantRange){
+          a[k+15]=-plantRange.getX(j)
+          a[k+18]=-plantRange.getY(j)
+        }
         if(mesh.poseAtlas&&cycle){
           if(track)remember(mesh,j,k,true)
           a[k+19]=++people

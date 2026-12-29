@@ -3,6 +3,8 @@ import {cats} from './cats.js'
 import {contactShadows} from './figures.js'
 import {grid,world} from '../survey/southRoads.js'
 import {nearbyStreets} from './routes.js'
+import {spatialIndex} from '../core/spatial.js'
+import {roadMargin} from '../landscape/carriageway.js'
 import {schoolsPoint,schoolsOrigin} from '../survey/radcliffeSurvey.js'
 import {nearestBank} from '../water/valley.js'
 import {signedDistance} from '../water/channelLevels.js'
@@ -484,47 +486,70 @@ function neighbourhood(){
   }
 }
 
-// Walkable runs on the street plan. Leave the kerbs clear for short
-// flights along the same side, with enough room to land beyond a cart.
-function feedingPlaces(elevation){
-  let west,north
-  const groups=[],sites=[]
-  const neighbourhood={groups,sites}
-  function add(x,z,dx,dz,length,width,seed){
-    const size=5+Math.floor(2*sin(seed))
-    if(sin(3*seed)<-.55)sites.push({x,z,dx,dz,length,width,seed})
-    for(let i=0;i<size;i++){
-      const phase=seed+2.4*i
-      const offset=Math.min(width*.27,1.5)*sin(phase)
-      const cx=x+dz*offset,cz=z-dx*offset
-      const run=Math.min(6,length*.29)+.96*cos(phase)
-      const a=new T.Vector3(cx-dx*run,0,cz-dz*run)
-      const b=new T.Vector3(cx+dx*run,0,cz+dz*run)
-      a.y=elevation(a.x,a.z)
-      b.y=elevation(b.x,b.z)
-      groups.push({a,b,seed:phase,length:run*2,yaw:Math.atan2(dx,dz),rise:2.2+.68*sin(phase),ground:true,kind:pigeon})
+// Cats and pigeons share the pedestrian graph. Give each neighbourhood
+// its own choice of sites, independent of the direction of approach.
+function neighbourhoodWalks(nodes){
+  const size=40,walks=spatialIndex(size)
+  for(const p of nodes)walks.add(p,p.x,p.z,p.x,p.z)
+  function visit(x,z,reach,callback){
+    for(let j=Math.floor((z-reach)/size);j*size<=z+reach;j++)
+      for(let i=Math.floor((x-reach)/size);i*size<=x+reach;i++){
+        const cell=walks.at(i*size,j*size)
+        if(cell)callback(cell,i+65536*j)
+      }
+  }
+  return {visit}
+}
+
+// A short flutter along the flags or down a quiet lane. The walking
+// network also contains crossings. Check the whole run against the actual
+// kerbs and street furniture before placing either bird.
+function feedingPlaces(walks,index,elevation,free){
+  let west,north,revision
+  const groups=[]
+  function add(from,{to,d},offset,seed){
+    const dx=(to.x-from.x)/d,dz=(to.z-from.z)/d
+    const x=from.x+dz*offset,z=from.z-dx*offset
+    const trim=.46+.19*sin(seed),length=d-2*trim
+    const steps=Math.ceil(length/.2)
+    for(let i=0;i<=steps;i++){
+      const along=trim+length*i/steps,u=x+dx*along,v=z+dz*along
+      if(from.kind==='street'&&!index.pavement(u,v,.25)||roadMargin(u,v)<.55||!free(u,v))return
     }
+    const a=new T.Vector3(x+dx*trim,0,z+dz*trim)
+    const b=new T.Vector3(x+dx*(d-trim),0,z+dz*(d-trim))
+    a.y=elevation(a.x,a.z)
+    b.y=elevation(b.x,b.z)
+    groups.push({a,b,seed,length,yaw:Math.atan2(dx,dz),rise:.38+.055*length,ground:true,kind:pigeon})
+  }
+  // One site per block. Keep the choice fixed as the eye moves, including
+  // when two parallel footways run along the same street.
+  function choose(nodes){
+    let best=-Infinity,from,edge
+    for(const p of nodes){
+      if(p.kind!=='street'&&p.kind!=='walk')continue
+      const score=sin(3.7*p.x+2.3*p.z)
+      if(score<=best)continue
+      const run=p.edges.find(e=>e.to.id>p.id&&e.to.kind===p.kind&&!e.exposed&&e.d>=3.6&&e.d<8)
+      if(run){from=p;edge=run;best=score}
+    }
+    if(!edge||(from.x-west)**2+(from.z-north)**2>55**2)return
+    const seed=from.x+3*from.z
+    add(from,edge,.27,seed)
+    if(cos(seed)>0)add(from,edge,-.31,seed+2.4)
   }
   return (x,z)=>{
-    if(Math.abs(x-west)<12&&Math.abs(z-north)<12)return neighbourhood
-    west=x;north=z
-    groups.length=sites.length=0
-    for(const {x:u,z:v,dx,dz,width} of nearbyStreets(x,z)){
-      const length=Math.hypot(dx,dz)
-      if(length<11)continue
-      const n=Math.max(1,Math.round(length/24))
-      for(let j=0;j<n;j++){
-        const t=(j+.5)/n,cx=u+t*dx,cz=v+t*dz
-        if((cx-x)**2+(cz-z)**2>55**2)continue
-        add(cx,cz,dx/length,dz/length,length/n,width,u*.38+v*.63+j*7)
-      }
-    }
-    return neighbourhood
+    if(Math.hypot(x-west,z-north)<12&&revision===index.revision)return groups
+    west=x;north=z;revision=index.revision
+    groups.length=0
+    walks.visit(x,z,55,choose)
+    return groups
   }
 }
 
-export function birds(scene,air,nearby,elevation,free,catModel){
-  const streetCats=cats(catModel,elevation,free)
+export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
+  const walks=neighbourhoodWalks(nodes),clear=(x,z)=>index.space(x,z)&&free(x,z)
+  const streetCats=cats(catModel,elevation,clear,walks)
   // A fixed pool shared across the whole view. Upload just the visible
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()
@@ -584,16 +609,27 @@ export function birds(scene,air,nearby,elevation,free,catModel){
     stroke.setXYZ(mesh.count,.12+.82*strength*sin(beat),-.1-.48*strength*cos(beat),fold)
     mesh.setMatrixAt(mesh.count++,pose.matrix)
   }
-  const feeding=feedingPlaces(elevation),states=new Map()
+  const feeding=feedingPlaces(walks,index,elevation,clear),states=new Map()
   let frame=0
+  // Give a walker the right of way. A startled bird can leave away from
+  // the eye, but waits if the next flutter would take it through the eye.
+  function towardsEye(start,end,eye){
+    const dx=end.x-start.x,dz=end.z-start.z
+    const x=eye.x-start.x,z=eye.z-start.z
+    const t=Math.min(1,(x*dx+z*dz)/(dx*dx+dz*dz))
+    return t>0&&(x-dx*t)**2+(z-dz*t)**2<3**2
+  }
   function perch(pair,night,eye,disturbance){
     const {a,b,length,rise,yaw,seed,nx,nz,ground}=pair
     if(eye.distanceToSquared(a)>(ground?42:nx===undefined?61:48)**2)return
-    const kind=pair.kind??(night?(cos(seed)>.69?owl:jackdaw):sin(seed)>.36?magpie:jackdaw)
+    // Share the measured cornices and ridges with the corvids. Keep a
+    // pigeon on its own roost through dusk.
+    const kind=pair.kind??(cos(seed)<-.36?pigeon:
+      night?(cos(seed)>.69?owl:jackdaw):sin(seed)>.36?magpie:jackdaw)
     let state=states.get(seed)
     if(!state){
-      const delay=pair.delay??(ground?17:4)*(1+sin(seed))
-      state={back:ground&&cos(seed)<0,depart:time+delay,rest:time-2}
+      const delay=pair.delay??(kind===pigeon?24:4)*(1+sin(seed))
+      state={back:ground&&cos(seed)<0,depart:time+delay,rest:time-2,alert:time}
       states.set(seed,state)
     }
     state.frame=frame
@@ -601,17 +637,26 @@ export function birds(scene,air,nearby,elevation,free,catModel){
     // A sleeping bird stays on the same ledge. Let flights already in
     // progress finish even if the viewer switches to night.
     const resting=night&&kind!==owl
-    if(time>=state.depart+duration){
+    if(state.flying&&time>=state.depart+duration){
+      state.flying=false
       state.back=!state.back
       state.rest=time
-      state.depart=time+(ground?16:3)+(ground?10:2.6)*(1+sin(seed+time))
+      state.alert=time+(kind===pigeon?6:1.1)
+      state.depart=time+(kind===pigeon?20:3)+(kind===pigeon?12:2.6)*(1+sin(seed+time))
     }
-    const start=state.back?b:a
-    if(time<state.depart){
+    const start=state.back?b:a,end=state.back?a:b
+    if(!state.flying){
       if(resting)state.depart=time+3
-      if(time-state.rest>1.1&&(eye.distanceToSquared(start)<16||disturbance(start.x,start.y,start.z)||
-        ground&&streetCats.startles(start)))
-        state.depart=time
+      if(time>=state.depart||time>=state.alert&&(
+        eye.distanceToSquared(start)<(kind===pigeon?2.6**2:16)||disturbance(start.x,start.y,start.z)||
+        ground&&streetCats.startles(start))){
+        if(ground&&(towardsEye(start,end,eye)||disturbance(end.x,end.y,end.z)||streetCats.startles(end))){
+          state.alert=state.depart=time+2
+        }else{
+          state.flying=true
+          state.depart=time
+        }
+      }
     }
     const t=Math.max(0,(time-state.depart)/duration)
     const u=t*t*(3-2*t),lift=4*t*(1-t)
@@ -627,7 +672,7 @@ export function birds(scene,air,nearby,elevation,free,catModel){
     const swivel=resting?.08*sin(time*.5+seed):.43*sin(time*.9+seed)+.21*sin(time*2.9+seed)
     const peck=ground?Math.max(0,sin(time*3.8+seed))**6:0
     const pitch=ground?-.408+peck*.708:-.47
-    draw(kind,seed,yaw+turn+fold*swivel,pitch*fold-.38*(1-2*t)*(1-fold),0,1-fold,fold,t<.5?start:state.back?a:b)
+    draw(kind,seed,yaw+turn+fold*swivel,pitch*fold-.38*(1-2*t)*(1-fold),0,1-fold,fold,t<.5?start:end)
   }
   function prune(state,seed){
     if(state.frame!==frame)states.delete(seed)
@@ -643,11 +688,11 @@ export function birds(scene,air,nearby,elevation,free,catModel){
     viewer.copy(eye)
     metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
     const low=eye.y-heightAt(eye.x,eye.z)<100
-    const streets=low?feeding(eye.x,eye.z):null
-    streetCats.update(seconds,time,eye,view,streets,night?null:states,disturbance)
+    const groups=low?feeding(eye.x,eye.z):null
+    streetCats.update(seconds,time,eye,view,groups,night?null:states,disturbance)
     if(low){
       for(const pair of roofs.update(eye.x,eye.z))perch(pair,night,eye,disturbance)
-      if(!night)for(const pair of streets.groups)perch(pair,night,eye,disturbance)
+      if(!night)for(const pair of groups)perch(pair,night,eye,disturbance)
     }
     states.forEach(prune)
     shadows.visible=shadows.count>0

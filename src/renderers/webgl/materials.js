@@ -72,6 +72,10 @@ export function materials(scene,air,renderer,atlas,cover,initial){
     #endif
     ${location}
     ${windShader}
+    #ifdef PLANT_RANGE
+      attribute vec2 plantRange;
+      flat out float plantCover;
+    #endif
     #ifdef PANE_GRID
       attribute vec2 paneGrid;
     #endif
@@ -94,6 +98,12 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       localPoint.xyz=(instanceMatrix*localPoint).xyz;
     #endif
     site=(modelMatrix*localPoint).xyz;
+    #ifdef PLANT_RANGE
+      // Dither at the root's range, so the whole stem keeps its shape.
+      float rootDistance=distance(instanceMatrix[3].xyz,cameraPosition);
+      plantCover=1.-smoothstep(.68*plantRange.y,plantRange.y,rootDistance);
+      if(plantRange.x>0.)plantCover=-min(plantCover,smoothstep(.68*plantRange.x,plantRange.x,rootDistance));
+    #endif
     #ifdef FINISH
       #if defined(PROFILE) && defined(BOX)
         // Deal is extruded in X. The full-width tongue, hollow and
@@ -763,6 +773,15 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       bind(shader)
       if(material.userData.finish)shader.uniforms.cutFinish={value:material.userData.finish}
       if(skin)skin(shader)
+      if(material.defines?.PLANT_RANGE){
+        shader.fragmentShader='flat in float plantCover;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+          #include <alphatest_fragment>
+          if(abs(plantCover)<1.){
+            float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+            if(plantCover<0.?threshold<1.+plantCover:threshold>=plantCover)discard;
+          }
+        `)
+      }
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>','')
       if(material.isMeshBasicMaterial||material.defines?.CANOPY){
         Object.assign(shader.uniforms,air)

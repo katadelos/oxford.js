@@ -5,7 +5,7 @@ import {world} from '../survey/southRoads.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
 import {mitres} from '../survey/streetProfile.js'
-import {wheelCut,wheelGrid,coachYard,halfWidth} from './wheelways.js'
+import {wheelCut,wheelGrid,coachYard,halfWidth,laneWidth} from './wheelways.js'
 import {paths as farm} from '../survey/crawleyLandscape.js'
 import {paths as garden} from '../survey/botanicLandscape.js'
 import {freightYards,round} from '../activity/witneyFreightRoute.js'
@@ -45,6 +45,19 @@ function accessRuns(){
   for(const {points,width} of garden)add(points,width,'garden')
   for(const points of freightYards)add(round(points),3.1,'yard')
   return runs
+}
+
+// Signed distance to the nearest local carriageway, following the traced
+// kerb on each side. Exclude lanes below the cab network's 4.8 m cutoff.
+export function roadMargin(x,z){
+  let margin=Infinity
+  for(const p of laneIndex().at(x,z)??[]){
+    if(Math.max(p.r,p.s)<2.4)continue
+    const dx=x-p.a,dz=z-p.b,along=dx*p.c+dz*p.t,across=dz*p.c-dx*p.t
+    const end=Math.max(0,-along,along-p.length)
+    margin=Math.min(margin,Math.sqrt(end*end+across*across)-laneWidth(p,along,across))
+  }
+  return margin
 }
 
 let runs

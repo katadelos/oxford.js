@@ -15,6 +15,7 @@ fn leafSample(uv:vec2f)->vec4f{
 }
 @fragment fn leaves(s:Surface)->@location(0) vec4f{
   let leaf=leafSample(s.uv);
+  screenDoor(s);
   let delta=view.eye.xyz-s.p;
   let d=length(delta);
   let n=s.n*inverseSqrt(max(1e-8,dot(s.n,s.n)));
