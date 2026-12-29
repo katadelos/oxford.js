@@ -443,6 +443,34 @@ function moved(c){
   return Math.abs(c.body.x-c.originX)>8||Math.abs(c.body.z-c.originZ)>8
 }
 
+// Keep the callbacks that capture a driver off the ordinary round.
+// Most ticks have no hired cab or passing manoeuvre reserving a lane.
+function checkReservations(c,cabs,active,reservations,nearby){
+  const hired=c===cabs.vehicle
+  const {x,z,u,v}=c.body
+  // Do not swing into the path of a team already crossing our turn.
+  if(hired||c.home){
+    const {ahead}=reservations.find(r=>r.driver===c)
+    for(const other of active){
+      const b=other.body
+      if(c===other||other.parked||u*b.u+v*b.v>.8||Math.abs(b.x-x)>18||Math.abs(b.z-z)>18)continue
+      if(!ahead.some(p=>overlap(p,b)))continue
+      const crossing=[]
+      for(let d=.6;d<=8;d+=.6)crossing.push(body(other,d))
+      if(!crossing.some(p=>overlap(p,c.body)))nearby.push(...crossing)
+    }
+  }
+  if(!hired)for(const {driver,ahead,pass} of reservations){
+    if(c===driver)break
+    // Hold opposing traffic short of the single usable lane only
+    // while the driver asking for the gap still needs it.
+    if(pass&&!driver.home&&driver!==cabs.vehicle&&u*pass.u+v*pass.v>-.85)continue
+    const reach=pass?pass.span+20:25
+    if(Math.abs(driver.body.x-x)<reach&&Math.abs(driver.body.z-z)<reach&&
+        !ahead.some(b=>overlap(c.body,b)))nearby.push(...ahead)
+  }
+}
+
 // Check every active round, including vehicles outside the camera radius.
 // A queue must still exist when the viewer turns or the hired cab catches up.
 export function advanceTraffic(carts,cabs,dt,eye,night,walking){
@@ -532,7 +560,8 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     }
     let lead,nearest=17
     nearby.length=0
-    for(const other of c.neighbours){
+    for(let i=0;i<c.neighbours.length;i++){
+      const other=c.neighbours[i]
       if(other===c)continue
       const b=other.body
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
@@ -554,27 +583,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       tryPass(c,lead,nearest,active,cabs,walking?eye:null,carts.motor,remaining)
     }
     if(queued&&!c.overtake)room=Math.min(room,Math.max(0,nearest-queueRoom))
-    // Do not swing into the path of a team already crossing our turn.
-    if(hired||c.home){
-      const {ahead}=reservations.find(r=>r.driver===c)
-      for(const other of active){
-        const b=other.body
-        if(c===other||other.parked||u*b.u+v*b.v>.8||Math.abs(b.x-x)>18||Math.abs(b.z-z)>18)continue
-        if(!ahead.some(p=>overlap(p,b)))continue
-        const crossing=[]
-        for(let d=.6;d<=8;d+=.6)crossing.push(body(other,d))
-        if(!crossing.some(p=>overlap(p,c.body)))nearby.push(...crossing)
-      }
-    }
-    if(!hired)for(const {driver,ahead,pass} of reservations){
-      if(c===driver)break
-      // Hold opposing traffic short of the single usable lane only
-      // while the driver asking for the gap still needs it.
-      if(pass&&!driver.home&&driver!==cabs.vehicle&&u*pass.u+v*pass.v>-.85)continue
-      const reach=pass?pass.span+20:25
-      if(Math.abs(driver.body.x-x)<reach&&Math.abs(driver.body.z-z)<reach&&
-          !ahead.some(b=>overlap(c.body,b)))nearby.push(...ahead)
-    }
+    if(reservations.length)checkReservations(c,cabs,active,reservations,nearby)
     if(walking){
       const dx=eye.x-x,dz=eye.z-z,ahead=dx*u+dz*v
       if(Math.abs(dx*v-dz*u)<1.32){

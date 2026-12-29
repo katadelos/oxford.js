@@ -5,6 +5,7 @@ import {underframe,seat,squab,panel,lamps,leather,cloth,tan} from './coachTrim.j
 import {foldingHead} from './foldingHead.js'
 import {rearAxle} from './cabSeats.js'
 import {indexedSurface} from '../core/indexedSurface.js'
+import {vehicleColours} from '../core/paletteAttribute.js'
 
 // Francis Frith 45181, Oxford High Street (1905), hansoms at Queen's.
 // National Trust Carriage Museum, Arlington Court guide pp. 6–8, Turrill
@@ -92,7 +93,7 @@ export function coachParts(build){
   for(const [joint,{vertices,indices,colours,binding}] of surfaces){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+    geometry.setAttribute('color',vehicleColours(colours))
     geometry.setAttribute('binding',new T.Uint8BufferAttribute(binding,4))
     geometry.setIndex(indices)
     indexedSurface(geometry)

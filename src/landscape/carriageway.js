@@ -3,7 +3,7 @@
 import {roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
-import {spatialIndex} from '../core/spatial.js'
+import {streetIndex} from '../core/spatial.js'
 import {mitres} from '../survey/streetProfile.js'
 import {wheelCut,wheelGrid,coachYard,halfWidth,laneWidth} from './wheelways.js'
 import {paths as farm} from '../survey/crawleyLandscape.js'
@@ -63,7 +63,7 @@ export function roadMargin(x,z){
 let runs
 export function laneIndex(){
   if(runs)return runs
-  runs=spatialIndex(32)
+  runs=streetIndex(32)
   let order=0
   for(const [line,width,stone,sections] of [...roadSurfaces,...accessRuns()]){
     const joints=mitres(line)
@@ -199,24 +199,36 @@ export function roadBed(terrain){
     const weight=yard?1:ease(clamp(Math.abs(rise)/(profile.access?.0022:.021)))
     return {cut:rise+profile.cut*weight,rut:profile.rut*weight}
   }
+  // A wheel, hoof or foot repeatedly samples the same quarter-metre
+  // vertices. Keep those cuts at survey precision, separate from the
+  // sequential mesh bake so a new road tile cannot evict the live street.
+  const eastings=new Int32Array(16384),southings=new Int32Array(16384)
+  const cuts=new Float64Array(16384).fill(NaN)
+  function contact(x,z){
+    const a=x*4,b=z*4,i=(a*31+b*509)&16383
+    if(eastings[i]===a&&southings[i]===b&&!Number.isNaN(cuts[i]))return cuts[i]
+    const cut=vertex(x,z).cut
+    eastings[i]=a;southings[i]=b
+    return cuts[i]=cut
+  }
   function height(x,z,h=terrain(x,z)){
     if(!laneIndex().at(x,z)&&!coachYard(x,z))return h
     const resolution=height.refine(Math.floor(x)+.5,Math.floor(z)+.5)
     if(!resolution)return h+grade(x,z)
     const i=Math.floor(x*2)/2,j=Math.floor(z*2)/2
     const u=(x-i)*2,v=(z-j)*2
-    if(!u&&!v)return h+vertex(i,j).cut
-    const e=vertex(i+.5,j).cut,s=vertex(i,j+.5).cut
+    if(!u&&!v)return h+contact(i,j)
+    const e=contact(i+.5,j),s=contact(i,j+.5)
     // A centre lies halfway along the old diagonal. Replace the linear
     // prediction there with its actual height, fading to all four edges.
-    if(resolution===2)h+=Math.min(u,v,1-u,1-v)*(2*vertex(i+.25,j+.25).cut-e-s)
-    return u+v<=1?h+(1-u-v)*vertex(i,j).cut+u*e+v*s
-      :h+(u+v-1)*vertex(i+.5,j+.5).cut+(1-v)*e+(1-u)*s
+    if(resolution===2)h+=Math.min(u,v,1-u,1-v)*(2*contact(i+.25,j+.25)-e-s)
+    return u+v<=1?h+(1-u-v)*contact(i,j)+u*e+v*s
+      :h+(u+v-1)*contact(i+.5,j+.5)+(1-v)*e+(1-u)*s
   }
   height.refine=(x,z)=>wheelGrid(laneIndex().at(x,z),x,z)
   height.terrain=terrain
   height.vertex=vertex
   height.offset=(x,z)=>vertex(x,z).cut
-  height.clear=()=>cache.clear()
+  height.clear=()=>{cache.clear();cuts.fill(NaN)}
   return height
 }

@@ -8,12 +8,16 @@ import {broadShelter} from '../survey/castleSurvey.js'
 
 const {min,max,hypot}=Math
 const fraction=x=>x-Math.floor(x)
-const widths=new Map()
-for(const [line,width,,sections] of streets)
-  line.forEach((p,i)=>widths.set(p,sections?.[i].width??width))
 
 // Preserve the cross-section when a round follows parts of several streets.
 export function centreline(line){
+  // Only the through services need this lookup, at population time.
+  // At a shared point the last surveyed width takes precedence.
+  const widths=new Map()
+  for(const p of line)widths.set(p,undefined)
+  for(const [points,width,,sections] of streets)for(let i=0;i<points.length;i++){
+    if(widths.has(points[i]))widths.set(points[i],sections?.[i].width??width)
+  }
   return corners(line.map(p=>{
     const [x,z]=world(...p)
     return {x,z,width:widths.get(p)}

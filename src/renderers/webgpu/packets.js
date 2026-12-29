@@ -2,25 +2,71 @@ import {archivePages} from './archive.js'
 import {visibility} from './visibility.js'
 import * as T from 'three'
 import {profile} from '../../engine/profile.js'
+import {uploadPage} from '../../core/staticInstances.js'
 import {extent} from '../../data/heights.js'
 import {setts} from '../../landscape/sett.js'
 
 import {stride as motionWords} from '../../activity/people/rig.js'
 
-const vertexWords=12,instanceWords=20
+const vertexWords=12,groundWords=6,instanceWords=20
 // Freshly grown wood and many large static surfaces are already dense
 // floats. Keep their hot copy loop independent of the attribute accessors
 // for normalised colours, instance bindings and packed terrain.
 function packedFloats(attr,size){
   return attr?.itemSize===size&&!attr.isInterleavedBufferAttribute&&attr.array instanceof Float32Array
 }
-function surfaceVertices(data,p,n,c,uv){
-  for(let i=0,k=0,t=0;i<p.length;i+=3,k+=vertexWords,t+=2){
+function surfaceVertices(data,p,normal,color,uv){
+  const n=normal.palette??normal.array,c=color.palette??color.array
+  const ni=normal.palette&&normal.array,ci=color.palette&&color.array
+  for(let i=0,k=0,t=0,j=0;i<p.length;i+=3,k+=vertexWords,t+=2,j++){
+    const a=ni?3*ni[j]:i,b=ci?3*ci[j]:i
+    data[k]=p[i];data[k+1]=p[i+1];data[k+2]=p[i+2]
+    data[k+3]=n[a];data[k+4]=n[a+1];data[k+5]=n[a+2]
+    data[k+6]=c[b];data[k+7]=c[b+1];data[k+8]=c[b+2]
+    data[k+9]=uv?uv[t]:0;data[k+10]=uv?uv[t+1]:0;data[k+11]=0
+  }
+}
+// A turn exposes several liveries at once. Coachwork and horse batches
+// have dense float columns and four raw joint bytes per vertex.
+function actorVertices(data,p,n,color,uv,bindings,weights){
+  const words=new Uint32Array(data.buffer)
+  const c=color.palette??color.array,ci=color.palette&&color.array
+  for(let i=0,k=0,t=0,j=0;i<p.length;i+=3,k+=vertexWords,t+=2,j++){
+    const a=ci?3*ci[j]:i
     data[k]=p[i];data[k+1]=p[i+1];data[k+2]=p[i+2]
     data[k+3]=n[i];data[k+4]=n[i+1];data[k+5]=n[i+2]
-    data[k+6]=c[i];data[k+7]=c[i+1];data[k+8]=c[i+2]
-    if(uv){data[k+9]=uv[t];data[k+10]=uv[t+1]}
+    data[k+6]=c[a];data[k+7]=c[a+1];data[k+8]=c[a+2]
+    if(weights){
+      // The fractional halves keep both edges of each UV island.
+      const y=Math.round(weights[4*j+1]*255)
+      data[k+9]=.5*uv[t]+y
+      data[k+10]=.5*uv[t+1]+Math.min(255-y,Math.round(weights[4*j+2]*255))
+    }else{
+      data[k+9]=uv?uv[t]:0;data[k+10]=uv?uv[t+1]:0
+    }
+    words[k+11]=bindings[j]
   }
+}
+// Road cuts and the valley both store plan, height and signed-byte
+// normals separately. Keep the signed bytes for native vertex fetch.
+function groundVertices(data,xz,height,n,uv,first,end){
+  const bytes=new Int8Array(data.buffer)
+  for(let j=first,i=3*first,t=2*first,k=0;j<end;j++,i+=3,t+=2,k+=groundWords){
+    data[k]=xz[t];data[k+1]=height[j];data[k+2]=xz[t+1]
+    const p=k*4+12
+    bytes[p]=n[i];bytes[p+1]=n[i+1];bytes[p+2]=n[i+2];bytes[p+3]=0
+    data[k+4]=uv?uv[t]:0;data[k+5]=uv?uv[t+1]:0
+  }
+}
+// A moving frustum can expose several tiles in one resident valley
+// page. Coalesce their pending edits into a single queue write.
+function changedSpan(attribute){
+  let first=attribute.count,end=0
+  for(const range of attribute.updateRanges){
+    first=Math.min(first,range.start)
+    end=Math.max(end,range.start+range.count)
+  }
+  return [first,end]
 }
 export const layout=[
   {arrayStride:vertexWords*4,attributes:['float32x3','float32x3','float32x3','float32x2','uint8x4'].map(
@@ -28,6 +74,11 @@ export const layout=[
   {arrayStride:instanceWords*4,stepMode:'instance',attributes:Array.from({length:5},(_,i)=>({
     format:'float32x4',offset:i*16,shaderLocation:6+i}))}
 ]
+export const groundLayout=[{arrayStride:groundWords*4,attributes:[
+  {format:'float32x3',offset:0,shaderLocation:0},
+  {format:'snorm8x4',offset:12,shaderLocation:1},
+  {format:'float32x2',offset:16,shaderLocation:3}
+]},layout[1]]
 
 // Keep shared vertex/index allocations across views. Geometry can exchange
 // its index when a relief band changes, or replace attributes on residency.
@@ -68,6 +119,7 @@ function residentBuffers(){
   }
   return {
     drop,
+    get crowded(){return bytes>limit*2/3},
     get(key){
       const item=cache.get(key)
       if(item&&item.last!==frame){
@@ -100,11 +152,11 @@ function residentBuffers(){
   }
 }
 
-export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup){
+export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup,maps){
   const resident=residentBuffers()
   const archive=archivePages(device,archiveLayout,resident)
   const orbit=await visibility(device)
-  let raw=new Float32Array(12*65536),rawBuffer,rawCount
+  let raw=new Float32Array(12*(profile.compact?2048:65536)),rawBuffer,rawCount
   // A caster needs its original affine columns, never colour or finish data.
   // Batch the archive spans into a single upload per changed projection.
   function appendShadow(mesh,count,start,length){
@@ -126,7 +178,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     raw.set(mesh.instanceMatrix.array.subarray(0,count*12),rawCount*12)
     const g=mesh.geometry
-    opaque.push({model:model.group,vertices:depthShape(g),index:g.index&&elements(g.index),length,start,count,base:rawCount})
+    enqueue(opaque,mesh,g,start,length,count,rawCount,null,0,true).model=model.group
     rawCount+=count
   }
   // The compiler stores four packed columns per rigid instance. Keep the
@@ -158,6 +210,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         if(!updates.has(i)){i++;continue}
         const first=i++
         while(updates.has(i))i++
+        page.prepare?.(first,i)
         device.queue.writeBuffer(gpu.buffer,first*65536,source,first*16384,(i-first)*16384)
       }
       texture.clearLayerUpdates()
@@ -247,6 +300,37 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     device.queue.writeBuffer(old,0,array)
     return old
   }
+  // The light can see over a thousand small cuts outside the camera.
+  // On compact devices those cold copies rarely survive until the next
+  // projection. Pack their original XYZ and index bytes into one upload.
+  const cuts=new Map()
+  let cutBytes=0,packCuts=false
+  function smallCut(array){
+    // Keep wide town projections from growing the shared staging area.
+    return packCuts&&array.byteLength<=16384&&cutBytes+array.byteLength<=2560*1024
+  }
+  function casterCut(key,array){
+    let cut=cuts.get(key)
+    if(!cut){
+      cut={array,offset:cutBytes,format:array.BYTES_PER_ELEMENT===4?'uint32':'uint16'}
+      cuts.set(key,cut)
+      cutBytes+=Math.ceil(array.byteLength/4)*4
+    }
+    return cut
+  }
+  function flushCuts(){
+    if(!cutBytes)return
+    const data=new Uint8Array(stage(cutBytes/4,1).buffer,0,cutBytes)
+    for(const {array,offset} of cuts.values()){
+      data.set(new Uint8Array(array.buffer,array.byteOffset,array.byteLength),offset)
+    }
+    // Each projection submits before the next collect can refill this span.
+    const buffer=store(resident.get(cuts)?.buffer,data,GPUBufferUsage.VERTEX|GPUBufferUsage.INDEX)
+    resident.set(cuts,{buffer})
+    for(const cut of cuts.values())cut.buffer=buffer
+    cuts.clear()
+    cutBytes=0
+  }
   // An opaque caster needs only XYZ. The district already owns exactly
   // these bytes, even for an index cut sharing the full facade's vertices.
   // Keep cutouts, section offsets and animated leaves on their own layout.
@@ -256,6 +340,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     let item=resident.get(p.array)
     if(!item||item.version!==version){
       let xyz=p.array
+      if(!item&&smallCut(xyz)&&packedFloats(p,3))return casterCut(xyz,xyz)
       if(!(xyz instanceof Float32Array)||p.itemSize!==3||p.isInterleavedBufferAttribute||p.normalized){
         xyz=new Float32Array(p.count*3)
         for(let i=0;i<p.count;i++){
@@ -273,31 +358,73 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const {position,color,skinWeight}=g.attributes
     return skinWeight&&color?color:position
   }
-  function shape(g){
-    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex,skinWeight}=g.attributes
+  // writeBuffer copies synchronously. Share the interleaving space across
+  // uploads instead of keeping a frame's worth of temporary vertex arrays.
+  let staging=uploadPage??new Float32Array(0)
+  function stage(count,stride){
+    if(count*stride>staging.length)staging=new Float32Array(Math.ceil(count/16384)*16384*stride)
+    return staging.subarray(0,count*stride)
+  }
+  function groundShape(g,item,version,prepare){
+    const {position:p,normal:n,groundXZ,uv}=g.attributes
+    // A prepared road is immutable. Keep the cursor on its resident
+    // buffer so eviction also drops the partial upload. A sudden change
+    // of course completes the remaining vertices on the first draw.
+    let first=item?.pending??0,end=p.count
+    if(!item){
+      const buffer=device.createBuffer({size:p.count*groundWords*4,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST})
+      item=resident.set(p,{buffer})
+      g.addEventListener('dispose',retireShape)
+    }else if(p.updateRanges.length){
+      // Valley height ranges cover the same vertices as plan and normal.
+      [first,end]=changedSpan(p)
+    }
+    // Bound the scratch space even on a cold crossing of a busy junction.
+    while(first<end){
+      const next=Math.min(end,first+(prepare?8192:16384))
+      const data=stage(next-first,groundWords)
+      groundVertices(data,groundXZ.array,p.array,n.array,uv?.array,first,next)
+      device.queue.writeBuffer(item.buffer,first*groundWords*4,data)
+      first=next
+      if(prepare)break
+    }
+    item.version=version
+    item.pending=first<end?first:0
+    // A valley page can extend adjacent dirty ranges without changing
+    // the version. Acknowledge each upload before the next selection.
+    p.clearUpdateRanges()
+    n.clearUpdateRanges()
+    groundXZ.clearUpdateRanges()
+    return item.buffer
+  }
+  function shape(g,prepare=false){
+    const {position:p,normal:n,color:c}=g.attributes
     const version=(p.version??p.data.version)+(n?.version??0)+(c?.version??0)
     const key=surfaceKey(g)
     let item=resident.get(key)
-    if(!item||item.version!==version){
-      const data=new Float32Array(p.count*vertexWords)
+    if(!item||item.version!==version||item.pending){
+      const {uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex,skinWeight}=g.attributes
+      if(groundXZ)return groundShape(g,item,version,prepare)
+      const data=stage(p.count,vertexWords)
       const bytes=new Uint8Array(data.buffer)
       // Each binding is four raw bytes. Copy a word at a time to avoid
       // creating a subarray for every vertex on each moving hide.
       const bindings=binding&&new Uint32Array(binding.array.buffer,binding.array.byteOffset,binding.count)
       const words=binding&&new Uint32Array(data.buffer)
-      if(!groundXZ&&!sectionOffset&&!binding&&!tileOrigin&&!twigOffset&&!wing&&!skinIndex&&
-        packedFloats(p,3)&&packedFloats(n,3)&&packedFloats(c,3)&&(!uv||packedFloats(uv,2))){
-        surfaceVertices(data,p.array,n.array,c.array,uv?.array)
+      if(bindings&&!sectionOffset&&!tileOrigin&&packedFloats(p,3)&&packedFloats(n,3)&&(c?.palette||packedFloats(c,3))&&
+         (!uv||packedFloats(uv,2))&&(!skinWeight||uv&&packedFloats(skinWeight,4))){
+        actorVertices(data,p.array,n.array,c,uv?.array,bindings,skinWeight?.array)
+      }else if(!sectionOffset&&!binding&&!tileOrigin&&!twigOffset&&!wing&&!skinIndex&&
+        packedFloats(p,3)&&(n?.palette||packedFloats(n,3))&&(c?.palette||packedFloats(c,3))&&(!uv||packedFloats(uv,2))){
+        surfaceVertices(data,p.array,n,c,uv?.array)
       }else for(let j=0,k=0;j<p.count;j++,k+=vertexWords){
-        data[k]=groundXZ?groundXZ.getX(j):p.getX(j)
-        // GroundPosition.getX() returns the plan coordinate for raycasts.
-        // Its sole stored component is the signed, packed elevation.
-        data[k+1]=groundXZ?p.array[j]:tileOrigin?0:p.getY(j)
-        data[k+2]=groundXZ?groundXZ.getY(j):tileOrigin?p.getY(j):p.getZ(j)
+        data[k]=p.getX(j)
+        data[k+1]=tileOrigin?0:p.getY(j)
+        data[k+2]=tileOrigin?p.getY(j):p.getZ(j)
         data[k+3]=n?n.getX(j):0;data[k+4]=n?n.getY(j):1;data[k+5]=n?n.getZ(j):0
         data[k+6]=c?c.getX(j):1;data[k+7]=c?c.getY(j):1;data[k+8]=c?c.getZ(j):1
         const coords=sectionOffset||uv
-        if(coords){data[k+9]=coords.getX(j);data[k+10]=coords.getY(j)}
+        data[k+9]=coords?coords.getX(j):0;data[k+10]=coords?coords.getY(j):0;data[k+11]=0
         // A horse needs two extra blend weights. The fractional halves
         // keep the full atlas UVs, including the 1.0 edges of islands.
         if(skinWeight){
@@ -322,22 +449,43 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       item={buffer:store(item?.buffer,data,GPUBufferUsage.VERTEX),version}
       resident.set(key,item)
       g.addEventListener('dispose',retireShape)
-      // Valley batches extend adjacent dirty ranges without incrementing
-      // the version. Acknowledge each upload before the next selection.
-      if(groundXZ||p.updateRanges?.length)for(const attr of [p,n,groundXZ])attr?.clearUpdateRanges?.()
+      if(p.updateRanges?.length)for(const attr of [p,n])attr?.clearUpdateRanges?.()
     }
     return item.buffer
   }
-  function elements(index){
+  function elements(index,prepare=false){
     let item=resident.get(index)
-    if(!item||item.version!==index.version){
-      let a=index.array
-      if(a.BYTES_PER_ELEMENT===1||a.byteLength%4){
-        a=new Uint16Array(index.count+(index.count%2))
-        a.set(index.array)
+    if(!item||item.version!==index.version||item.pending){
+      let a=index.array,offset=item?.pending??0
+      const width=a.BYTES_PER_ELEMENT
+      if(!item&&smallCut(a)&&width>=2)return casterCut(index,a)
+      if(prepare){
+        if(!item){
+          const buffer=device.createBuffer({size:Math.ceil(a.byteLength/4)*4,usage:GPUBufferUsage.INDEX|GPUBufferUsage.COPY_DST})
+          item=resident.set(index,{buffer,format:width===4?'uint32':'uint16'})
+        }
+        a=a.subarray(offset,offset+524288/width)
+      }else if(offset)a=a.subarray(offset)
+      else if(item&&a instanceof Uint16Array&&index.updateRanges.length){
+        // Queue writes start and end on a four-byte boundary, including
+        // pages where a changed run starts halfway through a word.
+        const [first,end]=changedSpan(index)
+        offset=first-first%2
+        a=a.subarray(offset,end+end%2)
       }
-      item={buffer:store(item?.buffer,a,GPUBufferUsage.INDEX),format:a.BYTES_PER_ELEMENT===4?'uint32':'uint16',version:index.version}
-      resident.set(index,item)
+      if(a.BYTES_PER_ELEMENT===1||a.byteLength%4){
+        const padded=new Uint16Array(a.length+a.length%2)
+        padded.set(a)
+        a=padded
+      }
+      if(item&&(offset||prepare)){
+        device.queue.writeBuffer(item.buffer,offset*width,a)
+        item.version=index.version
+        item.pending=prepare&&offset+a.length<index.count?offset+a.length:0
+      }else{
+        item={buffer:store(item?.buffer,a,GPUBufferUsage.INDEX),format:a.BYTES_PER_ELEMENT===4?'uint32':'uint16',version:index.version}
+        resident.set(index,item)
+      }
       index.clearUpdateRanges()
     }
     return item
@@ -350,7 +498,6 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     signs.delete(target)
     target.removeEventListener('dispose',releaseSign)
   }
-  const letteringSource=document.createElement('canvas')
   canvas.width=512;canvas.height=64
   const ctx=canvas.getContext('2d',{willReadFrequently:true})
   function sign(mesh,prepare=false){
@@ -370,14 +517,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         if(slot===undefined&&(signs.size===512||prepare))return 0
       }
       slot??=signs.size
-      if(!map.image)mesh.onBeforeRender()
-      const {width,height,data}=map.image
-      const pixels=new Uint8ClampedArray(data.buffer,data.byteOffset,data.byteLength)
-      const surface=letteringSource
-      surface.width=width;surface.height=height
-      surface.getContext('2d',{willReadFrequently:true}).putImageData(new ImageData(pixels,width,height),0,0)
-      ctx.drawImage(surface,0,0,512,64)
-      map.image=null
+      ctx.drawImage(mesh.onBeforeRender(),0,0,512,64)
       device.queue.writeTexture({texture:labelSheet(slot),origin:[slot%8*512,(slot>>3)*64]},
         ctx.getImageData(0,0,512,64).data,{bytesPerRow:2048},[512,64])
       entry={slot,near:frame}
@@ -387,9 +527,38 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     entry.last=frame
     return 64+entry.slot
   }
-  const matrix=new T.Matrix4(),frustum=new T.Frustum(),projection=new T.Matrix4()
+  const matrix=new T.Matrix4(),identity=new T.Matrix4(),frustum=new T.Frustum(),projection=new T.Matrix4()
   const opaque=[],transparent=[],moving=[],ground=[]
-  let instances=new Float32Array(instanceWords*32768),instanceBuffer,instanceCount
+  // A single packet can be used by colour, actor motion and the map.
+  // Recycle its storage only after the last pass has encoded its draws.
+  const pool=[]
+  let used=0
+  function packet(list){
+    const draw=pool[used]??={page:null,model:null,archive:null,vehicle:null,resident:null}
+    used++
+    list.push(draw)
+    return draw
+  }
+  function enqueue(list,mesh,g,start,length,count,base,map,cutoff,solid=false,emerging=false){
+    const draw=packet(list)
+    draw.vertices=solid?depthShape(g):shape(g)
+    draw.index=g.index&&elements(g.index)
+    draw.start=start;draw.length=length;draw.count=count;draw.base=base
+    draw.side=mesh.material.side;draw.distance=list===opaque?0:depthOf(mesh)
+    draw.map=map;draw.cutoff=cutoff;draw.solid=solid;draw.emerging=emerging
+    draw.stand=draw.water=draw.packedGround=false
+    draw.orbitBase=undefined
+    return draw
+  }
+  function release(){
+    while(used){
+      const draw=pool[--used]
+      draw.page=draw.model=draw.archive=draw.vehicle=draw.resident=null
+      draw.map=draw.vertices=draw.index=null
+    }
+    opaque.length=transparent.length=moving.length=ground.length=0
+  }
+  let instances=new Float32Array(instanceWords*(profile.compact?2048:32768)),instanceBuffer,instanceCount
   const motions=new Float32Array(motionWords*4096)
   // A batch is compacted anew on every visibility change. Match the
   // actor in this body / accessory mesh, never last frame's slot number.
@@ -462,14 +631,59 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const e=mesh.matrixWorld.elements,m=view.matrixWorldInverse.elements
     return e[14]*m[10]+e[12]*m[2]+e[13]*m[6]
   }
+  // Traffic selects whole teams and the stable yard. The camera and
+  // moving shadow can each see different horses in the same batch.
+  const lightVolume=new T.Frustum(),bounds=new T.Sphere()
+  function inVolume(volume,mesh,i){
+    if(!mesh.isInstancedMesh)return volume.intersectsObject(mesh)
+    mesh.getMatrixAt(i,matrix)
+    matrix.premultiply(mesh.matrixWorld)
+    if(mesh.horsePose){
+      // The harness is in rear axle coordinates. Enclose the full stride,
+      // including a lowered head and the swinging brush.
+      bounds.center.set(2.91,1.15,0)
+      bounds.radius=3.8
+    }else{
+      const geometry=mesh.geometry
+      if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+      bounds.copy(geometry.boundingSphere)
+    }
+    return volume.intersectsSphere(bounds.applyMatrix4(matrix))
+  }
+  // Keep the original instance and pose slots for the other passes.
+  function submitRange(pass,draw,volume){
+    let start=0,end=draw.count
+    if(volume&&draw.vehicle){
+      while(start<end&&!inVolume(volume,draw.vehicle,start))start++
+      if(start===end)return
+      while(end>start+1&&!inVolume(volume,draw.vehicle,end-1))end--
+    }
+    if(draw.index)pass.drawIndexed(draw.length,end-start,draw.start,0,draw.base+start)
+    else pass.draw(draw.length,end-start,draw.start,draw.base+start)
+  }
+  // Reuse the upload interval instead of capturing each mesh's draw
+  // count and range in a closure during traversal.
+  const dirty={first:0,end:0}
+  function changed(attr,prior,count){
+    if(!attr||attr.version===prior)return
+    if(attr.version!==prior+1||!attr.updateRanges.length){
+      dirty.first=0;dirty.end=count
+      return
+    }
+    for(const range of attr.updateRanges){
+      dirty.first=Math.min(dirty.first,Math.floor(range.start/attr.itemSize))
+      dirty.end=Math.max(dirty.end,Math.min(count,Math.ceil((range.start+range.count)/attr.itemSize)))
+    }
+  }
   function add(mesh){
     if(mesh.isLOD&&mesh.autoUpdate)mesh.update(view)
     if(!mesh.isMesh||!mesh.layers.test(view.layers)||mesh.name==='Sky')return
     const g=mesh.geometry,m=mesh.material
     if(!m.visible||!m.colorWrite||m.opacity===0||shadow&&!mesh.castShadow)return
-    const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid,fixture,stroke}=g.attributes
     const count=mesh.isInstancedMesh?mesh.count:g.isInstancedBufferGeometry?g.instanceCount:1
-    if(!count||!Number.isFinite(count)||!position?.count||!g.drawRange.count)return
+    if(!count||!Number.isFinite(count)||!g.drawRange.count)return
+    const {position}=g.attributes
+    if(!position?.count)return
     if(shadow&&mesh.casterBounds){
       if(!frustum.intersectsSphere(mesh.casterBounds))return
     }else if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return
@@ -493,18 +707,18 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(remaining<=0)return
       coverage=Math.min(coverage,remaining/Math.min(12,range*.06))
     }
-    const plantRange=g.attributes.plantRange
+    const {recordId,plantRange}=g.attributes
     const emerging=coverage<1||!!plantRange
     if(recordId){
       const group=pageGroup(mesh)
-      const draw={page:group,vertices:shape(g),index:elements(g.index),start,
-        length:!shadow&&length===36?18:length,count,base:idCount,side:m.side}
-      opaque.push(draw)
+      const draw=enqueue(opaque,mesh,g,start,!shadow&&length===36?18:length,count,idCount)
+      draw.page=group
       if(!shadow&&mesh.orbit?.sources.length)return orbit.add(draw,mesh.orbit)
       appendIds(recordId.array,count)
       recordId.clearUpdateRanges()
       return
     }
+    const {tileOrigin,sectionOffset,cycle,radii,paneGrid,fixture,stroke}=g.attributes
     const d=m.defines??{},t=m.color
     let kind=d.BOND===-.25?4:d.BOND===4?5.5:d.BOND??0
     if(d.FINISH)kind=d.FINISH/64
@@ -534,10 +748,11 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(mesh.userData.lazyTexture[0]==='sign')kind=sign(mesh)
       // The native pass bypasses Three's draw callback. Start paintings
       // and draw book presses only after the mesh enters the camera.
-      else if(!m.map.image)mesh.onBeforeRender()
+      else if(!m.map.image&&!maps.has(m.map))mesh.onBeforeRender()
     }
-    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20||kind>=23&&kind<=29)&&g.attributes.uv&&m.map?.image&&
-      (m.map.image.getContext||m.map.image.naturalWidth||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
+    const image=m.map?.image
+    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20||kind>=23&&kind<=29)&&g.attributes.uv&&m.map&&
+      (image?image.getContext||image.naturalWidth||image.data?.length===4*image.width*image.height:maps.has(m.map))?m.map:null
     const cutoff=map&&m.alphaTest
     const solid=shadow&&!cutoff&&!sectionOffset
     if(map)kind+=32
@@ -548,9 +763,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const flags=level+(sectionOffset?2:0)+(radii?4:0)+(g.attributes.color?.itemSize===4?8:0)+(paired?16:0)
     if(mesh.stands){
       const list=m.transparent?transparent:opaque
-      list.push({map,cutoff,stand:true,page:standGroup(mesh,kind,flags),vertices:shape(g),
-        index:g.index&&elements(g.index),length,start,count,base:idCount,side:m.side,
-        distance:m.transparent?depthOf(mesh):0})
+      const draw=enqueue(list,mesh,g,start,length,count,idCount,map,cutoff)
+      draw.stand=true
+      draw.page=standGroup(mesh,kind,flags)
       appendIds(mesh.slots,count)
       return
     }
@@ -561,9 +776,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
        count<=65536&&poses.version===0&&!colour?.version&&(shadow||!mesh.finishes)){
       const slot=archive.bind(mesh,kind,flags,coverage)
       const list=!shadow&&m.transparent?transparent:opaque
-      list.push({map,cutoff,solid,emerging,archive:slot.group,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),
-        length:paired?18:length,start,count,base:slot.index*65536,side:m.side,
-        distance:list===opaque?0:depthOf(mesh)})
+      const draw=enqueue(list,mesh,g,start,paired?18:length,count,slot.index*65536,map,cutoff,solid,emerging)
+      draw.archive=slot.group
       return
     }
     if(shadow&&!cutoff&&poses?.itemSize===12&&!sectionOffset&&!radii){
@@ -581,23 +795,13 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
        matrixWorld.equals(previous.world)&&previous.material===m&&kind===previous.kind&&
        previous.coverage===coverage&&previous.opacity===m.opacity&&previous.colour===colour&&previous.tint.equals(t)&&
        previous.radii===radii&&previous.fixture===fixture&&vertexBuffer.size>=count*instanceWords*4){
-      first=Math.min(count,previous.count)
-      end=count>first?count:0
-      function changed(attr,prior){
-        if(!attr||attr.version===prior)return
-        if(attr.version!==prior+1||!attr.updateRanges.length){
-          first=0;end=count
-          return
-        }
-        for(const range of attr.updateRanges){
-          first=Math.min(first,Math.floor(range.start/attr.itemSize))
-          end=Math.max(end,Math.min(count,Math.ceil((range.start+range.count)/attr.itemSize)))
-        }
-      }
-      changed(stream,previous.version)
-      changed(colour,previous.paintVersion)
-      changed(radii,previous.radiiVersion)
-      changed(fixture,previous.fixtureVersion)
+      dirty.first=Math.min(count,previous.count)
+      dirty.end=count>dirty.first?count:0
+      changed(stream,previous.version,count)
+      changed(colour,previous.paintVersion,count)
+      changed(radii,previous.radiiVersion,count)
+      changed(fixture,previous.fixtureVersion,count)
+      first=dirty.first;end=dirty.end
     }
     const offset=instanceCount*instanceWords
     if(!stream)instanceCount+=count
@@ -617,20 +821,31 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         instances=larger
       }
       const a=instances
+      // Road setts and plant batches already carry world-space matrices.
+      // Pack their columns directly instead of multiplying by identity.
+      const worldPoses=poses?.itemSize===16&&!tileOrigin&&matrixWorld.equals(identity)?poses.array:null
       if(mesh.instanceMatrix?.itemSize===12&&colour&&t?.r===1&&t.g===1&&t.b===1){
         affine(a,offset,poses.array,colour.array,first,end,matrixWorld.elements,
           colour.normalized?1/255:1,kind,flags,m.transparent?m.opacity:coverage,mesh.finishes,radii?.array,paneGrid?.array,fixture?.array)
       }else for(let j=first,k=offset;j<end;j++,k+=instanceWords){
-        let e=matrixWorld.elements
-        if(tileOrigin){
-          const [west,north,step]=extent
-          e=matrix.makeScale(step,1,step).setPosition(west+tileOrigin.getX(j)*step,0,north+tileOrigin.getY(j)*step).elements
-        }else if(mesh.isInstancedMesh){
-          mesh.getMatrixAt(j,matrix)
-          e=matrix.premultiply(matrixWorld).elements
-        }
-        for(let l=0;l<12;l+=4){
-          a[k+l]=e[l];a[k+l+1]=e[l+1];a[k+l+2]=e[l+2];a[k+l+3]=e[12+(l>>2)]
+        if(worldPoses){
+          const q=16*j
+          for(let l=0;l<12;l+=4){
+            a[k+l]=worldPoses[q+l];a[k+l+1]=worldPoses[q+l+1];a[k+l+2]=worldPoses[q+l+2]
+            a[k+l+3]=worldPoses[q+12+(l>>2)]
+          }
+        }else{
+          let e=matrixWorld.elements
+          if(tileOrigin){
+            const [west,north,step]=extent
+            e=matrix.makeScale(step,1,step).setPosition(west+tileOrigin.getX(j)*step,0,north+tileOrigin.getY(j)*step).elements
+          }else if(mesh.isInstancedMesh){
+            mesh.getMatrixAt(j,matrix)
+            e=matrix.premultiply(matrixWorld).elements
+          }
+          for(let l=0;l<12;l+=4){
+            a[k+l]=e[l];a[k+l+1]=e[l+1];a[k+l+2]=e[l+2];a[k+l+3]=e[12+(l>>2)]
+          }
         }
         a[k+12]=(t?.r??1)*(colour?colour.getX(j):1)
         a[k+13]=(t?.g??1)*(colour?colour.getY(j):1)
@@ -710,17 +925,38 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       const {levels,spans,size}=g.reliefCut
       for(let i=0;i<size;i+=3){
         const level=levels[spans[i]],first=spans[i+1]
-        target.push({map,emerging,resident:vertexBuffer,vertices:shape(level),index:elements(level.index),
-          length:spans[i+2]-first,start:first,count,base,side:m.side,distance:0})
+        const draw=enqueue(target,mesh,level,first,spans[i+2]-first,count,base,map,0,false,emerging)
+        draw.resident=vertexBuffer
+        draw.distance=0
       }
       return
     }
-    const draw={map,cutoff,solid,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
-      side:m.side,distance:target===opaque?0:depthOf(mesh)}
-    target.push(draw)
+    const draw=enqueue(target,mesh,g,start,paired?18:length,count,base,map,cutoff,solid,emerging)
+    draw.water=!shadow&&!!water
+    draw.packedGround=!!g.attributes.groundXZ
+    draw.resident=vertexBuffer
+    const road=g.userData.roadLevel
+    if(road?.mask){
+      // Use identical runs for the street and the survey overlay.
+      const {mask,rows}=road
+      let run=draw
+      for(let i=0;i<16;){
+        if(!(mask&(1<<i))){i++;continue}
+        const first=rows[i++]
+        while(mask&(1<<i))i++
+        if(!run)run=Object.assign(packet(target),draw)
+        run.start=first;run.length=rows[i]-first
+        ground.push(run)
+        run=null
+      }
+      return
+    }
     if(!shadow&&kind===9)ground.push(draw)
     if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray||
-      mesh.userData.motor||mesh.railBody?.active))moving.push(draw)
+      mesh.userData.motor||mesh.railBody?.active)){
+      if(mesh.userData.motor||d.SADDLERY&&mesh.isInstancedMesh)draw.vehicle=mesh
+      moving.push(draw)
+    }
   }
   return {
     hasSign(map){
@@ -729,6 +965,17 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       return !!entry
     },
     prepareSign(mesh){return sign(mesh,true)},
+    prepareGround(g){
+      const {position,groundXZ}=g.attributes
+      if(!groundXZ||!g.userData.roadLevel)return true
+      const item=resident.get(position)
+      if(!item||item.pending){
+        shape(g,true)
+        return false
+      }
+      return !elements(g.index,true).pending
+    },
+    release,
     cull(encoder,pixel){orbit.encode(encoder,frustum,view,pixel)},
     collect(scene,camera,casters,temporal=false,region){
       orbit.reset()
@@ -736,10 +983,15 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(!casters)colourFrame++
       track=temporal
       now=performance.now()
-      view=camera;shadow=casters;people=partCount=idCount=rawCount=instanceCount=opaque.length=transparent.length=moving.length=ground.length=0
+      view=camera;shadow=casters;people=partCount=idCount=rawCount=instanceCount=0
       if(region)frustum.copy(region)
       else frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      packCuts=casters&&profile.compact&&resident.crowded
       scene.traverseVisible(add)
+      if(packCuts){
+        flushCuts()
+        packCuts=false
+      }
       archive.flush()
       if(!casters)resident.advance()
       if(rawCount)rawBuffer=store(rawBuffer,raw.subarray(0,rawCount*12),GPUBufferUsage.VERTEX)
@@ -754,25 +1006,25 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     motionBuffer:device.createBuffer({size:motions.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
     priorBuffer:device.createBuffer({size:prior.byteLength+parts.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
     get moving(){return moving.length>0},
-    // Use the very same instance ranges, pose indices and step fractions
-    // as the colour pass. Never traverse the city a second time for actors.
-    submitMoving(pass,pipe,group){
-      this.submitInstances(pass,pipe,group,moving)
+    // Reuse the collected poses without a second traversal for actors.
+    submitMoving(pass,pipe,group,light){
+      if(light)lightVolume.setFromProjectionMatrix(projection.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse))
+      this.submitInstances(pass,pipe,group,moving,light)
     },
-    submitGround(pass,pipe,group,sheets){
+    submitGround(pass,pipe,group,sheets,terrain){
       pass.setBindGroup(1,sheets)
-      this.submitInstances(pass,pipe,group,ground)
+      this.submitInstances(pass,pipe,group,ground,null,terrain)
     },
-    submitInstances(pass,pipe,group,draws){
-      pass.setPipeline(pipe)
+    submitInstances(pass,pipe,group,draws,light,terrain){
+      let current
       pass.setBindGroup(0,group)
       for(const draw of draws){
+        const next=draw.packedGround?terrain:pipe
+        if(next!==current){pass.setPipeline(next);current=next}
         pass.setVertexBuffer(0,draw.vertices)
         pass.setVertexBuffer(1,draw.resident??instanceBuffer)
-        if(draw.index){
-          pass.setIndexBuffer(draw.index.buffer,draw.index.format)
-          pass.drawIndexed(draw.length,draw.count,draw.start,0,draw.base)
-        }else pass.draw(draw.length,draw.count,draw.start,draw.base)
+        if(draw.index)pass.setIndexBuffer(draw.index.buffer,draw.index.format)
+        submitRange(pass,draw,light&&lightVolume)
       }
     },
     submit(pass,pipelines,group,recordPipeline,archivePipelines,leaves,stands,arrival,river,reflection,waterGroup,sky){
@@ -791,16 +1043,19 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           const side=list===transparent?3:draw.side
           const pipe=draw.cutoff?leaves[draw.stand?2:draw.archive?1:0]:
             shadow?draw.model?recordPipeline:(draw.archive?archivePipelines:pipelines)[Number(draw.solid)]:
-            draw.water?river:draw.emerging?arrival[draw.archive?1:0]:draw.stand?stands[side]:draw.archive?archivePipelines[side]:draw.page?recordPipeline:pipelines[side]
+            draw.packedGround?pipelines.ground:draw.water?river:draw.emerging?arrival[draw.archive?1:0]:draw.stand?stands[side]:draw.archive?archivePipelines[side]:draw.page?recordPipeline:pipelines[side]
           if(pipe!==current){pass.setPipeline(pipe);current=pipe}
           const binding=draw.water?reflection:draw.archive??draw.page??draw.model
           if(binding&&binding!==detail){pass.setBindGroup(1,binding);detail=binding}
           // Adjacent cuts often use different ranges of one resident shape.
           // The index entry carries both the buffer and its element format.
-          if(draw.vertices!==vertices){vertices=draw.vertices;pass.setVertexBuffer(0,vertices)}
+          if(draw.vertices!==vertices){
+            vertices=draw.vertices
+            pass.setVertexBuffer(0,vertices.buffer??vertices,vertices.offset??0)
+          }
           if(draw.index&&draw.index!==index){
             index=draw.index
-            pass.setIndexBuffer(index.buffer,index.format)
+            pass.setIndexBuffer(index.buffer,index.format,index.offset??0)
           }
           if(draw.orbitBase!==undefined){
             orbit.draw(pass,draw)
@@ -809,9 +1064,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           }
           const buffer=draw.model?rawBuffer:draw.page?idBuffer:draw.resident??instanceBuffer
           if(!draw.archive&&bound!==buffer){pass.setVertexBuffer(1,buffer);bound=buffer}
-          if(draw.index){
-            pass.drawIndexed(draw.length,draw.count,draw.start,0,draw.base)
-          }else pass.draw(draw.length,draw.count,draw.start,draw.base)
+          // Temporal samples can fall just outside the unjittered planes.
+          submitRange(pass,draw,!track&&draw.vehicle?.isInstancedMesh&&frustum)
         }
       }
     }

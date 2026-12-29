@@ -39,7 +39,7 @@ export function consist({scene,camera,elevation,rollingStock,railSound,air,audio
     if(m.userData.levels)batches.push(m)
     if(m.userData.sign)signs.push(m)
   })
-  let state,engineMotion,passenger=null,outside=false,azimuth=0
+  let state,engineMotion,passenger=null,outside=false,azimuth=0,placed
   const index=z=>clamp(Math.floor((z+half)/coachLength),0,count-1)
   const sound=railSound(audio,camera,cars,engines,centre,service)
   const travellers=distant?null:passengers(cars,centre,carPoint,elevation)
@@ -243,7 +243,15 @@ export function consist({scene,camera,elevation,rollingStock,railSound,air,audio
       if(!motor)alignment(group,poses[count])
       update?.(sign*engineMotion.s,sign*engineMotion.speed,dt,sign===dir)
     }
-    train.updateMatrixWorld(true)
+    // The ridden train positions the camera. For other services only
+    // the coach and engine frames are needed for sound before the view
+    // is known. The two motor cabs are children of the saloon.
+    placed=near
+    if(near)train.updateMatrixWorld(true)
+    else{
+      for(const {group} of cars)group.updateWorldMatrix(false,false)
+      for(const {group} of engines)group.updateWorldMatrix(false,false)
+    }
     for(const light of lighting)light(near)
     if(near){
       travellers?.step(dt,available(),speed!==0,passenger)
@@ -400,6 +408,7 @@ export function consist({scene,camera,elevation,rollingStock,railSound,air,audio
   function display(range){
     train.visible=range<1600
     if(!train.visible)return
+    if(!placed)train.updateMatrixWorld(true)
     // Native and WebGL share these camera-facing sheets, including
     // the roll of each puff as it leaves the stack.
     plume[0].parent.getWorldQuaternion(facing).invert().multiply(camera.quaternion)

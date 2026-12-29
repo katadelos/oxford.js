@@ -75,6 +75,26 @@ let warmup
 const backend=await createRenderer(canvas,scene,()=>{warmup=null})
 const {renderer,viewport,city,shadowView}=backend
 const air=environment(scene,renderer,city,landscapeVisit?'Scattered':undefined),{sun}=air
+// WebKit can start decoding the next city before collecting the old
+// document. Once the renderer has stopped, return large CPU arrays too.
+// A page kept for Back still owns and needs its complete scene.
+if(import.meta.prebuilt&&profile.compact)addEventListener('pagehide',event=>{
+  if(event.persisted)return
+  function release(buffer){
+    if(buffer?.byteLength>=4096)buffer.transfer(0)
+  }
+  scene.traverse(node=>{
+    if(node.userData.buffers)for(const buffer of node.userData.buffers)release(buffer)
+    if(!node.geometry)return
+    const {index,attributes}=node.geometry
+    release(index?.array?.buffer)
+    for(const name in attributes)release(attributes[name].array?.buffer)
+    release(node.instanceMatrix?.array.buffer)
+    release(node.instanceColor?.array.buffer)
+    release(node.material?.map?.image?.data?.buffer)
+  })
+  for(const uniform of Object.values(air.uniforms))release(uniform.value?.image?.data?.buffer)
+})
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 const places=[
@@ -320,6 +340,9 @@ function advance(end){
         },error=>{
           if(construction?.jobs!==jobs)return
           construction=null
+          // Rejection happens outside next(). Close the suspended archive
+          // so its finally releases shared shapes and library reservations.
+          try{steps.return()}catch(cleanup){console.error(cleanup)}
           reject(error)
         })
         jobs.push(job)
@@ -349,7 +372,8 @@ function prepareRoute(){
 const {flow,material:canalSurface}=river(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
-const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(group=>group.children)
+const ground=scene.children.filter(o=>o.userData.groundBounds)
+  .flatMap(group=>group.userData.patches?[group,...group.children]:group.children)
 const nav=orbit(camera,canvas,elevation,ground)
 function layout(){
   const touchLayout=document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
@@ -378,7 +402,6 @@ const display=graphics(backend,air,prepare=>{
   resize()
   if(prepare)warmup=submitPrograms()
 },surfaces)
-surfaces?.prepare(camera,sun,display.range<=1)
 function resize(){
   layout()
   // Pin the CSS dimensions before resizing the backing store. Otherwise
@@ -726,6 +749,7 @@ function visit(place,instant=false,travel,drive=travel==='drive'?drivingStart(pl
   const flightTrip=flying&&!travel
   const preparation=towns&&!opening?towns.destination(drive?.arrival??place,flightTrip):outside?prepareRoute():null
   if(preparation&&!flightTrip){
+    const jump=towns?.jumping
     const help=$('small'),previous=help.textContent
     const status='Preparing '+place[0]+'…'
     help.textContent=status
@@ -740,7 +764,7 @@ function visit(place,instant=false,travel,drive=travel==='drive'?drivingStart(pl
     preparation.then(result=>{
       if(ticket!==destination)return
       dismissVisit()
-      if(result!==false)visit(place,instant,travel,drive)
+      if(result!==false)visit(place,instant||jump,travel,drive)
       else if(splash.open)splash.failed(new Error('Could not prepare '+place[0]))
     })
     return
@@ -1042,8 +1066,7 @@ if(profile.compact&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   production.update(0,camera,false)
   freight.update(0,camera.position)
 }
-if(surfaces&&display.range<=1)await startup(surfaces.prepareVehicles(camera),4)
-else if(!import.meta.webgpu){
+if(!import.meta.webgpu&&!profile.compact){
   // Vehicles arrive after the first compile. Submit their shaders even
   // if WebKit hasn't finished linking the street materials yet.
   renderer.initTexture(aircraft.machine.card.material.map)
@@ -1084,6 +1107,15 @@ if(!review?.batch)backend.animate(t=>{
 })
 function renderFrame(t){
   const frameStart=performance.now()
+  if(dismissVisit&&towns?.jumping){
+    // WebGL resolves a terrain reservation when its queued tiles install.
+    // Keep the upload queue moving while the departure frame is held.
+    backend.terrain?.()
+    towns.retireCold()
+    if(construction)buildMore(frameStart,0,true)
+    last=t
+    return
+  }
   // An explicit jump out of the source viewer’s starting area waits for the
   // whole county. Give that work the intervening frames while the old
   // view is still on screen. Keep servicing input, uploads and animation.
@@ -1234,11 +1266,11 @@ function renderFrame(t){
     updateDetail(camera,true,viewport.height,display.range,air.shadowVolume())
     backend.shadow(scene,camera,air)
   }
-  const hidden=updateDetail(camera,sun.castShadow,viewport.height,display.range,null,walking&&indoorFloor!=null)
+  const hidden=updateDetail(camera,sun.castShadow,viewport.height,display.range,null,walking&&indoorFloor!=null,motor.active)
   ship.display(updateDetail.inView)
   production.draw()
   if(sun.castShadow&&(!city||camera.position.y-heightAt(camera.position.x,camera.position.z)<50))
-    deposits.update(camera.position,updateDetail.nearby)
+    deposits.update(camera.position,updateDetail.nearby,motor.active?Math.abs(motor.speed):0)
   smoke(camera,sun.castShadow)
   presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
@@ -1250,7 +1282,7 @@ function renderFrame(t){
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds,!!jumping)
-  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&(city||!profile.compact&&display.range>1)))
+  if(seconds&&sun.castShadow&&(onStreet||flying||city&&motor.active||nav.controls.enabled&&(city||!profile.compact&&display.range>1)))
     updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)),city)
   // Show the first street before compiling materials for other views.
   if(warmup&&(profile.compact||performance.now()-frameStart<12)&&warmup.next().done)warmup=null

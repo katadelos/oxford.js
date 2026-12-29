@@ -327,8 +327,19 @@ export function reflections(air,renderer){
       }
     }
   }
-  function update(eye,nearby){
-    local.update(eye,nearby)
+  function roofSheet(mesh){
+    if(mesh.isInstancedMesh)return false
+    const finish=mesh.material.userData.finish??mesh.material.defines?.FINISH
+    return finish===surfaceIds.slate||finish===surfaceIds.lead||finish===surfaceIds.tile
+  }
+  function blockKind(mesh){
+    if(!mesh.instanceColor||!mesh.instanceMatrix?.array.length)return
+    const flags=mesh.material.defines
+    if(flags?.PANE||flags?.BOND===-.25)return 'pane'
+    if(flags?.BOX)return 'box'
+  }
+  function update(eye,nearby,speed){
+    local.update(eye,nearby,speed)
     if(!dirty&&Math.max(Math.abs(eye.x-x),Math.abs(eye.z-z))<6){
       // A planting page changes only the small sky mask.
       if(revision!==habitatRevision){
@@ -347,13 +358,10 @@ export function reflections(air,renderer){
     const apertures=[]
     panes.clear()
     nearby(x,z,46,mesh=>{
-      const flags=mesh.material.defines
-      const finish=mesh.material.userData.finish??flags?.FINISH
-      if(!mesh.isInstancedMesh&&(finish===surfaceIds.slate||finish===surfaceIds.lead||finish===surfaceIds.tile))
-        return roof(mesh)
-      const pane=flags?.PANE||flags?.BOND===-.25
-      if(!(flags?.BOX||pane)||!mesh.instanceColor||!mesh.instanceMatrix?.array.length)return
-      for(const block of blocks(mesh,pane)){
+      if(roofSheet(mesh))return roof(mesh)
+      const kind=blockKind(mesh)
+      if(!kind)return
+      for(const block of blocks(mesh,kind==='pane')){
         if(block.grid)apertures.push(block)
         else paint(block)
       }
@@ -365,9 +373,40 @@ export function reflections(air,renderer){
     map.needsUpdate=true
     dirty=false
   }
-  function invalidate({center,radius}){
-    local.invalidate({center,radius})
-    if(Math.hypot(center.x-x,center.z-z)<radius+46)dirty=true
+  function within({center,radius}){
+    return (center.x-x)**2+(center.z-z)**2<=(radius+46)**2
+  }
+  // The circular nearby query encloses the corners of the 64 m square.
+  // A whole side street can enter that circle without touching a voxel.
+  function reachesSurvey(mesh,{center,radius}){
+    if(roofSheet(mesh)){
+      const dx=Math.max(0,Math.abs(center.x-x)-32),dz=Math.max(0,Math.abs(center.z-z)-32)
+      return dx*dx+dz*dz<=radius*radius
+    }
+    // Use the cached footprint on removal, even after instance disposal.
+    let parts=cache.get(mesh)
+    if(!parts){
+      const kind=blockKind(mesh)
+      if(!kind)return false
+      parts=blocks(mesh,kind==='pane')
+    }
+    for(const {u,v,r,w,grid} of parts){
+      // paint() works in half metres. The aperture search extends another
+      // 1.4 m from the projected pane in either direction.
+      const reach=32+Math.max(r/scale,grid?w*.5+1.4:0)
+      if(Math.abs(u-x)<=reach&&Math.abs(v-z)<=reach)return true
+    }
+    return false
+  }
+  function invalidate({bounds,items}){
+    local.invalidate(bounds)
+    // Neighbouring cells include signs and small fittings which never
+    // enter the reflection volume. Match the actual nearby mesh query.
+    if(dirty||!within(bounds))return
+    for(const {mesh,sphere} of items)if(within(sphere)&&reachesSurvey(mesh,sphere)){
+      dirty=true
+      break
+    }
   }
   return {update,invalidate}
 }

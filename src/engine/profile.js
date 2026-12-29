@@ -8,14 +8,16 @@ const compact=import.meta.worldCompiler?!!import.meta.surveyCompiler:
 const MiB=1024*1024
 export const profile=Object.freeze({
   compact,capacity:compact?'compact':'full',quality:compact?'Performance':'High',
-  residentBytes:(compact?81:352)*MiB,skylineBytes:compact?56*MiB:0,
-  preloadBytes:(compact?12:24)*MiB,groundBytes:(compact?12:48)*MiB,
+  // Leave space for the map, light volumes and both ends of a visit on
+  // iOS. The mandatory streets and landing radii take priority over caches.
+  residentBytes:(compact?56:352)*MiB,skylineBytes:compact?34*MiB:0,
+  preloadBytes:(compact?6:24)*MiB,groundBytes:(compact?6:48)*MiB,
   chunkBytes:(compact?10:48)*MiB,coverBytes:(compact?32:384)*MiB,
   entryRadius:compact?40:90,buildingRadius:compact?120:480,retention:compact?64:32,
   terrainPages:compact?48:64,instanceBatch:compact?4096:8192,
   crowdRadius:settings.crowdRadius??(compact?145:240),
   interactionRange:settings.interactionRange??(compact?72:90),
-  auroraWidth:compact?1536:3072,auroraHz:compact?15:30,webgpuCacheMB:compact?64:160,
+  auroraWidth:compact?1536:3072,auroraHz:compact?15:30,webgpuCacheMB:compact?48:160,
   shadowNear:compact?2048:4096,shadowFar:compact?768:1536,mineralSize:compact?512:1024,
   nightLights:compact?48:72,actorShadowRadius:compact?21:34
 })

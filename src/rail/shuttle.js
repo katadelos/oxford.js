@@ -55,7 +55,7 @@ export function shuttle(scene,camera,air,audio,elevation){
   const clip=new Frustum(),projection=new Matrix4(),bounds=new Sphere()
   const signal=signals(scene,rail.fleet,air.dusk)
   const points=movingSwitches(scene,camera,rail.fleet)
-  const yard=shunting(scene,camera,audio,shadow,elevation,points)
+  const yard=shunting(scene,camera,audio,shadow,elevation,points,inView)
   const drawGates=gates(scene,crossings,air.dusk)
   const watch=$('watchTrain')
   let crossing
@@ -100,23 +100,25 @@ export function shuttle(scene,camera,air,audio,elevation){
     }
     model.place(elapsed,near)
   }
+  function inView(point,radius){
+    bounds.center.copy(point)
+    bounds.radius=radius
+    return clip.intersectsSphere(bounds)
+  }
   function display(visible){
+    if(visible){
+      camera.updateMatrixWorld()
+      clip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    }
     signal(camera,visible,elapsed,yard.display(visible,elapsed))
     drawGates(camera,visible)
-    let prepared=false
     for(const f of fleet){
-      const range=visible?(f===aboard?0:f.range-38):Infinity
+      let range=visible?(f===aboard?0:f.range-38):Infinity
+      // Include the trailing plume. The nearest train also supplies the
+      // moving shadow pass, which can see stock behind the camera.
+      if(f!==nearest&&range<1600&&!inView(f.run.point,f.run.radius+80))range=Infinity
       if(!f.immediate){
-        if(range<1600){
-          if(!prepared){
-            camera.updateMatrixWorld()
-            clip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-            prepared=true
-          }
-          bounds.center.copy(f.run.point)
-          bounds.radius=f.run.radius+80 // include the trailing plume
-        }
-        if(range>=1600||!clip.intersectsSphere(bounds)){
+        if(range>=1600){
           f.model?.display(Infinity)
           f.model=null
           continue

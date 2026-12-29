@@ -3,7 +3,7 @@ import {journeyLane} from './cabs.js'
 import {path} from './routes.js'
 import {nearCrossing} from '../rail/crossings.js'
 import {spatialIndex} from '../core/spatial.js'
-import {outlines} from '../survey/plan.js'
+import {eachOutline,outlineCount} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {mph} from './transmission.js'
 
@@ -19,15 +19,16 @@ let indexed=0
 // Use the map's footprints to pick up roadside houses and villages
 // beyond Oxford. Leave a short approach on either side of each plot.
 function indexBuildings(){
-  while(indexed<outlines.length){
-    const polygon=outlines[indexed++]
+  if(indexed===outlineCount())return
+  eachOutline(polygon=>{
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
     for(const [x,z] of polygon){
       left=min(left,x-40);right=max(right,x+40)
       top=min(top,z-40);bottom=max(bottom,z+40)
     }
     buildings.add({left,right,top,bottom},left,top,right,bottom)
-  }
+  },indexed)
+  indexed=outlineCount()
 }
 
 function openRoad(x,z,width){
@@ -167,11 +168,11 @@ export function chauffeur(car,{route,length},clearArc,emptyRoad){
     }
     if(turn)pace=min(pace,1.45)
 
-    // Try easing round an obstruction before stopping. The physics step
-    // still tests each short movement against live traffic and the ground.
+    // Ease past an obstruction on a straight. At a fork, keep the booked
+    // turn and brake so a passing walker cannot divert us onto the island.
     let reach=min(remaining,3+v*v/5)
     let room=clearArc(wheel*lock,reach,lane,at)
-    if(room<reach&&!turn&&v<=town){
+    if(room<reach&&!turn&&v<=town&&!motorRoads().junction(car.x,car.z)){
       const original=wheel
       for(const change of [.36,-.36,.72,-.72]){
         const trial=max(-1,min(1,original+change))

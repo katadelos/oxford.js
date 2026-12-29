@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {vehicleColours} from '../core/paletteAttribute.js'
 import {jointCount} from './horse.js'
 import {equine,horseTail} from './equine.js'
 import {dapples} from './coats.js'
@@ -53,7 +54,7 @@ export function horseSkin(coat,centre=0,gear,{pattern,pair=false,part}={}){
   g.userData.hide=pattern?pattern.userData.hide:{faces:faces.length,details:details.length}
   harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0,part)
   gear?.(skin,select)
-  g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+  g.setAttribute('color',vehicleColours(colours))
   if(pattern){
     for(const name of ['position','normal','uv','binding','skinWeight'])g.setAttribute(name,pattern.attributes[name])
     g.userData.distant=pattern.userData.distant

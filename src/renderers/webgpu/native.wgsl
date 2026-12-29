@@ -38,13 +38,15 @@ fn surveyCut(p:vec2f)->vec4f{
   let reach=max(delta.x,delta.y);
   if(reach>=240.){return vec4f(0.);}
   let at=vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.));
+  // Only read two survey scales inside a transition band.
+  if(reach<=16.){return cutPage(at,12.,36);}
+  if(reach<=70.){
+    let middle=cutPage(at,48.,61);
+    if(reach>=24.){return middle;}
+    return mix(cutPage(at,12.,36),middle,smoothstep(16.,24.,reach));
+  }
   var field=cutPage(at,120.,86);
-  if(reach<96.){
-    field=mix(cutPage(at,48.,61),field,smoothstep(70.,96.,reach));
-  }
-  if(reach<24.){
-    field=mix(cutPage(at,12.,36),field,smoothstep(16.,24.,reach));
-  }
+  if(reach<96.){return mix(cutPage(at,48.,61),field,smoothstep(70.,96.,reach));}
   field.a*=1.-smoothstep(207.,240.,reach);
   return field;
 }
@@ -102,6 +104,21 @@ fn ground(xz:vec2f)->f32{
   let xy=clamp(select((xz-origin)/surveyStep,(xz-townOrigin)/spacing,town),vec2f(0.),vec2f(end));
   let i=min(vec2i(xy),end-1);
   let f=xy-vec2f(i);
+  // All three survey triangle corners usually share one relief page.
+  // Resolve each separately only at a seam or outside the resident tiles.
+  let local=vec2u(i)&vec2u(255u);
+  if(!town&&all(local<vec2u(255u))){
+    let slot=relief[(u32(i.y)>>8u)*columns+(u32(i.x)>>8u)]&255u;
+    if(slot!=0u){
+      let k=(slot<<16u)+(local.y<<8u)+local.x;
+      let b=sample16(k+1u)/256.-32.;
+      let c=sample16(k+256u)/256.-32.;
+      if(f.x+f.y<=1.){
+        return (1.-f.x-f.y)*(sample16(k)/256.-32.)+f.x*b+f.y*c;
+      }
+      return (f.x+f.y-1.)*(sample16(k+257u)/256.-32.)+(1.-f.y)*b+(1.-f.x)*c;
+    }
+  }
   let b=height(i+vec2i(1,0),town);
   let c=height(i+vec2i(0,1),town);
   if(f.x+f.y<=1.){
@@ -142,11 +159,13 @@ fn solidPoint(s:Solid)->vec4f{
 @vertex fn solidClose(s:Solid)->@builtin(position) vec4f{return view.light*solidPoint(s);}
 @vertex fn solidWide(s:Solid)->@builtin(position) vec4f{return view.town*solidPoint(s);}
 fn boneAt(id:u32,row:f32)->mat3x4f{
+  // Interpolate between animation frames only. The anisotropic surface
+  // sampler can blend adjacent matrix columns on iOS.
   let step=1./vec2f(textureDimensions(poses));
   let uv=(vec2f(f32(id*3u),row)+.5)*step;
   let dx=vec2f(step.x,0.);
-  return mat3x4f(textureSampleLevel(poses,repeatSampler,uv,0.),
-    textureSampleLevel(poses,repeatSampler,uv+dx,0.),textureSampleLevel(poses,repeatSampler,uv+2.*dx,0.));
+  return mat3x4f(textureSampleLevel(poses,glassSampler,uv,0.),
+    textureSampleLevel(poses,glassSampler,uv+dx,0.),textureSampleLevel(poses,glassSampler,uv+2.*dx,0.));
 }
 fn bone(j:u32,m:Motion,elapsed:f32)->mat3x4f{
   var id=j;
@@ -292,6 +311,13 @@ fn unpackArchive(a:ArchivedVertex,id:u32)->Vertex{
   return shadeVertex(unpackArchive(a,id));
 }
 @vertex fn forward(v:Vertex)->Surface{return shadeVertex(v);}
+// The ground has white vertex tint and no skeleton. Use the very same
+// transform for colour and the depth-equal survey overlay.
+@vertex fn groundTile(@location(0) p:vec3f,@location(1) n:vec4f,@location(3) uv:vec2f,
+    @location(6) x:vec4f,@location(7) y:vec4f,@location(8) z:vec4f,
+    @location(9) paint:vec4f,@location(10) flags:vec4f)->Surface{
+  return shadeVertex(Vertex(p,n.xyz,vec3f(1.),uv,vec4u(0u),x,y,z,paint,flags));
+}
 @vertex fn movingShadow(v:Vertex)->@builtin(position) vec4f{
   let site=shadeVertex(v).p;
   return vec4f((view.moving*vec4f(site,1.)).xyz,1.);
@@ -924,6 +950,8 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   return vec4f(mix(result,vec3f(.027,.024,.02)*(.12*(1.-night)+ambient),came),opacity);
 }
 fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,seed:f32,room:vec2f,code:f32,terrain:bool)->vec4f{
+  // Masonry weathering and the light field share the same local datum.
+  let aboveGround=p.y-ground(p.xz);
   let dx=dpdx(p);
   let dy=dpdy(p);
   let sx=dpdx(tex);
@@ -1027,7 +1055,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     foot*=1.-plan.a;
     var turf=plan.rgb;
     var fieldEarth=0.;
-    if(plan.a<1.){
+    if(plan.a<1.&&shoulder<1.){
       let farm=farmSurface(p.xz,footprint,detail.xy);
       turf=mix(farm.rgb,turf,plan.a);
       fieldEarth=farm.a;
@@ -1329,7 +1357,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let reed=id==4.&&tint.r>.21&&tint.b<.64*tint.g;
     let roofFace=reed||(n.y>.33&&(taggedRoof||(id==0.&&n.y<.985&&tint.r<.36&&tint.g<.245&&tint.b<.23)));
     if(wall||d<75.||(roofFace&&d<145.)){
-      let h=p.y-ground(p.xz);
+      let h=aboveGround;
       let axis=vec2f(n.z,-n.x)/max(length(n.xz),.000001);
       var uv=vec2f(dot(p.xz,axis),p.y);
       var width=vec2f(abs(dot(dx.xz,axis))+abs(dot(dy.xz,axis)),abs(dx.y)+abs(dy.y));
@@ -1385,7 +1413,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let incidence=max(0.,dot(n,view.sun.xyz));
   let shade=overhead(p,faceNormal,d);
   let cloud=cloudTransmission(p);
-  var probe=transportProbe(p,faceNormal);
+  var probe=transportProbe(p,faceNormal,aboveGround);
   probe.access*=cloud*(1.-.89*shade.roof);
   let hemisphere=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
   var ambient=indirectLight(probe,n,hemisphere);

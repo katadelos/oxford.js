@@ -151,7 +151,7 @@ function model(body,shadow,i){
   return {group,axles,chain:drawchain(group,body.length)}
 }
 
-function working(scene,camera,audio,shadow,elevation,station){
+function working(scene,camera,audio,shadow,elevation,station,inView){
   const group=new Group(),power={...(station?tank:prairie)}
   const moving=rake(station?cut:[3,0],power.length/2)
   const standing=station?rake(rear,mainZ):[]
@@ -208,13 +208,15 @@ function working(scene,camera,audio,shadow,elevation,station){
   function display(visible,dt){
     const show=visible&&range<740
     if(!show){
-      if(group.visible)sound(0)
+      if(loco)sound(0)
       group.visible=false
       last=null
       return
     }
     if(!loco)assemble()
-    group.visible=true
+    // The standing and moving cuts can be on different roads. Test each
+    // separately, allowing the same plume margin as the passenger trains.
+    group.visible=bodies.some(body=>inView(body,80))
     const lift=MathUtils.smoothstep(state.elapsed,2.49,3.56)
     for(const p of bodies){
       const {group,axles,chain}=p.model
@@ -227,6 +229,17 @@ function working(scene,camera,audio,shadow,elevation,station){
       else chain(1)
     }
     loco.update(state.distance,state.speed,dt,true)
+    if(group.visible)draw()
+    const {task,leg,elapsed,whistling}=state
+    const active=last&&last.leg===leg
+    const hook=active&&last.elapsed<2.9&&elapsed>=2.9
+    state.whistle=active&&!last.whistling&&whistling
+    state.couple=hook&&task==='pick'||last&&!active&&(task==='split'||task==='pick')
+    state.uncouple=hook&&(task==='leave'||task==='split')
+    sound(dt,state)
+    last=state
+  }
+  function draw(){
     group.updateMatrixWorld(true)
     plume[0].parent.getWorldQuaternion(facing).invert().multiply(camera.quaternion)
     for(const puff of plume){
@@ -242,21 +255,13 @@ function working(scene,camera,audio,shadow,elevation,station){
         if(level)mesh.count=level.count
       }else mesh.visible=range<maxRange
     }
-    const {task,leg,elapsed,whistling}=state
-    const active=last&&last.leg===leg
-    const hook=active&&last.elapsed<2.9&&elapsed>=2.9
-    state.whistle=active&&!last.whistling&&whistling
-    state.couple=hook&&task==='pick'||last&&!active&&(task==='split'||task==='pick')
-    state.uncouple=hook&&(task==='leave'||task==='split')
-    sound(dt,state)
-    last=state
   }
   return {step,display,clear:(x,z)=>!occupied(x,z,0)}
 }
 
-export function shunting(scene,camera,audio,shadow,elevation,points){
-  const station=working(scene,camera,audio,shadow,elevation,true)
-  const north=working(scene,camera,audio,shadow,elevation,false)
+export function shunting(scene,camera,audio,shadow,elevation,points,inView){
+  const station=working(scene,camera,audio,shadow,elevation,true,inView)
+  const north=working(scene,camera,audio,shadow,elevation,false,inView)
   const [x,z]=world(centre(0),0),oxford=new Group()
   oxford.position.set(x,railLevel,z)
   oxford.rotation.y=yaw
@@ -273,7 +278,8 @@ export function shunting(scene,camera,audio,shadow,elevation,points){
   function display(visible,dt){
     station.display(visible,dt)
     north.display(visible,dt)
-    oxford.visible=visible&&camera.position.distanceTo(oxford.position)<360
+    // The southern shunter is furthest out, 117.5 m from the yard datum.
+    oxford.visible=visible&&camera.position.distanceTo(oxford.position)<360&&inView(oxford.position,140)
     if(oxford.visible){
       crew??=workers(scene,camera,oxford,mainZ,reliefZ)
       const {task,reach}=state

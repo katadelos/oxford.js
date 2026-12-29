@@ -99,8 +99,8 @@ export function valleyDraws(){
     let runs=patches[key]
     if(!runs){
       const groups=new Map()
-      for(const {mesh} of patches){
-        const {x,z,draws}=mesh.userData.grid
+      for(const {grid} of patches){
+        const {x,z,draws}=grid
         const batch=draws[sparse?4:3]
         if(!groups.has(batch))groups.set(batch,[])
         groups.get(batch).push(x,z)
@@ -113,10 +113,9 @@ export function valleyDraws(){
       batch.geometry.instanceCount+=xy.length/2
     }
   }
-  function add(mesh,index,pass){
-    const grid=mesh.userData.grid
+  function add({mesh,grid,group},index,pass){
     if(grid){
-      const batch=grid.draws[pass&&index===3&&mesh.parent.userData.horizonOnly?4:index]
+      const batch=grid.draws[pass&&index===3&&group.userData.horizonOnly?4:index]
       activate(batch,2).setXY(batch.geometry.instanceCount++,grid.x,grid.z)
       return
     }

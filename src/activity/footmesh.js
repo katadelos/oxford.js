@@ -1,6 +1,7 @@
 import {queries} from '../core/inspection.js'
-import {spatialIndex} from '../core/spatial.js'
-import {angle,world} from '../survey/southRoads.js'
+import {profile} from '../engine/profile.js'
+import {spatialIndex,streetIndex} from '../core/spatial.js'
+import {angle,world,grid} from '../survey/southRoads.js'
 import {roads,roadSurfaces} from '../survey/plan.js'
 import {mitres} from '../survey/streetProfile.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
@@ -72,12 +73,23 @@ function portals(faces){
 }
 
 export function footmesh(clear,paved,elevation,index,blocks){
-  let masks,roadsAt,revision
-  const tiles=new Map()
-  function add(poly,kind){
-    const area=side(poly[0],poly[1],poly[2])||side(poly[0],poly[2],poly[3])
-    if(area<0)poly.reverse()
-    if(area)masks.add({poly,kind},...bounds(poly))
+  let masks,lines,revision
+  // The physical survey retains visited streets. Index local walls and
+  // pavement offsets, then expand just the polygons crossed by a tile.
+  const reach=import.meta.prebuilt&&profile.compact?2*profile.crowdRadius:Infinity
+  let centreX,centreZ
+  const tiles=new Map(),strips=new Map()
+  function polygons(x,z){
+    const pieces=[],v=index.surfaces
+    for(const k of masks.at(x,z)??[]){
+      const paving=typeof k==='number'
+      const poly=paving?[[v[k],v[k+1]],[v[k+2],v[k+3]],[v[k+4],v[k+5]],[v[k+6],v[k+7]]]:
+        wallShape(k.x,k.z,k.c,k.s,k.w,k.d)
+      const area=side(poly[0],poly[1],poly[2])||side(poly[0],poly[2],poly[3])
+      if(area<0)poly.reverse()
+      if(area)pieces.push({poly,kind:paving?'pavement':'blocked'})
+    }
+    return pieces
   }
   function wallShape(x,z,c,s,w,d){
     return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>[x+c*a+s*b,z-s*a+c*b])
@@ -93,13 +105,17 @@ export function footmesh(clear,paved,elevation,index,blocks){
     return pieces
   }
   function walls(rows,local){
+    const [a,b]=local?[centreX,centreZ]:grid(centreX,centreZ)
+    const radius=local?reach:Math.SQRT2*reach
     function wall(x,z,w,d,c=1,s=0){
+      if(Math.abs(x-a)>radius+w+d||Math.abs(z-b)>radius+w+d)return
       if(!local){
         ;[x,z]=world(x,z)
         const yaw=Math.atan2(s,c)-angle
         c=Math.cos(yaw);s=Math.sin(yaw)
       }
-      add(wallShape(x,z,c,s,w,d),'blocked')
+      const u=Math.abs(c*w),v=Math.abs(s*d),p=Math.abs(s*w),q=Math.abs(c*d)
+      masks.add({x,z,c,s,w,d},x-u-v,z-p-q,x+u+v,z+p+q)
     }
     for(const row of rows)wall(...row)
     function rectangles(v){
@@ -107,28 +123,48 @@ export function footmesh(clear,paved,elevation,index,blocks){
     }
     for(const {values} of rows.survey??[])rectangles(values)
   }
-  function streets(){
-    roadsAt=spatialIndex(size)
-    for(const [j,[line,width,,sections]] of roads.entries()){
-      if(!width||line.length<2)continue
+  // Index whole survey lines. The limited mitre is shorter than two
+  // half-widths, including on an acute return. Cut strips in line order.
+  function streets(x,z){
+    const i=Math.floor(x/size),j=Math.floor(z/size),key=i+65536*j
+    if(strips.has(key))return strips.get(key)
+    if(!lines){
+      lines=streetIndex(4*size)
+      for(const [id,[line,width,,sections]] of roads.entries()){
+        if(!width||line.length<2)continue
+        let pad=width
+        if(sections)for(const section of sections)pad=Math.max(pad,section?.width??width)
+        const [l,t,r,b]=bounds(line)
+        lines.add(id,l-pad,t-pad,r+pad,b+pad)
+      }
+    }
+    const pieces=[]
+    for(const id of lines.at(x,z)??[]){
+      const [line,width,,sections]=roads[id]
       const normals=mitres(line)
       let last
-      for(let i=0;i<line.length;i++){
-        const [x,z]=line[i],[dx,dz]=normals[i],r=(sections?.[i].width??width)/2
-        const pair=[[x-dx*r,z-dz*r],[x+dx*r,z+dz*r]]
+      for(let k=0;k<line.length;k++){
+        const [x,z]=line[k],[dx,dz]=normals[k],half=(sections?.[k]?.width??width)/2
+        const pair=[[x-dx*half,z-dz*half],[x+dx*half,z+dz*half]]
         if(last){
           const poly=[last[0],pair[0],pair[1],last[1]]
-          roadsAt.add({poly,kind:j<roadSurfaces.length&&width>=3?'road':'walk'},...bounds(poly))
+          const [l,t,r,b]=bounds(poly)
+          if(l<(i+1)*size&&r>=i*size&&t<(j+1)*size&&b>=j*size)
+            pieces.push({poly,kind:id<roadSurfaces.length&&width>=3?'road':'walk'})
         }
         last=pair
       }
     }
+    // A turn can ask for every strip across the 72 m interaction
+    // radius. Keep a 16 x 16 neighbourhood, including the next step.
+    if(strips.size>=256)strips.delete(strips.keys().next().value)
+    strips.set(key,pieces)
+    return pieces
   }
   function surface(x,z){
     if(!clear(x,z))return 'blocked'
     if(paved(x,z))return 'pavement'
-    if(!roadsAt)streets()
-    for(const {poly,kind} of roadsAt.at(x,z)??[]){
+    for(const {poly,kind} of streets(x,z)){
       let gutter=false,inside=true
       for(let i=0;i<4;i++){
         const a=poly[i],b=poly[(i+1)%4],d=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])
@@ -148,15 +184,22 @@ export function footmesh(clear,paved,elevation,index,blocks){
     }
     const key=i+65536*j
     if(tiles.has(key))return tiles.get(key)
-    if(!masks){
+    const x=i*size,z=j*size,triangles=[]
+    if(!masks||Math.abs(x-centreX)+size>=reach||Math.abs(z-centreZ)+size>=reach){
+      centreX=x
+      centreZ=z
       masks=spatialIndex(size)
       walls(blocks,true);walls(siteBlocks,false);walls(yardBlocks,false);walls(southBlocks,false)
       if(queries)for(const rows of queries.districts)walls(rows,false)
       const v=index.surfaces
-      for(let k=0;k<v.length;k+=10)add([[v[k],v[k+1]],[v[k+2],v[k+3]],[v[k+4],v[k+5]],[v[k+6],v[k+7]]],'pavement')
-      if(!roadsAt)streets()
+      for(let k=0;k<v.length;k+=10){
+        const l=Math.min(v[k],v[k+2],v[k+4],v[k+6]),r=Math.max(v[k],v[k+2],v[k+4],v[k+6])
+        if(l>centreX+reach||r<centreX-reach)continue
+        const t=Math.min(v[k+1],v[k+3],v[k+5],v[k+7]),b=Math.max(v[k+1],v[k+3],v[k+5],v[k+7])
+        if(t>centreZ+reach||b<centreZ-reach)continue
+        masks.add(k,l,t,r,b)
+      }
     }
-    const x=i*size,z=j*size,triangles=[]
     let open=[[[x,z],[x+size,z],[x+size,z+size],[x,z+size]]]
     function triangulate(p,kind){
       for(let k=2;k<p.length;k++){
@@ -168,7 +211,7 @@ export function footmesh(clear,paved,elevation,index,blocks){
     }
     // Solids are subtracted first. Flags take precedence over the road
     // paint at junctions, just as they do in the player's ground query.
-    for(const row of [index.space&&fittings(x,z),masks.at(x,z),roadsAt.at(x,z)])for(const {poly,kind} of row??[]){
+    for(const row of [index.space&&fittings(x,z),polygons(x,z),streets(x,z)])for(const {poly,kind} of row??[]){
       const next=[]
       for(const piece of open){
         const outside=[],inside=cut(piece,poly,outside)
@@ -243,5 +286,5 @@ export function footmesh(clear,paved,elevation,index,blocks){
       }
     }
   }
-  return {connect,straight,surface,tile,clear(){tiles.clear();masks=roadsAt=null}}
+  return {connect,straight,surface,tile,clear(){tiles.clear();masks=null}}
 }

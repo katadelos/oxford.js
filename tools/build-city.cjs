@@ -181,6 +181,7 @@ function nodeInputs(files){
   return nodeGraphs.get(key)
 }
 const peopleFile='src/activity/people/assets.js',airFile='src/lighting/airData.js'
+const actorFiles=['src/activity/bovineData.js','src/activity/equineCoat.js','src/activity/equineModel.js']
 const unitSource='src/districts/central/highShops.js'
 const nursery='src/landscape/v2/nursery.js'
 let nurseryBundle
@@ -225,6 +226,14 @@ async function bundle(entry,name,gpu=false){
         contents:viewer?'export default await document.getElementById("terrain").payload("people.bin")':
           (await import('../src/activity/people/assets.js')).default,loader:viewer?'js':'binary'
       }))
+      // Share the original encoded meshes and coats across viewer revisions
+      // and renderers. Their consumers still decode them on demand.
+      if(viewer)ctx.onLoad({filter:/\/activity\/[^/]+\.js$/},async({path:file})=>{
+        const index=actorFiles.indexOf(path.relative(root,file))
+        if(index<0)return
+        const names=Object.keys(await import(file))
+        return {contents:`export const {${names.join(',')}}=document.getElementById("terrain").actors[${index}]`}
+      })
     }},...(modules?[modules.plugin(link)]:[])],
     // Strip generated source-path comments from the compiler and worker.
     // A shared package symlink must not change every street's cache key.
@@ -247,6 +256,7 @@ async function bundle(entry,name,gpu=false){
     throw Error('Unresolved import in '+entry)
   const inputs=new Set(Object.keys(result.metafile.inputs))
   if(trees)for(const file of trees.files)inputs.add(file)
+  if(viewer)for(const file of actorFiles)inputs.delete(file)
   if(inputs.has(airFile))for(const file of await nodeInputs([airFile]))inputs.add(file)
   if(inputs.has(peopleFile)){
     // Both viewers fetch the independently published people.bin.
@@ -660,6 +670,7 @@ async function main(){
   }
   await Promise.all([
     !skip.has('people.bin')&&payload('people.bin',[peopleFile],people=>people.default),
+    !skip.has('actors.bin')&&payload('actors.bin',actorFiles,(...actors)=>Buffer.from(JSON.stringify(actors))),
     !skip.has('botanic.bin')&&payload('botanic.bin',['src/data/botanicHabitat.js'],habitat),
     !skip.has('crawley.bin')&&payload('crawley.bin',['src/data/crawleyHabitat.js'],habitat),
     !skip.has('steps.bin')&&payload('steps.bin',['src/data/footsteps.js','src/data/hoofbeats.js'],
@@ -724,7 +735,7 @@ async function city(){
   // Road outlines and projected profiles arrive with the request. Atlas
   // dimensions and sampling also depend on the profile and terrain code.
   groundRecipe=recipeFor(runtime,['tools/city-packets.js','src/landscape/terrain.js','src/engine/profile.js',
-    'src/survey/southRoads.js','src/survey/plainSurvey.js'],
+    'src/survey/southRoads.js','src/survey/plainSurvey.js','src/survey/levels.js'],
     ['tools/ground-archive.js','tools/cover.rs','src/landscape/ground.js','src/landscape/roads.js'])
   coverRecipe=recipeFor(groundRecipe,['src/landscape/coverGrid.js','src/landscape/cover.js','src/landscape/v2/soil.js',
     'src/landscape/v2/cultivation.js','src/landscape/pageColumns.js','tools/cover-pages.js','tools/habitat-pages.js'])

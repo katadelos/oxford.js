@@ -2,7 +2,7 @@
 @group(0) @binding(29) var<storage,read> lightPages:array<u32>;
 struct Probe {sky:f32, blocker:vec2f, albedo:vec3f, occlusion:f32, access:f32, skyline:vec3f, height:f32}
 
-fn transportProbe(p:vec3f,n:vec3f)->Probe{
+fn transportProbe(p:vec3f,n:vec3f,aboveGround:f32)->Probe{
   let clearSky=Probe(1.,vec2f(0.),vec3f(0.),0.,1.,vec3f(0.),0.);
   // Sample outside the facade. Each 128 m page contains 1, 4, 16 or 64
   // contiguous atlas slots, sharing the last row and column of probes.
@@ -16,7 +16,7 @@ fn transportProbe(p:vec3f,n:vec3f)->Probe{
   let slot=(entry&0xffffffu)+u32(local.x)+u32(local.y)*scale;
   let origin=vec2f(vec2u(slot&31u,(slot>>5u)&31u))*9.;
   let uv=(origin+.5+fract(local)*8.)/288.;
-  let h=max(0.,(p.y-ground(p.xz)-1.)/7.);
+  let h=max(0.,(aboveGround-1.)/7.);
   if(h>=3.){return clearSky;}
   let layer=f32(slot>>10u)*10.;
   let z=layer+min(h,2.)+.5;

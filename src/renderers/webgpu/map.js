@@ -1,6 +1,7 @@
 import {slots,contours,mapOpacity} from '../../lighting/surveyShader.js'
 import {C,S} from '../../survey/southRoads.js'
-import {layout} from './packets.js'
+import {layout,groundLayout} from './packets.js'
+import {profile} from '../../engine/profile.js'
 import source from './map.wgsl'
 
 // Reuse the exact terrain draws and depth of the city pass. Paper goes
@@ -12,14 +13,16 @@ export async function mapOverlay(device,vertices,transforms,format){
     ...slots.map((_,i)=>({binding:2+i,visibility:fs,texture:{}}))
   ]})
   const module=device.createShaderModule({code:`const rotation=mat2x2f(${C},-${S},${S},${C});\n`+source})
-  const pipeline=await device.createRenderPipelineAsync({
-    label:'Survey sheets',layout:device.createPipelineLayout({bindGroupLayouts:[transforms,sheets]}),
-    vertex:{module:vertices,entryPoint:'forward',buffers:layout},
+  const bindings=device.createPipelineLayout({bindGroupLayouts:[transforms,sheets]})
+  const paper=(entryPoint,buffers)=>device.createRenderPipelineAsync({
+    label:'Survey sheets',layout:bindings,
+    vertex:{module:vertices,entryPoint,buffers},
     fragment:{module,entryPoint:'paper',targets:[{format,blend:{
       color:{srcFactor:'one',dstFactor:'one-minus-src-alpha'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha'}
     }}]},
     depthStencil:{format:'depth32float',depthCompare:'equal',depthWriteEnabled:false}
   })
+  const [pipeline,terrain]=await Promise.all([paper('forward',layout),profile.compact&&paper('groundTile',groundLayout)])
   const sampler=device.createSampler({minFilter:'linear',magFilter:'linear'})
   const params=new Float32Array(20)
   const buffer=device.createBuffer({size:params.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
@@ -33,6 +36,7 @@ export async function mapOverlay(device,vertices,transforms,format){
       const {image}=sheet,size=[image.width,image.height]
       const texture=device.createTexture({size,format:'rgba8unorm-srgb',usage})
       device.queue.copyExternalImageToTexture({source:image},{texture},size)
+      image.close()
       sheetsBySource.set(sheet,texture.createView())
       sheet.addEventListener('dispose',()=>{
         texture.destroy()
@@ -57,7 +61,7 @@ export async function mapOverlay(device,vertices,transforms,format){
     const pass=encoder.beginRenderPass({label:'Survey overlay',
       colorAttachments:[{view:output,loadOp:'load',storeOp:'store'}],
       depthStencilAttachment:{view:depth,depthReadOnly:true}})
-    batch.submitGround(pass,pipeline,frame,group)
+    batch.submitGround(pass,pipeline,frame,group,terrain)
     pass.end()
   }
 }

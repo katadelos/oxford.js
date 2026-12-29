@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stream} from '../core/stream.js'
 import {hereford,jersey,dun,red,piebald,chestnut,roan} from './bovineData.js'
 
 const {sin,cos,abs}=Math
@@ -19,14 +20,8 @@ async function hide(bytes){
   // Herds are detached during compilation. Only the material layout goes
   // into the program list. The viewer owns the five shared textures.
   if(import.meta.worldCompiler)return material(new T.Texture())
-  const source=await fetch('data:image/webp;base64,'+bytes)
-  const image=await createImageBitmap(await source.blob())
-  const {width,height}=image
-  const ctx=new OffscreenCanvas(width,height).getContext('2d')
-  ctx.drawImage(image,0,0)
-  image.close()
-  const pixels=ctx.getImageData(0,0,width,height).data
-  return material(new T.DataTexture(new Uint8Array(pixels.buffer),width,height))
+  const {buffer,width,height}=await stream({op:'image',url:'data:image/webp;base64,'+bytes})
+  return material(new T.DataTexture(new Uint8Array(buffer),width,height))
 }
 function material(map){
   map.colorSpace=T.SRGBColorSpace
@@ -89,9 +84,31 @@ async function stock(model){
   }
   return {near:level(count,indices.subarray(0,near)),far:level(distant,indices.subarray(near)),soles,lowest,lipX}
 }
-const [beef,milk,...coats]=await Promise.all([
-  stock(hereford),stock(jersey),...[chestnut,roan,dun,piebald,red].map(hide)
-])
+// Keep the bind poses ready. Decode the five shared hides off the drawing
+// thread when the first pasture arrives, and retire them with its last peer.
+let coats,loading,herds=0
+async function loadCoats(){
+  coats=await Promise.all([chestnut,roan,dun,piebald,red].map(hide))
+}
+const [beef,milk]=await Promise.all([stock(hereford),stock(jersey),!import.meta.prebuilt&&loadCoats()])
+export const herdCoats={
+  acquire(){
+    herds++
+    return loading??=loadCoats().catch(error=>{
+      herds=0
+      loading=null
+      throw error
+    })
+  },
+  dispose(){
+    if(--herds)return
+    for(const coat of coats){
+      coat.map.dispose()
+      coat.dispose()
+    }
+    coats=loading=null
+  }
+}
 
 function shape(level){
   const g=new T.BufferGeometry()

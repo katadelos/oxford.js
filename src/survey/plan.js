@@ -200,6 +200,35 @@ streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]
 
+// The compiled survey already holds all plot corners as pairs of doubles.
+// Lend each map or inspection one reusable polygon while it walks the table.
+let plots
+export function installOutlines(points,sizes){
+  plots={points,sizes}
+}
+export function outlineCount(){
+  return plots?plots.sizes.length:outlines.length
+}
+export function eachOutline(visit,first=0){
+  if(!plots){
+    for(let i=first;i<outlines.length;i++)visit(outlines[i])
+    return
+  }
+  const {points,sizes}=plots,pool=[],line=[]
+  let k=0
+  for(let i=0;i<sizes.length;i++){
+    const n=sizes[i]
+    if(i<first){k+=2*n;continue}
+    line.length=n
+    for(let j=0;j<n;j++){
+      const corner=pool[j]??=[0,0]
+      corner[0]=points[k++];corner[1]=points[k++]
+      line[j]=corner
+    }
+    visit(line)
+  }
+}
+
 export function traceBuildings(scene,blocks){
   function trace(rects,transform){
     for(const footprint of rects){

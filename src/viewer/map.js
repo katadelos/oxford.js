@@ -4,9 +4,9 @@ import {profile} from '../engine/profile.js'
 import {mitres} from '../survey/streetProfile.js'
 import {extent} from '../data/heights.js'
 import {heightAt} from '../landscape/terrain.js'
-import {outlines,roads,streets} from '../survey/plan.js'
+import {eachOutline,outlineCount,roads,streets} from '../survey/plan.js'
 import * as T from 'three'
-import {plates} from '../survey/plates.js'
+import {plates,plateLimit} from '../survey/plates.js'
 import {slots,contours,mapOpacity} from '../lighting/surveyShader.js'
 import {grid,angle,world} from '../survey/southRoads.js'
 
@@ -71,9 +71,9 @@ function plotOverlay(camera,footways,trace){
     camera.updateMatrixWorld()
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const w=Math.round(canvas.clientWidth*devicePixelRatio),h=Math.round(canvas.clientHeight*devicePixelRatio)
-    if(view.equals(previous)&&count===outlines.length&&canvas.width===w&&canvas.height===h)return
+    if(view.equals(previous)&&count===outlineCount()&&canvas.width===w&&canvas.height===h)return
     previous.copy(view)
-    count=outlines.length
+    count=outlineCount()
     if(canvas.width!==w)canvas.width=w
     if(canvas.height!==h)canvas.height=h
     g.clearRect(0,0,w,h)
@@ -85,7 +85,7 @@ function plotOverlay(camera,footways,trace){
       g.beginPath()
     }
     g.beginPath()
-    for(const poly of outlines)line(poly,true)
+    eachOutline(poly=>line(poly,true))
     stroke('#bd2117')
     for(const path of edges)line(path)
     stroke('#007952')
@@ -115,7 +115,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
   let plots=false,overlay,trace
   const surveyLayer=30
   scene.traverse(o=>{
-    if(o.isLight||o.name==='Sky'||o.userData.groundLevels)o.layers.enable(surveyLayer)
+    if(o.isLight||o.name==='Sky'||o.userData.groundLevels||o.geometry?.attributes.tileOrigin)o.layers.enable(surveyLayer)
   })
   // Keep the overview underneath the closest insets. A single decode at
   // a time bounds peak memory even while flying across several districts.
@@ -154,8 +154,9 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const limit=key==='wide'?2048:(key==='vale'||key==='berkshire'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||northernPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
-        const image=await raster(sources[key],profile.compact?limit/2:limit,width,height)
+        const image=import.meta.prebuilt&&profile.compact
+          ?await raster(`assets/maps/compact/${key}.webp`)
+          :await raster(sources[key],plateLimit(key)/(profile.compact?2:1),width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace

@@ -1,6 +1,6 @@
 import {loadOutlines} from '../core/districts.js'
 import {MathUtils,Vector3} from 'three'
-import {outlines} from '../survey/plan.js'
+import {eachOutline} from '../survey/plan.js'
 import {nearbyStreets} from './routes.js'
 import {angle} from '../survey/southRoads.js'
 import {deckHeight,topSpeed} from './aerialScrew.js'
@@ -10,19 +10,20 @@ const {clamp,lerp,smoothstep,randFloat}=MathUtils
 // Sample the actual plots around the walker, including later-loaded districts.
 function inspection(eye,roof,ground){
   const plots=[]
-  for(const corners of outlines){
+  eachOutline(corners=>{
     const [a,b]=corners[0]
-    if(Math.abs(a-eye.x)>120||Math.abs(b-eye.z)>120)continue
+    if(Math.abs(a-eye.x)>120||Math.abs(b-eye.z)>120)return
     let x=0,z=0
     for(const [u,v] of corners){x+=u;z+=v}
     x/=corners.length;z/=corners.length
-    if(Math.hypot(x-eye.x,z-eye.z)<65)plots.push({x,z,corners})
-  }
+    if(Math.hypot(x-eye.x,z-eye.z)>=65)return
+    const radius=clamp(Math.max(...corners.map(([u,v])=>Math.hypot(u-x,v-z)))+6,10,32)
+    plots.push({x,z,radius})
+  })
   while(plots.length){
-    const [{x,z,corners}]=plots.splice(Math.floor(Math.random()*plots.length),1)
+    const [{x,z,radius}]=plots.splice(Math.floor(Math.random()*plots.length),1)
     const base=ground(x,z),height=roof(x,z,0)-base
     if(height<2.4)continue
-    const radius=clamp(Math.max(...corners.map(([u,v])=>Math.hypot(u-x,v-z)))+6,10,32)
     const start=Math.atan2(eye.z-z,eye.x-x)-Math.PI
     const arc=2*Math.PI*radius
     // Enter and leave on the tangent. Face the building during the circuit.

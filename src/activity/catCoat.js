@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {indexedNormals} from '../core/indexedSurface.js'
 
 const {sin,cos,abs,PI,exp}=Math
 const {smoothstep,lerp}=T.MathUtils
@@ -45,16 +46,16 @@ function surface(rows,sides,shape){
     const k=xyz.length/3,u=j/sides,v=i/rows
     const [x,y,z,c]=shape(v,(u-.5)*tau)
     xyz.push(x,y,z)
-    rgb.push(c.r,c.g,c.b)
+    if(c)rgb.push(c.r,c.g,c.b)
     uv.push(u*3,v*1.5)
     if(i&&j)idx.push(k-sides-2,k-sides-1,k,k-sides-2,k,k-1)
   }
   const g=new T.BufferGeometry()
   for(const [key,data,size] of [['position',xyz,3],['color',rgb,3],['uv',uv,2]]){
-    g.setAttribute(key,new T.Float32BufferAttribute(data,size))
+    if(data.length)g.setAttribute(key,new T.Float32BufferAttribute(data,size))
   }
   g.setIndex(idx)
-  g.computeVertexNormals()
+  indexedNormals(g)
   return g
 }
 
@@ -63,12 +64,13 @@ const bell=(x,y)=>exp(-x*x-y*y)
 // King Street Cats, Oberon (13061147), and Falmouth Animal Hospital,
 // Fear Free Feline Transportation. The eyelids slope down towards the
 // nose. Model the bridge, whisker pads and chin in the same cheek skin.
-export function skull([base,bib,mark,tabby]){
+function headPattern(){
   const widths=[.001,.029,.042,.054,.061,.066,.067,.066,.064,.061,.056,.049,.038,.001]
   const front=[.041,.057,.061,.064,.063,.058,.054,.055,.057,.054,.047,.036,.025,-.004]
   const rear=[.031,.003,-.026,-.043,-.054,-.061,-.064,-.065,-.064,-.061,-.054,-.045,-.03,-.007]
-  const coat=new T.Color(base),light=new T.Color(bib),dark=new T.Color(mark),c=new T.Color()
-  const skull=surface(80,96,(v,a)=>{
+  const rows=80,sides=96,weights=new Float64Array(3*(rows+1)*(sides+1))
+  let k=0
+  const skull=surface(rows,sides,(v,a)=>{
     const f=cos(a),x=sample(widths,v)*sin(a),r=abs(x)
     const y=v*.127-.066+(v<.16?.008*(1-v/.16)**2:v>.84?-.007*((v-.84)/.16)**2:0)
     const fore=sample(front,v),back=sample(rear,v)
@@ -86,11 +88,36 @@ export function skull([base,bib,mark,tabby]){
     const blaze=bell(x/.012,(y-.014)/.018)
     const liner=bell((r-.026)/.021,(y-.006)/.014)
     const cream=face*Math.min(1,.83*pad+.87*chin+.22*blaze+.49*liner+.25*bell(x/.036,(y+.032)/.021))
-    c.copy(coat).lerp(dark,tabby?.81*Math.max(brow,bars):0).lerp(light,cream)
-    c.multiplyScalar((1.41-.85*socket-.24*bridge-.29*(1-f)*.5)*(1-.93*face*Math.max(mouth,cleft)))
-    return [x,y,z-.002*face*(mouth+cleft),c]
+    weights[k++]=.81*Math.max(brow,bars)
+    weights[k++]=cream
+    weights[k++]=(1.41-.85*socket-.24*bridge-.29*(1-f)*.5)*(1-.93*face*Math.max(mouth,cleft))
+    return [x,y,z-.002*face*(mouth+cleft)]
   })
-  return guardHairs(skull,true).geometry
+  const {geometry,roots}=guardHairs(skull,true)
+  return {geometry,roots,weights}
+}
+
+// The cheek, sockets and individual hairs are identical across coats.
+// Keep the three pigment weights at their original precision until dyeing.
+let pattern
+export function skull([base,bib,mark,tabby]){
+  const {geometry,roots,weights}=pattern??=headPattern()
+  const {position,normal,uv}=geometry.attributes
+  const coat=new T.Color(base),light=new T.Color(bib),dark=new T.Color(mark),c=new T.Color()
+  const tints=new Float32Array(position.count*3)
+  for(let i=0;i<weights.length;i+=3){
+    c.copy(coat).lerp(dark,tabby?weights[i]:0).lerp(light,weights[i+1]).multiplyScalar(weights[i+2])
+    c.toArray(tints,i)
+  }
+  dyeHairs(tints,weights.length,roots)
+  const g=new T.BufferGeometry()
+  // WebGPU keys each interleaved surface by the position attribute.
+  g.setAttribute('position',new T.BufferAttribute(position.array,3))
+  g.setAttribute('normal',normal)
+  g.setAttribute('uv',uv)
+  g.setAttribute('color',new T.BufferAttribute(tints,3))
+  g.setIndex(geometry.index)
+  return g
 }
 
 export function pinna(){
@@ -134,7 +161,7 @@ export function whiskers(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setIndex(index)
-  g.computeVertexNormals()
+  indexedNormals(g)
   return g
 }
 
@@ -155,8 +182,20 @@ export function eyeShape(){
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   g.setIndex(idx)
-  g.computeVertexNormals()
+  indexedNormals(g)
   return g
+}
+
+function dyeHairs(tints,k,roots){
+  for(let i=0;i<roots.length;i+=4){
+    const p=roots[i]*3,splay=roots[i+3]
+    for(let j=0;j<3;j++){
+      const shade=1+splay*.66+(j===2?.21:0)
+      tints[k++]=tints[p]*shade
+      tints[k++]=tints[p+1]*shade
+      tints[k++]=tints[p+2]*shade
+    }
+  }
 }
 
 // Root tapered tufts in the coat. Follow the local surface normal so
@@ -169,12 +208,12 @@ function guardHairs(base,head=false){
   for(let i=0;i<count;i++){
     if((head&&position.getZ(i)>.035)||random()>.69)continue
     const length=(.002+.005*random())*(head?.46:1)
-    roots.push([i,length,.00031+.00055*random(),random()-.5])
+    roots.push(i,length,.00031+.00055*random(),random()-.5)
   }
   const geometry=new T.BufferGeometry()
   const index=Array.from(base.index.array)
   let k=count
-  for(const [i] of roots){
+  for(let i=0;i<roots.length;i+=4){
     index.push(k,k+1,k+2,k+1,k,k+2)
     k+=3
   }
@@ -185,11 +224,12 @@ function guardHairs(base,head=false){
     geometry.setAttribute(name,a)
     return a
   }
-  const vertices=expand('position',position),tints=expand('color',color)
+  const vertices=expand('position',position),tints=head?null:expand('color',color)
   const normals=expand('normal',position),coords=expand('uv',uv)
   coords.array.set(uv.array)
   k=count
-  for(const [i] of roots){
+  for(let r=0;r<roots.length;r+=4){
+    const i=roots[r]
     for(let j=0;j<3;j++)coords.setXY(k++,uv.getX(i),uv.getY(i)+(j===2?.035:0))
   }
   const n=new T.Vector3(),across=new T.Vector3(),flow=new T.Vector3()
@@ -197,34 +237,35 @@ function guardHairs(base,head=false){
     const normal=base.attributes.normal
     vertices.array.set(position.array)
     normals.array.set(normal.array)
-    if(recolour)tints.array.set(color.array)
-    let v=count
-    for(const [i,length,width,splay] of roots){
-      const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-      n.fromBufferAttribute(normal,i)
+    if(recolour){
+      tints.array.set(color.array)
+      dyeHairs(tints.array,color.array.length,roots)
+      tints.needsUpdate=true
+    }
+    // Each tuft writes three consecutive vertices with the same normal.
+    const p=position.array,out=vertices.array,smooth=normals.array
+    let v=count*3
+    for(let r=0;r<roots.length;r+=4){
+      const i=roots[r],length=roots[r+1],width=roots[r+2],splay=roots[r+3]
+      const j=i*3,x=p[j],y=p[j+1],z=p[j+2]
+      n.fromArray(normal.array,j)
       if(head)flow.set(Math.sign(x)*.75,y>0?.56:-.45,-1)
       else if(i<4*28*17)flow.set(splay,-1,-.17)
       else flow.set(splay,-.52,-1)
       across.crossVectors(flow,n).normalize()
       flow.crossVectors(n,across).addScaledVector(n,.46).multiplyScalar(length)
       across.multiplyScalar(width)
-      vertices.setXYZ(v,x-across.x,y-across.y,z-across.z)
-      vertices.setXYZ(v+1,x+across.x,y+across.y,z+across.z)
-      vertices.setXYZ(v+2,x+flow.x,y+flow.y,z+flow.z)
-      for(let j=0;j<3;j++){
-        normals.copyAt(v,normal,i)
-        if(recolour){
-          const shade=1+splay*.66+(j===2?.21:0)
-          tints.setXYZ(v,color.getX(i)*shade,color.getY(i)*shade,color.getZ(i)*shade)
-        }
-        v++
+      out[v]=x-across.x;out[v+1]=y-across.y;out[v+2]=z-across.z
+      out[v+3]=x+across.x;out[v+4]=y+across.y;out[v+5]=z+across.z
+      out[v+6]=x+flow.x;out[v+7]=y+flow.y;out[v+8]=z+flow.z
+      for(let t=0;t<3;t++){
+        smooth[v++]=n.x;smooth[v++]=n.y;smooth[v++]=n.z
       }
     }
     vertices.needsUpdate=normals.needsUpdate=true
-    if(recolour)tints.needsUpdate=true
   }
-  if(head)update(true)
-  return {geometry,update}
+  if(head)update(false)
+  return {geometry,update,roots}
 }
 
 // Each row describes a cross section of the moving skeleton. The torso
@@ -334,7 +375,7 @@ export function sleeves(scene,material){
   function finish(root,coat){
     const recolour=coat!==lastCoat
     paint(coat)
-    g.computeVertexNormals()
+    indexedNormals(g)
     // The two sides of each UV seam represent the same point. Blend
     // their normals before extruding hairs or the seam catches light.
     const normal=g.attributes.normal

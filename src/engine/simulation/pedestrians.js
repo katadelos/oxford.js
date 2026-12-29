@@ -36,7 +36,9 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
   function addDoors(entries){
     destinations.add(entries)
     trips.add(entries)
-    mesh.clear()
+    // A streamed door adds a destination. Only physical page arrivals
+    // change the walkable surface, via index.revision in footmesh.
+    if(!import.meta.prebuilt)mesh.clear()
   }
   destinations.add(doors)
   const people=[]
@@ -50,20 +52,39 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     const slot=party?id-party.id:0
     const child=party&&slot===party.size-1&&!scholar&&party.id%5===2
     if(child){actor.scale*=.77;actor.build*=.94;actor.style=childStyle(actor.style)}
-    // Keep the same fields on leaders, companions and solo walkers as
-    // they enter the crowd, start a stride and move out of sight again.
+    // Give leaders, companions and solo walkers the same journey fields.
+    // The renderer keeps its own animation state in streetPoses.
     const {lady,style,phase,build,scale}=actor
-    people.push({id,seed,lady,scholar,style,phase,build,scale,
+    people.push({id,slot,party,lastFrame:undefined,purpose:undefined,progress:undefined,visit:null,
+      seed,lady,scholar,style,phase,build,scale,
       x,z,heading,route,pace,wait,market,vendor,child,umbrella:umbrella&&!slot,casework:casework&&!child,
-      party,slot,speed:1,target:1,yielding:false,talking:!route,
+      speed:1,target:1,yielding:false,talking:!route,
       y:undefined,sin:0,cos:0,distance:Infinity,groundX:undefined,groundZ:undefined,
       motion:undefined,gait:0,step:phase,along:0,direction:1,
-      onPaving:undefined,bypass:undefined,clear:undefined,focused:false,tracked:false,
-      baseX:x,baseZ:z,reach:0,goalX:x,goalZ:z,lastX:undefined,lastZ:undefined,lastFrame:undefined,
+      onPaving:undefined,focused:false,tracked:false,
+      baseX:x,baseZ:z,goalX:x,goalZ:z,lastX:undefined,lastZ:undefined,
       passing:null,meeting:null,waitFor:null,friend:null,speaking:false,socialLook:0,
-      clip:undefined,length:undefined,poseFrame:undefined,poseX:undefined,poseZ:undefined,poseYaw:undefined,
-      facing:undefined,cycle:undefined,turning:undefined,rate:undefined,weight:undefined,vx:undefined,vz:undefined})
+      cells:undefined,seenAt:undefined,inStreet:undefined,daypart:undefined,intent:undefined,urgency:undefined,
+      departures:undefined,restUntil:undefined,arrivals:undefined,call:undefined,
+      nextSight:undefined,lookAhead:undefined,look:undefined,cruise:undefined,
+      nextPlan:undefined,motionPlan:undefined,escape:undefined,vxLast:undefined,vzLast:undefined,
+      counter:undefined,porter:undefined,arrival:undefined,release:undefined,finished:undefined})
     return people.at(-1)
+  }
+  // Only the local crowd needs steering and encounter state. Add it once,
+  // in a consistent order, whether the first encounter is a cab, a friend
+  // or a shop door. Otherwise every combination gives a different layout.
+  function enterStreet(p){
+    p.neighbours=p.first=p.teams=p.crossing=undefined
+    p.approachX=p.approachZ=p.approachSpeed=p.approachPace=undefined
+    p.trafficPace=p.trafficLook=p.travelHeading=p.localFrame=p.plannedRoute=undefined
+    p.aimX=p.aimZ=p.walkSpeed=p.progressInFile=p.inFile=undefined
+    p.stepX=p.stepY=p.stepZ=p.fraction=p.limitBy=p.braking=p.aside=undefined
+    p.progressAt=p.anchorX=p.anchorZ=p.stuck=p.checkDetour=p.offerAgain=undefined
+    p.blockedAttempts=p.emergencyStops=p.checkUntil=undefined
+    p.roadOffset=p.vergeX=p.vergeZ=p.vergeUntil=p.vergeCheck=p.kerbCheck=undefined
+    p.planAt=p.windowLook=p.lastDoor=p.trips=p.browseUntil=p.nextBrowse=p.browsed=undefined
+    p.noticeAt=p.interest=p.attention=p.pause=p.gatherStart=p.gatherUntil=undefined
   }
   function inMarket(x,z,heading,vendor=false){
     const p=person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,true)
@@ -166,15 +187,23 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
   function locateParty(p){
     const pad=crowdRadius+8
     const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
-    for(const q of p.cells??[])q.delete(p.id)
-    p.cells=[]
-    for(let j=Math.floor((top-pad)/cell);j<=Math.floor((bottom+pad)/cell);j++)
-      for(let i=Math.floor((left-pad)/cell);i<=Math.floor((right+pad)/cell);i++){
-        const k=i+j*65536
-        let q=streets.get(k)
-        if(!q)streets.set(k,q=new Set())
-        q.add(p.id);p.cells.push(q)
+    // Each journey occupies its rectangle once. Remove it in place and
+    // append the new booking last, preserving the encounter order.
+    let cells=p.cells
+    if(cells){
+      for(let j=cells.top;j<=cells.bottom;j++)for(let i=cells.left;i<=cells.right;i++){
+        const q=streets.get(i+j*65536)
+        q.splice(q.indexOf(p.id),1)
       }
+    }else p.cells=cells={}
+    cells.left=Math.floor((left-pad)/cell);cells.right=Math.floor((right+pad)/cell)
+    cells.top=Math.floor((top-pad)/cell);cells.bottom=Math.floor((bottom+pad)/cell)
+    for(let j=cells.top;j<=cells.bottom;j++)for(let i=cells.left;i<=cells.right;i++){
+      const k=i+j*65536
+      let q=streets.get(k)
+      if(!q)streets.set(k,q=[])
+      q.push(p.id)
+    }
   }
   function populate(){
     oxfordWalkers()
@@ -213,7 +242,7 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
   const crossingPoint={}
   const candidates=[],origin=new Vector3(),centre=new Vector3()
   let streetCell,afterDark,refreshAt=0
-  function leader(p){return p.party?people[p.party.id]:p}
+  function leader(p){return p.slot?people[p.party.id]:p}
   function interactions(eye,walking,dt){
     solver.step(near,time,dt,eye,walking,flyer,planner,frame)
   }
@@ -284,7 +313,7 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     }
     p.seenAt=time
   }
-  function place(p,lead){
+  function place(p,lead,eye){
     const route=p.route
     const d=lead.along
     route.at(d,at)
@@ -293,7 +322,11 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     const behind=p.party?(file?.92*p.slot:p.slot===2?.92:0):0
     const bias=p.party?file?0:[-.41,.41,0][p.slot]:Math.min(.63,at.right*(.23+.38*(p.id*.618034%1)))
     p.along=Math.max(0,d-behind)
-    route.at(p.along,at)
+    if(behind)route.at(p.along,at)
+    // The broad phase includes whole journeys. A walker outside the
+    // circle even after the lateral shift needs no paving or wall query.
+    // Keep exact placement near the end for the next departure.
+    if(route.length-p.along>.48&&(at.x-eye.x)**2+(at.z-eye.z)**2>(crowdRadius+.63)**2)return false
     const x=at.x+bias*Math.cos(at.heading),z=at.z-bias*Math.sin(at.heading)
     const open=streetClear(x,z)&&(!onFootway(at.x,at.z)||onFootway(x,z,.12))
     p.x=open?x:at.x;p.z=open?z:at.z
@@ -302,6 +335,7 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     p.passing=p.escape=p.motionPlan=null
     p.vxLast=p.vzLast=undefined
     p.speed=p.gait=1
+    return true
   }
   function aim(p,lead){
     const {route}=p
@@ -355,7 +389,6 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     p.along=d;p.speed=p.gait=speed/lead.pace
     p.vxLast=dt?dx*t/dt:0;p.vzLast=dt?dz*t/dt:0
     if(length>.0001)p.heading=Math.atan2(dx,dz)
-    p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
     p.lastFrame=frame
     p.step+=length*t*Math.PI/.65
     p.look=0
@@ -400,11 +433,11 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
         const p=people[id]
         if(p.progress===undefined&&night&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
         routine(p,air.daypart.value)
-        for(let j=0;j<(p.party?.size??1);j++)candidates.push(id+j)
+        for(let j=0;j<(p.party?.size??1);j++)candidates.push(people[id+j])
       }
     }
     for(let i=0;eye.y<=260&&i<candidates.length;i++){
-      const p=people[candidates[i]],lead=leader(p)
+      const p=candidates[i],lead=leader(p)
       if(p.purpose==='arrival'&&(p.release===undefined||time<p.release||p.finished))continue
       p.tracked=p.lastFrame===frame-1
       if(p.progress!==undefined){
@@ -419,14 +452,13 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
         if(!p.tracked){
           if(!p.slot)travel(p)
           if(p.finished)continue
-          place(p,lead)
+          if(!place(p,lead,eye))continue
         }
         if(!p.slot)destination(p,time)
         if(p.finished)continue
         p.seenAt=time
       }
       if((p.x-eye.x)**2+(p.z-eye.z)**2>crowdRadius**2)continue
-      p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
       if(!p.visit&&(p.x!==p.groundX||p.z!==p.groundZ)){
         p.groundX=p.x;p.groundZ=p.z;p.y=elevation(p.x,p.z)
       }
@@ -440,16 +472,15 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
         }
         if(p.distance<interactionRange||p.inStreet===frame-1&&p.distance<interactionRange+3||
            p.party&&lead.distance<interactionRange+4){
-          if(p.route&&!p.visit){
-            aim(p,lead)
-            p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
-          }
+          if(p.inStreet===undefined)enterStreet(p)
+          if(p.route&&!p.visit)aim(p,lead)
           p.baseX=p.x;p.baseZ=p.z
           p.onPaving=!!onFootway(p.x,p.z)
           if(p.inStreet!==frame-1)p.tracked=false
           near.push(p)
         }else if(p.route&&!p.visit)cruise(p,dt)
       }
+      p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
       localPeople.push(p)
     }
     following()
@@ -458,7 +489,9 @@ export function pedestrians({elevation,unoccupied,ground,air,footways,onFootway,
     for(const p of near)if(p.route&&!p.visit){
       if(!p.meeting)p.along=p.route.project(p.x,p.z,p.along)
       p.step+=Math.hypot(p.x-p.baseX,p.z-p.baseZ)*Math.PI/(.57+.11*p.pace)
-      if(p.x!==p.groundX||p.z!==p.groundZ)p.y=elevation(p.x,p.z)
+      if(p.x!==p.groundX||p.z!==p.groundZ){
+        p.groundX=p.x;p.groundZ=p.z;p.y=elevation(p.x,p.z)
+      }
       crossing.push(p)
     }
   }

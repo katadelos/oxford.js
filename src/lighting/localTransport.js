@@ -2,6 +2,7 @@ import * as T from 'three'
 import {heightAt} from '../landscape/terrain.js'
 import {localAtlas} from './transportPages.js'
 import {irradianceWorker} from './localIrradiance.js'
+import {profile} from '../engine/profile.js'
 
 // Keep a worker-side copy only for the current neighbourhood. Include the
 // short-lived fine batches when they arrive, irrespective of the direction
@@ -28,7 +29,7 @@ function geometry(mesh){
       }
     }
     if(plate)return {matrix,positions,indices:index.array.slice(),plate}
-    return {matrix,positions,indices:index.array.slice(),colours:color?.array.slice(),
+    return {matrix,positions,indices:index.array.slice(),colours:color?.array.slice(),palette:color?.palette?.slice(),
       uniform:color?undefined:material.color.toArray(),scale:color?.normalized?1/255:1}
   }
   const cylinder=shape.type==='CylinderGeometry',sphere=shape.type==='SphereGeometry'
@@ -63,14 +64,47 @@ export function localTransport(air){
   air.localOrigin={value:origin}
   const centre=new T.Vector3(Infinity,0,0),sun=new T.Vector3()
   let worker,working=false,dirty=true,serial=0,chunks=new Map(),count=0,ready,recycle,revision=0
+  // At driving speed a phone can leave the 3.25 m refresh radius before
+  // the worker has solved one volume. The previous solution fades into
+  // the baked street lighting at its edges. Resume when the eye settles.
+  const sample=new T.Vector3(Infinity,0,0)
+  let sampled,settle=0
+  function travelling(eye,speed){
+    const now=performance.now(),distance=sample.distanceToSquared(eye)
+    // A long frame caps the car's simulated step at 250 ms. Measured
+    // against wall time this looks like a stop and restarts the worker.
+    if(speed>3.25||distance>=1){
+      if(speed>3.25||sampled!==undefined&&distance>((now-sampled)*.00325)**2)settle=now+500
+      sample.copy(eye)
+      sampled=now
+    }
+    return now<settle
+  }
+  function release(){
+    worker.onmessage=null
+    worker.terminate()
+    worker=ready=recycle=undefined
+    working=false
+    chunks.clear()
+    count=0
+    dirty=true
+    centre.x=Infinity
+  }
+  addEventListener('pagehide',event=>{
+    if(!event.persisted)worker?.terminate()
+  })
   function start(){
     const url=URL.createObjectURL(new Blob(['(',irradianceWorker.toString(),')()'],{type:'text/javascript'}))
     worker=new Worker(url)
     URL.revokeObjectURL(url)
     worker.onmessage=({data})=>{ready=data;working=false}
   }
-  function update(eye,nearby){
+  function update(eye,nearby,speed){
     if(!localAtlas.write)return
+    if(profile.compact&&travelling(eye,speed)){
+      if(worker)release()
+      return
+    }
     const {fittings}=nearby
     if(fittings&&revision!==fittings.revision){
       revision=fittings.revision

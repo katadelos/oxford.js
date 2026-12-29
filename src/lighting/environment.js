@@ -504,9 +504,13 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     return 28000
   }
   function needsDepth({shadow}){
-    return shadow.needsUpdate||!!city?.damaged(shadow)
+    return shadow.needsUpdate||!!city?.repairVolume(shadow)
   }
   function shadowVolume(){
+    // Two projections may share the caster list. Only crop a repair
+    // when the street is the sole projection using this pass.
+    if(!wide.visible&&!sun.shadow.needsUpdate&&city)
+      return city.repairVolume(sun.shadow)??sun.shadow.getFrustum()
     return (wide.visible&&needsDepth(wide)?wide:sun).shadow.getFrustum()
   }
   return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}

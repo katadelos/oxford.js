@@ -19,6 +19,7 @@ async function loadViewer(){
     try{
       await import(module)
     }finally{
+      delete source.actors
       URL.revokeObjectURL(module)
     }
   }
@@ -62,7 +63,11 @@ async function loadViewer(){
     Object.assign(worldFiles,JSON.parse(new TextDecoder().decode(bytes)))
     pending.delete('catalogue.bin')
   })
-  const viewer=Promise.all([script,catalogue]).then(([blob])=>start(blob))
+  const actors=source.payload('actors.bin').then(bytes=>{
+    source.actors=JSON.parse(new TextDecoder().decode(bytes))
+    pending.delete('actors.bin')
+  })
+  const viewer=Promise.all([script,catalogue,actors]).then(([blob])=>start(blob))
   // Start the rig and field grid while the viewer parses. Local soil follows the eye.
   source.payload('people.bin')
   source.payload(capacity+'/fields.bin')

@@ -1,7 +1,7 @@
 import {streets,roadSurfaces} from '../survey/plan.js'
 import {stationMouth} from '../survey/canalSurvey.js'
 import {broad,newWalk,bankWalk,world} from '../survey/southRoads.js'
-import {spatialIndex} from '../core/spatial.js'
+import {spatialIndex,streetIndex} from '../core/spatial.js'
 
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 const walks=new Set([broad,newWalk,bankWalk])
@@ -211,7 +211,7 @@ function roadNetwork(local){
     return false
   }
   // Include the pavement up to three metres beyond either kerb.
-  const pickups=spatialIndex(16)
+  const pickups=streetIndex(16)
   edges.forEach(({a,b,first,last},i)=>{
     const reach=Math.max(first,last)/2+3
     pickups.add(i,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,

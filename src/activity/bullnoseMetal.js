@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {coachTools} from './coachMetal.js'
 import {indexedSurface} from '../core/indexedSurface.js'
+import {vehicleColours} from '../core/paletteAttribute.js'
 
 export const pi=Math.PI,tau=2*pi,both=[-1,1]
 export const sky='#abcdd7',enamel='#c1dfe4',lip='#d7ebef',shade='#688491',
@@ -62,7 +63,7 @@ export function coachbuilder(group){
     for(const [material,{vertices,colours,indices}] of batches){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-      g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+      g.setAttribute('color',vehicleColours(colours))
       g.setIndex(indices)
       indexedSurface(g)
       const mesh=new T.Mesh(g,material)

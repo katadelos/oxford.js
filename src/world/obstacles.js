@@ -1,13 +1,22 @@
-import {rectangleAt,spatialIndex} from '../core/spatial.js'
+import {rectangleAt,spatialIndex,streetIndex} from '../core/spatial.js'
 
 // Fully resident surveys can have thousands of pages. Narrow the query
 // to the containing cell while retaining the original overlap priority.
-export function residentObstacles(blocks,rows){
+export function residentObstacles(blocks,rows,pages=spatialIndex(128)){
   blocks.survey=rows
   if(!rows?.length)return
-  const pages=spatialIndex(128)
   for(const page of rows)pages.add(page,page.west,page.north,page.east,page.south)
   blocks.pages=pages
+}
+
+// Keep the western survey first even when visited later. Its bounds
+// span the valley, so expand fine cells only where we travel.
+export function addObstacles(blocks,page,first){
+  const rows=blocks.survey??=[]
+  if(first)rows.unshift(page)
+  else rows.push(page)
+  if(first||!blocks.pages)residentObstacles(blocks,rows,streetIndex(64))
+  else blocks.pages.add(page,page.west,page.north,page.east,page.south)
 }
 
 // Survey-space solids have one index per physical collection. Independent

@@ -8,7 +8,7 @@ import {boxDepth,clipSphere,visibleInstances} from './visible.js'
 import {eyeCell,occlusion} from './occlusion.js'
 import {specimenView} from '../landscape/v2/specimenView.js'
 import {visiblePlants,treeRange,fieldHorizon} from '../landscape/trees.js'
-import {heightAt,groundDetail,groundRange,groundRevision} from '../landscape/terrain.js'
+import {heightAt,groundDetail,groundRange,groundRevision,followRoad,prepareRoad,preparingRoad} from '../landscape/terrain.js'
 import {valleyDraws} from '../lighting/valley.js'
 
 // Object3D.clear() spreads the entire list into remove(), then searches
@@ -233,7 +233,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   // Rigid buildings, water and animated instances have static parent
   // transforms. Only the lights and their targets move in world space.
   scene.matrixWorldAutoUpdate=false
-  const forwardView=profile.compact?null:colourView(scene)
+  const forwardView=import.meta.webgpu||!profile.compact?colourView(scene):null
   const chunks=buildingChunks()
   let lastPixels=0
   let groundVersion=groundRevision
@@ -303,6 +303,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
   // the street query for individual pots. Index only tagged batches.
   const outlets=new Set()
   function inspect(mesh){
+    if(mesh.userData.patches){
+      groundBlocks.set(mesh,mesh.userData.patches.slice())
+      tiles.push({mesh})
+    }
     if(mesh.userData.specimen)return specimens.add(mesh)
     if(mesh.userData.specimenPart)return
     if(mesh.isLOD)for(const level of mesh.levels){
@@ -336,7 +340,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
       const {min,max}=box
       if(profile.compact)box.getBoundingSphere(sphere)
-      const tile={mesh,levels:groundLevels,sphere,low:min.y,high:max.y,revision:mesh.userData.revision}
+      const tile={mesh,grid:mesh.userData.grid,group:mesh.parent,levels:groundLevels,sphere,low:min.y,high:max.y,revision:mesh.userData.revision}
       tiles.push(tile)
       if(!groundBlocks.has(mesh.parent))groundBlocks.set(mesh.parent,[])
       const patches=groundBlocks.get(mesh.parent)
@@ -542,7 +546,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     for(const cell of cells.values()){
       allCells.add(cell)
       if(pending)skylineArrivals.add(cell)
-      deposits.invalidate(cell.bounds)
+      deposits.invalidate(cell)
       if(cell.reach>=800)roof?.invalidate(cell.bounds)
       // Tiles arrive independently. Distant additions and close-up
       // fittings cannot change the current street's occlusion index.
@@ -575,7 +579,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     for(const cell of streets.get(root).values()){
       allCells.delete(cell)
       skylineArrivals.delete(cell)
-      deposits.invalidate(cell.bounds)
+      deposits.invalidate(cell)
       if(walls?.owns(cell))walls=null
       for(const item of cell.items){
         signs.delete(item)
@@ -652,6 +656,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     skylineArrivals.clear()
   }
   update.prepareSkyline=(camera,renderer,deadline,city)=>{
+    if(import.meta.webgpu&&profile.compact)prepareRoad(city,camera.position)
     if(performance.now()>=deadline)return
     if(!import.meta.webgpu)boxes.preparePage(renderer)
     const now=performance.now()
@@ -713,7 +718,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     if(inverseLengthSq&&pathDistanceSq(last,eye)>drift*drift)return false
     return facing.angleTo(rotation)<=turn&&(!yaw||levelTurn(facing,rotation))
   }
-  function setView(camera,diagonal,moving,far,indoors){
+  function setView(camera,diagonal,moving,far,indoors,driving){
     const {position:eye,quaternion:rotation}=camera
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
@@ -722,7 +727,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
     // 32 frames of vertical travel and expose the streets behind walls.
     // covers() still rejects any eye outside the predicted volume.
     const climbing=moving&&Math.abs(step.y)>.02&&(elevated||distance>.5)
-    arc=elevated||climbing||angle>.018
+    // A steady car quickly leaves the walking allowance. Predict a few
+    // steps, but don't turn a gentle road grade into a 32-frame climb.
+    const rolling=driving&&moving&&!elevated&&distance>=.18&&distance<2.5&&angle<.018
+    arc=elevated||climbing||angle>.018||rolling
     // Keep predicting camera motion when newly loaded streets force
     // a rebuild under the same projection.
     if(arc&&(!lens.equals(clip)||distance>12||angle>.095))moving=false
@@ -739,7 +747,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // A steady climb can reuse many frames. Limit the swept angle
       // independently so banking doesn't pull entire side streets in.
       const bank=!profile.compact&&lastRange>1&&elevated&&angle>.003&&levelTurn(attitude,rotation)
-      const steps=indoors&&!climbing?Math.min(9,.26/angle,.54/distance):
+      const steps=rolling?Math.min(4,1.1/distance):indoors&&!climbing?Math.min(9,.26/angle,.54/distance):
         Math.min(elevated||climbing?32:6,(profile.compact?.19:bank?.21:.14)/angle,28/distance)
       drift=(elevated?.45:.11)+.5*steps*(steps+1)*distance*angle
       radius=steps*distance+drift
@@ -748,10 +756,11 @@ export function sceneDetail(scene,surfaces,deposits,air){
       step.multiplyScalar(steps)
       // Use the full 3D segment for climbs and descents. The wall test
       // needs the vertical extent as well as its horizontal allowance.
-      if(climbing)lift=Math.abs(step.y)+drift
+      if(rolling)lift=Math.abs(step.y)+.05
+      else if(climbing)lift=Math.abs(step.y)+drift
       if(distance)inverseLengthSq=1/step.lengthSq()
       facing.slerp(attitude,-.5*steps)
-      turn=facing.angleTo(rotation)+.0015
+      turn=facing.angleTo(rotation)+(rolling?.009:.0015)
       yaw=bank&&levelTurn(facing,rotation)
       midpoint.makeRotationFromQuaternion(facing).setPosition(eye).invert()
     }
@@ -809,10 +818,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
     recent.delete(mesh)
     recent.set(mesh,bytes)
   }
-  function trimGround(){
+  function trimGround(eye){
     if(resident<=groundBudget)return
     for(const [mesh,bytes] of recent){
-      if(mesh.visible&&mesh.parent.visible)continue
+      if(mesh.visible&&mesh.parent.visible||preparingRoad(mesh)||mesh.userData.nearRoad(eye))continue
       mesh.userData.retire()
       recent.delete(mesh)
       resident-=bytes
@@ -834,10 +843,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
         group.visible=false
         if(!mask&&!cull)valley.block(patches,sparse)
         else for(const tile of patches){
-          if(tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
+          if(tile.mesh&&tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
           if(mask&&clipSphere(view,tile.sphere,mask)<0)continue
           if(cull&&walls.hidden(eye,tile.sphere,tile.low,tile.high))continue
-          valley.add(tile.mesh,3,horizon)
+          valley.add(tile,3,horizon)
         }
         continue
       }
@@ -853,7 +862,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     tile.high=terrainBox.max.y
     tile.revision=mesh.userData.revision
   }
-  function update(camera,modelVisible,pixels,range,shadowView,indoors=false){
+  function update(camera,modelVisible,pixels,range,shadowView,indoors=false,driving=false){
     let eye=camera.position
     specimens.update(camera,modelVisible)
     boxes.travel(eye)
@@ -863,12 +872,16 @@ export function sceneDetail(scene,surfaces,deposits,air){
       view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       for(const tile of visibleGround()){
         const {mesh,levels}=tile
+        if(!mesh){
+          if(view.intersectsSphere(tile.sphere))valley.add(tile,0)
+          continue
+        }
         mesh.visible=view.intersectsObject(mesh)
         if(!mesh.visible)continue
         groundDetail(mesh,levels,0)
         touchGround(mesh)
       }
-      trimGround()
+      trimGround(eye)
       surfaces?.clear()
       if(forwardView)forwardView.selected.length=0
       boxes.clear()
@@ -894,6 +907,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     const near=shadowView?0:camera.near*diagonal+.05
     camera.updateMatrixWorld()
     const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
+    const road=import.meta.webgpu&&profile.compact&&driving
     let far=camera.far,fog=scene.fog.density/diagonal
     clip.copy(camera.projectionMatrix)
     // FogExp2 transmits less than one part in 1024 at this depth.
@@ -927,7 +941,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,perspective&&moved&&near>0,far,profile.compact&&indoors&&range===1)
+      setView(camera,diagonal,perspective&&moved&&near>0,far,profile.compact&&indoors&&range===1,road)
       // The sun uses the full far plane. A shadow refresh must not
       // invalidate the predicted colour frustum on the following frame.
       if(!shadowView)lens.copy(clip)
@@ -935,6 +949,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     // A sun refresh renders from the same eye immediately before
     // colour. Keep the previous colour pose for motion prediction.
     if(!shadowView){
+      if(import.meta.webgpu&&profile.compact)followRoad(eye,road?prior:null)
       prior.copy(eye)
       attitude.copy(camera.quaternion)
     }
@@ -1056,28 +1071,32 @@ export function sceneDetail(scene,surfaces,deposits,air){
       return
     }
     for(const tile of visibleGround(eye,landScale,range<=1&&pass)){
-      if(tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
-      const {mesh,levels,sphere,low,high}=tile
+      if(tile.mesh&&tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
+      const {levels,sphere,low,high}=tile
       const cover=clipSphere(view,sphere)
-      mesh.visible=cover>=0&&!(cull&&walls.hidden(eye,sphere,low,high))
-      if(!mesh.visible)continue
+      if(tile.mesh)tile.mesh.visible=false
+      if(cover<0||cull&&walls.hidden(eye,sphere,low,high))continue
       const distance=nearest(eye,sphere)*landScale
       if(distance>=480){
-        valley.add(mesh,distance<1100?1:distance<2300?2:3,pass)
-        mesh.visible=false
+        valley.add(tile,distance<1100?1:distance<2300?2:3,pass)
         continue
       }
+      const mesh=tile.mesh??tile.nearMesh(tile)
       if(mesh.userData.prepare){
         mesh.userData.prepare()
         updateBounds(tile)
-        if(clipSphere(view,sphere)<0){mesh.visible=false;continue}
+        if(clipSphere(view,sphere)<0){
+          mesh.visible=false
+          touchGround(mesh)
+          continue
+        }
       }
       const d=nearest(eye,sphere)*landScale
       groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover||cull)&&view,cull&&walls,eye)
       touchGround(mesh)
       pass?.include(mesh)
     }
-    trimGround()
+    trimGround(eye)
     return cull&&hidden
   }
   for(const _ of attach(scene)){}

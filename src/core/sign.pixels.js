@@ -2,16 +2,17 @@ export function signPainter(signWidth){
   let letterBrush
   return function paintSign(){
     const {map}=this.material
-    if(map.image)return
+    if(!import.meta.webgpu&&map.image)return
     const [,text,width,bg,fg,style]=this.userData.lazyTexture
-    // Reuse one drawing surface. Each readback owns its pixels, so a sign
-    // can be uploaded, discarded and restored independently of the next.
+    // The native atlas copies this surface immediately. Match the source
+    // width exactly so filtering at a short sign's ends clamps to its ink.
     if(!letterBrush){
       const canvas=document.createElement('canvas')
-      canvas.width=signWidth;canvas.height=64
+      canvas.width=import.meta.webgpu?width:signWidth;canvas.height=64
       letterBrush=canvas.getContext('2d',{willReadFrequently:true})
     }
     const g=letterBrush
+    if(import.meta.webgpu&&g.canvas.width!==width)g.canvas.width=width
     g.save()
     g.clearRect(0,0,width,64)
     g.fillStyle=bg;g.fillRect(0,0,width,64)
@@ -24,6 +25,7 @@ export function signPainter(signWidth){
       lines.forEach((line,i)=>g.fillText(line,width/2,4+(i+.75)*step,width-20))
     }
     g.restore()
+    if(import.meta.webgpu)return g.canvas
     const {data}=g.getImageData(0,0,width,64)
     map.image={width,height:64,data:new Uint8Array(data.buffer)}
     map.needsUpdate=true

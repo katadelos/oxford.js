@@ -8,7 +8,7 @@ For changes to the Botanic Garden or Crawley habitat surveys, `node tools/landsc
 
 ## Compile the viewer
 
-Use Python 3.12+, Node.js 22.12+ with npm, stable Rust, libdeflate and pkg-config. On macOS the native libraries are available with `brew install libdeflate pkgconf`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config`.
+Use Python 3.12+, Node.js 22.12+ with npm, stable Rust, libdeflate, pkg-config and cwebp. On macOS run `brew install libdeflate pkgconf webp`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config webp`.
 
 Install the compiler dependencies and Chromium in the project cache. These versions match the [build workflow](../.github/workflows/build.yml).
 
@@ -23,6 +23,10 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages
 ```
 
 Compare [WebGPU](http://127.0.0.1:8080/?native=1#carfax) and [WebGL](http://127.0.0.1:8080/?native=0#carfax) at the same location. WebGPU needs localhost or HTTPS. Both load the same compiled world. See [browser rendering](rendering.md) for bundle selection and frame passes.
+
+For a phone on the same trusted Wi-Fi network, run `make lan` with Python 3.14+ and OpenSSL 3+. It serves `dist/pages` over HTTPS on port 8443. The address defaults to the Mac's en0 interface. Set `LAN_IP` to choose another IPv4 address. The self-signed certificate in `.cache/oxford/https` lasts 30 days and is replaced when the address changes. Safari may show a certificate warning. Check the address against the terminal before accepting it. The viewer selects WebGPU when the browser exposes it.
+
+Leave the LAN server running. After an edit, run `make build` in another terminal and reload the same URL. The browser revalidates the entry page and can reuse cached packets and bundles whose contents match. The Pages size printed by the build includes all districts, including those the phone never requests.
 
 ## What the compiler produces
 

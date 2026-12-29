@@ -17,6 +17,7 @@ export function dapples(){
   if(!map){
     map=new T.TextureLoader().load(coatAtlas)
     map.colorSpace=T.SRGBColorSpace
+    map.userData.horseCoat=true
   }
   return map
 }

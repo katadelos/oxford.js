@@ -5,6 +5,7 @@ import {lampPools} from './lampPools.js'
 import {streetLights} from './night.js'
 import {pendants} from './pendants.js'
 import {groundAtlas} from '../landscape/ground.js'
+import {profile} from '../engine/profile.js'
 
 export async function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
@@ -16,8 +17,8 @@ export async function daylight(scene,air,renderer,staged,initial){
   const lights=streetLights(scene,air,staged,initial)
   const walls=wallDeposits(air,renderer),glass=reflections(air,renderer)
   const deposits={
-    update(eye,nearby){walls.update(eye,nearby);glass.update(eye,nearby)},
-    invalidate(bounds){walls.invalidate(bounds);glass.invalidate(bounds)}
+    update(eye,nearby,speed){walls.update(eye,nearby);glass.update(eye,nearby,speed)},
+    invalidate(cell){walls.invalidate(cell);glass.invalidate(cell)}
   }
   const {atlas,cover,refresh}=groundAtlas(renderer)
   if(import.meta.webgpu)air.roads=atlas
@@ -68,13 +69,12 @@ export async function daylight(scene,air,renderer,staged,initial){
     }
     gl?.shade(o,skin)
   }
-  // Streamed districts upload their painted surfaces before becoming
-  // visible. Do the same for the initial street. A turn above the roofs
-  // can expose every wall painting and ceiling texture in one draw.
+  // Leave hidden room paintings off the GPU on compact devices.
+  const preload=!import.meta.webgpu&&!profile.compact
   scene.traverse(mesh=>{
     shade(mesh)
     const material=mesh.material
-    if(!import.meta.webgpu&&material?.isMeshBasicMaterial&&material.map?.isDataTexture)renderer.initTexture(material.map)
+    if(preload&&material?.isMeshBasicMaterial&&material.map?.isDataTexture)renderer.initTexture(material.map)
   })
   if(gl&&initial?.programs)for(const sample of initial.programs)shade(sample)
   const pools=lampPools(air,lights)
@@ -96,13 +96,13 @@ export async function daylight(scene,air,renderer,staged,initial){
       const mesh=pending[i]
       shade(mesh)
       const map=mesh.material?.map
-      if(!import.meta.webgpu&&map?.isTexture&&map.image?.width)maps.add(map)
+      if(preload&&map?.isTexture&&map.image?.width)maps.add(map)
     }
     yield
     // Group small shop and college textures into the same upload.
     // Keep large canvases separate and let the CPU budget cut a batch short.
     let pixels=0
-    if(!import.meta.webgpu)for(const map of maps){
+    for(const map of maps){
       const area=map.image.width*map.image.height
       if(pixels&&pixels+area>512*512){yield true;pixels=0}
       renderer.initTexture(map)

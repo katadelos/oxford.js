@@ -3,7 +3,69 @@ import {bucket} from './spatial.js'
 import {profile} from '../engine/profile.js'
 
 // Compile the decoder with the viewer so both use the same packet layout.
-function background(bucket,unpackPhysical,lowMemory){
+function background(bucket,unpackPhysical,lowMemory,native){
+  // Whole runs of masonry repeat the same paint and face normals. Retain
+  // the exact three IEEE words once per distinct triple. The native upload
+  // expands the byte indices while interleaving the vertex stream.
+  const slots=new Uint16Array(512),palette=new Uint32Array(256*3)
+  function compress(column,bytes){
+    const [[,start,n]]=column
+    const words=new Uint32Array(bytes,start,n),indices=new Uint8Array(n/3)
+    slots.fill(0)
+    let used=0
+    for(let i=0,j=0;i<n;i+=3,j++){
+      const a=words[i],b=words[i+1],c=words[i+2]
+      let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>23
+      while(slots[h]){
+        const p=3*(slots[h]-1)
+        if(palette[p]===a&&palette[p+1]===b&&palette[p+2]===c)break
+        h=(h+1)&511
+      }
+      if(!slots[h]){
+        if(used===256)return 0
+        const p=3*used
+        palette[p]=a;palette[p+1]=b;palette[p+2]=c
+        slots[h]=++used
+      }
+      indices[j]=slots[h]-1
+    }
+    const size=12*used,saved=(words.byteLength-size-indices.length)&~7
+    if(saved<256)return 0
+    words.set(palette.subarray(0,3*used))
+    new Uint8Array(bytes,start+size,indices.length).set(indices)
+    column[0]=['Uint8Array',start+size,indices.length]
+    column[3]=['Float32Array',start,3*used]
+    return saved
+  }
+  function compactVertices(bytes,record){
+    const columns=[]
+    for(const {attributes} of record.shapes)if(attributes){
+      for(const field of [attributes.color,attributes.normal]){
+        if(field?.[0][0]==='Float32Array'&&field[1]===3&&!field[2]&&field[0][2]>=384)columns.push(field)
+      }
+    }
+    columns.sort((a,b)=>a[0][1]-b[0][1])
+    const data=new Uint8Array(bytes),cuts=[]
+    let saved=0,from=0
+    for(const column of columns){
+      const [,start,n]=column[0],end=start+n*4
+      const removed=compress(column,bytes)
+      if(!removed)continue
+      if(saved)data.copyWithin(from-saved,from,end-removed)
+      from=end
+      saved+=removed
+      cuts.push(end,saved)
+    }
+    if(!saved)return bytes
+    data.copyWithin(from-saved,from)
+    record.cuts=cuts
+    // All geometry precedes the contiguous instance and run tables.
+    if(record.packed){
+      record.packed.offset-=saved
+      record.packed.size-=saved
+    }
+    return bytes.transfer(data.length-saved)
+  }
   // Both the pavement and wall grids store [x,z,cos,sin,halfW,halfD].
   function rectangles(bytes,stride){
     const values=unpackPhysical(new Float64Array(bytes),stride),size=stride===7?2.5:6
@@ -197,7 +259,7 @@ function background(bucket,unpackPhysical,lowMemory){
   // even over loopback or while a menu has paused animation.
   const readers=new Map()
   async function city(response,ticket){
-    const reader={credits:10}
+    const reader={credits:lowMemory?3:10}
     readers.set(ticket,reader)
     const source=response.body.pipeThrough(new DecompressionStream('gzip')).getReader()
     const decoder=new TextDecoder()
@@ -231,6 +293,7 @@ function background(bucket,unpackPhysical,lowMemory){
       if(lowMemory&&(record.courses||record.programs))continue
       reader.credits--
       if(record.shapes)bytes=unpackMeshes(bytes,record)
+      if(native&&lowMemory&&record.shapes)bytes=compactVertices(bytes,record)
       if(record.panels||record.walks)restorePhysical(bytes,record)
       if(record.rectangles){
         const grid=rectangles(bytes,record.rectangles)
@@ -272,7 +335,28 @@ function background(bucket,unpackPhysical,lowMemory){
     }
     const response=bytes?new Response(bytes):await download(url,immutable)
     if(op==='city')return city(response,ticket)
+    if(op==='image'){
+      const image=await createImageBitmap(await response.blob())
+      const {width,height}=image
+      const ctx=new OffscreenCanvas(width,height).getContext('2d')
+      ctx.drawImage(image,0,0)
+      image.close()
+      return {width,height,buffer:ctx.getImageData(0,0,width,height).data.buffer}
+    }
     const buffer=await read(response.body)
+    if(op==='road'){
+      // Compact road cuts start with a vertex count and 17 row offsets.
+      // Integrate the two local coordinates and the triangle index in place.
+      const count=new Uint32Array(buffer,0,1)[0]
+      if(count){
+        const plan=new Int16Array(buffer,72,2*count)
+        for(let i=2;i<plan.length;i++)plan[i]+=plan[i-2]
+        const Index=count>=65536?Uint32Array:Uint16Array
+        const indices=new Index(buffer,72+count*16,new Uint32Array(buffer,68,1)[0])
+        for(let i=1;i<indices.length;i++)indices[i]+=indices[i-1]
+      }
+      return buffer
+    }
     if(op==='horizon'){
       // Read the same roughness bins as writeHorizon using only finished
       // rows. Restore both differences modulo 65536 in the transfer buffer.
@@ -340,7 +424,7 @@ function background(bucket,unpackPhysical,lowMemory){
     }
     try{
       const bytes=await run(data)
-      self.postMessage({ticket,bytes},bytes?[bytes]:[])
+      self.postMessage({ticket,bytes},bytes?[bytes.buffer??bytes]:[])
     }catch(error){
       self.postMessage({ticket,error:error.message,status:error.status})
     }finally{
@@ -349,9 +433,12 @@ function background(bucket,unpackPhysical,lowMemory){
   }
 }
 function decoder(){
-  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',String(profile.compact),')'],{type:'text/javascript'}))
+  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',String(profile.compact),',',String(!!import.meta.webgpu),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
+  addEventListener('pagehide',event=>{
+    if(!event.persisted)worker.terminate()
+  })
   let serial=0,failure
   const requests=new Map()
   worker.onmessage=({data})=>{

@@ -27,7 +27,7 @@ import temporal from './viewer.wgsl'
 import motion from './motion.wgsl'
 import {pixelOffsets} from '../sampling.js'
 import attachments from './attachments.wgsl'
-import {layout,positions,shadowLayout,packets} from './packets.js'
+import {layout,groundLayout,positions,shadowLayout,packets} from './packets.js'
 import {shadowFootprints} from './shadow.js'
 import {texture,mipTexture,mineralTexture} from './texture.js'
 import {prepareMinerals} from '../../lighting/grain.js'
@@ -38,6 +38,7 @@ import {surfacePage,nearPlan} from '../../landscape/v2/landUse.js'
 import {fieldBuffer,fieldShader} from '../../landscape/v2/fieldMap.js'
 import {coverWindow} from '../../landscape/cover.js'
 import {profile} from '../../engine/profile.js'
+import {uploadPage} from '../../core/staticInstances.js'
 import {grid,C,S} from '../../survey/southRoads.js'
 
 const shader=`const dyesPerStyle=${paints.length}u; const faceShape=${paints.indexOf('features')}u;`+lampTable(true)+roomSchedule(true)+nativeSource
@@ -64,7 +65,7 @@ export async function nativeCity(canvas,device,context,format){
     const clear=vertex==='clearShadow'
     const buffers=clear?[]:vertex.startsWith('solidArchive')?[positions]:vertex.startsWith('solid')?[positions,layout[1]]:
       vertex.startsWith('archive')?[layout[0]]:vertex.startsWith('affine')?shadowLayout:vertex==='building'||vertex==='stand'?[layout[0],{arrayStride:4,stepMode:'instance',
-      attributes:[{format:'uint32',offset:0,shaderLocation:5}]}]:full?[]:layout
+      attributes:[{format:'uint32',offset:0,shaderLocation:5}]}]:full?[]:vertex==='groundTile'?groundLayout:layout
     const i=nextCompiler++%compilers.length
     return compilers[i]=compilers[i].then(()=>device.createRenderPipelineAsync({
       label:fragment??vertex,layout:shared,vertex:{module:code,entryPoint:vertex,buffers},
@@ -81,12 +82,12 @@ export async function nativeCity(canvas,device,context,format){
     {visibility:vs|fs,buffer:{}},{visibility:vs|fs,buffer:{type:'read-only-storage'}},
     {visibility:fs,texture:{viewDimension:'2d-array'}},
     {visibility:fs,texture:{}},{visibility:fs,texture:{}},
-    {visibility:vs|fs,sampler:{}},{visibility:fs,texture:{sampleType:'depth'}},
+    {visibility:fs,sampler:{}},{visibility:fs,texture:{sampleType:'depth'}},
     {visibility:fs,texture:{sampleType:'depth',viewDimension:'2d-array'}},{visibility:fs,sampler:{type:'comparison'}},
     {visibility:vs,buffer:{type:'read-only-storage'}},{visibility:vs,texture:{}},
     {visibility:vs,buffer:{type:'read-only-storage'}},
     ...Array.from({length:4},()=>({visibility:fs,texture:{}})),
-    {visibility:fs,texture:{viewDimension:'3d'}},{visibility:fs,texture:{}},{visibility:fs,sampler:{}},
+    {visibility:fs,texture:{viewDimension:'3d'}},{visibility:fs,texture:{}},{visibility:vs|fs,sampler:{}},
     {visibility:fs,buffer:{}},
     {visibility:fs,buffer:{type:'read-only-storage'}},{visibility:fs,buffer:{type:'read-only-storage'}},
     {visibility:fs,texture:{viewDimension:'3d'}}
@@ -125,7 +126,15 @@ export async function nativeCity(canvas,device,context,format){
   const leafBindings=device.createBindGroupLayout({entries:[0,1,15,18,19].map(i=>bindings[i])})
   const leafSun=device.createPipelineLayout({bindGroupLayouts:[leafBindings]})
   const leafArchive=device.createPipelineLayout({bindGroupLayouts:[leafBindings,archiveLayout]})
-  const [clearShadow,moving,velocity,leaves,leafClose,leafWide,river,nearArchive,farArchive,archiveDraws,arrival,stands,nearRaw,farRaw,building,close,wide,sky,draws,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
+  // Match packet indices (Three side, then blended at 3). Only the sky
+  // uses BackSide and has its own pass. Stand foliage uses alpha testing.
+  function colourDraws(vertex,shared){
+    return Promise.all([pipeline(vertex,'colour','back',false,module,shared),null,
+      pipeline(vertex,'colour','none',false,module,shared),
+      vertex!=='stand'&&pipeline(vertex,'colour','none',true,module,shared)])
+  }
+  const [clearShadow,moving,velocity,leaves,leafClose,leafWide,river,nearArchive,farArchive,
+    archiveDraws,draws,arrival,stands,building,ground,nearRaw,farRaw,close,wide,sky,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
     pipeline('clearShadow',null),
     pipeline('movingShadow',null,'none',false,module,actorSun),
     pipeline('trackActor','velocity','none',false,module,actorMotion,'rg16float'),
@@ -138,19 +147,22 @@ export async function nativeCity(canvas,device,context,format){
     pipeline('forward','waterSurface','none',false,module,riverLayout),
     ...['Close','Wide'].map(distance=>Promise.all(['archive','solidArchive'].map(prefix=>
       pipeline(prefix+distance,null,'none',false,module,archiveSun)))),
-    Promise.all(['back','front','none','none'].map((side,i)=>pipeline('archiveColour','colour',side,i===3,module,archivePaint))),
+    // Keep the heavy colour variants together for even round-robin compilation.
+    colourDraws('archiveColour',archivePaint),colourDraws('forward',surface),
     Promise.all([pipeline('forward','emerging','none',false,module,surface),
       pipeline('archiveColour','emerging','none',false,module,archivePaint)]),
-    Promise.all(['back','front','none','none'].map((side,i)=>pipeline('stand','colour',side,i===3,module,pages))),
-    pipeline('affineClose',null,'none',false,module,rawLayout),pipeline('affineWide',null,'none',false,module,rawLayout),
+    colourDraws('stand',pages),
     pipeline('building','colour','back',false,module,pages),
+    profile.compact&&pipeline('groundTile','colour','back',false,module,surface),
+    pipeline('affineClose',null,'none',false,module,rawLayout),pipeline('affineWide',null,'none',false,module,rawLayout),
     ...['closeShadow','wideShadow'].map((vertex,i)=>Promise.all([vertex,i?'solidWide':'solidClose'].map(name=>
       pipeline(name,null,'none',false,module,shadow)))),
-    pipeline('screen','backdrop'),Promise.all(['back','front','none','none'].map((side,i)=>pipeline('forward','colour',side,i===3,module,surface))),
+    pipeline('screen','backdrop'),
     pipeline('screen','resolveHDR','none',false,post,'auto','rgba16float'),
     pipeline('screen','extract','none',false,post),pipeline('screen','scatter','none',false,post),
     pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
+  draws.ground=ground
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
   const params=new Float32Array(272),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
@@ -174,7 +186,8 @@ export async function nativeCity(canvas,device,context,format){
     return labels
   }
   const drawMap=await overlay
-  const batch=await packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup)
+  const maps=new WeakMap()
+  const batch=await packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup,maps)
   const linear=device.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'})
   function attachment(width,height,type=hdr){
     return device.createTexture({size:[width,height],format:type,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING})
@@ -204,11 +217,14 @@ export async function nativeCity(canvas,device,context,format){
     }
   }
   const lanes=device.createTexture({size:[1024,1024],format:'rgba8unorm',usage:upload})
-  const road=roadMaterials().image.data
+  const road=roadMaterials().image
   const layer=512*512*4
   resources[12]=lanes.createView()
-  resources[13]=texture(device,road.subarray(0,layer),512,'rgba8unorm-srgb')
-  resources[14]=texture(device,road.subarray(layer*2),512,'rgba8unorm-srgb')
+  resources[13]=texture(device,road.data.subarray(0,layer),512,'rgba8unorm-srgb')
+  resources[14]=texture(device,road.data.subarray(layer*2),512,'rgba8unorm-srgb')
+  // Streamed bridges still use the stone texture's identity. Its texels
+  // and the other road finishes already live in permanent GPU textures.
+  if(import.meta.prebuilt&&profile.compact)road.data=setts().image.data=null
   const gaps=device.createTexture({size:[64,64],format:'rgba8unorm',usage:upload})
   resources[15]=resources[3]
   resources[17]=gaps.createView()
@@ -345,7 +361,6 @@ export async function nativeCity(canvas,device,context,format){
   }
   // The clock, stained glass and instrument faces retain their own
   // resolution, colour space and UV transform across district changes.
-  const maps=new WeakMap()
   function paintGroup(map,cutoff,casting){
     let image=maps.get(map)
     if(!image){
@@ -377,6 +392,14 @@ export async function nativeCity(canvas,device,context,format){
         [map.image.width,map.image.height])
       image.version=map.version
     }
+    // The print and livery sheets are immutable for the life of the city.
+    // Later shops and horses share the same texture, including after a turn.
+    if(import.meta.prebuilt&&profile.compact&&map.image&&(map.userData.tradePrint||map.userData.horseCoat)){
+      if(map.userData.tradePrint)map.image.width=0
+      else map.image.removeAttribute('src')
+      map.image=null
+      image.source=null
+    }
     // Species can share a spray but shed at different dates. Match the
     // colour and shadow cutoffs without uploading the same leaves again.
     const threshold=cutoff||0
@@ -406,7 +429,7 @@ export async function nativeCity(canvas,device,context,format){
     }
     return entry.group
   }
-  const roadWindow=new Uint32Array(1024*1024)
+  const roadWindow=new Uint32Array(uploadPage?.buffer??1024*1024)
   let roadImage,roadRevision,lastCol,lastRow
   function streets(atlas,{x,z}){
     const {pixels,width,height}=atlas.image
@@ -540,17 +563,19 @@ export async function nativeCity(canvas,device,context,format){
     // Frustum intersection alone cannot tell which meshes survived the
     // caster LOD, layer and visibility tests when this depth was drawn.
     const drawn=refresh?shadowFootprints(shadow.camera,pipe===close?street.width:town.width):projections.get(shadow).drawn
-    const region=!extend&&drawn.dirty?drawn.repair(pass,clearShadow):null
+    const region=extend?null:drawn.region
+    if(region)drawn.repair(pass,clearShadow)
     batch.collect(scene,shadow.camera,drawn,false,region)
     const fixed=pipe===close?nearArchive:farArchive
     batch.submit(pass,pipe,caster,pipe===close?nearRaw:farRaw,fixed,pipe===close?leafClose:leafWide)
+    batch.release()
     pass.end()
     device.queue.submit([encoder.finish()])
     if(refresh)projections.set(shadow,{pipe,target,drawn})
     shadow.needsUpdate=false
   }
   return {
-    hasSign:batch.hasSign,prepareSign:batch.prepareSign,
+    hasSign:batch.hasSign,prepareSign:batch.prepareSign,prepareGround:batch.prepareGround,
     reset(){frame=0},
     arrive(meshes){
       // Only refine a live view. The initial scene and structural shells
@@ -561,7 +586,7 @@ export async function nativeCity(canvas,device,context,format){
     },
     hasDepth(shadow){return projections.has(shadow)},
     retireDepth(shadow,root){projections.get(shadow)?.drawn.retire(root)},
-    damaged(shadow){return projections.get(shadow)?.drawn.dirty},
+    repairVolume(shadow){return projections.get(shadow)?.drawn.region},
     extendDepth(patch,shadow){
       const {pipe,target}=projections.get(shadow)
       cast(patch,shadow,pipe,target,true)
@@ -578,8 +603,8 @@ export async function nativeCity(canvas,device,context,format){
       if(wideLight.visible)transform(wideLight.shadow.camera,48)
       params[99]=Number(wideLight.visible)
       device.queue.writeBuffer(view,0,params)
-      if(sun.shadow.needsUpdate||this.damaged(sun.shadow))cast(scene,sun.shadow,close,resources[6])
-      if(wideLight.visible&&(wideLight.shadow.needsUpdate||this.damaged(wideLight.shadow)))cast(scene,wideLight.shadow,wide,townDepth)
+      if(sun.shadow.needsUpdate||this.repairVolume(sun.shadow))cast(scene,sun.shadow,close,resources[6])
+      if(wideLight.visible&&(wideLight.shadow.needsUpdate||this.repairVolume(wideLight.shadow)))cast(scene,wideLight.shadow,wide,townDepth)
     },
     draw(scene,camera,forward,{width,height},air,count){
       // The OS map can be opened before the first shadow frame.
@@ -663,17 +688,17 @@ export async function nativeCity(canvas,device,context,format){
       params[98]=rig?.elapsed.value??0
       params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
       const castActors=batch.moving&&actorMode(u)
-      if(castActors){
-        const eye=actorsLight(camera,u.sunDir.value,town.width,castActors<0)
-        transform(eye,156)
+      const actorEye=castActors&&actorsLight(camera,u.sunDir.value,town.width,castActors<0)
+      if(actorEye){
+        transform(actorEye,156)
         // Signed radius distinguishes a beam from an overhead sky sample.
-        params[171]=eye.right*castActors
+        params[171]=actorEye.right*castActors
       }else params[171]=0
       device.queue.writeBuffer(view,0,params)
       const encoder=device.createCommandEncoder()
-      if(castActors){
+      if(actorEye){
         const actors=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:depth(movingDepth)})
-        batch.submitMoving(actors,moving,movingGroup)
+        batch.submitMoving(actors,moving,movingGroup,actorEye)
         actors.end()
       }
       if(params[83])glow.update(encoder,u.windTime.value)
@@ -724,6 +749,7 @@ export async function nativeCity(canvas,device,context,format){
         frame=0
       }
       drawMap(encoder,output,g.depth,batch,movingGroup)
+      batch.release()
       device.queue.submit([encoder.finish()])
     }
   }

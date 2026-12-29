@@ -6,12 +6,25 @@ import {profile} from '../engine/profile.js'
 // uploads into 64 KiB layers so a new street never rewrites a whole page.
 const layerSize=1024
 export const recordsPerPage=65536
+// The compact native renderer fills records, vertices and the road atlas
+// one at a time. Each queue write copies its input before returning.
+export const uploadPage=import.meta.webgpu&&import.meta.prebuilt&&profile.compact?
+  new Float32Array(16*recordsPerPage):null
 
 function createPage(id,lit){
   const layers=recordsPerPage/layerSize
-  const texture=new T.DataArrayTexture(new Float32Array(16*recordsPerPage),256,16,layers)
+  const texture=new T.DataArrayTexture(uploadPage??new Float32Array(16*recordsPerPage),256,16,layers)
   const page={id,lit,texture,features:import.meta.webgpu?null:new Uint32Array(recordsPerPage),dirty:new Uint8Array(layers),
     available:recordsPerPage,free:[{start:0,end:recordsPerPage}]}
+  if(uploadPage){
+    page.layers=Array.from({length:layers},()=>new Set())
+    page.prepare=(first,end)=>{
+      for(let i=first;i<end;i++)for(const row of page.layers[i]){
+        if(i>first&&row.start<i*layerSize)continue
+        pack(row,page,Math.max(row.start,first*layerSize),Math.min(row.end,end*layerSize))
+      }
+    }
+  }
   texture.type=T.FloatType
   texture.onUpdate=()=>{page.resident=true}
   return page
@@ -141,22 +154,19 @@ function dispose({shape,variants}){
   for(const material of variants)material.dispose()
 }
 
-// Pack once during district installation, before a turn can expose
-// the whole street. Every batch sharing a layer then travels in the
-// same upload, even when it enters the view several frames later.
-function pack(mesh,page,start,n){
-  const {instanceMatrix,instanceColor,finishes,surfaceBake}=mesh
+// Read only the original columns. A shadow pass can temporarily replace
+// the geometry, and a visibility pass can shorten the current draw.
+function pack(row,page,start,end){
+  const {instanceMatrix,instanceColor,finishes,surfaceBake,fixture:f,bond}=row
   const {features}=page
   const data=page.texture.image.data
-  const m=instanceMatrix.array,c=instanceColor.array,f=mesh.geometry.attributes.fixture?.array
+  const m=instanceMatrix.array,c=instanceColor.array
   const scale=instanceColor.normalized?1/255:1
   // Negative slots encode an authored surface rather than a face pair.
   // Match the forward shader's glass and render material conventions.
-  const bond=mesh.material.defines.BOND??0
   const authored= -1-(bond===-.25?4:bond===4?5.5:bond)
-  const end=start+n
-  for(let slot=0;slot<n;slot++){
-    const i=(start+slot)*16,j=slot*12,k=slot*3
+  for(let slot=start-row.start;slot<end-row.start;slot++){
+    const i=(row.start+slot)*16,j=slot*12,k=slot*3
     data[i]=m[j];data[i+1]=m[j+1];data[i+2]=m[j+2];data[i+3]=m[j+9]
     data[i+4]=m[j+3];data[i+5]=m[j+4];data[i+6]=m[j+5];data[i+7]=m[j+10]
     data[i+8]=m[j+6];data[i+9]=m[j+7];data[i+10]=m[j+8];data[i+11]=m[j+11]
@@ -182,10 +192,9 @@ function pack(mesh,page,start,n){
       // fixture codes still leave eleven exact bits for the surface.
       const fixture=f?Math.round((f[slot]+3)*1024)*2048:0
       data[i+15]=fixture+surface+(explicit?(tag&7)*256:0)
-      features[start+slot]=(start+slot)|((explicit?tag&~63:tag)<<16)
+      features[row.start+slot]=(row.start+slot)|((explicit?tag&~63:tag)<<16)
     }
   }
-  page.dirty.fill(1,Math.floor(start/layerSize),Math.ceil(end/layerSize))
 }
 
 function markLayer({texture,dirty},layer){
@@ -234,7 +243,15 @@ export function staticInstances(){
     mesh.staticPage=page
     mesh.staticOffset=mesh.staticEnd=range.start
     mesh.staticLength=n
-    pack(mesh,page,range.start,n)
+    const {instanceMatrix,instanceColor,finishes,surfaceBake}=mesh
+    const start=range.start,end=start+n,lo=Math.floor(start/layerSize),hi=Math.ceil(end/layerSize)
+    const row={instanceMatrix,instanceColor,finishes,surfaceBake,start,end,
+      fixture:mesh.geometry.attributes.fixture?.array,bond:mesh.material.defines.BOND??0}
+    if(page.layers){
+      mesh.staticRow=row
+      for(let i=lo;i<hi;i++)page.layers[i].add(row)
+    }else pack(row,page,start,end)
+    page.dirty.fill(1,lo,hi)
     range.start+=n
     page.available-=n
     if(range.start===range.end)page.free.splice(page.free.indexOf(range),1)
@@ -243,6 +260,10 @@ export function staticInstances(){
   function release(mesh){
     const {staticPage:page,staticOffset:start,staticLength}=mesh
     if(import.meta.webgpu)mesh.releaseClusters?.()
+    if(page.layers){
+      for(let i=Math.floor(start/layerSize);i*layerSize<start+staticLength;i++)page.layers[i].delete(mesh.staticRow)
+      mesh.staticRow=null
+    }
     mesh.staticPage=null
     page.available+=staticLength
     if(page.available===recordsPerPage){

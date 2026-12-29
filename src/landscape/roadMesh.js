@@ -16,7 +16,24 @@ function roadCell(x,z){
   return false
 }
 
-export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packedPosition){
+// One cut at a time owns the quarter-metre grid and triangle lists.
+// One survey row spans 16 quarter-metre rows plus its common edge.
+// Only that band needs a vertex index. Grow each block independently
+// instead of allocating the subdivision of a busy junction everywhere.
+let scratch
+function workspace(){
+  return {
+    lookup:new Uint32Array(32*(64*16+1)),points:new Uint32Array(8192),
+    blocks:Array.from({length:16},()=>new Uint32Array(16*16*6))
+  }
+}
+function grow(source){
+  const next=new Uint32Array(source.length*2)
+  next.set(source)
+  return next
+}
+
+export function* roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packedPosition){
   const stride=w+2,mask=new Uint8Array(stride*(d+2))
   let any=false
   for(let b=-1;b<=d;b++)for(let a=-1;a<=w;a++){
@@ -30,29 +47,42 @@ export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packed
   // positions to retain every common edge after either tile is evicted.
   const pitch=4*w+2,fine=new Uint8Array(pitch*(4*d+2))
   for(let row=-1;row<=4*d;row++)for(let col=-1;col<=4*w;col++){
+    if(col===-1&&!(row&15))yield
     const a=col>>2,b=row>>2
     if(mask[(b+1)*stride+a+1])
       fine[(row+1)*pitch+col+1]=bed.refine(xs[i+a]+(col&3)+.5,zs[j+b]+(row&3)+.5)
   }
-  const blocks=Array.from({length:16},()=>[])
-  const columns=16*w+1,lookup=new Uint32Array(columns*(16*d+1))
-  const points=[]
+  const {lookup,blocks}=scratch??=workspace()
+  let points=scratch.points
+  const lengths=new Uint32Array(16),columns=16*w+1
+  let count=0
   // Coordinates within a cell are in quarter metres.
   function at(a,b){
-    const key=b*columns+a
-    let id=lookup[key]
-    if(!id){
-      id=lookup[key]=points.length+1
-      points.push(key)
-    }
-    return id-1
+    const key=b*columns+a,slot=(b&31)*columns+a
+    // Check the full coordinate as the band wraps and between cuts.
+    const id=lookup[slot]-1
+    if(id>=0&&id<count&&points[id]===key)return id
+    if(count===points.length)points=scratch.points=grow(points)
+    points[count]=key
+    lookup[slot]=count+1
+    return count++
+  }
+  function triangle(block,a,b,c){
+    const q=lengths[block]
+    let indices=blocks[block]
+    if(q===indices.length)indices=blocks[block]=grow(indices)
+    indices[q]=a;indices[q+1]=b;indices[q+2]=c
+    lengths[block]=q+3
   }
   function tile(block,x,z,step,centre=false){
     const a=at(x,z),b=at(x+step,z),c=at(x,z+step),d=at(x+step,z+step)
     if(centre){
       const m=at(x+step/2,z+step/2)
-      block.push(a,c,m,c,d,m,d,b,m,b,a,m)
-    }else block.push(a,c,b,c,d,b)
+      triangle(block,a,c,m);triangle(block,c,d,m)
+      triangle(block,d,b,m);triangle(block,b,a,m)
+    }else{
+      triangle(block,a,c,b);triangle(block,c,d,b)
+    }
   }
   function join(block,x,z,step,flags,k,pitch){
     if(!flags[k-1]&&!flags[k+1]&&!flags[k-pitch]&&!flags[k+pitch]){
@@ -65,13 +95,14 @@ export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packed
     const sub=step===4?2:4
     const west=flags[k-1]?sub:step,east=flags[k+1]?sub:step
     const north=flags[k-pitch]?sub:step,south=flags[k+pitch]?sub:step
-    for(let l=0;l<step;l+=west)block.push(m,at(x,z+l),at(x,z+l+west))
-    for(let l=0;l<step;l+=east)block.push(m,at(x+step,z+l+east),at(x+step,z+l))
-    for(let l=0;l<step;l+=north)block.push(m,at(x+l+north,z),at(x+l,z))
-    for(let l=0;l<step;l+=south)block.push(m,at(x+l,z+step),at(x+l+south,z+step))
+    for(let l=0;l<step;l+=west)triangle(block,m,at(x,z+l),at(x,z+l+west))
+    for(let l=0;l<step;l+=east)triangle(block,m,at(x+step,z+l+east),at(x+step,z+l))
+    for(let l=0;l<step;l+=north)triangle(block,m,at(x+l+north,z),at(x+l,z))
+    for(let l=0;l<step;l+=south)triangle(block,m,at(x+l,z+step),at(x+l+south,z+step))
   }
   for(let b=0;b<d;b++)for(let a=0;a<w;a++){
-    const block=blocks[(b>>4)*4+(a>>4)],x=a*4,z=b*4
+    if(!a&&!(b&7))yield
+    const block=(b>>4)*4+(a>>4),x=a*4,z=b*4
     const k=(b+1)*stride+a+1
     if(mask[k]){
       for(let v=z;v<z+4;v++)for(let u=x;u<x+4;u++){
@@ -82,10 +113,18 @@ export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packed
       }
     }else join(block,x*4,z*4,16,mask,k,stride)
   }
-  const count=points.length
+  const lists=blocks.map((block,i)=>block.subarray(0,lengths[i]))
+  // A speculative cut can stop before allocating its final mesh.
+  // A compact vertex holds XZ, elevation, three normals and two wear values.
+  const single=(import.meta.webgpu||import.meta.surveyCompiler)&&packedPosition
+  const size=(single?1:2)*lengths.reduce((n,len)=>n+len,0)
+  const Index=count>=65536?Uint32Array:Uint16Array
+  const bytes=Math.max(count*12,size*Index.BYTES_PER_ELEMENT)
+  if(single)yield count*19+bytes
   const pos=packedPosition?packedPosition(count):new T.BufferAttribute(new Float32Array(3*count),3)
   const normals=new Int8Array(3*count),uv=new Float32Array(2*count)
   for(let k=0;k<count;k++){
+    if(!(k&511))yield
     const a=points[k]%columns,b=(points[k]/columns)|0,col=i+(a>>4),row=j+(b>>4)
     const x=xs[col]+(a&15)*.25,z=zs[row]+(b&15)*.25
     const old=(b>>4)*(w+1)+(a>>4)
@@ -108,8 +147,11 @@ export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packed
   }
   // Accumulate the actual facet normals in local (packed) coordinates.
   // Re-querying the coarse grade on either side blurs out a narrow rut.
-  const sum=new Float32Array(count*3)
-  for(const block of blocks)for(let q=0;q<block.length;q+=3){
+  // The final index isn't written until all normals have been packed.
+  // Use that same backing store for the sums, initially zero.
+  const buffer=new ArrayBuffer(bytes),sum=new Float32Array(buffer,0,count*3)
+  for(const block of lists)for(let q=0;q<block.length;q+=3){
+    if(!(q&4095))yield
     const a=block[q],b=block[q+1],c=block[q+2]
     const x=pos.getX(a),y=pos.getY(a),z=pos.getZ(a)
     const u=pos.getX(b)-x,v=pos.getY(b)-y,w=pos.getZ(b)-z
@@ -131,21 +173,27 @@ export function roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packed
     normals[k+2]=Math.round(z*scale)
   }
   let end=0
-  const indices=new (count>=65536?Uint32Array:Uint16Array)(2*blocks.reduce((n,b)=>n+b.length,0))
+  // Compact WebGPU draws the visible runs in row order directly. Large
+  // street tiles otherwise carry a second copy of every 32-bit index.
+  const indices=new Index(buffer,0,size)
   function order(across){
     const offsets=[end]
     for(let k=0;k<16;k++){
-      const block=blocks[across?k%4*4+(k>>2):k]
+      const block=lists[across?k%4*4+(k>>2):k]
       indices.set(block,end)
       end+=block.length
       offsets.push(end)
     }
     return offsets
   }
-  const rows=order(false),cols=order(true)
+  const rows=order(false),cols=single?null:order(true)
+  return roadGeometry(base,pos,normals,uv,indices,rows,cols)
+}
+
+export function roadGeometry(base,pos,normals,uv,indices,rows,cols){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',pos)
-  if(packedPosition)geo.setAttribute('groundXZ',pos.plan)
+  if(pos.plan)geo.setAttribute('groundXZ',pos.plan)
   geo.setAttribute('normal',new T.BufferAttribute(normals,3,true))
   geo.setAttribute('uv',new T.BufferAttribute(uv,2))
   geo.setIndex(new T.BufferAttribute(indices,1))

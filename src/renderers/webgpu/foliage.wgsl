@@ -21,7 +21,10 @@ fn leafSample(uv:vec2f)->vec4f{
   let n=s.n*inverseSqrt(max(1e-8,dot(s.n,s.n)));
   let eye=delta/max(d,.001);
   var light=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
-  if(d<180.){light=mix(indirectLight(transportProbe(s.p,n),n,light),light,smoothstep(120.,180.,d));}
+  if(d<180.){
+    let probe=transportProbe(s.p,n,s.p.y-ground(s.p.xz));
+    light=mix(indirectLight(probe,n,light),light,smoothstep(120.,180.,d));
+  }
   if(mapping[1].z==2.){
     // Blade atlas stores optical properties separately from coverage.
     // Undo transparent texels mixed into the filtered silhouette.

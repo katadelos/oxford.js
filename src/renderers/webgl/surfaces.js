@@ -1,6 +1,4 @@
 import * as T from 'three'
-import {streamMaterial} from '../../core/visible.js'
-import {recordSample} from '../../core/staticInstances.js'
 import {sunShadows} from '../../lighting/sun.js'
 import {snowCover} from '../../lighting/snow.js'
 import {glazing} from '../../lighting/glass.js'
@@ -271,113 +269,9 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
   let fixed,roots
-  // Compile the same two passes as render(), including the vehicles added
-  // after the static survey. A sample never joins the live draw lists.
-  const samples=new T.Scene(),captures=new T.Scene()
-  const seen=new WeakMap()
   // Keep bind-space textiles and the special ground finishes in the
   // forward pass. The deferred buffer cannot represent their inputs.
   const tailored=({defines:d})=>d&&(d.SADDLERY||d.CROWD||d.EARTH_BANK||d.STOCK_YARD||d.QUARRY_FLOOR)
-  function sample(mesh,vehicle=false){
-    if(!mesh.isMesh&&!mesh.isSprite&&!mesh.isPoints&&!mesh.isLine)return
-    const m=mesh.material
-    const capture=mesh.isMesh&&!vehicle&&!tailored(m)&&(isInterior(mesh)||!m.map&&!m.transparent&&
-      (mesh.userData.walkers||mesh.userData.levels&&!mesh.userData.field&&!mesh.userData.plant||stone(mesh)))
-    queue(mesh,m,capture)
-    if(!capture||!mesh.userData.levels)return
-    const stream=streamMaterial(mesh)
-    if(stream)queue(mesh,stream,true)
-    const page=recordSample(mesh)
-    if(page)queue(page,page.material,true)
-  }
-  function queue(mesh,m,capture){
-    const bit=1<<((capture?4:0)+(mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
-    const flags=seen.get(m)??0
-    if(flags&bit)return
-    seen.set(m,flags|bit)
-    const proxy=Object.create(mesh)
-    proxy.children=[]
-    proxy.material=m
-    if(capture)proxy.material=material(proxy)
-    ;(capture?captures:samples).children.push(proxy)
-  }
-  function compile(camera){
-    // Both passes write offscreen. Warm the linear output variant used
-    // by the colour and depth pair for metering and reflections.
-    renderer.setRenderTarget(target)
-    if(samples.children.length>2)renderer.compile(samples,camera)
-    if(captures.children.length)renderer.compile(captures,camera)
-    renderer.setRenderTarget(null)
-    samples.children.length=2
-    captures.children.length=0
-  }
-  // A second region can contain hundreds of materials. Issue small
-  // batches as they are discovered, then finish each new program once.
-  function* prepareDistrict(camera,meshes){
-    const initial=new Set(renderer.info.programs)
-    for(const mesh of meshes){
-      sample(mesh)
-      if(samples.children.length+captures.children.length>=18){
-        compile(camera)
-        yield
-      }
-    }
-    compile(camera)
-    yield
-    // Retiring a street can remove a program and swap the last one into
-    // its slot between frames. Walk a snapshot and skip released handles.
-    for(const program of renderer.info.programs.slice()){
-      if(initial.has(program))continue
-      // Uniform discovery can otherwise wait synchronously on the GPU.
-      while(program.program&&!program.isReady())yield true
-      if(!program.program)continue
-      program.getUniforms()
-      yield
-    }
-  }
-  function prepare(camera,sun,warm){
-    samples.fog=scene.fog
-    samples.children.push(sun,scene.children.find(light=>light.isHemisphereLight))
-    // Keep the single-shadow resolve out of the two-shadow High warmup.
-    if(warm)sample(quad)
-    scene.traverse(mesh=>{
-      if(mesh.userData.walkers)actors.push(mesh)
-      if(warm)sample(mesh)
-    })
-    if(warm)compile(camera)
-  }
-  // A switch down from High has never compiled the capture shaders.
-  // Districts supply their own stream samples, including the static pages.
-  function preparePerformance(camera){
-    sample(quad)
-    scene.traverse(mesh=>{
-      const defines=mesh.material?.defines
-      if(defines?.STATIC_RECORDS||defines?.PANE_GRID||defines?.TAPER)return
-      sample(mesh)
-    })
-    compile(camera)
-  }
-  function* prepareVehicles(camera){
-    const maps=new Set()
-    for(let i=roots;i<scene.children.length;i++)scene.children[i].traverse(mesh=>{
-      sample(mesh,true)
-      const map=mesh.material?.map
-      if(map?.isCanvasTexture&&map.image?.width)maps.add(map)
-    })
-    for(const map of maps)renderer.initTexture(map)
-    compile(camera)
-    // Three discovers uniforms on first use. Asking for a link log too
-    // early can block input for seconds on a cold Metal shader cache.
-    const programs=renderer.info.programs
-    for(const program of programs){
-      while(program.program&&!program.isReady()){
-        yield new Promise(requestAnimationFrame)
-        if(programs!==renderer.info.programs||renderer.getContext().isContextLost())return
-      }
-      if(program.program)program.getUniforms()
-      yield
-    }
-  }
   function partition(cells,tiles,root,retain){
     const managed=new Set(),stands=new Set()
     function mark({mesh}){
@@ -386,6 +280,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     }
     if(root===scene){
       tiles.forEach(mark)
+      scene.traverse(mesh=>{if(mesh.userData.walkers)actors.push(mesh)})
       // Walkers enter the colour pass after animation. Keep the empty
       // outfit and vehicle batches out of the forward traversal entirely.
       for(const mesh of actors)mark({mesh})
@@ -534,5 +429,5 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   function release(){
     target.dispose()
   }
-  return {prepare,preparePerformance,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release,forward:forwardPass}
+  return {partition,remove,clear,include,add,render,release,forward:forwardPass}
 }

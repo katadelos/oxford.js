@@ -13,7 +13,7 @@ import {lowerPaths} from '../survey/lowerMeadows.js'
 import {leighWood} from '../survey/lowerFields.js'
 import {suttonPaths} from '../survey/sutton.js'
 import {blenheimLake} from '../data/blenheimLake.js'
-import {streets,outlines,valeFootpaths} from '../survey/plan.js'
+import {streets,eachOutline,valeFootpaths} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/channelLevels.js'
@@ -69,13 +69,29 @@ export function illustrationMap(canvas){
   for(const line of hardwickStreams)trace(water[0],line)
   const lakes=new Path2D()
   for(const line of [blenheimLake,worcesterLake,hinkseyLake]){trace(lakes,line);lakes.closePath()}
-  const blocks=Array.from({length:4},()=>new Path2D())
-  for(const shape of outlines){
-    if(shape.length<3)continue
-    const block=blocks[Math.floor(rand()*4)]
-    trace(block,shape.map(([x,z])=>grid(x,z)))
-    block.closePath()
+  // Closing a contour can scan the entire path. Close short runs and
+  // append them in order so each ink still gets one fill and one stroke.
+  const inks=()=>Array.from({length:4},()=>new Path2D())
+  const blocks=inks()
+  let run=inks(),count=0
+  function append(){
+    for(let i=0;i<4;i++)blocks[i].addPath(run[i])
   }
+  eachOutline(shape=>{
+    if(shape.length<3)return
+    const block=run[Math.floor(rand()*4)]
+    for(let i=0;i<shape.length;i++){
+      const [a,b]=grid(shape[i][0],shape[i][1])
+      if(i)block.lineTo(a,b)
+      else block.moveTo(a,b)
+    }
+    block.closePath()
+    if(++count%64===0){
+      append()
+      run=inks()
+    }
+  })
+  append()
   const groves=clumps.map(([a,b,r])=>[a,b,Math.min(1.4,r/26),r/55])
   for(const [x,y,w,h,n] of [[650,-695,455,305,135],[751,818,330,174,48],[985,71,167,216,45],[-180,-27,148,152,52],[1800,21,480,450,96],[1550,-1150,2200,198,113],[-1020,-660,320,1120,107],[-510,955,750,160,95],[2068,1590,794,337,105],[-1870,1350,560,2250,200],[515,-2050,590,480,94],[-330,2250,490,710,138]]){
     for(let i=0;i<n;i++){

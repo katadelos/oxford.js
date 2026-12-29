@@ -14,7 +14,7 @@ export function framePasses(renderer,air,surfaces){
   const frames=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{
     colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1)
   }))
-  const direct=surfaces?null:forwardPrograms(renderer,frames[0],false)
+  const direct=profile.compact?null:forwardPrograms(renderer,frames[0],false)
   let finish,eye
   return {
     // Performance still reflects the previous frame in the river.
@@ -35,12 +35,14 @@ export function framePasses(renderer,air,surfaces){
     },
     *prepare(scene,camera,meshes){
       eye.prepare(renderer)
+      // WebKit retains the linked variants for every hidden street and
+      // vehicle. On compact devices compile only what reaches a draw.
+      if(profile.compact)return
       const pass=finish??direct
-      if(!pass&&!meshes)return surfaces.preparePerformance(camera)
       // District jobs can span a context restore. Three replaces the
       // program list then, invalidating every outstanding link query.
       const programs=renderer.info.programs
-      const work=pass?pass.prepare(scene,camera,meshes):surfaces.prepareDistrict(camera,meshes)
+      const work=pass.prepare(scene,camera,meshes)
       for(const step of work){
         yield step
         if(programs!==renderer.info.programs)return

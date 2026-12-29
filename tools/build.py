@@ -1,5 +1,6 @@
 """Build the Oxford world archive, web viewer and survey tools."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from gzip import compress
 from build_assets import compact, publish_asset, publish_world, update_world
@@ -19,13 +20,40 @@ SITE = ROOT / 'dist/pages'
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
-BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')
+BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'actors.bin',
+           'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')
 
 
 def compiler_markup(html):
     # A new title or loading screen leaves the survey and art sources intact.
     tags = re.findall(r'<[^>]+\bid="(?:sheldonian|terrain|oakBark|blend)"[^>]*>', html)
     return '<!doctype html>' + ''.join(tags)
+
+
+def compact_maps(site, changed):
+    # Match the dimensions of the source viewer, including its pixel rounding.
+    sizes = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import {plates,plateLimit} from './src/survey/plates.js'
+        console.log(JSON.stringify(plates.map(([key,,,w,h])=>{
+          const scale=plateLimit(key)/2/Math.max(w,h)
+          return [key,Math.round(w*scale),Math.round(h*scale)]
+        })))
+    """], cwd=ROOT))
+    directory = Path('assets/maps/compact')
+    (site / directory).mkdir()
+
+    def encode(sheet):
+        key, width, height = sheet
+        source = Path('assets/maps') / f'{key}.webp'
+        dest = directory / source.name
+        if (SITE / dest).is_file() and changed.isdisjoint({source.as_posix(), 'src/survey/plates.js', 'tools/build.py'}):
+            (site / dest).hardlink_to(SITE / dest)
+        else:
+            subprocess.run(['cwebp', '-quiet', '-resize', str(width), str(height), '-q', '90',
+                            '-m', '2', site / source, '-o', site / dest], check=True)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(encode, sizes))
 
 
 def compile_viewer(site, reuse, last, changed, existing, retained, patch):
@@ -50,10 +78,12 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
         dest.parent.mkdir(parents=True, exist_ok=True)
         source = ROOT / path
         cached = target / path
-        if reuse and cached.is_file() and reuse['inputs'].get(path) == stamp(source):
+        # A city recompile need not recopy the unchanged maps and media.
+        if last and cached.is_file() and last['inputs'].get(path) == stamp(source):
             dest.hardlink_to(cached)
         else:
             shutil.copy2(source, dest)
+    compact_maps(site, changed)
     deps = site.with_name('dependencies.json')
     if not reuse:
         site.with_name('compiler.html').write_text(compiler_markup(html))
@@ -339,7 +369,9 @@ def build(survey):
                             replace(file, pages / 'world' / file.name)
                         print(f'Kept {len(retained)} immutable world files in place')
                 size = sum(info[1] for info in published.values())
-                print(f'Pages {size / 2**20:.1f} MiB')
+                previous = last.get('outputs', {})
+                reused = sum(info[1] for name, info in published.items() if previous.get(name) == info)
+                print(f'Pages {size / 2**20:.1f} MiB total, {(size - reused) / 2**20:.1f} MiB new or updated')
                 if size > 2**30:
                     raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
                 replace(pages, target)

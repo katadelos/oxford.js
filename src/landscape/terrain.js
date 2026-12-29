@@ -1,5 +1,6 @@
 import {roadBed} from './carriageway.js'
-import {roadMesh} from './roadMesh.js'
+import {roadMesh,roadGeometry} from './roadMesh.js'
+import {pageQueue} from './pageReader.js'
 import {uploadVolume} from '../core/volume.js'
 import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
@@ -103,10 +104,12 @@ function sampleHeight(i,j){
 export function reserveTerrain(x,z,all=false){
   if(inTown(z))return reserveTown()
   if(all&&!townReady)return Promise.all([reserveTown(),cache.reserve(x,z)])
-  return cache?.reserve(x,z)
+  const ground=cache?.reserve(x,z),roads=cuts?.request(x,z,true)
+  return ground&&roads?Promise.all([ground,roads]):ground??roads
 }
 export function streamTerrain(x,z,target){
   cache?.update(x,z,target)
+  if(!target?.pending)cuts?.request(x,z,false)
 }
 
 // The source viewer uses the unpartitioned survey. Fold its rows
@@ -402,25 +405,69 @@ function groundRaycast(ray,hits){
   this.geometry.setDrawRange(start,count)
 }
 
-export function groundDetail(mesh,levels,index,view,walls,eye){
-  mesh.userData.prepare?.()
-  if(!index&&eye)mesh.userData.approach(eye)
-  const {start,count,rows,columns}=mesh.geometry.userData.roadLevel??levels[index]
-  const blocks=mesh.userData.terrain
-  mesh.visible=true
-  if(!blocks||!view){
-    mesh.geometry.setDrawRange(start,count)
+// The road cut owns one scratch grid. Look ahead along the measured
+// street motion and keep at most one job, including its GPU upload.
+let upcoming,roadX,roadZ
+export const preparingRoad=tile=>upcoming?.tile===tile
+function forgetRoad(){
+  upcoming.geometry?.dispose()
+  upcoming=null
+}
+export function followRoad(eye,previous){
+  roadX=roadZ=NaN
+  if(!previous){
+    if(upcoming)forgetRoad()
     return
   }
-  let r0=16,r1=0,c0=16,c1=0
-  for(const {box,sphere,row,column} of blocks){
+  const x=eye.x-previous.x,z=eye.z-previous.z,d=Math.hypot(x,z)
+  if(d>.025&&d<2.5&&Math.abs(eye.y-previous.y)<.2){
+    roadX=eye.x+x*80/d
+    roadZ=eye.z+z*80/d
+  }
+  if(upcoming&&!upcoming.within(eye.x,eye.z,230))forgetRoad()
+}
+function advance(road,deadline){
+  while(!road.ready){
+    const step=road.steps.next()
+    if(step.done){
+      road.geometry=step.value
+      road.ready=true
+    }else if(deadline){
+      if(step.value>3.25*1024*1024)road.large=true
+      if(road.large||performance.now()>=deadline)break
+    }
+  }
+}
+export function prepareRoad(city,eye){
+  if(!upcoming||upcoming.large||upcoming.uploaded)return
+  if(!upcoming.ready)advance(upcoming,performance.now()+3)
+  else if(upcoming.within(eye.x,eye.z,156))upcoming.uploaded=!upcoming.geometry||city.prepareGround(upcoming.geometry)
+}
+
+export function groundDetail(mesh,levels,index,view,walls,eye){
+  mesh.userData.prepare?.()
+  const blocks=mesh.userData.terrain
+  let r0=16,r1=0,c0=16,c1=0,mask=0
+  if(blocks&&view)for(const {box,sphere,row,column} of blocks){
     if(!view.intersectsBox(box)||walls&&walls.hidden(eye,sphere,box.min.y,box.max.y))continue
+    mask|=1<<row
     r0=Math.min(r0,row)
     r1=Math.max(r1,row+1)
     c0=Math.min(c0,column)
     c1=Math.max(c1,column+1)
   }
-  if(!r1){mesh.visible=false;return}
+  // A turn can expose an entire street behind the nearest wall. Its
+  // road can be prepared early, but only a visible block needs it now.
+  mesh.visible=!blocks||!view||!!mask
+  if(!index&&eye)mesh.userData.approach(eye)
+  if(!mesh.visible)return
+  const level=mesh.geometry.userData.roadLevel??levels[index]
+  const {start,count,rows,columns}=level
+  if(!columns)level.mask=mask
+  if(!mask||!columns){
+    mesh.geometry.setDrawRange(start,count)
+    return
+  }
   const across=rows[r1]-rows[r0],along=columns[c1]-columns[c0]
   if(across<along)mesh.geometry.setDrawRange(rows[r0],across)
   else mesh.geometry.setDrawRange(columns[c0],along)
@@ -431,21 +478,88 @@ export function ground(s){
   groundMesh(s,true)
 }
 
+// Shared rows and columns at every resolution change keep tile edges closed.
+function axis(lo,hi,count,start,end){
+  const points=Array.from({length:count},(_,i)=>lo+i*step)
+  for(let q=10;lo-q>start||hi+q<end;q+=q<400?10:30){
+    if(lo-q>start)points.unshift(lo-q)
+    if(hi+q<end)points.push(hi+q)
+  }
+  points.unshift(start)
+  points.push(end)
+  return points
+}
+const eastAxis=axis(west,east,n,minX,maxX),southAxis=axis(north,south,rows,minZ,maxZ)
+
+// Dense approaches to Carfax, Queen Street and the station. Use the
+// exact survey grid including its uneven perimeter in both stages.
+function* centralRoads(){
+  for(let j=0;j+64<southAxis.length;j+=64){
+    const z=southAxis[j+32]
+    if(z< -500||z>600)continue
+    for(let i=0;i+64<eastAxis.length;i+=64){
+      const x=eastAxis[i+32]
+      if(x< -1400||x>550)continue
+      yield {key:i+65536*j,i,j,x,z}
+    }
+  }
+}
+export function* surveyRoadCuts(){
+  const bake=groundMesh(null,false)
+  for(const page of centralRoads())yield {key:page.key,geometry:bake(page)}
+}
+function cutPages(){
+  const pages=new Map()
+  for(const page of centralRoads())pages.set(page.key,page)
+  const transfers=pageQueue(async page=>{
+    const url=source.asset('compact/road-cut-'+page.key+'.bin')
+    page.data=await stream({op:'road',url:url.href})
+  },wanted=>{
+    for(const page of pages.values())if(!wanted(page))page.data=null
+  })
+  let lastX=Infinity,lastZ=Infinity,landing=false
+  function request(x,z,reserve){
+    if(!reserve&&!landing&&!transfers.retry&&Math.max(Math.abs(x-lastX),Math.abs(z-lastZ))<8)return
+    const unpin=landing&&!reserve
+    lastX=x;lastZ=z;landing=reserve
+    const needed=new Set()
+    // The inner square matches approach(). Allow a short run-up on the move.
+    for(const page of pages.values()){
+      if(Math.max(Math.abs(x-page.x),Math.abs(z-page.z))<=128+(reserve?140:156)){
+        // A quick reversal can bring a still-resident mesh back into range.
+        page.data??=page.active
+        needed.add(page)
+      }else page.data=null
+    }
+    // Promote a booked destination to visible before unpinning it.
+    // Every selection immediately releases pages wanted by neither.
+    const pending=transfers.select(needed,reserve)
+    if(unpin)transfers.select(new Set(),true)
+    return pending
+  }
+  return {pages,request}
+}
+const cuts=import.meta.prebuilt&&import.meta.webgpu&&profile.compact?cutPages():null
+function readCut(base,data){
+  const count=new Uint32Array(data,0,1)[0]
+  if(!count)return
+  const rows=new Uint32Array(data,4,17)
+  const plan=new T.BufferAttribute(new Int16Array(data,72,count*2),2)
+  const pos=new GroundPosition(plan,new Float32Array(data,72+count*4,count))
+  const uv=new Float32Array(data,72+count*8,count*2)
+  const Index=count>=65536?Uint32Array:Uint16Array
+  const index=new Index(data,72+count*16,rows[16])
+  const normals=new Int8Array(data,index.byteOffset+index.byteLength,count*3)
+  return roadGeometry(base,pos,normals,uv,index,rows,null)
+}
+function packedRoad(count){
+  return new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2),new Float32Array(count))
+}
+
 function groundMesh(s,detached){
   const townAxis=start=>Array.from({length:size},(_,i)=>start+i*spacing)
-  // Shared rows and columns at every resolution change keep tile edges closed.
-  function axis(lo,hi,count,start,end){
-    const points=Array.from({length:count},(_,i)=>lo+i*step)
-    for(let q=10;lo-q>start||hi+q<end;q+=q<400?10:30){
-      if(lo-q>start)points.unshift(lo-q)
-      if(hi+q<end)points.push(hi+q)
-    }
-    points.unshift(start)
-    points.push(end)
-    return points
-  }
-  const xs=detached?townAxis(townX):axis(west,east,n,minX,maxX)
-  const zs=detached?townAxis(townZ):axis(north,south,rows,minZ,maxZ)
+  const xs=detached?townAxis(townX):eastAxis
+  const zs=detached?townAxis(townZ):southAxis
   const mat=new T.MeshLambertMaterial()
   mat.name='Oxford ground'
   // A tile needs one neighbouring sample on each side for the normals.
@@ -602,9 +716,52 @@ function groundMesh(s,detached){
     tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
     delete tile.userData.prepare
   }
+  if(import.meta.surveyCompiler&&!s)return ({i,j,x,z})=>{
+    const geometry=new T.BufferGeometry()
+    populate({geometry,position:{x,z},userData:{}},i,j,64,64)
+    const cut=roadMesh(geometry,xs,zs,i,j,64,64,x,z,horizontal,vertical,carriagewayHeight,packedRoad)
+    let result
+    do result=cut.next()
+    while(!result.done)
+    return result.value
+  }
   // Keep neighbouring patches together in the scene and in horizon
   // draw buffers. Reject an entire 8 by 8 block with one frustum test.
   const blocks=new Map()
+  // Regular survey patches already draw from the shared height texture.
+  // Keep only their bounds and instance addresses until a close approach
+  // needs the road cut. The perimeter supplies the shaded ground material.
+  let perimeter
+  function resetPatch(patch){
+    patch.mesh=null
+    patch.low=-24
+    patch.high=160
+    const {i,j}=patch
+    patch.sphere.center.set((xs[i]+xs[i+64])/2,68,(zs[j]+zs[j+64])/2)
+    patch.sphere.radius=Math.hypot(32*step,92,32*step)
+  }
+  function nearMesh(patch){
+    const {i,j,grid,group}=patch
+    const tile=makeTile(i,j,64,64,grid)
+    tile.material=perimeter.material
+    tile.layers.mask=perimeter.layers.mask
+    group.add(tile)
+    tile.updateMatrixWorld(true)
+    patch.mesh=tile
+    patch.revision=0
+    tile.userData.patch=patch
+    return tile
+  }
+  function pickGrid(ray,hits){
+    if(!ray.ray.intersectsSphere(this.userData.groundBounds))return
+    for(const patch of this.userData.patches){
+      if(!ray.ray.intersectsSphere(patch.sphere))continue
+      const existing=patch.mesh
+      const tile=existing??nearMesh(patch)
+      tile.raycast(ray,hits)
+      if(!existing)tile.userData.retire()
+    }
+  }
   function block(i,j){
     const a=i&~511,b=j&~511,key=b*cols+a
     if(!blocks.has(key)){
@@ -625,6 +782,39 @@ function groundMesh(s,detached){
     const key=w*100+d
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
+    let horizonIndex,grid
+    if(profile.compact){
+      // When the whole block uses one stride, only its outer boundaries
+      // can meet a finer grid. Preserve every sample along those seams.
+      const edges=((i&511)===0?1:0)|((i&511)===448?2:0)|
+        ((j&511)===0?4:0)|((j&511)===448?8:0)
+      const shape=key*16+edges
+      if(!horizons.has(shape))horizons.set(shape,tileIndices(w,d,edges).index)
+      horizonIndex=horizons.get(shape)
+    }
+    if(i>left&&i+w+1<left+n&&j>top&&j+d+1<top+rows){
+      const draws=[null,batch(index,levels[1]),batch(index,levels[2]),batch(index,levels[3])]
+      if(profile.compact)draws.push(batch(horizonIndex))
+      grid={x:i-left,z:j-top,draws}
+    }
+    const group=block(i,j)
+    if(import.meta.prebuilt&&profile.compact&&grid){
+      grid.draws[0]=batch(index,levels[0])
+      const patch={i,j,group,grid,levels,sphere:new T.Sphere(),nearMesh}
+      resetPatch(patch)
+      ;(group.userData.patches??=[]).push(patch)
+      group.raycast=pickGrid
+      cache.watch(i-left-9,j-top-9,w+18,d+18,()=>patch.mesh?.userData.refresh())
+      continue
+    }
+    const tile=makeTile(i,j,w,d,grid)
+    perimeter??=tile
+    tile.userData.horizonIndex=horizonIndex
+    if(!detached&&cache)cache.watch(i-left-9,j-top-9,w+18,d+18,tile.userData.refresh)
+    group.add(tile)
+  }
+  function makeTile(i,j,w,d,grid){
+    const {index,levels}=grids.get(w*100+d)
     const geo=new T.BufferGeometry()
     const x0=profile.compact?(xs[i]+xs[i+w])*.5:0,z0=profile.compact?(zs[j]+zs[j+d])*.5:0
     geo.setIndex(index)
@@ -635,20 +825,8 @@ function groundMesh(s,detached){
     tile.userData.level=true
     tile.userData.groundLevels=levels
     tile.userData.revision=0
-    if(profile.compact){
-      // When the whole block uses one stride, only its outer boundaries
-      // can meet a finer grid. Preserve every sample along those seams.
-      const edges=((i&511)===0?1:0)|((i&511)===448?2:0)|
-        ((j&511)===0?4:0)|((j&511)===448?8:0)
-      const shape=key*16+edges
-      if(!horizons.has(shape))horizons.set(shape,tileIndices(w,d,edges).index)
-      tile.userData.horizonIndex=horizons.get(shape)
-    }
-    if(i>left&&i+w+1<left+n&&j>top&&j+d+1<top+rows){
-      const draws=[null,batch(index,levels[1]),batch(index,levels[2]),batch(index,levels[3])]
-      if(profile.compact)draws.push(batch(tile.userData.horizonIndex))
-      tile.userData.grid={x:i-left,z:j-top,draws}
-    }else tile.userData.distant=(...args)=>distant(i,j,w,...args)
+    if(grid)tile.userData.grid=grid
+    else tile.userData.distant=(...args)=>distant(i,j,w,...args)
     // Only meshes that enter the view need vertex buffers. Start
     // with a conservative box for the full relief of the valley.
     const x=(xs[i]-x0)*horizontal,z=(zs[j]-z0)*horizontal
@@ -659,16 +837,35 @@ function groundMesh(s,detached){
     // cut, reused across frames until eviction or a change of survey.
     tile.userData.surveyIndex=index
     let checked=false
+    const page=!detached&&cuts?.pages.get(i+65536*j)
+    const within=(x,z,reach)=>x>=xs[i]-reach&&x<=xs[i+w]+reach&&z>=zs[j]-reach&&z<=zs[j+d]+reach
+    // A turn can hide either side of a junction for just one frame.
+    // Keep the cut through the same approach envelope plus a car length.
+    tile.userData.nearRoad=eye=>tile.geometry!==geo&&within(eye.x,eye.z,144)&&eye.y<=geo.boundingBox.max.y/vertical+144
     tile.userData.approach=eye=>{
-      if(checked||eye.x<xs[i]-140||eye.x>xs[i+w]+140||eye.z<zs[j]-140||eye.z>zs[j+d]+140||
-        eye.y>geo.boundingBox.max.y/vertical+140)return
-      checked=true
+      if(checked||eye.y>geo.boundingBox.max.y/vertical+140)return
+      const needed=tile.visible&&within(eye.x,eye.z,140)
+      if(!needed&&(upcoming||page&&!page.data||!within(roadX,roadZ,140)))return
+      if(upcoming&&upcoming.tile!==tile&&!upcoming.ready)forgetRoad()
       // Keep the compact plan and the base tile's transform on touch.
       // One 1/128 m step would swallow a worn course or a shallow wheel cut.
-      const packed=profile.compact?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2),new Float32Array(count)):null
-      tile.geometry=roadMesh(geo,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,carriagewayHeight,packed)??geo
+      const packed=profile.compact?packedRoad:null
+      const road=upcoming?.tile===tile?upcoming:
+        page?.data?{tile,within,ready:true,data:page.data,geometry:readCut(geo,page.data)}:
+        {tile,within,steps:roadMesh(geo,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,carriagewayHeight,packed)}
+      if(!needed){
+        upcoming=road
+        return
+      }
+      advance(road)
+      tile.geometry=road.geometry??geo
+      if(page)page.active=road.data
+      if(upcoming===road)upcoming=null
+      checked=true
     }
     function releaseRoad(){
+      if(upcoming?.tile===tile)forgetRoad()
+      if(page)page.active=null
       if(tile.geometry!==geo){
         tile.geometry.dispose()
         tile.geometry=geo
@@ -685,6 +882,11 @@ function groundMesh(s,detached){
       geo.deleteAttribute('groundXZ')
       geo.setIndex(null)
       geo.dispose()
+      if(tile.userData.patch){
+        tile.removeFromParent()
+        resetPatch(tile.userData.patch)
+        return
+      }
       geo.setIndex(index)
       if(plan)geo.setAttribute('groundXZ',plan)
       geo.deleteAttribute('position')
@@ -708,8 +910,8 @@ function groundMesh(s,detached){
       box.getBoundingSphere(geo.boundingSphere)
       tile.userData.revision=(tile.userData.revision??0)+1
     }
-    if(!detached&&cache)cache.watch(i-left-9,j-top-9,w+18,d+18,refresh)
+    tile.userData.refresh=refresh
     tile.receiveShadow=true
-    block(i,j).add(tile)
+    return tile
   }
 }

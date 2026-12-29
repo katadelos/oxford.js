@@ -9,23 +9,38 @@ const use=door=>door.kind==='glazed'?'shopping':door.kind==='boarded'?'service':
 const roll=(a,b)=>((Math.imul(a+7,1597334677)^Math.imul(b+19,3812015801))>>>0)/4294967296
 export function errands([vertices,edges],doors,paved,clear,air){
   const nodes=[],resolve=import.meta.prebuilt?null:doorAccess([vertices,edges],clear)
-  for(let i=0;i<vertices.length;i+=6){
-    const x=vertices[i],z=vertices[i+1]
-    const q={id:i/6,x,z,width:vertices[i+2],kind:uses[vertices[i+3]],groups:vertices[i+4],
-      demand:vertices[i+5],edges:[],doors:[],generation:0,expected:0,calls:0,
-      cost:0,length:0,from:null,arrival:null}
-    nodes.push(q)
-  }
-  for(let i=0;i<edges.length;i+=3){
-    const a=nodes[edges[i]],b=nodes[edges[i+1]],d=Math.hypot(a.x-b.x,a.z-b.z)
-    const exposed=edges[i+2],cost=d*(1+.09/Math.max(.3,a.width+b.width))+exposed*.64
-    const narrow=Math.min(a.width||Infinity,b.width||Infinity)<1.15
-    const out={to:b,cost,d,exposed},back={to:a,cost,d,exposed}
-    if(narrow){
-      out.coming=back;back.coming=out
-      out.booked=back.booked=0
+  // Both directions share the measured length, cost and exposure. Keep
+  // only the link to the next departure and the bookings per direction.
+  const links=edges.length/3,next=new Int32Array(links*2),booked=new Int32Array(links*2)
+  const lengths=new Float64Array(links),costs=new Float64Array(links)
+  const noDoors=[]
+  function neighbour(e){return nodes[edges[3*(e>>1)+1-(e&1)]]}
+  class Junction{
+    constructor(i){
+      this.id=i/6
+      this.x=vertices[i];this.z=vertices[i+1];this.width=vertices[i+2]
+      this.kind=uses[vertices[i+3]];this.groups=vertices[i+4];this.demand=vertices[i+5]
+      this.first=-1;this.doors=noDoors
+      this.generation=this.expected=this.calls=0
+      this.cost=this.length=0;this.from=null;this.arrival=-1
     }
-    a.edges.push(out);b.edges.push(back)
+    // Local wildlife and the survey inspect just a few streets at once.
+    get edges(){
+      const list=[]
+      for(let e=this.first;e>=0;e=next[e])
+        list.push({to:neighbour(e),d:lengths[e>>1],exposed:edges[3*(e>>1)+2]})
+      return list
+    }
+  }
+  for(let i=0;i<vertices.length;i+=6)nodes.push(new Junction(i))
+  // Prepend in reverse order to preserve the survey's tie breaking.
+  for(let k=links-1;k>=0;k--){
+    const i=3*k,e=2*k,a=nodes[edges[i]],b=nodes[edges[i+1]]
+    const d=lengths[k]=Math.hypot(a.x-b.x,a.z-b.z)
+    costs[k]=d*(1+.09/Math.max(.3,a.width+b.width))+edges[i+2]*.64
+    if(Math.min(a.width||Infinity,b.width||Infinity)>=1.15)booked[e]=booked[e+1]=-1
+    next[e+1]=b.first;b.first=e+1
+    next[e]=a.first;a.first=e
   }
   function add(doors){
     for(const door of doors){
@@ -33,6 +48,7 @@ export function errands([vertices,edges],doors,paved,clear,air){
       const id=import.meta.prebuilt?door.accessId:resolve(door.x,door.z,door.nx,door.nz)
       if(id===-1)continue
       const access=nodes[id]
+      if(access.doors===noDoors)access.doors=[]
       access.doors.push(door)
       door.access=access
     }
@@ -83,42 +99,41 @@ export function errands([vertices,edges],doors,paved,clear,air){
           (match?66:target?28:0)+roll(q.id,seed)*35-(q.width<.4?24:0)-.45*(q.cost-q.length)-18*q.calls
         if(score>best){best=score;last=q;door=target}
       }
-      for(let k=0;k<q.edges.length;k++){
-        const edge=q.edges[k]
+      for(let e=q.first;e>=0;e=next[e]){
+        const k=e>>1
         // Estimate demand at departure only. Once under way, nobody
         // abandons a street because another party chose it too.
         // Every penalty is nonnegative. Skip a beaten approach before
         // pricing crowding, opposing traffic and the weather.
-        const t=edge.to,base=least+edge.cost,seen=t.generation===generation
+        const t=neighbour(e),base=least+costs[k],seen=t.generation===generation
         if(base>range+26||seen&&t.cost<=base)continue
         const busy=goal?0:Math.max(0,(t.expected+size)/(1+2*t.width)-1)
         // In a one-person entrance, meeting a party coming out can mean
         // waiting for the whole file. Prefer a wider approach when one
         // exists, while still allowing a visit to the yard itself.
-        const wait=edge.coming&&!goal?Math.min(22,edge.coming.booked*5+(size-1)*3):0
-        const cost=base+edge.d*Math.min(.68,.072*busy)+wait+(wet?.48*edge.exposed:0)+
-          (q===start&&t===previous&&q.edges.length>1?40:0)
+        const wait=booked[e]>=0&&!goal?Math.min(22,booked[e^1]*5+(size-1)*3):0
+        const cost=base+lengths[k]*Math.min(.68,.072*busy)+wait+(wet?.48*edges[3*k+2]:0)+
+          (q===start&&t===previous&&next[q.first]>=0?40:0)
         if(cost>range+26||seen&&t.cost<=cost)continue
         if(!seen)queue[count++]=t
-        t.cost=cost;t.from=q;t.arrival=edge;t.length=q.length+edge.d;t.generation=generation
+        t.cost=cost;t.from=q;t.arrival=e;t.length=q.length+lengths[k];t.generation=generation
       }
     }
     if(!last)return
-    const points=[],via=[],passages=[]
+    const via=[],passages=[]
     for(let q=last;q;q=q.from){
-      points.push([q.x,q.z,q.width])
       via.push(q)
-      if(q.from&&q.arrival.coming)passages.push(q.arrival)
+      if(q.from&&booked[q.arrival]>=0)passages.push(q.arrival)
     }
-    const route=corridor(points.reverse(),paved,start.kind,door?use(door):last.kind)
+    const route=corridor(via.reverse(),paved,start.kind,door?use(door):last.kind)
     route.end=last;route.approach=last.from;route.door=door
     if(!goal){
       for(const node of via)node.expected+=size
-      for(const edge of passages)edge.booked+=size
+      for(const e of passages)booked[e]+=size
       last.calls++
       route.release=()=>{
         for(const node of via)node.expected-=size
-        for(const edge of passages)edge.booked-=size
+        for(const e of passages)booked[e]-=size
         last.calls--
       }
     }
@@ -127,7 +142,7 @@ export function errands([vertices,edges],doors,paved,clear,air){
 
   function populate(people,person){
     for(const q of nodes){
-      if(!q.edges.length||!q.demand)continue
+      if(q.first<0||!q.demand)continue
       const demand=q.demand/27+q.doors.reduce((n,d)=>n+(use(d)==='shopping'?.33:.095),0)
       const n=Math.floor(demand+roll(q.id,173))
       for(let i=0;i<n;){
@@ -159,7 +174,7 @@ export function errands([vertices,edges],doors,paved,clear,air){
       // Four forecourt endpoints at population time. The city-wide
       // door index belongs to the compiler.
       for(const q of nodes){
-        if(Math.abs(q.x-x)>=dist||Math.abs(q.z-z)>=dist||q.kind!==kind||!q.edges.length)continue
+        if(Math.abs(q.x-x)>=dist||Math.abs(q.z-z)>=dist||q.kind!==kind||q.first<0)continue
         const r=Math.hypot(q.x-x,q.z-z)
         if(r<dist){dist=r;node=q}
       }
@@ -197,7 +212,8 @@ export function stationFlow(passengers,callCab){
 // Daylight is selected by the viewer. Change the purpose and urgency
 // at the next neighbourhood update without moving anyone to a new street.
 export function routine(p,day){
-  if(!p.purpose||p.purpose==='arrival'||p.slot)return
+  if(!p.purpose||p.purpose==='arrival'||p.slot||p.daypart===day)return
+  p.daypart=day
   const evening=day==='Sunset'||day==='Twilight'
   const morning=day==='Morning'
   p.intent=day==='Night'?'home':evening?p.party?'promenade':'home':

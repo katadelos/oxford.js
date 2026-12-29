@@ -68,7 +68,7 @@ export function circuit(out,back){
 
 // The carriage rounds alone contain almost 200,000 segments. Keep the
 // original double precision without a separate object per steering sample.
-const stride=8,start=0,east=1,south=2,alongX=3,alongZ=4,yaw=5,span=6,point=7
+const stride=6,start=0,east=1,south=2,alongX=3,alongZ=4,yaw=5
 export function path(points){
   let length=0,count=0
   const data=new Float64Array((points.length-1)*stride)
@@ -84,16 +84,19 @@ export function path(points){
     data[k+east]=x;data[k+south]=z
     data[k+alongX]=dx/l;data[k+alongZ]=dz/l
     data[k+yaw]=Math.atan2(dx,dz)
-    data[k+span]=l;data[k+point]=i-1
     length+=l
   }
-  // Both axles and successive braking probes usually occupy one segment.
-  // The cursor is only a hint. Test the half-open interval before reuse.
   const segments=count*stride===data.length?data:data.subarray(0,count*stride)
   let cursor=0
   function at(d,out={}){
-    // Booked cabs sample the whole journey at 1.5 m intervals. Find
-    // the last start at or before d, including at an exact junction.
+    // Braking probes alternate between two axles a few segments apart.
+    // Walk nearby starts, then bisect on a jump or a wrap around the route.
+    let steps=0
+    if(d<segments[cursor+start]){
+      while(cursor&&d<segments[cursor+start]&&steps++<6)cursor-=stride
+    }else{
+      while(cursor+stride<segments.length&&d>=segments[cursor+stride+start]&&steps++<6)cursor+=stride
+    }
     if(d<segments[cursor+start]||cursor+stride<segments.length&&d>=segments[cursor+stride+start]){
       let lo=0,hi=count
       while(hi-lo>1){
@@ -114,36 +117,62 @@ export function path(points){
 
 // Positions advance in physical space. Projection only determines which
 // opening to seek next. Never jump across a loop or catch up with a clock.
-export function corridor(points,onFootway,origin,destination){
-  const line=path(points),{segments}=line
-  let cursor=0
+export function corridor(nodes,onFootway,origin,destination){
+  // Distant parties travel by mileage alone. Keep the junctions from
+  // the booking and lay out individual legs on the first local sample.
+  let legs,end=0,cursor=0
+  let left=nodes[0].x,right=left,top=nodes[0].z,bottom=top
+  function measure(){
+    let length=0
+    for(let i=1;i<nodes.length;i++){
+      const a=nodes[i-1],b=nodes[i]
+      if(!legs){
+        left=Math.min(left,b.x);right=Math.max(right,b.x)
+        top=Math.min(top,b.z);bottom=Math.max(bottom,b.z)
+      }
+      const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)
+      if(l<.01)continue
+      if(legs){
+        legs[end++]=length
+        legs[end++]=l
+        legs[end++]=Math.atan2(dx,dz)
+        legs[end++]=i
+      }
+      length+=l
+    }
+    return length
+  }
+  const length=measure()
   function locate(d){
-    if(d<segments[cursor+start])while(cursor&&d<segments[cursor+start])cursor-=stride
-    else while(cursor+stride<segments.length&&d>=segments[cursor+stride+start])cursor+=stride
+    if(!legs){
+      legs=new Float64Array((nodes.length-1)*4)
+      measure()
+    }
+    if(d<legs[cursor])while(cursor&&d<legs[cursor])cursor-=4
+    else while(cursor+4<end&&d>=legs[cursor+4])cursor+=4
     return cursor
   }
   function at(d,out={}){
-    d=Math.max(0,Math.min(line.length,d))
-    const k=locate(d),along=d-segments[k+start],i=segments[k+point]
-    const w=points[i][2]??1.6,v=points[i+1][2]??1.6
-    out.x=segments[k+east]+along*segments[k+alongX]
-    out.z=segments[k+south]+along*segments[k+alongZ]
-    out.heading=segments[k+yaw]
-    out.left=out.right=Math.max(0,(w+(v-w)*along/segments[k+span])*.5-.14)
+    d=Math.max(0,Math.min(length,d))
+    const k=locate(d),along=d-legs[k],l=legs[k+1],i=legs[k+3],a=nodes[i-1],b=nodes[i]
+    out.x=a.x+along*((b.x-a.x)/l)
+    out.z=a.z+along*((b.z-a.z)/l)
+    out.heading=legs[k+2]
+    out.left=out.right=Math.max(0,(a.width+(b.width-a.width)*along/l)*.5-.14)
     return out
   }
   function project(x,z,d){
     let best=Infinity,at=d
-    for(let k=locate(Math.max(0,d-.65));k<segments.length;k+=stride){
-      const from=segments[k+start]
+    for(let k=locate(Math.max(0,d-.65));k<end;k+=4){
+      const from=legs[k]
       if(from>d+3.5)break
-      const dx=x-segments[k+east],dz=z-segments[k+south]
-      const u=segments[k+alongX],v=segments[k+alongZ]
-      const t=Math.max(0,Math.min(segments[k+span],dx*u+dz*v))
+      const l=legs[k+1],i=legs[k+3],a=nodes[i-1],b=nodes[i]
+      const dx=x-a.x,dz=z-a.z,u=(b.x-a.x)/l,v=(b.z-a.z)/l
+      const t=Math.max(0,Math.min(l,dx*u+dz*v))
       const cost=(dx-u*t)**2+(dz-v*t)**2+.012*(from+t-d)**2
       if(cost<best){at=from+t;best=cost}
     }
     return Math.max(d,at)
   }
-  return {...line,at,guide:at,project,onFootway,origin,destination,street:origin==='street'||destination==='street'}
+  return {length,left,right,top,bottom,at,guide:at,project,onFootway,origin,destination,street:origin==='street'||destination==='street'}
 }

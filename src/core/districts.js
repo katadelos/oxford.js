@@ -6,7 +6,7 @@ import {streamTransport} from '../lighting/transportPages.js'
 import {streamCover} from '../landscape/cover.js'
 import {streamRoads} from '../landscape/roadPages.js'
 import * as T from 'three'
-import {cityArchive} from './cityArchive.js'
+import {cityArchive,releaseLibrary} from './cityArchive.js'
 import {profile,rasterPath} from '../engine/profile.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
@@ -68,13 +68,34 @@ export function districts(source,install,retire,failed){
   }
   const libraries=new Map()
   function shapes(id){
-    if(!libraries.has(id)){
-      const read=cityArchive(url('shapes-'+id))
-      const library=startup(read({resources:shared}),2)
+    let library=libraries.get(id)
+    if(!library){
+      function release(){
+        if(library.users||library.first===undefined)return
+        releaseLibrary(shared.shapes,library)
+        libraries.delete(id)
+      }
+      // Reserve before starting the street download. A neighbouring
+      // street may retire while this one still waits for its other pages.
+      library={users:0,dispose(){
+        if(--library.users||!library.loaded||library.first===undefined)return
+        if(target?.jump)release()
+        else library.timer=setTimeout(release,2500)
+      }}
       libraries.set(id,library)
-      library.catch(()=>libraries.delete(id))
+      const read=cityArchive(url('shapes-'+id))
+      library.ready=startup(read({resources:shared,library:profile.compact?library:null}),2)
+      library.ready.then(()=>{
+        library.loaded=true
+        // A failed street may have released its reservation mid-download.
+        if(!library.users)release()
+      },()=>libraries.delete(id))
+    }else if(library.timer){
+      clearTimeout(library.timer)
+      library.timer=null
     }
-    return libraries.get(id)
+    library.users++
+    return library
   }
   function open(name,onReady){
     const item=packed.get(name)
@@ -83,7 +104,7 @@ export function districts(source,install,retire,failed){
       packedSize-=item.size
     }
     return cityArchive(url(name),{
-      download:item?.download,dependencies:tiles[name]?.libraries?.map(shapes),
+      download:item?.download,libraries:tiles[name]?.libraries?.map(shapes),
       survey:name==='western'||name==='oxford',onReady
     })
   }
@@ -288,7 +309,7 @@ export function districts(source,install,retire,failed){
         let active=0
         for(const tile of queue)if(tile.read)active++
         for(const tile of queue){
-          if(active>=(committed||target?.pending?4:profile.compact?2:3))break
+          if(active>=(profile.compact?2:committed||target?.pending?4:3))break
           if(tile.read)continue
           // A plan describes the final working set. During a large pan,
           // retiring groups still own their buffers. Charge reads before
@@ -346,10 +367,11 @@ export function districts(source,install,retire,failed){
     }
   }
   function destination([,x,z,,height=1.7],flight){
-    const trip=target={x,z,flight}
+    const jump=profile.compact&&!flight&&!full&&Math.hypot(origin.x-x,origin.z-z)>2*buildingRadius
+    const trip=target={x,z,flight,jump}
     const tripFailed=error=>target===trip?failed(error):false
     lastX=Infinity
-    const waiting=[]
+    const waiting=[],crossing=new Set()
     const survey=physical.reserve(x,z)
     if(survey)waiting.push(survey.catch(tripFailed))
     const trees=streamStands(x,z,true)
@@ -368,17 +390,35 @@ export function districts(source,install,retire,failed){
       }
       if(error)return Promise.resolve(false)
       working.add(tile)
+      // Hold common pages across a jump. We retire the departure before
+      // opening most of the destination packets, two at a time.
+      if(jump&&tile.libraries)for(const id of tile.libraries){
+        const page=libraries.get(id)
+        if(page&&!crossing.has(page))crossing.add(shapes(id))
+      }
       tile.required??=Promise.withResolvers()
       waiting.push(tile.required.promise)
     }
     if(!waiting.length)return null
     trip.pending=true
+    // A distant place selection can hold the last presented frame. Release
+    // the departure streets before decoding a second dense neighbourhood.
+    // A flight still needs both ends and all the views in between.
+    if(jump){
+      cold.length=0
+      for(const tile of working){
+        tile.range=Infinity
+        if(tile.group&&distance(tile,x,z)>arrival(tile)+retention)cold.push(tile)
+      }
+    }
     pump()
     return Promise.all(waiting).then(results=>{
       trip.pending=false
       const ready=!results.includes(false)
       if(!ready&&target===trip){target=null;lastX=Infinity}
       return ready
+    }).finally(()=>{
+      for(const page of crossing)page.dispose()
     })
   }
   function update(x,z,height,range,travelling,camera,pivot,drop){
@@ -517,6 +557,14 @@ export function districts(source,install,retire,failed){
             bounds.max.set(r,300,b)
             const visible=view.intersectsBox(bounds)
             if(profile.compact){
+              // Keep the street shadow and an apron for turns. At ground
+              // level the rest of the city behind the eye need not fill
+              // both caches while a second neighbourhood is arriving.
+              if(range<=1&&!visible&&ahead>reserve&&d>140+keep&&
+                !view.intersectsBox(bounds.expandByScalar(48+keep))){
+                if(tile.group)cold.push(tile)
+                continue
+              }
               // A turn alone shouldn't evict a closer resident street
               // for a more distant one just coming into view.
               if(!visible)rank+=retention
@@ -572,9 +620,19 @@ export function districts(source,install,retire,failed){
           working.delete(tile)
         }
       }
+      // A cancelled orbit can otherwise keep an entire street download
+      // through the following drive. Let the installer claim active ones.
+      if(!drop||drop.committed)for(const [id,item] of packed){
+        if(tiles[id].required||Number.isFinite(tiles[id].range))continue
+        packedSize-=item.size
+        packed.delete(id)
+      }
       cold.sort((a,b)=>a.id-b.id)
       pump()
     }
+    retireCold()
+  }
+  function retireCold(){
     // Nearby departures often invalidate the same town shadow map.
     // Retire small packets together before the sun pass, but spread a
     // long flight or map jump over several frames.
@@ -590,5 +648,5 @@ export function districts(source,install,retire,failed){
     }while(cold.length&&nodes+cold.at(-1).nodes<=768&&performance.now()<end)
     if(paused&&!busy)pump(false)
   }
-  return {start,update,destination}
+  return {start,update,destination,retireCold,get jumping(){return target?.jump&&target.pending}}
 }

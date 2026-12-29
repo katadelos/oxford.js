@@ -1,3 +1,10 @@
+// Long edge in pixels. The packaged compact viewer decodes the final size
+// directly, so Safari never needs a full-size survey scan in memory.
+const small=new Set(['windrush','eynshammill','hanboroughmill','cherwell','marston','osney','jericho','east','north','city'])
+export function plateLimit(key){
+  return key==='wide'?2048:key==='college'?3456:small.has(key)?2560:4000
+}
+
 // Inset extents, in order of priority. Offsets from E451000 N206500,
 // followed by width and depth in metres.
 export const plates=[

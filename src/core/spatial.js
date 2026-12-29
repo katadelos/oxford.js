@@ -42,6 +42,43 @@ export function spatialIndex(size){
   }
 }
 
+// Long diagonal roads span thousands of empty cells in the valley. Index
+// their bounds in 8 × 8 blocks and expand only the cells actually queried.
+// Filter in survey order so kerb overlaps and tied pickup distances agree.
+export function streetIndex(size){
+  const blocks=spatialIndex(8*size),recent=new Map()
+  const cell=x=>Math.floor(x/size)
+  function add(item,x0,z0,x1,z1){
+    blocks.add({item,l:cell(x0),t:cell(z0),r:cell(x1),b:cell(z1)},x0,z0,x1,z1)
+    if(recent.size)recent.clear()
+  }
+  function lookup(i,j){
+    const key=i+65536*j
+    const cached=recent.get(key)
+    if(cached!==undefined)return cached??undefined
+    const block=blocks.at(i*size,j*size)
+    if(!block)return
+    let row
+    for(const entry of block){
+      if(i<entry.l||i>entry.r||j<entry.t||j>entry.b)continue
+      ;(row??=[]).push(entry.item)
+    }
+    if(recent.size===4096)recent.delete(recent.keys().next().value)
+    recent.set(key,row??null)
+    return row
+  }
+  return {
+    add,at:(x,z)=>lookup(cell(x),cell(z)),
+    collect(items,x,z,radius){
+      for(let j=cell(z-radius);j<=cell(z+radius);j++)for(let i=cell(x-radius);i<=cell(x+radius);i++){
+        const row=lookup(i,j)
+        if(row)for(const item of row)items.add(item)
+      }
+      return items
+    }
+  }
+}
+
 // The worker and the walking queries use the same grid. Hash collisions
 // only add candidates. The final test uses the original oriented rectangle.
 export function bucket(i,j,mask){

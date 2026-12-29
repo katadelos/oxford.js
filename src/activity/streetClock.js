@@ -1,3 +1,5 @@
+import {profile} from '../engine/profile.js'
+
 // Fixed simulation time is independent of render cadence. Hold the cursor
 // during map visits and hidden tabs, with bounded catch-up after a long task.
 export function streetClock(population,train,view,paused,inspect){
@@ -26,6 +28,14 @@ export function streetClock(population,train,view,paused,inspect){
       while(stamp+period<=now){
         stamp+=period
         advance(period/1000)
+        // A busy street can take most of the interval on a phone. Don't
+        // let a late timer run three such steps and delay the next frame
+        // enough to repeat the same burst. Keep each physics step fixed.
+        if(profile.compact&&stamp+period<=now&&performance.now()-now>=period/4){
+          // Drop whole overdue steps, preserving the interpolation phase.
+          stamp+=Math.floor((now-stamp)/period)*period
+          break
+        }
       }
     }
     const wait=stamp===undefined?period:stamp+period-performance.now()

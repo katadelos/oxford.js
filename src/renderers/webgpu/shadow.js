@@ -8,7 +8,7 @@ export function shadowFootprints(camera,side){
   const drawn=new WeakMap(),point=new T.Vector3()
   const clip=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const half=side/2,scale=half/camera.right
-  let damage
+  let damage,region
   function include(rect,l,t,r,b){
     rect.l=Math.min(rect.l,l);rect.r=Math.max(rect.r,r)
     rect.t=Math.min(rect.t,t);rect.b=Math.max(rect.b,b)
@@ -27,22 +27,28 @@ export function shadowFootprints(camera,side){
       const rect=drawn.get(root)
       if(!rect)return
       drawn.delete(root)
+      region=null
       if(damage)include(damage,rect.l,rect.t,rect.r,rect.b)
       else damage=rect
     },
-    get dirty(){return !!damage},
-    repair(pass,clear){
+    // Share the exact texel crop between street selection and submission.
+    get region(){
+      if(!damage)return
+      if(region)return region
       const {l,t,r,b}=damage
-      damage=null
-      pass.setScissorRect(l,t,r-l,b-t)
-      pass.setPipeline(clear)
-      pass.draw(3)
       const crop=new T.Matrix4().set(
         side/(r-l),0,0,(side-r-l)/(r-l),
         0,side/(b-t),0,(t+b-side)/(b-t),
         0,0,1,0,
         0,0,0,1)
-      return new T.Frustum().setFromProjectionMatrix(crop.multiply(clip))
+      return region=new T.Frustum().setFromProjectionMatrix(crop.multiply(clip))
+    },
+    repair(pass,clear){
+      const {l,t,r,b}=damage
+      pass.setScissorRect(l,t,r-l,b-t)
+      pass.setPipeline(clear)
+      pass.draw(3)
+      damage=null
     }
   }
 }

@@ -1,10 +1,11 @@
 import {archivePaint} from './archivePaint.js'
-import {rasterPath} from '../engine/profile.js'
+import {profile,rasterPath} from '../engine/profile.js'
 import {unpackLights} from '../lighting/lightArchive.js'
 import {pageDoors} from '../activity/doors.js'
 import {mapFields} from '../survey/mapFields.js'
 import * as T from 'three'
 import {AffineInstances} from './instanceGeometry.js'
+import {PaletteAttribute} from './paletteAttribute.js'
 import {lettering} from './signs.js'
 import {tradePaper} from '../architecture/tradePaint.js'
 import {windowShape} from './windowShapes.js'
@@ -19,7 +20,7 @@ import {setts,deckMetal} from '../landscape/sett.js'
 import {treeShape} from '../landscape/v2/treeShapes.js'
 import {cutPaving} from '../survey/flagstones.js'
 import {installPlots} from '../survey/plotIndex.js'
-import {outlines} from '../survey/plan.js'
+import {installOutlines} from '../survey/plan.js'
 import {stream} from './stream.js'
 import {attachFixtures} from '../lighting/night.js'
 
@@ -27,6 +28,64 @@ const restoreTexture=textureReader([lettering,tradePaper,books,canvasArt,almanac
 const arrays={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Uint8Array}
 function sphere([x,y,z,r]){
   return new T.Sphere(new T.Vector3(x,y,z),r)
+}
+
+function expandShape({joinery,tree,sphere:bounds},points){
+  if(joinery){
+    const g=windowShape(joinery,joinery.part)
+    g.computeBoundingSphere()
+    return g
+  }
+  const g=treeShape(tree,points)
+  g.boundingSphere=sphere(bounds)
+  return g
+}
+
+// Each street needs only a fraction of the shared window patterns and
+// stand crowns. Keep their recipes in the dictionary, but let the streets
+// own the vertices. A short return can reuse recently released shapes.
+const spareShapes=new Set()
+let spareBytes=0
+class SharedShape{
+  constructor(recipe,points){
+    this.recipe=recipe
+    this.points=points
+    this.users=0
+  }
+  acquire(){
+    if(spareShapes.delete(this))spareBytes-=this.bytes
+    if(!this.geometry){
+      const g=expandShape(this.recipe,this.points)
+      this.bytes=g.index.array.byteLength
+      for(const a of Object.values(g.attributes))this.bytes+=a.array.byteLength
+      this.geometry=g
+    }
+    this.users++
+    return this.geometry
+  }
+  dispose(){
+    if(--this.users)return
+    spareShapes.add(this)
+    spareBytes+=this.bytes
+    while(spareBytes>8*1024*1024)spareShapes.values().next().value.evict()
+  }
+  evict(){
+    if(!spareShapes.delete(this))return
+    spareBytes-=this.bytes
+    this.geometry.dispose()
+    this.geometry=null
+  }
+}
+
+// The compiler gives a geometry-only library a contiguous range with
+// identical consumers. Keep the dictionary length and all other IDs intact.
+export function releaseLibrary(shapes,{first,end}){
+  for(let i=first;i<end;i++){
+    const shape=shapes[i]
+    if(shape instanceof SharedShape)shape.evict()
+    else shape.dispose()
+    shapes[i]=undefined
+  }
 }
 function paint({map,...record},textures){
   const m=archivePaint(record)
@@ -59,7 +118,8 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,{download,dependencies,survey,onReady}={}){
+export function cityArchive(url,{download,libraries,survey,onReady}={}){
+  let dependencies=libraries?.map(library=>library.ready)
   const pages=[]
   let finished=false,error,wake
   function notify(){
@@ -77,8 +137,8 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
     pages.length=0
     notify()
   }
-  // Inflate this street in parallel with its shared shapes. Do not take
-  // a copy of the shape table until all of its referenced slots are live.
+  // Inflate this street in parallel with its shared shapes. Wait for
+  // every referenced slot to be live before constructing any meshes.
   if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;notify()},failed)
   function receive(bytes){
     return stream({op:'city',url,bytes,survey},page=>{
@@ -98,19 +158,55 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
     }
     const {bytes,record,consumed,grid}=pages.shift()
     consumed()
+    const cuts=record.cuts
     function view([type,offset,n]){
+      // Descriptors use original archive addresses. Each compacted
+      // vertex column shifts all following views by the same byte count.
+      if(cuts){
+        let lo=0,hi=cuts.length/2
+        while(lo<hi){
+          const mid=(lo+hi)>>1
+          if(cuts[2*mid]<=offset)lo=mid+1
+          else hi=mid
+        }
+        if(lo)offset-=cuts[2*lo-1]
+      }
       return new arrays[type](bytes,offset,n)
     }
     return {record,view,bytes,grid}
   }
-  function* unpack({group,builder,plots,western,lighting,shared,resources,physical}){
+  function* unpack(options){
+    const acquired=new Set()
+    try{
+      yield* install(options,acquired)
+    }finally{
+      // A truncated archive never hands its assets to retireDistrict.
+      for(const shape of acquired)shape.dispose()
+      if(libraries)for(const library of libraries)library.dispose()
+    }
+  }
+  function* install({group,builder,plots,western,lighting,shared,resources,physical,library},acquired){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
       wake=null
     }
+    // A street appends its own shapes after the shared IDs. Keep only
+    // that tail instead of copying thousands of references per packet.
+    let base=shared?.shapes.length??0
     let {shapes,paints,textures}=resources??{
-      shapes:shared?.shapes.slice(),paints:shared?.paints.slice(),textures:shared?.textures.slice()
+      shapes:[],paints:shared?.paints.slice(),textures:shared?.textures.slice()
+    }
+    let expanded=false
+    function shapeAt(id){
+      if(id===undefined)return
+      const shape=id<base?shared.shapes[id]:shapes[id-base]
+      if(!(shape instanceof SharedShape))return shape
+      if(acquired.has(shape))return shape.geometry
+      if(!shape.geometry)expanded=true
+      const geometry=shape.acquire()
+      acquired.add(shape)
+      return geometry
     }
     const objects=[group],state=physical??{}
     if(shared)group.userData.buffers=[]
@@ -156,21 +252,15 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
           i+=n
         }
       }else if(r.sizes){
-        const points=view(r.vertices)
-        let i=0
-        for(const size of view(r.sizes)){
-          const line=[]
-          for(let j=0;j<size;j++)line.push([points[i++],points[i++]])
-          outlines.push(line)
-          if(outlines.length%512===0)yield
-        }
+        installOutlines(view(r.vertices),view(r.sizes))
       }else{
         if(r.independent&&!independent){
+          base=0
           shapes=[];paints=[];textures=[]
           independent=true
         }
-        function attribute([data,size,normalized]){
-          return new T.BufferAttribute(view(data),size,normalized)
+        function attribute([data,size,normalized,palette]){
+          return palette?new PaletteAttribute(view(data),view(palette)):new T.BufferAttribute(view(data),size,normalized)
         }
         // A library can finish before the dictionary. Keep early pixels
         // until their descriptor arrives. A later library fills the same
@@ -195,6 +285,10 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
         // Libraries may finish in any order. Reserve the entire shared
         // prefix so street-local IDs and disposal always start after it.
         if(r.shapeCount!==undefined)shapes.length=r.shapeCount
+        if(library&&r.first!==undefined){
+          library.first=r.first
+          library.end=r.first+r.shapes.length
+        }
         let slot=r.first??shapes.length
         for(const g of r.shapes){
           if(g.deferred){slot++;continue}
@@ -204,18 +298,14 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
             yield
             continue
           }
-          if(g.tree){
-            const shape=treeShape(g.tree,view(g.points))
-            shape.boundingSphere=sphere(g.sphere)
-            shapes[slot++]=shape
-            yield
-            continue
-          }
-          if(g.joinery){
-            const shape=windowShape(g.joinery,g.joinery.part)
-            shape.computeBoundingSphere()
-            shapes[slot++]=shape
-            if(slot%16===0)yield
+          if(g.tree||g.joinery){
+            const points=g.tree&&view(g.points)
+            if(profile.compact&&resources&&(g.joinery||g.tree.kind==='stand')){
+              shapes[slot++]=new SharedShape(g,points)
+            }else{
+              shapes[slot++]=expandShape(g,points)
+              if(g.tree||slot%16===0)yield
+            }
             continue
           }
           const shape=new T.BufferGeometry()
@@ -232,8 +322,8 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
             if(g.skyline){
               skyline={}
               for(const [name,a] of Object.entries(shape.attributes)){
-                const slice=a.array.subarray(0,g.skyline*a.itemSize)
-                skyline[name]=new T.BufferAttribute(slice,a.itemSize,a.normalized)
+                skyline[name]=a.palette?new PaletteAttribute(a.array.subarray(0,g.skyline),a.palette):
+                  new T.BufferAttribute(a.array.subarray(0,g.skyline*a.itemSize),a.itemSize,a.normalized)
               }
             }
             for(const {index,error,shadow,aerial} of g.levels){
@@ -256,7 +346,7 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
         let runs=r.packed?.size
         for(const node of r.nodes){
           const {type,batch,data,flags,lod}=node
-          const geometry=shapes[node.geometry],material=paints[node.material]
+          const geometry=shapeAt(node.geometry),material=paints[node.material]
           let o
           if(type==='Group')o=new T.Group()
           else if(type==='LOD')o=new T.LOD()
@@ -295,8 +385,8 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
           o.visible=!!(flags&4)
           o.frustumCulled=!!(flags&8)
           o.userData=data
-          if(data.nearShape!==undefined)data.nearShape=shapes[data.nearShape]
-          if(data.horizonShape!==undefined)data.horizonShape=shapes[data.horizonShape]
+          if(data.nearShape!==undefined)data.nearShape=shapeAt(data.nearShape)
+          if(data.horizonShape!==undefined)data.horizonShape=shapeAt(data.horizonShape)
           if(data.levels)for(const level of data.levels)level.range??=Infinity
           if(data.openings)for(const p of data.openings){
             p.centre=new T.Vector3().copy(p.centre)
@@ -312,20 +402,23 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
           if(lod)parent.addLevel(o,...lod)
           else parent.add(o)
           objects.push(o)
-          if(objects.length%48===0)yield
+          if(expanded||objects.length%48===0){expanded=false;yield}
         }
       }
       yield
     }
     if(state.blocks)restoreCity(builder,group,state,western)
     if(shared){
-      // The tile owns only the tail of each dictionary. All its views
-      // leave memory together, without a second copy per instance array.
-      group.userData.assets=independent?[...shapes,...paints,...textures]:[
-        ...shapes.slice(shared.shapes.length),...paints.slice(shared.paints.length),
-        ...textures.slice(shared.textures.length)
-      ]
+      group.userData.assets=shapes
+      if(independent)shapes.push(...paints,...textures)
+      else shapes.push(...paints.slice(shared.paints.length),...textures.slice(shared.textures.length))
       yield* restoreHerds(group)
+      group.userData.assets.push(...acquired)
+      acquired.clear()
+      if(libraries){
+        group.userData.assets.push(...libraries)
+        libraries=null
+      }
     }
   }
   return unpack

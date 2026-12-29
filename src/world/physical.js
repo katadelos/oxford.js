@@ -1,6 +1,6 @@
 import {spatialIndex} from '../core/spatial.js'
 import {walkingSpace} from '../activity/walkingSpace.js'
-import {siteBlocks,yardBlocks} from './obstacles.js'
+import {addObstacles,siteBlocks,yardBlocks} from './obstacles.js'
 
 // Install a complete physical page in one turn. Keep visited collision
 // indexes while the GPU retires the meshes. Pedestrian journeys and
@@ -26,16 +26,14 @@ export function physicalWorld(plots,reach,read){
   function load(page){
     const state={}
     return read(page.key,state).then(()=>{
-      for(const [target,table] of [[siteBlocks,state.sites],[yardBlocks,state.yards]]){
-        if(!table)continue
-        const survey=target.survey??=[]
-        if(page===western)survey.unshift(table)
-        else survey.push(table)
-      }
+      if(state.sites)addObstacles(siteBlocks,state.sites,page===western)
+      if(state.yards)addObstacles(yardBlocks,state.yards,page===western)
       plots.index.install(state.panels,state.order)
       if(state.fittings)plots.index.space.install(state.fittings,state.ids)
       plots.index.revision=(plots.index.revision??0)+1
       page.ready=true
+      // Only missing pages can block motion. Installed surveys stay resident.
+      cells.remove(page,...page.bounds)
     }).catch(error=>{
       page.pending=null
       page.retry=performance.now()+2000
@@ -50,7 +48,7 @@ export function physicalWorld(plots,reach,read){
     // immediately, even when the opening camera looks in from outside.
     if(includeWest&&western&&!western.ready)pending.push(western.pending??=load(western))
     for(const page of cells.collect(new Set(),x,z,radius)){
-      if(page.ready||includeWest&&page===western)continue
+      if(includeWest&&page===western)continue
       const [l,t,r,b]=page.bounds
       if(Math.hypot(Math.max(l-x,x-r,0),Math.max(t-z,z-b,0))>radius)continue
       if(speed!==undefined&&page.retry>performance.now()){lastX=undefined;continue}
@@ -72,7 +70,6 @@ export function physicalWorld(plots,reach,read){
     const candidates=cells.at(x,z)
     if(!candidates)return true
     for(const page of candidates){
-      if(page.ready)continue
       const [l,t,r,b]=page.bounds
       if(x>=l&&x<=r&&z>=t&&z<=b)return false
     }

@@ -33,11 +33,26 @@ export function solidLoft(rows,loop=false){
   if(rings.length<2||first.length<3||rings.some(r=>r.length!==first.length||
     r.some((p,i)=>p.distanceTo(r[(i+1)%r.length])<eps)))throw Error('Invalid solid rings')
   const faces=loop?[]:[...cap(first.slice().reverse()),...cap(last)]
+  // Slots between slate and tile tails split the exposed edge. Along
+  // the continuous bed, an intermediate station is redundant only if
+  // BOTH adjacent faces are straight extrusions. Keep each station
+  // beside a changing face so the two sides still share a whole edge.
+  if(!loop&&rings.length>2&&rings.every((r,j)=>
+    (!j||r[0].x>rings[j-1][0].x)&&r.every(p=>p.x===r[0].x))){
+    const straight=first.map((p,i)=>rings.every(r=>r[i].y===p.y&&r[i].z===p.z))
+    for(let i=0;i<first.length;i++){
+      if(!straight.at(i-1)||!straight[i]||!straight[(i+1)%first.length])continue
+      for(let j=1;j<rings.length-1;j++)rings[j][i]=first[i]
+    }
+  }
   if(loop)rings.push(first)
   for(let j=1;j<rings.length;j++)for(let i=0;i<first.length;i++){
     const k=(i+1)%first.length
     const a=rings[j-1][i],b=rings[j-1][k],c=rings[j][k],d=rings[j][i]
-    if(Math.abs(normal([a,b,c]).dot(d.clone().sub(a)))<eps)faces.push({row:[a,b,c,d]})
+    if(a===d&&b===c)continue
+    if(a===d)faces.push({row:[a,b,c]})
+    else if(b===c)faces.push({row:[a,b,d]})
+    else if(Math.abs(normal([a,b,c]).dot(d.clone().sub(a)))<eps)faces.push({row:[a,b,c,d]})
     else faces.push({row:[a,b,c]},{row:[a,c,d]})
   }
   const size=volume(faces)

@@ -1,6 +1,6 @@
 import {horizon} from '../src/data/heights.js'
 import {post,store,emit,write,packets} from './city-packets.js'
-import {surveyGrid} from '../src/landscape/terrain.js'
+import {surveyGrid,surveyRoadCuts} from '../src/landscape/terrain.js'
 import {outlines,roadSurfaces} from '../src/survey/plan.js'
 import {habitatPages} from './habitat-pages.js'
 import {coverPages,atlasBatch} from './cover-pages.js'
@@ -190,6 +190,21 @@ export async function gradeKey(){
     Array.from(new Uint32Array(await crypto.subtle.digest('SHA-256',data)))))
   return [columns,size,...sums]
 }
+async function roadCuts(){
+  for(const {key,geometry} of surveyRoadCuts()){
+    if(geometry){
+      const {groundXZ,position,uv,normal}=geometry.attributes
+      const indices=geometry.index.array,plan=groundXZ.array
+      // The compiler owns these arrays until write takes its snapshot.
+      // Retain exact packed heights, normals and wear along both wheel tracks.
+      for(let i=plan.length-1;i>=2;i--)plan[i]-=plan[i-2]
+      for(let i=indices.length-1;i>0;i--)indices[i]-=indices[i-1]
+      packets.push(new Uint32Array([position.count,...geometry.userData.roadLevel.rows]),
+        plan,position.array,uv.array,indices,normal.array)
+    }else packets.push(new Uint32Array(1))
+    await write('road-cut-'+key)
+  }
+}
 async function roads(grade){
   const path='/roads'
   // The painted mask reads every projected outline and the full kerb
@@ -203,6 +218,7 @@ async function roads(grade){
   // The ground and road directories share the atlas with the lamps.
   // Keep them out of the independently compressed road pages.
   const header=packets.splice(0)
+  if(import.meta.surveyCompiler)await roadCuts()
   emit({roads:await captureRoads()})
   await post(path+'/save',new Blob(packets))
   packets.unshift(...header)

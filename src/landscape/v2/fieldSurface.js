@@ -110,6 +110,8 @@ fn countryLane(p:vec2f,lanes:vec3f)->Lane{
   return Lane(vec4f(rg.x,finish*(1.-overlap),tram,abs(bed.x)),bed,dir);
 }
 fn farmSurface(p:vec2f,pixel:f32,noise:vec2f)->vec4f{
+  // Neither the farm swatches nor the town survey has weight in the centre.
+  if(length(p)<=280.){return vec4f(.19,.205,.078,0.);}
   let at=vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.));
   let grid=(at+vec2f(27000.,14500.))/${pitch}-.5;
   let t=fract(grid);

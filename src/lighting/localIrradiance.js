@@ -37,7 +37,7 @@ export function irradianceWorker(){
 
   // Convert static batches to world coordinates once, even across
   // several survey moves. The shared colour column is linear already.
-  function unpack({matrix:m,positions,indices,poses,stride,colours,uniform,scale,diameter,cylinder,sphere,finishes,plate}){
+  function unpack({matrix:m,positions,indices,poses,stride,colours,palette,uniform,scale,diameter,cylinder,sphere,finishes,plate}){
     function transform(row,i,x,y,z,s,point){
       row[i]=s*(m[0]*x+m[4]*y+m[8]*z)+(point?m[12]:0)
       row[i+1]=s*(m[1]*x+m[5]*y+m[9]*z)+(point?m[13]:0)
@@ -73,7 +73,8 @@ export function irradianceWorker(){
           projected[used++]=p[u];projected[used++]=p[v];projected[used++]=p[w]
         }
         projected[used++]=w
-        projected[used++]=tint??paint(colours[firstVertex]*scale,colours[firstVertex+1]*scale,colours[firstVertex+2]*scale)
+        const rgb=palette||colours,offset=palette?3*colours[indices[k]]:firstVertex
+        projected[used++]=tint??paint(rgb[offset]*scale,rgb[offset+1]*scale,rgb[offset+2]*scale)
       }
       return {triangles:projected.slice(0,used)}
     }

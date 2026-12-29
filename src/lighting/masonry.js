@@ -26,10 +26,12 @@ export function wallDeposits(air,renderer){
   air.depositBase={value:base}
   let dirty=true,cache=new Map(),cx=Infinity,cz=Infinity
   function ledges(mesh){
-    const out=[]
-    const {array,itemSize,count}=mesh.instanceMatrix
     const previous=cache.get(mesh)
     if(previous)return previous
+    // Keep the centres and extents together for the incoming strip test.
+    // A busy frontage otherwise allocates thousands of short-lived objects.
+    const out=[]
+    const {array,itemSize,count}=mesh.instanceMatrix
     for(let i=0,j=itemSize/4;i<count;i++,j+=itemSize){
       // Reject uprights and pitched roofs before expanding affine matrices.
       if(array[j+1]<.035||array[j+1]>.53||Math.abs(array[j])+Math.abs(array[j+2])>.01)continue
@@ -40,32 +42,47 @@ export function wallDeposits(air,renderer){
       const x=m[12],z=m[14],ground=heightAt(x,z)
       const y=m[13]-.5*m[5]+(mesh.userData.level?0:ground)
       if(y<ground+.28)continue
-      out.push({x,y,z,w,d,c:m[0]/w,s:m[2]/w,
-        sx:(Math.abs(m[0])+Math.abs(m[8]))*.5,sz:(Math.abs(m[2])+Math.abs(m[10]))*.5})
+      out.push(x,z,(Math.abs(m[0])+Math.abs(m[8]))*.5,(Math.abs(m[2])+Math.abs(m[10]))*.5,
+        y,w,d,m[0]/w,m[2]/w)
     }
     return out
   }
-  function paint({x,y,z,w,d,c,s,sx,sz},x0,z0,x1,z1,offsetX,offsetZ){
-    x-=cx-span/2;z-=cz-span/2
-    const top=rise*(y-base.y)
-    if(top<=0||top>=rows||(x+sx)*scale<=x0||(z+sz)*scale<=z0||
-      (x-sx)*scale>=x1||(z-sz)*scale>=z1)return
-    const left=Math.max(x0,Math.floor((x-sx)*scale)),right=Math.min(x1,Math.ceil((x+sx)*scale))
-    const front=Math.max(z0,Math.floor((z-sz)*scale)),back=Math.min(z1,Math.ceil((z+sz)*scale))
-    const extent=rise*(.5+Math.min(1.5,3.5*Math.min(w,d)))
-    const first=Math.max(0,Math.ceil(top-extent)),end=Math.ceil(top)
-    for(let j=front;j<back;j++)for(let i=left;i<right;i++){
-      const u=(i+.5)/scale-x,v=(j+.5)/scale-z
-      if(Math.abs(c*u+s*v)>.5*w+.04||Math.abs(c*v-s*u)>.5*d+.04)continue
-      let offset=(((j+offsetZ)%width)*rows+first)*width+(i+offsetX)%width
-      for(let k=first;k<end;k++,offset+=width){
-        const strength=1-Math.max(0,top-.5-k)/extent
-        bytes[offset]=Math.max(bytes[offset],255*strength*strength)
+  function paint(parts,x0,z0,x1,z1,offsetX,offsetZ){
+    const west=cx-span/2,north=cz-span/2
+    for(let at=0;at<parts.length;at+=9){
+      const x=parts[at]-west,z=parts[at+1]-north,sx=parts[at+2],sz=parts[at+3]
+      if((x+sx)*scale<=x0||(z+sz)*scale<=z0||(x-sx)*scale>=x1||(z-sz)*scale>=z1)continue
+      const y=parts[at+4],w=parts[at+5],d=parts[at+6],c=parts[at+7],s=parts[at+8]
+      const top=rise*(y-base.y)
+      if(top<=0||top>=rows)continue
+      const left=Math.max(x0,Math.floor((x-sx)*scale)),right=Math.min(x1,Math.ceil((x+sx)*scale))
+      const front=Math.max(z0,Math.floor((z-sz)*scale)),back=Math.min(z1,Math.ceil((z+sz)*scale))
+      const extent=rise*(.5+Math.min(1.5,3.5*Math.min(w,d)))
+      const first=Math.max(0,Math.ceil(top-extent)),end=Math.ceil(top)
+      for(let j=front;j<back;j++)for(let i=left;i<right;i++){
+        const u=(i+.5)/scale-x,v=(j+.5)/scale-z
+        if(Math.abs(c*u+s*v)>.5*w+.04||Math.abs(c*v-s*u)>.5*d+.04)continue
+        let offset=(((j+offsetZ)%width)*rows+first)*width+(i+offsetX)%width
+        for(let k=first;k<end;k++,offset+=width){
+          const strength=1-Math.max(0,top-.5-k)/extent
+          bytes[offset]=Math.max(bytes[offset],255*strength*strength)
+        }
       }
     }
   }
-  function invalidate({center,radius}){
-    if((center.x-cx)**2+(center.z-cz)**2<(radius+35)**2)dirty=true
+  function castsLedges(mesh){
+    return (mesh.material.defines?.BOX||mesh.geometry.type==='WindowSill')&&
+      mesh.userData.levels&&mesh.instanceMatrix.array.length
+  }
+  function within({center,radius}){
+    return (center.x-cx)**2+(center.z-cz)**2<=(radius+35)**2
+  }
+  function invalidate({bounds,items}){
+    if(dirty||!within(bounds))return
+    for(const {mesh,sphere} of items)if(within(sphere)&&castsLedges(mesh)){
+      dirty=true
+      break
+    }
   }
   // A two-metre step divides the volume exactly. An incoming strip
   // always replaces the outgoing one at the same texture coordinates.
@@ -76,10 +93,10 @@ export function wallDeposits(air,renderer){
     const x=(x0+ox)%width,z=(z0+oz)%width
     const w=x1-x0,d=z1-z0
     if(w===width)bytes.fill(0,z*rows*width,(z+d)*rows*width)
-    else for(let k=x;k<bytes.length;k+=width){
-      for(let i=k;i<k+w;i++)bytes[i]=0
+    else for(let k=x/2;k<pairs.length;k+=width/2){
+      for(let i=k;i<k+w/2;i++)pairs[i]=0
     }
-    for(const parts of cache.values())for(const part of parts)paint(part,x0,z0,x1,z1,ox,oz)
+    for(const parts of cache.values())paint(parts,x0,z0,x1,z1,ox,oz)
     let data
     if(dx){
       for(let i=x/2,j=0;i<pairs.length;i+=width/2)
@@ -106,8 +123,7 @@ export function wallDeposits(air,renderer){
     cx=x;cz=z
     const next=new Map()
     nearby(x,z,35,mesh=>{
-      if(!mesh.material.defines?.BOX&&mesh.geometry.type!=='WindowSill')return
-      if(!mesh.userData.levels||!mesh.instanceMatrix.array.length)return
+      if(!castsLedges(mesh))return
       next.set(mesh,ledges(mesh))
     })
     cache=next
@@ -121,7 +137,7 @@ export function wallDeposits(air,renderer){
     }
     base.set(x-span/2,Math.round(ground/4)*4-4,z-span/2)
     bytes.fill(0)
-    for(const parts of cache.values())for(const part of parts)paint(part,0,0,width,width,0,0)
+    for(const parts of cache.values())paint(parts,0,0,width,width,0,0)
     resident=false
     texture.needsUpdate=true
     dirty=false
