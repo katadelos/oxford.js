@@ -10,9 +10,9 @@ export const tend=13,feed=14,liftCloth=15,observe=16,carry=17,hold=18
 export const salute=19,gather=20,adjust=21,amble=22,punt=23,puntSeat=24,fielding=25
 export const offer=26,enquire=27,explain=28,sorting=29,inspect=30,listen=31
 export const hurry=32,childDress=33,purposeful=34,cautious=35,rank=36,cab=37,restless=38,sitWatch=39,slowDress=40
-export const tiller=41
+export const tiller=41,motorist=42
 export const stepLength=[0,.555,.68,.749,.555,.483,0,0,0,.66,0,0,0,0,0,0,0,.555,0,0,0,0,.604,0,0,0,
-  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0]
+  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0,0]
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',

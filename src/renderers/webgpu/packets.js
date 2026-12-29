@@ -712,7 +712,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       side:m.side,distance:target===opaque?0:depthOf(mesh)}
     target.push(draw)
     if(!shadow&&kind===9)ground.push(draw)
-    if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray||mesh.railBody?.active))moving.push(draw)
+    if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray||
+      mesh.userData.motor||mesh.railBody?.active))moving.push(draw)
   }
   return {
     hasSign(map){

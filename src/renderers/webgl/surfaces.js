@@ -135,7 +135,7 @@ const capture=`
       }
     #endif
     #ifdef FINISH
-      if(tag>=17){
+      if(tag>=17&&tag<=19){
         faceData.xyz=vec3(vCutUV.x,2.,vCutUV.y);
         uv=vCutUV;
       }

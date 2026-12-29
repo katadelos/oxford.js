@@ -274,7 +274,19 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
       return crack+(2.4*l+.14*m)*roll*Math.exp(-t*.84)
     })
   }
-  const listeners={walk,person,cart,finish,thunder,mill:millSound(camera,make,voice,pan,cart)}
+  // Four-cylinder four-stroke. Two exhaust pulses per revolution,
+  // with a different attack on each of the four successive beats.
+  let exhaust
+  function motor(rpm){
+    if(rpm&&!exhaust)exhaust=loop(make(2,(t,l,m,h)=>{
+      const beat=t*32,u=beat%1,stroke=Math.floor(beat)%4
+      const burst=Math.exp(-5.2*u)*(1+.084*Math.cos(stroke*Math.PI/2))
+      return burst*(.47*Math.sin(tau*3*u)+.28*Math.sin(tau*5*u)+.55*m+.96*l)
+        +.13*Math.sin(tau*beat*2)+.046*h*Math.exp(-24*((u+.38)%1))
+    }))
+    exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm/960:1)
+  }
+  const listeners={walk,person,cart,finish,thunder,motor,mill:millSound(camera,make,voice,pan,cart)}
   return (flight,inside,covered)=>{
     enclosed=inside
     const {position:eye}=camera,now=context.currentTime

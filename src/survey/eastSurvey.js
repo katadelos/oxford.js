@@ -1,5 +1,6 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement} from './streetProfile.js'
 import {bridge} from './botanicSurvey.js'
+import {garagePoint,northEnd} from './morris.js'
 
 // OS tram centre line. Preserve the changes of bearing either side of
 // Eastgate and the long curve past the entrance to Magdalen.
@@ -44,14 +45,19 @@ export const lowerHigh=profiledStreet([
   [1018,303.4,...approach],[1030.7,310.95,...approach],[1044.1,321.3,...approach],
   [1057.4,334.3,...approach],[1074,351,...approach],[1098,372.8,...approach],[...bridge(0,0),...approach]
 ],'centre-setts')
-// NLS OS 25-inch east plate, SP 519 063. The dashed kerbs open
-// out north of the entrance to Magdalen, then tighten at Holywell.
+// NLS OS 25-inch east, SP 519 063. The dashed kerbs pull towards
+// no. 18 on the bend, then splay across the front of the garage.
+// Interpolate under L.B. and the Gallows label. Minn, POX0104538–41
+// (22 June 1913) and POX0124660 (1913): continuous, wheel-marked
+// surface between the stone channels. Water-bound macadam inferred.
 export const longwall=profiledStreet([
-  [955.5,275.76,6.5,2,2],[958.2,252.22,6.2,3.9,2.2],[963.5,221.5,5.4,1.5,2.3],
-  [966,186.2,7.1,2.4,2.5],[967.1,142,10.4,2.1,3.1],[968.7,105.2,12.6,1.9,2.7],
-  [969.6,79.5,13.4,1.9,1.9],[965.1,61.7,6.6,1.55,1.65],[960.8,52,6.1,1.4,1.5],[951.4,37.2,7.3,1.7,1.5],
-  [937.2,19.6,8.2,2.3,1.7],[925.9,8.9,7.8,3,1.8]
-],true)
+  [955.5,275.76,6.5,2,2],[958.2,252.22,6.2,3.9,3.98],[963.5,221.5,5.4,1.5,3.4],
+  [966,186.2,7.1,2.4,2.9],[967.1,142,10.4,2.1,2.85],[968.7,105.2,12.6,1.9,2.25],
+  [969.6,79.5,13.4,1.9,2.12],[964.05,62.1,7.4,2.1,2.72],[959.77,52.6,5.9,1.75,3.09],
+  [950.39,38.04,7.04,1.85,3.43],[936,20.68,9.53,1.91,3.44],
+  // Follow both returns of the Grove wall opposite the chauffeurs' room.
+  [931.12,14.99,8.69,2.64,4.02],[928.65,12.11,8.27,3.03,1.52],[925.9,8.9,7.8,3,1.8]
+],'macadam',{left:'frontage',right:'frontage'})
 function grid(a,b,bearing){
   const c=Math.cos(bearing),t=Math.sin(bearing)
   const at=(x,z)=>[a+x*c-z*t,b+x*t+z*c]
@@ -68,13 +74,33 @@ const lane=(line,w)=>[line.map(p=>wykeham(...p)),w,false]
 export const holywellLine=profiledStreet([
   // OS north and east plates. Holywell's dashed kerbs run close to
   // both walls. Infer the split where the lettering covers the dashes.
+  // Minn POX0103838 (1907): continuous metalling into St Cross Road.
   [675,-24,6.6,1.4,2.1],[694,-22.9,4.8,1.2,1.25],[709,-21.75,4.8,1.2,1.25],
   [731,-19.4,5.3,1.5,1.4],[759,-14.6,5.5,1.55,1.45],[807,-7.9,5.4,1.5,1.45],
   [818,-6.9,5,1.4,1.25],[835,-4.4,5.6,1.55,1.45],[865,-.6,5.7,1.55,1.55],
-  [881,1.7,5.4,1.45,1.4],[899,4,5.6,1.4,1.5],[914,6.9,5.4,1.3,1.5],[925.9,8.9,7.8,1.9,1.8]
-],true)
+  [881,1.7,5.4,1.45,1.4],[899,4,5.6,1.4,2.48],[914,6.9,5.4,1.3,2.74],[925.9,8.9,7.8,1.9,1.8]
+],'macadam')
+// The dashes turn between no. 100 and the chauffeurs' room. The cut
+// across the alley mouth is inferred between the two end jambs.
+const holywellCorner=[[921.49,15.11],[923.24,12.12]]
+frontagePavement(holywellLine,'right',[914,6.9],[925.9,8.9],[
+  null,[[920.351,14.084],[920.94,11.14]],holywellCorner
+])
+frontagePavement(longwall,'left',[928.65,12.11],[925.9,8.9],[
+  null,[northEnd,[924.84,13.92]],holywellCorner
+])
 export const eastStreets=[upperHigh,lowerHigh,longwall,holywellLine]
+// Lower the public flags in front of the doors, leaving a kerb at each jamb.
+export const garageEntrance=[[garagePoint(0,2.56),garagePoint(0,0)],3.24]
 export const eastRoads=[...eastStreets,
+  // Pitch from just inside the reveals so the rounded end of the bed
+  // dies under the flags. Fan into the yard and turn to the workshop
+  // (POX0119312). Paving and turn inferred.
+  profiledStreet([
+    [...garagePoint(0,-.68),4.14,0,0],[...garagePoint(0,-.83),4.14,0,0],
+    [...garagePoint(0,-6.45),4.14,0,0],[...garagePoint(0,-15),5.28,0,0],
+    [921.35,43.3,4.2,0,0],[920.66,44.84,4,0,0]
+  ],'coach-setts'),
   [[[621,40.55],[621.88,24],[622.1,21.4],[637.5,22.4],[643,21.8],[650.8,20],[653.2,-18.8],[653.2,-24.6]],1.5,false],
   [[[650.41,22.53],[647.12,22.17],[645.83,21.84]],1.41,false],
   lane([[-16.16,-23.44],[10,-23.44]],2.9),

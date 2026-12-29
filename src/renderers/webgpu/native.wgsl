@@ -1301,6 +1301,10 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let index=u32(kind)-64u;
     let coords=(vec2f(vec2u(index%8u,index/8u))+clamp(vec2f(tex.x,1.-tex.y),vec2f(.008),vec2f(.992)))/vec2f(8.,f32(textureDimensions(labels).y)/64.);
     tint=textureSampleLevel(labels,repeatSampler,coords,0.).rgb;
+  }else if(id==20.||id==21.){
+    // Buffed brass and enamel move with the car. No masonry projection.
+    rough=select(.28,.21,id==20.);
+    uptake=.04;
   }else if(sourceKind<=5.5&&kind!=4.&&code>=0.){
     let wall=kind>.5&&abs(n.y)<.23;
     if(!wall&&kind>=1.&&id==0.){
@@ -1594,7 +1598,8 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     }
   }else if(kind!=11.&&kind!=10.){
     if(surfaceId==3.){lampGloss=.44;}
-    if(surfaceId==5.){lampGloss=.83;}
+    if(surfaceId==5.||surfaceId==20.){lampGloss=.83;}
+    if(surfaceId==21.){lampGloss=.57;}
     if(surfaceId==6.||surfaceId==15.){lampGloss=.32;}
     var sheet=0.;
     if(view.sun.w>0.){

@@ -35,7 +35,8 @@ fn schlickWeight(c:f32)->f32{
 fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
                  incidence:f32,roughness:f32,id:f32,wet:f32,road:f32,footprint:f32,variance:f32,probe:Probe,openSky:f32,cloud:f32)->vec3f{
   let iron=id==3.;
-  let brass=id==5.;
+  let brass=id==5.||id==20.;
+  let enamel=id==21.;
   let conductor=select(select(select(0.,.36,iron),.86,brass),.31,id==6.||id==15.);
   let metalTint=select(vec3f(.28,.27,.26),mix(vec3f(.85,.54,.21),base,.42),brass);
   let f0=mix(vec3f(mix(.04,.021,wet)),metalTint,conductor);
@@ -72,12 +73,12 @@ fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f
   let visibility=openSky*(.38+.62*probe.sky);
   let vault=mix(ambient,view.skyLight.rgb*visibility,.8-.58*cone);
   var environment=mix(ambient*.67,vault,sky);
-  if(wet>.05||conductor>0.){
+  if(wet>.05||conductor>0.||enamel){
     let mask=skylineMask(probe,ray,.1+.48*cone);
     let facade=ambient*(.19+.81*probe.albedo);
     // A damp crown has a broad highlight, but only a continuous film
     // can resolve the opposite wall. Count its projected reflectance.
-    let polish=max(continuous,conductor*(1.-smoothstep(.12,.45,a)));
+    let polish=max(continuous,select(conductor,.91,enamel)*(1.-smoothstep(.12,.45,a)));
     let detail=polish*smoothstep(.003,.014,polish*max(fresnel.r,fresnel.g));
     if(detail>.02&&sky>0.){
       environment=mix(environment,reflectedSky(p,ray,detail)*openSky,detail*sky);

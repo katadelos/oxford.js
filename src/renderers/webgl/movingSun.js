@@ -44,7 +44,7 @@ export function movingSun(scene,renderer,air,freight,boats,castCattle){
     if(!materials.has(deform))materials.set(deform,depthMaterial(deform))
     casters.push({mesh,material:materials.get(deform)})
   })
-  return (camera,castTrain)=>{
+  return (camera,castTrain,castMotor)=>{
     air.lampDepth.value=lamps
     air.movingRange.value=0
     const mode=actorMode(air)
@@ -60,6 +60,7 @@ export function movingSun(scene,renderer,air,freight,boats,castCattle){
     boats.cast(part)
     castCattle(part)
     castTrain(part)
+    castMotor(part)
     if(!list.length)return
     const eye=light(camera,air.sunDir.value,size,mode<0)
     air.movingProjection.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {character,aviator} from './palette.js'
-import {controls,idle,pilot,seated,walk,stepLength} from './rig.js'
+import {controls,idle,pilot,motorist,seatHeight,seated,walk,stepLength} from './rig.js'
 
 // One player, whether at the crossbar, in a cab or walking the train.
 // Keep the eye and deck transforms in double precision until the draw.
@@ -14,7 +14,8 @@ export function traveller(geometry,bodyCount){
     visible=true
     geometry.setDrawRange(0,inside?bodyCount:geometry.index.count)
     actor.rest=rest
-    actor.sit=+(rest===seated)
+    actor.sit=+(rest===seated||rest===motorist)
+    actor.restCycle=undefined
     actor.clip=walk
     walking=false
   }
@@ -30,6 +31,11 @@ export function traveller(geometry,bodyCount){
       walking=true
     }
   }
+  function drive(frame,inside,steer){
+    show(inside,motorist)
+    actor.restCycle=.5+steer*.8
+    root.multiplyMatrices(frame,offset.makeRotationY(Math.PI).setPosition(.205,.674-seatHeight,.615))
+  }
   function fly(frame,inside){
     show(inside,pilot)
     root.multiplyMatrices(frame,deck)
@@ -44,5 +50,5 @@ export function traveller(geometry,bodyCount){
     last=now
     pose(actor,true,append)
   }
-  return {ride,fly,draw,hide(){visible=false}}
+  return {ride,drive,fly,draw,hide(){visible=false}}
 }

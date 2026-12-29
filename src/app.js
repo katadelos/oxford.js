@@ -1,3 +1,5 @@
+import {motoring} from './viewer/motoring.js'
+import {garageView} from './survey/morris.js'
 import {catRig} from './activity/catRig.js'
 import {streetPeople} from './viewer/streetPeople.js'
 import {gradeWindrush,gradeOxford,centre,westSteps,northOxfordSteps,
@@ -74,7 +76,7 @@ const air=environment(scene,renderer,city,landscapeVisit?'Scattered':undefined),
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 const places=[
-  ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
+  ...[bodleianView,mooring,garageView,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...yardViews,...crossingViews,...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
@@ -404,6 +406,8 @@ const compare=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
 train=shuttle(scene,camera,air.uniforms,audio,elevation)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
+const ready=import.meta.prebuilt?(x,z)=>plots.physical.ready(x,z):undefined
+const motor=motoring(scene,camera,elevation,free,ready,freight,carts,shadeActor)
 let inCab=false
 const toolbar=$('nav'),more=$('#more')
 function options(open){
@@ -486,6 +490,7 @@ cellarAction.onclick=()=>{
   cellarAction.hidden=true
 }
 function setMode(next){
+  if(next!=='drive')motor.stop()
   if(hire.open)hire.close()
   if(below){
     writer.show(false)
@@ -500,7 +505,7 @@ function setMode(next){
   if(!inCab)cabs.leave()
   document.body.classList.toggle('passenger',inCab||next==='ship')
   document.body.classList.remove('riding','exterior')
-  const walking=next==='walk'||inCab||next==='ship'
+  const walking=next==='walk'||next==='drive'||inCab||next==='ship'
   flying=next==='flight'
   nav.controls.enabled=next==='orbit'
   document.body.classList.toggle('walking',walking)
@@ -520,8 +525,7 @@ function setMode(next){
 }
 let indoorFloor
 const {walkable,indoorLevel,move:walk}=walker({
-  elevation,free,carts,freight,
-  ready:import.meta.prebuilt?(x,z)=>plots.physical.ready(x,z):undefined
+  elevation,free:(x,z)=>motor.clear(x,z)&&free(x,z),carts,freight,ready
 })
 function startWalking(floor){
   pos.y=eyeHeight
@@ -529,6 +533,23 @@ function startWalking(floor){
   indoorFloor=floor
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
   camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
+}
+$('#drive').onclick=()=>{
+  if(!motor.board(pos))return canvas.focus()
+  setMode('drive')
+  document.body.classList.add('riding')
+  camera.near=.035;camera.fov=72;camera.updateProjectionMatrix()
+  $('small').textContent='W/S to drive or reverse · A/D to steer · Space to brake · Drag to look · C for view · E to get out'
+}
+$('#motorView').onclick=()=>{motor.toggle();canvas.focus()}
+$('#motorExit').onclick=()=>{
+  const heading=motor.alight(pos,walkable)
+  if(heading===undefined){
+    $('small').textContent='Move into open space to get out'
+    return
+  }
+  yaw=heading;pitch=-.28
+  startWalking()
 }
 function embark(walkIn=false){
   if(!walkIn)startWalking()
@@ -676,11 +697,11 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(name===garageView[0]||works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
     startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:cameraRoom?cameraDatum()+y:indoor?y:undefined)
-    yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
+    yaw=bearing;pitch=T.MathUtils.degToRad(name===garageView[0]&&camera.aspect<.8?-3:tilt)
   }else if(stationViews.includes(places[i])){
     if(!$('#blend').hidden)$('#survey').click()
     startWalking()
@@ -820,6 +841,14 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'&&toolbar.classList.contains('open')){options(false);canvas.focus();return}
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
   if(keeper.key(e)){e.preventDefault();keys.delete(e.code);return}
+  if(motor.active&&(e.code==='KeyE'||e.key==='Escape'||e.code==='KeyC')){
+    if(!e.repeat)$(e.code==='KeyC'?'#motorView':'#motorExit').click()
+    e.preventDefault();return
+  }
+  if(e.code==='KeyE'&&!$('#motor').hidden&&!$('#drive').hidden){
+    if(!e.repeat)$('#drive').click()
+    e.preventDefault();return
+  }
   if(e.key==='Escape'&&cabs.busy){leaveCarriage();return}
   if(e.key==='Escape'){enableOrbit();return}
   if(flying&&e.code==='KeyL'&&!aircraft.grounded){
@@ -827,7 +856,7 @@ addEventListener('keydown',e=>{
     return
   }
   const platform=!$('#rail').hidden&&!$('#boarding').hidden?'boarding':null
-  const action={KeyG:'atlasButton',KeyF:train.riding||inCab||ship.aboard?null:'fly',KeyT:'train',
+  const action={KeyG:'atlasButton',KeyF:train.riding||inCab||ship.aboard||motor.active?null:'fly',KeyT:'train',
     KeyC:flying?'viewpoint':ship.aboard?'shipView':inCab?'cabView':train.riding?'carriageView':null,
     KeyH:train.riding?'whistle':flying||cabs.busy||ship.aboard?null:'hail',
     KeyB:platform,KeyE:train.riding?'interact':platform,KeyR:train.riding?'connect':null
@@ -839,7 +868,7 @@ addEventListener('keydown',e=>{
       visit(menu.selectedIndex+(e.key==='ArrowLeft'?-1:1));e.preventDefault()
     }
   }else{
-    if(flying&&e.code==='Space'&&e.target===canvas)e.preventDefault()
+    if((flying||motor.active)&&e.code==='Space'&&e.target===canvas)e.preventDefault()
     keys.add(e.code)
   }
 })
@@ -853,6 +882,7 @@ canvas.onpointermove=e=>{
   drag=e
   if(flying)return aircraft.drag(dx,dy)
   if(ship.aboard)return ship.drag(dx,dy)
+  if(motor.active)return motor.drag(dx,dy)
   if(inCab)return cab.drag(dx,dy)
   yaw+=dx*.0035
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.012:1.54)
@@ -869,7 +899,7 @@ const presentPeople=streetPeople(population,shadows,flyBirds,!!city)
 const castPeople=backend.actorShadows?.(scene,air,freight,boats,castCattle)
 let lowOrbit=false
 const streetTime=streetClock(population,train,()=>({
-  walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard,
+  walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active,
   below,indoors:indoorFloor!=null,eye:camera.position,pos,night:air.uniforms.night.value,flyerPosition
 }),()=>guide.open||document.hidden,()=>inspector?.())
 function linkedView(){
@@ -969,7 +999,7 @@ function renderFrame(t){
   const dt=Math.min(.05,seconds);last=t
   patron.hide()
   ship.step(seconds)
-  const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
+  const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active&&!below&&indoorFloor==null
   train.step(seconds,onStreet?pos:null)
   const stop=train.currentStop
   if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
@@ -998,6 +1028,11 @@ function renderFrame(t){
     pos.set(x,y-elevation(x,z),z)
     yaw=-nav.controls.getAzimuthalAngle()
     pitch=nav.controls.getPolarAngle()-Math.PI/2
+  }else if(motor.active){
+    const pedal=touch.left.y+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')
+    const steering=touch.left.x+k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')
+    yaw=motor.drive(seconds,pedal,steering,touch.braking||k('Space'),pos,patron)
+    pitch=camera.rotation.x
   }else if(inCab||ship.aboard){
     const vehicle=inCab?cab:ship
     vehicle.drag(dt*360*(k('ArrowRight')-k('ArrowLeft')),dt*280*(k('ArrowUp')-k('ArrowDown')))
@@ -1037,7 +1072,7 @@ function renderFrame(t){
       camera.rotation.set(pitch,-yaw,0,'YXZ')
     }
   }
-  const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
+  const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!motor.active
   offerAction(walking)
   writer?.tick(t,below)
   if(below){
@@ -1058,13 +1093,16 @@ function renderFrame(t){
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,train.enclosed,cabs.inside,pavement,roof)
   worksClock+=elapsed
   freight.update(worksClock,camera.position)
+  street?.motor(motor.rpm)
   street?.mill(worksClock,freight.drays)
   street?.walk(walked,dt,train.riding||indoorFloor!=null)
-  train.controls(pos,flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
-  ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
+  motor.displayCars(camera.position)
+  train.controls(pos,motor.active||flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
+  ship.controls(!motor.active&&!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
   const roadside=walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden
+  const offered=motor.controls(pos,roadside,!$('#blend').hidden)
   const waiting=roadside&&cabs.rank(pos)
-  cab.controls(roadside&&(waiting||cabs.pickup(pos)),waiting)
+  cab.controls(!offered&&roadside&&(waiting||cabs.pickup(pos)),waiting)
   if(compassYaw!==yaw){
     needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
     compassYaw=yaw
@@ -1104,7 +1142,7 @@ function renderFrame(t){
   smoke(camera,sun.castShadow)
   presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
-  if(castPeople&&sun.castShadow)castPeople(camera,train.cast)
+  if(castPeople&&sun.castShadow)castPeople(camera,train.cast,motor.cast)
   display.render(scene,camera,updateDetail.forward)
   if(splash.open){
     splash.close()

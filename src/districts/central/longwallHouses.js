@@ -1,3 +1,4 @@
+import {morrisGarage} from './morrisGarage.js'
 import {retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange,projection} from '../../architecture/stoneRange.js'
@@ -348,33 +349,11 @@ export function longwallPlace(){
   wall(934.04,190.159,951.472,188.96,2.15)
 }
 
-// POX0119312 (1907–08). The bastion behind the low roofs on the
-// left puts the photographed workshop inside the yard facing north.
-// The later OS infill and the 1910 motor palace do not belong here.
-// The old stable screen and vehicle entry position are conjectural.
+// The old workshop behind the new frontage was still in service
+// in 1913 (Historic England 1407549). Retain the 1907–08 yard view.
 export function longwallReturn(){
   const motor=bend+' Oxford Garage, POX0119312 (1907–08), workshop, lettering, boarded sheds.'
-  const a=[945.715,40.638],b=[922.617,16.141]
-  const {front:f,rear,rooms,yard}=passage(plot('longwall/livery',a,b,6.139,5.837,2.095,brick,motor,tile),0,4.39,3.245,oak)
-  for(const k of sides){
-    const room=rooms[k],inside=yard[k]
-    plinth(room,.41)
-    door(room,-k*5.52,green,1.06,2.19,.37)
-    for(const x of [-3.3,1.11,4.59]){
-      light(room,'lower-'+x,x*k,1.71,1.18,1.54,2,4)
-      light(f,'loft-'+k+'-'+x,(x+9.515)*k,4.398,1.46,1.44,3,3,oak,'casement')
-    }
-    for(const [i,x] of [-4.92,0,4.92].entries()){
-      door(inside,x,oak,3.58,2.79,0,'stall-'+i,'boarded')
-      light(rear,'hay-'+k+'-'+i,x+k*9.515,4.49,1.51,1.27,3,3,oak,'casement')
-    }
-  }
-  light(f,'central',0,4.52,2.17,1.46,4,3,oak,'fixed')
-  f.box(0,3.42,.092,f.w,.23,.26,dress)
-  rain(f,5.837)
-  rain(rear,5.837)
-  rooms[1].box(rooms[1].w/2-1.064,1.271,.099,.421,.794,.259,'#9a3828')
-  rooms[1].box(rooms[1].w/2-1.064,1.486,.241,.317,.061,.048,iron)
+  morrisGarage()
   const shop=streetRange(plot('longwall/oxford-garage',[927.61,46.179],[908.982,44.504],9.388,5.57,2.339,
     material('wood','#554435'),motor))
   const workshop=shop.front

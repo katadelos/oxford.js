@@ -5,6 +5,7 @@ import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
+import {parcel} from '../../landscape/cover.js'
 import {world} from '../../survey/southRoads.js'
 
 // Long Wall in the 25-inch survey. EA 1 m surface and Earth roof profiles.
@@ -252,10 +253,10 @@ export function longwallStreet(s){
   surface(s,957.07,102.17,7.51,3.37,.022,.045,gravel)
   surface(s,946.4,130.1,15.22,6.48,0,.044,gravel)
   surface(s,956.39,127.68,7.89,3.08,.025,.043,gravel)
-  surface(s,918.47,34.63,16.96,22.09,.088,.042,gravel)
-  surface(s,928.15,37.08,7.79,18.46,0,.044,gravel)
-  surface(s,932.91,40.99,10.59,13.96,.49,.047,gravel)
-  surface(s,931.29,31.15,4.43,8.07,.815,.048,gravel)
+  // POX0119312, the workshop court. The gravel under the pitched
+  // drive follows the terrain right up to the shed doors.
+  parcel([[912,24],[923,19],[943,41],[937,50],[927,46.2],[908.98,44.5]],
+    {colour:gravel,height:0,priority:20})
   grove()
   school()
 }

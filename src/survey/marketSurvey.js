@@ -143,6 +143,8 @@ export const marketRoads=[
   [[[318.2,281.25],[327,278.5],[337,275.4],[359.5,268.45]],3.1,true],
   // Queen Street ends at the New Road and Castle Street fork.
   // Queen Street, OS city plate. Allow for the bow in the north shops.
+  // Taunt POX0105750 (1907), looking past the Wilberforce towards
+  // Carfax. A narrow pitched tram bed between smoother wheelways.
   profiledStreet([
     [333,323,10.9,2.26,2.26],[319,330,9,1.7,2],[313,333.3,7.5,1.55,1.7],
     [306,339.1,5.9,1.4,1.45],[299,342,5.9,1.4,1.45],[290,345.2,6.2,1.55,1.5],
@@ -150,7 +152,7 @@ export const marketRoads=[
     [257,353,10.9,2.26,2.26],
     [244,357,10.9,2.26,2.26],[221,364,10.9,2.26,2.26],[206,366,10.9,2.26,2.26],
     [198,367.4,10.9,2.26,2.26],[194,368,8,1.65,2],[181,369.25,7.3,1.4,2],[171,371,7.6,1.4,2]
-  ],true),
+  ],'tram-setts'),
   // St Ebbe's Street narrows sharply south of the Queen Street turn.
   profiledStreet([
     [194,368,5.5,1.5,1.4],[191.9,379,4.3,1.4,1.2],[192.8,385,3.9,1.2,1.1],

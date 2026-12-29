@@ -392,7 +392,16 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
       float sky=smoothstep(-.26,.7,ray.y)*(1.-vaultBlock);
       float sheen=(.004+.092*glint*glint*glint)*polish*(1.-night);
-      if(materialTag==3||materialTag==5||materialTag==6||materialTag==15){
+      if(materialTag==20||materialTag==21){
+        // Polished radiator and curved coach panels retain the moving
+        // street reflection. Only the brass colours the reflected ray.
+        lampGloss=materialTag==20?.83:.57;
+        vec3 f0=materialTag==20?vec3(.86,.61,.28):vec3(.046);
+        vec3 fresnel=mix(f0,vec3(1.),pow(glint,5.));
+        vec3 env=mix(.12*skyLight,reflectedSky(site,ray,polish),smoothstep(-.13,.22,ray.y)*(1.-vaultBlock));
+        env=streetImage(env,site,axis,ray,polish,materialTag==20?.044:.078,cloudLight);
+        outgoingLight=mix(outgoingLight,env,fresnel*polish*(1.-night));
+      }else if(materialTag==3||materialTag==5||materialTag==6||materialTag==15){
         bool brass=materialTag==5;
         vec3 metal=brass?vec3(.78,.53,.22):vec3(.19,.18,.17);
         vec3 environment=mix(.18*skyLight,reflectedSky(site,ray,polish),sky);

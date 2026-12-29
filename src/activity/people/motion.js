@@ -267,7 +267,8 @@ function pose(clip,phase){
   const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
   const carrying=clip===rig.carry||clip===rig.hold
   const cab=clip===rig.rank||clip===rig.cab
-  const waiting=clip===rig.waiting||clip===rig.rank,driving=clip===rig.driving||cab||waiting
+  const motoring=clip===rig.motorist
+  const waiting=clip===rig.waiting||clip===rig.rank,driving=clip===rig.driving||cab||waiting||motoring
   const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||driving||afloat,turning=clip===rig.turn
   const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
   const ease=clip===rig.amble?.78:carrying?.58:slow?.83:child?1.28:clip===rig.cautious?.71:1
@@ -328,6 +329,10 @@ function pose(clip,phase){
     twist=.186*scan
     roll=.051*sin(cycle-.22)
     bounce=.009*sin(2*cycle)
+  }else if(motoring){
+    lean=.106
+    scan=-.63*(phase-.5)
+    twist=scan*.17
   }else if(driving){
     // Four strides per clip. The seat stays on the box as the torso
     // absorbs road movement and the hands respond to the horse.
@@ -374,7 +379,7 @@ function pose(clip,phase){
     pitch+nod,.081*cos(cycle-.22)*effort*ease+.31*scan,-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
-    leg(out,i,hip,afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering,driving,sitting))
+    leg(out,i,hip,motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering,driving,sitting))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
     if(keys){
       gesture(out,i,spine,keys,phase)
@@ -399,7 +404,13 @@ function pose(clip,phase){
       continue
     }
     if(sitting||clip===rig.pilot){
-      if(driving)holdReins(out,i,spine,cycle,waiting,cab)
+      if(motoring){
+        // The patron faces +Z. Tilt both grips into the plane of the
+        // wheel and sample the clip by steering angle, not elapsed time.
+        const angle=(phase-.5)*2+side*.23
+        const h=side*.178*sin(angle)
+        reachHand(out,i,spine,new T.Vector3(side*.178*cos(angle),.881+.785*h,.444+.62*h),{curl:1.1})
+      }else if(driving)holdReins(out,i,spine,cycle,waiting,cab)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else pilotGrip(out,i,spine)
       continue

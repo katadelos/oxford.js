@@ -37,6 +37,7 @@ export const townViews=[
   ['Queen Street yards',...crownGrid(-71,80),341,98,-54],
   ['Three Cups passage',295.23,345.1,341,1.7,8],
   ['Wilberforce Hotel',244,359,329,1.7,27],
+  ['Morris showroom',256,356.1,349,1.67,12],
   ['Electra Palace',249,352,171,1.7,11],
   ['City Brewery',224,415,137,1.7,17],
   ['Pembroke Street west',269,466.8,73,1.7,11],

@@ -68,7 +68,7 @@ button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{backgrou
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-nav,.panel,#orbit,#lock,#scale,#flight,#rail,#cab,#airship,small{
+nav,.panel,#orbit,#lock,#scale,#flight,#rail,#cab,#motor,#airship,small{
   border:1px solid var(--line);border-radius:15px;background:#0f211feb;
   box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
 }
@@ -134,15 +134,19 @@ footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX
 footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
 small{font:inherit;padding:9px 15px;color:#fffae5dc}
 .flying #flight{top:calc(var(--top) + 62px);padding:7px 14px;gap:4px;flex-direction:column;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-#rail,#cab,#airship{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
-#cab,#airship{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
-#cab button,#airship button{padding:0 11px;background:#fff1;color:var(--gold)}
-#cab #hail,#cab #cabMap,#airship #gondola{background:var(--gold);color:#172622;font-weight:650}
-#cab output,#airship output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
+#rail,#cab,#motor,#airship{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
+#cab,#motor,#airship{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
+#cab button,#motor button,#airship button{padding:0 11px;background:#fff1;color:var(--gold)}
+#cab #hail,#motor #drive,#cab #cabMap,#airship #gondola{background:var(--gold);color:#172622;font-weight:650}
+#cab output,#motor output,#airship output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
 #cab output[hidden],#airship output[hidden]{display:none}
 #cab button:disabled,#choice button:disabled{opacity:.55;cursor:default}
-.mobile :is(#cab,#airship) button{min-height:44px}
-.mobile :is(#cab,#airship) output{line-height:24px}
+.mobile :is(#cab,#motor,#airship) button{min-height:44px}
+.mobile :is(#cab,#motor,#airship) output{line-height:24px}
+body:not(.mobile) #drive::after{content:' · E';white-space:pre}
+body:not(.mobile) #motorBrake{display:none}
+#motorBrake{touch-action:none}
+#motorBrake:active{background:var(--gold);color:#172622}
 body:has(#rail:not([hidden])) #cab{top:calc(var(--top) + 118px)}
 #rail{width:max-content;max-width:calc(100% - 2 * var(--side));flex-wrap:wrap;justify-content:center}
 #railRoute{max-width:100%;font-size:inherit;padding:0 8px;background-color:#ffffff10;color:var(--gold);height:40px}
@@ -174,7 +178,7 @@ body:has(#lock:not([hidden])) footer{display:none}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
 body.touch{--mobile:1}
 body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,min(26vw,28dvh),124px);--stick-bottom:calc(var(--above-bar) + 26px)}
-.mobile :is(nav,#orbit,#scale,#cab,#rail,#airship,#flight,small,#cellarAction){
+.mobile :is(nav,#orbit,#scale,#cab,#motor,#rail,#airship,#flight,small,#cellarAction){
   background-color:#0f211f99;backdrop-filter:blur(8px);box-shadow:0 2px 8px #0002
 }
 .mobile :is(#mode,#cab #hail,#interact,#airship #gondola),.mobile:not(.riding) #boarding{background-color:#f4d699d9}
@@ -262,12 +266,12 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile #scale,.mobile footer{bottom:var(--above-bar)}
 .mobile #orbit{bottom:calc(var(--above-bar) + 54px)}
 .mobile #blend{top:auto;bottom:var(--above-bar)}
-.mobile :is(#cab,#rail,#airship,#cellarAction){
+.mobile :is(#cab,#motor,#rail,#airship,#cellarAction){
   top:auto;bottom:var(--above-bar);left:auto;right:var(--side);transform:none;
   max-width:calc(100% - 2 * var(--side) - var(--pad) - 4vw - 8px)
 }
 .mobile:has(#rail:not([hidden])) #cab{top:auto;bottom:calc(var(--above-bar) + 108px)}
-.mobile :is(#cellarAction,#cab,#rail,#airship){z-index:1}
+.mobile :is(#cellarAction,#cab,#motor,#rail,#airship){z-index:1}
 .mobile #cellarAction{white-space:normal}
 .mobile #atlasButton span{display:none}
 #atlasButton{color:var(--gold)}
@@ -554,6 +558,13 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     <button id="summon">Hail the first cab</button>
   </form>
 </dialog>
+<div id="motor" hidden>
+  <button id="drive" title="Drive the 1913 Morris Oxford (E)">Drive Morris Oxford</button>
+  <output id="motorSpeed" aria-live="off" hidden></output>
+  <button id="motorView" hidden title="Change view (C)">Driver’s seat</button>
+  <button id="motorBrake" hidden title="Hold to brake">Brake</button>
+  <button id="motorExit" hidden title="Get out (E)">Get out</button>
+</div>
 <div id="cab" hidden>
   <button id="hail" title="Hail a carriage (H)" aria-haspopup="dialog">Hail a carriage</button>
   <output id="cabInfo" aria-live="off" hidden></output>

@@ -6,7 +6,9 @@ export const crossLine=[[925.9,8.9],[927.3,-9],[931.7,-23.6],[939,-37],[947.5,-5
 export const manorLine=[[989,-178.6],[994,-183],[1000,-194],[1007,-203],[1024,-215],[1046,-220.4],[1078,-230.2],[1102,-237],[1131,-244.1]]
 export const placeLine=[[1102,-237],[1112,-205],[1122,-171],[1131.8,-135]]
 export const jowett=[[745,-84],[767,-84.4],[800,-81],[837,-76],[858.5,-72.6]]
-export const crossStreets=[[crossLine,7.35,true],[manorLine,6.45,true],[placeLine,5.58,true],[jowett,7.1,true]]
+// POX0103838 (1907), POX0108252–53 (1913): smooth carriageway
+// through the Holywell junction and past the school. Finish inferred.
+export const crossStreets=[[crossLine,7.35,'macadam'],[manorLine,6.45,true],[placeLine,5.58,true],[jowett,7.1,true]]
 export const crossRoads=[...crossStreets,
   [[[858.5,-72.6],[862.2,-96.8],[901.4,-88.6],[936,-80.5],[956.2,-71.4]],2.44,false],
   // Surviving section along the Warden’s garden.

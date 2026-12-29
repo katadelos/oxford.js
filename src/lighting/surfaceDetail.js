@@ -162,7 +162,7 @@ export const exposedFinish=`
       boardWidth=panel.z>=panel.w?panelWidth:panelWidth.yx;
     #endif
     #if defined(FINISH) && !defined(RESOLVE)
-      if(materialTag>=17){
+      if(materialTag>=17&&materialTag<=19){
         board=vec3(vCutUV,0.);
         boardWidth=fwidth(vCutUV);
       }
@@ -263,6 +263,9 @@ export const exposedFinish=`
         normal=normalize(normal-mat3(viewMatrix)*vec3(rock.b,0.,rock.a)*distanceFade*(.84-.43*tread));
         intrinsicUptake=.54+.27*trap-.12*tread;
         polish=distanceFade*clamp((clay?.31:.22)-.72*stoneFace.a+.21*tread-.11*trap,.02,.75);
+      }else if(materialTag==20||materialTag==21){
+        intrinsicUptake=.04;
+        polish=distanceFade*(materialTag==20?.96:.87);
       }else if((materialTag==1||materialTag==2||materialTag>=17)&&board.z>=0.){
         bool painted=materialTag==1||materialTag==17;
         vec4 dry=painted?dryPaint:dryTimber;

@@ -155,8 +155,9 @@ function crossingRoom(c,active){
   return Infinity
 }
 
-export function clearStart(carts,cart,eye,people=carts.walkers){
+export function clearStart(carts,cart,eye,people=carts.walkers,motor=carts.motor){
   const entry=body(cart)
+  if(motor&&!motor.misses(entry))return false
   if(atGate(entry)?.stopping)return false
   if(eye&&!clearOfCab(entry,eye.x,eye.z))return false
   if(people?.some(p=>!clearOfCab(entry,p.x,p.z)))return false
@@ -284,7 +285,7 @@ function giveWay(c,other,nearby){
 // Two teams may already be committed when the street fills or a cab
 // pulls out. Back the yielding team just far enough to open the crossing.
 // Keep the horse, axle and clock on the same curve throughout.
-function makeRoom(c,eye,dt){
+function makeRoom(c,eye,dt,motor){
   const a=c.body,probe=c.probe??={}
   if(c.home||c.overtake||atGate(a))return false
   for(const other of c.neighbours){
@@ -302,7 +303,7 @@ function makeRoom(c,eye,dt){
     for(let i=0,d=.6;!blocks&&d<7;i++,d+=.6)blocks=overlap(brakeSample(other,path,i,d),a)
     if(!blocks)continue
     const step=dt*.75,next=body(c,-step,probe)
-    if(c.retreat>=5||atGate(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
+    if(c.retreat>=5||atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
       c.neighbours.some(q=>q!==c&&overlap(next,q.body))){
       if(!following&&c.yieldTo===other){
         c.yieldTo=null
@@ -383,7 +384,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
   // Daylight can bring a whole round back into view. Only rejoin in a
   // clear space, giving the standing rank and the hired cab first claim.
   for(const c of joining){
-    if(clearStart(active,c,walking?eye:null,carts.walkers)){
+    if(clearStart(active,c,walking?eye:null,carts.walkers,carts.motor)){
       c.body=body(c)
       active.push(c)
     }else if(c!==cabs.vehicle&&!c.home)c.travel+=dt*c.speed
@@ -456,10 +457,11 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     // pose per cart so look-ahead never moves the actual horse or wheels.
     const probe=c.probe??={}
     const path=forecast(c)
+    const motor=carts.motor&&Math.abs(x-carts.motor.x)<13&&Math.abs(z-carts.motor.z)<13?carts.motor:null
     const observer=walking&&(eye.x-x)**2+(eye.z-z)**2<10**2
-    if(nearby.length||observer)for(let i=0,d=.6;d<=Math.min(5,room);i++,d+=.6){
+    if(nearby.length||observer||motor)for(let i=0,d=.6;d<=Math.min(5,room);i++,d+=.6){
       const trial=brakeSample(c,path,i,d)
-      if(observer&&!clearOfCab(trial,eye.x,eye.z)||occupied(trial,nearby)){
+      if(motor&&!motor.misses(trial)||observer&&!clearOfCab(trial,eye.x,eye.z)||occupied(trial,nearby)){
         room=d-.6
         break
       }
@@ -473,12 +475,12 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     c.pace=driverPace(c.pace,target,room,dt)
     const step=Math.min(room,c.pace*dt)
     const next=step&&body(c,step,probe)
-    if(!step||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)){
+    if(!step||motor&&!motor.misses(next)||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)){
       // A turn can clip a wheel between the 60 cm braking samples.
       // Count that as a halt too, so the driver can give way and back up.
       c.pace=0
       c.waited=(c.waited??0)+dt
-      if(!hired&&c.yieldWalker==null&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt)&&moved(c))indexTraffic(active)
+      if(!hired&&c.yieldWalker==null&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt,motor)&&moved(c))indexTraffic(active)
     }else{
       c.waited=0
       c.roadRoom-=step
@@ -497,7 +499,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         const entry=body({route,start,travel:0})
         if(Math.hypot(entry.x-next.x,entry.z-next.z)<.15&&
           Math.hypot(entry.horse.x-next.horse.x,entry.horse.z-next.horse.z)<.25&&
-          !occupied(entry,nearby,c.people)&&(!walking||clearOfCab(entry,eye.x,eye.z))){
+          (!motor||motor.misses(entry))&&!occupied(entry,nearby,c.people)&&(!walking||clearOfCab(entry,eye.x,eye.z))){
           c.route=route
           c.start=start
           c.travel=0
@@ -519,7 +521,8 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         const end=c===cabs.vehicle?cabs.remaining:c.home?homeDistance(c):Infinity
         for(let d=.5;d<=Math.min(end,2*p.reach+18);d+=.5){
           const next=body(c,d)
-          if(occupied(next,[],c.people)||active.some(o=>o!==c&&overlap(next,o.body))||walking&&!clearOfCab(next,eye.x,eye.z))break
+          if(carts.motor&&!carts.motor.misses(next)||occupied(next,[],c.people)||
+            active.some(o=>o!==c&&overlap(next,o.body))||walking&&!clearOfCab(next,eye.x,eye.z))break
           if(gateGap(p,next)<1.4)continue
           c.travel+=d
           c.odometer+=d

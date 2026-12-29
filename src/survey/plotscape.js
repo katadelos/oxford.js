@@ -29,7 +29,7 @@ import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
-import {upperHigh,lowerHigh,eastStreets} from './eastSurvey.js'
+import {upperHigh,lowerHigh,eastStreets,garageEntrance} from './eastSurvey.js'
 import {marketRoads,cartEntrance} from './marketSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {broadCarriageway,broadEnd,castleRoads,northRoads} from './castleSurvey.js'
@@ -319,7 +319,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
   // The archive follows the ordered cuts below. Include the roads singled
   // out by identity for joints, separate kerbs, continuations and decks.
-  const approaches=western?streets:[...streets,cartEntrance]
+  const approaches=western?streets:[...streets,cartEntrance,garageEntrance]
   const layout=import.meta.worldCompiler
     ?yield pavementArchive(western?'/west-pavement':'/pavement',readPlan,outlines,approaches,paved,worldBlocks,districts,[
       gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,

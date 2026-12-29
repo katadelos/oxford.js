@@ -329,7 +329,7 @@ function verge(p,time,wet,kerb,paved,free,carts){
   p.aimX=p.vergeX=x;p.aimZ=p.vergeZ=z
 }
 
-function invite(p,plans,eye,walking,flyer,wet,time){
+function invite(p,plans,eye,walking,flyer,wet,time,motor){
   const dx=p.aimX-p.baseX,dz=p.aimZ-p.baseZ
   const length=Math.hypot(dx,dz)
   const v=Math.min(p.walkSpeed,Math.sqrt(3.8*length))
@@ -374,12 +374,17 @@ function invite(p,plans,eye,walking,flyer,wet,time){
   }else p.attention=0
   if(flyer&&(flyer.x-p.baseX)**2+(flyer.z-p.baseZ)**2<81)
     plans.include(flyer.x-p.baseX,flyer.z-p.baseZ,0,0,2.28,2)
+  motor?.avoid(p,plans)
   plans.finish()
 }
 
-export function streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,people}){
+export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,carts,air,people}){
   const plans=trajectories(),index=neighbourhood(),settled=[]
   let now=0,frame=0,wet=false
+  // Include a stopped motor at every stage from choosing a tangent
+  // to taking the actual stride. Otherwise the planner keeps aiming
+  // through the running board and the final clearance stops every step.
+  const free=(x,z)=>streetClear(x,z)&&(!carts.fleet.motor||carts.fleet.motor.clear(x,z))
 
   // A traveller already shoulder to shoulder with someone needs a
   // tangent before they can step forward again. The same holds against
@@ -636,6 +641,10 @@ export function streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,peopl
     if(moved>.48**2||p.walkSpeed<.2||p.meeting||p.speaking){
       p.progressAt=now;p.anchorX=p.baseX;p.anchorZ=p.baseZ;p.stuck=false
     }
+    if(!p.escape&&p.limitBy==='wall'&&carts.fleet.motor){
+      const point=carts.fleet.motor.corner(p)
+      if(point&&free(...point))p.escape={path:[point],index:0,expires:now+2.4,withdraw:true}
+    }
     if(!p.escape&&p.limitBy==='wall'&&!(now<p.nextCorner)){
       const point=aroundCorner(p)
       p.nextCorner=now+1.35
@@ -702,7 +711,7 @@ export function streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,peopl
       p.vergeUntil=0
     }else if(p.escape)followDetour(p)
     else if(!p.inFile)verge(p,now,wet,kerb,onFootway,free,carts)
-    invite(p,plans,eye,walking,flyer,wet,now)
+    invite(p,plans,eye,walking,flyer,wet,now,carts.fleet.motor)
   }
 
   // Follow the selected velocity from the previous actual stride.

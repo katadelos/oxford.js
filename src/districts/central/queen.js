@@ -1,3 +1,4 @@
+import {morrisShowroom} from './morrisShowroom.js'
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../architecture/door.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
@@ -32,6 +33,7 @@ export function queen() {
     [/CORN|SEEDS/,'corn'],[/HARNESS/,'saddles'],[/PORTRAIT/,'photographs']
   ]
   function house(s,w,i,name,h,style='',depth=12,finish) {
+    if(style==='morris')return morrisShowroom(s,w)
     function b(u,y,v,width,height,thick,col,pitch=0){
       s.box(u,y,v,width,height,thick,col,0,0,pitch)
     }
@@ -70,11 +72,10 @@ export function queen() {
       b(0,3.24,-opening/2,w,.12,opening,wood)
     }else{
       s.block(0,-depth/2,w,depth)
-      if(style==='morris')s.block(0,.43,w,.86,false)
     }
-    const rise=hotel?3.9:corner||cinema?1.52:style==='morris'?3.74:2.18+i%4*.41
+    const rise=hotel?3.9:corner||cinema?1.52:2.18+i%4*.41
     const d=Math.min(12,depth),z=-d/2
-    const roof=style==='morris'?'#874b39':i%4?slate:'#734338'
+    const roof=i%4?slate:'#734338'
     for(const k of [-1,1])b(0,h+rise/2,z+k*d/4,w,.22,Math.hypot(d/2,rise)+.19,roof,k*Math.atan2(2*rise,d))
     s.gable(0,h,z,w-.035,rise,d,wall)
     if(depth>d)b(0,h+.05,-(depth+d)/2,w,.16,depth-d,slate)
@@ -320,38 +321,6 @@ export function queen() {
       shop(0,w,name,wood)
       return
     }
-    if(style==='morris'){
-      // 1912 motor showroom. Oxford Heritage Walks 5, pp.3–4,
-      // OHC City Engineer plan 1961 OS. First floor plate glass.
-      gable(0,h,.24,5.51,3.53,wall)
-      for(let j=-4;j<=4;j++){
-        const x=j*.55,rise=3.2-Math.abs(x)*1.24
-        b(x,h+rise/2,.33,.12,rise,.21,wood)
-      }
-      for(const k of [-1,1]){
-        rod(k*2.28,h,.39,0,h+2.62,.39,.15,wood)
-        b(k*w*.292,5.77,.11,w*.345,3.88,.37,wood)
-        window(k*w*.292,5.87,.38,w*.31,2.69,5,wood)
-        for(let j=0;j<3;j++)b(k*(w*.31+j*.72),8.18,.22,.13,.79,.42,wood)
-      }
-      for(const y of [3.75,7.54,8.43])b(0,y,.31,w,.19,.53,wood)
-      window(0,5.91,.19,w*.18,2.86,3,wood)
-      b(0,1.71,.1,w,3.6,.19,wood)
-      for(let j=-2;j<=2;j++)b(j*w/5,1.65,.21,w/5-.11,2.92,.09,'#374345')
-      // A touring car behind the display glazing.
-      for(const k of [-1,1]){
-        s.cyl(k*1.23,.67,.48,.44,.44,.2,iron,16,0,Math.PI/2)
-        s.cyl(k*1.23,.67,.59,.26,.26,.05,gilt,12,0,Math.PI/2)
-      }
-      b(0,1.04,.41,3.63,.49,.24,'#782f23')
-      b(-1.12,1.41,.42,1.28,.42,.26,'#85362a')
-      rod(-.43,1.21,.39,-.21,2.05,.39,.059,gilt)
-      b(.76,1.31,.4,1.25,.37,.26,wood)
-      clearPane(face(s,0,.87),0,1.67,w,2.88)
-      for(let j=-2;j<=2;j++)b(j*w/4,1.58,.75,.13,3.36,.17,wood)
-      text('MORRIS   GARAGES',0,3.42,.69,w-.15,.65,wood,gilt)
-      return
-    }
     if(style==='hall'){
       // Wilkins & Jeeves, 1914. Woolley pp.83–84 fig.14,
       // CEDBP 2305 NS. Follow built bows and balustrades where they
@@ -487,7 +456,7 @@ export function queen() {
     [269.55,344.25,'PUBLIC BENEFIT BOOT CO.',9.65,'blind'],
     [264.15,344.94,'F. SELLERS   •   GROCER',8.52,'dormer'],
     [259.4,345.46,'B. SELBY   •   MILLINER',8.52,'oriel'],
-    [248.4,347.93,'MORRIS GARAGES',8.56,'morris',12,'#e2d4b1'],
+    [248.4,347.93,'MORRIS GARAGES',null,'morris'],
     [231.95,351.8,'WILBERFORCE',13.68,'hotel',21.3],
     [220.65,354.72,'THOMAS HYDE & CO.',15.37,'hyde',12,'#bf9876'],
     [214.4,356.28,'H. & G. SIMONDS',6.85,'parapet',12,'#bba683'],
