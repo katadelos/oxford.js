@@ -35,7 +35,8 @@ function section(type,variant,woody,short){
     if(woody){
       const make=detail=>thornSection(type,variant,detail,short?2:6)
       const a=make('near'),b=make('middle'),c=make('horizon')
-      form={body:profiles(a.wood,b.wood,c.wood),leaves:profiles(a.leaves,b.leaves,c.leaves)}
+      form={body:profiles(a.wood,b.wood,c.wood),leaves:profiles(a.leaves,b.leaves,c.leaves),
+        ivy:profiles(a.ivy,b.ivy,c.ivy)}
     }else{
       const basic=variant&&(type==='wall'||type==='mortared')&&section(type,0,false,false).body
       form={earth:type==='bank'||type==='ditch',body:profiles(fieldWall(type,variant,'near'),
@@ -51,15 +52,20 @@ function draw(scene,groups){
   for(const {form,species,values} of groups.values()){
     const count=values.length/18
     const body=new T.InstancedMesh(form.body.middle,species?bark:form.earth?earth:stone,count)
-    let leaves
-    if(species){
-      leaves=new T.InstancedMesh(form.leaves.middle,foliage(species),0)
+    // Reuse each section's planting frame. Only the deciduous sprays
+    // drop out in snow or after autumn leaf fall.
+    function canopy(shapes,name){
+      const leaves=new T.InstancedMesh(shapes.middle,foliage(name),0)
       leaves.instanceMatrix=body.instanceMatrix
       leaves.count=count
-      leaves.userData.species=species
+      leaves.userData.species=name
+      return leaves
     }
+    const leaves=species&&canopy(form.leaves,species)
+    const ivy=species&&!kinds[species]?.evergreen&&canopy(form.ivy,'ivy')
     const bounds=new T.Box3().copy(form.body.bounds)
     if(leaves)bounds.union(form.leaves.bounds)
+    if(ivy)bounds.union(form.ivy.bounds)
     const extent=new T.Box3()
     for(let i=0,j=0;i<count;i++,j+=18){
       matrix.fromArray(values,j)
@@ -68,9 +74,10 @@ function draw(scene,groups){
       const tone=values[j+16]
       body.setColorAt(i,colour.setHex(species?0x645646:0xffffff).multiplyScalar(.5+.5*tone))
       if(leaves)leaves.setColorAt(i,colour.setHex(values[j+17]).multiplyScalar(tone))
+      if(ivy)ivy.setColorAt(i,colour.setHex(kinds.ivy.tint).multiplyScalar(tone))
     }
     function add(mesh,{near,horizon}){
-      mesh.userData={...mesh.userData,level:true,field:true,nearShape:near,nearRange:65,
+      mesh.userData={...mesh.userData,level:true,field:true,nearShape:near,nearRange:105,
         horizonShape:horizon,levels:[{range:1850,count}]}
       mesh.boundingSphere=extent.getBoundingSphere(new T.Sphere())
       mesh.boundingSphere.radius+=.02
@@ -80,6 +87,7 @@ function draw(scene,groups){
     }
     add(body,form.body)
     if(leaves)add(leaves,form.leaves)
+    if(ivy)add(ivy,form.ivy)
   }
 }
 

@@ -8,25 +8,33 @@ import {sprigAtlas} from './treeSprigs.js'
 // Keep the main forks when leaves fall, even in the skyline. Foliage at
 // each step is a coarser partition of exactly the same terminal shoots.
 const profiles=[
-  {axes:82,stem:12,rings:14,depth:9},
-  {axes:9,stem:5,rings:4,depth:5},
-  {axes:4,stem:3,rings:1,depth:3}
+  {axes:82,stem:12,rings:14,depth:9,forks:32},
+  {axes:9,stem:5,rings:4,depth:6,forks:8},
+  {axes:4,stem:3,rings:1,depth:3,forks:3}
 ]
 
 // Keeping only the thickest axes can leave the end of a long, lightly
-// laden arm in mid-air. Bridge the largest gaps to actual terminal groups
-// first. Several shoots can then share the same new length of wood.
-function outerForks(branch,lines,groups,height){
-  const tips=[],foot=new T.Vector3(),close=(.072*height)**2
+// laden arm in mid-air. Carry the leader and outermost shoots through
+// the coarser tiers before filling the gaps inside the crown. Each new
+// fork can carry the next, even on a bare winter tree.
+function outerForks(branch,lines,groups,height,forks,tier){
+  const tips=[],foot=new T.Vector3(),bounds=new T.Box3()
   for(let i=0;i<groups.length;i+=6){
     const end=new T.Vector3().fromArray(groups,i).multiplyScalar(height)
+    bounds.expandByPoint(end)
     tips.push({end,joint:new T.Vector3(),gap:Infinity})
   }
+  const {min,max}=bounds
+  for(const tip of tips){
+    const {x,y,z}=tip.end
+    tip.rank=y===max.y?2:x===min.x||x===max.x||z===min.z||z===max.z?1:0
+    tip.close=((tip.rank?.025:.072)*height)**2
+  }
   let first=0
-  for(let i=0;i<32;i++){
-    let farthest,reach=close
+  for(let i=0;i<forks;i++){
+    let farthest
     for(const tip of tips){
-      if(tip.gap<=close)continue
+      if(tip.gap<=tip.close)continue
       for(let j=first;j<lines.length;j++){
         lines[j].closestPointToPoint(tip.end,true,foot)
         const gap=foot.distanceToSquared(tip.end)
@@ -35,12 +43,19 @@ function outerForks(branch,lines,groups,height){
           tip.joint.copy(foot)
         }
       }
-      if(tip.gap>reach){reach=tip.gap;farthest=tip}
+      if(tip.gap>tip.close&&(!farthest||tip.rank>farthest.rank||
+        tip.rank===farthest.rank&&tip.gap>farthest.gap))farthest=tip
     }
     first=lines.length
     if(!farthest)break
     const {joint,end}=farthest
-    const length=Math.sqrt(reach),crook=joint.clone().lerp(end,.51)
+    const length=Math.sqrt(farthest.gap)
+    if(tier){
+      branch([joint,end],[.023*length,.003*length],3)
+      lines.push(new T.Line3(joint,end))
+      continue
+    }
+    const crook=joint.clone().lerp(end,.51)
     crook.y-=length*.11
     branch([joint,crook,end],[.023*length,.014*length,.003*length],3)
     lines.push(new T.Line3(joint,crook),new T.Line3(crook,end))
@@ -73,7 +88,7 @@ function branches(axes,height,species,groups){
     ranked.push(axis)
   }
   for(const axis of scored)keep(axis)
-  return profiles.map(({axes:limit,stem,rings},tier)=>{
+  return profiles.map(({axes:limit,stem,rings,forks},tier)=>{
     const {branch,finish}=treeWood(height,species),lines=[]
     const joint=new T.Vector3(),test=new T.Vector3()
     let count=0
@@ -124,7 +139,7 @@ function branches(axes,height,species,groups){
       branch(p,r,sides)
       if(!root)count++
     }
-    if(!tier)outerForks(branch,lines,groups,height)
+    outerForks(branch,lines,groups,height,forks,tier)
     return finish()
   })
 }

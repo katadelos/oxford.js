@@ -7,7 +7,7 @@ import {profile} from '../engine/profile.js'
 import {boxDepth,clipSphere,visibleInstances} from './visible.js'
 import {eyeCell,occlusion} from './occlusion.js'
 import {specimenView} from '../landscape/v2/specimenView.js'
-import {visiblePlants} from '../landscape/trees.js'
+import {visiblePlants,treeRange,fieldHorizon} from '../landscape/trees.js'
 import {heightAt,groundDetail,groundRange,groundRevision} from '../landscape/terrain.js'
 import {valleyDraws} from '../lighting/valley.js'
 
@@ -427,11 +427,11 @@ export function sceneDetail(scene,surfaces,deposits,air){
   // One set of seated transforms serves the close branches, middle
   // crowns and distant silhouette, including a newly arrived shadow pass.
   function plantShape({mesh,shape,sphere},distance,shadow){
-    const {nearShape,nearRange=110,horizonShape,relief}=mesh.userData
+    const {nearShape,nearRange=treeRange,horizonShape,field,relief}=mesh.userData
     // Colour streams split a large patch at the individual stems. A
     // shadow caster draws the whole batch, including the far field edge.
     if(nearShape&&distance<nearRange&&(!shadow||sphere.radius<=120))mesh.geometry=nearShape
-    else if(horizonShape&&distance>750)mesh.geometry=horizonShape
+    else if(horizonShape&&distance>(field?fieldHorizon:750))mesh.geometry=horizonShape
     else if(!relief)mesh.geometry=shape
   }
   function select(item,metres,scale,landScale,fog,range,perspective){

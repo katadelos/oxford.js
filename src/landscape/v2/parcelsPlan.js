@@ -3,11 +3,14 @@
 // A wet margin or a lane may separate faces, leaving an edge with one owner.
 const key=([a,b],[x,z])=>a<x||a===x&&b<z?[a,b,x,z].join():[x,z,a,b].join()
 
-// Full width and height above the root line, in metres. In the Crawley
-// survey SP3411, 119 separates the road from wet pasture. Neither it nor
-// the open grazing by the Horseshoe (Taunt, POX0091306, 1900) needs thorn.
+// Full width and height above the root line, in metres. The laid section
+// includes the binding and carries another season's growth above it.
+// In the Crawley survey SP3411, 119 separates the road from wet pasture.
+// Neither it nor the open grazing by the Horseshoe (Taunt, POX0091306,
+// 1900) needs thorn.
+export const hedgeHeight={trimmed:1.72,laid:1.68,overgrown:2.51}
 const sizes={
-  laid:[.88,1.21],trimmed:[1.13,1.34],overgrown:[1.72,1.82],formal:[.34,.78],
+  laid:[.88,hedgeHeight.laid],trimmed:[1.13,hedgeHeight.trimmed],overgrown:[1.72,hedgeHeight.overgrown],formal:[.34,.78],
   wall:[.66,1.24],mortared:[.48,1.56],fence:[.18,1.18],bank:[2.42,.44],ditch:[3.36,.24]
 }
 const treatment=({kind,management})=>kind&&kind!=='hedge'?kind:management??'trimmed'
@@ -46,17 +49,14 @@ export function division(parcels,boundaries){
     const {points,gaps=[],id}=boundary
     const kind=treatment(boundary)
     let length=0
-    const distances=[0],uses=new Set()
+    const distances=[0]
     for(let j=1;j<points.length;j++){
       const [a,b]=points[j-1],[x,z]=points[j],d=Math.hypot(x-a,z-b)
       if(!d)throw Error('Empty boundary segment '+id)
       length+=d
       distances.push(length)
       const edge=edges.get(key(points[j-1],points[j]))
-      if(edge){
-        edge.boundary=id
-        for(const owner of edge.owners)uses.add(fields.get(owner).use)
-      }
+      if(edge)edge.boundary=id
     }
     function at(s){
       const j=Math.max(1,distances.findIndex(d=>d>=s))
@@ -71,7 +71,7 @@ export function division(parcels,boundaries){
       if(b<=a)return
       const line=points.filter((p,i)=>a<distances[i]&&distances[i]<b)
       const section=[at(a),...line,at(b)]
-      runs.push({...boundary,points:section,uses,gateStart:gated&&a>0,gateEnd:gated&&b<length})
+      runs.push({...boundary,points:section,gateStart:gated&&a>0,gateEnd:gated&&b<length})
       if(previousGate)previousGate.after=section[1]
       return section.at(-2)
     }

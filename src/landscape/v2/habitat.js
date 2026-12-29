@@ -47,7 +47,7 @@ async function load(region){
 }
 
 // Reserve the actual destination before admitting a jump. On the way
-// in, start well outside the 54 m grass ring. Unloaded cells stay bare
+// in, start well outside the crop and grass rings. Unloaded cells stay bare
 // until surveyStand invalidates the vegetation already under the eye.
 export function streamHabitat(a,b,reserve){
   const region=habitatRegion(a,b,260)

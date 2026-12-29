@@ -90,7 +90,6 @@ export function farmlandV2(g,{parcels=[],paths=[],boundaries=[],cropAngle}){
       path(points,.37*width,{colour:'#625735',height:.12,priority:5})
       path(points,.18*width,{colour:'#3d4930',height:.027,priority:6})
     }else if(management==='laid'||management==='trimmed'||management==='overgrown'){
-      if(line.height==null&&line.uses.has('arable'))run.height=1.52
       const breadth=bankWidth(width)
       path(points,breadth+.23,verge)
       path(points,width*.84,{colour:'#675933',height:0,priority:5},'bottom')

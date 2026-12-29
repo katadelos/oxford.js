@@ -12,6 +12,7 @@ export const kinds={
   blackthorn:{tint:0x566932,blade:13},
   maple:{tint:0x87923e,blade:21},
   hazel:{tint:0x829044,blade:23},
+  ivy:{tint:0x436434,blade:22,evergreen:true},
   // Assume the closely clipped villa privet retains its winter screen.
   privet:{tint:0x4a6234,blade:19,evergreen:true},
   box:{tint:0x556f32,blade:16,evergreen:true},
@@ -30,6 +31,7 @@ const quick=[
 ]
 const maple=[[0,0],[18,-3],[39,9],[50,21],[39,21],[28,28],[46,49],[49,58],[44,57],[48,68],[29,63],[29,68],[17,58],[14,64],[17,85],[11,84],[0,100]]
 const shape={
+  ivy:[[0,0],[17,-5],[35,-4],[49,-13],[43,7],[27,23],[37,31],[52,47],[26,48],[16,45],[12,69],[0,100]],
   blackthorn:[[0,0],[7,7],[17,21],[27,48],[28,61],[23,74],[14,85],[5,92],[0,100]],
   hazel:[[0,0],[11,-6],[24,-3],[39,12],[44,31],[42,53],[33,68],[12,86],[0,100]],
   privet:[[0,0],[13,17],[18,43],[17,64],[11,83],[0,100]],

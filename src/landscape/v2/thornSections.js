@@ -32,11 +32,12 @@ function stools({laid,wild,variant,count,edge,stake,half}){
     // These patches and the age of the last cut are inferred.
     const flush=.53*Math.sin(x*1.73+variant*3)+.31*Math.cos(x*3.36-variant)+.33*Math.sin(.82*x+variant)
     const browse=laid?Math.max(0,.32-.7*flush):0
-    // Regrowth runs for several metres between bites. One old stool
-    // overtops the binders. Fresh, closely cut stretches retain a view
-    // of the rods and the pleachers from the ploughed side.
+    // On a laid hedge the stakes and the diagonal cut wood stop growing.
+    // Successive flushes rise above the binding in groups, with lower
+    // bites still showing the rods from the ploughed side.
     const crown=variant===1?.33*head:variant>2?.5*head**2:0
-    const top=(wild?.91+.26*flush+crown:laid?.826+.19*flush+.59*crown+(old?.11:0):.927+.029*flush)*(patch?.56:1)
+    const regrowth=.18+.15*flush+.56*crown+(old?.13:0)
+    const top=(wild?.91+.26*flush+crown:laid?lace+regrowth:.927+.029*flush)*(patch?.56:1)
     const phase=6*rand(),reach=pitch*(k===-4?4:3.39+.7*Math.sin(phase))
     const face=laid?.718+.156*Math.sin(phase*2):top*(.54+.21*rand())
     const a=laid?Math.max(0,(-half-x)/reach):0,b=laid?Math.min(1,(half-x)/reach):1
@@ -55,7 +56,7 @@ function stools({laid,wild,variant,count,edge,stake,half}){
       radii.push(((laid?.024+.009*Math.cos(phase):size*.82)*(1-t)+.008*t)*(1+.16*Math.sin(phase+5*t)))
     }
     const leader=V(edge(x+lean),top,.146+.088*Math.cos(phase))
-    const peak=top+(wild?.22:laid?.134:.026)*rand()+(laid?.5*crown:0)
+    const peak=top+(wild?.22:laid?.134:.026)*rand()+(laid?.36*crown:0)
     row.push({i,old,failed,patch,top,size,heel,root,spine,radii,phase,leader,peak,browse,crown})
   }
   return row
@@ -91,6 +92,19 @@ function bindings({sweep},rand,{count,half,stake}){
     }
     through(sweep,rod,rod.map(()=>.0125),4,half)
   }
+}
+
+// Second-year shoots spread from just below the binding. Keep the
+// same tips when the leaves drop and the ribs of the hedge show
+// against snow. The extent of this uncut growth is inferred.
+function brushTips(leader,peak,phase,edge){
+  const tips=[]
+  for(let i=0;i<3;i++){
+    const angle=phase+i*2.4
+    const run=(.32+.19*Math.sin(3*angle))*Math.cos(angle)
+    tips.push(V(edge(leader.x+run),peak*(.97-.065*i),.34*Math.sin(angle)))
+  }
+  return tips
 }
 
 function near(row,section,rand,add){
@@ -183,6 +197,17 @@ function near(row,section,rand,add){
       limb(arch,twig,.007,.001,3)
       add(twig.x,twig.y,twig.z,.23,.155,angle,1.08,1.07)
     }
+    // The upper fork turns back across the stock face. Looking along
+    // the lane, its short lateral fills the space between the whip and
+    // the binding without closing the gaps down at the heels.
+    if((laid||wild)&&!patch&&top>1.04){
+      const side=Math.sin(phase),x=leader.x
+      const fork=V(edge(x+.17*side),top-.16,-.073)
+      const tip=V(edge(x+.34*side),top-.09+.08*Math.cos(phase),-.29)
+      sweep([leader,fork,tip],[.009,.006,.002],3)
+      add(fork.x,fork.y,fork.z,.22,.17,1.32+.34*side,.26,.88)
+      add(tip.x,tip.y,tip.z,.19,.146,side,-.43,1.03)
+    }
     const shoots=patch?2:laid?4:5
     for(let j=0;j<shoots;j++){
       const flying=laid&&j===3&&(old||phase<2.13)
@@ -203,6 +228,25 @@ function near(row,section,rand,add){
       elbow.x=edge(elbow.x+.097*rand()-.055)
       elbow.z+=.067*rand()-.026
       sweep([foot,bend,elbow,tip],[thickness,thickness*.76,.006,.0028],3)
+      if(j===0&&!patch){
+        // Spring alternate forks from the actual bends, carrying short
+        // spurs back into the neighbouring stool. Leave the heels open.
+        for(const [k,end] of brushTips(leader,peak,phase,edge).entries()){
+          const base=k===1?elbow:bend
+          const joint=base.clone().lerp(end,.54)
+          joint.x=edge(joint.x+.083*Math.sin(phase+2*k))
+          joint.z+=.063*Math.cos(phase-k)
+          sweep([base,joint,end],[.012,.008,.002],3)
+          for(let m=0;m<4;m++){
+            const a=phase+2.4*m+k
+            const bud=m<2?base.clone().lerp(joint,.46+.34*m):joint.clone().lerp(end,.22+.37*(m-2))
+            const spur=V(edge(bud.x+.22*Math.cos(a)),Math.min(peak,bud.y+.14+.09*Math.sin(2*a)),
+              bud.z+.15*Math.sin(a))
+            limb(bud,spur,.005,.0014,3)
+          }
+          add(end.x,end.y,end.z,.16,.129,phase+k,.46,1.03)
+        }
+      }
       const light=rear?1.01:.93
       add(tip.x,tip.y,tip.z,rear?.216:.173,.156,rand()*1.7-.85,rand()-.46,light)
       add(elbow.x,elbow.y,elbow.z,rear?.228:.19,.172,rand()-.5,rand()-.42,.91*light)
@@ -282,6 +326,26 @@ function near(row,section,rand,add){
   return wood
 }
 
+// At the horizon one fan covers up to three stools. Keep the tallest
+// actual leader and limit the spread to the surviving part of the group.
+// The incoming pleacher at the splice has no leaves in this section.
+function skyline(row){
+  const heads=[]
+  for(let j=0;j<row.length;){
+    if(row[j].i<0){
+      if(row[j].i===-3)heads.push(row[j])
+      j++
+      continue
+    }
+    const group=row.slice(j,j+3).filter(stool=>!stool.failed)
+    j+=3
+    if(!group.length)continue
+    const high=group.reduce((a,b)=>a.peak>b.peak?a:b)
+    heads.push({...high,centre:(group[0].i+group.at(-1).i)*.5,spread:.333*group.length})
+  }
+  return heads
+}
+
 // Carry the source diagonals and the upper and lower forks to the next
 // scales. The bark narrows towards the tip, retaining windows in February.
 // Alternate the rake of the cuts so an eye above the line sees wood too.
@@ -302,11 +366,10 @@ function distant(row,{edge,half,laid,stake},horizon,add){
     }
     index.push(0,1,2,2,1,3)
   }
-  for(const {i,failed,root,spine,leader,peak,browse,phase,patch} of row){
+  for(const {i,failed,root,spine,leader,peak,browse,phase,patch,centre=i,spread=.442} of horizon?skyline(row):row){
     if(failed)continue
     const first=spine[0],last=spine.at(-1)
     if(horizon){
-      if(i%3&&peak-leader.y<.24)continue
       taper(first,last,.131,.8)
       if(i<0)continue
       taper(root,leader,.147,-.65)
@@ -321,14 +384,26 @@ function distant(row,{edge,half,laid,stake},horizon,add){
     }
     // Keep the same bite out of the stock face and the same high
     // shoot as the close section when the near stream gives way.
+    if(!patch){
+      const tips=brushTips(leader,peak,phase,edge)
+      const joint=root.clone().lerp(leader,.61)
+      if(horizon)taper(joint,tips[0],.115,.41)
+      else for(const tip of tips)taper(joint,tip,.041,tip.z)
+    }
     if(peak-leader.y>.13)taper(leader,V(leader.x,peak,leader.z+.045),.023,.4)
-    const x=stake(i)+(horizon?.45:0),foot=.023+.19*browse
-    const r=(horizon?.998:.442)*(patch?.74:1),tilt=.27*Math.sin(phase)
-    add(x,(peak+foot)*.5,.142,r,(peak-foot)*.59,tilt,.31,.98)
-    if(!horizon)add(x+.059,(laid?.34:.51)*peak,-.17,r,peak*(laid?.34:.48),-tilt,-.31,.98)
-    add(horizon?x:leader.x,peak*.937,.036,r,.39,-tilt*.53,1.34+tilt,1.1)
-    if(!horizon&&laid&&!patch&&browse<.5)
-      add(leader.x+.15,peak*.65,.325,r*.9,peak*.32,.42+tilt,-.23,.94)
+    const x=stake(centre),foot=.023+.19*browse
+    const r=spread*(patch?.74:1),tilt=.27*Math.sin(phase)
+    // The close tips carry a short spray beyond the growing point.
+    // Keep that reach independent of stem height on the taller whips.
+    const tip=.12
+    add(x,(peak+foot)*.5,.142,r,(peak-foot)*.5+tip,tilt,.17,.97)
+    add(horizon?x:leader.x,peak-.012,.036,r,.39,-tilt*.53,1.32+tilt*.67,1.08)
+    if(!horizon){
+      add(x+.059,(laid?.36:.51)*peak,-.17,r,peak*(laid?.36:.48),-tilt,-.31,.92)
+      if(!patch)add(leader.x,.61*peak,.036,.436,.39*peak+tip,1.47+tilt,.11,.91)
+      if(laid&&!patch&&browse<.5)
+        add(leader.x+.15,peak*.65,.325,r*.9,peak*.32,.42+tilt,-.23,.94)
+    }
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -339,8 +414,40 @@ function distant(row,{edge,half,laid,stake},horizon,add){
   return g
 }
 
-// The survey stretches the whole section in one frame. Never let a spray
-// cross an open gate. Retain the original attachment for wind motion.
+// Ivy climbs in patches on the old wood. Its reach is inferred. Keep
+// the low skirts and occasional high column in leaf through winter,
+// leaving the gaps at failed stools and the thorn tips above them.
+function ivyCover(row,{stake,variant,laid,wild},detail){
+  const close=detail==='near',far=detail==='horizon'
+  return sprays(.4,.5,add=>{
+    for(const {i,failed,patch,heel,leader,phase,centre=i,spread=.4} of far?skyline(row):row){
+      if(i<0||failed||patch)continue
+      const x=stake(centre),wave=1.37*x+2.4*variant
+      const cover=.52+.35*Math.sin(wave)+.19*Math.cos(2.7*x-variant)+.12*Math.cos(phase)
+      if(cover<.19)continue
+      const top=leader.y*Math.min(.96,(wild?.5:laid?.36:.28)+.62*cover)
+      const lean=.29*Math.cos(phase)
+      if(!close){
+        add(x,top*.53,.029,spread,top*.57,lean,.15,.94)
+        if(!far)add(leader.x,top*.55,.034,.39,top*.52,1.48+lean,-.22,.87)
+        continue
+      }
+      // Follow each stem up from its heel. Pairs of short lateral fans
+      // turn round it, then lean out across the two faces of the hedge.
+      const n=Math.ceil(7*top)
+      for(let j=0;j<n;j++){
+        const t=(j+.5)/n,a=phase+j*2.4
+        const u=heel.x+(leader.x-heel.x)*t+.11*Math.cos(a)
+        const z=heel.z+(leader.z-heel.z)*t
+        for(const side of [-1,1]){
+          const turn=a+.81*side
+          add(u+.09*side,t*top,z+.19*side,.237,.165,turn,.57*Math.sin(turn),.83+.19*t)
+        }
+      }
+    }
+  },close)
+}
+
 export function thornSection(management,variant,detail,repeats=6){
   const laid=management==='laid',wild=management==='overgrown',close=detail==='near'
   const count=repeats*4,half=count*pitch/2
@@ -353,6 +460,15 @@ export function thornSection(management,variant,detail,repeats=6){
     wood=close?near(row,section,random(8912+variant*7369),add)
       :distant(row,section,detail==='horizon',add)
   },close)
+  const ivy=ivyCover(row,section,detail)
+  dress(leaves,section,close)
+  dress(ivy,section,close)
+  return {wood,leaves,ivy}
+}
+
+// The survey stretches the whole section in one frame. Never let a spray
+// cross an open gate. Retain the original attachment for wind motion.
+function dress(leaves,{edge,half,laid,wild},close){
   const {position:p,normal:n,twigOffset:d,uv,color}=leaves.attributes
   for(let i=0;i<p.count;i++){
     const dx=d.getX(i),dy=d.getY(i)
@@ -389,5 +505,4 @@ export function thornSection(management,variant,detail,repeats=6){
     const normal=V(a+.154*roll+dx*1.19,.19+Math.max(0,v-.51)*2.2+dy*.89,w*2.35+dz*.71).normalize()
     n.setXYZ(i,normal.x,normal.y,normal.z)
   }
-  return {wood,leaves}
 }

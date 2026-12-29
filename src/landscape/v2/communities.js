@@ -219,8 +219,21 @@ export function plantBatch(scene,name,shape,material,capacity,range){
   return mesh
 }
 
+// A stand reserves enough slots for a whole meadow of one species.
+// Upload only the occupied rows. Field rings have fixed range limits.
+export function publishPlants(mesh){
+  mesh.visible=mesh.count>0
+  if(mesh.visible)for(const attr of [mesh.instanceColor,mesh.instanceMatrix,mesh.geometry.attributes.plantRange]){
+    if(attr?.usage!==T.DynamicDrawUsage)continue
+    attr.clearUpdateRanges()
+    attr.addUpdateRange(0,mesh.count*attr.itemSize)
+    attr.needsUpdate=true
+  }
+}
+
 export function communities(scene,clear,cultivated){
-  const radius=profile.compact?15:23
+  const radius=profile.compact?18:27
+  const hedgeRadius=profile.compact?44:64
   const bankRadius=profile.compact?38:48
   const wet=wetMargin(bankRadius,clear)
   const groups=new Map(),pose=new T.Object3D(),colour=new T.Color()
@@ -235,9 +248,9 @@ export function communities(scene,clear,cultivated){
   cells.sort((a,b)=>a.d2-b.d2)
   const spring=Math.max(0,1-((current.day-126)/21)**2)
   const capacities={fall:profile.compact?132:256,litter:profile.compact?3800:7000,bluebell:280,
-    cocksfoot:profile.compact?280:420,cowParsley:profile.compact?120:220,
-    tussock:profile.compact?390:840,dock:180,rosette:340,twig:180,moss:140,
-    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,...wetForms,flower:profile.compact?52:112,nettle:profile.compact?36:76}
+    cocksfoot:profile.compact?480:780,cowParsley:profile.compact?160:280,
+    tussock:profile.compact?640:1200,dock:180,rosette:340,twig:180,moss:140,
+    holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,...wetForms,flower:profile.compact?52:112,nettle:profile.compact?72:128}
   let lastA=Infinity,lastB=Infinity,revision,land,stands,weather,lastHeight,active=false,falling=[]
   let previous=new Map(),samples=new Map()
   // Bind wind and snow when daylight traverses the scene. The moving
@@ -270,15 +283,6 @@ export function communities(scene,clear,cultivated){
     mesh.setMatrixAt(mesh.count,pose.matrix)
     mesh.setColorAt(mesh.count++,colour.setHex(tint).multiplyScalar(light))
   }
-  function publish(mesh){
-    mesh.visible=mesh.count>0
-    if(mesh.visible)for(const attr of [mesh.instanceColor,mesh.instanceMatrix,mesh.geometry.attributes.plantRange]){
-      if(!attr)continue
-      attr.clearUpdateRanges()
-      attr.addUpdateRange(0,mesh.count*attr.itemSize)
-      attr.needsUpdate=true
-    }
-  }
   function refresh(a,b,above,near,verges,banks,changed){
     for(const mesh of groups.values())mesh.count=0
     falling=[]
@@ -287,7 +291,7 @@ export function communities(scene,clear,cultivated){
       const fit=Math.min(1,.99*space/span)
       if(fit>.45)put(kind,x,y,z,size*fit,turn,tint,light,reach,space)
     }
-    if(verges)feet(a,b,above,radius*2,changed,put)
+    if(verges)feet(a,b,above,hedgeRadius,changed,put)
     if(near){
       const trees=nearbyTrees(a,b,radius).filter(t=>phenology(t.species).fall)
       trees.sort((u,v)=>(u.a-a)**2+(u.b-b)**2-(v.a-a)**2-(v.b-b)**2)
@@ -401,7 +405,7 @@ export function communities(scene,clear,cultivated){
     previous=samples
     samples=old
     samples.clear()
-    for(const mesh of groups.values())publish(mesh)
+    for(const mesh of groups.values())publishPlants(mesh)
   }
   return (eye,clock)=>{
     const [u,v]=grid(eye.x,eye.z),a=Math.floor(u),b=Math.floor(v)
@@ -412,7 +416,7 @@ export function communities(scene,clear,cultivated){
       if(changed)previous.clear()
       const near=above<radius&&nearHabitat(a,b,radius)
       // Verge tufts remain visible beyond the woodland sampling window.
-      const verges=near||above<radius*2&&nearHabitat(a,b,radius*2)
+      const verges=near||above<hedgeRadius&&nearHabitat(a,b,hedgeRadius)
       const banks=wet(a,b,above,changed)
       if(active||verges||banks.length)refresh(a,b,above,near,verges,banks,changed)
       lastA=a;lastB=b;active=verges||banks.length>0;lastHeight=above
@@ -428,6 +432,6 @@ export function communities(scene,clear,cultivated){
       const floor=heightAt(X,Z)+.014,Y=Math.max(floor,y-age)
       put('fall',X,Y,Z,size,p+age,tint,1,null,Infinity,0,0,Y<=floor?0:age*2.4)
     }
-    publish(leaves)
+    publishPlants(leaves)
   }
 }

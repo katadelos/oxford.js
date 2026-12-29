@@ -96,7 +96,7 @@ function section(name,variant,tall,ends){
   if(!forms.has(key)){
     const material=foliage(name)
     forms.set(key,{...clipped(variant,false,tall,ends),material,distant:clipped(variant,true,tall,ends),farMaterial:material,
-      species:name,patchSize:32,farDistance:78})
+      species:name,patchSize:32,farDistance:115})
   }
   return forms.get(key)
 }

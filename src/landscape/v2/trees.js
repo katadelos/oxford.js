@@ -58,8 +58,8 @@ export function plantStand(scene,records,{worldSpace=false,landmark=false}={}){
     lod.rotation.set(0,-angle-(worldSpace?rotation:0),-lean,'YXZ')
     lod.scale.set(scale,height,scale*aspect)
     lod.addLevel(new T.Group(),0)
-    lod.addLevel(form.medium.clone(),Math.min(33,14+height*1.6),.12)
-    lod.addLevel(form.far.clone(),65+height*4,.1)
+    lod.addLevel(form.medium.clone(),Math.min(46,20+height*2.2),.12)
+    lod.addLevel(form.far.clone(),90+height*5,.1)
     scene.add(lod)
     if(!['holly','hazel','blackthorn'].includes(species)){
       const diameter=height*(landmark?.051:h.diameter)

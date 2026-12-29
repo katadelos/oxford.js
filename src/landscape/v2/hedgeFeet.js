@@ -4,6 +4,7 @@ import {bankSurface} from '../../water/bankSurface.js'
 import {world,C,S} from '../../survey/southRoads.js'
 import {heightAt} from '../terrain.js'
 import {grades} from './boundaryRuns.js'
+import {builtUp} from './fieldMap.js'
 import {earthRows,quickset,bankWidth,bankRise} from './hedgeBank.js'
 import {nearbyLines,soilNoise} from './groundRegion.js'
 import {canopyAt} from './woodlandLight.js'
@@ -21,8 +22,9 @@ function roots(line,clear,reach,eyeA,eyeB,radius){
   const width=bankWidth(line.r*2),points=[[a,b],[a+x,b+z]]
   const result=[],site={}
   const dx=C*c-S*s,dz=S*c+C*s
+  const rough=side=>kind==='overgrown'||side>0&&kind==='laid'
   function plant(east,south,side,outside,rand,level,along,across,inner=false){
-    const rank=side>0&&kind!=='trimmed'
+    const rank=rough(side)
     // A broad patch straddles several stations. A second set of smaller
     // gaps permits bare earth, tucked-in rosettes and dry grass to show.
     const cover=soilNoise(.25*east+.18*south,.33*south-.09*east)
@@ -37,28 +39,39 @@ function roots(line,clear,reach,eyeA,eyeB,radius){
     const pad=Math.max(0,line.r+.28-Math.abs(offset))*side*brush
     const foot=east-s*pad,toe=south+c*pad
     if(!clear(foot,toe,...world(foot,toe)))return
-    const use=landUse(X,Z,east,south)
-    if(use===2||!raised&&(growthAt(east,south)===0||use))return
+    // The coarse arable fill reaches the hedge axis. The last narrow
+    // strip under the thorn is outside the drill, even on a ploughed
+    // field. Keep the actual paving, town, garden and path cuts.
+    if(landUse(X,Z,east,south)===2||!raised&&(growthAt(east,south)===0||builtUp(east,south)))return
     const edge=vergeAt(east,south)
-    if(edge.walk<.68||edge.ditch<.41||edge.wall<.42||edge.bed||bankSurface(east,south,h))return
+    if(edge.walk<.68||edge.ditch<.41||edge.wall<.42||edge.bed||edge.lawn||bankSurface(east,south,h))return
     canopyAt(east,south,site)
     if(site.trunk<.28)return
     const chance=rand(),colony=soilNoise(.26*east-.32*south,.23*south)
     const summer=current.growth>.52
+    const bramble=kind==='overgrown'&&cover>.13&&colony>.03&&chance<.22
     const nettle=rank&&summer&&colony<-.17&&chance<.23&&cover>-.3&&edge.walk>1.12&&edge.wall>.75
-    const parsley=rank&&summer&&current.day>91&&current.day<219&&colony>.25&&chance<.42
+    const parsley=summer&&current.day>91&&current.day<219&&colony>.25&&chance<(rank?.42:.22)
     const dock=rank&&summer&&cover>-.2&&chance>.87
     // The short shoulder is a refuge between the heel and the last
     // furrow. Its small clumps stay tight against the unploughed lip.
     const rosette=!rank&&summer&&(inner?chance>.59+.26*colony:chance>.73&&colony<.28)
     const tall=rank?cover>-.31&&chance<.63:!outside&&!inner&&chance<.29+.21*colony
-    const form=nettle?'nettle':parsley?'cowParsley':dock?'dock':rosette?'rosette':tall?'cocksfoot':'tussock'
-    const scale=inner?(rosette?1.04:.83):tall?(rank?1.04:.58):nettle?.81:parsley||dock?1:rosette?1.19:rank?1.31:1.12
+    let form,scale=1,tint=0xffffff
+    if(bramble){form='bramble';scale=.91}
+    else if(nettle){form='nettle';scale=.81}
+    else if(parsley)form='cowParsley'
+    else if(dock)form='dock'
+    else if(rosette){form='rosette';scale=inner?1.04:1.19}
+    else{
+      form=tall?'cocksfoot':'tussock'
+      scale=inner?.83:tall?(rank?1.04:.68):rank?1.31:1.12
+      tint=!summer?0x988257:tall?0x75874b:cover>.16?0x627e48:0x7b8e4b
+    }
     // Keep the swept tips inside the planted shoulder.
     const room=Math.min(edge.walk,edge.ditch,edge.wall,site.trunk,
       start?distance:Infinity,end?line.length-distance:Infinity)-.06
     const size=Math.min(room/reach(form),scale*(.78+.46*rand()+.21*cover)*(1-.36*site.shade))
-    const tint=nettle||parsley||dock||rosette?0xffffff:!summer?0x988257:tall?0x75874b:cover>.16?0x627e48:0x7b8e4b
     const light=((inner?.51:outside?.9:.68)+.28*rand())*(1-.48*site.shadow)
     const turn=rand()*6.28
     const seated=raised&&level>=h
@@ -67,17 +80,21 @@ function roots(line,clear,reach,eyeA,eyeB,radius){
     result.push({X,Y,Z,east,south,size,tint,form,turn,light,slopeX,slopeZ})
   }
   if(!raised){
-    // A level field hedge has no earth mesh. Keep the recruits in the
-    // narrow uncultivated margin, away from the gateway at each end.
+    // Work both feet of the hedge. Keep the shorter strip tight against
+    // the cut face. On the rough side let the taller clumps spread.
     const here=(eyeA-a)*c+(eyeB-b)*s
-    const lo=Math.max(0,Math.floor((here-radius)*4))
-    const hi=Math.min(line.length,here+radius)*4
-    for(let i=lo;i<hi;i++){
-      const rand=random(treeSeed(a,b)^Math.imul(i,7919))
-      const side=rand()<.8?1:-1,v=brush*side*(line.r+.066+.37*rand())
-      const u=(i+rand())*.25
-      if(u<.83||u>line.length-.83)continue
-      plant(a+c*u-s*v,b+s*u+c*v,side,Math.abs(v)>line.r+.31,rand)
+    const seed=treeSeed(a,b)
+    for(const side of [-1,1]){
+      const rank=rough(side),density=rank?4:3
+      const lo=Math.max(0,Math.floor((here-radius)*density))
+      const hi=Math.min(line.length,here+radius)*density
+      for(let i=lo;i<hi;i++){
+        const rand=random(seed^Math.imul(2*i+(side>0?1:0),7919))
+        const u=(i+rand())/density
+        if(u<.83||u>line.length-.83)continue
+        const offset=.06+(rank?.54:.32)*rand(),v=brush*side*(line.r+offset)
+        plant(a+c*u-s*v,b+s*u+c*v,side,offset>.31,rand)
+      }
     }
     return result
   }
@@ -130,7 +147,8 @@ export function hedgeFeet(clear,span){
   return (a,b,above,radius,changed,put)=>{
     const next=new Map()
     for(const line of nearbyLines(a,b,radius)){
-      if(!line.raised&&(line.kind!=='laid'&&line.kind!=='overgrown'||line.length<7||line.r<.39))continue
+      if(line.kind!=='laid'&&line.kind!=='overgrown'&&line.kind!=='trimmed')continue
+      if(!line.raised&&(line.length<7||line.r<.39))continue
       const key=line.ref??line
       let bed=changed?null:cache.get(key)
       if(!bed||Math.abs(bed.a-a)>8||Math.abs(bed.b-b)>8)

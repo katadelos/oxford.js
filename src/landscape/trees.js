@@ -3,7 +3,7 @@ import {dressCollection} from './v2/collections.js'
 import * as THREE from 'three'
 import {standRecords} from './standRecords.js'
 import {foliage,hedgeUv} from './v2/hedgeLeaves.js'
-import {groundRange} from './terrain.js'
+import {groundRange,heightAt} from './terrain.js'
 import {clipSphere} from '../core/visible.js'
 import {random,treeSeed} from './v2/random.js'
 import {habits} from './v2/stand.js'
@@ -153,6 +153,10 @@ export function plantForm(s,x,z,height,form,matrix,wood,leaves,level=false){
     add(patch.far,form.distant.leaves,form.farMaterial,leaves)
   }
 }
+
+// Shared by the whole-patch selection (including shadows) and the
+// per-stem split. A road can approach a single tree or an entire copse.
+export const treeRange=165,fieldHorizon=900
 
 // Keep shadow casters and each patch's LOD switch intact. In the colour
 // pass draw the surviving trees together by shape, material and survey frame.
@@ -336,7 +340,7 @@ export function visiblePlants(scene){
     let split=false,close2=0,distant2=Infinity
     if(near&&primary!==far&&source.count>1){
       const limit=eye.distanceTo(item.sphere.center)+item.sphere.radius
-      const close=(source.userData.nearRange??110)/landScale,distant=750/landScale
+      const close=(source.userData.nearRange??treeRange)/landScale,distant=fieldHorizon/landScale
       if(primary===near&&limit>=close){
         if(!room(middle,source.count)){
           source.geometry=pair.shape
@@ -401,6 +405,9 @@ export function visiblePlants(scene){
         let stream=primary
         if(split){
           centre.fromArray(source.instanceMatrix.array,16*i+12).applyMatrix4(source.matrixWorld)
+          // District trees are planted relative to the terrain. A stand
+          // high on a hill still needs its close branches at road level.
+          if(!source.userData.level)centre.y+=heightAt(centre.x,centre.z)
           const d=centre.distanceToSquared(eye)
           stream=d>=distant2?far:d<close2?near:middle
         }

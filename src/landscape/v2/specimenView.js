@@ -233,7 +233,7 @@ export function specimenView(){
   function update(camera,visible){
     if(!sites.size)return
     const close=[]
-    let next,lead=4
+    let next,lead=12
     camera.getWorldDirection(direction)
     const halfHeight=camera.isPerspectiveCamera?Math.tan(camera.getEffectiveFOV()*Math.PI/360):0
     const edge=halfHeight?1/Math.hypot(1,halfHeight,halfHeight*camera.aspect):0
@@ -243,10 +243,9 @@ export function specimenView(){
       lod.visible=visible&&d<1150
       if(!lod.visible)continue
       const [fine,mid,far]=lod.levels
-      // Keep the folded blades within
-      // reach, allowing taller trees their overhang and the original
-      // close study distance for the curated garden.
-      const range=profile.compact&&!lod.userData.specimen.garden?8+.56*lod.scale.y:mid.distance
+      // Allow for overhanging branches. The garden uses the full
+      // study distance even on compact screens.
+      const range=profile.compact&&!lod.userData.specimen.garden?12+.8*lod.scale.y:mid.distance
       const high=d<range*(fine.object.visible?1.08:1)
       if(high){
         // Score at crown height. Keep overhanging branches at the edge of
@@ -271,8 +270,8 @@ export function specimenView(){
     }
     close.sort((a,b)=>a.range-b.range)
     const limit=profile.compact?3:7
-    // Use the last four metres of approach to seat one tree before the
-    // first draw. Avoid preparing an entire stand beside a narrow path.
+    // Seat one tree ahead of the switch so a motorist can approach
+    // while the nursery grows it. Avoid preparing an entire stand.
     if(next&&close.length<limit)close.push(next)
     // A jump into a grove can bring several costly growth solves into
     // range together. Keep the matching reduced crown until its turn.

@@ -9,7 +9,7 @@ import {current} from './v2/season.js'
 import {habitat} from './v2/habitat.js'
 import {habitatRevision,soilNoise} from './v2/groundRegion.js'
 import {treeSeed} from './v2/random.js'
-import {communities,plantBatch} from './v2/communities.js'
+import {communities,plantBatch,publishPlants} from './v2/communities.js'
 import {clearance} from './v2/landUse.js'
 import {workedParcels,workedAt,grainCycle,hayCycle,pastureWave} from './v2/husbandry.js'
 import {cropAt,laneWindow} from './v2/fieldMap.js'
@@ -22,8 +22,10 @@ import {shoreAt,bankSurface,bankHeight} from '../water/bankSurface.js'
 import {lockCoping} from '../water/lockLevels.js'
 
 const smooth=T.MathUtils.smoothstep
-const turf={radius:profile.compact?8:12,reach:profile.compact?29:44}
-const corn={radius:profile.compact?10:14,reach:profile.compact?39:54}
+// The taller drills show against a field boundary long after the
+// blades on a roadside verge have merged with the ground.
+const turf={radius:profile.compact?10:16,reach:profile.compact?38:56}
+const corn={radius:profile.compact?14:20,reach:profile.compact?52:72}
 const green=new T.Color('#6e8944'),hay=new T.Color('#849149')
 const rush=new T.Color('#758648'),straw=new T.Color('#998653')
 const cycles=[]
@@ -297,10 +299,10 @@ function patch(x,z,step,field,clear,pavement){
   const span=edge&&!upper?Math.min(.55,step):step
   const width=clippedWidth(x,z,span,Math.min(bank,site.trunk,clearance(a,b)),bearing,field,edge,upper&&{y,dx,dz},pavement)
   if(!width||plough&&width<.86*step)return
-  // At a trampled edge the roots are clipped in both horizontal axes.
-  // Shorten the leaves too, so a narrow bite of turf cannot stand out
-  // as a vertical bundle against an otherwise bare walk.
-  if(!field&&kind!=='rush')height*=.49+.51*smooth(width/step,.18,.92)
+  // A trampled strip stays short in both rings. Measure its width in
+  // metres so exchanging a two-metre patch for a one-metre patch
+  // doesn't double the height of the grass at the same root.
+  if(!field&&kind!=='rush')height*=.49+.51*smooth(width,.18,.92)
   const tint=color.clone().lerp(green,field?0:reaped?.07*wet:.18+.22*wet)
   if(!field&&!lawn&&!reaped)tint.lerp(straw,(1-current.growth)*.66+.24*smooth(.39-wet-hold,.19,.95))
   tint.multiplyScalar((1.02+.05*wave+.07*roll+.056*hold)*(1-.3*shade))
@@ -467,9 +469,6 @@ export function growth(scene,clear,pavement){
     const fields=enclosures.at(a,b)??[]
     dense(eye,fields,a,b,epoch)
     outer(eye,fields,a,b,epoch)
-    for(const mesh of batches)if(mesh.count){
-      mesh.visible=true
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
-    }
+    for(const mesh of batches)if(mesh.count)publishPlants(mesh)
   }
 }

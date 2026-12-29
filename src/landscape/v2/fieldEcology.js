@@ -4,7 +4,7 @@ import {nearestBank} from '../../water/valley.js'
 import {heightAt} from '../terrain.js'
 import {siteSoil} from './groundRegion.js'
 import {habits} from './stand.js'
-import {boundaryRun} from './parcelsPlan.js'
+import {boundaryRun,hedgeHeight} from './parcelsPlan.js'
 
 // Survey metres throughout. Neither the order of sheets nor the number of
 // rejected plants upstream should change a crown or a cut elsewhere.
@@ -31,11 +31,14 @@ function patch(a,b,size,salt){
 const cut={hawthorn:.88,blackthorn:.08,maple:.04}
 const thorn={hawthorn:.69,blackthorn:.19,hazel:.07,maple:.05}
 const scrub={hawthorn:.49,blackthorn:.32,hazel:.14,maple:.05}
-// Height, full width and reach of a tree-bearing margin. The management
-// and extent of regrowth c.1903 are inferred. POX0071342 (Northmoor,
-// June 1903) shows the low, even cut opposite a ragged bank with timber.
+// POX0071342 (Northmoor, June 1903) shows a low cut opposite a ragged
+// bank with timber. POX0561036 (Newland, 1900–30) has a high, dense
+// roadside screen. Management, dimensions and regrowth are estimates.
+// Seed the surviving trees independently of the height of the cut.
 const sections={
-  trimmed:[1.23,1.12,2.2,cut],laid:[1.54,1.04,4.8,thorn],overgrown:[2.21,1.95,8.6,scrub]
+  trimmed:{width:1.12,reach:2.2,species:cut,salt:123},
+  laid:{width:1.04,reach:4.8,species:thorn,salt:154},
+  overgrown:{width:1.95,reach:8.6,species:scrub,salt:221}
 }
 
 // Take the management from the unbroken division, including the parts
@@ -54,11 +57,15 @@ export function hedgeRun(points,management,line,sample){
   if(management&&!sections[management])return boundaryRun({points,management,brush,seed})
   const {moisture,exposure}=site(a,b,sample)
   const age=.68*(key>>>16)/65536+.32*patch(a,b,230,261)
+  // Keep the low lines specifically marked on the Widford and Draycott
+  // sheets distinct from the field cuts inferred from undated divisions.
+  const low=management==='trimmed'
   management??=age<.37+.09*exposure?'trimmed':age>.83-.17*moisture?'overgrown':'laid'
-  const [h,w,,species]=sections[management]
+  const {width,species,salt}=sections[management]
   const growth=.83+.27*(key&255)/255+.13*moisture-.08*exposure
-  const lineSeed=fieldSeed(a,b,key^Math.round(h*100))
-  return {points,management,height:h*growth,width:w*(.48+.52*growth),species,brush,seed,lineSeed}
+  const height=(low?1.23:hedgeHeight[management])*growth
+  const lineSeed=fieldSeed(a,b,key^salt)
+  return {points,management,height,width:width*(.48+.52*growth),species,brush,seed,lineSeed}
 }
 
 // OWLS River Meadowlands and Vale Farmland inform the associations only.
@@ -81,7 +88,7 @@ function standard(a,b,seed,moisture,exposure){
 // Only those close enough to survive the cut remain. A new gate removes
 // the candidates at its mouth without re-spacing either side of the gate.
 export function standards(points,{lineSeed,brush,management,width},emit,sample){
-  const reach=sections[management]?.[2]
+  const reach=sections[management]?.reach
   if(!reach)return
   const [u,v]=points[0],[p,q]=points.at(-1),open=u!==p||v!==q
   const cell=26,pad=14
