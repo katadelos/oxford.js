@@ -1,3 +1,6 @@
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {house,light,ledge} from '../../union/streetFabric.js'
+import {michaelsNorth} from '../../union/michaelsNorth.js'
 import {cornmarketHead} from '../central/cornmarketHead.js'
 import {entrance} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
@@ -353,147 +356,17 @@ export function georgeSE(s){
 
   southEastShops()
   cornmarketHead()
-  stMichaels(s)
+  michaelsNorth(s)
+  michaelsYards(s)
 }
 
 // North side of St Michael's Street. The narrow courts link the two
 // streets visually but the party walls and workshops close off the yards.
-function stMichaels(s){
-  let start=[134.03,189.31]
-  const plots=[
-    [[144.92,184.63],8.1,8.56,2.17,cream,'corner'],
-    [[149.19,182.79],11.41,5.81,1.96,stone,'dormer'],
-    [[154.36,180.58],8.32,5.33,2.02,cream,'low'],
-    [[156.77,179.56],7.04,6.14,1.86,buff,'narrow'],
-    [[163.53,176.63],11.34,8.57,2.37,brick,'sash'],
-    [[166.83,175.21],6.67,7.93,2.32,stone,'narrow'],
-    [[174.91,171.85],9.76,7.95,2.28,stone,'sash'],
-    [[186.52,167.58],10.05,8.25,2.07,cream,'paired'],
-    [[199.71,162.92],14.15,9.25,2.08,stone,'vanburgh'],
-    [[215.68,157.39],12.77,10.72,2.73,stone,'chapel'],
-    [[223.04,155.14],6.54,8.39,2.51,brick,'sash'],
-    [[227.13,153.96],6.03,6.44,2.1,stone,'passage'],
-    [[232.55,152.31],6.88,7.23,2.19,cream,'paired'],
-    [[239.33,150.27],6.82,7.71,1.97,stone,'sash'],
-    [[242.94,149.17],7.36,6.31,2.19,buff,'narrow'],
-    [[246.55,148.15],7.24,7.94,2.29,stone,'narrow']
-  ]
-  for(const [end,depth,h,rise,material,type] of plots){
-    const p=s.level((start[0]+end[0])/2,(start[1]+end[1])/2)
-    const f=frontage(p,start,end),{w,sash,box,arch,cyl}=f
-    if(type==='passage'){
-      box(0,4.49,-3.01,w,3.05,6.02,material)
-      box(0,6.09,-3.01,w,.171,6.02,slate)
-      for(const k of sides){
-        box(k*1.758,1.23,-3.01,.79,3.69,6.02,material)
-        p.obstacle(...f.point(k*1.758,-3.01),.79,6.02,f.yaw)
-      }
-      p.footprint(...f.point(0,-3.01),w,6.02,f.yaw)
-      sash(0,4.41,1.57,1.48)
-      arch(0,2.42,.109,1.33,.58,stone)
-      box(0,1.48,-5.86,2.89,3.06,.18,brown)
-      p.obstacle(...f.point(0,-5.86),2.89,.18,f.yaw)
-      start=end
-      continue
-    }
-    // The deep Vanburgh plot spans the fall into the court.
-    f.wall(depth,h,rise,material,type==='chapel',type==='vanburgh'?1.08:.65)
-    if(type==='chapel'){
-      // J. C. Curtis's United Methodist Free Church and schoolroom,
-      // 1871. The later North Gate Hall inscription is omitted.
-      box(0,5.34,.061,10.44,10.68,.39,stone)
-      for(const y of [.63,4.04,9.54,10.21])box(0,y,.184,10.81,.233,.59,cream)
-      for(const j of [-1,0,1]){
-        const u=j*3.023
-        sash(u,2.27,1.48,2.01,3,.29)
-        cyl(u,7.526,.331,1.017,1.017,.14,glass,32,Math.PI/2)
-        box(u,6.183,.332,2.034,2.702,.14,glass)
-        arch(u,7.526,.49,1.126,1.126,cream)
-        for(const k of sides){
-          box(u+k*1.129,6.183,.485,.197,2.769,.248,cream)
-          box(u+k*.339,6.183,.465,.066,2.702,.083,cream)
-          for(let r=0;r<6;r++)box(u+k*.924,1.37+.363*r,.411,.293,.324,.294,cream)
-        }
-        for(let r=0;r<6;r++)box(u,4.959+.509*r,.456,2.034,.066,.083,cream)
-        for(let r=1;r<8;r++){
-          const a=r*Math.PI/8
-          box(u+.51*Math.cos(a),7.526+.51*Math.sin(a),.436,1.012,.045,.062,cream,a)
-        }
-      }
-      f.triangle(0,10.331,.265,11.01,2.001,.516,stone)
-      for(const k of sides){
-        const u=k*6.741
-        box(u,1.698,.071,1.625,3.28,.225,brown)
-        box(u,2.827,.204,1.423,.688,.091,glass)
-        box(u,6.049,.072,1.672,2.91,.279,cream)
-        box(u,6.049,.221,1.376,2.62,.088,'#ad9f86')
-        for(let j=0;j<8;j++)for(const d of sides)box(u+d*.958,.521+j*.39,.214,.309,.367,.446,cream)
-        for(let j=0;j<3;j++)box(u,.089+j*.143,.714-j*.151,2.295,.165,1.428-j*.302,stone)
-        for(let j=0;j<17;j++)box(k*7.86,.433+j*.514,.154,j%2?.56:.41,.486,.361,cream)
-      }
-    }else if(type==='vanburgh'){
-      // HE 1068871. The centre has a heavy keystone beneath a Doric
-      // entablature, shuttered outer lights and segmental heads above.
-      box(0,3.146,.19,3.03,6.292,.53,stone)
-      box(0,1.334,.451,1.51,2.717,.146,brown)
-      cyl(0,2.63,.454,.746,.746,.17,glass,28,Math.PI/2)
-      arch(0,2.63,.61,.818,.81,cream)
-      box(0,3.398,.657,.405,.536,.287,cream)
-      for(const k of sides){
-        box(k*1.313,3.05,.449,.298,6.19,.466,cream)
-        for(const y of [.46,5.876])box(k*1.313,y,.53,.51,.33,.537,stone)
-      }
-      for(const y of [6.232,6.521,9.142])box(0,y,.222,w,.157,.763,cream)
-      for(let j=-2;j<=2;j++){
-        const u=j*2.484
-        if(j){
-          sash(u,1.803,1.035,1.889,3)
-          for(const k of sides)box(u+k*.843,1.803,.125,.446,2.094,.114,green)
-          box(u,3.515,.14,1.322,.397,.25,cream)
-        }
-        sash(u,4.879,1.105,1.812,3,j?0:.434)
-        box(u,5.941,j?.193:.628,.274,.369,.278,cream)
-        sash(u,7.782,1.134,1.371)
-        arch(u,8.531,.244,.743,.219,cream)
-      }
-    }else if(type==='corner'){
-      // HE 1047121, Nos 34–36. Yellow brick on New Inn Hall Street,
-      // stucco facing St Michael's, central stack and unequal sashes.
-      for(const y of [4.293,7.064]){
-        for(const u of [-3.539,.199])sash(u,y,2.071,1.547,4)
-        sash(3.823,y,1.14,1.547)
-      }
-      box(-2.76,1.323,.092,5.24,2.737,.32,green)
-      sash(-3.335,1.389,3.335,1.757,4,.23,brown)
-      for(const u of [-1.013,1.038])box(u,1.204,.232,1.093,2.411,.18,brown)
-      sash(3.665,1.527,2.072,1.765,4)
-      box(0,9.521,-4.051,1.064,4.423,1.452,brick)
-      const side=frontage(p,f.point(-w/2,-depth),start)
-      side.box(0,4.193,.054,depth,8.481,.169,buff)
-      for(const y of [1.462,4.293,7.064])for(const u of [-2.398,.104,2.328])side.sash(u,y,1.28,1.63,2,.115)
-    }else{
-      const n=Math.max(1,Math.round(w/2.7)),levels=h>7.45?3:2
-      for(let j=0;j<levels;j++)for(let i=0;i<n;i++){
-        const u=w*((i+.5)/n-.5),y=h*(j+.539)/levels
-        if(!j&&!i){
-          box(u,1.191,.061,1.249,2.427,.198,brown)
-          box(u,2.081,.206,1.058,.368,.094,glass)
-          box(u,.093,.238,1.427,.165,.561,stone)
-          for(const k of sides)box(u+k*.673,1.229,.19,.129,2.447,.262,cream)
-        }else sash(u,y,type==='paired'?1.69:1.105,j===levels-1?1.318:1.66,type==='paired'?4:2)
-      }
-      if(type==='dormer'){
-        box(0,h+.711,-1.471,1.755,1.526,3.011,cream)
-        sash(0,h+.772,1.239,1.046)
-        f.triangle(0,h+1.467,-.153,1.868,.547,.548,stone)
-      }
-    }
-    start=end
-  }
+export function michaelsYards(s){
   // Return beside the grocer and the low cross ranges through the yards.
   // OS cross-hatching distinguishes buildings from open courts. Eaves
   // and materials are inferred, especially under later rebuilt premises.
-  for(const [a,b,A,B,d,h,finish=buff] of [
+  for(const [a,b,A,B,depth,h,finish=buff] of [
     // Stop at the Liberal Hall workshop and at the transverse range
     // behind St Michael’s Street. The court divisions are inferred.
     [141.54,170.32,145.44,168.78,6.86,5.91,stone],
@@ -518,23 +391,21 @@ function stMichaels(s){
     [182.84,152.88,187.43,151.86,2.35,4.35],
     [218.32,143.67,230.44,139.37,3.03,3.891],
   ]){
-    const p=s.level((a+A)/2,(b+B)/2)
-    const f=frontage(p,[a,b],[A,B])
-    f.wall(d,h,d*.235,finish)
-    const n=Math.max(1,Math.round(f.w/2.89))
+    const wall=material(finish===brick||finish===buff?'brick':'ashlar',finish)
+    const {front:f,rear}=house(s,{id:'st-michaels/yards/'+a,from:[a,b],to:[A,B],depth,
+      eaves:h,rise:depth*.235,wall,cover:material(h>5?'slate':'tile',h>5?slate:'#825244'),
+      source:'OS city plate SP 512 062. Rear workshops between George and St Michael’s.',
+      inferred:'Uses, roof profiles, door and loft arrangements, party walls.'})
+    const n=Math.max(1,Math.round(f.w/2.89)),paint=finish===brick?green:brown
     for(let j=0;j<n;j++){
       const u=f.w*((j+.5)/n-.5)
       if(!j){
-        const paint=finish===brick?green:brown
-        f.box(u,1.21,.053,1.63,2.53,.22,dark)
-        for(const k of sides){
-          f.box(u+k*.373,1.21,.16,.724,2.4,.083,paint)
-          for(const y of [.45,1.93])f.box(u+k*.46,y,.22,.53,.071,.046,iron)
-        }
-        f.box(u,2.56,.095,1.94,.203,.29,stone)
-      }
-      else f.sash(u,1.917,1.305,1.157,3)
-      if(h>6)f.sash(u,4.644,1.077,1.508)
+        historicDoor(f,{id:'yard',x:u,width:1.586,height:2.461,paired:true,boards:5,
+          sill:.059,paint,head:'segmental',rise:.191,hardware:'strap',trim:stone})
+        ledge(f,u,2.682,1.94)
+      }else light(f,'bench-'+j,u,1.917,1.305,1.157,3,'casement',3)
+      if(h>6)light(f,'upper-'+j,u,4.644,1.077,1.508)
+      if(h>3.94&&n>1)light(rear,'high-'+j,-u,h-1.161,1.072,.917,3,'fixed',2)
     }
   }
 }

@@ -1,10 +1,11 @@
 import {face,run,sides,pi,pitch,stack,pediment,slate,oak,cream,iron,gilt} from '../architecture/range.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
-import {facingDepth} from '../core/facade.js'
-import {block,elevation,cased,opening,sash,door} from '../districts/central/cornmarket.js'
+import {facingDepth,facade} from '../core/facade.js'
+import {elevation,cased,opening,sash,door} from '../districts/central/cornmarket.js'
 import {retain} from '../core/placement.js'
 import {flowerBox} from '../districts/central/cornmarketEastJoinery.js'
+import {courtReturn,courtWing,sash as courtSash} from './frewinLodge.js'
 import {bocardo} from './bocardo.js'
 
 const stone='#d6c4a5',light='#e6d8be',shade='#9b886d',green='#214039'
@@ -107,9 +108,14 @@ function clarendon(){
     inferred:'Rear windows and yard roofs.'})
   const t=facingDepth,body=f.w-span
   f.block(span/2,-d/2,body,d)
-  f.box((span-t)/2,4.846,-d/2,body-t,11.772,d-2*t,wall)
+  // Hollow the rooms along Frewin Court to the line of the return wing.
+  const bayDepth=9.031
+  f.box((span-bayDepth)/2,4.846,-d/2,body-bayDepth,11.772,d-2*t,wall)
   const back=elevation(model,'rear',face(f,span/2,-d,pi),{width:body,skin:true})
-  for(let i=-5;i<=5;i++)for(const y of [2.09,5.38,8.62])sash(back,i*2.69,y,1.16,1.74,2)
+  for(let i=-5;i<=5;i++)for(const y of [2.09,5.38,8.62]){
+    if(i< -2)courtSash(back,'yard-'+i+'-'+y,i*2.69,y,1.16,1.74,'stone')
+    else sash(back,i*2.69,y,1.16,1.74,2)
+  }
   const drive=elevation(model,'drive',face(f,(span-f.w)/2,0),{width:span,base:3.54,skin:true})
   model.part('coachway',{kind:'passage',x:(span-f.w)/2,width:span-.32,height:3.37})
   drive.box(0,7.136,-(d+t)/2,span,7.192,d-t,wall)
@@ -176,21 +182,14 @@ function clarendon(){
     opening(entry,k*1.736,1.863,.771,2.269,1,1,oak)
   }
   coachShelter(entry)
-  const lane=elevation(model,'court',face(f,f.w/2,-d/2,pi/2),{width:d,skin:true})
-  for(const x of [-7.411,-4.435,-1.478,1.478,4.435,7.411]){
-    for(const y of [1.959,5.583,8.81])if(x!==7.411||y>3)sash(lane,x,y,1.29,1.814)
-  }
-  door(lane,7.411)
+  const lane=elevation(model,'court',face(f,f.w/2,-d/2,pi/2),{width:d})
+  lane.cut=facade(lane,d,10.732,-1.04,wall,.321)
+  courtReturn(lane,bayDepth)
   // 25-inch OS. The return only spans the gap up to the assembly
   // rooms. Their ridge runs across it, continuing towards Frewin Hall.
   const wing=face(f,-3.96,-d)
   wing.w=12.91
-  const rear=block(wing,'cornmarket/52-wing',8.91,4.65,paving,'52, Clarendon, yard return on OS 1876',
-    {ends:sides,roof:{rise:1.77}})
-  pitch(rear,0,8.91,-2.325,12.91,4.65,1.77,slate,paving)
-  for(const side of [rear.left,rear.right]){
-    for(const j of sides)for(const y of [1.78,4.716,7.438])sash(side,j*1.07,y,1.184,1.635)
-  }
+  courtWing(wing,paving)
 }
 
 export function frewinGate(){

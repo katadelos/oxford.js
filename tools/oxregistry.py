@@ -250,6 +250,38 @@ plots(NORTH+"/gilesSouth", "gilesSouth", "st-giles", "57 58-59 60 61 62 63 64 65
 plots(NORTH+"/gilesEast", "gilesEast", "st-giles/east", "2-4 11 12 13 14 15 16 17-19 20 21 21-wing 22-23 24-26 27 28-29 30")
 plots(NORTH+"/gilesChurch", "gilesChurch", "st-giles/church", "nave south-aisle north-aisle chancel south-chapel tower")
 plots(NORTH+"/gilesChurch", "gilesChurch", "st-giles/woodstock", "1 2 3 4")
+plots("union/unionChamber", "unionChamber", "union", "chamber", "unionLibrary unionStreet unionCourts")
+plots("union/unionLibrary", "unionLibrary", "union", "old-library", "unionChamber writingRoom")
+plots("union/writingRoom", "writingRoom", "union", "writing-room frewin-entry", "unionLibrary unionCourts")
+plots("union/unionCourts", "unionCourts", "union/courts",
+      "scullery kitchen stalls stable north-traps south-traps cycle-works cutting-room cross-range "
+      "lean-to north-store mews residence office-back stairs bottle-wash auction wine-store",
+      "unionStreet writingRoom frewinSouth hallStreet")
+plots("union/michaelsNorth", "michaelsNorth", "st-michaels/north",
+      "34-36 west-dormer west-shop west-entry 26 west-narrow west-lodgings 24 22 20 chapel "
+      "east-return yard 10 8 4-6", "unionStreet wesleyMemorial")
+plots("union/hanningtonHall", "hanningtonHall", "new-inn-hall", "hannington-hall", "stPeterBailey hallStreet")
+plots("union/unionStreet", "unionStreet", "st-michaels/south",
+      "21 19 17 15 13-way 11 9-west 9-east 9-screen 9-lodge 5 3 1 cart",
+      "michaelsNorth unionChamber unionCourts")
+plots("union/wesleyMemorial", "wesleyMemorial", "st-michaels", "wesley", "innNorth unionStreet hallStreet")
+plots("union/hallStreet", "hallStreet", "new-inn-hall",
+      "lodgings-1 lodgings-2 lodgings-3 coach white-house frewin-pair frewin-gate 32-34 22 24",
+      "unionStreet unionCourts wesleyMemorial wyaston stPeterBailey")
+plots("union/hallStreet", "schoolNeighbours", "new-inn-hall",
+      "school-north school-south school-lodgings workshop-end yard-pair")
+plots(CENTRAL+"innNorth", "innNorth", "new-inn-hall",
+      "school school-door reform-club mews shed mews-end side court", "wesleyMemorial michaelsNorth")
+plots(CENTRAL+"innEast", "innEast", "new-inn-hall",
+      "frewin-yard tool-shed workroom stone-store east-row 20 shoe-corner shoe-yard shoe-wing", "hallStreet unionWest")
+plots("union/unionWest", "unionWest", "new-inn-hall", "central-girls", "innEast")
+plots(CENTRAL+"innBacks", "innBacks", "bulwarks",
+      "hall school return-wing wing annex shed store shop", "stPeterBailey hanningtonHall")
+plots("union/stPeterBailey", "stPeterBailey", "new-inn-hall-street", "st-peter-le-bailey", "wyaston hallStreet")
+plots("union/wyaston", "wyaston", "new-inn-hall-street", "wyaston", "stPeterBailey hallStreet wesleyMemorial")
+plots("colleges/frewinSouth", "frewinSouth", "clarendon",
+      "stair lodge waiting robing garden garden-rear assembly west north over-drive west-return shoe-west shoe-east",
+      "unionCourts")
 UNITS = {unit[1]: unit for unit in PLOTS.values()}
 UNITS["wardensLodgings"] = ("districts/central/highNorthFronts", "wardensLodgings")
 UNITS["examinationSchools"] = ("university/highSouthSchools", "examinationSchools", "ground")
@@ -328,6 +360,7 @@ GROUPS = [
         (CENTRAL+"cornmarketEast", "cornmarketEast", "cornmarketEastIds"),
         (CENTRAL+"high", "high", "highIds"),
     ]),
+    (r"^st-michaels/yards/", builders("districts/george/georgeSE", "michaelsYards")),
     (r"^george/south-east/", builders("districts/george/georgeSE", "southEastShops")),
     (r"^george/south-west/", builders("districts/george/georgeSW", "southWestShops")),
     (r"^(gloucester-green/|friars-entry/|red-lion/|george/|george-corn-exchange$|worcester-)", [

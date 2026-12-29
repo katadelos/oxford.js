@@ -1,4 +1,6 @@
 import {cornmarketYards} from './cornmarketYards.js'
+import {boxSash,fittedDoor} from '../../union/michaelJoinery.js'
+import {light as barLight} from '../../union/streetJoinery.js'
 import * as T from 'three'
 import {string,cornice,casework,trimPath,hood,canopy,hopper,rosette} from './cornmarketWestDetail.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
@@ -74,7 +76,7 @@ function hanging(f,x,y,text,c){
 // St Michael's Street flank and its bar joinery are conjectural.
 function plough(s){
   const f=block(s,'cornmarket/38',6.37,12.6,pale,'38, Plough Inn from Ship Street, before 1925',
-    {role:'render',ends:[1],roof:{rise:2.96}})
+    {role:'render',ends:[1],endDepth:{1:.573},roof:{rise:2.96}})
   gables(f,6.37,12.6,1,2.96,pale)
   const a=f.w/4,timber='#3b3028',b=retain(f,'plough-pediments')
   trimPath(f,[[-2*a,6.361],[0,9.32],[2*a,6.361]],timber,.661,.124)
@@ -131,12 +133,28 @@ function plough(s){
   hanging(f,f.w/2-.217,4.631,'PLOUGH',green)
   const side=f.right
   for(const x of [-4.52,-1.82,1.62,4.74]){
-    sash(side,x,4.71,1.46,1.682)
-    if(x!==4.74)opening(side,x,1.623,1.61,1.51,3,1,oak)
+    boxSash(side,x,4.71,1.46,1.682,3,4,{id:side.key('sash'),lift:x===1.62?.213:0})
+    if(x===4.74)continue
+    // The three-light bar casements sit behind an oak frame. Run the
+    // quarry bars through the upper and lower fields, stopping at the sill.
+    barLight(side,side.key('window'),x,1.623,1.61,1.51,3,'fixed',4,oak,
+      {leaded:true,glass:'#3b3026'})
+    trimPath(side,[[x-.805,.868],[x-.805,2.378],[x+.805,2.378],[x+.805,.868]],timber,.683)
+    const bars=retain(side,'plough-bar')
+    for(const k of sides){
+      bars.box(x+k*.261,1.623,-.033,.068,1.51,.186,oak)
+      bars.box(x+k*.261,1.623,.061,.026,1.51,.039,timber)
+    }
+    bars.box(x,1.623,.016,1.61,.073,.131,oak)
+    trimPath(side,[[x-.914,2.465],[x+.914,2.465]],oak,.642,.021)
   }
-  door(side,4.74)
+  const entry=side.key('door')
+  const top=fittedDoor(side,{id:entry,x:4.74,width:1.23,height:2.15,sill:.1,setback:.386,
+    trim:timber,paint:green,rows:3,fanlight:'festoon',fanHeight:.39})
+  trimPath(side,[[4.021,.099],[4.021,top],[5.459,top],[5.459,.099]],timber,.813)
+  trimPath(side,[[3.772,top+.131],[5.708,top+.131]],oak,.986,.049)
   side.sign('ST MICHAEL’S STREET',3.72,3.267,.088,3.58,.398,iron,cream)
-  side.moulding({y:.589,profile:string,colour:buff})
+  side.moulding({y:.589,profile:string,colour:buff,stopAt:[entry],clearance:.168})
   side.moulding({y:6.262,profile:string,colour:oak})
   hopper(side,-5.926,.166,5.87)
   stack(f,-1.34,7.61,-8.26,3,brick)

@@ -1,5 +1,8 @@
 import {placed,retain} from '../core/placement.js'
-import {masonry,material} from '../architecture/materials.js'
+import {frewinLodge,gardenService} from './frewinLodge.js'
+import {historicDoor} from '../architecture/craft/historicDoor.js'
+import {light,lobby,ledge,fillet,cornice,ridge,gutter} from '../union/streetFabric.js'
+import {material} from '../architecture/materials.js'
 import {streetRange} from '../architecture/stoneRange.js'
 import {archPath} from '../architecture/profiles.js'
 import {runMoulding} from '../architecture/geometry/moulding.js'
@@ -15,94 +18,8 @@ import {pitchedCobbles} from '../survey/pitchedCobbles.js'
 // Lost elevations, roof finishes and service doors are interpretations.
 export function frewinSouth(s){
   const ash='#ceb994',buff='#b39770',brick='#965840',cream='#ead9b8',roof='#575253'
-  const dark='#413128',iron='#363736',glass='#3c4645',D=[-1,1],pi=Math.PI
-  function range(x,z,X,Z,d,h,r,c,finish=roof){
-    const w=Math.hypot(X-x,Z-z),a=(x+X)/2,b=(z+Z)/2
-    const f=placed(s.level(a,b),a,b,Math.atan2(z-Z,X-x),0)
-    masonry(f,0,h/2-.43,d/2,w,h+.86,d,c,0,c===brick?'brick':'ashlar')
-    f.block(0,d/2,w,d)
-    for(const k of D){
-      f.gable(k*(w/2-.1),h,d/2,.2,r,d,c)
-      f.box(0,h+r/2,d/2+k*d/4,w+.16,.19,Math.hypot(r,d/2)+.28,finish,0,0,k*Math.atan2(2*r,d))
-      const v=d*(k+1)/2
-      f.box(0,h-.18,v,w,.26,.48,ash)
-      f.box(0,h+.03,v+k*.26,w,.119,.16,iron)
-      f.box(0,.37,v,w,.71,.19,buff)
-    }
-    f.box(0,h+r,d/2,w+.28,.139,.24,'#88644e')
-    return {f,w,d,h}
-  }
-  function light(f,x,y,w,h,v=0,arched=false){
-    const k=v===0?-1:1
-    f.box(x,y,v+k*.056,w+.27,h+.21,.156,ash)
-    f.box(x,y,v+k*.152,w,h,.063,glass)
-    f.box(x,y-h/2-.13,v+k*.134,w+.49,.174,.34,cream)
-    for(const j of D)f.box(x+j*w/6,y,v+k*.2,.041,h,.045,cream)
-    for(const j of [-1,0,1])f.box(x,y+j*h/4,v+k*.21,w,j?.04:.072,.057,cream)
-    if(arched){
-      const r=w/2
-      f.cyl(x,y+h/2,v+k*.16,r,r,.09,glass,20,0,pi/2)
-      for(let i=0;i<12;i++){
-        const a=i*pi/12,b=a+pi/12,t=y+h/2
-        f.beam(x+(r+.08)*Math.cos(a),t+(r+.08)*Math.sin(a),v+k*.19,x+(r+.08)*Math.cos(b),t+(r+.08)*Math.sin(b),v+k*.19,.17,ash)
-        if(i%3===0)f.beam(x,t,v+k*.23,x+r*Math.cos(a),t+r*Math.sin(a),v+k*.23,.045,cream)
-      }
-    }else f.box(x,y+h/2+.14,v+k*.1,w+.48,.18,.32,buff)
-  }
-  function door(f,x,v,w,c){
-    const k=v===0?-1:1
-    f.box(x,1.52,v+k*.066,w+.42,3.23,.21,buff)
-    f.box(x,1.45,v+k*.194,w,2.94,.14,c)
-    for(const d of D)for(const y of [.63,1.83]){
-      f.box(x+d*w*.244,y,v+k*.278,w*.405,1.04,.055,dark)
-      f.box(x+d*w*.244,y,v+k*.317,w*.353,.921,.063,c)
-    }
-    f.box(x,2.67,v+k*.27,w-.11,.41,.09,glass)
-    f.box(x,3.15,v+k*.16,w+.61,.2,.63,cream)
-    f.ball(x+w*.084,1.17,v+k*.415,.064,.066,.064,'#be914a')
-  }
-  function stack({f,h,d},u){
-    f.box(u,h+2.5,d/2,1.24,3.92,.91,brick)
-    f.box(u,h+4.34,d/2,1.53,.26,1.16,buff)
-    for(const j of D)f.cyl(u+j*.29,h+4.79,d/2,.15,.209,.78,'#995738')
-  }
-  // Three narrow sections between the lodge and the reset 1666 doorway.
-  const robing=range(222.65,233.64,232.4,230.38,7.33,7.49,2.12,brick)
-  for(const x of [-3.57,-1.24,1.21,3.63]){
-    light(robing.f,x,5.31,1.23,1.93)
-    if(x===-1.24)door(robing.f,x,0,1.49,'#35433c')
-    else light(robing.f,x,1.95,1.22,1.77)
-  }
-  stack(robing,3.88)
-  const wait=range(232.4,230.38,237.55,228.64,8.51,8.33,2.19,ash)
-  for(const k of D)for(const y of [2.1,5.94])light(wait.f,k*1.24,y,1.28,2.27)
-  const stair=range(237.55,228.64,245.14,226.1,9.09,9.59,2.84,brick)
-  door(stair.f,0,0,2.19,dark)
-  for(const k of D){
-    light(stair.f,k*2.55,2.08,1.03,1.88)
-    stair.f.box(k*1.39,1.74,-.29,.33,3.49,.63,ash)
-    stair.f.box(k*1.39,3.46,-.34,.56,.21,.71,cream)
-  }
-  stair.f.sign('FREEMASONS’ HALL',0,3.61,-.46,3.39,.509,'#3e342b',cream,pi)
-  for(const x of [-2.56,0,2.56])light(stair.f,x,6.27,1.41,2.99,0,true)
-  stair.f.box(0,4.29,-.08,stair.w,.32,.36,ash)
-  // Bruton’s 52 by 26 foot vaulted chamber above the hotel accommodation.
-  const lodge=range(246.05,225.91,261.53,219.36,8.84,12.05,3.14,brick)
-  const g=lodge.f
-  for(let i=-2;i<=2;i++){
-    const u=i*3.18
-    light(g,u,2.02,1.49,2.11)
-    light(g,u,8.05,1.71,3.58,0,true)
-    for(const y of [4.09,11.35])g.box(u,y,-.16,2.79,.31,.42,buff)
-  }
-  for(let j=0;j<=5;j++){
-    const u=(j-2.5)*3.18
-    g.box(u,6.1,-.139,.371,11.82,.43,ash)
-    for(const y of [.71,4.22,10.83,11.62])g.box(u,y,-.24,.59,.28,.61,cream)
-  }
-  g.box(0,4.52,-.28,lodge.w,.36,.42,ash)
-  g.box(0,11.71,-.26,lodge.w,.18,.64,cream)
-  g.sign('APOLLO   UNIVERSITY   LODGE',0,5.07,-.21,7.41,.53,'#794e36',cream,pi)
+  const dark='#413128',iron='#363736',D=[-1,1],pi=Math.PI
+  frewinLodge(s)
   // Clarendon, 1911. Both grooms and a large kitchen staff in the
   // census (Oxford History, 52 Cornmarket). Keep the kitchens against
   // the banquet rooms. The allocation of bays to each use is inferred.
@@ -119,11 +36,11 @@ export function frewinSouth(s){
   ballroom.w=Math.hypot(26.85,8.49)
   const {front:assembly}=streetRange({id:'clarendon/assembly',period:1911,source,
     inferred:'Upper fenestration, fan sashes, stack heights and junction above the cart houses.',
-    depth:11.09,eaves:11.68,wall:material('ashlar',ash),roof:{rise:3.45,cover:roof}},ballroom)
+    depth:11.09,frontDepth:.464,eaves:11.68,wall:material('ashlar',ash),roof:{rise:3.45,cover:roof}},ballroom)
   const dress=retain(assembly,'assembly-jambs')
   for(let j=-4;j<=4;j++){
     const x=j*3.06
-    assembly.opening({id:'light-'+j,x,y:8.564,width:1.78,height:3.592,kind:'fan',lights:3,rows:6})
+    light(assembly,'light-'+j,x,8.564,1.78,3.592,3,'fan',6,cream,{drape:'#764140'})
     const spring=9.47
     runMoulding(assembly,{path:archPath(x,spring,.89,.89,false).map(p=>[...p,0]),
       plane:'elevation',section:[[0,-.02],[0,.066],[.045,.066],[.045,.113],[.155,.113],[.155,-.02]],colour:buff})
@@ -131,7 +48,7 @@ export function frewinSouth(s){
       dress.box(x+k*.968,8.119,.041,.156,2.702,.138,stone)
       dress.box(x+k*.968,spring,.066,.264,.138,.192,stone)
     }
-    dress.box(x,6.654,.069,2.282,.182,.278,stone)
+    ledge(assembly,x,6.546,2.282,fillet,.06,stone,.139)
   }
   const width=ballroom.w
   assembly.box(0,6.275,.424,width,.064,.962,lead,0,0,.295)
@@ -144,9 +61,8 @@ export function frewinSouth(s){
   }
   function kitchen(f,x,i){
     if(i===5){
-      const sill=gradedSill(f,x,1.49)
-      f.door({id:'kitchen',x,width:1.49,sill,height:2.31,paired:true,
-        fanlight:'square',fanHeight:.521,paint:'#425345',trim:cream})
+      lobby(f,x,1.49,2.31,{id:'kitchen',paired:true,fan:.521,step:.086,setback:.291,
+        paint:'#425345',trim:cream})
       // A turned-up lead edge against the brick and two hanging
       // brackets keep the landing clear for a handbarrow.
       f.box(x,3.217,.02,2.43,.224,.061,lead)
@@ -159,7 +75,7 @@ export function frewinSouth(s){
         f.beam(u,2.316,.101,u,2.882,.779,.094,oak)
       }
     }else{
-      f.opening({id:'kitchen-'+i,x,y:1.974,width:2.23,height:1.884,kind:'fixed',lights:6,rows:4,trim:cream})
+      light(f,'kitchen-'+i,x,1.974,2.23,1.884,6,'fixed',4,cream)
       f.box(x,3.049,.015,2.693,.198,.302,stone)
       const grille=retain(f,'kitchen-bars')
       for(const k of D)grille.box(x,2.002+k*.573,.039,2.324,.045,.053,strap)
@@ -172,13 +88,13 @@ export function frewinSouth(s){
     for(let j=-2;j<=2;j++){
       const x=bay*j
       if(j){
-        f.opening({id:'stall-'+j,x,y:2.315,width:1.622,height:.866,kind:'fixed',lights:5,rows:2,trim:cream})
-        f.opening({id:'hay-'+j,x,y:h-2.38,width:1.182,height:1.547,kind:'sash',lights:3,rows:4,trim:cream})
+        light(f,'stall-'+j,x,2.315,1.622,.866,5,'fixed',2,cream)
+        light(f,'hay-'+j,x,h-2.38,1.182,1.547,3,'sash',4,cream)
       }else{
-        f.door({id:'stable',x,width:2.29,sill:gradedSill(f,x,2.29),height:2.739,kind:'boarded',
+        historicDoor(f,{head:'square',hardware:'strap',z:-.174,id:'stable',x,width:2.29,sill:gradedSill(f,x,2.29),height:2.739,kind:'boarded',
           paired:true,paint:'#594035',trim:dark})
         f.box(x,3.012,.016,2.762,.26,.29,oak)
-        f.door({id:'loft',x,width:1.811,sill:4.013,height:2.197,kind:'boarded',paired:true,paint:'#594035',trim:dark})
+        historicDoor(f,{head:'square',hardware:'strap',z:-.174,id:'loft',x,width:1.811,sill:4.013,height:2.197,kind:'boarded',paired:true,paint:'#594035',trim:dark})
         f.box(x,6.414,.013,2.262,.259,.32,oak)
         f.box(x,3.904,.067,2.16,.149,.49,stone)
         // Tie the lifting beam back through the loft head. The
@@ -203,7 +119,7 @@ export function frewinSouth(s){
     const yard=face(f,0,side?d:0,side?0:pi)
     yard.w=w
     const {front,rear}=streetRange({id:'clarendon/'+id,period:1911,source,
-      depth:d,eaves:h,wall:red,frontDepth:.282,
+      depth:d,eaves:h,wall:red,frontDepth:.493,rearDepth:.396,
       inferred:'Stable and kitchen divisions, cart and delivery doors, loft lights, bearing stones and drainage.',
       roof:{rise:d*.263,cover:tiles}},yard)
     const bay=w/n
@@ -215,10 +131,10 @@ export function frewinSouth(s){
     for(let i=0;i<n;i++){
       const u=bay*(i+.5-n/2),width=bay-.48
       const open=i*bay>=covered,head=open?3.165:2.79
-      if(open)front.opening({id:'loft-'+i,x:u,y:h-1.47,width:1.12,height:1.44,kind:'sash',lights:3,rows:4,trim:cream})
+      if(open)light(front,'loft-'+i,u,h-1.47,1.12,1.44,3,'sash',4,cream)
       if(id==='north'&&i>=4){kitchen(front,u,i);continue}
       const sill=gradedSill(front,u,width,.049)
-      front.door({id:'cart-'+i,x:u,z:-.148,width,sill,height:head-sill,kind:'boarded',paired:true,paint:'#684936',trim:dark})
+      historicDoor(front,{head:'square',hardware:'strap',boards:8,id:'cart-'+i,x:u,z:-.148,width,sill,height:head-sill,kind:'boarded',paired:true,paint:'#684936',trim:dark})
       front.box(u,head+.125,.009,width+.331,.25,.264,oak)
       if(open)front.box(u,head+.266,.059,width+.39,.051,.294,stone)
       for(const k of D){
@@ -252,12 +168,12 @@ export function frewinSouth(s){
   loft.w=7.346
   const {front,ends}=streetRange({id:'clarendon/over-drive',period:1911,source,
     inferred:'Loft, north lights, timber floor and braced carriage entry on masonry responds.',
-    depth:6.115,eaves:5.94,wall:red,roof:{rise:1.39,cover:material('slate',roof)},
+    depth:6.115,eaves:5.94,frontDepth:.473,endDepth:{1:.457},wall:red,roof:{rise:1.39,cover:material('slate',roof)},
     gableEnds:[1],gableBase:3.30,workroom:{level:bridge.datum,ceiling:3.30}},loft)
   for(const u of [-2.203,0,2.203])
-    front.opening({id:'loft-'+u,x:u,y:4.608,width:1.102,height:1.51,kind:'sash',lights:3,rows:4,trim:cream})
+    light(front,'loft-'+u,u,4.608,1.102,1.51,3,'sash',4,cream)
   for(const u of [-1.319,1.319])
-    ends[1].opening({id:'gable-'+u,x:u,y:4.608,width:1.102,height:1.51,kind:'sash',lights:3,rows:4,trim:cream})
+    light(ends[1],'gable-'+u,u,4.608,1.102,1.51,3,'sash',4,cream)
   eavesGutter(front,loft.w,5.877)
   fallPipe(front,-3.321,5.877,groundLevel(front,-3.321))
   front.box(0,3.369,.048,loft.w,.143,.183,stone)
@@ -296,23 +212,33 @@ export function frewinSouth(s){
 
   // Twin ranges step with Frewin Hall's garden boundary. The shorter,
   // deeper west return follows the bend opposite the end of the lane.
-  for(const [x,z,X,Z,h] of [[208.23,257.53,228.06,250.63,6.14],[209.95,264.61,230.44,257.47,7.51]]){
-    const b=range(x,z,X,Z,h>7?6.46:7.25,h,1.89,brick,roof)
-    const end=placed(b.f,-b.w/2,3.51,pi/2,0)
-    for(const j of D)for(const y of [1.83,4.47])light(end,j*1.61,y,1.16,1.63)
-    if(h<7)for(let j=-3;j<=3;j++)light(b.f,j*2.91,h-1.64,1.59,1.87)
-    stack(b,7.68)
-  }
-  const west=range(210.84,271.13,232.56,263.56,13.89,8.67,3.56,brick)
+  gardenService(s)
+  const axis=placed(s.level(221.7,267.345),221.7,267.345,Math.atan2(7.57,21.72),0)
+  const lane=face(axis,0,13.89)
+  lane.w=Math.hypot(21.72,7.57)
+  const {front:west}=streetRange({id:'clarendon/west-return',period:1911,source,
+    inferred:'Paired cart entrances and fan sashes on the lane, use of the upper rooms.',
+    depth:13.89,eaves:8.67,wall:red,frontDepth:.655,roof:{rise:3.56,cover:roof}},lane)
   for(let i=-3;i<=3;i++){
     const x=i*3.25
-    light(west.f,x,6.13,1.89,2.51,west.d,true)
-    if(i===-2||i===2)door(west.f,x,west.d,2.45,dark)
-    else light(west.f,x,2.27,1.83,2.09,west.d)
-    west.f.box(x-1.63,4.27,west.d+.08,.37,8.57,.35,buff)
+    light(west,'round-'+i,x,6.6025,1.89,3.455,3,'fan',6,cream,{blind:.24})
+    runMoulding(west,{path:archPath(x,7.385,.945,.945,false).map(p=>[...p,0]),
+      plane:'elevation',section:[[0,-.02],[0,.061],[.042,.061],[.042,.099],[.137,.099],[.154,-.02]],colour:stone})
+    if(Math.abs(i)===2){
+      const top=lobby(west,x,2.371,2.469,{id:'coach-'+i,paint:dark,trim:oak,step:.112,
+        paired:true,fan:.41,setback:.451})
+      ledge(west,x,top+.441,2.963,fillet,.109,stone,.207)
+    }else light(west,'sash-'+i,x,2.27,1.83,2.09,3,'sash',4,cream)
   }
-  for(const y of [4.09,8.36])west.f.box(0,y,west.d+.09,west.w,.23,.46,buff)
-  stack(west,-9.7)
+  for(let i=-3.5;i<=3.5;i++){
+    const x=i*3.25
+    west.box(x,4.105,.057,.297,8.68,.315,stone)
+    for(const y of [.322,3.937,7.277])ledge(west,x,y,.433,fillet,.181,stone,.214)
+  }
+  ledge(west,0,4.059,west.w+.097,fillet,.188,stone,.353)
+  ledge(west,0,8.416,west.w+.097,cornice,.121,stone,.301)
+  gutter(west,8.67,10.99)
+  ridge(west,-9.7,12.23,-6.945,2)
   service('shoe-west',233.14,265.23,247.31,260.28,11.82,6.97,5)
   service('shoe-east',247.31,260.28,263.74,254.56,11.82,7.61,5)
 }
