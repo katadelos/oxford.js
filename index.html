@@ -185,7 +185,7 @@ small{font:inherit;padding:9px 15px;color:#fffae5dc}
 #rail,#cab,#motor,#airship{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
 #cab,#motor,#airship{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
 #cab button,#motor button,#airship button{padding:0 11px;background:#fff1;color:var(--gold)}
-#cab #hail,#motor #drive,#cab #cabMap,#airship #gondola{background:var(--gold);color:#172622;font-weight:650}
+#cab #hail,#motor #drive,#cab #cabMap,#airship #gondola,#motor #motorPilot.active{background:var(--gold);color:#172622;font-weight:650}
 #cab output,#motor output,#airship output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
 #cab output[hidden],#airship output[hidden]{display:none}
 #cab button:disabled,#choice button:disabled{opacity:.55;cursor:default}
@@ -408,6 +408,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 #atlas.explore #choice button{font:19px Georgia,serif;min-height:46px;background:var(--gold);color:var(--ink);padding:0 22px}
 #atlas.explore #choice button:is(:hover,:active){background:var(--sheet)}
 #atlas.explore #choice button:focus-visible{outline:1px solid #f6d493}
+#atlas.explore #mapGo:has(+ #mapDrive:not([hidden])){background:#fff1;color:var(--sheet)}
 #travel{display:flex;position:relative;align-items:center;min-width:0}
 #travel svg{position:absolute;left:10px;width:28px;height:22px}
 #travel:not(.foot) .walker,#travel:not(.motor) .car,#travel:not(.team) .horse{display:none}
@@ -427,11 +428,13 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 @media(max-width:570px){
  #atlas.explore #choice{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;max-width:calc(100% - 2 * var(--side));padding:7px}
  #atlas.explore #choice>span{grid-column:1/-1;text-align:center;margin:3px auto}
+ #atlas.explore #choice:has(#mapDrive:not([hidden])) #travel{grid-column:1/-1}
  #atlas.explore .controls{bottom:calc(var(--bottom) + 170px)}
 }
 @media(max-width:375px){
  #atlas.explore #choice>span{grid-column:1;text-align:left;margin-left:8px}
  #atlas.explore #choice button{grid-column:2;grid-row:1}
+ #atlas.explore #choice:has(#mapDrive:not([hidden])) #mapDrive{grid-column:1/-1;grid-row:auto}
  #travel{grid-column:1/-1}
 }
 @media(max-width:620px),(max-height:430px){
@@ -731,6 +734,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 <div id="motor" hidden>
   <button id="drive" title="Drive the 1913 Morris Oxford (E)">Drive Morris Oxford</button>
   <output id="motorGear" aria-live="off" hidden></output>
+  <button id="motorPilot" hidden aria-haspopup="dialog">Chauffeur</button>
   <button id="motorView" hidden title="Change view (C)">Driver’s seat</button>
   <button id="motorBrake" hidden title="Hold to brake">Brake</button>
   <button id="motorExit" hidden title="Get out (E)">Get out</button>
@@ -813,6 +817,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       <select id="startVehicle" aria-label="How to travel"><option>On foot</option></select>
     </label>
     <button id="mapGo"></button>
+    <button id="mapDrive" hidden>Drive here</button>
   </div>
   <div id="mapHint">Choose a place to visit</div>
 </dialog>

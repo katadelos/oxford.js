@@ -1,12 +1,13 @@
 import {loadOutlines} from '../core/districts.js'
 import {grid,angle} from '../survey/southRoads.js'
 import {illustrationMap} from './illustration.js'
+import {mph} from '../activity/transmission.js'
 
 export function minimap(motor,cab){
   const map=document.getElementById('minimap'),canvas=map.querySelector('canvas'),pointer=map.querySelector('svg')
   const dial=document.getElementById('speedometer'),needle=document.getElementById('speedNeedle'),speed=dial.querySelector('output')
   map.onclick=()=>document.getElementById('atlasButton').click()
-  let draw,east,south,span,lastX,lastZ,lastYaw,lastSpeed
+  let draw,east,south,span,lastX,lastZ,lastYaw,lastSpeed,scale
   return (visible,pos,yaw)=>{
     if(map.hidden===visible){
       map.hidden=!visible
@@ -25,11 +26,18 @@ export function minimap(motor,cab){
     if(vehicle){
       pos=vehicle.car
       yaw=vehicle===cab?Math.PI-pos.heading:pos.heading
-      const mph=Math.abs(vehicle.speed)*2.23694
-      if(mph!==lastSpeed){
-        needle.style.transform='rotate('+(Math.min(40,mph)*6-120)+'deg)'
-        if(Math.round(lastSpeed)!==Math.round(mph))speed.value=Math.round(mph)
-        lastSpeed=mph
+      const maximum=vehicle===motor&&!motor.team?20*Math.ceil(pos.spec.drive.top/(20*mph)):40
+      if(scale!==maximum){
+        scale=maximum
+        dial.querySelectorAll('text').forEach((label,i)=>label.textContent=i*scale/4)
+        dial.querySelectorAll('path[pathLength]').forEach(path=>path.setAttribute('pathLength',scale))
+        lastSpeed=undefined
+      }
+      const reading=Math.abs(vehicle.speed)/mph
+      if(reading!==lastSpeed){
+        needle.style.transform='rotate('+(Math.min(1,reading/scale)*240-120)+'deg)'
+        if(Math.round(lastSpeed)!==Math.round(reading))speed.value=Math.round(reading)
+        lastSpeed=reading
       }
     }
     if(yaw!==lastYaw){

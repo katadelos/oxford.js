@@ -1,4 +1,5 @@
 import {motoring} from './viewer/motoring.js'
+import {drivingStart} from './activity/cabRoads.js'
 import {garageView} from './survey/morris.js'
 import {catRig} from './activity/catRig.js'
 import {streetPeople} from './viewer/streetPeople.js'
@@ -101,7 +102,8 @@ const panorama=places.find(([name])=>name==='Radcliffe Square from above')
 let launch
 function explore(place,message){
   if(splash.open)guide.explore(place,launch,splash.menu,message)
-  else guide.explore(place,launch,()=>canvas.focus(),message,motor.active?motor.car.spec:null)
+  else guide.explore(place,launch,()=>canvas.focus(),message,motor.active?motor.car.spec:null,
+    motor.active&&!motor.team?motor:null)
 }
 // The map and settings work before any street packets are installed.
 // Reserve the first neighbourhood around the player's actual destination.
@@ -117,6 +119,7 @@ const entry=await new Promise(resolve=>{
   if(review||location.hash)resolve({place:linkedPlace()})
 })
 const start=entry.place
+const firstDrive=entry.travel==='drive'?drivingStart(start,guide.vehicle):null
 splash.wait('Preparing '+start[0]+'…')
 const staged=!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
 const outer=(staged||towns)&&new T.Group()
@@ -149,7 +152,7 @@ function populate(){
 }
 if(import.meta.prebuilt){
   plots=plotIndex()
-  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+50*fraction},()=>{
+  ;[lighting]=await Promise.all([towns.start(firstDrive?.arrival??start,scene,s,plots,outer,fraction=>{progress.value=15+50*fraction},()=>{
     paving(s)
     populate()
   }),
@@ -595,6 +598,12 @@ function startDriving(){
   $('small').textContent=(motor.team?'W/S for pace':'W/S to drive or reverse')+' · A/D to steer · Space to brake · Drag to look · C for view · E to get out'
 }
 $('#motorView').onclick=()=>{motor.toggle();canvas.focus()}
+$('#motorPilot').onclick=()=>{
+  if(motor.travelling){
+    motor.book(null)
+    canvas.focus()
+  }else $('#atlasButton').click()
+}
 $('#motorExit').onclick=()=>{
   const heading=motor.alight(pos,walkable)
   if(heading===undefined){
@@ -707,7 +716,7 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
   canvas.focus()
 }
 let destination=0,dismissVisit,currentPlace
-function visit(place,instant=false,travel,vehicle=guide.vehicle){
+function visit(place,instant=false,travel,drive=travel==='drive'?drivingStart(place,guide.vehicle):null){
   dismissVisit?.()
   const ticket=++destination
   const outside=pending&&!centralView(place)
@@ -715,7 +724,7 @@ function visit(place,instant=false,travel,vehicle=guide.vehicle){
   // hash during startup still needs the usual destination reservation.
   const opening=ticket===1&&place===start
   const flightTrip=flying&&!travel
-  const preparation=towns&&!opening?towns.destination(place,flightTrip):outside?prepareRoute():null
+  const preparation=towns&&!opening?towns.destination(drive?.arrival??place,flightTrip):outside?prepareRoute():null
   if(preparation&&!flightTrip){
     const help=$('small'),previous=help.textContent
     const status='Preparing '+place[0]+'…'
@@ -731,7 +740,7 @@ function visit(place,instant=false,travel,vehicle=guide.vehicle){
     preparation.then(result=>{
       if(ticket!==destination)return
       dismissVisit()
-      if(result!==false)visit(place,instant,travel,vehicle)
+      if(result!==false)visit(place,instant,travel,drive)
       else if(splash.open)splash.failed(new Error('Could not prepare '+place[0]))
     })
     return
@@ -752,7 +761,7 @@ function visit(place,instant=false,travel,vehicle=guide.vehicle){
     explore(place,message)
   }
   if(travel==='drive'){
-    if(!motor.startAt(x,z,bearing,vehicle))
+    if(!motor.startAt(drive))
       return retry('No clear road nearby. Choose another place or walk.')
     startDriving()
   }else if(travel==='walk'&&!indoor&&!works&&!stationViews.includes(place)){
@@ -933,6 +942,10 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'&&toolbar.classList.contains('open')){options(false);canvas.focus();return}
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
   if(keeper.key(e)){e.preventDefault();keys.delete(e.code);return}
+  if(motor.travelling&&e.key==='Escape'){
+    if(!e.repeat)motor.book(null)
+    e.preventDefault();return
+  }
   if(motor.active&&(e.code==='KeyE'||e.key==='Escape'||e.code==='KeyC')){
     if(!e.repeat)$(e.code==='KeyC'?'#motorView':'#motorExit').click()
     e.preventDefault();return
@@ -1005,7 +1018,7 @@ launch=(place,travel)=>{
   }
   visit(place,true,travel)
 }
-if(entry.travel)visit(start,true,entry.travel)
+if(entry.travel)visit(start,true,entry.travel,firstDrive)
 else linkedView()
 addEventListener('hashchange',linkedView)
 if(profile.compact)shadows.prepare?.(camera)
@@ -1180,7 +1193,7 @@ function renderFrame(t){
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,train.enclosed,cabs.inside,pavement,roof)
   worksClock+=elapsed
   freight.update(worksClock,camera.position)
-  street?.motor(motor.rpm)
+  street?.motor(motor.rpm,motor.car.spec.drive)
   street?.mill(worksClock,freight.drays)
   street?.walk(walked,dt,train.riding||indoorFloor!=null)
   motor.displayCars(camera.position)

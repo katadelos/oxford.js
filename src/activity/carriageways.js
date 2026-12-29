@@ -41,7 +41,10 @@ function corridor(line,clear,survey){
       const r=(w+t*(width-w))/2
       // A snapped junction can be a metre off the measured crown.
       // Leave breathing room for through traffic where the width allows.
-      const outer=max(1.32,r-1.55),inner=atRank(X,Z)?broadShelter.lane:min(2,max(1.4,r*.42))
+      // The chauffeur also uses single-track country lanes. Ease
+      // towards the crown when there isn't room for two full lanes.
+      const outer=r<2.4?max(0,r-1.08):max(1.32,r-1.55)
+      const inner=atRank(X,Z)?broadShelter.lane:min(2,max(1.4,r*.42))
       // Renewed rounds often follow the same wide street, then branch
       // at a different junction. Reuse only exact cross-sections, before
       // the route-specific steering limits replace either side below.

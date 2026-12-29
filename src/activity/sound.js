@@ -1,4 +1,5 @@
 import {millSound} from './millSound.js'
+import {gearAt,engineRPM} from './transmission.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
@@ -292,22 +293,23 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     })
     return loop(pulses)
   }
-  function motor(rpm){
+  function motor(rpm,drive){
     if(rpm)exhaust??=engine()
-    exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm/960:1)
+    exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm*drive.cylinders/3840:1)
   }
   function passingMotor(vehicle,point,d){
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:engine(),shift:doppler()}
+      track={wheel:engine(),shift:doppler(),gear:0}
       rolling.set(vehicle,track)
     }
     track.active=true
     const {x,y,z}=point,ratio=track.shift(context.currentTime,camera.position,x,y,z)
-    const {pace,source:{motor:{cylinders}}}=vehicle
-    const rpm=420+pace*112
+    const {pace,source:{motor:{spec}}}=vehicle
+    track.gear=gearAt(spec.drive,pace,track.gear)
+    const rpm=engineRPM(spec,pace,track.gear)
     const gain=(.108+pace*.012)*(1-smoothstep(d,32,56))/(1+(d/8)**1.85)
-    track.wheel(gain,rpm*cylinders/3840*ratio,pan(x,z,d))
+    track.wheel(gain,rpm*spec.drive.cylinders/3840*ratio,pan(x,z,d))
   }
   const listeners={walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
   return (flight,inside,covered)=>{

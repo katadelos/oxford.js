@@ -1,6 +1,8 @@
 import {contactShadows} from '../activity/figures.js'
 import {MathUtils,Matrix4,Vector3} from 'three'
 import {morris} from '../activity/bullnose.js'
+import {transmission} from '../activity/transmission.js'
+import {planDrive,chauffeur,steeringLock} from '../activity/chauffeur.js'
 import {horseTeam} from './horseTeam.js'
 import {cabGap} from '../activity/vehicleSpacing.js'
 import {crossingClear,nearCrossing} from '../rail/crossings.js'
@@ -8,7 +10,7 @@ import {world,angle} from '../survey/southRoads.js'
 import {bearing,garagePoint,showroom} from '../survey/morris.js'
 import {heightAt} from '../landscape/terrain.js'
 
-const {clamp,damp}=MathUtils
+const {clamp}=MathUtils
 const home=world(...garagePoint(0,.84)),start=bearing+Math.PI+angle
 const {sin,cos,abs}=Math
 const toward=(v,t,d)=>v+clamp(t-v,-d,d)
@@ -41,7 +43,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   // stop or gear change time to clear before a team pulls out.
   let stationary=0
   const car={spec:morris,get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
-  let speed=0,steer=0,travel=0,driving=false,inside=false,look=0,tilt=0,gear=1,rpm=0
+  let speed=0,steer=0,travel=0,driving=false,inside=false,look=0,tilt=0,box
   let machine,garage,display
   const shade=contactShadows(7),matrix=new Matrix4()
   function contact(u,v,w,d){
@@ -54,6 +56,18 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   const view=document.getElementById('motorView'),leave=document.getElementById('motorExit')
   const brake=document.getElementById('motorBrake')
   const info=document.getElementById('motorGear')
+  const pilot=document.getElementById('motorPilot')
+  let journey,command,elapsed=0,notice=''
+  function book(trip){
+    journey=trip&&chauffeur(car,trip,clearArc)
+    command=null
+    elapsed=0
+    notice=''
+    pilot.textContent=journey?'Take over':'Chauffeur'
+    pilot.classList.toggle('active',!!journey)
+    pilot.setAttribute('aria-haspopup',journey?'false':'dialog')
+    pilot.title=journey?'Driving to '+trip.name:'Choose a destination on the map'
+  }
   place(car,...home,start)
   car.clear=(x,z)=>clear(car,x,z)
   car.misses=(b,margin)=>missesTeam(car,b,margin)
@@ -116,8 +130,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     }
     car.spec=spec
     place(car,next.x,next.z,next.heading)
-    steer=speed=travel=rpm=0
-    gear=1
+    steer=speed=travel=0
     if(machine)machine.group.visible=false
   }
   function displayCars(eye){
@@ -184,31 +197,12 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     }
     return true
   }
-  // A pin often marks a courtyard or an upper room. Start on a connected
-  // road nearby, on the left, with room for the whole team to pull away.
-  function startAt(x,z,bearing,spec){
-    const options=[]
-    const end=spec.length/2+2
-    for(const {a,b,length,width} of carts.roads.edges){
-      if(length<2*end||width<2*spec.width+.4)continue
-      const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
-      const d=clamp((x-a.x)*dx+(z-a.z)*dz,end,length-end)
-      if((a.x+d*dx-x)**2+(a.z+d*dz-z)**2>140**2)continue
-      const lane=Math.min(2.6,width/4)
-      for(const sign of [-1,1]){
-        const heading=Math.atan2(sign*dx,-sign*dz)
-        for(const offset of [0,-7,7]){
-          const t=d+offset
-          if(t<end||t>length-end)continue
-          const u=a.x+t*dx+sign*lane*dz,v=a.z+t*dz-sign*lane*dx
-          if(carts.roads.junction(u,v)||nearCrossing(u,v))continue
-          const cost=Math.hypot(u-x,v-z)-4*cos(heading-bearing)
-          options.push({u,v,heading,cost})
-        }
-      }
-    }
+  // Test the whole team and its first two metres of travel against
+  // the loaded street. Stay inside the reserved neighbourhood.
+  function startAt({spec,options}){
     next.spec=spec
-    for(const {u,v,heading} of options.sort((a,b)=>a.cost-b.cost)){
+    for(const {x:u,z:v,heading} of options){
+      if(nearCrossing(u,v))continue
       place(next,u+2*sin(heading),v-2*cos(heading),heading)
       if(!valid(true))continue
       place(next,u,v,heading)
@@ -219,32 +213,38 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     next.spec=car.spec
     return false
   }
+  function arc(d,steer){
+    const base=machine.wheelbase,axle=base/2
+    const turn=d*Math.tan(steer)/base,h=car.heading+turn
+    const mid=car.heading+turn/2
+    place(next,car.x+d*sin(mid)+axle*(sin(h)-car.s),car.z-d*cos(mid)-axle*(cos(h)-car.c),h)
+  }
+  function clearArc(steer,reach){
+    // On a tight turn a few inches either way can be the difference
+    // between clearing the opposite kerb and stranding the car across it.
+    const n=Math.ceil(abs(reach)/(abs(speed)<1.6?.22:1.35))
+    for(let i=1;i<=n;i++){
+      arc(reach*i/n,steer)
+      if(!valid(true))return abs(reach)*(i-1)/n
+    }
+    return abs(reach)
+  }
   // Bicycle kinematics about the rear axle. Reversing changes the yaw
   // rate, never the sign of the steering column. Sample the entire body
   // along the arc, even across a frame lost to streaming.
   function tick(dt,pedal,wheel,brake){
-    const limit=.601/(1+.009*speed*speed)
+    const limit=steeringLock(speed)
     steer=toward(steer,wheel*limit,dt*(wheel?1.38:2.28))
-    const stopping=brake||speed*pedal<0
     if(car.spec.kind){
+      const stopping=brake||speed*pedal<0
       const target=brake?0:pedal*(pedal<0?.85:5.35)
       speed=toward(speed,target,dt*(stopping?2.6:1.16))
-    }else{
-      const v=abs(speed),thrust=abs(pedal)
-      if(gear===1&&v>4.27||gear===2&&v>8.61)gear++
-      if(gear===3&&v<7.24||gear===2&&v<3.34)gear--
-      const acceleration=gear===1?2.32:gear===2?1.61:1.05
-      const target=brake?0:pedal*(pedal<0?3.74:14.53)
-      speed=toward(speed,target,dt*(stopping?5.73:thrust?acceleration:.68+.008*v*v))
-      rpm=damp(rpm,Math.max(530+(stopping?0:thrust*280),v*[0,427,224,141][gear]),8,dt)
-    }
+    }else speed=box.advance(speed,pedal,brake,dt)
     if(!speed)return
-    const base=machine.wheelbase,axle=base/2
-    const d=speed*dt,turn=d*Math.tan(steer)/base,h=car.heading+turn
-    const mid=car.heading+turn/2
-    place(next,car.x+d*sin(mid)+axle*(sin(h)-car.s),car.z-d*cos(mid)-axle*(cos(h)-car.c),h)
+    const d=speed*dt
+    arc(d,steer)
     if(!valid()){speed=0;return}
-    place(car,next.x,next.z,h)
+    place(car,next.x,next.z,next.heading)
     travel+=d
   }
   function resetLook(){
@@ -259,8 +259,26 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     tilt=clamp(tilt+dy*.004,inside?-1.09:-1.31,inside?1.14:-.069)
   }
   function drive(seconds,forward,turn,brake,pos,patron){
+    if((journey||notice)&&(forward||turn||brake))book(null)
     const count=Math.max(1,Math.ceil(seconds*Math.max(32,abs(speed)*8)))
-    for(let i=0;i<count;i++)tick(seconds/count,clamp(forward,-1,1),clamp(turn,-1,1),brake)
+    const dt=seconds/count
+    for(let i=0;i<count;i++){
+      if(journey){
+        elapsed+=dt
+        if(!command||elapsed>=.1){
+          command=journey.guide(speed,elapsed,steer)
+          elapsed=0
+          if(command.done){
+            const message=command.done
+            book(null)
+            notice=message
+            speed=0
+            break
+          }
+        }
+        tick(dt,command.pedal,command.wheel,command.brake)
+      }else tick(dt,clamp(forward,-1,1),clamp(turn,-1,1),brake)
+    }
     stationary=speed?0:stationary+seconds
     settle(seconds)
     const {group,driver}=machine
@@ -297,8 +315,14 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     if(!car.spec.kind)patron.drive(group.matrixWorld,inside,steer,machine)
     pos.copy(camera.position)
     pos.y-=elevation(pos.x,pos.z)
-    const label=speed<0?'Reverse':speed?'Gear '+gear:'Neutral'
-    if(info.value!==label)info.value=label
+    if(box){
+      let label=notice||(speed<0?'Reverse':speed?'Gear '+box.gear+'/'+car.spec.drive.gears.length:'Neutral')
+      if(journey){
+        const d=journey.remaining
+        label+=' · '+(d>1000?(d/1000).toFixed(1)+' km':Math.ceil(d)+' m')
+      }
+      if(info.value!==label)info.value=label
+    }
     return yaw
   }
   function controls(pos,walk,map){
@@ -308,7 +332,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     if(panel.hidden)return false
     enter.hidden=driving
     leave.hidden=view.hidden=brake.hidden=!driving
-    info.hidden=!driving||!!car.spec.kind
+    pilot.hidden=info.hidden=!driving||!!car.spec.kind
     const label=close?'Drive '+car.spec.make:'Return Morris to garage'
     if(!driving&&enter.textContent!==label){
       enter.textContent=label
@@ -320,7 +344,8 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     next.spec=car.spec
     driving=true;inside=false
     stationary=0
-    rpm=car.spec.kind?0:530
+    box=car.spec.kind?null:transmission(car.spec)
+    book(null)
     resetLook()
     displayCars(car)
     return true
@@ -342,7 +367,8 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   }
   function stop(){
     if(!driving)return
-    driving=false;speed=rpm=0
+    driving=false;speed=0;box=null
+    book(null)
     if(car.spec.kind)settle()
     panel.hidden=true
   }
@@ -357,6 +383,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     }
   }
   return {controls,drive,displayCars,cast,drag,board,stop,alight,startAt,clear:car.clear,car,
+    plan:point=>planDrive(car,point,carts),book,get travelling(){return !!journey},
     get team(){return !!car.spec.kind},get speed(){return speed},
-    toggle(){inside=!inside;resetLook()},get active(){return driving},get rpm(){return rpm}}
+    toggle(){inside=!inside;resetLook()},get active(){return driving},get rpm(){return box?.rpm??0}}
 }

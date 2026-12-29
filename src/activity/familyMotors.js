@@ -5,6 +5,7 @@ import {lamp} from './bullnoseBonnet.js'
 import {handwheel,speedometer,motorControls} from './bullnoseCockpit.js'
 import {motorGear,paint,plate} from './motorGear.js'
 import {body} from './familyBodies.js'
+import {mph,kmh} from './transmission.js'
 
 // Four cars for late 1913. The longitudinal sections at each change
 // of moulding give station behind axle midpoint, half breadth, elbow
@@ -18,6 +19,9 @@ import {body} from './familyBodies.js'
 // H&H lot 14 (1913 tourer). Early blue finish and controls after
 // FordModelT.net, 1913 Model Description (US detail assumed for GB).
 export const ford=car({
+  // American Heritage Museum 1913 Touring. SAHB Technical Talk 14,
+  // epicyclic low and reverse through the 40/11 axle.
+  drive:{cylinders:4,top:45*mph,gears:[10,40/11],reverse:160/11},
   model:'Ford Model T',number:'BW 703',wheelbase:2.54,track:1.422,radius:.38,
   transverse:true,frame:.536,colour:'#202939',wing:'#17191d',body:'#192c41',
   hide:'#342827',trim:'#89623e',wheelRadius:.178,seat:.887,
@@ -36,6 +40,8 @@ export const ford=car({
 // The short straight screen, red wheels and flared rear guards follow
 // the club's cream example. Here without the optional single dickey.
 export const standard=car({
+  // Minute Man's list p.169, 1913 S. Speed from Auta5P, Rhyl.
+  drive:{cylinders:4,top:60*kmh,gears:[14.7,8.1,4.6],reverse:18.4},
   model:'Standard S Rhyl',number:'BW 519',wheelbase:2.286,track:1.116,radius:.35,
   frame:.489,colour:'#a23021',wing:'#191d21',body:'#e8dbac',
   hide:'#653122',trim:'#913b24',wheelRadius:.178,seat:.761,
@@ -50,6 +56,9 @@ export const standard=car({
 // 1911–16 series). 2550 mm wheelbase, 1600 mm breadth. One door, side
 // spare opposite it, long black swept wings, closed occasional seat.
 export const belsize=car({
+  // Auta5P speed. Use the British K in Minute Man's list p.40
+  // (four speeds, 4 7/15 top) over the survivor's three-speed listing.
+  drive:{cylinders:4,top:65*kmh,gears:[15.6,9.9,6.6,4+7/15],reverse:19},
   model:'Belsize 10/12',number:'FC 458',wheelbase:2.55,track:1.335,radius:.4,
   frame:.543,colour:'#244731',wing:'#141917',body:'#1d4932',
   hide:'#382c20',trim:'#b9a055',wheelRadius:.195,seat:.837,
@@ -64,6 +73,9 @@ export const belsize=car({
 // 815 x 105. Scuttle radiator and raked apron after the 1912 tourer
 // XUU 1 at Beamish. Brass shoulders stand clear of the closed nose.
 export const arrolJohnston=car({
+  // Four-speed, 4:1 axle (p.29). Estimate 2,100 rpm with the
+  // touring body, about 50 mph on the 815 mm wheels.
+  drive:{cylinders:4,top:50*mph,gears:[14,8.6,5.7,4],reverse:17.2},
   model:'Arrol-Johnston 15.9',number:'AC 820',wheelbase:2.8194,track:1.392,radius:.4075,
   frame:.568,colour:'#9a3d29',wing:'#221c1c',body:'#a3402b',
   hide:'#432722',trim:'#e4bf7b',wheelRadius:.202,seat:.903,
@@ -307,7 +319,7 @@ function fittings(b,c,k){
 function car(c){
   const {wheelbase,track}=c
   const width=track+.244,length=wheelbase+1.06
-  return {make:c.model,wheelbase,width,length,build:()=>build(c,width,length)}
+  return {make:c.model,wheelbase,width,length,radius:c.radius,drive:c.drive,build:()=>build(c,width,length)}
 }
 
 // The two levers stay on the column as the wheel turns. The tail of

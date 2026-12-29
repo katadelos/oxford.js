@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {coachbuilder,both} from './bullnoseMetal.js'
-import {base,track,chassis,runningGear} from './bullnoseWheels.js'
+import {base,track,radius,chassis,runningGear} from './bullnoseWheels.js'
+import {mph} from './transmission.js'
 import {frontEnd} from './bullnoseBonnet.js'
 import {coachwork,registration} from './bullnoseBody.js'
 import {cockpit} from './bullnoseCockpit.js'
@@ -11,7 +12,10 @@ import {cockpit} from './bullnoseCockpit.js'
 // paint, spare and screen follow the preserved example. Tyre sections,
 // inaccessible underframe and fine fittings estimated from those views.
 // Local origin on the road between the axles, +X right, −Z forward.
-export const morris={make:'Morris Oxford',width:1.3,length:3.18,track,wheelbase:base,build:bullnose}
+// EL 1001, British Motor Museum, 45 mph. Minute Man's list, PDF
+// p.133, 1913 Oxford, three speeds with 4.2 to 1 worm drive.
+export const morris={make:'Morris Oxford',width:1.3,length:3.18,track,radius,wheelbase:base,
+  drive:{cylinders:4,top:45*mph,gears:[12.6,6.72,4.2],reverse:16.8},build:bullnose}
 
 export function bullnose(){
   const group=new T.Group(),b=coachbuilder(group)

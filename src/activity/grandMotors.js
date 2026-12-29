@@ -5,6 +5,7 @@ import {lamp} from './bullnoseBonnet.js'
 import {handwheel,speedometer,motorControls} from './bullnoseCockpit.js'
 import {coachwork} from './grandCoach.js'
 import {powerUnit} from './grandBonnet.js'
+import {mph,kmh} from './transmission.js'
 
 // Stations along the car measured aft from midway between the axles.
 // The front of the dash, top of the seat and its back locate both the
@@ -18,6 +19,9 @@ import {powerUnit} from './grandBonnet.js'
 // pale wing tops and raised hood behind. Chose the longer 124 in
 // chassis. Depth, side sweep and green enamel inferred.
 export const wolseley=design({
+  // NZ Motor & Cycle Journal, 25 Feb 1911, 16/20, four speeds.
+  // Ratios and speed estimated for the long chassis with open body.
+  drive:{cylinders:4,top:46*mph,gears:[14.4,9.2,6.2,4.25],reverse:18},
   make:'Wolseley 16/20',open:true,number:'FC 660',wheelbase:3.15,track:1.37,radius:.431,
   frame:.543,colour:'#324539',panel:'#344d41',wing:'#505c45',lining:'#e6bf7f',
   hide:'#53362b',hood:'#403832',metal:brass,spokes:12,
@@ -31,6 +35,10 @@ export const wolseley=design({
 // peach leather and bright edging from the restored car. Chassis
 // 3,645 mm per catalogue. Luggage and spare arrangement inferred.
 export const rollsRoyce=design({
+  // Lot 194 specifies three speeds. Take the tall 2.89 axle
+  // (Minute Man's list p.158) and the 1911 trial car's 78.2 mph
+  // in touring trim (Rolls-Royce, Models of the Marque, 1910s).
+  drive:{cylinders:6,top:78.2*mph,gears:[9.8,5.25,2.89],reverse:13},
   make:'Rolls-Royce 40/50',ghost:true,open:true,number:'A 821',wheelbase:3.645,track:1.44,radius:.461,
   frame:.531,colour:'#172622',panel:'#146048',wing:'#191920',lining:'#d2b065',
   hide:'#b07951',hood:'#d9ba99',metal:silver,wire:true,
@@ -44,6 +52,9 @@ export const rollsRoyce=design({
 // turned wing tips, wood-framed screen under the driver's canopy.
 // Wheelbase estimated from the 38.20. Rear quarter reconstructed.
 export const daimler=design({
+  // Christie's 38 hp, 124 x 130 mm, four speeds and worm drive.
+  // Estimated ratios and maximum with the heavy landaulette body.
+  drive:{cylinders:4,top:55*mph,gears:[12.2,7.85,5.1,3.55],reverse:15.8},
   make:'Daimler 38',fluted:true,number:'BW 394',wheelbase:3.34,track:1.444,radius:.452,
   frame:.559,colour:'#252028',panel:'#30262f',wing:'#29252d',lining:'#a73331',
   hide:'#423839',hood:'#272327',metal:silver,wire:true,
@@ -57,6 +68,9 @@ export const daimler=design({
 // the low apron, deep landau joint and radiator behind the engine.
 // A hired car in civilian trim, without Paris meter or fleet marks.
 export const renault=design({
+  // Three speeds (Auta5P 12376). Renault The Originals gives
+  // 45 km/h for the AG1 taxi. Ratios estimated.
+  drive:{cylinders:2,top:45*kmh,gears:[19,10.4,5.5],reverse:22},
   make:'Renault AG1',small:true,number:'LC 3151',wheelbase:2.62,track:1.32,radius:.4,
   frame:.56,colour:'#dfaa36',panel:'#792b2c',wing:'#232124',lining:'#c79239',
   hide:'#353031',hood:'#332b2a',metal:brass,spokes:12,
@@ -120,7 +134,8 @@ function motor(c){
   const steering=small
     ?handwheel(group,b,wheel,wheelRadius,.902,new Vector3(0,.956,.294).normalize())
     :handwheel(group,b,wheel,wheelRadius,(wheel[2]-dash+.025)/.785)
-  const dial=small?null:speedometer(group,[0,header-.116,dash+.122])
+  const scale=Math.ceil(c.drive.top/(10*mph))*10
+  const dial=small?null:speedometer(group,[0,header-.116,dash+.122],scale)
   const passengers=[[-rear[0],rear[1],rear[2]],rear]
   b.finish()
   const update=motorControls(rolling,steering,dial)

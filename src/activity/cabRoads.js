@@ -1,9 +1,14 @@
-import {streets} from '../survey/plan.js'
+import {streets,roadSurfaces} from '../survey/plan.js'
 import {stationMouth} from '../survey/canalSurvey.js'
-import {broad,newWalk,world} from '../survey/southRoads.js'
+import {broad,newWalk,bankWalk,world} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
 
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
+const walks=new Set([broad,newWalk,bankWalk])
+// Witney's High Street and Bridge Street stop at the two abutments.
+// The 30 m span between them has its own kerbs and surface in
+// witneyBridgeLevels, so only the route crosses the gap in road paint.
+const witneyBridge=[[[-15245.25,-3677.55],[-15227.95,-3702.05]],7.8]
 const along=(a,b,t)=>({x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)})
 function project({x,z},{a,b}){
   const dx=b.x-a.x,dz=b.z-a.z
@@ -13,8 +18,9 @@ function project({x,z},{a,b}){
 // Most roads share survey vertices. A side street can also end at the
 // kerb between two vertices. Split the through road there and at true
 // crossroads (particularly the long straight streets off Cowley Road).
-function network(){
+function network(local){
   const index=spatialIndex(8),segments=[]
+  const minimum=local?3.3:4.8
   function node(x,z){
     const match=index.at(x,z)?.find(p=>(x-p.x)**2+(z-p.z)**2<1.5**2)
     if(match)return match
@@ -26,15 +32,16 @@ function network(){
   // retaining wall. A westbound cab turns across it before the two
   // surveyed centrelines meet at the acute, city-facing end.
   const stationTurn=[[stationMouth,[stationMouth[0],247.1]],6]
-  for(const [line,maxWidth,,sections] of [...streets,stationTurn]){
-    // Christ Church Meadow's two broad walks are pedestrian avenues.
-    if(maxWidth<4.8||[broad,newWalk].some(([[u,v]])=>Math.hypot(u-line[0][0],v-line[0][1])<.1))continue
+  const lines=local?streets.slice(0,roadSurfaces.length):streets
+  if(local)lines.push(witneyBridge)
+  for(const [line,maxWidth,,sections] of [...lines,stationTurn]){
+    if(maxWidth<minimum||walks.has(line))continue
     let a=node(...world(...line[0]))
     for(let i=1;i<line.length;i++){
       const b=node(...world(...line[i]))
       if(a===b)continue
       const width=sections?Math.min(sections[i-1].width,sections[i].width):maxWidth
-      if(width<4.8){a=b;continue}
+      if(width<minimum){a=b;continue}
       segments.push({a,b,width,first:sections?.[i-1].width??width,last:sections?.[i].width??width,points:[a,b],left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
         top:Math.min(a.z,b.z),bottom:Math.max(a.z,b.z)})
       a=b
@@ -64,6 +71,7 @@ function network(){
       join(a,s);join(b,s);join(c,r);join(d,r)
     }
   }
+  const edges=[]
   for(const road of segments){
     const {points,width}=road
     points.sort((p,q)=>project(p,road)-project(q,road))
@@ -75,16 +83,53 @@ function network(){
       const edge={a,b,width,first:at(a),last:at(b),length,cost:length*Math.max(1,7/width)}
       a.links.push(edge)
       b.links.push(edge)
+      if(local)edges.push(edge)
     }
   }
-  // Isolated village roads and drives must never be offered as stops.
-  const reached=new Set([node(...world(333,323))]),edges=[]
+  if(local)return edges
+  // A hired cab must be able to reach the stop from Oxford.
+  const reached=new Set([node(...world(333,323))])
   for(const p of reached)for(const edge of p.links){
     if(edge.a===p)edges.push(edge)
     reached.add(edge.a)
     reached.add(edge.b)
   }
   return edges
+}
+
+let localRoads
+export function motorRoads(){
+  return localRoads??=roadNetwork(true)
+}
+
+// A vehicle brought to a village doesn't need a continuous cab route
+// back to Carfax. Use the surveyed carriageways before the destination
+// streams in, including single-track lanes but excluding gravel walks.
+export function drivingStart(place,spec){
+  const [name,x,z,degrees]=place,bearing=degrees*Math.PI/180
+  const end=spec.length/2+2,roads=motorRoads(),options=[]
+  for(const {a,b,width,length} of roads.edges){
+    if(length<2*end)continue
+    const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+    const d=Math.max(end,Math.min(length-end,(x-a.x)*dx+(z-a.z)*dz))
+    if((a.x+d*dx-x)**2+(a.z+d*dz-z)**2>500**2)continue
+    const lane=Math.min(2.6,width/4,(width-spec.width)/2-.35)
+    for(const sign of [-1,1]){
+      const heading=Math.atan2(sign*dx,-sign*dz)
+      for(const offset of [0,-7,7,-16,16]){
+        const t=d+offset
+        if(t<end||t>length-end)continue
+        const p=a.x+t*dx+sign*lane*dz,q=a.z+t*dz-sign*lane*dx
+        if(roads.junction(p,q))continue
+        const cost=Math.hypot(p-x,q-z)-4*Math.cos(heading-bearing)
+        options.push({x:p,z:q,heading,cost})
+      }
+    }
+  }
+  options.sort((a,b)=>a.cost-b.cost)
+  const first=options[0]
+  const arrival=first?[name,first.x,first.z,degrees]:place
+  return {spec,options:options.filter(p=>distance(p,first)<140),arrival}
 }
 
 // Round a turn within the available carriageway. Limit the tangent
@@ -147,7 +192,11 @@ export function queueDelay(c){
 }
 
 export function cabRoads(){
-  const edges=network()
+  return roadNetwork(false)
+}
+
+function roadNetwork(local){
+  const edges=network(local)
   // Include the mouths of side streets, even when the approaching
   // horse is following the straight arm of a junction.
   const junctions=spatialIndex(16)
@@ -230,6 +279,7 @@ export function cabRoads(){
       if(p===end.a||p===end.b)visit(p,to,end)
       for(const e of p.links)visit(p,p===e.a?e.b:e.a,e)
     }
+    if(local&&!prev.has(to))return null
     const points=[to]
     let q=to
     while(q!==from){

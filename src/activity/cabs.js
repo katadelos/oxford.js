@@ -18,8 +18,7 @@ const lanes=crossings.filter(p=>!p.foot)
 
 // Use the same available width as the local rounds. Approach the
 // caller's kerb and preserve the actual departure point on wide streets.
-function drive(line,clear,origin,destination,seed){
-  if(path(line).length<5)return
+export function journeyLane(line,clear,origin,destination,seed){
   const points=drivingLine(line,clear,origin,destination,seed)
   // Follow the planks from post to post even when the graph rounds a
   // bend over the rails. Retain the original pickup and destination.
@@ -41,6 +40,12 @@ function drive(line,clear,origin,destination,seed){
     const post=d=>[p.x+side*(d*p.c+offset*p.s),p.z+side*(d*p.s-offset*p.c)]
     points.splice(i,j-i,post(-end),post(end))
   }
+  return points
+}
+
+function drive(line,clear,origin,destination,seed){
+  if(path(line).length<5)return
+  const points=journeyLane(line,clear,origin,destination,seed)
   const route=path(points)
   // Blend the driver's departure into the new lane. If the fare is
   // behind us, turn around the horse in a broad arc across the road.

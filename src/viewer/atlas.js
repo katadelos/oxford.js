@@ -10,7 +10,8 @@ export function atlas(places,visit,stations){
   const $=id=>document.getElementById(id)
   const page=$('atlas'),pins=$('pins'),input=$('find').querySelector('input'),results=$('results')
   const choice=$('choice'),go=$('mapGo'),close=$('closeAtlas'),you=$('you')
-  const vehicle=$('startVehicle'),vehicles=[null]
+  const vehicle=$('startVehicle'),vehicles=[null],drive=$('mapDrive')
+  let fare,trip,railway,launch
   function addVehicles(label,specs){
     const group=document.createElement('optgroup')
     group.label=label
@@ -27,6 +28,7 @@ export function atlas(places,visit,stations){
     $('mapNotice').textContent=''
     $('travel').className=spec?spec.kind?'team':'motor':'foot'
     vehicle.title=spec?.make??'On foot'
+    if(launch?.driver&&selected&&!choice.hidden)choose(selected)
   }
   vehicle.onchange()
   const simplify=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
@@ -51,7 +53,6 @@ export function atlas(places,visit,stations){
   }
   const others=entries.filter(p=>!p.art)
   const pointers=new Map()
-  let fare,trip,railway,launch
   let centreX,centreY,zoom,here,selected,draw,frame,dragged
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
   function redraw(){
@@ -161,12 +162,19 @@ export function atlas(places,visit,stations){
   function choose(p,message=''){
     dismiss()
     selected=p
-    if(fare)trip=fare.plan(p)
+    const driver=launch?.driver
+    drive.hidden=!driver||vehicles[vehicle.selectedIndex]!==driver.car.spec
+    if(!drive.hidden)trip=driver.plan({x:p.place[1],z:p.place[2],name:p.name})
+    else if(fare)trip=fare.plan(p)
+    else if(launch)trip=null
+    drive.disabled=!trip
     go.disabled=!!fare&&!trip
     go.textContent=launch?'Start':fare?'Drive here':p.station&&travel==='Visit'?'To platform':travel
     let text=p.name
-    if(fare){
-      text+=trip?' · '+Math.ceil(trip.length)+' m':' · Already nearby'
+    if(fare||!drive.hidden){
+      if(trip)text+=' · '+(trip.length>1000?(trip.length/1000).toFixed(1)+' km':Math.ceil(trip.length)+' m')
+      else if(fare)text+=' · Already nearby'
+      else message||='No driving route from here'
       if(trip?.walk>15)text+=' · '+trip.walk+' m on foot'
       if(trip){
         const a=trip.points.map(([x,z])=>grid(x,z))
@@ -174,7 +182,7 @@ export function atlas(places,visit,stations){
         const west=Math.min(p.a,...xs),east=Math.max(p.a,...xs)
         const north=Math.min(p.b,...ys),south=Math.max(p.b,...ys)
         centreX=(west+east)/2;centreY=(north+south)/2
-        zoom=clamp(Math.min((innerWidth-130)/(east-west),(innerHeight-220)/(south-north)),.085,1.9)
+        zoom=clamp(Math.min((innerWidth-130)/(east-west),(innerHeight-220)/(south-north)),.012,1.9)
       }
     }else{
       centreX=p.a;centreY=p.b
@@ -183,8 +191,14 @@ export function atlas(places,visit,stations){
     choice.hidden=false
     $('mapPlace').textContent=text
     $('mapNotice').textContent=message
-    go.focus({preventScroll:true})
+    const action=!drive.hidden&&trip?drive:go
+    action.focus({preventScroll:true})
     redraw()
+  }
+  drive.onclick=()=>{
+    launch.driver.book(trip)
+    launch=null
+    page.close()
   }
   go.onclick=()=>{
     page.close()
@@ -208,7 +222,9 @@ export function atlas(places,visit,stations){
     results.replaceChildren()
     if(!q){results.hidden=true;return}
     const score=p=>p.alias?.includes(q)?p.alias.indexOf(q):p.key.indexOf(q)
-    const matches=entries.filter(p=>score(p)>=0).sort((a,b)=>score(a)-score(b)).slice(0,8)
+    // Keep Witney itself ahead of the station and the mill interiors.
+    const matches=entries.filter(p=>score(p)>=0)
+      .sort((a,b)=>Number(b.key===q)-Number(a.key===q)||score(a)-score(b)).slice(0,8)
     for(const p of matches){
       const item=document.createElement('button')
       item.textContent=p.name
@@ -259,7 +275,7 @@ export function atlas(places,visit,stations){
     redraw()
   }
   function magnify(factor,x=0,y=0){
-    const next=clamp(zoom*factor,railway ? .012 : .085,6)
+    const next=clamp(zoom*factor,trip ? .012 : .085,6)
     centreX+=x*(1/zoom-1/next)
     centreY+=y*(1/zoom-1/next)
     zoom=next
@@ -343,7 +359,7 @@ export function atlas(places,visit,stations){
     here=grid(position.x,position.z)
     selected=null
     choice.hidden=true
-    $('mapHint').textContent=launch?'Choose where to start':fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
+    $('mapHint').textContent=launch?.driver?'Where shall the chauffeur take you?':launch?'Choose where to start':fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
     travel=flying?'Fly here':'Visit'
     centreX=here[0];centreY=here[1]
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
@@ -367,8 +383,9 @@ export function atlas(places,visit,stations){
     page.showModal()
     redraw()
   }
-  function explore(place,start,back,message,current){
-    launch={start,back,menu:current===undefined}
+  function explore(place,start,back,message,current,driver){
+    selected=null
+    launch={start,back,menu:current===undefined,driver}
     if(!message){
       vehicle.selectedIndex=vehicles.indexOf(current??null)
       vehicle.onchange()

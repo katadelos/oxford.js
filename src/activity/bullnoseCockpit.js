@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mph} from './transmission.js'
 import {coachbuilder,pi,tau,both,row,arc,axis,sky,enamel,lip,brass,gold,patina,iron,steel,
   silver,tar,rubber,ash,oak,glass} from './bullnoseMetal.js'
 
@@ -91,7 +92,7 @@ export function handwheel(group,b,centre,radius=.178,length=.791,normal=new T.Ve
   return wheel
 }
 
-export function speedometer(group,centre){
+export function speedometer(group,centre,maximum=50){
   const origin=new T.Vector3(...centre)
   const dial=new T.Group()
   dial.position.copy(origin)
@@ -107,7 +108,11 @@ export function speedometer(group,centre){
   const figures=[null,[[.25,.72],[.49,1],[.49,0]],[[.12,.78],[.26,1],[.58,1],[.72,.81],[.71,.67],[.1,0],[.73,0]],
     [[.1,1],[.71,1],[.4,.57],[.62,.57],[.76,.31],[.6,.047],[.27,0],[.12,.16]],
     [[.55,0],[.55,1],[.068,.33],[.763,.33]],
-    [[.69,1],[.16,1],[.14,.56],[.56,.58],[.74,.42],[.72,.19],[.56,0],[.24,0],[.1,.12]]]
+    [[.69,1],[.16,1],[.14,.56],[.56,.58],[.74,.42],[.72,.19],[.56,0],[.24,0],[.1,.12]],
+    [[.66,1],[.36,.88],[.14,.56],[.12,.21],[.3,0],[.56,0],[.72,.18],[.7,.42],[.51,.55],[.29,.52],[.13,.39]],
+    [[.08,1],[.74,1],[.26,0]],
+    [[.43,.52],[.13,.72],[.14,.89],[.3,1],[.58,1],[.73,.88],[.71,.71],[.43,.52],
+      [.12,.33],[.13,.13],[.3,0],[.57,0],[.74,.14],[.74,.32],[.43,.52]]]
   function label(t,number){
     const a=(u,v)=>[(.0225+v)*Math.sin(t)+u*Math.cos(t),(.0225+v)*Math.cos(t)-u*Math.sin(t),.00154]
     const scale=.0051
@@ -118,8 +123,8 @@ export function speedometer(group,centre){
     const ox=number?.00242:0
     m.sheet(tar,[1,.74].map(r=>arc(16,q=>a(ox+r*.00168*Math.sin(q),r*.00274*Math.cos(q)))),true)
   }
-  for(let i=0;i<=50;i++){
-    const t=(i/50-.5)*pi*1.54
+  for(let i=0;i<=maximum;i++){
+    const t=(i/maximum-.5)*pi*1.54
     m.bar(point(t,.036,.002),point(t,i%5?.033:.029,.002),i%5?.00036:.00068,iron,5)
     if(!(i%10))label(t,i/10)
   }
@@ -132,7 +137,9 @@ export function speedometer(group,centre){
   n.slab(iron,[[-.0013,-.008,.003],[.0013,-.008,.003],[0,.031,.003]],[0,0,.0006])
   n.turn(c,axis.z,brass,[[.003,.003],[.005,.003],[.005,0]],12)
   n.finish()
-  return needle
+  return speed=>{
+    needle.rotation.z=(.5-Math.min(1,Math.abs(speed)/(maximum*mph)))*pi*1.54
+  }
 }
 
 function instruments(group,b){
@@ -203,7 +210,7 @@ export function motorControls(rolling,wheel,needle){
   function update(distance,steer,speed){
     rolling(distance,steer)
     wheel.rotation.z=-steer*1.6
-    if(needle)needle.rotation.z=(.5-Math.min(1,Math.abs(speed)*2.23694/50))*pi*1.54
+    needle?.(speed)
   }
   update(0,0,0)
   return update

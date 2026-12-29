@@ -42,8 +42,8 @@ export function motorTraffic(crowd,elevation){
     scene.add(group)
   }
   function join(roads,clear,add){
-    journeys.forEach(({spec,name,speed,start,via,driver,passengers,cylinders,role},i)=>{
-      const motor={spec,passengers,cylinders,envelope:envelope(spec),wheelbase:spec.wheelbase}
+    journeys.forEach(({spec,name,speed,start,via,driver,passengers,role},i)=>{
+      const motor={spec,passengers,envelope:envelope(spec),wheelbase:spec.wheelbase}
       const route=motorRoute(roads,clear,via,i)
       add({motor,name,route,start,travel:0,speed,pace:speed,driver:character(driver,role)})
     })

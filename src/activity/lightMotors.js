@@ -2,6 +2,7 @@ import {both,row,arc,axis,pi,brass,gold,patina,steel,iron,tar,hide,oak} from './
 import {paint} from './motorGear.js'
 import {twoSeater,wing,brace,board,vent,crank,lamps,filler,hood,seat,screen,dash,horn,levers,screw,tailLight} from './lightFittings.js'
 import {humberBody,singerBody} from './lightCyclecars.js'
+import {mph,kmh} from './transmission.js'
 
 // Local agencies establish makes only. Numbers, paint schemes, trim
 // and unrecorded fittings are choices for individual passing cars.
@@ -13,6 +14,8 @@ paint(scarlet,wine,berry,black,buff,green)
 // tipped front wings, double screen, external gas generator and colour
 // follow Hagerty Marketplace 6kwGKtTS98kzDZQc3J5zFw photo 2 (1910).
 export const hupmobile={
+  // Auta5P 23976, two speeds and 70 km/h. Axle estimated.
+  drive:{cylinders:4,top:70*kmh,gears:[10.8,4],reverse:14},
   make:'Hupmobile Model 20',
   wheelbase:2.184,track:1.422,radius:.356,width:1.68,length:3.13,frame:.53,
   colour:scarlet,spokes:12,tyre:hornbeam,number:'BW 398',driver:[.242,.842,.489],
@@ -23,6 +26,8 @@ export const hupmobile={
 // The Motor, 11 March 1913, pp.247–8 (side photograph, chassis details,
 // 650 x 65 tyres). Axle dimensions Auta5P 27945. Buff inferred from tone.
 export const humberette={
+  // The Cyclecar, 27 Nov 1912, Humberette table. Speed Auta5P 27945.
+  drive:{cylinders:2,top:60*kmh,gears:[13.5,8.1,4.5],reverse:18},
   make:'Humber Humberette',
   wheelbase:2.261,track:1.067,radius:.325,width:1.28,length:3.12,frame:.481,
   colour:iron,body:buff,wire:true,springs:false,number:'BW 712',driver:[.202,.718,.455],
@@ -34,6 +39,9 @@ export const humberette={
 // 7 ft 6 in by 3 ft 6 in, low seat, wells sunk forward of squab.
 // The dark finish and screen follow the car pictured passing the trap.
 export const singer={
+  // The Motor p.249 gives the three overall reductions in the
+  // back axle. Road speed estimated from the later 1096 cc Ten.
+  drive:{cylinders:4,top:45*mph,gears:[10.5,6.46,4.65],reverse:14},
   make:'Singer Ten',
   wheelbase:2.286,track:1.067,radius:.35,width:1.29,length:3.24,frame:.495,
   colour:green,spokes:10,tyre:'#d4caba',number:'FC 583',driver:[.209,.715,.454],
@@ -47,6 +55,9 @@ export const singer={
 // for lamps, ironwork, louvers, rails and tufting. Here a two-seater,
 // omitting the museum car's rear tonneau. Track and rear deck estimated.
 export const deDion={
+  // Guide Automobiles Anciennes, K1 no.536. Take the preserved
+  // car's 1903 Type S three-speed gear and approximate 30 km/h.
+  drive:{cylinders:1,top:30*kmh,gears:[16,10.8,7.5],reverse:19},
   make:'De Dion-Bouton Type K1',
   wheelbase:1.65,track:1.19,radius:.366,width:1.44,length:2.54,frame:.603,
   colour:wine,spokes:12,tyre:'#cbb38a',number:'A 162',driver:[.227,.955,.617],
