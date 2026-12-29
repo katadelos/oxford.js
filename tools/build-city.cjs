@@ -1,4 +1,4 @@
-// Compile both canvas layouts from the same module snapshot. A loopback
+// Compile the survey and shared streets from the same module snapshot. A loopback
 // server keeps the terrain and scene bytes off the browser debug protocol.
 const {spawn,execFile,execFileSync}=require('node:child_process')
 const {once}=require('node:events')
@@ -28,12 +28,12 @@ const cache=path.join(root,'.cache/oxford/city')
 const temp=path.dirname(site)
 const native=path.join(root,'.cache/oxford/world-compiler')
 const nativeRecipes={}
-async function prepareNative(runtime){
+async function prepareNative(runtime,deflateVersion){
   // All three passes share an executable and its dispatcher. A change
   // to probe placement need not invalidate measurements of stonework.
   const read=name=>fs.readFileSync(path.join(root,'tools',name+'.rs'))
   const common=createHash('sha256').update(runtime+'/2021/-O').update(read('world'))
-  const binary=common.copy()
+  const binary=common.copy().update(deflateVersion)
   for(const name of ['transport','surfaces','lanterns']){
     const source=read(name)
     binary.update(source)
@@ -45,7 +45,8 @@ async function prepareNative(runtime){
   const stamp=native+'.version'
   if(fs.existsSync(native)&&fs.existsSync(stamp)&&fs.readFileSync(stamp,'utf8')===signature)return
   const built=path.join(temp,'world-compiler')
-  await promisify(execFile)('rustc',['--edition','2021','-O',path.join(root,'tools/world.rs'),'-o',built])
+  const lib=execFileSync('pkg-config',['--variable=libdir','libdeflate'],{encoding:'utf8'}).trim()
+  await promisify(execFile)('rustc',['--edition','2021','-O','-L',lib,path.join(root,'tools/world.rs'),'-o',built])
   fs.renameSync(built,native)
   fs.writeFileSync(stamp,signature)
 }
@@ -167,7 +168,7 @@ async function writeHeights(name,values,columns){
     data[4+i]=code
     data[4+n+i]=code>>8
   }
-  await archive(path.join(folder,name+'.bin'),data,4)
+  await archive(path.join(folder,name+'.bin'),data,9)
 }
 async function survey(name,bytes){
   const data=new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2)
@@ -386,6 +387,31 @@ async function runNative(input,args){
   return data
 }
 
+// The browser has already matched the geometry inputs against the cache.
+// Send only new tiles and libraries, in one length-framed batch.
+async function writeStreets(streets){
+  const parts=[]
+  for(const {raw} of streets){
+    const size=Buffer.allocUnsafe(4)
+    size.writeUInt32LE(raw.length)
+    parts.push(size,raw)
+  }
+  const result=await runNative(parts,['streets'])
+  let offset=0
+  const writes=streets.map(({file,key,info})=>{
+    const size=result.readUInt32LE(offset)
+    offset+=4
+    if(!size||offset+size>result.length)throw Error('Truncated street archive')
+    const data=result.subarray(offset,offset+size)
+    offset+=size
+    compiled[key]={path:path.relative(temp,file),size,info}
+    return write(file,data)
+  })
+  if(offset!==result.length)throw Error('Unexpected street archive length')
+  await Promise.all(writes)
+  return result.length-4*streets.length
+}
+
 // Rust's per-page bakes still handle a locally changed wall. Identical
 // measurements can skip rebuilding its spatial index and tracing pages.
 async function bake(req,res,kind,name,lookup){
@@ -437,7 +463,7 @@ async function compile(browser,hasTouch,openings){
   async function unpackFiles(bytes){
     let offset=4+bytes.readUInt32LE()
     const index=JSON.parse(bytes.subarray(4,offset))
-    const writes=[]
+    const writes=[],streets=[]
     for(const [name,length,info] of index){
       if(!/^[a-z0-9-]+$/.test(name)||!Number.isSafeInteger(length)||length<0||length>bytes.length-offset)
         throw Error('Invalid compiler packet')
@@ -446,12 +472,11 @@ async function compile(browser,hasTouch,openings){
       const raw=bytes.subarray(offset,offset+length)
       offset+=length
       const key=keys.get(name)
-      writes.push(archive(file,raw).then(size=>{
-        total+=size
-        if(key)compiled[key]={path:path.relative(temp,file),size,info}
-      }))
+      if(key)streets.push({file,key,info,raw})
+      else writes.push(archive(file,raw).then(size=>{total+=size}))
     }
     if(offset!==bytes.length)throw Error('Unexpected compiler payload length')
+    if(streets.length)writes.push(writeStreets(streets).then(size=>{total+=size}))
     await Promise.all(writes)
   }
   async function handle(req,res){
@@ -638,7 +663,8 @@ async function compile(browser,hasTouch,openings){
       return stats
     })
     console.log(hasTouch?'Touch':'Desktop','elapsed ms',phases)
-    console.log(elapsed(),hasTouch?'Touch':'Desktop',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
+    if(hasTouch)console.log(elapsed(),'Survey and touch atlas',Math.round(total/1024),'KiB compressed')
+    else console.log(elapsed(),'Shared streets',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
   }finally{
     // A failed survey must release the other page's outstanding reads.
     if(hasTouch)for(const plan of [...plans.values(),...drawings.values()])plan.resolve(null)
@@ -698,7 +724,7 @@ async function main(){
 // Districts apply their own railway and foundation levels afterwards.
 async function gradedRelief(previous){
   const file=path.join(temp,'relief.bin')
-  const key=products.relief=recipeFor(digest(terrain)+gradedRelief.toString(),['src/landscape/grade.js'])
+  const key=products.relief=recipeFor(digest(terrain)+gradedRelief.toString(),['src/landscape/grade.js','src/data/heights.js'])
   if(previous===key&&restore('relief.bin',file)){
     console.log('Reused initial survey')
     return fs.promises.readFile(file)
@@ -712,7 +738,23 @@ async function gradedRelief(previous){
   if(valley.length!==horizon[3]*horizon[4])throw Error('Unexpected survey dimensions')
   for(let j=0;j<rows;j++)gradeRow(values,j*cols,values,j*cols,cols,j,valley)
   for(let i=values.length-1;i>0;i--)values[i]-=values[i-1]
-  const packed=await compress(bytes,{level:4,chunkSize:128*1024})
+  // As in writeHeights, store the change in slope from the previous row.
+  // Separate the byte planes one row at a time so the offline viewer can
+  // decode both grids in place. Work backwards to keep the predictor intact.
+  for(const [grid,width] of [[values.subarray(0,cols*rows),cols],[valley,horizon[3]]]){
+    const data=new Uint8Array(grid.buffer,grid.byteOffset,grid.byteLength)
+    const row=new Uint8Array(width*2)
+    for(let start=grid.length-width;start>=0;start-=width){
+      for(let x=0;x<width;x++){
+        const i=start+x,delta=(grid[i]-(start?grid[i-width]:0))<<16>>16
+        const code=(delta<<1)^(delta>>15)
+        row[x]=code
+        row[x+width]=code>>8
+      }
+      data.set(row,start*2)
+    }
+  }
+  const packed=await compress(bytes,{level:6,chunkSize:128*1024})
   await write(file,packed)
   return packed
 }
@@ -730,7 +772,8 @@ async function city(){
   const runtime=[process.version,process.versions.zlib,process.platform,process.arch,require('playwright/package.json').version,
     chrome,browserFile?.size,browserFile?.mtimeNs,require('esbuild').version,execFileSync('rustc',['--version']).toString().trim()].join('/')
   // Invalidate derived tiles for changes to the format or processing code.
-  const format=createHash('sha256').update(archive.toString())
+  const deflateVersion=execFileSync('pkg-config',['--modversion','libdeflate'])
+  const format=createHash('sha256').update(archive.toString()).update(writeStreets.toString()).update(deflateVersion)
   for(const file of ['tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
     'tools/placement-list.js','src/core/instanceGeometry.js',
     'tools/relief.js','tools/relief-worker.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','lib/three.core.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
@@ -746,7 +789,7 @@ async function city(){
     'src/survey/windrushPlaces.js','src/survey/southRoads.js','src/survey/plainSurvey.js'],
     ['tools/ground-archive.js','src/landscape/ground.js','src/landscape/roads.js'])
   coverRecipe=recipeFor(groundRecipe,['src/landscape/coverGrid.js','src/landscape/cover.js','src/landscape/v2/soil.js',
-    'src/landscape/v2/cultivation.js','tools/cover-pages.js','tools/habitat-pages.js'])
+    'src/landscape/v2/cultivation.js','src/landscape/pageColumns.js','tools/cover-pages.js','tools/habitat-pages.js'])
   const streets=['src/survey/plotscape.js']
   // The field planner queries the resolved mask. Changes to drawing
   // accepted plots or laying individual stones cannot move a hedge.
@@ -887,13 +930,13 @@ async function city(){
   const browser=await chromium.launch({executablePath:chrome})
   try{
     // Compile Rust in parallel with parsing, grading and the western survey.
-    nativeReady=prepareNative(runtime)
+    nativeReady=prepareNative(runtime,deflateVersion)
     const [relief,script]=await Promise.all([gradedRelief(initial),
       drawings.size&&districtJobs(root,[...drawings.keys()])])
     terrain=relief
     districtWorker=script
     if(districts.size)console.log('District plans',districts.size-drawings.size,'reused of',districts.size)
-    console.log('Compiling city:',parallel?'parallel':'sequential','layouts,',workers,'relief workers per layout')
+    console.log('Compiling survey and shared streets:',parallel?'parallel':'sequential',workers,'relief workers')
     await Promise.all([nativeReady,parallel?Promise.all([compile(browser,true,openings),compile(browser,false,openings)]):
       compile(browser,true,openings).then(()=>compile(browser,false,openings))])
   }finally{

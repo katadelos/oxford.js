@@ -1,8 +1,19 @@
+import {restoreRows} from './pageColumns.js'
+
 // A checkpoint records the run crossing each 256-pixel boundary and
 // its literal cursor. Addresses are in original, unscaled survey pixels.
-export function groundRuns(sheet,view){
-  const runs=view(sheet.runs),codes=view(sheet.codes),values=view(sheet.pixels)
-  const growth=sheet.growth&&view(sheet.growth)
+export function groundRuns(sheet,view,dress){
+  let runs=view(sheet.runs),codes
+  if(sheet.codePlanes){
+    // The other columns receive fresh arrays. Detach these lengths too
+    // so a resident page does not keep the entire transfer alive.
+    runs=runs.slice()
+    codes=restoreRows(view(sheet.codePlanes),1)
+    view=atlasView(view,sheet)
+  }else codes=view(sheet.codes)
+  const values=view(sheet.pixels)
+  const tags=sheet.growth&&view(sheet.growth)
+  const growth=dress?dress(values,tags):tags
   const directory=new Uint32Array(Math.ceil(sheet.length/256)*3)
   let start=0,literal=65535,next=0
   for(let i=0;i<runs.length;i++){
@@ -52,8 +63,8 @@ export function groundRuns(sheet,view){
   return {copy,height:i=>growth[at(i)],mask:i=>values[at(i)]}
 }
 
-// The startup atlas carries the four colour planes separately. Restore
-// its compact palette once, before seasonal dressing or a context restore.
+// Colour pages carry the four colour planes separately. Restore each
+// compact palette once, before seasonal dressing or a context restore.
 // Index 65535 is the first literal. Its predictor uses only this pixel.
 export function atlasView(view,...sheets){
   const palettes=new Map()

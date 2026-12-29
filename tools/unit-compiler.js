@@ -24,13 +24,16 @@ export async function compile(plans,{ground,records,doorStart},save){
     if(await physicalInputs(unit)!==record.inputs)return null
     const solids=structuralSolids([unit.group])
     walls.push({id:plan.id,walls:Buffer.from(solids.buffer)})
+    if(mobile){
+      unit.doors.forEach(({color},i)=>record.doors[i].color=color)
+      continue
+    }
     const surfaces=restoreFinishes(unit.group,record.surface)
     let n=0
     await packBuilding(unit.group,surfaces,tile=>{
       save('unit-'+(record.first+n++)+'.bin',contents(),tile)
     })
     if(n!==record.count)return null
-    if(mobile)unit.doors.forEach(({color},i)=>record.doors[i].color=color)
   }
   if(mobile)await packEntries(records.flatMap(r=>r.doors),tile=>{
     save('doors-'+(doorStart++)+'.bin',contents(),tile)

@@ -84,9 +84,7 @@ export function districts(source,install,retire,expand,failed){
       packed.delete(name)
       packedSize-=item.size
     }
-    const columns=tiles[name]?.columns
     return cityArchive(url(name),{
-      columns:columns===undefined?undefined:source.packet(columns),
       download:item?.download,dependencies:tiles[name]?.libraries?.map(shapes),
       survey:name==='../western'||name==='../oxford',onReady
     })
@@ -105,8 +103,7 @@ export function districts(source,install,retire,expand,failed){
   // for the fixed survey, terrain, shadows and Safari's graphics process.
   // Always leave independent space for distant roofs and walls. Required
   // landing streets can exceed their allowance at a dense junction.
-  // Desktop street packets also contain long-range facades. Keep their
-  // share flexible, reserving the whole admitted skyline before fittings.
+  // Desktop reserves the admitted skyline from the same pool as fittings.
   const budget=(mobile?81:352)*1024*1024,skylineBudget=mobile?56*1024*1024:0
   const view=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Box3()
   const bearing=new T.Quaternion(),origin=new T.Vector3()
@@ -558,7 +555,7 @@ export function districts(source,install,retire,expand,failed){
               // The orbit radius is not a fitting's draw range. Compare
               // the actual eye against a conservative vertical extrusion.
               // Never apply a trim cutoff to a mixed street packet.
-              const trim=tile.near||tile.kind==='ornament'
+              const trim=tile.near||tile.kind==='fine'||tile.kind==='ornament'
               if(trim&&ahead>reserve&&bounds.distanceToPoint(origin)>(tile.reach??380)*range*lens+96+keep){
                 if(tile.group)cold.push(tile)
                 continue

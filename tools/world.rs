@@ -5,6 +5,57 @@ mod lanterns;
 mod surfaces;
 mod transport;
 
+// Each street stays independently addressable. Reuse one compressor and
+// output buffer for the whole transfer from the compiler page.
+fn streets() -> io::Result<()> {
+    use std::ffi::c_void;
+
+    #[link(name = "deflate")]
+    extern "C" {
+        fn libdeflate_alloc_compressor(level: i32) -> *mut c_void;
+        fn libdeflate_free_compressor(c: *mut c_void);
+        fn libdeflate_gzip_compress_bound(c: *mut c_void, n: usize) -> usize;
+        fn libdeflate_gzip_compress(
+            c: *mut c_void, src: *const u8, n: usize, dst: *mut u8, cap: usize,
+        ) -> usize;
+    }
+
+    let mut input = Vec::new();
+    io::stdin().read_to_end(&mut input)?;
+    let mut data = input.as_slice();
+    let mut output = Vec::new();
+    let mut dest = io::BufWriter::new(io::stdout().lock());
+    let compressor = unsafe { libdeflate_alloc_compressor(10) };
+    if compressor.is_null() {
+        return Err(io::Error::other("Cannot allocate street compressor"));
+    }
+    let result = (|| {
+        while !data.is_empty() {
+            let mut header = [0; 4];
+            data.read_exact(&mut header)?;
+            let size = u32::from_le_bytes(header) as usize;
+            let (street, rest) = data.split_at_checked(size)
+                .ok_or_else(|| io::Error::other("Truncated street"))?;
+            data = rest;
+            // The library supplies the maximum gzip size for this input.
+            // Both slices remain live and disjoint throughout the call.
+            let capacity = unsafe { libdeflate_gzip_compress_bound(compressor, size) };
+            output.resize(capacity, 0);
+            let n = unsafe {
+                libdeflate_gzip_compress(compressor, street.as_ptr(), size, output.as_mut_ptr(), capacity)
+            };
+            if n == 0 || n > u32::MAX as usize {
+                return Err(io::Error::other("Invalid compressed street size"));
+            }
+            dest.write_all(&(n as u32).to_le_bytes())?;
+            dest.write_all(&output[..n])?;
+        }
+        dest.flush()
+    })();
+    unsafe { libdeflate_free_compressor(compressor) };
+    result
+}
+
 fn round(x: f64) -> f64 {
     (x + 0.5).floor()
 }
@@ -71,6 +122,9 @@ fn visibility(targets: &[f64], walls: &[f64]) -> Vec<f64> {
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("streets") {
+        return streets();
+    }
     if std::env::args().nth(1).as_deref() == Some("lanterns") {
         return lanterns::compile();
     }

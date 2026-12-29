@@ -1,6 +1,7 @@
 import {grid} from '../../survey/southRoads.js'
 import {streamHabitat} from './habitat.js'
 import {pageReader} from '../pageReader.js'
+import {restoreRows} from '../pageColumns.js'
 import {restoreHabitat,standSpan as size} from './groundRegion.js'
 
 let active,landing
@@ -26,11 +27,12 @@ export async function standPages(keys,regional){
   async function load(item){
     try{
       const {cover,view}=await pageReader((regional?'west-stand-':'stand-')+item.key)
-      const refs=view(cover.refs),keys=view(cover.ids),ids=new Map(),pages=new Map()
+      const refs=restoreRows(view(cover.refs),1),keys=restoreRows(view(cover.ids),2)
+      const ids=new Map(),pages=new Map()
       for(let i=0;i<keys.length;i+=2)ids.set(keys[i],keys[i+1])
       for(let i=0;i<refs.length;i+=refs[i+1]+2)pages.set(refs[i]|0,i+1)
-      groups.set(item.key,{refs,ids,pages,stems:view(cover.stems),
-        specimens:view(cover.specimens),edges:view(cover.edges)})
+      groups.set(item.key,{refs,ids,pages,stems:restoreRows(view(cover.stems),5),
+        specimens:restoreRows(view(cover.specimens),9),edges:restoreRows(view(cover.edges),5)})
       evict()
       if(active===request)restoreHabitat(groups,false)
     }catch(error){

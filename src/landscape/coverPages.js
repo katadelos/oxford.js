@@ -6,12 +6,7 @@ import {groundRuns} from './groundRuns.js'
 // progress belongs to this directory even during a Windrush upgrade.
 export function coverPages(sheet,view,regional,dress,atlas){
   const {side,stack}=sheet,area=side*side
-  function unpack(record,read){
-    const pixels=read(record.pixels).slice()
-    const heights=dress(pixels,read(record.growth))
-    return groundRuns(record,ref=>ref===record.pixels?pixels:ref===record.growth?heights:read(ref))
-  }
-  const header=unpack(sheet.data,view)
+  const header=groundRuns(sheet.data,view,dress)
   const pages=[],groups=new Map(),resident=new Set()
   for(const [key,ids] of sheet.directory){
     const group={key,ids}
@@ -24,7 +19,7 @@ export function coverPages(sheet,view,regional,dress,atlas){
     const {cover,view}=await pageReader((regional?'west-cover-':'cover-')+group.key)
     const count=group.bounds?coverStack/overviewBands:group.ids.length
     if(cover.length!==count*area)throw Error('Wrong cover extent')
-    group.data=unpack(cover,group.bounds?atlas(view,cover):view)
+    group.data=groundRuns(cover,group.bounds?atlas(view,cover):view,dress)
     if(!group.bounds)resident.add(group)
     revision++
   },wanted=>{

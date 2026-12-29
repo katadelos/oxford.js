@@ -16,7 +16,6 @@ import tempfile
 
 from paths import ROOT
 from oxsession import browser_env, lock
-from build_columns import share_columns
 
 OUTPUT = ROOT / 'dist/index.html'
 SITE = ROOT / 'dist/pages'
@@ -205,13 +204,12 @@ def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=
     elif reuse:
         dependencies = reuse['dependencies']
         archives = reuse['archives']
-        print('Reusing terrain and both street layouts')
+        print('Reusing terrain and shared streets')
     else:
         dependencies = json.loads(deps.read_text())
         cache = ROOT / '.cache/oxford'
         manifest = cache / 'city' / ('windrush.json' if windrush else 'city.json')
-        columns = share_columns(site / 'src/data', cache, manifest, target / 'world' if existing else None)
-        archives, units['offsets'] = publish_world(site / 'src/data', site / 'world', columns, existing, retained)
+        archives, units['offsets'] = publish_world(site / 'src/data', site / 'world', manifest, existing, retained)
         shutil.rmtree(site / 'src')
     bundles = {name: publish_asset(site / name, site) for name in BUNDLES}
     # The HTML is the only mutable entry. A loaded document keeps a
@@ -275,7 +273,7 @@ def sources(survey):
               'oxnative.py', 'requirements.txt'] if survey else
              ['world.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
-              'build_assets.py', 'build_columns.py', 'loader.js'])
+              'build_assets.py', 'loader.js'])
     gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
     result = stamps([ROOT / 'index.html', *gpu, *(tools / name for name in names),
                      tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
@@ -415,7 +413,7 @@ def build(survey, pages_only, windrush):
             # Independent schedules are separate from all JavaScript bundles.
             changed = set() if patch is not None else changes()
             reuse = bool(last) and changed.isdisjoint(last['dependencies']) and not any(
-                key.startswith('.cache/') or key in ('tools/build_assets.py', 'tools/build_columns.py') for key in changed)
+                key.startswith('.cache/') or key == 'tools/build_assets.py' for key in changed)
             existing = set()
             if not reuse or patch is not None:
                 prefix = f'dist/{target.name}/world/'

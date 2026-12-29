@@ -41,7 +41,7 @@ if(import.meta.prebuilt){
   valley=cache.valley
 }else{
   const graded=import.meta.packed||import.meta.worldCompiler
-  const samples=new Uint16Array(await stream({op:graded?'relief':'terrain',url:source.href}))
+  const samples=new Uint16Array(await stream({op:graded?'relief':'terrain',url:source.href,grids:[n,n*rows,across]}))
   valley=samples.subarray(n*rows)
   if(valley.length!==across*down)throw Error('Unexpected survey dimensions')
   field=samples.subarray(0,n*rows)

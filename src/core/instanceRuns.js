@@ -112,7 +112,7 @@ export function extendRuns(mesh,parts,geometry,limit=mesh.count,records,clusters
   const fitting=front||geometry.type==='DoorLeaf'
   // A shop window is often a whole run by itself. Don't carry the
   // other side of a narrow street through the same visibility test.
-  const close=mobile&&mesh.userData.level
+  const close=(records||mobile)&&mesh.userData.level
   const size=geometry.type==='ExtrudeGeometry'?4:fitting?8:close?16:32
   const gap=close?2:4
   // Most shapes are centred and already in world space. Read their

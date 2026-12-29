@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Install street compression library
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev pkg-config
       - uses: actions/cache@v5
         id: compiler
         with:
@@ -44,7 +46,7 @@ jobs:
         with:
           name: oxford.js
           path: dist/index.html
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       # The maps and city archives are already compressed.
       - name: Package Pages

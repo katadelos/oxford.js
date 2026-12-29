@@ -33,14 +33,14 @@ export function surveyUnits(){
       const {matrix,plan,group,doors}=unit
       const inputs=await physicalInputs(unit)
       const first=tiles.length
-      const surface=finishes(group,surfaces)
-      await packBuilding(group,surfaces,async tile=>{
+      const surface=mobile?undefined:finishes(group,surfaces)
+      if(!mobile)await packBuilding(group,surfaces,async tile=>{
         await write('unit-'+tiles.length)
         tiles.push(tile)
       })
       records.push({id:plan.id,matrix,inputs,surface,doors,first,count:tiles.length-first})
     }
-    await post('/city/units.json',JSON.stringify(tiles))
+    if(!mobile)await post('/city/units.json',JSON.stringify(tiles))
     if(!units.length)return
     const ground=unitGround(units.map(u=>u.plan))
     await post('/unit-context',JSON.stringify({records,ground,doorStart}))

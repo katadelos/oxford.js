@@ -43,17 +43,18 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
+const streetCells=import.meta.worldCompiler||mobile
 function batchSize(key,band,rigid){
-  if(key==='ball')return mobile?64:18
+  if(key==='ball')return streetCells?64:18
   if(key==='box1,1'){
     // Large rigid boxes survive to the horizon. Give the dense permanent
     // shell its own street-sized cells without splitting sparse fabrics.
-    if(ranges[band]>800)return mobile&&rigid?80:178
-    return mobile?40:64
+    if(ranges[band]>800)return streetCells&&rigid?80:178
+    return streetCells?40:64
   }
   if(key.startsWith('frame/'))return 40
   if(key==='gable')return 256
-  return key.startsWith('box')?320:mobile?80:144
+  return key.startsWith('box')?320:streetCells?80:144
 }
 function detail(m){
   const x=m[0]**2+m[1]**2+m[2]**2,y=m[4]**2+m[5]**2+m[6]**2,z=m[8]**2+m[9]**2+m[10]**2
@@ -124,7 +125,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const fabric=role&&!packedRoof&&(box||piece||key.startsWith('spandrel/')||key==='gable')
       ?wallFabric(role,!box,piece):paint?.fabric
     const shimmer=paint?.shimmer,burner=paint?.burner
-    const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
+    const fine=import.meta.worldCompiler&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
     const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)
     // Fine workshop fittings can leave memory independently of the
     // silhouette, fixed lights, bird perches and aircraft collision hull.

@@ -6,7 +6,6 @@ import {shareRelief,compileRelief,collectFrontages} from './relief.js'
 import * as T from 'three'
 import {taperSides,glazingGrid} from '../src/core/visible.js'
 import {compileRuns,profiled} from '../src/core/instanceRuns.js'
-import {mobile} from '../src/core/device.js'
 import {extent} from '../src/data/heights.js'
 import {surveyGrid} from '../src/landscape/terrain.js'
 import {setts,deckMetal} from '../src/landscape/sett.js'
@@ -110,11 +109,9 @@ async function packStreets(tiles,surfaces,local,mark){
   const opaque=new Map(),aliases=new WeakMap()
   const workshopDefines=new Set(['BOX','BOND','MASONRY','PROFILE','JOINERY','PANE'])
   function paintAsset(mesh){
-    // Touch streaming selects streets by decoded packet size. Renumbering
-    // materials would change which buildings fit at the edge of that budget.
     // Keep profiled window groups intact. Their size controls whether a
     // distant section is promoted to the nearby joinery profile.
-    if(mobile||profiled(mesh.geometry))return mesh.material
+    if(profiled(mesh.geometry))return mesh.material
     const {material:m,userData:d}=mesh
     if(!mesh.isInstancedMesh||mesh.bindInstances||!d.levels||d.plant||d.field||d.walkers||d.openings||d.lazyTexture||
       !m.isMeshLambertMaterial||m.transparent||!m.depthWrite||!m.depthTest||m.opacity!==1||m.map||
@@ -163,7 +160,7 @@ async function packStreets(tiles,surfaces,local,mark){
     }
     for(const {o,animal} of tile.items)if(!animal)o.traverse(mesh=>{
       if(!mesh.isMesh)return
-      if(!mobile)recordProgram(mesh,variants)
+      recordProgram(mesh,variants)
       if(mesh.userData.relief)relief.add(mesh.geometry)
       use(mesh.geometry)
       use(mesh.userData.nearShape)
@@ -323,7 +320,7 @@ async function packStreets(tiles,surfaces,local,mark){
     emit(page,extra)
     shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
   }
-  let count=0,instances=0
+  let count=0,instances=0,compactSaving=0
   // Probe pages retain their columns until the whole tile is copied to
   // scratch. The next synchronous assembly can then reuse those buffers,
   // even while the digest worker is still reading its private copy.
@@ -401,7 +398,7 @@ async function packStreets(tiles,surfaces,local,mark){
             }
             indices.push([node,runs])
           }
-          batches.add(node,o)
+          compactSaving+=batches.add(node,o)
         }
         instances+=o.count
       }
@@ -502,7 +499,7 @@ async function packStreets(tiles,surfaces,local,mark){
     let deferred=0
     for(const {assets} of libraries.values())deferred+=assets.length
     flush(firstShared,firstShared+shapes.length+deferred)
-    if(!mobile){
+    {
       // Match the four heights of each survey cell, including the apron
       // across terrain packet boundaries. The surface still uses the NE-SW cut.
       const [west,north,step]=extent,{field,columns}=surveyGrid()
@@ -514,7 +511,7 @@ async function packStreets(tiles,surfaces,local,mark){
       const courses=await post('/courses',apron)
       emit({courses:store(new Float32Array(await courses.arrayBuffer()))})
     }
-    if(!mobile)emit({programs:[...programs.values()]})
+    emit({programs:[...programs.values()]})
     await write('shared')
     reserveLibraries()
     reservePages()
@@ -522,7 +519,7 @@ async function packStreets(tiles,surfaces,local,mark){
   const reset=[geometry.seal(),material.seal(),texture.seal()]
   const manifest=[]
   function assemble({root,items}){
-    instances=0
+    instances=compactSaving=0
     for(const clear of reset)clear()
     count=0
     const parents=new Map([[root,0]])
@@ -549,7 +546,7 @@ async function packStreets(tiles,surfaces,local,mark){
 
   if(independent){
     const tile=tiles[0],nodes=assemble(tile)
-    return {bounds:streetBounds(tile),western:false,bytes:decoded,nodes}
+    return {bounds:streetBounds(tile),western:false,bytes:decoded,compactSaving,nodes}
   }
 
   // The same writer describes raw inputs for both queues. The layout
@@ -579,12 +576,12 @@ async function packStreets(tiles,surfaces,local,mark){
       let info=cached[i]
       if(!info){
         const nodes=assemble(tile)
-        info={bytes:decoded,nodes,instances,bounds:kind==='field'?tile.bounds:streetBounds(tile)}
+        info={bytes:decoded,compactSaving,nodes,instances,bounds:kind==='field'?tile.bounds:streetBounds(tile)}
         await write(first+i,info)
       }
       population+=info.instances
       const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange??800)):kind==='fine'?90:undefined
-      manifest.push({bounds:info.bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes,libraries:tile.libraries})
+      manifest.push({bounds:info.bounds,western:root===local,kind,reach,bytes:info.bytes,compactSaving:info.compactSaving,nodes:info.nodes,libraries:tile.libraries})
       tile.items.length=0
       for(const g of tile.relief)prepared.delete(g)
       tile.relief.length=0
@@ -594,7 +591,7 @@ async function packStreets(tiles,surfaces,local,mark){
     const hits=await compiler.run('/libraries',jobs,assembleLibrary,packLibraries)
     console.log('Shape libraries',hits,'reused of',jobs.length)
     mark('libraries')
-    await compiler.run('/tiles',tiles,assemble,pack,mobile?null:missing=>visibility(missing,post))
+    await compiler.run('/tiles',tiles,assemble,pack,missing=>visibility(missing,post))
     mark('tiles')
     return {manifest,population}
   }finally{

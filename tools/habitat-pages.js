@@ -1,3 +1,5 @@
+import {bytePlanes} from '../src/landscape/pageColumns.js'
+
 // Each group is a square of eight by eight 192 m habitat cells. Keep
 // all references of a border crown, including its original identity, so
 // a query spanning two groups still counts a single tree.
@@ -31,9 +33,11 @@ export function* habitatPages(region,store,regional){
     }
     const identities=[]
     for(const [id,local] of ids)identities.push(local,id)
-    const cover={refs:store(new Uint32Array(rows)),ids:store(new Uint32Array(identities)),
-      stems:store(new Uint32Array(stems)),edges:store(new Uint32Array(edges)),
-      specimens:store(new Float64Array(specimens))}
+    const cover={refs:store(bytePlanes(new Uint32Array(rows),1)),
+      ids:store(bytePlanes(new Uint32Array(identities),2)),
+      stems:store(bytePlanes(new Uint32Array(stems),5)),
+      edges:store(bytePlanes(new Uint32Array(edges),5)),
+      specimens:store(bytePlanes(new Float64Array(specimens),9))}
     yield {name:(regional?'west-stand-':'stand-')+key,cover}
   }
   return new Int32Array(groups.keys())

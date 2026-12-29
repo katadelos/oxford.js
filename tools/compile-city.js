@@ -226,12 +226,15 @@ const mainWalls=[westWalls,structuralSolids([group])]
 const unitWalls=units.walls()
 const walls=[...mainWalls,...unitWalls.map(unit=>unit.walls)]
 const lighting=mobile&&bake('/transport',walls)
-const surfaceBake=bakeSurfaces([local,group,...units.roots()],bake)
+const surfaceBake=!mobile&&bakeSurfaces([local,group,...units.roots()],bake)
 const atlasBake=(import.meta.windrushOnly?Promise.resolve():atlas(false,walls,grade)).then(()=>{lights=null})
 
-const {manifest,population}=await packCity({local,group,surfaceBake,atlasBake,mark})
-let doorStart
+// The survey supplies the physical world, doors and compact lighting.
+// Publish the full architectural meshes and placement streams just once.
+let doorStart,tiles=0,instances=0
 if(mobile){
+  await atlasBake
+  mark('bakes')
   const index=[]
   for(const [doors,western] of doorSurveys){
     for(const {poses,styles,tile} of doorPages(doors,western)){
@@ -246,8 +249,12 @@ if(mobile){
     index.push(tile)
   })
   await post('/city/doors.json',JSON.stringify(index))
+}else{
+  const {manifest,population}=await packCity({local,group,surfaceBake,atlasBake,mark})
+  tiles=manifest.length
+  instances=population
+  await post('/city/tiles.json',JSON.stringify(manifest))
 }
 await units.save(await surfaceBake,doorStart)
 await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
-await post('/city/tiles.json',JSON.stringify(manifest))
-export const stats={phases,tiles:manifest.length,instances:population}
+export const stats={phases,tiles,instances}

@@ -63,7 +63,7 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,{download,dependencies,columns,survey,onReady}={}){
+export function cityArchive(url,{download,dependencies,survey,onReady}={}){
   const pages=[]
   let finished=false,error,wake
   function notify(){
@@ -85,7 +85,7 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady}={
   // a copy of the shape table until all of its referenced slots are live.
   if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;notify()},failed)
   function receive(bytes){
-    return stream({op:'city',url,bytes,columns,survey},page=>{
+    return stream({op:'city',url,bytes,survey},page=>{
       if(error)return page.consumed()
       pages.push(page)
       notify()

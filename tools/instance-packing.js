@@ -24,6 +24,8 @@ export function instancePage(){
     batches.push({matrix,color,step:m.itemSize,count,stride,rgb,offset:bytes,bounds:[x,y,z,radius,low,high]})
     total+=count
     bytes+=count*stride*4+((count*3*rgb+3)&~3)
+    // The touch decoder stores affine tints as normalised RGB bytes.
+    return stride===12&&rgb===4?count*12-((count*3+3)&~3):0
   }
   function finish(store){
     if(!batches.length)return

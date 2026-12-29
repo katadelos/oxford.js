@@ -1,5 +1,4 @@
 import {Sphere} from 'three'
-import {mobile} from '../src/core/device.js'
 import {world} from '../src/survey/southRoads.js'
 import {setts} from '../src/landscape/sett.js'
 import {post} from './city-packets.js'
@@ -35,7 +34,7 @@ export async function streetLayout(local,group){
         const shape=mesh.isInstancedMesh?mesh:mesh.geometry
         if(!shape.boundingSphere)shape.computeBoundingSphere()
         bounds.union(part.copy(shape.boundingSphere).applyMatrix4(mesh.matrixWorld))
-        if(mesh.isInstancedMesh)cost+=mesh.count*(mobile&&!o.userData.field?51:76)
+        if(mesh.isInstancedMesh)cost+=mesh.count*(o.userData.field?76:60)
         else if(o.isMesh&&!o.userData.relief)cost+=mesh.geometry.attributes.position.count*36
       })
       const {x,z}=bounds.center
@@ -68,7 +67,7 @@ export async function streetLayout(local,group){
       // Free-standing masonry (including the three bands of the Radcliffe
       // Camera) has no detail cutoff. Keep it with its roof cell even when
       // the eye is above the street-detail ring.
-      const solid=mobile&&o.isMesh&&!o.isInstancedMesh&&o.userData.level&&o.castShadow&&
+      const solid=o.isMesh&&!o.isInstancedMesh&&o.userData.level&&o.castShadow&&
         !o.userData.specimenPart&&!maxRange&&bounds.radius>=8
       if(!paint?.map&&(relief&&maxRange>=800||solid)){
         const cell=Math.round(x/64)+1024*Math.round(z/64)
@@ -83,19 +82,13 @@ export async function streetLayout(local,group){
         painted.get(cell).push(entry)
       }else if(relief&&maxRange>0){
         entry.cost+=o.geometry.attributes.position.count*36+o.geometry.index.array.byteLength
-        // Desktop keeps the longer-range facades with the street. Count
-        // their vertices too, or a single packet can span several colleges.
-        if(!mobile&&maxRange>380){
-          streets.push(entry)
-          return
-        }
-        // Keep relief separate from shells. Group by reach so a distant
-        // cornice cannot pull in all the joinery along the same street.
-        const band=mobile?o.userData.maxRange:380
+        // Share the same reach bands and spatial cuts on both devices.
+        // A distant cornice need not pull in all the joinery along its street.
+        const band=maxRange
         if(!ornament.has(band))ornament.set(band,[])
         ornament.get(band).push(entry)
       }else if(o.userData.levels?.[0]?.range>=1600)skyline.push(entry)
-      else if(mobile&&o.userData.fittings&&o.userData.levels?.[0]?.range<=90)fine.push(entry)
+      else if(o.userData.fittings&&o.userData.levels?.[0]?.range<=90)fine.push(entry)
       else if(o.userData.fittings||o.userData.sign)detail.push(entry)
       else if(entry.r>=110)wide.push(entry)
       else streets.push(entry)
@@ -108,11 +101,11 @@ export async function streetLayout(local,group){
     // The fine fittings disappear at 380 m or closer at ordinary zoom.
     // Small packets let the phone retire one street without holding the
     // rest of the neighbourhood for a single visible building.
-    split(streets,mobile?850000:2100000)
+    split(streets,850000)
     split(wide,1400000,undefined,384)
-    split(detail,mobile?850000:1800000,'near')
+    split(detail,850000,'near')
     split(fine,360000,'fine')
-    for(const items of ornament.values())split(items,mobile?1250000:2400000,'ornament',mobile?224:Infinity)
+    for(const items of ornament.values())split(items,1250000,'ornament',224)
     split(skyline,650000,'skyline',384)
     // A cell is published as a unit. Never split a roof from the masonry
     // immediately below it to satisfy a per-packet byte target.

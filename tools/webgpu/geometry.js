@@ -28,10 +28,8 @@ export function pose(camera,seconds){
 
 const source=document.getElementById('terrain')
 const packet=file=>new URL(file,source.href).href
-async function read(name,options,columns){
-  const unpack=cityArchive(name.endsWith('.bin')?packet(name):source.asset('desktop/'+name+'.bin').href,{
-    columns:columns===undefined?undefined:packet(columns)
-  })
+async function read(name,options){
+  const unpack=cityArchive(name.endsWith('.bin')?packet(name):source.asset('desktop/'+name+'.bin').href)
   for(const pending of unpack(options))if(pending)await pending
 }
 
@@ -54,7 +52,7 @@ export async function street(status){
     while(cursor<ids.length){
       const i=ids[cursor++],group=new T.Group()
       status.textContent='Loading High Street · '+cursor+' / '+ids.length+' packets'
-      await read(tiles[i].packet,{group,shared},tiles[i].columns)
+      await read(tiles[i].packet,{group,shared})
       batch.add(group)
     }
   }

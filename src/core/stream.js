@@ -1,9 +1,10 @@
 import {unpackPhysical} from './physicalColumns.js'
 import {bucket} from './spatial.js'
+import {mobile} from './device.js'
 
 // The packed offline viewer also runs from file://. Build the worker from
 // this self-contained function so neither build needs a second script URL.
-function background(bucket,unpackPhysical){
+function background(bucket,unpackPhysical,mobile){
   // Both the pavement and wall grids store [x,z,cos,sin,halfW,halfD].
   function rectangles(bytes,stride){
     const values=unpackPhysical(new Float64Array(bytes),stride),size=stride===7?2.5:6
@@ -110,8 +111,20 @@ function background(bucket,unpackPhysical){
       if(shape.levels)for(const level of shape.levels)restore(level.index)
     }
     if(!packed)return bytes
-    const {layout:[,start,length],offset,size}=packed
+    const {layout:[,start,length],offset}=packed
     const layout=new Uint32Array(bytes,start,length)
+    // The archive keeps full-precision tints. On touch, reserve only
+    // three bytes per affine instance and align the next matrix to a word.
+    // Tree batches use full matrices and keep their original colours.
+    let saved=0
+    if(mobile)for(let i=0;i<length;i+=4){
+      layout[i]-=saved
+      if(layout[i+2]===12&&layout[i+3]===4){
+        const count=layout[i+1]
+        saved+=12*count-((3*count+3)&~3)
+      }
+    }
+    const size=packed.size-=saved
     const input=new Uint8Array(bytes),words=new Uint32Array(bytes,packed.words)
     // The run index follows the compressed columns unchanged.
     const tail=packed.runs??input.length
@@ -119,13 +132,21 @@ function background(bucket,unpackPhysical){
     const data=new Uint8Array(output)
     data.set(input.subarray(0,offset))
     if(tail<input.length)data.set(input.subarray(tail),size)
+    const batches=new Uint32Array(output,start,length)
     const floats=new Uint32Array(output,offset),colors=new Uint8Array(output,offset)
     const recent=new Uint32Array(256*3)
+    // Dictionary references can cross batches and columns. Keep the
+    // original IEEE words in the dictionary, rounding only on output.
+    const tints=new Float32Array(recent.buffer)
+    function channel(i){return Math.round(255*Math.min(1,Math.max(0,tints[i])))}
     let ref=offset,word=0,next=1
     for(let column=0;column<4;column++){
       for(let i=0;i<length;i+=4){
-        const base=layout[i],count=layout[i+1],stride=layout[i+2],rgb=layout[i+3]
+        const base=layout[i],count=layout[i+1],stride=layout[i+2]
         const tint=column===3
+        const compact=tint&&mobile&&stride===12&&layout[i+3]===4
+        if(compact)batches[i+3]=1
+        const rgb=batches[i+3]
         if(tint&&!rgb)continue
         const target=tint&&rgb===1?colors:floats
         const step=tint?3:stride
@@ -140,9 +161,15 @@ function background(bucket,unpackPhysical){
             recent[p+1]=code&2?words[word++]:0
             recent[p+2]=code&4?words[word++]:0
           }
-          target[dst]=recent[p]
-          target[dst+1]=recent[p+1]
-          target[dst+2]=recent[p+2]
+          if(compact){
+            colors[dst]=channel(p)
+            colors[dst+1]=channel(p+1)
+            colors[dst+2]=channel(p+2)
+          }else{
+            target[dst]=recent[p]
+            target[dst+1]=recent[p+1]
+            target[dst+2]=recent[p+2]
+          }
         }
       }
     }
@@ -170,7 +197,7 @@ function background(bucket,unpackPhysical){
   // Keep decompression only a few packets ahead of mesh installation,
   // even over loopback or while a menu has paused animation.
   const readers=new Map()
-  async function city(response,ticket,columns){
+  async function city(response,ticket){
     const reader={credits:10}
     readers.set(ticket,reader)
     const source=response.body.pipeThrough(new DecompressionStream('gzip')).getReader()
@@ -196,20 +223,14 @@ function background(bucket,unpackPhysical){
     }
     for(;;){
       if(!reader.credits)await new Promise(resolve=>{reader.resume=resolve})
-      reader.credits--
       const header=await take(8,true)
       if(!header)return
       const [length,size]=new Uint32Array(header.buffer)
       let bytes=(await take(length)).buffer
       const record=JSON.parse(decoder.decode(await take(size)))
-      // Both layouts keep their original geometry offsets and packing.
-      // Restore shared columns before undoing index deltas in place.
-      if(record.columns){
-        const target=new Uint8Array(bytes)
-        for(const [offset,start,n] of record.columns){
-          target.set(new Uint8Array(columns,start,n),offset)
-        }
-      }
+      // The shared dictionary ends with desktop shader warmup and bond data.
+      if(mobile&&(record.courses||record.programs))continue
+      reader.credits--
       if(record.shapes)bytes=unpackMeshes(bytes,record)
       if(record.panels||record.walks)restorePhysical(bytes,record)
       if(record.rectangles){
@@ -235,7 +256,7 @@ function background(bucket,unpackPhysical){
       }
     }
   }
-  async function run({op,url,id,bytes,ticket,immutable,columns}){
+  async function run({op,url,id,bytes,ticket,immutable,grids}){
     if(op==='pack'){
       const blob=new Blob([bytes])
       const packed=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()
@@ -244,18 +265,13 @@ function background(bucket,unpackPhysical){
     }
     if(op==='unpack')return read(archives.get(id).stream())
     // The download already has the packed survey in the document. Avoid
-    // parsing it as a second 27 MB URL in the network process.
+    // parsing another copy of the data URL in the network process.
     if(op==='relief'&&url?.startsWith('data:')){
       const data=atob(url.slice(url.indexOf(',')+1))
       bytes=new Uint8Array(data.length)
       for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
     }
-    const source=bytes?new Response(bytes):download(url,immutable)
-    if(columns){
-      const [packet,shared]=await Promise.all([source,download(columns,immutable).then(r=>read(r.body))])
-      return city(packet,ticket,shared)
-    }
-    const response=await source
+    const response=bytes?new Response(bytes):await download(url,immutable)
     if(op==='city')return city(response,ticket)
     const buffer=await read(response.body)
     if(op==='horizon'){
@@ -293,6 +309,21 @@ function background(bucket,unpackPhysical){
     }
     if(op==='relief'){
       const samples=new Uint16Array(buffer)
+      const [cols,split,across]=grids
+      // The fine grid and the horizon have different row widths. Restore
+      // both sets of slopes before integrating the continuous height series.
+      for(const [grid,width] of [[samples.subarray(0,split),cols],[samples.subarray(split),across]]){
+        if(!width||!grid.length||grid.length%width)throw Error('Invalid relief grid')
+        const data=new Uint8Array(buffer,grid.byteOffset,grid.byteLength)
+        const row=new Uint8Array(width*2)
+        for(let start=0;start<grid.length;start+=width){
+          row.set(data.subarray(start*2,(start+width)*2))
+          for(let x=0;x<width;x++){
+            const code=row[x]|row[x+width]<<8
+            grid[start+x]=((code>>>1)^-(code&1))+(start?grid[start+x-width]:0)
+          }
+        }
+      }
       for(let i=1;i<samples.length;i++)samples[i]+=samples[i-1]
     }
     return buffer
@@ -319,7 +350,7 @@ function background(bucket,unpackPhysical){
   }
 }
 function decoder(){
-  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),')'],{type:'text/javascript'}))
+  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',String(mobile),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
   let serial=0,failure
