@@ -11,6 +11,7 @@ import {gardenBank} from '../survey/botanicSurvey.js'
 import {tow,hayfieldTow,collegeWalk,lockBridge,waltonFeet} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
 import {coggesSpans,spanHeight} from '../districts/north/coggesRiverLevels.js'
+import {osneyDeck} from '../districts/west/osneyLevels.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -168,6 +169,9 @@ export function shoreAt(a,b){
   return section
 }
 function protectedBank(a,b){
+  // The Botley abutments take the place of both banks. The turf lip
+  // on the east side of the lasher otherwise rises through the setts.
+  if(a> -1963&&a< -1923&&b>194&&b<214&&osneyDeck(a,b)!=null)return true
   // Vertical returns, steps, slips and the spill are supplied by
   // the dedicated island, Botanic Garden and lock assemblies.
   if(a>347&&a<494&&b>950&&b<993)return true

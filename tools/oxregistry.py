@@ -316,6 +316,7 @@ GROUPS = [
     (r"^windmill/", builders("districts/east/newHeadingtonWindmill", "windmillHouses")),
     (r"^iffley-fields/", entries("districts/east", "iffleyNurseryStreets")),
     (r"^osney/north/", entries("districts/west", "osneyNorthTerraces")),
+    (r"^botley-village/", entries("districts/west", "botleyVillage")),
     (r"^(walton-street|walton-back)/", entries("districts/west", "jerichoWalton")),
     # These two receive northOxfordSteps' world workshop for trees.
     (r"^kingston/", [(NORTH+"/kingston", "kingston", "world")]),

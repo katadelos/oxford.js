@@ -4,8 +4,10 @@ import {osneyPool,bayHead,bayTail} from '../../water/thamesLevels.js'
 // Bulstake Stream. The number of small arches at Seven Arches and the
 // parapet limits follow the OS. Other spans and masonry profiles inferred.
 // See Oxford Urban Archaeological Resource Assessment, Post-medieval p 29.
+// Botley, OS plot 92. Keep a full terrain sample at each landing.
+export const seacourt=[-1943,204,.112,36,2,-5.14,3.64,4.05]
+export const seacourtKerb=4.85,seacourtRise=.098
 export const crossings=[
-  [-1943,204,.112,36,3,-5.14],
   [-1624,234,.103,44,7,-5.21],
   // EA 1 m DTM at Bulstake gives a bed near -8.95. Hold the
   // approach grade one terrain sample past the masonry.
@@ -14,11 +16,14 @@ export const crossings=[
 // Binsey Lane by the laundry. OS BM 189.4 ft. Infer a simple
 // timber-railed deck between masonry abutments on the narrow crossing.
 export const binsey=[-1183,101,Math.atan2(12.6,7.3),29.12,1,189.4*.3048-64,2.55,4.15,2.58]
-export const decks=[...crossings,binsey]
+export const decks=[seacourt,...crossings,binsey]
 function botleyDeck(a,b){
-  for(const [x,z,t,w,,level,,,halfWidth=6.55] of decks){
+  for(const span of decks){
+    const [x,z,t,w,,level,,,halfWidth=6.55]=span
     const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
-    if(Math.abs(u*c+v*s)<=w*.5&&Math.abs(v*c-u*s)<=halfWidth)return level
+    const across=Math.abs(v*c-u*s)
+    if(Math.abs(u*c+v*s)<=w*.5&&across<=halfWidth)
+      return span===seacourt&&across>seacourtKerb?level+seacourtRise:level
   }
   return null
 }

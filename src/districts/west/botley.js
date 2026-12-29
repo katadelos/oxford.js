@@ -1,7 +1,11 @@
+import {Mesh,MeshLambertMaterial,PlaneGeometry} from 'three'
 import {bulstake} from './bulstake.js'
-import {masonry} from '../../architecture/materials.js'
-import {run,face,pitch,wall,door,opening,sash,stack,brick,iron,cream,stone,slate,pi,sides} from '../../architecture/range.js'
-import {crossings,binsey,decks} from './osneyLevels.js'
+import {material} from '../../architecture/materials.js'
+import {stoneBridge} from '../../architecture/stoneBridge.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {run,face,pitch,wall,opening,sash,stack,brick,iron,cream,stone,slate,pi,sides} from '../../architecture/range.js'
+import {crossings,binsey,decks,seacourt,seacourtKerb,seacourtRise} from './osneyLevels.js'
+import {botleyVillage} from './botleyVillage.js'
 import {botleyNorth} from './botleyNorth.js'
 import {botleySouth} from './botleySouth.js'
 import {botleyParade} from './botleyParade.js'
@@ -9,7 +13,10 @@ import {range,works,loading,terrace} from './thomasFabric.js'
 import {tree,standard} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {grid} from '../../survey/southRoads.js'
+import {grid,angle,world} from '../../survey/southRoads.js'
+import {recordFlag} from '../../survey/streetProfile.js'
+import {layPaving} from '../../survey/flagstones.js'
+import {setts} from '../../landscape/sett.js'
 
 const red='#9e5139',buff='#b79362',blue='#393e44'
 
@@ -109,15 +116,20 @@ export function gradeBotley(){
     const edge=Math.max(Math.abs(a+893)-3.4,Math.abs(b-360)-5)
     return h+Math.max(0,-7.14-h)*Math.min(1,Math.max(0,1-edge/2.7))
   })
-  for(const [x,z,t,w,,level,depth=2.04,landing=2.1] of decks){
+  for(const span of decks){
+    const [x,z,t,w,,level,depth=2.04,landing=2.1]=span
     const c=Math.cos(t),s=Math.sin(t)
-    gradeTerrain(x-w/2-24,z-28,x+w/2+24,z+28,(X,Z,h)=>{
+    const reach=w/2+(span===seacourt?32:24)
+    gradeTerrain(x-reach,z-28,x+reach,z+28,(X,Z,h)=>{
       const [a,b]=grid(X,Z),u=Math.abs((a-x)*c+(b-z)*s),v=Math.abs((b-z)*c-(a-x)*s)
-      const dist=Math.max(u-w/2,v-6.7)
+      // Keep the eastern approach above the bypass as it turns along
+      // the north verge. Let the mill yard resume just past the parapet.
+      const dist=span===seacourt?Math.max((u-w/2-3)*.64,(v-7.7)*3):Math.max(u-w/2,v-6.7)
       if(dist>=17)return h
       const core=Math.max(0,Math.min(1,(w/2-u-landing)/3.5))
       const target=level-.056-depth*core
-      return h+(target-h)*(1-Math.max(0,dist/17))
+      const k=Math.max(0,dist/17)
+      return h+(target-h)*(1-(span===seacourt?k*k*(3-2*k):k))
     })
   }
   // Bring the park path onto the south landing without grading the channel.
@@ -128,7 +140,80 @@ export function gradeBotley(){
     return h+Math.max(0,ramp-h)*Math.min(1,Math.max(0,(12-edge)/9))
   })
 }
+
+// The streets on both banks use granite setts. Carry their transverse
+// courses over the arch fill between two courses of flags and a kerb.
+function bridgePaving(f,y,length){
+  const road=new PlaneGeometry(length,2*seacourtKerb).rotateX(-pi/2).translate(0,y,0)
+  const {position,uv}=road.attributes
+  for(let i=0;i<position.count;i++)uv.setXY(i,position.getZ(i)/4,position.getX(i)/4)
+  const deck=new Mesh(road,new MeshLambertMaterial({map:setts(),color:'#f0e8da'}))
+  deck.receiveShadow=true
+  f.add(deck)
+  f.box(0,y-.102,0,length,.176,13.39,'#897d6c')
+  const flags=[],top=y+seacourtRise,edge=6.24
+  const line=[f.survey(-length/2,0),f.survey(length/2,0)]
+  for(const k of sides){
+    const rows=[seacourtKerb,seacourtKerb+.19,5.64,edge]
+    for(let row=0;row<3;row++){
+      const z=k*rows[row],Z=k*rows[row+1],shift=row===1?.5:0
+      for(let i=0;i<length+shift;i++){
+        const left=Math.max(0,i-shift)-length/2,right=Math.min(length,i+1-shift)-length/2
+        const x=k>0?left:right,X=k>0?right:left
+        flags.push(x,top,z,X,top,z,X,top,Z,x,top,Z,row?(i+row*2+k)%8:8)
+      }
+    }
+    recordFlag?.(...world(...f.survey(0,k*(edge+seacourtKerb)/2)),f.yaw-angle,length,edge-seacourtKerb,k,line,true,seacourtRise)
+  }
+  layPaving(f,flags)
+}
+
+// Botley sheet, milestone and mill head, c.1900. The two banks give
+// the waterways. A segmental barrel over each and the parapet section
+// are inferred. Keep the pier on the spit between the two streams.
+const coping=stockSection('botley-coping',[[-.5,-.5],[-.388,-.5],[-.36,-.39],[-.332,-.5],
+  [.332,-.5],[.36,-.39],[.388,-.5],[.5,-.5],[.5,.19],[.45,.32],[0,.5],[-.45,.32],[-.5,.19]])
+export function botleyBridge(){
+  const [a,b,t,length,,level]=seacourt
+  const f=site(0,0,a,b,t),y=level-f.datum
+  const wall=material('rubble','#aa9778'),cap=material('ashlar','#c7b693')
+  const arches=[
+    {x:-4.1,span:12.1,spring:y-2.34,rise:1.58,stones:37},
+    {x:10.85,span:9.31,spring:y-2.23,rise:1.46,stones:29}
+  ]
+  stoneBridge(f,{length,width:13.39,base:y-4.68,bed:()=>y-.19,wall,arches,
+    ringWidth:.42,dress:['#af997a','#b6a486','#c1ae8c','#b4a186']})
+  bridgePaving(f,y,length)
+  f.footprint(0,0,length,13.39)
+  for(const side of sides){
+    const z=side*6.47
+    f.box(0,y-.176,side*6.67,length,.187,.31,cap)
+    f.box(0,y+.432,z,length,1.052,.46,wall)
+    f.block(0,z,length,.46,false)
+    const count=29,step=(length-1.56)/count
+    for(let i=0;i<count;i++){
+      const x=(i+.5-count/2)*step
+      f.box(x,y+1.042,z,step-.009,.175,.606,coping(cap))
+    }
+    for(const k of sides){
+      const x=k*(length/2-.39)
+      f.box(x,y+.273,z,.78,1.64,.786,wall)
+      f.box(x,y+1.195,z,.91,.2,.929,coping(cap))
+      f.block(x,z,.78,.786,false)
+    }
+  }
+  // The OS marks M.S. at the north edge opposite the boundary stone.
+  // Set it into the parapet to leave the walk clear. Head and lettering
+  // inferred from the treatment along the same road at Barnard Gate.
+  const marker=face(f,-1.12,-6.295),pale='#cec1a6',ink='#413930'
+  marker.box(0,y+.541,0,.734,.91,.256,cap)
+  marker.cyl(0,y+.996,0,.367,.367,.256,cap,24,0,pi/2)
+  marker.sign('WITNEY 10',0,y+.821,.132,.658,.143,pale,ink)
+  marker.sign('OXFORD 1',0,y+.594,.132,.658,.143,pale,ink)
+  marker.obstacle(0,0,.734,.256)
+}
 function causeway(s){
+  botleyBridge()
   const [a,b,angle,length,,height]=binsey
   const bridge=site(0,0,a,b,angle),y=height-bridge.height
   bridge.box(0,y-.17,0,length,.34,5.34,'#876f55')
@@ -176,110 +261,6 @@ function causeway(s){
   for(const [x,z] of [[-1906,194],[-1902,222],[-1715,211],[-1632,216],[-1570,259],[-1522,257],[-1472,224],[-1313,314]])tree(s,x,z,9,1897)
 }
 
-// Taunt, Beating the Bounds at the George Inn (Historic England,
-// Google Arts & Culture hAEuAEQTvGlwtA, 1892). The two-light upper
-// front and the timber porch face the water behind the low stone wall.
-function george(){
-  // The river lies to the east of the inn.
-  const river=run(-1955.93,230.71,-1955,218.97)
-  range(river,7.94,5.94,3.42,'#ad9b7f','#786a55',0,'rubble')
-  for(const x of [-3.53,3.2]){
-    sash(river,x,4.43,1.36,1.51,3)
-    sash(river,x,1.58,1.46,1.64,3)
-    for(const k of sides)river.box(x+k*1.065,1.62,.121,.62,1.83,.13,'#b5aa93')
-  }
-  river.sign('THE  GEORGE  INN',0,4.87,.142,4.74,.642,'#bfb197','#41362b')
-  door(river,0,1.18,2.51)
-  const porch=face(river,0,1,pi/2)
-  pitch(porch,0,2.18,0,2.48,3.07,1.43,'#725441',brick)
-  for(const k of sides)river.box(1.24*k,1.12,1.86,.136,2.45,.14,'#473427')
-  stack(river,-4.85,9.28,-4.07,3,brick)
-  // River wall returns to the older western abutment.
-  wall(-1952.47,211.9,-1952.93,234.64,1.03)
-  wall(-1961.1,211.3,-1952.47,211.9,1.05)
-  const road=face(river,river.w/2,-3.97,pi/2)
-  for(const i of [-1,1]){
-    opening(road,i*1.85,4.33,1.36,1.55,2)
-    if(i<0)door(road,i*1.85)
-    else sash(road,i*1.85,1.66,1.38,1.57)
-  }
-  opening(road,0,6.88,1.04,1.11,2)
-  const rear=face(river,0,-7.94,pi)
-  for(const y of [1.58,4.46])for(const x of [-3.6,0,3.6])sash(rear,x,y,1.34,1.58)
-  road.box(2.93,4.04,1.17,.11,.12,2.68,iron)
-  road.sign('GEORGE',2.93,3.22,1.75,1.39,1.11,'#482d22',cream,pi/2)
-  road.sign('GEORGE',2.91,3.22,1.75,1.39,1.11,'#482d22',cream,-pi/2)
-  for(const z of [1.16,2.34])road.box(2.93,3.77,z,.063,.54,.066,iron)
-  // Timber landing and bank protection on the second arm.
-  const landing=run(-1941.1,213,-1931.41,232.4)
-  for(const k of sides){
-    landing.box(0,.61,k*.146,landing.w,.14,.143,'#68523b')
-    for(let i=-4;i<=4;i++)landing.box(i*2.61,.093,k*.146,.143,1.73,.145,'#68523b')
-  }
-  landing.block(0,0,landing.w,.34,false)
-}
-
-// Botley corn mill before the road widening of the 1920s. Oxford
-// Archaeology OXFAS17 part 1 pp 20,31 and Taunt HT01815 catalogue
-// description for the surviving timber infill. Wheel and roof inferred.
-function cornMill(){
-  const g=run(-1943,235,-1961,237.1)
-  // Set the upper storey on the masonry bank and an open timber bay
-  // above the north-south leat. The wheel runs clear of the lower wall.
-  const w=g.w,d=8.68,h=6.84
-  masonry(g,2.55,1.09,-d/2,w-5.1,4.28,d,'#ae9c7e',0,'rubble')
-  masonry(g,0,4.975,-d/2,w,3.73,d,'#cfc09c',0,'ashlar')
-  pitch(g,0,h,-d/2,w,d,3.5,'#736557','#baab91')
-  g.block(0,-d/2,w,d)
-  const south=face(g,0,-d,pi)
-  for(const end of [g,south]){
-    for(const y of [3.1,6.75])end.box(0,y,.084,w+.13,.18,.29,'#4c3a2c')
-    for(let i=-3;i<=3;i++)end.box(i*2.95,4.89,.12,.16,3.56,.24,'#4c3a2c')
-  }
-  for(let i=-2;i<=2;i++)sash(south,(i-.5)*2.95,4.91,1.62,1.62)
-  loading(south,-3.03,0,2.89,2.79)
-  for(const z of [0,-4.34,-8.68]){
-    masonry(g,-8.68,-.52,z,.86,3.19,.87,'#9f907b',0,'rubble')
-    g.box(-8.68,.42,z,.31,5.51,.31,'#514233')
-    g.beam(-8.68,1.67,z,-7.21,3.04,z,.2,'#514233')
-  }
-  // Head sluice and inclined braces behind the mill.
-  for(const x of [-8.87,-4.15]){
-    g.box(x,.19,6,.22,5.69,.24,iron)
-    g.beam(x,1.76,6,x,-.65,9,.176,'#513927')
-  }
-  g.box(-6.51,2.71,6,5.33,.23,.29,'#513927')
-  for(let i=0;i<8;i++)g.box(-6.51,.22+i*.181,6,4.64,.17,.17,'#755331')
-  for(let i=-3;i<3;i++){
-    const x=i*2.95+1.47
-    if(i===-1){
-      loading(g,x,0,2.22,2.87)
-      loading(g,x,3.22,2.18,2.84)
-      g.box(x,6.56,1.26,.19,.28,3.22,'#4c3a2c')
-      g.cyl(x,4.71,2.59,.03,.03,3.61,iron)
-    }else{
-      if(i>=0)opening(g,x,1.59,1.24,1.54,2)
-      if(i===-3||i===2)g.beam(x-1.39,3.32,.126,x+1.39,6.51,.126,.19,'#4c3a2c')
-      else opening(g,x,4.78,1.35,1.58,2)
-    }
-  }
-  for(const k of sides){
-    const end=face(g,k*9.06,-4.34,k*pi/2)
-    opening(end,0,7.98,1.59,1.77,2)
-    for(const j of sides)opening(end,j*2.07,4.75,1.51,1.71,2)
-  }
-  const wheel=face(g,-6.49,2.18)
-  wheel.cyl(0,1.66,0,.216,.216,5.11,iron,10,pi/2)
-  for(let i=0;i<28;i++){
-    const a=i*pi/14,u=2.43*Math.cos(a),v=2.43*Math.sin(a)
-    wheel.box(0,1.66+u,v,2.37,.45,.089,'#60472f',0,0,a)
-    for(const k of sides){
-      wheel.box(k,1.66+u,v,.17,.166,.612,'#493b2d',0,0,a)
-      if(!(i%4))wheel.beam(k,1.66,0,k,1.66+u,v,.123,iron)
-    }
-  }
-}
-
 // OS Botley sheet: paddocks in plots 447–449 and the detached ranges
 // on both sides of the old road. The wall and hedge finishes, yard
 // contents and individual orchard tree positions are interpretive.
@@ -316,11 +297,11 @@ function gardens(s){
   // Black Horse: long back wing, rear service courts and field gates.
   shed(-2006.46,246.35,-2008.55,222.22,5.33,3.62,pale)
   shed(-2029.86,221.45,-2026.5,230.41,4.17,3.22,timber)
-  shed(-2051.23,249.16,-2057.17,240,4.26,3.64,pale)
-  shed(-1973.91,252.14,-1968.75,239.81,5.42,3.79,pale)
+  shed(-2044.77,245.97,-2050.28,243.31,3.49,3.64,pale)
+  shed(-1969.82,250.73,-1966.98,236.49,4.24,3.79,pale)
   shed(-1959.5,250.1,-1953.39,251.37,4.26,3.44,timber)
   shed(-1978,253.88,-1974.36,257.28,5.31,3.34,pale)
-  wall(-1981.39,202.84,-1968.5,221.25,1.02)
+  wall(-1980.2,206.2,-1968.5,221.25,1.02)
   wall(-1968.5,221.25,-1966.1,230.56,1.02)
   wall(-1975.28,226.81,-1985.4,245.82,1.11)
   wall(-1985.4,245.82,-1998,253.03,1.11)
@@ -328,17 +309,17 @@ function gardens(s){
   wall(-1991.25,207.58,-1982.89,221.16,1.34)
   wall(-2025.64,216.64,-2015.6,248.41,1.41)
   wall(-2021.81,250.08,-1997.7,254.88,1.21)
-  wall(-2037.6,228,-2043.79,212.7,1.38)
+  wall(-2037.6,228,-2043.79,213.4,1.38)
   wall(-2037.6,228,-2028.72,250.76,1.32)
   wall(-2071.21,237.77,-2062.62,246.39,1.02)
-  wall(-2104.32,250.64,-2097.4,260.76,1.28)
-  wall(-2109.16,254.25,-2102.18,264.79,1.28)
+  wall(-2104.32,250.64,-2099.86,257.02,1.28)
+  wall(-2109.16,254.25,-2104.22,261.21,1.28)
   wall(-2117.74,241.34,-2104.63,231.26,1.25)
-  fence(-1990,262,-1966.2,275.17,true)
+  fence(-1990,264,-1966.2,277.17,true)
   fence(-2040,255,-2036,300)
   fence(-2036,300,-2085,335,true)
-  fence(-2075.76,258,-2092.17,263.51)
-  fence(-2092.17,263.51,-2115,277.47)
+  fence(-2075.76,261,-2092.17,266.51)
+  fence(-2092.17,266.51,-2115,277.47)
   fence(-2115,277.47,-2124,288.17)
   fence(-2124,288.17,-2090.34,336.32,true)
   fence(-2042.3,294,-2082.61,322.33)
@@ -356,13 +337,17 @@ function gardens(s){
   shed(-2187.53,235.44,-2201,247.72,7.66,3.7,pale)
   shed(-2189.81,231.11,-2191.48,215.91,5.89,3.26,timber)
   shed(-2172.67,254.61,-2182.87,244.47,5.2,3.47,pale)
-  shed(-2127,272.32,-2131.35,258.11,4.73,3.49,pale)
-  shed(-2153.68,216.28,-2140.48,207.46,5.84,3.19,pale)
-  shed(-2114.38,211.66,-2106,207.91,4.53,3.47,timber)
-  shed(-2071.97,197.76,-2083.62,202.27,3.81,3.26,pale)
+  shed(-2126.01,269.32,-2131.88,254.11,4.73,3.49,pale)
+  shed(-2156.2,212.16,-2143.63,204.35,4.25,3.19,pale)
+  shed(-2114.38,214.25,-2106,210.5,4.53,3.47,timber)
+  shed(-2075.12,201.16,-2083.62,205.12,3.12,3.26,pale)
   shed(-2090.71,162.51,-2081.86,160.25,3.88,3.44,timber)
   shed(-2100.7,164.85,-2090.77,163.15,4.9,3.21,pale)
-  shed(-2221,146,-2216.73,154.54,5.63,3.91,pale)
+  // Seacourt House, OS plot 161. Stable returns enclose the yard,
+  // leaving the drive open at the bend, opposite field 159.
+  shed(-2221.48,142.61,-2216.79,153.48,5.12,3.91,pale)
+  shed(-2205.29,129.12,-2196.76,146.01,3.01,3.48,pale)
+  shed(-2243.85,145.26,-2232.19,142.2,5.16,3.26,timber)
   shed(-2186.3,262,-2198.16,271.36,5.64,3.56,timber)
   shed(-2160,279.53,-2151.21,292.11,6.43,4.06,pale)
   shed(-2084.56,359.92,-2094.45,366.9,6.19,3.98,pale)
@@ -373,14 +358,18 @@ function gardens(s){
   wall(-2126.37,209.6,-2130.18,194.51,1.11)
   wall(-2068.52,155.54,-2102,162.6,1.21)
   wall(-2078.03,158.47,-2079.14,181.26,1.4)
-  wall(-2120.9,180.37,-2147.18,175.04,1.12)
-  fence(-1949,194,-2054,183,true)
+  fence(-1964,191.7,-2054,182.7,true)
   fence(-1951.8,188.14,-2044.32,178.9)
   fence(-1953.1,104.23,-1953.1,185.7)
   fence(-1953.1,104.23,-2058,153.71)
+  // B.P. at the lasher. Post section and material inferred.
+  const post=site(0,0,-1948.16,91.71,-.48)
+  post.box(0,.233,0,.29,1.272,.29,timber)
+  post.box(0,.797,0,.308,.062,.308,iron)
+  post.obstacle(0,0,.31,.31)
   fence(-2066.4,157.1,-2090,164.22)
   fence(-2106,165.86,-2127.28,176.65,true)
-  fence(-2195,157.92,-2229.31,175.73)
+  fence(-2212.12,165.17,-2238.28,162.36)
   fence(-2230.84,175.4,-2244,147.12,true)
   // Barrels and a cart in the rear yard of the Black Horse.
   const yard=site(0,0,-2014,229,-.1)
@@ -413,63 +402,7 @@ function gardens(s){
 
 function village(s){
   gardens(s)
-  cornMill()
-  george()
-  const rubble='#b7a488'
-  // Cottage runs are placed individually at the breaks in the village
-  // lane. The uses of the detached outbuildings are uncertain.
-  function cottages(a,b,A,B,n,d,h,c){
-    const f=run(a,b,A,B),w=f.w/n
-    const back=range(f,d,h,d*.435,c,'#77634e',0,c===rubble?'rubble':'brick')
-    for(let i=0;i<n;i++){
-      const x=w*((i+.5)-n/2)
-      door(f,x-w*.267,1.03,2.11)
-      opening(f,x+w*.19,1.53,1.78,1.27,3)
-      opening(f,x+w*.19,h-1.13,1.56,1.19,2)
-      sash(back,-x,h-1.16,1.21,1.14,2)
-      if(i%2===0)door(back,-x,.94,2.09)
-      else sash(back,-x,1.49,1.18,1.38,2)
-      f.box(x-w*.267,.04,.28,1.5,.192,.71,stone)
-      if(c===rubble)for(const k of sides){
-        f.box(x+w*.19,1.53+k*.817,.132,2.13,.157,.34,stone)
-        f.box(x+w*.19,h-1.13+k*.688,.132,1.94,.157,.34,stone)
-      }
-      stack(f,x+w*.358,h+d*.43,-d/2,2,brick)
-    }
-    for(const k of sides){
-      const end=face(f,k*f.w/2,-d/2,k*pi/2)
-      end.box(0,h*.48,.072,1.33,h+.72,.53,c)
-      for(const j of sides){
-        end.beam(j*d*.512,h,.14,0,h+d*.435+.092,.14,.158,'#77634e')
-        end.box(j*(d/2-.167),h*.48,.079,.29,h+.22,.233,stone)
-        end.beam(j*.61,h,.246,j*.32,h+1.23,.246,.19,c)
-        opening(end,j*d*.28,h-1.27,1.14,1.32,2)
-      }
-      sash(end,d*.28,1.43,1.21,1.28)
-      end.box(0,h+.6,.083,.71,1.53,.44,c)
-      end.box(0,h+1.34,.17,.87,.194,.45,stone)
-    }
-    return f
-  }
-  cottages(-1994,208,-2009,205.7,2,8.21,5.56,rubble)
-  const horse=cottages(-2009,205.7,-2026,203.8,2,9.54,5.91,brick)
-  horse.sign('BLACK   HORSE',0,2.92,.172,7.48,.66,'#38352f',cream)
-  cottages(-2026,203.8,-2042.6,202.11,2,7.8,5.68,rubble)
-  cottages(-2056,199.69,-2074.26,197.23,2,10.52,5.26,brick)
-  cottages(-2106,180.7,-2093,181.78,2,11.37,5.11,rubble)
-  cottages(-2076,181.68,-2065,182.51,1,8.04,5.84,rubble)
-  cottages(-2137,193.98,-2148,195.47,2,7.31,5.18,brick)
-  cottages(-2098.9,212.47,-2124,223,4,6.72,5.38,rubble)
-  cottages(-2135,227,-2152,235,2,10.37,5.33,rubble)
-  cottages(-2168,207.39,-2160,232.54,3,6.34,5.17,rubble)
-  cottages(-2122,250.87,-2144,256.17,3,7.84,5.16,brick)
-  cottages(-2116.14,249,-2106,239,2,7.11,5.73,rubble)
-  cottages(-2149,271,-2168.81,243.16,4,8.72,5.47,rubble)
-  cottages(-2134,301,-2156,312,3,8.08,5.24,brick)
-  cottages(-2090,337,-2100,322,2,6.27,5.02,rubble)
-  cottages(-2057,246.61,-2067,224,3,7.13,5.68,rubble)
-  cottages(-2201,164.86,-2225,173,3,7.61,5.64,rubble)
-  cottages(-2210.9,129.8,-2231.27,138.31,3,10.73,6.13,brick)
+  botleyVillage()
   wall(-2204.6,201.26,-2264,223.45,1.81)
   wall(-2112,178,-2112,166,1.45,brick)
   wall(-2180,202,-2201,210.8,1.24)
@@ -483,9 +416,6 @@ function village(s){
   terrace(-2549,272,-2506,326,11,7.94,5.68,buff,{yard:17})
   terrace(-2465,292,-2491,261,6,7.71,5.69,brick,{yard:16})
   terrace(-2247,230,-2275,241,5,8.19,5.94,red,{bays:true})
-  cottages(-2324,281,-2336,287,1,9,5.71,brick)
-  cottages(-2295,263,-2308,269,2,9.53,5.84,rubble)
-  cottages(-2395,374,-2406,378,1,11.44,5.71,rubble)
   works(-2423,372,-2448,386,6.76,4.55,5,'#a97655')
   works(-2423,401,-2418,412,7,3.69,2)
   works(-2435,427,-2442,411,8.37,4.02,3)
