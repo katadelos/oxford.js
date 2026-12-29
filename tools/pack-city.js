@@ -1,4 +1,4 @@
-import {packPositions} from './geometry-packing.js'
+import {packPositions,packNormals} from './geometry-packing.js'
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
 import {visibility} from './visibility.js'
@@ -268,7 +268,8 @@ async function packStreets(tiles,surfaces,local,mark){
     const {attributes:columns,index}=shape??g
     const attributes={}
     for(const [name,a] of Object.entries(columns))
-      attributes[name]=name==='position'&&!probing?packPositions(a,store):attribute(a)
+      attributes[name]=!probing&&name==='position'?packPositions(a,store):
+        !probing&&name==='normal'?packNormals(a,store):attribute(a)
     const levels=shape?.variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
     shapes.push({type:g.type,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
       parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})

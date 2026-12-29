@@ -38,3 +38,22 @@ export function packPositions({array,itemSize,normalized},store){
   descriptor[0]='Float32Delta'
   return [descriptor,itemSize,normalized]
 }
+
+// Adjacent unit normals share exponent and sign bytes far more often
+// than the low bits of the mantissa. Let gzip see each byte plane as a
+// contiguous run. Keep every bit, including the sign of a zero.
+export function packNormals({array,itemSize,normalized},store){
+  const n=array.length
+  if(!(array instanceof Float32Array)||n<192)return [store(array),itemSize,normalized]
+  const bytes=new Uint8Array(array.buffer,array.byteOffset,array.byteLength)
+  const planes=new Uint8Array(bytes.length)
+  for(let i=0;i<n;i++){
+    planes[i]=bytes[4*i]
+    planes[n+i]=bytes[4*i+1]
+    planes[2*n+i]=bytes[4*i+2]
+    planes[3*n+i]=bytes[4*i+3]
+  }
+  const descriptor=store(new Uint32Array(planes.buffer))
+  descriptor[0]='Float32Bytes'
+  return [descriptor,itemSize,normalized]
+}

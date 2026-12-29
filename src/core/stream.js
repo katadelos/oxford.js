@@ -84,6 +84,18 @@ function background(bucket,unpackPhysical){
       new Uint32Array(bytes,offset,n).set(words)
       descriptor[0]='Float32Array'
     }
+    // Recombine the four byte planes in the original array's storage.
+    function normals(descriptor){
+      const [,offset,n]=descriptor
+      const data=new Uint8Array(bytes,offset,4*n),planes=data.slice()
+      for(let i=0;i<n;i++){
+        data[4*i]=planes[i]
+        data[4*i+1]=planes[n+i]
+        data[4*i+2]=planes[2*n+i]
+        data[4*i+3]=planes[3*n+i]
+      }
+      descriptor[0]='Float32Array'
+    }
     function restore([[type,offset,n]]){
       const ArrayType=type==='Uint16Array'?Uint16Array:Uint32Array
       const indices=new ArrayType(bytes,offset,n)
@@ -92,6 +104,8 @@ function background(bucket,unpackPhysical){
     for(const shape of shapes){
       const xyz=shape.attributes?.position?.[0]
       if(xyz?.[0]==='Float32Delta')positions(xyz)
+      const normal=shape.attributes?.normal?.[0]
+      if(normal?.[0]==='Float32Bytes')normals(normal)
       if(shape.index)restore(shape.index)
       if(shape.levels)for(const level of shape.levels)restore(level.index)
     }
