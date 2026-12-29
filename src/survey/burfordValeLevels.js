@@ -1,13 +1,14 @@
 import {bridgeSite} from '../districts/west/valeBridgeLevels.js'
 import {heightAt} from '../landscape/terrain.js'
 import {world} from './southRoads.js'
-import {boards,stones,spur} from './burfordValeWater.js'
+import {boards,stones,spur,fordLevel} from './burfordValeWater.js'
 import {local} from './burfordValeRail.js'
 
 // SP2606, 2804, 2802, 2403, 2503 and 2602. Clear way, bearing
 // and length include the oblique crossings. Heights are estimates
 // relative to 64 m OD. Keep the old ford and its dry footway separate.
 export const bridges=[
+  [-26608,-3892,1.893,1.45,2.33,44.18,3.65,3.65], // Signet, plot 201
   [-23753,151,-.316,5.1,5.32,22.16],
   [-22603,2538,.084,6.2,5.23,12.65],
   [-22664,2106,-.62,4.96,5.84,14.55],
@@ -34,27 +35,16 @@ export function crown(q,x){
   return q.y+((x<0?q.start:q.end)-q.y)*Math.max(0,Math.abs(x)-7)/(n-7)
 }
 
-function surface(line,width,a,b){
-  let nearest=(width/2)**2,level=null
-  for(let i=1;i<line.length;i++){
-    const [x,z,h]=line[i-1],[X,Z,H]=line[i],u=X-x,v=Z-z
-    const along=((a-x)*u+(b-z)*v)/(u*u+v*v)
-    // The two dry tips end flush with the rising bank. A round
-    // extension there would cut a level step into the next slope.
-    if(along>1&&i===line.length-1||along<0&&i===1)continue
-    const t=Math.max(0,Math.min(1,along))
-    const d=(a-x-u*t)**2+(b-z-v*t)**2
-    if(d<nearest){
-      nearest=d
-      level=h+(H-h)*t
-    }
-  }
-  return level
+// The ends of the pitched bed run into sloping ground. The downslope
+// wheel stays on stone a little longer than the upslope one.
+export function cartway(line,width,a,b){
+  const h=fordLevel(line,width,a,b)
+  return h==null?null:Math.max(h,heightAt(...world(a,b)))
 }
 
 export function deck(a,b){
   if(a> -24300&&a< -24205&&b> -2048&&b< -1998)
-    return surface(boards,1.64,a,b)??surface(stones,6.3,a,b)??surface(spur,3.16,a,b)
+    return fordLevel(boards,1.64,a,b)??fordLevel(stones,6.3,a,b)??fordLevel(spur,3.16,a,b)
   for(const q of railBridges){
     const u=a-q.a,v=b-q.b,x=u*q.c+v*q.s,z=v*q.c-u*q.s
     const end=Math.min(q.west+x,q.east-x),side=q.w/2-Math.abs(z)

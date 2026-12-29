@@ -12,6 +12,8 @@ import {tow,hayfieldTow,collegeWalk,lockBridge,waltonFeet} from '../survey/canal
 import {towpath} from '../survey/canalBanks.js'
 import {coggesSpans,spanHeight} from '../districts/north/coggesRiverLevels.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
+import {fords} from '../survey/signet.js'
+import {fordLevel} from '../survey/burfordValeWater.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -169,6 +171,10 @@ export function shoreAt(a,b){
   return section
 }
 function protectedBank(a,b){
+  // At Signet the two cartways descend through the turf to the brook.
+  if(a> -26451&&a< -26246&&b> -3849&&b< -3640){
+    for(const [line,w] of fords)if(fordLevel(line,w,a,b)!=null)return true
+  }
   // The Botley abutments take the place of both banks. The turf lip
   // on the east side of the lasher otherwise rises through the setts.
   if(a> -1963&&a< -1923&&b>194&&b<214&&osneyDeck(a,b)!=null)return true

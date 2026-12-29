@@ -48,7 +48,8 @@ import {bridgeLevel,bridgeSite} from '../districts/west/valeBridgeLevels.js'
 import {brookBridges} from '../districts/west/berkshireLevels.js'
 import {valeDeck} from '../districts/west/newbridgeLevels.js'
 import {deck as bamptonRail} from './curbridgeValeRail.js'
-import {deck as alvescotDeck,bridges as shillBridges,railBridges} from './burfordValeLevels.js'
+import {deck as alvescotDeck,bridges as shillBridges,railBridges,cartway} from './burfordValeLevels.js'
+import {fords} from './signet.js'
 import {bridges as thamesBridges} from './southmoorValeWater.js'
 import {standlakeDeck} from '../districts/west/standlakeLevels.js'
 import {swinfordDeck} from '../districts/west/swinfordLevels.js'
@@ -98,6 +99,10 @@ export function registerCrossings({deck,paved}){
   deck(bamptonRail,[-20884,684,-20781,745]) // Two boarded crossings
   deck(bamptonRail,[-19609,-56,-19597,-44]) // Lew level crossing
   deck(alvescotDeck,[-24300,-2048,-24205,-1998],true) // Shilton ford and boards
+  for(const [line,w] of fords){
+    const x=line.map(p=>p[0]),z=line.map(p=>p[1]),r=w/2
+    deck((a,b)=>cartway(line,w,a,b),[Math.min(...x)-r,Math.min(...z)-r,Math.max(...x)+r,Math.max(...z)+r],true)
+  }
   for(const {a,b,west,east} of railBridges){
     const r=Math.max(west,east)+4
     deck(alvescotDeck,[a-r,b-r,a+r,b+r])

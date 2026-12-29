@@ -13,6 +13,24 @@ export const boards=[stones[0],[-24294,-2008,28.74],[-24283,-2011,28.9],
   [-24268,-2017,28.9],[-24243,-2033,28.9],[-24228,-2038,28.96],[-24217,-2042,29.36],stones.at(-1)]
 
 const clamp=t=>Math.max(0,Math.min(1,t))
+export function fordLevel(line,width,a,b){
+  let nearest=(width/2)**2,level=null
+  for(let i=1;i<line.length;i++){
+    const [x,z,h]=line[i-1],[X,Z,H]=line[i],u=X-x,v=Z-z
+    const along=((a-x)*u+(b-z)*v)/(u*u+v*v)
+    // The two dry tips end flush with the rising bank. A round
+    // extension there would cut a level step into the next slope.
+    if(along>1&&i===line.length-1||along<0&&i===1)continue
+    const t=clamp(along)
+    const d=(a-x-u*t)**2+(b-z-v*t)**2
+    if(d<nearest){
+      nearest=d
+      level=h+(H-h)*t
+    }
+  }
+  return level
+}
+
 function fall(points,axis=0){
   return (b,a)=>{
     const d=axis?a:b

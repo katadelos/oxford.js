@@ -6,6 +6,7 @@ import {woods as wythamWoods} from '../survey/eynshamApproach.js'
 import {southCopses} from '../survey/wythamCopses.js'
 import {copses,pine,birch,clumps} from '../survey/southmoorValeWoods.js'
 import {shiltonWoods,lewWoods,nortonWoods} from '../survey/valeWoods.js'
+import {signetWoods} from '../survey/signetFields.js'
 import {outline as copseEdge} from '../survey/eatonCloses.js'
 import {rides} from '../survey/wythamRides.js'
 import {lowerPaths} from '../survey/lowerMeadows.js'
@@ -46,7 +47,8 @@ export function illustrationMap(canvas){
     woodland.closePath()
   }
   for(const line of [...southCopses,...berkshireParcels.filter(p=>p.use==='wood').map(p=>p.points),
-    ...shiltonWoods.map(([line])=>line),...lewWoods.map(([line])=>line),...nortonWoods.map(([strips])=>copseEdge(strips))]){
+    ...signetWoods.map(([line])=>line),...shiltonWoods.map(([line])=>line),
+    ...lewWoods.map(([line])=>line),...nortonWoods.map(([strips])=>copseEdge(strips))]){
     trace(woodland,line)
     woodland.closePath()
   }

@@ -3,6 +3,8 @@ import {run,sides,oak} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
 import {treeSeed} from '../../landscape/v2/random.js'
+import {fords} from '../../survey/signet.js'
+import {signet} from './signet.js'
 import {boards,stones,spur} from '../../survey/burfordValeWater.js'
 import {bridges} from '../../survey/burfordValeLevels.js'
 import {bridge} from './valeBridge.js'
@@ -14,19 +16,19 @@ import {build as rail} from './burfordValeRail.js'
 // SP2607. The cart road follows the brook for most of a hundred
 // yards. Give the farm its own stone apron below the road fork.
 // Timber construction and height of the upstream footway inferred.
-function ford(){
+export function ford(){
   const bed=material('rubble','#968e7b')
-  for(const line of [stones,spur,boards])for(let i=1;i<line.length;i++){
+  for(const [line,width,depth=.338] of [[stones,4.67],[spur,3.08],[boards,1.56],...fords])for(let i=1;i<line.length;i++){
     const [a,b,h]=line[i-1],[A,B,H]=line[i],f=run(a,b,A,B)
     const y=(h+H)/2-f.height,angle=Math.atan2(H-h,f.w),span=Math.hypot(f.w,H-h)
     if(line!==boards){
-      f.box(0,y-.169,0,span+.26,.338,line===stones?4.67:3.08,bed,0,angle)
+      f.box(0,y-depth/2,0,span+.26,depth,width,bed,0,angle)
       continue
     }
     const count=Math.ceil(span/.262),step=span/count
     for(let n=0;n<count;n++){
       const t=(n+.5)/count-.5
-      f.box(f.w*t,y+t*(H-h)-.039,0,step-.007,.078,1.56,n%3?'#86745c':'#807058',0,angle)
+      f.box(f.w*t,y+t*(H-h)-.039,0,step-.007,.078,width,n%3?'#86745c':'#807058',0,angle)
     }
     for(const side of sides)f.box(0,y-.152,side*.56,span+.08,.164,.16,oak,0,angle)
     if(i===1||i===boards.length-1)continue
@@ -65,6 +67,7 @@ export function crossings(){
   for(const q of bridges)bridge(q)
 }
 export function build(){
+  signet()
   rail()
   shilton()
   kencot()
