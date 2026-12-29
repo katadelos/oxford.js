@@ -7,4 +7,4 @@ DATA = ROOT / 'src/data'
 
 # Regional sheets guide navigation. Only the detailed insets support footprint fitting.
 OVERVIEWS = {"wide", "windrush", "vale", "berkshire", "woodstock", "kidlington",
-             "wychwood", "leafield", "ramsden"}
+             "wychwood", "leafield", "ramsden", "broadwell", "tadpole"}

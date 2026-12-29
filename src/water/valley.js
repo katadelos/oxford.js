@@ -25,6 +25,9 @@ import {evenlode,lowerEvenlode,chilBrook} from '../survey/hanborough.js'
 import {curbridgeBrooks} from '../survey/curbridge.js'
 import {burfordChannels} from '../survey/burfordRiver.js'
 import {valeWater} from '../survey/vale.js'
+import {water as southmoorValeWater} from '../survey/southmoorVale.js'
+import {water as burfordValeWater} from '../survey/burfordVale.js'
+import {water as curbridgeValeWater} from '../survey/curbridgeVale.js'
 import {swinfordWater} from '../survey/swinfordWater.js'
 import {standlakeWater} from '../survey/standlake.js'
 import {upperChannels,windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
@@ -375,6 +378,9 @@ for(const [line,width,level] of upperChannels){
   else add(line,width,level)
 }
 valeWater(add)
+southmoorValeWater(add)
+burfordValeWater(add)
+curbridgeValeWater(add)
 standlakeWater(add)
 swinfordWater(add)
 add(windrush,10,windrushLevel)

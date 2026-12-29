@@ -44,9 +44,12 @@ import {canalDeck} from '../water/canalLevels.js'
 import {crossings,parksBridgeHeight} from '../university/parksLevels.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
 import {plainWestDeck} from '../districts/east/plainWestLevels.js'
-import {bridgeLevel} from '../districts/west/valeBridgeLevels.js'
+import {bridgeLevel,bridgeSite} from '../districts/west/valeBridgeLevels.js'
 import {brookBridges} from '../districts/west/berkshireLevels.js'
 import {valeDeck} from '../districts/west/newbridgeLevels.js'
+import {deck as bamptonRail} from './curbridgeValeRail.js'
+import {deck as alvescotDeck,bridges as shillBridges,railBridges} from './burfordValeLevels.js'
+import {bridges as thamesBridges} from './southmoorValeWater.js'
 import {standlakeDeck} from '../districts/west/standlakeLevels.js'
 import {swinfordDeck} from '../districts/west/swinfordLevels.js'
 import {swinfordLockDeck} from '../districts/west/swinfordLockLevels.js'
@@ -55,7 +58,7 @@ import {hardwickDeck} from '../districts/west/hardwickLevels.js'
 // Preserve the surveyed order where a landing intersects a second deck.
 // Regional envelopes include the complete walkable map, not only the road.
 export function registerCrossings({deck,paved}){
-  for(const q of brookBridges){
+  for(const q of [...brookBridges,...shillBridges,...thamesBridges.map(bridgeSite)]){
     const r=Math.max(q.east,q.west)+q.w/2
     deck((a,b)=>bridgeLevel(q,a,b),[q.a-r,q.b-r,q.a+r,q.b+r],true)
   }
@@ -90,6 +93,16 @@ export function registerCrossings({deck,paved}){
   deck(standlakeDeck,[-10626,3439,-10501,3620],true)
   deck(valeDeck,[-11597,1038,-11564,1049],true) // Hardwick
   deck(valeDeck,[-10869,4620,-10609,5192],true) // Mill, bridge, inns and landing
+  deck(bamptonRail,[-18457,-755,-18399,-618]) // Lew bridge
+  deck(bamptonRail,[-20642,378,-20355,611]) // Bampton platforms and road bridge
+  deck(bamptonRail,[-20884,684,-20781,745]) // Two boarded crossings
+  deck(bamptonRail,[-19609,-56,-19597,-44]) // Lew level crossing
+  deck(alvescotDeck,[-24300,-2048,-24205,-1998],true) // Shilton ford and boards
+  for(const {a,b,west,east} of railBridges){
+    const r=Math.max(west,east)+4
+    deck(alvescotDeck,[a-r,b-r,a+r,b+r])
+  }
+  deck(alvescotDeck,[-23324,2294,-23230,2384]) // Alvescot platform
   deck(littlemoreDeck,[2494,3885,2686,4055])
   // The halt sampler also owns the detached southern platform and Redbridge.
   deck(haltDeck,[313,1925,361,1973])

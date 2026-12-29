@@ -10,6 +10,7 @@ import {gutter} from '../../architecture/roofs/rainwater.js'
 import {path,parcel,oval,clay,gravel} from '../../landscape/cover.js'
 import {shrub,broadleaf,standard} from '../../landscape/trees.js'
 import {wall,gate} from './newbridgeBanks.js'
+import {farmTurn} from '../../survey/newbridge.js'
 
 // 1900. OS 25-inch SP4001, south-bank farm, parcels 1, 2, 5 and 12.
 // The lane divides the house L from a very thin three-sided block.
@@ -275,8 +276,7 @@ export function farm(scene){
     [-10877,5293],[-10904,5293]],trample)
   path([[-10867,5289.7],[-10885,5289.6],[-10894,5284],[-10895,5271]],3.641,gravel)
   path([[-10894,5284],[-10882,5276]],2.917,clay)
-  path([[-10871,5290],[-10867,5297],[-10865,5308],[-10865,5330],
-    [-10869,5338],[-10878,5340],[-10938,5340]],3.17,trample)
+  path(farmTurn[0],farmTurn[1],trample)
   path([[-10886,5289.6],[-10878,5292.48],[-10877.51,5298.46],[-10880.75,5301.05]],1.569,gravel)
   oval(-10896,5281,4.5,2.97,-.35,{colour:'#856c51',height:0,priority:21})
   for(const [a,b,h] of [[-10926,5276,9.1],[-10922,5296,8.61],[-10923,5316,11.53],[-10897,5329,8.261]])

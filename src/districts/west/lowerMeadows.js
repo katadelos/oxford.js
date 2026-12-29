@@ -12,7 +12,7 @@ function plot(id,use,points,cutDay){
   parcels.push({id,use,points,edge:0,cutDay,priority:-6})
 }
 
-// Old Shifford, 1911. Hay above the cut, rough low ground on the wider
+// Old Shifford, 1911. Hay along Great Brook, rough low ground on the wider
 // side of the old bends. The enclosed way along the farm ends here.
 plot('shifford-west','pasture',[[-15496,4201],[-15263,4298],[-14867,4360],
   [-14536,4439],[-14219,4473],[-14211,4588],[-14450,4619],[-14467,4736],

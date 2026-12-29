@@ -4,12 +4,15 @@ import {commonPaths,berkshireParcels} from '../survey/berkshireFields.js'
 import {westPaths,woods as westWoods} from '../survey/oxfordWestFields.js'
 import {woods as wythamWoods} from '../survey/eynshamApproach.js'
 import {southCopses} from '../survey/wythamCopses.js'
+import {copses,pine,birch,clumps} from '../survey/southmoorValeWoods.js'
+import {shiltonWoods,lewWoods,nortonWoods} from '../survey/valeWoods.js'
+import {outline as copseEdge} from '../survey/eatonCloses.js'
 import {rides} from '../survey/wythamRides.js'
 import {lowerPaths} from '../survey/lowerMeadows.js'
 import {leighWood} from '../survey/lowerFields.js'
 import {suttonPaths} from '../survey/sutton.js'
 import {blenheimLake} from '../data/blenheimLake.js'
-import {streets,outlines} from '../survey/plan.js'
+import {streets,outlines,valeFootpaths} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/channelLevels.js'
@@ -17,6 +20,9 @@ import {hardwickStreams} from '../survey/hardwick.js'
 import {profile} from '../engine/profile.js'
 import {mainLines} from '../rail/line.js'
 import {extensions} from '../rail/formation.js'
+import {witneyWest,curbridgeBranch} from '../rail/west.js'
+import {formation as bamptonLine} from '../survey/curbridgeValeRail.js'
+import {formation as alvescotLine} from '../survey/burfordValeRail.js'
 
 // Print in the survey grid, north up. Widths and tiny roof silhouettes
 // are deliberately exaggerated to keep the town legible at page scale.
@@ -35,11 +41,12 @@ export function illustrationMap(canvas){
   }
   for(const line of fieldLines())outline(fields,line)
   const woodland=new Path2D(),paths=new Path2D()
-  for(const line of [leighWood,...wythamWoods,...westWoods]){
+  for(const line of [leighWood,...wythamWoods,...westWoods,...copses,...pine,...birch]){
     outline(woodland,line)
     woodland.closePath()
   }
-  for(const line of [...southCopses,...berkshireParcels.filter(p=>p.use==='wood').map(p=>p.points)]){
+  for(const line of [...southCopses,...berkshireParcels.filter(p=>p.use==='wood').map(p=>p.points),
+    ...shiltonWoods.map(([line])=>line),...lewWoods.map(([line])=>line),...nortonWoods.map(([strips])=>copseEdge(strips))]){
     trace(woodland,line)
     woodland.closePath()
   }
@@ -48,9 +55,13 @@ export function illustrationMap(canvas){
   for(const {points,width} of [...lowerPaths,...westPaths,...commonPaths,...suttonPaths])
     trace(width>=2.5?roads[0]:paths,points)
   for(const {points} of [...rides,...leighWalks])trace(paths,points)
-  for(const [line,width] of streets)if(line.length)trace(roads[+(width>7)],line)
+  for(const street of streets){
+    const [line,width]=street
+    if(line.length)trace(valeFootpaths.has(street)?paths:roads[+(width>7)],line)
+  }
   const railway=new Path2D()
-  for(const line of [mainLines[0],mainLines[4],...extensions.map(section=>section.down)])trace(railway,line)
+  for(const line of [mainLines[0],mainLines[4],...extensions.map(section=>section.down),
+    witneyWest,curbridgeBranch,bamptonLine,alvescotLine])trace(railway,line)
   for(const {points,width} of reaches)trace(water[width>18?2:width>8?1:0],points)
   for(const line of channels)trace(water[line[0][2]>11?2:line[0][2]>5?1:0],line)
   for(const line of hardwickStreams)trace(water[0],line)
@@ -63,7 +74,7 @@ export function illustrationMap(canvas){
     trace(block,shape.map(([x,z])=>grid(x,z)))
     block.closePath()
   }
-  const groves=[]
+  const groves=clumps.map(([a,b,r])=>[a,b,Math.min(1.4,r/26),r/55])
   for(const [x,y,w,h,n] of [[650,-695,455,305,135],[751,818,330,174,48],[985,71,167,216,45],[-180,-27,148,152,52],[1800,21,480,450,96],[1550,-1150,2200,198,113],[-1020,-660,320,1120,107],[-510,955,750,160,95],[2068,1590,794,337,105],[-1870,1350,560,2250,200],[515,-2050,590,480,94],[-330,2250,490,710,138]]){
     for(let i=0;i<n;i++){
       const t=rand()*6.28,r=Math.sqrt(rand())

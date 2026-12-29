@@ -102,6 +102,9 @@ import {backbone} from './west/backbone.js'
 import {newHeadington} from './east/newHeadington.js'
 import {bampton} from './west/bampton.js'
 import {vale} from './west/vale.js'
+import {build as burfordVale} from './west/burfordVale.js'
+import {build as curbridgeVale} from './west/curbridgeVale.js'
+import {build as southmoorVale} from './west/southmoorVale.js'
 import {standlake} from './west/standlake.js'
 import {berkshire} from './west/berkshire.js'
 import {marcham} from './west/marcham.js'
@@ -254,6 +257,7 @@ export function* outskirts(s,includeWindrush=true){
     southeast,
     bampton,
     vale,
+    burfordVale,curbridgeVale,southmoorVale,
     standlake,
     sutton,swinford,swinfordLocks,
     southmoor,berkshire,stanton,cumnor,appleton,marcham,

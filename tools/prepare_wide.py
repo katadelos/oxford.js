@@ -126,6 +126,13 @@ def north_sheet(cache, name, west, north, span, zoom=ZOOM, layers=('oxford', GAP
         raise ValueError(f'Incomplete coverage of {name}')
     sheet.convert('RGB').save(MAPS / f'{name}.webp', quality=90)
 
+def western_vale(cache):
+    # Meet the Burford inset and carry the western edge of the Vale
+    # across Tadpole Bridge to the meadows on the Berkshire side.
+    north_sheet(cache, 'broadwell', 424300, 211050, 8950, layers=(GAPS, 'oxford', 'gloucestershire'))
+    north_sheet(cache, 'tadpole', 429600, 202100, 5100, layers=(GAPS, 'berkshire', 'oxford'))
+
+
 if __name__ == '__main__':
     cache = Path(sys.argv[1])
     main(cache)
@@ -137,6 +144,7 @@ if __name__ == '__main__':
     fields.mkdir(exist_ok=True)
     north_sheet(fields, 'berkshire', 441300, 206500, 10500, layers=('berkshire', GAPS, 'oxford'))
     north_sheet(cache, 'windrush', 435000, 215000, 14000, zoom=15)
+    western_vale(cache)
     # Overlap by 750 m along the north edge of the Windrush valley insets.
     for name, west in [('wychwood', 424300), ('leafield', 429250), ('ramsden', 434200)]:
         north_sheet(cache, name, west, 218000, 5700, layers=(GAPS, 'oxford'))

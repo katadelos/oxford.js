@@ -70,6 +70,10 @@ import {iffleyRoads} from './iffley.js'
 import {forestHillRoads} from './forestHill.js'
 import {southeastRoads} from './southeast.js'
 import {valeRoads} from './vale.js'
+import {roads as southmoorValeRoads} from './southmoorVale.js'
+import {roads as burfordValeRoads} from './burfordVale.js'
+import {roads as curbridgeValeRoads} from './curbridgeVale.js'
+import {stilePath,farmTurn} from './newbridge.js'
 import {standlakeRoads} from './standlake.js'
 import {bamptonRoads} from './bampton.js'
 import {southmoorRoads} from './southmoor.js'
@@ -106,6 +110,9 @@ import {castleRoads,northRoads} from './castleSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {world,southRoads} from './southRoads.js'
 
+const valeWays=[...burfordValeRoads,...curbridgeValeRoads,...southmoorValeRoads]
+export const valeFootpaths=new Set([...valeWays,stilePath].filter(([,width])=>width<2))
+
 // The survey is the common space for road surfaces, footprint exclusion,
 // walking and the printed sheet.
 export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads.slice(0,2),...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...canalBanksRoads,...northCanalRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads.slice(0,2),...plainRoads,...plainWestRoads,...bladonRoads,...wolvercotRoads,...witneyRoads,
@@ -127,6 +134,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...forestHillRoads,
   ...southeastRoads,
   ...valeRoads,...standlakeRoads,...bamptonRoads,...southmoorRoads,
+  ...valeWays,
   ...suttonRoads,...swinfordRoads,
   ...stantonRoads,...appletonRoads,...cumnorRoads,...marchamRoads,
   ...quarryRoads,...elsfieldRoads,...woodeatonRoads,...oldHeadingtonRoads,
@@ -185,7 +193,7 @@ southRoads(street=>{
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...haileyPaths,...burfordWalks,...fulbrookUplandsWalks,...minsterLovellPaths,...leafieldPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
+const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...haileyPaths,...burfordWalks,...fulbrookUplandsWalks,...minsterLovellPaths,...leafieldPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,stilePath,farmTurn,queensWalk,...stPeterWalks]
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]

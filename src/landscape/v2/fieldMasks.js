@@ -4,6 +4,9 @@ import {meadMasks,openMead} from '../../survey/wolvercotFields.js'
 import {cherwellMargins} from '../../survey/cherwellMeadows.js'
 import {minsterMasks} from '../../survey/minsterMeadows.js'
 import {curbridgeMargins} from '../../survey/curbridgeCloses.js'
+import {masks as coteMargins} from '../../survey/curbridgeValeSouth.js'
+import {formation as bamptonLine} from '../../survey/curbridgeValeRail.js'
+import {formation as alvescotLine} from '../../survey/burfordValeRail.js'
 import {coggesMasks} from '../../survey/coggesBanks.js'
 import {ockMasks} from '../../survey/ockMasks.js'
 import {upperMasks} from '../../survey/upperMasks.js'
@@ -29,11 +32,12 @@ import {berkshireParcels,commonPaths} from '../../survey/berkshireFields.js'
 // (including its ends). An unqualified cut reserves all three layers.
 // Use auto:true on an inset where a hand survey replaces the raster.
 const margins=[
+  {points:bamptonLine,width:16},{points:alvescotLine,width:16},
   ...commonPaths.map(({points,width})=>({points,width:width+5})),
   // Clear the court where the lodge and the manor meet Colliers Wood.
   {points:[[-5756,5421],[-5701,5465]],width:37},
   ...upperMasks,...minsterMasks,...curbridgeMargins,...coggesMasks,...millMargins,...bamptonMasks,
-  ...astonMargins,...lowerMasks,...turnpikeMasks,
+  ...astonMargins,...coteMargins,...lowerMasks,...turnpikeMasks,
   ...hanboroughMasks,...rideClearances,...meadMasks,...yarntonMasks,...kidlingtonMasks,...cherwellMargins,
   ...eastMargins,...headingtonMargins,...isisMasks,...ockMasks,...botleyMasks,...evenlodeMasks,
   // OS Thrupp. Lower Farm orchard 30 and the separate strip in 43.

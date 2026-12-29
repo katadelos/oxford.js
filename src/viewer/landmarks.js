@@ -1,3 +1,7 @@
+import {landmarks as burfordValeLandmarks} from '../survey/burfordVale.js'
+import {landmarks as curbridgeValeLandmarks} from '../survey/curbridgeVale.js'
+import {landmarks as southmoorValeLandmarks} from '../survey/southmoorVale.js'
+
 // Miniatures for the illustrated map. Positions follow the viewpoints, with room for labels.
 export const landmarks=[
   ['Burford','market'],['Burford Bridge','bridge'],['Fulbrook','houses'],['Widford','spire'],
@@ -27,6 +31,7 @@ export const landmarks=[
   ['Kidlington','houses'],['St Mary’s, Kidlington','spire'],['Kidlington Station','train'],['Kidlington Mill','mill'],
   ['Summertown','houses'],['Old Marston','houses'],['New Marston','houses'],['Marston Ferry','boat'],['Marston cornfield','farm'],
   ['Bampton','market'],
+  ...burfordValeLandmarks,...curbridgeValeLandmarks,...southmoorValeLandmarks,
   ['Newbridge','bridge'],
   ['Standlake','spire'],['Stanton Harcourt','houses'],['Northmoor','houses'],
   ['Hardwick','houses'],['Beard Mill','mill'],['Swinford Bridge','bridge'],['Pinkhill Lock','boat'],['Sutton Green','farm'],['Farmoor','farm'],

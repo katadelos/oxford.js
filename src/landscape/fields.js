@@ -14,6 +14,9 @@ import {kidlingtonFields} from '../survey/kidlingtonFields.js'
 import {hanboroughFields} from '../survey/hanboroughFields.js'
 import {wolvercotFields,wolvercotTrees} from '../survey/wolvercotFields.js'
 import {valeBoundaries} from '../data/valeBoundaries.js'
+import {fields as southmoorValeFields} from '../survey/southmoorVale.js'
+import {fields as burfordValeFields} from '../survey/burfordVale.js'
+import {fields as curbridgeValeFields} from '../survey/curbridgeVale.js'
 import {berkshireBoundaries} from '../data/berkshireBoundaries.js'
 import {berkshireTrees} from '../survey/berkshireFields.js'
 import {windrushBoundaries} from '../data/windrushBoundaries.js'
@@ -76,6 +79,7 @@ export function fieldSurvey(western){
     {lines:hanboroughFields},{lines:yarntonFields},{lines:approachFields},
     {lines:woodstockFields},{lines:eynshamFields},{lines:northFields},{lines:westFields},
     {lines:eastFields},{lines:southFields},{lines:lowerFields},{lines:abFields},{lines:wallingfordFields},
+    {lines:burfordValeFields},{lines:curbridgeValeFields},{lines:southmoorValeFields},
     // Draycott Moor, Berkshire SU3898–3998, 1907. Follow 196 round
     // the Lodge to the solid edge of the track. A cart opening at 218
     // is inferred. Keep the rounded tongue of 190 above the open 191.

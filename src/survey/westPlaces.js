@@ -16,6 +16,9 @@ import {longHanboroughPlaces} from './longHanborough.js'
 import {churchHanboroughPlaces} from './churchHanborough.js'
 import {hanboroughPlaces} from './hanborough.js'
 import {windrushPlaces} from './windrushPlaces.js'
+import {views as southmoorValeViews} from './southmoorVale.js'
+import {views as burfordValeViews} from './burfordVale.js'
+import {views as curbridgeValeViews} from './curbridgeVale.js'
 import {countrysideViews} from './countrysideViews.js'
 import {jerichoPoint} from './westStreetSurvey.js'
 import {angle,world} from './southRoads.js'
@@ -220,6 +223,9 @@ export const westPlaces=[
   ...forestHillViews.map(row=>view(...row)),
   ...southeastViews.map(row=>view(...row)),
   ...bamptonViews.map(row=>view(...row)),
+  ...southmoorValeViews.map(row=>view(...row)),
+  ...burfordValeViews.map(row=>view(...row)),
+  ...curbridgeValeViews.map(row=>view(...row)),
   ...valeViews.map(row=>view(...row)),
   ...standlakeViews.map(row=>view(...row)),
   ...southmoorViews.map(row=>view(...row)),

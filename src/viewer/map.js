@@ -12,7 +12,7 @@ import {grid,angle,world} from '../survey/southRoads.js'
 
 const valePlates=new Set(['abconnection','boarshill','abingdon','standlake','bampton','southmoor','newbridge','yarnton','cassington','begbroke','worton','cassbridges'])
 const northernPlates=new Set(['wychwood','leafield','ramsden','woodstock','blenheimwest','blenheimnorth'])
-const burfordPlates=new Set(['burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad'])
+const burfordPlates=new Set(['burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad','broadwell','tadpole'])
 const easternPlates=new Set(['wheatley','shotover','garsington','garsingtonvillage','shotoverpark','woodeaton','elsfield','oldheadington','quarry','foresthill','horspath','iffley','cowley'])
 // Project the survey at display resolution. A city-sized texture loses
 // individual walls and kerbs as soon as the camera approaches a street.

@@ -59,6 +59,13 @@ export const lanes=[
 const road=rows=>profiledStreet(rows.map(([a,b,w])=>[a,b,w,0,0]),false)
 export const newbridgeRoads=[causeway,...lanes.slice(0,4),hill,lanes[4]].map(road)
 
+// SP4001. Follow the worn tracks through the stile and round the
+// outside of the south fold. Their surfaces belong to the farm.
+export const stilePath=[[[-10795,5598],[-10782.6,5556],[-10772.9,5501.4],
+  [-10769.67,5492.2],[-10762.4,5470],[-10755.5,5452]],1.14,false]
+export const farmTurn=[[[-10938,5340],[-10878,5340],[-10869,5338],[-10865,5330],
+  [-10865,5308],[-10867,5297],[-10871,5290],[-10872,5289.6]],3.17,false]
+
 // Preserve the two valley joins and the EA falls. The sluiced loop
 // encloses 144; 142 has a broad mill tail pinching down to the road.
 // Surface widths from opposite bank lines, summer depths inferred.

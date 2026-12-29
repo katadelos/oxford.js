@@ -341,9 +341,9 @@ def district_heights(x,z,city=None):
     assert h.min()>40 and h.max()<240, (h.min(),h.max(),np.unravel_index(h.argmin(),h.shape))
     return h
 
-# The atlas corner (-26700,-11500) rotates to z=-17790. Extend by
-# whole 256-row tiles to preserve the existing 4 m sample positions.
-west_edge,north_edge,east_edge,south_edge = -26116,-18500,8696,11192
+# The atlas corners (-26700,-11500) and (-26700,4400) rotate to
+# z=-17790 and x=-27319. Keep whole 256-sample tiles on the 4 m grid.
+west_edge,north_edge,east_edge,south_edge = -28164,-18500,8696,11192
 data = np.empty(((south_edge-north_edge)//step+1,(east_edge-west_edge)//step+1),'<u2')
 left,top = (-3800-west_edge)//step,(-3000-north_edge)//step
 for start in range(0,len(data),256):
@@ -353,13 +353,13 @@ for start in range(0,len(data),256):
     part[:] = np.rint((y-40)*16)
 
 # Resample the surrounding valley into the same local axes as the town.
-z,x = np.mgrid[-19520:12001:20,-26700:9201:20].astype('float32')
+z,x = np.mgrid[-19520:12001:20,-28740:9201:20].astype('float32')
 hills = district_heights(x,z)
 assert hills.min()>40 and hills.max()<240
 out = DATA / 'heights.js'
 out.write_text('// Environment Agency LiDAR composite DTM, Open Government Licence v3.0\n'
                f'export const extent=[{west_edge},{north_edge},{step},{data.shape[1]},{data.shape[0]}]\n'
-               f'export const horizon=[-26700,-19520,20,{hills.shape[1]},{hills.shape[0]}]\n'
+               f'export const horizon=[-28740,-19520,20,{hills.shape[1]},{hills.shape[0]}]\n'
                "export const relief='"+base64.b64encode(relief).decode()+"'\n")
 
 # One lossless stream, with the detailed grid first and the valley second.

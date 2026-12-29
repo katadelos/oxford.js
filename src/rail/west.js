@@ -86,6 +86,15 @@ const witney=[
 ].map(([a,b])=>[a,b,15.053+Math.max(0,-a-15500)*.0014])
 // The three intermediate knots of the other platform road in witneyStation.
 export const witneyLoop=witney.slice(-6,-1).map(([a,b,h],i)=>[a,b-(i>0&&i<4?3.88:0),h])
+// OS 25-inch, Curbridge 298–304, MP by 41 and Tower Hill 294.
+// Keep the station builder's chords on the illustrated branch west
+// of the loop, beyond the end of the scheduled Witney service.
+export const witneyWest=[[-16300,-2228],[-16180,-2279],[-16058,-2320],[-15928,-2357],
+  [-15810,-2379],[-15680,-2392],[-15605,-2395]]
+export const curbridgeBranch=[[-18100,-908],[-18000,-975],[-17911,-1038],[-17800,-1107],
+  [-17700,-1172],[-17600,-1237],[-17500,-1312],[-17400,-1391],[-17300,-1482],
+  [-17200,-1578],[-17100,-1668],[-17037,-1721],[-17000,-1751],[-16896,-1833],
+  [-16800,-1905],[-16700,-1976],[-16600,-2043],[-16500,-2107],[-16400,-2168],witneyWest[0]]
 const branch=[...cassington,...eynsham,...southLeigh,...witney]
 const end=branch.length-1
 export const westernLines=[

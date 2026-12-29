@@ -59,6 +59,9 @@ export const valeRoads=[
     [-17018,3614],[-16996,3698]),
   lane(4.8,[-15886,3307],[-15872,3330],[-15860,3368],[-15857,3396],[-15855,3451],
     [-15802,3586],[-15782,3652],[-15712,3783],[-15644,3892]),
+  // SP3502. Continue the lane at the guide post towards Chimney,
+  // keeping the straight drain on the west side of the track.
+  lane(3.4,[-16034,4017],[-16014,4103],[-15984,4233],[-15943,4400]),
   ...newbridgeRoads
 ]
 

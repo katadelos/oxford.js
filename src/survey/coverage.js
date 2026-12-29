@@ -1,25 +1,95 @@
 import {inSouth} from './southGround.js'
 import {spatialIndex} from '../core/spatial.js'
 import {streets} from './plan.js'
+import {local as bamptonStation,deck as bamptonRail} from './curbridgeValeRail.js'
+import {local as alvescotStation} from './burfordValeRail.js'
 
 // The road paint omits field paths and woodland rides. Use the atlas
 // lines for both, allowing an estimated 2 m verge outside village plots.
-const west=-26700,east=-11100,north=-11500,south=-6100
+const west=-26700,north=-11500,edge=1e-8
 const lanes=spatialIndex(64)
 for(const [line,width,,sections] of streets)for(let i=1;i<line.length;i++){
   const [a,b]=line[i-1],[u,v]=line[i]
   const margin=width/2+2
-  if(Math.min(a,u)>east+margin||Math.min(b,v)>south+margin||
+  if(Math.min(a,u)>-10500+margin||Math.min(b,v)>9500+margin||
+    Math.min(b,v)>-6100+margin&&Math.max(b,v)<-3050-margin||
     Math.max(a,u)<west-margin||Math.max(b,v)<north-margin)continue
   const r=(sections?.[i-1].width??width)/2+2,s=(sections?.[i].width??width)/2+2
   lanes.add({a,b,dx:u-a,dz:v-b,r,s},Math.min(a,u)-margin,Math.min(b,v)-margin,Math.max(a,u)+margin,Math.max(b,v)+margin)
 }
 
-function uplands(a,b){
-  // Include a station on the atlas edge after the world/grid round trip.
-  if(a<west-1e-8||a>east+1e-8||b<north-1e-8||b>=south)return false
+// Plots within the village walls, including the gate mouths. Use
+// the lanes between them so adjoining fields stay outside the walk.
+const plots=spatialIndex(128)
+for(const bounds of [
+  [-26195,-1996,-26102,-1936], // Woodside Farm
+  [-24347,-2057,-24293,-2017],[-24214,-1992,-24172,-1932], // Shilton and Manor Farm
+  [-24336,-1893,-24268,-1812], // Shilton green and school
+  [-24314,-1820,-24248,-1764], // Holy Rood, Shilton
+  [-22771,-2225,-22698,-2193],[-22047,-2053,-22038,-1924], // Kilkenny and quarry cottages
+  [-23851,-795,-23811,-750],[-24998,-53,-24911,-30], // Down and Field Farms
+  [-23362,-410,-23298,-374], // Rock Farm
+  [-22929,-302,-22876,-261],[-22942,-401,-22900,-365], // Carterton shops and mission
+  [-21011,-1278,-20937,-1189],[-21077,-1098,-21009,-965], // Brize manor and Church Farm
+  [-21034,-1117,-20980,-1072], // St Britius, Brize Norton
+  [-20981,-978,-20907,-894], // Brize school and inn
+  [-20799,-429,-20753,-349],[-20551,-2667,-20504,-2615], // Upper Haddon and Grove
+  [-20433,-1641,-20342,-1573],[-18968,-1778,-18851,-1694], // Astrop and Caswell
+  [-20736,56,-20630,167],[-20777,217,-20714,232], // Marsh Haddon
+  [-20844,790,-20783,843],[-20905,937,-20819,984], // Lower Haddon
+  [-20927,1298,-20878,1320],[-19936,1843,-19865,1911], // Mill Barn and the mile farm
+  [-20654,2688,-20613,2741], // Plot 348
+  [-18631,56,-18560,111], // Lew
+  [-18610,141,-18554,200],[-18454,93,-18409,149],[-18921,528,-18878,571], // Green, house and school
+  [-15162,1774,-15106,1812],[-15078,1748,-15039,1778], // Yelford church and manor
+  [-25601,1750,-25543,1801],[-25544,1882,-25498,1926], // Kencot
+  [-25805,2288,-25734,2362], // Broadwell
+  [-25773,2373,-25692,2448],[-25342,3944,-25295,4016], // Broadwell Farm and mill
+  [-26248,3740,-26179,3807], // Langford green
+  [-26125,3939,-26026,4003], // Langford
+  [-24069,1685,-23970,1788],[-23477,1610,-23415,1654], // Alvescot Manor and mill
+  [-23656,2256,-23585,2354],[-24129,1868,-24097,2043], // Rectory and orchard
+  [-23652,1880,-23591,1947], // Alvescot
+  [-22415,1276,-22327,1356],[-21671,2298,-21615,2372], // Elmwood and Black Bourton mill
+  [-22366,2248,-22300,2319], // Black Bourton
+  [-22326,2390,-22274,2421], // Vicarage
+  [-22678,4333,-22616,4395],[-22725,4291,-22621,4340], // Clanfield and Chestlion
+  [-20197,4464,-20166,4492],[-20084,5415,-20043,5446], // Weald orchard and Giles Barn
+  [-17966,4911,-17913,4934],[-17789,5261,-17663,5362], // Meadow Arch and Meadow Farm
+  [-17573,6098,-17496,6164], // The Trout
+  [-18729,6407,-18699,6456],[-13997,5494,-13974,5514], // Rushey and Shifford keepers
+  [-14272,6542,-14214,6593],[-14150,6560,-14079,6600], // Duxford
+  [-15177,5547,-15133,5586],[-15287,5584,-15123,5690],[-15153,5654,-15039,5757], // Chimney
+  [-15270,5687,-15250,5716], // Path behind the folds
+  [-19789,9324,-19719,9395],[-19729,9323,-19609,9405],[-19883,9398,-19863,9439], // Littleworth
+  [-19198,7558,-19138,7613],[-15175,8484,-15113,8564], // Ragnell and Newton
+  [-19060,8620,-18940,8696], // Barcote House and stable court
+  [-16994,8263,-16872,8400],[-16768,8280,-16630,8368], // Buckland House and St Mary's
+  [-16825,8407,-16794,8448],[-16671,8481,-16605,8564],[-16829,8504,-16778,8559], // St George's and south walks
+  [-13514,7363,-13440,7433],[-13604,7314,-13471,7371],[-13455,7819,-13406,7867] // Hinton Waldrist
+])plots.add(bounds,...bounds)
+
+function countryLanes(a,b){
+  // Keep sheet-edge junctions after the world/grid round trip.
+  if(a<west-edge||a> -10500+edge||b<north-edge||b>9500+edge)return false
+  if(b< -6100)return a<=-11100+edge&&(uplandPlots(a,b)||onLane(a,b))
+  if(plots.at(a,b)?.some(([x,z,u,v])=>a>=x&&a<=u&&b>=z&&b<=v))return true
+  // The station drive serves the steps, ramp and barrow crossing.
+  if(a>=-20642&&a<=-20355&&b>=378&&b<=611){
+    const [x,z]=bamptonStation(a,b)
+    if(x>=-266&&x<=-78&&z>=8&&z<=25||bamptonRail(a,b)!=null)return true
+  }
+  if(a>=-23324&&a<=-23230&&b>=2294&&b<=2390){
+    const [x,z]=alvescotStation(a,b)
+    if(x>=-24&&x<=76&&z>=1.6&&z<=6.15||x>=-27&&x<=67&&z>=6.15&&z<=22)return true
+  }
+  return (b>=-3050-edge&&b<=4400+edge&&a<=-15000+edge||
+    b>=4400-edge&&a>=-21400-edge)&&onLane(a,b)
+}
+
+function uplandPlots(a,b){
   // OS 25-inch village plots, greens and courts. Keep intervening fields closed.
-  if(a>=-25270&&a<=-24800&&b>=-11250&&b<=-10370|| // Upper Milton
+  return a>=-25270&&a<=-24800&&b>=-11250&&b<=-10370|| // Upper Milton
     a>=-25160&&a<=-24970&&b>=-6890&&b<=-6750|| // Fulbrook upper lane
     a>=-24860&&a<=-24680&&b>=-7490&&b<=-7320|| // Waterloo Farm
     a>=-24760&&a<=-24100&&b<=-11170|| // Milton
@@ -40,7 +110,10 @@ function uplands(a,b){
     a>=-12570&&a<=-12380&&b>=-9220&&b<=-8960|| // Ashford
     a>=-12100&&a<=-11390&&b>=-11030&&b<=-10300|| // Stonesfield
     a>=-11490&&b>=-8570&&b<=-8500|| // East End above the Windrush inset
-    a>=-11370&&a<=-11255&&b>=-8980&&b<=-8850)return true // Roman villa
+    a>=-11370&&a<=-11255&&b>=-8980&&b<=-8850 // Roman villa
+}
+
+function onLane(a,b){
   const runs=lanes.at(a,b)
   if(runs)for(const p of runs){
     const u=a-p.a,v=b-p.b
@@ -92,7 +165,7 @@ export function surveyed(a,b,x,z){
     a>=-9100&&a<=-2150&&b>=4400&&b<=10500 // Appleton Common to Marcham and Shippon
   const windrush=b>=-8500&&b<=350&&(a>=-16500||a>=-18100&&b>=-6100&&b<=-550)&&a<=-2200||
     a>=-26700&&a< -18100&&b>=-6750&&b<=-3050||
-    uplands(a,b)
+    countryLanes(a,b)
   const abingdon=b>=3050&&b<7900&&a>=-2150&&a<=1050||
     b>=7900&&b<=10500&&a>=-3300&&a<=300
   const wallingford=a>=9000&&a<=10500&&b>=16500&&b<=18000

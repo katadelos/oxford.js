@@ -5,7 +5,7 @@ import {material} from '../../architecture/materials.js'
 import {sweep} from '../../architecture/geometry/surfaces.js'
 import {path,parcel,gravel,oval} from '../../landscape/cover.js'
 import {current} from '../../landscape/v2/season.js'
-import {approaches,lanes} from '../../survey/newbridge.js'
+import {approaches,lanes,stilePath} from '../../survey/newbridge.js'
 import {mitres} from '../../survey/streetProfile.js'
 
 // 1900. OS SP4001, pecked towpath, double boundaries of the western
@@ -89,8 +89,7 @@ function drains(){
   drain([[-10887,4707],[-10881,4778],[-10871,4877],[-10863,4920],[-10850,4934]])
   drain([[-10819,5458],[-10812,5420],[-10793,5360],[-10777,5298]])
   path([[-10669,5025],[-10642,4986],[-10613,4932],[-10578,4864]],1.19,edge)
-  path([[-10755.5,5452],[-10762.4,5470],[-10769.67,5492.2],
-    [-10772.9,5501.4],[-10782.6,5556],[-10795,5598]],1.14,earth)
+  path(stilePath[0],stilePath[1],earth)
   path([[-10644,5146],[-10654,5139],[-10670,5132],[-10692,5130],[-10696,5129]],1.28,earth)
   path([[-10627,5079],[-10607,5090],[-10582,5093],[-10554,5095],[-10524,5099]],1.26,edge)
 }

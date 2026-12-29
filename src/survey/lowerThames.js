@@ -1,17 +1,17 @@
 // Upper Thames, 1911. NLS 25-inch Vale and Windrush mosaics with
-// SP37/38 01 (Shifford Cut), SP41 02 (Northmoor Lock) and SP43 04
-// (Bablock Hythe) re-read at zoom 17. The Shifford navigation cut is
-// already in use (Thacker, The Thames Highway II, Shifford). The wide
-// pecked lines at the ferry are the towpath, outside the summer water.
-// Preserve both ends of the Newbridge pool at -1.89. The 4 m EA grid
-// bottoms around -0.6 above Shifford, -1.8 in the long bends below it,
-// -3 at Northmoor tail and -3.2 at the Chequers. Fall over each control
-// and summer widths under lettering are estimates. Only model the water
-// and islands here, not operational gates or ferry equipment.
-const cut=[
-  [-15500,4756,17],[-15273,4775,18],[-15008,4783,18],[-14845,4799,18],
-  [-14432,4823,18],[-14231,4837,18],[-14014,4841,16],[-13932,4841,14],
-  [-13880,4838,12],[-13848,4836,14],[-13796,4828,19],[-13710,4814,25],[-13660,4798,28],
+// SP37/38 01 (Great Brook), SP41 02 (Northmoor Lock) and SP43 04
+// (Bablock Hythe). The pecked lines at the ferry are the towpath.
+// SP3701, EA 5 m DTM and Thacker, The Thames Highway II, Shifford.
+// Great Brook falls gradually to the confluence. The 1898 navigation
+// cut and lock lie some 600 m south on the Thames. Widths and summer
+// stages inferred from the banks and low returns across each channel.
+const greatBrook=[
+  [-15500,4756,17],[-15273,4771,15],[-15008,4792,13],[-14845,4799,17],
+  [-14432,4827,14],[-14231,4842,15],[-14014,4841,16],[-13932,4841,14],
+  [-13880,4838,12],[-13848,4836,14],[-13796,4832,14],[-13710,4814,12],[-13660,4798,28]
+]
+const newbridge=[
+  greatBrook.at(-1),
   [-13582,4766],[-13530,4746,26],[-13482,4756,23],[-13421,4745,23],
   [-13369,4753,23],[-13301,4750,24],[-13273,4755,24],[-13228,4786,28],
   [-13198,4808],[-13101,4818],[-13047,4866],[-13007,4874],[-12972,4842],
@@ -49,12 +49,14 @@ const meanders=[
 ]
 const fall=t=>Math.max(0,Math.min(1,t))
 export function lowerThames(add){
-  const shifford=(b,a)=>-.61-1.12*fall((a+13896)/42)-.16*fall((a+13854)/2179)
-  add(cut,29,shifford)
-  // The old Duxford arm re-enters on the outside of the bend. The
-  // footpath to the north passes a ford on the smaller drain, not here.
-  add([[-13824,5100],[-13819,5025],[-13791,4978],[-13711,4916],
-    [-13668,4849],[-13655,4796]],22,shifford)
+  const shifford=(b,a)=>-1.73-.16*fall((a+13854)/2179)
+  const mouth=shifford(4798,-13660)
+  add(greatBrook,15,(b,a)=>-.61+(mouth+.61)*fall((a+15500)/1840))
+  add(newbridge,29,shifford)
+  // The lock tail and Duxford arm have rejoined above this bend.
+  add([[-13897,5371],[-13873,5299],[-13851,5236],[-13826,5141],[-13824,5100],
+    [-13819,5025],[-13791,4978],[-13711,4916],
+    [-13668,4849],greatBrook.at(-1)],22,shifford)
   const pool=b=>-1.89-1.11*fall((4419-b)/86)-.17*fall((4333-b)/2055)
   add(meanders,28,pool)
   // The narrow lock cut on the west side, separately from the weir.

@@ -1,6 +1,7 @@
 import {ox,oz,yaw,base,spur,railLevel,turn,deck,crossA,crossB,angle,tc,ts,curbridgeCrown,yardCrossings,crossingHeight} from './witneyStationLevels.js'
 import {blanketBale} from '../../architecture/freight.js'
 import {witneyGoods} from './witneyGoods.js'
+import {witneyWest,curbridgeBranch as branch} from '../../rail/west.js'
 import {weatherboard,platformCanopy} from '../../architecture/station.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -19,8 +20,7 @@ import {run,face,pitch,pi,slate,brick,iron,trim,sides} from '../../architecture/
 // surviving signal box, timber canopy and clapboarding. Later coal bins
 // omitted. Colours, equipment, heights and furniture are approximate.
 const light='#e5dac2',brown='#5c3929',dark='#343737'
-const main=[[-16300,-2228],[-16180,-2279],[-16058,-2320],[-15928,-2357],
-  [-15810,-2379],[-15680,-2392],[-15605,-2395],[-15512,-2393],[-15462,-2390.4],
+const main=[...witneyWest,[-15512,-2393],[-15462,-2390.4],
   [-15435,-2387.3],[-15415,-2385],[-15319,-2374],[-15284,-2370],
   [-15184,-2358],[-15125,-2348],[-15077,-2333],[-15030,-2315],[-14967,-2287],
   [-14875,-2237],[-14735,-2150]]
@@ -31,13 +31,7 @@ const goods=[[-14924,-2264],[-14979,-2303],[-15022,-2342],[-15065,-2388],
   [-15260,-2623.7],[-15314,-2687]]
 const siding=[[-15151,-2490],[-15165,-2500],[-15177.88,-2512.3],[-15199.49,-2535.1],
   [-15219.8,-2559],[-15229,-2577],[-15238,-2598]]
-// OS 25-inch, Curbridge 298–304, MP by 41, and Tower Hill 294.
-// Single line to the western sheet edge. The level through the lost
-// embankment is inferred from the EA 5 m DTM either side of the brooks.
-const branch=[[-18100,-908],[-18000,-975],[-17911,-1038],[-17800,-1107],
-  [-17700,-1172],[-17600,-1237],[-17500,-1312],[-17400,-1391],[-17300,-1482],
-  [-17200,-1578],[-17100,-1668],[-17037,-1721],[-17000,-1751],[-16896,-1833],
-  [-16800,-1905],[-16700,-1976],[-16600,-2043],[-16500,-2107],[-16400,-2168],main[0]]
+// Infer the lost embankment level from the EA 5 m DTM either side of the brooks.
 const lines=[branch,main,goods,siding,spur]
 export function gradeWitneyStation(){
   for(const line of lines)for(let i=1;i<line.length;i++){

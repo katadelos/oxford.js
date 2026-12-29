@@ -1,4 +1,6 @@
 import {gradeVale} from './districts/west/vale.js'
+import {gradeRail as gradeBamptonRail} from './districts/west/curbridgeValeRail.js'
+import {gradeRail as gradeAlvescotRail} from './districts/west/burfordValeRail.js'
 import {gradeLocks} from './water/canalLocks.js'
 import {gradeLittlemore} from './rail/littlemore.js'
 import {gradeExtensions} from './rail/earthworks.js'
@@ -52,6 +54,8 @@ import {streetLamps} from './survey/streetLamps.js'
 export function* gradeOxford(){
   gradeNorthPlots()
   gradeVale()
+  gradeBamptonRail()
+  gradeAlvescotRail()
   yield* gradeSouth()
   gradeOsney()
   yield
