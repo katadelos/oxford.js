@@ -53,7 +53,18 @@ plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge c
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
-plots(CENTRAL+"lowerAldates", "lowerAldates", "lower-aldates", "old-anchor dolphin")
+plots(CENTRAL+"townHall", "townHall", "town-hall",
+      "civic library judge arcade barrister police main chamber stair foyer-roof council-stair jury "
+      "sessions drill witness yard store", "savingsBank blueBoarCorner upperShops")
+plots(CENTRAL+"aldatesCivic", "savingsBank", "aldates", "shutters savings-bank", "townHall")
+plots(CENTRAL+"aldatesCivic", "postOffice", "aldates", "post-office sorting-office post-shop",
+      "upperShops newInnFront")
+plots(CENTRAL+"aldatesShops", "upperShops", "aldates",
+      "carfax-1 carfax-2 carfax-3 carfax-4 carfax-5 carfax-6 carfax-7 clock-house carfax-8 "
+      "between old-tom south-shop",
+      "townHall savingsBank newInnFront postOffice")
+plots(CENTRAL+"aldatesShops", "blueBoarCorner", "aldates", "unicorn bull yard link", "townHall")
+plots(CENTRAL+"lowerAldates", "lowerAldates", "lower-aldates", "old-anchor anchor-river harris dolphin")
 plots(CENTRAL+"newInnOffice", "newInnOffice", "new-inn-yard",
       "office loft-link west-store east-store inn-return north-rooms north-west north-east "
       "back-west back-east roof-shop back-store", "newInnStables")
@@ -84,7 +95,7 @@ plots("colleges/pembroke", "pembroke", "pembroke",
       "towerHill parishFront")
 plots(CENTRAL+"aldatesApproach", "aldatesApproach", "aldates-approach",
       "82 83 84 85 88 89 90 91 92-93 jobmaster almshouses stores dragon inn-yard stables dining saddler "
-      "arch chemist wheatsheaf house corner shops black pembroke-1 pembroke-2 pembroke-3 pembroke-4")
+      "arch chemist wheatsheaf house corner shops pembroke-1 pembroke-2 pembroke-3 pembroke-4")
 plots(CENTRAL+"follyBridge", "follyBridge", "folly-bridge", "isis backwater", "follyIsland")
 plots(CENTRAL+"follyIsland", "follyIsland", "folly-bridge", "castle shirley pair salters wharf cottage hut office")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
@@ -358,6 +369,7 @@ GROUPS = [
     (r"^st-edmund-hall/", [(CENTRAL+"highNorth", "stEdmund", "ground")]),
     (r"^carfax/", builders(CENTRAL+"carfax", "carfax")),
     (r"^(cornmarket|queen-street)/", [
+        *builders(CENTRAL+"queen", "queenCarfax queenWest queenShops queenBrewery queenFork queenEbbes"),
         *builders(CENTRAL+"northgate", "michael traders northEnd"),
         (CENTRAL+"cornmarketHead", "cornmarketHead", "headIds"),
         (CENTRAL+"marketYards", "goldenEntrance"),

@@ -16,6 +16,7 @@ import {carving} from '../../architecture/ornament/relief.js'
 import {inscription,gargoyle,beastHead} from '../../architecture/ornament/sculpture.js'
 import {carfaxClock} from './carfaxClock.js'
 import {carfaxGateway} from './carfaxGate.js'
+import {carfaxLamp} from './carfaxLamp.js'
 
 const wall=material('rubble','#cfbea2'),ashlar=material('ashlar','#d5c5a9')
 const pale='#deceb0',stone='#cbb998',weather='#a5947c',soot='#413933',dark='#252328'
@@ -370,4 +371,5 @@ export function carfax(){
   vice(t,model)
   carfaxGateway()
   forecourt(t)
+  carfaxLamp()
 }

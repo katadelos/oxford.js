@@ -9,6 +9,7 @@ import {meadowBuilding} from '../colleges/meadowBuilding.js'
 import {tom} from '../colleges/tom.js'
 import {cathedral} from '../colleges/cathedral.js'
 import {aldates} from './central/aldates.js'
+import {townHall} from './central/townHall.js'
 import {angle,world} from '../survey/southRoads.js'
 import {meadow} from '../landscape/meadow.js'
 
@@ -25,6 +26,7 @@ export function south(scene){
 }
 export function* southSteps(scene){
   aldates(builder);yield
+  townHall(builder);yield
   pembroke(builder);yield
   tom(builder);yield
   meadowBuilding(builder);yield

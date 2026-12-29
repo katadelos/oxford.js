@@ -1,5 +1,7 @@
 import {preview,queries,recorder} from '../core/inspection.js'
 import {pavingStones} from './frontagePaving.js'
+import {carfaxTram} from './carfaxTram.js'
+import {deckStart,deckEnd} from './folly.js'
 import {pavementArchive} from './pavementArchive.js'
 import {pavementPlan,distance,mix} from './pavementPlan.js'
 import {plotIndex,plotGrid,plotCell} from './plotIndex.js'
@@ -206,11 +208,11 @@ export function* buildPlots(s,mask,accepted,plan){
 
 // A traced corner can turn through several stations of the carriageway.
 // Share its measured points between the stonework and street entrances.
-function tracedWalk({points},line,side,paving,between){
+function tracedWalk({points,crossings},line,side,paving,between){
   const walk=[],at=[0]
   let previous
   for(const [wall,kerb] of points){
-    const edge=world(...kerb),front=world(...wall),next={edge,front,span:distance(edge,front),boundary:'trace'}
+    const edge=world(...kerb),front=world(...wall),next={edge,front,span:distance(edge,front),boundary:'trace',crossings}
     const p=mix(edge,front,.53)
     if(previous){
       // Cut round projecting sills without extending beyond the trace.
@@ -272,7 +274,8 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
     paving.boxMatrix(transform,color)
   }
   // Tramways Order 1886, route 11.
-  const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesStreet,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
+  const rails=[banbury,banburyNorth,cowleyRoads[0],abingdonRoads[0],upperHigh,lowerHigh,cowley]
+  if(paving&&!western)carfaxTram(paving,preview?scene.userData.near:null)
   // Outside return on the North Street / East Street bend. The two
   // square street ends leave the outer quadrant between them unpaved.
   const islandReturn=Array.from({length:9},(_,i)=>{
@@ -325,7 +328,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
       if(preview&&!scene.userData.near(a,b,A,B))continue
-      const deck=street===aldatesStreet&&b>=920&&B<=996
+      const deck=street===aldatesStreet&&b>=deckStart&&B<=deckEnd
       function rail(start,end,y,h,span,tint){
         const x=a+start*offsets[i-1][0],z=b+start*offsets[i-1][1]
         const dx=A+end*offsets[i][0]-x,dz=B+end*offsets[i][1]-z
@@ -351,7 +354,11 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
           rail(start+k*.637,end+k*.637,.009,.015,.047,'#aaa9a1')
           rail(start+k*.568,end+k*.568,.008,.012,.019,'#655548')
         }
-        if(!deck&&rails.includes(street)||street===walton&&b> -865)track(0,0)
+        // Leave the approaches to the diamond and both sides of the
+        // Folly Bridge loop to the continuous grooved rails.
+        if(rails.includes(street)||street===walton&&b> -865||
+          street===marketRoads[0]&&i<line.length-1||street===marketRoads[2]&&i>1||
+          street===aldatesStreet&&b>=1033)track(0,0)
         if(street===banburyExtension&&b> -2649){
           if(b> -2591)track(0,0)
           else for(const side of [-1,1])track(b===-2591?0:side*1.31,B===-2649?0:side*1.31)

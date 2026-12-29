@@ -237,7 +237,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
       for(let i=Math.floor(w/cell);i<=Math.floor(e/cell);i++){
         queries?.panel(i,j,cell)
         for(const f of features.at(i*cell,j*cell)??[]){
-          if(f.road&&(traced||f.road===line||f.road===ignore))continue
+          if(f.road&&(f.road===line||f.road===ignore||traced&&!from.crossings?.includes(f.road)))continue
           if(f.east>=w&&f.south>=n&&f.west<=e&&f.north<=s)matched.add(f)
         }
         for(const k of fitted.at(i*cell,j*cell)??[])if(seen[k/7]!==visit){

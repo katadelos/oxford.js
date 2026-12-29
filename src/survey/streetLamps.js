@@ -1,5 +1,6 @@
 import {grandpontRoads,abingdonRoads,hinkseyRoads} from './southStreetSurvey.js'
-import {aldatesLine} from './southRoads.js'
+import {aldatesStreet} from './southRoads.js'
+import {mitres} from './streetProfile.js'
 import {plainStreets} from './plainSurvey.js'
 import {eastStreets,holywellLine} from './eastSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
@@ -17,18 +18,38 @@ export function streetLamps(){
     if(arc)arcStandard(s,0,0,dx,dz)
     else gasStandard(s,{post:'#242824'})
   }
+  // Minn POX0066232, Taunt POX0106100: long drop on the west at
+  // Carfax and a second standard amongst the bays. POX0107720 shows
+  // the pedestal below the library turret. Seat these on the traced
+  // flags, keeping the New Inn carriage entrance unobstructed.
+  lamp(334.75,335.12,true,.947,-.321)
+  lamp(344.52,360.97,true,.925,-.38)
+  lamp(369.93,394.42,true,-.933,.36)
+  // The remaining stations are estimates. Measure to the mitred kerb
+  // on each side. POX0107599 and POX0107723 give the shorter gas lights
+  // on the east side below Speedwell and Thames Street.
+  const [line,,,sections]=aldatesStreet,normals=mitres(line)
+  for(const station of [-427,452,-483,506,536,-558,580,-606,622,-659,682,-703,
+    733,-764,787,-814,845,-874,898]){
+    const z=Math.abs(station),k=Math.sign(station)
+    const j=line.findIndex(([,b])=>b>=z)
+    function foot(i){
+      const [x,b]=line[i],[u,v]=normals[i],d=k*(sections[i].width/2+.41)
+      return [x+d*u,b+d*v]
+    }
+    const [a,b]=foot(j-1),[A,B]=foot(j),t=(z-b)/(B-b)
+    lamp(a+t*(A-a),z)
+  }
   // Assign the documented 1893 scheme to the closest available posts.
   // Carfax and the High (including the Mitre), Cornmarket, Magdalen
   // Street and St Aldate's. Three more standards are in queen.js.
-  const aldates=aldatesLine.slice(0,15)
   const electric=new Map([
-    [marketRoads[2][0],[1,4,6,10]],
+    [marketRoads[2][0],[4,6,10]],
     [marketRoads[0][0],[3,7,11,14]],
-    [northRoads[14][0],[3,4,7]],
-    [aldates,[3,5]]
+    [northRoads[14][0],[3,4,7]]
   ])
   for(const [line,width,,sections] of [marketRoads[0],marketRoads[2],marketRoads[4],marketRoads[6],northRoads[4],
-    [aldates,9.2],...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
+    ...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
@@ -47,9 +68,9 @@ export function streetLamps(){
       for(let i=0;i<count;i++){
         // Stagger lamps away from the middle of each frontage, where
         // courts and schools often have their main entrance.
-        // The first bay on the High starts in Carfax. Set its inferred
-        // post back along the kerb, clear of the St Aldate's crossing.
-        let t=(i+(line===marketRoads[2][0]&&j===1?.56:sections?.31:.5))/count
+        // The first High Street light stands on the Carfax refuge.
+        if(line===marketRoads[2][0]&&j===1)continue
+        let t=(i+(sections?.31:.5))/count
         // Keep the north kerb lamp beside the shops west of Park Passage.
         if(line===holywellLine[0]&&a===759&&i===1)t-=2.45/length
         const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width

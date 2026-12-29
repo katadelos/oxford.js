@@ -6,7 +6,9 @@ import {stoneBridge} from '../../architecture/stoneBridge.js'
 import {placed} from '../../core/placement.js'
 import {aldatesLine,angle,world} from '../../survey/southRoads.js'
 import {layFlag} from '../../survey/streetProfile.js'
-import {axis,deckLevel,islandBanks,ramps} from '../../survey/folly.js'
+import {flags,layPaving} from '../../survey/flagstones.js'
+import {axis,deckLevel,deckStart,deckEnd,roadTop,kerbLine,walkWidth,islandBanks,ramps} from '../../survey/folly.js'
+import {setts} from '../../landscape/sett.js'
 
 const wall=material('ashlar','#b6a68c'),cap=material('ashlar','#d4c29e')
 const dress=['#bca686','#c6b28e','#c3ad8c','#b9a384']
@@ -96,21 +98,49 @@ function span(id,start,end,draw){
 }
 
 function roadway(){
-  const road=datum(axis(920),920,axis(996),996),length=76*scale
+  const road=datum(axis(deckStart),deckStart,axis(deckEnd),deckEnd)
+  const length=(deckEnd-deckStart)*scale,mid=(deckStart+deckEnd)/2
   // A level seat under the island road closes the gap from each
   // abutment to the cart ramp. Recess the face behind the parapets.
-  road.box(14*scale,-2.35,0,20*scale,4.38,12.04,wall)
-  road.box(scale,-.059,0,74*scale,.192,12.31,'#867665')
+  road.box((972-mid)*scale,-2.35,0,20*scale,4.38,12.04,wall)
+  road.box(0,-.073,0,length,.174,12.31,'#867665')
+  // POX0106373. Pitch the deck across the tramway. Run the outer
+  // stones down to the channel and let the flags lap the bed.
+  const bed=new T.PlaneGeometry(length,kerbLine*2+.02,1,40).rotateX(-pi/2)
+  const {position,uv}=bed.attributes
+  for(let i=0;i<position.count;i++){
+    const z=position.getZ(i)
+    position.setY(i,roadTop-.015*Math.max(0,Math.abs(z)-2.4))
+    uv.setXY(i,z/4,position.getX(i)/4)
+  }
+  bed.computeVertexNormals()
+  const surface=new T.Mesh(bed,new T.MeshLambertMaterial({map:setts()}))
+  surface.receiveShadow=true
+  road.add(surface)
+  const stones=[],count=Math.ceil(length/1.22),step=length/count
+  const strip=walkWidth-.19,edge=kerbLine+.19
   for(const k of sides){
-    road.box(scale,.046,k*.61,74*scale,.039,.112,iron)
-    road.box(scale,.069,k*.63,74*scale,.013,.052,edge)
-    for(let i=0;i<62;i++){
-      const x=((i+.5)/62-.5)*length,step=length/62
-      road.box(x,.051,k*4.69,step-.009,.167,.19,wall)
-      road.box(x,.037,k*5.28,step-.012,.158,.986,dress[i%4])
-      layFlag(...world(...road.survey(x,k*5.28)),road.yaw-angle,step,.99,k,aldatesLine)
+    // Both stone and walking surface fall to the same channel.
+    function slab(a,b,lo,hi,tint){
+      const point=(u,v)=>[(u-count/2)*step,roadTop+.087+.012*(v-kerbLine)/walkWidth,k*v]
+      const l=k>0?a:b,r=k>0?b:a
+      stones.push(...point(l,lo),...point(r,lo),...point(r,hi),...point(l,hi),tint)
+    }
+    for(let i=0;i<count;i++){
+      const x=(i+.5)*step-length/2
+      slab(i,i+1,kerbLine,edge,flags.length)
+      layFlag(...world(...road.survey(x,k*(edge+strip/2))),road.yaw-angle,step,strip,k,aldatesLine,.087,.099)
+    }
+    // Break the joints in the three courses behind the kerb.
+    for(let j=0;j<3;j++){
+      const stagger=j===1?.5:0
+      for(let i=0;i<count+stagger;i++){
+        const a=Math.max(0,i-stagger),b=Math.min(count,i+1-stagger)
+        slab(a,b,edge+j*strip/3,edge+(j+1)*strip/3,(3*i+2*j+k+1)%flags.length)
+      }
     }
   }
+  layPaving(road,stones)
 }
 
 export function follyBridge(){

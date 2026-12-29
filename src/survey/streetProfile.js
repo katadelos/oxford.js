@@ -63,8 +63,9 @@ export function drawStreet(g,[line,width,,sections],scale,margin){
 
 // Replace one side between two survey stations with paired [threshold,
 // kerb] points in street order. An omitted end meets the street profile.
-// Two streets can share the same end pair at a corner.
-export function frontagePavement([line,,,sections],side,from,to,pairs){
+// Two streets can share the same end pair at a corner. Listed carriage
+// entries lower a traced kerb without interrupting the pavement.
+export function frontagePavement([line,,,sections],side,from,to,pairs,entries){
   const first=line.findIndex(([x,z])=>x===from[0]&&z===from[1])
   const last=line.findIndex(([x,z])=>x===to[0]&&z===to[1])
   if(!sections||pairs.length<2||first<0||last<=first||!['left','right'].includes(side))throw Error('Invalid pavement run')
@@ -96,7 +97,7 @@ export function frontagePavement([line,,,sections],side,from,to,pairs){
       start=end
     }
   }
-  const run={points,first,last}
+  const run={points,first,last,crossings:entries?.map(([path])=>path)}
   for(let i=first;i<last;i++){
     const walks=sections[i].pavements??={}
     if(walks[side])throw Error('Overlapping pavement runs')

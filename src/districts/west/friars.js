@@ -265,7 +265,9 @@ function thames(s){
   friarsThames()
   // Thames Street, Isis Street and the tight yards along the river.
   warehouse(s,'thames-store',318.64,853.03,333.84,852.72,8.93,5.8,brick)
-  warehouse(s,'thames-yard',410.45,822.27,398.16,822.81,5.11,5.18,stock)
+  // Leave the return into the yard clear of the passage under the
+  // street range. The east gable position is estimated.
+  warehouse(s,'thames-yard',408.35,822.36,398.16,822.81,5.11,5.18,stock)
   wall(s,319.28,838.56,360.71,838.28)
   wall(s,383.42,844.81,393.28,813.78)
   warehouse(s,'river-store',316.49,869.57,288.59,851.1,7.11,6.46,brick)

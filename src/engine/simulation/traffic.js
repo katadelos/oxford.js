@@ -119,7 +119,7 @@ export function streetTraffic(elevation,free,paved,motors){
   }
   function cityTraffic(){
     service([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
-      ...marketRoads[0][0],...aldatesLine.slice(0,11)],34,2.3,'Hythe Bridge to St Aldate’s')
+      ...marketRoads[0][0],...aldatesLine.filter(([,b])=>b<=543)],34,2.3,'Hythe Bridge to St Aldate’s')
     service(broadCarriageway[0],9,2.1,'Broad Street')
     // Turn short of Carfax on either side so the north-south round has
     // a clear crossing. The High continues over Magdalen Bridge to the Plain.
@@ -130,7 +130,7 @@ export function streetTraffic(elevation,free,paved,motors){
       ...marketRoads[8][0].slice(1).reverse()],26,2.2,'Oxford station to Queen Street')
     service([...northRoads[14][0].slice(2),...gilesAvenue[0].slice(2,-1),...woodstock[0]],32,2.6,'St Giles to Woodstock Road')
     service([...northRoads[16][0].slice(1),...gilesAvenue[0].slice(2,-1),...banbury[0]],19,2.45,'Balliol to Banbury Road')
-    service([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
+    service([...aldatesLine.filter(([,b])=>b>=640&&b<1095),...abingdonRoads[0][0].slice(0,-1),
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     railwayTraffic()
     neighbourhoods(roads.edges,drivable,(line,next,place)=>{

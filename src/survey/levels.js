@@ -21,13 +21,14 @@ import {examinationDeck} from './examinationPorch.js'
 import {schoolsHeight} from './radcliffeSurvey.js'
 import {grid,world} from './southRoads.js'
 import {randolphPorch,randolphRise} from './randolph.js'
-import {follyFloor} from './folly.js'
+import {deckStart,deckEnd,follyFloor} from './folly.js'
 import {balliolFloor} from './balliolSteps.js'
+import {foot as libraryFoot,bedRise,libraryRise} from './townHallSteps.js'
 import {orielFloor,orielYardFloor} from './orielPorch.js'
 import {tomHeight} from './tomSurvey.js'
 import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
 import {bankHeight} from '../water/bankSurface.js'
-import {marketPaving} from './marketSurvey.js'
+import {marketPaving,refuge} from './marketSurvey.js'
 import {stockRise} from './stockYard.js'
 
 const survey=surfaces(grid,heightAt)
@@ -59,6 +60,11 @@ deck((a,b)=>{
   if(step!==undefined)return heightAt(...porch)+step
 },[194,-25,198,-20])
 deck(eagleFloor,[118,-264,154.1,-241])
+const libraryBase=world(...libraryFoot)
+deck((a,b)=>{
+  const step=libraryRise(a,b)
+  if(step!==undefined)return heightAt(...libraryBase)+bedRise+step
+},[375,393,381,398])
 deck(lambFloor,[206,-289,264,-274])
 deck(terraceFloor,[-132,-24,-66,19])
 deck((a,b,h,x,z)=>nearMill(x,z)?millDeck(a,b):null,[-15665,-3910,-15465,-3788])
@@ -73,10 +79,14 @@ grade.inside(balliolFloor,[316,-67,322,-61])
 grade.inside(orielFloor,[630,383,636,390])
 grade.inside(orielYardFloor,[645,382,648,388])
 grade.inside((a,b,h)=>{const rise=tomHeight(a,b);if(rise)return h+rise},[400,445,528,559])
-grade(follyFloor,[354,920,480,999])
+grade(follyFloor,[354,deckStart-1,480,deckEnd+1])
 
 // The market floors, wharf and Sheepwash crossing replace the pavement.
 landing(marketPaving,[366,180,441,300])
+const refugeBase=world(refuge.east,refuge.south)
+landing((a,b)=>{
+  if((a-refuge.east)**2+(b-refuge.south)**2<=refuge.radius**2)return heightAt(...refugeBase)+refuge.rise
+},[327,319,330,323])
 landing((a,b,h)=>{
   const rise=stockRise(a,b)
   if(rise)return h+rise

@@ -141,18 +141,21 @@ export const marketRoads=[
   ],true,x=>x>=371.7?{left:'profile'}:undefined),
   // The Golden Cross carriage entrance stops at its yard.
   [[[318.2,281.25],[327,278.5],[337,275.4],[359.5,268.45]],3.1,true],
-  // Queen Street ends at the New Road and Castle Street fork.
-  // Queen Street, OS city plate. Allow for the bow in the north shops.
-  // Taunt POX0105750 (1907), looking past the Wilberforce towards
-  // Carfax. A narrow pitched tram bed between smoother wheelways.
+  // OS city, Queen Street. Keep the three beds against Carfax tower’s
+  // forecourt. The two dotted lines begin to part well before Morris,
+  // then swing round the Wilberforce and straighten at the brewery.
+  // Taunt POX0105750 (1907): narrow pitching, smooth wheelways.
+  // Interpolate under QUEEN and through the staggered lane mouths.
   profiledStreet([
     [333,323,10.9,2.26,2.26],[319,330,9,1.7,2],[313,333.3,7.5,1.55,1.7],
-    [306,339.1,5.9,1.4,1.45],[299,342,5.9,1.4,1.45],[290,345.2,6.2,1.55,1.5],
-    [282,347.9,6.4,1.55,1.4],[275,349.6,6.5,1.75,1.35],[267,351.4,7.1,1.85,1.45],
-    [257,353,10.9,2.26,2.26],
-    [244,357,10.9,2.26,2.26],[221,364,10.9,2.26,2.26],[206,366,10.9,2.26,2.26],
-    [198,367.4,10.9,2.26,2.26],[194,368,8,1.65,2],[181,369.25,7.3,1.4,2],[171,371,7.6,1.4,2]
-  ],'tram-setts'),
+    [306,339.1,5.9,1.98,2.35],[299,342,6.41,2.37,2.63],[290,345.5,7.22,2.33,2.54],
+    [282,348.29,8.34,2.24,2.48],[275,350.42,9.38,2.23,2.47],[267,352.37,9.96,2.16,2.48],
+    [257,354.56,10.57,2.09,3.11],[244,357.36,10.73,2.09,2.84],
+    [232,360.08,10.94,2.15,2.61],[221,362.51,10.85,2.07,2.16],
+    [213,364.07,10.43,2.13,2.18],[206,365.18,10.14,1.95,2.73],
+    [198,367.4,10.1,1.92,1.98],[194,368,9.61,1.85,2.02],
+    [186,369.13,9.29,1.96,2.71],[179,370.01,8.88,1.91,3.88],[171,371,7.6,1.4,2]
+  ],'tram-setts',{left:'frontage',right:'frontage'}),
   // St Ebbe's Street narrows sharply south of the Queen Street turn.
   profiledStreet([
     [194,368,5.5,1.5,1.4],[191.9,379,4.3,1.4,1.2],[192.8,385,3.9,1.2,1.1],
@@ -210,3 +213,40 @@ frontagePavement(marketRoads[2],'left',[333,323],[373,312],[
   corner,[null,[335.23,311.27]],[front[3],[337.68,312.94]],
   [null,[341.02,313.21]],[front[4],[347.97,312.01]],[front[5],[357.29,309.64]],null
 ])
+
+// Look west. The left (south) kerb has a much gentler bow than the
+// opposite one. Carry the back course straight across Victoria Place,
+// retaining the little triangular splay by Nos 2–3. Stop short of
+// St Ebbe's and New Inn Hall Street so each can cut its own opening.
+const queen=marketRoads[8]
+export const boffinCorner=[[329,333],[330.54,330.68]]
+export const drapersCorner=[[344.6,332],[342.26,328.91]]
+// POX0561796 and POX0103584. Small circular refuge on the tower
+// side of both tram lines. Position and rise estimated from the views.
+export const refuge={east:328.33,south:320.96,radius:1.024,rise:.156}
+frontagePavement(marketRoads[2],'right',[333,323],[352,317],[
+  drapersCorner,[[345.76,331.62],[342.63,327.65]],
+  [[347.18,331.15],[344.07,326.49]],null
+])
+frontagePavement(queen,'left',[333,323],[206,365.18],[
+  boffinCorner,[[323.34,336.09],[324.41,333.84]],[[318,339],[319.1,336.31]],
+  [[314.92,340.48],[315.85,337.85]],[[312.08,342.45],[312.69,339.28]],
+  [[303.48,346.38],[302.81,343.87]],[[291.15,351.81],[290.64,349.45]],
+  [[279.28,356.87],[278.64,354.42]],[[273.9,358.66],[273.35,356.28]],
+  [[268.05,359.94],[267.51,357.68]],[[254.65,362.55],[254.09,360.59]],
+  [[240.7,365.8],[240.16,363.77]],[[220.8,370.2],[220.45,368.48]],
+  [[212.27,371.76],[211.97,369.71]],null
+])
+// OBI p.94 (JOJ, 12 October 1878) and OS city plate. The two carriage
+// entrances cross the north flags. Leave the pedestrian entries level.
+export const queenEntries=[
+  [[[294.9,344],[292.72,337.87],[288.7,326.56],[286.88,321.02]],1.85,true],
+  [[[231.65,357],[230.32,352.22],[227.58,341.6],[228.24,339.59],[225.36,328.52]],2.36,'coach-setts']
+]
+frontagePavement(queen,'right',[306,339.1],[206,365.18],[
+  null,[[298.7,335.72],[299.48,337.86]],[[291.3,338.38],[292.03,340.57]],
+  [[280.65,341.7],[281.26,343.72]],[[274,343.3],[274.46,345.49]],
+  [[264.15,344.94],[264.55,347.24]],[[259.4,345.46],[259.88,348.11]],
+  [[248.4,347.93],[248.96,350.36]],[[231.95,351.8],[232.57,354.23]],
+  [[220.65,354.72],[221.09,357.1]],[[214.4,356.28],[214.79,358.77]],null
+],queenEntries)

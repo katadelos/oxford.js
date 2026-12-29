@@ -7,8 +7,8 @@ import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
 import {revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
 import {masonryAssembly} from '../../architecture/geometry/assembly.js'
-import {prism,solidLoft} from '../../architecture/geometry/solids.js'
-import {roofField,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {solidLoft} from '../../architecture/geometry/solids.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {archPath} from '../../architecture/profiles.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {recessedShop} from '../../architecture/shopfront.js'
@@ -389,32 +389,6 @@ function gillman(gate){
     const path=[[-.697,-.282],[.697,-.282],[.697,.282],[-.697,.282]]
     carving(f,{x:k*.81,y:9.961,colour:lime}).contour([{path,holes,z:-.009},{path,holes,z:.057}])
   }
-}
-
-// The next frontage changes bearing twice in six metres. Keep its
-// surveyed line, but take the party walls along Gillman's south wall
-// and the north gable of the post office. Rear depth is inferred.
-export function betweenShops(f,depth,eaves,colour,cover){
-  const g=placed(f.model,f.xx(0,0),f.zz(0,0),f.yaw,0)
-  const half=f.w/2,wall=material('ashlar',colour),rise=2.29
-  const skew=(a,b)=>Math.tan(f.yaw-Math.atan2(b,-a))
-  const l=-half+depth*skew(7.75,17.9),r=half+depth*skew(1.55,4)
-  const plan=[[-half,0],[half,0],[r,-depth],[l,-depth]]
-  masonryAssembly(g).add('shop',g,prism(plan,-2,eaves),wall).finish()
-  g.footprintPolygon(plan)
-  for(const [x,z,w] of [[0,0,f.w],[(l+r)/2,-depth,r-l]])g.obstacle(x,z,w,.16)
-  const [A,B,C,D]=plan.map(([x,z])=>[x,eaves+.047,z])
-  const L=[(l-half)/2,eaves+rise,-depth/2],R=[(r+half)/2,eaves+rise,-depth/2]
-  for(const [end,dx] of [[L,l+half],[R,r-half]]){
-    const yaw=-Math.atan2(dx,depth),span=Math.hypot(dx,depth)
-    g.gable(end[0],eaves,end[2],.151,rise,span,wall,yaw)
-    g.obstacle(end[0],end[2],.16,span,yaw)
-  }
-  roofPlanes(g,{faces:[...roofField([A,B,R,L]),...roofField([L,R,C,D])],colour:cover,thickness:.117})
-  g.beam(...L,...R,.149,cover)
-  g.box(0,eaves-.1,.04,f.w+.07,.23,.36,wall)
-  g.box(0,-.32,.05,f.w,2,.19,stone)
-  return R[0]
 }
 
 export function newInnFront(s){

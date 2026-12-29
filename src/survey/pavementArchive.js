@@ -19,7 +19,8 @@ function streets(roads,paved,special){
     id(line),line,width,sections?.map(p=>[p.width,p.left,p.right,p.boundary?.left,p.boundary?.right,
       trace(p.pavements?.left),trace(p.pavements?.right)])
   ])
-  return new TextEncoder().encode(JSON.stringify([order,profiles,Array.from(traces.keys(),r=>r.points)]))
+  const runs=Array.from(traces.keys(),r=>[r.points,r.crossings?.map(id)])
+  return new TextEncoder().encode(JSON.stringify([order,profiles,runs]))
 }
 
 function boundaries(outlines,blocks,districts){

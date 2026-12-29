@@ -1,3 +1,4 @@
+import {boffin} from './queenBoffin.js'
 import {crossRoofs,southFloors} from './highWheatsheaf.js'
 import {alfredBack,depository,fosterReturn,shopIronwork} from './highAlfred.js'
 import {francis} from './highFrancis.js'
@@ -150,8 +151,8 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   const frame=site(...location)
   const s=offset?face(frame,...offset):frame
   const {id,shop:tenant,levels,bays,eaves:h,wall,recess=0}=plot,rise=plot.rise??d*.132
-  const source=id==='queen-street/boffin'?'OS city plate. Boffin’s corner, Queen Street.':
-    plot.webber?'Oxford History 10–12, Jackson’s Oxford Journal 13 Oct 1883, large centre plate and added storey. OS city plate.':
+  if(id==='queen-street/boffin')return boffin(s,w,d)
+  const source=plot.webber?'Oxford History 10–12, Jackson’s Oxford Journal 13 Oct 1883, large centre plate and added storey. OS city plate.':
     plot.francis?bankSource:plot.market?marketSource+' Frith 1907, Slatter & Rose.':
     'OS city plate. Oxford History, The High, '+id.slice('high-street/'.length)+' High Street, occupier table.'+
     (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and July 2026 elevation.':

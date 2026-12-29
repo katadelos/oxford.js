@@ -10,8 +10,8 @@ import {placed} from '../core/placement.js'
 // East ends and party walls follow the 25-inch map. Surface minus terrain
 // supplies the roof levels. Slender spires are lost in the one-metre DSM.
 export function unionWest(s){
-  const cream='#e3d4b6',stone='#c5af8a',ash='#b49e7c'
-  const brick='#9f5741',iron='#344039'
+  const cream='#e3d4b6',stone='#c5af8a'
+  const brick='#9f5741'
   function origin(x,z,yaw){return placed(s.level(x,z),x,z,yaw,0)}
   function length(A,B){return Math.hypot(B[0]-A[0],B[1]-A[1])}
   function line([x,z],[X,Z]){return origin((x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))}
@@ -24,17 +24,6 @@ export function unionWest(s){
   wesleyMemorial()
   stPeterBailey(s)
   wyaston(s)
-  function railing(A,B){
-    const f=line(A,B),w=length(A,B),n=Math.ceil(w/.185)
-    f.box(0,-.14,0,w,1.04,.46,ash)
-    f.block(0,0,w,.44)
-    for(const y of [.52,1.51])f.box(0,y,0,w,.056,.061,iron)
-    for(let i=0;i<=n;i++){
-      const x=w*(i/n-.5)
-      f.cyl(x,.99,0,.021,.023,1.4,iron,5)
-      f.cyl(x,1.72,0,.001,.048,.155,iron,5)
-    }
-  }
   // Two open plots beside St Peter's. Retain the perimeter walks
   // shown on the town plan and keep the porch approach open.
   for(const edge of [
@@ -53,8 +42,6 @@ export function unionWest(s){
   hanningtonHall(s)
   schoolNeighbours(s)
   centralGirls(line([161.44,286.74],[169.93,307.39]))
-  wall([180.88,332.91],[163.64,339.38],1.82,ash)
-  railing([180.88,332.91],[187.96,352.18])
   hallStreet(s)
   wall([166.17,242.78],[178.79,238.66],2.08,stone)
   wall([167.67,247.28],[179.55,243.51],2.12,brick)

@@ -2,6 +2,16 @@
 // different stations. Keep the backwater open below the southern range.
 export const deckLevel=54.86+3.65-64
 export const axis=b=>432+.086*(b-900)
+// Continue the metalling beyond the last girder to the raised bank.
+// The two end joints are square to the deck rather than due east.
+export const deckStart=920,deckEnd=1000,roadTop=.037
+// OS Grandpont inset, dashed kerbs between the two parapets. The
+// carriageway pulls in at Harris's, then opens out beyond the girder.
+export const kerbLine=3.46,walkWidth=5.77-kerbLine
+export function onRoad(a,b){
+  const station=b+.086*(a-axis(b))/(1+.086**2)
+  return station>=deckStart&&station<=deckEnd&&Math.abs(a-axis(b))<6.05
+}
 export const islandBanks=[
   [[354,971],[376,969.1],[406,966.5],[axis(965)-10.8,965],[axis(985)-10.8,985],[405,984],[378,983],[366,980],[359,977],[354,974]],
   [[axis(969)+10.8,969],[455,969],[472,972],[480,980],[478,988],[axis(987.5)+10.8,987.5]]
@@ -24,9 +34,8 @@ export function islandFloor(a,b){
 }
 
 export function follyFloor(a,b){
-  if(b<920||b>999||a<354||a>480)return null
-  const offset=Math.abs(a-axis(b))
-  if(offset<6.05)return deckLevel+.03
+  if(onRoad(a,b))return deckLevel+roadTop
+  if(b<962||b>988||a<354||a>480)return null
   if(a>=444&&a<=455&&b>=962.8&&b<=965.25)return deckLevel-3.148
   if(a>=449.26&&a<=451.74&&b>965.25&&b<969)return deckLevel-2.995+.166*Math.floor((b-965.25)/.38)
   return islandFloor(a,b)

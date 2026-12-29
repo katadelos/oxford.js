@@ -105,7 +105,7 @@ import {eastRoads} from './eastSurvey.js'
 import {plainRoads} from './plainSurvey.js'
 import {botanicRoads} from './botanicSurvey.js'
 import {radcliffeRoads} from './radcliffeSurvey.js'
-import {marketRoads,crownGrid} from './marketSurvey.js'
+import {marketRoads,crownGrid,queenEntries} from './marketSurvey.js'
 import {castleRoads,northRoads} from './castleSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {world,southRoads} from './southRoads.js'
@@ -160,11 +160,13 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[154.06,311.72],[150.45,312.8],[147.11,314.18],[142,317.4],[126,323]],2.7,true],
   // Brewery, Victoria Place and the Pembroke Street entries.
   [[[207.9,422.1],[223.6,416.7],[230.2,415.4]],3.4,true],
-  [[[253.86,362.97],[256.21,374.1],[256.44,375.15],[262.4,405]],1.3,true],
+  [[[253.39,360.98],[253.86,362.97],[256.21,374.1],[256.44,375.15],[262.4,405]],1.3,true],
+  // POX0561796, studio and stationer's court beneath Nos 2–3.
+  [[[313.28,341.12],[318.96,351.74]],2.45,'passage'],
   [[[277.1,462.5],[277.9,450.8]],2.2,true],
   [[[334.1,467.7],[335.8,450.4]],3.4,true],
-  // Three Cups and the Clarendon carriageway.
-  [[[294.9,344],[292.72,337.87],[288.7,326.56],[286.88,321.02]],1.85,true],
+  // Three Cups, Hyde and the Clarendon carriageway.
+  ...queenEntries,
   [[[300,237.65],[293.98,239.88],[277.14,246.11],[259,252.5],[242.2,258.25]],2.34,'coach-setts'],
   // Shoe Lane narrows past the garden wall. Two yards run back from it.
   ...[
