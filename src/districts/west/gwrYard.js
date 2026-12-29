@@ -1,3 +1,4 @@
+import {shedYaw,spacing,shedRoads as roads} from '../../rail/sidings.js'
 import {placed,retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {gableFace} from '../../architecture/gable.js'
@@ -215,17 +216,6 @@ export function yardBuildings(s,p){
 // three different depths on the OS line above the Sheepwash. Carry
 // the tangent of the last 48 m through the door jambs. The downstream
 // end of each inspection road stops short of the rear wall.
-const shedYaw=Math.atan2(11,48),spacing=4*Math.cos(shedYaw)
-const roads=[
-  {id:'west',lanes:[4,3],width:2*spacing+.74,end:69.6,n:15},
-  {id:'middle',lanes:[2],width:spacing,end:60.7,n:13},
-  {id:'east',lanes:[1,0],width:2*spacing+.74,end:51.4,n:11}
-]
-export function engineRoad(i){
-  const z=roads.find(r=>r.lanes.includes(i)).end-3.1-(8-4*i)*Math.sin(shedYaw)
-  return [-619-4*i+Math.sin(shedYaw)*z,-156+Math.cos(shedYaw)*z]
-}
-
 function engineShed(s){
   const site=placed(s.level(-627,-156),-627,-156,shedYaw,0)
   shedShops(site)

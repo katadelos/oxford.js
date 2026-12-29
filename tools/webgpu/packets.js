@@ -526,13 +526,16 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.AUDITORIUM||d.CROWD||d.ACTOR||mesh.userData.walkers||mesh.userData.dray)kind=11
     if(d.GROUND||mesh.userData.groundLevels||tileOrigin)kind=9
     if(m.map&&m.map===setts())kind=8
+    if(mesh.railBody?.active)kind=23+mesh.railBody.slot
+    if(mesh.railGlobe)kind=28
+    if(mesh.railSteam)kind=29
     if(!shadow&&mesh.userData.lazyTexture){
       if(mesh.userData.lazyTexture[0]==='sign')kind=sign(mesh)
       // The native pass bypasses Three's draw callback. Start paintings
       // and draw book presses only after the mesh enters the camera.
       else if(!m.map.image)mesh.onBeforeRender()
     }
-    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20)&&g.attributes.uv&&m.map?.image&&
+    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20||kind>=23&&kind<=29)&&g.attributes.uv&&m.map?.image&&
       (m.map.image.getContext||m.map.image.naturalWidth||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
     const cutoff=map&&m.alphaTest
     const solid=shadow&&!cutoff&&!sectionOffset
@@ -708,7 +711,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const draw={map,cutoff,solid,emerging,water:!shadow&&water,resident:vertexBuffer,vertices:solid?depthShape(g):shape(g),index:g.index&&elements(g.index),length:paired?18:length,start,count,base,
       side:m.side,distance:target===opaque?0:depthOf(mesh)}
     target.push(draw)
-    if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray))moving.push(draw)
+    if(!shadow&&(mesh.userData.walkers||mesh.userData.animal||mesh.userData.dray||mesh.railBody?.active))moving.push(draw)
   }
   return {
     hasSign(map){

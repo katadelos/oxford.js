@@ -2,6 +2,12 @@ import {bogieOffset} from './dimensions.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
+import {atLookout,brakeRoom,brakeSide} from './coachBrake.js'
+import {coachGlass,mahogany,figuredOak,sycamore,burrWalnut,cushion,morocco,woven,lower,inset,roofSkin,
+  antimacassar,curtain} from './coachFinish.js'
+import {metalwork} from './metalwork.js'
+import {lavatory} from './coachWashroom.js'
+import {footboards,doorGear,leafPull,cornice,lightAndPanel,movingJoinery} from './coachJoinery.js'
 
 // Oxford, 1912. Dean diagram C8 as built with offset gangways.
 // gwrcoaches.org.uk/Clerestories2.shtml, C8 (1893), gives 52 ft × 8 ft 6,
@@ -14,19 +20,37 @@ export const axleOffset=1.295
 const half=7.925, pitch=1.75, lav=.925, first=-half+lav+pitch/2
 export const bays=Array.from({length:8},(_,i)=>first+i*pitch+(i>=5?lav:0))
 export const lavatoryZ=[-half+lav/2,bays[4]+(pitch+lav)/2]
-export const doorZ=[bays[0],bays[6]]
-
-export function coachFree(x,z,open=false,lavOpen=[],side=-1){
-  if(Math.abs(x)>1.045)return open&&x*side>0&&x*side<=1.7&&doorZ.some(door=>Math.abs(z-door)<.22)
-  if(x<=-.565)return true
-  if(x<=.47&&lavatoryZ.some((door,i)=>lavOpen[i]>.95&&Math.abs(z-door)<.18))return true
-  return bays.some(bay=>Math.abs(z-bay)<.23)
-}
 
 const both=[-1,1],pi=Math.PI
-const chocolate='#563229',black='#211c1c',ivory='#f6e6bc',gold='#e8b85c',roof='#bbb9b2',
+const chocolate='#563229',black='#211c1c',ivory='#f6e6bc',gold='#e8b85c',
   red='#8c402d',oak='#a66237',teak='#763f24',walnut='#442618',iron='#2c2d30',steel='#626367'
-export const glass={fabric:new T.MeshBasicMaterial({transparent:true,opacity:.085,depthWrite:false}),tint:'#aacbd4'}
+export const glass=coachGlass
+
+// R. Spratt, gwrcoaches.org.uk/Clerestories2.shtml, C8, E47 and D28.
+// Model a mixed Dean set, with a composite and a guard at the van end.
+// These are interpretations: E47's two compartments between saloons but
+// only two lavatories, D28's five thirds and lookouts on the 52 ft
+// underframe here, rather than its 56 ft, ten-foot-bogie original.
+// Retain the offset corridor to the van end, clear of guard and luggage.
+export function coachLayout(index,count,local){
+  const brake=index===count-1,composite=index===count-2
+  const firstClass=composite?bays.slice(2,4):[]
+  const seats=brake?bays.slice(0,5):bays
+  const doorZ=[bays[0],bays[brake?4:6]]
+  const lake=local&&composite,body=lake?'#742734':chocolate
+  function free(x,z,open=false,lavOpen=[],side=-1){
+    if(brake&&atLookout(x,z))return true
+    if(Math.abs(x)>1.045)return open&&x*side>0&&x*side<=1.7&&doorZ.some(door=>Math.abs(z-door)<.22)
+    if(x<=-.565)return true
+    if(x<=.47&&lavatoryZ.some((door,i)=>lavOpen[i]>.95&&Math.abs(z-door)<.18))return true
+    if(brake&&x<=.82&&z>3.48&&z<3.78)return true
+    return seats.some(bay=>Math.abs(z-bay)<(firstClass.includes(bay)?.17:.23))
+  }
+  return {brake,composite,firstClass,doorZ,bays:seats,free,body,
+    upper:local?body:ivory,roof:lake?'#dedacf':local?'#a29a8f':'#bbb9b2'}
+}
+const thirdLayout=coachLayout(0,3,false)
+export const coachFree=thirdLayout.free,doorZ=thirdLayout.doorZ
 
 // Keep the fittings in one spatial cell of the scenery workshop. A whole
 // coach moves as a unit, so street-scale culling within it isn't necessary.
@@ -38,33 +62,9 @@ export function parts(parent,draw,dusk){
   draw(placed(builder,2,9,0,0))
   builder.finish()
   for(const mesh of batch.children){
+    if(mesh.material?.coachProfile)mesh.geometry=mesh.material.coachProfile
     // The sunlight depth map is cached in world space between camera moves.
     mesh.castShadow=false
-    if(!mesh.isInstancedMesh||mesh.material.transparent||!dusk)continue
-    mesh.material.onBeforeCompile=shader=>{
-      shader.uniforms.dusk=dusk
-      shader.vertexShader='varying vec3 carriage;\n'+shader.vertexShader.replace(
-        '#include <project_vertex>',`
-          carriage=(instanceMatrix*vec4(transformed,1.)).xyz-vec3(2.,0.,9.);
-          #include <project_vertex>`)
-      shader.fragmentShader='varying vec3 carriage; uniform float dusk;\n'+shader.fragmentShader.replace(
-        '#include <opaque_fragment>',`
-          // Soft pools from the gas pendants, evaluated in carriage space.
-          float bay=mod(carriage.z+${-first}+.875-step(${lavatoryZ[1]},carriage.z)*${lav},1.75)-.875;
-          float wash=min(abs(carriage.z-(${lavatoryZ[0]})),abs(carriage.z-${lavatoryZ[1]}));
-          if(wash<.46)bay=wash;
-          vec3 r=vec3(carriage.x-.12,carriage.y-3.32,bay);
-          float inside=1.-smoothstep(1.18,1.29,abs(carriage.x));
-          float ceiling=3.50-.16*abs(carriage.x)+.23*(1.-step(.44,abs(carriage.x)));
-          inside*=smoothstep(1.,1.16,carriage.y)*(1.-smoothstep(ceiling-.06,ceiling,carriage.y));
-          vec3 path=vec3(carriage.x+.81,carriage.y-3.17,bay);
-          float lamp=.054+.36/(.37+dot(r,r))+.043/(.12+dot(path,path));
-          float corner=smoothstep(.0,.34,min(carriage.y-1.14,1.22-abs(carriage.x)));
-          float shade=(.61+.39*corner)*(.69+.31*cos(3.45*bay));
-          outgoingLight*=mix(1.,.52+.38*shade,inside);
-          outgoingLight+=diffuseColor.rgb*vec3(1.,.53,.19)*(.1+.9*dusk)*(inside*lamp*shade+.046);
-          #include <opaque_fragment>`)
-    }
     if(mesh.userData.source==='gas'){
       mesh.material=new T.MeshBasicMaterial({color:'#ffdaa2'})
     }
@@ -76,15 +76,23 @@ export function parts(parent,draw,dusk){
 // Repeating the small pattern on a continuous bench avoids individual tufts.
 function textile(){
   const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=192
+  canvas.width=1024;canvas.height=512
   const g=canvas.getContext('2d')
-  g.fillStyle='#633b31';g.fillRect(0,0,512,192)
-  for(let i=0;i<32;i++)for(let j=0;j<12;j++){
-    const x=16*i+8,y=16*j+8
-    g.fillStyle=(i+j)%2?'#b18461':'#ecdbbb'
-    g.fillRect(x-1,y-4,2,8);g.fillRect(x-4,y-1,8,2)
+  g.fillStyle='#4a2723';g.fillRect(0,0,1024,512)
+  for(let i=0;i<32;i++)for(let j=0;j<16;j++){
+    g.save()
+    g.translate(16+32*i,16+32*j)
+    for(let k=0;k<8;k++){
+      g.fillStyle=(i+j)%2?'#aa7759':'#efd8ad'
+      g.fillRect(-1.5,2,3,9)
+      g.fillRect(-3.5,6,7,2)
+      g.fillStyle='#8d593f'
+      g.fillRect(-1,13,2,2)
+      g.rotate(pi/4)
+    }
+    g.restore()
   }
-  return cloth(canvas)
+  return woven(canvas)
 }
 function cloth(canvas){
   const map=new T.CanvasTexture(canvas)
@@ -144,8 +152,9 @@ function landscape(coast){
 
 function carpet(){
   const canvas=document.createElement('canvas')
-  canvas.width=256;canvas.height=128
+  canvas.width=768;canvas.height=384
   const g=canvas.getContext('2d')
+  g.scale(3,3)
   g.fillStyle='#32483c';g.fillRect(0,0,256,128)
   for(const x of [17,239]){
     g.fillStyle='#772f28';g.fillRect(x-12,0,24,128)
@@ -164,76 +173,192 @@ function carpet(){
       diamond(x,y,14,'#657455')
       diamond(x,y,11,(i+j)%2?'#844435':'#274237')
       diamond(x,y,4,'#d6ae6e')
+      diamond(x,y,2,'#6e412b')
+      for(const k of both){
+        diamond(x+k*7,y,1.4,'#ca935b')
+        diamond(x,y+k*7,1.4,'#ca935b')
+      }
+      for(const a of both)for(const b of both)diamond(x+9*a,y+9*b,2,'#859668')
     }
   }
-  const rug=cloth(canvas)
+  const rug=woven(canvas)
   rug.fabric.map.wrapT=T.RepeatWrapping
   rug.fabric.map.repeat.y=44
   return rug
 }
-const prints=[landscape(false),landscape(true)],runner=carpet()
+export const prints=[landscape(false),landscape(true)]
+const runner=carpet()
 
+// Compare the Mansell wheels on Didcot's four-wheel composite 290.
+// Infer wood centres, retaining rings and bolt pattern on these bogies.
+const wheelRadius=.49
+function wheelset(group,z){
+  const axle=new T.Group()
+  axle.position.set(0,wheelRadius,z)
+  group.add(axle)
+  parts(axle,f=>{
+    f.cyl(0,0,0,.095,.095,1.99,iron,24,pi/2)
+    for(const k of both){
+      f.cyl(.751*k,0,0,wheelRadius,wheelRadius,.127,steel,24,pi/2)
+      f.cyl(.691*k,0,0,.516,.516,.023,iron,24,pi/2)
+      f.cyl(.818*k,0,0,.438,.438,.014,black,24,pi/2)
+      f.cyl(.827*k,0,0,.389,.389,.013,'#534236',24,pi/2)
+      f.cyl(.834*k,0,0,.163,.163,.017,iron,24,pi/2)
+      for(let i=0;i<16;i++){
+        const a=i*pi/8,y=Math.cos(a),v=Math.sin(a)
+        f.box(k*.834,y*.273,v*.273,.004,.218,.008,black,0,0,a)
+        f.box(k*.834,y*.407,v*.407,.022,.024,.024,steel,0,0,a)
+        if(i%2===0)f.box(k*.849,y*.137,v*.137,.019,.027,.027,steel,0,0,a)
+      }
+    }
+  })
+  return axle
+}
 
 export function bogie(){
   const group=new T.Group()
+  const axles=both.map(j=>wheelset(group,axleOffset*j))
+  group.roll=distance=>{
+    for(const axle of axles)axle.rotation.x=(distance+axle.position.z)/wheelRadius
+  }
   parts(group,f=>{
     for(const j of both){
       const z=axleOffset*j
-      f.cyl(0,.49,z,.095,.095,1.99,iron,12,pi/2)
       for(const k of both){
-        f.cyl(.751*k,.49,z,.49,.49,.127,steel,24,pi/2)
-        f.cyl(.826*k,.49,z,.431,.431,.04,black,24,pi/2)
         f.box(.984*k,.503,z,.223,.31,.286,iron)
         f.box(1.104*k,.525,z,.041,.18,.21,steel)
-        for(let i=0;i<4;i++)f.box(.99*k,.707+i*.043,z,.12,.032,.67+i*.121,black)
+        f.box(1.129*k,.525,z,.012,.143,.173,iron)
+        for(const s of both){
+          f.cyl(1.144*k,.521,z+.059*s,.019,.019,.023,steel,8,pi/2)
+          f.box(1.074*k,.552,z+s*.17,.072,.417,.05,black)
+          // Clasp shoes clear of the tyre with a hanger either side.
+          const shoe=z+s*.523
+          f.box(k*.752,.475,shoe,.119,.224,.046,iron)
+          f.beam(k*.838,.419,shoe,k*.838,.79,shoe-s*.093,.055,black)
+          f.cyl(.871*k,.467,shoe,.039,.039,.079,steel,8,pi/2)
+          for(let i=0;i<4;i++){
+            const d=.168+.04*i
+            f.box(.99*k,.718+i*.04,z+s*d,.119,.029,d*2,black,0,0,-s*.134)
+          }
+          f.box(1.016*k,.861,z+s*.521,.109,.157,.079,iron)
+        }
+        f.box(1.021*k,.784,z,.119,.205,.095,steel)
       }
       f.box(j*.951,.674,0,.142,.197,3.4,iron)
       for(const z of [-.89,0,.89])f.box(j*.963,.772,z,.19,.357,.081,black)
       f.beam(j*.972,.66,-1.2,j*.972,.44,0,.077,iron)
       f.beam(j*.972,.66,1.2,j*.972,.44,0,.077,iron)
+      f.box(j*.828,.416,0,.049,.048,3.648,black)
+      for(const z of [-.471,.471]){
+        f.cyl(j*.985,.632,z,.104,.104,.312,black,12)
+        for(let i=0;i<6;i++)f.cyl(j*.985,.509+i*.047,z,.116,.116,.028,steel,12)
+      }
     }
   })
   return group
 }
-function underframe(f){
+function underframe(f,m,layout){
   f.box(0,1.04,0,2.47,.202,2*half,black)
+  footboards(f,m,layout)
   for(const k of both){
     f.box(1.18*k,.993,0,.124,.23,2*half,iron)
-    f.box(1.401*k,.821,0,.308,.068,2*half,'#56473d')
-    f.box(1.53*k,.814,0,.047,.068,2*half,iron)
-    for(let i=-7;i<=7;i++)f.box(1.29*k,.788,i,.32,.045,.068,black)
+    for(const y of [.894,1.086])f.box(1.241*k,y,0,.048,.032,2*half,black)
+    for(let i=-7;i<=7;i++){
+      const z=i*1.04
+      f.box(1.252*k,.991,z,.019,.179,.121,black)
+      for(const y of [.95,1.032])f.cyl(1.267*k,y,z,.018,.018,.015,steel,6,pi/2)
+    }
     f.cyl(.61*k,.612,0,.233,.233,5.47,iron,12,0,pi/2)
     for(const j of both){
       f.cyl(.61*k,.612,2.19*j,.245,.245,.079,steel,12,0,pi/2)
+      f.ball(.61*k,.612,2.729*j,.232,.232,.086,iron)
+      f.box(.61*k,.874,2.19*j,.093,.177,.077,steel)
+      f.box(.61*k,.378,2.19*j,.097,.042,.097,black)
       f.cyl(.862*k,1.002,8.14*j,.115,.115,.461,iron,12,0,pi/2)
+      f.cyl(.862*k,1.002,8.014*j,.146,.146,.127,black,12,0,pi/2)
+      f.cyl(.862*k,1.002,8.102*j,.125,.125,.032,steel,12,0,pi/2)
       f.cyl(.862*k,1.002,8.37*j,.162,.162,.063,black,12,0,pi/2)
       f.beam(1.16*k,.935,4.26*j,1.16*k,.445,1.71*j,.048,black)
       f.box(1.16*k,.69,1.71*j,.053,.52,.053,iron)
     }
     f.box(1.16*k,.445,0,.057,.055,3.46,iron)
+    f.cyl(1.108*k,.631,0,.023,.023,6.32,black,8,0,pi/2)
+    for(let i=-4;i<=4;i++)f.box(1.097*k,.752,i*.695,.044,.278,.039,steel)
+    f.box(0,.961,k*7.902,2.505,.232,.092,iron)
     f.box(0,.953,k*8.13,.146,.123,.563,black)
+    // Vacuum pipe and steam heat connections loop below the headstock.
+    for(const j of both){
+      const x=j*.369
+      f.cyl(x,.951,k*7.997,.074,.074,.142,iron,12,0,pi/2)
+      f.beam(x,.952,k*8.046,x,.581,k*8.191,.075,black)
+      f.beam(x,.581,k*8.191,j*.288,.537,k*8.311,.075,black)
+      f.cyl(j*.288,.537,k*8.346,.061,.061,.081,steel,12,0,pi/2)
+    }
   }
+  f.cyl(0,.664,.827,.279,.279,.459,iron,16)
+  f.cyl(0,.523,.827,.295,.295,.038,steel,16)
+  f.beam(0,.459,.827,0,.311,1.042,.074,black)
+  f.cyl(0,.331,0,.03,.03,7.48,iron,8,0,pi/2)
   f.box(0,1.155,0,2.54,.05,2*half,teak)
   f.box(aisle,1.184,0,.704,.01,15.67,runner)
 }
 
-function clerestory(f){
+// Dean third 1941, Wye Valley Greenway (2021) pp. 2–3. Glazed
+// clerestory and timber ventilators under the raised lamp housings.
+function clerestory(f,{body,roof}){
   for(const k of both){
-    f.box(k*.89,3.421,0,.99,.084,15.99,roof,0,-k*.157)
-    f.box(k*.874,3.357,0,.918,.051,15.82,ivory,0,-k*.157)
-    f.box(k*1.343,3.341,0,.057,.064,15.99,walnut)
-    f.box(k*.477,3.618,0,.055,.268,15.79,chocolate)
-    for(let i=-7;i<=7;i++){
-      f.box(k*.48,3.62,i,.067,.163,.576,walnut)
-      f.box(k*.48,3.62,i,.072,.127,.523,'#b8bdac')
+    f.box(k*.89,3.443,0,.99,.077,15.99,roofSkin(k,roof))
+    f.box(k*.874,3.38,0,.918,.051,15.82,roofSkin(k,ivory,true))
+    f.box(k*1.343,3.318,0,.057,.064,15.99,walnut)
+    f.cyl(k*1.365,3.309,0,.016,.016,15.988,body,12,0,pi/2)
+    for(let i=0;i<8;i++){
+      const u=(i-3.5)/8
+      const y=3.349-.157*u-.088*u*u
+      f.box(k*(.874+u*.918),y,0,.007,.013,15.75,'#b9a284')
+      f.box(k*(.879+u*.918),y,0,.005,.015,15.75,'#ffefce')
     }
-    f.box(k*.233,3.777,0,.692,.068,15.94,roof,0,-k*.142)
-    f.box(k*.224,3.721,0,.504,.053,15.778,ivory,0,-k*.142)
-    f.box(0,3.601,k*7.881,.927,.293,.083,chocolate)
+    for(const y of [3.503,3.713])f.box(k*.477,y,0,.061,.076,15.79,body)
+    for(let i=-8;i<=8;i++){
+      const z=i*.927
+      f.box(k*.477,3.606,z,.019,.145,.733,glass)
+      for(const j of both){
+        f.box(k*.477,3.606,z+j*.417,.063,.193,.095,body)
+        f.box(k*.508,3.606,z+j*.376,.023,.158,.016,gold)
+        f.box(k*.508,3.606+j*.072,z,.023,.015,.766,oak)
+      }
+      if(i%3===0){
+        for(let j=-2;j<=2;j++)f.box(k*.438,3.606+j*.03,z,.061,.016,.743,oak,0,k*.43)
+      }
+    }
+    f.box(k*.532,3.72,0,.077,.031,15.93,body)
+    f.cyl(k*.55,3.709,0,.013,.013,15.925,black,12,0,pi/2)
+    f.box(0,3.601,k*7.881,.927,.293,.083,body)
+    f.box(.949*k,3.477,0,.031,.039,15.954,roof)
+    f.cyl(1.371*k,3.354,0,.027,.027,15.961,iron,12,0,pi/2)
+    for(let i=-7;i<=7;i++)f.cyl(1.371*k,3.354,i,.032,.032,.037,steel,12,0,pi/2)
+    for(const j of both){
+      f.cyl(1.268*k,2.337,7.965*j,.023,.023,2.021,iron,8)
+      f.beam(1.268*k,3.345,7.965*j,1.375*k,3.365,7.965*j,.044,iron)
+      for(const y of [1.453,2.172,2.984])f.box(1.25*k,y,7.965*j,.103,.029,.073,steel)
+    }
   }
+  f.box(0,3.813,0,1.148,.077,15.94,roofSkin(0,roof))
+  f.box(0,3.751,0,.984,.051,15.778,roofSkin(0,ivory,true))
+  for(let i=-3;i<=3;i++)f.box(i*.117,3.721-.083*(i*.117/.492)**2,0,.009,.011,15.75,oak)
+  f.cyl(-.118,3.87,0,.014,.014,15.82,iron,8,0,pi/2)
   for(const z of bays){
-    f.cyl(.11,3.824,z,.101,.101,.181,iron,12)
-    f.cyl(.11,3.933,z,.152,.152,.047,steel,12)
+    f.cyl(.033,3.871,z,.014,.014,.317,iron,8,pi/2)
+    f.cyl(.11,3.85,z,.165,.165,.039,steel,24)
+    f.cyl(.11,3.893,z,.099,.099,.113,iron,24)
+    for(const y of [3.88,3.905,3.93])f.cyl(.11,y,z,.114,.114,.011,steel,24)
+    f.cyl(.11,3.953,z,.152,.152,.027,black,24)
+    f.ball(.11,3.964,z,.147,.019,.147,steel)
+    f.cyl(.11,3.717,z,.201,.201,.027,walnut,24)
+    f.cyl(.11,3.681,z,.178,.178,.045,oak,12)
+    for(let j=0;j<12;j++){
+      const a=j*pi/6
+      f.cyl(.11+Math.cos(a)*.127,3.655,z+Math.sin(a)*.127,.014,.014,.012,walnut,8)
+    }
     f.cyl(.11,3.627,z,.069,.069,.265,walnut,12)
     f.cyl(.11,3.478,z,.137,.178,.066,gold,12)
     f.ball(.11,3.397,z,.149,.117,.149,{gas:'#ffe6ae'})
@@ -242,95 +367,151 @@ function clerestory(f){
 
 // The Locomotive vol. 1 no. 3 (March 1896), cited in
 // gwr.org.uk/liveriescoach1880.html. Assume a pre-1906 repaint retaining
-// the entwined initials on the three-coach set. The shorter local has
-// the 1908 brown repaint (R. Spratt, gwrcoaches.org.uk/Liveries.shtml,
-// S3 at Swindon). Garter and supporters abbreviated at this scale.
-function lettering(monogram){
+// the entwined initials on the three-coach set. On the local mix the
+// 1908 brown repaint (R. Spratt, gwrcoaches.org.uk/Liveries.shtml,
+// S3 at Swindon) with a composite freshly out in 1912 crimson lake
+// (gwr.org.uk/liveriescoach1912.html). Garter and shields abbreviated.
+function lettering(label,colour){
   const canvas=document.createElement('canvas')
+  const monogram=!label
   canvas.width=256;canvas.height=monogram?208:64
   const g=canvas.getContext('2d')
-  g.fillStyle=chocolate;g.fillRect(0,0,256,canvas.height)
+  g.fillStyle=colour;g.fillRect(0,0,256,canvas.height)
   g.fillStyle=gold;g.textAlign='center'
   if(monogram){
     g.font='bold 116px Georgia'
     g.fillText('G',93,105);g.fillText('W',128,146);g.fillText('R',167,184)
   }else{
     g.font='bold 40px Georgia'
-    g.fillText('T H I R D',128,47)
+    g.fillText(label,128,47)
   }
   return cloth(canvas)
 }
-const crest=lettering(true),third=lettering(false)
-function panel(f,k,z,w,brown,door=false,opaque=false){
-  const x=k*1.245,upper=brown?chocolate:ivory,light=brown?chocolate:red
-  f.box(x,1.58,z,.095,.84,w,chocolate)
+const crest=lettering('',chocolate),titles=new Map()
+function panel(f,k,z,w,{body,upper},title='',opaque=false,m){
+  const x=k*1.245,light=upper===body?body:red
+  if(m)lightAndPanel(m,k,z,w,!!title)
+  lower(f,k,1.245,1.58,z,.095,.84,w,body)
   f.box(x,3.139,z,.095,.342,w,upper)
   for(const y of [1.225,1.779,1.963,3.023,3.265]){
-    f.box(k*1.298,y,z,.024,.037,w,black)
-    if(y<2||brown)f.box(k*1.313,y,z,.009,.012,w,gold)
+    f.box(k*(1.298-inset(y)),y,z,.024,.037,w,black)
+    if(y<2||upper===body)f.box(k*(1.313-inset(y)),y,z,.009,.012,w,gold)
   }
-  f.box(k*1.189,1.602,z,.042,.842,w,teak)
-  f.box(k*1.189,3.13,z,.042,.339,w,oak)
+  f.box(k*1.189,1.602,z,.042,.842,w,mahogany)
+  f.box(k*1.189,3.13,z,.042,.339,w,figuredOak)
+  // The bolection rounds back onto the panel. Carry the waist moulding
+  // over the long blank of the saloon and up the door stiles.
+  for(const y of [1.256,1.749]){
+    f.box(k*(1.298-inset(y)),y,z,.028,.027,w-.061,body,0,(y<1.5?1:-1)*k*.55)
+    f.box(k*1.156,y,z,.045,.047,w,teak)
+  }
   for(const j of both){
     const post=z+j*(w/2-.045)
     f.box(x,2.48,post,.098,.991,.09,upper)
     f.box(k*1.246,2.48,post-j*.046,.112,.984,.037,light)
-    f.box(k*1.185,2.48,post,.038,.985,.093,teak)
+    f.box(k*1.185,2.48,post,.038,.985,.093,mahogany)
+    f.box(k*1.183,2.479,post-j*.061,.054,.898,.022,oak,j*k*.38)
+    f.box(k*1.221,2.479,post-j*.073,.019,.898,.011,walnut)
     f.box(k*1.299,2.534,z+j*(w/2-.011),.022,1.512,.022,black)
     f.box(k*1.313,1.87,z+j*(w/2-.024),.009,.183,.011,gold)
-    if(door)f.box(k*1.313,1.501,z+j*(w/2-.024),.009,.555,.011,gold)
+    if(title||w>1){
+      lower(f,k,1.301,1.501,z+j*(w/2-.017),.021,.555,.034,black)
+      lower(f,k,1.313,1.501,z+j*(w/2-.024),.009,.555,.011,gold)
+    }
+    if(upper===body)f.box(k*1.313,2.532,z+j*(w/2-.024),.009,1.493,.011,gold)
+    f.box(k*1.15,1.572,z+j*(w/2-.037),.042,.759,.047,oak)
   }
   for(const y of [2.01,2.948])f.box(x,y,z,.113,.05,w-.157,light)
   f.box(k*1.174,1.998,z,.087,.057,w,oak)
   f.box(x,2.473,z,.008,.91,w-.176,opaque?'#e3decd':glass)
-  if(!door)return
-  f.box(k*1.301,1.87,z,.013,.118,.43,third)
+  if(!title){
+    if(w>1){
+      f.box(x,2.791,z,.122,.037,w-.155,light)
+      for(const j of both)f.box(x,2.853,z+j*.266,.122,.148,.036,light)
+    }
+    return
+  }
+  const key=body+title
+  if(!titles.has(key))titles.set(key,lettering(title,body))
+  f.box(k*1.301,1.87,z,.013,.112,.367,titles.get(key))
+  // Shallow louvred bonnet, cast hinges, punched leather window lift.
+  f.box(k*1.303,3.141,z,.041,.159,w-.133,walnut)
+  f.box(k*1.333,3.223,z,.097,.024,w-.103,body,0,-.19*k)
+  for(let j=-2;j<=2;j++)f.box(k*1.333,3.141+j*.029,z,.057,.012,w-.176,upper,0,-.44*k)
+  for(const y of [1.39,1.951,2.953]){
+    f.box(k*(1.32-inset(y)/2),y,z-w/2+.02,.044+inset(y),.067,.109,iron)
+    f.cyl(k*1.35,y,z-w/2,.019,.019,.081,steel,8)
+  }
   f.box(k*1.252,2.86,z,.12,.036,w-.13,light)
-  f.box(k*1.337,1.899,z+.262,.092,.036,.049,gold)
-  f.box(k*1.388,1.899,z+.216,.035,.036,.151,gold)
-  f.box(k*1.137,1.92,z+.216,.055,.036,.145,gold)
+  if(m)doorGear(m,k,z)
+  else movingJoinery(f,k,z,w)
   f.box(k*1.143,1.636,z,.039,.627,.042,walnut)
-  for(const j of both)f.box(k*1.344,1.903+j*.077,z-.259,.051,.102,.031,gold)
-  f.box(k*1.376,1.903,z-.259,.025,.237,.025,gold)
+  for(let j=0;j<6;j++)f.cyl(k*1.121,1.428+j*.079,z,.009,.009,.01,black,8,pi/2)
+  f.cyl(k*1.107,1.349,z,.016,.016,.044,gold,8,pi/2)
 }
-function sides(f,index,brown){
+const third='T H I R D'
+function sides(f,layout,m){
+  const {body,upper,brake,composite,firstClass,doorZ}=layout
   for(const k of both){
-    for(const z of lavatoryZ)panel(f,k,z,lav,brown,false,true)
-    for(const z of bays){
+    for(const z of lavatoryZ)panel(f,k,z,lav,layout,'',true,m)
+    for(const z of layout.bays){
       const hinged=doorZ.includes(z)
-      if(k>0||hinged){
-        for(const j of both)panel(f,k,z+j*.6375,.475,brown)
-        if(!hinged)panel(f,k,z,.8,brown,true)
+      const luxury=firstClass.includes(z)
+      if(hinged||k>0&&(!composite||luxury)){
+        for(const j of both)panel(f,k,z+j*.6375,.475,layout,'',false,m)
+        if(!hinged)panel(f,k,z,.8,layout,luxury?'F I R S T':third,false,m)
+      }else if(composite){
+        panel(f,k,z,pitch,layout,'',false,m)
       }else{
-        for(const j of both)panel(f,k,z+j*.4375,.875,brown)
+        for(const j of both)panel(f,k,z+j*.4375,.875,layout,'',false,m)
       }
     }
+    if(brake){
+      panel(f,k,3.96875,.9125,layout,'G U A R D',false,m)
+      brakeSide(f,k,layout,glass)
+    }
     const yaw=k*pi/2
-    if(brown){
-      // Avoid duplicating the survivor numbers on these C8-derived cars.
-      const z=bays[3]+(k<0?.438:0)
-      f.sign('G W R',k*1.324,1.875,z,.659,.146,chocolate,gold,yaw)
-      f.cyl(k*1.311,1.512,z,.171,.171,.025,gold,24,pi/2)
-      f.cyl(k*1.33,1.512,z,.146,.146,.018,chocolate,24,pi/2)
-      f.cyl(k*1.349,1.512,z,.108,.108,.021,'#a07e48',24,pi/2)
-      for(const j of both)f.ball(k*1.311,1.516,z+j*.207,.031,.118,.051,gold)
+    if(upper===body){
+      const z=bays[1]+(k<0&&!composite?.438:0)
+      // Keep the company initials clear of the door class lettering.
+      if(composite)f.sign('G W R',k*1.324,1.875,z,.659,.146,body,gold,yaw)
+      else for(const v of [lavatoryZ[0],lavatoryZ[1]])
+        f.sign('G W R',k*1.324,1.875,v,.603,.141,body,gold,yaw)
+      f.cyl(k*1.283,1.512,z,.171,.171,.025,gold,24,pi/2-k*.085)
+      f.cyl(k*1.302,1.512,z,.146,.146,.018,body,24,pi/2-k*.085)
+      f.cyl(k*1.321,1.512,z,.108,.108,.021,'#a07e48',24,pi/2-k*.085)
+      for(const j of both)f.ball(k*1.284,1.516,z+j*.207,.031,.118,.051,gold)
       continue
     }
-    for(const i of [1,5]){
-      f.sign(String(2836+index),k*1.313,3.146,bays[i]+(k<0?.438:0),.45,.147,ivory,walnut,yaw)
-      f.box(k*1.301,1.514,bays[i]+(k<0?.438:0),.013,.21,.26,crest)
+    for(const i of brake?[1,3]:[1,5]){
+      const z=bays[i]+(k<0&&!composite?.438:0)
+      // Only assign the example number to the actual C8.
+      if(!brake&&!composite)f.sign('2836',k*1.313,3.146,bays[i]+(k<0?.438:.638),.324,.115,ivory,walnut,yaw)
+      lower(f,k,1.297,1.514,z,.013,.21,.26,crest)
     }
   }
 }
 
-function end(f,k,through){
-  f.box(.443,2.247,k*7.878,1.693,2.21,.092,chocolate)
-  f.box(-1.253,2.247,k*7.878,.08,2.21,.092,chocolate)
-  f.box(0,3.247,k*7.881,2.568,.181,.086,chocolate)
-  for(const j of both)f.box(j*.64,3.364,k*7.881,1.31,.152,.086,chocolate,0,-j*.157)
-  f.box(0,3.407,k*7.881,.968,.171,.086,chocolate)
+function end(f,k,through,{body,brake}){
+  f.box(.443,2.247,k*7.878,1.693,2.21,.092,body)
+  f.box(-1.253,2.247,k*7.878,.08,2.21,.092,body)
+  f.box(0,3.247,k*7.881,2.568,.181,.086,body)
+  for(const j of both)f.box(j*.64,3.364,k*7.881,1.31,.152,.086,body,0,-j*.157)
+  f.box(0,3.407,k*7.881,.968,.171,.086,body)
   for(const x of [-1.208,-.41,.025,.615,1.233])f.box(x,2.213,k*7.938,.049,2.14,.039,black)
-  if(k>0){
+  f.cyl(.414,3.218,k*7.998,.024,.024,1.587,iron,8,pi/2)
+  for(const x of [-.299,.654,1.161])f.box(x,3.222,k*7.974,.049,.119,.123,black)
+  f.beam(.655,3.218,k*7.999,.825,3.07,k*7.999,.032,red)
+  f.box(.825,3.07,k*7.999,.093,.061,.034,red)
+  f.beam(1.024,3.219,k*7.995,1.024,3.046,k*8.015,.03,gold)
+  f.cyl(1.024,2.029,k*7.998,.023,.023,2.061,iron,8)
+  for(const y of [1.492,2.619,3.014])f.box(1.024,y,k*7.968,.086,.039,.127,black)
+  for(const x of [.31,.692]){
+    f.box(x,3.043,k*7.983,.052,.203,.121,black)
+    for(let i=0;i<4;i++)f.box(x,2.812-i*.341,k*8.007,.032,.077,.147,black)
+  }
+  for(let i=0;i<4;i++)f.box(.501,2.812-i*.341,k*8.073,.414,.041,.043,steel)
+  if(k>0&&!brake){
     f.box(.419,2.72,7.811,1.173,.493,.056,walnut)
     f.box(.419,2.72,7.777,1.094,.437,.024,gold)
     f.box(.419,2.72,7.758,1.05,.398,.021,prints[1])
@@ -346,46 +527,126 @@ function end(f,k,through){
   }
 }
 
-function compartment(f,z,saloon,luggage){
+// Mike Peart, Friends of the National Railway Museum, 'Are You Sitting
+// Comfortably?': blue morocco, sycamore and walnut on the 1900 GWR
+// boat train. Adapt that finish here. The two-place seat, loose linen
+// covers, curtain falls and marquetry are conjectural.
+const leather='#29475b',piping='#627784'
+function firstSeats(f,z,k){
+  for(const j of both){
+    const x=.386+j*.368
+    f.box(x,1.567,z+k*.569,.683,.157,.516,cushion(.683,.157,.516,morocco))
+    f.cyl(x,1.567,z+k*.31,.006,.006,.559,piping,8,pi/2)
+    f.box(x,1.979,z+k*.714,.683,.753,.164,cushion(.683,.753,.164,morocco,true),0,0,k*.087)
+    for(let n=-2;n<=2;n++)for(let m=-2;m<=2;m++)if((m+n)%2===0)
+      f.ball(x+n*.122,1.979+m*.116,z+k*(.65+.01*m),.012,.012,.012,'#172732')
+    f.cyl(x,2.271,z+k*.649,.098,.098,.633,morocco,20,pi/2)
+    for(const s of both)f.ball(x+s*.313,2.271,z+k*.649,.031,.096,.096,leather)
+    f.box(x,2.251,z+k*.602,.373,.246,.195,antimacassar(),k<0?0:pi)
+    f.box(x,1.347,z+k*.392,.665,.192,.022,teak)
+    f.box(x,1.347,z+k*.372,.571,.134,.021,sycamore)
+    f.box(x,1.347,z+k*.358,.545,.111,.016,walnut)
+    f.box(x,1.279,z+k*.314,.484,.039,.116,oak,0,0,k*.23)
+  }
+  for(const x of [-.329,.386,1.101]){
+    f.box(x,1.801,z+k*.561,.081,.078,.459,walnut)
+    f.box(x,1.859,z+k*.563,.087,.064,.442,cushion(.087,.064,.442,morocco))
+    f.cyl(x,1.669,z+k*.373,.026,.026,.212,walnut,12)
+    f.cyl(x,1.746,z+k*.373,.037,.037,.023,gold,12)
+    f.ball(x,1.825,z+k*.333,.048,.064,.054,leather)
+  }
+  // A gathered curtain hangs over each quarter-light.
+  const top=z+k*.617
+  f.box(1.095,2.519,top,.091,.982,.371,curtain(k))
+  for(let i=-3;i<=3;i++){
+    const a=top+i*.051
+    f.box(1.098,3.031,a,.016,.081,.012,gold)
+    f.ball(1.099,2.999,a,.016,.013,.017,'#54727d')
+  }
+  f.cyl(1.064,2.466,top+k*.067,.014,.014,.217,gold,8,0,pi/2)
+  f.beam(1.063,2.466,top+k*.067,1.056,2.362,top+k*.021,.012,gold)
+  f.cyl(1.056,2.32,top+k*.021,.008,.025,.086,'#c69345',12)
+  f.ball(1.056,2.364,top+k*.021,.018,.017,.018,gold)
+  f.box(1.11,3.103,top,.079,.057,.456,walnut)
+  f.box(1.061,3.107,top,.014,.012,.446,sycamore)
+  f.box(-.449,1.621,z+k*.611,.021,.599,.338,sycamore)
+  f.box(-.463,1.621,z+k*.611,.016,.568,.307,burrWalnut)
+  f.box(-.475,1.621,z+k*.611,.012,.13,.13,sycamore,0,0,pi/4)
+  f.box(-.482,1.621,z+k*.611,.009,.099,.099,teak,0,0,pi/4)
+}
+
+function compartment(f,z,saloon,luggage,{firstClass,doorZ}){
+  const luxury=firstClass.includes(z)
+  if(luxury){
+    f.sign('FIRST',-.485,3.228,z,.519,.128,walnut,gold,-pi/2)
+    f.box(.39,1.192,z,1.495,.019,.608,'#8b4636')
+    for(const k of both){
+      f.box(.39,1.203,z+k*.21,1.494,.006,.049,sycamore)
+      f.box(.39,1.208,z+k*.21,1.491,.006,.022,'#562321')
+    }
+  }
   for(const k of both){
     // Glazed partitions, with the sliding doors drawn back.
     if(!saloon){
       const jamb=z+k*.357,panel=z+k*.61
-      f.box(-.39,1.628,panel,.063,.897,.53,teak)
-      f.box(-.43,1.611,panel,.026,.653,.389,oak)
+      f.box(-.39,1.628,panel,.063,.897,.53,mahogany)
+      f.box(-.43,1.611,panel,.026,.653,.389,figuredOak)
       f.box(-.39,2.535,panel,.02,.92,.5,glass)
-      f.box(-.393,2.24,jamb,.083,2.12,.051,walnut)
+      for(const j of both){
+        f.box(-.411,2.543,panel+j*.2,.036,.908,.023,oak,j*.44)
+        f.box(-.414,2.552+j*.447,panel,.046,.032,.414,teak,0,j*.43)
+      }
+      f.box(-.393,2.24,jamb,.083,2.12,.051,burrWalnut)
       f.box(-.435,2.24,jamb,.018,2.12,.015,oak)
       f.box(-.393,2.071,panel,.095,.05,.53,oak)
       f.box(-.393,2.24,z+k*.844,.093,2.12,.068,teak)
-      f.box(-.45,2.091,jamb+.071*k,.044,.153,.022,gold)
+      leafPull(f,k,jamb)
     }
     const back=z+k*.838
-    f.box(.391,saloon?1.82:2.267,back,1.54,saloon?1.28:2.18,.073,oak)
+    f.box(.391,saloon?1.82:2.267,back,1.54,saloon?1.28:2.18,.073,luxury?sycamore:figuredOak)
     f.box(.386,1.351,z+k*.617,1.492,.329,.414,walnut)
-    f.box(.386,1.578,z+k*.598,1.49,.153,.467,moquette)
-    f.box(.386,1.99,z+k*.7,1.49,.734,.115,moquette,0,0,k*.115)
+    if(luxury)firstSeats(f,z,k)
+    else{
+      f.box(.386,1.578,z+k*.598,1.49,.153,.467,cushion(1.49,.153,.467,moquette))
+      f.box(.386,1.99,z+k*.7,1.49,.734,.115,cushion(1.49,.734,.115,moquette,true),0,0,k*.115)
+      f.cyl(.386,1.603,z+k*.365,.007,.007,1.39,'#b09169',8,pi/2)
+      f.box(.386,1.347,z+k*.396,1.399,.176,.032,teak)
+      for(const j of both){
+        f.box(.386+j*.458,1.331,z+k*.367,.053,.303,.081,oak)
+        f.box(.386+j*.458,1.219,z+k*.367,.071,.071,.095,gold)
+      }
+    }
     f.box(.386,2.38,z+k*.727,1.516,.062,.165,walnut)
     f.box(.386,2.387,z+k*.638,1.507,.013,.016,gold)
-    f.box(.386,1.617,z+k*.362,1.476,.021,.017,'#b09169')
-    f.box(.386,1.347,z+k*.396,1.399,.176,.032,teak)
-    for(const j of both){
-      f.box(.386+j*.458,1.331,z+k*.367,.053,.303,.081,oak)
-      f.box(.386+j*.458,1.219,z+k*.367,.071,.071,.095,gold)
-    }
     for(const dx of [-.368,1.14]){
       f.box(dx,1.835,z+k*.692,.042,1.023,.167,teak)
-      f.box(dx,1.731,z+k*.582,.053,.071,.409,oak)
+      if(!luxury)f.box(dx,1.731,z+k*.582,.053,.071,.409,oak)
     }
     if(saloon)continue
     // Brass-edged racks and leather cases above the benches.
-    for(const h of [2.952,3.04])f.box(.398,h,z+k*.485,1.445,.023,.023,gold)
+    const lip=z+k*.485
+    for(const h of [2.952,3.04])f.cyl(.398,h,lip,.011,.011,1.445,gold,10,pi/2)
     for(let i=0;i<13;i++)f.box(-.31+i*.116,2.95,z+k*.649,.013,.014,.323,walnut)
-    for(const x of [-.293,1.07])f.beam(x,2.96,z+k*.481,x,3.227,z+k*.81,.022,gold)
+    for(const x of [-.293,.388,1.07]){
+      f.cyl(x,2.996,lip,.008,.008,.088,gold,8)
+      for(const y of [2.952,3.04])f.cyl(x,y,lip,.014,.014,.024,'#bc8944',10,pi/2)
+    }
+    for(const x of [-.293,1.07]){
+      f.beam(x,2.953,lip,x,3.196,z+k*.799,.016,gold)
+      f.cyl(x,3.196,z+k*.795,.033,.033,.013,'#bc8944',12,0,pi/2)
+    }
     if(luggage===k){
+      const face=z+k*.499
       f.box(.351,3.05,z+k*.649,.592,.18,.28,k>0?'#72482d':'#925035')
-      for(const j of both)f.box(.351+j*.192,3.05,z+k*.649,.031,.189,.291,walnut)
-      f.box(.351,3.057,z+k*.495,.131,.024,.036,gold)
+      f.box(.351,3.083,z+k*.649,.598,.012,.286,walnut)
+      for(const j of both){
+        const x=.351+j*.192
+        f.box(x,3.05,z+k*.649,.031,.189,.291,walnut)
+        f.box(x,3.064,face,.044,.035,.007,gold)
+        f.box(x,3.064,face-k*.005,.03,.023,.006,teak)
+        f.cyl(.351+j*.066,3.068,face,.017,.017,.026,gold,10,0,pi/2)
+      }
+      f.cyl(.351,3.068,face-k*.014,.011,.011,.135,walnut,10,pi/2)
     }
     f.box(.389,2.66,z+k*.784,.977,.384,.039,walnut)
     f.box(.389,2.66,z+k*.759,.91,.333,.018,gold)
@@ -411,63 +672,6 @@ function compartment(f,z,saloon,luggage){
     f.box(1.112,2.975,z+k*.42,.037,.176,.034,gold,0,.72)
   }
 }
-// The exact C8 sanitary fittings are lost. Compare Didcot's Dean family
-// saloon 2511 and Wye Valley Greenway, Coaches and Passenger Traffic
-// (2021), pp. 5–6. The brassware, porcelain pattern and cabinet are inferred.
-const china='#f7f2dc',blue='#416479'
-function lavatory(f,z){
-  const p=placed(f,0,z,0,0)
-  for(const k of both){
-    p.box(.378,2.265,k*.435,1.568,2.18,.073,oak)
-    p.box(.389,2.663,k*.386,1.486,1.206,.032,ivory)
-    p.box(.389,2.062,k*.368,1.508,.067,.053,walnut)
-    p.box(.389,2.087,k*.336,1.508,.011,.013,gold)
-    p.box(.389,1.248,k*.367,1.508,.14,.046,walnut)
-    p.box(-.392,2.196,k*.39,.102,2.05,.129,walnut)
-    p.box(-.448,2.196,k*.371,.018,2.05,.067,oak)
-  }
-  p.box(-.393,3.24,0,.096,.18,.913,teak)
-  p.box(.391,3.321,0,1.58,.091,.867,ivory)
-  p.box(.372,1.189,0,1.56,.018,.802,'#4b5651')
-  p.cyl(.185,3.246,0,.104,.142,.085,gold,12)
-  p.ball(.185,3.193,0,.123,.067,.123,{gas:'#ffe3ad'})
-
-  // Pedestal with mahogany seat and raised lid, brass flush pull.
-  p.cyl(.881,1.34,-.024,.123,.16,.302,china,24)
-  p.cyl(.881,1.23,-.024,.165,.176,.052,china,24)
-  p.cyl(.881,1.47,-.024,.208,.118,.214,china,24)
-  p.cyl(.881,1.54,-.024,.208,.205,.018,blue,24)
-  p.cyl(.881,1.597,-.024,.213,.216,.046,walnut,24)
-  p.cyl(.881,1.624,-.024,.149,.149,.013,china,24)
-  p.cyl(.881,1.633,-.024,.118,.118,.007,'#546361',24)
-  p.cyl(1.106,1.81,-.024,.212,.212,.041,walnut,24,pi/2)
-  p.cyl(1.081,1.81,-.024,.182,.182,.016,teak,24,pi/2)
-  p.box(1.102,1.57,.217,.077,.735,.065,gold)
-  p.box(1.029,1.88,.217,.206,.031,.039,gold)
-  p.ball(.931,1.879,.217,.041,.028,.031,walnut)
-  // Porcelain hand basin below an oval looking glass.
-  p.box(.167,1.566,.287,.54,.747,.192,teak)
-  p.box(.167,1.586,.176,.449,.567,.042,oak)
-  p.ball(.167,1.786,.134,.034,.034,.033,gold)
-  p.box(.167,1.944,.256,.598,.047,.242,ivory)
-  p.ball(.167,1.933,.235,.236,.138,.149,china)
-  p.ball(.167,2.028,.235,.171,.052,.088,blue)
-  p.ball(.167,2.044,.235,.163,.041,.08,'#aec0b8')
-  for(const x of [.02,.314]){
-    p.cyl(x,2.08,.324,.019,.022,.203,gold,12)
-    p.box(x,2.134,.275,.033,.034,.123,gold)
-    p.box(x,2.186,.324,.084,.017,.024,china)
-  }
-  for(const [depth,w,h,tint] of [[.348,.244,.339,teak],[.322,.224,.315,gold],[.309,.207,.293,'#a9b8ae']])
-    p.ball(.167,2.608,depth,w,h,.027,tint)
-  p.box(.167,2.269,.287,.564,.031,.161,teak)
-  p.box(.359,2.308,.28,.091,.041,.063,china)
-  p.box(.601,2.58,.324,.344,.031,.032,gold)
-  p.box(.601,2.366,.295,.246,.482,.046,china)
-  for(const y of [2.156,2.18])p.box(.601,y,.268,.243,.016,.011,blue)
-  p.cyl(.654,1.818,-.287,.068,.068,.138,china,12,pi/2)
-  for(const k of both)p.box(.654+.089*k,1.816,-.338,.031,.081,.153,gold)
-}
 
 // All hinges are vertical. Lavatory leaves open into the cubicle, leaving
 // the narrow corridor clear. End leaves swing out towards the bunker.
@@ -479,35 +683,51 @@ export function passageDoor(group,z,end,dusk){
   parts(hinge,b=>{
     const leaf=placed(b,end?width/2:0,end?0:width/2,end?0:-pi/2,0)
     const w=width-.121
-    leaf.box(0,1.681,0,width,.985,.067,teak)
+    leaf.box(0,1.681,0,width,.985,.067,mahogany)
     leaf.box(0,3.103,0,width,.13,.067,teak)
     leaf.box(0,2.604,0,w,.889,.016,end?glass:'#d2c894')
     for(const k of both){
       leaf.box(k*(width-.061)/2,2.594,0,.066,.90,.071,teak)
-      leaf.box(0,1.647,k*.039,w-.041,.738,.021,oak)
+      leaf.box(0,1.647,k*.039,w-.041,.738,.021,figuredOak)
       for(const y of [1.257,2.039,2.185,3.024])leaf.box(0,y,.036*k,w,.028,.022,walnut)
-      leaf.box(width/2-.094,2.11,k*.057,.044,.081,.068,gold)
-      leaf.box(width/2-.14,2.111,k*.097,.151,.033,.033,gold)
+      const spindle=width/2-.094
+      leaf.cyl(spindle,2.11,k*.041,.038,.038,.015,'#b5823c',16,0,pi/2)
+      leaf.cyl(spindle,2.11,k*.066,.015,.015,.051,gold,12,0,pi/2)
+      leaf.ball(spindle,2.11,k*.091,.021,.021,.021,gold)
+      leaf.cyl(spindle-.056,2.11,k*.091,.013,.011,.114,gold,12,pi/2)
+      leaf.ball(spindle-.114,2.11,k*.091,.017,.016,.016,gold)
     }
     if(!end){
       leaf.sign('LAVATORY',0,2.566,.016,.456,.106,walnut,ivory)
       leaf.box(0,2.566,-.016,.454,.106,.017,walnut)
-      leaf.box(-.162,2.204,-.061,.147,.044,.052,gold)
+      leaf.box(width/2-.093,2.204,-.043,.154,.039,.012,'#ac7837')
+      leaf.cyl(width/2-.089,2.204,-.061,.011,.011,.149,gold,10,pi/2)
+      for(const x of [.048,.135])leaf.box(width/2-x,2.204,-.061,.021,.032,.033,gold)
+      leaf.ball(width/2-.091,2.204,-.084,.015,.015,.026,walnut)
     }
   },dusk)
   return t=>{hinge.rotation.y=(end?-Math.sign(z):1)*pi*.5*t}
 }
 
-function interior(f,index){
-  for(let i=0;i<bays.length;i++)compartment(f,bays[i],i>=5,(index+i)%3-1)
+function interior(f,index,layout){
+  const {composite,brake,doorZ}=layout
+  // Interior communication cord running to the brake release shaft on
+  // each end. Assume a post-1900 refit, cf. GWR Magazine, October 1906.
+  f.cyl(1.024,3.21,0,.009,.009,15.993,red,8,0,pi/2)
+  for(const [i,z] of layout.bays.entries()){
+    const saloon=i>=5||composite&&(i<2||i===4)
+    compartment(f,z,saloon,(index+i)%3-1,layout)
+    f.box(1.102,3.213,z+.773,.181,.046,.043,gold)
+    for(const j of both)f.beam(1.024,3.21,z+j*.132,1.024,3.079,z,.013,red)
+    f.box(1.024,3.074,z,.024,.024,.143,red)
+  }
+  if(brake)brakeRoom(f,layout.body===layout.upper)
   for(const z of lavatoryZ)lavatory(f,z)
   f.box(-.412,3.23,0,.116,.164,15.76,walnut)
   f.box(-.474,3.162,0,.021,.029,15.76,gold)
-  f.sign('SMOKING',-.481,3.237,bays[6],.676,.135,teak,ivory,-pi/2)
+  f.sign(brake?'GUARD':'SMOKING',-.481,3.237,bays[brake?5:6],.676,.135,teak,ivory,-pi/2)
   // Timber ribs and shallow gas shades under the sloping corridor roof.
   for(const z of bays){
-    f.box(aisle,3.311,z+.827,.744,.045,.061,oak,0,.157)
-    f.box(aisle,3.287,z+.827,.748,.016,.028,teak,0,.157)
     f.cyl(aisle,3.323,z,.171,.178,.033,teak,12,.157)
     f.cyl(aisle,3.309,z,.142,.14,.021,gold,12)
     f.cyl(aisle,3.304,z,.111,.105,.108,teak,12)
@@ -516,23 +736,29 @@ function interior(f,index){
   }
   // A handrail below the corridor windows, broken at the platform doors.
   let start=-7.8
-  for(const stop of [...doorZ,8.27]){
+  for(const stop of [...doorZ,brake?3.117:8.27]){
     const length=stop-.47-start
-    f.box(-1.105,2.108,start+length/2,.027,.027,length,gold)
-    for(let z=start+.03;z<start+length;z+=.88)f.box(-1.156,2.108,z,.107,.026,.026,gold)
+    f.cyl(-1.105,2.108,start+length/2,.014,.014,length,gold,12,0,pi/2)
+    const n=Math.ceil(length/.88)
+    for(let i=0;i<=n;i++){
+      const z=start+.025+i*(length-.05)/n
+      f.cyl(-1.105,2.108,z,.02,.02,.022,'#bc8944',12,0,pi/2)
+      f.cyl(-1.156,2.108,z,.012,.012,.107,gold,10,pi/2)
+      f.cyl(-1.193,2.108,z,.029,.029,.019,'#bc8944',12,pi/2)
+    }
     start=stop+.47
   }
 }
 
 // Limit the opening so the near jamb stays clear of anyone stepping
 // through. Positive X doors open out from the compartment side.
-function platformDoors(group,dusk,brown){
+function platformDoors(group,dusk,layout){
   const leaves=[]
-  for(const k of both)for(const z of doorZ){
+  for(const k of both)for(const z of layout.doorZ){
     const hinge=new T.Group()
     hinge.position.set(k*1.309,0,z-.4)
     group.add(hinge)
-    parts(hinge,f=>panel(placed(f,-k*1.309,0,0,0),k,.4,.792,brown,true),dusk)
+    parts(hinge,f=>panel(placed(f,-k*1.309,0,0,0),k,.4,.792,layout,third),dusk)
     leaves.push({hinge,k})
   }
   return (open,side)=>{
@@ -540,15 +766,19 @@ function platformDoors(group,dusk,brown){
   }
 }
 
-export function coach(index,count,dusk,brown){
+export function coach(index,count,dusk,local){
+  const layout=coachLayout(index,count,local)
   const group=new T.Group()
   parts(group,f=>{
-    underframe(f)
-    sides(f,index,brown)
-    end(f,-1,index>0)
-    end(f,1,index<count-1)
-    clerestory(f)
-    interior(f,index)
+    const m=metalwork(f)
+    underframe(f,m,layout)
+    sides(f,layout,m)
+    end(f,-1,index>0,layout)
+    end(f,1,index<count-1,layout)
+    clerestory(f,layout)
+    cornice(f,m,bays)
+    interior(f,index,layout)
+    m.finish()
   },dusk)
   const bogies=both.map(k=>{
     const wheels=bogie()
@@ -556,8 +786,8 @@ export function coach(index,count,dusk,brown){
     group.add(wheels)
     return wheels
   })
-  const doors=platformDoors(group,dusk,brown)
+  const doors=platformDoors(group,dusk,layout)
   const lavatories=lavatoryZ.map(z=>passageDoor(group,z,false,dusk))
   const endDoor=index===0||index===count-1?passageDoor(group,index?7.878:-7.878,true,dusk):null
-  return {group,bogies,doors,lavatories,endDoor}
+  return {...layout,group,bogies,doors,lavatories,endDoor}
 }

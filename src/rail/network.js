@@ -70,7 +70,7 @@ const northward=trunk.map(line=>line.slice(0,(244-railNorth)/2+1).reverse())
 const at=b=>(244-b)/2
 const [down,relief,fast,up]=northward
 const toKidlington=crossover(down,fast,at(-3530),at(-3710))
-const fromKidlington=crossover(down,up,at(-104),at(-332))
+const fromKidlington=crossover(down,up,at(-218),at(-420))
 const fromYarnton=crossover(down,relief,at(-104),at(-189))
 const southward=trunk.map(line=>line.slice(-railNorth/2))
 const toHinksey=crossover(southward[3],southward[1],185,265)
@@ -121,13 +121,13 @@ export const services=[
     [fromKidlington,northReturn,woodstock.down],[wolvercot,...calls(kidlington),...calls(woodstock)]),
   service('prairie','2161',21,[down,yarnton.down,handborough.down],
     [fromYarnton,yarnton.up,handUp],[...calls(yarnton),...calls(handborough)]),
-  service('local','2164',18,[down,yarnton.down,witney.down],
+  service('local','1475',18,[down,yarnton.down,witney.down],
     [fromYarnton,branchReturn(yarnton),witney.down],[...calls(yarnton),...calls(witney)]),
-  service('motor','92',16,[toHinksey,kennington.down,wycombe.down],
+  service('motor','76',16,[toHinksey,kennington.down,wycombe.down],
     [fromHinksey,branchReturn(kennington),wycombe.down],[...southStops,...calls(wycombe)]),
   service('motor','94',10.5,[toHinksey,kennington.down,didcot.down,radley.down],
     [fromHinksey,kennington.up,didcot.up,radleyUp],[...southStops,...calls(radley)]),
-  service('motor','95',14,[bay.down,abingdon.down],[bay.down,abingdon.down],
+  service('motor','82',14,[bay.down,abingdon.down],[bay.down,abingdon.down],
     calls(abingdon),calls(bay)[0])
 ]
 

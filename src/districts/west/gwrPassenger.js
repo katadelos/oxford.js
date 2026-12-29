@@ -1,9 +1,12 @@
+import {platformSeat} from '../../rail/stationFurniture.js'
+import {roofDrain,rainTray,eavesDrain,drainArm} from '../../rail/stationCanopy.js'
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {building} from '../../architecture/building.js'
 import {face,pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {samples,revolve,sweep} from '../../architecture/geometry/surfaces.js'
+import {downpipe} from '../../architecture/roofs/rainwater.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {placed,retain} from '../../core/placement.js'
 
@@ -94,18 +97,35 @@ function verandah(f,positions){
   const y=head-.48
   f.box(x,y+.211,1.465,w,.118,2.96,lead,0,0,.056)
   f.box(x,y+.101,2.905,w,.261,.117,cream)
-  f.box(x,y+.226,2.964,w+.072,.063,.196,iron)
+  rainTray(face(f,x,0),w+.072,y+.157,2.924)
+  // Pick clear posts between the lights and carry the rainwater
+  // against the wall, clear of the booking-hall queue.
+  for(const u of [positions[1],positions.at(-1)]){
+    drainArm(f,u+.106,y+.157,3.004,.173,.248)
+    downpipe(f,{path:[[u+.106,y-.141,.173],[u+.106,.971,.173],[u+.106,.861,.307]],
+      radius:.047,head:false})
+  }
   for(const z of [.053,.914,1.83,2.76])f.box(x,y+.14-z*.028,z,w,.194-z*.056,.102,chocolate)
   repeatRelief(f,positions.map(x=>({x,y:y-.135,z:.021,yaw:-pi/2})),g=>bracket(g,iron))
   for(const u of positions)f.box(u,y-.044,1.443,.113,.188,2.891,iron)
 }
 
 function pendant(f,x,z,y,drop){
-  const lamp=retain(f,'lamp')
-  lamp.cyl(x,y-drop/2,z,.024,.024,drop,iron,7)
-  lamp.cyl(x,y-drop,z,.071,.241,.122,iron,9)
-  f.ball(x,y-drop-.181,z,.149,.174,.149,{gas:'#ffe2aa'})
-  lamp.cyl(x,y-drop-.342,z,.071,.039,.071,iron,8)
+  const lamp=retain(f,'lamp'),h=y-drop
+  lamp.cyl(x,y-.032,z,.093,.066,.073,iron,12)
+  lamp.cyl(x,y-drop/2,z,.019,.019,drop,iron,10)
+  lamp.cyl(x,h+.081,z,.034,.058,.119,'#926c40',12)
+  lamp.cyl(x,h,z,.056,.226,.098,iron,16)
+  lamp.cyl(x,h-.057,z,.234,.234,.023,chocolate,16)
+  lamp.cyl(x,h-.071,z,.217,.148,.021,cream,16)
+  f.ball(x,h-.19,z,.149,.174,.149,{gas:'#ffe2aa'})
+  for(const k of sides){
+    lamp.cyl(x+k*.169,h-.177,z,.009,.009,.225,iron,8)
+    lamp.beam(x+k*.169,h-.29,z,x,h-.363,z,.017,iron)
+    lamp.cyl(x+k*.169,h-.28,z,.019,.019,.027,'#926c40',8)
+  }
+  lamp.cyl(x,h-.347,z,.067,.037,.056,iron,10)
+  lamp.ball(x,h-.381,z,.026,.047,.026,'#926c40')
 }
 
 function sign(f,x,y,z,title,w){
@@ -185,16 +205,8 @@ function roof(g,width,depth,eaves,stacks){
   }
   roofPlanes(g,{wings:[{z:-depth/2,width:width+.36,depth:depth+.343,y,rise,hip:depth*.426}],
     openings,colour:slate,thickness:.092,lining:plinth,flashing:lead})
-  for(const k of sides){
-    const z=k<0?-depth-.144:.144
-    g.box(0,eaves-.027,z,width+.33,.108,.113,lead)
-    for(const j of sides){
-      const x=j*(width/2-.32)
-      g.cyl(x,eaves*.497,z,.048,.048,eaves,iron,8)
-      const straps=retain(g,'downpipe')
-      for(const h of [.82,2.14,4.01])straps.box(x,h,z-k*.052,.113,.068,.215,iron)
-    }
-  }
+  const outlets=sides.map(k=>k*(width/2-.32))
+  for(const front of [g,face(g,0,-depth,pi)])eavesDrain(front,width+.33,eaves+.023,floor,outlets)
 }
 
 // Distances measured along v, independently of the hand of the facade.
@@ -356,11 +368,21 @@ function stationRoof(p,k,start,end,n,edge,free){
     return i%2===0||i===n
   })
   const spans=centres.slice(0,-1)
+  roofDrain(g,w,outer,inner,columns,free)
   // Slope by endpoints. A change of section over the subway dies into
   // its own bargeboard, keeping the edge above the main line continuous.
   const panes=[]
   function plane(a,y,b,h,t){
-    g.box(0,(y+h)/2,(a+b)/2,w,t,Math.hypot(b-a,h-y),slate,0,0,Math.atan2(y-h,b-a))
+    const length=Math.hypot(b-a,h-y),angle=Math.atan2(y-h,b-a)
+    g.box(0,(y+h)/2,(a+b)/2,w,t,length,slate,0,0,angle)
+    // Match-boarded soffit below the roof covering, only on the opaque
+    // slopes. Finish each board at the glazing bar under the ridge.
+    const n=Math.ceil(length/.158)
+    for(let i=0;i<n;i++){
+      const r=(i+.5)/n
+      upper.box(0,y+(h-y)*r-(t*.5+.009)/Math.cos(angle),a+(b-a)*r,w,.021,length/n-.005,
+        i%4===1?'#d5c4a5':'#dfcfb1',0,0,angle)
+    }
   }
   plane(0,5.29,outer,5.077,.12)
   for(const z of [0,outer*.363,outer*.721,outer-.085])
@@ -387,7 +409,7 @@ function stationRoof(p,k,start,end,n,edge,free){
   for(const h of [4.884,5.189])upper.box(0,h,0,w,.104,.23,iron)
   const bed=start===173?(k===1?4.53:4.41):head
   upper.box(0,(5.17+bed)/2,-inner+.036,w,5.17-bed+.04,.164,cream)
-  const braces=[]
+  const braces=[],along=[]
   for(const {x} of spans){
     for(let i=0;i<12;i++){
       const y=i%2===0?4.884:5.189
@@ -403,7 +425,14 @@ function stationRoof(p,k,start,end,n,edge,free){
     upper.box(x,5.036,0,.136,.328,.168,iron)
     upper.box(x,4.873,(outer-inner)/2,.153,.181,inner+outer,cream)
     upper.box(x,(high+4.88)/2,-inner/2,.131,high-4.88,.133,cream)
+    // A wrapping strap under the tie connects the heel of the king
+    // post. The glazing rests on a pair of purlins either side of it.
+    upper.box(x,4.775,-inner/2,.211,.026,.089,iron)
     for(const j of sides){
+      upper.box(x+.086*j,4.918,-inner/2,.023,.303,.089,iron)
+      upper.cyl(x+.098*j,5.017,-inner/2,.019,.019,.031,iron,6,pi/2)
+      if(columns.includes(frame)&&Math.abs(x+j*1.23)<w/2)
+        along.push({x:x+j*.064,y:4.8,z:0,yaw:j>0?0:pi})
       upper.beam(x,5.066,(j-1)*inner/2,x,high-.097,-inner/2,.136,cream)
       upper.beam(x,4.912,-inner/2,x,(high+5.066)/2-.071,(j-2)*inner/4,.086,cream)
       if(columns.includes(frame))braces.push({x,y:4.768,z:j*.055,yaw:-j*pi/2})
@@ -414,31 +443,28 @@ function stationRoof(p,k,start,end,n,edge,free){
     }
   }
   repeatRelief(g,braces,f=>bracket(f,chocolate))
+  repeatRelief(g,along,f=>bracket(f,iron))
+  for(const j of sides)upper.box(0,high-inner*.0526-.038,-inner/2+j*inner*.143,w,.081,.067,cream)
   repeatRelief(g,columns,f=>{
     revolve(f,new Color(iron),[[floor,.162],[1.048,.162],[1.094,.118],[1.584,.109],
       [1.628,.119],[1.666,.089],[4.28,.076],[4.33,.115],[4.392,.115],[4.41,.091],
-      [4.568,.093],[4.681,.191],[4.799,.191]],{steps:10,creases:[1,3,4,5,6,7,8,10,11],range:380})
+      [4.568,.093],[4.681,.191],[4.799,.191]],{steps:24,creases:[1,3,4,5,6,7,8,10,11],range:380,
+      radius:(r,a,h)=>h>=1.666&&h<=4.28?r-.006*(1-Math.cos(8*a)):r})
   })
   for(const {x} of columns){
     g.obstacle(x,0,.294,.294)
     upper.box(x,.926,0,.342,.312,.342,iron)
     upper.box(x,4.681,0,.343,.116,.343,cream)
+    upper.box(x,4.753,0,.422,.067,.422,chocolate)
+    for(const j of sides)upper.cyl(x,4.339+j*.049,0,.12,.12,.016,cream,16)
   }
-  for(let i=1;i<centres.length-1;i+=3)pendant(g,centres[i].x,-inner*.54,4.848,.634)
+  upper.cyl(0,4.744,-inner*.387,.017,.017,w,iron,8,pi/2)
+  for(const {x} of centres)upper.box(x,4.764,-inner*.387,.034,.093,.084,iron)
+  for(let i=1;i<centres.length-1;i+=3)pendant(g,centres[i].x,-inner*.387,4.785,.607)
 }
 
 function seat(p,k,u,v,w){
-  const f=retain(placed(p,k*u,v,-k*pi/2,floor),'seat')
-  f.obstacle(0,0,w,.594)
-  for(const x of [-w*.405,0,w*.405]){
-    f.beam(x,0,.232,x,.443,.131,.067,iron)
-    f.beam(x,0,-.213,x,.991,-.327,.077,iron)
-    f.box(x,.402,0,.082,.073,.545,iron)
-    f.box(x,.694,-.036,.071,.057,.578,iron)
-    f.cyl(x,.536,.211,.024,.038,.333,iron,7)
-  }
-  for(let i=0;i<4;i++)f.box(0,.455,.193-.135*i,w,.064,.129,'#8a5132')
-  for(const y of [.662,.834,.945])f.box(0,y,-.233-.099*(y-.55),w,.097,.066,ledge,0,0,-.117)
+  platformSeat(placed(p,k*u,v,-k*pi/2,floor),w)
 }
 
 function runningIn(p,k,u,v){
@@ -470,40 +496,94 @@ function stall(p){
   g.box(0,.421,1.28,3.865,.842,.436,ledge)
   g.box(0,.879,1.328,3.967,.091,.66,plinth)
   for(let i=-2;i<=2;i++)g.box(i*.697,.471,1.51,.554,.566,.062,chocolate)
+  const display=retain(g,'bookstall-stock')
   const books=['#87463a','#56645a','#ad884b','#654534','#455560']
   for(let j=0;j<3;j++){
     const y=1.014+.422*j
-    g.box(0,y,.34,3.746,.061,.33,cream)
+    display.box(0,y,.34,3.746,.061,.33,cream)
     for(let i=0;i<17;i++){
       const h=.257+(.023*((i+j)%5))
-      g.box(i*.211-1.694,y+.029+h/2,.362,.202,h,.229,books[(i+3*j)%5])
+      const x=i*.211-1.694,cloth=books[(i+3*j)%5]
+      // Mixed displays of face-out jackets and sets of clothbound
+      // volumes. Infer the gilding without assigning titles.
+      if((i+j)%3===0){
+        display.box(x,y+.029+h/2,.362,.202,h,.224,cloth)
+        display.box(x,y+.034+h/2,.477,.174,h-.034,.009,'#d2bb91')
+        display.box(x,y+.037+h*.68,.485,.153,.037,.007,cloth)
+        display.box(x,y+.032+h*.389,.485,.091,.072,.009,books[(i+j+1)%5])
+      }else for(let n=0;n<4;n++){
+        const u=x+(n-1.5)*.05,q=h-.014*((i+n)%3)
+        display.box(u,y+.029+q/2,.362,.048,q,.231,n%2?cloth:books[(i+j+1)%5])
+        for(const v of [.047,q-.037])display.box(u,y+.028+v,.48,.043,.009,.007,'#d4a265')
+      }
     }
   }
   for(let i=-3;i<=3;i++){
     const h=.059+.032*((i+4)%3)
-    g.box(i*.471,.923+h/2,1.334,.441,h,.481,cream)
-    g.box(i*.471,.924+h,1.479,.34,.005,.03,plinth)
+    display.box(i*.471,.923+h/2,1.334,.441,h,.481,cream)
+    const x=i*.471
+    display.box(x,.924+h,1.479,.34,.005,.03,plinth)
+    for(let j=0;j<3;j++){
+      display.box(x+(j-1)*.118,.924+h,1.284,.098,.004,.265,'#bfb49e')
+      display.box(x,.935+j*.018,1.571,.429,.005,.009,'#b6a78b')
+    }
+    if(i%2)display.box(x,.931+h,1.339,.014,.008,.478,'#af8454')
   }
   pendant(g,0,.876,2.632,.146)
 }
 
-// Clock facing along the line. The hands recall the quarter past three
-// in the 1902 postcard. The suspension is visible in POX0202614.
+// Dial faces along the line. The suspension survives in POX0202614,
+// and the 1902 postcard gives the quarter past three. The spade hands,
+// number forms and movement case are interpretations.
 function clock(p,k,u,v){
   const f=retain(placed(p,k*u,v,0,3.646),'clock')
+  const brass='#9e7347',black='#201d19'
   f.box(0,1.132,0,2.062,.109,.153,iron)
-  for(const j of sides)f.cyl(j*.183,.834,0,.027,.027,.604,iron,7)
-  f.cyl(0,0,0,.588,.588,.311,iron,32,0,pi/2)
+  f.cyl(0,0,0,.59,.59,.3,iron,48,0,pi/2)
   for(const j of sides){
+    f.cyl(j*.183,.834,0,.019,.019,.604,iron,10)
+    f.box(j*.183,1.113,0,.106,.136,.179,chocolate)
+    f.cyl(j*.183,.586,0,.049,.067,.09,brass,12)
     const d=face(f,0,j*.162,j<0?pi:0)
-    d.cyl(0,0,0,.518,.518,.031,cream,32,0,pi/2)
-    for(let i=0;i<12;i++){
-      const a=i*pi/6
-      d.box(.436*Math.sin(a),.436*Math.cos(a),.024,.027,.084,.022,iron,0,-a)
+    d.cyl(0,0,0,.522,.522,.031,'#efe5cd',48,0,pi/2)
+    const ring=(r,depth,width,tint)=>sweep(d,new Color(tint),
+      samples(60,t=>[r*Math.sin(t*2*pi),r*Math.cos(t*2*pi),depth],true),
+      samples(8,t=>[width*Math.sin(t*2*pi),width*Math.cos(t*2*pi)],true),
+      {up:[0,0,1],closed:true,smooth:true,loop:true,range:185})
+    ring(.552,0,.045,chocolate)
+    ring(.521,.024,.013,brass)
+    ring(.566,.036,.012,black)
+    ring(.483,.017,.004,black)
+    for(let i=0;i<60;i++){
+      const a=i*pi/30,major=i%5===0,r=major?.461:.47
+      d.box(r*Math.sin(a),r*Math.cos(a),.019,major?.014:.007,major?.044:.026,.004,black,0,-a)
     }
-    d.box(.16,0,.034,.47,.032,.023,iron)
-    d.box(.116,-.016,.051,.334,.044,.022,iron,0,-pi/24)
-    d.cyl(0,0,.069,.039,.039,.026,iron,8,0,pi/2)
+    const dial=['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI']
+    for(const [i,n] of dial.entries()){
+      const a=i*pi/6,c=Math.cos(a),s=Math.sin(a)
+      const mark=(x,y,u,v,t=.013)=>d.beam(x*c+y*s,y*c-x*s,.021,u*c+v*s,v*c-u*s,.021,t,black)
+      const widths=[...n].map(ch=>ch==='I'?.034:.061)
+      let left=-widths.reduce((sum,w)=>sum+w)/2
+      for(const [m,ch] of [...n].entries()){
+        const x=left+widths[m]/2
+        if(ch==='I'){
+          mark(x,.336,x,.427)
+          for(const h of [.336,.427])mark(x-.013,h,x+.013,h,.007)
+        }else{
+          mark(x-.022,.427,x+(ch==='X'?.022:0),.336)
+          mark(x+.022,.427,x-(ch==='X'?.022:0),.336,.009)
+        }
+        left+=widths[m]
+      }
+    }
+    d.cyl(0,-.233,.022,.024,.024,.007,brass,12,0,pi/2)
+    d.cyl(0,-.233,.027,.015,.015,.006,black,12,0,pi/2)
+    d.box(.148,0,.044,.51,.024,.014,black)
+    d.box(.404,0,.044,.051,.051,.016,black,0,pi/4)
+    d.box(.117,-.015,.062,.343,.031,.013,black,0,-pi/24)
+    d.ball(.236,-.031,.062,.045,.033,.012,black)
+    d.cyl(0,0,.071,.037,.037,.031,brass,16,0,pi/2)
+    d.cyl(0,0,.087,.016,.016,.018,black,6,0,pi/2)
   }
 }
 

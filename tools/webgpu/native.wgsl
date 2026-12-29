@@ -4,7 +4,8 @@ struct View {
   zenith:vec4f, horizon:vec4f, grid:vec4f, weather:vec4f, roads:vec4f,
   streetOrigin:vec4f, skyLight:vec4f, depositBase:vec4f, flash:vec4f, solar:vec4f, sunTint:vec4f,
   previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f,
-  localOrigin:vec4f, pendants:array<vec4f,4>
+  localOrigin:vec4f, pendants:array<vec4f,4>,
+  trainFrames:array<mat4x4f,4>, railLamps:array<vec4f,3>, railFire:vec4f
 }
 @group(0) @binding(31) var coverPages:texture_2d_array<f32>;
 fn cutGrad(uv:vec2f,dx:vec2f,dy:vec2f,layer:vec3f)->vec4f{
@@ -1402,7 +1403,21 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   if(incidence>0.){direct=view.direct.rgb*incidence*cloud*shadowVisibility(p,faceNormal);}
   if(view.pendants[0].w>0.){direct+=pendantLight(p,n);}
   var surfaceId=id;
-  if(view.weather.x>0.){
+  let train=kind>=23.&&kind<=27.;
+  let motor=kind==27.;
+  let loco=kind==26.;
+  var q=vec3f(0.);
+  var sheltered=false;
+  if(train){
+    let frameIndex=select(u32(kind-23.),0u,motor);
+    q=(view.trainFrames[frameIndex]*vec4f(p,1.)).xyz;
+    // The overhead depth is fixed in town space. A passing roof also
+    // keeps the cushions, droplights and brass controls free of snow.
+    let roof=select(select(3.26,3.64,abs(q.x)<.49),3.69-.147*q.x*q.x-.057*pow(abs(q.x),4.),motor);
+    let below=select(q.y<roof,abs(q.z-view.railFire.z+.36)<1.44&&q.y<3.55,loco);
+    sheltered=below&&abs(q.x)<1.32;
+  }
+  if(view.weather.x>0.&&!sheltered&&kind!=28.&&kind!=29.){
     let powder=snowCover(tint,p,n,snowLane,kind,opacity);
     let dust=saturate(2.*abs(powder.b-tint.b));
     rough=mix(rough,.91,dust);
@@ -1413,7 +1428,50 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   var lampGloss=0.;
   var result=tint*(ambient+direct);
   let window=kind==4.||kind==6.;
-  if(window||kind==7.||kind==12.||kind==13.){
+  if(kind==29.){
+    // Steam catches diffuse light on both faces. A sheet normal would
+    // otherwise turn the entire plume dark as the observer circles.
+    result=tint*(view.skyLight.rgb*.73+view.direct.rgb*cloud*.23);
+  }else if(kind==28.){
+    result=tint*(1.04+1.92*view.skyLight.w);
+  }else if(train){
+    // Railway bodies. Work in metres from the floor's moving datum.
+    // 23..25 are corridor coaches, 26 the tank, 27 an integral motor.
+    let bounds=view.railLamps[2];
+    let wall=abs(q.x);
+    let well=1.-smoothstep(1.02,1.3,q.y);
+    let inside=select(smoothstep(1.11,1.21,q.y)*(1.-smoothstep(1.196,1.302,wall))*
+      (1.-smoothstep(3.59,3.73,q.y))*(1.-smoothstep(bounds.y-.11,bounds.y,abs(q.z-bounds.x))),0.,loco);
+    let ray=reflect(-eye,n);
+    let rim=schlickWeight(dot(eye,n));
+    let brass=smoothstep(.28,.52,tint.g)*smoothstep(.145,.32,tint.r-tint.b);
+    let bright=smoothstep(.16,.42,tint.b)*(1.-smoothstep(.03,.125,abs(tint.r-tint.b)));
+    let hard=max(brass,bright*well);
+    let uv=vec2f(q.z+q.x,q.y+.32*q.x);
+    let grime=(waviness(uv*vec2f(8.,1.4))-.5)*.19+(waviness(uv*vec2f(71.,4.))-.5)*.085;
+    let shadeWell=1.-.42*well*(1.-smoothstep(.49,1.25,wall));
+    let seat=smoothstep(1.17,2.16,q.y);
+    let recess=mix(.42,.87,seat)*(1.-.34*smoothstep(3.02,3.58,q.y));
+    result*=shadeWell*mix(1.+grime-.14*well,recess,inside);
+    let gloss=(.045+.2*rim+.077*view.weather.z)*(1.-inside)+hard*(.38+.44*rim);
+    lampGloss=gloss;
+    let stripe=smoothstep(-.16,.08,ray.y)*(1.-.66*smoothstep(.14,.92,ray.y));
+    let shine=view.skyLight.rgb*stripe*openSky+direct*pow(max(0.,dot(ray,view.sun.xyz)),88.);
+    result+=gloss*shine*mix(vec3f(.52),tint+.12,hard);
+    if(loco||motor){
+      let gap=q-view.railFire.xyz;
+      var shield=(1.-smoothstep(.99,1.24,wall))*(1.-smoothstep(.07,.33,gap.z));
+      shield*=smoothstep(-.43,-.27,gap.y)*(1.-smoothstep(1.2,2.,abs(gap.z)));
+      result+=tint*shield*view.railFire.w*vec3f(1.,.39,.12)/(.125+dot(gap,gap));
+    }
+    if(inside>0.){
+      let dz=min(abs(view.railLamps[0]-q.z),abs(view.railLamps[1]-q.z));
+      let lateral=select(min(abs(q.x-.11),abs(q.x+.81)),q.x,motor);
+      let toLamp=vec3f(lateral,q.y-3.4,min(min(dz.x,dz.y),min(dz.z,dz.w)));
+      let pool=(.085+.39/(.29+dot(toLamp,toLamp)))*(.7+.3*n.y);
+      result+=inside*tint*vec3f(1.,.63,.3)*pool*(.09+1.42*view.skyLight.w);
+    }
+  }else if(window||kind==7.||kind==12.||kind==13.){
     lampGloss=1.;
     let glass=glazing(p,n,eye,kind,tex,seed,tint,result,footprint,alpha,sourceKind>=32.,room,probe,cloud,openSky,&roomPower);
     result=glass.rgb;

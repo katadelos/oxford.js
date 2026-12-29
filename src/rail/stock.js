@@ -1,8 +1,10 @@
 import * as T from 'three'
-import {engine,cabFloor,cabFree,exhaustStride,part,exhaust,lamp} from './engine.js'
-import {coach,axleOffset,coachFree,doorZ} from './coach.js'
+import {engine,cabFloor,cabFree,exhaustStride,prairieAxles,part,lamp} from './engine.js'
+import {exhaust} from './exhaust.js'
+import {branchTank} from './branchTank.js'
+import {coach,axleOffset,coachLayout} from './coach.js'
 import {railMotor} from './motor.js'
-import {coachCount,bogieOffset,enginePivot} from './dimensions.js'
+import {coachCount,bogieOffset,locomotiveDimensions} from './dimensions.js'
 
 // Circa 1912, before the December renumbering. Assume the oldest Dean
 // stock still carries chocolate and cream. Rake lengths, fleet numbers
@@ -12,7 +14,7 @@ export function rollingStock(kind,number,dusk,distant=false){
   if(kind==='motor')return railMotor(number,dusk,distant)
   const local=kind==='local',count=coachCount(kind)
   const cars=Array.from({length:count},(_,i)=>{
-    const car=distant?coachOutline(local):coach(i,count,dusk,local)
+    const car=distant?coachOutline(coachLayout(i,count,local)):coach(i,count,dusk,local)
     if(!distant&&(i===0||i===count-1)){
       const end=i===0?-1:1,tail=lamp(car.group,'#f2341e')
       tail.position.set(.816,1.391,end*8.011)
@@ -20,8 +22,9 @@ export function rollingStock(kind,number,dusk,distant=false){
       car.tailLamp=sign=>{tail.visible=sign===end}
       car.tailLamp(-1)
     }
-    return {...car,doorZ,free:coachFree}
+    return car
   })
+  if(local)return {cars,engines:[{...branchTank(number,distant),sign:1}]}
   const tank=distant?prairieOutline():engine(number)
   const cab={x:.9,z:-3.47,floor:cabFloor,free:cabFree}
   return {cars,engines:[{...tank,sign:1,cab,exhaustStride}]}
@@ -29,20 +32,25 @@ export function rollingStock(kind,number,dusk,distant=false){
 
 // Keep other trains inexpensive. One batch of opaque panels plus wheels,
 // no fittings, signs, glass, articulation or interiors.
-const iron='#2c2d30',green='#234632',cream='#f6e6bc',chocolate='#563229'
-function coachOutline(local){
+const iron='#2c2d30',green='#234632'
+function coachOutline({body,upper,roof,brake,composite,doorZ}){
   const group=new T.Group()
   part(group,f=>{
-    f.box(0,1.43,0,2.58,1.12,15.85,chocolate)
-    f.box(0,2.64,0,2.58,1.31,15.85,local?chocolate:cream)
-    f.box(0,3.38,0,2.72,.21,15.99,'#bbb9b2')
-    f.box(0,3.59,0,.98,.26,15.85,chocolate)
-    f.box(0,3.76,0,1.09,.1,15.94,'#bbb9b2')
+    f.box(0,1.43,0,2.58,1.12,15.85,body)
+    f.box(0,2.64,0,2.58,1.31,15.85,upper)
+    f.box(0,3.38,0,2.72,.21,15.99,roof)
+    f.box(0,3.59,0,.98,.26,15.85,body)
+    f.box(0,3.76,0,1.09,.1,15.94,roof)
     for(const k of [-1,1]){
       f.box(k*1.4,.82,0,.3,.07,15.85,iron)
-      f.box(0,2.27,k*7.93,2.58,2.12,.07,chocolate)
+      f.box(0,2.27,k*7.93,2.58,2.12,.07,body)
       for(let i=-8;i<=8;i++){
-        f.box(k*1.3,2.49,i*.91,.045,.92,.73,'#403a35')
+        if(!brake||i<3)f.box(k*1.3,2.49,i*.91,.045,.92,composite?.81:.73,'#403a35')
+        else if(i===3){
+          f.box(k*1.365,2.41,3.2,.18,1.32,.6,body)
+          f.box(k*1.37,2.55,3.2,.157,.57,.614,'#292827')
+          for(const z of [5.3,7.05])f.box(k*1.3,2.49,z,.045,.81,.47,'#403a35')
+        }
         f.box(k*.492,3.59,i*.91,.032,.14,.59,'#999587')
       }
       for(const j of [-1,1]){
@@ -51,9 +59,10 @@ function coachOutline(local){
       }
     }
   })
-  return {group,bogies:[]}
+  return {group,bogies:[],doorZ}
 }
 function prairieOutline(){
+  const {pivot:enginePivot}=locomotiveDimensions('prairie')
   const group=new T.Group()
   part(group,f=>{
     f.box(0,1.31,0,2.54,.25,9.57,iron)
@@ -74,5 +83,5 @@ function prairieOutline(){
     }
     for(const z of [-1.9812,-.1524,1.524])f.cyl(0,.705,z,.705,.705,1.63,iron,12,Math.PI/2)
   })
-  return {group,update:exhaust(group,2.97,3.76,.70485,6)}
+  return {group,axles:prairieAxles,update:exhaust(group,2.97,3.76,.70485,6)}
 }

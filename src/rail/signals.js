@@ -1,54 +1,95 @@
-import * as T from 'three'
-import {part} from './engine.js'
+import {Group} from 'three'
 import {world,angle} from '../survey/southRoads.js'
-import {heightAt} from '../landscape/terrain.js'
+import {heightAt,terrainRevision} from '../landscape/terrain.js'
+import {trainEnds,locomotiveDimensions} from './dimensions.js'
+import {centre,railLevel} from './line.js'
+import {crossings} from './crossings.js'
+import {semaphoreShop} from './semaphore.js'
 
-// Lower-quadrant stop signals. Keep the existing posts at Oxford South,
-// Handborough and Eynsham (OS 25-inch SP4314 and SP4308). The other
-// starter positions and release times illustrate the service pattern.
-// A shared starter has one arm even where several trains use that road.
-export function signals(scene,fleet){
-  const posts=[]
-  let southStarter
-  const white='#ebe1cb',iron='#373538'
-  const mast=new T.Group(),arm=new T.Group()
-  part(mast,f=>{
-    f.box(0,3.26,0,.22,6.95,.21,white)
-    f.box(0,.61,0,.26,1.47,.27,iron)
-    f.cyl(0,6.84,0,.03,.19,.32,white,6)
-    for(const k of [-1,1])f.beam(k*.19,0,.9,k*.19,6,.19,.047,iron)
-    for(let i=1;i<=18;i++)f.box(0,i*.31,.9-i*.037,.43,.041,.042,iron)
-  })
-  part(arm,f=>{
-    f.box(.77,0,0,1.74,.39,.07,'#a33728')
-    f.box(1.16,0,0,.27,.4,.086,white)
-    f.ball(-.22,0,0,.31,.36,.095,iron)
-    f.cyl(0,0,0,.061,.061,.136,iron,10,0,Math.PI/2)
-  })
-  const glass=new T.CircleGeometry(.115,16)
-  const red=new T.MeshBasicMaterial({color:'#ff3524'}),green=new T.MeshBasicMaterial({color:'#5dfea9'})
-  function build({x,y,z},heading,height=5.6,existing=false){
-    const group=existing?new T.Group():mast.clone()
+// Lower quadrant signals, c.1912. The timetable owns the path and
+// authority. Derive the indications from that same movement, including
+// the detached engine at the loop, rather than a second signal clock.
+export function signals(scene,fleet,dusk){
+  const posts=[],shop=semaphoreShop()
+  let southStarter,revision
+  function build({x,y,z},heading,type='stop',height=5.6){
+    const group=new Group()
     group.position.set(x,y,z)
     group.rotation.y=heading
-    const blade=arm.clone()
-    blade.position.set(0,height,-.18)
-    const lamp=new T.Mesh(glass,red)
-    lamp.rotation.y=Math.PI
-    lamp.position.set(-.21,height+.07,-.292)
-    group.add(blade,lamp)
+    shop.mount(group,type,height)
+    const arms=[false]
+    if(type==='junction')arms.push(true)
+    const heads=arms.map(branch=>({move:shop.fit(group,type,height,branch),calls:[]}))
     group.traverse(o=>{o.castShadow=false;o.userData.rollingStock=true})
+    group.visible=false
     scene.add(group)
-    posts.push({group,blade,lamp,working:[]})
-    return posts.at(-1)
+    const post={group,heads}
+    posts.push(post)
+    return post
   }
+  function standing(road,s,dir,offset,type,height){
+    const p=road.sample(s,dir*offset),q=road.sample(s+dir,dir*offset)
+    const heading=Math.atan2(q.x-p.x,q.z-p.z)
+    const known=posts.find(({group})=>Math.hypot(group.position.x-p.x,group.position.z-p.z)<.99
+      &&Math.cos(group.rotation.y-heading)>.96)
+    if(known)return known
+    p.y-=.273
+    return build(p,heading,type,height)
+  }
+  // A shared starter has a single arm per route. Don't release the
+  // train before a run-round has finished or a crossing is shut. Hold
+  // the signal off until the last vehicle has passed its actual post.
+  function route(train,leg,s,post,branch=false,gate){
+    const [front,rear]=trainEnds(train.service,leg.dir)
+    const crossing=gate&&leg.trip.road.nearest(gate.a,gate.b)
+    post.heads[+branch].calls.push(()=>{
+      const state=train.state
+      if(state.leg!==leg||state.since<leg.turn||state.wait>=7)return false
+      const d=(s-state.s)*leg.dir
+      // At both stations the Up starter stands beyond the gates.
+      // They can reopen after the tail has cleared the road while
+      // the train is still approaching that starter.
+      if(gate&&gate.progress<1&&(state.s-crossing)*leg.dir<rear+gate.width/2)return false
+      return d<front+405&&d> -rear-2
+    })
+  }
+  const roadGate=name=>crossings.find(p=>p.id===(name==='Eynsham'?'eynsham':'leigh'))
+  // OS 25-inch SP4314 and SP4308. Fit the mast and ladder already
+  // standing at Handborough and Eynsham. Keep their platform datum.
   for(const train of fleet)for(const leg of train.service.schedule){
-    const {stop,trip,dir}=leg
+    const {stop,next,trip,dir}=leg,{road}=trip
+    if(next.name==='Handborough'){
+      const s=next.s-110,p=road.sample(s,4.81)
+      p.y=next.y-.273
+      route(train,leg,s,build(p,next.angle,'existing'))
+    }
+    if(next.name==='Eynsham'||next.name==='South Leigh'){
+      // Protect the east end road crossing on the descending mileage
+      // toward Witney. Fishtails stand at caution for the station stop.
+      const s=next.s-dir*123
+      if(dir>0)route(train,leg,s,standing(road,s,dir,3.2,'stop'),false,roadGate(next.name))
+      standing(road,s-dir*516,dir,3.16,'distant')
+    }
+    if(leg.turn&&stop.name!=='Oxford'){
+      // Short shunt arms clear just for the initial light-engine move
+      // out of the platform road. No backing discs on this date.
+      const s=stop.s+(stop.name==='Witney'?94:69)
+      const post=standing(road,s,1,2.55,'shunt',.753)
+      const tail=locomotiveDimensions(train.service.kind).length/2
+      post.heads[0].calls.push(()=>train.state.leg===leg&&train.state.since<trip.loop.clear
+        &&train.power.s<s+tail+1)
+    }
     const south=stop.name==='Oxford'&&Math.cos(stop.angle)>0
-    let distance,offset=3.2,existing=false
+    let distance,offset=3.2,type='stop',gate
     switch(stop.name){
       case 'Oxford': distance=south?176:136;break
-      case 'Yarnton': distance=dir>0?66:90;break
+      case 'Yarnton':
+        // The Engineer, 27 Aug 1909 pp.214–15: power-operated signals,
+        // split bracket with the taller doll over the post. Indicate
+        // Worcester on the right, Witney on the lower left-hand arm.
+        distance=dir>0?66:90
+        type=dir>0?'junction':'electric'
+        break
       case 'Kidlington': distance=dir>0?87:105;break
       case 'Blenheim & Woodstock': distance=112;break
       case 'Witney': distance=115;break
@@ -57,43 +98,64 @@ export function signals(scene,fleet){
       case 'Radley': distance=93;offset=dir*3.2;break
       case 'Abingdon': distance=248;break
       case 'Eynsham':
-        distance=dir>0?38:82;offset=dir>0?3.42:3.32;existing=true
+        distance=dir>0?38:82;offset=dir>0?3.42:3.32;type='existing'
         break
       case 'Handborough':
-        distance=76;offset=14.26;existing=true
+        distance=76;offset=14.26;type='existing'
         break
       default: continue
     }
+    if(dir<0&&(stop.name==='Eynsham'||stop.name==='South Leigh'))gate=roadGate(stop.name)
     const s=stop.s+dir*distance
-    const p=trip.road.sample(s,dir*offset),q=trip.road.sample(s+dir,dir*offset)
-    let post=posts.find(({group})=>Math.hypot(group.position.x-p.x,group.position.z-p.z)<1)
+    let post
     if(south){
       const [x,z]=world(-506.9,275)
-      post=southStarter??=build({x,y:heightAt(x,z),z},Math.atan(.196)-angle,8.57,true)
-    }else if(!post){
-      p.y=(existing?stop.y:p.y)-.273
-      post=build(p,Math.atan2(q.x-p.x,q.z-p.z),5.6,existing)
-    }
-    post.working.push({train,leg,s})
+      post=southStarter??=build({x,y:heightAt(x,z),z},Math.atan(.196)-angle,'stop',8.57)
+    }else if(type==='existing'){
+      const p=road.sample(s,dir*offset),q=road.sample(s+dir,dir*offset)
+      p.y=stop.y-.273
+      post=build(p,Math.atan2(q.x-p.x,q.z-p.z),type)
+    }else post=standing(road,s,dir,offset,type,type==='junction'?6.327:5.6)
+    route(train,leg,s,post,type==='junction'&&train.service.destination==='Witney',gate)
   }
-  // Up starter and Down home share Handborough's station limits.
-  const hand=fleet.find(f=>f.service.destination==='Handborough')
-  const leg=hand.service.schedule.find(l=>l.next.name==='Handborough')
-  const s=leg.next.s-110,p=leg.trip.road.sample(s,4.81)
-  p.y=leg.next.y-.273
-  build(p,leg.next.angle,5.6,true).working.push({train:hand,leg,s})
-  return (camera,visible,dt)=>{
-    for(const {group,lamp,blade,working} of posts){
+  // S.P. marks on the Oxford & Birmingham main at Thrupp, OS SP 483
+  // 159. The Woodstock car is on the single line alongside. No main
+  // line authority from it. Interpret the southern post as a distant.
+  for(const [a,b,y,yaw,k] of [[-2600,-9585,2.755,-.054491,-1],
+    [-2600,-9585,2.755,-.054491,1],[-2648.3,-8967,1.856,-.099669,-1]]){
+    const [x,z]=world(a+4.37*k*Math.cos(yaw),b-4.37*k*Math.sin(yaw))
+    build({x,y,z},yaw-angle+(k<0?Math.PI:0),b===-8967?'distant':'stop',5.86)
+  }
+  // Oxford, short ground arms in the six-foot on either side of the
+  // shunting crossover. The off-centre mount keeps the tips clear of
+  // running boards on the adjacent road. Locations are interpretive.
+  const yardYaw=Math.atan(.196),c=Math.cos(yardYaw),s=Math.sin(yardYaw)
+  function ground(u,v,south,authority){
+    const [x,z]=world(centre(0)+u*c+v*s,v*c-u*s)
+    const post=build({x,y:railLevel,z},yardYaw-angle+(south?0:Math.PI),'shunt',.695)
+    post.heads[0].calls.push(authority)
+  }
+  ground(3.56,-56,true,p=>p&&p.speed<0&&p.z< -47)
+  ground(-3.56,7,false,p=>p&&p.diverging&&p.speed>0&&p.z> -15)
+  ground(.14,7,false,p=>p&&!p.diverging&&p.speed>0&&p.z> -15&&p.z<78)
+  return (camera,visible,dt,yard)=>{
+    if(revision!==terrainRevision&&southStarter){
+      const p=southStarter.group.position
+      p.y=heightAt(p.x,p.z)
+      revision=terrainRevision
+    }
+    const night=dusk.value
+    shop.light(night)
+    for(const {group,heads} of posts){
+      const showing=group.visible
       group.visible=visible&&camera.position.distanceToSquared(group.position)<550**2
       if(!group.visible)continue
-      const clear=working.some(({train,leg,s})=>{
-        const state=train.state
-        const d=(s-state.s)*leg.dir
-        return state.leg===leg&&state.wait<7&&d<420&&d>-(train.service.kind==='motor'?14:29)
-      })
-      const target=clear?-Math.PI/4:0
-      blade.rotation.z=dt?blade.rotation.z+T.MathUtils.clamp(target-blade.rotation.z,-dt*1.72,dt*1.72):target
-      lamp.material=blade.rotation.z<-.53?green:red
+      let taken=false
+      for(const {move,calls} of heads){
+        const clear=!taken&&calls.some(released=>released(yard))
+        move(clear,showing?dt:0,night)
+        taken||=clear
+      }
       group.updateMatrixWorld(true)
     }
   }

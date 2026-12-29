@@ -1,7 +1,6 @@
 import {timetable,position,until,enginePosition} from './timetable.js'
 import {gatekeeper} from './gatekeeper.js'
-import {coachCount,coachLength,bogieOffset,engineLength,enginePivot,
-  motorOffset,motorLength,motorPivot,trainEnds} from './dimensions.js'
+import {coachCount,coachLength,bogieOffset,locomotiveDimensions,motorDimensions,trainEnds} from './dimensions.js'
 
 // Each body rides the chord between its bogie pivots, including on
 // crests and bridge approaches. The motor's passenger datum sits off
@@ -24,13 +23,15 @@ function align(body,road,s){
 // query needs them. Reuse the stationary rake during a run-round.
 function working(service){
   const {kind}=service,motor=kind==='motor',count=coachCount(kind)
+  const {length:engineLength,pivot:enginePivot}=locomotiveDimensions(kind)
+  const size=motorDimensions(service.number)
   const cars=Array.from({length:count},(_,i)=>motor?
-    {offset:motorOffset,length:motorLength,pivot:motorPivot,datum:motorOffset}:
+    {offset:size.datum,...size}:
     {offset:(i+.5-count/2)*coachLength,length:coachLength,pivot:bogieOffset,datum:0})
   const engine=motor?null:{offset:0,length:engineLength,pivot:enginePivot,datum:0}
   const bodies=motor?cars:[...cars,engine]
   const powerOffset=(count*coachLength+engineLength)/2
-  const reach=trainEnds(kind,1)[0]+2
+  const reach=trainEnds(service,1)[0]+2
   let state,power,point,radius,placed,locomotive
   function advance(clock){
     state=position(service,clock)

@@ -1,3 +1,5 @@
+import {railSegment,sleeper,timbers} from '../../rail/permanentWay.js'
+import {railHead} from '../../rail/line.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {workedField} from '../../landscape/v2/cultivation.js'
@@ -68,30 +70,30 @@ export function gradeThruppRail(){
   })
 }
 
-const ballast='#837867',timber='#514236',metal='#5f564e',iron='#41413d'
-const brick='#815744',stone='#aea086',white='#ddd6bf'
+const ballast='#837867',metal='#5f564e',iron='#41413d'
+const brick='#815744',stone='#aea086'
 const sides=[-1,1]
 
 export function railwayTrack(line,double=true){
+  let run=0
   for(let i=1;i<line.length;i++){
     const [a,b,h]=line[i-1],[A,B,H]=line[i]
     const length=Math.hypot(A-a,B-b),slope=-Math.atan2(H-h,length)
     const f=site(0,0,a,b,Math.atan2(a-A,B-b))
     const mid=(h+H)/2-f.height
     f.box(0,mid-.176,length/2,double?8.24:3.1,.34,length+.12,ballast,0,0,slope)
-    const count=Math.round(length/.8)
+    // Existing station profiles place the tread 224 mm above the
+    // surveyed shoulder. Keep this level through the bridge spans.
+    const shift=.224-railHead
     for(const side of double?sides:[0]){
       const axis=side*1.83
-      for(let j=0;j<count;j++){
-        const t=(j+.5)/count
-        f.box(axis,h+(H-h)*t-f.height+.033,t*length,2.62,.102,.263,timber,0,0,slope)
-      }
-      for(const k of sides){
-        const x=axis+k*.75
-        f.box(x,mid+.145,length/2,.077,.131,length+.03,metal,0,0,slope)
-        f.box(x,mid+.212,length/2,.083,.024,length+.03,'#aaa79d',0,0,slope)
-      }
+      railSegment(f,axis,mid+shift,length/2,0,slope,length)
+      timbers(run,run+length,(s,i)=>{
+        const d=s-run
+        sleeper(f,axis,h+(H-h)*d/length-f.height+shift,d,0,slope,i)
+      })
     }
+    run+=length
   }
 }
 
@@ -132,16 +134,8 @@ export function thruppRail(){
   // the west side by plot 79. Arm types and operating state inferred.
   for(const [b,k] of [[-9585,-1],[-9585,1],[-8967,-1]]){
     const [f,y]=frame(b),x=4.37*k
-    f.box(x,y+2.96,0,.22,6.95,.22,white)
-    f.box(x,y+.13,0,.27,1.37,.27,iron)
-    f.box(x,y+5.83,0,.26,.85,.26,iron)
-    f.cyl(x,y+6.53,0,.045,.19,.26,white,8)
-    f.box(x+.75*k,y+5.86,.18*k,1.67,.28,.065,'#aa3827')
-    f.box(x+1.18*k,y+5.86,.18*k,.18,.29,.074,white)
-    f.box(x-.25*k,y+5.85,.18*k,.38,.5,.12,iron)
-    f.cyl(x-.25*k,y+5.89,.18*k,.121,.121,.16,'#76271d',12,0,Math.PI/2)
-    for(const j of sides)f.beam(x+.19*j,y,-1.43*k,x+.19*j,y+5.73,-.22*k,.041,iron)
-    for(let j=1;j<19;j++)f.box(x,y+j*.3,(-1.43+j*.063)*k,.41,.034,.041,iron)
+    // Above the base the working signal is carried by rail/signals.
+    f.box(x,y-.037,0,.352,.167,.352,iron)
     f.obstacle(x,0,.32,.32)
   }
 }

@@ -1,3 +1,5 @@
+import {platformLamp,platformSeat} from './stationFurniture.js'
+import {canopyStandard,rainTray,drainArm} from './stationCanopy.js'
 import {a,b,angle,head,c,s,top,clamp,road,co,si} from './northStationLevels.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
@@ -167,11 +169,11 @@ function office(f){
   // street canopy continues past the booking passage. Braces inferred.
   hall.box(.38,3.39,1.21,16.78,.14,2.58,slate,0,0,.097)
   for(const y of [3.18,3.34])hall.box(.38,y,2.47,16.87,.11,.14,cream)
+  rainTray(face(hall,.38,0),16.87,3.301,2.478)
   for(const x of [-7.67,-2.38,4.13,8.42]){
-    hall.cyl(x,1.56,2.27,.068,.091,3.18,paint,8)
-    hall.cyl(x,.26,2.27,.14,.16,.54,paint,8)
+    canopyStandard(hall,x,2.27,3.16,paint)
+    drainArm(hall,x,3.301,2.565,2.27,.201)
     hall.beam(x,2.42,2.27,x,3.35,.26,.089,paint)
-    hall.obstacle(x,2.27,.32,.32)
   }
   hip(hall,19.2,6.1,h,1.09,slate)
   const {front:wing,back:outside,end}=wall(face(f,6.2,5.56,pi),'booking',24.11,5.36,1.02,true)
@@ -203,10 +205,22 @@ function office(f){
   roof.box(0,3.33,-5.17,24.28,.37,.13,cream)
   roof.box(0,3.58,-5.17,24.33,.12,.21,brown)
   for(let i=0;i<80;i++)roof.box(-11.9+i*.302,3.09,-5.17,.251,.15,.12,cream)
+  rainTray(face(roof,0,-5.22,pi),24.33,3.451,-.024)
+  roof.box(0,3.677,-1.02,24.25,.155,.198,paint)
+  // Weather the narrow overlap where the shelter rises above the
+  // eaves of the booking office.
+  roof.box(.069,3.592,-.248,24.12,.554,.102,cream)
+  for(const y of [3.37,3.837])roof.box(.069,y,-.294,24.13,.061,.087,brown)
+  for(let i=0;i<21;i++)roof.box(.069+(i-10)*1.2,3.6,-.305,.056,.43,.024,paint)
+  for(let i=0;i<6;i++){
+    const z=-.28-i*.911
+    roof.box(0,3.814+.093*z,z,24.23,.112,.093,brown)
+  }
   for(const x of [-11.23,-5.51,.21,5.93,11.65]){
-    roof.cyl(x,1.67,-1.02,.071,.105,3.34,paint,8)
-    roof.cyl(x,.32,-1.02,.134,.15,.64,paint,8)
-    roof.obstacle(x,-1.02,.3,.3)
+    canopyStandard(roof,x,-1.02,3.605,paint)
+    drainArm(roof,x,3.451,-5.286,-1.02,.205)
+    roof.box(x,3.302,-3.06,.109,.112,4.24,paint)
+    for(const z of [-2,-3,-4])roof.beam(x,3.313,z,x,3.797+z*.093,z+.34,.057,paint)
     roof.beam(x,2.38,-1.02,x,3.47,-4.79,.106,paint)
     roof.beam(x,3.52,-4.96,x,3.82,-.33,.122,paint)
   }
@@ -228,19 +242,8 @@ function platform(f){
     front.sign('&  WOODSTOCK',0,3.01,.109,5.27,.5,paint,cream)
     f.obstacle(x,5.03,5.46,.16)
   }
-  for(const x of [25,56,88,128]){
-    f.cyl(x,2.72,5,.062,.091,3.8,paint,8)
-    f.cyl(x,4.67,5,.29,.17,.53,'#ffe8bc',4)
-    f.cyl(x,5.04,5,.035,.37,.24,iron,4)
-    f.box(x,4.18,5,.98,.064,.073,paint)
-    f.obstacle(x,5,.21,.21)
-  }
-  for(const x of [43,76,100]){
-    f.box(x,1.31,4.86,3.66,.11,.53,brown)
-    f.box(x,1.65,5.05,3.66,.41,.11,brown)
-    for(const k of sides)f.box(x+k*1.33,1.13,4.86,.144,.51,.53,iron)
-    f.obstacle(x,4.86,3.69,.56)
-  }
+  for(const x of [25,56,88,128])platformLamp(f,x,.86,5,'WOODSTOCK',paint)
+  for(const x of [43,76,100])platformSeat(placed(f,x,4.86,pi,.86),3.66)
   // Hensington House garden wall, clipped shrubs and the platform bed.
   f.box(81,1.43,7.66,125,2.76,.42,stone)
   f.box(81,2.85,7.66,125,.174,.58,trim)

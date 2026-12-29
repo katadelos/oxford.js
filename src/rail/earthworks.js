@@ -35,13 +35,14 @@ export function layExtensions(trackway){
   const bed=([a,b,h])=>[a,b,h-railHead]
   for(const {down,up,tracks,intervals} of extensions){
     for(const line of tracks===2?[down,up]:[down]){
-      let from=0
+      let from=0,run=0
       for(const {start,end,existing} of intervals){
         if(existing){
-          if(start>from)trackway(line.slice(from,start+1).map(bed),false,true)
+          if(start>from)trackway(line.slice(from,start+1).map(bed),false,true,run)
+          run=0
           from=end
         }else if(end-from>=48||end===line.length-1){
-          trackway(line.slice(from,end+1).map(bed),false,true)
+          run=trackway(line.slice(from,end+1).map(bed),false,true,run)
           from=end
         }
       }

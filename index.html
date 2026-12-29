@@ -153,7 +153,7 @@ body:has(#rail:not([hidden])) #cab{top:calc(var(--top) + 118px)}
 #boarding,#interact{background:var(--gold);color:#172622;font-weight:650}
 #boarding:hover,#interact:hover{background:#ffebbd}
 #carriageView,#connect,.riding #boarding{color:var(--gold);background:#fff1}
-.passenger #mode,.riding #orbit,.riding #train,.riding #fly,.exterior #stick{display:none!important}
+.passenger #mode,.riding #orbit,.riding #train,.riding #fly{display:none!important}
 #lock{position:fixed;bottom:var(--bottom);left:50%;transform:translateX(-50%);z-index:2;padding:5px;width:max-content;max-width:calc(100% - 2 * var(--side));font-size:13px}
 #lock div{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap}
 #lock output{flex:1;text-align:center;padding:0 9px;font-variant-numeric:tabular-nums}
@@ -450,7 +450,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   <div id="railInfo"><output id="service" aria-live="off"></output><span id="calling"></span></div>
   <button id="carriageView" title="Switch train camera (C)">Outside</button>
   <button id="interact" hidden title="Use (E)"></button>
-  <button id="connect" hidden title="Door (R)"></button>
+  <button id="connect" hidden title="Use (R)"></button>
   <button id="whistle" hidden title="Sound the whistle (H)">Whistle</button>
   <button id="watchTrain" hidden title="Advance all trains to the next approach">Watch next train</button>
   <button id="railSkip" title="Skip to departure or the next station">Next stop</button>

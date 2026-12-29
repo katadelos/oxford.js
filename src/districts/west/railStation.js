@@ -1,18 +1,28 @@
+import {railSurface} from '../../rail/ballast.js'
+import {panelLength} from '../../rail/trackPanel.js'
+import {pointwork} from '../../rail/pointwork.js'
+import {yardRoads} from '../../rail/sidings.js'
+import {gradeYards,turntable,bufferStop} from '../../rail/yardEquipment.js'
+import {goodsDock} from '../../rail/goodsDock.js'
+import {lineside} from '../../rail/lineside.js'
+import {luggageBarrows,trunk} from '../../rail/stationFurniture.js'
+import {wagon,wagonLength} from '../../rail/goods.js'
 import {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,waltonEast,waltonHeight,crossingHeight,roadCoordinates,pathLevel,pathCentre} from './railStationLevels.js'
 import {gradeRewley} from './rewleyTerminus.js'
 import {approach} from './gwrApproach.js'
 import {subway} from './gwrSubway.js'
-import {yardBuildings,engineRoad} from './gwrYard.js'
+import {yardBuildings} from './gwrYard.js'
 import {gwrPassenger} from './gwrPassenger.js'
 import {building} from '../../architecture/building.js'
 import {littlemore} from '../../rail/littlemore.js'
+import {locomotive} from '../../rail/deanGoods.js'
 import {layExtensions} from '../../rail/earthworks.js'
 import {haltsAndBridges} from '../../rail/halts.js'
 import {westStations} from '../../rail/westStations.js'
 import {northStations} from '../../rail/northStations.js'
 import {radleyStation} from '../../rail/radleyStation.js'
 import {abingdonBridges} from '../../rail/abingdonBridges.js'
-import {mainLines,formation,branch,centre,railLevel,railHead,railNorth} from '../../rail/line.js'
+import {mainLines,formation,branch,centre,railLevel,railNorth} from '../../rail/line.js'
 import {coalSpur} from '../../survey/grandpontSurvey.js'
 import {bletchleyCrossing} from '../../survey/canalBanks.js'
 import * as T from 'three'
@@ -26,7 +36,7 @@ import {material,masonry} from '../../architecture/materials.js'
 // The separate LNWR terminus and its approach belong to rewley.js.
 const K=[-1,1],pi=Math.PI
 const rail='#908a7c',iron='#343737',cream='#ded2af',red='#914938',wood='#644939',
-  stone='#b49d7c',brown='#58392e',roof='#515052',green='#264138',glass='#43565b'
+  stone='#b49d7c',brown='#58392e',roof='#515052',green='#264138'
 const gauges=[-5.55,-1.85,1.85,5.55]
 const gasworksLine=[mainLines[2].at(-1),...coalSpur]
 
@@ -96,6 +106,7 @@ export function gradeRail(){
     return u<18.95&&v>161.4&&v<180.4?railLevel-3.54:h
   })
   gradeRewley()
+  gradeYards()
 }
 
 const lead='#706863'
@@ -112,87 +123,16 @@ function station(p){
   }
 }
 
-// Stock positions and liveries are illustrative. All axle centres are
-// referred to the rail head and wheel centres lie on the gauge lines.
-const black='#252829',brass='#c79b4f',tyre='#595753'
-function wheel(f,x,r,spokes){
-  const y=.256+r
-  f.cyl(x,y,0,.12,.12,1.82,black,10,0,pi/2)
-  for(const k of K){
-    f.cyl(x,y,k*.75,r,r,.131,tyre,20,0,pi/2)
-    f.cyl(x,y,k*.84,r-.07,r-.07,.061,black,20,0,pi/2)
-    for(let i=0;i<spokes;i++)f.box(x,y,k*.88,r*1.8,.052,.05,green,0,i*pi/spokes)
-    f.cyl(x,y,k*.94,.127,.127,.11,rail,12,0,pi/2)
+const black='#252829'
+// Centre adjacent vehicles on the same pair of buffer faces, including
+// where the goods road curves. Allow some slack on the loose sidings.
+function rake(types,first,place,slack=0){
+  let end=first
+  for(const [j,type] of types.entries()){
+    const length=wagonLength(type)
+    wagon(place(end+length/2),type,slack?j+1:0)
+    end+=length+slack
   }
-}
-function buffers(f,L,y){
-  for(const k of K){
-    f.box(k*L,y,0,.14,.35,2.5,red)
-    for(const j of K){
-      f.cyl(k*(L+.16),y,j*.86,.105,.105,.31,iron,10,pi/2)
-      f.cyl(k*(L+.35),y,j*.86,.195,.195,.086,black,14,pi/2)
-    }
-  }
-}
-function locomotive(f){
-  for(const x of [-1.87,.31,2.51])wheel(f,x,.783,9)
-  f.box(0,1.37,0,7.42,.69,1.24,black)
-  f.box(0,1.87,0,7.39,.16,2.39,green)
-  buffers(f,3.71,1.39)
-  for(const k of K){
-    f.box(.32,1.12+k*.29,1.04*k,4.62,.135,.085,rail)
-    for(const x of [-1.87,.31,2.51]){
-      f.cyl(x,1.12+k*.29,1.07*k,.119,.119,.11,brass,9,0,pi/2)
-      f.box(x,1.88,k*1.07,1.46,.071,.26,brass)
-    }
-    f.box(-2.83,2.38,k*1.13,1.75,.98,.113,green)
-    f.box(-2.83,2.38,k*1.21,.92,.42,.076,brass)
-    f.box(-2.83,2.38,k*1.26,.83,.34,.046,black)
-    for(const j of K)f.box(-2.83+j*.79,3.32,k*1.14,.104,1.34,.103,green)
-    f.box(.34,2.6,k*.87,5.01,.059,.054,brass)
-  }
-  f.cyl(.14,2.49,0,.724,.724,4.44,green,28,pi/2)
-  for(const x of [-1.53,-.27,1.19])f.cyl(x,2.49,0,.742,.742,.058,brass,24,pi/2)
-  f.cyl(2.8,2.49,0,.758,.758,1.13,black,24,pi/2)
-  f.cyl(3.43,2.49,0,.653,.653,.13,iron,22,pi/2)
-  f.cyl(3.55,2.49,0,.123,.123,.16,brass,10,pi/2)
-  f.cyl(2.83,3.6,0,.258,.224,.931,black,16)
-  f.cyl(2.83,4.066,0,.354,.252,.173,'#b37c4d',16)
-  f.cyl(.51,3.24,0,.331,.39,.46,green,16)
-  f.ball(.51,3.49,0,.328,.23,.33,green)
-  f.cyl(-.96,3.37,0,.193,.28,.51,brass,14)
-  f.box(-1.99,3.01,0,.131,1.84,2.28,green)
-  for(const k of K){
-    f.cyl(-1.9,3.47,k*.67,.32,.32,.058,brass,18,pi/2)
-    f.cyl(-1.85,3.47,k*.67,.26,.26,.056,glass,18,pi/2)
-    f.box(-2.93,3.99,k*.64,2.19,.12,1.36,black,0,0,k*.106)
-  }
-  f.block(0,0,7.54,2.43)
-  const tender=placed(f,-6.87,0,0,0)
-  for(const x of [-1.52,0,1.52])wheel(tender,x,.492,5)
-  buffers(tender,2.37,1.39)
-  tender.box(0,1.29,0,4.68,.39,2.41,black)
-  tender.box(0,2,0,4.61,1.27,2.48,green)
-  tender.block(0,0,4.74,2.51)
-  for(const k of K){
-    for(const y of [1.62,2.46])tender.box(0,y,k*1.251,4.32,.03,.023,brass)
-    tender.sign('G   W   R',0,2.05,k*1.26,2.39,.61,green,cream,k>0?0:pi)
-  }
-  for(let j=0;j<14;j++)tender.ball((j%7-3)*.53,2.66,j<7?-.39:.39,.64,.32,.64,'#393635')
-}
-function wagon(f,i){
-  const colour=[brown,'#7a766c','#7d4635','#575854'][i%4]
-  for(const x of [-1.57,1.57])wheel(f,x,.428,4)
-  f.box(0,1.09,0,5.98,.28,2.36,wood)
-  buffers(f,3,1.23)
-  f.block(0,0,6.3,2.36)
-  for(const k of K){
-    f.box(k*2.93,1.87,0,.12,1.42,2.41,colour)
-    for(let j=0;j<7;j++)f.box(0,1.32+.194*j,k*1.14,5.92,.18,.099,colour)
-    for(let j=-2;j<=2;j++)f.box(j*1.43,1.89,k*1.21,.096,1.49,.075,iron)
-    f.sign(i%3?'G . W . R .':'C O A L',0,1.94,k*1.263,3.12,.57,colour,cream,k===1?0:pi)
-  }
-  if(i%3!==1)for(let j=-1;j<=1;j++)f.ball(j*1.61,2.43,0,1.33,.46,1.09,'#393537')
 }
 // Botley Road underbridge (DCL 6332), c.1908. The OS 25-inch line marked
 // F.P. is a separate, higher passage on the south, not another road span.
@@ -442,13 +382,7 @@ function southCabin(s){
   }
   stair.block(0,2.81,1.31,5.69)
   const signal=placed(s.level(-506.9,275),-506.9,275,angle,0)
-  signal.box(0,4.697,0,.248,9.83,.236,cream)
   signal.block(0,0,.25,.25)
-  signal.box(0,.64,0,.295,1.63,.285,black)
-  signal.cyl(0,9.94,0,.06,.23,.68,iron,6)
-  // The semaphore arm and lamp are operated by rail/signals.
-  for(const k of K)signal.box(k*.23,4.64,.37,.048,9.3,.051,iron)
-  for(let i=0;i<27;i++)signal.box(0,i*.331+.34,.37,.481,.041,.046,iron)
 }
 
 function sheepwashBridge(p,v,d){
@@ -492,21 +426,6 @@ function osneyBridge(s){
   }
 }
 
-function engineYard(s){
-  const pivot=placed(s.level(-725,-262),-725,-262,.37,0)
-  pivot.cyl(0,.02,0,10.12,10.3,.26,red,44)
-  pivot.cyl(0,.154,0,9.73,9.73,.058,iron,44)
-  pivot.box(0,.27,0,3.8,.23,19.7,wood)
-  for(const k of K){
-    pivot.box(k*.748,.438,0,.078,.129,19.74,rail)
-    pivot.box(k*1.78,.98,0,.065,.066,19.65,green)
-    for(let i=-9;i<=9;i+=2)pivot.box(k*1.78,.67,i,.071,.71,.071,iron)
-  }
-  for(const d of [0,1]){
-    const f=placed(s.level(-683,-227),-683+7*d,-239,pi/2,0)
-    for(let j=0;j<4;j++)wagon(placed(f,j*6.91,0,0,0),j+d)
-  }
-}
 // Timber pens by the LNWR goods road and at the foot of Becket Street.
 // OS 25-inch, cattle pens and weigh machines. Partitions are inferred.
 function pens(f,n){
@@ -530,30 +449,7 @@ function pens(f,n){
 function southernSidings(s){
   pens(placed(s.level(-476.24,159.17),-476.24,159.17,-1.047,0),4)
   pens(placed(s.level(-450,426),-450,426,-1.465,0),7)
-  const dock=placed(s.level(-457,321),-457.33,321,1.576,0)
-  dock.box(0,.279,0,69,1.22,3.61,stone)
-  dock.block(0,0,69,3.61)
-  for(const k of K)dock.box(0,.91,k*1.71,69,.151,.31,wood)
-  for(const [x,z,n] of [[-21,0,4],[-6,-.34,3],[18,.11,5]]){
-    for(let i=0;i<n;i++)for(let j=0;j<2;j++){
-      const a=x+i*1.43,b=z+j*1.25-.6
-      dock.box(a,1.51,b,1.32,1.11,1.17,'#976b44')
-      for(const k of K){
-        dock.box(a+k*.52,1.51,b,.097,1.16,1.21,wood)
-        dock.beam(a-.56,1.02,b+k*.59,a+.56,2.02,b+k*.59,.084,wood)
-      }
-    }
-  }
-  // A pair of hand cranes on the open transfer bank.
-  for(const x of [-28,9]){
-    dock.cyl(x,2.34,0,.21,.38,3.18,iron,12)
-    dock.cyl(x,1.32,0,.59,.7,.67,iron,12)
-    dock.beam(x,1.66,0,x,5.94,4.36,.268,wood)
-    dock.beam(x,3.94,0,x,5.94,4.36,.081,iron)
-    dock.cyl(x,5.94,4.36,.27,.27,.19,iron,12,pi/2)
-    dock.box(x,4.92,4.61,.043,2.17,.043,iron)
-    dock.ball(x,3.81,4.61,.12,.18,.12,iron)
-  }
+  goodsDock(s)
   osneyBridge(s)
 }
 export function gwrStation(s){
@@ -561,6 +457,7 @@ export function gwrStation(s){
   const p=placed(frame,centre(0),0,angle,0)
   station(p)
   gwrPassenger(s,frame,p)
+  luggageBarrows(p)
   approach(s,p)
   yardBuildings(s,p)
   botleyBridge(frame)
@@ -568,19 +465,16 @@ export function gwrStation(s){
   return {frame,p}
 }
 export function* railStation(s){
-  const {frame,p}=gwrStation(s)
+  const {p}=gwrStation(s)
   yield
   passengers(p)
   sheepwashBridge(p,-83/along,24.6)
   yield
-  locomotive(placed(p,1.85,62,pi/2,0))
-  for(let j=0;j<7;j++)wagon(placed(p,1.85,74.87+j*6.89,pi/2,0),j)
-  yield
-  engineYard(s)
+  locomotive(placed(p,1.85,173,pi/2,0))
   yield
   southernSidings(s)
   yield
-  approaches(s,p)
+  approaches(s)
   yield
   haltsAndBridges()
   littlemore(s)
@@ -592,31 +486,6 @@ export function* railStation(s){
 
 // Small groups waiting clear of the stairheads and the platform edge.
 function passengers(p){
-  const cases=['#77412c','#916039','#63513a','#68543d']
-  function trunk(f,y,i){
-    const hide=cases[i%cases.length]
-    f.box(0,y+.218,0,.88,.42,.53,hide)
-    f.box(0,y+.426,0,.9,.056,.55,hide)
-    for(const k of K){
-      f.box(.293*k,y+.235,0,.056,.462,.559,brown)
-      f.box(.293*k,y+.266,.284,.089,.086,.026,brass)
-      f.box(.12*k,y+.485,0,.037,.085,.038,black)
-    }
-    f.box(0,y+.534,0,.271,.041,.044,black)
-    f.box(-.143,y+.231,.269,.136,.081,.014,cream,0,-.16)
-  }
-  for(const [u,v,a] of [[14.3,79,.12],[-11.8,116,-.15],[13.46,150,.03]]){
-    const cart=placed(p,u,v,a,.77)
-    for(const k of K){
-      for(const j of K)cart.cyl(j*.495,.227,k*.68,.216,.216,.097,iron,11,pi/2)
-      cart.beam(k*.4,.42,1.23,k*.4,1.12,1.57,.066,green)
-    }
-    cart.box(0,1.13,1.57,.89,.073,.075,green)
-    cart.box(0,.463,0,1.13,.127,2.5,wood)
-    cart.block(0,.11,1.06,2.75)
-    for(let i=-1;i<=1;i++)trunk(placed(cart,0,i*.72,0,0),.532,i+2)
-    trunk(placed(cart,-.04,.04,.08,0),.996,1)
-  }
   let i=0
   for(const [u,v,a] of [[12,70,-1.48],[11.45,71.3,-2.78],[11.8,81,-1.79],
     [12.68,106,-1.24],[13.36,108,-2.63],[9.88,119,-1.34],[12,140,-1.23],
@@ -677,34 +546,6 @@ function approachGrade(x,z,h){
   return h
 }
 
-// Ballast and sleeper shadows remain legible after the small timber
-// and steel instances leave the detail bands on distant track.
-function railSurface(){
-  const image=document.createElement('canvas')
-  image.width=128;image.height=256
-  const g=image.getContext('2d')
-  g.fillStyle='#877968';g.fillRect(0,0,128,256)
-  for(let j=0;j<2700;j++){
-    g.fillStyle=['#685f52','#a9957b','#776f64'][j%3]
-    g.fillRect((j*3271)%128,(j*j*89+j*13)%256,2,2)
-  }
-  for(let j=0;j<8;j++){
-    g.fillStyle=j%3?'#554135':'#604b3b'
-    g.fillRect(16,32*j+12,96,9)
-    for(const k of K){
-      g.fillStyle='#362e29';g.fillRect(58+26*k,32*j+11,12,10)
-    }
-  }
-  for(const k of K){
-    g.fillStyle='#352f29';g.fillRect(61+26*k,0,6,256)
-    g.fillStyle='#ada698';g.fillRect(62+26*k,0,2.8,256)
-  }
-  const texture=new T.CanvasTexture(image)
-  texture.colorSpace=T.SRGBColorSpace
-  texture.wrapT=T.RepeatWrapping
-  texture.anisotropy=8
-  return new T.MeshLambertMaterial({map:texture,side:T.DoubleSide})
-}
 // OS Jericho and Alan Baxter, GWML Route Structures Gazetteer (2012),
 // DCL 6408. Two girder spans with brick approaches. The parapets, span
 // widths and springing of the surviving arches in 1908 are conjectural.
@@ -749,99 +590,40 @@ function waltonBridge(fixed){
     }
   }
 }
-// Fans traced on the Jericho and Osney plates. Run each group out
-// through a shared lead. Individual point blades and throws are inferred.
-function sidings(fixed,platform,trackway){
-  function lead(b,k){
-    const {x,slope}=formation(b)
-    return [x+k*5.55*Math.hypot(1,slope),b]
+function sidings(fixed,trackway){
+  for(const {line,stop,stock,offset} of yardRoads){
+    trackway(line,true)
+    const [u,v,y]=line.at(-1),[U,V]=line.at(-2)
+    if(stop)bufferStop(placed(fixed,u,v,Math.atan2(u-U,v-V),y))
+    if(!stock)continue
+    let j=line.length-1,run=0
+    rake(stock,offset,d=>{
+      for(;;j--){
+        const [a,b,h]=line[j],[x,z,H]=line[j-1],length=Math.hypot(x-a,z-b)
+        if(d<=run+length){
+          const f=(d-run)/length
+          return placed(fixed,a+(x-a)*f,b+(z-b)*f,Math.atan2(a-x,b-z)-pi/2,h+(H-h)*f)
+        }
+        run+=length
+      }
+    },.046)
   }
-  function yard(points,stop=true,stock){
-    const path=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
-    const coords=path.getSpacedPoints(Math.ceil(path.getLength()/3)).map(({x,z})=>
-      [x,z,surveyPoint(...world(x,z))[2]])
-    trackway(coords,true)
-    // Measure back along the actual goods road from its buffer.
-    // Every wagon follows its own tangent, including at the dock.
-    if(stock)for(let i=0;i<4;i++){
-      const t=1-(stock+6.87*i)/path.getLength()
-      const {x,z}=path.getPointAt(t),v=path.getTangentAt(t)
-      wagon(placed(fixed,x,z,Math.atan2(v.x,v.z)-pi/2,surveyPoint(...world(x,z))[2]),i)
-    }
-    const [x,z,h]=coords[0],[a,b]=coords[1]
-    const toe=placed(fixed,x,z,Math.atan2(a-x,b-z),h)
-    for(const k of K){
-      toe.box(.649*k,.197,5.1,.051,.112,5.7,iron)
-      toe.box(.59*k,.197,8.22,.049,.112,.58,iron,-k*.21)
-    }
-    toe.box(0,.155,1.9,2.44,.063,.082,iron)
-    if(!stop)return
-    const [u,v,y]=coords.at(-1),[U,V]=coords.at(-2)
-    const buffer=placed(fixed,u,v,Math.atan2(u-U,v-V),y)
-    buffer.box(0,1.27,-.17,2.43,.285,.218,red)
-    for(const k of K){
-      buffer.beam(k*.748,.168,-1.74,k*.748,1.33,-.01,.147,iron)
-      buffer.box(k*.748,.774,-.01,.147,1.23,.16,iron)
-      buffer.box(k*.86,1.27,-.3,.35,.28,.073,black)
-    }
-    buffer.block(0,-.86,2.44,1.83,false)
-  }
-  for(const k of K){
-    const throat=(x,z)=>platform.point(k*x,z)
-    yard([throat(5.55,-69),throat(7.1,-58),throat(13.2,-36),throat(18.5,-14),
-      throat(19,1),throat(19,81)])
-    yard([throat(13.2,-36),throat(21.7,-12),throat(23.2,8),throat(23.2,78)])
-  }
-  // Oxford engine yard. The running line lies east of the turntable,
-  // carriage roads and long shed. Keep the radial roads clear of it.
-  yard([lead(-742,-1),[-713,-690],[-711,-634],[-700,-515],[-686,-435],
-    [-678,-380],[-663,-323],[-647,-269],[-630,-204],[-619,-156],engineRoad(0)],false)
-  for(let i=1;i<=4;i++){
-    const d=i*4
-    yard([[-700,-515],[-686-d*.54,-435],[-678-d,-380],[-663-d,-323],
-      [-647-d,-269],[-630-d,-204],[-619-d,-156],engineRoad(i)],false)
-  }
-  for(let i=0;i<4;i++){
-    yard([[-711,-634],[-708-i*4.2,-580],[-704-i*4.2,-478],[-699-i*4.2,-397]])
-    yard([[-686,-435],[-685+i*3,-367],[-690+i*7,-308],[-690+i*7,-205]])
-  }
-  yard([[-686,-435],[-690,-377],[-716,-313],[-728.6,-271.4]],false)
-  // Becket Street goods roads and the transfer dock.
-  yard([lead(444,-1),[-503,393],[-516,365],[-530,282]])
-  yard([[-503,393],[-511,365],[-525,282]])
-  yard([lead(466,1),[-469,440],[-478,393],[-482,342],[-493,274]],true,27)
-  for(const x of [-487,-480])yard([[-469,440],[x+14,393],[x+11,342],[x,274]],true,27)
-  // The three short sidings flank the transfer dock and the
-  // weighbridge. Leave a cart width clear between the buffer beams.
-  yard([lead(422,1),[-463,405],[-461,351],[-461.15,282]])
-  yard([[-469,440],[-457,413],[-453,366],[-453.63,322],[-454.15,282]],true,43)
-  yard([[-457,413],[-445,370],[-447,323],[-447.72,283]])
+  turntable(fixed)
 }
-
-function approaches(s,platform){
+function approaches(s){
   const mat=railSurface(),p=s.level(-421,677)
   const fixed=placed(p,0,0,0,-p.height)
-  function trackway(line,siding=false,bank=false){
+  const points=pointwork(fixed)
+  function trackway(line,siding=false,bank=false,run=0){
     const vertices=[],uv=[],indices=[]
     const section=bank?[[-2.25,-.28],[-1.85,.067],[1.85,.067],[2.25,-.28]]:
       [[-1.85,siding?.056:.067],[1.85,siding?.056:.067]]
-    let run=0,next=.455
+    points.track(line,siding,run)
     for(let i=0;i<line.length;i++){
       const [x,z,y]=line[i],[a,b,h]=line[Math.max(0,i-1)],[A,B]=line[Math.min(i+1,line.length-1)]
       const norm=Math.hypot(A-a,B-b)
       if(i){
-        const length=Math.hypot(x-a,z-b),yaw=Math.atan2(x-a,z-b),pitch=Math.atan2(h-y,length)
-        const c=Math.cos(yaw),t=Math.sin(yaw)
-        for(const k of K){
-          const off=k*.748
-          fixed.box((x+a)/2+c*off,(y+h)/2+railHead-.063,(z+b)/2-t*off,
-            .061,.126,length+.023,rail,yaw,0,pitch)
-        }
-        for(;next<run+length;next+=.91){
-          const f=(next-run)/length
-          fixed.box(a+(x-a)*f,h+(y-h)*f+.097,b+(z-b)*f,2.61,.081,.245,wood,yaw,0,pitch)
-        }
-        run+=length
+        run+=Math.hypot(x-a,z-b)
         const stride=section.length
         for(let j=0;j<stride-1;j++){
           const n=i*stride+j
@@ -850,7 +632,7 @@ function approaches(s,platform){
       }
       for(const [off,lift] of section){
         vertices.push(x+off*(B-b)/norm,y+lift,z-off*(A-a)/norm)
-        uv.push(.5+off/3.7,run/7.28)
+        uv.push(.5+off/3.7,run/panelLength)
       }
     }
     const geo=new T.BufferGeometry()
@@ -861,11 +643,14 @@ function approaches(s,platform){
     const mesh=new T.Mesh(geo,mat)
     mesh.receiveShadow=true
     fixed.add(mesh)
+    return run
   }
   for(const line of mainLines)trackway(line)
   layExtensions(trackway)
-  sidings(fixed,platform,trackway)
+  sidings(fixed,trackway)
   trackway(gasworksLine)
+  points.finish()
+  lineside(fixed)
   // Paired plate girders over the Thames with the towpath on the south.
   function span(a,b,y,angle,length,width){
     const f=placed(fixed,a,b,angle,y)

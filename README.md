@@ -337,16 +337,18 @@ Choose **Train** (**T**) to go to Oxford. The service selector shows the destina
 | From Oxford to | Intermediate stops | Train |
 | --- | --- | --- |
 | Blenheim & Woodstock | Wolvercot Platform, Kidlington | Steam railmotor 93 |
-| Handborough | Yarnton | Small Prairie 2161 with three Dean corridor thirds |
-| Witney | Yarnton, Eynsham, South Leigh | Small Prairie 2164 with two Dean corridor thirds |
-| Horsepath Halt | Hinksey Halt, Abingdon Road Halt, Iffley Halt, Littlemore, Garsington Bridge Halt | Steam railmotor 92 |
+| Handborough | Yarnton | Small Prairie 2161 with a corridor third, composite and brake third |
+| Witney | Yarnton, Eynsham, South Leigh | 517 class tank 1475 with a composite and brake third |
+| Horsepath Halt | Hinksey Halt, Abingdon Road Halt, Iffley Halt, Littlemore, Garsington Bridge Halt | Gloucester railmotor 76 |
 | Radley | Hinksey Halt, Abingdon Road Halt | Steam railmotor 94 |
 
-For Abingdon, take **Radley for Abingdon** from Oxford. At Radley choose **Change for Abingdon** and board railmotor 95 in the bay. It runs directly to Abingdon. On the return trip choose **Change for Oxford** at Radley. The [Abingdon branch history](https://culhamticketoffice.co.uk/about/history2.html) records a short railmotor trial. Its date, the cars used and the connection times here are illustrative.
+For Abingdon, take **Radley for Abingdon** from Oxford. At Radley choose **Change for Abingdon** and board short railmotor 82 in the bay. It runs directly to Abingdon. On the return trip choose **Change for Oxford** at Radley. The [Abingdon branch history](https://culhamticketoffice.co.uk/about/history2.html) records a short railmotor trial. Its date, the cars used and the connection times here are illustrative.
 
 Walk through an open door or choose **Board train** (**B**). Trains leave automatically. **Depart** skips the rest of a stop and **Next stop** skips the running time. Both advance all services together. Open **Map** (**G**) on the platform or aboard to see your route. Choose **Alight** (**B**) while the doors are open to explore or change trains. Stay aboard for the return journey. At the ends of the service the tank engines uncouple and run round their coaches, while the railmotors change driving ends.
 
-Use **WASD** or the touch stick to walk and drag to look around. **E** performs the first action shown, **R** the second. Sit down, visit the cab, explore the corridor carriages or follow the engine as it runs round. **C** switches between the interior and the outside view. **Orbit** leaves the train camera. **H** sounds the whistle. **More controls → Train sounds** mutes the railway separately.
+Use **WASD** or the touch stick to walk and drag to look around. **E** performs the first action shown, **R** the second. Sit down, visit the cab, explore the corridor carriages or follow the engine as it runs round. In a railmotor, stand beside a reversible seat and face it to use **Reverse seat**. Walk through the luggage space to reach the vertical boiler or visit the driving desk at the other end. **C** takes you outside beside the engine and back inside. Drag to orbit, use **W/S** for distance and **A/D** to move along the vehicle. **R** follows the next vehicle or section of the railmotor. **E** switches between the close view and the whole train. **Orbit** leaves the train camera. **H** sounds the whistle or the gong from the railmotor’s trailing cab. **More controls → Train sounds** mutes the railway separately.
+
+Choose **Oxford shunting** to watch the station pilot divide a goods train. At **Oxford points**, the platelayers work beside the crossover. A second engine shunts wagons between the roads by **Cripley engine shed**. **Cripley turntable** and **Becket Street goods yard** give views of the bridge and the dock cranes. The shunting duties and engine allocations are illustrative.
 
 Choose **Kidlington Crossing** or **Eynsham Crossing** from the place menu and select **Watch next train** to advance the railway clock to the next approach. At a warning, wait outside the gates. If you’re already between them, keep walking to the other side. The gates swing shut once everyone is clear and reopen after the last vehicle on the train passes. Walkers, delivery carts and hired carriages wait on both approaches. The footpaths at West Mead and Minnis Farm have warning and waiting behaviour without road gates.
 

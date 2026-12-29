@@ -28,7 +28,7 @@ function movements(p){
     const side=dx*p.c+dz*p.s,along=dz*p.c-dx*p.s
     const middle=s-((q.z-p.z)*p.c-(q.x-p.x)*p.s)/along
     const clearance=(p.width/2+.65+1.55*Math.abs(side))/Math.abs(along)
-    const [front,rear]=trainEnds(train.kind,dir)
+    const [front,rear]=trainEnds(train,dir)
     const enter=train.phase+timeAt(leg,middle-dir*(front+clearance))
     const leave=train.phase+timeAt(leg,middle+dir*(rear+clearance))
     events.push({enter,span:leave-enter,period:train.period,destination:trip.calls.at(-1).name})

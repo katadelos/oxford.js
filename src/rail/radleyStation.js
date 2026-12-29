@@ -1,3 +1,6 @@
+import {platformLamp,platformSeat} from './stationFurniture.js'
+import {eavesDrain} from './stationCanopy.js'
+import {placed} from '../core/placement.js'
 import {a,b,h,angle,top,clamp,platforms,local,level,span,stair} from './radleyLevels.js'
 import {site} from '../core/site.js'
 import {grid} from '../survey/southRoads.js'
@@ -63,22 +66,13 @@ function platform(f,y,[from,to,l,r]){
     f.box(u,y-1.32,z,7.1,1.29,d,brick,0,slope)
     f.box(u,y-.69,z,7.11,.16,d,'#ac957b',0,slope)
   }
-  for(const u of [from+4,31,to-4]){
-    f.cyl(u,y+1.52,z,.047,.094,3.06,green,8)
-    f.cyl(u,y+3.33,z,.247,.146,.55,'#f9e7bc',4)
-    f.cyl(u,y+3.71,z,.045,.34,.209,iron,4)
-    f.obstacle(u,z,.2,.2)
-  }
+  for(const u of [from+4,31,to-4])platformLamp(f,u,y,z,'RADLEY',green)
   const board=face(f,41,z,z>0?pi:0)
   for(const k of sides)board.box(k*1.73,y+1.19,0,.12,2.38,.12,cream)
   board.box(0,y+2.13,0,3.92,.77,.164,cream)
   board.sign('RADLEY',0,y+2.13,.09,3.77,.65,brown,cream)
   if(z>0)board.sign('RADLEY',0,y+2.13,-.09,3.77,.65,brown,cream,pi)
-  const bench=face(f,18,z,z>0?pi:0)
-  for(const k of sides)bench.box(k*1.18,y+.24,0,.14,.46,.4,iron)
-  bench.box(0,y+.46,0,3.25,.092,.52,brown)
-  bench.box(0,y+.76,-.23,3.25,.43,.086,brown)
-  bench.obstacle(0,0,3.25,.55)
+  platformSeat(placed(f,18,z,z>0?pi:0,y),3.25)
 }
 function footbridge(f,y){
   const t=y+level
@@ -120,6 +114,7 @@ function room(f,y,w,d,caption){
     for(const x of [w*.29,w*.48])f.box(k*x,y+1.52,.05,.115,3.12,.12,brown)
   }
   for(const end of [face(f,0,0),face(f,0,-d,pi)]){
+    eavesDrain(end,w+.67,y+3.105,y,sides.map(k=>k*(w/2-.271)),.301)
     end.box(0,y+1.11,.047,1.17,2.22,.12,brown)
     opening(face(end,0,.12),0,y+1.65,.82,.76,2,2,cream)
     for(const k of sides)for(const x of w>12?[2.4,5.75,8]:[2.49])

@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {metalwork} from './metalwork.js'
+import {cock,gaugeGlass,instrumentPipes,regulator,valve} from './cabFittings.js'
+import {placed} from '../core/placement.js'
 
 // Copper pipes and backhead instruments after the preserved Small Prairie
 // 5542, Wikimedia Commons "5542 at Bridgenorth (2).jpg" (2010). This is
@@ -30,12 +33,33 @@ export function footplate(f){
   return firebox(f)
 }
 
-// Dial markings and readings are illustrative.
+// A balanced steel hand, raised off the printed scale. The tip passes
+// just inside the smallest strokes. Its tail clears the two dial screws.
+let hand
+function needle(){
+  if(!hand){
+    const path=new T.Shape()
+    path.moveTo(0,109)
+    for(const [x,y] of [[3,17],[4,7],[4,-9],[7,-19],[7,-25],[-7,-25],
+      [-7,-19],[-4,-9],[-4,7],[-3,17]])path.lineTo(x,y)
+    path.closePath()
+    hand=new T.ExtrudeGeometry(path,{depth:1.6,bevelSegments:2,bevelThickness:.43,bevelSize:.41})
+  }
+  return new T.Mesh(hand,new T.MeshLambertMaterial({color:'#352a23'}))
+}
+
+// Dial markings and pressure response are illustrative. The vacuum
+// falls as the brake is applied. The steam gauge lags a sustained pull.
 export function gauge(f,x,y,r,limit,value,z=-2.545){
   const image=document.createElement('canvas')
   image.width=image.height=256
   const g=image.getContext('2d')
-  g.fillStyle='#f0dbab'
+  const ivory=g.createRadialGradient(113,116,30,128,128,128)
+  ivory.addColorStop(0,'#f4e7c7')
+  ivory.addColorStop(.84,'#eddeb9')
+  ivory.addColorStop(.96,'#c9ab80')
+  ivory.addColorStop(1,'#6e593c')
+  g.fillStyle=ivory
   g.fillRect(0,0,256,256)
   g.translate(128,128)
   g.fillStyle=black
@@ -44,6 +68,21 @@ export function gauge(f,x,y,r,limit,value,z=-2.545){
   g.fillText('G.W.R.',0,-31)
   g.font='13px Georgia'
   g.fillText(limit===30?'VACUUM':'LBS',0,51)
+  if(limit>30){
+    g.save()
+    g.rotate(((value>150?165:150)/limit-.5)*pi*1.49)
+    g.fillStyle='#922010'
+    g.fillRect(-2,-123,5,39)
+    g.restore()
+  }
+  for(const k of [-1,1]){
+    g.beginPath()
+    g.arc(39*k,2,4,0,2*pi)
+    g.fill()
+    g.fillStyle='#908368'
+    g.fillRect(39*k-3,1,6,2)
+    g.fillStyle=black
+  }
   for(let i=0;i<=50;i++){
     const angle=(i/50-.5)*pi*1.49
     g.save()
@@ -57,31 +96,44 @@ export function gauge(f,x,y,r,limit,value,z=-2.545){
     }
     g.restore()
   }
-  g.rotate((value/limit-.5)*pi*1.49)
-  g.fillStyle='#732418'
-  g.fillRect(-3,-101,6,128)
-  g.beginPath()
-  g.arc(0,0,8,0,2*pi)
-  g.fill()
   const map=new T.CanvasTexture(image)
   map.colorSpace=T.SRGBColorSpace
   const face=new T.Mesh(new T.CircleGeometry(r*.92,32),new T.MeshBasicMaterial({map,color:'#c3ab88'}))
   face.position.set(x,y,z)
   face.rotation.y=pi
+  const pointer=needle()
+  pointer.scale.setScalar(r*.92/128)
+  pointer.position.z=.0024
+  face.add(pointer)
+  let reading
+  pointer.railGauge=(dt,pull,brake)=>{
+    const vacuum=limit===30
+    const target=vacuum?value-12*brake:value-8*pull
+    const rate=vacuum?(target<reading?3.7:1.2):.18
+    reading=reading==null?target:T.MathUtils.damp(reading,target,rate,dt)
+    pointer.rotation.z=(.5-reading/limit)*pi*1.49
+  }
   f.add(face)
-  f.cyl(x,y,z+.112,r*.52,r*.52,.146,iron,16,0,pi/2)
-  f.cyl(x,y,z+.044,r,r,.082,brass,32,0,pi/2)
+  const m=metalwork(f)
+  m.turn(x,y,z,[[r*.52,.18],[r*.52,.09],[r*.96,.084],[r,.079],[r,.032]],iron,'z',36)
+  m.turn(x,y,z,[[r,.041,.64],[r*1.034,.037],[r*1.034,.027],[r*1.012,.024,.58],
+    [r*1.012,.017],[r*1.035,.012],[r*1.035,.002],[r*1.017,-.004],
+    [r*.93,-.007],[r*.893,-.003,.78],[r*.89,.006,.48]],brass,'z',40)
+  m.turn(x,y,z,[[.008,.004],[.008,-.002],[.006,-.006],[0,-.007]],brass,'z',16)
   f.cyl(x,y-r-.028,z+.066,.018,.018,.072,brass,8)
+  f.cyl(x,y-r-.017,z+.066,.023,.023,.023,brass,6)
+  for(const k of [-1,1]){
+    f.cyl(x+r*.966*k,y,z-.009,.005,.005,.005,steel,8,0,pi/2)
+    f.box(x+r*.966*k,y,z-.012,.008,.001,.001,black,0,k*.475)
+  }
+  m.finish()
 }
 
 function backhead(f){
+  const m=metalwork(f)
   f.box(0,2.242,-2.241,1.412,1.445,.264,black)
   f.box(0,2.23,-2.384,1.374,1.376,.028,iron)
-  f.cyl(0,2.617,-2.42,.224,.224,.072,black,32,0,pi/2)
-  f.cyl(0,2.617,-2.478,.158,.158,.06,iron,32,0,pi/2)
-  f.cyl(0,2.617,-2.546,.071,.071,.095,steel,16,0,pi/2)
-  f.beam(.082,2.766,-2.599,-.416,2.451,-2.599,.063,red)
-  f.beam(-.416,2.451,-2.599,-.62,2.402,-2.622,.042,steel)
+  regulator(f,m,2.617,-2.551,[-.62,2.402,-2.622])
   gauge(f,.538,2.797,.115,200,164)
   gauge(f,.534,2.559,.083,30,21)
   gauge(f,-.503,3.033,.099,200,162)
@@ -91,71 +143,103 @@ function backhead(f){
   for(const k of [-1,1]){
     const x=.633*k
     for(let i=0;i<11;i++)f.cyl(x,1.643+i*.119,-2.409,.022,.022,.034,black,8,0,pi/2)
-    for(const dx of [.278,.397]){
-      f.cyl(k*dx,3.064,-2.398,.059,.059,.164,iron,8,0,pi/2)
-      f.cyl(k*dx,3.064,-2.51,.034,.034,.09,brass,16,0,pi/2)
-      f.cyl(k*dx,3.016,-2.542,.018,.029,.124,'#662e20',16)
+    for(const dx of [.242,.41]){
+      cock(f,m,k*dx,3.064,-2.537,0,false)
+      valve(f,m,k*dx,3.064,-2.588,.065)
+      m.turn(k*dx,3.064,-2.366,[[.048,-.071],[.064,-.047],[.064,.032],[.048,.057]],brass,'x')
     }
-    f.cyl(k*.278,2.671,-2.454,.023,.023,.756,copper,16)
-    f.beam(k*.278,2.296,-2.454,k*.39,2.19,-2.454,.042,copper)
-    f.cyl(k*.39,1.869,-2.454,.023,.023,.649,copper,16)
-    for(const y of [2.89,2.32,1.73])f.cyl(k*(y<2?.39:.278),y,-2.454,.034,.034,.045,brass,8)
+    m.pipe([[k*.242,3.064,-2.455],[k*.242,2.924,-2.455],[k*.276,2.828,-2.455],
+      [k*.278,2.353,-2.454],[k*.306,2.293,-2.454],[k*.364,2.241,-2.454],
+      [k*.39,2.183,-2.454],[k*.39,1.486,-2.454]],.023,copper)
+    for(const y of [2.89,2.32,1.73])f.cyl(k*(y<2?.39:.278),y,-2.454,.034,.034,.045,brass,6)
     for(const y of [1.817,2.05]){
-      f.cyl(k*.531,y,-2.434,.067,.067,.1,iron,16,0,pi/2)
-      f.cyl(k*.531,y,-2.52,.031,.031,.098,brass,8,0,pi/2)
-      f.box(k*.531,y,-2.56,.181,.023,.031,steel,0,k*.41)
+      cock(f,m,k*.531,y,-2.565,k*.41,y>2)
+      if(y<2)valve(f,m,k*.531,y,-2.619,.078,iron)
     }
-    f.cyl(k*.535,1.937,-2.479,.019,.019,.783,copper,16)
-    f.beam(k*.535,2.326,-2.479,k*.397,2.418,-2.479,.037,copper)
-    f.cyl(k*.395,2.558,-2.451,.02,.02,.289,copper,16)
-    for(const y of [2.427,2.704])f.cyl(k*.395,y,-2.474,.048,.048,.077,brass,8,0,pi/2)
-    f.cyl(k*.395,2.56,-2.482,.021,.021,.212,'#b7d2b5',16)
-    for(const j of [-1,1])f.box(k*.395+j*.032,2.56,-2.507,.008,.254,.008,iron)
+    m.pipe([[k*.535,1.49,-2.479],[k*.535,2.274,-2.479],[k*.513,2.335,-2.479],
+      [k*.411,2.407,-2.479],[k*.395,2.451,-2.479]],.019,copper)
+    gaugeGlass(f,m,k*.385,2.562,-2.576,.316,k)
+    instrumentPipes(f,m,k,k<0?-.503:.534,k<0?2.927:2.481,-2.479,2.349)
+    m.pipe([[k*.496,2.963,-2.331],[k*.515,3.138,-2.283],[k*.674,3.236,-2.154],
+      [k*.747,3.447,-2.169],[k*1.084,3.472,-2.169],[k*1.147,3.463,-2.165],
+      [k*1.172,3.427,-2.126]],.012,copper)
+    m.turn(k*1.172,3.427,-2.127,[[.018,-.035],[.025,-.029],[.025,-.013],[.037,-.009],
+      [.038,.002]],brass,'z',16)
+    for(const x of [.827,1.058]){
+      const y=3.447+.074*(x-.747)
+      f.cyl(k*x,y,-2.169,.019,.019,.026,brass,12,pi/2)
+      f.box(k*x,y,-2.145,.023,.036,.032,iron)
+    }
   }
+  for(const y of [1.591,2.877]){
+    f.box(0,y,-2.403,1.353,.032,.011,black)
+    for(let i=0;i<14;i++)f.cyl(-.609+.092*i,y,-2.419,.014,.014,.03,iron,6,0,pi/2)
+  }
+  // Vacuum brake stand with turned handle and train pipe falling below.
+  m.turn(-.951,2.283,-2.33,[[.065,-.817],[.065,-.772],[.048,-.741],
+    [.048,-.138],[.073,-.087],[.093,-.039],[.093,.011],[.068,.029],[.038,.036]],iron)
+  m.turn(-.951,2.283,-2.33,[[.071,.013],[.094,.018],[.094,.046],[.071,.061],
+    [.048,.062,.43],[.047,.083],[0,.089]],brass)
+  m.pipe([[-.951,2.364,-2.33],[-1.014,2.366,-2.406],[-1.076,2.371,-2.479]],.019,brass)
+  m.turn(-1.076,2.438,-2.479,[[.019,-.077],[.029,-.059],[.025,-.038],
+    [.022,.026],[.028,.059],[.023,.075],[0,.083]],wood)
+  m.pipe([[-.951,2.263,-2.353],[-.856,2.261,-2.366],[-.795,2.173,-2.365],
+    [-.795,1.484,-2.365]],.024,copper)
+  m.finish()
 }
 
-function firebox(f){
-  const coals=new T.MeshBasicMaterial({color:'#ff952c'})
+// The firehole and its pool of light move as one when fitted to the
+// shallower backhead on the 517. The aft limit is the bunker face.
+export function firebox(frame,dz=0,dy=0){
+  const f=placed(frame,0,dz,0,dy)
+  const m=metalwork(f)
+  // The back of the open slot is bright near the centre, dark around
+  // the ash lip. A few fractured cinders stand forward of the firebed.
+  const coals=new T.MeshBasicMaterial({color:'#ff8623',vertexColors:true,side:T.DoubleSide})
+  const bed=new T.PlaneGeometry(.474,.188,29,12),p=bed.attributes.position
+  const tint=[]
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),wave=.5+.5*Math.sin(i*25.163+x*41+y*13)
+    const v=1-.58*(x/.235)**2-.31*(y/.094)**2
+    tint.push((.78+.41*wave)*v,(.37+1.18*wave)*v*v,wave*v)
+    p.setZ(i,.021*wave)
+  }
+  bed.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  const fire=new T.Mesh(bed,coals)
+  fire.position.set(0,1.806,-2.512)
+  f.add(fire)
   f.box(0,1.844,-2.426,.672,.453,.072,black)
-  f.box(0,1.862,-2.469,.484,.293,.026,{fabric:coals,tint:'#ffffff'})
-  f.box(0,1.929,-2.516,.529,.179,.054,iron)
-  f.box(0,1.678,-2.511,.748,.046,.194,'#706560')
-  for(let i=-6;i<=6;i++)f.ball(i*.037,1.714,-2.49,.033,.035+.019*Math.sin(i*4),.033,'#4a190f')
+  f.box(0,1.962,-2.524,.529,.166,.054,iron)
+  m.pipe([[-.261,1.724,-2.51],[-.25,1.99,-2.51],[-.208,2.034,-2.51],
+    [0,2.052,-2.51],[.208,2.034,-2.51],[.25,1.99,-2.51],[.261,1.724,-2.51]],.022,'#534b43')
+  f.box(0,1.678,-2.511,.679,.046,.194,'#655a55')
+  m.turn(0,1.692,-2.608,[[.014,-.337],[.014,.337]],iron,'x')
+  for(let i=-6;i<=6;i++){
+    const x=i*.037,y=1.711+.019*Math.sin(i*4)
+    f.box(x,y,-2.514,.044,.051,.046,'#551d0d',i*.14,i*.47,i*.81)
+    f.box(x,y-.009,-2.55,.047,.042,.04,black,i*.03,i*.53,i*.73)
+  }
   for(const k of [-1,1]){
     f.box(k*.287,1.869,-2.513,.044,.38,.048,iron)
+    f.box(k*.292,1.869,-2.544,.013,.379,.018,steel)
     f.beam(0,1.893,-2.571,k*.284,2.006,-2.571,.026,red)
-    f.cyl(k*.284,2.006,-2.569,.029,.029,.089,steel,16,0,pi/2)
+    for(const y of [1.75,2.006]){
+      m.turn(k*.284,y,-2.55,[[.034,.038,.68],[.034,-.022],[.026,-.034],[.019,-.034]],
+        iron,'z',16)
+      f.cyl(k*.284,y,-2.587,.018,.018,.015,steel,6,0,pi/2)
+    }
+    for(let i=0;i<3;i++)f.cyl(k*(.067+i*.048),1.943,-2.548,.015,.015,.012,black,12,0,pi/2)
   }
-  f.beam(-.286,2.013,-2.582,-.355,2.179,-2.623,.028,iron)
-  const heat={value:1}
-  // Keep the firelight on the moving footplate. The surrounding town
-  // shares the viewer's fixed lights and cached shadows.
-  function light(part){
-    part.traverse(mesh=>{
-      if(!mesh.isInstancedMesh||!mesh.material.isMeshLambertMaterial)return
-      mesh.material.onBeforeCompile=shader=>{
-        shader.uniforms.heat=heat
-        shader.vertexShader='varying vec3 cab;\n'+shader.vertexShader.replace(
-          '#include <project_vertex>',`
-            cab=(instanceMatrix*vec4(transformed,1.)).xyz-vec3(6.,0.,6.);
-            #include <project_vertex>`)
-        shader.fragmentShader='varying vec3 cab; uniform float heat;\n'+shader.fragmentShader.replace(
-          '#include <opaque_fragment>',`
-            vec3 d=cab-vec3(0.,1.80,-2.62);
-            float inside=1.-smoothstep(1.,1.17,abs(cab.x));
-            inside*=smoothstep(-4.1,-4.,cab.z)*(1.-smoothstep(-2.32,-2.1,cab.z));
-            inside*=smoothstep(1.45,1.50,cab.y);
-            outgoingLight*=1.-inside*.4;
-            outgoingLight+=inside*diffuseColor.rgb*vec3(1.,.39,.12)*(.15+heat*.24/(.12+dot(d,d)));
-            #include <opaque_fragment>`)
-      }
-    })
-  }
+  m.turn(0,1.893,-2.58,[[.033,.033],[.032,-.012],[.021,-.026],[0,-.029]],steel,'z',16)
+  m.pipe([[-.286,2.013,-2.582],[-.313,2.086,-2.571],[-.338,2.119,-2.568],
+    [-.351,2.187,-2.564]],.014,iron)
+  m.finish()
+  fire.userData.firebox=true
   let time=0
   function update(dt){
     time+=dt
-    heat.value=1+.13*Math.sin(12*time)+.08*Math.sin(17*time)
-    coals.color.setRGB(1,.24*heat.value,.029)
+    const heat=1+.13*Math.sin(12*time)+.08*Math.sin(17*time)
+    coals.color.setRGB(1,.24*heat,.029)
   }
-  return {update,light}
+  return {update}
 }

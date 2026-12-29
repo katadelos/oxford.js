@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aisle,bays,coachFloor,doorZ} from './coach.js'
+import {aisle as corridor,bays,coachFloor} from './coach.js'
 import {stepLength,stroll,travel as footTravel,trackOffset} from '../activity/people/rig.js'
 
 // Up to six pairs exchange at each stop. Three more travellers per car
@@ -12,18 +12,21 @@ const seatX=.81,hip=.503
 const stride=stepLength[stroll]
 // Each bench occupied by a through passenger still has a place towards
 // the corridor. Reserve the window end even while its occupant is walking.
-const steady=[2,4,7]
+const regular=[2,4,7],van=[1,2]
+const steady=car=>car.brake?van:regular
 function side(i,n){return (i+n)%2?-1:1}
-export function seatPosition(i,bay,bench,x){
+export function seatPosition(car,i,bay,bench,x){
   const n=bays.indexOf(bay)
-  const used=steady.includes(n)||doorZ.includes(bay)||(n===3&&i!==1)
-  return used&&bench===side(i,n)?.145:x>.05?.78:.36
+  const used=(steady(car).includes(n)||car.doorZ.includes(bay))&&bench===side(i,n)||
+    n===3&&(i===0||car.brake)&&bench===-1
+  if(car.firstClass.includes(bay))return used||x<=.05?.04:.79
+  return used?.145:x>.05?.78:.36
 }
 
 // C8 compartment doors, saloon and seat spacing follow coach.js. The
 // numbers, movements and patterns of boarding are illustrative.
 export function passengers(cars,centre,carPoint,elevation){
-  const platform=new T.Group(),motor=cars.length===1
+  const platform=new T.Group(),motor=cars[0].saloon,aisle=motor?0:corridor
   let hand,rise
   const riders=Array.from({length:riderCount},(_,i)=>({
     x:0,y:0,z:0,heading:0,gait:0,step:i*2.13,sit:0,hidden:true
@@ -115,22 +118,28 @@ export function passengers(cars,centre,carPoint,elevation){
           const sit=1-smoothstep(t,0,.7)
           const cross=clamp((t-.65)/3.03,0,1)
           const walk=clamp((t-3.68)/1.62,0,1)
-          const x=lerp(seatX,hand*2.75,cross)
-          const localZ=z+bench*hip*sit+(j?1:-1)*walk*1.94
+          // Walk round the saloon screen before turning onto the step.
+          const reach=clamp((t-.65)/1.04,0,1),turn=clamp((t-1.69)/.7,0,1)
+          const x=motor?motor.exchange.x*(1-reach)+hand*2.75*clamp((t-2.39)/1.29,0,1):
+            lerp(seatX,hand*2.75,cross)
+          const localZ=(motor?lerp(motor.exchange.z,z,turn):z+bench*hip*sit)+(j?1:-1)*walk*1.94
           let yaw=hand*(enter?-Math.PI/2:Math.PI/2)
-          if(t<.66)yaw=bench>0?Math.PI:0
+          if(motor&&t<2.39)yaw=t<.66||t<1.69&&!enter?-Math.PI/2:t<1.69?Math.PI/2:enter?Math.PI:0
+          else if(t<.66)yaw=bench>0?Math.PI:0
           if(t>3.68)yaw=t>5.3?-hand*Math.PI/2:(j===1)!==enter?0:Math.PI
           pose(x,localZ,yaw,sit,smoothstep(t,.7,.92)*(1-smoothstep(t,5.16,5.46)),cross>0&&cross<1)
         }
       }
-      for(const n of steady){
-        if(motor&&n===4)continue
+      if(motor){
+        for(const {x,z,yaw} of motor.occupied)pose(x,z,yaw,1)
+        return
+      }
+      for(const n of steady(cars[i])){
         const k=side(i,n)
         pose(seatX,centre(i)+bays[n]+hip*k,k===1?Math.PI:0,1)
       }
     }
 
-    if(motor)return
     // Walk the length of the rake between two seats. The waiting interval
     // is spent seated. A station stop never strands a walker in a doorway.
     const from=centre(0)+bays[3],to=centre(cars.length-1)+bays[3]

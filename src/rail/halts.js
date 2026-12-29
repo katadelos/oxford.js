@@ -1,3 +1,8 @@
+import {platformLamp} from './stationFurniture.js'
+import {eavesDrain} from './stationCanopy.js'
+import {placed,retain} from '../core/placement.js'
+import {samples,loft} from '../architecture/geometry/surfaces.js'
+import {reliefColour} from '../architecture/materials.js'
 import {halts,redbridge,redSteps} from './haltLevels.js'
 import {site} from '../core/site.js'
 import {path,gravel} from '../landscape/cover.js'
@@ -21,6 +26,47 @@ export function gradeTowpath(){
     return h+(y-h)*Math.min(1,(7-distance)/4)
   })
 }
+// The platform office is absent at these small stops. Keep the open
+// face of each shelter towards the train, with a free walk in front.
+// OS SP5103–5202 locates the halts. Infer a lean-to of corrugated iron
+// over a lined back and ends. Its trough empties behind the platform.
+function shelter(frame){
+  const g=retain(frame,'halt-shelter')
+  g.box(0,1.098,-1.58,5.49,2.196,.125,cream)
+  g.obstacle(0,-1.58,5.49,.125)
+  g.box(0,2.332,-.48,5.92,.084,2.62,iron,0,0,-.12)
+  const height=z=>2.378+(z+.48)*.12
+  const sheet=reliefColour('#646962','iron')
+  // A 3-inch corrugation runs down the pitch over the leading edge.
+  loft(frame,sheet,[-1.79,.83].map(z=>samples(78*5,t=>[(t-.5)*5.92,height(z)+.011*Math.sin(156*Math.PI*t),z])),
+    {closed:false,smooth:true,range:185})
+  for(let i=-19;i<=19;i++)g.box(i*.137,1.081,-1.507,.014,2.136,.023,'#bfaf90')
+  g.box(0,2.354,.546,5.41,.167,.131,paint)
+  g.box(0,2.361,.621,5.42,.044,.032,cream)
+  g.box(0,1.014,-1.447,5.209,.139,.084,oak)
+  for(const z of [-1.39,-.76,.024,.732])g.box(0,height(z)-.134,z,5.76,.123,.076,paint)
+  for(const z of [-1.332,-1.157,-.982])g.box(0,.482,z,5.266,.062,.166,oak)
+  g.obstacle(0,-1.178,5.21,.543)
+  for(const x of [-2.635,-1.352,0,1.352,2.635]){
+    g.box(x,.213,-1.34,.074,.457,.091,paint)
+    g.box(x,.427,-1.144,.081,.067,.537,paint)
+    g.beam(x,.049,-1.35,x,.41,-.924,.057,paint)
+    g.box(x,2.212,-.492,.081,.155,2.169,oak,0,0,-.12)
+  }
+  for(const k of [-1,1]){
+    g.box(k*2.67,1.074,-.56,.15,2.148,2.17,cream)
+    g.box(k*2.67,2.15,-.53,.15,.178,2.191,cream,0,0,-.12)
+    g.box(k*2.67,1.193,.522,.168,2.386,.166,paint)
+    g.box(k*2.67,.183,.522,.21,.366,.212,paint)
+    g.box(k*2.67,2.139,.522,.21,.044,.212,paint)
+    g.obstacle(k*2.67,-.513,.17,2.23)
+    g.beam(k*2.67,1.871,.522,k*2.213,2.342,.522,.065,paint)
+    for(const y of [.245,1.323,2.062])g.box(k*2.741,y,-.58,.061,.071,2.129,paint)
+    g.box(k*2.899,2.321,-.479,.074,.154,2.648,paint,0,0,-.12)
+  }
+  eavesDrain(placed(frame,0,-1.641,Math.PI,0),5.9,2.205,0,[-2.34,2.34],.066)
+}
+
 function halt(p){
   const f=site(0,0,p.a,p.b,p.angle),y=p.y-f.height
   for(const edge of p.edges){
@@ -34,16 +80,10 @@ function halt(p){
       f.box(i,y+.52,z+1.66*k,.096,1.16,.096,paint)
     }
     for(const h of [.49,1.05])f.box(0,y+h,z+1.66*k,50,.084,.096,paint)
-    f.box(-4,y+1.15,z+1.58*k,5.49,2.3,.125,cream)
-    f.box(-4,y+2.36,z+.48*k,5.92,.17,2.62,iron,0,0,.12*k)
-    f.box(-4,y+.49,z+1.13*k,5.3,.12,.54,oak)
+    shelter(placed(f,-4,z,k>0?Math.PI:0,y))
     for(const s of [-1,1]){
-      f.box(-4+s*2.67,y+1.15,z+.56*k,.15,2.3,2.17,cream)
-      f.box(-4+s*2.67,y+1.19,z-.52*k,.163,2.38,.16,paint)
       f.box(11+s*2.31,y+1.11,z+1.27*k,.12,2.22,.12,paint)
-      f.cyl(s*19,y+1.53,z+1.31*k,.053,.084,3.09,paint,8)
-      f.cyl(s*19,y+3.29,z+1.31*k,.284,.16,.46,cream,4)
-      f.cyl(s*19,y+3.63,z+1.31*k,.046,.37,.24,iron,4)
+      platformLamp(f,s*19,y,z+1.31*k,p.name,paint)
     }
     f.box(11,y+1.92,z+1.27*k,4.93,.68,.12,paint)
     f.sign(p.name,11,y+1.92,z+1.19*k,4.83,.63,paint,cream,k===1?Math.PI:0)

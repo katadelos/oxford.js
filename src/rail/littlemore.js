@@ -1,3 +1,8 @@
+import {platformSeat,platformLamp} from './stationFurniture.js'
+import {eavesDrain} from './stationCanopy.js'
+import {placed,retain} from '../core/placement.js'
+import {revolve,sweep,samples} from '../architecture/geometry/surfaces.js'
+import {reliefColour} from '../architecture/materials.js'
 import {a,b,angle,h,deck,bridge,road,clamp,roadLevel,local} from './littlemoreLevels.js'
 import * as T from 'three'
 import {site} from '../core/site.js'
@@ -81,14 +86,6 @@ function roadBridge(f){
     f.point(bridge+(k>0?3:-2),k*58),f.point(bridge+(k>0?6:-4),k*79)],8.9)
 }
 
-function bench(f,x,z,y){
-  for(const k of sides)f.box(x+k*.883,y+.242,z,.104,.495,.431,iron)
-  for(const d of [-.18,0,.18])f.box(x,y+.486,z+d,2.41,.061,.157,brown)
-  for(const k of sides)f.beam(x+k*.883,y+.344,z+.18,x+k*.883,y+.951,z+.29,.063,iron)
-  for(const level of [.737,.886])f.box(x,y+level,z+.238,2.41,.128,.052,brown,0,0,.17)
-  f.obstacle(x,z,2.41,.53)
-}
-
 // Timber station building, Oxford City Council Littlemore Conservation
 // Area Appraisal p.6. The board-and-batten frontage is kept clear of
 // the doorway. The printed layout of the London excursion bill is lost.
@@ -135,30 +132,36 @@ function station(f,y){
   wall.box(-3.01,y+3.881,-1.61,.627,1.651,.58,brick)
   wall.box(-3.01,y+4.711,-1.61,.741,.174,.713,brick)
   wall.cyl(-3.01,y+4.965,-1.61,.11,.147,.471,'#8c5242',12)
-  for(const x of [-3.261,1.043])bench(f,x,7.118,y)
+  for(const end of [wall,face(wall,0,-4.34,pi)])eavesDrain(end,10.172,y+3.036,y,[-4.497,4.497],.421)
+  for(const x of [-3.261,1.043])platformSeat(placed(f,x,7.118,pi,y),2.41)
 }
 
 function furniture(f,y){
-  for(const x of [-22,-14,-6,5.8,14,22]){
-    const z=5.39
-    f.cyl(x,y+1.49,z,.043,.081,2.97,iron,10)
-    f.cyl(x,y+.39,z,.113,.136,.78,iron,10)
-    f.cyl(x,y+2.973,z,.249,.107,.175,iron,4)
-    f.cyl(x,y+3.274,z,.297,.208,.452,'#ebdab2',4)
-    f.cyl(x,y+3.592,z,.062,.363,.227,iron,4)
-    f.cyl(x,y+3.77,z,.041,.079,.162,iron,8)
-    for(const k of sides)f.beam(x+k*.193,y+3.056,z,x+k*.269,y+3.519,z,.036,iron)
-    f.obstacle(x,z,.225,.225)
-  }
+  for(const x of [-22,-14,-6,5.8,14,22])platformLamp(f,x,y,5.39,'LITTLEMORE',iron)
   for(const k of sides)f.box(14.5+k*2.175,y+1.015,7.43,.137,2.03,.137,paint)
   f.box(14.5,y+1.771,7.43,4.691,.737,.139,cream)
   f.sign('L I T T L E M O R E',14.5,y+1.771,7.348,4.574,.659,paint,cream,pi)
   f.obstacle(14.5,7.43,4.69,.14)
-  for(const x of [-22.37,-21.89,-21.41]){
-    f.cyl(x,y+.344,4,.164,.234,.69,'#8d8c84',16)
-    f.cyl(x,y+.718,4,.121,.164,.067,'#b2aba0',16)
-    f.cyl(x,y+.785,4,.137,.137,.067,iron,16)
-    for(const k of sides)f.box(x+k*.185,y+.581,4,.071,.061,.165,iron)
+  // The churns on the platform have a wide rolling foot and twin
+  // lifting handles. Tin seams, fastening eyes and chains inferred.
+  for(const [i,x] of [-22.37,-21.89,-21.41].entries()){
+    const pot=retain(placed(f,x,4,.2-i*.47,y),'churn')
+    const tin=reliefColour(['#89867e','#a5a39b','#827f79'][i],'iron')
+    revolve(pot,tin,[[0,.224],[.02,.236],[.05,.236],[.061,.223],[.204,.212],
+      [.217,.217],[.234,.21],[.638,.167],[.676,.175],[.691,.171],[.727,.12],
+      [.766,.117],[.779,.129]],{steps:24,creases:[1,3,5,7,9,10,11],range:185})
+    pot.cyl(0,.789,0,.127,.137,.041,iron,20)
+    pot.cyl(0,.815,0,.079,.125,.017,'#aea89c',16)
+    pot.box(0,.858,0,.122,.018,.027,iron)
+    for(const k of sides){
+      pot.box(k*.053,.844,0,.014,.033,.027,iron)
+      const handle=samples(9,t=>[k*(.168+.061*Math.sin(t*pi)),.628-.036*Math.sin(t*pi),.072*Math.cos(t*pi)])
+      sweep(pot,tin,handle,samples(6,t=>[.011*Math.sin(2*pi*t),.011*Math.cos(2*pi*t)],true),
+        {closed:true,range:185,smooth:true})
+      for(const j of sides)pot.cyl(k*.162,.621,j*.071,.018,.018,.031,iron,8,pi/2)
+    }
+    pot.box(0,.457,.191,.147,.069,.013,'#6d665a',0,0,-.096)
+    for(let j=0;j<7;j++)pot.box(.12+j*.008,.798-.021*j,.017,.015,.029,.013,iron,0,j%2?.59:-.46)
   }
   f.obstacle(-21.9,4,1.4,.49)
   for(const [start,end] of [[-25,-13],[-10,-5],[5,10],[11,25]]){

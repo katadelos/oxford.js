@@ -21,6 +21,7 @@ import {sceneDetail} from './core/detail.js'
 import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
 import {crossingViews,crossingClear} from './rail/crossings.js'
+import {yardViews} from './rail/shunting.js'
 import {stationView,stationViews,shuttle} from './rail/shuttle.js'
 import {osneyWalk} from './districts/west/osneyStreets.js'
 import {plainViews,plainWestViews,plainSouthViews,plainEastViews} from './districts/east/plainViews.js'
@@ -119,7 +120,7 @@ const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...crossingViews,...westPlaces
+  ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...yardViews,...crossingViews,...westPlaces
 ].filter(place=>(!import.meta.windrushOnly||inWindrush(place[0]))&&!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
@@ -715,7 +716,7 @@ $('#carriageView').onclick=()=>{
   touch.release()
   ;[yaw,pitch]=train.toggle(yaw,pitch)
   document.body.classList.toggle('exterior',train.outside)
-  $('small').textContent=train.outside?'Drag to look around · C to return inside':'WASD to walk · E to interact · C for the outside view'
+  $('small').textContent=train.outside?'Drag to orbit · W/S for distance · A/D along train · C to return':'WASD to walk · E to interact · C for the outside view'
   canvas.focus()
 }
 for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
@@ -767,7 +768,7 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(works||indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(works||indoor||yardViews.includes(places[i])||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
     startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:cameraRoom?cameraDatum()+y:indoor?y:undefined)
@@ -946,7 +947,7 @@ canvas.onpointermove=e=>{
   if(ship.aboard)return ship.drag(dx,dy)
   if(inCab)return cab.drag(dx,dy)
   yaw+=dx*.0035
-  pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
+  pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.012:1.54)
 }
 function indoorLevel(x,z,feet,snap=false){
   if(nearGarden(x,z))return gardenFloor(x,z,feet)
@@ -1249,7 +1250,7 @@ function renderFrame(t){
   smoke(camera,sun.castShadow)
   presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
     viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
-  if(castPeople&&sun.castShadow)castPeople(camera)
+  if(castPeople&&sun.castShadow)castPeople(camera,train.cast)
   display.render(scene,camera,updateDetail.forward)
   if(pace){
     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)

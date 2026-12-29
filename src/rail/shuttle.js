@@ -2,6 +2,8 @@ import {Frustum,MathUtils,Matrix4,Sphere} from 'three'
 import {timetable} from './timetable.js'
 import {local,platformPoint} from './network.js'
 import {contact,consist} from './consist.js'
+import {shunting} from './shunting.js'
+import {movingSwitches} from './switchwork.js'
 import {signals} from './signals.js'
 import {crossings,nearCrossing,onCrossing} from './crossings.js'
 import {railway} from './railway.js'
@@ -48,7 +50,9 @@ export function shuttle(scene,camera,air,audio,elevation){
   const rail=railway(elevation),{due}=rail
   const fleet=rail.fleet.map(run=>({run,service:run.service,range:Infinity}))
   const clip=new Frustum(),projection=new Matrix4(),bounds=new Sphere()
-  const signal=signals(scene,rail.fleet)
+  const signal=signals(scene,rail.fleet,air.dusk)
+  const points=movingSwitches(scene,camera,rail.fleet)
+  const yard=shunting(scene,camera,audio,shadow,elevation,points)
   const drawGates=gates(scene,crossings,air.dusk)
   const watch=$('watchTrain')
   let crossing
@@ -58,7 +62,9 @@ export function shuttle(scene,camera,air,audio,elevation){
   function step(dt,walker,skipBy){
     elapsed=dt
     const pause=aboard?.model.doorway&&aboard.run.state.wait<=2
+    const previous=rail.clock
     rail.advance(dt,walker,pause,skipBy)
+    yard.step(dt,walker,skipBy?rail.clock-previous-dt:0)
     nearest=aboard
     for(const f of fleet){
       const {x,y,z}=f.run.point
@@ -91,7 +97,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     model.place(elapsed,near)
   }
   function display(visible){
-    signal(camera,visible,elapsed)
+    signal(camera,visible,elapsed,yard.display(visible,elapsed))
     drawGates(camera,visible)
     let prepared=false
     for(const f of fleet){
@@ -127,7 +133,8 @@ export function shuttle(scene,camera,air,audio,elevation){
     for(const {train,leg} of departures){
       const dest=terminus(leg)
       const via=dest==='Radley'?(train.origin==='Oxford'?' for Abingdon':' for Oxford'):''
-      route.add(new Option(dest+via+' · '+(train.kind==='motor'?'Railmotor ':'No. ')+train.number))
+      const type=train.kind==='motor'?'Railmotor':train.kind==='local'?'517 tank':'Small Prairie'
+      route.add(new Option(dest+via+' · '+type+' '+train.number))
     }
     selected=choice??departures.find(d=>nearest?.service===d.train&&ready(d))??
       departures.find(ready)??departures.reduce((a,b)=>due(a)<due(b)?a:b)
@@ -222,13 +229,24 @@ export function shuttle(scene,camera,air,audio,elevation){
     route.hidden=!!aboard||stations.get(station).length===1
     skip.hidden=!aboard
     $('carriageView').hidden=!aboard
-    $('whistle').hidden=!aboard?.model.cab||aboard.model.outside
+    const whistle=$('whistle'),cab=aboard?.model.cab
+    whistle.hidden=!cab||aboard.model.outside
+    if(!whistle.hidden){
+      const call=cab.engine.integral&&cab.engine.sign<0?'Gong':'Whistle'
+      if(whistle.textContent!==call){
+        whistle.textContent=call
+        whistle.title=(call==='Gong'?'Strike the gong':'Sound the whistle')+' (H)'
+      }
+    }
     const model=aboard?.model
     model?.choices(yaw)
     for(const [id,action] of [['interact',model?.primary],['connect',model?.secondary]]){
       const control=$(id)
       control.hidden=!action
-      if(action&&control.textContent!==action.label)control.textContent=action.label
+      if(action&&control.textContent!==action.label){
+        control.textContent=action.label
+        control.title=action.label+(id==='interact'?' (E)':' (R)')
+      }
     }
     const f=aboard??fleet.find(f=>f.service===selected.train)
     const {leg,s,speed,wait,since,opening}=f.run.state
@@ -266,7 +284,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     if(button.textContent!==text)button.textContent=text
   }
   step(0,null,0)
-  return {step,display,controls,entry,clear:rail.clear,alight,leave,nextTrain,board,available,
+  return {step,display,controls,entry,clear:(x,z)=>rail.clear(x,z)&&yard.clear(x,z),alight,leave,nextTrain,board,available,
     get clock(){return rail.clock},
     get currentStop(){return aboard?.run.state.wait?stationAt(aboard.run.state.leg.stop.name):null},
     get connection(){return aboard?.model.available()&&connection(aboard.service,aboard.run.state.leg)},
@@ -289,6 +307,7 @@ export function shuttle(scene,camera,air,audio,elevation){
       $('carriageView').textContent=aboard.model.outside?'Inside':'Outside'
       return look
     },
+    cast:part=>nearest?.model.cast(part),
     get riders(){return nearest?.model.riders??vacant},
     get enclosed(){return !!aboard&&!aboard.model.outside&&!aboard.model.cab},
     get riding(){return !!aboard},get outside(){return !!aboard?.model.outside}}

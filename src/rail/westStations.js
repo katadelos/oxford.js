@@ -1,6 +1,10 @@
+import {platformLamp,platformSeat} from './stationFurniture.js'
+import {eavesDrain} from './stationCanopy.js'
+import {placed} from '../core/placement.js'
 import {stations,rise,ramp,local} from './westStationLevels.js'
 import {site} from '../core/site.js'
 import {panels} from '../core/facade.js'
+import {spray} from '../architecture/beddingPlants.js'
 import {grid} from '../survey/southRoads.js'
 import {gradeTerrain} from '../landscape/terrain.js'
 import {valleyBed} from '../water/valley.js'
@@ -74,14 +78,6 @@ function fence(f,x,X,y,z){
   for(const t of [.21,.89])f.box((X+x)/2,y+t,z,X-x,.094,.14,brown)
   f.obstacle((x+X)/2,z,X-x,.14)
 }
-function lamp(f,x,y,z){
-  f.cyl(x,y+1.52,z,.045,.093,3.11,green,8)
-  f.cyl(x,y+.42,z,.106,.152,.84,green,8)
-  f.cyl(x,y+3.35,z,.282,.161,.54,'#fff0c5',4)
-  f.cyl(x,y+3.72,z,.065,.382,.23,iron,4)
-  f.ball(x,y+3.89,z,.08,.108,.08,iron)
-  f.obstacle(x,z,.22,.22)
-}
 function platform(f,p,y,k){
   const {half,edge,back}=p,w=back-edge,z=k*(back+edge)/2,wall=p===stations[0]?brick:stone
   f.box(0,y-.76,z,half*2,1.32,w,wall)
@@ -91,20 +87,16 @@ function platform(f,p,y,k){
     const slope=-side*Math.atan((rise+.36)/ramp),length=Math.hypot(ramp,rise+.36)
     f.box(side*(half+ramp/2-.12),y-1.376,z,length,1.28,w,wall,0,slope)
     f.box(side*(half+ramp/2),y-.687,z,length,.17,w,'#ad9c84',0,slope)
-    lamp(f,side*(half-6),y,k*(back-.79))
+    // On the west end at Yarnton the booking office fills the rear
+    // of the Up platform. Reserve the bay between the office and fence.
+    const u=p===stations[0]&&k===-1&&side===-1?-23.79:side*(half-6)
+    platformLamp(f,u,y,k*(back-.79),p.name.toUpperCase(),green)
   }
   const board=face(f,k<0?half-15:-half+14,k*(back-.36),k<0?0:pi)
   for(const side of sides)board.box(2.17*side,y+1.24,0,.14,2.5,.14,cream)
   board.box(0,y+2.21,0,5.22,.9,.17,cream)
   board.sign(p.name.toUpperCase(),0,y+2.21,.097,5.05,.76,green,cream)
-  const bench=face(f,k===1?-15:10,k*(back-.68),k<0?0:pi)
-  bench.box(0,y+.43,0,3.2,.1,.49,brown)
-  for(const h of [.66,.85])bench.box(0,y+h,-.23,3.2,.15,.077,brown)
-  for(const dx of [-1.16,1.16]){
-    bench.box(dx,y+.23,0,.12,.47,.36,iron)
-    bench.box(dx,y+.62,-.21,.09,.68,.09,iron)
-  }
-  bench.obstacle(0,0,3.2,.5)
+  platformSeat(placed(f,k===1?-15:10,k*(back-.68),k<0?0:pi,y),3.2)
 }
 // Return the weatherboarding at each sash reveal.
 function cladding(f,y,w,x=0,h=1.6){
@@ -131,6 +123,9 @@ function office(f,y,w,d){
   f.box(0,y+2.71,.19,w*.51,.46,.16,brown)
   f.sign('BOOKING OFFICE',0,y+2.71,.278,3.54,.425,brown,cream)
   const rear=face(f,0,-d,pi)
+  const outlets=sides.map(k=>k*(w/2-.43))
+  eavesDrain(f,w+.37,y+3.098,y,outlets)
+  eavesDrain(rear,w+.37,y+3.098,y-1.18,outlets)
   cladding(rear,y,w,w*.28,.89)
   rear.box(0,y+.08,.056,1.25,2.59,.16,brown)
   opening(face(rear,0,.14),0,y+.77,.83,.72,2,1,cream)
@@ -184,6 +179,7 @@ function junction(f,y,g){
     sash(end,0,y+1.6,1.07,1.37)
   }
   for(const x of [-2.88,2.88])sash(room,x,y+1.6,1.07,1.37)
+  eavesDrain(room,8.82,y+3.067,y,[-3.793,3.793],.16)
   room.box(0,y+1.05,.066,2.16,2.23,.18,brown)
   room.sign('WAITING ROOM',0,y+2.57,.068,3.38,.438,brown,cream)
   fence(f,-21,-11,y,-8)
@@ -208,12 +204,17 @@ function southLeigh(f,y,g){
   office(face(f,-14,-4.76),y,8.95,4.97)
   fence(f,-44,-23,y,-6.9)
   fence(f,-6,45,y,-6.9)
-  for(const x of [-4,1,5,15,20,25,35]){
-    f.box(x,y+.064,-6.29,3.69,.18,.72,brown)
-    for(let j=-3;j<=3;j++){
-      const h=.22+.12*Math.cos(x*j)
-      f.ball(x+j*.5,y+h,-6.29,.37,h,.36,j%2?'#536237':'#636b3a')
-      f.ball(x+j*.5,y+h*2,-6.12,.087,.091,.09,j%2?'#ae4841':'#e8c679')
+  for(const x of [-4,1,5,15,20,25,35.65]){
+    f.box(x,y+.069,-6.29,3.69,.138,.72,brown)
+    f.box(x,y+.142,-6.29,3.58,.021,.633,'#38261d')
+    f.obstacle(x,-6.29,3.69,.72)
+    for(const k of sides){
+      f.box(x,y+.154,-6.29+k*.333,3.69,.063,.056,'#876145')
+      f.box(x+1.814*k,y+.154,-6.29,.068,.063,.704,'#876145')
+    }
+    for(let j=0;j<18;j++){
+      const u=x+(j-8.5)*.188,i=j+Math.round((x+5)*3)
+      spray(f,u,y+.155,-6.29+(i%2?.101:-.117),i,i%6<4?'#ae4841':'#e8c679')
     }
   }
   // Corrugated parcels shed, beyond the western lamp.

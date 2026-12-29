@@ -150,7 +150,7 @@ export async function nativeCity(canvas,device,context,format){
     pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const params=new Float32Array(192),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
+  const params=new Float32Array(272),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -332,6 +332,11 @@ export async function nativeCity(canvas,device,context,format){
     u.skyLight.value.toArray(params,112)
     params[115]=u.dusk.value
     u.localOrigin.value.toArray(params,172)
+    if(u.railLamps){
+      for(let i=0;i<4;i++)u.trainFrames.value[i].toArray(params,192+i*16)
+      params.set(u.railLamps,256)
+      u.railFire.toArray(params,268)
+    }
     const row=u.pendants.value
     row[0].toArray(params,176)
     if(row[0].w)for(let i=1;i<4;i++)row[i].toArray(params,176+i*4)
