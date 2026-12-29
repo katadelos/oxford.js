@@ -3,7 +3,13 @@
 import re
 from oxsession import ROOT
 
-GUIDES = ("MODELLING.md", "README.md", "research_material/README.md", "AGENTS.md")
+GUIDES = (
+    "MODELLING.md",
+    "README.md",
+    *(path.relative_to(ROOT).as_posix() for path in sorted((ROOT / "docs").glob("*.md"))),
+    "research_material/README.md",
+    "AGENTS.md",
+)
 
 
 def sections():

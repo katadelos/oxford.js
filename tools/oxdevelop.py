@@ -522,7 +522,7 @@ def open_work(args):
                               for name, item in evidence["selection"].items()},
                   referenceSheet=evidence["sheet"], schedule=evidence["schedule"],
                   checks=check_schedule(model, evidence["schedule"]) if model else [],
-                  guides=["MODELLING.md#diagnose-the-visible-fault", "README.md#building-workshop"],
+                  guides=["MODELLING.md#diagnose-the-visible-fault", "docs/workshop.md#building-workshop"],
                   **files(building))
     if not units:
         output["unsupported"] = data["unsupported"]

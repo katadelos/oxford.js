@@ -22,7 +22,7 @@ Work through these in order. Fix the first failed check before adding smaller de
 
 For a narrow refit, preserve the working parts. A window repair may only need steps 1, 4 and 6. Keep the existing survey frame, IDs, occupants and routes unless evidence calls for a change.
 
-**Let the source set the complexity.** [Workshop counts](README.md#read-workshop-costs) impose no ceiling on a building or component. At [Wyatt & Jackson](src/districts/central/highShops.js), look along the blind to see the bracket beneath it, then through the glass to the cloth behind it. A triangle occupying less than one pixel at 25 m can describe a joint at arm’s length. Even across the street, many such pieces can form a continuous shadow. Preserve both readings when changing how the viewer draws them.
+**Let the source set the complexity.** [Workshop counts](docs/workshop.md#results-and-costs) impose no ceiling on a building or component. At [Wyatt & Jackson](src/districts/central/highShops.js), look along the blind to see the bracket beneath it, then through the glass to the cloth behind it. A triangle occupying less than one pixel at 25 m can describe a joint at arm’s length. Even across the street, many such pieces can form a continuous shadow. Preserve both readings when changing how the viewer draws them.
 
 ## Read the site
 
@@ -77,7 +77,7 @@ Draw one cut through the difficult part first. In a covered lane follow the weig
 | Iron, stone and transmitting panes repeat together | `repeatRelief` on the [Camera drum](src/districts/radcliffe/cameraExteriorDome.js) | Check a lit opening at close range and the silhouette on both sides of the distance switch. |
 | Radial boards terminate at a spiral stair | `roundAperture` on the [Camera gallery](src/districts/radcliffe/cameraRoomGallery.js) | Match board and nosing stations, look up from the stair and traverse both directions at the correct floor level. |
 
-Use `./oxford guide NAME` for the relevant construction guidance and `./oxford recipe NAME --limit 2` for the current implementation. A workshop cut establishes how two members meet. The [area audit](README.md#area-checks) checks whether a person can reach them.
+Use `./oxford guide NAME` for the relevant construction guidance and `./oxford recipe NAME --limit 2` for the current implementation. A workshop cut establishes how two members meet. The [area audit](docs/survey.md#area-checks) checks whether a person can reach them.
 
 ### Set out the building
 
@@ -272,7 +272,7 @@ function chamberLight(f,id,x,y){
 
 For a carved panel with distinctive cuts, use [stoneTrace](src/architecture/stoneTrace.js) as in [Exeter’s chamber window](src/colleges/exeterWindows.js). Supply closed lists of local metre pairs without repeating the first point. Triangulate the face once with holes for each opening. Connect matching vertices on successive contours at negative Z to form the angled reveal, step and rebate. Keep the winding and vertex counts consistent. Back a blind foil with stone. Let the glass continue behind open spandrels and check that the timber clears them. Preserve the exceptional attic head separately.
 
-Use the same production function and mounting dimensions in the [component workshop](README.md#building-workshop). Register the address and variants in [oxcomponents.json](tools/oxcomponents.json) and supply the host through [oxcomponents.js](tools/oxcomponents.js). Use the front path for cusps, widths and small openings. The section measures the actual mesh at the marked height. Inspect an oblique for self-shadow, depth and open edges. The path export is centred on the aperture, so subtract its X and Y from elevation coordinates when comparing points.
+Use the same production function and mounting dimensions in the [component workshop](docs/workshop.md#building-workshop). Register the address and variants in [oxcomponents.json](tools/oxcomponents.json) and supply the host through [oxcomponents.js](tools/oxcomponents.js). Use the front path for cusps, widths and small openings. The section measures the actual mesh at the marked height. Inspect an oblique for self-shadow, depth and open edges. The path export is centred on the aperture, so subtract its X and Y from elevation coordinates when comparing points.
 
 Inspect this five-light example. Count the lights and the large and small roundels in the elevation. In the close-up, follow the outside moulding through the apex and check where every branch lands. Repeat the comparison on a touch view.
 
@@ -317,7 +317,7 @@ The left opening is centred at `(-2.16, 12.01)`, 2.22 m wide and 1.78 m high. It
 
 For the [High Street shop schedule](src/districts/central/highShops.js), keep the address stable and the dimensions, lettering and colours serialisable. [Resolved rows](src/districts/central/highPlans.js) set out the party lines, market offsets and Alfred Street exceptions. A weight adjusts the widths of the whole row. Change the shop’s own `tint` for its painted woodwork. Give an opaque backboard or square return an explicit `material('paint', tint)` so blue-grey paint cannot open a light in the wall.
 
-The workshop and the [independent compiler](README.md#what-a-change-costs) draw the same [premises](src/districts/central/highPremises.js). Keep a plot’s deferred joinery inside its own workshop. Use its surveyed frame for the return sign, awning and doorway. Put shared passage walls and street grading with the surrounding district.
+The workshop and the [independent compiler](docs/build.md#incremental-builds) draw the same [premises](src/districts/central/highPremises.js). Keep a plot’s deferred joinery inside its own workshop. Use its surveyed frame for the return sign, awning and doorway. Put shared passage walls and street grading with the surrounding district.
 
 - **Upper windows.** For a sash, check two offset leaves, meeting rail, box lining, slender glazing bars and a single weathered sill. In a flat sash `lights:3, rows:4` gives three columns and four rows overall, six panes per leaf. Choose `casement` or `fixed` when the construction differs. Use the shared sheet glazing upstairs. Reserve broad [display plate](src/architecture/plateGlass.js) for the shop case.
 - **Bays.** In [`f.bay`](src/architecture/bay.js), `width` spans the wall abutments, `frontWidth` spans the outer corners and `projection` is depth out from the wall. Equal widths give a square bay. For sash bays, `lights` counts separate sash boxes and `columns` divides each one. Set `returnLights:0` for blind sides. Give one continuous stack a single `tiers` array, lowest first. Carry courses round the corners. Inspect the underside, mitres and top flashing.
@@ -585,7 +585,7 @@ At a shop, trace the lower arris of the fascia, the applied rules and the blind 
 
 ### Find detail lost on touch
 
-Use `--detail-loss` when the same building reads differently across devices. It builds both workshop profiles from one generation. The requested profile supplies the board. The other supplies geometry without another image pass. Combine with `--physical` to ask whether a retained fitting still has a support on the requested profile.
+Touch and desktop are paired workshop settings. They use compact and full storage respectively. Draw each opening and carving once. Use `--detail-loss` when the same building reads differently across profiles. It builds both workshop profiles from one generation. The requested profile supplies the board. The other supplies geometry without another image pass. Combine with `--physical` to ask whether a retained fitting still has a support on the requested profile.
 
 ```sh
 ./oxford component exeter/chamber-window --detail-loss --touch --views front,oblique --session lights
@@ -599,13 +599,13 @@ The [geometry walker](tools/oxmembers.js) reads original, unlit instance buffers
 
 - **No matching geometry on touch** means no exact occurrence or unique, geometrically similar alternative survived. Compare the largest examples first. A different construction or a change of part ID can still yield both a missing member and a `touchOnly` occurrence.
 - **Shorter touch range** means the member survives nearby. Read `desktopRange_m` and `touchRange_m` against the viewing distance. Null means no finite cutoff. Changes still visible at 800 m or more go to `detailLoss.variations` and `summary.distantRange`. They cannot explain a missing latch at arm's length.
-- **Simplified on touch** in `variations` means fewer triangles at the same address, as at the Corpus cloister vault or Worcester chapel columns. A denser equivalent counts as `retessellated`. For custom meshes with at least 16 triangles, different triangle counts and the same profile, check centre and spans within 2 mm, area within 3%, summed unsigned projection differences within 4% of surface area, and surface centroid within 3 mm or 0.5% of each span, whichever is greater. This estimate can miss local cuts. Inspect the opening itself.
+- **Simplified on touch** in `variations` means fewer triangles at the same address. A denser equivalent counts as `retessellated`. For custom meshes with at least 16 triangles, different triangle counts and the same profile, check centre and spans within 2 mm, area within 3%, summed unsigned projection differences within 4% of surface area, and surface centroid within 3 mm or 0.5% of each span, whichever is greater. This estimate can miss local cuts. Inspect the opening itself.
 - `summary.matched` includes these equivalents and members with changed ranges. `matched + missing` counts desktop occurrences. `matched + touchOnly` counts touch occurrences. Each finding groups repeated occurrences by address, profile and ranges. `count`, `triangles` and `touchTriangles` cover the group. `at`, `level` and `span_mm` describe a large example. Check both ends of a repeated run.
 - Prefer a tagged part. `inferred` means the centre fitted just one range envelope with a 0.6 m margin. `inferredPart` means it fell within a single declared fitting on that elevation. Resolve ambiguities against the named source and view. Unassigned members can still affect contacts and occlusion but cannot reliably be charged to one building.
 
 #### Keep a small support with its assembly
 
-At [2–3 High Street](src/districts/central/salterBank.js), look along the rail below the banking hall window. Fifteen balusters carry it. Each has a slender shaft and a swelling foot. The two long rails survive touch trimming on their own, while the thirty short pieces between them need `retain(s,'hall-balustrade')`. Compare the gaps, the bearings and their shadows from the side.
+At [2–3 High Street](src/districts/central/salterBank.js), look along the rail below the banking hall window. Fifteen balusters carry it. Each has a slender shaft and a swelling foot. Use `retain(s,'hall-balustrade')` to give all thirty short pieces the viewing distance of their rails. Compare the gaps, the bearings and their shadows from the side.
 
 ```sh
 ./oxford sheet high-street/2-3 --elevation front --part hall --views front,oblique --session bank-hall --touch --detail-loss
@@ -622,7 +622,7 @@ rail(guard,left,.08,left,1.45,landing)
 rail(guard,left,1.45,head,1.45,landing)
 ```
 
-Use the registered part ID where available. A name alone tags the geometry without registering a camera. The derived frame keeps `box`, `beam`, `ball`, `cyl` and `gable` members through touch trimming, including primitives in nested faces. Their minimum distance defaults to 185 m. A longer existing band survives. For a longer sightline pass the required band in metres as the third argument (380, 800, 1600, 3200 or 6400). This keeps the small pieces out of the compiler’s fine stream without a draw per assembly. Leave incidental detail on the ordinary frame.
+Use the registered part ID where available. A name alone tags the geometry without registering a camera. The derived frame keeps `box`, `beam`, `ball`, `cyl` and `gable` members together across distance bands, including primitives in nested faces. Their minimum distance defaults to 185 m. A longer existing band survives. For a longer sightline pass the required band in metres as the third argument (380, 800, 1600, 3200 or 6400). This keeps the small pieces out of the compiler’s fine stream without a draw per assembly. Leave incidental detail on the ordinary frame.
 
 Retained boxes are solids. Use the original frame for walls needing automatic cuts, glazing, doors and window recipes. Merged relief and custom meshes keep their own draw distances. Set their ranges explicitly where they meet the solids.
 
@@ -1340,7 +1340,7 @@ For the Great Hall gable above the portico use `--variant gable`. For the two or
 
 For a detail without a recipe, start with the focused building sheet. Use `--part` to move the camera while retaining the host assembly. Add `--context` for a change to a join. On layout edits use `iterate` on fixed bounds.
 
-For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](README.md#measured-frontages). For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](README.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
+For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](docs/workshop.md#measured-frontages). For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](docs/survey.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
 
 | View | Ask before moving on |
 | --- | --- |

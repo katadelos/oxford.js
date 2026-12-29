@@ -103,7 +103,7 @@ Use `./oxford archive URL [URL ...]` for individual public pages, images and PDF
 
 Search the local library first. Use `heritage --thumbnail --sheet` to choose records, then `heritage POX… --preview` for detail. `pull --sheet` also accepts a mixture of catalogue IDs. Keep the original, date, credit and permanent URL. For each selected image, describe what it establishes. At Broad Street and Turl Street, modern views can show the sash divisions at Nos. 23–25. Nos. 26–27 were lost in 1964, so use adjacent surviving buildings to locate that corner and dated photographs for the fronts.
 
-For surviving fabric, capture related [Street View references](../README.md#street-view-references) together. This example takes the target and window position from the last completed survey. Use `dossier ID --refresh` once if the survey is missing or geometry has moved.
+For surviving fabric, capture related [Street View references](../docs/references.md#street-view-references) together. This example takes the target and window position from the last completed survey. Use `dossier ID --refresh` once if the survey is missing or geometry has moved.
 
 ```sh
 ./oxford streetview --building exeter/broad/west --part room-2-0 \
@@ -309,7 +309,7 @@ Read the original scan before transcribing a doubtful name. The OCR on that page
 
 ## Measure surviving fabric
 
-Use the [Earth extractor](../AGENTS.md#measure-with-the-earth-tile-extractor) for roof plans and opposite obliques. For a modern street photograph, run [`./oxford streetview --place Carfax -o /tmp/carfax.jpg`](../README.md#street-view-references). Check the returned capture date and camera position. In the viewer, **Street View** and **Earth** follow the selected viewpoint. **OS map → KML** exports the current camera. Inspect modern alterations and occlusion before measuring.
+Use the [Earth extractor](../AGENTS.md#measure-with-the-earth-tile-extractor) for roof plans and opposite obliques. For a modern street photograph, run [`./oxford streetview --place Carfax -o /tmp/carfax.jpg`](../docs/references.md#street-view-references). Check the returned capture date and camera position. In the viewer, **Street View** and **Earth** follow the selected viewpoint. **OS map → KML** exports the current camera. Inspect modern alterations and occlusion before measuring.
 
 For heights, [tools/lidar.py](../tools/lidar.py) requests Environment Agency composite rasters in British National Grid metres. Use the same west, north, width and height for both surfaces. This example reads a 100 m square around Carfax without regenerating the scene.
 

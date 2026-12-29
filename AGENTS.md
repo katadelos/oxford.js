@@ -83,13 +83,13 @@ Upper window edit → skip road survey, repeat pavement lint, city rebuild, pack
 - Read the relevant section once. `./oxford guide roofPlanes --limit 2` → `./oxford guide --section FILE:LINE` from `at`. Use the current field checklist before modelling.
 - Start with `./oxford packet ID`. Read the owner, measured faces, neighbours, schedule, claims and registration names. Missing bounds → claims unknown. Use `work open ID` for individual cuts and the complete evidence list. A current survey supplies the city record. A filtered workshop lookup can measure new builders in the selected scene. A changed host needs a fresh measurement before replaying stock parts.
 - Find the construction once. `./oxford recipe gothicOrder --limit 2` → signatures, production calls, importers. Narrow by caller or module. `./oxford recipe --example FILE:LINE:COLUMN` with a returned address → exact source. Check the receiver. Similar method names can belong to different orders.
-- `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. `--path E S E S` → numeric city audit. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](README.md#start-a-modelling-task).
+- `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. `--path E S E S` → numeric city audit. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](docs/workshop.md#start-a-modelling-task).
 - Open the returned board once. Read warnings even on a cache hit. Compact result → `./oxford explain RUN list` then `./oxford explain RUN FINDING` for a disputed contact or issue. Read one value with `./oxford explain RUN --field /views/0/file`. Compare findings with `list --new`, `--updated` or `--removed`. Full saved result → `./oxford explain RUN`. Machine consumers request `--full` up front. Preserve IDs in handoffs. An absent finding may simply have moved.
 - For repetition, test the awkward bay and reserve the passage before cutting. [Opening rows and measured joins](MODELLING.md#set-out-a-row-before-cutting-the-wall) allow a named omission, altered station, minimum pier or shared core axis. Keep source observations independent of generated counts.
 
 ## Work a street between edits
 
-Use the [persistent street workshop](README.md#persistent-street-workshop) when one edit can change several views. Keep a tight rectangle around the decision, both footways and the neighbours. Pick one close test and one view back across the join.
+Use the [persistent street workshop](docs/workshop.md#persistent-street-workshop) when one edit can change several views. Keep a tight rectangle around the decision, both footways and the neighbours. Pick one close test and one view back across the join.
 
 ```sh
 ./oxford street railway --bounds -410 195 -294 278 --eye -340 250 59 8 1.7 --path -340 250 -336 248
@@ -112,7 +112,7 @@ Use the [persistent street workshop](README.md#persistent-street-workshop) when 
 
 ## Inspect components and assemblies
 
-[Workshop](README.md#building-workshop) + [construction](MODELLING.md). Keep hard case on true host, material, aperture, orientation, depth. Front hides rebate. Take oblique or cut.
+[Workshop](docs/workshop.md#building-workshop) + [construction](MODELLING.md). Keep hard case on true host, material, aperture, orientation, depth. Front hides rebate. Take oblique or cut.
 
 - [Component commands and reading the cuts](MODELLING.md#inspect-an-opening-in-its-host). A stock cut uses recorded host dimensions. Refresh after a host edit. Use `sheet --part` for the whole assembly. Compare photographic controls on the same plane. Trace every opening and void, inspect the glass in section and check the attic exception in light.
 - Distinctive part → same emitter production + workshop. Dimensions/placement in production. Addresses + variants `tools/oxcomponents.json`, smallest faithful host `tools/oxcomponents.js`. Attribute whole emitter incl. deferred mouldings. Independent ranges + required neighbour groups → `tools/oxregistry.py`. Exclude instrumentation + private photos from package.
@@ -148,11 +148,11 @@ Use the [persistent street workshop](README.md#persistent-street-workshop) when 
 
 ## Plan shared work
 
-For concurrent changes to the city, [share a scene](README.md#share-a-frozen-scene). One owner runs `./oxford scene create base` with a unique name. If every author needs a measured host, run one scoped `./oxford --scene base inspect --building ID` before splitting. Each author takes `./oxford scene create wing --from base`. Check `inheritedSurvey`. Use `./oxford --scene wing check ID`. After an edit, `./oxford scene sync wing src/colleges/mertonMob.js` with the actual files and any new imports. Keep edits in the checkout. Sync copies whole files, so agree on shared modules first.
+For concurrent changes to the city, [share a scene](docs/workshop.md#share-a-frozen-scene). One owner runs `./oxford scene create base` with a unique name. If every author needs a measured host, run one scoped `./oxford --scene base inspect --building ID` before splitting. Each author takes `./oxford scene create wing --from base`. Check `inheritedSurvey`. Use `./oxford --scene wing check ID`. After an edit, `./oxford scene sync wing src/colleges/mertonMob.js` with the actual files and any new imports. Keep edits in the checkout. Sync copies whole files, so agree on shared modules first.
 
 `scene status wing` lists divergence from the checkout. Share scene name, generation, target, disputed ID and the smallest evidence needed. Use separate sessions for unrelated views. Stop your own workshop with `./oxford --scene wing stop --session NAME`. Integration owner syncs related files together and checks the live checkout before handoff. Never stop a shared server to clear your own history.
 
-For expensive city checks across pins, agree on [`--queue`](README.md#check-the-local-renderer-before-joining-a-queue) before the command. It checks permissions before waiting. Keep local workshops independent.
+For expensive city checks across pins, agree on [`--queue`](docs/workshop.md#renderer-diagnostics-and-queues) before the command. It checks permissions before waiting. Keep local workshops independent.
 
 One shared evidence owner, one owner per common component, owners by place, one integrator. Combine roles as needed. Same dirty baseline, date, coordinates, apertures, references, unknowns. Separate workshop sessions. Integrator alone schedules shared city checks, packaging, preview refresh.
 
@@ -183,10 +183,10 @@ One shared evidence owner, one owner per common component, owners by place, one 
 
 Repo root, `./oxford` → JSON. `--limit 3` first pass, `./oxford COMMAND --help`. macOS/Linux, Python 3.12+, Node 22, Playwright Chromium. Missing deps → install locally.
 
-Use the [build dependencies](README.md#build-and-run), `python3 -m pip install -r tools/requirements.txt` and [Acorn](README.md#start-a-modelling-task). Run `./oxford doctor` for socket, browser and import failures.
+Use the [build dependencies](docs/build.md#compile-the-viewer), `python3 -m pip install -r tools/requirements.txt` and [Acorn](docs/workshop.md#start-a-modelling-task). Run `./oxford doctor` for socket, browser and import failures.
 
 - Shared → `./oxford work list`, `./oxford work claim botley-south --bounds -1150 310 -980 460 --modules west/botleySouth --note "south frontages"`, `./oxford work neighbours botley-south`. Local advisory claims. Agree endpoints + files. Finish → `./oxford work release botley-south`.
-- [Area command examples](README.md#survey-one-block) cover survey, module ownership, archive searches, fixed bounds, overlays and private OS crops. Verify the real owner and plan before changing a plot. Keep a dirty baseline outside the checkout. Check joined bounds and routes.
+- [Area command examples](docs/survey.md#survey-one-block) cover survey, module ownership, archive searches, fixed bounds, overlays and private OS crops. Verify the real owner and plan before changing a plot. Keep a dirty baseline outside the checkout. Check joined bounds and routes.
 
 ### Reading the OS reference
 
@@ -204,7 +204,7 @@ Use the [build dependencies](README.md#build-and-run), `python3 -m pip install -
 
 ## Measure with the Earth tile extractor
 
-Project root. See [Earth references](README.md#earth-references) for angles, scales and commands. Work in survey metres. Check plan, independent oblique and LiDAR heights. Keep references outside the project.
+Project root. See [Earth references](docs/references.md#earth-references) for angles, scales and commands. Work in survey metres. Check plan, independent oblique and LiDAR heights. Keep references outside the project.
 
 ## Edit the scene
 
@@ -229,6 +229,6 @@ For a court, choose one clear eye and a bearing along the first range. `./oxford
 - Integrator after relevant part/building/join checks. Numeric + plan overlay default. Skip in-game walkthroughs. Central infill / route edits require integrated survey.
 - Open visual question → focused `./oxford sheet`, unregistered → `./oxford render`. Original source alongside. Materials, joinery, sightlines, silhouette. Look again for the thing you fell in love with. Did it survive assembly? Does the quiet work around it give it room?
 - Same device for related captures. `./oxford render --at 444.55 61 --heading 135 --pitch 9 --above 2.25 --touch`. Compare the view with the source and name any unresolved differences. Distinguish numeric survey, device page, production build.
-- Delivery / LAN preview / packaging edit → `make build`. Verify matching assets in requested output. Keep `dist/`, temporary output, private references out of VCS. Survey data only on input change per [README](README.md#optional-survey-preparation).
+- Delivery / LAN preview / packaging edit → `make build`. Verify matching assets in requested output. Keep `dist/`, temporary output, private references out of VCS. Survey data only on input change per [survey preparation](docs/survey.md#optional-survey-preparation).
 
 Take pride in the join nobody will notice. Someone else can spend their whole attention on the view through it.
