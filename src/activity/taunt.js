@@ -10,7 +10,7 @@ import {bridge} from '../survey/botanicSurvey.js'
 // The supplied studio portrait informs the hair, beard, ribbon and medallion.
 // Science Museum Group co15740, Sanderson half-plate stand camera, c.1900,
 // is a period analogue. The shutter and fittings are conjectural.
-const stations=[
+export const stations=[
   [[583,201.5],cameraCentre,.19],
   [[504.8,40.05],theatre,.24],
   [bridge(62,-8),[1081.62,341.69],.15]
@@ -24,13 +24,43 @@ export function taunt(batches,elevation,air){
     return {x,z,yaw,pitch,space}
   })
   let index=Math.floor(Math.random()*stops.length),next=90,exposureTime=0
+  const rig=cameraRig(batches)
+  let visible
+  function step(time,dt,eye,near){
+    visible=null
+    if(air.wetness.value)return
+    // Hold the bulb down for a longer exposure in the dark.
+    const holding=exposureTime>=17.1&&exposureTime<17.55
+    exposureTime=(exposureTime+dt*(holding&&air.night.value?.025:1))%29
+    let stop=stops[index]
+    if(time>=next&&(eye.x-stop.x)**2+(eye.z-stop.z)**2>90**2){
+      index=(index+1)%stops.length
+      stop=stops[index]
+      next=time+90
+    }
+    const {x,z,space}=stop
+    if((eye.x-x)**2+(eye.z-z)**2>90**2)return
+    const y=elevation(x,z)
+    if((eye.x-x)**2+(eye.y-y-.92)**2+(eye.z-z)**2>90**2)return
+    for(const p of space){p.y=y;near.push(p)}
+    visible=stop
+  }
+  function render(view,shade){
+    if(!visible)return
+    const {x,z,yaw,pitch,space}=visible
+    rig(view,shade,x,space[0].y,z,yaw,pitch,exposureTime)
+  }
+  return {step,render}
+}
+
+export function cameraRig(batches){
   const bounds=new T.Sphere(new T.Vector3(),1.55)
   const root=new T.Matrix4(),body=new T.Matrix4(),camera=new T.Matrix4()
   const {local,scale,instance,part,rod}=figures(batches,root)
   const wood=0x834126,brass=0xd9a554,black=0x211e20,coat=0x302e33,skin=0xc78e6c
   const hair=0xdad3c3,beard=0xf0e9d9
   const {smoothstep}=T.MathUtils
-  function draw(t,pitch){
+  function draw(t,pitch,walk){
     // Extend the bed, inspect the screen, seat the plate holder, pull
     // the dark slide, squeeze the pneumatic release and cover the plate.
     const motion=(a,b,c,d)=>smoothstep(t,a,b)-smoothstep(t,c,d)
@@ -40,8 +70,11 @@ export function taunt(batches,elevation,air){
     const lean=.14*extend+.34*focus+.012*Math.sin(2*t)
     body.makeRotationX(lean).setPosition(0,.91*(1-Math.cos(lean)),-.91*Math.sin(lean)).premultiply(root)
     for(const s of [-1,1]){
-      part(root,1,0x423d3b,s*.104,.49,0,.085,.84,.085)
-      part(root,0,black,s*.104,.073,.06,.086,.068,.156)
+      const shift=walk?.25*s*Math.sin(walk.step):0
+      const foot=.073+(walk?.093*Math.max(0,s*Math.cos(walk.step)):0)
+      if(walk)rod(0x423d3b,s*.104,.91,0,s*.104,foot,shift,.085)
+      else part(root,1,0x423d3b,s*.104,.49,0,.085,.84,.085)
+      part(root,0,black,s*.104,foot,shift+.06,.086,.068,.156)
       part(body,0,hair,s*.095,1.666,-.024,.031,.07,.097)
       part(body,0,hair,s*.099,1.562,.06,.018,.063,.038)
       part(body,0,hair,s*.049,1.716,.042,.051,.039,.062,-s*.35)
@@ -64,6 +97,19 @@ export function taunt(batches,elevation,air){
     part(body,0,0xe5dcca,0,1.157,.18,.03,.039,.006)
     for(const y of [.96,1.035,1.11])part(body,0,black,0,y,.151,.013,.013,.012)
 
+    if(walk){
+      // On his rounds the folded tripod rides over one shoulder.
+      for(const k of [-1,0,1])rod(wood,-.254+.051*k,1.62,-.82,-.254+.051*k,1.218,.527,.022)
+      for(const k of [-1,1]){
+        rod(coat,k*.201,1.34,0,k*.298,1.02,.14,.079)
+        const h=k<0?1.27:.738
+        rod(coat,k*.298,1.02,.14,k*.285,h,.286,.066)
+        part(root,0,skin,k*.285,h,.286,.052,.066,.052)
+      }
+      part(root,3,0x643f2d,.29,.545,.292,.224,.312,.376)
+      part(root,3,brass,.402,.594,.292,.019,.074,.072)
+      return
+    }
     const bed=.12+.134*extend+.006*focus*Math.sin(t*3)
     camera.makeRotationX(-pitch).setPosition(0,1.455,.68).premultiply(root)
     for(const s of [-1,1]){
@@ -109,34 +155,12 @@ export function taunt(batches,elevation,air){
     rod(black,-.138,1.215,.582,-.15,1.19,.8,.006)
     rod(black,-.15,1.19,.8,-.04,1.46,.73+front,.006)
   }
-  let visible
-  function step(time,dt,eye,near){
-    visible=null
-    if(air.wetness.value)return
-    // Hold the bulb down for a longer exposure in the dark.
-    const holding=exposureTime>=17.1&&exposureTime<17.55
-    exposureTime=(exposureTime+dt*(holding&&air.night.value?.025:1))%29
-    let stop=stops[index]
-    if(time>=next&&(eye.x-stop.x)**2+(eye.z-stop.z)**2>90**2){
-      index=(index+1)%stops.length
-      stop=stops[index]
-      next=time+90
-    }
-    const {x,z,space}=stop
-    if((eye.x-x)**2+(eye.z-z)**2>90**2)return
-    const y=elevation(x,z)
+  return function render(view,shade,x,y,z,yaw,pitch,exposureTime,walk){
     bounds.center.set(x,y+.92,z)
-    if(eye.distanceToSquared(bounds.center)>90**2)return
-    for(const p of space){p.y=y;near.push(p)}
-    visible=stop
-  }
-  function render(view,shade){
-    if(!visible||!view.intersectsSphere(bounds))return
-    const {x,z,yaw,pitch,space}=visible,y=space[0].y
+    if(!view.intersectsSphere(bounds))return
     root.makeRotationY(yaw).setPosition(x,y,z)
     shade(x,y,z,.52,.59,yaw)
-    shade(space[1].x,y,space[1].z,.61,.61,yaw)
-    draw(exposureTime,pitch)
+    if(!walk)shade(x+.68*Math.sin(yaw),y,z+.68*Math.cos(yaw),.61,.61,yaw)
+    draw(exposureTime,pitch,walk)
   }
-  return {step,render}
 }

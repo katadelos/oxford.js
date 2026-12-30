@@ -22,7 +22,7 @@ function frame(origin,yaw,y){
 // Taunt POX0117058 shows a slung bale above the cart. Keep the
 // drop under the mill pulley, guiding it to one of three bed
 // positions. At the shed the order reverses, top tier first.
-function transfers(scene,elevation,loading){
+export function transfers(scene,elevation,loading){
   const mill=frame(millWorld(millDoor,0),millYaw,millFloor)
   const origin=world(...dockPoint(0,0))
   const dock=frame(origin,dockYaw,elevation(...origin))

@@ -14,7 +14,7 @@ const {sin,cos,atan2}=Math
 const {lerp,clamp,smoothstep}=T.MathUtils
 const faces=[0xd09a75,0xb77d59,0xcd8c69,0x9e6848]
 const field=[[-5,14],[7,15],[-17,5],[21,4],[-25,-14],[25,-14],[-12,-32],[11,-34],[33,21]]
-export function matches(batches,air,elevation){
+export function matchRig(batches,elevation){
   const root=new T.Matrix4(),bat=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2)
   const {part,rod}=figures(batches,root)
   const oval=(...args)=>part(root,0,...args)
@@ -131,10 +131,9 @@ export function matches(batches,air,elevation){
     oval(0x991e1b,0,0,0,.046,.046,.046)
   }
 
-  function delivery(number){
+  function delivery(hit,side){
     // Seconds from release. The bowler follows through, then walks back
     // to his mark with the returned ball. A drive alternates with a leave.
-    const hit=number%2===0,side=number%4<2?1:-1
     const motion=(a,b)=>smoothstep(t,a,b)
     const run=hit?motion(1.04,5.83):0
     const crossing=hit?motion(.8,1.56)-motion(5.39,6.4):0
@@ -220,21 +219,28 @@ export function matches(batches,air,elevation){
       ball(lerp(hit?startX:.48,handX,u),lerp(hit?startZ:12.88,handZ,u),lerp(hit?1.631:1.5,.73,u)+9*u*(1-u))
     }
   }
-  return function play(time,camera,frustum,contact,pedestrians){
-    if(air.wetness.value||air.snow.value||air.dusk.value||air.haze.value>.7)return
+  return function play(ground,phase,hit,side,camera,frustum,contact,pedestrians){
     eye=camera;view=frustum;shade=contact;crowd=pedestrians
+    X=ground.x;Z=ground.z
+    if((eye.x-X)**2+(eye.z-Z)**2>300**2)return
+    bounds.center.set(X,elevation(X,Z),Z)
+    bounds.radius=46
+    if(eye.distanceToSquared(bounds.center)>300**2||!view.intersectsSphere(bounds))return
+    yaw=ground.yaw;C=cos(yaw);S=sin(yaw)
+    team=Math.abs(Math.round(X))%caps.length
+    players=teams.get(ground)??lineup(ground)
+    t=phase-3
+    delivery(hit,side)
+  }
+}
+
+export function matches(batches,air,elevation){
+  const play=matchRig(batches,elevation)
+  return function(time,camera,frustum,contact,pedestrians){
+    if(air.wetness.value||air.snow.value||air.dusk.value||air.haze.value>.7)return
     for(const ground of grounds){
-      X=ground.x;Z=ground.z
-      if((eye.x-X)**2+(eye.z-Z)**2>300**2)continue
-      bounds.center.set(X,elevation(X,Z),Z)
-      bounds.radius=46
-      if(eye.distanceToSquared(bounds.center)>300**2||!view.intersectsSphere(bounds))continue
-      yaw=ground.yaw;C=cos(yaw);S=sin(yaw)
-      team=Math.abs(Math.round(X))%caps.length
-      players=teams.get(ground)??lineup(ground)
-      const clock=time+Math.abs(Z)%20
-      t=clock%20-3
-      delivery(Math.floor(clock/20))
+      const clock=time+Math.abs(ground.z)%20,number=Math.floor(clock/20)
+      play(ground,clock%20,number%2===0,number%4<2?1:-1,camera,frustum,contact,pedestrians)
     }
   }
 }

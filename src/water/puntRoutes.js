@@ -56,7 +56,7 @@ export function puntRoutes(level){
       forward.sub(aft)
       return Math.atan2(forward.x,forward.z)
     }
-    return {bounds,count,sample,heading}
+    return {bounds,count,sample,heading,path,speed,first}
   })
   return {routes,total}
 }

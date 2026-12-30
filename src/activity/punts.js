@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {puntRoutes} from '../water/puntRoutes.js'
 import {level} from '../water/channelLevels.js'
-import {figures} from './figures.js'
+import {figures,nextInstance} from './figures.js'
 import {character,punter} from './people/palette.js'
 import {forearm,punt,puntSeat} from './people/rig.js'
 
@@ -40,10 +40,8 @@ function wakes(group,count){
   return mesh
 }
 
-export function punts(group,batches){
-  const {routes,total}=puntRoutes(level)
-  const wake=wakes(group,total)
-  const bounds=new T.Sphere(new T.Vector3(),5),pose={center:bounds.center}
+export function puntRig(group,batches){
+  const wake=wakes(group,8)
   const root=new T.Matrix4(),seat=new T.Matrix4()
   const {part,rod}=figures(batches,root)
   const box=(...args)=>part(root,3,...args)
@@ -67,7 +65,8 @@ export function punts(group,batches){
     box(paint,0,.199,1.562,1.07,.164,.736)
     box(paint,0,.455,1.94,1.07,.484,.12)
   }
-  const crew=Array.from({length:total},(_,i)=>{
+  const crew=new Map()
+  function hire(i){
     const worker=character(238+i,punter)
     worker.sit=0
     worker.clip=punt
@@ -81,13 +80,14 @@ export function punts(group,batches){
       p.rest=puntSeat
       return p
     })
-    return {worker,passengers}
-  })
+    crew.set(i,{worker,passengers})
+  }
   const platform=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(.257,.165,-2.53)
   const inverse=new T.Matrix4(),axis=new T.Vector3(),shoe=new T.Vector3(),end=new T.Vector3()
   let grips
   function party(crowd,id,t,phase){
-    const {worker,passengers}=crew[id]
+    if(!crew.has(id))hire(id)
+    const {worker,passengers}=crew.get(id)
     grips??=sides.map((side,i)=>crowd.attachment(forearm+i,[.204*side,.694,.103]))
     worker.cycle=phase
     crowd.mounted(worker,root,platform,grips)
@@ -107,8 +107,26 @@ export function punts(group,batches){
       crowd.seated(p,root,seat)
     }
   }
+  function draw(crowd,id,center,yaw,distance,t,phase){
+    root.makeRotationY(yaw).setPosition(center)
+    if(distance<145)wake.setMatrixAt(nextInstance(wake),root)
+    root.multiply(seat.makeRotationZ(.011*Math.sin(tau*phase)))
+    hull(colours[id%5],distance<65)
+    party(crowd,id,t,phase)
+  }
+  function finish(){
+    wake.visible=wake.count>0
+    if(wake.visible)wake.instanceMatrix.needsUpdate=true
+  }
+  return {draw,finish,begin(){wake.count=0}}
+}
+
+export function punts(group,batches){
+  const {routes}=puntRoutes(level)
+  const rig=puntRig(group,batches)
+  const bounds=new T.Sphere(new T.Vector3(),5),pose={center:bounds.center}
   return function afloat(time,eye,view,crowd){
-    wake.count=0
+    rig.begin()
     for(const route of routes){
       if(route.bounds.distanceToPoint(eye)>340)continue
       for(let i=0;i<route.count;i++){
@@ -116,15 +134,9 @@ export function punts(group,batches){
         const distance=eye.distanceTo(bounds.center)
         if(distance>340||!view.intersectsSphere(bounds))continue
         const {t,phase,id,u}=pose
-        root.makeRotationY(route.heading(u)).setPosition(bounds.center)
-        if(distance<145)wake.setMatrixAt(wake.count++,root)
-        root.multiply(seat.makeRotationZ(.011*Math.sin(tau*phase)))
-        const paint=colours[id%5],close=distance<65
-        hull(paint,close)
-        party(crowd,id,t,phase)
+        rig.draw(crowd,id,bounds.center,route.heading(u),distance,t,phase)
       }
     }
-    wake.visible=wake.count>0
-    if(wake.visible)wake.instanceMatrix.needsUpdate=true
+    rig.finish()
   }
 }

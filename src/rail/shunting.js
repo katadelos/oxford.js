@@ -55,7 +55,7 @@ function duty(from,orders){
     from=end
     return leg
   })
-  return time=>{
+  function at(time){
     const t=time%period,leg=legs.findLast(p=>p.at<=t)
     const {from,end,dir,wait,v,ramp,duration,diverging,loaded,task,at}=leg
     const elapsed=t-at,run=Math.max(0,elapsed-wait),left=duration-run
@@ -66,6 +66,7 @@ function duty(from,orders){
     return {s,distance:-s,speed:-dir*speed,braking:left<ramp,diverging:selected,loaded,
       task,elapsed,leg,reach,whistling:elapsed>=wait-1.35}
   }
+  return Object.assign(at,{period,legs})
 }
 const pilot=duty(home,[
   [-84,8,3.85,false,true,'split'],[siding,6,3.13,true,true],
@@ -80,6 +81,9 @@ const transfer=duty(yardEnd,[
   [branch-43,14,4.95,false,true],[loopEnd,8,4.03,true,true],
   [branch-43,16,4.39,true,true],[yardEnd,9,4.52,false,true]
 ])
+
+// The city bake evaluates these plans once, including both switch roads.
+export const yardOrders=[{duty:pilot,path:platform},{duty:transfer,path:depot}]
 
 function car(type,offset){
   return {type,offset,length:wagonLength(type),pivot:axleOffset(type)}
@@ -165,7 +169,7 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
     // The plate numbers and assignment of these engines are conjectural.
     loco=station?branchTank('1474',false):{...engine('2163'),exhaustStride}
     shadow(loco.group,power.length)
-    sound=shuntSound(audio,camera,loco)
+    if(audio)sound=shuntSound(audio,camera,loco)
     for(const [i,body] of bodies.entries()){
       body.model=i?model(body,shadow,i):loco
       group.add(body.model.group)
@@ -195,6 +199,9 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
     state=(station?pilot:transfer)(time)
     if(held)state.speed=0
     if(skip)last=null
+    return place()
+  }
+  function place(){
     locate(power,path,state.s,state.diverging)
     for(const car of moving)locate(car,path,(state.loaded?state.s:siding)+car.offset,!state.loaded||state.diverging)
     state.z=state.s-(state.diverging?excess*MathUtils.smoothstep(state.s,start,0):0)
@@ -208,7 +215,7 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
   function display(visible,dt){
     const show=visible&&range<740
     if(!show){
-      if(loco)sound(0)
+      if(loco)sound?.(0)
       group.visible=false
       last=null
       return
@@ -230,6 +237,7 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
     }
     loco.update(state.distance,state.speed,dt,true)
     if(group.visible)draw()
+    if(!sound)return
     const {task,leg,elapsed,whistling}=state
     const active=last&&last.leg===leg
     const hook=active&&last.elapsed<2.9&&elapsed>=2.9
@@ -256,8 +264,19 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
       }else mesh.visible=range<maxRange
     }
   }
-  return {step,display,clear:(x,z)=>!occupied(x,z,0)}
+  // The packed service supplies the operating road, chainage, coupling
+  // order and elapsed dwell. Only wheel and drawhook articulation is local.
+  function present(row,dt){
+    const s=row.travel/1000
+    state={s,distance:-s,speed:row.speed/1000,diverging:!!(row.flags&2),loaded:!!(row.flags&4),
+      task:['','split','pick','leave'][(row.flags>>3)&3],elapsed:row.action/60}
+    place()
+    display(true,dt)
+  }
+  return {step,display,present,clear:(x,z)=>!occupied(x,z,0),bodies,period:(station?pilot:transfer).period}
 }
+
+export {working as yardWorking,model as yardWagon}
 
 export function shunting(scene,camera,audio,shadow,elevation,points,inView){
   const station=working(scene,camera,audio,shadow,elevation,true,inView)

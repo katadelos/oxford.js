@@ -51,7 +51,7 @@ function path(points){
     const dx=q.x-p.x,dz=q.z-p.z,w=offset/Math.hypot(dx,dz)
     return {x:p.x+t*dx+w*dz,y:p.y+(q.y-p.y)*t,z:p.z+t*dz-w*dx}
   }
-  return {nearest,sample,length}
+  return {nearest,sample,length,line}
 }
 const ease=t=>t*t*(3-2*t)
 // The positions of individual switch blades and the run-round moves

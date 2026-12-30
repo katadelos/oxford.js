@@ -14,9 +14,9 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
     .map(geometry=>({geometry}))
   const occupations=[],root=new THREE.Matrix4()
-  const play=matches(batches,air,elevation)
-  const afloat=punts(group,batches)
-  const photograph=taunt(batches,elevation,air)
+  const play=!import.meta.simulation&&matches(batches,air,elevation)
+  const afloat=!import.meta.simulation&&punts(group,batches)
+  const photograph=!import.meta.simulation&&taunt(batches,elevation,air)
   const pedestrians=crowd(group,elevation,shade,air)
   let passengers
   function setPassengers(firstId){
@@ -74,6 +74,7 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     group.add(shadows,marker)
     group.traverse(o=>o.userData.surveyed=true)
     scene.add(group)
+    return group
   }
   function shade(x,y,z,w,d,yaw,across=0,along=0){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
@@ -111,9 +112,11 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     for(const {mesh} of batches)mesh.count=0
     const displayTime=time-(1-alpha)*interval
     pedestrians.begin(++presentation,displayTime,dt,camera,focal)
-    play(displayTime,eye,view,shade,pedestrians)
-    afloat(displayTime,eye,view,pedestrians)
-    photograph.render(view,shade)
+    if(!import.meta.simulation){
+      play(displayTime,eye,view,shade,pedestrians)
+      afloat(displayTime,eye,view,pedestrians)
+      photograph.render(view,shade)
+    }
     marker.count=0
     const pickup=carts.cabs.vehicle.body
     if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){

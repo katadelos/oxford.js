@@ -58,7 +58,8 @@ function tow(scene,elevation,shadeActor,id){
     const pitch=Math.atan2(elevation(x+c,z-s)-elevation(x-c,z+s),1.3)
     horse.group.position.set(x,elevation(x,z),z)
     horse.group.rotation.set(0,yaw,pitch,'YXZ')
-    horse.step(dt,speed,elevation)
+    if(h.travel===undefined)horse.step(dt,speed,elevation)
+    else horse.pose(h.seconds,h.travel,speed,elevation)
     horse.group.updateMatrixWorld(true)
     // Saturn Fly-Boat Project, Horse Boating Factsheet, pp. 1–2.
     // One hand steers, the other walks at the horse's head. Give the
@@ -69,7 +70,8 @@ function tow(scene,elevation,shadeActor,id){
     driver.y=elevation(driver.x,driver.z)
     driver.distance=Math.hypot(camera.x-driver.x,camera.y-driver.y-.94,camera.z-driver.z)
     driver.pace=speed
-    driver.step+=dt*speed*Math.PI/.68
+    if(h.travel===undefined)driver.step+=dt*speed*Math.PI/.68
+    else driver.step=h.travel*Math.PI/.68
     driver.look=h.land*.19
     horse.group.localToWorld(to.copy(horse.eye))
     vessel.localToWorld(from.set(5.749,1.617,0))
@@ -85,6 +87,60 @@ function tow(scene,elevation,shadeActor,id){
   }
   return {pull,horse,driver}
 }
+// Render only attachments. The tugging horse, its heading, direction
+// of pull and mileage are all sampled by the canal service.
+export function boatCrew(scene,elevation,shadeActor){
+  const deck=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(-8.972,.211,-.299)
+  const crews=new Map(),leaders=new Map()
+  function hand(id){
+    return {...character(id,boatman),clip:tiller,weight:1}
+  }
+  function tied([a,b,yaw],height,id){
+    const [x,z]=world(a,b)
+    return {x,z,actor:hand(id),matrix:new T.Matrix4().makeRotationY(yaw-angle).setPosition(x,height,z)}
+  }
+  const docked=[tied(osneyBoat,osneyPool,401),tied(unloadingBoat(berth),canalLevel,402)]
+  function present(rows,seconds,eye){
+    leaders.clear()
+    for(const p of rows)if(p.kind===20)leaders.set(p.parent,p)
+    for(const c of crews.values())c.visible=false
+    for(const p of rows){
+      if(p.kind!==5)continue
+      const [x,z]=world(p.x*.001,p.z*.001)
+      if((eye.x-x)**2+(eye.z-z)**2>230**2)continue
+      if(!crews.has(p.id))crews.set(p.id,{actor:hand(371+p.id-2100000000),frame:new T.Object3D()})
+      const c=crews.get(p.id)
+      c.visible=true
+      c.frame.position.set(x,p.y*.001,z)
+      c.frame.rotation.y=-angle-Math.atan2(p.dz,p.dx)
+      c.frame.updateMatrixWorld(true)
+      const q=leaders.get(p.id)
+      if(q){
+        c.horse??=tow(scene,elevation,shadeActor,c.actor.id+1000)
+        const pose={x:q.x*.001,z:q.z*.001,heading:Math.atan2(q.dz,q.dx),land:q.flags?1:-1,
+          seconds,travel:q.travel*.001}
+        c.horse.pull(c.frame,pose,0,q.speed*.001,eye)
+      }
+    }
+    for(const [id,c] of crews)if(c.horse&&(!c.visible||!leaders.has(id)))c.horse.pull(c.frame,null)
+  }
+  function draw(crowd,seconds,eye){
+    function mount(actor,matrix){
+      actor.cycle=seconds*.137+actor.phase
+      crowd.mounted(actor,matrix,deck)
+    }
+    for(const c of crews.values())if(c.visible){
+      mount(c.actor,c.frame.matrix)
+      if(c.horse?.horse.group.visible){
+        crowd.track(c.horse.driver)
+        crowd.pose(c.horse.driver)
+      }
+    }
+    for(const c of docked)if((c.x-eye.x)**2+(c.z-eye.z)**2<185**2)mount(c.actor,c.matrix)
+  }
+  return {present,draw}
+}
+
 const colours=['#275848','#973e30','#324c66','#653839']
 export function workingBoats(scene,material,elevation,shadeActor){
   const {routes,locks,advance,nextBoat}=canalTraffic()
