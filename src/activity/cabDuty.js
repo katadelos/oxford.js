@@ -74,7 +74,17 @@ function circuit(roads,drivable,berth,seed){
 // Belsten, Railway & Canal Historical Society Journal 92, pp.36–38:
 // station cabs take their turn. Leave the city brougham's standing
 // separate. It remains available for a visitor's booking.
-export function cabDuty(teams,roads,drivable,elevation){
+export function stationCircuits(teams,roads,drivable){
+  let place=0
+  for(const [i,c] of teams.entries()){
+    const berth=(2*i-3)*stallPitch-.9
+    Object.assign(c,circuit(roads,drivable,berth,c.driver.id),{berth,duty:true,start:0,pace:0})
+    c.stage=i===1?'yard':'rank'
+    c.travel=i===1?0:c.front-place++*10
+  }
+}
+
+export function cabDuty(teams,elevation){
   const yard=stableYard(teams,elevation)
   const queue=[]
   let time=0,trainUntil=0,lastFare=-45
@@ -88,17 +98,10 @@ export function cabDuty(teams,roads,drivable,elevation){
     c.parked=c.travel>=c.stopAt
     if(c.parked)c.pace=0
   }
-  for(const [i,c] of teams.entries()){
-    const berth=(2*i-3)*stallPitch-.9
-    Object.assign(c,circuit(roads,drivable,berth,c.driver.id),{berth,duty:true,start:0,travel:0,pace:0})
-    if(i===1){
-      start(c,'yard')
-      yard.receive(c)
-    }else{
-      c.travel=c.front-queue.length*10
-      start(c,'rank')
-      queue.push(c)
-    }
+  for(const c of teams){
+    start(c,c.stage)
+    if(c.stage==='yard')yard.receive(c)
+    else queue.push(c)
   }
   function advance(dt,night,eye){
     time+=dt

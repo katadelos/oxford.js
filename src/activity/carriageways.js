@@ -232,6 +232,7 @@ export function neighbourhoods(edges,clear,add){
     const reverse=random()<.5
     const next=()=>course(edge,reverse)
     const line=next()
-    if(line.length>=3)add(line,next,random())
+    if(line.length>=3)add(line,next,random(),edge,reverse)
   }
+  return {seed,use,eligible}
 }

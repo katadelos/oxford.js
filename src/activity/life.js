@@ -11,7 +11,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
   const poses=streetPoses()
   const figures=streetFigures(air,elevation,profile.crowdRadius,poses.sample)
   const {batches,pedestrians:actors,photograph,occupations,advancePeople}=figures
-  const carts=traffic(batches,elevation,actors,ground,onFootway,motorTraffic(actors,elevation))
+  const carts=traffic(batches,elevation,actors,ground,onFootway,motorTraffic(actors,elevation),index.space)
   const population=pedestrians({elevation,unoccupied,ground,air,footways,onFootway,kerb,index,
     doors,poses,carts,photograph,plan:planningWorker})
   figures.setPassengers(population.people.length)

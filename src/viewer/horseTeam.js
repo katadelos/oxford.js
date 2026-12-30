@@ -14,16 +14,21 @@ export const teams=[
 // The road controller tracks the midpoint of the whole team, including
 // the horse's nose. The drawing datum is further aft, under the cab or
 // at the middle of the dray bed. Local -Z on the road is +X in the rig.
-export function horseTeam(kind,carts,elevation,shadeActor){
+export function teamDimensions(kind){
   const spec=teams.find(t=>t.kind===kind),dray=kind==='dray'
   const cab=cabTypes[kind]?kind:null,axle=rearAxle(cab)
   const setback=dray?1.94:kind==='cart'?1.71:1.48
   const seat=(dray?draySeat:driverSeat(cab)).elements
   const driver=[seat[14],seat[13]+seatHeight,setback-seat[12]]
   const view=[driver[0],driver[1]+.8,driver[2]-.21]
+  return {spec,dray,cab,axle,setback,driver,view,track:dray?1.8:1.7,wheelbase:dray?4.7:2*(setback-axle)}
+}
+
+export function horseTeam(kind,carts,elevation,shadeActor){
+  const {spec,dray,cab,axle,setback,driver,view,track,wheelbase}=teamDimensions(kind)
   const group=new Group(),rear={},horse={},body={rear,horse}
   const team={group,kind:cab,driver:dray?carter(12):character(0,cab?coachman:carrier),body}
-  const model={...spec,group,driver,view,track:dray?1.8:1.7,wheelbase:dray?4.7:2*(setback-axle)}
+  const model={...spec,group,driver,view,setback,track,wheelbase}
   if(dray){
     // The articulated dray takes world-space axle and hoof contacts,
     // like the mill traffic. Cancel the road frame on its way back out.

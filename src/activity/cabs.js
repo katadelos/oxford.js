@@ -13,6 +13,7 @@ const ranks=[
   ['Oxford station',-503,187],['Magdalen Bridge',1133,411],['St Giles',178,-280],
   ['Folly Bridge',414,890],['Carfax',333,323]
 ].map(([name,a,b])=>{const [x,z]=world(a,b);return {name,x,z}})
+export {ranks as cabRanks}
 
 const lanes=crossings.filter(p=>!p.foot)
 

@@ -12,12 +12,22 @@ import {abingdonRoads} from '../../survey/southStreetSurvey.js'
 import {advanceTraffic,body,clearOfCab,gateLane} from '../../activity/vehicleSpacing.js'
 import {rightOfWay} from '../../activity/rightOfWay.js'
 import {cabService} from '../../activity/cabs.js'
-import {cabDuty,stationStand} from '../../activity/cabDuty.js'
+import {cabDuty,stationCircuits,stationStand} from '../../activity/cabDuty.js'
 import {cabRoads} from '../../activity/cabRoads.js'
 import {centreline,round,neighbourhoods} from '../../activity/carriageways.js'
 import {crossingRoad,lane,path,roundPoints} from '../../activity/routes.js'
 import {crossings} from '../../rail/crossings.js'
 import {spatialIndex} from '../../core/spatial.js'
+import {stationMount} from '../../survey/newInnYard.js'
+
+const broadCabs=['hansom','victoria','brougham']
+const gilesCabs=['brougham','hansom','landau']
+const stationCabs=['hansom','hansom','hansom']
+
+export function stationHorse(model){
+  const i=model-broadCabs.length-gilesCabs.length
+  if(i>=0&&i<stationCabs.length)return stationMount(i)
+}
 
 // Local carriers turn short of the ends of the walked road. Narrow
 // approaches take just one cart, with room for people by each gatepost.
@@ -42,7 +52,7 @@ function carrierRound(p){
 
 // Build in the same order on every client. The vehicle IDs bind a
 // driver's route to the corresponding artwork on web and Metal.
-export function streetTraffic(elevation,free,paved,motors){
+export function trafficPlan(free,paved,motors,installRounds){
   // Reserve the big pairs for the through roads. Most passing cabs
   // and all the short neighbourhood rounds are single-horse vehicles.
   const singles=Object.keys(cabTypes).filter(kind=>!isPair(kind))
@@ -77,9 +87,9 @@ export function streetTraffic(elevation,free,paved,motors){
   const {a,b}=broadShelter
   const broad=path(lane([[a-33,b+4.2],[a-15,b+2.1],[a,b]],0))
   const giles=path(lane([[216,-110],[208.8,-144],[203.7,-167.2]],7.6))
-  rank('Broad Street',broad,['hansom','victoria','brougham'],11).forEach(add)
-  rank('St Giles',giles,['brougham','hansom','landau']).forEach(add)
-  const station=rank('Oxford station',stationStand,['hansom','hansom','hansom','brougham'])
+  rank('Broad Street',broad,broadCabs,11).forEach(add)
+  rank('St Giles',giles,gilesCabs).forEach(add)
+  const station=rank('Oxford station',stationStand,[...stationCabs,'brougham'])
   const hire=station.pop()
   station.forEach(add)
   const stands=[...carts,hire].map(c=>body(c))
@@ -89,12 +99,13 @@ export function streetTraffic(elevation,free,paved,motors){
     return true
   }
   // Leave the entire stand clear, including the gaps for pulling out.
-  function drivable(x,z){
-    if(paved(x,z)||!free(x,z))return false
+  function unobstructed(x,z){
+    if(!free(x,z))return false
     const rank=ranks.at(x,z)
     if(rank)for(const p of rank)if((p.x-x)**2+(p.z-z)**2<1.48**2)return false
     return true
   }
+  const drivable=(x,z)=>!paved(x,z)&&unobstructed(x,z)
   const roads=cabRoads()
   // Share exact wide-road clearance samples across through services
   // and local rounds. Never grow the survey during a later diversion.
@@ -133,24 +144,35 @@ export function streetTraffic(elevation,free,paved,motors){
     service([...aldatesLine.filter(([,b])=>b>=640&&b<1095),...abingdonRoads[0][0].slice(0,-1),
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     railwayTraffic()
-    neighbourhoods(roads.edges,drivable,(line,next,place)=>{
+    const anchors=installRounds&&new Map()
+    const rounds=neighbourhoods(roads.edges,drivable,(line,next,place,edge,reverse)=>{
       const id=carts.length,kind=id%3?singles[id%4%singles.length]:null
       const speed=kind?2.3+place*.65:1.95
       const build=points=>round(points,drivable,survey)(id)
       const route=build(line)
       if(route.length<80)return
+      if(anchors)anchors.set(id,{edge,reverse})
       add({route,kind,name:'Local round',speed,pace:speed,
         start:place*route.length,travel:0,renew:()=>build(next())})
     })
+    installRounds?.({...rounds,anchors})
     survey.record=false
   }
   cityTraffic()
   motors?.join(roads,drivable,add)
   // Register the extra cab last to preserve the other drivers' IDs.
   add(hire)
-  const duty=cabDuty(station,roads,drivable,elevation)
+  stationCircuits(station,roads,drivable)
+  return {fleet:carts,roads,ranks,stands,walkable,station,drivable,unobstructed}
+}
+
+export function streetTraffic(elevation,free,paved,motors,space){
+  const {fleet:carts,roads,walkable,station,drivable,unobstructed}=trafficPlan(free,paved,motors)
   const cabs=cabService(carts,elevation,roads,drivable)
+  cabs.kerbClear=(x,z)=>unobstructed(x,z)&&(!space||space(x,z))
+  cabs.paved=paved
   carts.push(cabs.vehicle)
+  const duty=cabDuty(station,elevation)
   const street=rightOfWay(carts,cabs,elevation,free)
   const {nearby,interact,publish,predict,quiet,clear}=street
   function advance(dt,eye,night,walking){

@@ -198,7 +198,7 @@ const turnRoom=16,queueRoom=12
 const standing=c=>c.parked||c.held>4&&c.pace<.35
 function passBlocked(p,other,u,v,seconds,future,requestGap){
   const b=other.body,dot=u*b.u+v*b.v,crossing=dot<.65
-  if(standing(other))return overlap(p,b,passClearance)
+  if(other.parked||!crossing&&standing(other))return overlap(p,b,passClearance)
   let run=crossing?(seconds+passMargin)*Math.max(other.pace,other.overtake?.speed??other.speed):seconds*other.pace
   // After a sustained wait, a distant oncoming driver can make a gap.
   // Leave a second to react, full braking distance and two metres spare.
@@ -222,6 +222,17 @@ function parkedGap(c,motor,remaining){
   const probe=c.probe??={}
   for(let d=Math.max(0,gap-7);d<=Math.min(remaining,gap+4);d+=.6)
     if(!motor.misses(body(c,d,probe)))return gap
+}
+
+// At Broad Street the next driver stands 11 m ahead, inside the 12 m
+// queue allowance. A fare can turn out of the file well before reaching
+// him. Follow the reserved turn and check the rest of the team beyond it.
+function blocksDeparture(c,b,gap,remaining,reservations){
+  const {ahead}=reservations.find(r=>r.driver===c)
+  const end=Math.min(remaining,gap+6),probe=c.probe??={}
+  for(let i=0,d=.5;d<end;i++,d+=.5)
+    if(overlap(ahead[i]??body(c,d,probe),b,passClearance))return true
+  return overlap(body(c,end,probe),b,passClearance)
 }
 
 // Don't aim to rejoin the lane in a gap between two stationary carts.
@@ -249,7 +260,7 @@ function queueEnd(c,gap,active){
 function tryPass(c,lead,gap,active,cabs,eye,motor,remaining){
   const {x,z,u,v}=c.body
   const car=lead===motor,stopped=car||standing(lead)
-  const requestGap=car&&c.held>6
+  const requestGap=stopped&&c.held>6
   const speed=stopped||c.motor?c.speed:Math.min(passSpeed,c.speed+1.28)
   const slower=stopped?0:lead.speed
   if(speed<=slower)return
@@ -267,13 +278,16 @@ function tryPass(c,lead,gap,active,cabs,eye,motor,remaining){
   // sides out to the far lane and test the actual body at each pose.
   const first=car?.5:stopped?2.5:3.12,last=car?6:stopped?3.5:first
   const step=stopped?.5:1,end=Math.min(span+3,remaining)
-  const range=span+12+((span+3+delay)/speed+passMargin)*passSpeed
-  const traffic=active.filter(o=>o!==c&&Math.abs(o.body.x-x)<range&&Math.abs(o.body.z-z)<range)
+  const horizon=(span+3+delay)/speed+passMargin
+  const traffic=active.filter(o=>{
+    const range=span+12+horizon*Math.max(o.pace,o.overtake?.speed??o.speed)
+    return o!==c&&Math.abs(o.body.x-x)<range&&Math.abs(o.body.z-z)<range
+  })
   const probe={},future={}
   for(let width=first;width<=last;width+=.25)for(const side of [1,-1]){
     const shift=across+side*width
     if(Math.abs(shift)>(stopped?6:4.6))continue
-    c.overtake={start:c.travel,span,shift,u,v,speed,pullOut,pullIn,requestGap}
+    c.overtake={start:c.travel,span,shift,u,v,speed,pullOut,pullIn}
     if(car&&!motor.misses(body(c,gap,probe),passClearance)){
       c.overtake=null
       continue
@@ -351,7 +365,7 @@ function giveWay(c,other,nearby){
   // A driver backing away has relinquished the crossing. Their actual
   // wheels and horse still block movement until they are clear.
   if(other.yieldTo===c||along< -4||dx*b.u+dz*b.v>5||followsBend(c,other))return
-  if(c.overtake&&(standing(other)||c.overtake.requestGap&&a.u*b.u+a.v*b.v<-.85))return
+  if(c.overtake&&(standing(other)||a.u*b.u+a.v*b.v<-.85))return
   const p=forecast(c),q=forecast(other)
   // The tail of a queue must not reserve the junction ahead of its
   // leader. Otherwise a crossing cart can end up waiting for both.
@@ -369,28 +383,79 @@ function giveWay(c,other,nearby){
 }
 
 function backUp(c,eye,dt,motor,limit=5){
-  if(c.duty&&c.travel<dt*.75)return false
-  const step=dt*.75,next=body(c,-step,c.probe??={})
-  if(c.retreat>=limit||atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
+  if(c.duty&&c.travel<dt*.75||c.retreat>=limit)return false
+  const step=Math.min(dt*.75,limit-(c.retreat??0)),next=body(c,-step,c.probe??={})
+  if(atGate(next)||motor&&!motor.misses(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
     c.neighbours.some(q=>q!==c&&overlap(next,q.body)))return false
   c.travel-=step
   c.retreat=(c.retreat??0)+step
-  c.odometer-=step
+  c.odometer+=c.backing?step:-step
   c.probe=c.body
   c.body=next
   return true
 }
 
+// Let an outside team draw past a stalled overtaker. Try the road first,
+// then allow the nearside wheels up on the flags. Keep the centre over
+// the kerbstone at most, checking the pair and shafts through the return.
+function drawAside(c,other,cabs,eye,motor,people,remaining,active){
+  const a=c.body,b=other.body
+  const gap=(b.x-a.x)*a.u+(b.z-a.z)*a.v
+  const span=Math.ceil(Math.max(14,gap+11))
+  if(span>remaining||gap>13||gap< -4||c.motor||c.backing||c.duty||c.passWait||
+     Math.abs((b.x-a.x)*a.v-(b.z-a.z)*a.u)>4)return false
+  const probe=c.probe??={}
+  // A pass on an adjacent street needn't pull a queue onto the flags.
+  let blocked=false
+  for(let d=.6;d<span&&!blocked;d+=.6)blocked=overlap(body(c,d,probe),b)
+  if(!blocked)return false
+  c.passWait=.9
+  const traffic=active.filter(q=>q!==c&&Math.hypot(q.body.x-a.x,q.body.z-a.z)<span+10)
+  const walkers=people?.filter(p=>Math.hypot(p.x-a.x,p.z-a.z)<span+7)
+  for(let width=.3;width<=2.01;width+=.2){
+    c.overtake={start:c.travel,span,shift:-width,u:a.u,v:a.v,speed:1.42,pullOut:3.5,pullIn:5,aside:true}
+    let valid=true
+    for(let d=.3;valid&&d<span+.3;d+=.3){
+      const p=body(c,d,probe)
+      if(atGate(p)||
+        motor&&!motor.misses(p)||eye&&cabGap(p,eye.x,eye.z)<.4||
+        walkers?.some(w=>cabGap(p,w.x,w.z)<.4)||traffic.some(q=>overlap(p,q.body))){
+        valid=false
+        break
+      }
+      for(let i=0;i<p.envelope.offsets.length&&valid;i++){
+        const s=p.envelope.offsets[i],r=p.envelope.radii[i]
+        const x=p.x+s*p.u,z=p.z+s*p.v,road=cabs.pickup({x,z})
+        const room=road?road.width/2-Math.hypot(road.x-x,road.z-z):-1
+        if(room<-(s>2?.65:.19)){valid=false;break}
+        for(let j=-2;j<=2;j++){
+          const u=x+j*.5*r*p.v,v=z-j*.5*r*p.u
+          if(!cabs.kerbClear(u,v)||Math.abs(j*.5*r)>room&&!cabs.paved(u,v)&&
+            Math.abs((u-road.x)*Math.cos(road.heading)-(v-road.z)*Math.sin(road.heading))>road.width/2){
+            valid=false
+            break
+          }
+        }
+      }
+    }
+    if(valid)return true
+    c.overtake=null
+  }
+  return false
+}
+
 // Two teams may already be committed when the street fills or a cab
 // pulls out. Back the yielding team just far enough to open the crossing.
 // Keep the horse, axle and clock on the same curve throughout.
-function makeRoom(c,eye,dt,motor){
+function makeRoom(c,eye,dt,motor,cabs,people,remaining,active){
   const a=c.body,probe=c.probe??={}
-  if(c.home||c.overtake||atGate(a))return false
+  if(c.home||atGate(a))return false
   for(const other of c.neighbours){
     const b=other.body
     if(other===c||other.parked||other.pace>.05||(b.x-a.x)**2+(b.z-a.z)**2>16**2)continue
     const dx=b.x-a.x,dz=b.z-a.z,along=dx*a.u+dz*a.v
+    if(other.overtake&&!other.overtake.aside&&other.waited>1&&
+      drawAside(c,other,cabs,eye,motor,people,remaining,active))return true
     if(along< -1)continue
     // When the driver in front needs to reverse, let the queue give
     // ground in turn. Each driver still checks their own space behind.
@@ -414,6 +479,19 @@ function makeRoom(c,eye,dt,motor){
     return true
   }
   return false
+}
+
+// Keep reversing while the turn is blocked. Advancing into the few
+// inches just vacated would keep resetting both drivers' wait clocks.
+function abandonPass(c,eye,dt,motor){
+  const pass=c.overtake,run=c.travel-pass.start
+  if(run>0&&!backUp(c,eye,dt,motor,(c.retreat??0)+run))return false
+  pass.withdrawing=true
+  if(c.travel-pass.start<.001){
+    c.overtake=null
+    c.passWait=5
+  }
+  return true
 }
 
 const homeDistance=c=>(c.backing?c.start:c.route.length-5)-c.travel
@@ -462,6 +540,7 @@ function checkReservations(c,cabs,active,reservations,nearby){
   }
   if(!hired)for(const {driver,ahead,pass} of reservations){
     if(c===driver)break
+    if(pass&&c.overtake?.aside)continue
     // Hold opposing traffic short of the single usable lane only
     // while the driver asking for the gap still needs it.
     if(pass&&!driver.home&&driver!==cabs.vehicle&&u*pass.u+v*pass.v>-.85)continue
@@ -519,12 +598,15 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
   const reservations=[]
   for(const c of active){
     const hired=c===cabs.vehicle
-    const pass=c.overtake?.requestGap?c.overtake:null
+    const pass=c.overtake?.aside?null:c.overtake
     if(!pass&&(hired?!cabs.moving:!c.home))continue
     const ahead=[]
     const reach=pass?pass.span+pass.start-c.travel:
       Math.min(c.travel<12?14:9,hired?cabs.remaining:homeDistance(c))
-    for(let i=.5;i<=reach;i+=.5)ahead.push(body(c,i))
+    // Anchor passing samples to the turn-in point. Creeping backwards
+    // mustn't change which half-metres the oncoming driver checks.
+    const first=pass?reach%0.5||.5:.5
+    for(let i=first;i<=reach;i+=.5)ahead.push(body(c,i))
     reservations.push({driver:c,ahead,pass})
   }
   const nearby=[]
@@ -566,6 +648,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       const b=other.body
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
       nearby.push(b)
+      // Hold until our return to the left clears the yielding team.
+      // Distance alone can leave both drivers backing up indefinitely.
+      if(c.overtake&&!c.overtake.aside&&!other.overtake&&other.yieldTo===c&&u*b.u+v*b.v<-.75&&
+        (b.x-x)*u+(b.z-z)*v>0&&reservations.find(r=>r.driver===c)?.ahead.some(p=>overlap(p,b)))room=0
       // The way out of the yard curves round the other standings.
       // Still test the swept wheels against them, without joining a
       // road queue or trying to overtake on the stable apron.
@@ -574,6 +660,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(carGap||c.overtake||c.backing||c.yieldWalker!=null||!other.parked&&u*b.u+v*b.v<.91)continue
       const gap=(b.x-x)*u+(b.z-z)*v
       if(gap<4||gap>=nearest||Math.abs((b.z-z)*u-(b.x-x)*v)>1.65)continue
+      if(other.parked&&(hired||c.home)&&!blocksDeparture(c,b,gap,remaining,reservations))continue
       lead=other
       nearest=gap
     }
@@ -607,6 +694,15 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         break
       }
     }
+    if(c.overtake?.withdrawing){
+      const path=reservations.find(r=>r.driver===c)?.ahead
+      const blocked=path&&active.some(q=>q!==c&&!q.overtake?.aside&&u*q.body.u+v*q.body.v<-.75&&path.some(p=>overlap(p,q.body)))
+      if((room<reach||blocked)&&abandonPass(c,walking?eye:null,dt,carts.motor)){
+        if(moved(c))indexTraffic(active)
+        continue
+      }
+      c.overtake.withdrawing=false
+    }
     // Do not reserve a walker's present position metres into the future.
     // Their crossing plan limits our pace and stopping point. The next
     // actual step must still be clear of every foot, even in an emergency.
@@ -625,7 +721,8 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     c.pace=driverPace(c.pace,target,room,dt)
     const step=Math.min(room,c.pace*dt)
     const next=step&&body(c,step,probe)
-    if(!step||motor&&!motor.misses(next)||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)){
+    if(!step||motor&&!motor.misses(next)||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)||
+      c.overtake?.aside&&(walking&&cabGap(next,eye.x,eye.z)<.4||c.people?.some(p=>cabGap(next,p.x,p.z)<.4))){
       // A turn can clip a wheel between the 60 cm braking samples.
       // Count that as a halt too, so the driver can give way and back up.
       c.pace=0
@@ -636,7 +733,9 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         const tight=carGap<turnRoom-.1||queued&&nearest<queueRoom-.1
         const reverse=tight&&c.stopForWalker!==0&&!c.motorStop&&!c.overtake&&!atGate(c.body)&&
           (!(hired||c.home)||c.start+c.travel>=dt*.75)
-        const retreated=reverse?backUp(c,walking?eye:null,dt,motor,turnRoom):!hired&&makeRoom(c,walking?eye:null,dt,motor)
+        const retreated=c.overtake?c.held>6&&c.stopForWalker!==0&&abandonPass(c,walking?eye:null,dt,motor):
+          reverse?backUp(c,walking?eye:null,dt,motor,turnRoom):
+          !hired&&makeRoom(c,walking?eye:null,dt,motor,cabs,carts.walkers,remaining,active)
         if(retreated&&moved(c))indexTraffic(active)
       }
     }else{

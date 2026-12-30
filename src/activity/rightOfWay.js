@@ -1,5 +1,22 @@
 import {body,brakeSample,cabGap,clearOfCab,driverPace,forecast} from './vehicleSpacing.js'
 
+// Look ahead in the direction of travel, including reverse. The radiator
+// reaches a crossing before the centre does. Keep the lane clear until
+// the tail passes, even when the walker is moving towards the car.
+export function motorApproach(car,x,z,vx,vz,margin){
+  if(!car?.speed)return
+  const dx=x-car.x,dz=z-car.z,sign=Math.sign(car.speed)
+  const along=sign*(dx*car.s-dz*car.c),half=car.spec.length/2+.45
+  const closing=sign*(car.speed-vx*car.s+vz*car.c)
+  if(along< -half||along>64||closing<=0||along>half+4.5*closing)return
+  const side=dx*car.c+dz*car.s,across=vx*car.c+vz*car.s
+  const edge=car.spec.width/2+margin
+  const first=side+across*Math.max(0,(along-half)/closing-.45)
+  const last=side+across*Math.min(4.5,(along+half)/closing+.35)
+  if(Math.min(first,last)>edge||Math.max(first,last)<-edge)return
+  return {side,across,edge}
+}
+
 // A forecast follows the track of both axles and horse through a turn.
 // Pose i belongs to one instant; a walker can use the same patch before
 // or after the cab. A stationary rank has only its actual footprint.

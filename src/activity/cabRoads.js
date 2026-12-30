@@ -217,10 +217,13 @@ function roadNetwork(local){
     pickups.add(i,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
       Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach)
   })
-  function nearest(x,z,pickup=false){
+  function nearest(x,z,pickup=false,heading){
     let best=Infinity,stop
     for(const edge of pickup?pickups.at(x,z)??[]:edges.keys()){
       const r=edges[edge],{a,b}=r,t=project({x,z},r),width=r.first+(r.last-r.first)*t
+      // At a junction the closest centreline can be the mouth of a
+      // narrow side road. Measure the width along the booked course.
+      if(heading!==undefined&&Math.abs((b.x-a.x)*Math.sin(heading)+(b.z-a.z)*Math.cos(heading))<.85*r.length)continue
       const u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z),d=(u-x)**2+(v-z)**2
       // On a broad avenue a distant side-street centreline may be
       // nearer than the crown of the road we are actually standing on.

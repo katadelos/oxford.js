@@ -35,7 +35,7 @@ function occupants(cart,model){
 }
 
 export function motorTraffic(crowd,elevation){
-  const group=new Group(),ahead={},behind={}
+  const group=new Group(),ahead={},behind={},spare=new Map()
   let shadeActor
   function attach(scene,shade){
     shadeActor=shade
@@ -52,11 +52,21 @@ export function motorTraffic(crowd,elevation){
     for(const car of group.children)car.visible=false
   }
   function prepare(cart){
-    const model=cart.motor.spec.build()
-    model.group.traverse(shadeActor)
-    group.add(model.group)
+    const {spec}=cart.motor
+    const model=spare.get(spec)?.pop()??spec.build()
+    if(!model.group.parent){
+      model.group.traverse(shadeActor)
+      group.add(model.group)
+    }
     model.people=occupants(cart,model)
     return model
+  }
+  function release({model,spec}){
+    if(!model)return
+    model.group.visible=false
+    model.people=null
+    if(!spare.has(spec))spare.set(spec,[])
+    spare.get(spec).push(model)
   }
   function draw(picture,shade){
     const {source,odometer,pace,body:{rear,horse:front,u,v}}=picture
@@ -67,21 +77,30 @@ export function motorTraffic(crowd,elevation){
     const a=wheelbase/2,w=track/2
     const fl=elevation(x+a*u+w*v,z+a*v-w*u),fr=elevation(x+a*u-w*v,z+a*v+w*u)
     const rl=elevation(x-a*u+w*v,z-a*v-w*u),rr=elevation(x-a*u-w*v,z-a*v+w*u)
-    const grade=(fl+fr-rl-rr)/(2*wheelbase),bank=(fr+rr-fl-rl)/(2*track)
-    const y=(fl+fr+rl+rr)/4
+    // The camera and car must pitch about the same axle midpoint at a kerb.
+    const grade=source.chassis?.pitch??Math.atan((fl+fr-rl-rr)/(2*wheelbase))
+    const bank=source.chassis?.bank??Math.atan((fr+rr-fl-rl)/(2*track))
+    const y=source.chassis?source.chassis.y*.001:(fl+fr+rl+rr)/4
     frame.position.set(x,y+.004,z)
-    frame.rotation.set(Math.atan(grade),Math.atan2(-u,-v),Math.atan(bank),'YXZ')
+    frame.rotation.set(grade,Math.atan2(-u,-v),bank,'YXZ')
     // Signed change in tangent over one wheelbase. Sample the display
     // pose, including a reverse manoeuvre or an ongoing overtaking arc.
     const delta=odometer-source.odometer
-    body(source,delta-a,behind)
-    body(source,delta+a,ahead)
-    const turn=Math.atan2(behind.u*ahead.v-behind.v*ahead.u,behind.u*ahead.u+behind.v*ahead.v)
-    const steer=MathUtils.clamp(Math.atan(turn),-.54,.54)
+    let steer=source.steer
+    if(steer===undefined){
+      body(source,delta-a,behind)
+      body(source,delta+a,ahead)
+      const turn=Math.atan2(behind.u*ahead.v-behind.v*ahead.u,behind.u*ahead.u+behind.v*ahead.v)
+      steer=MathUtils.clamp(Math.atan(turn),-.54,.54)
+    }
     model.update(odometer,steer,pace)
     frame.updateMatrixWorld(true)
     source.driver.restCycle=.5+steer*.8
-    for(const {actor,frame:seat} of model.people)crowd.seated(actor,frame.matrixWorld,seat)
+    if(source.player)crowd.patron.drive(frame.matrixWorld,source.driversEye,steer,model)
+    if(!source.parked)for(const {actor,frame:seat} of model.people){
+      if(source.player&&actor===source.driver)continue
+      crowd.seated(actor,frame.matrixWorld,seat)
+    }
     if(picture.distance<70){
       const yaw=Math.atan2(-v,u)
       shade(x,y,z,length*.92,width*.81,yaw,grade,bank)
@@ -89,5 +108,5 @@ export function motorTraffic(crowd,elevation){
         shade(x+i*a*u-j*w*v,i<0?j<0?rl:rr:j<0?fl:fr,z+i*a*v+j*w*u,.31,.12,yaw,grade,bank)
     }
   }
-  return {join,attach,group,hide,draw}
+  return {join,attach,group,hide,draw,release}
 }

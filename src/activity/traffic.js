@@ -10,7 +10,7 @@ import {stableHands} from './stableHands.js'
 import {streetTraffic} from '../engine/simulation/traffic.js'
 import {body} from './vehicleSpacing.js'
 import {driving,waiting,cab,rank as rankSeat,palm,forearm} from './people/rig.js'
-import {stepHorse,stride,jointCount,carriage,witherJoint,brushJoint,
+import {stepHorse,stride,backStride,jointCount,carriage,witherJoint,brushJoint,
   single,pair} from './horse.js'
 import {nextInstance} from './figures.js'
 
@@ -135,10 +135,10 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   if(source.lift)tipHansom(root,source.lift)
   if(cart.kind==='hansom')hansomDoors(frames,source.passenger?.board)
   for(const {bones,offset,phase} of horses){
-    const run=travel+phase*stride+(source.strideOffset??0)
+    const run=travel+phase*(cart.backing?-backStride:stride)+(source.strideOffset??0)
     bones[0].copy(shafts).multiply(matrix.makeTranslation(0,0,offset))
     stepHorse(bones,run,cart.pace,0,elevation,bones[0],cart.backing?cart:null)
-    carriage(bones,time+phase*11,run,cart.pace,0,cart.driver.lead)
+    carriage(bones,time+phase*11,cart.backing?-run*stride/backStride:run,cart.pace,0,cart.driver.lead)
     // Keep the long brush out of the forward footboard on box-seat cabs.
     if(cart.frontY!==undefined&&horses.length===1){
       matrix.makeScale(1,.69,1).setPosition(.061,.31*1.066,0)
@@ -161,7 +161,11 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   }
 }
 
-export function traffic(batches,elevation,crowd,free,paved,motors){
+export function traffic(batches,elevation,crowd,free,paved,motors,space){
+  return vehicleDisplay(batches,elevation,crowd,motors,streetTraffic(elevation,free,paved,motors,space))
+}
+
+export function vehicleDisplay(batches,elevation,crowd,motors,service){
   const geometry=new T.BoxGeometry()
   const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
   for(let i=0;i<binding.count;i++)binding.setW(i,24)
@@ -192,8 +196,13 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     }
     return cache.get(coat)
   }
-  const service=streetTraffic(elevation,free,paved,motors)
   const {fleet:carts,cabs,yard}=service
+  // The simulation supplies vehicles as they enter the visible district.
+  // Register all coat batches before the renderer allocates its instances.
+  if(import.meta.simulation){
+    for(const coat of stable)horse(coat,false)
+    for(const pair of pairs)for(const coat of pair)horse(coat,true)
+  }
   const loose=stableHorses(batches,elevation,horse)
   const hands=stableHands(batches,crowd,elevation)
   const costumes=new Map()
@@ -214,7 +223,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
   // horses and reins without assigning this team a scheduled route.
   const displayed=[...carts]
   function hitch(team){
-    if(!team.dray)outfit(team)
+    if(!team.dray&&!team.motor)outfit(team)
     displayed.push(team)
     return ()=>{
       displayed.splice(displayed.indexOf(team),1)
@@ -251,19 +260,22 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
     const offset=cart!==cabs.vehicle&&Math.abs(delta)<.5&&cart.travel>=Math.abs(delta)?(alpha-1)*delta:0
     picture.body=offset?body(cart,cart.backing?-offset:offset,picture.sample??={}):cart.body
     picture.odometer=cart.odometer+offset
-    picture.pace=cart.pace
-    picture.backing=cart.group&&cart.backing
+    // A driver yielding the road has zero requested pace while the
+    // wheels are actually turning backwards. Use that signed movement.
+    const reverse=!cart.group&&interval>0&&delta<0
+    picture.pace=reverse?-delta/interval:cart.pace
+    picture.backing=reverse||cart.backing
     if(cart.dray){
       picture.y=cart.dray.y
       picture.h=cart.dray.h
     }else if(!cart.motor)carriagePose(picture,elevation)
   }
   function select(eye,visible,street,lamps,casters,alpha){
-    displayTime=time-(1-alpha)*interval
+    displayTime=service.seconds??(time-(1-alpha)*interval)
     lit.length=unlit.length=0
-    const middle=yard.horses[3].ring
+    const middle=yard?.horses[3].ring
     yardLight=undefined
-    if((eye.x-middle.x)**2+(eye.z-middle.z)**2<112**2){
+    if(middle&&(eye.x-middle.x)**2+(eye.z-middle.z)**2<112**2){
       bounds.center.set(middle.x,middle.y,middle.z)
       bounds.radius=27
       if(visible(bounds)||lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<39**2)){
@@ -302,11 +314,11 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       if(cart.motor){
         bounds.center.set((rear.x+horse.x)/2,elevation(rear.x,rear.z)+1.1,(rear.z+horse.z)/2)
         d=eye.distanceTo(bounds.center)
-        if(d<56)street?.passingMotor(picture,bounds.center,d)
+        if(d<80&&!cart.parked)street?.passingMotor(picture,bounds.center,d)
       }else{
         bounds.center.set(horse.x,h+1,horse.z)
         d=eye.distanceTo(bounds.center)
-        if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
+        if(d<50&&picture.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
         // The horse leads the vehicle. Include the rear wheel and the
         // elevated driver's seat in the wall, frustum and lamplight tests.
         bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
@@ -318,7 +330,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
         casters.push(new T.Vector3(rear.x,y+1,rear.z))
         for(const {offset} of picture.horses)casters.push(new T.Vector3(horse.x+s*offset,h+1,horse.z+c*offset))
       }
-      if(hired&&cabs.riding||cart.group&&cart.seated||d<140&&(casting||visible(bounds))){
+      if(cart.driversEye||hired&&cabs.riding||cart.group&&cart.seated||d<140&&(casting||visible(bounds))){
         picture.distance=d
         const list=casting||!lamps.length?lit:unlit
         list.push(picture)
@@ -328,9 +340,9 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
   }
   // Visibility, lamp selection and sound run on the street tick. Sample
   // the actual axles for each display frame, including on bends and stops.
-  function render(casting,shade,reuse,alpha){
-    if(reuse)displayTime=time-(1-alpha)*interval
-    if(casting===yardLight){
+  function render(casting,shade,reuse,alpha,poseTime){
+    if(reuse)displayTime=service.seconds??(time-(1-alpha)*interval)
+    if(yard&&casting===yardLight){
       for(const h of yard.horses)if(!h.away)loose.draw(h,displayTime,shade,h.distance)
       for(const p of yard.hands){
         if(p.cart?.seated||p.action==='climb'||p.x===undefined)continue
@@ -351,7 +363,7 @@ export function traffic(batches,elevation,crowd,free,paved,motors){
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation,hands,shade)
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,poseTime??displayTime,seatDriver,elevation,hands,shade)
       if(cart.distance<70){
         const axle=rearAxle(cart.kind)
         shade(rear.x+axle*u,cart.rearY,rear.z+axle*v,1.87,1.46,yaw)

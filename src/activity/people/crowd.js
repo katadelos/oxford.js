@@ -203,7 +203,8 @@ export function crowd(group,elevation,shade,air){
     const glance=chat?chat*p.party.reverse*(p.slot===0?.57:p.slot===1?-.57:.25):0
     // Brief glances with a hold between turns. Keep attention on a
     // companion or passing walker, and lead the body around a corner.
-    const near=1-smoothstep(distance,9,16)
+    const driving=p.rest===rig.motorist
+    const near=driving?1-smoothstep(distance,26,52):1-smoothstep(distance,9,16)
     let look=(p.look??0)+glance+(p.socialLook??0)
     values[18]=values[19]=0
     if(near){
@@ -233,7 +234,8 @@ export function crowd(group,elevation,shade,air){
     values[6]=grounded?p.rate:0
     values[7]=clamp(look,-.92,.92)
     values[8]=rain?2:p.casework?1:0
-    values[9]=rest*rows+fraction(p.restCycle??beat*.295)*rig.samples
+    const tempo=mounted&&sit?.127+.008*(p.id%5):.295
+    values[9]=rest*rows+fraction(p.restCycle??beat*tempo)*rig.samples
     values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
     if(p.counter||p.route===false&&!mounted&&!p.passenger&&!sit){
       const serving=occupation(p.style)===vendor

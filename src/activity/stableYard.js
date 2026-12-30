@@ -1,4 +1,4 @@
-import {yardPoint,stallPitch,tieRing} from '../survey/newInnYard.js'
+import {yardPoint,stableRoster,looseMounts,tieRing} from '../survey/newInnYard.js'
 import {world} from '../survey/southRoads.js'
 import {path} from './routes.js'
 import {stationing} from './groom.js'
@@ -177,16 +177,22 @@ function change(c,h,putting){
   ]
 }
 
+export function stableBoxes(elevation){
+  return stableRoster.map(h=>{
+    const {id,coat,phase,u}=h
+    const [x,z]=world(...h.point),[a,b]=world(...h.ring)
+    const ring={x:a,z:b,y:elevation(a,b)+tieRing.y}
+    const away=!looseMounts.includes(h)
+    return {id,u,coat,phase,ring,tie:away?null:ring,x,z,yaw:inward,away,
+      pace:0,odometer:0,rest:away?0:480+id*63,harness:+away,hitch:+away,feed:0}
+  })
+}
+
 // Each horse owns its box, coat, distance on foot and time off the cab.
 // The two spells alternate. After dark finish the job already in hand,
 // then leave two cabs on their gravel irons until morning.
 export function stableYard(teams,elevation){
-  const horses=[4,2,0,6,3,1,2].map((coat,id)=>{
-    const u=(id-3)*stallPitch,ring=mark(u+tieRing.u,tieRing.f)
-    ring.y=elevation(ring.x,ring.z)+tieRing.y
-    return {id,u,coat,phase:id*.173,ring,tie:ring,...mark(u,-2.4,inward),
-      away:false,pace:0,odometer:0,rest:480+id*63,harness:0,hitch:0,feed:0}
-  })
+  const horses=stableBoxes(elevation)
   const hands=[]
   let time=0
   for(const [i,c] of teams.entries()){
@@ -195,7 +201,6 @@ export function stableYard(teams,elevation){
     c.trips=0;c.attached=true;c.seated=true;c.lift=0
     c.hand={id:40200+i}
     c.coachman={id:c.driver.id,role:'driver',driver:c.driver,side:1,distance:0,cart:c}
-    h.away=true;h.tie=null;h.harness=h.hitch=1;h.rest=0
     work(c.hand,c.relief,'brush',0,0)
     hands.push(c.hand,c.coachman)
   }

@@ -53,8 +53,9 @@ function drivingPlan(route,length,top){
   limits[limits.length-1]=next
   for(let i=limits.length-2;i>=0;i--){
     const d=i*interval,{x,z,heading}=route.at(d)
-    const road=roads.nearest(x,z,true)
-    const clear=road&&!roads.junction(x,z)&&!nearCrossing(x,z)
+    const junction=roads.junction(x,z)
+    const road=roads.nearest(x,z,true,junction?heading:undefined)
+    const clear=road&&!nearCrossing(x,z)
     const cruise=clear?slow+(top-slow)*openRoad(x,z,road.width):slow
     // Compare the two chords through the bend. A short survey facet
     // can point well away from the direction of the road as a whole.
@@ -64,13 +65,14 @@ function drivingPlan(route,length,top){
     // Allow 4 m/s² across a sweep, then limit yaw on tighter turns.
     const corner=min(4*24/bend,(4.5/bend)**2)
     // Measure from the ordinary left-hand lane to the surveyed crown.
-    // Ease back before junctions, crossings, sharp turns and stops.
-    if(clear&&road.width<10&&bend<.45&&i){
+    // Keep left through junctions. The live braking probe checks for
+    // crossing traffic when the car is close enough to meet it.
+    if(clear&&!junction&&road.width<10&&bend<.45&&i){
       const left=(x-road.x)*cos(heading)-(z-road.z)*sin(heading)
       crown[i]=min(.75,max(0,left-.75),crown[i+1]+.14)
     }
     // Keep the lower limit over the whole interval at a village edge
-    // or a side road, whichever direction we're travelling.
+    // or a narrowing, whichever direction we're travelling.
     const limit=min(cruise*cruise,corner)
     limits[i]=min(limit,next,limits[i+1]+5*interval)
     next=limit

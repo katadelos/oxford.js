@@ -261,7 +261,12 @@ function riverPose(out,t){
   }
 }
 
-function pose(clip,phase){
+const morrisGrip={radius:.178,reach:.444,tilt:-Math.atan2(.62,.785)}
+export function motoristPose(phase,grip){
+  return pose(rig.motorist,phase,grip)
+}
+
+function pose(clip,phase,grip=morrisGrip){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
   const keys=gestures[clip],child=clip===rig.hurry||clip===rig.childDress
   const steering=clip===rig.tiller
@@ -432,8 +437,9 @@ function pose(clip,phase){
         // The patron faces +Z. Tilt both grips into the plane of the
         // wheel and sample the clip by steering angle, not elapsed time.
         const angle=(phase-.5)*2+side*.23
-        const h=side*.178*sin(angle)
-        reachHand(out,i,spine,new T.Vector3(side*.178*cos(angle),.881+.785*h,.444+.62*h),{curl:1.1})
+        const h=side*grip.radius*sin(angle)
+        const hand=new T.Vector3(side*grip.radius*cos(angle),.881+cos(grip.tilt)*h,grip.reach-sin(grip.tilt)*h)
+        reachHand(out,i,spine,hand,{curl:1.1})
       }else if(driving)holdReins(out,i,spine,cycle,waiting,cab)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else pilotGrip(out,i,spine)

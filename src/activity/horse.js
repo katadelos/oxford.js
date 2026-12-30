@@ -25,7 +25,8 @@ export function contact(leg,run){
 // Dressage Rules, art. 406). In the half turn the near fore moves out
 // before the off fore comes across. Both the skin and sound count these
 // contacts forwards, even as the distance to the cab decreases.
-const backStride=.98,turnStep=PI/4
+export const backStride=.98
+const turnStep=PI/4
 const turnOffset=leg=>leg.side<0?(leg.hind?.075:.5):(leg.hind?.54:.12)
 export function hoofPhase(leg,travel,run,backing,turn){
   if(turn)return turn/turnStep+turnOffset(leg)

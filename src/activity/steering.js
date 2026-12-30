@@ -1,6 +1,7 @@
 import {MathUtils} from 'three'
 import {atCounter,encounters,rendezvous,meetingStep} from './encounters.js'
 import {trajectories} from './passing.js'
+import {motorApproach} from './rightOfWay.js'
 
 const {damp,smoothstep,clamp}=MathUtils
 const byX=(p,q)=>p.baseX-q.baseX||p.id-q.id
@@ -527,7 +528,7 @@ export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,car
     // A corner or doorway is a change in heading. Do not penalise a
     // candidate because extrapolation would carry on *through* the shop.
     const slip=(p.escape?.other||p.escape?.withdraw)&&p.escape.index===0
-    const urgent=p.escape?.other||p.crossing?.phase==='passing'&&p.crossing.passX!==undefined
+    const urgent=p.motorSide||p.escape?.other||p.crossing?.phase==='passing'&&p.crossing.passX!==undefined
     const reach=Math.max(slip?.14:.55,Math.hypot(p.aimX-p.baseX,p.aimZ-p.baseZ))
     const until=reach/Math.max(.01,Math.hypot(ax,az))
     const flags=p.onPaving&&onFootway(p.goalX,p.goalZ,.1)&&!p.meeting&&!(now<p.vergeUntil)
@@ -602,6 +603,7 @@ export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,car
       p.nextPlan=now;p.motionPlan=null;p.passing=null
       p.stuck=false;p.progressAt=now;p.anchorX=p.baseX;p.anchorZ=p.baseZ
       p.escape=null;p.vergeUntil=0
+      p.motorSide=0
       p.plannedRoute=p.route
       if(!p.tracked)p.travelHeading=p.heading
     }
@@ -623,6 +625,44 @@ export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,car
     regroup(p,people,now,dtStep,free,onFootway)
   }
 
+  // Wait outside the wheel track. Inside it, finish a crossing or take
+  // the nearer clear side. Don't let a companion or a shop stop set the
+  // pace of that step, or turn back when the car briefly checks its pace.
+  function makeWay(p,car){
+    const pace=Math.min(p.approachPace,p.walkSpeed)
+    const risk=motorApproach(car,p.baseX,p.baseZ,p.approachX*pace,p.approachZ*pace,.78)
+    if(!risk){
+      if(p.motorSide&&now<p.motorUntil&&free(p.motorX,p.motorZ)){
+        p.aimX=p.motorX;p.aimZ=p.motorZ
+        if(Math.hypot(p.aimX-p.baseX,p.aimZ-p.baseZ)<.12)return 0
+        return 2.05
+      }
+      return
+    }
+    const {side,across,edge}=risk
+    if(Math.abs(side)>edge+1)return
+    if(Math.abs(side)>=edge){
+      p.motorSide=Math.sign(side)
+      p.motorX=p.baseX;p.motorZ=p.baseZ
+      p.motorUntil=now+.3
+      return 0
+    }
+    const hand=p.motorSide||Math.sign(Math.abs(side)>.45?side:across||side)||1
+    for(const target of [hand,-hand]){
+      const d=target*(edge+.35)-side,n=Math.ceil(Math.abs(d)/.22)
+      let i=1
+      for(;i<=n;i++){
+        const x=p.baseX+d*car.c*i/n,z=p.baseZ+d*car.s*i/n
+        if(!free(x,z)||!carts.clear(x,z,0)||Math.abs(elevation(x,z)-p.y)>.23)break
+      }
+      if(i<=n)continue
+      p.motorSide=target;p.motorUntil=now+.55
+      p.aimX=p.motorX=p.baseX+d*car.c
+      p.aimZ=p.motorZ=p.baseZ+d*car.s
+      return 2.05
+    }
+  }
+
   function plan(p,eye,walking,flyer){
     p.walkSpeed=(p.meeting?p.pace:p.motion)*p.target
     if(p.party)company(p,people[p.party.head??p.party.id])
@@ -632,16 +672,26 @@ export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,car
     }
     p.walkSpeed=Math.min(p.walkSpeed,p.trafficPace??Infinity)
     if(p.yielding)p.walkSpeed=0
+    const motor=carts.fleet.motor,previous=p.motorSide
+    const hurry=motor&&makeWay(p,motor)
+    if(hurry===undefined)p.motorSide=0
+    else{
+      p.walkSpeed=hurry
+      p.inFile=false;p.vergeUntil=0
+      p.yielding=!hurry
+    }
+    if(previous!==p.motorSide)p.nextPlan=now
     p.look=damp(p.look??0,clamp((p.attention??0)+(p.trafficLook??0),-1.05,1.05),6,dtStep)
     if(now<p.nextPlan)return
-    p.nextPlan=now+(p.focused?.18:.29)+.016*(p.id%5)
+    p.nextPlan=now+(p.motorSide?.09:(p.focused?.18:.29)+.016*(p.id%5))
     p.vergeX=p.vergeZ=undefined
     p.inFile=false
     const moved=(p.baseX-p.anchorX)**2+(p.baseZ-p.anchorZ)**2
     if(moved>.48**2||p.walkSpeed<.2||p.meeting||p.speaking){
       p.progressAt=now;p.anchorX=p.baseX;p.anchorZ=p.baseZ;p.stuck=false
     }
-    if(!p.escape&&p.limitBy==='wall'&&carts.fleet.motor){
+    if(hurry)return invite(p,plans,eye,walking,flyer,wet,now,motor)
+    if(!p.escape&&p.limitBy==='wall'&&motor){
       const point=carts.fleet.motor.corner(p)
       if(point&&free(...point))p.escape={path:[point],index:0,expires:now+2.4,withdraw:true}
     }
@@ -731,13 +781,13 @@ export function streetMotion({free:streetClear,onFootway,kerb,elevation,mesh,car
     // Make room with one short sideways step. Turning the entire body
     // towards a neighbour first can consume the whole gap before either
     // walker has moved. Keep facing along the passage while giving way.
-    const aside=dt>0&&p.walkSpeed>0&&(shift||(p.escape?.other||p.escape?.withdraw)&&p.escape.index===0&&previous<.54)
+    const aside=dt>0&&p.walkSpeed>0&&!p.motorSide&&(shift||(p.escape?.other||p.escape?.withdraw)&&p.escape.index===0&&previous<.54)
     const yaw=previous>.04&&!p.aside?Math.atan2(vx,vz):p.travelHeading??p.heading
     const turn=Math.atan2(Math.sin(bearing-yaw),Math.cos(bearing-yaw))
-    const limit=dt*(2.36-.91*smoothstep(previous,.12,1.32))
+    const limit=dt*(p.motorSide?5.1:2.36-.91*smoothstep(previous,.12,1.32))
     const facing=yaw+clamp(turn*(1-Math.exp(-6.8*dt)),-limit,limit)
     const target=wanted*Math.max(0,Math.cos(bearing-facing))
-    let speed=clamp(target,previous-3.6*dt,previous+2.15*dt)
+    let speed=clamp(target,previous-3.6*dt,previous+(p.motorSide?4.2:2.15)*dt)
     if(aside){
       const a=shift?x+lateral*p.fileCos:p.escape.path[0][0]
       const b=shift?z-lateral*p.fileSin:p.escape.path[0][1]

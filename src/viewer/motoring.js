@@ -4,7 +4,8 @@ import {morris} from '../activity/bullnose.js'
 import {transmission} from '../activity/transmission.js'
 import {planDrive,chauffeur,steeringLock} from '../activity/chauffeur.js'
 import {horseTeam} from './horseTeam.js'
-import {cabGap} from '../activity/vehicleSpacing.js'
+import {body,cabGap} from '../activity/vehicleSpacing.js'
+import {motorRoads} from '../activity/cabRoads.js'
 import {crossingClear,nearCrossing} from '../rail/crossings.js'
 import {world,angle} from '../survey/southRoads.js'
 import {bearing,garagePoint,showroom} from '../survey/morris.js'
@@ -42,7 +43,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
   // A driver can remain at the wheel at the kerb. Give a momentary
   // stop or gear change time to clear before a team pulls out.
   let stationary=0
-  const car={spec:morris,get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
+  const car={spec:morris,get speed(){return speed},get parked(){return !driving||stationary>=2}},next={},target=new Vector3()
   let speed=0,steer=0,travel=0,driving=false,inside=false,look=0,tilt=0,box
   let machine,garage,display
   const shade=contactShadows(7),matrix=new Matrix4()
@@ -84,7 +85,8 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     return [car.x+u*car.c+v*car.s,car.z+u*car.s-v*car.c]
   }
   car.avoid=(p,plans)=>{
-    if(abs(p.baseX-car.x)>12||abs(p.baseZ-car.z)>12)return
+    const reach=12+3*abs(speed)
+    if(abs(p.baseX-car.x)>reach||abs(p.baseZ-car.z)>reach)return
     const half=car.spec.length/2-.59,n=Math.ceil(half)
     for(let j=-n;j<=n;j++){
       const v=j*half/n
@@ -181,13 +183,27 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     if(carts.fleet.walkers)for(const p of carts.fleet.walkers)if(close(p))return false
     return true
   }
-  function unoccupied(){
-    for(const c of carts.fleet)if(c.body&&!missesTeam(next,c.body))return false
+  const crossingTeam={}
+  function unoccupied(distance=0){
+    // At a junction also check where a moving team will be as the
+    // bonnet arrives. Follow its turn and allow for a checked pace.
+    const eta=distance>0&&motorRoads().junction(next.x,next.z)?distance/Math.max(2,speed):0
+    for(const c of carts.fleet){
+      if(!c.body)continue
+      if(!missesTeam(next,c.body))return false
+      if(!eta||!c.pace||c.parked)continue
+      const reach=(eta+.4)*c.pace+next.spec.length/2+6
+      if(abs(next.x-c.body.x)>reach||abs(next.z-c.body.z)>reach)continue
+      for(let i=-1;i<=1;i++){
+        const d=Math.min(c.roadRoom,Math.max(0,eta+i*.4)*c.pace)
+        if(d>0&&!missesTeam(next,body(c,d,crossingTeam),.3))return false
+      }
+    }
     if(carts.fleet.walkers)for(const p of carts.fleet.walkers)
       if(!clear(next,p.x,p.z))return false
     return true
   }
-  function valid(arriving=false){
+  function valid(arriving=false,distance=0){
     const {length,width}=next.spec
     const depth=length-.1,n=Math.ceil(depth/.44),across=width>1.8?4:2
     for(let i=0;i<=n;i++)for(let j=0;j<=across;j++){
@@ -196,7 +212,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       if(ready&&!ready(x,z)||!free(x,z)||!crossingClear(x,z,car)||!freight.clear(x,z))return false
       if(arriving&&!carts.cabs.drivable(x,z))return false
     }
-    if(!unoccupied())return false
+    if(!unoccupied(distance))return false
     if(arriving)return true
     const axle=machine.wheelbase/2,halfTrack=machine.track/2
     for(const v of [-axle,axle])for(const u of [-halfTrack,halfTrack]){
@@ -233,7 +249,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
     const n=Math.ceil(abs(near)/(abs(speed)<1.6?.22:1.35))
     for(let i=1;i<=n;i++){
       arc(near*i/n,steer)
-      if(!valid(true))return abs(near)*(i-1)/n
+      if(!valid(true,near*i/n))return abs(near)*(i-1)/n
     }
     // A fast car needs more than 200 m of clear road. Follow the
     // planned lane beyond the immediate arc, overlapping body samples.
@@ -243,7 +259,7 @@ export function motoring(scene,camera,elevation,free,ready,freight,carts,shadeAc
       for(let i=1;i<=steps;i++){
         const {x,z,heading}=lane(at+near+i*stride)
         place(next,x,z,Math.PI-heading)
-        if(!valid(true))return near+(i-1)*stride
+        if(!valid(true,near+i*stride))return near+(i-1)*stride
       }
     }
     return abs(reach)
