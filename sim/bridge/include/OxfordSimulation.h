@@ -2,6 +2,7 @@
 #define OXFORD_SIMULATION_H
 
 #include "OxfordProtocol.h"
+#include "OxfordLandscape.h"
 
 #ifdef __cplusplus
 extern "C" {

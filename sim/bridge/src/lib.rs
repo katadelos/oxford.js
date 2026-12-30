@@ -1,6 +1,7 @@
 //! One owner per handle. Only this translation layer knows about host time,
 //! pointer lifetimes and the two transports. See include/OxfordSimulation.h.
 mod camera;
+mod landscape;
 mod presentation;
 mod rig;
 use oxford_sim::{City, Command, Config, Event, Pose, Progress, Simulation, Stop};

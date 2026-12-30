@@ -1,6 +1,7 @@
 //! Oxford's portable clock and committed world. Continuous playback and direct clock jumps.
 mod city;
 mod crossing;
+pub mod landscape;
 pub mod population;
 pub mod protocol;
 mod services;
