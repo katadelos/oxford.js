@@ -5,7 +5,7 @@ use std::{panic, process, thread};
 // Reading a complete frame takes the stdin lock. Packing and compression
 // run outside both locks, so there is at most one live request per worker.
 fn worker() -> io::Result<()> {
-    let mut compressor = Compressor::new(10)?;
+    let mut compressor = Compressor::new(12)?;
     let mut request = Vec::new();
     let mut packed = Vec::new();
     let mut header = [0; 12];
@@ -15,9 +15,9 @@ fn worker() -> io::Result<()> {
             if input.fill_buf()?.is_empty() {
                 return Ok(());
             }
-            input.read_exact(&mut header[..8])?;
+            input.read_exact(&mut header)?;
             let len = u32::from_le_bytes(header[4..8].try_into().unwrap());
-            if len == 0 {
+            if len == 0 && header[8] == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
                     "Invalid street length",
@@ -31,9 +31,15 @@ fn worker() -> io::Result<()> {
                 ));
             }
         }
-        packed.clear();
-        let adjustment = tiles::pack(&request, &mut packed)?;
-        let data = compressor.gzip(&packed)?;
+        // Survey rasters and lighting strips already have their wire
+        // layout. Share the same pool without applying geometry packing.
+        let (data, adjustment) = if header[8] == 1 {
+            (compressor.gzip(&request)?, 0)
+        } else {
+            packed.clear();
+            let adjustment = tiles::pack(&request, &mut packed)?;
+            (compressor.gzip(&packed)?, adjustment)
+        };
         let size = u32::try_from(data.len()).map_err(|_| io::Error::other("Oversized street"))?;
         // Retain the request ID in the first four bytes. Replies may finish
         // out of order, and the host may wait for one before sending more.

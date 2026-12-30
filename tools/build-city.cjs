@@ -102,17 +102,18 @@ async function write(file,data){
   }
 }
 
-async function archive(file,raw,level=6){
+async function archive(file,raw){
   // Street packets were already matched before any derived geometry.
   if(!/^\d+\.bin$/.test(path.basename(file))){
-    const key=level+'-'+createHash('sha256').update(raw).digest('hex')
+    const key='libdeflate12-'+createHash('sha256').update(raw).digest('hex')
     packets[key]=path.relative(temp,file)
     if(previous[key]&&restore(previous[key],file)){
       hits++
       return fs.statSync(path.join(objects,cached[previous[key]])).size
     }
   }
-  const data=await compress(raw,{level,chunkSize:128*1024})
+  await nativeReady
+  const data=await packer.gzip(raw)
   await write(file,data)
   return data.length
 }
@@ -331,12 +332,12 @@ async function archiveTransport(data){
   }
   const count=Math.ceil(slots/slotsPerStrip)
   if(!count||data.length!==table+Math.ceil(count/strips)*slab)throw Error('Invalid light field')
-  const writes=[archive(path.join(folder,'transport.bin'),data.subarray(0,table),4)]
+  const writes=[archive(path.join(folder,'transport.bin'),data.subarray(0,table))]
   for(let id=0;id<count;id++){
     const at=table+Math.floor(id/strips)*slab+(id%strips)*plane
     const strip=Buffer.allocUnsafe(plane*layers)
     for(let k=0;k<layers;k++)data.copy(strip,k*plane,at+k*stride,at+k*stride+plane)
-    writes.push(archive(path.join(folder,'light-'+id+'.bin'),strip,6))
+    writes.push(archive(path.join(folder,'light-'+id+'.bin'),strip))
   }
   await Promise.all(writes)
   products.lightStrips=count
@@ -734,7 +735,8 @@ async function city(){
     .update(fs.readFileSync(path.join(root,'tools/ground-archive.js'))).digest('hex')
   // Road outlines and projected profiles arrive with the request. Atlas
   // dimensions and sampling also depend on the profile and terrain code.
-  groundRecipe=recipeFor(runtime,['tools/city-packets.js','src/landscape/terrain.js','src/engine/profile.js',
+  // Road and cover hits restore the compressed packets directly.
+  groundRecipe=recipeFor(runtime+archive.toString()+deflateVersion,['tools/city-packets.js','src/landscape/terrain.js','src/engine/profile.js',
     'src/survey/southRoads.js','src/survey/plainSurvey.js','src/survey/levels.js'],
     ['tools/ground-archive.js','tools/cover.rs','src/landscape/ground.js','src/landscape/roads.js'])
   coverRecipe=recipeFor(groundRecipe,['src/landscape/coverGrid.js','src/landscape/cover.js','src/landscape/v2/soil.js',

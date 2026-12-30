@@ -71,13 +71,14 @@ module.exports=function tileWorkers(binary,workers){
     })
   }
 
-  function pack(raw){
+  function pack(raw,gzipOnly=false){
     return new Promise((resolve,reject)=>{
       if(failure||closing)return reject(failure??Error('Street workers closed'))
       if(!child)start()
-      const prefix=Buffer.allocUnsafe(8)
+      const prefix=Buffer.allocUnsafe(12)
       prefix.writeUInt32LE(++serial,0)
       prefix.writeUInt32LE(raw.length,4)
+      prefix.writeUInt32LE(gzipOnly?1:0,8)
       pending.set(serial,{resolve,reject})
       queue.push({prefix,raw})
       send()
@@ -92,5 +93,5 @@ module.exports=function tileWorkers(binary,workers){
     if(failure)throw failure
   }
 
-  return {pack,close}
+  return {pack,close,gzip:raw=>pack(raw,true).then(reply=>reply.data)}
 }

@@ -118,7 +118,7 @@ fn tiles(samples: &[i16], width: usize, side: usize, out: &mut impl Write) -> io
         let mut jobs = Vec::new();
         for start in (0..count).step_by(group) {
             jobs.push(scope.spawn(move || -> io::Result<Vec<u8>> {
-                let mut compressor = Compressor::new(8)?;
+                let mut compressor = Compressor::new(12)?;
                 let mut records = Vec::new();
                 let mut tile = vec![0; side * side];
                 for col in start..(start + group).min(count) {
@@ -170,7 +170,7 @@ pub fn compile() -> io::Result<()> {
         differences(&mut samples);
         relief(&mut samples, width, rows, across, &mut bytes)?;
         drop(samples);
-        return out.write_all(Compressor::new(6)?.gzip(&bytes)?);
+        return out.write_all(Compressor::new(12)?.gzip(&bytes)?);
     }
     drop(bytes);
     if samples.len() % width != 0 {
@@ -190,5 +190,5 @@ pub fn compile() -> io::Result<()> {
     };
     // The horizon is on every startup path. The two large sheets
     // can afford a stronger search than the hundreds of streamed tiles.
-    out.write_all(Compressor::new(10)?.gzip(&data)?)
+    out.write_all(Compressor::new(12)?.gzip(&data)?)
 }
