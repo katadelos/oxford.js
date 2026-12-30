@@ -2,6 +2,7 @@ import {hardwickRoads} from './hardwick.js'
 import {newbridgeRoads,newbridgeWater} from './newbridge.js'
 import {profiledStreet} from './streetProfile.js'
 import {windrushLevel} from './windrush.js'
+import {riverGrade} from '../landscape/riverNetwork.js'
 
 // NLS OS, Vale mosaic E430000 N208000, around 1900. Rural carriageways
 // between hedge lines. Widths away from the four village plates are inferred.
@@ -107,9 +108,11 @@ export function valeWater(add){
     [-10571,1758],[-10606,1784],[-10612,1799],[-10579,1810],[-10583,1844],
     [-10560,1870],[-10581,1880],[-10572,1920],[-10547,1919],[-10535,1934],
     [-10545,1946],[-10568,1949],[-10585,1975],[-10561,2000]],8,tail)
-  // The sluice above Beard Mill and return past the waterfall.
-  add([[-11435,853],[-11450,873],[-11481,879],[-11501,849],[-11605,888]],4.5,
-    grade(853,888,pool(853),east(888)))
+  // The sluice above Beard Mill and return past the waterfall. The
+  // branch turns north upstream of the road. Tie both ends to their
+  // pools and distribute the inferred fall along the whole bend.
+  const bypass=[[-11435,853],[-11450,873],[-11481,879],[-11501,849],[-11605,888]]
+  add(bypass,4.5,riverGrade(bypass,pool(853),east(888)))
   // Meet the last thin bed in hardwickWater above the straight
   // carrier to Underdown. The mill lane crosses between 272 and 273.
   add([[-12467,1234],[-12238,1426],[-11947,1666],[-11694,1878],

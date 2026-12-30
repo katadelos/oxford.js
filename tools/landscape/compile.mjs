@@ -6,9 +6,8 @@ import fs from 'node:fs'
 import {world} from '../../src/survey/southRoads.js'
 import {extent} from '../../src/data/heights.js'
 import {division} from '../../src/landscape/v2/parcelsPlan.js'
-import {reachesV2} from '../../src/landscape/v2/channel.js'
+import {upperWaters} from '../../src/landscape/v2/channel.js'
 import {upperWindrushRoads} from '../../src/survey/upperWindrush.js'
-import {upperChannels} from '../../src/survey/windrush.js'
 import {crawleyRoads} from '../../src/survey/crawleyMill.js'
 import * as garden from '../../src/survey/botanicLandscape.js'
 import {cherwellNorth} from '../../src/survey/botanicSurvey.js'
@@ -118,10 +117,7 @@ build('botanic',['src/survey/botanicLandscape.js','src/survey/botanicSurvey.js']
   bounds:[912,304,1168,560],step:.5,...garden,recruit:false,
   channels:[[cherwellNorth.map(([a,b,r])=>[a,b,2*r]),14,()=>54.86-64]]
 })
-build('crawley',['src/landscape/v2/channel.js',
+build('crawley',['src/landscape/v2/channel.js','src/landscape/riverNetwork.js',
   ...['upperWindrush','windrush','crawleyMill','crawleyLandscape'].map(name=>'src/survey/'+name+'.js')],
   {bounds:[-17200,-5300,-16600,-4450],step:2,...survey,
-  roads:[...crawleyRoads,...upperWindrushRoads],channels:upperChannels.map(args=>{
-    const reach=reachesV2.find(r=>r.points===args[0])
-    return reach?[reach.points,reach.width,reach.level]:args
-  })})
+  roads:[...crawleyRoads,...upperWindrushRoads],channels:upperWaters.map(({points,width,level})=>[points,width,level])})

@@ -198,9 +198,74 @@ export const emmasDike=[
   [-15299,-1797,5],[-15248,-1742,5],[-15193,-1671,5.3],
   [-15142,-1608,5],[-15100,-1552,5]
 ]
+// The older arm meanders through plots 187–190, west of the straight
+// headrace. At New Mill it joins the pool just below the weir.
+const oldArm=[[-16865,-4988],[-16878,-4979],[-16900,-4973],[-16911,-4947],[-16922,-4923],
+    [-16923,-4912],[-16933,-4910],[-16941,-4885],[-16948,-4885],[-16955,-4889],
+    [-16959,-4876],[-16934,-4831],[-16906,-4809],[-16899,-4799],[-16898,-4790],
+    [-16906,-4757],[-16916,-4734],[-16915,-4705],[-16925,-4680],[-16931,-4671],
+    [-16942,-4670],[-16985,-4676],[-16989,-4661],[-16986,-4650],[-16972,-4639],
+    [-16959,-4632],[-16952,-4634],[-16940,-4660],[-16932,-4665],[-16920,-4662],
+    [-16913,-4657],[-16904,-4638],[-16900,-4614],[-16900,-4599],
+    [-16884,-4577],[-16860,-4556],[-16848,-4545],[-16833,-4537]]
+
+// Bywash and landing behind the sluice. Width expands into the lower
+// pool, then falls away again beside the island below the wheel bay.
+const bywash=[[-16800,-4550,8],[-16804.25,-4542.1,9],[-16806.25,-4541,9],
+    [-16807.95,-4540.065,9],[-16809.95,-4538.965,9],[-16817,-4538,12],
+    [-16833,-4537,13],[-16835,-4519,16],[-16833,-4508,14],[-16825,-4497,14],
+    [-16809,-4491,10]]
+
+// Narrow eastern arm of the quarry island, OS parcel 68.
+const quarryArm=[[-16865,-4988],[-16869,-4960],[-16874,-4937],[-16878,-4910],[-16888,-4897]]
+
+// 25-inch SP3311, SP3411 and SP3410. Share a single water ordinate
+// at each junction, even where a channel doubles back into the pool.
+// The covered wheel run carries water without cutting the mill island.
+export const upperRiver={
+  evidence:{
+    plan:'OS 25-inch SP3311, SP3411 and SP3410',
+    levels:'EA terrain beside the mill pools. Falls through the wheel and sluice inferred.',
+    banks:'Taunt POX0091306, Crawley, 1900. Section dimensions and discharge inferred.'
+  },
+  nodes:{
+    crawley:{at:[-17374,-5325],reference:20.1,inflow:3.7},
+    bridge:{at:[-17037.5,-5272.8],reference:20.1,inflow:.6},
+    split:{at:[-16865,-4988],reference:upperLevel(-4988)},
+    quarry:{at:[-16888,-4897],reference:upperLevel(-4897)},
+    head:{at:[-16800,-4550],reference:upperLevel(-4550)},
+    gate:{at:[-16793,-4534],reference:19.825},
+    wheel:{at:[-16783,-4519],reference:18.48},
+    weir:{at:[-16806.25,-4541],reference:19.824},
+    apron:{at:[-16807.95,-4540.065],reference:18.46},
+    spill:{at:[-16833,-4537],reference:18.445},
+    tail:{at:[-16809,-4491],reference:18.39},
+    meadow:{at:[-16737,-4411],reference:upperLevel(-4411)},
+    pool:{at:[-16600,-4356],reference:upperLevel(-4356)},
+    island:{at:[-16521,-4333],reference:upperLevel(-4333)},
+    witney:{at:[-16220,-4249],reference:upperLevel(-4249),inflow:-4.3}
+  },
+  reaches:[
+    {id:'headrace',points:headrace,width:13,controls:[
+      ['crawley',3.7],['bridge',4.3],['split',2.9],['quarry',3.35],['head',1.25],['gate'],['wheel']
+    ]},
+    {id:'tailrace',points:tailrace,width:13,controls:[
+      ['tail',4.3],['meadow'],['pool'],['island'],['witney']
+    ]},
+    {id:'old-arm',points:oldArm,width:5.3,controls:[['split',.95],['spill']]},
+    {id:'bywash',points:bywash,width:10,controls:[
+      ['head',2.1],['weir'],['apron'],['spill',3.05],['tail']
+    ]},
+    {id:'quarry-arm',points:quarryArm,width:3.5,controls:[['split',.45],['quarry']]}
+  ],
+  passages:[{id:'wheel-pit',from:'wheel',to:'tail',q:1.25}]
+}
+
+// Both the habitat compiler and the surface builder read these reaches
+// in survey order. Names refer to the profiled channels above.
 export const upperChannels=[
   [emmasDike,3.47,dikeLevel],
-  [headrace,13,upperLevel],
+  'headrace',
   [[[-17596,-4778],[-17551,-4773],[-17487,-4795],[-17459,-4763],[-17423,-4849],
     [-17383,-4811],[-17323,-4856],[-17292,-4945],[-17281,-5047],[-17275,-5117],
     [-17262,-5152],[-17245,-5182],
@@ -209,25 +274,7 @@ export const upperChannels=[
   [[[-17598,-4885],[-17532,-4859],[-17499,-4890],[-17443,-4933],[-17440,-4962],
     [-17411,-5000],[-17377,-5022],[-17355,-5053],[-17292,-5042],[-17297,-5086],
     [-17286,-5113],[-17287,-5181],[-17270,-5208],[-17198,-5257],[-17182,-5288]],5,()=>20.1],
-  // The older arm meanders through plots 187–190, west of the straight
-  // headrace. At New Mill it joins the pool just below the weir.
-  [[[-16865,-4988],[-16878,-4979],[-16900,-4973],[-16911,-4947],[-16922,-4923],
-    [-16923,-4912],[-16933,-4910],[-16941,-4885],[-16948,-4885],[-16955,-4889],
-    [-16959,-4876],[-16934,-4831],[-16906,-4809],[-16899,-4799],[-16898,-4790],
-    [-16906,-4757],[-16916,-4734],[-16915,-4705],[-16925,-4680],[-16931,-4671],
-    [-16942,-4670],[-16985,-4676],[-16989,-4661],[-16986,-4650],[-16972,-4639],
-    [-16959,-4632],[-16952,-4634],[-16940,-4660],[-16932,-4665],[-16920,-4662],
-    [-16913,-4657],[-16904,-4638],[-16900,-4614],[-16900,-4599],
-    [-16884,-4577],[-16860,-4556],[-16848,-4545],[-16833,-4537]],
-    5.3,b=>upperLevel(-4988)-(b+4988)*.00345],
-  // Bywash and landing behind the sluice. Width expands into the lower
-  // pool, then falls away again beside the island below the wheel bay.
-  [[[-16800,-4550,8],[-16804.25,-4542.1,9],[-16806.25,-4541,9],
-    [-16807.95,-4540.065,9],[-16809.95,-4538.965,9],[-16817,-4538,12],
-    [-16833,-4537,13],[-16835,-4519,16],[-16833,-4508,14],[-16825,-4497,14],
-    [-16809,-4491,10]],10,b=>b< -4541?19.83:18.43],
-  // Narrow eastern arm of the quarry island, OS parcel 68.
-  [[[-16865,-4988],[-16869,-4960],[-16874,-4937],[-16878,-4910],[-16888,-4897]],3.5,upperLevel],
+  'old-arm','bywash','quarry-arm',
   // Apley Barn. The dotted F.P. runs north of the two little drains.
   // Each marked F.B. crosses the short transverse stretch.
   [[[-16548,-4163.4],[-16520.8,-4158.1],[-16518.7,-4174.9]],1.62,windrushLevel],
@@ -240,5 +287,5 @@ export const upperChannels=[
     b=>windrushLevel(-4212)+Math.max(0,-4212-b)*.016],
   [[[-15895,-4382],[-15895,-4366],[-15880,-4346],[-15880,-4338],[-15920,-4349]],1.6,
     b=>windrushLevel(-4212)+Math.max(0,-4212-b)*.016],
-  [tailrace,13,upperLevel]
+  'tailrace'
 ]

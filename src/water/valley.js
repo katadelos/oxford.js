@@ -1,5 +1,5 @@
 import {thames,osneyPool,bayHead,bayTail} from './thamesLevels.js'
-import {channelAt,reachesV2} from '../landscape/v2/channel.js'
+import {channelAt,upperWaters} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
 import {northCanalWaters,northPounds,dukesPounds} from '../survey/northCanal.js'
 import {summertownCut,quaySide} from '../survey/canalBanks.js'
@@ -30,7 +30,7 @@ import {water as burfordValeWater} from '../survey/burfordVale.js'
 import {water as curbridgeValeWater} from '../survey/curbridgeVale.js'
 import {swinfordWater} from '../survey/swinfordWater.js'
 import {standlakeWater} from '../survey/standlake.js'
-import {upperChannels,windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
+import {windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
 import {millRace as witneyRace} from '../survey/witneyMill.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
@@ -372,11 +372,7 @@ reach(7,1644,-157,1654,-132,1658,-116,1660,-94,1658,-86,1654,-74,1655,-66,1665,-
 
 for(const channel of curbridgeBrooks)add(...channel)
 for(const channel of burfordChannels)add(...channel)
-for(const [line,width,level] of upperChannels){
-  const profile=reachesV2.find(reach=>reach.points===line)
-  if(profile)reaches.push(profile)
-  else add(line,width,level)
-}
+reaches.push(...upperWaters)
 valeWater(add)
 southmoorValeWater(add)
 burfordValeWater(add)
@@ -559,7 +555,7 @@ export function valleyBed(x,z,h){
   // Excavate the continuous surveyed section at the shared terrain
   // samples. Leave a shallow seam below the fine shingle / turf margin.
   const bed=bank.depth===undefined?y+Math.max(-1.1,Math.min(.46,distance*.25-.09)):
-    y+Math.min(.46,Math.max(0,distance)*.34-.19-bank.depth)
+    Math.min(bank.reference+.46,bank.bed+Math.max(0,distance)*.34-.19)
   const t=clamp((distance-1)/5)
   const level=bed+(h-bed)*t*t*(3-2*t)
   // Witney. Interpolation between the 4 m cells leaves less than the

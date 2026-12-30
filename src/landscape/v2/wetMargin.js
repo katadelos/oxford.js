@@ -6,7 +6,7 @@ import {landUse} from '../ground.js'
 import {habitat} from './habitat.js'
 import {clearance} from './landUse.js'
 import {wetBed} from './wetBed.js'
-import {bankRows,reachesV2} from './channel.js'
+import {bankRows,riverNetwork} from './channel.js'
 import {current} from './season.js'
 import {random,treeSeed} from './random.js'
 
@@ -19,7 +19,7 @@ const tau=2*Math.PI
 // grazing by the mill (Taunt, POX0117005, 1891–1901) stays short.
 function horseshoe(){
   const cells=new Map()
-  for(const segment of reachesV2[0].segments){
+  for(const segment of riverNetwork.reaches.get('headrace').segments){
     if(segment.s.b< -5100||segment.e.b> -5049)continue
     for(const side of [-1,1]){
       const rows=bankRows(segment,side)
