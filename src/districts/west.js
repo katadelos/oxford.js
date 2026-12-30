@@ -363,7 +363,7 @@ export function* westSteps(s){
   broadSouth(lots);yield
   broadYards(lots);yield
   michael(lots);traders();northEnd();yield
-  oldAsh(lots);yield
+  oldAsh();yield
   exeter(lots);yield
   lincoln(lots);yield
   allSaints(lots);yield

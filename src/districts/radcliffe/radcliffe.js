@@ -91,7 +91,7 @@ export function walks(s){
   s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
 }
 export function* radcliffe(s){
-  radcliffeBroad(s);yield
+  radcliffeBroad();yield
   radcliffeHertford(s);yield
   hertfordWest(s);yield
   hertfordNorth(s);yield

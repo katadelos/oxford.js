@@ -15,6 +15,8 @@ import {crossingHeight} from '../rail/crossingLevels.js'
 import {crossings} from '../rail/crossings.js'
 import {bridgeHeight} from './botanicSurvey.js'
 import {churchBase,churchDeck,nearChurch} from '../colleges/stPeterPlan.js'
+import {oldAshHeight} from '../university/oldAshPlan.js'
+import {axis,gateRise} from './theatreGate.js'
 import {broadHeight} from '../districts/radcliffe/broadLevels.js'
 import {maryDeck} from './maryDeck.js'
 import {examinationDeck} from './examinationPorch.js'
@@ -104,10 +106,16 @@ landing((a,b,h)=>{
 paved(kebleHeight,[270,-525,370,-425])
 paved.inside(maryDeck,[588,210,613,251])
 paved.inside(examinationDeck,[860,259,868,267])
+paved(oldAshHeight,[475,49,505,74])
 paved.inside(schoolsHeight,[500,68,556,122])
 paved(headingtonDeck,[2084,-60,2381,123])
 registerCrossings(survey)
 paved(railHeight,[-760,-853,-620,-819])
 paved(railHeight,[-610,-15,-360,282])
 paved(bridgeHeight,[1103,376,1226,483])
+const gateFoot=world(...axis)
+paved((a,b,h)=>{
+  const rise=gateRise(a,b)
+  if(rise)return Math.max(h,heightAt(...gateFoot)+rise)
+},[508,31,516,38])
 paved(broadHeight,[540,14,561,42])
