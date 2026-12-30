@@ -1,3 +1,4 @@
+import {measureRoofs} from './roof-survey.js'
 import {Sphere} from 'three'
 import {world} from '../src/survey/southRoads.js'
 import {setts} from '../src/landscape/sett.js'
@@ -149,6 +150,7 @@ export async function streetLayout(local,group){
       i+=4
       const selected=new Array(count)
       for(let j=0;j<count;j++)selected[j]=items[output[i++]]
+      measureRoofs(selected,root)
       tiles.push({root,kind,items:selected,bounds})
       remaining-=count
     }

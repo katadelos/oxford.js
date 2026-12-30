@@ -1,6 +1,5 @@
 import {Group} from 'three'
 import {cityArchive} from '../src/core/cityArchive.js'
-import {streetDirectory} from '../src/core/streetDirectory.js'
 import {stream} from '../src/core/stream.js'
 import {plotIndex} from '../src/survey/plotIndex.js'
 import {siteBlocks,yardBlocks,residentObstacles,clearSites} from '../src/world/obstacles.js'
@@ -8,25 +7,15 @@ import {walkingGround} from '../src/survey/walkingGround.js'
 import {doorStride} from '../src/activity/doors.js'
 import {uses} from '../src/activity/walks.js'
 import {reserveTerrain} from '../src/landscape/terrain.js'
-import {grid,world,C,S} from '../src/survey/southRoads.js'
+import {mm,survey,axis} from './survey-units.js'
+export {mm,survey,axis}
+import {world} from '../src/survey/southRoads.js'
 import {surveyed} from '../src/survey/coverage.js'
 import {crossesWater} from '../src/survey/levels.js'
 import {inValleyWater} from '../src/water/valley.js'
 import {drivingTerrain} from './sim-terrain.js'
 
 const source=document.getElementById('terrain')
-export function mm(value){
-  if(!Number.isFinite(value))throw Error('Non-finite survey measurement')
-  return Math.round(value*1000)
-}
-export function survey(x,z){
-  const [a,b]=grid(x,z)
-  return [mm(a),mm(b)]
-}
-export function axis(x,z){
-  return [Math.round((C*x+S*z)*1e6),Math.round((C*z-S*x)*1e6)]
-}
-
 async function read(key,options){
   const unpack=cityArchive(source.asset(key+'.bin').href,{survey:true})
   for(const job of unpack(options))if(job)await job
@@ -84,11 +73,10 @@ export function walkingGraph({plots,elevation}){
 // directly from the hinge, before renderer batching or detail selection.
 export async function entrances(){
   const doors=[],thresholds=[]
-  const files=await Promise.all(['tiles.bin','packets.bin'].map(source.payload))
-  const tiles=Array.from(streetDirectory(...files)).filter(t=>t.kind==='doors')
+  const tiles=source.streets.doors
   async function readDoors({packet}){
     const rows=[]
-    await stream({op:'city',url:new URL(packet,source.href).href,survey:true},page=>{
+    await stream({op:'city',url:source.packet(packet),survey:true},page=>{
       const {record:{hinges,styles},bytes}=page
       page.consumed()
       if(!hinges)return

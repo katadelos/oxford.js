@@ -74,10 +74,10 @@ async function publish({state,files,city,object,packer,temp,packets}){
   if(!fs.existsSync(index))return false
   const {bakes,checksums}=JSON.parse(fs.readFileSync(index))
   if(bakes['paint-slots-drawing']!==survey['paint-slots-drawing']||
-     checksums['pages/src/data/tiles.json']!==survey['paint-index'])return false
+     checksums['packets/tiles.json']!==survey['paint-index'])return false
   const manifest=JSON.parse(fs.readFileSync(object(survey['paint-index'])))
   const repaint=require('./repaint.cjs')
-  const jobs=[...tiles].map(([i,changes])=>({i,changes,id:checksums['pages/src/data/'+i+'.bin']}))
+  const jobs=[...tiles].map(([i,changes])=>({i,changes,id:checksums['packets/'+i+'.bin']}))
   if(jobs.some(({id})=>!id||!fs.existsSync(object(id))))return false
   const queue=jobs.values()
   async function worker(){

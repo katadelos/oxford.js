@@ -1,40 +1,54 @@
-// Read the same immutable packets as the hosted viewer. The converter
-// runs at build time. The Apple TV never has to boot a browser.
+// Project the compiled city into Metal buffers, independently of Pages.
 const fs=require('node:fs')
 const path=require('node:path')
 const http=require('node:http')
 const {parseArgs}=require('node:util')
 const {pipeline}=require('node:stream/promises')
 const {converter}=require('./navigation.cjs')
+const {openWorld,installWorld}=require('../../tools/compiled-world.cjs')
 const root=path.resolve(__dirname,'../..')
 const cache=path.join(root,'.cache/oxford')
 const modules=path.join(cache,'node_modules')
 if(fs.existsSync(path.join(cache,'browsers')))process.env.PLAYWRIGHT_BROWSERS_PATH??=path.join(cache,'browsers')
 const {chromium}=require(path.join(modules,'playwright'))
 const esbuild=require(path.join(modules,'esbuild'))
-const {values,positionals}=parseArgs({options:{site:{type:'string'},'activity-only':{type:'boolean'}},allowPositionals:true})
+const {values,positionals}=parseArgs({options:{'activity-only':{type:'boolean'}},allowPositionals:true})
 const output=path.resolve(positionals[0]??'dist/apple/World')
 const packets=new Set(fs.readFileSync(path.join(__dirname,'world-files.txt'),'utf8').trim().split(/\r?\n/))
-const site=values.site&&new URL(values.site)
-if(site&&!site.pathname.endsWith('/')&&!site.pathname.endsWith('/index.html'))site.pathname+='/'
+const artwork=/^\/assets\/(?:maps\/[a-z]+\.webp|sheldonian\/[A-Za-z]+\.webp|props\/trade\.webp|landscape\/oak\.jpg|plants\/bark\.jpg)$/
+const standard=output===path.join(root,'dist/apple/World')
+const record=standard&&!values['activity-only']&&path.join(output,'../projection.json')
 
-// Keep all reads on the requested site. Only its manifest and data are
-// inputs. The JS used to unpack it always comes from this checkout.
-async function read(name){
-  if(!/^(world-manifest\.json|assets\/maps\/[a-z]+\.webp|assets\/sheldonian\/[A-Za-z]+\.webp|assets\/props\/trade\.webp|(world\/)?[a-f0-9]{24}\.bin)$/.test(name))
-    throw Error('Unexpected Pages resource '+name)
-  if(!site)return fs.promises.readFile(path.join(root,'dist/pages',name))
-  const url=new URL(name,site)
-  const response=await fetch(url)
-  if(!response.ok)throw Error('HTTP '+response.status+' for '+url)
-  return Buffer.from(await response.arrayBuffer())
+// esbuild already identifies the emitted projection. Track the remaining
+// inputs read outside the bundle, including only the artwork actually used.
+function stamp(file){
+  const info=fs.statSync(path.resolve(root,file),{bigint:true,throwIfNoEntry:false})
+  return info&&info.size+'-'+info.mtimeNs
+}
+function current(files){
+  return Object.entries(files).every(([file,when])=>stamp(file)===when)
 }
 
 async function convert(){
-  const files=JSON.parse(await read('world-manifest.json'))
-  const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
+  const {outputFiles:[script]}=await converter(esbuild,modules)
+  if(record&&fs.existsSync(record)){
+    const previous=JSON.parse(fs.readFileSync(record,'utf8'))
+    if(previous.bundle===script.hash&&current(previous.files)){
+      console.log('Reusing Apple world')
+      return
+    }
+  }
+  const files={}
+  function track(file){
+    files[path.relative(root,file)]=stamp(file)
+    return file
+  }
+  for(const file of [__filename,require.resolve('./illustrations.cjs'),require.resolve('../../tools/compiled-world.cjs'),
+    path.join(__dirname,'world-files.txt'),path.join(root,'dist/world/manifest.json'),
+    path.join(modules,'playwright/package.json')])track(file)
+  const world=openWorld()
+  const html=fs.readFileSync(track(path.join(root,'index.html')),'utf8')
   const [art]=html.match(/<meta id="sheldonian"[^>]*>/)
-  const script=await converter(esbuild,modules)
   fs.mkdirSync(output,{recursive:true})
   const created=new Set()
   let origin
@@ -48,17 +62,15 @@ async function convert(){
       res.end()
       return
     }
-    if(req.url==='/assets/landscape/oak.jpg'){
-      res.end(await fs.promises.readFile(path.join(root,'assets/landscape/oak.jpg')))
-    }else if(req.url==='/assets/plants/bark.jpg'){
-      res.end(await fs.promises.readFile(path.join(root,'assets/plants/bark.jpg')))
+    if(artwork.test(req.url)){
+      res.end(await fs.promises.readFile(track(path.join(root,req.url))))
     }else if(req.url==='/'){
       res.setHeader('Content-Type','text/html')
       res.end('<!doctype html><link rel="icon" href="data:,"><link id="terrain"><link id="tradePaper" href="assets/props/trade.webp">'+art)
     }else if(req.url==='/world.js'){
       res.setHeader('Content-Type','text/javascript')
-      res.end(script.outputFiles[0].contents)
-    }else res.end(await read(req.url.slice(1)))
+      res.end(script.contents)
+    }else res.end(await world.read(req.url.slice(1)))
   }
   const server=http.createServer((req,res)=>request(req,res).catch(error=>{
     console.error(error.message)
@@ -74,24 +86,11 @@ async function convert(){
     fs.writeFileSync(path.join(output,'illustrations.bin'),Buffer.from(png,'base64'))
     fs.writeFileSync(path.join(output,'illustrations.json'),JSON.stringify(engravings))
     await page.goto(origin)
-    await page.evaluate(async ({files,activityOnly})=>{
-      const source=document.getElementById('terrain')
-      source.asset=key=>{
-        const file=files[key]
-        if(!file||!/^(world\/)?[a-f0-9]{24}\.bin$/.test(file))throw Error('Invalid Pages resource '+key)
-        return new URL(file,document.baseURI)
-      }
-      source.payload=async key=>{
-        const response=await fetch(source.asset(key))
-        if(!response.ok)throw Error('Could not read '+key)
-        return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-      }
-      source.href=source.asset('horizon.bin')
-      source.horizon=fetch(source.href).then(r=>r.arrayBuffer())
-      source.packet=file=>new URL(file,source.href).href
-      source.activityOnly=activityOnly
+    await page.evaluate(installWorld)
+    await page.evaluate(async activityOnly=>{
+      document.getElementById('terrain').activityOnly=activityOnly
       await import('/world.js')
-    },{files,activityOnly:values['activity-only']})
+    },!!values['activity-only'])
     if(!values['activity-only']){
       created.add(path.join(output,'illustrations.bin'))
       created.add(path.join(output,'illustrations.json'))
@@ -99,12 +98,18 @@ async function convert(){
     }
     // Only prune the dedicated build directory. A custom output path may
     // contain other projects' files alongside the exported packets.
-    if(output===path.join(root,'dist/apple/World')){
+    if(standard){
       for(const entry of fs.readdirSync(output,{withFileTypes:true}))
         if(entry.isFile()&&/\.(bin|json)$/.test(entry.name)&&!packets.has(entry.name))
           fs.unlinkSync(path.join(output,entry.name))
     }
     for(const name of created)console.log(path.basename(name),fs.statSync(name).size,'bytes')
+    if(record){
+      if(!current(files))throw Error('World inputs changed during Apple export')
+      for(const file of created)track(file)
+      fs.writeFileSync(record+'.incoming',JSON.stringify({bundle:script.hash,files}))
+      fs.renameSync(record+'.incoming',record)
+    }
   }finally{
     await browser.close()
     server.close()

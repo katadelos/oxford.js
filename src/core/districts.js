@@ -235,7 +235,7 @@ export function districts(source,install,retire,failed){
       const street=Math.min(entryRadius,40+Math.max(0,height-2)*2)
       const buildings=Math.min(buildingRadius,120+Math.max(0,height-2)*10)
       const fields=Math.min(720,160+Math.max(0,height-2)*4)
-      for(const tile of streetDirectory(...await source.tiles)){
+      for(const tile of streetDirectory(await source.tiles)){
         tile.id=tiles.length
         tile.near=tile.kind==='near'
         tile.structure=tile.kind==='structure'||tile.kind==='doors'

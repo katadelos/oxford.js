@@ -1,3 +1,4 @@
+import {measureRoofs} from './roof-survey.js'
 import {Group} from 'three'
 import {lightPlan} from '../src/lighting/night.js'
 import {fixtures} from './pack-city.js'
@@ -28,7 +29,7 @@ export function surveyUnits(){
       site.blocks.push(...unit.blocks)
       site.footprints.push(...unit.footprints)
     })
-    units.push({...unit,plan})
+    units.push(unit)
   })
 
   function separate(){
@@ -52,7 +53,7 @@ export function surveyUnits(){
       if(!surveying)await packBuilding(unit,surfaces,async tile=>{
         await write('unit-'+tiles.length)
         tiles.push(tile)
-      })
+      },measureRoofs)
       const ground=unit.district?unitGround([],unit.anchors):undefined
       records.push({id:plan.id,matrix,inputs,surface,doors,first,count:tiles.length-first,ground})
     }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {texturePages} from './textures.js'
 
 // Keep the painter's native resolution and UV transform. A shared sheet
 // holds dissimilar sizes, from a dial to a whole saloon's upholstery.
@@ -50,7 +51,7 @@ export function fabrics(){
     return id
   }
   async function finish(write,store){
-    await write('fabrics.bin',new Blob(pages))
+    await texturePages(write,'fabrics.bin',pages)
     console.log('Actor fabrics:',labels.size,'on',pages.length,'sheets')
     return store(new Uint16Array(entries))
   }

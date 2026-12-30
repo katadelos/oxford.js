@@ -44,13 +44,3 @@ pub fn positions(bytes: &mut [u8]) -> bool {
     bytes.copy_from_slice(&packed[..bytes.len()]);
     true
 }
-
-// Float32Bytes separates the four byte planes without interpreting the
-// floats, preserving sign bits and payloads exactly.
-pub fn normals(bytes: &mut [u8]) {
-    let mut planes = Vec::with_capacity(bytes.len());
-    for lane in 0..4 {
-        planes.extend(bytes.chunks_exact(4).map(|word| word[lane]));
-    }
-    bytes.copy_from_slice(&planes);
-}

@@ -18,8 +18,8 @@ const openingJobs=require('./opening-jobs.cjs')
 const {createHash}=require('node:crypto')
 const compress=promisify(gzip)
 const root=path.resolve(__dirname,'..')
-const site=process.argv[2]||path.join(root,'dist/pages')
-const folder=path.join(site,'src/data')
+const site=process.argv[2]
+const folder=site
 
 // Keep one complete previous city. A changed street can renumber tiles,
 // so look up compressed packets by input bytes, never by tile number.
@@ -155,7 +155,7 @@ const districtTools=['tools/district-modules.cjs','tools/district-colours.cjs','
 const colours={}
 const link=require('./district-edit.cjs').link(colours)
 const dependencies=new Set([...districtTools,'tools/tile-workers.cjs',...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/terrain.rs','tools/cover.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
-  'tools/build.py','tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
+  'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
 // The compiler needs the survey source and painting URLs, not the viewer UI.
 let html
 // Budget both unculled compiler stages before allocating private worker heaps.
@@ -294,8 +294,8 @@ function restoreFiles(names){
 function restoreSurvey(input){
   const key=products.terrain=createHash('sha256').update(surveyRecipe).update(input).digest('hex')
   if(key!==previousProducts.terrain)return false
-  const count=restoreSet(name=>name.startsWith('pages/src/data/terrain/')||
-    name==='pages/src/data/horizon.bin'||name==='pages/src/data/wallingford.bin')
+  const count=restoreSet(name=>name.startsWith('packets/terrain/')||
+    name==='packets/horizon.bin'||name==='packets/wallingford.bin')
   if(count){
     products.terrainRows=previousProducts.terrainRows
     console.log('Reused graded survey',count,'packets')
@@ -581,8 +581,9 @@ async function compile(browser,stage,openings){
         await unpackFiles(await buffer(req))
         return res.writeHead(204).end()
       }
-      if(url==='/city/fields.bin'||url==='/city/lamps.bin'){
-        total+=await archive(path.join(output,path.basename(url)),await buffer(req))
+      if(url==='/city/fields.bin'||url==='/city/lamps.bin'||url==='/city/skyline.bin'){
+        const directory=url==='/city/skyline.bin'?folder:output
+        total+=await archive(path.join(directory,path.basename(url)),await buffer(req))
         return res.writeHead(204).end()
       }
       if(url==='/unit-context'||url==='/unit-light'||url==='/paint-slots'){
@@ -651,6 +652,15 @@ function habitat({step,uses,stems,pages}){
   return Buffer.concat([offsets,header,...data])
 }
 
+// Both the Metal projector and the browser consume these artwork layers.
+const scans='assets/materials/scans.bin'
+const habitats={botanic:'src/data/botanicHabitat.js',crawley:'src/data/crawleyHabitat.js'}
+async function artwork(){
+  await archive(path.join(folder,'scans.bin'),await fs.promises.readFile(path.join(root,scans)))
+  for(const [name,file] of Object.entries(habitats))
+    await archive(path.join(folder,name+'.bin'),habitat(await import(path.join(root,file))))
+}
+
 async function payload(name,files,encode){
   const modules=await Promise.all(files.map(file=>import(path.join(root,file))))
   bundleInputs[name]=(await nodeInputs(files)).sort()
@@ -659,12 +669,8 @@ async function payload(name,files,encode){
 }
 
 async function main(){
+  if(process.argv.includes('--world'))return city()
   const skip=new Set(process.argv.filter(arg=>arg.startsWith('--skip=')).map(arg=>arg.slice(7)))
-  if(!skip.has('scans.bin')){
-    const file='assets/materials/scans.bin'
-    bundleInputs['scans.bin']=[file]
-    await fs.promises.writeFile(path.join(site,'scans.bin'),await compress(await fs.promises.readFile(path.join(root,file))))
-  }
   if(!skip.has('rooms.bin')){
     require('../src/renderers/webgpu/rooms.cjs')(site)
     bundleInputs['rooms.bin']=await nodeInputs(['src/renderers/webgpu/rooms.cjs'])
@@ -672,13 +678,10 @@ async function main(){
   await Promise.all([
     !skip.has('people.bin')&&payload('people.bin',[peopleFile],people=>people.default),
     !skip.has('actors.bin')&&payload('actors.bin',actorFiles,(...actors)=>Buffer.from(JSON.stringify(actors))),
-    !skip.has('botanic.bin')&&payload('botanic.bin',['src/data/botanicHabitat.js'],habitat),
-    !skip.has('crawley.bin')&&payload('crawley.bin',['src/data/crawleyHabitat.js'],habitat),
     !skip.has('steps.bin')&&payload('steps.bin',['src/data/footsteps.js','src/data/hoofbeats.js'],
       ({footsteps},{strikes})=>Buffer.from(JSON.stringify({footsteps,strikes}))),
     !skip.has('viewer.bin')&&viewer('viewer.bin'),
-    !skip.has('webgpu.bin')&&viewer('webgpu.bin',true),
-    !process.argv.includes('--reuse')&&city()
+    !skip.has('webgpu.bin')&&viewer('webgpu.bin',true)
   ])
   fs.writeFileSync(path.join(temp,'bundle-inputs.json'),JSON.stringify(bundleInputs))
 }
@@ -722,7 +725,7 @@ async function city(){
   const deflateVersion=execFileSync('pkg-config',['--modversion','libdeflate'])
   const format=createHash('sha256').update(archive.toString()).update(tileWorkers.toString()).update(deflateVersion)
   for(const file of [...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
-    'tools/placement-list.js','src/core/instanceGeometry.js',
+    'tools/placement-list.js','src/core/instanceGeometry.js','src/core/normalField.js',
     'tools/relief.js','tools/relief-worker.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','lib/three.core.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
     format.update(fs.readFileSync(path.join(root,file)))
   const recipe=format.update(worker).digest('hex')
@@ -790,11 +793,15 @@ async function city(){
   const inputs=createHash('sha256').update(recipe).update(surveyRecipe).update(coverRecipe).update(fieldRecipe).update(walkRecipe).update(pavementRecipe).update(fittingRecipe)
   // Compiler images are inputs even on a complete hit, when no browser
   // requests them to populate the dependency list for the next build.
+  for(const file of [scans,...Object.values(habitats)]){
+    dependencies.add(file)
+    inputs.update(fs.readFileSync(path.join(root,file)))
+  }
   for(const [file] of html.matchAll(/assets\/[\w-]+\/[\w.-]+\.(?:webp|jpg)/g)){
     dependencies.add(file)
     inputs.update(fs.readFileSync(path.join(root,file)))
   }
-  for(const file of [...districtTools,'tools/build.py','tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/terrain.rs','tools/cover.rs'])
+  for(const file of [...districtTools,'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/terrain.rs','tools/cover.rs'])
     inputs.update(fs.readFileSync(path.join(root,file)))
   // A new drawing may be entirely absent from the browser bundle.
   for(const name of districts.values())inputs.update(products[name])
@@ -899,7 +906,7 @@ async function city(){
     districtWorker=script
     if(districts.size)console.log('District plans',districts.size-drawings.size,'reused of',districts.size)
     console.log('Compiling survey and shared streets:',parallel?'parallel':'sequential',workers,'relief workers,',tileThreads,'Rust tile workers')
-    await Promise.all([nativeReady,parallel?Promise.all([compile(browser,'survey',openings),compile(browser,'drawing',openings)]):
+    await Promise.all([nativeReady,artwork(),parallel?Promise.all([compile(browser,'survey',openings),compile(browser,'drawing',openings)]):
       compile(browser,'survey',openings).then(()=>compile(browser,'drawing',openings))])
   }finally{
     await Promise.all([browser.close(),packer.close()])

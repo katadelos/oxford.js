@@ -31,7 +31,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
         # Only published packets and bundles have content-addressed URLs.
         path = urlsplit(getattr(self, "path", "")).path
-        immutable = code in (200, 304) and re.fullmatch(r"/(?:world/)?[0-9a-f]{24}\.bin", path)
+        immutable = code in (200, 304) and re.fullmatch(r"/(?:objects/)?[0-9a-f]{24}\.bin", path)
         self.send_header("Cache-Control", "private, max-age=31536000, immutable" if immutable else "no-cache")
 
 

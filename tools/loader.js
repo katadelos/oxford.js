@@ -75,11 +75,10 @@ async function loadViewer(){
   // Start the largest common material packet alongside module compilation.
   // Release its bytes as soon as the decoder takes ownership.
   source.payload('scans.bin',true)
-  const tiles=Promise.all(['tiles.bin','packets.bin'].map(async name=>{
-    const bytes=await source.payload(name)
-    pending.delete(name)
-    return bytes
-  }))
+  const tiles=source.payload('streets.bin').then(bytes=>{
+    pending.delete('streets.bin')
+    return JSON.parse(new TextDecoder().decode(bytes))
+  })
   // The shared geometry is one packet. Use the interval between the
   // horizon finishing and module evaluation to start that download.
   // The decoder fetches the multipage surveys and lighting directly.

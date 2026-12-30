@@ -1,5 +1,5 @@
 import {paintRecord} from '../src/core/archivePaint.js'
-import {attributeColumn} from './geometry-packing.js'
+import {attributeColumn,normalPage} from './geometry-packing.js'
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
 import {visibility} from './visibility.js'
@@ -217,7 +217,7 @@ async function packStreets(tiles,surfaces,local,mark){
   }
   const frontageInputs=new Set()
   let probing=null,street,ordinal
-  let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
+  let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage(),normals=normalPage()
   const geometry=catalogue((g,slot)=>{
     const page=pageable.get(g)
     if(page){
@@ -250,8 +250,10 @@ async function packStreets(tiles,surfaces,local,mark){
     }
     const {attributes:columns,index}=shape??g
     const attributes={}
-    for(const [name,a] of Object.entries(columns))
-      attributes[name]=attributeColumn(a,store,probing?null:commands,name)
+    for(const [name,a] of Object.entries(columns)){
+      const field=name==='normal'&&!probing?normals.derive(columns,index):undefined
+      attributes[name]=field??attributeColumn(a,store,probing?null:commands,name)
+    }
     const levels=shape?.variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
     shapes.push({type:g.type,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
       parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
@@ -282,8 +284,9 @@ async function packStreets(tiles,surfaces,local,mark){
   const indices=[]
   function flush(first,shapeCount){
     const {packed,input}=batches.finish(store)??{}
+    const field=normals.finish(store,charge)
     if(packed)Object.assign(packed,{offset:bytes,words:0,positions:0,size:bytes+batches.bytes})
-    const page={shapes,paints,textures,nodes,packed,first,shapeCount}
+    const page={shapes,paints,textures,nodes,packed,normals:field,first,shapeCount}
     if(independent)page.independent=true
     // Keep the street budget independent of the visibility index.
     // Append the index after the compressed columns so it cannot change
@@ -304,7 +307,7 @@ async function packStreets(tiles,surfaces,local,mark){
       indices.length=0
     }
     emit(page,extra,commands,input)
-    shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
+    shapes=[];paints=[];textures=[];nodes=[];batches=instancePage();normals=normalPage()
   }
   let count=0,instances=0,compactSaving=0
   // Probe pages retain their columns until the whole tile is copied to
@@ -396,7 +399,7 @@ async function packStreets(tiles,surfaces,local,mark){
       }
     }else if(!o.isGroup&&!o.isLOD)throw Error('Unsupported city object '+o.type)
     nodes.push(node)
-    if(bytes+batches.bytes>=512*1024||nodes.length>=256)flush()
+    if(bytes+batches.bytes+normals.bytes>=512*1024||nodes.length>=256)flush()
     if(branch)return id
     for(const child of o.children){
       // A nested workshop inside a distance switch travels with that
@@ -476,8 +479,9 @@ async function packStreets(tiles,surfaces,local,mark){
     }
     if(first!==undefined)flush(first)
     else{
-      emit({shapes,pixels,paints:[],textures:[],nodes:[]},0,commands)
+      emit({shapes,pixels,paints:[],textures:[],nodes:[],normals:normals.finish(store,charge)},0,commands)
       shapes=[]
+      normals=normalPage()
     }
   }
   if(!independent){

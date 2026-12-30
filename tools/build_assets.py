@@ -1,138 +1,95 @@
-"""Pin all files reached by a viewer to a single release, with per-file cache keys."""
-from gzip import compress, decompress
+"""The compiled Oxford directory. Street records have the same shape in every consumer."""
 from hashlib import blake2b, sha256
 import json
+from pathlib import Path
+
+from paths import ROOT
+
+WORLD = ROOT / 'dist/world'
+CACHE = ROOT / '.cache/oxford/city'
+VERSION = 1
 
 
 def compact(value):
-    return json.dumps(value, separators=(',', ':'))
-
-
-def asset_name(source, suffix):
-    key = blake2b(digest_size=12)
-    with source.open('rb') as stream:
-        while chunk := stream.read(1024 * 1024):
-            key.update(chunk)
-    return key.hexdigest() + suffix
+    return json.dumps(value, separators=(',', ':'), allow_nan=False)
 
 
 def publish_asset(source, folder):
-    name = asset_name(source, source.suffix)
+    name = blake2b(source.read_bytes(), digest_size=12).hexdigest() + source.suffix
     source.replace(folder / name)
     return name
 
 
-def street_directory(tiles):
-    # Changing the paint on a shop changes its packet address. Keep the
-    # spatial index independent of those addresses.
-    profiles = {}
-    kinds = []
-    names = bytearray()
-    for tile in tiles:
-        profile = (tile.get('kind'), tile['western'], tile.get('reach'))
-        kinds.append(profiles.setdefault(profile, len(profiles)))
-        names.extend(bytes.fromhex(tile['packet'].removesuffix('.bin')))
-    if len(names) != 12 * len(tiles):
-        raise ValueError('Invalid street packet address')
-    # The bounds of an opening can have fractional metres. Keep all four
-    # coordinates exactly as supplied, even along a shared street edge.
-    index = dict(profiles=list(profiles), kinds=kinds,
-                 bounds=list(zip(*(t['bounds'] for t in tiles))),
-                 sizes=[t['bytes'] for t in tiles], nodes=[t['nodes'] for t in tiles],
-                 compactSavings=[t.get('compactSaving', 0) for t in tiles],
-                 libraries=[t.get('libraries') for t in tiles])
-    return {'tiles': compact(index).encode(), 'packets': names}
+def open_world(directory=WORLD):
+    manifest = json.loads((directory / 'manifest.json').read_bytes())
+    if manifest['version'] != VERSION:
+        raise ValueError('Unsupported Oxford world. Run make world.')
+    return manifest
 
 
-def publish_world(data, folder, manifest, existing, retained):
-    # The compiler has already addressed each compressed object by its
-    # contents. Use the first twelve bytes directly in the street index.
-    folder.mkdir()
-    files = {}
-    staged = set()
-    for path, key in json.loads(manifest.read_bytes())['checksums'].items():
-        if not path.startswith('pages/src/data/') or not path.endswith('.bin'):
-            continue
-        slot = path.removeprefix('pages/src/data/')
-        name = files[slot] = key[:24] + '.bin'
-        if name in existing:
-            retained.add(name)
-        elif name not in staged:
-            (folder / name).hardlink_to(manifest.parent / 'objects' / key)
-            staged.add(name)
+def compile_directory(packets):
+    """Bind the compiler's temporary slot numbers to permanent immutable objects."""
+    index = json.loads((CACHE / 'city.json').read_bytes())
+    objects, files = {}, {}
+    for path, key in index['checksums'].items():
+        if path.startswith('packets/') and path.endswith('.bin'):
+            name = key[:24] + '.bin'
+            objects[name] = CACHE / 'objects' / key
+            files[path.removeprefix('packets/')] = 'objects/' + name
 
-    def read(index, prefix):
-        tiles = json.loads((data / index).read_bytes())
+    def layer(table, prefix):
+        tiles = json.loads((packets / table).read_bytes())
         for i, tile in enumerate(tiles):
-            tile['packet'] = files.pop(f'{prefix}{i}.bin')
+            tile['packet'] = Path(files.pop(f'{prefix}{i}.bin')).name
         return tiles
 
-    streets = read('tiles.json', '')
-    units = read('units.json', 'unit-')
-    doors = read('doors.json', 'doors-')
-    offsets = [len(streets), len(streets) + len(units)]
-    for name, payload in street_directory(streets + units + doors).items():
-        file = data / (name + '.bin')
-        file.write_bytes(compress(payload, compresslevel=6, mtime=0))
-        files[file.name] = publish_asset(file, folder)
-
-    return {k: 'world/' + v for k, v in files.items()}, offsets
+    streets = dict(street=layer('tiles.json', ''), unit=layer('units.json', 'unit-'),
+                   doors=layer('doors.json', 'doors-'))
+    return dict(version=VERSION, files=dict(sorted(files.items())), streets=streets), objects
 
 
-def update_world(temp, target, folder, last, packets, existing, retained):
-    """Replace independent street and lighting records without repacking the city."""
-    archives = last['archives'].copy()
-    folder.mkdir()
-
-    def stage(path, name):
-        if name not in existing and not (folder / name).exists():
-            (folder / name).hardlink_to(path)
-        return name
-
-    units, doors = last['units']['offsets']
-    names = bytearray(decompress((target / archives['packets.bin']).read_bytes()))
-    old = decompress((target / archives['tiles.bin']).read_bytes())
-    index = json.loads(old)
+def revise_directory(temp, packets):
+    """A local edit replaces a named resource or a row within its own layer."""
+    manifest = open_world()
+    files, streets = manifest['files'], manifest['streets']
+    objects = {}
     for slot, change in packets.items():
         path = temp / change['file']
-        name = stage(path, sha256(path.read_bytes()).hexdigest()[:24] + '.bin')
-        if slot in archives:
-            archives[slot] = 'world/' + name
+        name = sha256(path.read_bytes()).hexdigest()[:24] + '.bin'
+        objects[name] = path
+        if slot in files:
+            files[slot] = 'objects/' + name
             continue
-        kind, number = slot.removesuffix('.bin').split('-')
-        if kind == 'street':
-            i, limit = int(number), units
-        elif kind == 'unit':
-            i, limit = units + int(number), doors
-        elif kind == 'doors':
-            i, limit = doors + int(number), len(index['kinds'])
+        layer, number = slot.removesuffix('.bin').split('-')
+        tile = streets[layer][int(number)]
+        if layer == 'street':
+            tile['bytes'] = change['bytes']
         else:
-            raise ValueError(f'Unknown independent street slot {slot}')
-        if i >= limit:
-            raise ValueError(f'Invalid independent street slot {slot}')
-        names[i * 12:i * 12 + 12] = bytes.fromhex(name[:-4])
-        if kind == 'street':
-            index['sizes'][i] = change['bytes']
-            continue
-        tile = change['tile']
-        for field, key in [('bytes', 'sizes'), ('compactSaving', 'compactSavings'), ('nodes', 'nodes')]:
-            if field in tile:
-                index[key][i] = tile[field]
-        for axis, value in zip(index['bounds'], tile['bounds'], strict=True):
-            axis[i] = value
-        profile = [tile.get('kind'), tile['western'], tile.get('reach')]
-        if profile not in index['profiles']:
-            index['profiles'].append(profile)
-        index['kinds'][i] = index['profiles'].index(profile)
+            streets[layer][int(number)] = tile = change['tile']
+        tile['packet'] = name
+    return manifest, objects
 
-    for key, data in [('tiles.bin', compact(index).encode()), ('packets.bin', names)]:
-        if key == 'tiles.bin' and data == old:
-            continue
-        file = temp / key
-        file.write_bytes(compress(data, compresslevel=6, mtime=0))
-        name = stage(file, asset_name(file, '.bin'))
-        archives[key] = 'world/' + name
-    retained.update(names[i:i+12].hex() + '.bin' for i in range(0, len(names), 12))
-    retained.update(path.removeprefix('world/') for path in archives.values())
-    retained.intersection_update(existing)
-    return archives
+
+def object_names(manifest):
+    names = {Path(path).name for path in manifest['files'].values()}
+    for tiles in manifest['streets'].values():
+        names.update(tile['packet'] for tile in tiles)
+    return names
+
+
+def write_world(directory, manifest, objects):
+    folder = directory / 'objects'
+    folder.mkdir(parents=True)
+    for name in object_names(manifest):
+        source = objects.get(name) or WORLD / 'objects' / name
+        (folder / name).hardlink_to(source)
+    (directory / 'manifest.json').write_text(compact(manifest))
+
+
+def physical_inputs(manifest):
+    # Paint, materials, shape libraries and mesh encodings are independent
+    # of the physical survey. Door order determines the order of tied hinges.
+    files = manifest['files']
+    terrain = ('horizon.bin', 'wallingford.bin', 'western.bin', 'oxford.bin', 'full/atlas.bin', 'skyline.bin')
+    return ({k: v for k, v in files.items() if k in terrain or k.startswith(('terrain/', 'physics-'))},
+            [tile['packet'] for tile in manifest['streets']['doors']])

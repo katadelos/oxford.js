@@ -8,6 +8,6 @@ exports.converter=async (esbuild,modules)=>esbuild.build({
   entryPoints:[path.join(__dirname,'world.js')],nodePaths:[modules],
   alias:{three:'./lib/three.module.min.js'},format:'esm',write:false,
   plugins:[{name:'apple-terrain',setup(build){
-    build.onResolve({filter:/^\.\/terrainTiles\.js$/},()=>({path:path.join(__dirname,'terrain.js')}))
+    build.onResolve({filter:/^\.\/terrainTiles\.js$/},()=>({path:path.resolve(__dirname,'../../tools/sim-terrain.js')}))
   }}]
 })

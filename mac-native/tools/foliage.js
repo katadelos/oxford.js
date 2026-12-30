@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {texturePages} from './textures.js'
 
 // Store the same species sheets for the display, sun and street reflection.
 // Pack the alpha threshold per placement since several tiers share a sheet.
@@ -28,7 +29,7 @@ export function foliage(){
   }
   async function finish(write){
     console.log('Tree and planting sheets',sheets.length)
-    for(const sheet of sheets)await write('foliage.bin',sheet)
+    await texturePages(write,'foliage.bin',sheets)
   }
   return {label,finish}
 }

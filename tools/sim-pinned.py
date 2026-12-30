@@ -43,10 +43,10 @@ def bake(name):
         for var in ("SCENE", "MAKEFLAGS", "MFLAGS", "OXFORD_PINNED"):
             env.pop(var, None)
         env["CARGO_TARGET_DIR"] = str(Path(env.get("CARGO_TARGET_DIR", CACHE / "cargo-target")).resolve())
-        subprocess.run([sys.executable, "tools/build.py"], cwd=stage, env=env, check=True)
+        subprocess.run([sys.executable, "tools/build.py", "--world"], cwd=stage, env=env, check=True)
         output = scene / "sim" / str(generation) / "world.oxcity"
         output.parent.mkdir(parents=True, exist_ok=True)
-        (cache / "sim/world.oxcity").replace(output)
+        (stage / "dist/world/world.oxcity").replace(output)
         print(f"Baked {name} generation {generation} at {output}")
 
 

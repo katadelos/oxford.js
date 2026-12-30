@@ -1,5 +1,5 @@
-// The web rigs pose their meshes once per gait phase at build time. Store
-// only changing attributes per frame. Different coats share a single road.
+// Pose each rig once per gait phase at build time. Clips reference shared
+// frames, colours and topology independently, including across different rigs.
 import * as T from 'three'
 import {fabrics} from './fabrics.js'
 import {mahogany,morocco,deck,tread} from '../../src/rail/coachFinish.js'
@@ -50,7 +50,7 @@ function sections(index,points,vertices,train,cutouts){
 }
 
 export function actors(){
-  const clips=new Map(),chunks=[],cloth=fabrics(),lights=[],lampSlots=new Map()
+  const clips=new Map(),cloth=fabrics(),lights=[],lampSlots=new Map()
   function coach(name,columns){
     lights.push(...columns,0,0,0,0)
     lampSlots.set(name,lights.length/16)
@@ -58,15 +58,31 @@ export function actors(){
   const uv=new T.Vector2()
   const matrix=new T.Matrix4(),normal=new T.Matrix3()
   const p=new T.Vector3(),n=new T.Vector3(),t=new T.Color(),c=new T.Color()
-  let size=0
-  function store(data){
-    const start=size
-    chunks.push(data)
-    size+=data.byteLength
-    return start
+  // A sample finds candidates cheaply. Only byte-identical arrays share a slot.
+  const samples=[],blocks=[],buckets=new Map()
+  function store(data,stride=4,first){
+    const words=data instanceof ArrayBuffer ? new Uint32Array(data) :
+      new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4)
+    let key=words.length
+    const step=Math.max(1,Math.floor(words.length/32))
+    for(let i=0;i<words.length;i+=step)key=Math.imul(key^words[i],0x9e3779b1)
+    let candidates=buckets.get(key)
+    if(!candidates)buckets.set(key,candidates=[])
+    match:for(const id of candidates){
+      const other=samples[id]
+      if(other.length!==words.length)continue
+      for(let i=0;i<words.length;i++)if(other[i]!==words[i])continue match
+      return id
+    }
+    const id=samples.length
+    candidates.push(id)
+    // A shared first frame may itself be a delta in another cycle.
+    // Always refer directly to the independent frame used by that cycle.
+    const anchor=blocks[first]?.anchor??first
+    blocks.push({stride,size:words.byteLength,anchor})
+    samples.push(words)
+    return id
   }
-  // Consecutive cycles of one rig use exactly the same skin, indices and
-  // fabric coordinates. Keep them in the same pageable reel on the device.
   function cycle(name,source){
     clips.set(name,{...clips.get(source),name,frames:[]})
   }
@@ -184,7 +200,7 @@ export function actors(){
     if(paintOf){
       const original=clips.get(paintOf)
       if(count!==original.count||length!==original.length)throw Error('Different skin on '+name)
-      clips.set(name,{...original,name,colours:store(dye)})
+      clips.set(name,{...original,name,colours:store(dye,8)})
       return
     }
     if(first){
@@ -207,20 +223,63 @@ export function actors(){
         }
         if(split)clip.sections.unshift(sections(index.subarray(0,length),points,v,train,cloth.cutouts))
       }
-      clip.indices=store(index)
-      clip.colours=store(dye)
+      // A distant saloon still has glass. Keep its few panes independent
+      // of the full-resolution opaque triangles.
+      clip.indices=store(index.subarray(0,length))
+      if(glass)clip.panes=store(index.subarray(length))
+      clip.colours=store(dye,8)
       clips.set(name,clip)
     }
     // Bound the whole gait, including the rounding of packed coordinates.
     clip.radius=Math.max(clip.radius,Math.sqrt(radius2)+.001)
-    clip.frames.push(store(buffer))
+    clip.frames.push(store(buffer,12,clip.frames[0]))
+  }
+  // Columns of wrapping differences preserve every packed Metal byte.
+  // A pose is relative to the same key at every phase, including after
+  // reversing direction or jumping the clock.
+  async function pack(id){
+    const {size,stride,anchor}=blocks[id]
+    const bytes=words=>new Uint8Array(words.buffer,words.byteOffset,words.byteLength)
+    const source=bytes(samples[id]),base=anchor===undefined?null:bytes(samples[anchor])
+    const lanes=new Uint8Array(size)
+    let out=0
+    for(let lane=0;lane<stride;lane++){
+      let previous=0
+      for(let i=lane;i<size;i+=stride){
+        const v=base?source[i]-base[i]:source[i]
+        lanes[out++]=v-previous
+        previous=v
+      }
+    }
+    const stream=new Blob([lanes]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+    return new Response(stream).blob()
   }
   async function finish(write){
-    const fabrics=await cloth.finish(write,store)
-    const lamps=store(new Float32Array(lights))
+    const chunks=[]
+    let size=0
+    function append(data){
+      const start=size
+      chunks.push(data)
+      size+=data.size??data.byteLength
+      return start
+    }
+    const anchors=new Set(blocks.map(block=>block.anchor))
+    for(let i=0;i<blocks.length;i+=8){
+      const pages=await Promise.all(blocks.slice(i,i+8).map((_,k)=>pack(i+k)))
+      for(const [k,page] of pages.entries()){
+        const id=i+k
+        blocks[id].offset=append(page)
+        blocks[id].length=page.size
+        if(!anchors.has(id))samples[id]=null
+      }
+    }
+    samples.length=0
+    append(new Uint8Array((-size)&15))
+    const fabrics=await cloth.finish(write,append)
+    const lamps=append(new Float32Array(lights))
     await write('actors.bin',new Blob(chunks))
-    await write('actors.json',JSON.stringify({clips:[...clips.values()],fabrics,lamps}))
-    console.log(clips.size,'motion clips,',size,'bytes')
+    await write('actors.json',JSON.stringify({clips:[...clips.values()],blocks,fabrics,lamps}))
+    console.log(clips.size,'motion clips,',blocks.length,'unique buffers,',size,'bytes')
   }
   return {pose,cycle,finish,coach}
 }

@@ -2,10 +2,13 @@ PORT ?= 8000
 LAN_IP ?= $(shell ipconfig getifaddr en0)
 LAN_CERT = .cache/oxford/https/lan
 
-.PHONY: build survey dev lan clean
+.PHONY: build world survey dev lan clean
 
 build:
 	python3 tools/build.py
+
+world:
+	python3 tools/build.py --world
 
 survey:
 	python3 tools/build.py --survey
@@ -27,14 +30,11 @@ lan: build
 	python3 tools/serve.py $(PORT) --lan "$(LAN_IP)"
 
 clean:
-	rm -rf dist/pages dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.survey.json
+	rm -rf dist/pages dist/world dist/.world.json dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.survey.json
 
 include mac-native/apple.mk
 
-SIM_DIR ?= .cache/oxford/sim
-SIM_TARGET = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
-
-.PHONY: sim-world sim-bake sim-native sim-wasm sim-protocol
+.PHONY: sim-world sim-native sim-wasm sim-protocol
 
 sim-protocol:
 	python3 tools/sim-protocol.py
@@ -49,9 +49,5 @@ sim-world:
 ifdef SCENE
 	python3 tools/sim-pinned.py "$(SCENE)"
 else
-	$(MAKE) sim-bake
+	$(MAKE) world
 endif
-
-sim-bake: sim-native
-	node tools/sim-world.cjs --site "$(if $(SITE),$(SITE),dist/pages)" --output "$(SIM_DIR)/world.json"
-	"$(SIM_TARGET)/release/oxford-bake" "$(SIM_DIR)/world.json" "$(SIM_DIR)/world.oxcity"

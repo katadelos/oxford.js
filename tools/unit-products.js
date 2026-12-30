@@ -17,7 +17,12 @@ export async function physicalInputs({group,blocks,footprints,doors,plantings}){
   group.traverse(o=>{
     if(o.userData.openings)parts.push(measured(o.userData.openings))
     if(!o.isInstancedMesh)return
-    const {level,source,burner,shimmer}=o.userData
+    const {level,levels,source,burner,shimmer,plant,rollingStock}=o.userData
+    // Independent edits must preserve the flight clearance survey too.
+    if(levels||plant){
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      parts.push(measured([levels,plant,rollingStock,o.name,o.geometry.boundingBox]))
+    }
     const {depthWrite,transparent,map}=o.material
     parts.push(measured([o.geometry.type,o.count,level,source,burner,shimmer,depthWrite,transparent,!!map,o.matrixWorld.elements]))
     parts.push(o.instanceMatrix.array,fixtures.get(o)??'unlit')
@@ -56,7 +61,7 @@ export function restoreFinishes(group,rows){
 
 // Split by reach within the address. A distant view should never request
 // the stock, lettering or individual mouldings just to draw the roof.
-export async function packBuilding({group,district},surfaces,save){
+export async function packBuilding({group,district,plan},surfaces,save,measureRoofs){
   const shell=new Map(),detail=new Map()
   const root=group.parent
   const sphere=new Sphere()
@@ -83,7 +88,9 @@ export async function packBuilding({group,district},surfaces,save){
   }
   gather(group)
   for(const cells of [shell,detail])for(const items of cells.values()){
+    if(cells===shell)measureRoofs?.(items,root)
     const tile=await packUnit({root,items},surfaces)
+    tile.owner=plan.id
     if(cells===detail)Object.assign(tile,{kind:'ornament',reach:380})
     await save(tile)
   }

@@ -21,6 +21,7 @@ import {wildlife} from './wildlife.js'
 import {cloudNoise} from '../../src/lighting/sky.js'
 import {lighting} from './lighting.js'
 import {cover,overview} from './cover.js'
+import {texturePages,slices} from './textures.js'
 
 // Buffer the small district packets without keeping the city in memory.
 // Blobs snapshot their inputs so the packer can reuse its work arrays.
@@ -59,7 +60,7 @@ await sound(write)
 await map(write,ground.plots.footways)
 await cellar(write,ground)
 const {image}=await prepareMinerals(true)
-await write('materials.bin',image.data)
+await texturePages(write,'materials.bin',slices(image.data,image.width*image.height*4))
 if(!source.activityOnly){
   await cover(write)
   await exportStreets()
@@ -76,8 +77,7 @@ async function exportStreets(){
   async function library(name){
     await decode(asset(name+'.bin').href,{resources:shared})
   }
-  const tiles=Array.from(streetDirectory(...await Promise.all(
-    ['tiles.bin','packets.bin'].map(source.payload))))
+  const tiles=Array.from(streetDirectory(source.streets))
   const libraries=[...new Set(tiles.flatMap(tile=>tile.libraries??[]))]
   await library('shared')
   for(let i=0;i<libraries.length;i+=8)
@@ -94,7 +94,7 @@ async function exportStreets(){
     group.updateMatrixWorld(true)
     return group
   }
-  // Overlap the browser's decoder with packing, keeping the web directory's
+  // Overlap the browser's decoder with packing, keeping the world's
   // order even when a small packet arrives before the previous large one.
   for(let i=0;i<tiles.length;i+=8){
     const groups=await Promise.all(tiles.slice(i,i+8).map(street))

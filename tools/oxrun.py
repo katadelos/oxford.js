@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from oxsession import CACHE
+from oxsession import CACHE, ROOT
 
 RUNNER = CACHE / "cargo-target/release/oxford-run"
 HZ = 60
@@ -69,7 +69,7 @@ def world_for(args):
             if not path.is_file():
                 raise ValueError(f"Bake scene generation {generation} with make sim-world SCENE={args.scene}")
             return path, generation
-    return args.world or CACHE / "sim/world.oxcity", None
+    return args.world or ROOT / "dist/world/world.oxcity", None
 
 
 def simulate(args):

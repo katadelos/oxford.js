@@ -67,7 +67,7 @@ export function drawUnit(plan,build,parent){
     }
   })
   group.updateMatrixWorld(true)
-  return {group,district,blocks:builder.blocks,footprints:builder.footprints,plantings:builder.plantings,anchors}
+  return {plan,group,district,blocks:builder.blocks,footprints:builder.footprints,plantings:builder.plantings,anchors}
 }
 
 // Sites take their sill datum from the surveyed anchor. Keep the apron

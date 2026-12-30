@@ -1,7 +1,7 @@
 .PHONY: tvos macos apple-world apple-project
 
-apple-world: $(if $(SITE),,build)
-	node mac-native/tools/export.cjs dist/apple/World $(if $(SITE),--site "$(SITE)")
+apple-world: world
+	node mac-native/tools/export.cjs dist/apple/World
 
 apple-project: apple-sim
 	xcodegen generate --spec mac-native/project.yml
@@ -13,7 +13,7 @@ macos: tvos
 	xcodebuild -project mac-native/Oxford.xcodeproj -scheme OxfordMac -configuration Release -destination 'platform=macOS' -derivedDataPath dist/apple/build build
 
 .PHONY: apple-sim
-APPLE_SIM_TARGETS = $(addprefix aarch64-apple-,darwin ios ios-sim tvos tvos-sim visionos visionos-sim)
+APPLE_SIM_TARGETS = $(addprefix aarch64-apple-,darwin tvos tvos-sim $(if $(filter 1,$(APPLE_ALL)),ios ios-sim visionos visionos-sim))
 APPLE_SIM_BUILD = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
 
 apple-sim:

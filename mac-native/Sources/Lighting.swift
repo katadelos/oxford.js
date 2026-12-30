@@ -17,28 +17,25 @@ final class Lighting {
                                              deallocator: { [archive] _,_ in withExtendedLifetime(archive) {} })
         else { throw CocoaError(.fileReadCorruptFile) }
         lamps = lights
-        let data = try Data(contentsOf: directory.appendingPathComponent("lighting.bin"), options: .alwaysMapped)
-        let tableSize = 512 * 512 * 4, width = 288, plane = width * width * 4
-        let volumeSize = data.count - tableSize
-        guard volumeSize > 0, volumeSize % (10 * plane) == 0 else { throw CocoaError(.fileReadCorruptFile) }
+        let tableSize = 512 * 512 * 4, width = 288, plane = width * width * 4, depth = 10
+        let data = try TexturePages(directory.appendingPathComponent("lighting.bin"), prefix: tableSize)
+        guard let table = device.makeBuffer(bytes: data.file.bytes, length: tableSize, options: .storageModeShared)
+        else { throw CocoaError(.fileReadTooLarge) }
+        pages = table
         let spec = MTLTextureDescriptor()
         spec.textureType = .type3D
         spec.pixelFormat = .rgba8Unorm
         spec.width = width
         spec.height = width
-        spec.depth = volumeSize / plane
+        spec.depth = data.count * depth
         spec.usage = .shaderRead
         spec.storageMode = .shared
         guard let texture = device.makeTexture(descriptor: spec) else { throw CocoaError(.fileReadTooLarge) }
         field = texture
-        pages = try data.withUnsafeBytes { bytes in
-            let start = bytes.baseAddress!
-            guard let directory = device.makeBuffer(bytes: start, length: tableSize, options: .storageModeShared)
-            else { throw CocoaError(.fileReadTooLarge) }
-            let region = MTLRegionMake3D(0, 0, 0, width, width, spec.depth)
+        try data.load(plane*depth) { i, bytes in
+            let region = MTLRegionMake3D(0, 0, i*depth, width, width, depth)
             texture.replace(region: region, mipmapLevel: 0, slice: 0,
-                            withBytes: start.advanced(by: tableSize), bytesPerRow: width * 4, bytesPerImage: plane)
-            return directory
+                            withBytes: bytes, bytesPerRow: width * 4, bytesPerImage: plane)
         }
     }
 

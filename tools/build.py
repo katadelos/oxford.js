@@ -3,7 +3,8 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from gzip import compress
-from build_assets import compact, publish_asset, publish_world, update_world
+from build_assets import (WORLD, VERSION, compact, compile_directory, object_names, open_world,
+                          physical_inputs, publish_asset, revise_directory, write_world)
 from pathlib import Path
 import json
 import os
@@ -17,14 +18,12 @@ from paths import ROOT
 from oxsession import browser_env, lock
 
 SITE = ROOT / 'dist/pages'
-SIM = ROOT / '.cache/oxford/sim'
 TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-target').resolve()
-CITY_FILES = ('world.json', 'world.oxcity')
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'actors.bin',
-           'botanic.bin', 'crawley.bin', 'steps.bin', 'scans.bin')
+           'steps.bin')
 
 
 def compiler_markup(html):
@@ -59,54 +58,53 @@ def compact_maps(site, changed):
         list(pool.map(encode, sizes))
 
 
-def city_cache():
-    return {name: stamp(SIM / name) for name in CITY_FILES if (SIM / name).is_file()}
-
-
-def compile_simulation(site, archives, retained, last, changed):
-    """Use precisely the new survey, before any part of the release is published."""
-    stage = site.parent
+def compile_simulation(directory, manifest, previous, changed, before):
+    """Bake from the physical layers alone. No renderer or web package is required."""
     env = browser_env()
     env['CARGO_TARGET_DIR'] = str(TARGET)
     cargo = ROOT / 'tools/sim-cargo'
     subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
                    cwd=ROOT, env=env, check=True)
-    subprocess.run([cargo, 'build', '--locked', '--release', '--target', 'wasm32-unknown-unknown',
-                    '-p', 'oxford-bridge', '--lib'], cwd=ROOT, env=env, check=True)
-    previous = last.get('simulation', {})
+    baker = TARGET / 'release/oxford-bake'
     inputs = previous.get('inputs', [])
-    survey = stage / 'world.json'
-    city = stage / 'world.oxcity'
-    if (inputs and archives == last.get('archives') and changed.isdisjoint(inputs)
-            and city_cache() == previous['outputs']):
-        print('Reusing simulation survey')
-        survey.hardlink_to(SIM / 'world.json')
+    city = directory / 'world.oxcity'
+    if (before and inputs and changed.isdisjoint(inputs) and previous['baker'] == stamp(baker)
+            and physical_inputs(manifest) == physical_inputs(before)):
+        city.hardlink_to(WORLD / 'world.oxcity')
+        print('Reusing physical city')
     else:
-        (site / 'world-manifest.json').write_text(compact(archives))
-        packet_list = stage / 'retained.json'
-        packet_list.write_text(compact(sorted(retained)))
-        imports = stage / 'simulation-inputs.json'
-        subprocess.run(['node', ROOT / 'tools/sim-world.cjs', '--site', site, '--output', survey,
-                        '--retained', packet_list, '--inputs', imports], cwd=ROOT, env=env, check=True)
-        inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'assets/props/trade.webp']
-    subprocess.run([TARGET / 'release/oxford-bake', survey, city], cwd=ROOT, env=env, check=True)
+        survey = directory.parent / 'survey.json'
+        imports = directory.parent / 'simulation-inputs.json'
+        subprocess.run(['node', ROOT / 'tools/sim-world.cjs', '--world',
+                        WORLD if before == manifest else directory,
+                        '--output', survey, '--inputs', imports], cwd=ROOT, env=env, check=True)
+        inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'tools/compiled-world.cjs',
+                                                    'assets/props/trade.webp']
+        subprocess.run([baker, survey, city], cwd=ROOT, env=env, check=True)
+    return dict(inputs=inputs, baker=stamp(baker))
 
+
+def simulation_bundles(site):
+    stage = site.parent
+    subprocess.run([ROOT / 'tools/sim-cargo', 'build', '--locked', '--release',
+                    '--target', 'wasm32-unknown-unknown', '-p', 'oxford-bridge', '--lib'],
+                   cwd=ROOT, check=True)
     # All three payloads use the same gzip transport as viewer.bin. The
     # logical key, including its original extension, pins the asset in HTML.
     resources = {
         'simulation-worker.js': ROOT / 'src/engine/simulation/bridgeWorker.js',
         'simulation.wasm': TARGET / 'wasm32-unknown-unknown/release/oxford_bridge.wasm',
-        'simulation.bin': city,
+        'simulation.bin': WORLD / 'world.oxcity',
     }
     bundles = {}
     for key, source in resources.items():
         packed = stage / (key + '.bin')
         packed.write_bytes(compress(source.read_bytes(), compresslevel=6, mtime=0))
         bundles[key] = publish_asset(packed, site)
-    return bundles, dict(inputs=inputs, outputs={name: stamp(stage / name) for name in CITY_FILES})
+    return bundles
 
 
-def compile_viewer(site, reuse, last, changed, existing, retained, patch):
+def compile_viewer(site, last, changed):
     target = SITE
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
@@ -134,9 +132,6 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
         else:
             shutil.copy2(source, dest)
     compact_maps(site, changed)
-    deps = site.with_name('dependencies.json')
-    if not reuse:
-        site.with_name('compiler.html').write_text(compiler_markup(html))
     # Validate the previous publication once, then keep each product whose
     # imports are unchanged. A city miss need not invalidate the hosted JS.
     recipes = last.get('bundle_inputs', {})
@@ -147,10 +142,8 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
         for name in BUNDLES:
             if name in recipes and changed.isdisjoint(recipes[name]):
                 bundle_inputs[name] = recipes[name]
-    if not reuse or len(bundle_inputs) < len(BUNDLES):
+    if len(bundle_inputs) < len(BUNDLES):
         options = []
-        if reuse:
-            options.append('--reuse')
         options.extend(f'--skip={name}' for name in bundle_inputs)
         subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, *options],
                        env=browser_env(), check=True)
@@ -164,48 +157,37 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
     loader = (ROOT / 'tools/loader.js').read_text()
     html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
     html = html.replace('<script type="module">', f'<script>\n{loader}')
-    if patch is not None:
-        units = dict(last['units'], data=patch['data'], state=patch.get('state'))
-    elif reuse:
-        units = last['units']
-    else:
-        units = json.loads(site.with_name('units.json').read_bytes())
-    if patch is not None:
-        dependencies = last['dependencies']
-        archives = update_world(site.parent / 'units', target, site / 'world', last, patch['packets'], existing, retained)
-    elif reuse:
-        dependencies = reuse['dependencies']
-        archives = reuse['archives']
-        print('Reusing terrain and shared streets')
-    else:
-        dependencies = json.loads(deps.read_text())
-        cache = ROOT / '.cache/oxford'
-        manifest = cache / 'city' / 'city.json'
-        archives, units['offsets'] = publish_world(site / 'src/data', site / 'world', manifest, existing, retained)
-        shutil.rmtree(site / 'src')
-    if reuse and patch is None:
-        retained = {Path(name).name for name in last['outputs'] if name.startswith('dist/pages/world/')}
-    bundles, simulation = compile_simulation(site, archives, retained, last, changed)
+    world = open_world()
+    # The physical bake consumes the skyline. Viewers use the baked city
+    # and never request that intermediate measurement.
+    world['files'].pop('skyline.bin')
+    archives = world['files']
+    directory = site / 'objects'
+    directory.mkdir()
+    for name in object_names(world):
+        (directory / name).hardlink_to(WORLD / 'objects' / name)
+    bundles = simulation_bundles(site)
+    streets = site / 'streets.bin'
+    streets.write_bytes(compress(compact(world['streets']).encode(), compresslevel=6, mtime=0))
+    bundles['streets.bin'] = publish_asset(streets, site)
     bundles.update({name: publish_asset(site / name, site) for name in BUNDLES})
     # Pin the release at load time. A loaded document keeps a
     # coherent release even if the host replaces index.html during a visit.
     # Only inline requests that can start before the viewer module runs.
     # Keep the survey catalogue cacheable across viewer and markup edits.
     initial = {key: path for key, path in archives.items()
-               if key.endswith('/fields.bin') or key in ('tiles.bin', 'packets.bin', 'shared.bin')}
+               if key.endswith('/fields.bin') or key in ('shared.bin', 'scans.bin')}
     catalog = site / 'catalogue.bin'
     # Keep addresses pinned by the HTML out of the survey catalogue. A
     # street repaint can replace its packet list while keeping this file.
     survey = {key: archives[key] for key in sorted(archives) if key not in initial}
     catalog.write_bytes(compress(compact(survey).encode(), compresslevel=6, mtime=0))
     bundles['catalogue.bin'] = publish_asset(catalog, site)
-    (site / 'world-manifest.json').write_text(compact(archives | bundles), encoding='utf-8')
     selector = (ROOT / 'src/engine/capacity.js').read_text().replace('export ', '')
     site_html = html.replace(loader, selector + 'const worldFiles=' + compact(initial | bundles) + '\n' + loader)
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
-    return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs,
-                units=units, simulation=simulation)
+    return dict(bundles=bundles, bundle_inputs=bundle_inputs)
 
 
 def stamp(path):
@@ -244,7 +226,7 @@ def sources(survey):
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
               'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
-              'build_assets.py', 'loader.js', 'sim-world.cjs', 'sim-cargo'])
+              'build_assets.py', 'loader.js', 'compiled-world.cjs', 'sim-world.cjs', 'sim-cargo'])
     result = stamps([ROOT / 'index.html', *(tools / name for name in names),
                      tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
                      tools / 'landscape/compile.mjs', tools / 'landscape/compile.rs'])
@@ -263,15 +245,24 @@ def sources(survey):
     return result
 
 
-def build_inputs(files, manifest):
-    # Only direct tool scripts in the compiler graph affect this target.
-    # Viewer and shader sources have their own directories.
-    used = set(manifest.get('dependencies', ())) | {'tools/loader.js'}
-    used.update(manifest.get('simulation', {}).get('inputs', ()))
+def build_inputs(files, manifest, kind):
+    # The world, simulation and JS bundles record their actual import graphs.
+    # Changing an interface or shader does not invalidate a physical city.
+    if kind == 'survey':
+        return files
+    if kind == 'world':
+        used = set(manifest.get('dependencies', ()))
+        used.update(manifest.get('simulation', {}).get('inputs', ()))
+        used.update(manifest.get('units', {}).get('sources', ()))
+        used.update(('tools/build_assets.py', 'tools/build.py', 'tools/compiled-world.cjs',
+                     'tools/landscape/compile.mjs', 'tools/landscape/compile.rs', 'tools/sim-cargo'))
+        return {k: v for k, v in files.items() if k in used or k.startswith(('.cache/', 'sim/'))}
+    used = {'tools/loader.js', 'src/engine/capacity.js', 'src/survey/plates.js',
+            'src/engine/simulation/bridgeWorker.js', 'tools/sim-protocol.py'}
     for inputs in manifest.get('bundle_inputs', {}).values():
         used.update(inputs)
-    return {key: value for key, value in files.items()
-            if key in used or not re.fullmatch(r'tools/[^/]+[.]js', key)}
+    return {k: v for k, v in files.items() if k in used or not k.startswith(('src/', 'tools/'))
+            or k in ('tools/build.py', 'tools/build_assets.py', 'tools/build-city.cjs', 'tools/sim-cargo')}
 
 
 def compiler_inputs():
@@ -279,14 +270,7 @@ def compiler_inputs():
     for command in ('node', 'rustc', os.getenv('CHROME')):
         if command and (exe := shutil.which(command)):
             executables[exe] = stamp(Path(exe))
-    return dict(layout=1, markup=compiler_markup((ROOT / 'index.html').read_text()), executables=executables)
-
-
-def outputs(survey, pages=None):
-    if survey:
-        paths = (SITE.parent / 'heatmap.html', SITE.parent / 'oxford-city.json')
-        return stamps(p for p in paths if p.exists())
-    return tree(SITE) if pages is None else pages
+    return dict(layout=VERSION, markup=compiler_markup((ROOT / 'index.html').read_text()), executables=executables)
 
 
 @contextmanager
@@ -317,140 +301,126 @@ def compile_units(temp, last, changed):
     units = last['units']
     previous = dict(data=units['data'], state=units['state'], changed=sorted(changed))
     (temp / 'previous.json').write_text(compact(previous))
-    # The worker consumes only the saved survey. Check the release while
-    # it draws, and discard the result if a published file has changed.
-    with subprocess.Popen(['node', ROOT / 'tools/build-units.cjs', temp], cwd=ROOT, env=browser_env()) as worker:
-        valid = last['outputs'] == outputs(False)
-        result = worker.wait()
-    if not valid:
-        return {}, None
-    if result == 2:
-        # A changed physical contract requires the surrounding survey.
-        return last, None
-    if result:
-        raise subprocess.CalledProcessError(result, worker.args)
-    return last, json.loads((temp / 'units.json').read_bytes())
+    result = subprocess.run(['node', ROOT / 'tools/build-units.cjs', temp], cwd=ROOT, env=browser_env())
+    if result.returncode == 2:
+        # A changed physical contract requires a new survey.
+        return None
+    result.check_returncode()
+    return json.loads((temp / 'units.json').read_bytes())
 
 
-def build(survey):
+def compile_world(temp, last, changed, compiler):
+    folder = temp / 'world'
+    before = open_world() if last else None
+    previous = last.get('units')
+    patch = None
+    if previous and changed and changed.issubset(previous['sources']):
+        patch = compile_units(temp / 'units', last, changed)
+    if patch is not None:
+        units = dict(previous, data=patch['data'], state=patch['state'])
+        dependencies = last['dependencies']
+        manifest, objects = revise_directory(temp / 'units', patch['packets'])
+    elif previous and changed.isdisjoint(last['dependencies']) and not any(
+            key.startswith('.cache/') or key == 'tools/build_assets.py' for key in changed):
+        manifest, objects = before, {}
+        units, dependencies = previous, last['dependencies']
+        print('Reusing terrain and streets')
+    else:
+        (temp / 'compiler.html').write_text(compiler['markup'])
+        packets = temp / 'packets'
+        subprocess.run(['node', ROOT / 'tools/build-city.cjs', packets, '--world'],
+                       cwd=ROOT, env=browser_env(), check=True)
+        dependencies = json.loads((temp / 'dependencies.json').read_bytes())
+        units = json.loads((temp / 'units.json').read_bytes())
+        manifest, objects = compile_directory(packets)
+    folder.mkdir()
+    if before != manifest:
+        write_world(folder, manifest, objects)
+    simulation = compile_simulation(folder, manifest, last.get('simulation', {}), changed, before)
+    return dict(units=units, dependencies=dependencies, simulation=simulation)
+
+
+def build(kind):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
-    target = SITE
-    name = 'survey' if survey else 'viewer'
-    manifest = dist / f'.{name}.json'
-    snapshot = sources(survey)
+    target = WORLD if kind == 'world' else SITE
+    survey = kind == 'survey'
+    manifest = dist / f'.{kind}.json'
     compiler = None if survey else compiler_inputs()
+
+    def snapshot():
+        files = sources(survey)
+        if kind == 'viewer':
+            files.update(stamps([WORLD / 'manifest.json', WORLD / 'world.oxcity']))
+        return files
+
+    files = snapshot()
     last = {}
     if manifest.exists():
         try:
             last = json.loads(manifest.read_text())
         except json.JSONDecodeError:
             pass
-    if last and ((not survey and 'bundles' not in last) or last.get('compiler') != compiler):
-        last = {}
-    before = snapshot if survey else build_inputs(snapshot, last)
-    same = last and last['inputs'] == before
-    if same and not survey:
-        same = (city_cache() == last.get('simulation', {}).get('outputs')
-                and (TARGET / 'release/oxford-run').is_file())
-
-    def changes():
-        previous = last.get('inputs', {})
-        return {key for key in before.keys() | previous.keys() if before.get(key) != previous.get(key)}
-
-    independent = (not same and not survey and last.get('units') and changes()
-                   and changes().issubset(last['units']['sources']))
-    if last and not independent and last.get('outputs') != outputs(survey):
-        last = {}
-        same = False
-    if same:
-        print(f'Oxford {name} is up to date')
+    reports = (dist / 'heatmap.html', dist / 'oxford-city.json')
+    if last:
+        outputs = stamps(p for p in reports if p.exists()) if survey else tree(target)
+        if last.get('compiler') != compiler or last.get('outputs') != outputs:
+            last = {}
+    before = build_inputs(files, last, kind)
+    previous = last.get('inputs', {})
+    if last and previous == before and (kind != 'world' or (TARGET / 'release/oxford-run').is_file()):
+        print(f'Oxford {kind} is up to date')
         return
+
     with tempfile.TemporaryDirectory(dir=dist) as folder:
         temp = Path(folder)
-        pages = temp / 'pages'
-        patch = None
-        if independent:
-            last, patch = compile_units(temp / 'units', last, changes())
-        if patch is None:
-            # Let changed landscape inputs update the generated habitat modules.
-            subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
-            snapshot = sources(survey)
-            before = snapshot if survey else build_inputs(snapshot, last)
+        changed = {k for k in before.keys() | previous.keys() if before.get(k) != previous.get(k)}
         if survey:
             subprocess.run([sys.executable, ROOT / 'tools/heatmap.py', '-o', temp / 'heatmap.html',
                             '--city-output', temp / 'oxford-city.json'], check=True)
             metadata = {}
+        elif kind == 'world':
+            metadata = compile_world(temp, last, changed, compiler)
         else:
-            changed = changes()
-            reuse = patch is not None or bool(last) and changed.isdisjoint(last['dependencies']) and not any(
-                key.startswith('.cache/') or key == 'tools/build_assets.py' for key in changed)
-            existing = set()
-            if not reuse or patch is not None:
-                prefix = f'dist/{target.name}/world/'
-                existing = {name[len(prefix):] for name in last.get('outputs', {}) if name.startswith(prefix)}
-            retained = set()
-            metadata = compile_viewer(pages, last if reuse else None, last, changed, existing, retained, patch)
+            metadata = compile_viewer(temp / target.name, last, changed)
 
-        after = sources(survey)
-        if not survey:
-            before = build_inputs(snapshot, metadata)
-            after = build_inputs(after, metadata)
+        before = build_inputs(files, metadata, kind)
+        after = build_inputs(snapshot(), metadata, kind)
         if before != after or (not survey and compiler != compiler_inputs()):
             raise SystemExit('Sources changed during the build. Previous outputs preserved. Run again.')
+        if survey:
+            published = {p.relative_to(ROOT).as_posix(): stamp(temp / p.name) for p in reports}
+        else:
+            published = tree(temp / target.name, published_as=target)
+            if kind == 'world' and not (temp / 'world/manifest.json').exists():
+                published = last['outputs'] | published
+            size = sum(info[1] for info in published.values())
+            if kind == 'viewer' and size > 2**30:
+                raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
+            print(f'{target.name.title()} {size / 2**20:.1f} MiB total')
+        pending = temp / 'build.json'
+        pending.write_text(compact(dict(inputs=before, outputs=published, compiler=compiler, **metadata)))
         with publish(temp) as replace:
-            if survey:
-                published = None
-                for item in ('heatmap.html', 'oxford-city.json'):
-                    replace(temp / item, dist / item)
+            if kind == 'world' and not (temp / 'world/manifest.json').exists():
+                replace(temp / 'world/world.oxcity', WORLD / 'world.oxcity')
             else:
-                # The output check already measured every retained object.
-                # Scan only the staged changes before moving the world.
-                published = tree(pages, published_as=target)
-                prefix = f'dist/{target.name}/world/'
-                if reuse and patch is None:
-                    published.update((name, value) for name, value in last['outputs'].items()
-                                     if name.startswith(prefix))
-                    # Move the complete archive once, only after the scripts
-                    # and manifest have been built and verified.
-                    replace(target / 'world', pages / 'world')
-                else:
-                    if retained:
-                        for name in retained:
-                            published.setdefault(prefix + name, last['outputs'][prefix + name])
-                        # Displace the small delta under the same rollback
-                        # journal as the old directory and entry point.
-                        incoming, retired = temp / 'incoming', temp / 'retired'
-                        retired.mkdir()
-                        replace(pages / 'world', incoming)
-                        replace(target / 'world', pages / 'world')
-                        for name in existing - retained:
-                            replace(pages / 'world' / name, retired / name)
-                        for file in list(incoming.iterdir()):
-                            replace(file, pages / 'world' / file.name)
-                        print(f'Kept {len(retained)} immutable world files in place')
-                size = sum(info[1] for info in published.values())
-                previous = last.get('outputs', {})
-                reused = sum(info[1] for name, info in published.items() if previous.get(name) == info)
-                print(f'Pages {size / 2**20:.1f} MiB total, {(size - reused) / 2**20:.1f} MiB new or updated')
-                if size > 2**30:
-                    raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
-                SIM.mkdir(parents=True, exist_ok=True)
-                for file in CITY_FILES:
-                    replace(temp / file, SIM / file)
-                replace(pages, target)
-            pending = temp / 'manifest.json'
-            pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey, published),
-                                               compiler=compiler, **metadata)))
+                for path in reports if survey else (target,):
+                    replace(temp / path.name, path)
             replace(pending, manifest)
-        print('Built dist/heatmap.html and dist/oxford-city.json' if survey else
-              'Built dist/pages/')
+        print('Built', ', '.join(str(p.relative_to(ROOT)) for p in (reports if survey else [target])))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--survey', action='store_true')
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument('--survey', action='store_true')
+    targets.add_argument('--world', action='store_true')
     args = parser.parse_args()
-    # Share the compiler memory budget between simultaneous local previews.
     with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
-        build(args.survey)
+        subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
+        if args.survey:
+            build('survey')
+        else:
+            build('world')
+            if not args.world:
+                build('viewer')

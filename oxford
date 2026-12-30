@@ -45,6 +45,12 @@ def parser():
     p.add_argument("--changed", action="store_true")
     p = commands.add_parser("places", help="list known viewpoints and grid coordinates")
     p.add_argument("filter", nargs="?", default="")
+    p = commands.add_parser("world", help="inspect the compiled world by layer or survey position")
+    p.add_argument("--apple", action="store_true", help="inspect the exported Metal pages and resources")
+    p.add_argument("--at", type=float, nargs=2, metavar=("EAST", "SOUTH"), help="select street packets near this point")
+    p.add_argument("--radius", type=float, default=60, help="distance to street packet bounds in metres")
+    p.add_argument("--kind", help="only include this layer, e.g. ornament, doors or terrain")
+    p.add_argument("--limit", type=int, default=5, help="number of largest objects to list")
     import oxrun
     oxrun.add_parser(commands)
     p = commands.add_parser("cost", help="estimate camera submissions or inspect one building's source geometry")
@@ -220,6 +226,17 @@ def execute(args):
     if args.command == "guide":
         from oxguide import guide
         return guide(args)
+    if args.command == "world":
+        if args.scene:
+            raise ValueError("world reads the city from make world in this checkout")
+        if args.radius < 0 or args.limit < 0:
+            raise ValueError("Radius and limit must be nonnegative")
+        root = Path(__file__).resolve().parent
+        if args.apple and not (root / "dist/apple/World/city.json").is_file():
+            raise ValueError("Export the Metal resources with make apple-world")
+        if not args.apple and not (root / "dist/world/manifest.json").is_file():
+            raise ValueError("Compile the city with make world")
+        return json.loads(subprocess.check_output(["node", root / "tools/oxworld.mjs", json.dumps(vars(args), allow_nan=False)]))
     if args.command == "simulate":
         from oxrun import simulate
         return simulate(args)

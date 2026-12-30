@@ -1,3 +1,4 @@
+import {roofSurvey} from './roof-survey.js'
 import {paintSlots} from './district-paint.js'
 import {surveyUnits} from './unit-survey.js'
 import {lightContext} from './unit-light.js'
@@ -255,6 +256,7 @@ if(surveying){
   await post('/city/tiles.json',JSON.stringify(manifest))
 }
 await units.save(await surfaceBake,doorStart)
+if(!surveying)await post('/city/skyline.bin',roofSurvey())
 await post('/paint-slots',JSON.stringify(paintSlots(surveying)))
 await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
 export const stats={phases,tiles,instances}

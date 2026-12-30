@@ -1,5 +1,6 @@
 import {grid,height,layers,slotsPerStrip,strips,width} from '../../src/lighting/transportLayout.js'
 import {unpackLights} from '../../src/lighting/lightArchive.js'
+import {texturePages,slices} from './textures.js'
 
 // Lay out every occupied strip in its original atlas slot. The native
 // viewer has the whole field locally, so promotion can happen at export.
@@ -33,6 +34,7 @@ export async function lighting(write){
         field.set(block.subarray(j*span,(j+1)*span),offset+j*plane)
     }))
   }
-  await write('lighting.bin',new Blob([directory,field]))
+  await write('lighting.bin',directory)
+  await texturePages(write,'lighting.bin',slices(field,layers*plane))
   console.log(packets.length,'light strips,',field.length/plane,'slices')
 }

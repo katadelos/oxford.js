@@ -92,22 +92,50 @@ private func renderTarget(_ device: MTLDevice, _ width: Int, _ height: Int, colo
     return pass
 }
 
-private func swatches(_ directory: URL, _ device: MTLDevice, _ queue: MTLCommandQueue, _ file: String, _ side: Int) throws -> MTLTexture {
-    let bytes = try NSData(contentsOf: directory.appendingPathComponent(file), options: .alwaysMapped)
-    return try swatches(bytes,device,queue,side)
+// Each independently compressed layer (or group of light slices) is copied
+// straight into its texture. The rest of the file can stay mapped.
+struct TexturePages {
+    let file: NSData
+    let count: Int
+    private let start: Int
+
+    init(_ url: URL, prefix: Int = 0) throws {
+        file = try NSData(contentsOf: url, options: .alwaysMapped)
+        start = prefix + 4
+        guard file.length >= start else { throw CocoaError(.fileReadCorruptFile) }
+        count = Int(file.bytes.loadUnaligned(fromByteOffset: prefix, as: UInt32.self))
+        guard (1...2048).contains(count) else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    func load(_ size: Int, _ upload: (Int, UnsafeRawPointer) -> Void) throws {
+        let scratch = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
+        defer { scratch.deallocate() }
+        var offset = start
+        for i in 0..<count {
+            guard offset+4 <= file.length else { throw CocoaError(.fileReadCorruptFile) }
+            let length = Int(file.bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+            offset += 4
+            guard offset+length <= file.length, inflate(file,offset,length,scratch,size)
+            else { throw CocoaError(.fileReadCorruptFile) }
+            upload(i,scratch)
+            offset += length
+        }
+        guard offset == file.length else { throw CocoaError(.fileReadCorruptFile) }
+    }
 }
 
-private func swatches(_ bytes: NSData, _ device: MTLDevice, _ queue: MTLCommandQueue, _ side: Int) throws -> MTLTexture {
+private func swatches(_ directory: URL, _ device: MTLDevice, _ queue: MTLCommandQueue, _ file: String, _ side: Int) throws -> MTLTexture {
+    let pages = try TexturePages(directory.appendingPathComponent(file))
     let stride = side*side*4
     let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: true)
     desc.textureType = .type2DArray
-    desc.arrayLength = bytes.length/stride
+    desc.arrayLength = pages.count
     desc.storageMode = .shared
     desc.usage = .shaderRead
     guard let texture = device.makeTexture(descriptor: desc) else { throw CocoaError(.fileReadTooLarge) }
-    for i in 0..<desc.arrayLength {
+    try pages.load(stride) { i, bytes in
         texture.replace(region: MTLRegionMake2D(0,0,side,side), mipmapLevel: 0, slice: i,
-                        withBytes: bytes.bytes.advanced(by: stride*i), bytesPerRow: side*4, bytesPerImage: stride)
+                        withBytes: bytes, bytesPerRow: side*4, bytesPerImage: stride)
     }
     let command = queue.makeCommandBuffer()!
     let blit = command.makeBlitCommandEncoder()!
@@ -121,9 +149,9 @@ private func swatches(_ bytes: NSData, _ device: MTLDevice, _ queue: MTLCommandQ
 // four times. Pack its four adjacent heights for the one-texel cross.
 // Keep the scalar field for fractional offsets and the parallax search,
 // which otherwise pull all four albedo channels through the texture cache.
-private func roadNeighbours(_ bytes: NSData, _ device: MTLDevice, _ queue: MTLCommandQueue) throws -> (MTLTexture, MTLTexture) {
-    let side = 512, mask = side-1, stride = 1024*4
-    guard bytes.length >= 29*1024*stride else { throw CocoaError(.fileReadCorruptFile) }
+private func roadNeighbours(_ minerals: MTLTexture, _ device: MTLDevice, _ queue: MTLCommandQueue) throws -> (MTLTexture, MTLTexture) {
+    let side = 512, mask = side-1, stride = side*4
+    guard minerals.arrayLength >= 29 else { throw CocoaError(.fileReadCorruptFile) }
     let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
     desc.textureType = .type2DArray
     desc.arrayLength = 3
@@ -135,9 +163,12 @@ private func roadNeighbours(_ bytes: NSData, _ device: MTLDevice, _ queue: MTLCo
     guard let field = device.makeTexture(descriptor:desc) else { throw CocoaError(.fileReadTooLarge) }
     let cross = UnsafeMutablePointer<SIMD4<UInt8>>.allocate(capacity:side*side)
     let scalar = UnsafeMutablePointer<UInt8>.allocate(capacity:side*side)
-    defer { cross.deallocate(); scalar.deallocate() }
+    let pixels = UnsafeMutablePointer<UInt8>.allocate(capacity:side*stride)
+    defer { cross.deallocate(); scalar.deallocate(); pixels.deallocate() }
     for layer in 0..<3 {
-        let height = bytes.bytes.assumingMemoryBound(to:UInt8.self) + (26+layer)*1024*stride + 3
+        let region = MTLRegionMake2D(0,0,side,side)
+        minerals.getBytes(pixels, bytesPerRow:stride, bytesPerImage:side*stride, from:region, mipmapLevel:0, slice:26+layer)
+        let height = pixels + 3
         for y in 0..<side {
             let row = height + y*stride
             let above = height + ((y-1)&mask)*stride
@@ -147,7 +178,6 @@ private func roadNeighbours(_ bytes: NSData, _ device: MTLDevice, _ queue: MTLCo
                 cross[y*side+x] = SIMD4(row[((x-1)&mask)*4],row[((x+1)&mask)*4],above[x*4],below[x*4])
             }
         }
-        let region = MTLRegionMake2D(0,0,side,side)
         rims.replace(region:region, mipmapLevel:0, slice:layer, withBytes:cross, bytesPerRow:side*4, bytesPerImage:side*side*4)
         field.replace(region:region, mipmapLevel:0, slice:layer, withBytes:scalar, bytesPerRow:side, bytesPerImage:side*side)
     }
@@ -449,12 +479,11 @@ final class Renderer: NSObject, MTKViewDelegate {
         let side = ProcessInfo.processInfo.physicalMemory < 8_000_000_000 ? 768 : 1536
         lamplight = renderTarget(device,side,side,colour:false)
         fabrics = try swatches(directory,device,commandQueue,"fabrics.bin",2048)
-        let minerals = try NSData(contentsOf:directory.appendingPathComponent("materials.bin"),options:.alwaysMapped)
-        materials = try swatches(minerals,device,commandQueue,1024)
+        materials = try swatches(directory,device,commandQueue,"materials.bin",1024)
         #if os(macOS)
         moments = try mineralVariance(commandQueue,library,materials)
         #endif
-        (roadRims,roadHeights) = try roadNeighbours(minerals,device,commandQueue)
+        (roadRims,roadHeights) = try roadNeighbours(materials,device,commandQueue)
         streetNoise = try StreetNoise(device:device,library:library)
         foliage = try swatches(directory,device,commandQueue,"foliage.bin",512)
         let cloud = try Data(contentsOf: directory.appendingPathComponent("vapour.bin"))
@@ -490,6 +519,7 @@ final class Renderer: NSObject, MTKViewDelegate {
 
     func trimMemory(background: Bool = false) {
         city.trimMemory(background:background)
+        activity.trimMemory(background:background)
         if background || targetMoving {
             fixed = nil; live = nil; cached = false
             #if os(macOS)

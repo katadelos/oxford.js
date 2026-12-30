@@ -52,7 +52,6 @@ fn encode(prefix: &mut [u8], commands: &[u8], json: &mut [u8]) -> io::Result<()>
                     json[pos + 2..pos + 14].copy_from_slice(b"Float32Array");
                 }
             }
-            6 if bytes % 4 == 0 => attributes::normals(data),
             _ => return Err(invalid()),
         }
     }
