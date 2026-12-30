@@ -1,12 +1,14 @@
 import {Color} from 'three'
 import {site} from '../core/site.js'
 import {building} from '../architecture/building.js'
-import {material} from '../architecture/materials.js'
+import {areaRail,bridgeDoor,gatePassage} from './hertfordWestGate.js'
+import {staircase,urn} from './hertfordWestStair.js'
+import {material,reliefColour} from '../architecture/materials.js'
 import {face,pi,sides} from '../architecture/range.js'
 import {mouldings} from '../architecture/nearby.js'
-import {profile} from '../architecture/geometry/moulding.js'
+import {profile,course} from '../architecture/geometry/moulding.js'
 import {perimeter} from '../architecture/geometry/perimeter.js'
-import {samples,loft,cap} from '../architecture/geometry/surfaces.js'
+import {samples,cap} from '../architecture/geometry/surfaces.js'
 import {section,archPath} from '../architecture/profiles.js'
 import {stoneTrace} from '../architecture/stoneTrace.js'
 import {roofPlanes,roofFootprint} from '../architecture/roofs/roofPlanes.js'
@@ -14,20 +16,29 @@ import {roofStack} from '../architecture/roofs/assembly.js'
 import {downpipe} from '../architecture/roofs/rainwater.js'
 import {stoneBalustrade} from '../architecture/balustrade.js'
 import {columnRow} from '../architecture/classical/completeOrder.js'
-import {pediment} from '../architecture/classical/portico.js'
-import {arms,boss} from '../architecture/ornament/sculpture.js'
+import {pediment,entablature,sill} from '../architecture/classical/portico.js'
+import {leadRolls} from '../architecture/roofs/leadwork.js'
+import {carving,garland} from '../architecture/ornament/relief.js'
+import {ovalFrame} from '../architecture/ornament/scrollwork.js'
+import {boss} from '../architecture/ornament/sculpture.js'
 
 // January 1914. Insall, Hertford College Library (2021) pls 8–9
 // (1865 and 1915) for roofline and fenestration. Picture Oxon POX0120073
 // and POX0077991 for the court, rising stair and fourth Venetian opening.
+// Compare the built bays in Taunt POX0120030 (1904) with Jackson’s
+// drawings (Insall pls 42–45), especially the inserted south door.
 // Street View, Catte Street June 2015 (594.92,48.04) and June 2022
 // (600.01,76.79) for the return, rustication, orders and bowed ends.
-const source='OS 25-inch, Insall Library report pls 8–9, POX0120073/0077991, Catte Street Street View 2015/2022'
+const source='OS 25-inch, Insall Library report pls 8–9 and 42–45, POX0120030/0120073/0077991/0122867, Catte Street Street View 2015/2022'
 const bath='#d1bb94',white='#e0cea9',slate='#676b70',base=-1.85
 const wall=material('ashlar',bath),dress=material('ashlar',white)
 const trim=material('paint','#e7dabe'),glass=material('glass','#364145')
-const band=profile(-.02).projection(.19).fillet(.108).weather(.19,.054).points
-const cornice=profile(-.02).projection(.14).ovolo(.089,.095).projection(.107).fillet(.146).weather(.336,.075).points
+const stone=reliefColour(dress)
+const band=profile(-.02).projection(.094).astragal(.011).fillet(.024).projection(.047)
+  .drip(.018,.007).projection(.031).fillet(.077).weather(.19,.051).points
+const cornice=profile(-.02).projection(.14).ovolo(.089,.095).projection(.048).drip(.02,.008)
+  .projection(.039).fillet(.109).projection(-.014).fillet(.004).projection(.014)
+  .fillet(.027).weather(.336,.075).points
 function range(s,id,width,depth,eaves,plan,ids){
   const b=building(s,{id:'hertford/catte-'+id,width,depth,eaves,wall,base,period:1914,source,
     inferred:'Rear room divisions, stack sections, carving and roof slopes approximate.',
@@ -44,35 +55,66 @@ function courses(faces,h){
   for(const y of [.43,4.16,4.61,h-.76,h-.32])ring.moulding({y,profile:y===h-.32?cornice:band,colour:white})
   for(let i=0;i<9;i++)ring.moulding({y:.79+i*.381,profile:[[-.01,0],[.014,.012],[.014,.029],[-.01,.04]],colour:'#ae9677',clearance:.055})
 }
-function roof(f,w,d,h,rise,hip,xs,z){
+function roof(f,w,d,h,rise,hip,xs,z,setback=.34){
   const openings=xs.map(x=>({x,z,width:1.74,depth:.74}))
-  roofPlanes(f,{wings:[{x:0,z:-d/2,y:h,width:w-.68,depth:d-.68,rise,hip}],colour:slate,thickness:.12,openings:openings.map(a=>({plan:roofFootprint(a),apron:.09,upstand:.14}))})
+  roofPlanes(f,{wings:[{x:0,z:-d/2,y:h,width:w-2*setback,depth:d-2*setback,rise,hip}],colour:slate,thickness:.12,openings:openings.map(a=>({plan:roofFootprint(a),apron:.09,upstand:.14}))})
   for(const a of openings)roofStack(f,{...a,base:h-.08,shoulder:h+.72,sill:h+2.64,top:h+3.71,colour:new Color(bath)})
 }
-function sash(f,id,x,y,width,height,kind='sash',lights=3){
-  f.opening({id,x,y,width,height,kind,lights,rows:Math.max(2,Math.round(height/.51)),glass,trim,sill:dress})
+function sash(f,id,x,y,width,height,kind='sash',lights=3,rows=Math.max(2,Math.round(height/.51))){
+  f.opening({id,x,y,width,height,kind,lights,rows,glass,trim,sill:dress})
+}
+function voussoirs(f,x,w,top,spread=.36){
+  const t=stoneTrace(mouldings(f,540))
+  for(let i=-3;i<=3;i++){
+    const edge=u=>[x+u*w,top+.021]
+    const crown=u=>[x+u*(w+2*spread),top+(i?.396:.462)]
+    const a=(i-.484)/7,b=(i+.484)/7,d=i?.064:.095
+    const p=[edge(a),edge(b),crown(b),crown(a)],c=i?reliefColour(wall):stone
+    t.plane(c,d,p)
+    t.bevel(c,p,d,p,-.01)
+  }
 }
 function room(f,id,x,y,w,h){
   sash(f,id,x,y,w,h)
   const top=y+h/2
-  if(y<4){
-    const t=stoneTrace(mouldings(f,540))
-    for(let i=-3;i<=3;i++){
-      const edge=u=>[x+u*w,top+.021]
-      const crown=u=>[x+u*(w+.73),top+(i?.396:.462)]
-      const a=(i-.48)/7,b=(i+.48)/7
-      const p=[edge(a),edge(b),crown(b),crown(a)],c=new Color(i?bath:white)
-      t.plane(c,i?.064:.095,p)
-      t.bevel(c,p,i?.064:.095,p,-.01)
+  if(y<4)voussoirs(f,x,w,top)
+  else{
+    const draw=mouldings(f,600),u=w/2+.015,v=top+.013
+    const architrave=[[0,-.021],[0,.048],[.024,.048],[.032,.061],[.043,.061],[.043,.068],
+      [.089,.068],[.093,.064],[.097,.064],[.101,.075],[.117,.09],[.132,.093],[.132,-.016]]
+    section([[x-u,y-h/2],[x-u,v],[x+u,v],[x+u,y-h/2]],architrave,(...p)=>draw(stone,...p))
+    if(y<8){
+      entablature(face(f,x,0),{y:v+.118,width:w+.45,height:.208,depth:.236,colour:white})
+      for(const k of sides)f.box(x+k*w*.43,y-h/2-.143,.049,.126,.14,.19,dress)
     }
-  }else if(y<8){
-    const draw=mouldings(f,600),u=w/2+.035,v=top+.035
-    section([[x-u,y-h/2],[x-u,v],[x+u,v],[x+u,y-h/2]],[[0,0],[0,.09],[.06,.09],[.097,.143],[.155,.143],[.155,0]],(...p)=>draw(new Color(white),...p))
-    f.box(x,v+.197,.085,w+.54,.094,.25,dress)
   }
 }
 function door(f,x){
   f.door({id:'entry',x,width:1.29,height:2.62,fanlight:'round',fanHeight:.645})
+  const draw=mouldings(f,680),y=2.74
+  section(archPath(x,y,.694,.694,false),[[0,-.013],[0,.083],[.026,.097],[.033,.097],
+    [.033,.104],[.092,.104],[.11,.125],[.154,.125],[.154,-.019]],(...p)=>draw(stone,...p))
+  for(const k of sides){
+    const u=x+k*.918
+    f.box(u,.194,.143,.423,.41,.449,dress)
+    entablature(face(f,u,0),{y:y-.159,width:.592,height:.193,depth:.321,colour:white})
+  }
+  columnRow(f,sides.map(k=>({x:x+k*.918,z:.165})),{base:.399,bearing:y-.159,
+    radius:.124,order:'ionic',colour:bath,trim:white})
+  f.box(x,3.531,.076,.179,.352,.241,dress)
+}
+
+// The two older wings have lower, pierced parapets interrupted by plain
+// panel dies. Carry the same cap down the exposed ends (Insall 8,
+// Taunt POX0120030). The blind panels and rear pitches are estimates.
+function parapet(f,h,stations){
+  stoneBalustrade(f,{stations,z:-.193,bed:()=>h,stone:wall,cap:dress,spacing:.336,pierWidth:.51,collision:false})
+  for(const [i,x] of stations.entries()){
+    const width=i&&i<stations.length-1?.926:.566
+    f.box(x,h+.512,-.181,width,1.034,.409,wall)
+    f.box(x,h+.511,.029,width-.198,.622,.042,dress)
+    f.box(x,h+1.101,-.181,width+.072,.144,.481,dress)
+  }
 }
 function corner(){
   const s=site(0,-9.04,609.3,45.25,pi/2-.16),w=21.06,d=11.82,r=2.04,h=11.39
@@ -91,10 +133,17 @@ function corner(){
       }
     }
   }
-  courses(faces,h)
+  courses([bridgeDoor(lane,-9.04+(r+d)/2),...faces.slice(1)],h)
+  parapet(front,h,[-9.17,-3.121,3.123,9.172])
+  parapet(lane,h,[-4.559,.14,4.559])
+  const turn=perimeter(faces.slice(1,-3),{closed:false})
+  turn.moulding({y:h-.034,profile:[[-.391,0],[0,0],[0,1.058],[-.391,1.058]],colour:wall})
+  turn.moulding({y:h+1.019,profile:[[-.442,0],[.056,0],[.056,.099],[-.442,.154]],colour:dress})
   const x=4.07+1.5*2.89-(w+r)/2
   downpipe(front,{path:[[x,h-.38,.272],[x,.2,.272]]})
-  roof(face(s,w/2,0),w,d,h,2.73,4.39,[6.9-w/2,15.74-w/2],-2.36)
+  // Set the square gutter corner inside the curved parapet.
+  const gutter=r-(r-.309)/Math.SQRT2
+  roof(face(s,w/2,0),w,d,h,2.73,4.39,[6.9-w/2,15.74-w/2],-2.36,gutter)
 }
 function south(s){
   const w=20.29,d=8.79,h=11.59,a=w/2
@@ -112,6 +161,8 @@ function south(s){
     }
   }
   courses(faces,h)
+  parapet(faces[0],h,[-9.828,-2.976,2.976,9.828])
+  parapet(faces[1],h,[-4.061,0,4.061])
   for(const x of [-2.976,5.904])downpipe(faces[0],{path:[[x,h-.31,.24],[x,.17,.24]]})
   roof(s,w,d,h,2.53,4.04,[-2.93,5.86],-d/2)
 }
@@ -122,128 +173,81 @@ export function hertfordWest(ground){
   south(face(s,24.37/2+10.13,0))
 }
 
-function passage(f,r,arc){
-  const top=4.02
-  f.cut(0,(base+top)/2,2*r,top-base)
-  f.part('passage',{kind:'passage',x:0,y:(top+base)/2,width:2*r,height:top-base})
-  const draw=mouldings(f,950),trace=stoneTrace(draw),c=new Color(white)
-  const apex=(arc.length-1)/2
-  for(const k of sides){
-    trace.plane(new Color(bath),0,[...(k<0?arc.slice(0,apex+1):arc.slice(apex)),[k*r,top]])
-    f.box(k*1.56,2.546,.167,.491,.204,.516,dress)
-    room(f,'porter-'+k,k*4.57,2.379,1.632,2.032)
-    f.box(k*1.921,2.058,.163,.369,4.2,.51,wall)
-    f.box(k*1.921,.39,.185,.507,.78,.62,dress)
-    f.box(k*1.921,4.025,.185,.515,.226,.62,dress)
-  }
-  section([[-r,base],...arc,[r,base]],[[0,-.03],[0,.206],[.047,.206],[.083,.145],[.204,.145],[.23,.25],[.29,.25],[.29,-.01]],(...p)=>draw(c,...p))
-  f.box(0,4.33,.143,4.64,.29,1.09,dress)
-  pediment(f,{y:4.47,z:.676,width:4.34,rise:1.349,depth:.473,colour:white,stonework:bath})
-  for(const k of sides)f.box(k*1.921,.39,.39,.605,.78,.764,dress)
-  columnRow(f,sides.map(k=>({x:k*1.921,z:.464})),{base:.78,bearing:4.185,radius:.192,order:'doric',colour:bath,trim:white})
-  for(let j=-6;j<=6;j++)f.box(j*.319,4.114,.363,.154,.133,.215,dress)
-  arms(f,{x:0,y:4.835,z:.705,size:.746,colour:white,crest:null})
-}
+// The same impost carries the little side lintels and springs the
+// centre arch. The fourth court window has no Catte Street counterpart.
+// Compare POX0122878 from inside the hall for the divided centre light.
 function venetian(f,x,id){
-  const y=6.36,h=2.431,r=.652,draw=mouldings(f,610),c=new Color(white)
-  sash(f,id+'-fan',x,y+(h+r)/2,r*2,h+r,'fan')
-  f.box(x,y-.12,.053,3.73,.159,.25,dress)
+  const y=6.36,h=2.61,r=.652,draw=mouldings(f,610)
+  sash(f,id+'-fan',x,y+(h+r)/2,r*2,h+r,'fan',3,5)
+  f.box(x,y-.127,.083,3.884,.098,.402,dress)
+  sill(f,{x,y:y-.176,width:3.87,style:'georgian',colour:white})
+  const axes=[]
   for(const k of sides){
-    sash(f,id+'-side-'+k,x+k*1.323,y+h/2,.549,h,'sash',1)
-    f.box(x+k*1.293,y+h+.061,.047,1.161,.157,.281,dress)
-    f.box(x+k*.873,y+h/2,.048,.203,h,.23,dress)
-    f.box(x+k*1.752,y+h/2,.048,.185,h,.23,dress)
-    for(const v of [y+.091,y+h-.091])f.box(x+k*.873,v,.076,.323,.182,.282,dress)
-  }
-  section(archPath(x,y+h,r+.052,r+.052,false),[[0,-.01],[0,.09],[.093,.09],[.133,.166],[.197,.166],[.197,-.01]],(...p)=>draw(c,...p))
-  f.box(x,y+h+r+.179,.127,.253,.335,.191,dress)
-}
-// Taunt POX0122856 (1890). The coping dips between the urns. Work
-// to the actual corner radii so the landing strings climb continuously.
-function stairCrest(f,w,h){
-  const outline=samples(20,t=>[(t-.5)*w,h+.82-.594*Math.sin(pi*t)**.74])
-  const cut=[[-w/2,h-.06],...outline,[w/2,h-.06]]
-  const draw=mouldings(f,780),trace=stoneTrace(draw)
-  trace.plane(new Color(bath),.012,cut)
-  trace.plane(new Color(bath),-.193,cut)
-  trace.bevel(new Color(white),cut,.012,cut,-.193)
-  section(outline,[[0,-.2],[0,.058],[.042,.097],[.106,.097],[.106,-.223]],
-    (...p)=>draw(new Color(white),...p))
-  const x=w/2-.034
-  f.box(x,h+.842,-.066,.333,.218,.351,dress)
-  f.cyl(x,h+1.064,-.066,.119,.093,.245,dress,10)
-  f.ball(x,h+1.253,-.066,.168,.202,.168,white)
-}
-
-function polygon(b,s,stair,id){
-  const r=stair?2.623:2.295,n=stair?2:1,h=stair?12.98:11.97
-  const w=2*r*Math.tan(pi/8),faces=[]
-  for(let j=-n;j<=n;j++){
-    const a=j*pi/4
-    const f=b.elevation(id+'-'+(j+n),face(s,r*Math.sin(a),r*Math.cos(a),a),{width:w,top:h,skin:true})
-    faces.push(f)
-    if(stair){
-      if(!j)door(f,0)
-      else sash(f,'lower',0,2.186,1.31,1.736,'fan')
-      for(let i=0;i<3;i++){
-        const y=4.824+2.484*i+.302*j
-        sash(f,'landing-'+i,0,y,1.369,1.636,'fan')
-        const draw=mouldings(f,460)
-        section(archPath(0,y+.134,.714,.72,false),[[0,0],[0,.085],[.058,.115],[.123,.115],[.123,0]],
-          (...p)=>draw(new Color(white),...p))
-      }
-      stairCrest(f,w,h)
-    }else{
-      for(const y of [2.289,5.917,9.179])sash(f,'room-'+Math.floor(y),0,y,1.204,2.073)
-      f.cyl(0,7.53,.079,.36,.36,.167,white,20,0,pi/2)
-      f.cyl(0,7.53,.162,.266,.266,.041,'#958367',20,0,pi/2)
-      f.ball(0,7.53,.174,.211,.211,.069,white)
-      for(const k of sides){
-        f.box(k*.565,7.53,.034,.39,.083,.104,dress)
-        for(const y of [3.866,11.274]){
-          for(let j=0;j<4;j++)f.ball(k*(.118+.156*j),y+.023*j*j,.075,.115,.093,.074,white)
-        }
-      }
-      for(const k of sides)f.box(k*(w/2-.1),6,.03,.17,11.72,.168,dress)
+    sash(f,id+'-side-'+k,x+k*1.323,y+h/2,.549,h,'sash',1,5)
+    for(const u of [.866,1.76]){
+      const a=x+k*u
+      axes.push({x:a,z:.112})
+      f.box(a,y+h/2,.026,.218,h,.142,wall)
     }
+    entablature(face(f,x+k*1.313,0),{y:y+h-.012,width:1.25,depth:.267,height:.195,colour:white})
+  }
+  columnRow(f,axes,{base:y-.078,bearing:y+h-.012,radius:.105,order:'ionic',colour:bath,trim:white})
+  section(archPath(x,y+h,r+.028,r+.028,false),[[0,-.01],[0,.075],[.015,.09],
+    [.034,.096],[.072,.096],[.072,.113],[.083,.113],[.094,.109],[.098,.109],
+    [.118,.141],[.143,.154],[.172,.154],[.172,-.017]],(...p)=>draw(stone,...p))
+  carving(f,{x,y:y+h+r,z:.008,colour:white,range:540}).slab(
+    [[-.076,-.057],[-.133,.347],[.133,.347],[.076,-.057]],0,.221,.012)
+}
+// Jackson's front elevation (Insall pl.43). Three faces between returns.
+function bow(b,s,id){
+  const r=2.295,h=11.97
+  const w=2*r*Math.tan(pi/8),faces=[]
+  for(let j=-1;j<=1;j++){
+    const a=j*pi/4
+    const f=b.elevation(id+'-'+(j+1),face(s,r*Math.sin(a),r*Math.cos(a),a),{width:w,top:h,skin:true})
+    faces.push(f)
+    sash(f,'room-2',0,2.289,1.243,2.073,'sash',3,4)
+    voussoirs(f,0,1.243,3.326,.234)
+    for(const y of [5.917,9.179])sash(f,'room-'+Math.floor(y),0,y,1.204,2.073)
+    const panel=carving(f,{y:7.53,z:.017,colour:wall,range:570})
+    panel.block(0,0,-.026,1.488,.946,.045,.01)
+    ovalFrame(panel,.349,.348,.094)
+    for(const k of sides){
+      f.box(k*.515,7.53,.047,.388,.089,.087,dress)
+      f.box(k*(w/2-.084),7.834,.027,.155,6.612,.162,dress)
+      f.box(k*.624,4.054,.064,.122,.134,.106,dress)
+    }
+    garland(f,{width:2,drop:.525,count:9,size:.615,y:4.069,z:-.012,colour:white,range:425})
   }
   // The polygon breaks the host plane between two arrises. Return
   // the terminal facets to the host before running the mitred courses.
   for(const k of sides){
-    const z=stair?1.19-w/2:w/2-.533
-    const end=face(s,k*r,(stair?-1.19:.533)+z/2,k*pi/2)
+    const z=w/2-.533
+    const end=face(s,k*r,.533+z/2,k*pi/2)
     const g=b.elevation(id+'-return-'+k,end,{width:z,top:h,skin:true})
     if(k<0)faces.unshift(g)
     else faces.push(g)
   }
-  if(stair){
-    for(let i=0;i<3;i++){
-      const arrises=samples(5,t=>{
-        const j=5*t-2.5,a=j*pi/4
-        return [[-.028,0],[.145,0],[.177,.061],[.177,.137],[.059,.201],[-.028,.201]].map(([d,v])=>{
-          const radius=(r+d)/Math.cos(pi/8)
-          return [radius*Math.sin(a),3.626+2.484*i+.302*j+v,radius*Math.cos(a)]
-        })
-      })
-      loft(s,new Color(white),arrises,{smooth:false,caps:true,range:760})
-    }
-    const path=perimeter(faces,{closed:false})
-    path.moulding({y:.48,profile:band,colour:white})
-    path.moulding({y:h-.32,profile:cornice,colour:white})
-  }
-  const rim=(y,q)=>samples(8,t=>[q*Math.sin(2*pi*t+pi/8),y,q*Math.cos(2*pi*t+pi/8)],true)
-  if(stair)loft(s,new Color(slate),[rim(h,2.89),rim(14.66,.078)],{smooth:false,caps:true,range:1600})
-  else loft(s,new Color(slate),[rim(h,2.51),rim(14.67,.245)],{smooth:false,caps:true,range:1600})
+  const parapet=perimeter(faces,{closed:false})
+  parapet.moulding({y:h-.03,profile:[[-.285,0],[0,0],[0,.876],[-.285,.876]],colour:wall})
+  parapet.moulding({y:h+.778,profile:[[-.321,0],[.071,0],[.071,.097],[-.321,.163]],colour:dress})
+  const plan=[[-r,.533],[-r,w/2],[-w/2,r],[w/2,r],[r,w/2],[r,.533]]
+  // Only the three exposed facets and the little returns occupy the
+  // footway. The back half of the crossed strips is in the gate range.
+  s.footprintPolygon(plan)
+  for(let j=0;j<4;j++)s.obstacle(0,0,w,2*r,j*pi/4)
+  const panels=[plan.map(([x,z])=>[x,h+.119-z*.031,z])]
+  cap(mouldings(s,930),reliefColour('#777570','lead'),panels[0])
+  leadRolls(s,{panels},{spacing:.566,radius:.016})
   return faces
 }
 function gate(s){
   const w=24.37,d=9.62,h=11.97,a=w/2,r=1.427
   const {b,faces}=range(s,'gate',w,d,h,[[-a,0],[a,0],[a,-d],[-a,-d]],['catte','south','court','north'])
-  const [street,,court]=faces,arc=archPath(0,2.53,r,1.49,false)
-  const opening=[[-r,base],...arc,[r,base]]
-  loft(s,new Color(bath),[0,-d].map(z=>opening.map(([x,y])=>[x,y,z])),{closed:false,smooth:false,range:1600})
+  const [street,,court]=faces
+  gatePassage(b,s,street,court,r,d,base)
   for(const f of [street,court]){
-    passage(f,r,arc)
+    for(const k of sides)room(f,'porter-'+k,k*4.57,2.379,1.632,2.032)
     const bays=f===street?[-4.713,0,4.713]:[-9.678,-4.8,0,4.8]
     bays.forEach((x,i)=>venetian(f,x,'hall-'+i))
   }
@@ -251,9 +255,7 @@ function gate(s){
   for(const k of sides){
     s.block(k*(a+r)/2,-d/2,a-r,d)
     const x=k*9.726
-    bows.push(polygon(b,face(s,x,-.533),false,k<0?'north-bow':'south-bow'))
-    s.obstacle(x,.681,3.983,1.978)
-    s.footprint(x,.681,3.983,1.978)
+    bows.push(bow(b,face(s,x,-.533),k<0?'north-bow':'south-bow'))
   }
   const stations=[-7.07,-2.357,2.357,7.07]
   for(const x of stations){
@@ -266,16 +268,48 @@ function gate(s){
   }
   columnRow(street,stations.map(x=>({x,z:.3})),{base:5.09,bearing:10.91,radius:.306,order:'corinthian',flutes:14,colour:bath,trim:white})
   stoneBalustrade(street,{stations,z:-.13,bed:()=>h,stone:wall,cap:dress,spacing:.329,pierWidth:.58,collision:false})
-  for(const x of stations){
-    street.box(x,13.195,-.13,.711,.111,.729,dress)
-    street.ball(x,13.467,-.13,.238,.287,.238,bath)
+  for(const x of stations)urn(street,x,h+1.226,-.13)
+  // A second, lower pierced light returns above each bow.
+  for(const k of sides){
+    const path=samples(20,t=>[k*(7.34+.847*t),h+.871+.257*(1-Math.sin(t*pi/2))**2])
+    if(k<0)path.reverse()
+    const draw=mouldings(street,620)
+    section(path,[[0,-.312],[0,.059],[.071,.088],[.137,.088],[.137,-.312]],(...p)=>draw(stone,...p))
+    street.box(k*7.769,h+.128,-.137,.934,.269,.413,dress)
+    for(let j=0;j<3;j++){
+      const [x,y]=path[3+7*j]
+      street.cyl(x,(h+.259+y)/2,-.129,.054,.096,y-h-.252,dress,10)
+    }
   }
   for(let i=-11;i<=11;i++)street.box(i*.554,11.492,.115,.194,.19,.244,dress)
   for(let i=-3;i<=3;i++)boss(street,{x:i*1.57,y:11.182,z:.042,size:.273,colour:white})
-  door(court,-9.657)
+  // The southern service door shares a flat, splayed head with the
+  // narrow sash beside it (Taunt POX0120073). The stair is independent
+  // of the cellar rail and clear of the route through the main gate.
+  court.door({id:'entry',x:-8.946,sill:.626,width:1.066,height:2.833,paint:'#533e31',trim:'#917e5e'})
+  sash(court,'lodge-side',-10.831,2.339,1.216,2.24,'sash',2,4)
+  voussoirs(court,-10.831,1.216,3.459,.329)
+  voussoirs(court,-8.946,1.066,3.459,.329)
+  for(let i=0;i<4;i++){
+    const y=.626-.151*i,z=.099+i*.276
+    court.box(-8.946,y/2-.112,z,1.307,y+.224,.279,wall)
+    course(court,stone,[[-9.612,y-.061,z],[-8.28,y-.061,z]],profile(-.09).projection(.25)
+      .astragal(.013).fillet(.035).projection(-.25).points)
+  }
+  court.obstacle(-8.946,.542,1.307,1.132)
+  for(const k of sides){
+    const x=-8.946+k*.642,iron=material('iron','#373632')
+    court.beam(x,1.656,0,x,1.025,1.193,.047,iron)
+    for(let i=0;i<8;i++){
+      const z=.11+.147*i,h=1.656-.529*z,y=.626-.151*Math.floor(i/2)
+      court.box(x,(h+y)/2,z,.024,h-y,.024,iron)
+      court.cyl(x,y+.018,z,.027,.027,.042,iron,8)
+    }
+  }
+  areaRail(court,-8.158,-2.834,-4.57)
+  areaRail(court,2.834,6.858,4.57)
   const stair=face(court,9.64,1.19)
-  stair.block(0,.78,4.979,3.758)
-  polygon(b,stair,true,'stair')
+  staircase(b,stair,band,cornice)
   const front={face:street,stopAt:['passage']}
   courses([front,...bows[0],front,...bows[1],front,faces[1],{face:court,stopAt:['passage']},faces[3]],h)
   roof(s,w,d,h,3.56,4.18,[-6.986,6.986],-d+1.071)
