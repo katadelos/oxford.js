@@ -26,9 +26,9 @@ function patches(x,z){
   return cuts
 }
 
-function build({x,z,cuts},material){
+function build({x,z,cuts},material,stones){
   const points=new Array(stride*stride),position=[],colour=[],uv=[],normal=[],index=[]
-  const washed=deposits(position,colour,uv,index,normal,x,z)
+  const washed=deposits(position,colour,uv,index,normal,x,z,stones)
   function sample(i,j){
     const key=(j+1)*stride+i+1
     if(points[key])return points[key]

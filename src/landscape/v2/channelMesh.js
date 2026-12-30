@@ -48,11 +48,11 @@ export function channelSurface({segments},material){
 
 // Follow bends continuously. Drop the lip where a second channel cuts
 // through it. The innermost vertex is below the pool even on dry turns.
-export function fringe(segment,material){
+export function fringe(segment,material,stones){
   const {s}=segment
   const position=[],colour=[],index=[],uv=[]
   const origin=world(s.a,s.b)
-  const washed=deposits(position,colour,uv,index,null,...origin)
+  const washed=deposits(position,colour,uv,index,null,...origin,stones)
   const turf=new T.Color(0x768143),gravel=new T.Color(0xb5a482)
   const loam=new T.Color(0x805d3d),wet=new T.Color(0x654f39),tint=new T.Color()
   function triangle(a,b,c){

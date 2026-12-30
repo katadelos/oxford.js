@@ -100,6 +100,7 @@ private struct Catalogue: Decodable {
     let streets: [Street]
     let pages: [[Int]]
     let atlas: Atlas
+    let stones: [[SIMD3<Double>]]
 }
 
 // Each mesh has a single map. Keep the type and painted panel at their
@@ -157,9 +158,109 @@ private final class Artwork {
     var texture: MTLTexture?
 }
 
-private func inflate(_ data: NSData, _ offset: Int, _ length: Int, _ dst: UnsafeMutableRawPointer, _ size: Int) -> Bool {
+func inflate(_ data: NSData, _ offset: Int, _ length: Int, _ dst: UnsafeMutableRawPointer, _ size: Int) -> Bool {
     let source = data.bytes.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
     return compression_decode_buffer(dst.assumingMemoryBound(to: UInt8.self), size, source, length, nil, COMPRESSION_ZLIB) == size
+}
+
+// A stone's outline comes from bankDeposits.js. Reconstruct just XYZ on
+// the streaming queue using the section's original rotation and slope.
+private struct Stone {
+    let first, form, x, y, z, dx, dz, long, short, thick, c, s, tilt: Double
+
+    func place(_ shapes: [[SIMD3<Double>]], _ vertices: UnsafeMutablePointer<Float>, _ count: Int) -> Bool {
+        guard let start = Int(exactly:first), let slot = Int(exactly:form), shapes.indices.contains(slot),
+              start >= 0, start <= count-shapes[slot].count else { return false }
+        var i = start*6
+        for p in shapes[slot] {
+            let u = p.x*long*c-p.y*short*s
+            let v = p.x*long*s+p.y*short*c
+            let h = dx*u+dz*v+thick*(p.z+p.x*tilt)
+            vertices[i] = Float(x+u)
+            vertices[i+1] = Float(y+h)
+            vertices[i+2] = Float(z+v)
+            i += 6
+        }
+        return true
+    }
+}
+
+// Single-mesh surfaces have an implicit split at the first index.
+// Mixed streets carry their run lengths ahead of the byte columns.
+// Road contacts and Metal draws decode the same bytes on separate queues.
+private struct PackedPage {
+    let offset, length, size, vertices, laneBytes: Int
+
+    init(_ values: [Int]) {
+        offset = values[0]
+        length = values[1]
+        size = values[2]
+        vertices = values.count == 5 ? values[3] : 0
+        laneBytes = values.count == 5 ? values[4] : size
+    }
+
+    func decode(_ archive: NSData, into target: UnsafeMutableRawPointer, stones: [[SIMD3<Double>]] = []) -> Bool {
+        if vertices == 0 && laneBytes == size { return inflate(archive,offset,length,target,size) }
+        let record = MemoryLayout<Stone>.stride
+        guard vertices >= 0, vertices <= size/24, size % 4 == 0, laneBytes >= size,
+              (laneBytes-size) % (vertices == 0 ? 4 : record) == 0 else { return false }
+        let lanes = UnsafeMutablePointer<UInt8>.allocate(capacity:laneBytes)
+        defer { lanes.deallocate() }
+        guard inflate(archive,offset,length,lanes,laneBytes) else { return false }
+        let bytes = target.assumingMemoryBound(to:UInt8.self)
+        var source = 0
+        func restore(_ width: Int, _ runs: [Range<Int>]) {
+            if runs.isEmpty { return }
+            for lane in 0..<width {
+                var value: UInt8 = 0
+                for run in runs {
+                    var i = run.lowerBound+lane
+                    while i < run.upperBound {
+                        value &+= lanes[source]
+                        bytes[i] = value
+                        source += 1
+                        i += width
+                    }
+                }
+            }
+        }
+        if vertices == 0 {
+            // Scatter straight into the original Metal layout, including
+            // each shoot table immediately before its leaf vertices.
+            source = laneBytes-size
+            let header = UnsafeRawPointer(lanes)
+            var points = [Range<Int>](), indices = [Range<Int>]()
+            var poses = [Range<Int>](), shoots = [Range<Int>]()
+            var start = 0
+            for offset in stride(from:0,to:source,by:4) {
+                let run = header.loadUnaligned(fromByteOffset:offset,as:UInt32.self)
+                let width = Int(run&63)
+                let end = start+Int(run>>6)*width
+                guard end > start, end <= size else { return false }
+                switch width {
+                case 24: points.append(start..<end)
+                case 4: indices.append(start..<end)
+                case 56: poses.append(start..<end)
+                case 52: shoots.append(start..<end)
+                default: return false
+                }
+                start = end
+            }
+            guard start == size else { return false }
+            restore(24,points)
+            restore(4,indices)
+            restore(56,poses)
+            restore(52,shoots)
+            return true
+        }
+        restore(24,[0..<vertices*24])
+        restore(4,[vertices*24..<size])
+        for offset in stride(from:size,to:laneBytes,by:record) {
+            let stone = UnsafeRawPointer(lanes).loadUnaligned(fromByteOffset:offset,as:Stone.self)
+            guard stone.place(stones,target.assumingMemoryBound(to:Float.self),vertices) else { return false }
+        }
+        return true
+    }
 }
 
 // Survey road pages double as the wheel and hoof contact mesh. Their
@@ -167,14 +268,15 @@ private func inflate(_ data: NSData, _ offset: Int, _ length: Int, _ dst: Unsafe
 // small working set on the street queue, independent of camera visibility.
 final class RoadSurface {
     private struct Sheet {
-        let offset, length, size, vertices, indices, cells: Int
+        let packet: PackedPage
+        let indices, cells: Int
         init(_ row: [Int], _ limit: Int) throws {
-            guard row.count == 7 else { throw CocoaError(.fileReadCorruptFile) }
-            offset=row[1]; length=row[2]; size=row[3]
-            vertices=row[4]; indices=row[5]; cells=row[6]
-            guard offset>=0, length>0, length<=limit, offset<=limit-length,
-                  vertices>=0, indices>vertices, (indices-vertices)%24==0,
-                  cells>indices+56, (cells-indices-56)%12==0, size-cells==1025*4
+            guard row.count == 6 else { throw CocoaError(.fileReadCorruptFile) }
+            packet = PackedPage(Array(row.dropFirst()))
+            indices = packet.vertices*24
+            cells = packet.size-1025*4
+            guard packet.offset >= 0, packet.length > 0, packet.offset <= limit-packet.length,
+                  packet.laneBytes == packet.size, indices > 0, cells > indices+56, (cells-indices-56)%12 == 0
             else { throw CocoaError(.fileReadCorruptFile) }
         }
     }
@@ -196,8 +298,8 @@ final class RoadSurface {
 
     private func load(_ key: Int, _ sheet: Sheet) -> NSData {
         if let data = resident[key] { return data }
-        let data = NSMutableData(length:sheet.size)!
-        guard inflate(archive,sheet.offset,sheet.length,data.mutableBytes,sheet.size) else {
+        let data = NSMutableData(length:sheet.packet.size)!
+        guard sheet.packet.decode(archive,into:data.mutableBytes) else {
             fatalError("Corrupt street page \(key)")
         }
         // One 56-byte identity pose follows the draw indices.
@@ -221,7 +323,7 @@ final class RoadSurface {
         let start = Int(offsets[cell]), end = Int(offsets[cell+1])
         if start == end { return nil }
         let index = page.bytes.advanced(by:sheet.indices).assumingMemoryBound(to:UInt32.self)
-        let vertices = page.bytes.advanced(by:sheet.vertices).assumingMemoryBound(to:Float.self)
+        let vertices = page.bytes.assumingMemoryBound(to:Float.self)
         for k in stride(from:start,to:end,by:3) {
             let a = Int(index[k])*6, b = Int(index[k+1])*6, c = Int(index[k+2])*6
             let ax = Double(vertices[a])-x, az = Double(vertices[a+2])-z
@@ -275,7 +377,8 @@ private func boxBevel(_ device: MTLDevice) -> MTLBuffer? {
 #endif
 
 private final class Page {
-    let offset, length, size, bankVertices: Int
+    let packet: PackedPage
+    var size: Int { packet.size }
     var buffer: MTLBuffer? {
         didSet {
             address = buffer?.contents()
@@ -307,12 +410,7 @@ private final class Page {
     var loading = false
     var frame = 0, casterFrame = -1, districtFrame = -1
 
-    init(_ values: [Int]) {
-        offset = values[0]
-        length = values[1]
-        size = values[2]
-        bankVertices = values.count == 4 ? values[3] : 0
-    }
+    init(_ values: [Int]) { packet = PackedPage(values) }
 
     // The same pose can carry a box at one range and a cut profile at
     // another. Mark the shape, never the pose. Stage this on the loader
@@ -468,8 +566,8 @@ private final class Page {
     }
     #endif
 
-    func unpack(_ archive: NSData, into target: UnsafeMutableRawPointer, device: MTLDevice) -> Bool {
-        guard decode(archive,into:target) else { return false }
+    func unpack(_ archive: NSData, into target: UnsafeMutableRawPointer, device: MTLDevice, stones: [[SIMD3<Double>]]) -> Bool {
+        guard packet.decode(archive,into:target,stones:stones) else { return false }
         for start in boxShapes where Int(start)+24*24 <= size {
             markBox(target.advanced(by:Int(start)),at:start)
         }
@@ -484,28 +582,7 @@ private final class Page {
         return true
     }
 
-    private func decode(_ archive: NSData, into target: UnsafeMutableRawPointer) -> Bool {
-        if bankVertices == 0 { return inflate(archive,offset,length,target,size) }
-        guard bankVertices > 0, bankVertices <= size/24, size % 4 == 0 else { return false }
-        let lanes = UnsafeMutablePointer<UInt8>.allocate(capacity:size)
-        defer { lanes.deallocate() }
-        guard inflate(archive,offset,length,lanes,size) else { return false }
-        let bytes = target.assumingMemoryBound(to:UInt8.self)
-        func restore(_ start: Int, _ end: Int, _ width: Int) {
-            var source = start
-            for lane in 0..<width {
-                var value: UInt8 = 0
-                for i in stride(from:start+lane,to:end,by:width) {
-                    value &+= lanes[source]
-                    bytes[i] = value
-                    source += 1
-                }
-            }
-        }
-        restore(0,bankVertices*24,24)
-        restore(bankVertices*24,size,4)
-        return true
-    }
+
 }
 
 private struct Specimen {
@@ -673,6 +750,7 @@ final class City {
     private var centre = SIMD2<Float>(repeating:.infinity)
     private var ceiling: Float = 0, skylineLimit: Float = 0
     private let pages: [Page]
+    private let stones: [[SIMD3<Double>]]
     private var candidates: [(priority: Float, reach: Float, index: Int)] = []
     private var visible: [Batch] = []
     private var levelBatches: [Batch] = []
@@ -785,6 +863,7 @@ final class City {
         archive = navigation.archive
         records = try NSData(contentsOf: directory.appendingPathComponent("draws.bin"), options: .alwaysMapped)
         pages = index.pages.map(Page.init)
+        stones = index.stones
         streets = index.streets
         let draws = records.bytes.assumingMemoryBound(to: Draw.self)
         let variants = Dictionary(uniqueKeysWithValues:shapes.enumerated().map { ($1.middle,UInt8($0+1)) })
@@ -809,7 +888,7 @@ final class City {
                 (d.count > 1 || d.length <= 288) && d.length%3 == 0 &&
                 d.indices > d.vertices && (d.indices-d.vertices)%24 == 0 &&
                 d.length != 840 && d.length != 1284 && d.length != 1680 && d.length != 1968 &&
-                (d.length != 36 || d.indices != d.vertices+576) && pages[d.shapeIndex].bankVertices == 0 {
+                (d.length != 36 || d.indices != d.vertices+576) && pages[d.shapeIndex].packet.vertices == 0 {
                 pages[d.shapeIndex].profiles[d.vertices] = SIMD2(d.indices,d.length)
             }
             #endif
@@ -866,9 +945,9 @@ final class City {
             outstanding += 1
             queuedBytes += page.size
             page.loading = true
-            loader.addOperation { [device, archive] in
+            loader.addOperation { [device, archive, stones] in
                 let buffer = device.makeBuffer(length: page.size, options: .storageModeShared)
-                let ready = buffer.map { page.unpack(archive,into:$0.contents(),device:device) } ?? false
+                let ready = buffer.map { page.unpack(archive,into:$0.contents(),device:device,stones:stones) } ?? false
                 DispatchQueue.main.async {
                     self.outstanding -= 1
                     self.queuedBytes -= page.size

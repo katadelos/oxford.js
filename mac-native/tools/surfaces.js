@@ -216,8 +216,11 @@ async function waterways(pack){
   }
   await pages.emit(pack,'water')
   const sediment=bankMaterial({})
-  async function bank(mesh){
+  async function bank(build,section){
+    const stones=[]
+    const mesh=build(section,sediment,stones)
     if(!mesh)return
+    mesh.geometry.userData.stones=stones
     mesh.updateMatrixWorld(true)
     mesh.geometry.computeBoundingBox()
     const {min,max}=mesh.geometry.boundingBox
@@ -225,11 +228,11 @@ async function waterways(pack){
     await pack.tile(mesh,{kind:'bank',bounds:[min.x+x,min.z+z,max.x+x,max.z+z]})
   }
   for(const reach of reachesV2)
-    for(const segment of reach.segments)await bank(fringe(segment,sediment))
+    for(const segment of reach.segments)await bank(fringe,segment)
   for(const key of banks){
     const row=Math.round(key/65536),x=(key-65536*row)*bankSide,z=row*bankSide
     const cuts=bankCuts(x,z)
-    if(cuts.length)await bank(buildBank({x,z,cuts},sediment))
+    if(cuts.length)await bank(buildBank,{x,z,cuts})
   }
 }
 

@@ -17,10 +17,22 @@ const pebble=[
 const palette=['#84715b','#6a5644','#9c8669','#a79778','#b7a78d','#887961','#605954']
   .map(c=>new Color(c))
 
+// Each outline has three rings and a single crown. Keep the profile,
+// illumination and shoulder normals together in construction order.
+export const stoneForms=[pebble,cleft].map((outline,split)=>{
+  const top=split?.83:.59,shift=split?.05:-.12
+  return [
+    ...outline.map(([u,v])=>[u*.87,v*.87,-1.12,.42,2*u,3*v]),
+    ...outline.map(([u,v,h])=>[u,v,h,.76,1.56*u,2.53*v]),
+    ...outline.map(([u,v,h])=>[u*top+shift,v*top,.71+h*.26,.96,u*.28,v*.43]),
+    [shift,.08,1,1.02,0,0]
+  ]
+})
+
 // Work in the plane of one actual bank triangle. Put the buried ring
 // through that plane, including on sloping pitching beside a mill.
 // Share the bank's material, local origin and water-relative wetting.
-export function deposits(position,colour,uv,index,normal,ox,oz){
+export function deposits(position,colour,uv,index,normal,ox,oz,stones){
   function stone(x,y,z,rise,dx,dz,r,angle,rand,pitched){
     const split=pitched||rand()<.34,outline=split?cleft:pebble
     const count=outline.length,start=position.length/3
@@ -28,8 +40,9 @@ export function deposits(position,colour,uv,index,normal,ox,oz){
     const thick=r*(split?.23+.16*rand():.37+.27*rand())
     const c=Math.cos(angle),s=Math.sin(angle)
     const tint=palette[pitched?2+Math.floor(rand()*4):Math.floor(rand()*palette.length)]
-    const tilt=rand()*.21-.105,shift=split?.05:-.12
-    function point(u,v,h,light,nx,nz){
+    const tilt=rand()*.21-.105
+    stones?.push(start,+split,x,y,z,dx,dz,long,short,thick,c,s,tilt)
+    for(const [u,v,h,light,nx,nz] of stoneForms[+split]){
       const X=u*long*c-v*short*s,Z=u*long*s+v*short*c
       const H=dx*X+dz*Z+thick*(h+u*tilt)
       position.push(x+X,y+H,z+Z)
@@ -40,12 +53,6 @@ export function deposits(position,colour,uv,index,normal,ox,oz){
         normal.push(a*inv,inv,b*inv)
       }
     }
-    const top=split?.83:.59
-    for(const [u,v] of outline)point(u*.87,v*.87,-1.12,.42,2*u,3*v)
-    for(const [u,v,h] of outline)point(u,v,h,.76,1.56*u,2.53*v)
-    for(const [u,v,h] of outline)
-      point(u*top+shift,v*top,.71+h*.26,.96,u*.28,v*.43)
-    point(shift,.08,1,1.02,0,0)
     for(let i=0;i<count;i++){
       let a=start+i,b=start+(i+1)%count
       for(let j=0;j<2;j++){

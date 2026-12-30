@@ -6,6 +6,7 @@ import {windowShape} from '../../src/core/windowShapes.js'
 import {foliage} from './foliage.js'
 import {specimens} from './specimens.js'
 import {deckMetal,setts} from '../../src/landscape/sett.js'
+import {stoneForms} from '../../src/water/bankDeposits.js'
 
 const byte = n => Math.round(Math.max(0, Math.min(1, n)) * 255)
 function pigment(bytes, k, r, g, b) {
@@ -15,12 +16,18 @@ function pigment(bytes, k, r, g, b) {
 }
 
 class Page {
-  constructor() {
+  constructor(id) {
+    this.id = id
+    this.runs = []
     this.buffer = new ArrayBuffer(256 * 1024)
     this.used = 0
   }
-  reserve(n) {
+  reserve(n, width) {
     const offset = this.used
+    // Keep starts only. Welding can shorten a vertex array before the
+    // following index array is reserved.
+    if (this.id !== undefined && n && this.runs.at(-1)?.width !== width)
+      this.runs.push({start:offset,width})
     this.used += n
     if (this.used > this.buffer.byteLength) {
       const copy = new ArrayBuffer(Math.max(this.used, this.buffer.byteLength*2))
@@ -75,7 +82,7 @@ function vertexIndex() {
       words.fill(0, used*6)
       page.used -= (count-used)*24
     }
-    const indices = page.reserve(length*4)
+    const indices = page.reserve(length*4,4)
     const out = new Uint32Array(page.buffer, indices, length)
     for (let i=0; i<length; i++) out[i] = remap[source ? source[i] : i]
     return {id:page.id,vertices,indices,length,count:used}
@@ -188,42 +195,85 @@ export async function packer(write) {
   const matrix = new T.Matrix4(), sphere = new T.Sphere(), tint = new T.Color()
   let bytes = 0, triangles = 0, instances = 0
   function newPage() {
-    const page = new Page()
-    page.id = pages.length
+    const page = new Page(pages.length)
     pages.push(null)
     return page
   }
-  // A bank page holds one contiguous terrain mesh and its triangles.
-  // Keep the low bytes of neighbouring coordinates together and encode
-  // each lane as reversible differences. See Page.unpack in City.swift.
-  function bankLanes(source,vertices) {
-    const lanes=new Uint8Array(source.length)
-    function transpose(begin,end,width){
-      let out=begin
-      for(let lane=0;lane<width;lane++){
-        let last=0
-        for(let i=begin+lane;i<end;i+=width){
+  // Group every vertex in the page by byte lane, then every index,
+  // placement and shoot. The draw directory keeps its Metal offsets.
+  function transpose(source,lanes,out,width,runs) {
+    for(let lane=0;lane<width;lane++){
+      let last=0
+      for(const {start,end} of runs){
+        for(let i=start+lane;i<end;i+=width){
           lanes[out++]=source[i]-last
           last=source[i]
         }
       }
     }
-    transpose(0,vertices*24,24)
-    transpose(vertices*24,source.length,4)
+    return out
+  }
+  function streetLanes(page) {
+    const source=page.bytes(),runs=page.runs
+    if(source.length<512)return source
+    // One word per contiguous run, in original order. Store row count
+    // above the six-bit stride so the decoder can scatter directly.
+    const lanes=new Uint8Array(source.length+runs.length*4)
+    const header=new Uint32Array(lanes.buffer,0,runs.length)
+    for(let i=0;i<runs.length;i++){
+      const run=runs[i]
+      run.end=runs[i+1]?.start??source.length
+      const count=(run.end-run.start)/run.width
+      if(!Number.isInteger(count)||count>=2**26)throw Error('Invalid street run')
+      header[i]=count*64+run.width
+    }
+    let out=header.byteLength
+    for(const width of [24,4,56,52]){
+      const group=runs.filter(run=>run.width===width)
+      if(group.length)out=transpose(source,lanes,out,width,group)
+    }
+    if(out!==lanes.length)throw Error('Incomplete street page')
     return lanes
   }
-  async function save(page,bankVertices=0) {
+  // Each road or bank is a single indexed mesh. Store neighbouring bytes
+  // as differences within each vertex lane, then within each index lane.
+  // On banks the rings keep their original normals, colour, UV and topology.
+  // Store their positions once per stone as a placement on its bedding plane.
+  function surfaceLanes(source,vertices,stones) {
+    const placements=new Float64Array(stones)
+    const xyz=new Float32Array(source.buffer,source.byteOffset,vertices*6)
+    for(let k=0;k<placements.length;k+=13){
+      const first=placements[k],end=first+stoneForms[placements[k+1]].length
+      for(let i=first*6;i<end*6;i+=6)xyz[i]=xyz[i+1]=xyz[i+2]=0
+    }
+    const lanes=new Uint8Array(source.length+placements.byteLength)
+    lanes.set(new Uint8Array(placements.buffer),source.length)
+    transpose(source,lanes,0,24,[{start:0,end:vertices*24}])
+    transpose(source,lanes,vertices*24,4,[{start:vertices*24,end:source.length}])
+    return lanes
+  }
+  async function save(page,vertices=0,stones) {
     if (!page.used) return
-    const source=bankVertices ? bankLanes(page.bytes(),bankVertices) : page.bytes()
+    const source=vertices ? surfaceLanes(page.bytes(),vertices,stones) : streetLanes(page)
     const compressed = new Blob([source]).stream().pipeThrough(new CompressionStream('deflate-raw'))
     const data = new Uint8Array(await new Response(compressed).arrayBuffer())
     pages[page.id] = [bytes, data.length, page.used]
-    if(bankVertices) pages[page.id].push(bankVertices)
+    if(vertices||source.length!==page.used)pages[page.id].push(vertices,source.length)
     await write('streets.bin', data)
     bytes += data.length
     page.used = 0
   }
   let library, local
+  const fullLibraries=[]
+  function libraryPage() {
+    // A single district can introduce many large trees. Roll the page
+    // between shapes so one request needs at most one oversized mesh.
+    if(library?.used>=512*1024){
+      fullLibraries.push(library)
+      library=null
+    }
+    return library??=newPage()
+  }
   function geometry(g, shoots, field=false) {
     const cache=field ? alternatives : shapes
     let entry = cache.get(g)
@@ -231,12 +281,12 @@ export async function packer(write) {
     const {position:p, color, uv, sectionOffset} = g.attributes
     if (!g.attributes.normal) g.computeVertexNormals()
     const n = g.attributes.normal, coords = sectionOffset ?? uv
-    const page = field ? crowns : shared.has(g) ? (library ??= newPage()) : (local ??= newPage())
+    const page = field ? crowns : shared.has(g) ? libraryPage() : (local ??= newPage())
     const length = (g.index ?? p).count
     // Each species and seed shares the same shoot transforms. Put
     // the table next to its blade shape, never once per planted tree.
     if(shoots){
-      const where=page.reserve(shoots.count*52)
+      const where=page.reserve(shoots.count*52,52)
       const f=new Float32Array(page.buffer,where,shoots.count*13)
       const dye=new Uint8Array(page.buffer,where,shoots.count*52)
       for(let j=0;j<shoots.count;j++){
@@ -249,7 +299,7 @@ export async function packer(write) {
       }
     }
     // Vertex is 24 bytes. Positions stay in the original survey precision.
-    const vertices = page.reserve(p.count*24)
+    const vertices = page.reserve(p.count*24,24)
     const floats = new Float32Array(page.buffer, vertices, p.count*6)
     const bytes = new Uint8Array(page.buffer, vertices, p.count*24)
     const halves = new Uint16Array(page.buffer, vertices, p.count*12)
@@ -275,7 +325,13 @@ export async function packer(write) {
         halves[12*j+11] = T.DataUtils.toHalfFloat(coords.getY(j))
       }
     }
-    entry = indexShape(page,vertices,p.count,length,g.index?.array)
+    // Banks are indexed as they are authored. Retain the exact vertex
+    // order so each stone still addresses a contiguous run of vertices.
+    if(g.userData.stones){
+      const indices=page.reserve(length*4,4)
+      new Uint32Array(page.buffer,indices,length).set(g.index.array)
+      entry={id:page.id,vertices,indices,length,count:p.count}
+    }else entry=indexShape(page,vertices,p.count,length,g.index?.array)
     cache.set(g,entry)
     return entry
   }
@@ -343,7 +399,7 @@ export async function packer(write) {
     const fixtures = g.attributes.fixture?.array
     const alpha = surface===7 && label ? byte(m.alphaTest) : 0
     const page = local ??= newPage()
-    const first = page.reserve(count*56)
+    const first = page.reserve(count*56,56)
     const f = new Float32Array(page.buffer,first,count*14)
     const b = new Uint8Array(page.buffer,first,count*56)
     const h = new Uint16Array(page.buffer,first,count*28)
@@ -493,18 +549,19 @@ export async function packer(write) {
       bands.length=0
       packet(draws.used/48)
       if(kind==='road'){
-        const shape=shapes.get(group.geometry)
-        const at=local.reserve(offsets.byteLength)
+        const at=local.reserve(offsets.byteLength,4)
         new Uint32Array(local.buffer,at,offsets.length).set(offsets)
-        await save(local)
-        roads.push([key,...pages[shape.id],shape.vertices,shape.indices,at])
-      }else await save(local,kind==='bank' ? shapes.get(group.geometry).count : 0)
+      }
+      if(kind==='road'||kind==='bank'){
+        const shape=shapes.get(group.geometry)
+        if(shape.vertices!==0||shape.id!==local.id)throw Error('Expected a single surface mesh')
+        await save(local,shape.count,group.geometry.userData.stones)
+        if(kind==='road')roads.push([key,...pages[shape.id]])
+      }else await save(local)
       local = null
     }
-    if (library?.used >= 512*1024) {
-      await save(library)
-      library = null
-    }
+    for(const page of fullLibraries)await save(page)
+    fullLibraries.length=0
   }
   async function finish() {
     if (library) await save(library)
@@ -514,7 +571,8 @@ export async function packer(write) {
     await write('crowns.json',JSON.stringify(tiers))
     await leaves.finish(write)
     const atlas = await signs.finish(write)
-    await write('city.json',JSON.stringify({pages,streets,atlas}))
+    const stones=stoneForms.map(form=>form.map(point=>point.slice(0,3)))
+    await write('city.json',JSON.stringify({pages,streets,atlas,stones}))
     console.log('Metal archive',JSON.stringify({pages:pages.length,streets:streets.length,bytes,draws:draws.used/48,instances,triangles,atlas}))
   }
   return {tile,finish,library(list) { for (const shape of list) if (shape) shared.add(shape) }}
