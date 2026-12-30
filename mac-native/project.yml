@@ -1,0 +1,107 @@
+name: Oxford
+options:
+  deploymentTarget:
+    macOS: "14.0"
+    tvOS: "17.0"
+    iOS: "17.0"
+    visionOS: "1.0"
+targetTemplates:
+  Native:
+    type: application
+    sources:
+      - path: Sources
+        excludes: [Oxford.swift, Explorer.swift, Menu.swift, Flight.swift]
+      - Shaders.metal
+      - path: ../assets/menu.webp
+        buildPhase: resources
+      - path: ../assets/music
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: ../dist/apple/OxfordSimulation.xcframework
+        embed: false
+    postBuildScripts:
+      - name: Package simulation world
+        inputFiles: ["$(OXFORD_CITY)"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/world.oxcity"]
+        script: |
+          set -eu
+          /bin/cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+      - name: Package Oxford world
+        inputFiles: ["$(SRCROOT)/../dist/apple/World"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/World"]
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          # Exporters replace individual packets without changing the directory.
+          # Clone the resources before signing so all targets can share APFS blocks.
+          mkdir -p "$SCRIPT_OUTPUT_FILE_0"
+          for source in "$SCRIPT_INPUT_FILE_0"/*; do
+            # A fresh destination inode allows a clone even on rebuild.
+            /bin/cp -cp "$source" "$SCRIPT_OUTPUT_FILE_0/.packet"
+            /bin/mv -f "$SCRIPT_OUTPUT_FILE_0/.packet" "$SCRIPT_OUTPUT_FILE_0/${source##*/}"
+          done
+          for packet in "$SCRIPT_OUTPUT_FILE_0"/*; do
+            if [ -f "$packet" ] && [ ! -f "$SCRIPT_INPUT_FILE_0/${packet##*/}" ]; then
+              /bin/unlink "$packet"
+            fi
+          done
+    settings:
+      base:
+        OXFORD_CITY: "$(SRCROOT)/../.cache/oxford/sim/world.oxcity"
+        PRODUCT_BUNDLE_IDENTIFIER: org.katadelos.oxford
+        MARKETING_VERSION: 1.0
+        CURRENT_PROJECT_VERSION: 23
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        INFOPLIST_KEY_CFBundleDisplayName: Oxford
+targets:
+  Oxford:
+    templates: [Native]
+    platform: tvOS
+    sources:
+      - Assets.xcassets
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: Brand Assets
+        # UIWindow.avDisplayManager is an Objective-C category. There is
+        # no direct symbol reference to keep AVKit during dead stripping.
+        OTHER_LDFLAGS: "$(inherited) -Wl,-needed_framework,AVKit"
+        INFOPLIST_FILE: Info.plist
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+  OxfordMac:
+    templates: [Native]
+    platform: macOS
+    sources:
+      - path: Viewer
+        excludes: [Session.swift]
+    settings:
+      base:
+        PRODUCT_NAME: Oxford
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+  OxfordMobile:
+    templates: [Native]
+    platform: iOS
+    sources:
+      - path: Viewer
+        excludes: [Session.swift]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown
+  OxfordVision:
+    templates: [Native]
+    platform: visionOS
+    sources:
+      - path: Viewer
+        excludes: [Session.swift]
+    settings:
+      base:
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES

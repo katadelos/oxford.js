@@ -29,7 +29,7 @@ lan: build
 clean:
 	rm -rf dist/pages dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.survey.json
 
--include tvos/local.mk
+include mac-native/apple.mk
 
 SIM_DIR ?= .cache/oxford/sim
 SIM_TARGET = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)

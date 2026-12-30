@@ -1,0 +1,667 @@
+import AVFoundation
+import simd
+#if os(tvOS)
+import os
+#endif
+#if !os(macOS)
+import UIKit
+#endif
+
+private struct SoundBank: Decodable {
+    let rate: Double
+    let samples: [String: [[Int]]]
+    let tower: [Float]
+}
+
+// Effects are decoded once, with a bounded set of voices. The motion clock
+// drives impacts and the audio clock keeps long sounds running between frames.
+final class Soundscape {
+    private var graph: Graph?
+    private var preparing = false
+    private var generation = 0
+    private let format: AVAudioFormat
+    private var observers: [NSObjectProtocol] = []
+    private var nextStart: TimeInterval = 0
+    private var interrupted = false
+    private var active = false
+    private var suspended = false
+    #if os(tvOS)
+    private var checkOutputAt: TimeInterval = 0
+    private var lastSample: AVAudioFramePosition?
+    // Monitor the final stereo bus wired straight to the output node.
+    // The observer only reads PCM, publishing one scalar without blocking.
+    private let peak = OSAllocatedUnfairLock(initialState:Float(-1))
+    var outputStatus: String {
+        let session = AVAudioSession.sharedInstance()
+        let ports = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator:"+")
+        let state = !enabled ? "off" : interrupted ? "interrupted" : graph?.engine.isRunning == true ? "running" : "stopped"
+        let playback = session.category == .playback ? "playback" : session.category.rawValue
+        let output = active ? graph?.engine.outputNode : nil
+        let hardware = output?.outputFormat(forBus:0)
+        let clock = output?.lastRenderTime?.sampleTime ?? -1
+        let gain = active ? graph?.mixer.outputVolume ?? 0 : 0
+        let value = peak.withLock { high in
+            let result = high
+            high = -1
+            return result
+        }
+        let level = value < 0 ? "waiting" : value == 0 ? "silent" : String(format:"%.1f dBFS",20*log10(value))
+        return String(format:"Audio %@ %@ · %@ %.0f Hz %d ch · vol %.2f gain %.2f · out %@ frame %lld",
+                      state,playback,ports.isEmpty ? "no route" : ports,hardware?.sampleRate ?? session.sampleRate,
+                      Int(hardware?.channelCount ?? 0),session.outputVolume,gain,level,clock)
+    }
+    #endif
+    private let tower: SIMD3<Float>
+    private var samples: [String: [AVAudioPCMBuffer]] = [:]
+    private final class Loop {
+        let node: AVAudioPlayerNode
+        var volume: Float = 0, pan: Float = 0
+        init(_ node: AVAudioPlayerNode) { self.node = node }
+    }
+    private let exhaust = ["drive","passing","oncoming"]
+    var motorStatus: String {
+        guard active, let graph, graph.engine.isRunning else { return "motor audio off" }
+        let gain = graph.loops["drive"]?.node.volume ?? 0
+        let frame = graph.loops["drive"]?.node.lastRenderTime?.sampleTime ?? -1
+        return String(format:"motor audio %.3f × %.2f frame %lld",gain,graph.rates[0].rate,frame)
+    }
+    private var models = [-1,-1,-1]
+    private var distances: [Float] = [0,0,0]
+    private var lastTake: [String: Int] = [:]
+    private var voice = 0
+    private var score: AVAudioPlayer?
+    private var eye = SIMD3<Float>.zero, east = SIMD3<Float>.zero
+    private var streetTime: Float = 0, actorInterval: Float = 0
+    private var ground = (shore: Float(0), grass: false)
+    private var nearLeft: Float = 0, nearRight: Float = 0
+    private var wheels: Float = 0, side: Float = 0
+    private var phase: Float = 0.72, foot: Float = 1, lastMove: Float = -1
+    private var dt: Float = 0, previous: Float = -1, blend: Float = 0
+    private var bird: Float = 0, bell: Float = 0, bolt: Float = -10
+    private var boom: Float = .infinity
+    private var previousTrain: RailSound?
+    private var signalUntil: Float = 0
+    private var railTails = [(time:Float,name:String,level:Float,pan:Float)]()
+    var rain: Float = 0, wind: Float = 0, night: Float = 0, thunder: Float = 0, snow: Float = 0
+    var airship = false
+    var trainSounds = true
+    var enabled = true {
+        didSet {
+            guard enabled != oldValue else { return }
+            if !enabled { pause() }
+            else { nextStart = 0 }
+        }
+    }
+    var music: String? {
+        didSet {
+            guard music != oldValue else { return }
+            score?.stop()
+            score = nil
+            if enabled && active { playScore() }
+        }
+    }
+
+    private func playScore() {
+        guard let name = music else { return }
+        if score == nil {
+            guard let url = Bundle.main.url(forResource:name,withExtension:"mp3",subdirectory:"music") else { return }
+            do { score = try AVAudioPlayer(contentsOf:url) }
+            catch { NSLog("Oxford music %@",String(describing:error)); return }
+            score?.numberOfLoops = -1
+            score?.volume = 0.16
+        }
+        score?.play()
+    }
+
+    init(directory: URL) throws {
+        let data = try Data(contentsOf: directory.appendingPathComponent("sound.json"))
+        let info = try JSONDecoder().decode(SoundBank.self, from: data)
+        let pcm = try Data(contentsOf: directory.appendingPathComponent("sound.bin"))
+        guard info.tower.count == 2, info.rate == 24000,
+              let format = AVAudioFormat(standardFormatWithSampleRate: info.rate, channels: 1)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        self.format = format
+        tower = SIMD3(info.tower[0], 19, info.tower[1])
+        try pcm.withUnsafeBytes { raw in
+            let values = raw.bindMemory(to: Int16.self)
+            samples = try info.samples.mapValues { clips in
+                try clips.map { clip in
+                    guard clip.count == 2, clip[0] >= 0, clip[1] > 0, clip[0] <= values.count - clip[1],
+                          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(clip[1])),
+                          let destination = buffer.floatChannelData?[0]
+                    else { throw CocoaError(.fileReadCorruptFile) }
+                    buffer.frameLength = buffer.frameCapacity
+                    for i in 0..<clip[1] { destination[i] = Float(values[clip[0]+i]) / 32768 }
+                    return buffer
+                }
+            }
+        }
+        for name in Self.beds where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
+        let pulses = Self.exhaustPulses(format)
+        for key in exhaust { samples[key] = [pulses] }
+        watchOutput()
+    }
+
+    private static let beds = ["wind", "rain", "water", "engine", "wheels", "left", "right", "hiss", "rolling"]
+
+    // The worker owns the whole unpublished effects graph. It never opens
+    // the output device or activates a session while a menu is on screen.
+    private final class Graph {
+        let engine = AVAudioEngine()
+        let mixer = AVAudioMixerNode()
+        var loops: [String:Loop] = [:]
+        var rates: [AVAudioUnitVarispeed] = []
+        var voices: [AVAudioPlayerNode] = []
+        var connectedRate: Double = 0
+
+        init(format: AVAudioFormat, exhaust: [String]) {
+            engine.attach(mixer)
+            mixer.outputVolume = 0.89
+            func makeVoice() -> AVAudioPlayerNode {
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                engine.connect(node,to:mixer,format:format)
+                node.volume = 0
+                return node
+            }
+            for name in Soundscape.beds { loops[name] = Loop(makeVoice()) }
+            for key in exhaust {
+                let player = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed()
+                engine.attach(player)
+                engine.attach(pitch)
+                engine.connect(player,to:pitch,format:format)
+                engine.connect(pitch,to:mixer,format:format)
+                player.volume = 0
+                rates.append(pitch)
+                loops[key] = Loop(player)
+            }
+            voices = (0..<19).map { _ in makeVoice() }
+        }
+    }
+
+    func prepare() {
+        guard enabled, graph == nil, !preparing else { return }
+        preparing = true
+        DispatchQueue.global(qos:.userInitiated).async { [weak self, format, exhaust, generation] in
+            let ready = Graph(format:format,exhaust:exhaust)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, generation == self.generation else { return }
+                self.graph = ready
+                self.preparing = false
+            }
+        }
+    }
+
+    private func connect(_ graph: Graph, rate: Double) {
+        let engine = graph.engine
+        // Pan mono sources in stereo even on a multichannel HDMI route.
+        let stereo = AVAudioFormat(standardFormatWithSampleRate:rate,channels:2)!
+        #if os(tvOS)
+        // Keep just one mix stage. Rebind at the negotiated hardware rate
+        // if switching HDMI mode or reconnecting headphones changes it.
+        let meter = UserDefaults.standard.bool(forKey:"timings")
+        if graph.connectedRate > 0 {
+            engine.stop()
+            if meter { graph.mixer.removeTap(onBus:0) }
+            engine.disconnectNodeOutput(graph.mixer)
+        }
+        engine.connect(graph.mixer,to:engine.outputNode,fromBus:0,toBus:0,format:stereo)
+        if meter {
+            peak.withLock { $0 = -1 }
+            let window = AVAudioFrameCount(ceil(rate * 0.1))
+            graph.mixer.installTap(onBus:0,bufferSize:window,format:nil) { [peak] buffer, _ in
+                guard let channels = buffer.floatChannelData else { return }
+                var highest: Float = 0
+                for channel in 0..<min(2,Int(buffer.format.channelCount)) {
+                    let samples = channels[channel]
+                    for i in 0..<min(1024,Int(buffer.frameLength)) {
+                        highest = max(highest,abs(samples[i]))
+                    }
+                }
+                let amplitude = highest
+                _ = peak.withLockIfAvailable { $0 = max($0,amplitude) }
+            }
+        }
+        #else
+        engine.connect(graph.mixer,to:engine.mainMixerNode,format:stereo)
+        #endif
+        graph.connectedRate = rate
+    }
+
+    func pause() {
+        active = false
+        if let graph, graph.engine.isRunning {
+            // The map freezes the scene, including the loop timelines.
+            // Don't carry a hoofbeat or an old location's mix out of it.
+            graph.engine.pause()
+            suspended = true
+            for node in graph.voices { node.volume = 0 }
+            for loop in graph.loops.values {
+                loop.node.volume = 0
+                loop.volume = 0
+            }
+        }
+        score?.pause()
+        previous = -1
+        previousTrain = nil
+        signalUntil = 0
+        railTails.removeAll(keepingCapacity:true)
+        nextStart = 0
+    }
+
+    private func resetOutput() {
+        pause()
+        suspended = false
+    }
+
+    deinit {
+        for token in observers { NotificationCenter.default.removeObserver(token) }
+    }
+
+    private func watchOutput() {
+        let centre = NotificationCenter.default
+        // Never tear down an engine on Core Audio's configuration callback.
+        // Resume on a drawing frame so the map and background stay quiet.
+        observers.append(centre.addObserver(forName:.AVAudioEngineConfigurationChange,object:nil,queue:nil) {
+            [weak self] notice in
+            guard let source = notice.object as? AVAudioEngine else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.graph?.engine === source, !source.isRunning else { return }
+                self.resetOutput()
+            }
+        })
+        #if os(tvOS)
+        observers.append(centre.addObserver(forName:AVAudioSession.routeChangeNotification,object:nil,queue:.main) {
+            [weak self] notice in
+            guard let self, self.active || self.suspended, let graph = self.graph else { return }
+            let hardware = graph.engine.outputNode.outputFormat(forBus:0)
+            let old = notice.userInfo?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
+            let changed = old.map { $0.outputs.map(\.uid) != AVAudioSession.sharedInstance().currentRoute.outputs.map(\.uid) } ?? false
+            if changed || hardware.channelCount == 0 || hardware.sampleRate != graph.connectedRate {
+                self.resetOutput()
+            }
+        })
+        #endif
+        #if !os(macOS)
+        observers.append(centre.addObserver(forName:AVAudioSession.interruptionNotification,object:nil,queue:.main) {
+            [weak self] notice in
+            guard let self, let type = notice.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            self.interrupted = type == AVAudioSession.InterruptionType.began.rawValue
+            self.resetOutput()
+        })
+        observers.append(centre.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main) {
+            [weak self] _ in
+            self?.interrupted = false
+            self?.nextStart = 0
+        })
+        observers.append(centre.addObserver(forName:AVAudioSession.mediaServicesWereResetNotification,object:nil,queue:.main) {
+            [weak self] _ in
+            guard let self else { return }
+            self.resetOutput()
+            self.generation += 1
+            self.preparing = false
+            self.graph = nil
+            self.score = nil
+            self.interrupted = false
+        })
+        #endif
+    }
+
+    private func start() -> Bool {
+        guard let graph else { prepare(); return false }
+        let engine = graph.engine
+        if active && engine.isRunning {
+            #if os(tvOS)
+            // An HDMI mode change can leave the engine marked running
+            // with no render callbacks. Check the output clock, not the
+            // amplitude: a quiet scene must never restart the mixer.
+            let now = ProcessInfo.processInfo.systemUptime
+            if now < checkOutputAt { return true }
+            checkOutputAt = now+1
+            let time = engine.outputNode.lastRenderTime
+            if let time, time.isSampleTimeValid, time.sampleTime != lastSample {
+                lastSample = time.sampleTime
+                return true
+            }
+            resetOutput()
+            engine.stop()
+            #else
+            return true
+            #endif
+        }
+        active = false
+        let now = ProcessInfo.processInfo.systemUptime
+        guard !interrupted, now >= nextStart else { return false }
+        do {
+            #if !os(macOS)
+            let session = AVAudioSession.sharedInstance()
+            if session.category != .playback { try session.setCategory(.playback, mode:.default) }
+            #if os(tvOS)
+            // Prefer the video clock on HDMI. Always use the actual rate
+            // negotiated by tvOS, including 44.1 kHz and wireless outputs.
+            if graph.connectedRate == 0 { try? session.setPreferredSampleRate(48000) }
+            #endif
+            try session.setActive(true)
+            #endif
+            let output = engine.outputNode.outputFormat(forBus:0)
+            guard output.sampleRate > 0, output.channelCount > 0 else {
+                nextStart = now+0.5
+                return false
+            }
+            let resume = suspended && graph.connectedRate == output.sampleRate
+            suspended = false
+            if !resume {
+                if graph.connectedRate != output.sampleRate { connect(graph,rate:output.sampleRate) }
+                for node in graph.voices { node.stop() }
+                for (name,loop) in graph.loops {
+                    loop.node.stop()
+                    loop.node.volume = 0
+                    loop.volume = 0
+                    loop.node.scheduleBuffer(samples[name]![0],at:nil,options:.loops)
+                }
+                engine.prepare()
+            }
+            try engine.start()
+            if !resume {
+                // Start on one future hardware clock edge. Calling play()
+                // when a sound enters earshot can wait an entire HDMI I/O
+                // cycle on the display thread. Keep all players clocked.
+                #if os(macOS)
+                let lead = 0.04
+                #else
+                let lead = max(0.02,2*session.ioBufferDuration)
+                #endif
+                let time = AVAudioTime(hostTime:mach_absolute_time() &+ AVAudioTime.hostTime(forSeconds:lead))
+                for loop in graph.loops.values { loop.node.play(at:time) }
+                for node in graph.voices { node.play(at:time) }
+            }
+            #if os(tvOS)
+            checkOutputAt = now+2
+            lastSample = nil
+            #endif
+            active = true
+            nextStart = 0
+            playScore()
+            return true
+        } catch {
+            // A route may still be negotiating its HDMI format. Do not
+            // overwrite the viewer's sound setting on an activation error.
+            if nextStart == 0 { NSLog("Oxford audio %@",String(describing:error)) }
+            nextStart = now+1
+            return false
+        }
+    }
+
+    private func ease(_ value: Float, _ low: Float, _ high: Float) -> Float {
+        let t = min(1, max(0, (value-low)/(high-low)))
+        return t*t*(3-2*t)
+    }
+
+    private func pan(_ delta: SIMD3<Float>, _ distance: Float) -> Float {
+        min(0.88, max(-0.88, simd_dot(delta, east) / max(2, distance)))
+    }
+
+    private func mix(_ name: String, _ volume: Float, _ pan: Float = 0) {
+        guard active, let loop = graph?.loops[name] else { return }
+        let target = volume < 0.0001 ? 0 : volume
+        if target != loop.volume {
+            let delta = target-loop.volume
+            loop.volume = abs(delta) < 0.0001 ? target : loop.volume+delta*blend
+            loop.node.volume = loop.volume
+        }
+        if loop.volume > 0 && abs(pan-loop.pan) > 0.001 {
+            loop.pan += (pan-loop.pan)*blend
+            loop.node.pan = loop.pan
+        }
+    }
+
+    private func play(_ name: String, _ volume: Float, _ pan: Float) {
+        guard active, volume > 0.001, let bank = samples[name], !bank.isEmpty, let graph, graph.engine.isRunning else { return }
+        var index = Int.random(in: bank.indices)
+        if lastTake[name] == index { index = (index+1) % bank.count }
+        lastTake[name] = index
+        let slot = name == "bell" ? 0 : name == "thunder" ? 1 : name == "whistle" ? 2 : 3+voice
+        if slot >= 3 { voice = (voice+1) % (graph.voices.count-3) }
+        let node = graph.voices[slot]
+        node.volume = volume * Float.random(in: 0.88...1)
+        node.pan = pan
+        node.scheduleBuffer(bank[index], at: nil, options: .interrupts)
+    }
+
+    func begin(_ nav: SceneNavigation, time: Float, eye observer: SIMD3<Float>? = nil, riding: Bool = false) {
+        guard enabled, start() else { return }
+        dt = previous >= 0 ? max(0, min(time-previous, 0.1)) : 0
+        previous = time
+        blend = 1-exp(-max(0.001,dt)/0.09)
+        nearLeft = 0
+        nearRight = 0
+        wheels = 0
+        side = 0
+        let delta = (observer ?? nav.position)-eye
+        eye = observer ?? nav.position
+        east = SIMD3(cos(nav.yaw), 0, sin(nav.yaw))
+        ground = nav.surroundings()
+        actorInterval = max(0,min(0.1, nav.presentationTime-streetTime))
+        streetTime = nav.presentationTime
+        // Integrate accepted movement only. A jump to another place, a wall
+        // or a flight should never generate a burst of footsteps.
+        let speed = dt > 0 ? hypot(delta.x,delta.z)/dt : 0
+        if !nav.flying && !airship && !riding && speed > 0 && speed < 10 {
+            if time-lastMove > 0.24 { phase = 0.72 }
+            lastMove = time
+            let run = ease(speed, 2.6, 6.5)
+            phase += dt*min(speed/0.65, 1.44+0.25*speed+0.24*run, 3.45)
+            if phase >= 1 {
+                phase -= 1
+                foot = -foot
+                play(snow > 0 ? "snow" : ground.grass ? "grass" : "boots", 0.20+0.055*run, foot*0.095)
+                if rain > 0 { play("wet", 0.08*rain, foot*0.095) }
+            }
+        }
+        let altitude = ease(eye.y, 12, 76)
+        mix("engine", airship ? 0.19 : 0)
+        // Panning an outside camera can move the eye metres in a frame.
+        // Only an exposed flight or a storm should raise the wind.
+        let exposed = (nav.flying || airship) && !riding
+        mix("wind", 0.055*wind+(exposed ? 0.036*altitude : 0))
+        mix("water", ground.shore*0.024, -0.21)
+        mix("rain", 0.115*rain*(1+0.46*wind))
+        if time >= bird {
+            bird = time + Float.random(in: 6...19)
+            if rain == 0 && snow == 0 && night == 0 && altitude < 0.3 {
+                play("bird", Float.random(in: 0.009...0.023), Float.random(in: -0.85...0.85))
+            }
+        }
+        let d = simd_distance(tower,eye)
+        if d < 340 && time >= bell {
+            bell = time + Float.random(in: 64...116)
+            play("bell", 0.17/(1+pow(d/88,1.7)), pan(tower-eye,d))
+        }
+        if thunder > 0 && time-bolt > 3 {
+            bolt = time
+            boom = time + 1.3
+        }
+        if time >= boom {
+            boom = .infinity
+            if rain > 0 { play("thunder", 0.53, Float.random(in: -0.65...0.65)) }
+        }
+    }
+
+    func pedestrian(at point: SIMD3<Float>, speed: Float, cycles: Float, stride: Float) {
+        guard active, previous >= 0 else { return }
+        let delta = point-eye, d = simd_length(delta)
+        guard d < 42 else { return }
+        let stereo = pan(delta,d)
+        let prior = cycles - actorInterval*speed/max(0.01,stride)
+        let weight = (speed == 0 ? Float(2.2) : 0.46)*(1-ease(d,4,31))
+        nearLeft += weight*(1-stereo)
+        nearRight += weight*(1+stereo)
+        if d < 13 && floor(2*prior) < floor(2*cycles) {
+            let volume = 0.115*(1-ease(d,7,13))/(1+pow(d/2.55,1.85))
+            play(snow > 0 ? "snow" : d > 5 ? "shoesFar" : "shoes", volume, stereo)
+        }
+    }
+
+    func horse(at point: SIMD3<Float>, gait: HorseGait, phase: Float = 0) {
+        guard active, previous >= 0, !gait.standing else { return }
+        let delta = point-eye, d = simd_length(delta)
+        guard d < 42 else { return }
+        let stereo = pan(delta,d), strength = min(1,abs(gait.pace)/1.7)
+        let rumble = (snow > 0 ? Float(0.032) : 0.087)*strength/(1+pow(d/8,1.8))
+        wheels += rumble
+        side += rumble*stereo
+        let cycles = gait.cycle+phase, prior = cycles-actorInterval*gait.pace/gait.stride
+        let gain = strength/(1+pow(d/8,1.85))
+        for lag in [0,gait.foreContact] where floor(2*(prior-lag)) < floor(2*(cycles-lag)) {
+            let level: Float = snow > 0 ? 0.071 : lag == 0 ? 0.186 : 0.24
+            play(snow > 0 || d > 13 ? "hoovesFar" : "hooves", level*gain, stereo)
+            if snow > 0 { play("snow", 0.088*gain, stereo) }
+        }
+    }
+
+    // Four-stroke exhaust from activity/sound.js. Each cylinder has a
+    // slightly different attack over the same low-frequency rumble.
+    private static func exhaustPulses(_ format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let count = Int(2*format.sampleRate)
+        let sample = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:AVAudioFrameCount(count))!
+        sample.frameLength = sample.frameCapacity
+        let data = sample.floatChannelData![0]
+        var low: Float = 0, mid: Float = 0, high: Float = 0
+        var random: UInt32 = 413
+        for i in 0..<count {
+            random = 1664525 &* random &+ 1013904223
+            let noise = Float(Int32(bitPattern:random))/2147483648
+            low += (noise-low)*0.022
+            mid += (noise-mid)*0.17
+            high += (noise-high)*0.53
+            let t = Float(i)/Float(format.sampleRate)
+            let beat = t*32, u = beat-floor(beat)
+            let hit = exp(-5.2*u)*(1+0.084*cos(floor(beat) * .pi/2))
+            let bark = 0.47*sin(6 * .pi*u)+0.28*sin(10 * .pi*u)
+            let tap = 0.046*(high-mid)*exp(-24*((u+0.38).truncatingRemainder(dividingBy:1)))
+            let pulse = hit*(bark+0.55*(mid-low)+0.96*low)+0.13*sin(4 * .pi*u)+tap
+            data[i] = pulse*min(1,t*1300,(2-t)*100)
+        }
+        return sample
+    }
+
+    struct ExhaustNote {
+        let id: Int
+        let point: SIMD3<Float>
+        let gain, pitch: Float
+    }
+    func motors(_ engines: [ExhaustNote]) {
+        guard active, let graph else { return }
+        typealias Car = (id:Int, distance:Float, volume:Float, pan:Float, pitch:Float)
+        let silent: Car = (-1,56,0,0,1)
+        var own = silent, first = silent, second = silent
+        for note in engines {
+            let (id,point,gain,pitch) = (note.id,note.point,note.gain,note.pitch)
+            if id == 0 { own = (0,0,gain,0,pitch); continue }
+            let delta = point-eye, d = simd_length(delta)
+            guard d < second.distance else { continue }
+            let volume = gain*(1-ease(d,32,56))/(1+pow(d/8,1.85))
+            second = (id,d,volume,pan(delta,d),pitch)
+            if d < first.distance { swap(&first,&second) }
+        }
+        func apply(_ car: Car, _ slot: Int) {
+            if car.id >= 0 {
+                let same = models[slot] == car.id
+                let velocity = same && dt > 0 ? (car.distance-distances[slot])/dt : 0
+                let shift = abs(velocity) < 90 ? 343/(343+velocity) : 1
+                let pitch = min(4,max(0.25,car.pitch*shift))
+                let unit = graph.rates[slot]
+                unit.rate += (pitch-unit.rate)*(same ? blend : 1)
+                distances[slot] = car.distance
+            }
+            models[slot] = car.id
+            mix(exhaust[slot],car.volume,car.pan)
+        }
+        if first.id == models[2] || (second.id >= 0 && second.id == models[1]) { swap(&first,&second) }
+        apply(own,0)
+        apply(first,1)
+        apply(second,2)
+    }
+
+    // Schedule the second gong, communication bells and the mechanical
+    // follow-through of a fitting against the playback clock.
+    private func railEffects(_ effects: [RailSound.Effect], engine: Float, coach: Float, stereo: Float) {
+        func later(_ name: String, _ level: Float, _ pan: Float, _ delay: Float) {
+            railTails.append((previous+delay,name,level,pan))
+        }
+        for i in railTails.indices.reversed() where railTails[i].time <= previous {
+            let tail = railTails.remove(at:i)
+            play(tail.name,tail.level,tail.pan)
+        }
+        for effect in effects {
+            switch effect {
+            case let .signal(gong,short):
+                guard previous >= signalUntil else { continue }
+                signalUntil = previous+(short ? 0.63 : 1.48)
+                if gong {
+                    play("gong",0.42*engine,stereo)
+                    if !short { later("gong",0.35*engine,stereo,0.43) }
+                } else { play(short ? "crow" : "whistle",0.51*engine,stereo) }
+            case .bell(let count):
+                play("cabBell",0.19*engine,stereo)
+                for i in 1..<count { later("cabBell",0.19*engine,stereo,Float(i)*0.235) }
+            case .release: play("release",0.25*engine,stereo)
+            case .buffer: play("buffer",0.47*engine,stereo)
+            case .doors(let open): play(open ? "rod" : "slam",(open ? 0.19 : 0.29)*coach,stereo)
+            case .seat:
+                play("spring",0.24,0)
+                later("rod",0.18,0,0.41)
+            case .latch:
+                play("rod",0.24,0)
+                later("spring",0.1,0,0.09)
+            case .close: later("slam",0.25,0,0.5)
+            }
+        }
+    }
+
+    // Four exhaust strokes per turn of a driving wheel. The coach axles
+    // cross the web timetable's illustrative forty-foot rail joints.
+    func rail(_ source: RailSound?,riding: Bool,stride: Float) {
+        guard active else { return }
+        guard trainSounds, let train = source else {
+            previousTrain = nil
+            railTails.removeAll(keepingCapacity:true)
+            mix("hiss", 0)
+            mix("rolling", 0)
+            return
+        }
+        let delta = train.position-eye, d = simd_length(delta)
+        let stereo = pan(delta,d), track = train.distance
+        let cabin: Float = train.inside ? 0.53 : 0.92
+        let engine = cabin*(1-ease(d,100,360))/(1+pow(d/(riding ? 100 : 36),1.55))
+        let coach = cabin*(1-ease(d,100,360))/(1+pow(d/(riding ? 100 : 12),1.55))
+        let running = sqrt(min(1,abs(train.speed)/21))
+        mix("hiss", engine*(0.105-0.055*running), stereo)
+        mix("rolling", coach*0.22*running, stereo)
+        railEffects(train.effects,engine:engine,coach:coach,stereo:stereo)
+        defer { previousTrain = train }
+        guard stride > 0, let last = previousTrain, last.source == train.source,
+              abs(last.distance-track) < 6, track != last.distance else { return }
+        let a = Int(floor(last.distance/stride)), b = Int(floor(track/stride))
+        for beat in min(a,b)..<max(a,b) {
+            let accent: Float = [1,0.69,0.86,0.69][abs(beat)%4]
+            play(train.motor ? "light" : "heavy", engine*accent*(0.62-0.29*running), stereo)
+        }
+        // A detached tank can be moving while the rake is stationary.
+        guard last.coachPosition != train.coachPosition else { return }
+        let pivot = train.pivot, axle: Float = train.motor ? 1.2192 : 1.295
+        for offset in [-pivot-1.295,-pivot+1.295,pivot-axle,pivot+axle] {
+            let position = train.datum+offset
+            if floor((last.coachPosition+position)/12.192) != floor((train.coachPosition+position)/12.192) {
+                play("clack", coach*0.27*running, stereo)
+            }
+        }
+    }
+
+    func finish() {
+        guard active else { return }
+        mix("left", 0.16*nearLeft/(nearLeft+4), -0.58)
+        mix("right", 0.16*nearRight/(nearRight+4), 0.58)
+        mix("wheels", min(0.22,wheels), side/max(0.001,wheels))
+    }
+}

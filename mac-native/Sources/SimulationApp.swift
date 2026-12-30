@@ -1,0 +1,571 @@
+import SwiftUI
+import MetalKit
+import UniformTypeIdentifiers
+#if os(tvOS)
+import GameController
+#endif
+
+#if os(tvOS)
+@main
+struct OxfordSimulationApp: App {
+    var body: some Scene {
+        WindowGroup { SimulationView() }
+    }
+}
+
+private struct Surface: UIViewRepresentable {
+    let screen: MTKView
+    func makeUIView(context: Context) -> MTKView { screen }
+    func updateUIView(_ view: MTKView, context: Context) {}
+}
+
+#else
+struct SessionFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    let data: Data
+    init(_ data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+#endif
+
+@MainActor
+final class SimulationSession: ObservableObject {
+    #if os(tvOS)
+    let screen = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+    #else
+    let screen = Display(frame: .zero, device: MTLCreateSystemDefaultDevice())
+    var input: ((Float) -> Void)?
+    var report: ((String) -> Void)?
+    #endif
+    private(set) var renderer: Renderer?
+    private(set) var client: SimulationClient?
+    var observer: SimulationDisplay? { renderer?.navigation }
+    private var area: SimulationInterest?
+    @Published var ready = false
+    @Published var status = "" {
+        didSet {
+            #if !os(tvOS)
+            report?(status)
+            #endif
+        }
+    }
+    @Published private(set) var minute = 0
+    @Published private(set) var clockGoal: Int?
+    @Published var followLight = true {
+        didSet { observer?.liveSky = followLight }
+    }
+    private var viewing = true
+    private var foreground = true
+    var clock: String { timeLabel(minute) }
+
+    func timeLabel(_ target: Int) -> String {
+        String(format:"%02d:%02d",target/60,target%60) + (target < minute ? " tomorrow" : "")
+    }
+
+    private func readTime(_ tick: UInt64) {
+        let current = Int(tick / 3600 % 1440)
+        if minute != current { minute = current }
+    }
+    @Published var speed = SimulationClient.Rate.normal {
+        didSet { observer?.playbackRate = Double(speed.rawValue) }
+    }
+    var paused: Bool { speed == .paused }
+    private var movement = SIMD2<Float>.zero
+    private var lastWalk = SIMD2<Int32>.zero
+    private var wheel = SIMD2<Int32>.zero
+    #if os(tvOS)
+    // tvOS can reclaim this directory. The simulator exposes the same file
+    // through its data container for offline transfer to another host.
+    private let slot = URL.cachesDirectory.appendingPathComponent("Oxford.oxsession")
+    @Published private(set) var transferring = false
+    @Published private(set) var controls = true
+
+    func toggleControls() {
+        move(.zero)
+        controls.toggle()
+    }
+
+    private func remote(_ seconds: Float) {
+        guard !controls, let nav = observer, let pad = GCController.current ?? GCController.controllers().first else { return }
+        if let gamepad = pad.extendedGamepad {
+            nav.yaw += gamepad.rightThumbstick.xAxis.value * seconds * 1.7
+            nav.pitch = simd_clamp(nav.pitch + gamepad.rightThumbstick.yAxis.value * seconds * 1.4,-1.51,1.51)
+            let steer = gamepad.leftThumbstick.xAxis.value
+            if nav.aboard == 3 {
+                let throttle = gamepad.rightTrigger.value - gamepad.leftTrigger.value
+                move(gamepad.buttonA.isPressed ? .zero : SIMD2(steer, throttle))
+            } else {
+                move(SIMD2(steer,gamepad.leftThumbstick.yAxis.value) * (gamepad.rightShoulder.isPressed ? 3.125 : 1.625))
+            }
+        } else if let remote = pad.microGamepad {
+            let horizontal = remote.dpad.xAxis.value
+            let vertical = remote.dpad.yAxis.value
+            if nav.aboard == 3 { move(SIMD2(horizontal,vertical)) }
+            else {
+                nav.yaw += horizontal * seconds * 1.7
+                move(SIMD2(0,vertical * 1.625))
+            }
+        }
+    }
+
+    var hasSavedSession: Bool { FileManager.default.fileExists(atPath: slot.path) }
+
+    func saveSlot() {
+        guard let client, !transferring else { return }
+        transferring = true
+        Task {
+            defer { transferring = false }
+            do {
+                try await client.save(to: slot)
+                status = "Saved Oxford.oxsession locally. Apple TV may clear it when space runs low."
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    func resumeSlot() {
+        guard let client, !transferring else { return }
+        guard hasSavedSession else { status = "No saved session on this Apple TV"; return }
+        transferring = true
+        Task {
+            defer { transferring = false }
+            do {
+                try await restore(slot)
+                try await client.play(.normal)
+                speed = .normal
+                status = "Resumed Oxford.oxsession"
+            } catch { status = error.localizedDescription }
+        }
+    }
+    #endif
+
+    func start() async {
+        guard client == nil else { return }
+        screen.isPaused = true
+        let defaults = UserDefaults.standard
+        do {
+            guard screen.device != nil, let root = Bundle.main.resourceURL else { throw CocoaError(.executableLoad) }
+            let chosen = defaults.string(forKey: "time")
+            let clock = defaults.string(forKey:"start").flatMap(UInt64.init)
+            let sky = defaults.string(forKey:"weather")
+            let config = SimulationConfig(seed: defaults.string(forKey: "seed").flatMap(UInt64.init),
+                                          count: defaults.string(forKey: "count").flatMap(UInt32.init),
+                                          start: clock,
+                                          scenario: defaults.string(forKey: "scenario"),
+                                          weather: sky == "Snow" ? "Snow" : sky == "Rain" || sky == "Thunderstorm" ? "Rain" : "Clear")
+            let engine = try await SimulationClient.open(city: root.appendingPathComponent("world.oxcity"), config: config,
+                eventKinds: ["refused","cab_ready","boarded","alighted","cab_arrived","blocked","relocate",
+                             "motor_arrived","lock_manual","lock_auto","input_required","takeoff","landed"],
+                onEvents: { [weak self] events, _ in
+                    for e in events {
+                        self?.status = e.kind.replacingOccurrences(of: "_", with: " ").capitalized
+                        if e.kind == "relocate" || e.kind == "boarded" { self?.observer?.follow = true }
+                    }
+                }, onError: { [weak self] error in self?.status = error.localizedDescription })
+            client = engine
+            if let session = defaults.string(forKey: "session") {
+                try await engine.restore(from: URL(fileURLWithPath: session))
+            }
+            let models = try await engine.inspect(.max)
+            let nav = try await Task.detached(priority: .userInitiated) {
+                try SimulationDisplay(root.appendingPathComponent("World"), models: models)
+            }.value
+            let graphics = try Renderer(view: screen, navigation: nav)
+            renderer = graphics
+            #if os(tvOS)
+            graphics.sound.enabled = true
+            #endif
+            graphics.atmosphere.weather = sky.flatMap { Atmosphere.skies.firstIndex(of:$0) } ?? 0
+            followLight = chosen == nil
+            if config.weather == "Rain" || config.weather == "Snow" {
+                graphics.atmosphere.custom.type = config.weather == "Rain" ? 4 : 6
+                graphics.atmosphere.custom.setAmount(0.7, at: CACurrentMediaTime())
+            }
+            graphics.onFrame = { [weak self] seconds in self?.step(seconds) }
+            try await watch()
+            if defaults.string(forKey:"session") == nil, let make = defaults.string(forKey:"vehicle"),
+               let index = nav.vehicles.firstIndex(where:{ $0.make == make }) {
+                let p = nav.location
+                _ = try await engine.enqueue([.init(verb:"drive",x:p.x,z:p.y,value:Int32(index+1))])
+            } else if defaults.bool(forKey: "walk") || (defaults.string(forKey:"session") == nil && nav.places[nav.selected].flying == false) {
+                let p = nav.location
+                let floor = Int32(((nav.position.y-1.65)*1000).rounded())
+                _ = try await engine.enqueue([.init(verb:"relocate",actor:3_000_000_000,x:p.x,z:p.y,value:floor)])
+            }
+            if defaults.string(forKey: "session") != nil { nav.follow = true }
+            try await engine.play(.normal)
+            screen.delegate = graphics
+            ready = true
+            #if os(tvOS)
+            if defaults.bool(forKey: "resume") { resumeSlot() }
+            #endif
+            #if os(macOS)
+            if let file = defaults.string(forKey: "snapshot") {
+                graphics.export(URL(fileURLWithPath: file), in: screen) { result in
+                    NSLog("Simulation photograph %@", String(describing: result))
+                    NSApp.terminate(nil)
+                }
+                return
+            }
+            #endif
+            #if os(tvOS)
+            screen.isPaused = false
+            #endif
+        } catch {
+            status = error.localizedDescription
+            NSLog("Oxford simulation failed to open %@", status)
+        }
+    }
+
+    func active(_ active: Bool, foreground: Bool = true) {
+        guard ready else { return }
+        self.foreground = foreground
+        viewing = active
+        if !active { move(.zero) }
+        #if os(tvOS)
+        screen.isPaused = !active
+        #else
+        screen.setSuspended(!active)
+        #endif
+        client?.suspend(!foreground || !viewing)
+        renderer?.restartClock()
+    }
+
+    private func watch() async throws {
+        guard let observer, let client else { return }
+        let p = observer.location
+        let next = SimulationInterest(x: p.x, z: p.y, radius: 480_000)
+        area = next
+        // Clock jumps publish a fresh frame even with Metal paused.
+        try await client.watch(next, into: observer.samples) { [weak self] tick in
+            self?.readTime(tick)
+        }
+    }
+
+    func visit(_ place: Place) {
+        guard let observer, let i = observer.places.firstIndex(where: { $0.anchor == place.anchor }) else { return }
+        move(.zero)
+        observer.visit(i)
+        Task { do { try await watch() } catch { status = error.localizedDescription } }
+    }
+
+    func move(_ v: SIMD2<Float>) {
+        movement = v
+        if v == .zero && wheel != .zero {
+            wheel = .zero
+            send(.init(verb: "brake"))
+        }
+        if v == .zero && lastWalk != .zero {
+            lastWalk = .zero
+            send(.init(verb: "walk"))
+        }
+    }
+
+    private func step(_ seconds: Float) {
+        guard let observer else { return }
+        #if os(tvOS)
+        remote(seconds)
+        #else
+        input?(seconds)
+        #endif
+        if movement != .zero {
+            let a = observer.yaw
+            let dx = cos(a)*movement.x + sin(a)*movement.y
+            let dz = sin(a)*movement.x - cos(a)*movement.y
+            if observer.follow && observer.aboard == 3 {
+                let drive = SIMD2<Int32>(Int32(9000*movement.y), Int32(1000*movement.x))
+                if drive != wheel {
+                    wheel = drive
+                    send(.init(verb: "steer", x: drive.x, value: drive.y))
+                }
+            } else if observer.follow && observer.aboard == nil {
+                let velocity = SIMD2<Int32>(Int32(1600*(dx*cos(surveyNorth)+dz*sin(surveyNorth))),
+                                            Int32(1600*(dz*cos(surveyNorth)-dx*sin(surveyNorth))))
+                if velocity != lastWalk {
+                    lastWalk = velocity
+                    send(.init(verb: "walk", x: velocity.x, z: velocity.y))
+                }
+            } else if !observer.follow {
+                observer.position += SIMD3(dx, 0, dz) * seconds * 6
+            }
+        }
+        let p = observer.location
+        if let area, abs(area.x-p.x) > 120_000 || abs(area.z-p.y) > 120_000 {
+            self.area = nil
+            Task { do { try await watch() } catch { status = error.localizedDescription } }
+        }
+    }
+
+    func play(_ rate: SimulationClient.Rate) {
+        Task {
+            do { try await client?.play(rate); speed = rate }
+            catch { status = error.localizedDescription }
+        }
+    }
+
+    func jump(to target: Int) {
+        guard let client, (0..<1440).contains(target), minute != target, clockGoal == nil else { return }
+        clockGoal = target
+        Task {
+            defer { clockGoal = nil }
+            do {
+                let tick = try await client.jump(to: UInt32(target))
+                readTime(tick)
+                speed = .paused
+                status = "New timeline paused at " + clock
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    func wait(_ kind: String, id: UInt32 = 0) {
+        guard let client else { return }
+        Task {
+            do {
+                speed = .maximum
+                status = "Waiting for " + kind.replacingOccurrences(of: "_", with: " ")
+                let end = try await client.wait(until: .init(kind: kind, id: id))
+                guard end.reason != "interrupted" else { return }
+                speed = .paused
+                status = "\(end.reason.capitalized) · tick \(end.tick)"
+            } catch {
+                speed = .paused
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    func send(_ command: SimulationCommand) {
+        guard let client else { return }
+        Task {
+            do {
+                if speed != .normal {
+                    try await client.play(.normal)
+                    speed = .normal
+                }
+                if let refusal = try await client.enqueue([command]).first?.error { status = refusal }
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    func walkHere() {
+        guard let observer else { return }
+        let p = observer.location
+        send(.init(verb: "relocate", x: p.x, z: p.y))
+    }
+
+    func visitAircraft() {
+        struct Aircraft: Decodable {
+            struct Position: Decodable { let x, z: Int32 }
+            let pose: Position
+        }
+        guard let client else { return }
+        Task {
+            do {
+                let data = try await client.inspect(2_500_000_000)
+                let p = try JSONDecoder().decode(Aircraft.self, from: data).pose
+                send(.init(verb: "relocate", x: p.x, z: p.z))
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    func restore(_ url: URL) async throws {
+        guard let client else { return }
+        try await client.restore(from: url)
+        movement = .zero
+        lastWalk = .zero
+        wheel = .zero
+        speed = .paused
+        observer?.follow = true
+        status = url.lastPathComponent
+    }
+
+    func travel(_ place: Place, by verb: String, value: Int32 = 0) {
+        let p = StreetGround.grid(Double(place.x), Double(place.z))
+        send(.init(verb: verb, x: Int32((p.x*1000).rounded()), z: Int32((p.y*1000).rounded()),value:value))
+    }
+
+    func near(_ kind: UInt32, _ verb: String, value: Int32 = 0) {
+        guard let target = observer?.nearest(kind) else {
+            status = kind == 4 ? "No nearby train" : "No nearby lock"
+            return
+        }
+        send(.init(verb: verb, target: target, value: value))
+    }
+}
+
+#if os(tvOS)
+private struct SimulationView: View {
+    @StateObject private var session = SimulationSession()
+    @Environment(\.scenePhase) private var phase
+    @State private var replacing = false
+    @State private var tvMinute: Int?
+    private var stops: [Place] {
+        let anchors = ["carfax", "broad-street-shops", "broad-street-cab-rank", "oxford-station", "station-cab-rank",
+                       "high-street", "magdalen-bridge", "wolvercot-lock", "roundham-lock", "eynsham-station"]
+        return session.observer?.places.filter { anchors.contains($0.anchor) } ?? []
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Surface(screen: session.screen).ignoresSafeArea()
+            if session.controls {
+                panel
+            } else {
+                Text("Play/Pause for controls").font(.caption).padding().allowsHitTesting(false)
+            }
+        }
+        .task { await session.start() }
+        .onChange(of: phase) { _, next in session.active(next == .active,foreground:next == .active) }
+        .onPlayPauseCommand { tvMinute = nil; session.toggleControls() }
+        .onExitCommand {
+            if tvMinute != nil { tvMinute = nil }
+            else if !session.controls { session.toggleControls() }
+        }
+    }
+
+    private func timePicker(_ minute: Int) -> some View {
+        VStack {
+            Text("Left or right for minutes · Up or down for hours · Back to cancel")
+            GeometryReader { geometry in
+                let offset = (geometry.size.width-24)*CGFloat(minute)/1439
+                Capsule().fill(.secondary).frame(height:6).offset(y:9)
+                Circle().fill(.white).frame(width:24,height:24).offset(x:offset)
+            }.frame(width:940,height:24)
+            Text("A jump starts a new timeline and pauses. Save first to keep this run.")
+            Button("Jump to " + session.timeLabel(minute)) {
+                tvMinute = nil
+                session.jump(to:minute)
+            }
+            .accessibilityAdjustableAction { direction in
+                tvMinute = (minute + (direction == .increment ? 1 : 1439)) % 1440
+            }
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: tvMinute = (minute+1439)%1440
+                case .right: tvMinute = (minute+1)%1440
+                case .up: tvMinute = (minute+60)%1440
+                case .down: tvMinute = (minute+1380)%1440
+                @unknown default: break
+                }
+            }
+        }
+    }
+
+    private var panel: some View {
+        VStack {
+            if !session.status.isEmpty { Text(session.status) }
+            if let tvMinute {
+                timePicker(tvMinute)
+            } else if let goal = session.clockGoal {
+                ProgressView("Jumping to " + session.timeLabel(goal))
+            } else if session.ready {
+                HStack {
+                    Text(session.clock).monospacedDigit()
+                    Button("Explore") { session.toggleControls() }
+                        .accessibilityHint("Use the remote to move. Play or Pause returns to controls.")
+                    Button(session.paused ? "Play" : "Pause") { session.play(session.paused ? .normal : .paused) }
+                    Menu("Time") {
+                        Button("Simulation time") { tvMinute = session.minute }
+                        Toggle("Follow city light",isOn:$session.followLight)
+                        Menu("Lighting preview") {
+                            ForEach(Atmosphere.times.indices,id:\.self) { i in
+                                Button(Atmosphere.times[i]) {
+                                    session.followLight = false
+                                    session.renderer?.atmosphere.hour = i
+                                }
+                            }
+                        }
+                        Button("1×") { session.play(.normal) }
+                        Button("2×") { session.play(.twice) }
+                        Button("4×") { session.play(.four) }
+                        Button("8×") { session.play(.eight) }
+                        Button("Maximum") { session.play(.maximum) }
+                        Button("Wait for train") { session.wait("train_arrived") }
+                        Button("Wait for carriage") { session.wait("cab_ready") }
+                        Button("Wait for destination") { session.wait("cab_arrived") }
+                        Button("Wait for cart") { session.wait("cart_clear") }
+                    }
+                    Menu("Place") {
+                        ForEach(stops, id: \.anchor) { place in Button(place.name) { session.visit(place) } }
+                        Menu("All places") {
+                            let places = session.observer?.places ?? []
+                            let groups = Dictionary(grouping:places) { String($0.name.prefix(1)).uppercased() }
+                            ForEach(groups.keys.sorted(),id: \.self) { letter in
+                                Menu(letter) {
+                                    ForEach(groups[letter] ?? [],id: \.anchor) { p in
+                                        Button(p.name) { session.visit(p) }
+                                    }
+                                }
+                            }
+                        }
+                        Button("Walk here") { session.walkHere() }
+                        Button("Follow traveller") { session.observer?.follow = true }
+                        Button("Free camera") { session.move(.zero); session.observer?.follow = false }
+                    }
+                    Menu("Travel") {
+                        Menu("Cab") {
+                            Button("Hail") { session.send(.init(verb: "hail")) }
+                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "book") } }
+                            Button("Cancel") { session.send(.init(verb: "cancel")) }
+                        }
+                        Button("Board train") { session.near(4, "board") }
+                        Button("Alight") { session.send(.init(verb: "alight")) }
+                        Menu("Drive") {
+                            let fleet = session.observer?.vehicles ?? []
+                            ForEach(fleet.indices,id:\.self) { index in
+                                Menu(fleet[index].make) {
+                                    ForEach(stops,id:\.anchor) { place in
+                                        Button(place.name) { session.travel(place,by:"drive",value:Int32(index+1)) }
+                                    }
+                                }
+                            }
+                            Button("Drive parked vehicle") { session.send(.init(verb: "drive")) }
+                            Button("Brake") { session.send(.init(verb: "brake")) }
+                            Menu("Chauffeur") {
+                                ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "chauffeur") } }
+                            }
+                            Button("Wait for destination") { session.wait("motor_arrived") }
+                        }
+                        Menu("Canal lock") {
+                            Button("Automatic") { session.near(6, "lock_auto") }
+                            Button("Manual") { session.near(6, "lock_manual") }
+                            Button("Upper gate") { session.near(6, "lock", value: 0) }
+                            Button("Lower gate") { session.near(6, "lock", value: 1) }
+                            Button("Fill") { session.near(6, "lock", value: 2) }
+                            Button("Empty") { session.near(6, "lock", value: 3) }
+                            Button("Wait for gear") {
+                                if let id = session.observer?.nearest(6) { session.wait("lock_finished", id: id) }
+                            }
+                        }
+                        Menu("Flight") {
+                            Button("Walk to aircraft") { session.visitAircraft() }
+                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "fly") } }
+                            Button("Land") { session.send(.init(verb: "land")) }
+                            Button("Wait for landing") { session.wait("landed") }
+                        }
+                    }
+                    Menu("Session") {
+                        Button("Save on Apple TV") {
+                            if session.hasSavedSession { replacing = true }
+                            else { session.saveSlot() }
+                        }
+                        .accessibilityHint("Saves one local session. Apple TV may clear it to free space.")
+                        Button("Resume saved session") { session.resumeSlot() }
+                            .accessibilityHint("Loads Oxford.oxsession and continues at normal speed.")
+                    }
+                    .disabled(session.transferring)
+                    .confirmationDialog("Replace the saved session on this Apple TV?", isPresented: $replacing, titleVisibility: .visible) {
+                        Button("Replace saved session", role: .destructive) { session.saveSlot() }
+                        Button("Cancel", role: .cancel) {}
+                    }
+                }
+            } else if session.status.isEmpty { ProgressView() }
+        }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).padding()
+    }
+}
+#endif
