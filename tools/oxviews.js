@@ -365,9 +365,15 @@ export function viewer(){
         for(const _ of select.extend(root,nodes,null,lastEye)){}
       }
     }
+    // Isolated sheets have no spatial cells. Include removed meshes too,
+    // so a cut or a new opening clears the previous shadow and reflection.
+    const bounds=new T.Sphere(new T.Vector3(),Infinity),items=[]
+    for(const root of [...current.filter(root=>!next.includes(root)),...fresh]){
+      root.traverse(mesh=>{if(mesh.isMesh)items.push({mesh,sphere:bounds})})
+    }
+    lights.deposits.invalidate({bounds,items})
     next.forEach(root=>shaded.add(root))
     current=next
-    lights.deposits.invalidate(new T.Sphere(new T.Vector3(),Infinity))
     renderer.shadowMap.needsUpdate=true
   }
   // An untextured pass on the same camera. Hide the sky and workshop
