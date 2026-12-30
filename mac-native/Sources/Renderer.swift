@@ -505,10 +505,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         wardrobe = try Wardrobe(directory:directory,device:device)
 
         // Metal reads the same mapped terrain samples as the Swift ground solver.
-        let samples = navigation.terrain as NSData
-        let aligned = (samples.length + 16383) & ~16383
-        guard let buffer = device.makeBuffer(bytesNoCopy: UnsafeMutableRawPointer(mutating: samples.bytes),
-                                              length: aligned, options: .storageModeShared,
+        let samples = navigation.terrain
+        guard let buffer = device.makeBuffer(bytesNoCopy: samples.base,
+                                              length: samples.mappedLength, options: .storageModeShared,
                                               deallocator: { [samples] _, _ in withExtendedLifetime(samples) {} })
         else { throw CocoaError(.fileReadTooLarge) }
         heights = buffer
@@ -761,6 +760,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         let mist = simd_clamp((atmosphere.sky.y-0.5)/0.43,0,1)
         let visibility = range + (620-range)*mist*mist
         let skyline = max(540*(1+max(0,position.y-85)*0.007),visibility)
+        // Include the snapped strip, normal samples and draped tree clusters.
+        let spacing = TerrainStrip.spacing(height:position.y,skyline:skyline)
+        let apron = max(2700,skyline,137*spacing.x + 25*spacing.y) + 256
+        navigation.terrain.prepare(eye:position,grid:navigation.grids[0],radius:apron)
         if changed || updateSun || updateDistrict {
             city.prepare(eye: position, forward: forward, right: right, aspect: aspect, slope: slope, height:renderHeight,
                          skyline: skyline, updateSun: updateSun, district: updateDistrict ? district : nil,

@@ -1,5 +1,6 @@
 import Compression
 import Metal
+import OxfordSimulation
 import simd
 
 private struct Street: Decodable {
@@ -100,7 +101,6 @@ private struct Catalogue: Decodable {
     let streets: [Street]
     let pages: [[Int]]
     let atlas: Atlas
-    let stones: [[SIMD3<Double>]]
 }
 
 // Each mesh has a single map. Keep the type and painted panel at their
@@ -163,25 +163,21 @@ func inflate(_ data: NSData, _ offset: Int, _ length: Int, _ dst: UnsafeMutableR
     return compression_decode_buffer(dst.assumingMemoryBound(to: UInt8.self), size, source, length, nil, COMPRESSION_ZLIB) == size
 }
 
-// A stone's outline comes from bankDeposits.js. Reconstruct just XYZ on
-// the streaming queue using the section's original rotation and slope.
-private struct Stone {
-    let first, form, x, y, z, dx, dz, long, short, thick, c, s, tilt: Double
-
-    func place(_ shapes: [[SIMD3<Double>]], _ vertices: UnsafeMutablePointer<Float>, _ count: Int) -> Bool {
-        guard let start = Int(exactly:first), let slot = Int(exactly:form), shapes.indices.contains(slot),
-              start >= 0, start <= count-shapes[slot].count else { return false }
-        var i = start*6
-        for p in shapes[slot] {
-            let u = p.x*long*c-p.y*short*s
-            let v = p.x*long*s+p.y*short*c
-            let h = dx*u+dz*v+thick*(p.z+p.x*tilt)
-            vertices[i] = Float(x+u)
-            vertices[i+1] = Float(y+h)
-            vertices[i+2] = Float(z+v)
-            i += 6
+// Each lane holds the wrapping byte differences between successive rows.
+private func restoreLanes(_ source: UnsafePointer<UInt8>, _ target: UnsafeMutablePointer<UInt8>,
+                          _ start: inout Int, _ width: Int, _ runs: [Range<Int>]) {
+    if runs.isEmpty { return }
+    for lane in 0..<width {
+        var value: UInt8 = 0
+        for run in runs {
+            var i = run.lowerBound+lane
+            while i < run.upperBound {
+                value &+= source[start]
+                target[i] = value
+                start += 1
+                i += width
+            }
         }
-        return true
     }
 }
 
@@ -190,39 +186,63 @@ private struct Stone {
 // Road contacts and Metal draws decode the same bytes on separate queues.
 private struct PackedPage {
     let offset, length, size, vertices, laneBytes: Int
+    let bankStride: Int?
 
     init(_ values: [Int]) {
         offset = values[0]
         length = values[1]
         size = values[2]
-        vertices = values.count == 5 ? values[3] : 0
-        laneBytes = values.count == 5 ? values[4] : size
+        vertices = values.count >= 5 ? values[3] : 0
+        laneBytes = values.count >= 5 ? values[4] : size
+        bankStride = values.count == 6 ? values[5] : nil
     }
 
-    func decode(_ archive: NSData, into target: UnsafeMutableRawPointer, stones: [[SIMD3<Double>]] = []) -> Bool {
+    // Contacts and rendering read identical sections. The draw queue
+    // additionally constructs the seeds' visible stones on the bank.
+    func bankRecipe(_ archive: NSData) -> NSData? {
+        guard let width = bankStride, offset >= 0, length > 0, offset <= archive.length-length,
+              laneBytes >= 24, laneBytes <= Int(UInt32.max),
+              let data = NSMutableData(length:laneBytes) else { return nil }
+        if width == 0 {
+            return inflate(archive,offset,length,data.mutableBytes,laneBytes) ? data : nil
+        }
+        guard width == 20, (laneBytes-24)%width == 0 else { return nil }
+        let lanes = UnsafeMutablePointer<UInt8>.allocate(capacity:laneBytes)
+        defer { lanes.deallocate() }
+        guard inflate(archive,offset,length,lanes,laneBytes) else { return nil }
+        data.mutableBytes.copyMemory(from:lanes,byteCount:24)
+        var start = 24
+        restoreLanes(lanes,data.mutableBytes.assumingMemoryBound(to:UInt8.self),&start,width,[24..<laneBytes])
+        return data
+    }
+
+    func decode(_ archive: NSData, into target: UnsafeMutableRawPointer) -> Bool {
+        if bankStride != nil {
+            guard size > 56, size <= Int(UInt32.max), let recipe = bankRecipe(archive) else { return false }
+            let capacity = UInt32(size-56)
+            let data = recipe.bytes.assumingMemoryBound(to:UInt8.self)
+            guard ox_landscape_mesh(data,UInt32(laneBytes),target.assumingMemoryBound(to:UInt8.self),capacity,24) == capacity
+            else { return false }
+            // One level, white-tinted riparian instance in the page's local frame.
+            let model = target.advanced(by:size-56)
+            model.initializeMemory(as:UInt8.self,repeating:0,count:56)
+            let matrix = model.assumingMemoryBound(to:Float.self)
+            matrix[0] = 1; matrix[4] = 1; matrix[8] = 1
+            matrix[9] = Float(recipe.bytes.loadUnaligned(fromByteOffset:8,as:Double.self))
+            matrix[11] = Float(recipe.bytes.loadUnaligned(fromByteOffset:16,as:Double.self))
+            model.storeBytes(of:SIMD4<UInt8>(255,255,255,17),toByteOffset:48,as:SIMD4<UInt8>.self)
+            model.storeBytes(of:UInt8(1),toByteOffset:52,as:UInt8.self)
+            return true
+        }
         if vertices == 0 && laneBytes == size { return inflate(archive,offset,length,target,size) }
-        let record = MemoryLayout<Stone>.stride
-        guard vertices >= 0, vertices <= size/24, size % 4 == 0, laneBytes >= size,
-              (laneBytes-size) % (vertices == 0 ? 4 : record) == 0 else { return false }
+        guard vertices >= 0, vertices <= size/24, size % 4 == 0, laneBytes >= size, laneBytes%4 == 0 else { return false }
         let lanes = UnsafeMutablePointer<UInt8>.allocate(capacity:laneBytes)
         defer { lanes.deallocate() }
         guard inflate(archive,offset,length,lanes,laneBytes) else { return false }
         let bytes = target.assumingMemoryBound(to:UInt8.self)
         var source = 0
         func restore(_ width: Int, _ runs: [Range<Int>]) {
-            if runs.isEmpty { return }
-            for lane in 0..<width {
-                var value: UInt8 = 0
-                for run in runs {
-                    var i = run.lowerBound+lane
-                    while i < run.upperBound {
-                        value &+= lanes[source]
-                        bytes[i] = value
-                        source += 1
-                        i += width
-                    }
-                }
-            }
+            restoreLanes(lanes,bytes,&source,width,runs)
         }
         if vertices == 0 {
             // Scatter straight into the original Metal layout, including
@@ -255,11 +275,66 @@ private struct PackedPage {
         }
         restore(24,[0..<vertices*24])
         restore(4,[vertices*24..<size])
-        for offset in stride(from:size,to:laneBytes,by:record) {
-            let stone = UnsafeRawPointer(lanes).loadUnaligned(fromByteOffset:offset,as:Stone.self)
-            guard stone.place(stones,target.assumingMemoryBound(to:Float.self),vertices) else { return false }
-        }
         return true
+    }
+}
+
+// A camera or tow horse can arrive before the streaming queue. Resolve
+// the top of the local section from its small physical recipe alone.
+// Only the render queue ever has to allocate the expanded mesh.
+final class BankSurface {
+    private struct Sheet {
+        let bounds: SIMD4<Float>
+        let packet: PackedPage
+    }
+    private var sheets = [Sheet]()
+    private var cells = [Int:[Int]]()
+    private let resident = NSCache<NSNumber,NSData>()
+    private let archive: NSData
+
+    init(_ archive: NSData) {
+        self.archive = archive
+        resident.totalCostLimit = 2 * 1024 * 1024
+        resident.countLimit = 32
+    }
+
+    fileprivate func register(_ streets: [Street], pages: [Page]) {
+        sheets.removeAll()
+        cells.removeAll()
+        resident.removeAllObjects()
+        for street in streets {
+            let packet = pages[street.page].packet
+            if packet.bankStride == nil { continue }
+            let id = sheets.count
+            sheets.append(Sheet(bounds:SIMD4(street.left,street.top,street.right,street.bottom),packet:packet))
+            for j in Int(floor(street.top/32))...Int(floor(street.bottom/32)) {
+                for i in Int(floor(street.left/32))...Int(floor(street.right/32)) {
+                    cells[i+j*65536,default:[]].append(id)
+                }
+            }
+        }
+    }
+
+    func height(_ x: Float, _ z: Float, above ground: Float) -> Float {
+        guard let nearby = cells[Int(floor(x/32))+65536*Int(floor(z/32))] else { return ground }
+        var top = ground
+        for id in nearby {
+            let sheet = sheets[id], b = sheet.bounds
+            guard x >= b.x, x <= b.z, z >= b.y, z <= b.w else { continue }
+            let key = NSNumber(value:id), data: NSData
+            if let hit = resident.object(forKey:key) {
+                data = hit
+            } else {
+                guard let page = sheet.packet.bankRecipe(archive) else { fatalError("Corrupt bank section") }
+                resident.setObject(page,forKey:key,cost:page.length)
+                data = page
+            }
+            let u = Double(x)-data.bytes.loadUnaligned(fromByteOffset:8,as:Double.self)
+            let v = Double(z)-data.bytes.loadUnaligned(fromByteOffset:16,as:Double.self)
+            let y = ox_landscape_height(data.bytes.assumingMemoryBound(to:UInt8.self),UInt32(data.length),u,v)
+            if y.isFinite { top = max(top,Float(y)) }
+        }
+        return top
     }
 }
 
@@ -566,8 +641,8 @@ private final class Page {
     }
     #endif
 
-    func unpack(_ archive: NSData, into target: UnsafeMutableRawPointer, device: MTLDevice, stones: [[SIMD3<Double>]]) -> Bool {
-        guard packet.decode(archive,into:target,stones:stones) else { return false }
+    func unpack(_ archive: NSData, into target: UnsafeMutableRawPointer, device: MTLDevice) -> Bool {
+        guard packet.decode(archive,into:target) else { return false }
         for start in boxShapes where Int(start)+24*24 <= size {
             markBox(target.advanced(by:Int(start)),at:start)
         }
@@ -750,7 +825,6 @@ final class City {
     private var centre = SIMD2<Float>(repeating:.infinity)
     private var ceiling: Float = 0, skylineLimit: Float = 0
     private let pages: [Page]
-    private let stones: [[SIMD3<Double>]]
     private var candidates: [(priority: Float, reach: Float, index: Int)] = []
     private var visible: [Batch] = []
     private var levelBatches: [Batch] = []
@@ -863,8 +937,8 @@ final class City {
         archive = navigation.archive
         records = try NSData(contentsOf: directory.appendingPathComponent("draws.bin"), options: .alwaysMapped)
         pages = index.pages.map(Page.init)
-        stones = index.stones
         streets = index.streets
+        navigation.banks.register(streets,pages:pages)
         let draws = records.bytes.assumingMemoryBound(to: Draw.self)
         let variants = Dictionary(uniqueKeysWithValues:shapes.enumerated().map { ($1.middle,UInt8($0+1)) })
         var planting = [UInt8](repeating:0,count:records.length/MemoryLayout<Draw>.stride)
@@ -877,7 +951,7 @@ final class City {
         wallDraws = walls
         for i in 0..<(records.length / MemoryLayout<Draw>.stride) {
             let d = draws[i]
-            if d.length == 36 && d.indices == d.vertices+24*24 && !d.specimen {
+            if d.length == 36 && d.indices == d.vertices+24*24 && !d.specimen && pages[d.shapeIndex].packet.vertices == 0 {
                 pages[d.shapeIndex].boxShapes.insert(d.vertices)
             }
             #if os(macOS)
@@ -945,9 +1019,9 @@ final class City {
             outstanding += 1
             queuedBytes += page.size
             page.loading = true
-            loader.addOperation { [device, archive, stones] in
+            loader.addOperation { [device, archive] in
                 let buffer = device.makeBuffer(length: page.size, options: .storageModeShared)
-                let ready = buffer.map { page.unpack(archive,into:$0.contents(),device:device,stones:stones) } ?? false
+                let ready = buffer.map { page.unpack(archive,into:$0.contents(),device:device) } ?? false
                 DispatchQueue.main.async {
                     self.outstanding -= 1
                     self.queuedBytes -= page.size
@@ -2421,20 +2495,19 @@ private extension Page {
                 let a = Int(floor((low.x-grid.x)/4)), b = Int(floor((low.z-grid.y)/4))
                 let c = Int(ceil((high.x-grid.x)/4)), f = Int(ceil((high.z-grid.y)/4))
                 if a>=0 && b>=0 && c<Int(grid.z) && f<Int(grid.w) && c-a<32 && f-b<32 {
-                    navigation.terrain.withUnsafeBytes { raw in
-                        let samples = raw.bindMemory(to:UInt16.self)
-                        var base = UInt16.max, top = UInt16.min
-                        for j in b...f {
-                            let row = j*Int(grid.z)
-                            for k in a...c {
-                                let value = samples[row+k]
-                                base = min(base,value)
-                                top = max(top,value)
-                            }
+                    navigation.terrain.reserve(a,b,c,f)
+                    let samples = navigation.terrain.samples
+                    var base = UInt16.max, top = UInt16.min
+                    for j in b...f {
+                        let row = j*Int(grid.z)
+                        for k in a...c {
+                            let value = samples[row+k]
+                            base = min(base,value)
+                            top = max(top,value)
                         }
-                        low.y += Float(base)/256-32
-                        high.y += Float(top)/256-32
                     }
+                    low.y += Float(base)/256-32
+                    high.y += Float(top)/256-32
                 } else {
                     low.y = d.bounds.y-d.bounds.w
                     high.y = d.bounds.y+d.bounds.w

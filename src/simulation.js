@@ -23,6 +23,7 @@ import {walkingLevel} from './survey/levels.js'
 import {grid} from './survey/southRoads.js'
 import {orbit} from './viewer/orbit.js'
 import {river} from './water/waterways.js'
+import {streamSurfaces} from './landscape/surfaceEngine.js'
 import {laneWindow} from './landscape/v2/fieldMap.js'
 import {growth} from './landscape/growth.js'
 import {aggregate} from './landscape/aggregate.js'
@@ -78,7 +79,7 @@ const snapshots=simulation.display
 const metadata=await simulation.inspect(Entity.META)
 const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uniforms,renderer,false,lighting)
 air.uniforms.mineral.onError=failed
-const {flow,material:canalSurface}=river(scene,air.uniforms)
+const {flow,material:canalSurface}=river(scene,air.uniforms,streamSurfaces(snapshots.compiled,failed))
 const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
 const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)

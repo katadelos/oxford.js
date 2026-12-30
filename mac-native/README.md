@@ -29,6 +29,8 @@ The native app bundles the same physical city as the web viewer from `dist/world
 
 Use [`./oxford world --apple`](../docs/build.md#what-the-compiler-produces) to inspect the exported resources. The [street loader](Sources/City.swift) restores each page directly into its Metal layout. [Motion clips](Sources/Activity.swift) share topology and colours. Each pose can be read independently with at most one reference pose, so seeking never has to decode an entire gait. The viewer keeps nearby poses in memory and releases old ones under pressure. Texture arrays load a sheet at a time.
 
+The [survey loader](Sources/Navigation.swift) expands compressed terrain tiles into a temporary mapping shared by navigation and Metal. Wallingford and the horizon stay resident. [Bank pages](../docs/architecture.md#rivers-and-retained-ground) store section measurements and surface samples. The native engine can sample heights before building the visible triangles, gravel and pitching. The Apple exporter uses the WebAssembly build of the same engine to size the buffers.
+
 Run `make apple-project` after changing Rust code or adding native files. This rebuilds `dist/apple/OxfordSimulation.xcframework` and regenerates the project.
 
 ## Shared simulation sessions

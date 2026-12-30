@@ -12,7 +12,7 @@ extension OxfordPose {
 // Presentation only. The observer can move between named places without
 // submitting a physical command or changing the set of active travellers.
 final class SimulationDisplay {
-    private struct Atlas: Decodable { let places: [Place], grids: [[Int]] }
+    private struct Atlas: Decodable { let places: [Place], grids: [[Int]], tileSize: Int }
     private struct Mount: Decodable {
         let centre, length: Int32
         let eye: SIMD3<Int32>
@@ -75,9 +75,10 @@ final class SimulationDisplay {
     func surroundings() -> (shore:Float,grass:Bool) {
         (nearestPose(5, range:55) == nil ? 0 : 1, false)
     }
-    let terrain: Data
+    let terrain: TerrainSurvey
     let grids: [SIMD4<Float>]
     private let roads: RoadSurface
+    let banks: BankSurface
     var archive: NSData { roads.archive }
     let places: [Place]
     private let catalog: Models
@@ -128,12 +129,12 @@ final class SimulationDisplay {
         }
         catalog = try decoder.decode(Models.self, from: models)
         let survey: Atlas = try read("navigation.json")
-        terrain = try Data(contentsOf: directory.appendingPathComponent("terrain.bin"), options: .alwaysMapped)
         roads = try RoadSurface(directory)
+        banks = BankSurface(roads.archive)
         guard !survey.places.isEmpty, survey.grids.count == 3,
-              survey.grids.allSatisfy({ $0.count == 5 && $0[3] > 1 && $0[4] > 1 }),
-              survey.grids.reduce(0, { $0 + $1[3] * $1[4] * 2 }) == terrain.count
+              survey.tileSize > 0, survey.grids.allSatisfy({ $0.count == 5 && $0[3] > 1 && $0[4] > 1 })
         else { throw CocoaError(.fileReadCorruptFile) }
+        terrain = try TerrainSurvey(directory, grids:survey.grids, tileSize:survey.tileSize)
         grids = survey.grids.map { SIMD4(Float($0[0]), Float($0[1]), Float($0[3]), Float($0[4])) }
         places = survey.places
         let traffic: Fleet = try read("traffic.json")
@@ -175,7 +176,8 @@ final class SimulationDisplay {
     }
 
     func height(_ x: Float, _ z: Float) -> Float {
-        Float(Navigation.ground(terrain, grids, Double(x), Double(z)))
+        let ground = Float(Navigation.ground(terrain, grids, Double(x), Double(z)))
+        return banks.height(x,z,above:ground)
     }
 
     func nearest(_ kind: UInt32) -> UInt32? {
@@ -377,8 +379,9 @@ final class SimulationDisplay {
 
     // The boat and its horse have independent sampled positions. Draw the
     // towline only when both ends are inside this observer's interest area.
-    private func tow(_ motion: OxfordMotion, at horse: SIMD3<Float>, root: simd_quatf, _ activity: Activity) {
+    private func tow(_ motion: OxfordMotion, at point: SIMD3<Float>, root: simd_quatf, _ activity: Activity) {
         guard let boat = motions.first(where: { $0.pose.id == motion.pose.parent }) else { return }
+        let horse = SIMD3(point.x,height(point.x,point.z),point.z)
         let along = root*yAxis(-.pi/2)
         let d = root.act(SIMD3<Float>(0,0,0.65))
         let rise = height(horse.x+d.x,horse.z+d.z) - height(horse.x-d.x,horse.z-d.z)

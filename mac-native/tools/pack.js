@@ -6,7 +6,6 @@ import {windowShape} from '../../src/core/windowShapes.js'
 import {foliage} from './foliage.js'
 import {specimens} from './specimens.js'
 import {deckMetal,setts} from '../../src/landscape/sett.js'
-import {stoneForms} from '../../src/water/bankDeposits.js'
 
 const byte = n => Math.round(Math.max(0, Math.min(1, n)) * 255)
 function pigment(bytes, k, r, g, b) {
@@ -235,33 +234,48 @@ export async function packer(write) {
     if(out!==lanes.length)throw Error('Incomplete street page')
     return lanes
   }
-  // Each road or bank is a single indexed mesh. Store neighbouring bytes
+  // Each road is a single indexed mesh. Store neighbouring bytes
   // as differences within each vertex lane, then within each index lane.
-  // On banks the rings keep their original normals, colour, UV and topology.
-  // Store their positions once per stone as a placement on its bedding plane.
-  function surfaceLanes(source,vertices,stones) {
-    const placements=new Float64Array(stones)
-    const xyz=new Float32Array(source.buffer,source.byteOffset,vertices*6)
-    for(let k=0;k<placements.length;k+=13){
-      const first=placements[k],end=first+stoneForms[placements[k+1]].length
-      for(let i=first*6;i<end*6;i+=6)xyz[i]=xyz[i+1]=xyz[i+2]=0
-    }
-    const lanes=new Uint8Array(source.length+placements.byteLength)
-    lanes.set(new Uint8Array(placements.buffer),source.length)
+  function roadLanes(source,vertices) {
+    const lanes=new Uint8Array(source.length)
     transpose(source,lanes,0,24,[{start:0,end:vertices*24}])
     transpose(source,lanes,vertices*24,4,[{start:vertices*24,end:source.length}])
     return lanes
   }
-  async function save(page,vertices=0,stones) {
-    if (!page.used) return
-    const source=vertices ? surfaceLanes(page.bytes(),vertices,stones) : streetLanes(page)
+  async function store(id,source,size,layout) {
     const compressed = new Blob([source]).stream().pipeThrough(new CompressionStream('deflate-raw'))
     const data = new Uint8Array(await new Response(compressed).arrayBuffer())
-    pages[page.id] = [bytes, data.length, page.used]
-    if(vertices||source.length!==page.used)pages[page.id].push(vertices,source.length)
-    await write('streets.bin', data)
+    pages[id]=[0,data.length,size,...layout]
+    // The projector can keep the original address of any matching page.
+    await write('streets.bin',new Blob([new Uint32Array([id,data.length,size]),data]))
     bytes += data.length
+  }
+  async function save(page,vertices=0) {
+    if (!page.used) return
+    const source=vertices ? roadLanes(page.bytes(),vertices) : streetLanes(page)
+    await store(page.id,source,page.used,vertices||source.length!==page.used ? [vertices,source.length] : [])
     page.used = 0
+  }
+  // Store the unmeshed section once. Draw counts refer to the mesh that
+  // the shared landscape engine builds directly into a resident page.
+  async function bank({bounds,vertices,indices,recipe}){
+    const id=pages.length,at=draws.reserve(48)
+    const [left,low,top,right,high,bottom]=bounds
+    const radius=Math.hypot(right-left,high-low,bottom-top)*.5
+    if(!Number.isFinite(radius)||vertices<=0||indices<=0||indices%3)throw Error('Invalid bank section')
+    const first=24*vertices+4*indices
+    new Float32Array(draws.buffer,at,6).set([(left+right)/2,(low+high)/2,(top+bottom)/2,radius,0,Infinity])
+    new Uint32Array(draws.buffer,at+24,6).set([id,0,24*vertices,indices,first,1])
+    streets.push([left,top,right,bottom,at/48,1,id,'bank'])
+    triangles+=indices/3
+    instances++
+    const width=new DataView(recipe.buffer,recipe.byteOffset,recipe.byteLength).getUint32(0,true)===1 ? 20 : 0
+    const source=width ? recipe.slice() : recipe
+    if(width){
+      if((recipe.length-24)%width)throw Error('Incomplete bank samples')
+      transpose(recipe,source,24,width,[{start:24,end:recipe.length}])
+    }
+    await store(id,source,first+56,[vertices,recipe.length,width])
   }
   let library, local
   const fullLibraries=[]
@@ -325,13 +339,7 @@ export async function packer(write) {
         halves[12*j+11] = T.DataUtils.toHalfFloat(coords.getY(j))
       }
     }
-    // Banks are indexed as they are authored. Retain the exact vertex
-    // order so each stone still addresses a contiguous run of vertices.
-    if(g.userData.stones){
-      const indices=page.reserve(length*4,4)
-      new Uint32Array(page.buffer,indices,length).set(g.index.array)
-      entry={id:page.id,vertices,indices,length,count:p.count}
-    }else entry=indexShape(page,vertices,p.count,length,g.index?.array)
+    entry=indexShape(page,vertices,p.count,length,g.index?.array)
     cache.set(g,entry)
     return entry
   }
@@ -551,29 +559,29 @@ export async function packer(write) {
       if(kind==='road'){
         const at=local.reserve(offsets.byteLength,4)
         new Uint32Array(local.buffer,at,offsets.length).set(offsets)
-      }
-      if(kind==='road'||kind==='bank'){
         const shape=shapes.get(group.geometry)
-        if(shape.vertices!==0||shape.id!==local.id)throw Error('Expected a single surface mesh')
-        await save(local,shape.count,group.geometry.userData.stones)
-        if(kind==='road')roads.push([key,...pages[shape.id]])
+        if(shape.vertices!==0||shape.id!==local.id)throw Error('Expected a single road mesh')
+        await save(local,shape.count)
+        roads.push([key,shape.id])
       }else await save(local)
       local = null
     }
     for(const page of fullLibraries)await save(page)
     fullLibraries.length=0
   }
-  async function finish() {
+  async function finish(addresses) {
     if (library) await save(library)
-    await write('roads.json',JSON.stringify(roads))
+    const offsets=await addresses()
+    if(offsets.length!==pages.length||!offsets.every(Number.isSafeInteger))throw Error('Missing street page address')
+    for(let i=0;i<pages.length;i++)pages[i][0]=offsets[i]
+    await write('roads.json',JSON.stringify(roads.map(([key,id])=>[key,...pages[id]])))
     await write('draws.bin',draws.bytes())
     await write('crowns.bin',crowns.bytes())
     await write('crowns.json',JSON.stringify(tiers))
     await leaves.finish(write)
     const atlas = await signs.finish(write)
-    const stones=stoneForms.map(form=>form.map(point=>point.slice(0,3)))
-    await write('city.json',JSON.stringify({pages,streets,atlas,stones}))
+    await write('city.json',JSON.stringify({pages,streets,atlas}))
     console.log('Metal archive',JSON.stringify({pages:pages.length,streets:streets.length,bytes,draws:draws.used/48,instances,triangles,atlas}))
   }
-  return {tile,finish,library(list) { for (const shape of list) if (shape) shared.add(shape) }}
+  return {tile,bank,finish,library(list) { for (const shape of list) if (shape) shared.add(shape) }}
 }

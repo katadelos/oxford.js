@@ -101,5 +101,10 @@ async function exportStreets(){
     for(const [offset,group] of groups.entries())await pack.tile(group,tiles[i+offset])
     if(i%1000===0)console.log('Packing street',i+1,'of',tiles.length)
   }
-  await pack.finish()
+  await pack.finish(async()=>{
+    if(pending.has('streets.bin'))await flush('streets.bin')
+    const response=await fetch('/streets.offsets')
+    if(!response.ok)throw Error('Could not resolve street page addresses')
+    return response.json()
+  })
 }

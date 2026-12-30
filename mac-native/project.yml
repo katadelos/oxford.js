@@ -20,25 +20,25 @@ targetTemplates:
       - framework: ../dist/apple/OxfordSimulation.xcframework
         embed: false
     postBuildScripts:
-      - name: Package simulation world
-        inputFiles: ["$(OXFORD_CITY)"]
-        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/world.oxcity"]
-        script: |
-          set -eu
-          /bin/cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
       - name: Package Oxford world
-        inputFiles: ["$(SRCROOT)/../dist/apple/World", "$(SRCROOT)/tools/world-files.txt"]
-        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/World"]
+        inputFiles: ["$(SRCROOT)/../dist/apple/World", "$(SRCROOT)/tools/world-files.txt", "$(OXFORD_CITY)"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/World", "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/world.oxcity"]
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          # Exporters replace individual packets without changing the directory.
-          # Clone the resources before signing so all targets can share APFS blocks.
+          # Compare subsecond timestamps too. A projection can replace several
+          # packets in one second. Clone changed resources before signing.
           mkdir -p "$SCRIPT_OUTPUT_FILE_0"
+          clone_packet() {
+            if [ -f "$2" ] && [ "$(/usr/bin/stat -f '%.9Fm:%z' "$1")" = "$(/usr/bin/stat -f '%.9Fm:%z' "$2")" ]; then
+              return
+            fi
+            /bin/cp -cp "$1" "$SCRIPT_OUTPUT_FILE_0/.packet"
+            /bin/mv -f "$SCRIPT_OUTPUT_FILE_0/.packet" "$2"
+          }
+          clone_packet "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_1"
           while IFS= read -r name; do
-            # A fresh destination inode allows a clone even on rebuild.
-            /bin/cp -cp "$SCRIPT_INPUT_FILE_0/$name" "$SCRIPT_OUTPUT_FILE_0/.packet"
-            /bin/mv -f "$SCRIPT_OUTPUT_FILE_0/.packet" "$SCRIPT_OUTPUT_FILE_0/$name"
+            clone_packet "$SCRIPT_INPUT_FILE_0/$name" "$SCRIPT_OUTPUT_FILE_0/$name"
           done < "$SCRIPT_INPUT_FILE_1"
           for packet in "$SCRIPT_OUTPUT_FILE_0"/*; do
             if [ -f "$packet" ] && ! /usr/bin/grep -Fqx "${packet##*/}" "$SCRIPT_INPUT_FILE_1"; then

@@ -1,9 +1,6 @@
 import * as T from 'three'
 import {river} from '../../src/water/waterways.js'
-import {fringe} from '../../src/landscape/v2/channelMesh.js'
-import {reachesV2} from '../../src/landscape/v2/channel.js'
-import {bankSide,bankCuts,buildBank} from '../../src/water/bankMesh.js'
-import {bankMaterial} from '../../src/water/bankMaterial.js'
+import {landscapePages} from '../../src/landscape/surfacePages.js'
 import {roadTiles,roadFaces,courseAt,roadSide,loadRoadPlan} from '../../src/landscape/roadPlan.js'
 import {heightAt,carriagewayHeight} from '../../src/landscape/terrain.js'
 
@@ -178,7 +175,6 @@ async function streets(pack){
 
 async function waterways(pack){
   const pages=sheets(),scene=new T.Group()
-  const banks=new Set()
   const {material}=river(scene,{})
   // Channel sections carry downstream velocity in metres/second and
   // the bed profile. Reserve blue to distinguish them from level pools.
@@ -186,16 +182,6 @@ async function waterways(pack){
     if(mesh.material!==material)continue
     const {position:p,uv:flow,color:profile}=mesh.geometry.attributes,ids=mesh.geometry.index.array
     for(let j=0;j<ids.length;j+=3){
-      // Stream the same 24 m bank meshes as the web viewer. Include a
-      // neighbouring strip for the top of the bank and the towpath.
-      if(!profile){
-        const a=ids[j],b=ids[j+1],c=ids[j+2]
-        const left=Math.floor((Math.min(p.getX(a),p.getX(b),p.getX(c))-12)/bankSide)
-        const east=Math.floor((Math.max(p.getX(a),p.getX(b),p.getX(c))+12)/bankSide)
-        const top=Math.floor((Math.min(p.getZ(a),p.getZ(b),p.getZ(c))-12)/bankSide)
-        const south=Math.floor((Math.max(p.getZ(a),p.getZ(b),p.getZ(c))+12)/bankSide)
-        for(let z=top;z<=south;z++)for(let x=left;x<=east;x++)banks.add(x+65536*z)
-      }
       const {vertices,colours,indices,slots,uv}=pages.cell(p.getX(ids[j]),p.getZ(ids[j]))
       for(let i=j;i<j+3;i++){
         const k=ids[i],key=mesh.id*4294967296+k
@@ -215,25 +201,7 @@ async function waterways(pack){
     }
   }
   await pages.emit(pack,'water')
-  const sediment=bankMaterial({})
-  async function bank(build,section){
-    const stones=[]
-    const mesh=build(section,sediment,stones)
-    if(!mesh)return
-    mesh.geometry.userData.stones=stones
-    mesh.updateMatrixWorld(true)
-    mesh.geometry.computeBoundingBox()
-    const {min,max}=mesh.geometry.boundingBox
-    const {x,z}=mesh.position
-    await pack.tile(mesh,{kind:'bank',bounds:[min.x+x,min.z+z,max.x+x,max.z+z]})
-  }
-  for(const reach of reachesV2)
-    for(const segment of reach.segments)await bank(fringe,segment)
-  for(const key of banks){
-    const row=Math.round(key/65536),x=(key-65536*row)*bankSide,z=row*bankSide
-    const cuts=bankCuts(x,z)
-    if(cuts.length)await bank(buildBank,{x,z,cuts})
-  }
+  for await(const page of landscapePages(scene,material))await pack.bank(page)
 }
 
 export async function surfaces(pack){

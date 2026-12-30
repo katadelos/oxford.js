@@ -3,7 +3,8 @@ import {cityArchive} from '../../src/core/cityArchive.js'
 import {plotIndex} from '../../src/survey/plotIndex.js'
 import {siteBlocks,yardBlocks,clearSites} from '../../src/world/obstacles.js'
 import {walkingGround} from '../../src/survey/walkingGround.js'
-import {heightAt,surveyGrid} from '../../src/landscape/terrain.js'
+import {heightAt} from '../../src/landscape/terrain.js'
+import {tileSize} from '../../src/landscape/terrainTiles.js'
 import {extent,horizon} from '../../src/data/heights.js'
 import {bounds} from '../../src/data/wallingfordTerrain.js'
 import {places} from '../../src/viewer/places.js'
@@ -41,12 +42,7 @@ function destinations({elevation,streetClear}){
 }
 
 export async function navigation(write){
-  const {field,town,valley}=surveyGrid()
   const grids=[extent,[...bounds,bounds[3]],horizon]
-  for(const [i,values] of [field,town,valley].entries()){
-    if(values.length!==grids[i][3]*grids[i][4])throw Error('Incomplete terrain '+i)
-    await write('terrain.bin',values)
-  }
   const source=document.getElementById('terrain')
   async function load(key,options){
     const unpack=cityArchive(source.asset(key+'.bin').href,{survey:true})
@@ -83,7 +79,7 @@ export async function navigation(write){
   plots.index.install(paving)
   const ground=walkingGround(blocks,plots,clearSites)
   const locations=destinations(ground)
-  await write('navigation.json',JSON.stringify({grids,places:locations}))
+  await write('navigation.json',JSON.stringify({grids,tileSize,places:locations}))
   console.log('Navigation:',locations.length,'places,',pages.length,'physical pages')
   return {...ground,plots,blocks,herd}
 }

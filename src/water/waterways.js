@@ -2,7 +2,7 @@ import {channels,signedDistance,level} from './channelLevels.js'
 import {bankMeshes} from './bankMesh.js'
 import {bankMaterial} from './bankMaterial.js'
 import {reachesV2} from '../landscape/v2/channel.js'
-import {channelSurface,channelMargins} from '../landscape/v2/channelMesh.js'
+import {channelSurface} from '../landscape/v2/channelMesh.js'
 import {axis,deckLevel} from '../survey/folly.js'
 import {lockHead,lockMouth,lockWidth} from '../survey/iffley.js'
 import {parkLakes} from '../survey/eynshamPark.js'
@@ -16,7 +16,7 @@ import {streamLine} from '../survey/castleSurvey.js'
 import {radii,water} from '../districts/west/castleMillPlan.js'
 import {race,mouths} from '../districts/west/castleMillRace.js'
 import * as T from 'three'
-import {garden,basins,gardenBank,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
+import {garden,basins,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
 import {gradeTerrainSteps,terrain,townTerrain} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 // Raise the gravel circuit above the flood meadow without filling the
@@ -85,21 +85,6 @@ export function* gradeSouth(){
         }else if(offset<10)h=Math.min(h,level-.82)
       }
     }
-    // Cut the bank below the masonry face and bring the lawn up behind
-    // it. Stop short of the bridge ramp and taper out into the meadow.
-    if(x>970&&x<1120&&z>394&&z<550){
-      for(let i=1;i<gardenBank.length;i++){
-        const [a,b]=gardenBank[i-1],[A,B]=gardenBank[i]
-        if(z>B)continue
-        const d=((a-x)*(B-b)+(z-b)*(A-a))/Math.hypot(A-a,B-b)
-        if(Math.abs(d)<6){
-          const cut=level-.62+2*T.MathUtils.smoothstep(d,-1.5,1.45)
-          const weight=T.MathUtils.smoothstep(z,394,410)*(1-T.MathUtils.smoothstep(z,532,550))
-          h=T.MathUtils.lerp(h,cut,weight*(1-T.MathUtils.smoothstep(Math.abs(d),3,6)))
-        }
-        break
-      }
-    }
     // OS college sheet and EA DTM (57.0–57.3 m). Retain the kitchen
     // yard on the west bank. The graded channel had cut into its sill.
     if(x>1114&&x<1153&&z>312&&z<358){
@@ -130,7 +115,7 @@ export function* gradeSouth(){
 
 // Water is added after the land materials are bound. Keep it horizontal across
 // both channels, with the banks providing the actual waterline.
-export function river(scene,air){
+export function river(scene,air,landscape){
   const clock={value:0}
   const material=new T.ShaderMaterial({
     uniforms:{clock,terrain,townTerrain,...air,...(import.meta.webgpu?{}:T.UniformsUtils.clone(T.UniformsLib.fog))},fog:true,side:T.DoubleSide,
@@ -202,8 +187,7 @@ export function river(scene,air){
   }),[0,2,1,0,3,2])
   for(const reach of reachesV2)scene.add(channelSurface(reach,material))
   const sediment=bankMaterial(air)
-  const margins=channelMargins(scene,reachesV2,sediment)
-  const banks=bankMeshes(scene,sediment)
+  const banks=bankMeshes(scene,sediment,landscape)
   // Carry the water a hand's breadth under the earthen toe. Even
   // where a bite falls between two stations it meets the wet step.
   for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)
@@ -254,7 +238,6 @@ export function river(scene,air){
   return {flow(t,eye){
     clock.value=t
     if(eye){
-      margins(eye)
       banks(eye)
     }
   },material}

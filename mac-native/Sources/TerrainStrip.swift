@@ -5,14 +5,18 @@ import simd
 // visible point lies between the two outermost projected corner rays,
 // regardless of the elevation of the land or the bank of the aircraft.
 final class TerrainStrip {
+    static func spacing(height: Float, skyline: Float) -> SIMD2<Float> {
+        let step = 4 * max(1, ceil((height-320)/210+1))
+        let rim = 4 * max(1, ceil((skyline-135*step)/96))
+        return SIMD2(step,rim)
+    }
+
     private struct Sector: Equatable {
         let spacing: SIMD2<Float>
         let left, right: Float
 
         init(_ view: ViewState) {
-            let step = 4 * max(1, ceil((view.eye.y-320)/210+1))
-            let rim = 4 * max(1, ceil((view.forward.w-135*step)/96))
-            spacing = SIMD2(step,rim)
+            spacing = TerrainStrip.spacing(height:view.eye.y,skyline:view.forward.w)
             let ahead = SIMD2(view.forward.x, view.forward.z)
             let width = SIMD2(view.right.x, view.right.z) * view.right.w
             let height = SIMD2(view.up.x, view.up.z) * view.up.w

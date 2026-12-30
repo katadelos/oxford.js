@@ -81,5 +81,5 @@ export async function presentation(compiled,layout){
     if(input)api.ox_free(input,capacity)
     api.ox_free(view,rigSize*4)
   }
-  return {accept,present,camera,visible,rig,dispose,get time(){return api.ox_present_tick(h)}}
+  return {compiled,accept,present,camera,visible,rig,dispose,get time(){return api.ox_present_tick(h)}}
 }

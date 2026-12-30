@@ -22,6 +22,7 @@ import {walkingGround} from './survey/walkingGround.js'
 import {world,grid,angle} from './survey/southRoads.js'
 import {clearSouth} from './survey/southGround.js'
 import {river} from './water/waterways.js'
+import {loadLandscape,surfaceEngine} from './landscape/surfaceEngine.js'
 import {compileWalks} from './activity/walks.js'
 import {crossings} from './rail/crossings.js'
 import {crossingRoad,path,roundPoints} from './activity/routes.js'
@@ -90,7 +91,8 @@ await build(farmland(scene,clearField,true))
 await build(farmland(scene,clearField))
 const {shadows,surfaces,deposits}=await daylight(scene,air.uniforms,renderer,false)
 air.uniforms.mineral.onError=loading.failed
-const {flow}=river(scene,air.uniforms)
+const landscape=surfaceEngine((await WebAssembly.instantiate(await loadLandscape())).exports)
+const {flow}=river(scene,air.uniforms,{synchronous:true,submit(recipe,apply){apply(landscape.mesh(recipe))}})
 renderer.shadowMap.needsUpdate=true
 const ground=scene.children.filter(o=>o.userData.groundBounds)
   .flatMap(group=>group.userData.patches?[group,...group.children]:group.children)

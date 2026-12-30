@@ -44,7 +44,8 @@ import {gradeSouth} from './water/waterways.js'
 import {radcliffe} from './districts/radcliffe/radcliffe.js'
 import {southSteps} from './districts/south.js'
 import {westSteps,outskirts} from './districts/west.js'
-import {gradeNorthPlots} from './landscape/terrain.js'
+import {gradeRetained} from './water/retainedBanks.js'
+import {gradeTerrain,gradeNorthPlots} from './landscape/terrain.js'
 import {hall} from './districts/central/hall.js'
 import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
@@ -86,6 +87,7 @@ export function* gradeOxford(){
   gradeHorspathRail()
   gradeBackbone()
   gradeLocks()
+  gradeRetained(gradeTerrain)
 }
 export function* centre(builder){
   hall();yield

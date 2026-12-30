@@ -1,10 +1,10 @@
 .PHONY: tvos macos apple-world apple-project
 
-apple-world: world
+apple-world: world sim-wasm
 	node mac-native/tools/export.cjs dist/apple/World
 
 apple-project: apple-sim
-	xcodegen generate --spec mac-native/project.yml
+	xcodegen generate --spec mac-native/project.yml --use-cache --cache-path "$(CURDIR)/dist/apple/project.cache"
 
 tvos: apple-world
 	$(MAKE) apple-project
@@ -15,15 +15,27 @@ macos: tvos
 .PHONY: apple-sim
 APPLE_SIM_TARGETS = $(addprefix aarch64-apple-,darwin tvos tvos-sim $(if $(filter 1,$(APPLE_ALL)),ios ios-sim visionos visionos-sim))
 APPLE_SIM_BUILD = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
+APPLE_SIM_LIB = "$(APPLE_SIM_BUILD)/$(1)/release/liboxford_bridge.a"
 
 apple-sim:
 	MACOSX_DEPLOYMENT_TARGET=14.0 IPHONEOS_DEPLOYMENT_TARGET=17.0 TVOS_DEPLOYMENT_TARGET=17.0 XROS_DEPLOYMENT_TARGET=1.0 \
 	  tools/sim-cargo build --locked --release -p oxford-bridge --lib \
 	  $(foreach target,$(APPLE_SIM_TARGETS),--target $(target))
 	@mkdir -p dist/apple
-	@set -eu; tmp=$$(mktemp -d dist/apple/bridge.XXXXXX); \
+	@set -eu; framework=dist/apple/OxfordSimulation.xcframework; \
+	  bridge_state() { \
+	    /usr/bin/stat -f '%N %z %.9Fm' mac-native/apple.mk sim/bridge/include/* \
+	      $(foreach target,$(APPLE_SIM_TARGETS),$(call APPLE_SIM_LIB,$(target))) \
+	      "$$framework/Info.plist" "$$framework"/*/Headers/* "$$framework"/*/liboxford_bridge.a; \
+	  }; \
+	  if test -f "$$framework/Info.plist" && test -f dist/apple/bridge.inputs && \
+	      bridge_state | /usr/bin/cmp -s dist/apple/bridge.inputs -; then \
+	    echo "Reusing OxfordSimulation.xcframework"; exit 0; \
+	  fi; \
+	  tmp=$$(mktemp -d dist/apple/bridge.XXXXXX); \
 	  xcodebuild -create-xcframework \
-	    $(foreach target,$(APPLE_SIM_TARGETS),-library "$(APPLE_SIM_BUILD)/$(target)/release/liboxford_bridge.a" -headers sim/bridge/include) \
+	    $(foreach target,$(APPLE_SIM_TARGETS),-library $(call APPLE_SIM_LIB,$(target)) -headers sim/bridge/include) \
 	    -output "$$tmp/OxfordSimulation.xcframework"; \
-	  if test -d dist/apple/OxfordSimulation.xcframework; then mv dist/apple/OxfordSimulation.xcframework "$$tmp/previous"; fi; \
-	  mv "$$tmp/OxfordSimulation.xcframework" dist/apple/; rm -rf "$$tmp"
+	  if test -d "$$framework"; then mv "$$framework" "$$tmp/previous"; fi; \
+	  mv "$$tmp/OxfordSimulation.xcframework" dist/apple/; \
+	  bridge_state > "$$tmp/bridge.inputs"; mv "$$tmp/bridge.inputs" dist/apple/; rm -rf "$$tmp"

@@ -70,15 +70,7 @@ export async function map(write,footways){
   const aliases=Object.fromEntries(landmarks.filter(([, ,label])=>label).map(([name,,label])=>[name,label]))
   const stations=stationViews.map(([name])=>name)
   for(const station of stations)icons[station]??=icons['Oxford station']
-  const sheets=[]
-  let start=0
-  for(const [key,x,y,width,height] of plates){
-    const response=await fetch('assets/maps/'+key+'.webp')
-    if(!response.ok)throw Error('Missing OS map '+key)
-    const image=await response.blob()
-    sheets.push({key,x,y,width,height,start,size:image.size})
-    await write('sheets.bin',image)
-    start+=image.size
-  }
+  // The exporter reads each original WebP directly into the Apple packet.
+  const sheets=plates.map(([key,x,y,width,height])=>({key,x,y,width,height}))
   await write('map.json',JSON.stringify({frame:[...grid(0,0),C,S],icons,aliases,stations,sheets}))
 }

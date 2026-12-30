@@ -19,6 +19,8 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         # LAN server confined to the published viewer and its assets.
         if self.server.server_address[0] == "127.0.0.1":
             url = urlsplit(path)
+            if url.path == "/landscape.wasm":
+                return str(ROOT / ".cache/oxford/cargo-target/wasm32-unknown-unknown/release/oxford_bridge.wasm")
             if url.path in ("/", "/index.html") and parse_qs(url.query).get("lint") == ["pavements"]:
                 return str(ROOT / "index.html")
             if re.fullmatch(r"/(?:tools/[\w-]+\.js|(?:src|lib)/[\w./-]+)", url.path):

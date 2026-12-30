@@ -7,7 +7,8 @@ import {frames} from './lockLevels.js'
 import {canalLevel} from '../survey/lockSites.js'
 import {iffleyBridges,iffleyDeck,ferryDeck,lockHead} from '../survey/iffley.js'
 import {channelFoot,channelBank} from '../landscape/v2/channel.js'
-import {gardenBank} from '../survey/botanicSurvey.js'
+import {retainedAt,retainedRows} from './retainedBanks.js'
+import {terrainRevision} from '../landscape/terrain.js'
 import {tow,hayfieldTow,collegeWalk,lockBridge,waltonFeet} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
 import {coggesSpans,spanHeight} from '../districts/north/coggesRiverLevels.js'
@@ -186,11 +187,6 @@ function protectedBank(a,b){
     const x=a-1594,z=b-2851
     if(iffleyDeck(a,b)!==null||Math.abs(2*x+z)<10.4&&-x+2*z> -4&&-x+2*z<74)return true
   }
-  if(a>972&&a<1116&&b>394&&b<553)for(let i=1;i<gardenBank.length;i++){
-    const [x,z]=gardenBank[i-1],[X,Z]=gardenBank[i],u=X-x,v=Z-z
-    const t=clamp(((a-x)*u+(b-z)*v)/(u*u+v*v))
-    if(Math.hypot(a-x-t*u,b-z-t*v)<2)return true
-  }
   if(a> -2700&&a< -427&&b< -83&&b> -7560)for(const frame of frames){
     const x=a-frame.a,z=b-frame.b
     if(Math.abs(x)>30||Math.abs(z)>30)continue
@@ -229,6 +225,7 @@ function lockFill(a,b){
 // and a compacted bench behind a towing edge. Vary the width of the
 // shelf more than the waterline. The upper Windrush has its own section.
 export function bankSurface(a,b,h,bank=shoreAt(a,b)){
+  if(retainedAt(a,b))return
   if(bank?.depth!==undefined)return channelBank(a,b)
   // At Worcester the footpath carries across the saddle between lake
   // and pound. At Aristotle and Wolvercot the tow leaves the cut to
@@ -309,6 +306,11 @@ export function bankVertex(x,z,terrain,road){
 // The walker can land between two steep sections. Interpolate the
 // visible triangle, including its buried end, rather than its tangents.
 export function bankHeight(x,z,h,a,b,terrain,road){
+  const edge=retainedAt(a,b)
+  if(edge){
+    const hit=edge.sample(retainedRows(edge,terrain,terrainRevision),a,b)
+    return Math.max(h,hit?.height??h)
+  }
   const near=shoreAt(a,b)
   if(near?near.distance< -1.65:towDistance(a,b)>3.16)return h
   if(near?.depth!==undefined)return channelFoot(a,b,h)

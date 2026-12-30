@@ -91,6 +91,13 @@ async function load(kind,force=[],fresh=false){
       if(!file.startsWith(root+path.sep))return route.abort()
       const name=path.relative(root,file)
       try{
+        if(name==='landscape.wasm'){
+          const repo=path.resolve(__dirname,'..')
+          require('node:child_process').execFileSync('make',['sim-wasm'],{cwd:repo})
+          const wasm=path.join(repo,'.cache/oxford/cargo-target/wasm32-unknown-unknown/release/oxford_bridge.wasm')
+          files.set(wasm,stamp(wasm))
+          return await route.fulfill({path:wasm,contentType:'application/wasm'})
+        }
         files.set(file,stamp(file))
         if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
