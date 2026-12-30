@@ -77,12 +77,29 @@ def object_names(manifest):
     return names
 
 
-def write_world(directory, manifest, objects):
-    folder = directory / 'objects'
-    folder.mkdir(parents=True)
-    for name in object_names(manifest):
-        source = objects.get(name) or WORLD / 'objects' / name
-        (folder / name).hardlink_to(source)
+class PacketChanges:
+    """Stage only new immutable names. Keep the validated directory across publications."""
+
+    def __init__(self, target, outputs):
+        self.prefix = (target / 'objects').relative_to(ROOT).as_posix() + '/'
+        self.retired = {key for key in outputs if key.startswith(self.prefix)}
+        self.kept = {}
+        self.outputs = outputs
+
+    def stage(self, directory, manifest, source):
+        folder = directory / 'objects'
+        folder.mkdir()
+        for name in object_names(manifest):
+            key = self.prefix + name
+            if key in self.retired:
+                self.kept[key] = self.outputs[key]
+                self.retired.remove(key)
+            else:
+                (folder / name).hardlink_to(source(name))
+
+
+def write_world(directory, manifest, objects, changes):
+    changes.stage(directory, manifest, objects.__getitem__)
     (directory / 'manifest.json').write_text(compact(manifest))
 
 

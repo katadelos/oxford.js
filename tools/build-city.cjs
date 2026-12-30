@@ -52,7 +52,6 @@ async function prepareNative(runtime,deflateVersion){
 }
 const packets={},products={}
 let previousProducts={},groundRecipe,coverRecipe,fieldRecipe,walkRecipe,plotRecipe,pavementRecipe,fittingRecipe,surveyRecipe,formsRecipe,graph
-const newBakes=new Set()
 let previous={},priorTiles={},hits=0
 const compiled={}
 const checksums={}
@@ -63,43 +62,23 @@ const elapsed=()=>((performance.now()-started)/1000).toFixed(1)+'s'
 // The catalogue assigns logical slots. Unchanged objects stay put when a
 // spatial split renumbers the whole street. Only link the delivery tree.
 const objects=path.join(cache,'objects')
-let cached={},bakes={},previousStamps={}
-const stamps={}
-function stamp(file){
-  const {ino,size,mtimeNs}=fs.statSync(file,{bigint:true})
-  return ino+'-'+size+'-'+mtimeNs
-}
-function valid(hash){
-  if(stamps[hash])return true
-  const file=path.join(objects,hash)
-  try{
-    const current=stamp(file)
-    if(previousStamps[hash]!==current&&digest(fs.readFileSync(file))!==hash)return false
-    stamps[hash]=current
-    return true
-  }catch(e){
-    if(e.code==='ENOENT')return false
-    throw e
-  }
+const store=require('./city-store.cjs')(objects,temp)
+const {valid,stamps}=store
+let cached={},bakes={}
+function packet(file,hash){
+  // The directory compiler reads the three JSON tables. Other consumers
+  // take packet hashes directly from the catalogue.
+  if(file.endsWith('.json')||file===path.join(temp,'relief.bin'))fs.linkSync(path.join(objects,hash),file)
+  checksums[path.relative(temp,file)]=hash
 }
 function restore(name,file){
   const hash=cached[name]
-  if(!hash||!valid(hash))return false
-  if(file.endsWith('.json')||file===path.join(temp,'relief.bin'))fs.linkSync(path.join(objects,hash),file)
-  checksums[path.relative(temp,file)]=hash
+  if(!valid(hash))return false
+  packet(file,hash)
   return true
 }
 async function write(file,data){
-  await fs.promises.writeFile(file,data)
-  const hash=digest(data)
-  checksums[path.relative(temp,file)]=hash
-  if(!valid(hash)){
-    // Replacing a damaged link must leave a published snapshot intact.
-    const incoming=file+'.incoming'
-    fs.linkSync(file,incoming)
-    fs.renameSync(incoming,path.join(objects,hash))
-    stamps[hash]=stamp(file)
-  }
+  packet(file,await store.put(data))
 }
 
 async function archive(file,raw){
@@ -150,11 +129,11 @@ async function survey(name,bytes){
 }
 
 // Record the actual dependency graph for local viewer-only edits.
-const districtTools=['tools/district-modules.cjs','tools/district-colours.cjs','tools/district-edit.cjs',
+const compilerTools=['tools/city-store.cjs','tools/district-modules.cjs','tools/district-colours.cjs','tools/district-edit.cjs',
   'tools/unit-workers.cjs','tools/repaint.cjs']
 const colours={}
 const link=require('./district-edit.cjs').link(colours)
-const dependencies=new Set([...districtTools,'tools/tile-workers.cjs',...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/terrain.rs','tools/cover.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
+const dependencies=new Set([...compilerTools,'tools/tile-workers.cjs',...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/terrain.rs','tools/cover.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
   'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
 // The compiler needs the survey source and painting URLs, not the viewer UI.
 let html
@@ -379,26 +358,22 @@ async function bake(req,res,kind,name,lookup){
   }
   if(!products[name])throw Error('Missing measurements for '+name)
   const data=await runNative(req,[kind,source||path.join(temp,'empty'),path.join(temp,name)])
-  newBakes.add(name)
+  bakes[name]=store.adopt(path.join(temp,name))
   if(!reply){
     await archiveTransport(data)
     return res.writeHead(204).end()
   }
   products[reply]=products[name]
-  await fs.promises.writeFile(path.join(temp,reply),data)
-  newBakes.add(reply)
+  bakes[reply]=await store.put(data)
   return res.end(data)
 }
 
-// Resolve each plan once per build. Publish a file only after the survey
-// accepts the old measurements or finishes writing their replacement.
-// Keep the file reference available to a sequential drawing stage too.
+// Resolve each plan once per build. Both stages can read the same pages
+// once the survey accepts the measurements or publishes a replacement.
 const plans=new Map(['plots','pavement','west-pavement','fields','west-fields']
   .map(name=>[name,Promise.withResolvers()]))
-function servePlan(res,name,file){
-  const size=products[name+'-end']
-  const options=size===undefined?{}:{end:size-1}
-  return fs.createReadStream(file,options).on('error',error=>res.destroy(error)).pipe(res)
+function servePlan(res,name,id){
+  return store.send(res,id,products[name+'-end'])
 }
 async function compile(browser,stage,openings){
   const surveying=stage==='survey'
@@ -459,34 +434,32 @@ async function compile(browser,stage,openings){
         return res.writeHead(204).end()
       }
       if(!surveying&&url.startsWith('/plan/')){
-        const name=url.slice(6),file=await plans.get(name)?.promise
-        if(!file)throw Error('Missing physical plan '+name)
-        return servePlan(res,name,file)
+        const name=url.slice(6),id=await plans.get(name)?.promise
+        if(!id)throw Error('Missing physical plan '+name)
+        return servePlan(res,name,id)
       }
       if(surveying&&url.startsWith('/drawing/')){
         const id=url.slice(9),job=drawings.get(id)
         if(!job)throw Error('Unexpected district drawing '+id)
-        const name=districts.get(id),file=path.join(temp,name)
-        await fs.promises.writeFile(file,await buffer(req))
-        newBakes.add(name)
-        job.resolve(file)
+        const name=districts.get(id)
+        bakes[name]=await store.plan(await buffer(req))
+        job.resolve(bakes[name])
         return res.writeHead(204).end()
       }
       if(url.startsWith('/district/')){
         const id=url.slice(10),job=drawings.get(id)
-        const file=job?await job.promise:districts.has(id)&&path.join(objects,bakes[districts.get(id)])
-        if(!file)throw Error('Unknown district plan '+url)
-        return fs.createReadStream(file).on('error',error=>res.destroy(error)).pipe(res)
+        const plan=job?await job.promise:bakes[districts.get(id)]
+        if(!plan)throw Error('Unknown district plan '+url)
+        return store.send(res,plan)
       }
       if(url==='/trees'||url==='/houses'){
         const source=url==='/trees'?treeSource:houseSource
         if(!source)return res.writeHead(204).end()
-        return fs.createReadStream(source).on('error',error=>res.destroy(error)).pipe(res)
+        return store.send(res,source)
       }
       if(surveying&&(url==='/trees/save'||url==='/houses/save')){
         const name=url.split('/')[1]
-        await fs.promises.writeFile(path.join(temp,name),await buffer(req))
-        newBakes.add(name)
+        bakes[name]=await store.plan(await buffer(req))
         return res.writeHead(204).end()
       }
       if(!url.startsWith('/city/')&&!url.startsWith('/survey/'))await nativeReady
@@ -503,16 +476,15 @@ async function compile(browser,stage,openings){
         const name=region+kind+(plan?'':'-'+stage)
         if(action==='/accept'){
           if(kind!=='fields'||!products[name+'-end'])throw Error('Unexpected plan acceptance '+url)
-          plan.resolve(path.join(objects,bakes[name]))
+          plan.resolve(bakes[name])
           console.log('Reused planting plan after site checks',name)
           return res.writeHead(204).end()
         }
         if(action==='/save'){
           const bytes=kind==='fittings'?await runNative(req,['fittings']):await buffer(req)
           if(kind==='fields')products[name+'-end']=bytes.readUInt32LE()
-          await fs.promises.writeFile(path.join(temp,name),bytes)
-          newBakes.add(name)
-          plan?.resolve(path.join(temp,name))
+          bakes[name]=await store.plan(bytes)
+          plan?.resolve(bakes[name])
           if(kind==='fittings')return res.end(bytes)
           return res.writeHead(204).end()
         }
@@ -527,22 +499,21 @@ async function compile(browser,stage,openings){
         const key=products[name]=createHash('sha256').update(source).update(input).digest('hex')
         if(previousProducts[name]!==key||!bakes[name]||!valid(bakes[name]))return res.writeHead(204).end()
         if(plan){
-          const file=path.join(objects,bakes[name])
           if(kind==='fields'){
             products[name+'-end']=previousProducts[name+'-end']
             if(products[name+'-site']!==previousProducts[name+'-site'])
-              return fs.createReadStream(file).on('error',error=>res.destroy(error)).pipe(res)
+              return store.send(res,bakes[name])
           }
-          plan.resolve(file)
+          plan.resolve(bakes[name])
           console.log('Reused shared plan',name)
-          return servePlan(res,name,file)
+          return servePlan(res,name,bakes[name])
         }
         if(kind==='cover-match'||kind==='roads'){
           const prefix=path.relative(temp,output)+'/'+(kind==='roads'?'road-':'cover-')
           if(!restoreSet(file=>file.startsWith(prefix)))return res.writeHead(204).end()
         }
         console.log('Reused',name)
-        return res.end(await fs.promises.readFile(path.join(objects,bakes[name])))
+        return store.send(res,bakes[name])
       }
       if(!surveying&&url==='/courses')return res.end(execFileSync(native,['courses'],{input:await buffer(req),maxBuffer:2*1024*1024}))
       const job=url.match(/^\/(transport|surfaces|lanterns)(\/match)?$/)
@@ -588,8 +559,7 @@ async function compile(browser,stage,openings){
       }
       if(url==='/unit-context'||url==='/unit-light'||url==='/paint-slots'){
         const name=url.slice(1)+'-'+stage
-        await fs.promises.writeFile(path.join(temp,name),await buffer(req))
-        newBakes.add(name)
+        bakes[name]=await store.put(await buffer(req))
         products[name]=true
         return res.writeHead(204).end()
       }
@@ -801,7 +771,7 @@ async function city(){
     dependencies.add(file)
     inputs.update(fs.readFileSync(path.join(root,file)))
   }
-  for(const file of [...districtTools,'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/terrain.rs','tools/cover.rs'])
+  for(const file of [...compilerTools,'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/terrain.rs','tools/cover.rs'])
     inputs.update(fs.readFileSync(path.join(root,file)))
   // A new drawing may be entirely absent from the browser bundle.
   for(const name of districts.values())inputs.update(products[name])
@@ -855,13 +825,13 @@ async function city(){
   const last=catalogue(manifest)
   let initial
   if(last?.runtime===runtime&&last.checksums&&last.bakes&&last.stamps){
-    previousStamps=last.stamps
+    store.remember(last)
     cached=last.checksums
     initial=last.products?.relief
     if(last.products?.trees===products.trees&&last.bakes.trees&&valid(last.bakes.trees))
-      treeSource=path.join(objects,last.bakes.trees)
+      treeSource=last.bakes.trees
     if(last.products?.houses===products.houses&&last.bakes.houses&&valid(last.bakes.houses))
-      houseSource=path.join(objects,last.bakes.houses)
+      houseSource=last.bakes.houses
     bakes={...last.bakes}
     previous=last.packets
     if(last.recipe===recipe)priorTiles=last.compiled
@@ -883,9 +853,8 @@ async function city(){
       return
     }
   }
-  await fs.promises.writeFile(path.join(temp,'unit-compiler'),scripts[2])
+  bakes['unit-compiler']=await store.put(scripts[2])
   products['unit-compiler']=true
-  newBakes.add('unit-compiler')
   const openingHash=bakes.openings
   const openings=openingJobs(previousProducts.openings===products.openings&&openingHash&&valid(openingHash)
     ?fs.readFileSync(path.join(objects,openingHash)):null)
@@ -914,24 +883,12 @@ async function city(){
   const files=[...dependencies].sort()
   saveDependencies(files)
   const cells=await openings.finish()
-  if(cells){
-    await fs.promises.writeFile(path.join(temp,'openings'),cells)
-    newBakes.add('openings')
-  }
+  if(cells)bakes.openings=await store.put(cells)
   console.log(hits,'cached archives,',Object.keys(packets).length,'distinct packets')
   // Retire cached products no longer used by the world.
   bakes=Object.fromEntries(Object.entries(bakes).filter(([name])=>Object.hasOwn(products,name)))
-  for(const name of newBakes){
-    const file=path.join(temp,name)
-    const hash=bakes[name]=digest(fs.readFileSync(file))
-    if(!valid(hash)){
-      fs.renameSync(file,path.join(objects,hash))
-      stamps[hash]=stamp(path.join(objects,hash))
-    }
-  }
   await saveUnits()
-  const keep=new Set([...Object.values(checksums),...Object.values(bakes)])
-  for(const hash in stamps)if(!keep.has(hash))delete stamps[hash]
+  const keep=store.retain(checksums,bakes)
   const staged=path.join(temp,'city.json')
   fs.writeFileSync(staged,JSON.stringify({key,runtime,recipe,compiled,dependencies:files,packets,checksums,bakes,stamps,products}))
   fs.renameSync(staged,manifest)

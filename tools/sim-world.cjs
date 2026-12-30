@@ -11,8 +11,12 @@ const {build}=require(path.join(modules,'esbuild'))
 if(fs.existsSync(path.join(cache,'browsers')))process.env.PLAYWRIGHT_BROWSERS_PATH??=path.join(cache,'browsers')
 const {chromium}=require(path.join(modules,'playwright'))
 
-async function compile(directory,output,inputs){
+async function compile(directory,inputs,shared){
   const world=openWorld(directory)
+  // Only the new objects are in the staging directory. Read the rest
+  // from the validated publication until the directory swap.
+  const previous=shared&&openWorld(shared)
+  const additions=previous&&new Set(fs.readdirSync(path.join(directory,'objects')).map(name=>'objects/'+name))
   const script=await build({
     absWorkingDir:root,entryPoints:['tools/sim-world.js'],bundle:true,format:'esm',write:false,metafile:!!inputs,
     nodePaths:[modules],alias:{three:'./lib/three.module.min.js'},
@@ -23,7 +27,6 @@ async function compile(directory,output,inputs){
     }}]
   })
   if(inputs)fs.writeFileSync(inputs,JSON.stringify(Object.keys(script.metafile.inputs).sort()))
-  const incoming=output+'.'+process.pid+'.tmp'
   let origin,saved=false
   async function serve(req,res){
     if(req.url==='/'&&req.method==='GET'){
@@ -36,12 +39,15 @@ async function compile(directory,output,inputs){
       return res.end(script.outputFiles[0].contents)
     }
     if(req.url==='/world'&&req.method==='POST'&&req.headers.origin===origin){
-      await pipeline(req,fs.createWriteStream(incoming,{flags:'wx'}))
+      // stdout is the baker's input. Never stage the full survey on disk.
+      await pipeline(req,process.stdout,{end:false})
       saved=true
       return res.end()
     }
     if(req.method!=='GET')return res.writeHead(404).end()
-    res.end(await world.read(req.url.slice(1)))
+    const name=req.url.slice(1)
+    const source=previous&&name.startsWith('objects/')&&!additions.has(name)?previous:world
+    res.end(await source.read(name))
   }
   const server=http.createServer((req,res)=>serve(req,res).catch(error=>{
     console.error(error.message)
@@ -52,19 +58,17 @@ async function compile(directory,output,inputs){
     await new Promise((resolve,reject)=>server.on('error',reject).listen(0,'127.0.0.1',resolve))
     origin='http://127.0.0.1:'+server.address().port
     const page=await browser.newPage()
-    page.on('console',m=>console.log(m.text()))
+    page.on('console',m=>console.error(m.text()))
     await page.goto(origin)
     await page.evaluate(installWorld)
     const stats=await page.evaluate(async ()=>(await import('/sim-world.js')).stats)
     if(!saved)throw Error('Incomplete simulation world')
-    fs.renameSync(incoming,output)
-    console.log(JSON.stringify({output,...stats,bytes:fs.statSync(output).size}))
+    console.error(JSON.stringify(stats))
   }finally{
     await browser.close()
     server.close()
-    fs.rmSync(incoming,{force:true})
   }
 }
 
-const {values}=parseArgs({options:{world:{type:'string'},output:{type:'string'},inputs:{type:'string'}}})
-compile(values.world,values.output,values.inputs).catch(error=>{console.error(error);process.exitCode=1})
+const {values}=parseArgs({options:{world:{type:'string'},inputs:{type:'string'},shared:{type:'string'}}})
+compile(values.world,values.inputs,values.shared).catch(error=>{console.error(error);process.exitCode=1})
