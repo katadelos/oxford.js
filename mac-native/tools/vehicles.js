@@ -1,0 +1,202 @@
+import {exportTraffic} from './traffic.js'
+import * as T from 'three'
+import {traffic} from '../../src/activity/traffic.js'
+import {stride,backStride} from '../../src/activity/horse.js'
+import {stable} from '../../src/activity/coats.js'
+import {stationClips} from './station.js'
+import {coatAtlas} from '../../src/activity/equineCoat.js'
+import {aviator,character} from '../../src/activity/people/palette.js'
+import {seated} from '../../src/activity/people/rig.js'
+import {figurePose,figurePoint} from './people.js'
+import {freight} from './freight.js'
+import {motorRoutes} from './motors.js'
+
+const white=new T.MeshLambertMaterial({vertexColors:true})
+const lead=2.91
+
+// The grey's dapples and the solid coats occupy different islands of the
+// same sheet. Preserve the original UVs and sample between the vertices,
+// especially across the flank and the blaze on a turning head.
+let coat
+export function livery(){
+  return coat??=loadLivery()
+}
+async function loadLivery(){
+  const image=new Image()
+  image.src=coatAtlas
+  await image.decode()
+  const canvas=document.createElement('canvas')
+  canvas.width=image.width
+  canvas.height=image.height
+  canvas.getContext('2d').drawImage(image,0,0)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const material=new T.MeshLambertMaterial({map,vertexColors:true})
+  return ({color,uv,binding})=>({color,uv,binding,material})
+}
+
+// Read the same three weighted joint rows as the web horse vertex shader.
+// The cheek, saddle and shafts have different bindings from the hide.
+export function horseFrame({geometry,horsePose},coat){
+  const {position,normal,binding,skinWeight}=geometry.attributes
+  const p=position.clone(),n=normal.clone(),m=horsePose.rows
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const a=normal.getX(i),b=normal.getY(i),c=normal.getZ(i)
+    for(let row=0;row<3;row++){
+      let v=0,u=0
+      for(let j=4*i;j<4*i+3;j++){
+        const weight=skinWeight.array[j]
+        if(!weight)continue
+        const k=binding.array[j]*12+4*row
+        v+=weight*(m[k]*x+m[k+1]*y+m[k+2]*z+m[k+3])
+        u+=weight*(m[k]*a+m[k+1]*b+m[k+2]*c)
+      }
+      p.array[3*i+row]=v
+      n.array[3*i+row]=u
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',p)
+  g.setAttribute('normal',n)
+  g.setAttribute('color',coat.color)
+  g.setAttribute('uv',coat.uv)
+  g.setAttribute('binding',coat.binding)
+  g.setAttribute('rest',position)
+  g.setIndex(geometry.index)
+  return new T.Mesh(g,coat.material)
+}
+
+// Run traffic.js's own presentation pass with one team and a level bed.
+// The native route supplies grade and bearing at the real rear axle.
+function driverRig(){
+  let driver
+  const crowd={
+    attachment:(joint,point)=>({joint,source:point}),
+    seated(actor,root,seat,hands){
+      const clip=actor.weight?actor.clip:actor.rest
+      const phase=actor.weight?actor.cycle:actor.restCycle
+      const matrix=new T.Matrix4().multiplyMatrices(root,seat)
+      for(const hand of hands)
+        hand.point=figurePoint(hand.joint,hand.source,clip,phase).applyMatrix4(matrix)
+      driver=()=>{
+        const person=figurePose(actor,clip,phase)
+        person.applyMatrix4(matrix)
+        return person
+      }
+    }
+  }
+  return {crowd,pose:()=>driver()}
+}
+
+function studio({streetClear,plots}){
+  const {crowd,pose}=driverRig()
+  const batches=[]
+  const service=traffic(batches,()=>0,crowd,streetClear,plots.pavement)
+  const [reins]=batches
+  for(const batch of batches){
+    batch.mesh=new T.InstancedMesh(batch.geometry,white,batch===reins?32:1)
+    batch.mesh.count=0
+  }
+  const eye=new T.Vector3(0,1,0)
+  function sample(cart,distance,pace,reverse=false,time=0){
+    for(const {mesh} of batches)mesh.count=0
+    const {odometer,pace:cruise,group,backing}=cart
+    // traffic.js takes the rein-back cue from a driven team's group.
+    if(reverse){cart.group={visible:true};cart.backing=true}
+    cart.odometer=distance
+    cart.pace=pace
+    cart.body={u:1,v:0,rear:{x:0,z:0},horse:{x:lead,z:0}}
+    service.select(eye,()=>true,null,[],[],1)
+    service.render(true,()=>{},false,1,time)
+    cart.body=null
+    cart.odometer=odometer
+    cart.pace=cruise
+    cart.group=group
+    cart.backing=backing
+  }
+  return {service,sample,driver:()=>[pose(),reins.mesh]}
+}
+
+export async function vehicles(actors,ground,write){
+  const paint=await livery()
+  const {service,sample,driver}=studio(ground)
+  await exportTraffic(write,{plots:ground.plots,streetClear:ground.streetClear,routes:motorRoutes(service)})
+  const teams=service.fleet.filter(cart=>cart!==service.cabs.vehicle)
+  const clips=new Set(),coats=new Map()
+  function pose(name,...parts){
+    const group=new T.Group()
+    group.rotation.y=-Math.PI/2
+    group.add(...parts)
+    actors.pose(name,group)
+  }
+  // The web axes are +X towards the horse, +Z to the coachman's right.
+  // Keep the wheels on independent clocks. Neither circumference is an
+  // integer multiple of the stride, nor of the other axle's travel.
+  const drivers=[],singles=new Map()
+  for(const cart of teams){
+    const kind=cart.kind??'carrier'
+    const parts=service.costumes.get(cart.driver)
+    const team=parts.filter(piece=>piece.batch.horsePose)
+    const horses=team.map(({batch,offset,phase})=>{
+      if(!coats.has(batch))coats.set(batch,coats.size)
+      return {clip:'horse-'+coats.get(batch),offset,phase}
+    })
+    // A team may be hired from a rank or come to a halt in a queue.
+    // Its driver ID stays with the carriage throughout the journey.
+    drivers[cart.driver.id]={horses,kind,front:parts.some(p=>p.joint===11),duty:!!cart.duty}
+    // Yard duty has detachable mounts. Its permanent costume consists
+    // solely of the cab, while ordinary teams already include a horse.
+    if(!cart.duty&&team.length===1)singles.set(stable[cart.driver.id%stable.length],team[0].batch)
+    for(const [j,{batch}] of team.entries()){
+      const {clip,phase}=horses[j]
+      if(clips.has(clip))continue
+      const colours=paint(batch.geometry.attributes)
+      for(const [suffix,pace,frames] of [['',2.7,16],['-walk',1.4,16],['-back',.75,16],['-rank',0,32]]){
+        const reverse=suffix==='-back',length=reverse?-backStride:stride
+        if(suffix)actors.cycle(clip+suffix,clip)
+        for(let i=0;i<frames;i++){
+          // Remove this horse's offset in metres. Playback adds the
+          // team member's phase after selecting the signed stride.
+          const t=i/frames
+          sample(cart,length*((pace?t:0)-phase),pace,reverse,pace?0:t*8.4)
+          pose(clip+suffix,horseFrame(batch,colours))
+        }
+      }
+      clips.add(clip)
+    }
+    for(const standing of [false,true]){
+      const suffix=standing?'-rank':'',pace=standing?0:cart.speed||2.5
+      const box='driver-'+kind+suffix
+      if(!clips.has(box)){
+        for(let i=0;i<24;i++){
+          sample(cart,standing?0:4*stride*i/24,pace,false,standing?8.4*i/24:0)
+          pose(box,...driver())
+        }
+        clips.add(box)
+      }
+    }
+    for(const {joint,batch} of parts){
+      if(batch.horsePose)continue
+      const name=kind+'-'+joint
+      const cycle=joint===0?1:Math.PI*2*(joint===1?.73:.47)
+      if(!clips.has(name)){
+        const frames=joint===0?1:24
+        for(let i=0;i<frames;i++){
+          sample(cart,cycle*i/frames,cart.speed)
+          pose(name,batch.mesh)
+        }
+        clips.add(name)
+      }
+    }
+  }
+  if(drivers.some(d=>!d.duty&&!d.horses.length))throw Error('Carriage without a horse')
+  const {boxes,anchors}=stationClips(actors,ground,paint,singles,coats,horseFrame)
+  for(const inside of [true,false]){
+    const passenger={...character(0,aviator),patron:true,inside}
+    for(let i=0;i<16;i++)actors.pose(inside?'fare POV':'fare',figurePose(passenger,seated,i/16))
+  }
+  freight(actors,paint,horseFrame,driverRig())
+  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,stride,backStride}))
+  console.log(drivers.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
+}
