@@ -267,8 +267,11 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     for(const [vehicle,track] of rolling){
       if(track.active){track.active=false;continue}
       track.wheel?.stop()
+      track.tyres?.stop()
       rolling.delete(vehicle)
     }
+    if(!driverPresent)exhaust?.(0)
+    driverPresent=false
   }
   // A short crack and successive low echoes from the length of the bolt.
   // Delay in the audio clock so a slow frame cannot stretch the interval.
@@ -283,7 +286,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   }
   // Four-cylinder four-stroke. Two exhaust pulses per revolution,
   // with a different attack on each of the four successive beats.
-  let exhaust,pulses
+  let exhaust,pulses,rubber,driverPresent=false
   function engine(){
     pulses??=make(2,(t,l,m,h)=>{
       const beat=t*32,u=beat%1,stroke=Math.floor(beat)%4
@@ -294,22 +297,52 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     return loop(pulses)
   }
   function motor(rpm,drive){
+    driverPresent=!!rpm
     if(rpm)exhaust??=engine()
     exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm*drive.cylinders/3840:1)
   }
+  // Pneumatic tyres soften the individual joints heard under iron
+  // wheels. Their road noise rises with speed independently of gear.
+  function tyres(){
+    rubber??=make(3.7,(t,l,m,h,a)=>{
+      const ripple=.8+.1*Math.sin(tau*4.6*t)+.1*Math.sin(tau*13.5*t)
+      return (1.8*l+.49*m+.14*h+.045*a)*ripple
+    })
+    return loop(rubber)
+  }
   function passingMotor(vehicle,point,d){
+    const {pace,backing,source:{driversEye,steer,motor:{spec}}}=vehicle
+    const now=context.currentTime
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:engine(),shift:doppler(),gear:0}
+      track={wheel:engine(),tyres:tyres(),shift:doppler(),gear:0,pace,time:now,load:0}
       rolling.set(vehicle,track)
     }
     track.active=true
-    const {x,y,z}=point,ratio=track.shift(context.currentTime,camera.position,x,y,z)
-    const {pace,source:{motor:{spec}}}=vehicle
-    track.gear=gearAt(spec.drive,pace,track.gear)
-    const rpm=engineRPM(spec,pace,track.gear)
-    const gain=(.108+pace*.012)*(1-smoothstep(d,32,56))/(1+(d/8)**1.85)
-    track.wheel(gain,rpm*spec.drive.cylinders/3840*ratio,pan(x,z,d))
+    // Infer engine load from the committed speed. Gear selection and
+    // pitch are presentation only and cannot advance the car.
+    const dt=now-track.time
+    if(dt>0){
+      const pull=dt<.3?clamp((pace-track.pace)/(2.2*dt),0,1):0
+      track.load=MathUtils.damp(track.load,pull,8,dt)
+      track.time=now
+      track.pace=pace
+    }
+    track.gear=backing?0:gearAt(spec.drive,pace,track.gear,track.load)
+    const rpm=engineRPM(spec,backing?-pace:pace,track.gear,track.load)
+    const {x,y,z}=point
+    const ratio=driversEye?1:track.shift(now,camera.position,x,y,z)
+    const side=driversEye?0:pan(x,z,d)
+    const gain=driversEye?1:(1-smoothstep(d,45,80))/(1+(d/10)**1.7)
+    if(driversEye){
+      motor(rpm,spec.drive)
+      track.wheel(0)
+    }else{
+      track.wheel((.13+pace*.012+track.load*.055)*gain,rpm*spec.drive.cylinders/3840*ratio,side)
+    }
+    const scrub=Math.min(.6,Math.abs(steer??0))
+    const roll=smoothstep(pace,.1,3)*(.032+.007*pace+.043*wet+.034*scrub)
+    track.tyres(roll*gain*(snow?.5:1),(.48+.08*pace)*ratio,side)
   }
   const listeners={walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
   return (flight,inside,covered)=>{

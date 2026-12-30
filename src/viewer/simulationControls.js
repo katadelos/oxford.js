@@ -1,0 +1,541 @@
+import {downloadSession} from '../engine/simulation/bridge.js'
+import {driverView} from './sharedStreet.js'
+import {cabTypes} from '../activity/cabSeats.js'
+import {touchControls} from './touch.js'
+import {world,angle} from '../survey/southRoads.js'
+
+const places=[
+  ['Carfax',333,323],['Broad Street',356,57.8],['Cornmarket',285.25,176.99],
+  ['Oxford station',-559.906,101.095],['High Street',745,238],
+  ['Magdalen Bridge',1090,341],['Radcliffe Square',545,177],
+  ['Bodleian aircraft',593.526,65.883]
+]
+const clock=n=>String(n).padStart(2,'0')
+const hhmm=minute=>clock(Math.floor(minute/60))+':'+clock(minute%60)
+const $=id=>document.getElementById(id)
+
+export function simulationControls(sim,nav,visit,metadata,maps,photograph){
+  const style=document.createElement('style')
+  style.textContent=`
+    #sessions{width:min(28rem,calc(100vw - 24px));position:fixed;z-index:4;top:calc(var(--top) + 55px);left:50%;transform:translateX(-50%);padding:12px 16px;max-height:calc(100dvh - 100px);overflow:auto}
+    #sessions label,#sessions div{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:6px 0;flex-wrap:wrap}
+    #sessions div button{flex:1 1 auto}
+    #sessions button,#sessions select,#rate{border:1px solid #ffffff30;border-radius:7px;min-height:36px;padding:4px 8px}
+    #sessions select{max-width:70%}
+    #sessions output{display:block;white-space:normal;padding-top:8px}
+    #clock{font:500 16px/1.3 ui-monospace,monospace;letter-spacing:.03em;padding:0 8px}
+    #cityClock{display:block;padding:4px 6px}
+    #cityClock [hidden]{display:none}
+    #cityClock label{padding-inline:0}
+    #clockTarget{color:var(--gold);font-variant-numeric:tabular-nums}
+    #cityTime{width:100%;margin:0;height:30px;cursor:pointer;accent-color:var(--gold)}
+    #cityClock small{display:block;white-space:normal;line-height:1.4;padding-bottom:6px}
+    #cityClock progress{width:100%;accent-color:var(--gold)}
+    #cityClock button{color:var(--gold)}
+    #sessions details{border-top:1px solid #ffffff26;padding:7px 0}
+    #sessions summary{cursor:pointer;line-height:1.8}
+    #sessions output{line-height:1.4;overflow-wrap:anywhere}
+    #sessions input[type=number]{width:140px}
+    #sessions .move button{touch-action:none;user-select:none}
+    #sessions button:disabled{opacity:.5}
+    #sessions[hidden],#sessions [hidden],.mobile .compact #sessionMenu{display:none}
+    #sessionMenu{color:var(--gold)}
+    #sessionMenu svg{display:none}
+    .mobile #sessions{top:auto;bottom:var(--above-bar)}
+    @media(max-width:760px){#sessionMenu svg{display:block}#sessionMenu span{display:none}}
+    @media(max-width:440px){.mobile #atlasButton span,.mobile #snapshot{display:none}}
+    nav button{min-height:36px}
+  `
+  document.head.append(style)
+  const bar=document.querySelector('nav')
+  const canvas=$('view'),splash=$('loading'),camera=nav.controls.object
+  const hint=document.querySelector('footer small')
+  $('more').insertAdjacentHTML('beforebegin',`
+    <button id="sessionMenu" aria-controls="sessions" aria-expanded="false" aria-label="City and time">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>City &amp; time</span></button>`)
+  const panel=document.createElement('section')
+  panel.id='sessions';panel.className='panel';panel.hidden=true
+  panel.innerHTML=`
+    <div>
+    <time id="clock"></time>
+    <select id="rate" aria-label="Playback">
+      <option value="0">Pause</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+      <option value="max">Max</option>
+    </select></div>
+    <label>Location <select id="place"></select></label>
+    <div><button id="visit">Look here</button><button id="join">Walk here</button></div>
+    <label>Follow player <input type="checkbox" id="followPlayer"></label>
+    <label>Wait for <select id="condition">
+      <option value="train_arrived">Train arrival</option>
+      <option value="gate_open">Crossing opens</option>
+      <option value="lock_finished">Lock operation</option>
+      <option value="cab_ready">Cab pickup</option>
+      <option value="cab_arrived">Cab arrival</option>
+      <option value="motor_arrived">Motor arrival</option>
+      <option value="landed">Aircraft landing</option>
+      <option value="boarded">Boarding</option>
+      <option value="cart_clear">Cart clears crossing</option>
+    </select></label>
+    <div><button id="wait">Wait</button><button id="stopWaiting" disabled>Stop waiting</button></div>
+    <details><summary>Travel</summary>
+    <div class="move"><button data-key="A" aria-label="Left">←</button><button data-key="W" aria-label="Forward">↑</button><button data-key="S" aria-label="Back">↓</button><button data-key="D" aria-label="Right">→</button></div>
+    <label>Carriage <select id="carriage"><option value="0">Any cab</option></select></label>
+    <div><button id="hailCab">Hail cab</button><button id="book">Ride to location</button>
+    <button id="rideTrain">Board train</button><button id="leave">Alight</button></div>
+    <label>Vehicle <select id="motorModel"></select></label>
+    <div><button id="motorDrive">Drive here</button><button id="chauffeur">Chauffeur</button><button id="halt">Brake</button></div>
+    <div id="pilotKeys" hidden><button data-key="Q">Descend (Q)</button><button data-key="E">Climb (E)</button></div>
+    <div><button id="flyTo">Fly to location</button><button id="touchDown">Land</button><button id="cancelCab">Cancel cab</button></div>
+    </details>
+    <details><summary>Canal locks</summary>
+    <label>Lock <select id="chamber"></select></label>
+    <div><button id="lockAuto">Automatic</button><button id="lockManual">Manual</button></div>
+    <div><button id="topGate">Head gate</button><button id="bottomGate">Tail gate</button><button id="fill">Fill</button><button id="empty">Empty</button></div>
+    </details>
+
+    <div><button id="download">Save session</button><button id="upload">Open session</button>
+    <input id="file" type="file" accept=".oxsession" hidden></div>
+    <details><summary>Branch a session</summary>
+    <label>At tick <input id="branchTick" type="number" step="1" min="0" required></label>
+    <div><button id="branch">Open file at tick</button></div>
+    </details>
+    <output id="message" aria-live="polite">Walk with W A S D or the arrow buttons. Pick a location before choosing a destination.</output>`
+  document.body.append(panel)
+  const lighting=$('time').closest('label')
+  lighting.firstChild.textContent='Lighting preview'
+  const cityClock=document.createElement('section')
+  cityClock.id='cityClock'
+  cityClock.innerHTML=`
+    <label for="cityTime">Simulation time <span id="clockTarget"></span></label>
+    <input type="range" id="cityTime" min="0" max="1439" step="1" aria-describedby="jumpHint">
+    <small id="jumpHint">Release to start a new timeline and pause. Save first to keep this run.</small>
+    <progress id="seeking" aria-label="Setting simulation time" hidden></progress>
+    <button id="resumeClock" hidden>Resume at 1×</button>
+    <label>Follow city light <input type="checkbox" id="followLight" role="switch" checked></label>`
+  lighting.before(cityClock)
+  const message=s=>$('message').textContent=s
+  const action=fn=>async e=>{try{await fn(e)}catch(error){message(error.message)}}
+  const button=(id,fn)=>{$(id).onclick=action(fn)}
+  const command=(verb,fields={})=>sim.enqueue({verb,...fields})
+  button('sessionMenu',()=>{
+    options(false)
+    panel.hidden=!panel.hidden
+    if(panel.hidden)lighting.before(cityClock)
+    else panel.firstElementChild.after(cityClock)
+    $('sessionMenu').setAttribute('aria-expanded',String(!panel.hidden))
+  })
+  const shutter=$('snapshot'),photoStatus=$('photoStatus')
+  let requested=false,clearPhotoStatus
+  shutter.onclick=()=>{
+    options(false)
+    canvas.focus()
+    clearTimeout(clearPhotoStatus)
+    photoStatus.textContent='Taking photograph…'
+    shutter.disabled=requested=true
+  }
+  async function savePhoto(){
+    requested=false
+    try{
+      const blob=await photograph()
+      const link=document.createElement('a')
+      link.download='Oxford-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.png'
+      link.href=URL.createObjectURL(blob)
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+      photoStatus.textContent='Photograph saved'
+    }catch(error){
+      console.error(error)
+      photoStatus.textContent='Could not save photograph'
+    }finally{
+      shutter.disabled=false
+      clearPhotoStatus=setTimeout(()=>{photoStatus.textContent=''},2400)
+    }
+  }
+  const toolbar=bar,more=$('more')
+  function options(open){
+    if(open&&!$('blend').hidden)$('survey').click()
+    toolbar.classList.toggle('open',open)
+    more.setAttribute('aria-expanded',String(open))
+  }
+  more.onclick=()=>options(!toolbar.classList.contains('open'))
+  const barToggle=$('barToggle'),fullscreen=$('fullscreen'),fullscreenError=$('fullscreenError')
+  function compactBar(compact){
+    options(false)
+    toolbar.classList.toggle('compact',compact)
+    barToggle.title=barToggle.ariaLabel=compact?'Expand toolbar':'Collapse toolbar'
+    barToggle.setAttribute('aria-expanded',String(!compact))
+    if(compact)$('atlasButton').after(fullscreen)
+    else $('survey').before(fullscreen)
+  }
+  barToggle.onclick=()=>compactBar(!toolbar.classList.contains('compact'))
+  function fullscreenState(){
+    const label=document.fullscreenElement?'Exit fullscreen':'Fullscreen'
+    fullscreen.title=fullscreen.ariaLabel=label
+    fullscreen.querySelector('span').textContent=label
+    fullscreen.hidden=!document.fullscreenEnabled
+  }
+  fullscreenState()
+  document.addEventListener('fullscreenchange',fullscreenState)
+  fullscreen.onclick=async()=>{
+    fullscreenError.hidden=true
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+      options(false)
+      canvas.focus()
+    }catch{
+      compactBar(false)
+      options(true)
+      fullscreenError.textContent='This browser blocked the fullscreen change.'
+      fullscreenError.hidden=false
+    }
+  }
+  addEventListener('pointerdown',e=>{
+    if(toolbar.classList.contains('open')&&!e.target.closest('#tools,#more'))options(false)
+  })
+  $('survey').addEventListener('click',()=>{
+    options(false)
+  })
+  function takePhoto(){
+    if(!requested)return false
+    savePhoto()
+    return true
+  }
+  function layout(){
+    document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
+    if(innerWidth<=520)$('tools').prepend($('fly'),$('train'))
+    else $('sessionMenu').before($('fly'),$('train'))
+  }
+  layout()
+  addEventListener('resize',layout)
+  function closePanels(){
+    options(false)
+    if(!panel.hidden)$('sessionMenu').click()
+  }
+  addEventListener('pointerdown',e=>{
+    if(!panel.hidden&&!e.target.closest('#sessions,#sessionMenu'))closePanels()
+  })
+  button('mainMenu',()=>{closePanels();release();$('resume').hidden=false;splash.menu()})
+  button('resume',()=>{splash.close();canvas.focus()})
+  button('atlasButton',()=>{closePanels();release();maps.showMap()})
+  button('train',()=>visit(maps.stationView,'railway'))
+  button('fly',()=>flying?command('land'):visit(['Flight',camera.position.x,camera.position.z,0,5],'fly'))
+  button('viewpoint',()=>{outside=!outside})
+  button('mode',async()=>{
+    closePanels()
+    if($('followPlayer').checked){
+      release()
+      $('followPlayer').checked=false
+    }else{
+      await maps.walkHere()
+      $('followPlayer').checked=true
+    }
+    canvas.focus()
+  })
+  button('north',()=>nav.north(false))
+  button('closer',()=>nav.zoom(.7))
+  button('farther',()=>nav.zoom(1/.7))
+  for(const [i,[name]] of places.entries())$('place').add(new Option(name,i))
+  const selected=()=>places[Number($('place').value)]
+  const point=()=>({x:Math.round(selected()[1]*1000),z:Math.round(selected()[2]*1000)})
+  async function observe(){
+    const [name,a,b]=selected()
+    await visit([name,...world(a,b),0,5])
+  }
+  button('visit',async()=>{$('followPlayer').checked=false;await observe()})
+  button('join',async()=>{
+    await command('relocate',point())
+    await observe()
+    $('followPlayer').checked=true
+    $('view').focus()
+  })
+  for(const [i,spec] of Object.values(cabTypes).entries())$('carriage').add(new Option(spec.name,i+1))
+  button('hailCab',()=>command('hail',{value:Number($('carriage').value)}))
+  button('book',()=>command('book',point()))
+  button('rideTrain',async()=>{
+    const p=await sim.inspect(3000000000)
+    if(!p)return message('Choose Walk here on the station platform first.')
+    for(const i of metadata.trains){
+      const train=await sim.inspect(2000000000+i),door=train.platform
+      if(door&&Math.hypot(p.x-door.x,p.z-door.z)<=3200)return command('board',{target:train.id})
+    }
+    message('Move to the open doorway of a waiting train.')
+  })
+  button('leave',()=>command('alight'))
+  button('cancelCab',()=>command('cancel'))
+  for(const [i,id] of metadata.garage.entries())$('motorModel').add(new Option(metadata.vehicles[id],i+1))
+  button('motorDrive',async()=>{
+    const value=Number($('motorModel').value)
+    await observe()
+    await command('drive',{...point(),value})
+    $('followPlayer').checked=true
+    closePanels()
+    canvas.focus()
+  })
+  button('drive',()=>command('drive'))
+  button('motorExit',()=>command('alight'))
+  button('motorView',()=>{outside=!outside;canvas.focus()})
+  button('motorPilot',()=>{
+    if(automatic)return command('brake')
+    release()
+    maps.chauffeur()
+  })
+  button('chauffeur',()=>command('chauffeur',point()))
+  button('halt',()=>command('brake'))
+  button('flyTo',()=>command('fly',point()))
+  button('touchDown',()=>command('land'))
+  for(const [i,name] of metadata.locks.entries())$('chamber').add(new Option(name,2200000000+i))
+  const lock=(verb,value=0)=>command(verb,{target:Number($('chamber').value),value})
+  button('lockAuto',()=>lock('lock_auto'))
+  button('lockManual',()=>lock('lock_manual'))
+  for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock('lock',i))
+  const touch=touchControls(),keys=new Set()
+  const scales=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
+  let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,mode
+  let yaw=0,pitch=0,heading=0,lastMotion='',drag
+  const clamp=value=>Math.max(-1,Math.min(1,value))
+  function follow(poses,t){
+    const p=poses.find(p=>p.kind===9)
+    const vehicle=p?.parent?poses.find(q=>q.id===p.parent):null
+    const watching=p&&$('followPlayer').checked
+    driving=watching&&vehicle?.kind===3
+    flying=watching&&vehicle?.kind===14
+    automatic=driving&&vehicle.action===6
+    const nearby=watching&&!vehicle&&poses.find(q=>q.kind===3&&!q.speed&&metadata.garage.includes(q.flags)
+      &&Math.hypot(p.x-q.x,p.z-q.z)<5500)
+    if($('motor').hidden!==(!driving&&!nearby))$('motor').hidden=!driving&&!nearby
+    if($('drive').hidden!==!nearby)$('drive').hidden=!nearby
+    if(nearby){
+      const title='Drive '+metadata.vehicles[nearby.flags]
+      if($('drive').textContent!==title)$('drive').textContent=title
+    }
+    if($('motorView').hidden!==!driving)
+      for(const id of ['motorView','motorBrake','motorExit','motorPilot','motorGear'])$(id).hidden=!driving
+    if(driving){
+      const label=metadata.vehicles[vehicle.flags]+' · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
+      if($('motorGear').textContent!==label)$('motorGear').textContent=label
+      const pilot=$('motorPilot')
+      const text=automatic?'Take over':'Chauffeur'
+      if(pilot.textContent!==text)pilot.textContent=text
+      pilot.classList.toggle('active',automatic)
+      const view=outside?'Driver’s seat':'Outside'
+      if($('motorView').textContent!==view)$('motorView').textContent=view
+    }
+    const next=!watching?'orbit':flying?'flight':driving?'drive':vehicle?'ride':'walk'
+    const eye=camera.position,target=nav.controls.target
+    if(mode!==next){
+      outside=flying
+      heading=Math.atan2(target.x-eye.x,eye.z-target.z)
+      yaw=vehicle?0:heading
+      pitch=0
+      nav.controls.enabled=!watching
+      $('mode').textContent=watching?'Orbit':'Walk'
+      $('fly').textContent=flying?'Land':'Fly'
+      $('pilotKeys').hidden=!flying
+      document.body.classList.toggle('walking',!!watching&&!flying)
+      document.body.classList.toggle('flying',!!flying)
+      hint.textContent=!watching?'Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach':
+        flying?'E to lift · Q to descend · WASD to fly · C for camera':
+        driving?'W and S for speed · A and D to steer · Space to brake · C for camera · E to alight':
+        vehicle?'Drag to look · C for camera · B to alight':'Drag to look · WASD to move · Shift to hurry'
+      touch.mode(next)
+      lastMotion=''
+      mode=next
+    }
+    firstPerson=!!watching&&!outside
+    if(!watching){
+      const distance=nav.frame(t)
+      const px=innerHeight/(2*Math.tan(Math.PI*camera.fov/360)*distance)
+      const span=scales.find(n=>n*px>63)??5000
+      if($('metres').textContent!==span+' m')$('metres').textContent=span+' m'
+      const width=Math.round(span*px*10)/10+'px'
+      if($('ruler').style.width!==width)$('ruler').style.width=width
+      const rotation='rotate('+((angle-Math.atan2(target.x-eye.x,eye.z-target.z))*180/Math.PI).toFixed(2)+' 24 24)'
+      if($('needle').getAttribute('transform')!==rotation)$('needle').setAttribute('transform',rotation)
+      return distance
+    }
+    const [x,z]=world(p.x*.001,p.z*.001)
+    const y=p.y*.001+(vehicle&&vehicle.kind!==4?0:1.65)
+    if(vehicle)heading=Math.atan2(vehicle.dx,-vehicle.dz)+angle+yaw
+    else heading=yaw
+    if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
+    const tilt=outside?pitch-.24:pitch
+    const u=Math.sin(heading)*Math.cos(tilt),v=-Math.cos(heading)*Math.cos(tilt),h=Math.sin(tilt)
+    const reach=outside?6:0
+    eye.set(x-u*reach,y-h*reach,z-v*reach)
+    target.set(x+u*10,y+h*10,z+v*10)
+    camera.lookAt(target)
+    if(firstPerson&&driving)driverView(camera,vehicle,metadata)
+    if(camera.near!==.06||camera.fov!==68){camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()}
+    if(flying){
+      $('instruments').textContent=Math.round(y)+' m · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
+      $('viewpoint').querySelector('span').textContent=outside?'Pilot view':'Outside'
+    }
+    return 10
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(nav.controls.enabled||e.button!==0||drag)return
+    canvas.setPointerCapture(e.pointerId)
+    drag=e
+  })
+  canvas.addEventListener('pointermove',e=>{
+    if(drag?.pointerId!==e.pointerId)return
+    yaw+=(e.clientX-drag.clientX)*.0035
+    pitch=Math.max(-1.51,Math.min(1.51,pitch-(e.clientY-drag.clientY)*.0035))
+    drag=e
+  })
+  canvas.addEventListener('lostpointercapture',e=>{if(drag?.pointerId===e.pointerId)drag=null})
+  for(const key of panel.querySelectorAll('button[data-key]')){
+    const code='Key'+key.dataset.key
+    key.onpointerdown=e=>{key.setPointerCapture(e.pointerId);keys.add(code);movement()}
+    key.onlostpointercapture=()=>{if(keys.delete(code))movement()}
+  }
+  function movement(){
+    const dx=clamp(Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(flying?touch.right.x:touch.left.x))
+    const dz=clamp(Number(keys.has('KeyS'))-Number(keys.has('KeyW'))-(flying?touch.right.y:touch.left.y))
+    const lift=clamp(Number(keys.has('KeyE'))-Number(keys.has('KeyQ'))+(flying?touch.left.y:0))
+    const fast=touch.fast||keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const speed=(flying?16000:fast?3650:1550)/Math.max(1,Math.hypot(dx,dz))
+    const a=heading-angle,c=Math.cos(a),s=Math.sin(a)
+    const x=Math.round((dx*c-dz*s)*speed),z=Math.round((dx*s+dz*c)*speed)
+    const braking=driving&&(touch.braking||keys.has('Space'))
+    const motion=braking?['brake',{}]:driving?['steer',{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?(fast?12000:7500):2400))}]:
+      flying?['pilot',{x,z,value:Math.round(lift*9000)}]:['walk',{x,z}]
+    const token=motion[0]+':'+motion[1].x+':'+(motion[1].z??0)+':'+(motion[1].value??0)
+    if(token===lastMotion||!lastMotion&&!dx&&!dz&&!lift&&!braking)return
+    lastMotion=dx||dz||lift||braking?token:''
+    command(...motion).catch(error=>message(error.message))
+  }
+  function release(){
+    touch.release()
+    keys.clear()
+    drag=null
+    if(lastMotion)movement()
+  }
+  addEventListener('keydown',e=>{
+    if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return
+    if(e.code==='Escape'){
+      if(!panel.hidden||bar.classList.contains('open'))closePanels()
+      else if(!$('blend').hidden)$('survey').click()
+      else if($('followPlayer').checked)$('mode').click()
+      else if($('blend').hidden)$('mainMenu').click()
+      return
+    }
+    const id={KeyG:'atlasButton',KeyP:'snapshot',KeyF:'fly',KeyT:'train',KeyB:mode==='walk'?'rideTrain':'leave'}[e.code]
+    if(id)return $(id).click()
+    if(e.code==='KeyE'&&driving)return $('motorExit').click()
+    if(e.code==='KeyE'&&!$('drive').hidden)return $('drive').click()
+    if(e.code==='Space'&&driving){e.preventDefault();keys.add(e.code);movement();return}
+    if(e.code==='KeyC'&&['drive','ride','flight'].includes(mode))return $('viewpoint').click()
+    if(!$('followPlayer').checked)return
+    if(/^Key[WASD]$|^Shift/.test(e.code)||flying&&/^Key[QE]$/.test(e.code)){keys.add(e.code);movement()}
+  })
+  addEventListener('keyup',e=>{if(keys.delete(e.code))movement()})
+  addEventListener('blur',release)
+  document.addEventListener('visibilitychange',release)
+  $('followPlayer').onchange=release
+  const slider=$('cityTime'),rate=$('rate')
+  let draft,goal
+  function updateClock(tick){
+    const minute=Math.floor(tick/3600)%1440
+    const target=goal?.minute??draft??minute
+    const label=hhmm(target)+(target<minute?' tomorrow':'')
+    if($('clockTarget').textContent!==label){
+      $('clockTarget').textContent=label
+      slider.setAttribute('aria-valuetext',label)
+    }
+    if(slider.valueAsNumber!==target)slider.valueAsNumber=target
+    $('resumeClock').hidden=!!goal||rate.value!=='0'
+  }
+  function waiting(value){
+    $('wait').disabled=value
+    $('stopWaiting').disabled=!value||!!goal
+    rate.disabled=!!goal
+    slider.disabled=value
+    $('seeking').hidden=!goal
+  }
+  slider.oninput=()=>{draft=slider.valueAsNumber;updateClock(Number(sim.tick))}
+  slider.onpointercancel=slider.onblur=()=>{draft=undefined}
+  slider.onchange=action(async()=>{
+    const start=Number(sim.tick),minute=slider.valueAsNumber
+    draft=undefined
+    if(Math.floor(start/3600)%1440===minute)return
+    release()
+    goal={minute}
+    waiting(true)
+    updateClock(start)
+    try{
+      await sim.jump(minute)
+      rate.value='0'
+      message('New timeline paused at '+hhmm(minute)+'.')
+    }finally{
+      goal=undefined
+      waiting(false)
+      updateClock(Number(sim.tick))
+    }
+  })
+  button('resumeClock',async()=>{await sim.play(1);rate.value='1'})
+  rate.onchange=action(()=>sim.play(rate.value==='max'?'max':Number(rate.value)))
+  button('wait',async()=>{
+    waiting(true)
+    try{
+      const result=await sim.wait({kind:$('condition').value})
+      if(result.reason!=='interrupted')$('rate').value='0'
+      message('Wait ended at tick '+result.tick+' ('+result.reason+').')
+    }finally{waiting(false)}
+  })
+  button('stopWaiting',async()=>{
+    await sim.cancelWait()
+    rate.value='1'
+  })
+  button('download',async()=>downloadSession(await sim.checkpoint(),'Oxford-'+sim.tick+'.oxsession'))
+  let fork
+  button('upload',()=>{fork=undefined;$('file').click()})
+  button('branch',()=>{
+    if(!$('branchTick').reportValidity())return
+    fork=BigInt($('branchTick').value)
+    $('file').click()
+  })
+  $('file').onchange=action(async()=>{
+    const file=$('file').files[0]
+    if(!file)return
+    $('file').value=''
+    const {tick}=await sim.restore(file,fork)
+    $('rate').value='0'
+    const summary=await sim.inspect(0)
+    $('weather').value=summary.weather
+    $('weather').onchange()
+    message('Session opened at tick '+tick+'.')
+  })
+  $('time').addEventListener('change',()=>{$('followLight').checked=false})
+  for(const id of ['aurora','overrideSky'])$(id).addEventListener('change',()=>{
+    if($(id).checked)$('followLight').checked=false
+  })
+  $('followLight').onchange=()=>{
+    if(!$('followLight').checked)return
+    for(const id of ['aurora','overrideSky'])if($(id).checked)$(id).click()
+  }
+  $('weather').addEventListener('change',action(()=>command('weather',{
+    value:({Rain:1,Thunderstorm:1,Snow:2})[$('weather').value]??0
+  })))
+  function time(tick){
+    const sec=Math.floor(tick/60)%86400,h=Math.floor(sec/3600)
+    const text=clock(h)+':'+clock(Math.floor(sec/60)%60)+':'+clock(sec%60)
+    if($('clock').textContent!==text)$('clock').textContent=text
+    if(!panel.hidden||toolbar.classList.contains('open')||!$('preferences').hidden)updateClock(tick)
+    const period=h<5?'Night':h<10?'Morning':h<14?'Midday':h<18?'Afternoon':h<20?'Sunset':h<21?'Twilight':'Night'
+    if($('followLight').checked&&$('time').value!==period){
+      $('time').value=period
+      $('time').onchange()
+    }
+  }
+  function events(batch){
+    for(const event of batch){
+      if(['accepted','refused','boarded','alighted','cab_ready','cab_arrived','blocked'].includes(event.kind)){
+        message(event.kind.replaceAll('_',' ')+' · tick '+event.tick)
+      }
+    }
+  }
+  return {time,events,follow,takePhoto,get firstPerson(){return firstPerson},get driving(){return driving}}
+}

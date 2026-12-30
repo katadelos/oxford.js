@@ -10,7 +10,7 @@ build:
 survey:
 	python3 tools/build.py --survey
 
-dev:
+dev: build
 	python3 tools/serve.py $(PORT)
 
 lan: PORT = 8443
@@ -30,3 +30,25 @@ clean:
 	rm -rf dist/pages dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.survey.json
 
 -include tvos/local.mk
+
+SIM_DIR ?= .cache/oxford/sim
+SIM_TARGET = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
+
+.PHONY: sim-world sim-bake sim-native sim-wasm
+
+sim-native:
+	tools/sim-cargo build --locked --release -p oxford-bake -p oxford-run
+
+sim-wasm:
+	tools/sim-cargo build --locked --release -p oxford-bridge --lib --target wasm32-unknown-unknown
+
+sim-world:
+ifdef SCENE
+	python3 tools/sim-pinned.py "$(SCENE)"
+else
+	$(MAKE) sim-bake
+endif
+
+sim-bake: sim-native
+	node tools/sim-world.cjs --site "$(if $(SITE),$(SITE),dist/pages)" --output "$(SIM_DIR)/world.json"
+	"$(SIM_TARGET)/release/oxford-bake" "$(SIM_DIR)/world.json" "$(SIM_DIR)/world.oxcity"

@@ -33,7 +33,7 @@ function inspectors(){
 
 async function check(){
   const app=fs.readFileSync('src/app.js','utf8')
-  const modes={survey:()=>hook(app,true),render:()=>hook(app,false),simulate:()=>hook.simulation(app)}
+  const modes={survey:()=>hook(app,true),render:()=>hook(app,false)}
   for(const [name,inject] of Object.entries(modes)){
     try{
       const code=inject()

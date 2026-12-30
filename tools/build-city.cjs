@@ -188,7 +188,7 @@ const nursery='src/landscape/v2/nursery.js'
 let nurseryBundle
 async function bundle(entry,name,gpu=false){
   const unit=entry==='tools/unit-compiler.js',city=entry==='tools/compile-city.js'
-  const compiling=city||unit,viewer=entry==='src/app.js'
+  const compiling=city||unit,viewer=entry==='src/simulation.js'
   const modules=city&&await require('./district-modules.cjs')(root,cache)
   // The shared tree worker only needs Three's geometry and data types.
   const trees=viewer?await (nurseryBundle??=bundle(nursery)):null
@@ -246,6 +246,7 @@ async function bundle(entry,name,gpu=false){
     define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
       'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
+      'import.meta.simulation':String(viewer),
       'import.meta.prebuilt':String(viewer)}
   })
   if(city){
@@ -273,7 +274,7 @@ async function bundle(entry,name,gpu=false){
 }
 
 async function viewer(name,gpu=false){
-  const script=await bundle('src/app.js',name,gpu)
+  const script=await bundle('src/simulation.js',name,gpu)
   const data=await compress(script)
   await fs.promises.writeFile(path.join(site,name),data)
   console.log(name,Math.round(script.length/1024),'KiB,',Math.round(data.length/1024),'KiB compressed')

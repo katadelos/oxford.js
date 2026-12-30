@@ -161,9 +161,6 @@ function populate(){
   index.blocks=s.blocks
   const parts=inspection?.parts
   const {elevation,streetClear}=walkingGround(s.blocks,plots,parts?(a,b)=>clearSites(a,b)&&parts.free(a,b):clearSites)
-  if(!import.meta.prebuilt&&inspection?.phase==='simulation'){
-    return inspection.ready({scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms})
-  }
   if(inspection)staticRoots=scene.children.slice()
   const free=(x,z)=>train.clear(x,z)&&clearOfCattle(x,z)&&streetClear(x,z)
   const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index)

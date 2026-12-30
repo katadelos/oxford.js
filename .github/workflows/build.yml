@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Install the simulation toolchain
+        working-directory: sim
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$version" --profile minimal --target wasm32-unknown-unknown
       - name: Install street and survey image compression tools
         run: sudo apt-get update && sudo apt-get install -y libdeflate-dev pkg-config webp
       - uses: actions/cache@v5

@@ -27,11 +27,6 @@ function stale(state){
   return state.page.isClosed()||[...state.files].some(([file,value])=>stamp(file)!==value)
 }
 
-// Re-import movement together so cars and pedestrians share the same
-// route helpers. Keep the surveyed roads, door registry and terrain alive.
-const movement=file=>file.startsWith('src/engine/simulation/')||
-  /^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|doorAccess|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs|cabSeats)\.js$/.test(file)
-
 async function load(kind,force=[],fresh=false){
   const old=pages.get(kind)
   let invalidated=[],rebuild=fresh?'integrated':'cold'
@@ -46,13 +41,6 @@ async function load(kind,force=[],fresh=false){
       return old
     }
     invalidated=paths
-    if(kind==='simulation'&&paths.every(file=>movement(file)||file==='tools/oxsimulate.js')){
-      if(paths.some(p=>/\/(walks|routes|footmesh)\.js$/.test(p)))
-        await old.page.evaluate(()=>delete window.ox.index.walks)
-      old.generation++
-      old.update=paths
-      return old
-    }
     if(!fresh)rebuild='shared or untracked dependency'
     const roots=kind==='survey'&&!fresh&&old.trace.replacements(old,paths)
     if(roots?.length){
@@ -104,14 +92,10 @@ async function load(kind,force=[],fresh=false){
       const name=path.relative(root,file)
       try{
         files.set(file,stamp(file))
-        if(kind==='simulation'&&movement(name)&&url.search){
-          const source=require('./oxtrace.cjs').movement(name,fs.readFileSync(file,'utf8'),
-            dep=>movement(dep)&&url.search)
-          await route.fulfill({body:source,contentType:'text/javascript'})
-        }else if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
+        if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
           if(survey)source=state.trace(name,source,url.searchParams.has('part'),state)
-          if(name==='src/app.js')source=kind==='simulation'?hook.simulation(source):hook(source,survey)
+          if(name==='src/app.js')source=hook(source,survey)
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else await route.fulfill({path:file})
       }catch(error){
@@ -125,7 +109,7 @@ async function load(kind,force=[],fresh=false){
     if(!await page.evaluate(()=>!!window.ox))throw failure??Error('Scene failed to start')
     // The atlas loads the terrain mask asynchronously. The first exposure
     // needs the same roads and vegetation as all subsequent exposures.
-    if(!survey&&kind!=='simulation'){
+    if(!survey){
       await page.evaluate(async()=>{window.ox.ground=await import('/src/landscape/ground.js')})
       await page.waitForFunction(()=>window.ox.ground.landRevision>=2)
     }
@@ -190,17 +174,6 @@ async function dispatch(req){
     if(stale(state))throw Error('Scene edited during survey. Repeat the command.')
     return {...result,generation:state.ticket,update:state.update,invalidated:state.invalidated,
       changed:state.changed,rebuild:state.rebuild,phases:{loadMs:loaded-startedAt,checkMs:Date.now()-loaded}}
-  }
-  if(req.op==='simulate'){
-    const state=await load('simulation')
-    const loaded=Date.now()
-    const result=await state.page.evaluate(async ({request,generation})=>{
-      const suffix=generation?'?v='+generation:''
-      const {life}=await import('/src/activity/life.js'+suffix)
-      const {simulate}=await import('/tools/oxsimulate.js'+suffix)
-      return simulate(window.ox,life,request)
-    },{request:req,generation:state.generation})
-    return {...result,update:state.update,phases:{loadMs:loaded-startedAt,...result.phases}}
   }
   if(req.op==='cost'){
     const state=await load(req.touch?'touch':'render')

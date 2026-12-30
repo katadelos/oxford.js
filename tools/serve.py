@@ -1,19 +1,10 @@
-"""Serve local source edits or the packaged viewer on a trusted LAN."""
+"""Serve the packaged viewer locally or on a trusted LAN."""
 from argparse import ArgumentParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from paths import ROOT
-
-
-class ViewerHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=ROOT, **kwargs)
-
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-cache")
-        super().end_headers()
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -21,6 +12,20 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT / "dist/pages", **kwargs)
+
+    def translate_path(self, path):
+        published = super().translate_path(path)
+        # Only the loopback workshop reads uncompiled modules. Keep the
+        # LAN server confined to the published viewer and its assets.
+        if self.server.server_address[0] == "127.0.0.1":
+            url = urlsplit(path)
+            if url.path in ("/", "/index.html") and parse_qs(url.query).get("lint") == ["pavements"]:
+                return str(ROOT / "index.html")
+            if re.fullmatch(r"/(?:tools/[\w-]+\.js|(?:src|lib)/[\w./-]+)", url.path):
+                source = (ROOT / url.path[1:]).resolve()
+                if source.is_relative_to(ROOT / url.path.split("/")[1]) and source.is_file():
+                    return str(source)
+        return published
 
     def send_response(self, code, message=None):
         super().send_response(code, message)
@@ -41,6 +46,6 @@ if __name__ == "__main__":
         server = ThreadingHTTPSServer((args.lan, args.port), PreviewHandler,
                                      certfile=cert.with_suffix(".crt"), keyfile=cert.with_suffix(".key"))
     else:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), ViewerHandler)
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), PreviewHandler)
     with server:
         server.serve_forever()

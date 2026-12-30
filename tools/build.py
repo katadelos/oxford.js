@@ -17,6 +17,9 @@ from paths import ROOT
 from oxsession import browser_env, lock
 
 SITE = ROOT / 'dist/pages'
+SIM = ROOT / '.cache/oxford/sim'
+TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-target').resolve()
+CITY_FILES = ('world.json', 'world.oxcity')
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
@@ -54,6 +57,53 @@ def compact_maps(site, changed):
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(encode, sizes))
+
+
+def city_cache():
+    return {name: stamp(SIM / name) for name in CITY_FILES if (SIM / name).is_file()}
+
+
+def compile_simulation(site, archives, retained, last, changed):
+    """Use precisely the new survey, before any part of the release is published."""
+    stage = site.parent
+    env = browser_env()
+    env['CARGO_TARGET_DIR'] = str(TARGET)
+    cargo = ROOT / 'tools/sim-cargo'
+    subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
+                   cwd=ROOT, env=env, check=True)
+    subprocess.run([cargo, 'build', '--locked', '--release', '--target', 'wasm32-unknown-unknown',
+                    '-p', 'oxford-bridge', '--lib'], cwd=ROOT, env=env, check=True)
+    previous = last.get('simulation', {})
+    inputs = previous.get('inputs', [])
+    survey = stage / 'world.json'
+    city = stage / 'world.oxcity'
+    if (inputs and archives == last.get('archives') and changed.isdisjoint(inputs)
+            and city_cache() == previous['outputs']):
+        print('Reusing simulation survey')
+        survey.hardlink_to(SIM / 'world.json')
+    else:
+        (site / 'world-manifest.json').write_text(compact(archives))
+        packet_list = stage / 'retained.json'
+        packet_list.write_text(compact(sorted(retained)))
+        imports = stage / 'simulation-inputs.json'
+        subprocess.run(['node', ROOT / 'tools/sim-world.cjs', '--site', site, '--output', survey,
+                        '--retained', packet_list, '--inputs', imports], cwd=ROOT, env=env, check=True)
+        inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'assets/props/trade.webp']
+    subprocess.run([TARGET / 'release/oxford-bake', survey, city], cwd=ROOT, env=env, check=True)
+
+    # All three payloads use the same gzip transport as viewer.bin. The
+    # logical key, including its original extension, pins the asset in HTML.
+    resources = {
+        'simulation-worker.js': ROOT / 'src/engine/simulation/bridgeWorker.js',
+        'simulation.wasm': TARGET / 'wasm32-unknown-unknown/release/oxford_bridge.wasm',
+        'simulation.bin': city,
+    }
+    bundles = {}
+    for key, source in resources.items():
+        packed = stage / (key + '.bin')
+        packed.write_bytes(compress(source.read_bytes(), compresslevel=6, mtime=0))
+        bundles[key] = publish_asset(packed, site)
+    return bundles, dict(inputs=inputs, outputs={name: stamp(stage / name) for name in CITY_FILES})
 
 
 def compile_viewer(site, reuse, last, changed, existing, retained, patch):
@@ -133,7 +183,10 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
         manifest = cache / 'city' / 'city.json'
         archives, units['offsets'] = publish_world(site / 'src/data', site / 'world', manifest, existing, retained)
         shutil.rmtree(site / 'src')
-    bundles = {name: publish_asset(site / name, site) for name in BUNDLES}
+    if reuse and patch is None:
+        retained = {Path(name).name for name in last['outputs'] if name.startswith('dist/pages/world/')}
+    bundles, simulation = compile_simulation(site, archives, retained, last, changed)
+    bundles.update({name: publish_asset(site / name, site) for name in BUNDLES})
     # Pin the release at load time. A loaded document keeps a
     # coherent release even if the host replaces index.html during a visit.
     # Only inline requests that can start before the viewer module runs.
@@ -152,7 +205,7 @@ def compile_viewer(site, reuse, last, changed, existing, retained, patch):
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
     return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs,
-                units=units)
+                units=units, simulation=simulation)
 
 
 def stamp(path):
@@ -184,14 +237,14 @@ def tree(path, published_as=None):
 def sources(survey):
     tools = ROOT / 'tools'
     names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxhook.cjs',
-              'oxindex.js', 'oxowners.js',
+              'oxindex.js', 'oxowners.js', 'oxviewer.js',
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
              ['world.rs', 'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
               'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
-              'build_assets.py', 'loader.js'])
+              'build_assets.py', 'loader.js', 'sim-world.cjs', 'sim-cargo'])
     result = stamps([ROOT / 'index.html', *(tools / name for name in names),
                      tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
                      tools / 'landscape/compile.mjs', tools / 'landscape/compile.rs'])
@@ -200,6 +253,9 @@ def sources(survey):
     if not survey:
         # Capture potential imports before the first build that uses them.
         result.update(stamps(tools.glob('*.js')))
+        rust = ROOT / 'sim'
+        result.update(stamps([rust / 'Cargo.lock', *rust.glob('*.toml'), *rust.glob('*/Cargo.toml'),
+                              *rust.glob('*/build.rs'), *rust.glob('*/include/*.h'), *rust.glob('*/src/**/*.rs')]))
         packages = ROOT / '.cache/oxford/node_modules'
         for module in ('esbuild', 'playwright', 'meshoptimizer'):
             result.update(stamps([packages / module / 'package.json']))
@@ -210,6 +266,7 @@ def build_inputs(files, manifest):
     # Only direct tool scripts in the compiler graph affect this target.
     # Viewer and shader sources have their own directories.
     used = set(manifest.get('dependencies', ())) | {'tools/loader.js'}
+    used.update(manifest.get('simulation', {}).get('inputs', ()))
     for inputs in manifest.get('bundle_inputs', {}).values():
         used.update(inputs)
     return {key: value for key, value in files.items()
@@ -292,12 +349,15 @@ def build(survey):
         last = {}
     before = snapshot if survey else build_inputs(snapshot, last)
     same = last and last['inputs'] == before
+    if same and not survey:
+        same = (city_cache() == last.get('simulation', {}).get('outputs')
+                and (TARGET / 'release/oxford-run').is_file())
 
     def changes():
         previous = last.get('inputs', {})
         return {key for key in before.keys() | previous.keys() if before.get(key) != previous.get(key)}
 
-    independent = (not same and not survey and last.get('units')
+    independent = (not same and not survey and last.get('units') and changes()
                    and changes().issubset(last['units']['sources']))
     if last and not independent and last.get('outputs') != outputs(survey):
         last = {}
@@ -374,6 +434,9 @@ def build(survey):
                 print(f'Pages {size / 2**20:.1f} MiB total, {(size - reused) / 2**20:.1f} MiB new or updated')
                 if size > 2**30:
                     raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
+                SIM.mkdir(parents=True, exist_ok=True)
+                for file in CITY_FILES:
+                    replace(temp / file, SIM / file)
                 replace(pages, target)
             pending = temp / 'manifest.json'
             pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey, published),

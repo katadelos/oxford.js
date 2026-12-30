@@ -21,7 +21,7 @@ export function atlas(places,visit,stations){
     }
     vehicle.append(group)
   }
-  addVehicles('Motor cars',[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make))])
+  addVehicles('Motor cars',[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make,'en'))])
   addVehicles('Horse-drawn',teams)
   vehicle.onchange=()=>{
     const spec=vehicles[vehicle.selectedIndex]
@@ -165,15 +165,15 @@ export function atlas(places,visit,stations){
     const driver=launch?.driver
     drive.hidden=!driver||vehicles[vehicle.selectedIndex]!==driver.car.spec
     if(!drive.hidden)trip=driver.plan({x:p.place[1],z:p.place[2],name:p.name})
-    else if(fare)trip=fare.plan(p)
+    else if(fare)trip=fare.plan?.(p)
     else if(launch)trip=null
     drive.disabled=!trip
-    go.disabled=!!fare&&!trip
+    go.disabled=!!fare?.plan&&!trip
     go.textContent=launch?'Start':fare?'Drive here':p.station&&travel==='Visit'?'To platform':travel
     let text=p.name
     if(fare||!drive.hidden){
       if(trip)text+=' · '+(trip.length>1000?(trip.length/1000).toFixed(1)+' km':Math.ceil(trip.length)+' m')
-      else if(fare)text+=' · Already nearby'
+      else if(fare?.plan)text+=' · Already nearby'
       else message||='No driving route from here'
       if(trip?.walk>15)text+=' · '+trip.walk+' m on foot'
       if(trip){
@@ -206,7 +206,7 @@ export function atlas(places,visit,stations){
       const {start}=launch
       launch=null
       start(selected.place,vehicle.selectedIndex?'drive':'walk')
-    }else if(fare)fare.book(trip)
+    }else if(fare)fare.book(trip??selected.place)
     else visit(selected.place)
   }
   close.onclick=()=>page.close()
@@ -355,11 +355,11 @@ export function atlas(places,visit,stations){
     close.setAttribute('aria-label',menu?'Back to main menu':'Close illustrated map')
     $('travel').hidden=!launch
     $('locate').hidden=you.hidden=menu
-    fare=booking?{plan:p=>{const [x,z]=world(p.a,p.b);return booking.plan({x,z,name:p.name})},book:booking.book}:null
+    fare=booking?.plan?{plan:p=>{const [x,z]=world(p.a,p.b);return booking.plan({x,z,name:p.name})},book:booking.book}:booking
     here=grid(position.x,position.z)
     selected=null
     choice.hidden=true
-    $('mapHint').textContent=launch?.driver?'Where shall the chauffeur take you?':launch?'Choose where to start':fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
+    $('mapHint').textContent=launch?.driver||fare?.chauffeur?'Where shall the chauffeur take you?':launch?'Choose where to start':fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
     travel=flying?'Fly here':'Visit'
     centreX=here[0];centreY=here[1]
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)

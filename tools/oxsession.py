@@ -66,8 +66,8 @@ def inputs(root):
                              "cover-pages", "door-pages", "field-plan", "ground-archive", "habitat-pages",
                              "physical-pages", "pack-physical", "geometry-packing", "tree-archive", "construction-forms", "form-columns", "walk-archive",
                              "relief", "relief-worker", "surfaces", "transport", "visibility",
-                             "glass", "glassChamber", "glassPaint", "walkInspector", "oxflow", "oxcost",
-                             "oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids",
+                             "glass", "glassChamber", "glassPaint", "walkInspector", "oxcost",
+                             "oxviews", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids",
                              "oxbuildingcost", "oxcomponents", "oxprofiles", "oxsection",
                              "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath",
                              "oxproduction", "oxstreetroute", "oxstreetcost"}:

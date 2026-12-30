@@ -1,0 +1,226 @@
+// Local viewer of an Oxford session. The scene only observes committed rows.
+import * as T from 'three'
+import {openSimulation} from './engine/simulation/bridge.js'
+import {simulationControls} from './viewer/simulationControls.js'
+import {startPlace,simulationMaps} from './viewer/simulationMaps.js'
+import {serviceDisplay} from './viewer/serviceDisplay.js'
+import {sharedStreet,rows} from './viewer/sharedStreet.js'
+import {profile,qualityModes} from './engine/profile.js'
+import {createRenderer} from './renderers/index.js'
+import {soundscape} from './activity/sound.js'
+import {environment} from './lighting/environment.js'
+import {daylight} from './lighting/daylight.js'
+import {prepareMinerals} from './lighting/grain.js'
+import {graphics} from './lighting/quality.js'
+import {workshop,paving} from './core/scene.js'
+import {districts,startup} from './core/districts.js'
+import {sceneDetail} from './core/detail.js'
+import {disposeInstanceShape} from './core/instanceGeometry.js'
+import {skyline} from './viewer/flight.js'
+import {plotIndex} from './survey/plotIndex.js'
+import {walkingLevel} from './survey/levels.js'
+import {grid} from './survey/southRoads.js'
+import {orbit} from './viewer/orbit.js'
+import {river} from './water/waterways.js'
+import {laneWindow} from './landscape/v2/fieldMap.js'
+import {growth} from './landscape/growth.js'
+import {aggregate} from './landscape/aggregate.js'
+import {clearSites,freeYards} from './world/obstacles.js'
+import {clearSouth} from './survey/southGround.js'
+import {osneyWalk} from './districts/west/osneyStreets.js'
+
+const $=id=>document.getElementById(id)
+const splash=$('loading'),canvas=$('view')
+const failed=splash.failed
+const towns=districts($('terrain').city,install,retire,failed)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
+const backend=await createRenderer(canvas,scene,()=>{})
+const {city,renderer,viewport}=backend
+const air=environment(scene,renderer,city,'Clear')
+$('music').value=''
+const audio=soundscape(camera,air.uniforms)
+// The title can be used while districts and the simulation are loading.
+// Unlock Web Audio on that gesture, including keyboard entry.
+for(const event of ['pointerdown','keydown'])
+  addEventListener(event,audio.start,{capture:true,once:true})
+const materials=prepareMinerals()
+const s=workshop(scene),plots=plotIndex(),streets=new T.Group()
+const start=startPlace()
+const snapshots=rows()
+let ui,tick=0,pendingFrame,releaseFrame
+const params=new URLSearchParams(location.search)
+const config={scenario:params.get('scenario')??'day'}
+if(config.scenario==='crossing')Object.assign(config,{start:0,count:0})
+if(config.scenario==='morning-rush')Object.assign(config,{start:1634400,count:100000})
+const sim=openSimulation({
+  worker:$('terrain').payload('simulation-worker.js'),wasm:{url:$('terrain').asset('simulation.wasm').href,gzip:true},
+  city:{url:$('terrain').asset('simulation.bin').href,gzip:true},config,
+  onFrame(frame){
+    tick=Number(frame.tick)
+    // Hold one loan until the renderer needs it. When Safari misses a
+    // refresh, recycle superseded poses without unpacking a whole street.
+    releaseFrame?.()
+    pendingFrame=frame
+    return new Promise(resolve=>{releaseFrame=resolve})
+  },
+  onEvents:batch=>ui?.events(batch),onError:failed
+})
+const [simulation,lighting]=await Promise.all([sim,
+  towns.start(start,scene,s,plots,streets,f=>splash.querySelector('progress').value=80*f,()=>paving(s)),
+  backend.prepare(air),materials])
+const {pavement,inPlot}=plots
+const elevation=walkingLevel(pavement)
+const elevationClear=(a,b,x,z)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)&&s.free(x,z)&&!pavement(x,z)
+const vegetation=growth(scene,elevationClear,pavement),gravel=aggregate(scene,elevationClear,elevation)
+streets.userData.districts=true
+scene.add(streets)
+const metadata=await simulation.inspect(0xffffffff)
+const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uniforms,renderer,false,lighting)
+air.uniforms.mineral.onError=failed
+const {flow,material:canalSurface}=river(scene,air.uniforms)
+const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata)
+const services=serviceDisplay(scene,air.uniforms,elevation,shadeActor,metadata,canalSurface)
+const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
+const nav=orbit(camera,canvas,elevation,ground)
+const maps=simulationMaps({scene,sun:air.sun,renderer,camera,footways:plots.footways,nav,towns,elevation,simulation})
+maps.position(start)
+for(const key in qualityModes)$('quality').add(new Option(key))
+$('quality').value=profile.quality
+const display=graphics(backend,air,resize,surfaces)
+function resize(){
+  canvas.style.width=innerWidth+'px'
+  canvas.style.height=innerHeight+'px'
+  display.setSize(innerWidth,innerHeight)
+  camera.aspect=innerWidth/innerHeight
+  nav.resize()
+  camera.updateProjectionMatrix()
+}
+resize()
+addEventListener('resize',resize)
+const detail=sceneDetail(scene,surfaces,deposits,air)
+street.setNearby(detail.nearby)
+const roofs=skyline(detail.nearby)
+audio.prepare(pavement,roofs)
+function install(group,steps){
+  return startup((function*(){
+    yield* steps
+    group.visible=false
+    streets.add(group)
+    const meshes=yield* extend(group,null)
+    yield* display.prepare(scene,camera,meshes)
+    yield* detail.extend(group,meshes,roofs,camera)
+    city?.arrive(meshes)
+    group.visible=true
+  })(),2)
+}
+function retire(group){
+  group.removeFromParent()
+  const nodes=new Set()
+  group.traverse(n=>nodes.add(n))
+  detail.remove(group,nodes)
+  shadows.remove?.(nodes)
+  for(const mesh of nodes){
+    if(mesh.isInstancedMesh)mesh.dispose()
+    if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
+    if(mesh.userData.cow)mesh.retireAnimal()
+    const map=mesh.userData.lazyTexture&&mesh.material.map
+    if(map&&!map.userData.tradePrint)map.dispose()
+  }
+  for(const asset of group.userData.assets)asset.dispose()
+  for(const buffer of group.userData.buffers)buffer.transfer(0)
+}
+ui=simulationControls(simulation,nav,maps.visit,metadata,maps,
+  ()=>display.photograph(()=>display.render(scene,camera,detail.forward)))
+await startup(display.prepare(scene,camera))
+let last=performance.now(),previous=0,cx=Infinity,cz=Infinity
+let opening=true
+function watch(){
+  const [a,b]=grid(camera.position.x,camera.position.z)
+  if(Math.abs(a-cx)+Math.abs(b-cz)<12)return
+  cx=a;cz=b
+  return simulation.watch({x:Math.round(1000*a),z:Math.round(1000*b),radius:1000*(profile.crowdRadius+32)})
+}
+await watch()
+await simulation.play(1)
+function draw(t){
+  const start=performance.now()
+  const dt=Math.max(0,Math.min(.1,(t-last)/1000))
+  if(!opening)display.adaptResolution(t-last)
+  last=t
+  if(pendingFrame){
+    snapshots.accept(pendingFrame)
+    releaseFrame()
+    pendingFrame=releaseFrame=null
+  }
+  snapshots.present(t,Number($('rate').value))
+  const distance=ui.follow(snapshots.visible,t)
+  maps.frame()
+  const {x,y,z}=camera.position
+  const ground=elevation(x,z),height=y-ground
+  const drop=nav.controls.enabled?nav.predict(t,height):null
+  towns.update(x,z,height,display.range,false,camera,nav.controls.target,drop)
+  backend.terrain?.()
+  watch()?.catch(failed)
+  const seconds=snapshots.time/60
+  ui.time(tick)
+  flow(seconds,camera.position)
+  let sounds
+  if(splash.open||$('atlas').open||!Number($('rate').value))audio.map()
+  else sounds=audio.frame(null,false,false,pavement,roofs)
+  const far=air.update(dt,x,ground,z,distance,camera,sounds,drop?.committed&&height<235?camera.position:null)
+  if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
+  gravel(camera)
+  if(air.sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
+  else laneWindow(camera.position)
+  street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
+  services.frame(snapshots.visible,seconds,camera)
+  if(air.sun.castShadow&&renderer.shadowMap.needsUpdate){
+    detail(camera,true,viewport.height,display.range,air.shadowVolume())
+    backend.shadow(scene,camera,air)
+  }
+  const hidden=detail(camera,air.sun.castShadow,viewport.height,display.range,null,false,ui.driving,nav.controls.enabled)
+  if(air.sun.castShadow&&height<50)deposits.update(camera.position,detail.nearby,0)
+  const lamps=shadows.select(camera)
+  const people=street.draw(camera,seconds,Math.max(0,Math.min(.2,seconds-previous)),lamps,hidden,viewport.height,sounds)
+  sounds?.finish()
+  previous=seconds
+  if(!city)shadows.render(camera,lamps,people)
+  if(!ui.takePhoto())display.render(scene,camera,detail.forward)
+  // Spend spare time preparing signs just outside the current view and
+  // the next terrain upload along a drive, before a turn reveals them.
+  if(air.sun.castShadow&&dt>0)
+    detail.prepareSkyline(camera,renderer,Math.min(start+14,performance.now()+1),city)
+  if(opening){
+    opening=false
+    splash.connect(action=>{
+      audio.start()
+      if(action==='explore')return maps.explore()
+      const place=action==='railway'?maps.stationView:
+        action==='orbit'?maps.places.find(([name])=>name==='Radcliffe Square from above'):maps.places[0]
+      maps.visit(place,action).catch(failed)
+    })
+    if(location.hash){
+      splash.close()
+      canvas.focus()
+    }
+  }
+}
+let stopped=false
+backend.animate(t=>{
+  if(stopped||backend.lost||air.uniforms.mineral.restoring)return
+  // A compact map jump retires the old streets before admitting the
+  // destination. Keep servicing uploads even under the map or main menu.
+  if(towns.jumping||!opening&&($('atlas').open||splash.open&&$('preparing').hidden)){
+    backend.terrain?.()
+    towns.retireCold()
+    ui.time(tick)
+    audio.map()
+    last=t
+    return
+  }
+  if(!backend.beginFrame(display.range,air.sun.castShadow))return
+  try{draw(t)}
+  catch(error){stopped=true;failed(error)}
+  finally{backend.endFrame()}
+})
+addEventListener('pagehide',e=>{if(!e.persisted)simulation.close()})

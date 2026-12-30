@@ -6,4 +6,3 @@ function observe(source,phase,agent=false){
     (agent?',parts:oxParts':'')+',ready(value){globalThis.ox=value;return new Promise(()=>{})}};\n'+source
 }
 module.exports=(source,survey,agent=survey)=>observe(source,survey?'survey':'render',agent)
-module.exports.simulation=source=>observe(source,'simulation')

@@ -45,18 +45,8 @@ def parser():
     p.add_argument("--changed", action="store_true")
     p = commands.add_parser("places", help="list known viewpoints and grid coordinates")
     p.add_argument("filter", nargs="?", default="")
-    p = commands.add_parser("simulate", help="advance street traffic and local walkers without drawing")
-    p.add_argument("--at", type=float, nargs=2, required=True, metavar=("EAST", "SOUTH"))
-    p.add_argument("--seconds", type=float, default=180)
-    p.add_argument("--step", type=float, default=.1, help="seconds per update, up to 0.25")
-    p.add_argument("--time", choices=("Morning", "Midday", "Afternoon", "Sunset", "Twilight", "Night"), default="Midday")
-    p.add_argument("--weather", choices=("Clear", "Rain", "Snow"), default="Clear")
-    p.add_argument("--plot", type=Path, help="write a north-up PNG of pedestrian paths and lamp encounters")
-    p.add_argument("--span", type=float, default=32, help="plot width in metres (4 to 56)")
-    p.add_argument("--traffic-only", action="store_true", help="omit walkers")
-    p.add_argument("--open-roads", action="store_true", help="isolate carriage routing without paving, buildings or walkers")
-    p.add_argument("--limit", type=int, default=5)
-    oxdevelop.session_option(p)
+    import oxrun
+    oxrun.add_parser(commands)
     p = commands.add_parser("cost", help="estimate camera submissions or inspect one building's source geometry")
     p.add_argument("--building", help="count geometry before visibility and merging, including hidden faces. No per-building limit applies")
     p.add_argument("--claim", help="use the claim's OS reference with --building")
@@ -219,7 +209,7 @@ def parser():
 def execute(args):
     from contextlib import nullcontext
     import oxbrief, oxscene
-    if args.queue and args.command not in ("start", "reload", "simulate", "cost", "audit", "render", "iterate", "survey", "lint", "inspect"):
+    if args.queue and args.command not in ("start", "reload", "cost", "audit", "render", "iterate", "survey", "lint", "inspect"):
         raise ValueError("--queue applies to integrated city commands only")
     if args.command == "scene":
         if args.scene:
@@ -230,6 +220,9 @@ def execute(args):
     if args.command == "guide":
         from oxguide import guide
         return guide(args)
+    if args.command == "simulate":
+        from oxrun import simulate
+        return simulate(args)
     import oxdevelop
     oxdevelop.preflight(args)
     import oxstreet

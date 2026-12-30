@@ -130,7 +130,6 @@ module.exports.workshop=(file,source,suffix,stamp)=>{
   const trace=locations(file,source)
   return declared(file,versioned(file,source,trace,suffix,stamp),trace,false,false)
 }
-module.exports.movement=(file,source,suffix)=>versioned(file,source,locations(file,source),suffix)
 
 // A different request (including iterate) may consume the edit before
 // a named audit. Retain all the input names, not just the root's mtime.
