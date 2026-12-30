@@ -1,0 +1,395 @@
+//! Physical data is immutable. All distances are survey millimetres, all times ticks.
+use crate::{HZ, UNIT};
+use bincode::Options;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Node {
+    pub x: i32,
+    pub z: i32,
+    pub y: i32,
+    pub width: i32,
+    pub kind: String,
+    pub demand: u32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Graph {
+    pub nodes: Vec<Node>,
+    /// Undirected links in survey order. The third value is exposure.
+    pub edges: Vec<[u32; 3]>,
+    pub widths: Vec<[i32; 2]>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Door {
+    pub x: i32,
+    pub z: i32,
+    pub y: i32,
+    pub node: u32,
+    pub kind: String,
+    pub width: i32,
+    pub height: i32,
+    pub dx: i32,
+    pub dz: i32,
+    pub through: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Threshold {
+    pub x: i32,
+    pub z: i32,
+    pub y: i32,
+    pub node: i32,
+    pub kind: String,
+    pub width: i32,
+    pub height: i32,
+    pub dx: i32,
+    pub dz: i32,
+    pub through: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GateEvent {
+    pub enter: u64,
+    pub span: u64,
+    pub period: u64,
+    pub destination: String,
+    #[serde(default)]
+    pub route: u32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Gate {
+    pub name: String,
+    pub x: i32,
+    pub z: i32,
+    pub reach: i32,
+    pub width: i32,
+    pub dx: i32,
+    pub dz: i32,
+    pub warning: u64,
+    pub events: Vec<GateEvent>,
+    pub foot: bool,
+    pub head: i32,
+    pub deck: i32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Station {
+    pub name: String,
+    pub at: i32,
+    pub wait: u64,
+    pub arrive: u64,
+    pub depart: u64,
+    pub direction: i32,
+    pub side: i32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct BoatSeed {
+    pub at: i32,
+    pub direction: i32,
+    pub speed: i32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Lock {
+    pub name: String,
+    pub x: i32,
+    pub z: i32,
+    pub dx: i32,
+    pub dz: i32,
+    pub width: i32,
+    pub length: i32,
+    pub high: i32,
+    pub low: i32,
+    pub route: u32,
+    pub at: i32,
+    pub boat: i32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Vehicle {
+    pub id: u32,
+    pub name: String,
+    pub vehicle: String,
+    pub point: [i32; 2],
+    pub axis: [i32; 2],
+    pub parked: bool,
+    pub discs: Vec<[i32; 2]>,
+    pub route: Option<u32>,
+    pub driving: Option<DrivingSpec>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DrivingSpec {
+    pub wheelbase: i32,
+    pub track: i32,
+    pub width: i32,
+    pub length: i32,
+    pub radius: i32,
+    pub top: i32,
+    pub centre: i32,
+    pub team: bool,
+    /// Forward, height, right from the traffic datum.
+    pub eye: [i32; 3],
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Terrain {
+    pub x: i32,
+    pub z: i32,
+    pub step: i32,
+    pub cols: u32,
+    pub data: Vec<i16>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Seat {
+    pub kind: String,
+    pub seat: [i32; 3],
+    pub driver: [i32; 3],
+    pub axle: i32,
+    pub pair: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Route {
+    pub name: String,
+    pub kind: String,
+    pub speed: i32,
+    pub points: Vec<[i32; 3]>,
+    pub stops: Vec<Station>,
+    pub period: u64,
+    pub phase: u64,
+    pub profile: Vec<[i32; 2]>,
+    pub vehicle: String,
+    pub start: i32,
+    pub driver: u32,
+    pub boats: Vec<BoatSeed>,
+    pub count: u32,
+    pub widths: Vec<i32>,
+    pub lengths: Vec<i32>,
+    #[serde(rename = "coachLength")]
+    pub coach_length: i32,
+    pub floor: i32,
+    pub entry: i32,
+    pub ends: Vec<[i32; 2]>,
+}
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Activity {
+    pub kind: String,
+    pub name: String,
+    pub x: i32,
+    pub z: i32,
+    pub y: i32,
+    pub dx: i32,
+    pub dz: i32,
+    pub pitch: i32,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct City {
+    pub walk: Graph,
+    pub road: Graph,
+    pub doors: Vec<Door>,
+    pub ranks: Vec<[i32; 2]>,
+    pub gates: Vec<Gate>,
+    pub routes: Vec<Route>,
+    pub locks: Vec<Lock>,
+    pub thresholds: Vec<Threshold>,
+    pub vehicles: Vec<Vehicle>,
+    pub seats: Vec<Seat>,
+    pub lamps: Vec<[i32; 3]>,
+    pub obstacles: Vec<[i32; 6]>,
+    pub landings: Vec<[i32; 3]>,
+    pub roofs: Vec<[i32; 7]>,
+    pub activities: Vec<Activity>,
+    pub terrain: Vec<Terrain>,
+    /// East, south, exclusive east end (10 cm grid), entry range and floor (mm).
+    pub decks: Vec<[i32; 6]>,
+    #[serde(skip)]
+    pub identity: u64,
+    #[serde(skip)]
+    pub(crate) space: crate::space::Space,
+}
+
+pub(crate) fn distance(x: i32, z: i32) -> i32 {
+    ((x as i64).pow(2) + (z as i64).pow(2)).isqrt() as i32
+}
+pub(crate) fn direction(x: i32, z: i32) -> (i32, i32) {
+    let len = distance(x, z).max(1) as i64;
+    (
+        (x as i64 * UNIT as i64 / len) as i32,
+        (z as i64 * UNIT as i64 / len) as i32,
+    )
+}
+impl Gate {
+    pub fn point(&self, along: i32, across: i32) -> (i32, i32) {
+        let u = self.dx as i64;
+        let v = self.dz as i64;
+        let a = along as i64;
+        let b = across as i64;
+        (
+            self.x + ((u * a - v * b) / UNIT as i64) as i32,
+            self.z + ((v * a + u * b) / UNIT as i64) as i32,
+        )
+    }
+    pub fn local(&self, x: i32, z: i32) -> (i32, i32) {
+        let a = (x - self.x) as i64;
+        let b = (z - self.z) as i64;
+        let u = self.dx as i64;
+        let v = self.dz as i64;
+        (
+            ((a * u + b * v) / UNIT as i64) as i32,
+            ((b * u - a * v) / UNIT as i64) as i32,
+        )
+    }
+}
+
+fn codec() -> impl Options {
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .with_little_endian()
+        .with_limit(256 * 1024 * 1024)
+        .reject_trailing_bytes()
+}
+// A pack key detects use of another bake and accidental damage in transit.
+fn pack_key(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ *b as u64).wrapping_mul(0x100000001b3)
+    })
+}
+pub(crate) fn encode<T: Serialize>(tag: &[u8; 8], value: &T) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::from(*tag);
+    bytes.extend_from_slice(&[0; 8]);
+    codec()
+        .serialize_into(&mut bytes, value)
+        .map_err(|e| e.to_string())?;
+    let key = pack_key(&bytes[16..]);
+    bytes[8..16].copy_from_slice(&key.to_le_bytes());
+    Ok(bytes)
+}
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(
+    tag: &[u8; 8],
+    bytes: &[u8],
+) -> Result<(u64, T), String> {
+    if bytes.len() < 16 || &bytes[..8] != tag {
+        return Err("Unrecognised Oxford format or version".into());
+    }
+    let key = u64::from_le_bytes(bytes[8..16].try_into().unwrap());
+    if pack_key(&bytes[16..]) != key {
+        return Err("Damaged Oxford data".into());
+    }
+    let value = codec()
+        .deserialize(&bytes[16..])
+        .map_err(|e| e.to_string())?;
+    Ok((key, value))
+}
+const WORLD: &[u8; 8] = b"OXWORLD3";
+fn valid(n: i32) -> bool {
+    n.unsigned_abs() <= 100_000_000
+}
+impl City {
+    fn validate(&self) -> Result<(), String> {
+        for g in [&self.walk, &self.road] {
+            if g.nodes.iter().any(|p| {
+                !valid(p.x) || !valid(p.z) || !valid(p.y) || p.width < 0 || !valid(p.width)
+            }) || g
+                .edges
+                .iter()
+                .any(|&[a, b, _]| a as usize >= g.nodes.len() || b as usize >= g.nodes.len())
+            {
+                return Err("Invalid survey graph".into());
+            }
+        }
+        if self.doors.iter().any(|p| {
+            p.node as usize >= self.walk.nodes.len() || !valid(p.x) || !valid(p.z) || !valid(p.y)
+        }) {
+            return Err("Invalid door access".into());
+        }
+        if self.gates.iter().any(|g| {
+            !valid(g.x)
+                || !valid(g.z)
+                || !(1..=1_000_000).contains(&g.reach)
+                || !(1..=1_000_000).contains(&g.width)
+                || !valid(g.dx)
+                || !valid(g.dz)
+                || (distance(g.dx, g.dz) - UNIT).abs() > 2
+                || g.warning > 3600 * HZ
+                || g.events.iter().any(|e| {
+                    e.period == 0
+                        || e.period <= g.warning
+                        || e.period > 86400 * HZ * 7
+                        || e.span >= e.period
+                        || e.enter > 86400 * HZ * 7
+                })
+        }) {
+            return Err("Invalid crossing geometry or service".into());
+        }
+        if self.routes.iter().any(|r| {
+            r.points.iter().flatten().any(|&v| !valid(v)) || r.speed < 0 || r.speed > 100_000
+        }) {
+            return Err("Invalid route".into());
+        }
+        crate::services::validate_city(self)?;
+        for (id, v) in self.vehicles.iter().enumerate() {
+            if id != v.id as usize
+                || v.discs.is_empty()
+                || v.discs
+                    .iter()
+                    .any(|&[s, r]| s.unsigned_abs() > 10000 || !(100..=3000).contains(&r))
+                || id > u16::MAX as usize
+                || v.driving.as_ref().is_some_and(|m| {
+                    v.discs.is_empty()
+                        || v.route.is_some()
+                        || !(500..=8000).contains(&m.wheelbase)
+                        || !(500..=3500).contains(&m.track)
+                        || !(500..=3500).contains(&m.width)
+                        || !(1000..=12000).contains(&m.length)
+                        || !(0..=4000).contains(&m.centre)
+                        || !(100..=1500).contains(&m.radius)
+                        || !(1000..=100_000).contains(&m.top)
+                        || m.eye.iter().any(|v| v.unsigned_abs() > 6000)
+                })
+                || v.point.iter().any(|&x| !valid(x))
+                || v.axis.iter().any(|n| n.unsigned_abs() > UNIT as u32)
+                || v.route.is_some_and(|i| {
+                    self.routes.get(i as usize).is_none_or(|r| {
+                        !matches!(r.kind.as_str(), "cart" | "motor")
+                            || r.start < 0
+                            || r.start > *r.lengths.last().unwrap()
+                    })
+                })
+            {
+                return Err(format!("Invalid road vehicle {id}"));
+            }
+        }
+        for rect in self
+            .obstacles
+            .iter()
+            .map(|r| &r[..])
+            .chain(self.roofs.iter().map(|r| &r[..]))
+        {
+            if rect.iter().any(|&v| !valid(v))
+                || rect[4] < 0
+                || rect[5] < 0
+                || (distance(rect[2], rect[3]) - UNIT).abs() > 10
+            {
+                return Err("Invalid building volume".into());
+            }
+        }
+        Ok(())
+    }
+    pub fn bake(&self) -> Result<Vec<u8>, String> {
+        self.validate()?;
+        encode(WORLD, self)
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        let (key, mut city) = decode::<Self>(WORLD, bytes)?;
+        city.identity = key;
+        city.validate()?;
+        city.space = crate::space::Space::new(&city)?;
+        Ok(city)
+    }
+}

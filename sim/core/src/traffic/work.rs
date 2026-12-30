@@ -1,0 +1,248 @@
+//! Each working team has one appointment, a reserved stopping place and
+//! its own time on the kerb. The network and booking index are derived.
+use super::*;
+use dispatch::Network;
+use duties::{Duties, Job};
+use std::collections::HashSet;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Work {
+    pub job: Job,
+    single: Vec<u32>,
+    pub completed: u64,
+    pub departure: u64,
+    reconsider: u64,
+    tries: u32,
+}
+
+pub(super) struct Fleet {
+    network: Network,
+    book: Duties,
+    booked: HashSet<(i32, i32)>,
+}
+
+fn berth(city: &City, node: usize) -> (i32, i32) {
+    let p = &city.road.nodes[node];
+    (p.x.div_euclid(8000), p.z.div_euclid(8000))
+}
+
+impl Fleet {
+    pub fn new(city: &City) -> Self {
+        let network = Network::new(city);
+        let book = Duties::new(city, &network);
+        Self {
+            network,
+            book,
+            booked: HashSet::new(),
+        }
+    }
+    fn free(&self, city: &City, node: usize) -> bool {
+        let (x, z) = berth(city, node);
+        (x - 1..=x + 1).all(|i| (z - 1..=z + 1).all(|j| !self.booked.contains(&(i, j))))
+    }
+    pub fn start(
+        &mut self,
+        city: &City,
+        seed: u64,
+        pose: &mut Pose,
+        model: u32,
+        used: &HashSet<(i32, i32)>,
+    ) -> Option<(Track, i32, Work)> {
+        // Only initialisation can place a driver part way through a job.
+        // Select the road, destination and occupied stretch independently.
+        for trial in 0..96 {
+            let Some(start) = self.book.origin(seed, pose.id, trial) else {
+                continue;
+            };
+            let p = &city.road.nodes[start];
+            let (a, b) = (p.x.div_euclid(6400), p.z.div_euclid(6400));
+            if (a - 1..=a + 1).any(|i| (b - 1..=b + 1).any(|j| used.contains(&(i, j)))) {
+                continue;
+            }
+            let Some(job) = self
+                .book
+                .assign(city, seed, pose.id, model, start, 0, trial)
+            else {
+                continue;
+            };
+            if !self.free(city, job.node) {
+                continue;
+            }
+            let key = seed ^ ((pose.id as u64) << 32) ^ trial as u64;
+            let base = Pose {
+                x: p.x,
+                y: p.y,
+                z: p.z,
+                dx: 0,
+                dz: 0,
+                ..*pose
+            };
+            let Some((path, single)) = self.network.route(city, base, start, job.node, key, None)
+            else {
+                continue;
+            };
+            let end = *path.lengths.last()?;
+            if end < 25000 {
+                continue;
+            }
+            let n = key.wrapping_mul(0x9e3779b97f4a7c15).rotate_left(11);
+            let at = (n % (end as u64 - 15000)) as i32;
+            place(pose, &path.points, &path.lengths, at);
+            let (a, b) = (pose.x.div_euclid(6400), pose.z.div_euclid(6400));
+            if (a - 1..=a + 1).any(|i| (b - 1..=b + 1).any(|j| used.contains(&(i, j)))) {
+                continue;
+            }
+            if !city.clear(pose.x, pose.z, 1020)
+                || city.gates.iter().any(|g| inside(g, pose.x, pose.z, 6000))
+            {
+                continue;
+            }
+            self.booked.insert(berth(city, job.node));
+            self.network.book(&single);
+            pose.speed = job.pace;
+            return Some((
+                Track::Trip(path),
+                at,
+                Work {
+                    job,
+                    single,
+                    completed: 0,
+                    departure: 0,
+                    reconsider: 0,
+                    tries: 0,
+                },
+            ));
+        }
+        None
+    }
+}
+
+impl Traffic {
+    pub(super) fn work(&mut self, city: &City, now: u64) {
+        if self.fleet.is_none() {
+            let mut f = Fleet::new(city);
+            for d in &self.drivers {
+                if let Some(w) = &d.work {
+                    f.booked.insert(berth(city, w.job.node));
+                    f.network.book(&w.single);
+                }
+            }
+            self.fleet = Some(f);
+        }
+        let f = self.fleet.as_mut().unwrap();
+        let mut budget = 2;
+        for j in 0..self.drivers.len() {
+            if budget == 0 {
+                break;
+            }
+            let d = &self.drivers[j];
+            let Some(w) = &d.work else { continue };
+            if w.departure != 0 && now >= w.departure {
+                let start = w.job.node;
+                let leg = w.completed;
+                let seed = self.seed ^ leg.rotate_left(16) ^ ((d.pose.id as u64) << 32);
+                let next = (0..16).find_map(|r| {
+                    let job = f.book.assign(
+                        city,
+                        self.seed,
+                        d.pose.id,
+                        d.model,
+                        start,
+                        leg,
+                        w.tries.wrapping_add(r),
+                    )?;
+                    if !f.free(city, job.node) {
+                        return None;
+                    }
+                    let (path, single) =
+                        f.network.route(city, d.pose, start, job.node, seed, None)?;
+                    if path.lengths.last().copied().unwrap_or(0) < 15000 {
+                        return None;
+                    }
+                    Some((job, path, single))
+                });
+                let d = &mut self.drivers[j];
+                if let Some((job, path, single)) = next {
+                    f.network.release(&d.work.as_ref().unwrap().single);
+                    f.network.book(&single);
+                    f.booked.remove(&berth(city, start));
+                    f.booked.insert(berth(city, job.node));
+                    d.route(Track::Trip(path));
+                    d.pace = job.pace;
+                    d.work = Some(Work {
+                        job,
+                        single,
+                        completed: leg,
+                        departure: 0,
+                        reconsider: 0,
+                        tries: 0,
+                    });
+                } else {
+                    let w = d.work.as_mut().unwrap();
+                    w.tries = w.tries.wrapping_add(16);
+                    w.departure = now + 10 * HZ;
+                }
+                budget -= 1;
+            } else if d.held >= 30 * HZ
+                && now >= w.reconsider
+                && d.blocking >= BASE
+                && d.blocking < 2 * BASE
+            {
+                // Replan only this leg. A loaded carriage keeps its customer
+                // and its reserved destination, including after a restore.
+                let block = self
+                    .drivers
+                    .get((d.blocking - BASE) as usize)
+                    .map(|v| v.pose);
+                // When already alongside another rig, turning onto a new
+                // path would discard the approach needed to back clear.
+                if block.is_some_and(|v| distance(v.x - d.pose.x, v.z - d.pose.z) < 7000) {
+                    continue;
+                }
+                let avoid = block.and_then(|p| f.network.origin(city, p)).or_else(|| {
+                    let (x, z) = ahead(d.pose, 12500);
+                    f.network.origin(city, Pose { x, z, ..d.pose })
+                });
+                let seed = self.seed ^ ((d.pose.id as u64) << 32) ^ now;
+                let path = f
+                    .network
+                    .origin(city, d.pose)
+                    .and_then(|i| f.network.route(city, d.pose, i, w.job.node, seed, avoid));
+                let d = &mut self.drivers[j];
+                if let Some((path, single)) = path
+                    && path.lengths.last().copied().unwrap_or(0) > 10000
+                    && {
+                        // Replacing a route with the same blocked approach
+                        // erases the distance available to back out along it.
+                        // Require the detour to give the team a different
+                        // line through the obstruction, not just beyond it.
+                        let (line, stations) = d.track.line(city);
+                        let mut old = d.pose;
+                        let mut new = d.pose;
+                        place(
+                            &mut old,
+                            line,
+                            stations,
+                            d.at.saturating_add(7500)
+                                .min(*stations.last().unwrap_or(&d.at)),
+                        );
+                        place(&mut new, &path.points, &path.lengths, 7500);
+                        distance(old.x - new.x, old.z - new.z) > 1450
+                    }
+                {
+                    // Retain the queue clock until actual movement resumes.
+                    let (held, block) = (d.held, d.blocking);
+                    let w = d.work.as_mut().unwrap();
+                    f.network.release(&w.single);
+                    f.network.book(&single);
+                    w.single = single;
+                    d.route(Track::Trip(path));
+                    d.held = held;
+                    d.blocking = block;
+                }
+                d.work.as_mut().unwrap().reconsider = now + 45 * HZ;
+                budget -= 1;
+            }
+        }
+    }
+}

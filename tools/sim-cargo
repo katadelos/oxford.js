@@ -1,0 +1,15 @@
+#!/bin/sh
+# The build and all three hosts share the same target directory.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+cache="$root/.cache/oxford"
+if [ -x "$cache/rust/cargo/bin/rustup" ]; then
+    # Pinned scene compilations link this installation into a temporary
+    # directory. Cargo's dependency paths must survive that directory.
+    rust=$(cd -P "$cache/rust" && pwd)
+    export CARGO_HOME="$rust/cargo" RUSTUP_HOME="$rust/rustup"
+    export PATH="$CARGO_HOME/bin:$PATH"
+fi
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$cache/cargo-target}"
+cd "$root/sim"
+exec cargo "$@"

@@ -1,0 +1,78 @@
+#ifndef OXFORD_SIMULATION_H
+#define OXFORD_SIMULATION_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// One serial owner per handle. All byte counts are in bytes, ticks in 1/60 s
+// and survey coordinates in mm. Inputs remain caller-owned for the call.
+typedef struct OxfordSim OxfordSim;
+
+// A row is a contiguous run of 32-bit words. build.rs verifies every offset
+// and type against the core and exports this layout to the browser.
+typedef struct OxfordPose {
+    uint32_t id;
+    uint32_t kind;
+    int32_t x;
+    int32_t y;
+    int32_t z;
+    int32_t dx;
+    int32_t dz;
+    int32_t speed;
+    int32_t travel;
+    uint32_t flags;
+    uint32_t action;
+    uint32_t parent;
+} OxfordPose;
+
+enum {
+    OX_ABI = 1,
+    OX_OK = 0,
+    OX_IDLE = 1,
+    OX_STOPPED = 2,
+    OX_YIELD = 3,
+    OX_ERROR = -1
+};
+
+OxfordSim *ox_create(void);
+void ox_destroy(OxfordSim *);
+uint32_t ox_abi(void);
+uint64_t ox_tick(const OxfordSim *);
+uint32_t ox_generation(const OxfordSim *);
+
+// Output and samples are immutable until the next mutating call. OX_ERROR
+// returns a UTF-8 diagnostic in output. The remaining structured results are
+// JSON, except checkpoint (portable binary) and sample (OxfordPose array).
+const uint8_t *ox_output(const OxfordSim *);
+uint32_t ox_length(const OxfordSim *);
+void ox_release_output(OxfordSim *);
+int32_t ox_describe(OxfordSim *);
+int32_t ox_open(OxfordSim *, const uint8_t *city, uint32_t city_size,
+                const uint8_t *config, uint32_t config_size);
+int32_t ox_restore(OxfordSim *, const uint8_t *bytes, uint32_t size,
+                   uint32_t fork, uint64_t fork_tick);
+// Start a new timeline, paused at minute of day (0...1439). Earlier
+// minutes mean tomorrow. The current minute just pauses playback.
+int32_t ox_jump(OxfordSim *, uint32_t minute);
+int32_t ox_checkpoint(OxfordSim *);
+int32_t ox_inspect(OxfordSim *, uint32_t id);
+int32_t ox_enqueue(OxfordSim *, const uint8_t *commands, uint32_t size);
+int32_t ox_events(OxfordSim *);
+
+// Advance is bounded even at maximum speed. A zero-length stop requests
+// normal progress. Waits run at maximum speed until a committed stop.
+int32_t ox_advance(OxfordSim *, uint64_t through, uint32_t max_work,
+                   const uint8_t *stop, uint32_t size);
+int32_t ox_play(OxfordSim *, int32_t rate, const uint8_t *stop, uint32_t size);
+int32_t ox_pump(OxfordSim *, uint64_t elapsed_ns, uint32_t max_work);
+int32_t ox_sample(OxfordSim *, int32_t x, int32_t z, int32_t radius);
+const OxfordPose *ox_poses(const OxfordSim *);
+uint32_t ox_count(const OxfordSim *);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

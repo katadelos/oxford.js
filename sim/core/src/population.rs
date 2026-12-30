@@ -1,0 +1,770 @@
+//! A resident occupies a place, waits at its threshold, or owns one live
+//! journey. The calendar wakes indoor residents. Only due path segments and
+//! contacts do work on street ticks, independent of the camera.
+mod movement;
+mod plans;
+mod routing;
+
+use crate::{City, Config, DAY, HZ, Obstacle, Pose};
+mod street;
+use movement::{GATE, Grid, HORIZON, Hold, Journey, Neighbours, REACH, in_gate};
+use plans::{Resident, Role};
+use routing::{Network, Search, point};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
+use std::sync::OnceLock;
+pub(crate) use street::Body;
+
+const DOOR: u32 = 1 << 31;
+const NONE: u32 = u32::MAX;
+const ROUTING: u32 = NONE - 1;
+const BUCKETS: usize = HORIZON as usize + 1;
+const SEARCH_BUDGET: u32 = 4096;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
+struct Point {
+    x: i32,
+    z: i32,
+    y: i32,
+}
+
+impl Point {
+    fn distance(self, other: Self) -> u32 {
+        crate::distance(self.x - other.x, self.z - other.z) as u32
+    }
+    fn within(self, x: i32, z: i32, r: i32) -> bool {
+        let dx = i64::from(self.x) - i64::from(x);
+        let dz = i64::from(self.z) - i64::from(z);
+        let r = i64::from(r);
+        dx.abs() <= r && dz.abs() <= r && dx * dx + dz * dz <= r * r
+    }
+    fn lerp(self, other: Self, t: u32, d: u32) -> Self {
+        let coord = |a: i32, b: i32| a + ((b - a) as i64 * t as i64 / d as i64) as i32;
+        Self {
+            x: coord(self.x, other.x),
+            y: coord(self.y, other.y),
+            z: coord(self.z, other.z),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Population {
+    state: State,
+    #[serde(skip)]
+    index: OnceLock<Index>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct State {
+    people: Vec<Resident>,
+    journeys: Vec<Journey>,
+    requests: VecDeque<u32>,
+    pops: u32,
+    search_wet: bool,
+    demand: Vec<u16>,
+    refresh: u64,
+    queues: Vec<u8>,
+    observe: u64,
+    diversions: u64,
+    wet: bool,
+    completed: u64,
+    failed: u64,
+    unassigned: u32,
+    inferred_homes: u32,
+    inferred_jobs: u32,
+    expanded: u64,
+    tick: u64,
+}
+
+/// All of this is reconstructible. The wheel is rebuilt from each booked
+/// segment's end tick. Neither bucket order nor query order breaks ties.
+struct Index {
+    graph: Network,
+    router: Search,
+    bypass: Search,
+    awake: BinaryHeap<Reverse<(u64, u32)>>,
+    wheel: [Vec<u32>; BUCKETS],
+    walkers: Grid,
+    vehicles: Grid,
+    approach: i32,
+    closed: Vec<bool>,
+}
+
+impl Index {
+    fn new(city: &City, graph: Network, state: &State) -> Self {
+        let mut router = Search::new(&city.walk);
+        let mut awake = Vec::with_capacity(state.people.len());
+        let mut wheel: [Vec<u32>; BUCKETS] = std::array::from_fn(|_| Vec::new());
+        let mut walkers = Grid::new(32768, 2600);
+        for (index, p) in state.people.iter().enumerate() {
+            if p.slot == NONE && p.wake != u64::MAX {
+                awake.push(Reverse((p.wake, index as u32 + 1)));
+            }
+        }
+        for j in &state.journeys {
+            wheel[(j.motion.end % BUCKETS as u64) as usize].push(j.id);
+            if !j.indoor {
+                walkers.insert(j.id, j.motion.a);
+            }
+        }
+        if state.pops != 0 {
+            let p = &state.people[state.requests[0] as usize - 1];
+            router.begin(city, p.place, p.next().destination, state.search_wet);
+            let mut replay = state.pops;
+            router.advance(city, &graph, &state.demand, &state.queues, &mut replay);
+        }
+        Self {
+            graph,
+            router,
+            bypass: Search::new(&city.walk),
+            awake: awake.into(),
+            wheel,
+            walkers,
+            vehicles: Grid::new(8192, 6000),
+            // Include 4.5 m/s for the opposed walker, lateral clearance
+            // manoeuvres and rounding on top of the fastest motor route.
+            approach: (city
+                .routes
+                .iter()
+                .filter(|r| matches!(r.kind.as_str(), "motor" | "cart"))
+                .map(|r| r.speed)
+                .max()
+                .unwrap_or(0)
+                .max(12000)
+                + 4500
+                + HZ as i32
+                - 1)
+                / HZ as i32,
+            closed: vec![false; city.gates.len()],
+        }
+    }
+}
+
+impl State {
+    fn finish(&mut self, id: u32, tick: u64, index: &mut Index) {
+        let resident = &mut self.people[id as usize - 1];
+        let slot = resident.slot as usize;
+        if slot < self.journeys.len() {
+            let trip = self.journeys.swap_remove(slot);
+            if !trip.indoor {
+                index.walkers.remove(id, trip.motion.a);
+            }
+            if let Some(other) = self.journeys.get(slot) {
+                self.people[other.id as usize - 1].slot = slot as u32;
+            }
+        }
+        let p = &mut self.people[id as usize - 1];
+        p.arrive(tick);
+        self.completed += 1;
+        index.awake.push(Reverse((p.wake, id)));
+    }
+
+    fn route(&mut self, city: &City, index: &mut Index, tick: u64, warming: bool) {
+        // One shared picture of actual queues. Keep it stable throughout
+        // a bounded route search, including when resuming from a checkpoint.
+        if tick >= self.observe && self.pops == 0 {
+            self.queues.fill(0);
+            for j in &self.journeys {
+                if !j.indoor
+                    && tick - j.progress >= 4 * HZ
+                    && let Some(&at) = j.path.get(j.cursor as usize)
+                    && let Some(load) = self.queues.get_mut(at as usize)
+                {
+                    *load = load.saturating_add(1);
+                }
+            }
+            self.observe = tick + 10 * HZ;
+        }
+        while let Some(&Reverse((due, id))) = index.awake.peek() {
+            if due > tick {
+                break;
+            }
+            index.awake.pop();
+            self.people[id as usize - 1].slot = ROUTING;
+            self.requests.push_back(id);
+        }
+        let mut budget = if warming { u32::MAX } else { SEARCH_BUDGET };
+        while budget > 0 {
+            let Some(&id) = self.requests.front() else {
+                break;
+            };
+            let p = &self.people[id as usize - 1];
+            let leg = p.next();
+            if self.pops == 0 {
+                // Recent bookings make busy narrow links less attractive.
+                // Decay only between searches so a checkpoint can recreate
+                // the exact frontier even if it straddles a demand refresh.
+                if tick >= self.refresh {
+                    for v in &mut self.demand {
+                        *v /= 2
+                    }
+                    self.refresh = tick + 5 * 60 * HZ;
+                }
+                self.search_wet = self.wet;
+                index
+                    .router
+                    .begin(city, p.place, leg.destination, self.search_wet);
+            }
+            let before = budget;
+            let result =
+                index
+                    .router
+                    .advance(city, &index.graph, &self.demand, &self.queues, &mut budget);
+            self.expanded += u64::from(before - budget);
+            self.pops += before - budget;
+            let Some(path) = result else {
+                break;
+            };
+            self.requests.pop_front();
+            self.pops = 0;
+            if path.is_empty() {
+                self.failed += 1;
+                let person = &mut self.people[id as usize - 1];
+                person.slot = NONE;
+                person.wake = tick + 60 * HZ;
+                index.awake.push(Reverse((person.wake, id)));
+                continue;
+            }
+            for &node in &path {
+                let load = &mut self.demand[node as usize];
+                *load = load.saturating_add(1);
+            }
+            let initial = if warming {
+                (tick - p.scheduled) * u64::from(p.pace) / HZ
+            } else {
+                0
+            };
+            let trip = Journey::new(city, id, path, p.place, leg.destination, tick, initial);
+            self.people[id as usize - 1].slot = self.journeys.len() as u32;
+            self.journeys.push(trip);
+            index.wheel[(tick % BUCKETS as u64) as usize].push(id);
+        }
+    }
+
+    fn step(
+        &mut self,
+        city: &City,
+        tick: u64,
+        index: &mut Index,
+        obstacles: &[Obstacle],
+        warming: bool,
+    ) {
+        self.tick = tick;
+        self.route(city, index, tick, warming);
+        let slot = (tick % BUCKETS as u64) as usize;
+        if index.wheel[slot].is_empty() {
+            return;
+        }
+        let radius = index.vehicles.obstacles(obstacles);
+        index.closed.fill(false);
+        for o in obstacles {
+            if let Some(i) = o.id.checked_sub(GATE) {
+                if let Some(closed) = index.closed.get_mut(i as usize) {
+                    *closed = true;
+                }
+            }
+        }
+        let mut due = std::mem::take(&mut index.wheel[slot]);
+        // First blocked, first served. IDs order simultaneous arrivals.
+        due.sort_unstable_by_key(|&id| {
+            let j = &self.journeys[self.people[id as usize - 1].slot as usize];
+            (if j.hold == Hold::Clear { tick } else { j.since }, id)
+        });
+        let mut budget = 384;
+        for id in due.drain(..) {
+            let p = &self.people[id as usize - 1];
+            let k = p.slot as usize;
+            let trip = &mut self.journeys[k];
+            if !trip.indoor && tick >= trip.reconsider && budget > 0 {
+                trip.reconsider = tick + 15 * HZ;
+                // Rejoin the existing itinerary beyond the queue. If the
+                // blocked point itself is unreachable, turn back along the
+                // current link to the last junction before taking a detour.
+                let i = trip.cursor as usize;
+                let last = trip.path.len() - 1;
+                let end =
+                    (i + 24).min(last.saturating_sub(usize::from(trip.path[last] & DOOR != 0)));
+                let load = |path: &[u32]| {
+                    path.iter()
+                        .map(|n| u32::from(self.queues[*n as usize]))
+                        .sum::<u32>()
+                };
+                if end > i + 2 && trip.path[i] & DOOR == 0 {
+                    let reverse = tick - trip.progress >= 8 * HZ
+                        && self.queues[trip.path[i] as usize] >= 4
+                        && trip.path[i - 1] & DOOR == 0;
+                    let from = i - usize::from(reverse);
+                    let crowded = load(&trip.path[from + 1..end]);
+                    if crowded >= 5 {
+                        index
+                            .bypass
+                            .begin(city, trip.path[from], trip.path[end], self.wet);
+                        let before = budget;
+                        let route = index.bypass.advance(
+                            city,
+                            &index.graph,
+                            &self.demand,
+                            &self.queues,
+                            &mut budget,
+                        );
+                        self.expanded += u64::from(before - budget);
+                        if let Some(path) = route
+                            && path.len() >= 2
+                            && path[1] != trip.path[if reverse { i } else { i - 1 }]
+                            && load(&path[1..path.len() - 1]) + 3 < crowded
+                        {
+                            // Keeping the old target as the incoming end
+                            // gives the walker a real reverse traversal.
+                            trip.cursor += u32::from(reverse);
+                            trip.path.splice(trip.cursor as usize..=end, path);
+                            trip.reconsider = tick + 45 * HZ;
+                            self.diversions += 1;
+                        }
+                    }
+                }
+            }
+            let near = Neighbours {
+                city,
+                walkers: &index.walkers,
+                vehicles: &index.vehicles,
+                obstacles,
+                radius,
+                approach: index.approach,
+                closed: &index.closed,
+                people: &self.people,
+                journeys: &self.journeys,
+            };
+            let trip = &self.journeys[k];
+            let pace = u32::from(p.pace);
+            let mut proposed = trip.propose(&near, tick, pace);
+            if warming
+                && trip.motion.mileage > 0
+                && proposed.is_some_and(|(_, _, _, hold)| hold != Hold::Clear)
+            {
+                // An elapsed-time estimate can put two new residents in the same
+                // spot. Queue along the actual path before committing tick zero.
+                let mut candidate = trip.clone();
+                while candidate.back_up(city) {
+                    proposed = candidate.propose(&near, tick, pace);
+                    if proposed.is_none_or(|(_, _, _, hold)| hold == Hold::Clear) {
+                        break;
+                    }
+                }
+            }
+            let Some((mut motion, cursor, credit, reason)) = proposed else {
+                self.finish(id, tick, index);
+                continue;
+            };
+            let j = &mut self.journeys[k];
+            j.facing = j.bearing(tick);
+            if motion.step != 0 {
+                // Measure the accepted displacement, including truncation
+                // when steering around a neighbour, for the stride phase.
+                let x = motion.b.x - motion.a.x;
+                let z = motion.b.z - motion.a.z;
+                motion.step = (4 * (x * x + z * z) as u32).isqrt().div_ceil(2);
+            }
+            if warming
+                || j.indoor && reason == Hold::Clear
+                || !motion.a.within(j.anchor.x, j.anchor.z, 999)
+            {
+                j.anchor = motion.a;
+                j.progress = tick;
+            }
+            if !j.indoor {
+                index.walkers.relocate(id, j.motion.a, motion.a);
+            } else if reason == Hold::Clear {
+                j.indoor = false;
+                index.walkers.insert(id, motion.a);
+            }
+            if j.hold == Hold::Clear || reason == Hold::Clear {
+                j.since = tick;
+            }
+            j.hold = reason;
+            j.cursor = cursor;
+            j.credit = credit;
+            j.motion = motion;
+            index.wheel[(motion.end % BUCKETS as u64) as usize].push(id);
+        }
+        index.wheel[slot] = due;
+    }
+}
+
+impl Population {
+    pub fn new(city: &City, config: &Config, obstacles: &[Obstacle]) -> Self {
+        let start = config.start;
+        let graph = Network::new(&city.walk);
+        let people = plans::assign(
+            city,
+            &graph,
+            config.seed,
+            config.count,
+            start,
+            config.scenario == "morning-rush",
+        );
+        let unassigned = people.iter().filter(|p| p.role == Role::Unassigned).count() as u32;
+        let inferred_homes = people.iter().filter(|p| p.home & DOOR == 0).count() as u32;
+        let inferred_jobs = people
+            .iter()
+            .filter(|p| p.work != p.home && p.work & DOOR == 0)
+            .count() as u32;
+        let mut state = State {
+            people,
+            journeys: Vec::new(),
+            requests: VecDeque::new(),
+            pops: 0,
+            search_wet: false,
+            demand: vec![0; city.walk.nodes.len()],
+            refresh: start + 5 * 60 * HZ,
+            queues: vec![0; city.walk.nodes.len()],
+            observe: start + 10 * HZ,
+            diversions: 0,
+            wet: config.weather != "Clear",
+            completed: 0,
+            failed: 0,
+            unassigned,
+            inferred_homes,
+            inferred_jobs,
+            expanded: 0,
+            tick: start,
+        };
+        let mut index = Index::new(city, graph, &state);
+        state.step(city, start, &mut index, obstacles, true);
+        Self {
+            state,
+            index: OnceLock::from(index),
+        }
+    }
+
+    pub fn set_weather(&mut self, wet: bool) {
+        self.state.wet = wet;
+    }
+
+    fn index(&self, city: &City) -> &Index {
+        self.index
+            .get_or_init(|| Index::new(city, Network::new(&city.walk), &self.state))
+    }
+
+    pub fn tick(&mut self, city: &City, tick: u64, obstacles: &[Obstacle]) {
+        self.index(city);
+        let index = self.index.get_mut().unwrap();
+        for t in self.state.tick + 1..=tick {
+            self.state.step(city, t, index, obstacles, false);
+        }
+    }
+
+    pub fn occupied(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32) -> bool {
+        if radius > 50000 {
+            return self
+                .state
+                .journeys
+                .iter()
+                .any(|j| !j.indoor && j.motion.at(tick).within(x, z, radius));
+        }
+        self.index(city)
+            .walkers
+            .nearby(x, z, radius + REACH)
+            .any(|id| {
+                let i = self.state.people[id as usize - 1].slot;
+                self.state.journeys[i as usize]
+                    .motion
+                    .at(tick)
+                    .within(x, z, radius)
+            })
+    }
+
+    /// Test the closest point on the relative sweep of a moving vehicle
+    /// disc and a walker's reserved step. A pedestrian can approach a
+    /// parked car, so let the driver move away from existing overlap.
+    pub(crate) fn approaching(
+        &self,
+        city: &City,
+        tick: u64,
+        from: (i32, i32),
+        to: (i32, i32),
+        radius: i32,
+    ) -> bool {
+        let (x, z) = from;
+        let (u, v) = to;
+        self.index(city)
+            .walkers
+            .nearby(u, v, radius + REACH + 500)
+            .any(|id| {
+                let i = self.state.people[id as usize - 1].slot;
+                let j = &self.state.journeys[i as usize];
+                if j.indoor {
+                    return false;
+                }
+                let a = j.motion.at(tick);
+                if !a.within(x, z, radius + 1000) {
+                    return false;
+                }
+                let b = j.motion.at(tick + 1);
+                let (ax, az) = (i64::from(x - a.x), i64::from(z - a.z));
+                let (bx, bz) = (i64::from(u - b.x), i64::from(v - b.z));
+                let r = i64::from(radius).pow(2);
+                let d = ax * ax + az * az;
+                if d < r {
+                    return i64::from(u - x) * ax + i64::from(v - z) * az < 0;
+                }
+                let (dx, dz) = (bx - ax, bz - az);
+                let dot = -(ax * dx + az * dz);
+                if dot <= 0 {
+                    return false;
+                }
+                let span = dx * dx + dz * dz;
+                if dot >= span {
+                    return bx * bx + bz * bz < r;
+                }
+                (d - r) * span < dot * dot
+            })
+    }
+
+    pub fn gate_occupied(&self, city: &City, tick: u64, gate: u32) -> bool {
+        let Some(g) = city.gates.get(gate as usize) else {
+            return false;
+        };
+        let radius = g.reach + g.width / 2 + REACH + 1120;
+        if radius > 50000 {
+            return self
+                .state
+                .journeys
+                .iter()
+                .any(|j| !j.indoor && in_gate(g, j.motion.at(tick), 560));
+        }
+        self.index(city).walkers.nearby(g.x, g.z, radius).any(|id| {
+            let i = self.state.people[id as usize - 1].slot;
+            in_gate(g, self.state.journeys[i as usize].motion.at(tick), 560)
+        })
+    }
+
+    fn pose(&self, _city: &City, tick: u64, trip: &Journey) -> Pose {
+        let m = trip.motion;
+        let at = m.at(tick);
+        let p = &self.state.people[trip.id as usize - 1];
+        let (dx, dz) = trip.bearing(tick);
+        Pose {
+            id: trip.id,
+            kind: 1,
+            x: at.x,
+            y: at.y,
+            z: at.z,
+            dx,
+            dz,
+            speed: (u64::from(m.step) * HZ / (m.end - m.start)) as i32,
+            travel: m.travel(tick).min(i32::MAX as u64) as i32,
+            flags: u32::from(trip.hold != Hold::Clear),
+            action: p.next().action,
+            parent: 0,
+        }
+    }
+
+    pub(crate) fn resident_pose(&self, city: &City, tick: u64, id: u32) -> Option<Pose> {
+        let resident = self.state.people.get(id.checked_sub(1)? as usize)?;
+        let trip = self.state.journeys.get(resident.slot as usize)?;
+        (!trip.indoor).then(|| self.pose(city, tick, trip))
+    }
+
+    pub fn sample(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32, out: &mut Vec<Pose>) {
+        for j in &self.state.journeys {
+            if !j.indoor && j.motion.at(tick).within(x, z, radius) {
+                out.push(self.pose(city, tick, j));
+            }
+        }
+    }
+
+    pub fn inspect(&self, city: &City, tick: u64, id: u32) -> Value {
+        let Some(p) = id
+            .checked_sub(1)
+            .and_then(|i| self.state.people.get(i as usize))
+        else {
+            return Value::Null;
+        };
+        if p.role == Role::Unassigned {
+            return json!({"id":id,"state":"unassigned"});
+        }
+        let location = |place: u32| {
+            let pos = point(city, place);
+            json!({"access":routing::access(city,place),"door":(place&DOOR!=0).then_some(place^DOOR),
+                "x":pos.x,"z":pos.z,"y":pos.y})
+        };
+        let next = p.next();
+        let mut result = json!({"id":id,"role":p.role,"home":location(p.home),
+            "work":location(p.work),"trips":p.trips,"state":"indoors","place":location(p.place),
+            "scheduled":p.scheduled,"wake":p.wake,"destination":location(next.destination),"action":next.action});
+        if p.slot == ROUTING {
+            result["state"] = json!("routing");
+        } else if p.slot != NONE {
+            let j = &self.state.journeys[p.slot as usize];
+            result["state"] = json!(if j.indoor {
+                "awaiting_exit"
+            } else if j.hold == Hold::Clear {
+                "walking"
+            } else {
+                "waiting"
+            });
+            if !j.indoor {
+                result["place"] = Value::Null;
+                result["pose"] = json!(self.pose(city, tick, j));
+            }
+            result["hold"] = json!(j.hold);
+            result["since"] = json!(j.since);
+            result["lastProgress"] = json!(j.progress);
+            result["wake"] = json!(j.motion.end);
+            result["waypoint"] = json!(j.cursor);
+            result["waypoints"] = json!(j.path.len());
+        }
+        result
+    }
+
+    pub fn stats(&self) -> Value {
+        let s = &self.state;
+        let mut waiting = 0;
+        let mut held = 0;
+        let mut stalled = 0;
+        let mut blocked_exit = 0;
+        let mut vehicle = 0;
+        let mut gates = 0;
+        for j in &s.journeys {
+            if s.tick - j.progress >= 15 * HZ
+                && j.motion.at(s.tick).within(j.anchor.x, j.anchor.z, 999)
+            {
+                stalled += 1;
+            }
+            if j.indoor {
+                blocked_exit += 1;
+            }
+            if j.hold != Hold::Clear {
+                waiting += 1;
+                if s.tick - j.since >= 15 * HZ {
+                    held += 1;
+                }
+                if matches!(j.hold, Hold::Vehicle(_) | Hold::Admission(_)) {
+                    vehicle += 1;
+                }
+                if matches!(j.hold, Hold::Crossing(_)) {
+                    gates += 1;
+                }
+            }
+        }
+        json!({"people":s.people.len(),"active":s.journeys.len()-blocked_exit,
+            "indoors":s.people.len()-s.unassigned as usize-s.journeys.len()+blocked_exit,
+            "unassigned":s.unassigned,"inferredHomes":s.inferred_homes,"inferredWorkplaces":s.inferred_jobs,
+            "journeys":s.journeys.len(),"completed":s.completed,"routing":s.requests.len(),
+            "routeFailures":s.failed,"expanded":s.expanded,"waiting":waiting,"held":held,
+            "stalled":stalled,"diversions":s.diversions,"atDoor":blocked_exit,"yielding":vehicle,"atGate":gates})
+    }
+
+    pub fn validate(&self, city: &City, count: u32, tick: u64) -> Result<(), String> {
+        let s = &self.state;
+        let invalid = || "Invalid population checkpoint".to_owned();
+        let valid = |id: u32| {
+            if id & DOOR == 0 {
+                (id as usize) < city.walk.nodes.len()
+            } else {
+                ((id ^ DOOR) as usize) < city.doors.len()
+            }
+        };
+        if s.tick != tick
+            || s.demand.len() != city.walk.nodes.len()
+            || s.queues.len() != city.walk.nodes.len()
+            || s.people.len() != count as usize
+            || s.journeys.len() + s.requests.len() > s.people.len()
+            || s.pops as usize > city.walk.edges.len() * 2 + 1
+            || s.pops > 0 && s.requests.is_empty()
+        {
+            return Err(invalid());
+        }
+        let mut selected = vec![false; s.people.len()];
+        for &id in &s.requests {
+            if id == 0
+                || id as usize > s.people.len()
+                || selected[id as usize - 1]
+                || s.people[id as usize - 1].slot != ROUTING
+            {
+                return Err(invalid());
+            }
+            selected[id as usize - 1] = true;
+        }
+        let mut missing = 0;
+        for (i, p) in s.people.iter().enumerate() {
+            if p.role == Role::Unassigned {
+                if p.slot != NONE || p.wake != u64::MAX {
+                    return Err(invalid());
+                }
+                missing += 1;
+                continue;
+            }
+            if !(1000..=1570).contains(&p.pace)
+                || p.stage >= p.leg_count()
+                || p.scheduled > p.wake
+                || ![p.home, p.work, p.shop, p.calls[0], p.calls[1], p.place]
+                    .iter()
+                    .all(|&place| valid(place))
+                || match p.slot {
+                    ROUTING => !selected[i],
+                    NONE => p.wake <= s.tick,
+                    slot => s
+                        .journeys
+                        .get(slot as usize)
+                        .is_none_or(|j| j.id != i as u32 + 1),
+                }
+            {
+                return Err(invalid());
+            }
+        }
+        if missing != s.unassigned {
+            return Err(invalid());
+        }
+        let graph = Network::new(&city.walk);
+        for (slot, j) in s.journeys.iter().enumerate() {
+            let m = j.motion;
+            if j.id == 0
+                || j.id as usize > s.people.len()
+                || j.cursor == 0
+                || j.cursor as usize > j.path.len()
+                || m.start > s.tick
+                || m.end <= s.tick
+                || m.end - m.start > HORIZON
+                || j.since > s.tick
+                || j.progress > s.tick
+                || m.step > REACH as u32
+                || m.mileage > u32::MAX as u64
+                || j.credit >= HZ as u32
+                || j.facing.0.unsigned_abs() > 1_000_100
+                || j.facing.1.unsigned_abs() > 1_000_100
+                || [m.a, m.b, j.anchor].iter().any(|p| {
+                    p.x.unsigned_abs() > 101_000_000
+                        || p.z.unsigned_abs() > 101_000_000
+                        || p.y.unsigned_abs() > 101_000_000
+                })
+                || m.a.distance(m.b) > m.step + 2
+                || (m.step == 0 && m.a != m.b)
+                || matches!(j.hold,Hold::Person(id) if id==0 || id > count || id == j.id)
+                || matches!(j.hold,Hold::Crossing(k) if k as usize >= city.gates.len())
+                || !j.path.iter().all(|&place| valid(place))
+                || j.path.windows(3).any(|p| p[1] & DOOR != 0)
+            {
+                return Err(invalid());
+            }
+            let p = &s.people[j.id as usize - 1];
+            if p.slot as usize != slot
+                || j.path[0] != p.place
+                || j.path.last() != Some(&p.next().destination)
+                || j.path.windows(2).any(|pair| {
+                    if (pair[0] | pair[1]) & DOOR != 0 {
+                        routing::access(city, pair[0]) != routing::access(city, pair[1])
+                    } else {
+                        !graph.linked(pair[0], pair[1])
+                    }
+                })
+            {
+                return Err(invalid());
+            }
+        }
+        Ok(())
+    }
+}
