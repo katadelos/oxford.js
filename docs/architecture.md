@@ -1,6 +1,6 @@
 # How Oxford fits together
 
-Oxford has one set of buildings, streets and landscapes. The development viewer runs their JavaScript builders in the browser. The production build runs those builders ahead of time and streams the resulting streets. Both paths meet in [`src/app.js`](../src/app.js), which connects the world to the simulation, camera and renderer.
+Oxford has one set of buildings, streets and landscapes. The workshop runs JavaScript builders directly. The viewer streams compiled streets. The [workshop entry point](../src/app.js) connects construction, inspection, camera and rendering. The [shared simulation viewer](../src/simulation.js) combines compiled district artwork with the physical city used by the native hosts.
 
 ```text
 survey coordinates + terrain + building recipes
@@ -43,24 +43,31 @@ The [Botanic Garden](../src/survey/botanicLandscape.js) is a small example of th
 
 ## Loading and rendering
 
-In [`app.js`](../src/app.js), `import.meta.prebuilt` selects the compiled path. The source path runs [district builders](../src/city.js) and `resolveStreets` directly. Both call `populate()` once the local ground can answer queries.
+The [workshop](../src/app.js) runs [district builders](../src/city.js) and `resolveStreets` directly. The [viewer](../src/simulation.js) opens a session and loads the surrounding artwork concurrently.
 
-The compiled [district loader](../src/core/districts.js) prioritises a destination and then nearby streets. [`cityArchive`](../src/core/cityArchive.js) coordinates downloads and [`stream`](../src/core/stream.js) decodes packets in a worker. `installDistrict` adds lighting, detail groups and doors. `retireDistrict` releases visual resources and door registrations. [Physical pages](../src/world/physical.js) retain visited collision data for journeys that continue off camera.
+The compiled [district loader](../src/core/districts.js) prioritises a destination and then nearby streets. [`cityArchive`](../src/core/cityArchive.js) coordinates downloads and [`stream`](../src/core/stream.js) decodes packets in a worker. Installing and retiring districts changes visual resources. Physical routes, doors and collision surfaces belong to the compiled city and remain available wherever the camera goes.
 
 [Rendering](rendering.md) explains how the WebGPU and WebGL backends use that scene. Device capacity controls memory budgets, graphics settings control image quality, and [touch controls](../src/viewer/touch.js) adapt input to the screen. These decisions are independent.
 
 ## Movement and street life
 
-The browser connects [controls and camera modes](../src/viewer/) to the world in `app.js`. A camera can follow a person, train, cab or aircraft. The simulation owns the underlying movement.
+The [Rust simulation](../sim/core/) runs as WebAssembly in a dedicated [browser worker](../src/engine/simulation/bridgeWorker.js), as a native library on Apple and in the [offline runner](../sim/cli/). The [bridge](../sim/bridge/) exposes commands, events, checkpoints and nearby poses. The viewer interpolates displayed positions between committed ticks. It can return to any part of the city without spawning new traffic.
+
+The [city baker](../tools/sim-world.js) reads the compiled physical survey. Doors, walking and road graphs, crossings, service routes, obstacles and roof data enter the immutable [city](../sim/core/src/city.rs). The [simulation](../sim/core/src/lib.rs) advances it at 60 ticks per second. Commands, weather, schedules, positions and queues determine what happens next. Changing the camera or the lighting preview leaves city time and the residents' plans alone.
 
 | Question | Where to look |
 | --- | --- |
-| Can the player step here? | [`walker`](../src/engine/simulation/walking.js) checks local floor functions, crossings, traffic and street clearance. A floor height selects a deck, `null` blocks a step and `undefined` leaves the decision to the street. [The Radcliffe Camera](../src/districts/radcliffe/cameraFloorWalk.js) illustrates overlapping floors. |
-| Why did someone stop or cross? | [`life`](../src/activity/life.js) supplies footways, doors and carts to [pedestrians](../src/engine/simulation/pedestrians.js). [Steering](../src/activity/steering.js) and [right of way](../src/activity/rightOfWay.js) govern local encounters. [Street figures](../src/viewer/streetFigures.js) turn poses into visible bodies. |
-| Which way will a cab turn? | [Traffic](../src/engine/simulation/traffic.js) owns routes and vehicle poses. [Cab roads](../src/activity/cabRoads.js) and [cabs](../src/activity/cabs.js) handle journeys. [Carriage](../src/viewer/carriage.js) handles the passenger view. |
-| What moves on the tracks or canal? | [Shuttle](../src/rail/shuttle.js) connects the rail [network](../src/rail/network.js), [timetable](../src/rail/timetable.js) and rolling stock. [Working boats](../src/water/workingBoats.js) use [canal routes](../src/water/canalRoutes.js) and [lock traffic](../src/water/lockTraffic.js). |
-| Where do weather and sound enter? | [Environment](../src/lighting/environment.js) supplies light and atmospheric state. [Soundscape](../src/activity/sound.js) uses camera position and local activity. Trains have their own [sound sources](../src/rail/sound.js). |
+| Why is a person here? | [Daily plans](../sim/core/src/population/plans.rs) assign homes, destinations and departures within connected districts. Door interpretations, capacities, occupations and times are synthetic. A location with a walk node and no door represents an inferred address. |
+| Why did someone stop or cross? | [Routing](../sim/core/src/population/routing.rs) accounts for exposure and path width. [Movement](../sim/core/src/population/movement.rs) predicts encounters and reserves each stride. [Street interactions](../sim/core/src/population/street.rs) use the vehicle’s wheels, shafts and horses for clearance and estimate how much road the driver has to stop. [Population](../sim/core/src/population.rs) wakes residents as departures and reserved movements come due. |
+| Can the player step here? | [Player movement](../sim/core/src/traffic/player.rs) checks the [physical survey](../sim/core/src/space.rs), vehicles and other walkers. Relocation acts on the player. |
+| Which way will a cab turn? | [Traffic](../sim/core/src/traffic.rs) owns drivers and fares. [Road search](../sim/core/src/traffic/road.rs) finds a path to the pickup or destination. |
+| Where is a station horse? | [Taylor’s stables](../sim/core/src/traffic/yard.rs) tracks seven horses, three hansoms and their crews between New Inn Yard and the station. The [yard display](../src/viewer/stableDisplay.js) uses the horse’s identity and distance travelled through each change of harness. Inspect `summary.traffic.yard` in an offline run for the rank queue, duty stages and rest times. |
+| Where are the working teams going? | [Duties](../sim/core/src/traffic/duties.rs) choose synthetic errands. [Fleet assignments](../sim/core/src/traffic/work.rs) reserve space to stop. [Dispatch](../sim/core/src/traffic/dispatch.rs) chooses left-hand routes, accounting for narrow approaches and the cost of turns. |
+| How does driving work? | The [garage](../sim/core/src/traffic/garage.rs) checks the boarding space and approaching traffic. [Driving](../sim/core/src/traffic/motor.rs) follows four wheel contacts over the [surveyed ground](../sim/core/src/space.rs). The viewers animate the wheels, teams and occupants from travel, steering and body attitude. |
+| What moves on the tracks or canal? | [Services](../sim/core/src/services.rs) coordinate trains and boats with [crossings](../sim/core/src/crossing.rs) and [canal locks](../sim/core/src/services/canal.rs). |
 
-[`streetClock`](../src/activity/streetClock.js) advances pedestrians and carts at 30 Hz. `renderFrame` in `app.js` updates the camera and uses the clock's interpolation fraction to draw between steps. For a person who takes the wrong route, inspect the simulation. For feet that slide on the correct route, follow [street poses](../src/activity/streetPoses.js) through the figure drawing code.
+The [offline runner](../sim/cli/src/main.rs) calls the Rust library directly. The [browser worker](../src/engine/simulation/bridgeWorker.js) and [Apple client](../mac-native/Sources/SimulationClient.swift) use the [bridge](../sim/bridge/src/lib.rs). To investigate someone's route, [inspect the person by ID](survey.md#simulate-street-movement). For a misplaced figure on the correct path, follow the pose through [street display](../src/viewer/sharedStreet.js) or the [Apple renderer](../mac-native/Sources/SimulationDisplay.swift).
+
+The [building workshop](workshop.md) uses the source viewer and its local floor and clearance functions. [The Radcliffe Camera](../src/districts/radcliffe/cameraFloorWalk.js) illustrates overlapping floors. A local workshop view establishes the model and its immediate clearance. Check a complete journey with the same baked city as the simulation viewer.
 
 [Build and cache layout](build.md) · [Rendering](rendering.md) · [Workshop](workshop.md) · [Survey and movement tools](survey.md)

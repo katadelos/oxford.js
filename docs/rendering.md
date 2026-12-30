@@ -1,6 +1,6 @@
 # Browser rendering
 
-Both renderers consume a Three.js scene graph. [`src/app.js`](../src/app.js) owns the scene, camera and frame order.
+Both renderers consume a Three.js scene graph. [`src/simulation.js`](../src/simulation.js) owns the scene, camera and frame order in the viewer. [`src/app.js`](../src/app.js) runs the workshop.
 [`createRenderer`](../src/renderers/index.js) loads one backend, schedules animation frames and releases the device on page exit.
 The backend owns drawing buffer dimensions, submission, shadows and the passes that produce the image.
 

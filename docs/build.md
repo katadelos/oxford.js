@@ -2,17 +2,18 @@
 
 ## Work from source
 
-From the repository root, `make dev` serves [index.html](../index.html) at [127.0.0.1:8000](http://127.0.0.1:8000/). Use `make dev PORT=8081` to change the port. This path needs Make and Python 3. Three.js lives in [lib](../lib/). The browser imports the source modules and runs the city builders on reload.
+After installing the dependencies below, run `make dev` from the repository root. It builds the viewer and serves [Oxford](http://127.0.0.1:8000/) from `dist/pages`. Use `make dev PORT=8081` to change the port. Run `make build` in another terminal after an edit, then reload. Use the [workshop](workshop.md) for live source edits and isolated model views.
 
 For changes to the Botanic Garden or Crawley habitat surveys, `node tools/landscape/compile.mjs` regenerates the affected data in `src/data/` for source previews. The production build runs this step automatically.
 
 ## Compile the viewer
 
-Use Python 3.12+, Node.js 22.12+ with npm, stable Rust, libdeflate, pkg-config and cwebp. On macOS run `brew install libdeflate pkgconf webp`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config webp`.
+Use Python 3.12+, Node.js 22.12+ with npm, Rust with rustup, libdeflate, pkg-config and cwebp. On macOS run `brew install libdeflate pkgconf webp`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config webp`.
 
 Install the compiler dependencies and Chromium in the project cache. These versions match the [build workflow](../.github/workflows/build.yml).
 
 ```sh
+(cd sim && rustup target add wasm32-unknown-unknown)
 npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1 esbuild@0.25.12 meshoptimizer@1.0.1
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
 ```
@@ -27,6 +28,24 @@ Compare [WebGPU](http://127.0.0.1:8080/?native=1#carfax) and [WebGL](http://127.
 For a phone on the same trusted Wi-Fi network, run `make lan` with Python 3.14+ and OpenSSL 3+. It serves `dist/pages` over HTTPS on port 8443. The address defaults to the Mac's en0 interface. Set `LAN_IP` to choose another IPv4 address. The self-signed certificate in `.cache/oxford/https` lasts 30 days and is replaced when the address changes. Safari may show a certificate warning. Check the address against the terminal before accepting it. The viewer selects WebGPU when the browser exposes it.
 
 Leave the LAN server running. After an edit, run `make build` in another terminal and reload the same URL. The browser revalidates the entry page and can reuse cached packets and bundles whose contents match. The Pages size printed by the build includes all districts, including those the phone never requests.
+
+## Build the shared simulation
+
+The [Rust workspace](../sim/Cargo.toml) pins its compiler in [rust-toolchain.toml](../sim/rust-toolchain.toml). `make build` compiles the native runner, the browser worker and its WebAssembly module. It bakes the physical survey for all three hosts. To run without a renderer, use the same checkout and city.
+
+```sh
+./oxford simulate --seconds 30 --person 48271
+```
+
+`make sim-world` builds the native tools, reads `dist/pages/world-manifest.json` and writes `.cache/oxford/sim/world.oxcity`. The [baker](../tools/sim-world.cjs) uses Chromium during compilation. Once the city is baked, [offline runs](survey.md#simulate-street-movement) need only Python, the native executable and the compiled city. After a change confined to the simulation code, use `make sim-native` to rebuild `oxford-run` and `oxford-bake` under `.cache/oxford/cargo-target/release/`. Recompile the physical survey after a change to routes, geometry or the city format.
+
+For a [pinned scene](workshop.md#share-a-frozen-scene), use `make sim-world SCENE=NAME` followed by `./oxford --scene NAME simulate --inspect`. This compiles the pin in isolation with the local toolchain. Each scene generation has its own `world.oxcity`. Bake the new generation after a sync.
+
+The browser simulation needs the WebAssembly target for the same compiler. If using an isolated rustup installation at `.cache/oxford/rust`, set `CARGO_HOME="$PWD/.cache/oxford/rust/cargo"` and `RUSTUP_HOME="$PWD/.cache/oxford/rust/rustup"` in the environment and put `$CARGO_HOME/bin` first on `PATH`. [The Cargo wrapper](../tools/sim-cargo) selects this installation when present. Both browser renderers use the same simulation assets. For a module-only compile, run `make sim-wasm`. Run `make build` to update the browser package.
+
+Use **City & time** to look around, move the player, wait for a service or open a saved session. **Look here** moves the camera. **Walk here** relocates the player. Choosing a light setting disables **Follow city light** until you reselect it. Add `?scenario=crossing` or `?scenario=morning-rush` to start a specific scene.
+
+For Apple devices, install the [native build dependencies](../mac-native/README.md) and run `make macos` for a Mac Release build or `make tvos` to generate `mac-native/Oxford.xcodeproj` for all four platforms. Use the Release configuration to measure frame times. See [shared simulation sessions](../mac-native/README.md#shared-simulation-sessions) for file transfer and the tvOS cache slot.
 
 ## What the compiler produces
 
