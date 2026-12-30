@@ -285,6 +285,7 @@ export function districts(source,install,retire,failed){
   // Reorder on a route or range change, not after every installed
   // packet. An in-flight tile stays in the queue even after a turn.
   const queue=[]
+  let deferred=false,lastOptional=-Infinity
   function plan(){
     queue.length=0
     // Replan at the next deadline even at rest. Forget retries outside
@@ -304,6 +305,7 @@ export function districts(source,install,retire,failed){
     if(busy||error)return
     busy=true
     paused=false
+    deferred=false
     try{
       for(;;){
         let active=0
@@ -328,6 +330,17 @@ export function districts(source,install,retire,failed){
         // must not prevent the next street from entering the view.
         const tile=queue.find(tile=>tile.read?.ready)
         if(!tile)break
+        // Installing a packet can also repair both shadow maps. While the
+        // camera is turning, space out distant arrivals. Required streets
+        // and map destinations always go straight through.
+        const now=performance.now()
+        if(!target&&tile.range>=0&&now<sweepingUntil){
+          if(now-lastOptional<100){
+            deferred=true
+            break
+          }
+          lastOptional=now
+        }
         const group=new T.Group()
         try{
           await install(group,tile.read({group,shared}))
@@ -469,7 +482,7 @@ export function districts(source,install,retire,failed){
     // occlusion still follow the camera on every frame.
     const now=performance.now(),idle=now-lastPlan>200
     const orbit=pivot?Math.hypot(x-pivot.x,z-pivot.z):Infinity
-    const tight=!profile.compact&&orbit<=turnRadius&&Math.abs(height)<100&&!target&&!drop
+    const tight=orbit<=turnRadius&&Math.abs(height)<100&&!target&&!drop
     const covered=tight&&Math.hypot(x-turnX,z-turnZ)<=turnRadius
     const dt=now-viewed
     // Quaternion dot is the cosine of the half-angle. A quarter turn
@@ -478,7 +491,10 @@ export function districts(source,install,retire,failed){
       sweepingUntil=now+80
     recent.copy(camera.quaternion)
     viewed=now
-    const sweeping=covered&&now<sweepingUntil
+    // On a phone keep the street centred on the eye. Its retention
+    // margin covers a short drag, without pinning another ring of tiles.
+    // After a larger turn admit the newly visible skyline even mid-drag.
+    const sweeping=covered&&now<sweepingUntil&&(!profile.compact||Math.abs(bearing.dot(camera.quaternion))>.94)
     const settle=pivot&&travel>.01&&idle&&!sweeping
     const rotated=lastAspect!==camera.aspect||tight&&!covered||!sweeping&&(
       Math.abs(bearing.dot(camera.quaternion))<(!profile.compact&&idle?.99995:.992)||
@@ -537,7 +553,7 @@ export function districts(source,install,retire,failed){
         // Pinning both ends of it can double the live street footprint.
         const landingRadius=arrival(tile)
         const landing=(profile.compact?d:approachDistance)<=landingRadius+margin||ahead<=landingRadius||tile.required||
-          tight&&distance(tile,turnX,turnZ)<=landingRadius+turnRadius
+          !profile.compact&&tight&&distance(tile,turnX,turnZ)<=landingRadius+turnRadius
         const keep=tile.group||tile.read?retention:0
         tile.range=Infinity
         if(!landing&&d>reach+keep&&ahead>reserve+keep){
@@ -630,6 +646,7 @@ export function districts(source,install,retire,failed){
       cold.sort((a,b)=>a.id-b.id)
       pump()
     }
+    if(deferred&&(now>=sweepingUntil||now-lastOptional>=100))pump(false)
     retireCold()
   }
   function retireCold(){

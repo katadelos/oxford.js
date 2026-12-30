@@ -721,7 +721,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     if(inverseLengthSq&&pathDistanceSq(last,eye)>drift*drift)return false
     return facing.angleTo(rotation)<=turn&&(!yaw||levelTurn(facing,rotation))
   }
-  function setView(camera,diagonal,moving,far,indoors,driving){
+  function setView(camera,diagonal,moving,far,indoors,driving,orbiting){
     const {position:eye,quaternion:rotation}=camera
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
@@ -733,13 +733,18 @@ export function sceneDetail(scene,surfaces,deposits,air){
     // A steady car quickly leaves the walking allowance. Predict a few
     // steps, but don't turn a gentle road grade into a 32-frame climb.
     const rolling=driving&&moving&&!elevated&&distance>=.18&&distance<2.5&&angle<.018
-    arc=elevated||climbing||angle>.018||rolling
+    // At a close pivot a short turn still fits inside one street cell.
+    // A long predicted arc here would expose the next row of buildings.
+    const localTurn=orbiting&&!elevated&&!climbing&&distance<=.5&&angle<=.05
+    arc=elevated||climbing||angle>.018&&!localTurn||rolling
     // Keep predicting camera motion when newly loaded streets force
     // a rebuild under the same projection.
     if(arc&&(!lens.equals(clip)||distance>12||angle>.095))moving=false
-    radius=moving?(indoors?.72:.43):0
-    lift=moving?.05:0
-    turn=moving?.042:0
+    radius=moving?(indoors?.72:localTurn?.5:.43):0
+    // A tilt about a fixed target moves the eye vertically even on a
+    // level street. Give it the vertical margin within the baked street cell.
+    lift=moving?(orbiting?.3:.05):0
+    turn=moving?(localTurn?.05:.042):0
     facing.copy(rotation)
     inverseLengthSq=0
     yaw=false
@@ -760,7 +765,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // Use the full 3D segment for climbs and descents. The wall test
       // needs the vertical extent as well as its horizontal allowance.
       if(rolling)lift=Math.abs(step.y)+.05
-      else if(climbing)lift=Math.abs(step.y)+drift
+      else if(climbing||orbiting)lift=Math.abs(step.y)+drift
       if(distance)inverseLengthSq=1/step.lengthSq()
       facing.slerp(attitude,-.5*steps)
       turn=facing.angleTo(rotation)+(rolling?.009:.0015)
@@ -865,7 +870,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     tile.high=terrainBox.max.y
     tile.revision=mesh.userData.revision
   }
-  function update(camera,modelVisible,pixels,range,shadowView,indoors=false,driving=false){
+  function update(camera,modelVisible,pixels,range,shadowView,indoors=false,driving=false,orbiting=false){
     let eye=camera.position
     specimens.update(camera,modelVisible)
     boxes.travel(eye)
@@ -944,7 +949,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,perspective&&moved&&near>0,far,profile.compact&&indoors&&range===1,road)
+      setView(camera,diagonal,perspective&&moved&&near>0,far,profile.compact&&indoors&&range===1,road,orbiting)
       // The sun uses the full far plane. A shadow refresh must not
       // invalidate the predicted colour frustum on the following frame.
       if(!shadowView)lens.copy(clip)

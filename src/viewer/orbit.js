@@ -4,8 +4,15 @@ import {angle} from '../survey/southRoads.js'
 import {inTown,viewX,viewZ} from '../landscape/terrain.js'
 
 const {clamp,lerp,smoothstep,degToRad}=T.MathUtils
+// Oxford measures pitch up from the horizon. The polar angle of the
+// camera behind the target grows with pitch, for mouse and finger alike.
+class OxfordOrbit extends OrbitControls {
+  _rotateUp(delta){super._rotateUp(-delta)}
+}
 export function orbit(camera,canvas,elevation,ground){
-  const controls=new OrbitControls(camera,canvas)
+  const controls=new OxfordOrbit(camera,canvas)
+  controls.mouseButtons.MIDDLE=T.MOUSE.PAN
+  controls.minPolarAngle=.001
   controls.minDistance=7
   controls.maxPolarAngle=degToRad(107)
   controls.screenSpacePanning=false
