@@ -1,33 +1,31 @@
-import {manchesterFrame} from './manchesterFrame.js'
+import {manchesterFrame,floor,front,back} from './manchesterFrame.js'
+import {room,gasPendant,oak,skirting} from './manchesterWalk.js'
 import {Color} from 'three'
-import {facingDepth,panels} from '../core/facade.js'
+import {facade,facingDepth,panels} from '../core/facade.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {face,pi,sides,trim,stone,lead,slate,pitch} from '../architecture/range.js'
 import {stoneLight} from '../architecture/stoneRange.js'
-import {portals} from '../architecture/portal.js'
+import {bearing,dedication,canopy,frieze,towerRoof,parapet,rainwater} from './manchesterGateStone.js'
+import {lights} from './manchesterGateGlass.js'
+import {hall} from './manchesterGateHall.js'
 import {gothicOrder} from '../architecture/gothic/orders.js'
 import {facetedBay} from '../architecture/masonry/facetedBay.js'
 import {gableFace} from '../architecture/gable.js'
-import {course} from '../architecture/geometry/moulding.js'
+import {course,profile} from '../architecture/geometry/moulding.js'
+import {finial} from '../architecture/roofs/crowns.js'
+import {stackHead} from '../architecture/roofs/chimney.js'
 import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
-import {downpipe,gutter} from '../architecture/roofs/rainwater.js'
+import {downpipe,flashing,gutter} from '../architecture/roofs/rainwater.js'
 import {mouldings,profiledSupport} from '../architecture/nearby.js'
 
 const wall=material('ashlar','#d2bd99'),edge=new Color(trim)
-const string=[[0,-.098],[.094,-.08],[.145,-.039],[.145,.024],[0,.108]]
-const source='Hills & Saunders, Oxford Illustrated, Manchester College (IA scan p.73); POX0124703 c.1900; Manchester College (1894), The Buildings; Commons Harris Manchester College from Mansfield Road, Harris Manchester north, Harris-47.'
+const string=profile(0,-.074).projection(.077).ovolo(.026,.024).projection(.012)
+  .drip(.017,.006).projection(.006).fillet(.031).weather(.112,.054).projection(-.026).points
+const source='Hills & Saunders, Oxford Illustrated, Manchester College (IA scan p.73); POX0124703 c.1900; Manchester College (1894), The Buildings; HMC Shock of the New (pre-1896 street and court, ceiling bosses, door knob and dedication), Commons Harris Manchester College from Mansfield Road, Harris Manchester north, Harris-47, Mansfield Rd IjRq6XuxAxN3KGmTikluig, March 2026.'
 
 function band(f,y){
-  f.course({y,z:.045,height:.14,depth:.19,material:trim})
-  f.course({y:y-.094,z:.026,height:.052,depth:.146,material:stone})
-}
-
-function lights(order,f,id,x,sill,width,height,n,bar=true,cusps=3){
-  const head={rise:Math.min(.32,width/n*.37),cusps}
-  const light=bar?{tiers:[{head:height*.605},head]}:head
-  order.window(f,{id,x,sill,width,height,rise:.103,rail:.103,jamb:.081,mullion:.118,
-    glass:'#45505a',pitch:.22,design:{lights:Array(n).fill(light)}})
+  f.moulding({y,profile:string,colour:edge})
 }
 
 // Mansfield Road: two lights between single returns on BOTH storeys.
@@ -35,12 +33,10 @@ function lights(order,f,id,x,sill,width,height,n,bar=true,cusps=3){
 // contracts to a little central pendant between the two orders.
 function oriel(f,order){
   const plan=[[-1.88,0],[-.91,.93],[.91,.93],[1.88,0]]
+  dedication(f)
   f.part('oriel',{kind:'bay',x:0,y:8.49,height:7.28,width:3.76,projection:.93})
   const b=facetedBay(f,f,{id:'oriel',plan,front:1,base:4.85,top:12.13,wall,
-    support:{colour:edge,strips:[
-      [[4.06,.06],[4.14,.24],[4.19,.29],[4.22,.23]],
-      [[4.31,.44],[4.43,.58],[4.56,.68],[4.66,.74]],
-      [[4.7,.88],[4.76,.9],[4.81,1],[4.85,1]]]},
+    support:bearing,
     roof:{colour:lead,y:12.21,ridge:[[0,12.62,0]]}})
   // Open both floors into the tower. The clear throat stops at
   // the inner arris of each cheek where it meets the backing wall.
@@ -53,58 +49,27 @@ function oriel(f,order){
   }
   for(const side of b.leaves){
     const n=side===b.front?2:1
-    lights(order,side,'lower',0,5.14,n===2?1.57:.93,2.37,n)
-    // Paired foiled eyes above the upper trefoils; the lower tier
-    // finishes directly against its stone lintel.
-    const eye={roundel:{radius:.093,foils:4,y:2.82}}
-    const upper={tiers:[{head:1.69},{head:2.6,rise:.34,cusps:3,rail:.072},
-      {mullion:.057,lights:[eye,eye]}]}
-    order.window(side,{id:'upper',x:0,sill:8.58,width:n===2?1.57:.93,height:3.12,
-      rise:.103,jamb:.081,mullion:.118,rail:.103,design:{lights:Array(n).fill(upper)}})
+    const w=n===2?1.57:.93
+    lights(order,side,'lower',0,5.14,w,2.37,n,{rails:[1.38],cusps:5})
+    lights(order,side,'upper',0,8.58,w,3.12,n,{rails:[1.67],cusps:5,eyes:true})
   }
   for(const y of [4.97,7.79,8.26,11.96,12.13])b.band(y,edge,string)
   return rooms.map(o=>({...o,left:-clear,right:clear}))
 }
 
-// 1894 account specifies a vaulted hall, mosaic floor and transverse
-// archways. The border pattern and position of the side arches are inferred.
-function hall(p,model,portal){
-  const jamb=1.18,side=3.56-jamb,front=5.92,back=8.15
-  const road=model.elevation('doorway',p,{base:0,top:3.44})
-  portal(road,{id:'passage',width:2*jamb,height:3.44,depth:8.71,spring:2.01,gates:true})
-  for(const k of sides){
-    const x=k*(jamb+side/2)
-    p.box(x,1.15,-front/2,side,4.58,front,wall)
-    p.block(x,-front/2,side,front)
-    const z=-(8.71+back)/2
-    p.box(x,1.15,z+.08,side,4.58,8.71-back-.16,wall)
-    p.block(x,z,side,8.71-back)
-    const cheek=model.elevation('court-jamb-'+k,face(p,x,-8.71,pi),{width:side,base:-1.14,top:3.44,skin:true})
-    cheek.opening({kind:'pointed',id:'porter',x:k*.18,y:1.84,width:.62,height:1.44,lights:1,bars:0,rise:.29})
-    const end=face(p,k*jamb,-(front+back)/2,-k*pi/2)
-    portal(end,{width:back-front,height:2.89,depth:side,spring:1.91})
-    p.box(x,.001,-7.035,side,.126,2.23,stone)
-    p.box(x,3.165,-(front+back)/2,side,.55,back-front,wall)
-    for(const y of [.67,1.1])p.box(k*2.65,y,.069,1.82,.146,.24,trim)
-    p.box(k*.93,.077,-4.355,.077,.018,8.71,'#804a35')
-    p.box(k*.81,.077,-4.355,.043,.018,8.71,'#413934')
-  }
-  p.box(0,.031,-4.355,2*jamb,.082,8.71,'#c3ae89')
-  for(let i=0;i<9;i++)p.box(0,.076,-(i+.5)*8.71/9,.29,.013,.29,'#854d3a',pi/4)
-}
-
-function tower(p,order,portal){
+function tower(p,order){
   const model=building(p,{id:'manchester/gate',width:7.12,depth:8.71,eaves:17.1,wall,period:1901,source})
-  hall(p,model,portal)
+  hall(p,model,wall)
   const base=3.44
   const street=model.elevation('street',p,{base,skin:true})
   const court=model.elevation('court',face(p,0,-8.71,pi),{base,skin:true})
   for(const f of [street,court]){
-    band(f,4.22)
-    for(const y of [7.79,8.26])f.moulding({y,profile:string,colour:edge,stopAt:f===street?['oriel']:[]})
+    f.moulding({y:4.16,colour:edge,profile:[[0,-.048],[.076,-.048],[.082,-.041],[.089,-.041],[.094,-.048],[.105,-.048],[.105,.008],[0,.047]]})
+    for(const y of f===street?[4.97,7.79,8.26]:[7.79,8.26])
+      f.moulding({y,profile:string,colour:edge,stopAt:f===street?['oriel']:[]})
     for(const k of sides){
       const x=k*1.33,y=f===street?14.86:10.01
-      stoneLight(f,'slot-'+k,x,y,.71,1.56,1,0)
+      lights(order,f,'slot-'+k,x,y-.78,.71,1.56,1,{cusps:f===street?3:null})
       order.label(f,{x,spring:y+.86,width:.86,stops:false})
     }
   }
@@ -113,18 +78,17 @@ function tower(p,order,portal){
   // backing to the windows on the court side and the newel stair.
   panels(7.12,base,17.1,rooms,(x,y,w,h)=>p.box(x,y,-2.16,w,h,4,wall))
   p.box(0,(base+17.1)/2,-6.355,7.12,17.1-base,4.39,wall)
-  lights(order,court,'hall',0,4.49,2.32,2.51,3,true,0)
-  lights(order,court,'upper',0,13.55,2.21,2.3,3,true,0)
+  lights(order,court,'hall',0,4.49,2.32,2.51,3,{rails:[1.54]})
+  lights(order,court,'upper',0,13.55,2.21,2.3,3,{rails:[1.38]})
   order.label(court,{width:2.33,spring:15.96,drop:.51})
-  street.box(0,14.25,.135,.29,2.91,.31,stone)
-  order.pinnacle(street,{y:15.51,z:.18,width:.47,shaft:.23,height:.56,crockets:2,panel:false})
+  canopy(street)
   for(const f of [street,court,...sides.map(k=>model.elevation('flank-'+k,
     face(p,k*3.56,-4.355,k*pi/2),{width:8.71,base:12.3}))]){
-    for(const y of [12.68,16.87,17.06])f.moulding({y,profile:string,colour:edge,mitres:[1,1]})
-    order.battlement(f,{from:[-f.w/2,17.1],to:[f.w/2,17.1],count:f.w>8?5:4,low:.77,high:1.58})
-    for(const k of sides)f.box(k*(f.w/2-.13),16.86,.24,.24,.25,.826,stone)
+    for(const y of [12.68,17.06])f.moulding({y,profile:string,colour:edge,mitres:[1,1]})
+    parapet(f,f.w>8?5:4)
+    frieze(f,16.832,f.w>8?9:8)
   }
-  p.box(0,17.11,-4.355,6.81,.11,8.39,lead)
+  towerRoof(p)
   const x=3.07,z=-7.98
   // Continue the newel stair through the north-west corner. Slit
   // heights above the court are inferred from the skyline oblique.
@@ -140,40 +104,58 @@ function tower(p,order,portal){
   }
   for(const y of [18.65,19.31])p.cyl(x,y,z,1.13,1.13,.13,trim,8)
   p.cyl(x,20.13,z,.09,1.1,1.45,slate,8)
-  p.ball(x,20.91,z,.13,.19,.13,trim)
+  finial(face(p,x,z),{y:20.797,radius:.128,height:.433})
 }
 
 export function manchesterGate(lots){
   const p=manchesterFrame(lots)
   const order=gothicOrder(p,{stone:wall.tint,trim})
-  tower(p,order,portals({stone:wall.tint,trim}))
+  tower(p,order)
   vestibule(p,order)
   professors(p,order)
   order.finish()
+}
+
+// The walk glazing needs a finished inner reveal. Carry the wall back
+// to the edge of the floor, including on the turn into the stair.
+function walkFace(model,id,g,width,top){
+  const f=model.elevation(id,g,{width,top,base:-1.2})
+  f.cut=facade(f,width,top,-1.2,wall,.25)
+  return f
 }
 
 // The enclosed court corridor runs through both links. Keep the return
 // walls out of the ground floor and put the stair landing above them.
 function corridor(p,model,x,X,top){
   const w=X-x,u=(x+X)/2
-  p.box(u,.001,-7.035,w,.126,2.23,stone)
   p.box(u,3.79,-7.035,w,.42,2.23,wall)
   p.box(u,(top+4)/2,-7.035,w,top-4,2.23,wall)
-  p.box(u,(top-1.2)/2,-3.12,w,top+1.2,5.28,wall)
-  const inner=model.elevation('rooms',face(p,u,-5.92,pi),{width:w,top,base:-1.2,skin:true})
+  // Continue the opening through the whole front of the professors'
+  // rooms, reserving the rear 2.4 metres against the service doors.
+  const studies=x<0?[]:[9.10,14.72].map(cx=>({
+    left:cx-u-1.17,right:cx-u+1.17,bottom:5.02,head:8.03
+  }))
+  panels(w,-1.2,top,studies,(a,y,b,h)=>p.box(u+a,y,-1.92,b,h,2.88,wall))
+  p.box(u,(top-1.2)/2,-4.56,w,top+1.2,2.4,wall)
+  const inner=model.elevation('rooms',face(p,u,front,pi),{width:w,top,base:-1.2,skin:true})
   // The opening account places the principal and office off this walk.
   // The exact door stations are unknown.
   const doors=x>0?[4.33,-.37,-5.23]:[0]
-  for(const [i,v] of doors.entries()){
-    inner.door({id:'room-'+i,x:v,width:1.16,height:2.38,sill:.064})
-    inner.box(v,2.53,.035,1.52,.17,.17,trim)
-  }
-  for(const y of [.22,3.42])band(inner,y)
+  for(const [i,v] of doors.entries())room(inner,'room-'+i,v,1.16,2.38)
+  inner.moulding({y:floor,colour:oak,profile:skirting})
+  band(inner,3.42)
+  for(const v of x<0?[u]:[5.31,12.29,19.695])gasPendant(face(p,v,(front+back)/2))
   p.obstacle(u,-3.12,w,5.6)
   p.obstacle(u,-8.275,w,.25)
-  const rear=model.elevation('court',face(p,u,-8.4,pi),{width:w,top,base:-1.2,skin:true})
+  const rear=walkFace(model,'court',face(p,u,-8.4,pi),w,top)
   for(const y of [.93,top-.12])band(rear,y)
   gutter(rear,{path:[[-w/2,top,.014],[w/2,top,.014]]})
+  // Inner chamfer and narrow bead at the two wall plates.
+  for(const z of [front,back]){
+    const a=z===front?x:X,b=z===front?X:x
+    course(p,edge,[[a,3.58,z],[b,3.58,z]],profile(0,-.171).projection(.048)
+      .astragal(.014).fillet(.008).ogee(.108,.119).fillet(.016).projection(-.156).points)
+  }
   return rear
 }
 
@@ -186,17 +168,31 @@ function vestibule(p,order){
   const f=model.elevation('street',s,{base:-1.2,skin:true})
   const rear=corridor(p,model,-7.08,-3.56,eaves)
   pitch(s,0,eaves,-4.04,width,8.08,3.06,slate,wall,[])
-  const rail=y=>[[-1.76,y,.32],[-1.76,y,0],[1.76,y,0],[1.76,y,.32]]
-  course(s,edge,rail(.68),[[0,-1.6],[.79,-1.6],[.79,-.13],[.86,-.09],[.86,0],[0,1.19]])
+  // The lower bed meets the chapel at z=.54. Four receding
+  // weatherings carry it back to the recessed upper leaf at z=-.32.
+  const rake=profile(-.01,-1.51).projection(.8).fillet(1.35).ovolo(.07,.067)
+    .fillet(.077).weather(.006,.016)
+  for(let j=0;j<4;j++)rake.line(-.203,.242).fillet(.039).weather(.006,.015)
+  rake.projection(-.028)
+  course(s,wall,[[-1.76,.68,0],[1.76,.68,0]],rake.points)
+  s.obstacle(0,.396,width,.792)
+  frieze(f,7.821,6,.75)
+  downpipe(f,{path:[[1.615,7.779,.16],[1.615,2.195,.16],[1.615,.71,.941],[1.615,.19,.941],[1.615,.117,1.02]]})
+  downpipe(rear,{path:[[-1.612,7.895,.209],[-1.612,.257,.209],[-1.612,.134,.37]]})
   for(const y of [1.91,4.22,5.04,7.99])band(f,y)
   for(let i=0;i<3;i++){
-    const x=1.085*(i-1),y=4.53+.48*i
-    lights(order,f,'vestibule-'+i,x,2.12,.96,1.72,2,false)
-    lights(order,f,'stair-'+i,x,5.27,.96,2.24,2)
-    lights(order,rear,'flight-'+i,x,y,1.01,7.6-y,2,true,0)
+    // HMC 1890s quadrangle and Harris-47. The two transoms
+    // stay level as the bottom panels shorten. The last pair has
+    // only two tiers above the landing.
+    const x=1.085*(i-1),y=4.35+.569*i
+    lights(order,f,'vestibule-'+i,x,2.12,.934,1.72,2,{cusps:5,guard:true})
+    lights(order,f,'stair-'+i,x,5.27,.934,2.24,2,{rails:[1.24],cusps:5})
+    lights(order,rear,'flight-'+i,x,y,.941,7.6-y,2,{rails:(i===2?[6.808]:[5.673,6.808]).map(v=>v-y),walk:true})
   }
-  stoneLight(rear,'landing',-1.02,2.43,1.12,1.44,2,0)
-  rear.door({id:'chapel-door',x:.49,sill:.079,width:1.48,height:2.64,paint:'#58412f',trim})
+  lights(order,rear,'landing',-1.02,1.71,1.12,1.44,2,{cusps:null,walk:true})
+  band(rear,1.641)
+  // HMC tate_quad_1890s: uninterrupted stone under the stair here.
+  // The chapel door is inside the vestibule on the transverse wall.
 }
 
 function professorsOriel(f,order,x,id){
@@ -204,14 +200,18 @@ function professorsOriel(f,order,x,id){
   const plan=[[-1.33,0],[-1.33,.38],[1.33,.38],[1.33,0]]
   f.part(id,{kind:'bay',x,y:6.67,height:3.34,width:2.66,projection:.38})
   const b=facetedBay(f,g,{id,plan,front:1,base:5,top:8.34,wall})
-  lights(order,b.front,'study',0,5.27,2.34,2.48,3)
-  b.band(5,edge,[[0,-.02],[.093,0],[.096,.075],[0,.131]])
-  b.band(8.09,edge,string)
+  f.aperture({x,width:2.34,base:5.02,top:8.03,part:id})
+  b.deck(5.02,edge)
+  b.deck(8.03,edge,true)
+  lights(order,b.front,'study',0,5.27,2.34,2.419,3,{rails:[1.54],cusps:5})
+  for(const y of [4.97,7.79,8.26])b.band(y,edge,string)
   const sweep=profiledSupport(g,(y,u,z)=>[[-u,y,0],[-u,y,z],[u,y,z],[u,y,0]])
-  sweep(edge,[[4.45,1.09,.05],[4.53,1.13,.12],[4.57,1.13,.12]])
+  sweep(edge,[[4.45,1.09,0],[4.45,1.09,.05],[4.53,1.13,.12],[4.57,1.13,.12]])
   sweep(edge,[[4.57,1.13,.12],[4.68,1.22,.24],[4.83,1.27,.32],[4.89,1.32,.37]])
   sweep(edge,[[4.89,1.32,.37],[4.92,1.36,.42],[5,1.36,.42]])
-  order.battlement(b.front,{from:[-1.33,8.29],to:[1.33,8.29],count:4,low:.14,high:.39,depth:.18})
+  // The crest turns back to the gable on each short cheek.
+  for(const side of b.leaves)order.battlement(side,{from:[-side.w/2,8.29],to:[side.w/2,8.29],
+    count:side===b.front?5:1,low:.14,high:.39,depth:.18})
 }
 
 // Commons Harris Manchester north: three lights across the front,
@@ -223,9 +223,8 @@ function corner(p,model,order){
   const [,front,side,end]=b.leaves
   for(const f of [front,side,end]){
     const n=f===front?3:f===side?2:1
-    const light={tiers:[{head:2.47},{head:3.41},{rise:.29}]}
-    order.window(f,{id:'reading',x:f===front?.21:0,sill:3.55,width:f===front?2.06:f===side?1.68:.74,
-      height:4.39,rise:.122,jamb:.097,mullion:.11,design:{lights:Array(n).fill(light)}})
+    lights(order,f,'reading',f===front?.21:0,3.55,f===front?2.06:f===side?1.68:.74,4.39,n,{rails:[2.47,3.41]})
+    frieze(f,8.081,n+1,.642)
     order.battlement(f,{from:[-f.w/2,8.26],to:[f.w/2,8.26],count:f===front?5:f===side?3:2,low:.25,high:.71,depth:.28})
   }
   for(const y of [1.15,3.38,8.13,8.29])b.band(y,edge,string)
@@ -249,8 +248,7 @@ function professors(p,order){
     outline:outline.map(a=>p.survey(...a)),inferred:'Court spacing, enclosed corridor and rear roof slopes estimated.'})
   p.footprintPolygon(outline)
   const rear=corridor(p,model,3.56,17.53,8.3)
-  const link=model.elevation('court-link',face(p,19.695,-8.4,pi),{width:4.33,base:-1.2,top:8.3,skin:true})
-  p.box(19.695,.001,-7.035,4.33,.126,2.23,stone)
+  const link=walkFace(model,'court-link',face(p,19.695,-8.4,pi),4.33,8.3)
   p.box(19.695,5.94,-7.035,4.33,4.72,2.23,wall)
   p.obstacle(19.695,-8.275,4.33,.25)
   for(const y of [.93,8.18])band(link,y)
@@ -258,8 +256,8 @@ function professors(p,order){
     const count=g===link?1:4
     for(let i=0;i<count;i++){
       const x=g.w*((i+.5)/count-.5)
-      lights(order,g,'corridor-'+i,x,1.16,2.49,2.21,3,false,0)
-      lights(order,g,'chamber-'+i,x,4.64,2.73,3.11,4,true,0)
+      lights(order,g,'corridor-'+i,x,1.16,2.49,2.21,3,{cusps:null,walk:true})
+      lights(order,g,'chamber-'+i,x,4.64,2.73,3.11,4,{rails:[1.926],walk:true})
     }
     band(g,4.22)
   }
@@ -286,24 +284,39 @@ function professors(p,order){
     f.part('rake',{kind:'coping',x:0,y:eaves+rise/2,width,height:rise+.21})
     for(const k of sides)g.beam(k*width/2,eaves+.063,.013,0,eaves+rise+.09,.013,.212,trim)
     order.pinnacle(f,{y:eaves+rise+.023,width:.212,z:.01,shaft:.18,height:.37,crockets:2,panel:false})
-    for(const y of [.64,1.15,4.22,5.04,8.15,8.81])band(f,y)
+    // Four strings carry the levels of the tower along all three gables.
+    // The upper pair follow both projecting studies round their returns.
+    for(const y of [.64,1.15,4.16,4.97,7.79,8.26])band(f,y)
     if(i){
       for(const k of sides){
-        lights(order,f,'ground-'+k,k*1.04,1.41,1.65,2.59,2,true,0)
-        stoneLight(f,'outer-'+k,k*1.61,10.005,.69,1.92,1)
+        lights(order,f,'ground-'+k,k*1.04,1.41,1.65,2.59,2,{rails:[1.584]})
+        lights(order,f,'outer-'+k,k*1.61,8.504,.69,2.461,1,{rails:[1.757],cusps:null})
       }
       professorsOriel(f,order,0,'study-oriel')
-      stoneLight(f,'attic',0,10.005,2.09,1.92,3)
+      lights(order,f,'attic',0,8.504,2.09,2.461,3,{rails:[1.757],cusps:null})
       f.opening({kind:'pointed',id:'vent',lights:1,bars:0,rise:.17,x:0,y:12.63,width:.294,height:.74})
     }else{
-      lights(order,f,'ground',0,1.41,1.65,2.59,2,true,0)
-      lights(order,f,'study',0,5.27,1.65,2.48,2,true,0)
-      order.label(f,{spring:7.9,width:1.88,stops:false})
-      stoneLight(f,'attic',0,10.005,1.67,1.92,2)
+      lights(order,f,'ground',0,1.41,1.65,2.59,2,{rails:[1.584]})
+      lights(order,f,'study',0,5.27,1.65,2.224,2,{rails:[1.407]})
+      order.label(f,{spring:7.57,width:1.88,stops:false})
+      lights(order,f,'attic',0,8.504,1.67,2.461,2,{rails:[1.757],cusps:null})
     }
   }
-  for(const x of cuts)downpipe(p,{path:[[x,11.05,-.12],[x,1.26,-.12],[x,.95,.03],[x,.18,.03],[x,.08,.14]]})
+  rainwater(p,3.285,11.05)
+  const line=face(p,0,-.32)
+  rainwater(line,3.748,11.675,true)
+  for(const x of cuts.slice(1))rainwater(line,x,x===17.53?6.891:11.05)
+  for(const x of [-6.78,6.78])downpipe(rear,{path:[[x,7.96,.218],[x,.273,.218],[x,.112,.363]]})
   roofPlanes(p,{wings,faces,colour:slate,thickness:.093})
-  p.box(11.91,13.37,-3.61,.79,4.1,.84,wall)
-  for(const y of [15.08,15.37])p.box(11.91,y,-3.61,.92,.154,.97,trim)
+  // Clay mouths visible behind the intermediate gable in the
+  // Mansfield Road oblique. The breast steps onto the front slope.
+  const stack=face(p,11.91,-3.61)
+  stack.box(0,13.286,0,1.38,3.8,.84,wall)
+  stackHead(stack,0,14.054,0,3,wall)
+  const slope=z=>14.83-3.44*(z+.75)/3.88
+  for(const k of sides){
+    const side=face(stack,k*.69,0,k*pi/2)
+    flashing(side,{path:sides.map(j=>[j*.42,slope(-k*j*.42),.007])})
+  }
+  flashing(stack,{path:[[-.69,slope(.42),.425],[.69,slope(.42),.425]]})
 }

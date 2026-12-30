@@ -1,160 +1,180 @@
 import {manchesterFrame} from './manchesterFrame.js'
-import {Color} from 'three'
-import {downpipe,gutter} from '../architecture/roofs/rainwater.js'
-import {mouldings} from '../architecture/nearby.js'
-import {course} from '../architecture/geometry/moulding.js'
-import {section} from '../architecture/profiles.js'
+import {flashing,gutter} from '../architecture/roofs/rainwater.js'
+import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
+import {laidEaves,pitchSection,ridgeCap} from '../architecture/roofs/cover.js'
+import {eavesGutter,fallPipe,pipeShoe,pipeSocket} from '../architecture/roofs/eavesIron.js'
+import {profile,course} from '../architecture/geometry/moulding.js'
+import {loft,revolve,sweep} from '../architecture/geometry/surfaces.js'
 import {building} from '../architecture/building.js'
 import {face,pi,pitch,sides} from '../architecture/range.js'
-import {material} from '../architecture/materials.js'
+import {material,reliefColour} from '../architecture/materials.js'
 import {gableFace} from '../architecture/gable.js'
 import {gothicOrder} from '../architecture/gothic/orders.js'
-import {cuspedHead,piercedTracery,roundel} from '../architecture/gothic/tracery.js'
-import {stoneTrace} from '../architecture/stoneTrace.js'
-import {placed} from '../core/placement.js'
+import {historicDoor} from '../architecture/craft/historicDoor.js'
+import {greatWindow,pair,choir} from './manchesterChapelWindows.js'
 import {facingDepth} from '../core/facade.js'
+import {retain} from '../core/placement.js'
 
-// Manchester College, 1901. HMC Design & History, chapel-historic-plan.jpg
-// (longitudinal section): five pairs with alternating heads, then organ
-// arch. Commons Harris Manchester south, from Mansfield Road and Harris-47:
-// corner spurs, blind base to the street and the shorter court elevation.
-// Diliff, Chapel Interior 1 & 2 (2015): five lights at each end, a large
-// quatrefoil between two small ones, two painted registers below the cusps.
-const source='HE 1046676, HMC Design & History (chapel section), Commons Harris-47, Harris Manchester south, Harris Manchester College from Mansfield Road, Chapel Interior 1 & 2 (Diliff)'
-const wall=material('ashlar','#d1bb95'),dress=material('ashlar','#decaab'),edge='#ae987a'
-const base=-1.4,roof=material('slate','#56545a')
-const blue='#2a4988',ruby='#9b2749',green='#3a715d',silver='#b1b9ac',gold='#c39345'
+// Manchester College, 1901. HMC 'Shock of the New': the court plate
+// before the glass, the street plate before the garden railings and
+// Chapel Interior 1894. The court resolves the lower flights of the
+// buttresses and plain parapet. Only on the garden side do the gabled
+// spurs break above it. Harris-47 confirms the corner has two faces.
+const source='HE 1046676, HMC Shock of the New (tate_quad_1890s, hmc_1890s, chapel_interior_1894), Design & History (chapel section and glazing dates), Commons Harris-47, Harris Manchester south, Harris Manchester College from Mansfield Road, Chapel Interior 1 & 2 (Diliff), Stained Glass 1–6 (April 2022)'
+const wall=material('ashlar','#d1bb95'),dress=material('ashlar','#decaab'),edge=material('ashlar','#ae987a')
+const base=-1.4,roof=material('slate','#56545a'),lead=material('lead','#71736f')
+const dark=material('iron','#41413c')
+const roll=profile(-.021,-.061).projection(.059).ovolo(.016,.017)
+  .fillet(.005).projection(.011).fillet(.033).weather(.064,.034).points
+const string=profile(-.024,-.097).projection(.074).astragal(.012)
+  .fillet(.005).projection(.021).drip(.014,.007).line(.006,.005).fillet(.038)
+  .line(-.004,.004).weather(.094,.078).points
+const cornice=profile(-.017,-.181).projection(.073).astragal(.017)
+  .projection(.007).fillet(.006).cavetto(.083,.059).projection(.013)
+  .drip(.019,.012).line(.008,.006).fillet(.045).weather(.178,.041).points
 
-// The jamb cut continues into the gable. Each foil gets its own splay,
-// rebate and sheet of coloured glass, including the small upper spandrels.
-function aperture(order,f,id,x,sill,layout,lights,paint){
-  const {width,height,spring,rise}=layout
-  f.opening({id,x,y:sill+height/2,width,height,kind:'tracery',lights,rise,bars:0},(_,wall)=>{
-    const g=placed(f,x,0,0,sill)
-    order.repeat(f,x,sill,0,['tracery',layout],h=>{
-      piercedTracery(h,layout,{stone:dress,trim:wall,wall,pitch:.204})
-    })
-    // Opaque enamel details on the reflecting quarry glass.
-    paint(stoneTrace(mouldings(g,175)))
-  })
-  order.label(f,{x,spring:sill+spring,width:width+.21,rise:rise+.11})
-  f.box(x,sill-.108,.073,width+.35,.185,.26,edge)
-}
-
-function light(x,r,top,h,glass){
-  return {mouth:[[x-r,.13],...cuspedHead(x,top-h,r,h,5),[x+r,.13]],glass,maxBevel:.024}
-}
-function foil(x,y,r,n,glass){
-  return {mouth:roundel(x,y,r,n),glass,maxBevel:.021}
-}
-
-// Restrained exterior value of the stained glass. The nimbus and mantle
-// read across the quarries while the smaller drawing is left unresolved.
-function mantle(glaze,x,y,w,h,colour){
-  const piece=(c,z,path)=>glaze.plane(new Color(c),z,path.map(([u,v])=>[x+w*u,y+h*v]))
-  piece(colour,-.122,[[-.46,0],[-.33,.65],[-.43,.78],[0,.87],[.33,.78],[.46,.04],[.14,0],[-.07,.06]])
-  piece(silver,-.118,[[-.4,.76],[.31,.63],[.14,.35],[.31,.06],[.08,.12],[-.1,.54]])
-  glaze.plane(new Color(gold),-.122,roundel(x,y+.902*h,w*.211))
-  glaze.plane(new Color('#a89286'),-.117,roundel(x,y+.896*h,w*.129))
-}
-
-// Draw the lower point of the trefoil down to the intersection of
-// the supporting arches, keeping the two upper shoulders intact.
-function pendant(x,y,r,tip,glass,lean=0){
-  const path=roundel(x,y,r,3).map(([u,v])=>[u+lean*(v-y),v])
-  const low=path.findIndex(([u,v])=>v<y&&Math.abs(u-x-lean*(v-y))<.000001)
-  return {mouth:[tip,...path.slice(low+1),...path.slice(0,low)],glass,maxBevel:.017}
-}
-
-function greatWindow(order,f,east){
-  const spring=5.03,rise=3.42,width=5.1,height=spring+rise
-  const holes=[foil(0,6.94,1.103,4,blue)]
-  for(const k of sides){
-    holes.push(foil(k*1.51,6.33,.43,4,ruby))
-    holes.push({mouth:[[k*.47,4.84],[k*.513,5.55],[k*.31,5.625]],maxBevel:.014,glass:silver})
-    holes.push({mouth:[[k*1.48,5.15],[k*1.63,5.78],[k*1.31,5.78]],maxBevel:.014,glass:silver})
-  }
-  for(let i=-2;i<=2;i++){
-    const x=i*.96
-    holes.push(light(x,.42,4.96,.68,blue))
-    holes.push(foil(x,i?5.453:5.372,i?.403:.316,3,i?green:ruby))
-  }
-  for(const k of sides){
-    holes.push({mouth:[[k*.583,7.925],[k*1.098,7.502],[k*.892,7.507],[k*.686,7.686]],glass:blue,maxBevel:.018})
-    holes.push({mouth:[[k*1.13,6.15],[k*.93,5.96],[k*.524,5.767],[k*.847,6.25]],glass:green,maxBevel:.015})
-  }
-  const colours=east?[silver,green,blue,blue,silver]:[ruby,blue,ruby,blue,ruby]
-  aperture(order,f,'great-window',0,east?4.19:3.19,{spring,rise,width,height,holes},5,glaze=>{
-    for(const k of sides){
-      glaze.plane(new Color(ruby),-.12,roundel(k*1.51,6.33,.294,4))
-      for(const [x,y] of [[0,6.94+k*.69],[k*.69,6.94]])
-        glaze.plane(new Color(east?blue:ruby),-.12,roundel(x,y,.356,4))
-    }
-    glaze.plane(new Color(gold),-.12,roundel(0,6.94,.237,6))
-    for(let i=-2;i<=2;i++){
-      const x=i*.96
-      mantle(glaze,x,2.31,.69,1.81,colours[i+2])
-      mantle(glaze,x,east?.84:.24,.63,east?.92:1.71,i%2?green:ruby)
-      if(east)glaze.plane(new Color(gold),-.122,roundel(x,.49,.244,4))
-      glaze.plane(new Color(silver),-.122,[[x-.36,1.98],[x-.36,2.21],[x+.36,2.21],[x+.36,1.98]])
-    }
-  })
-}
-
-// The two end planes own the triangular infill. Shorten both side skins
-// to the back of their corner stones to keep the returns off the cuts.
+// The two end planes own the triangular infill. Return the roof into
+// the parapet where the court photograph shows a hidden eave. Keep
+// the organ chamber's lower, unguarded eave with its own gutter.
 function range(p,id,width,depth,eaves,rise,inferred){
   const model=building(p,{id:'manchester/'+id,width,depth,eaves,base,wall,period:1901,source,inferred})
   p.block(0,-depth/2,width,depth)
-  const a=face(p,0,-depth/2,pi/2)
-  pitch(a,0,eaves,0,depth-.23,width,rise,roof,wall,[])
+  const a=face(p,0,-depth/2,pi/2),chapel=id==='chapel'
+  if(chapel)pitch(a,0,eaves-.755,0,depth-.23,width-.99,rise+.755,roof,wall,[])
+  else{
+    // Stop the north slates over the lead channel. Both slopes still
+    // meet the centred gable and the south slates clear the cornice.
+    const {fall,thickness,reach}=pitchSection(width,rise)
+    const peak=eaves+rise+thickness/2,r=depth/2-.055
+    const faces=[]
+    for(const z of [width/2-.212,-width/2-reach]){
+      const y=peak-fall*Math.abs(z)
+      const a0=[-r,y,z],a1=[r,y,z]
+      faces.push([a0,a1,[r,peak,0],[-r,peak,0]])
+      if(z>0)laidEaves(a,a0,a1,fall,roof)
+      else laidEaves(a,a1,a0,fall,roof)
+    }
+    roofPlanes(a,{faces,colour:roof,thickness,seams:false})
+    ridgeCap(a,0,peak,0,depth-.06,fall,roof)
+  }
   const end=(name,g)=>model.elevation(name,gableFace(g,{base,width,eaves,rise,wall}),{top:eaves+rise})
   const side=(name,k)=>model.elevation(name,face(a,0,k*width/2,k>0?0:pi),{skin:true,width:depth-2*facingDepth})
   const front=end('east',face(p,0,0)),back=end('west',face(p,0,-depth,pi))
   for(const f of [front,back]){
     f.part('coping',{kind:'coping',x:0,y:eaves+rise/2,width,height:rise+.26})
-    for(const k of sides)f.beam(k*width/2,eaves+.08,-.08,0,eaves+rise+.09,-.08,.257,edge)
+    // Square drip under the weathered coping. The verge has a deep
+    // back lip for the stepped chase following the steeper slate pitch.
+    const r=width/2
+    sweep(f,reliefColour(edge),[[-r,eaves,0],[0,eaves+rise,0],[r,eaves,0]],
+      [[.062,-.26],[-.087,-.26],[-.145,-.167],[-.154,-.077],[-.152,.073],
+        [-.139,.082],[-.04,.082],[-.034,.064],[-.026,.064],[-.024,.082],[.021,.082],[.062,.016]],
+      {up:[0,0,1],closed:true,caps:true,range:1450})
+    if(chapel){
+      const back=face(f,0,-facingDepth,pi)
+      flashing(back,{path:[[-4.86,10.096,0],[0,16.68,0],[4.86,10.096,0]],step:.29,width:.119})
+    }
   }
   return {front,back,north:side('north',1),south:side('south',-1)}
 }
 
-// Measured from the 13 ft dimension in the college section, one pair
-// occupies about 3.1 m. The two forms of the head alternate A B A B A.
-// The Creation series fills the three pairs clear of the stair opposite.
-function pair(order,f,x,i,north){
-  const spring=4.46,rise=1.32,height=spring+rise,width=1.97
-  const holes=sides.map(k=>light(k*.444,.374,4.24,.54,blue))
-  if(i%2){
-    holes.push(foil(0,5.27,.246,4,silver))
-    for(const k of sides)holes.push(pendant(k*.338,4.794,.291,[k*.106,4.209],ruby,k*.18))
-  }else{
-    holes.push(pendant(0,5.02,.447,[0,4.336],silver))
-    for(const k of sides)holes.push(foil(k*.611,4.6,.16,3,blue))
-  }
-  aperture(order,f,(north?'creation-':'garden-')+(i+1),x,3.34,{spring,rise,height,width,holes},2,glaze=>{
-    for(const k of sides){
-      const u=.444*k
-      mantle(glaze,u,.74,.65,2.81,north?blue:(i%2?green:ruby))
-      if(north)glaze.plane(new Color('#778889'),-.116,roundel(u,2.51,.182))
-      glaze.plane(new Color(silver),-.122,[[u-.316,.36],[u-.316,.65],[u+.316,.65],[u+.316,.36]])
-    }
-  })
+// Following one spur up from the ground: a deep rectangular foot,
+// steep setback below the springing string, and a second, shallower
+// shoulder, or a gablet on the exposed corners and garden piers.
+function gablet(f,x,y,w,h,d){
+  const a=w/2
+  f.gable(x,y,(d-.08)/2,d+.08,h,w,dress,pi/2)
+  sweep(f,edge,[[x-a,y,d],[x,y+h,d],[x+a,y,d]],
+    [[0,-d-.08],[-.051,-d-.08],[-.051,.046],[-.044,.052],[-.012,.052],
+      [-.008,.045],[-.004,.045],[0,.052],[.018,.052],[.018,.008],[0,.003]],
+    {closed:true,caps:true,up:[0,0,1]})
+  f.cyl(x,y+h+.061,d/2-.014,.054,.054,d+.169,edge,16,0,pi/2)
 }
 
-function piers(order,f,axes,projection=.82){
-  order.buttresses(f,{axes,base,stages:[
-    {top:2.45,width:.747,depth:projection},
-    {top:6.72,width:.677,depth:projection*.95,weather:.42},
-    {top:9.17,width:.618,depth:projection*.72,weather:.91},
-    {top:9.42,width:.584,depth:.26,weather:.14}
-  ]})
+function pier(order,f,axes,projection,form){
+  const upper=.54*projection
+  for(const [index,x] of axes.entries()){
+    const high=form!=='court'||index===axes.length-1
+    const top=high?10.14:9.49
+    f.part('buttress-'+index,{kind:'pier',x,width:.747,height:top-base,y:(top+base)/2,projection})
+    f.obstacle(x,projection/2,.747,projection)
+    order.repeat(f,x,0,0,['chapel-spur',high,projection],g=>{
+      const bed=(y,w,d)=>[[-w,y,-.045],[-w,y,d-.012],[.012-w,y,d],
+        [w-.012,y,d],[w,y,d-.012],[w,y,-.045]]
+      const foot=bed(base,.3735,projection)
+      const blocks=[foot,bed(2.776,.3735,projection),bed(2.841,.3425,.952*projection),
+        bed(5.478,.3425,.952*projection)]
+      // Four stones on the slope. Relieve the bottom of each bed by
+      // 5 mm and leave the top edge sharp against the shadow line.
+      for(let i=0;i<4;i++){
+        const y=5.478+i*.233,d=(.952-i*.0765)*projection,w=.3425-i*.00775
+        blocks.push(bed(y+.005,w,d-.005),bed(y+.233,w-.00775,d-.0765*projection))
+      }
+      blocks.push(bed(6.957,.3115,.646*projection),bed(7.024,.292,upper))
+      if(high)blocks.push(bed(9.4,.292,upper),bed(top,.282,upper))
+      else blocks.push(bed(8.181,.292,upper),bed(9.227,.282,.094),bed(top,.282,.094))
+      loft(g,wall,blocks,{smooth:false,caps:true,range:1450})
+    })
+    const wrap=(y,w,d,cut)=>course(f,edge,[[x-w,y,0],[x-w,y,d],[x+w,y,d],[x+w,y,0]],cut)
+    wrap(.619,.3735,projection,roll)
+    wrap(2.781,.3735,projection,string)
+    wrap(5.451,.3425,.952*projection,roll)
+    wrap(6.975,.3115,.646*projection,string)
+    if(!high)continue
+    wrap(9.40,.292,upper,string)
+    gablet(f,x,10.14,.564,.734,upper)
+    if(form==='garden'){
+      // The street plate shows another row of steeper gables on the
+      // parapet behind the little terminals on the projecting faces.
+      f.box(x,10.84,-.039,.553,1.294,.308,wall)
+      gablet(f,x,11.483,.553,.767,.123)
+      const tipZ=upper+.028
+      revolve(f,dress,[[10.88,.033],[10.976,.049],[10.991,.073],[11.043,.073],
+        [11.069,.036],[11.158,.045],[11.211,.008]],{x,z:tipZ,steps:8,faceted:true,caps:true})
+    }
+  }
+}
+
+// The long iron drops stand just clear of the string. Model the short
+// lead outlet through the parapet and the eared joints down to the shoe.
+// Hopper and outlet section, exact joints and the concealed gutter chosen.
+function rainHead(f,x){
+  const g=retain(f,'chapel-rainwater'),z=.167
+  const ring=(y,r,d)=>[[x-r,y,z-d],[x+r,y,z-d],[x+r,y,z+d],[x-r,y,z+d]]
+  const lip=9.71
+  loft(g,dark,[ring(9.39,.049,.049),ring(9.439,.067,.067),ring(9.58,.139,.133),
+    ring(lip-.043,.139,.133),ring(lip-.038,.151,.145),ring(lip,.151,.145),
+    ring(lip,.136,.13),ring(9.60,.129,.121),ring(9.44,.042,.042)],{smooth:false})
+  course(g,lead,[[x-.065,9.774,-.072],[x-.065,9.774,.21],[x+.065,9.774,.21],[x+.065,9.774,-.072]],
+    [[-.008,-.048],[.006,-.048],[.006,.044],[-.008,.044]])
+  g.box(x,9.728,.066,.129,.009,.257,lead)
+  g.cyl(x,4.789,z,.046,.046,9.222,dark,20)
+  for(const y of [.181,1.894,3.473,5.216,6.716,8.1,9.378])pipeSocket(g,x,y,z,.046,dark)
+  pipeShoe(g,x,.181,z,.046,dark)
+}
+
+function parapet(f,north){
+  const r=f.w/2
+  const length=2*r
+  gutter(f,{path:[[-r,9.993,-.492],[r,9.993,-.492]],parapet:true})
+  f.box(0,10.413,-.17,length,.719,.025,lead)
+  f.box(0,10.329,.024,length,1.039,.103,wall)
+  f.moulding({y:9.928,profile:cornice,colour:edge})
+  course(f,edge,[[-r,10.838,0],[r,10.838,0]],[
+    [-.241,-.049],[.117,-.049],[.117,.034],[.111,.039],[-.056,.078],
+    [-.24,.043],[-.251,.032],[-.251,-.047]])
+  if(north){
+    // At the chapel junction the stair hides the two east pairs.
+    // HMC's entrance is visible from inside in Diliff Interior 2.
+    historicDoor(f,{id:'chapel-door',x:-5.49,width:1.4,sill:.374,height:2.64,
+      paired:true,rise:.727,kind:'panelled',paint:'#573c2a',trim:dress,projection:.088})
+    f.box(-5.49,.336,-.051,1.556,.076,.254,edge)
+  }
 }
 
 function flank(order,f,north){
   const sign=north?1:-1
-  // Seat the first exposed northern pair beyond the east stair wall
-  // (8.40 m from the road). Keep its axis and the next two opposite
-  // the corresponding garden pair, allowing for the splayed reveals.
+  // 13 ft scale on Worthington's section and the court plate: the
+  // two narrow choir apertures continue the same bay as the three pairs.
   const station=i=>sign*(3.55+i*3.14-12.525)
   const start=north?2:0
   const axes=[]
@@ -164,88 +184,132 @@ function flank(order,f,north){
   }
   axes.push(station(4.5))
   if(north){
-    // Miriam and David face the organ. HMC dates both to 1900.
-    for(const [id,x] of [['miriam',7.5],['david',10.44]]){
-      order.window(f,{id,x,sill:4.58,width:1.05,height:3.91,rise:.79,
-        design:{lights:[{rise:.61,cusps:5}]},glass:silver})
-      order.label(f,{x,spring:7.7,width:1.24,rise:.88})
-    }
-    axes.push(9.03,12.125)
-  }else axes.unshift(12.125)
-  piers(order,f,axes)
-  const left=north?-4.115:-6.225,right=f.w/2
-  for(const [y,d,h] of [[.64,.24,.29],[2.35,.19,.14],[10.54,.24,.21],[10.726,.34,.14]])
-    f.box((left+right)/2,y,.066,right-left,h,d,edge)
-  gutter(f,{path:[[left,10.82,.139],[right,10.82,.139]]})
-  for(const i of [2.5,4.5]){
-    const x=station(i)+.53*sign
-    downpipe(f,{path:[[x,10.46,.178],[x,9.96,.178],[x,9.74,.116],[x,2.68,.116],
-      [x,2.53,.237],[x,.15,.237],[x,.069,.34]]})
+    choir(order,f,station(5),'miriam')
+    choir(order,f,station(6),'david')
+    axes.push(station(5.5),12.125)
+    pier(order,f,axes,.82,'court')
+  }else{
+    axes.unshift(12.125)
+    pier(order,f,axes,.82,'garden')
   }
+  const from=north?-4.115:-6.225
+  for(const [y,cut] of [[.619,roll],[2.781,string],[6.975,roll]]){
+    const corner=north&&y<3
+    f.moulding({y,profile:cut,colour:edge,from,to:corner?12.525:f.w/2,mitres:[!north&&y===.619?-1:0,corner?1:0]})
+  }
+  parapet(f,north)
+  if(north)rainHead(f,-3.958)
+  for(const i of north?[3.5,5.5]:[.5,2.5,4.5])rainHead(f,station(i)+.495*sign)
+}
+
+// The pierced wheel and four flared terminals are distinct against
+// the sky beyond the garden. Edges and side of the shaft are inferred.
+function cross(f){
+  const y=16.645,z=-.072
+  f.part('cross',{kind:'finial',x:0,y:y+.695,width:.903,height:1.521})
+  revolve(f,dress,[[y-.086,.167],[y+.083,.199],[y+.097,.244],[y+.134,.244],
+    [y+.157,.211],[y+.239,.14],[y+.345,.125],[y+.352,.137],[y+.409,.137],
+    [y+.438,.116],[y+.54,.104]],{z,steps:8,faceted:true,caps:true})
+  const wheel=Array.from({length:48},(_,i)=>[.273*Math.sin(i*pi/24),y+1.014+.273*Math.cos(i*pi/24),z])
+  sweep(f,dress,wheel,[[-.036,-.048],[-.031,-.054],[.03,-.054],[.036,-.048],
+    [.036,.048],[.03,.054],[-.03,.054],[-.036,.048]],{up:[0,0,1],loop:true,closed:true})
+  for(let i=0;i<4;i++){
+    const t=i*pi/2
+    const at=(u,v,d)=>[v*Math.sin(t)+u*Math.cos(t),y+1.014+v*Math.cos(t)-u*Math.sin(t),d+z]
+    const limb=(v,r)=>[at(-r,v,-.078),at(r,v,-.078),at(r,v,.078),at(-r,v,.078)]
+    loft(f,edge,[limb(0,.069),limb(.312,.069),limb(.357,.094),limb(.389,.094),
+      limb(.42,.059),limb(i===2?.547:.459,i===2?.074:.023)],{smooth:false,caps:true})
+  }
+  f.cyl(0,y+1.014,z,.093,.093,.179,dress,12,0,pi/2)
 }
 
 function gable(order,f,east){
   greatWindow(order,f,east)
-  piers(order,f,[-4.86,4.86],east?.76:.59)
-  for(const k of sides){
-    const x=k*4.86
-    f.box(x,10.064,.113,.59,1.31,.52,wall)
-    f.gable(x,10.71,.113,.54,.592,.61,edge,pi/2)
-  }
-  const y=16.65
-  f.part('cross',{kind:'finial',x:0,y:y+.69,width:.89,height:1.45})
-  f.cyl(0,y+.15,-.067,.212,.141,.43,edge,8)
-  f.cyl(0,y+.453,-.067,.158,.158,.251,dress,8)
-  f.box(0,y+.871,-.067,.139,1.134,.165,edge)
-  f.box(0,y+1.051,-.067,.879,.139,.165,edge)
-  for(let i=0;i<12;i++){
-    const at=t=>[.273*Math.sin(t*pi/6),y+1.051+.273*Math.cos(t*pi/6),-.067]
-    f.beam(...at(i),...at(i+1),.072,edge)
-  }
+  pier(order,f,[-4.86,4.86],east?.76:.59,'return')
+  cross(f)
   if(!east){
-    f.box(0,2.36,.061,9.22,.182,.294,edge)
+    f.moulding({y:.619,profile:roll,colour:edge,mitres:[1,0]})
+    f.moulding({y:2.781,profile:string,colour:edge,mitres:[1,0]})
     return
   }
-  // A battered foot, plain staining field and corbel table under the
-  // street sill. The four receding beds meet the adjacent range at 1.87.
-  const draw=mouldings(f,850),weathering=new Color(edge)
-  const bed=(height,profile)=>section([[-4.54,height],[4.54,height]],profile,(...q)=>draw(weathering,...q))
-  // The projecting ground roll turns around the two corner spurs.
-  // Its centre section meets the vestibule's .54 m weathering line.
-  const roll=[[-5.252,0],[-5.252,.779],[-4.468,.779],[-4.468,.47],
+  // The battered base in HMC's Mansfield Road plate has a plain
+  // staining field. Each of the four sloping courses stops at a bed.
+  // The grounded roll turns round the corner spurs, meeting the
+  // vestibule's central weathering at .54 m projection.
+  const foot=[[-5.252,0],[-5.252,.779],[-4.468,.779],[-4.468,.47],
     [4.468,.47],[4.468,.779],[5.252,.779],[5.252,0]]
-  course(f,weathering,roll.map(([x,z])=>[x,.68,z]),
-    [[-.02,-1.67],[0,-1.67],[0,-.13],[.07,-.09],[.07,0],[-.02,.04]])
+  course(f,edge,foot.map(([x,z])=>[x,.68,z]),profile(-.02,-1.67)
+    .projection(.02).fillet(1.519).ovolo(.057,.064).fillet(.009)
+    .projection(.012).fillet(.018).astragal(.013).fillet(.017).weather(.089,.069).points)
   f.obstacle(0,.235,8.98,.47)
+  const bed=(y,points)=>course(f,edge,[[-4.545,y,0],[4.545,y,0]],points)
   for(let i=0;i<4;i++){
     const z=.54-.133*i
-    bed(.68+.296*i,[[0,z],[.036,z],[.296,z-.133]])
+    bed(.68+.296*i,[[-.017,0],[z-.01,0],[z,.007],[z,.037],[z-.128,.286],[z-.137,.296],[-.017,.296]])
   }
-  bed(1.864,[[0,.015],[.08,-.012]])
-  bed(3.19,[[0,-.017],[0,.234],[.087,.31],[.184,.31],[.662,.047],[.75,.105],[.809,.105],[.85,-.01]])
-  for(let i=-24;i<=24;i++)f.box(i*.182,3.369,.31,.137,.128,.199,dress)
+  // Harris Manchester from Mansfield Road, corbel table. Deep noses
+  // project beyond the lower roll. Leave the bays between them open.
+  bed(3.19,profile(-.017,0).projection(.21).drip(.024,.012).ovolo(.042,.031)
+    .fillet(.009).astragal(.013).projection(.009).fillet(.028).weather(.081,.048).points)
+  for(let i=-24;i<=24;i++){
+    const x=i*.182
+    order.repeat(f,x,3.276,0,['corbel-table'],g=>{
+      course(g,dress,[[-.067,0,0],[.067,0,0]],
+        [[-.015,0],[.231,0],[.24,.013],[.251,.052],[.305,.079],[.312,.089],
+          [.312,.121],[.306,.129],[.242,.152],[-.015,.152]])
+    })
+  }
+  bed(3.409,[[0,-.008],[.287,-.008],[.287,.009],[.206,.141],[0,.141]])
+  bed(3.55,[[0,0],[.207,0],[.217,.012],[.133,.159],[0,.159]])
+  bed(3.709,[[0,0],[.132,0],[.143,.011],[.064,.149],[0,.149]])
+  bed(3.858,profile(-.017,-.004).projection(.093).fillet(.017).astragal(.021)
+    .projection(.031).fillet(.031).weather(.117,.035).points)
 }
 
 function organ(order,p){
   // The OS projection south of the communion end aligns with the
-  // organ arch. Retain the earlier model's external door on the garden.
+  // organ arch. Exterior openings and the gabled roof are provisional.
+  // Keep a service threshold on the garden and the lane end passable.
   const g=face(p,-19.975,-18.75)
   const {front,back,south}=range(g,'vestry',4.83,6.30,6.42,2.85,
     'Garden door, rear light, pitch and fittings inferred from the chapel.')
   order.window(front,{id:'organ',x:0,sill:1.71,width:2.35,height:3.68,rise:1.08,
-    design:{lights:[{rise:.43,cusps:3},{rise:.51,cusps:3},{rise:.43,cusps:3}]},glass:blue})
+    design:{lights:[{rise:.43,cusps:3},{rise:.51,cusps:3},{rise:.43,cusps:3}]},glass:'#51616b'})
   order.label(front,{spring:4.31,width:2.51,rise:1.16})
-  back.opening({id:'lane',x:0,y:3.86,width:1.53,height:2.67,rise:.81,kind:'pointed',lights:2,bars:0})
-  south.door({id:'vestry-door',x:0,sill:.16,width:1.23,height:2.42,paint:'#564032',trim:dress})
-  south.box(0,.047,.157,1.58,.21,.381,edge)
-  south.box(0,6.23,.043,6.26,.21,.246,edge)
+  order.window(back,{id:'lane',x:0,sill:2.525,width:1.53,height:2.67,rise:.81,
+    design:{lights:[{rise:.38,cusps:3},{rise:.38,cusps:3}]},glass:'#627177'})
+  order.label(back,{spring:4.385,width:1.67,rise:.903})
+  for(const [f,w,y] of [[front,2.56,1.71],[back,1.74,2.525]]){
+    course(f,dress,[[-w/2,y,0],[w/2,y,0]],profile(-.028,-.16)
+      .projection(.153).drip(.022,.009).line(.012,.007).fillet(.058).weather(.167,.095).points)
+    f.moulding({y:.619,profile:roll,colour:edge,mitres:f===front?[1,-1]:[0,1]})
+  }
+  historicDoor(south,{id:'vestry-door',x:0,sill:.16,width:1.23,height:2.42,paint:'#564032',
+    trim:dress,rise:.466,head:'segmental',boards:9,hardware:'strap',projection:.095})
+  south.moulding({y:.619,profile:roll,colour:edge,clearance:.114,from:-3.15,to:3.15,mitres:[1,1]})
+  south.moulding({y:6.197,profile:string,colour:edge})
+  // One eased nosing with a shallow drip. The step finishes on the
+  // gravel instead of projecting into the line of the west walk.
+  course(south,edge,[[-.79,.16,0],[.79,.16,0]],
+    [[-.153,-.352],[.311,-.352],[.311,-.079],[.337,-.079],[.348,-.067],[.348,-.019],
+      [.34,-.011],[.04,0],[-.153,0]])
+  eavesGutter(south,6.108,6.327,.162)
+  for(const k of sides)fallPipe(south,k*2.787,6.327,0,.162,.13)
+  // The low roof is parallel to the chapel. Turn a lead gutter up the
+  // blank wall of the last bay. Cast shoe and outlet position inferred.
+  const cheek=face(g,2.415,-3.15,-pi/2)
+  gutter(cheek,{path:[[-3.15,6.653,0],[3.15,6.653,0]],parapet:true})
+  course(cheek,lead,[[-3.15,6.85,0],[3.15,6.85,0]],[
+    [-.013,.048],[.012,.048],[.012,.009],[.025,-.014],[.036,-.014],[.036,-.022],[-.013,-.022]])
+  front.box(2.193,6.563,.049,.139,.16,.24,lead)
+  fallPipe(front,2.193,6.591,0,.148,.13)
 }
 
 export function manchesterChapel(lots){
   const p=manchesterFrame(lots)
   const g=face(p,-12.32,0),order=gothicOrder(g,{stone:wall,trim:dress,edge,style:'decorated'})
   const {front,back,north,south}=range(g,'chapel',10.48,25.05,10.87,5.68,
-    'End light proportions, organ and stair junction, staged pier dimensions, exterior colour and figure detail estimated.')
+    'End proportions, entrance leaf, pier setbacks, colour seen from outside, order of the two musicians and figure details estimated.')
   gable(order,front,true)
   gable(order,back,false)
   flank(order,north,true)

@@ -1,10 +1,15 @@
-import {manchesterGarden} from './manchesterGarden.js'
+import {manchesterGarden,manchesterBoundary} from './manchesterGarden.js'
 import {manchesterWest} from './manchesterWest.js'
 import {manchesterGate} from './manchesterGate.js'
 import {manchesterLibrary} from './manchesterLibrary.js'
-import {wall} from '../architecture/range.js'
 import {manchesterFrame} from './manchesterFrame.js'
 import {manchesterChapel} from './manchesterChapel.js'
+import {face,pi,groundLevel} from '../architecture/range.js'
+import {loft} from '../architecture/geometry/surfaces.js'
+import {reliefColour} from '../architecture/materials.js'
+import {parcel,lawn,gravel} from '../landscape/cover.js'
+import {world,angle} from '../survey/southRoads.js'
+import {layFlag} from '../survey/streetProfile.js'
 
 // Manchester College, 1901. Worthington & Elgood's three sides (HE 1046676),
 // after the 1900 chapel glass, before Arlosh Hall (1915). The opening
@@ -18,27 +23,63 @@ export function manchester(s){
   manchesterGrounds(s)
 }
 
-// The OS dotted path continues west of the kitchen. Harris-47 shows
-// the narrow paving against the turf. The planting in that view is late.
+const flags=['#b9aa90','#c0b297','#bfb19b','#b7ac97'].map(c=>reliefColour(c,'ashlar'))
+const margin=reliefColour('#947f68','weatheredAshlar')
+
+// Harris-47, flagstone bond with a narrow edging of brick laid across
+// the walk. The widths and the four millimetre ease are estimates. Carry
+// the ground fall across each stone, with a full bed under the cut arris.
+function walk(f,length,width,rows,edges=[true,true],skew=0){
+  const line=[f.survey(0,0),f.survey(length,skew)]
+  const height=.045,n=Math.round(length/1.056),step=length/n
+  function slab(a,b,u,v,colour){
+    const ring=(d,y)=>[[a+d,u+d],[a+d,v-d],[b-d,v-d],[b-d,u+d]].map(([x,z])=>{
+      z+=skew*x/length
+      return [x,groundLevel(f,x,z)+height+y,z]
+    })
+    loft(f,colour,[ring(.003,-.09),ring(.003,-.004),ring(.007,0)],{caps:true,smooth:false,range:800})
+  }
+  const edge=.122,left=-width/2+(edges[0]?edge:0),right=width/2-(edges[1]?edge:0)
+  for(let row=0;row<rows;row++){
+    const z=left+(right-left)*row/rows,d=(right-left)/rows
+    for(let i=0;i<n+row%2;i++){
+      const a=Math.max(0,i-row%2*.5)*step,b=Math.min(n,i+1-row%2*.5)*step
+      slab(a,b,z,z+d,flags[(i+row*2)%4])
+    }
+  }
+  const m=Math.round(length/.216)
+  for(let j=0;j<m;j++)for(const [index,z] of [[0,-width/2],[1,right]])
+    if(edges[index])slab(length*j/m,length*(j+1)/m,z,z+edge,margin)
+  // Short registrations follow the slight skew of the garden path.
+  for(let i=0;i<n;i++){
+    const x=(i+.5)*step
+    layFlag(...world(...f.survey(x,x*skew/length)),f.yaw-angle,step,width,0,line,height)
+  }
+}
+
 export function manchesterGrounds(s){
   const p=manchesterFrame(s)
-  const gravel='#bcac8e'
-  s.box(710.17,.013,-95.46,21.1,.062,2.38,gravel,-.023)
-  s.box(711.58,.012,-75.82,2.34,.057,37.5,gravel,-.023)
-  s.box(725.15,.015,-56.31,26.56,.055,2.1,gravel,.033)
-  s.box(714.12,.013,-71.02,5.18,.059,1.31,gravel,-.023)
-  for(let i=0;i<15;i++)for(let j=-1;j<=1;j++)
-    p.box(j*.74,.013,-9.31-i*1.2,.732,.074,1.191,'#c1b499')
+  // OS north sheet. Follow both dotted lines past the end of the kitchen
+  // and into the back court. The main walk is straight in the early HMC
+  // court photograph, with uninterrupted turf between it and the kitchen.
+  const plot=(a,b,A,B,c)=>parcel([[a,b],[A,b],[A,B],[a,B]].map(q=>p.survey(...q)),c)
+  plot(1.09,-28.1,24.15,-8.4,lawn)
+  plot(-7.08,-25.05,-1.09,-8.4,lawn)
+  plot(-37.38,-26.27,-17.56,0,lawn)
+  plot(1.09,-38.66,44.98,-34.63,gravel)
+  plot(23.78,-34.63,44.98,-31.42,gravel)
+
+  const long=(x,z,end,w,rows=3,edges)=>walk(face(p,x,z),end-x,w,rows,edges)
+  const across=(x,z,end,w,rows=3,edges,skew)=>walk(face(p,x,z,pi/2),z-end,w,rows,edges,skew)
+  across(0,-9.31,-38.41,2.18)
+  long(1.09,-35.61,23.78,1.96,3,[true,false])
+  long(-39.89,-27.095,-1.09,1.65,3,[false,true])
+
+  // The garden walk kinks away from the tower axis. Finish at the
+  // southern path, keeping the short return to the organ chamber clear.
+  across(-38.16,.16,-26.27,1.54,2,[true,true],-.97)
+  across(-24.89,.16,-26.27,1.29,2,[true,true])
+  long(-24.245,-21.9,-22.74,1.58,2,[true,true])
   manchesterGarden()
-  wall(709.1,-53.32,709.47,-72.77,2.22)
-  wall(699.37,-140.76,699.67,-91.58,2.01)
-  wall(699.37,-140.76,707.91,-140.52,2.04)
-  wall(711.18,-140.42,727.34,-138.87,2.04)
-  wall(727.34,-138.87,735.67,-137.01,2.04)
-  wall(735.67,-137.01,735.86,-131.41,2.04)
-  // Low wall in front of the recessed library gable, visible from the NE.
-  const screen=wall(738.2,-115.21,737.88,-132.28,1.01)
-  wall(738.2,-115.21,737.46,-115.21,1.01)
-  screen.box(0,.31,0,screen.w,.56,.56,'#c2b092')
-  wall(737.88,-132.28,735.86,-131.41,1.01)
+  manchesterBoundary()
 }
