@@ -1,12 +1,41 @@
-import {Bits,Kind} from './protocol.js'
+import {Bits,Kind,rigSize,readMotorRig,readTeamRig,readDrayRig,readLeadRig} from './protocol.js'
 
 // A second instance of the same compiled module owns only the sampling
 // window. A busy simulation worker never holds up the display clock.
 export async function presentation(compiled,layout){
   const api=(await WebAssembly.instantiate(compiled)).exports
-  const h=api.ox_present_create(),view=api.ox_alloc(7*4)
+  const h=api.ox_present_create(),view=api.ox_alloc(rigSize*4)
   const visible=[],o=layout.offset,{stride,offset:m}=layout.motion
   let last=0,input=0,capacity=0
+  // One aligned scratch record. Each model retains its own decoded
+  // parameters. Camera and passenger transforms are consumed immediately.
+  let data
+  function floats(){
+    if(data?.buffer!==api.memory.buffer)data=new Float32Array(api.memory.buffer,view,rigSize)
+    return data
+  }
+  const rig={
+    motor(out,p,radius,model,fl,fr,rl,rr){
+      api.ox_motor_rig(view,p.travel*.001,p.steer,p.turn,p.front,radius,model.track,model.wheelbase,model.pin,fl,fr,rl,rr)
+      return readMotorRig(out,floats())
+    },
+    team(out,p,front,lift,board){
+      api.ox_team_rig(view,p.travel*.001,p.steer,p.turn,p.front,+front,lift,board)
+      return readTeamRig(out,floats())
+    },
+    dray(out,d){
+      api.ox_dray_rig(view,d.travel,d.odometer-d.travel,d.frontY,d.h,d.pitch)
+      return readDrayRig(out,floats())
+    },
+    passenger(heading,facing){
+      api.ox_passenger(view,heading,facing)
+      return floats()
+    },
+    lead(out,length,seconds){
+      return api.ox_lead_rig(view,length,seconds)&&readLeadRig(out,floats())
+    },
+    tack:api.ox_tack
+  }
   function accept({signed,count,tick,generation}){
     if(signed.byteLength>capacity){
       if(input)api.ox_free(input,capacity)
@@ -50,7 +79,7 @@ export async function presentation(compiled,layout){
   function dispose(){
     api.ox_present_destroy(h)
     if(input)api.ox_free(input,capacity)
-    api.ox_free(view,7*4)
+    api.ox_free(view,rigSize*4)
   }
-  return {accept,present,camera,visible,dispose,get time(){return api.ox_present_tick(h)}}
+  return {accept,present,camera,visible,rig,dispose,get time(){return api.ox_present_tick(h)}}
 }

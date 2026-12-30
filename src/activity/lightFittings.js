@@ -18,8 +18,8 @@ export function twoSeater(spec,build){
   plate(b,number,-1,...front)
   plate(b,number,1,...rear)
   b.finish()
-  const update=motorControls(rolling,rim,needle)
-  return {...spec,group,update,wheel,wheelRadius,passengers:[[-x,y,z]]}
+  const controls=motorControls(rolling,rim,needle)
+  return {...spec,group,...controls,wheel,wheelRadius,passengers:[[-x,y,z]]}
 }
 
 export function screw(b,at,dir=axis.z){

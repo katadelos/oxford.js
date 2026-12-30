@@ -1,19 +1,12 @@
 import * as T from 'three'
+import {Tack} from '../engine/simulation/protocol.js'
 import {stable} from './coats.js'
 import {stepHorse,carriage,stride,legs,shoeJoint,jointCount} from './horse.js'
 import {looseHorseBatches,tackBatch} from './horseSkin.js'
 import {halterRing,bit} from './harness.js'
 import {figures,nextInstance} from './figures.js'
 
-const tilt=new T.Matrix4(),contact=new T.Vector3(),white=new T.Color()
-
-// NT 272938.1. Without the driver the hansom is nose-heavy. It stands
-// on the gravel irons under its steps, at (.859,.127) in the model.
-// Keep both tyres still as the groom lifts the shafts over the tugs.
-export function tipHansom(frame,lift){
-  const a=lift*(lift<0?.157:.228)
-  frame.multiply(tilt.makeRotationZ(a).setPosition(.73*Math.sin(a),.73*(1-Math.cos(a)),0))
-}
+const contact=new T.Vector3(),white=new T.Color()
 
 export function shoeShadows(bones,elevation,yaw,shade){
   for(const [i,leg] of legs.entries()){
@@ -58,20 +51,20 @@ function tethers(batches){
 }
 
 export function stableHorses(batches,elevation,roadHorse){
-  const coats=new Map(),tack={}
+  const coats=new Map()
   for(const coat of new Set(stable)){
     const loose=looseHorseBatches(roadHorse(coat,false).batch.geometry)
     coats.set(coat,loose)
     batches.push(...loose)
   }
-  for(const part of ['halter','collar','saddle','bridle','tugs','nearTrace','offTrace',
-    'nearHold','offHold','nearLoop','offLoop','bellyband']){
-    tack[part]=tackBatch(part)
-    batches.push(tack[part])
-  }
+  const parts=Object.entries(Tack).map(([name,mask])=>{
+    const batch=tackBatch(name)
+    batches.push(batch)
+    return {batch,mask}
+  })
   const tether=tethers(batches)
   function draw(horse,time,shade,distance){
-    const {x,z,yaw,coat,odometer,phase,feed,harness,hitch}=horse
+    const {x,z,yaw,coat,odometer,phase,feed,tack}=horse
     const y=elevation(x,z),pace=Math.abs(horse.pace),travel=odometer+phase*stride
     const bones=horse.bones??=Array.from({length:jointCount},()=>new T.Matrix4())
     // Express the saddle position in the road rig's frame so each shoe
@@ -80,24 +73,11 @@ export function stableHorses(batches,elevation,roadHorse){
     stepHorse(bones,travel,pace,0,elevation,bones[0],horse)
     carriage(bones,time+phase*11,travel,pace,0,horse.turn?Math.sin(horse.turn):0,feed,horse.drink)
     show(coats.get(stable[coat])[distance>46?1:0],horse)
-    const bridled=harness>=.86
-    show(bridled?tack.bridle:tack.halter,horse)
+    for(const part of parts)if(tack&part.mask)show(part.batch,horse)
     const lead=horse.lead??=new T.Vector3()
-    const [u,v,w]=bridled?bit:halterRing
+    const [u,v,w]=tack&Tack.bridle?bit:halterRing
     lead.set(u,v,-w).applyMatrix4(bones[10]).applyMatrix4(bones[0])
     if(horse.tie)tether(lead,horse.tie)
-    if(harness>=.2)show(tack.collar,horse)
-    if(harness>=.55){
-      show(tack.saddle,horse)
-      // Armatage, The Horse (1896), Harnessing and Putting-to.
-      // Lower the shafts, hook each trace, then secure the holdbacks.
-      if(hitch>=.1)show(tack.tugs,horse)
-      show(hitch>=.35?tack.nearTrace:tack.nearLoop,horse)
-      show(hitch>=.55?tack.offTrace:tack.offLoop,horse)
-      if(hitch>=.72)show(tack.nearHold,horse)
-      if(hitch>=.86)show(tack.offHold,horse)
-      if(hitch>=.95)show(tack.bellyband,horse)
-    }
     shade(x,y,z,1.71,.79,yaw)
     if(distance<24)shoeShadows(bones,elevation,yaw,shade)
   }

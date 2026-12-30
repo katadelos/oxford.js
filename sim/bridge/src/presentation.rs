@@ -13,7 +13,7 @@ fn arc(angle: f32) -> f32 {
     angle - TAU * (angle / TAU).round()
 }
 
-fn smooth(low: f32, high: f32, x: f32) -> f32 {
+pub(crate) fn smooth(low: f32, high: f32, x: f32) -> f32 {
     let t = ((x - low) / (high - low)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }

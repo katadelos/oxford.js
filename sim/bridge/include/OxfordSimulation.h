@@ -66,6 +66,19 @@ double ox_present_tick(const OxfordPresentation *);
 double ox_present_fraction(const OxfordPresentation *);
 const OxfordMotion *ox_present_rows(const OxfordPresentation *);
 
+// Rig outputs are local to the authored mesh, in metres and radians.
+// Pass steering, turn and extra travel directly from the sampled motion.
+// Pin is the distance from the centre line to either front kingpin.
+void ox_motor_rig(OxfordMotorRig *out, double travel, float steer, float turn,
+                  float extra, float radius, float track, float wheelbase, float pin,
+                  float frontLeft, float frontRight, float rearLeft, float rearRight);
+void ox_team_rig(OxfordTeamRig *out, double travel, float steer, float turn,
+                 float extra, uint32_t front, float lift, float boardingFraction);
+void ox_dray_rig(OxfordDrayRig *out, double travel, float extra,
+                 float axleHeight, float horseHeight, float horsePitch);
+uint32_t ox_tack(uint32_t horseFlags);
+uint32_t ox_lead_rig(OxfordLeadRig *out, float span, double seconds);
+
 #ifdef __cplusplus
 }
 #endif

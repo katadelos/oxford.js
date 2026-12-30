@@ -8,7 +8,7 @@ import {world,C,S} from '../survey/southRoads.js'
 const horseID=Entity.HORSE,handID=Entity.GROOM
 const tasks=Object.fromEntries(Object.entries(GroomTask).map(([task,id])=>[id,task.toLowerCase()]))
 
-export function stableDisplay(elevation){
+export function stableDisplay(elevation,rig){
   const horses=stableBoxes(elevation),hands=[]
   const crew=horses.map(({id})=>({id:40200+(id===6?7:id)}))
   const fares=new Map()
@@ -42,7 +42,7 @@ export function stableDisplay(elevation){
         h.odometer=p.travel/Unit.MM
         h.pace=Math.abs(p.speed)/Unit.MM
         h.harness=Bits.harness(p.flags)/Unit.PER_MILLE
-        h.hitch=Bits.hitch(p.flags)/Unit.PER_MILLE
+        h.tack=rig.tack(p.flags)
         h.feed=Bits.feed(p.flags)/Unit.PER_MILLE
         h.tie=Bits.tied(p.flags)?h.ring:null
         h.backing=!!Bits.backing(p.flags)

@@ -203,12 +203,11 @@ function rearPanel(s,body,hansom){
 
 // Both half doors swing forward about the axes of the brass hinges.
 // The driver trips the catch as the passenger steps up from the kerb.
-export function hansomDoors(frames,board=0){
-  const open=T.MathUtils.smoothstep(board,.36,.48)*(1-T.MathUtils.smoothstep(board,.955,1))
+export function hansomDoors(frames,{door,doorX,doorZ}){
   for(const k of sides){
-    const x=.723,z=.583*k,angle=-k*1.49*open,c=Math.cos(angle),s=Math.sin(angle)
     const leaf=frames[k<0?2:3]??=new T.Matrix4()
-    leaf.makeRotationY(angle).setPosition(x-x*c-z*s,0,z+x*s-z*c).premultiply(frames[0])
+    if(door)leaf.makeRotationY(k*door).setPosition(doorX,0,k*doorZ).premultiply(frames[0])
+    else leaf.copy(frames[0])
   }
 }
 

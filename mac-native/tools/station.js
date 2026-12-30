@@ -6,6 +6,7 @@ import {stableBoxes} from '../../src/activity/stableYard.js'
 import {stableHorses} from '../../src/activity/stableHorses.js'
 import {stableHands} from '../../src/activity/stableHands.js'
 import {tackBatch} from '../../src/activity/horseSkin.js'
+import {Tack} from '../../src/engine/simulation/protocol.js'
 import {figurePose,figurePoint} from './people.js'
 
 const white=new T.MeshLambertMaterial({vertexColors:true})
@@ -90,8 +91,7 @@ export function stationClips(actors,ground,paint,singles,coats,horseFrame){
   const batches=fixtures().slice(0,2)
   const loose=stableHorses(batches,()=>0,coat=>({batch:singles.get(coat)}))
   for(const batch of batches)batch.mesh??=new T.InstancedMesh(batch.geometry,white,8)
-  const tack=['halter','collar','saddle','bridle','tugs','nearTrace','offTrace','nearHold','offHold',
-    'nearLoop','offLoop','bellyband'].map(part=>[part,tackBatch(part)])
+  const tack=Object.keys(Tack).map(part=>[part,tackBatch(part)])
   const {x,z,yaw,ring}=boxes[0],c=Math.cos(yaw),s=Math.sin(yaw)
   const tie={x:(ring.x-x)*c-(ring.z-z)*s,y:ring.y-ground.elevation(x,z),z:(ring.x-x)*s+(ring.z-z)*c}
   function skin(batch,h){
@@ -104,7 +104,7 @@ export function stationClips(actors,ground,paint,singles,coats,horseFrame){
     const drinking=action==='water',eating=action==='feed',backing=action==='back'
     const tied=action==='rest'||eating
     const pace=action==='walk'?1.13:backing?.74:action==='turn'?.82:0
-    const horse={x:0,z:0,yaw:0,phase:0,tie:tied?tie:null,harness:0,hitch:0,backing,pace,feed:0}
+    const horse={x:0,z:0,yaw:0,phase:0,tie:tied?tie:null,harness:0,tack:Tack.halter,backing,pace,feed:0}
     for(let i=0;i<n;i++){
       const t=i/(n-Number(action==='turn'||eating||drinking))
       Object.assign(horse,{coat:colours[0],odometer:pace?t*(backing?-backStride:stride):0,

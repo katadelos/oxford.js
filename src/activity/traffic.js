@@ -5,7 +5,7 @@ import {cabTypes,driverSeat,isPair,rearAxle,carriagePose} from './cabSeats.js'
 import {horseBatches} from './horseSkin.js'
 import {bit,terret,padRing} from './harness.js'
 import {coachParts,hansomDoors} from './coachwork.js'
-import {stableHorses,tipHansom,shoeShadows} from './stableHorses.js'
+import {stableHorses,shoeShadows} from './stableHorses.js'
 import {stableHands} from './stableHands.js'
 import {driving,waiting,cab,rank as rankSeat,palm,forearm} from './people/rig.js'
 import {stepHorse,stride,backStride,jointCount,carriage,witherJoint,brushJoint,
@@ -113,29 +113,25 @@ function drivers(crowd,rails){
   }
 }
 function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
-  const {odometer:travel,pieces,horses,source}=cart
+  const {pieces,horses,source}=cart
   const weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
   root.makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   // The two tyres follow different traces. A four-wheeler takes up
   // the difference between axles on its fore springs.
   let shafts=root
-  const frontTravel=travel+(cart.frontY!==undefined?source.front??0:0)
+  const gear=source.gear
   if(cart.frontY!==undefined){
     shafts=frames[12].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
     shafts.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
-    if(source.steer){
-      const a=source.steer
-      shafts.multiply(matrix.makeRotationY(a).setPosition(1.38*(1-Math.cos(a)),0,1.38*Math.sin(a)))
-    }
-    frames[11].copy(shafts).multiply(pivot(matrix,1.38,.47,-frontTravel/.47))
+    if(gear.angle)shafts.multiply(matrix.makeRotationY(gear.angle).setPosition(gear.pivotX,0,gear.pivotZ))
+    frames[11].copy(shafts).multiply(pivot(matrix,1.38,.47,gear.frontRoll))
   }
   root.multiply(matrix.makeRotationX(cart.roll))
-  pivot(frames[1],rearAxle(cart.kind),.73,-travel/.73).premultiply(root)
-  if(source.lift)tipHansom(root,source.lift)
-  if(cart.kind==='hansom')hansomDoors(frames,source.passenger?.board)
+  pivot(frames[1],rearAxle(cart.kind),.73,gear.rearRoll).premultiply(root)
+  if(gear.tip)root.multiply(matrix.makeRotationZ(gear.tip).setPosition(gear.tipX,gear.tipY,0))
+  if(cart.kind==='hansom')hansomDoors(frames,gear)
   for(const {bones,offset,phase} of horses){
-    const sweep=(source.turn??0)-(cart.frontY!==undefined?source.steer??0:0)
-    const run=frontTravel-offset*sweep+phase*(cart.backing?-backStride:stride)+(source.strideOffset??0)
+    const run=gear.distance-offset*gear.sweep+phase*(cart.backing?-backStride:stride)+(source.strideOffset??0)
     bones[0].copy(shafts).multiply(matrix.makeTranslation(0,0,offset))
     stepHorse(bones,run,cart.pace,0,elevation,bones[0],cart.backing?cart:null)
     carriage(bones,time+phase*11,cart.backing?-run*stride/backStride:run,cart.pace,0,cart.driver.lead)
@@ -171,9 +167,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
   const seatDriver=drivers(crowd,reins)
   const white=new T.Color()
   function vehicle(kind){
-    // Offline clips run straight ahead. Only the live road controller
-    // needs the shafts and fore axle to turn separately from the body.
-    const parts=coachParts((s,joint)=>tradeCart(s,i=>joint(i===12&&!motors?0:i),kind))
+    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind))
     return parts.map(({geometry,joint})=>{
       const batch={geometry}
       batches.push(batch)
@@ -200,7 +194,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
     for(const pair of pairs)for(const coat of pair)horse(coat,true)
   }
   const loose=stableHorses(batches,elevation,horse)
-  const hands=stableHands(batches,crowd,elevation)
+  const hands=stableHands(batches,crowd,elevation,service.rig)
   const costumes=new Map()
   function outfit(cart){
     const {driver,kind}=cart

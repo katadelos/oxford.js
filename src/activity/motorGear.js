@@ -1,5 +1,5 @@
 import {axis,both,iron,steel,silver,tar,row} from './bullnoseMetal.js'
-import {motorWheels} from './bullnoseWheels.js'
+import {kingpin,motorWheels} from './bullnoseWheels.js'
 export {paint} from './bullnoseMetal.js'
 
 // Datum at mid-wheelbase. Frame is the top of the main pressed channels.
@@ -7,7 +7,7 @@ export {paint} from './bullnoseMetal.js'
 // transverse stacks shackle to the axle ends instead of the side rails.
 export function motorGear(group,b,options){
   const {track,wheelbase,radius:r,frame=.52,transverse,springs=true}=options
-  const a=wheelbase/2,x=track*.28,pin=track/2-.082
+  const a=wheelbase/2,x=track*.28,pin=kingpin(track)
   const horn=springs?.35:.08
   function spring(cx,z,span,y,rise,across){
     function at(t,h,w=0){

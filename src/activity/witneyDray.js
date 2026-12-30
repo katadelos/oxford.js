@@ -117,8 +117,7 @@ export function drayModel(scene,shadeActor){
     if(mesh.material.defines?.SADDLERY)shadeActor(mesh)
   })
   let hands
-  const pole=new T.Matrix4().makeTranslation(2.91,0,0),hinge=new T.Vector3()
-  const rest=Math.atan2(1.14-.43,3.093)
+  const pole=new T.Matrix4().makeTranslation(2.91,0,0)
   function pose(d,time,elevation){
     root.visible=horse.group.visible=d.visible
     if(!d.visible)return
@@ -127,21 +126,15 @@ export function drayModel(scene,shadeActor){
     root.position.set(d.x,d.y,d.z)
     root.rotation.set(d.roll,d.yaw,d.slope,'YZX')
     pivot.rotation.set(d.foreRoll-d.roll,d.steer,0,'YXZ')
-    back.rotation.z=-d.travel/.52
-    front.rotation.z=-d.odometer/.43
+    back.rotation.z=d.gear.rearRoll
+    front.rotation.z=d.gear.frontRoll
     horse.group.position.set(d.horse.x,d.h,d.horse.z)
     horse.group.rotation.set(0,d.yaw+d.steer,d.pitch,'YXZ')
     horse.pose(time,d.odometer,d.pace,elevation,d)
     for(let i=0;i<bales.length;i++)bales[i].visible=i<d.bales
     root.updateMatrixWorld(true)
-    // The axle rocks on the loading apron, but the two shaft tugs
-    // sit level on the horse. Pitch the shafts from the axle centre
-    // through those tugs, allowing them to slide a little on a grade.
-    hinge.set(d.front.x,d.y+1.26*Math.tan(d.slope)+.43,d.front.z)
-      .applyMatrix4(horse.axle.copy(horse.group.matrix).invert())
-    const pitch=Math.atan2(1.14-hinge.y,3.093-2.91-hinge.x)-rest
-    shafts.rotation.z=pitch
-    shafts.position.set(hinge.x+.43*Math.sin(pitch),hinge.y-.43*Math.cos(pitch),0)
+    shafts.rotation.z=d.gear.shaftPitch
+    shafts.position.set(d.gear.shaftX,d.gear.shaftY,0)
     shafts.updateMatrix()
     horse.axle.multiplyMatrices(shafts.matrix,pole)
     horse.group.updateMatrixWorld(true)

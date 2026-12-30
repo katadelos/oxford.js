@@ -12,6 +12,14 @@
     "weight": "f32", "continuous": "u32", "clip": "u32",
     "style": "u32", "dress": "u32", "scale": "f32", "build": "f32", "gaze": "f32"
   },
+  "rigs": {
+    "motor": ["height", "pitch", "bank", "left_lock", "right_lock", "rear_left", "rear_right", "front_left", "front_right", "wheel", "grip", "look"],
+    "team": ["angle", "pivot_x", "pivot_z", "saddle_x", "saddle_z", "tip", "tip_x", "tip_y", "rear_roll", "front_roll", "distance", "sweep", "door", "door_x", "door_z"],
+    "dray": ["rear_roll", "front_roll", "shaft_pitch", "shaft_x", "shaft_y"],
+    "lead": ["slack", "between", "bight", "drop"]
+  },
+  "tack": ["halter", "bridle", "collar", "saddle", "tugs", "nearTrace", "offTrace",
+           "nearHold", "offHold", "nearLoop", "offLoop", "bellyband"],
   "unit": {
     "HZ": 60, "MM": 1000, "DIRECTION": 1000000, "MILLIRADIAN": 1000,
     "PER_MILLE": 1000, "GATE_SWING": 240, "ROUTINE_SLOTS": 32

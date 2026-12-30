@@ -1,4 +1,5 @@
 import simd
+import OxfordSimulation
 
 // Witney dray geometry is modelled along +X. The smaller forewheels turn
 // under the driver's seat while the rear axle stays square to the bed.
@@ -18,15 +19,15 @@ enum Freight {
         add("carter"+suffix,base,frame,gait.standing ? motion : travel/(4*stride))
         let rear = base + frame.act(SIMD3(-1.26,0.52,0))
         let front = base + frame.act(SIMD3(1.26,0,0)) + pivot.act(SIMD3(0,0.43,0))
-        add("dray rear",rear,frame*z(-travel/0.52),0)
-        add("dray front",front,pivot*z(-frontTravel/0.43),0)
+        var rig = OxfordDrayRig()
+        ox_dray_rig(&rig,Double(travel),frontTravel-travel,front.y-0.43,horse.y,pitch)
+        add("dray rear",rear,frame*z(rig.rear_roll),0)
+        add("dray front",front,pivot*z(rig.front_roll),0)
         let harness = y(yaw+steer)*z(pitch)
         add(gait.drayClip,horse,harness,motion)
         contacts.horse(horse,harness*y(.pi/2),gait,0)
-        let hinge = harness.inverse.act(front-horse)
-        let tilt = atan2(1.14-hinge.y,0.183-hinge.x)-atan2(Float(0.71),3.093)
-        let shafts = harness*z(tilt)
-        add("dray shafts",front-shafts.act(SIMD3(0,0.43,0)),shafts,0)
+        let shafts = harness*z(rig.shaft_pitch)
+        add("dray shafts",horse+harness.act(SIMD3(rig.shaft_x,rig.shaft_y,0)),shafts,0)
         guard (0...6).contains(bales) else { return }
         for j in 0..<bales {
             let bed = SIMD3<Float>(Float(j%3-1)*1.027-0.369,j>=3 ? 2.061 : 1.19,0)

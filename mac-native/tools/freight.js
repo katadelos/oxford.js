@@ -24,6 +24,7 @@ export function freight(actors,paint,horseFrame,driver){
     actors.pose('dray '+name,axle)
   }
   const d={visible:true,x:0,y:0,z:0,yaw:0,roll:0,slope:0,steer:0,foreRoll:0,
+    gear:{rearRoll:0,frontRoll:0,shaftPitch:0,shaftX:-2.91,shaftY:0},
     horse:{x:4.17,z:0},front:{x:1.26,z:0},h:0,pitch:0,bales:0,driver:carter(0)}
   const {geometry,skeleton}=skin,colours=paint(geometry.attributes)
   const rows=new Float32Array(skeleton.bones.length*12)

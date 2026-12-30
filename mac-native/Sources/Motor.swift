@@ -16,14 +16,13 @@ struct Vehicle: Decodable {
     }
     let make: String
     let width, length, wheelbase, track: Float
-    let eye: SIMD3<Float>
     let drive: Drive?
     let seat: SIMD3<Float>?
     let neck: SIMD3<Float>?
     let tyres: [SIMD3<Float>]?
     let steering: SIMD4<Float>?
     let grip: String?
-    let radius, setback: Float?
+    let radius, pin, setback: Float?
     let kind: String?
     let occupied: Bool?
 }

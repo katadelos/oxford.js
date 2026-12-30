@@ -10,6 +10,7 @@ struct Fleet: Decodable {
         let horses: [Horse]
         let kind: String
         let front, duty: Bool
+        let facing, rear: Float
     }
     struct Box: Decodable {
         let coat: Int
@@ -19,6 +20,7 @@ struct Fleet: Decodable {
     let drivers: [Team]
     let boxes: [Box]
     let anchors: [String:[SIMD3<Float>]]
+    let tack: [String]
 
     func anchor(_ key: String, _ cycles: Float) -> SIMD3<Float>? {
         guard let samples = anchors[key], !samples.isEmpty else { return nil }

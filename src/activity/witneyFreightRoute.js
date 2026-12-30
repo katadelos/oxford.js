@@ -99,7 +99,7 @@ export function freightLeg(points){
 
 // Follow both axle centres through a bend. The forecarriage pivots
 // under the footboard and the horse follows the line of the shafts.
-export function drayPose(d,elevation){
+export function drayPose(d,elevation,rig){
   const {axle,front,body,horse,rear}=d
   const yaw=d.yaw+d.steer
   body.u=Math.cos(yaw);body.v=-Math.sin(yaw)
@@ -115,9 +115,11 @@ export function drayPose(d,elevation){
   d.roll=Math.atan2(l-r,1.8)
   d.foreRoll=Math.atan2(L-R,1.8)
   d.y=(a+b)/2
+  d.frontY=b
   d.slope=Math.atan2(b-a,2.52)
   const c=elevation(horse.x-.62*body.u,horse.z-.62*body.v)
   const e=elevation(horse.x+.54*body.u,horse.z+.54*body.v)
   d.h=(c+e)/2
   d.pitch=Math.atan2(e-c,1.16)
+  rig.dray(d.gear??={},d)
 }

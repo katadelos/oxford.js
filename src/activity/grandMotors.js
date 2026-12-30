@@ -138,6 +138,6 @@ function motor(c){
   const dial=small?null:speedometer(group,[0,header-.116,dash+.122],scale)
   const passengers=[[-rear[0],rear[1],rear[2]],rear]
   b.finish()
-  const update=motorControls(rolling,steering,dial)
-  return {group,update,wheelbase,track:c.track,width,length,driver,passengers,wheel,wheelRadius}
+  const controls=motorControls(rolling,steering,dial)
+  return {group,...controls,wheelbase,track:c.track,width,length,driver,passengers,wheel,wheelRadius}
 }

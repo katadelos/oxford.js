@@ -1,6 +1,7 @@
 import {mm,survey,axis} from './sim-survey.js'
 import {trafficPlan} from './sim-traffic.js'
 import {morris} from '../src/activity/bullnose.js'
+import {motorCentre,motorEye} from '../src/activity/motorSeats.js'
 import {journeys,motorPlan} from '../src/activity/motorRoutes.js'
 import {teams,teamDimensions} from '../src/viewer/horseTeam.js'
 import {body} from '../src/activity/vehicleSpacing.js'
@@ -92,9 +93,8 @@ function streetServices(routes,{elevation,streetClear,plots}){
       const rig=spec.driver?spec:spec.build()
       wheelbase=rig.wheelbase
       track=rig.track
-      centre=1.45
-      const [right,height,back]=rig.driver
-      eye=[centre-back+.112,height+.786+.004,right]
+      centre=motorCentre
+      eye=motorEye(rig.driver)
     }
     const span=length-width,count=Math.ceil(span/(width*.4))
     const discs=Array.from({length:count+1},(_,i)=>[mm(centre+span*(i/count-.5)),mm(width/2)])

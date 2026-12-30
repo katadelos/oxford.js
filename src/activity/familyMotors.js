@@ -363,7 +363,7 @@ function build(c,width,length){
   const needle=speedometer(group,[c.transverse?-.206:0,height-.128,dash+.052])
   for(const k of both)plate(b,c.number,k,frame-.094,k*(wheelbase/2+.426))
   b.finish()
-  const update=motorControls(rolling,rim,needle)
-  return {group,update,wheelbase,track,wheelRadius,width,length,
+  const controls=motorControls(rolling,rim,needle)
+  return {group,...controls,wheelbase,track,wheelRadius,width,length,
     driver,wheel,passengers}
 }

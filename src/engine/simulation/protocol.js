@@ -1,5 +1,68 @@
 // Generated from sim/protocol.json by tools/sim-protocol.py.
 
+export const rigSize=15
+export function readMotorRig(out,f){
+  out.height=f[0]
+  out.pitch=f[1]
+  out.bank=f[2]
+  out.leftLock=f[3]
+  out.rightLock=f[4]
+  out.rearLeft=f[5]
+  out.rearRight=f[6]
+  out.frontLeft=f[7]
+  out.frontRight=f[8]
+  out.wheel=f[9]
+  out.grip=f[10]
+  out.look=f[11]
+  return out
+}
+export function readTeamRig(out,f){
+  out.angle=f[0]
+  out.pivotX=f[1]
+  out.pivotZ=f[2]
+  out.saddleX=f[3]
+  out.saddleZ=f[4]
+  out.tip=f[5]
+  out.tipX=f[6]
+  out.tipY=f[7]
+  out.rearRoll=f[8]
+  out.frontRoll=f[9]
+  out.distance=f[10]
+  out.sweep=f[11]
+  out.door=f[12]
+  out.doorX=f[13]
+  out.doorZ=f[14]
+  return out
+}
+export function readDrayRig(out,f){
+  out.rearRoll=f[0]
+  out.frontRoll=f[1]
+  out.shaftPitch=f[2]
+  out.shaftX=f[3]
+  out.shaftY=f[4]
+  return out
+}
+export function readLeadRig(out,f){
+  out.slack=f[0]
+  out.between=f[1]
+  out.bight=f[2]
+  out.drop=f[3]
+  return out
+}
+export const Tack=Object.freeze({
+  halter:1,
+  bridle:2,
+  collar:4,
+  saddle:8,
+  tugs:16,
+  nearTrace:32,
+  offTrace:64,
+  nearHold:128,
+  offHold:256,
+  nearLoop:512,
+  offLoop:1024,
+  bellyband:2048,
+})
 export const stepLength=Object.freeze([0, 0.555, 0.68, 0.749, 0.555, 0.483, 0, 0, 0, 0.66, 0, 0, 0, 0, 0, 0, 0, 0.555, 0, 0, 0, 0, 0.604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.609, 0.566, 0.715, 0.538, 0, 0, 0, 0, 0.493, 0, 0, 0.582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 export const [horseStride,horseBackStride]=Object.freeze([1.84, 0.98])
 export const Unit=Object.freeze({

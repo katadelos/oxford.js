@@ -89,3 +89,74 @@ const OX_STOPPED: i32 = 2;
 const OX_YIELD: i32 = 3;
 const OX_ERROR: i32 = -1;
 const LAYOUT: &[u8] = br#"{"stride":12,"offset":{"id":0,"kind":1,"x":2,"y":3,"z":4,"dx":5,"dz":6,"speed":7,"travel":8,"flags":9,"action":10,"parent":11},"motion":{"stride":28,"offset":{"pose":0,"heading":12,"steer":13,"pitch":14,"bank":15,"turn":16,"front":17,"stride":18,"phase":19,"weight":20,"continuous":21,"clip":22,"style":23,"dress":24,"scale":25,"build":26,"gaze":27}},"OX_ABI":1,"OX_OK":0,"OX_IDLE":1,"OX_STOPPED":2,"OX_YIELD":3,"OX_ERROR":-1}"#;
+
+#[repr(C)]
+pub struct OxfordMotorRig {
+    pub height: f32,
+    pub pitch: f32,
+    pub bank: f32,
+    pub left_lock: f32,
+    pub right_lock: f32,
+    pub rear_left: f32,
+    pub rear_right: f32,
+    pub front_left: f32,
+    pub front_right: f32,
+    pub wheel: f32,
+    pub grip: f32,
+    pub look: f32,
+}
+const _: () = assert!(std::mem::size_of::<OxfordMotorRig>() == 48);
+
+#[repr(C)]
+pub struct OxfordTeamRig {
+    pub angle: f32,
+    pub pivot_x: f32,
+    pub pivot_z: f32,
+    pub saddle_x: f32,
+    pub saddle_z: f32,
+    pub tip: f32,
+    pub tip_x: f32,
+    pub tip_y: f32,
+    pub rear_roll: f32,
+    pub front_roll: f32,
+    pub distance: f32,
+    pub sweep: f32,
+    pub door: f32,
+    pub door_x: f32,
+    pub door_z: f32,
+}
+const _: () = assert!(std::mem::size_of::<OxfordTeamRig>() == 60);
+
+#[repr(C)]
+pub struct OxfordDrayRig {
+    pub rear_roll: f32,
+    pub front_roll: f32,
+    pub shaft_pitch: f32,
+    pub shaft_x: f32,
+    pub shaft_y: f32,
+}
+const _: () = assert!(std::mem::size_of::<OxfordDrayRig>() == 20);
+
+#[repr(C)]
+pub struct OxfordLeadRig {
+    pub slack: f32,
+    pub between: f32,
+    pub bight: f32,
+    pub drop: f32,
+}
+const _: () = assert!(std::mem::size_of::<OxfordLeadRig>() == 16);
+
+mod tack {
+    pub const HALTER: u32 = 1;
+    pub const BRIDLE: u32 = 2;
+    pub const COLLAR: u32 = 4;
+    pub const SADDLE: u32 = 8;
+    pub const TUGS: u32 = 16;
+    pub const NEARTRACE: u32 = 32;
+    pub const OFFTRACE: u32 = 64;
+    pub const NEARHOLD: u32 = 128;
+    pub const OFFHOLD: u32 = 256;
+    pub const NEARLOOP: u32 = 512;
+    pub const OFFLOOP: u32 = 1024;
+    pub const BELLYBAND: u32 = 2048;
+}

@@ -207,11 +207,11 @@ export function cockpit(group,b,rolling){
 }
 
 export function motorControls(rolling,wheel,needle){
-  function update(distance,steer,speed,turn,front){
-    rolling(distance,steer,turn,front)
-    wheel.rotation.z=-steer*1.6
+  function update(rig,speed){
+    rolling(rig)
+    wheel.rotation.z=rig.wheel
     needle?.(speed)
   }
-  update(0,0,0,0,0)
-  return update
+  update({leftLock:0,rightLock:0,frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,wheel:0},0)
+  return {update,pin:rolling.pin,pivots:rolling.pivots,rim:wheel}
 }

@@ -42,6 +42,15 @@ impl std::ops::Mul for Rotation {
     }
 }
 
+// The committed passenger point is the eye in a hired cab. Characters
+// face +Z and sit a little behind the lens, including on side benches.
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_passenger(out: &mut OxfordCamera, heading: f32, facing: f32) {
+    let pose = Rotation::axis(1, heading + facing);
+    out.offset = pose.act([0., -1.17, -0.045]);
+    out.rotation = pose.0;
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_camera(
     out: &mut OxfordCamera,

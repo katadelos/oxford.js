@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {vehicleDisplay} from '../../src/activity/traffic.js'
+import {cabTypes,rearAxle} from '../../src/activity/cabSeats.js'
+import {Tack} from '../../src/engine/simulation/protocol.js'
 import {trafficPlan} from '../../tools/sim-traffic.js'
 import {stride,backStride} from '../../src/activity/horse.js'
 import {stable} from '../../src/activity/coats.js'
@@ -105,6 +107,7 @@ function studio({streetClear,plots}){
     // traffic.js takes the rein-back cue from a driven team's group.
     if(reverse){cart.group={visible:true};cart.backing=true}
     cart.odometer=distance
+    cart.gear={distance,angle:0,sweep:0,tip:0,rearRoll:0,frontRoll:0}
     cart.pace=pace
     cart.body={u:1,v:0,rear:{x:0,z:0},horse:{x:lead,z:0}}
     service.select(eye,()=>true,null,[],[])
@@ -142,7 +145,8 @@ export async function vehicles(actors,ground,write){
     })
     // A team may be hired from a rank or come to a halt in a queue.
     // Its driver ID stays with the carriage throughout the journey.
-    drivers[cart.driver.id]={horses,kind,front:parts.some(p=>p.joint===11),duty:!!cart.duty}
+    drivers[cart.driver.id]={horses,kind,front:parts.some(p=>p.joint===11),duty:!!cart.duty,
+      facing:cabTypes[kind]?.facing??0,rear:rearAxle(kind)}
     // Yard duty has detachable mounts. Its permanent costume consists
     // solely of the cab, while ordinary teams already include a horse.
     if(!cart.duty&&team.length===1)singles.set(stable[cart.driver.id%stable.length],team[0].batch)
@@ -177,24 +181,21 @@ export async function vehicles(actors,ground,write){
     for(const {joint,batch} of parts){
       if(batch.horsePose)continue
       const name=kind+'-'+joint
-      const cycle=joint===0?1:Math.PI*2*(joint===1?.73:.47)
-      if(!clips.has(name)){
-        const frames=joint===0?1:24
-        for(let i=0;i<frames;i++){
-          sample(cart,cycle*i/frames,cart.speed)
-          pose(name,batch.mesh)
-        }
-        clips.add(name)
-      }
+      if(clips.has(name))continue
+      // A rigid axle needs one mesh at its hub. The sampler turns it
+      // about that point and steers the shafts independently of the bed.
+      const mesh=new T.Mesh(batch.geometry,white)
+      if(joint===1)mesh.position.set(-rearAxle(kind),-.73,0)
+      if(joint===11)mesh.position.set(-1.38,-.47,0)
+      pose(name,mesh)
+      clips.add(name)
     }
   }
   if(drivers.some(d=>!d.duty&&!d.horses.length))throw Error('Carriage without a horse')
   const {boxes,anchors}=stationClips(actors,ground,paint,singles,coats,horseFrame)
-  for(const inside of [true,false]){
-    const passenger={...character(0,aviator),patron:true,inside}
-    for(let i=0;i<16;i++)actors.pose(inside?'fare POV':'fare',figurePose(passenger,seated,i/16))
-  }
+  const passenger={...character(0,aviator),patron:true}
+  for(let i=0;i<16;i++)actors.pose('fare',figurePose(passenger,seated,i/16))
   freight(actors,paint,horseFrame,driverRig())
-  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,stride,backStride}))
+  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,stride,backStride,tack:Object.keys(Tack)}))
   console.log(drivers.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
 }

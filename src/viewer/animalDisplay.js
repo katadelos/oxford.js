@@ -61,7 +61,7 @@ function cow(scene,elevation,id,pen){
 function freight(scene,shadeActor,id){
   return {model:drayModel(scene,shadeActor),driver:carter(id),hook:new T.Vector3(),axle:{},front:{},body:{},horse:{},rear:{}}
 }
-function dray(d,row,center,u,v,seconds,elevation){
+function dray(d,row,center,u,v,seconds,elevation,rig){
   d.x=center.x
   d.z=center.z
   d.yaw=atan2(-v,u)
@@ -75,7 +75,7 @@ function dray(d,row,center,u,v,seconds,elevation){
   d.travel=row.travel/Unit.MM
   d.odometer=d.travel+row.front
   d.visible=true
-  drayPose(d,elevation)
+  drayPose(d,elevation,rig)
   d.model.pose(d,seconds,elevation)
 }
 
@@ -92,7 +92,7 @@ function streetCat(row,center,yaw,seconds){
 
 // Append the punter, visitors and carter to the street's figure batches.
 // Only the visible packet owns positions. These pools own drawing resources.
-export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
+export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig){
   const group=new T.Group()
   group.userData.surveyed=true
   scene.add(group)
@@ -165,7 +165,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
           if(d>165)continue
           if(!drays.has(p.id))drays.set(p.id,freight(group,shadeActor,p.id))
           const team=drays.get(p.id)
-          dray(team,p,center,u,v,seconds,elevation)
+          dray(team,p,center,u,v,seconds,elevation,rig)
           if(team.handling){
             if((x-gx)**2+(z-gz)**2<80**2)unloading=team
             else loading=team

@@ -79,7 +79,7 @@ const metadata=await simulation.inspect(Entity.META)
 const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uniforms,renderer,false,lighting)
 air.uniforms.mineral.onError=failed
 const {flow,material:canalSurface}=river(scene,air.uniforms)
-const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata)
+const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
 const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)

@@ -7,9 +7,10 @@ import {aerialScrew,deckHeight} from '../activity/aerialScrew.js'
 import {vehicleDisplay} from '../activity/traffic.js'
 import {stableDisplay} from './stableDisplay.js'
 import {motorTraffic} from '../activity/motorTraffic.js'
+import {motorCentre} from '../activity/motorSeats.js'
 import {journeys} from '../activity/motorRoutes.js'
 import {morris} from '../activity/bullnose.js'
-import {horseTeam,teams} from './horseTeam.js'
+import {horseTeam,teams,alignTeam} from './horseTeam.js'
 import {character,coachman,carrier} from '../activity/people/palette.js'
 import {world,C,S,angle} from '../survey/southRoads.js'
 
@@ -47,15 +48,15 @@ function screwDisplay(scene,elevation,patron){
   }
 }
 
-export function sharedStreet(scene,air,elevation,shadeActor,metadata){
+export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   const actors=new Map(),walkers=[],cars=new Map()
   const figures=streetFigures(air,elevation,()=>walkers)
-  const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures)
+  const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig)
   const {patron}=figures.pedestrians,eye=new Vector3()
   const screw=screwDisplay(scene,elevation,patron)
-  const motors=motorTraffic(figures.pedestrians,elevation)
-  const yard=stableDisplay(elevation)
-  const service={fleet:[],yard,seconds:0}
+  const motors=motorTraffic(figures.pedestrians,elevation,rig)
+  const yard=stableDisplay(elevation,rig)
+  const service={fleet:[],yard,seconds:0,rig}
   const makes=new Map(journeys.map(j=>[j.spec.make,j]))
   makes.set(morris.make,{spec:morris,passengers:[]})
   const firstPrivate=metadata.garage[0]
@@ -121,8 +122,8 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata){
           if(vehicle&&vehicle.kind!==Kind.AIRCRAFT&&vehicle.kind!==Kind.MOTOR){
             const seated=vehicle.kind!==Kind.TRAIN
             const cab=cabTypes[metadata.vehicles[vehicle.flags]]
-            eye.set(x,seated?y:y+1.61,z)
-            patron.ride(eye,Math.atan2(u,v),false,seated,0,0,cab)
+            const heading=p.heading-angle
+            patron.ride(eye.set(x,y,z),heading,seated?rig.passenger(heading,cab?.facing??0):null)
           }
           continue
         }
@@ -158,25 +159,27 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata){
           group.visible=true
           group.position.set(x+u*setback,y,z+v*setback)
           group.rotation.y=Math.atan2(-u,-v)
-          cart.machine.update(p.travel*.001,-p.steer,p.speed*.001,cart.driversEye,cart.player,p.turn,p.front)
+          cart.machine.update(p,x,z,u,v,cart.driversEye,cart.player)
           group.updateMatrixWorld(true)
           continue
         }
         const b=cart.body=cart.frame
-        // The model's local +Y rotation is opposite a right turn.
-        cart.steer=-p.steer
-        cart.turn=p.turn;cart.front=p.front
-        cart.chassis=cart.motor&&cart.model>=firstPrivate&&p.action!==VehicleAction.CHAUFFEUR?p:null
-        cart.parked=cart.model>=firstPrivate&&!cart.player&&p.speed===0
-        b.u=u;b.v=v
-        const back=cart.motor?1.45-cart.motor.spec.wheelbase/2:0
-        const front=2.9-back
-        b.rear.x=x+u*back;b.rear.z=z+v*back
-        b.horse.x=x+u*front;b.horse.z=z+v*front
         cart.backing=p.speed<0
         cart.pace=Math.abs(p.speed)*.001
         cart.odometer=p.travel*.001
         if(cart.duty)yard.team(cart,p)
+        if(!cart.motor){
+          alignTeam(cart,x,z,u,v,p,rig)
+          continue
+        }
+        cart.motion=p
+        cart.steer=-p.steer
+        cart.chassis=cart.model>=firstPrivate&&p.action!==VehicleAction.CHAUFFEUR?p:null
+        cart.parked=cart.model>=firstPrivate&&!cart.player&&p.speed===0
+        b.u=u;b.v=v
+        const half=cart.motor.spec.wheelbase/2
+        b.rear.x=x+u*(motorCentre-half);b.rear.z=z+v*(motorCentre-half)
+        b.horse.x=x+u*(motorCentre+half);b.horse.z=z+v*(motorCentre+half)
       }
     }
     if(frame%60===0){

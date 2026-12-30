@@ -3,7 +3,7 @@ import {figures} from './figures.js'
 import {character,carrier,coachman} from './people/palette.js'
 import * as rig from './people/rig.js'
 
-const {sin,cos,PI}=Math
+const {PI}=Math
 const {smoothstep,lerp}=T.MathUtils
 const tending={
   lead:rig.holdHorse,hold:rig.holdHorse,brush:rig.rubDown,feed:rig.offerPail,
@@ -14,7 +14,7 @@ const station=new T.Matrix4(),identity=new T.Matrix4(),frame=new T.Matrix4()
 const point=new T.Vector3(),last=new T.Vector3(),middle=new T.Vector3(),end=new T.Vector3()
 const size=new T.Vector3()
 
-export function stableHands(batches,crowd,elevation){
+export function stableHands(batches,crowd,elevation,articulation){
   const {part,rod}=figures(batches,identity)
   const grips=[-1,1].map((s,i)=>crowd.attachment(rig.forearm+i,rig.palm(s)))
   const [right,left]=grips.map(g=>g.point)
@@ -31,13 +31,15 @@ export function stableHands(batches,crowd,elevation){
       last.copy(point)
     }
   }
+  const lead={}
   function line(ring,time){
-    rope(ring,right,.047+.115*(1-smoothstep(ring.distanceTo(right),.26,.67)))
-    rope(right,left,.092)
+    if(!articulation.lead(lead,ring.distanceTo(right),time))return
+    rope(ring,right,lead.slack)
+    rope(right,left,lead.between)
     middle.set(.248,.975,.278).applyMatrix4(frame)
     end.copy(middle)
-    end.y-=.157
-    rope(left,middle,.308+.023*sin(2.65*time),10)
+    end.y-=lead.drop
+    rope(left,middle,lead.bight,10)
     rope(middle,end,.016,2)
   }
   function brush(){
@@ -96,7 +98,7 @@ export function stableHands(batches,crowd,elevation){
     crowd.mounted(p,identity,frame,grips)
     if(p.distance>52)return
     shade(x,y,z,.438,.527,heading)
-    if(leading&&horse?.lead&&!horse.away&&!horse.tie&&horse.lead.distanceToSquared(right)<1.3)
+    if(leading&&horse?.lead&&!horse.away&&!horse.tie)
       line(horse.lead,time)
     if(action==='brush')brush()
     if(action==='feed')pail()

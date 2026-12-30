@@ -91,8 +91,10 @@ export function motorWheels(group,options){
   return rolling
 }
 
+export const kingpin=track=>track/2-.082
+
 function steering(group,wheel,base,track,radius){
-  const wheels=[],pin=track/2-.082
+  const wheels=[],pin=kingpin(track)
   // Stub axles steer about the vertical kingpins, inboard of the hubs.
   // The track rod follows both ball joints under the engine.
   const joints=[]
@@ -120,26 +122,24 @@ function steering(group,wheel,base,track,radius){
     spin.rotation.y=k===1?0:pi
     wheels.push({k,front,pivot,spin})
   }
-  // Keep each tyre's travelled arc through a turn. The inner front
-  // knuckle has more lock, while the rear wheels share a fixed axis.
-  return (distance,steer,turn,front)=>{
-    const tangent=Math.tan(steer)
+  function rolling(rig){
     for(const w of wheels){
-      const x=w.pivot.position.x
-      const yaw=w.front?Math.atan2(tangent,1-x*tangent/base):0
+      const left=w.k<0
       if(w.front){
-        joints[w.k<0?0:1].set(-w.k*.018,-.043,.087).applyAxisAngle(up,-yaw).add(w.pivot.position)
-      }
-      w.pivot.rotation.y=-yaw
-      // Use absolute travel so a pooled rig cannot inherit another
-      // vehicle's wheel rotation when it re-enters the district.
-      w.spin.rotation.x=-(distance-x*turn+(w.front?front:0))/radius
+        const yaw=left?rig.leftLock:rig.rightLock
+        joints[left?0:1].set(-w.k*.018,-.043,.087).applyAxisAngle(up,yaw).add(w.pivot.position)
+        w.pivot.rotation.y=yaw
+        w.spin.rotation.x=left?rig.frontLeft:rig.frontRight
+      }else w.spin.rotation.x=left?rig.rearLeft:rig.rearRight
     }
     delta.subVectors(joints[1],joints[0])
     rod.position.copy(joints[0])
     rod.scale.x=delta.length()
     rod.quaternion.setFromUnitVectors(across,delta.normalize())
   }
+  rolling.pin=pin
+  rolling.pivots=wheels.map(w=>w.pivot)
+  return rolling
 }
 
 // The leaf ends step back from the eyes. The rear hanger is carried on

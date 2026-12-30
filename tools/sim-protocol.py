@@ -51,6 +51,29 @@ def generate():
         layout.append(f"const OX_{key}: i32 = {value};")
     header.append("};")
     layout.append('const LAYOUT: &[u8] = br#"' + json.dumps(wire, separators=(",", ":")) + '"#;')
+    # Rigs are sampled only for visible vehicles and attachments. They
+    # aren't part of a snapshot or the solver's save compatibility key.
+    js.append(f"export const rigSize={max(map(len, SPEC['rigs'].values()))}")
+    for name, fields in SPEC["rigs"].items():
+        ty = "Oxford" + name.title() + "Rig"
+        layout.extend(["", "#[repr(C)]", f"pub struct {ty} {{"])
+        header.extend(["", f"typedef struct {ty} {{"])
+        js.append("export function read" + name.title() + "Rig(out,f){")
+        for i, field in enumerate(fields):
+            layout.append(f"    pub {field}: f32,")
+            header.append(f"    float {field};")
+            js.append(f"  out.{camel(field)}=f[{i}]")
+        layout.extend(["}", f"const _: () = assert!(std::mem::size_of::<{ty}>() == {len(fields)*4});"])
+        header.append(f"}} {ty};")
+        js.extend(["  return out", "}"])
+    layout.extend(["", "mod tack {"])
+    js.append("export const Tack=Object.freeze({")
+    for i, name in enumerate(SPEC["tack"]):
+        layout.append(f"    pub const {name.upper()}: u32 = {1 << i};")
+        header.append(f"#define OX_TACK_{name.upper()} {1 << i}u")
+        js.append(f"  {name}:{1 << i},")
+    layout.append("}")
+    js.append("})")
     for name, js_name in (("step_mm", "stepLength"), ("horse_step_mm", "[horseStride,horseBackStride]")):
         lengths = SPEC[name]
         rust.extend(["", "#[rustfmt::skip]",
@@ -58,7 +81,7 @@ def generate():
         metres = [value / SPEC["unit"]["MM"] if value else 0 for value in lengths]
         js.append(f"export const {js_name}=Object.freeze({metres})")
     for name, values in SPEC.items():
-        if name in ("bits", "pose", "motion", "status", "step_mm", "horse_step_mm"):
+        if name in ("bits", "pose", "motion", "status", "step_mm", "horse_step_mm", "rigs", "tack"):
             continue
         strings = isinstance(values, list)
         if strings:

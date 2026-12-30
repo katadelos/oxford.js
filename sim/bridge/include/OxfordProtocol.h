@@ -48,6 +48,66 @@ enum {
     OX_ERROR = -1,
 };
 
+typedef struct OxfordMotorRig {
+    float height;
+    float pitch;
+    float bank;
+    float left_lock;
+    float right_lock;
+    float rear_left;
+    float rear_right;
+    float front_left;
+    float front_right;
+    float wheel;
+    float grip;
+    float look;
+} OxfordMotorRig;
+
+typedef struct OxfordTeamRig {
+    float angle;
+    float pivot_x;
+    float pivot_z;
+    float saddle_x;
+    float saddle_z;
+    float tip;
+    float tip_x;
+    float tip_y;
+    float rear_roll;
+    float front_roll;
+    float distance;
+    float sweep;
+    float door;
+    float door_x;
+    float door_z;
+} OxfordTeamRig;
+
+typedef struct OxfordDrayRig {
+    float rear_roll;
+    float front_roll;
+    float shaft_pitch;
+    float shaft_x;
+    float shaft_y;
+} OxfordDrayRig;
+
+typedef struct OxfordLeadRig {
+    float slack;
+    float between;
+    float bight;
+    float drop;
+} OxfordLeadRig;
+#define OX_TACK_HALTER 1u
+#define OX_TACK_BRIDLE 2u
+#define OX_TACK_COLLAR 4u
+#define OX_TACK_SADDLE 8u
+#define OX_TACK_TUGS 16u
+#define OX_TACK_NEARTRACE 32u
+#define OX_TACK_OFFTRACE 64u
+#define OX_TACK_NEARHOLD 128u
+#define OX_TACK_OFFHOLD 256u
+#define OX_TACK_NEARLOOP 512u
+#define OX_TACK_OFFLOOP 1024u
+#define OX_TACK_BELLYBAND 2048u
+
 #define OX_UNIT_HZ 60u
 #define OX_UNIT_MM 1000u
 #define OX_UNIT_DIRECTION 1000000u

@@ -23,12 +23,12 @@ export function bullnose(){
   chassis(b)
   frontEnd(b)
   coachwork(b)
-  const update=cockpit(group,b,rolling)
+  const controls=cockpit(group,b,rolling)
   b.finish()
   const plates=new T.Group(),letters=coachbuilder(plates)
   for(const k of both)registration(letters,k)
   letters.finish()
   plates.name='Registration'
   group.add(plates)
-  return {...morris,group,update,driver:[.205,.674,.615],wheel:[.205,1.135,.171],wheelRadius:.178}
+  return {...morris,group,...controls,driver:[.205,.674,.615],wheel:[.205,1.135,.171],wheelRadius:.178}
 }

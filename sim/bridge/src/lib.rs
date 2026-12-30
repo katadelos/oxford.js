@@ -2,6 +2,7 @@
 //! pointer lifetimes and the two transports. See include/OxfordSimulation.h.
 mod camera;
 mod presentation;
+mod rig;
 use oxford_sim::{City, Command, Config, Event, Pose, Progress, Simulation, Stop};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
