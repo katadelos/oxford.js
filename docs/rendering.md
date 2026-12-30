@@ -21,10 +21,11 @@ In the app, use `backend.viewport` for pixel dimensions and `backend.setSize` fo
 
 ## From a district to a frame
 
-The loader fetches the viewer and `catalogue.bin` together, then imports the decompressed module.
+The loader fetches the viewer, `catalogue.bin` and `streets.bin` together, then imports the decompressed module. The street directory uses the same records as the [compiled world](build.md#what-the-compiler-produces).
 The `#terrain` element carries asset lookup, the horizon and the promises for the street directory and shared geometry.
 [`districts`](../src/core/districts.js) prioritises the landing area while `backend.prepare(air)` runs.
 [`cityArchive`](../src/core/cityArchive.js) reconstructs meshes, shared shapes and instances from [worker](../src/core/stream.js) pages.
+The [mesh decoder](../src/world/meshPage.js) reconstructs [vertex normals](../src/core/normalField.js) from the principal triangles and applies exact corrections for seams and authored shading before upload.
 In the source viewer, [construction](../src/world/construction.js) calls the builders directly.
 
 Follow `attach` in the app for a streamed street. The group stays hidden while [`daylight`](../src/lighting/daylight.js)

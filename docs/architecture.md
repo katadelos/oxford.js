@@ -5,18 +5,18 @@ Oxford has one set of buildings, streets and landscapes. The workshop runs JavaS
 ```text
 survey coordinates + terrain + building recipes
                      │
-              world construction
-               ┌─────┴─────┐
-          live scene    city compiler → street archives
-               │                              │
-               │                      district loader
-               └─────────────┬────────────────┘
-                      scene + physical data
-                        │             │
-                lighting, detail   simulation ← input
-                        │             │
-                        └── renderer ─┘
+              world construction ── live workshop
+                     │
+            compiled world directory
+             ┌───────┴──────────┐
+    artwork and surveys     physical city
+        ┌────┴────┐             │
+    web packets   Metal     Rust simulation ── offline runner
+        │         │             │
+        └─────────┴──── shared motion and cameras
 ```
+
+The [world directory](build.md#what-the-compiler-produces) is the handoff between authoring and delivery. Web and Apple packaging can run independently. A headless simulation uses the same physical city and has no rendering dependency.
 
 ## Follow a building through the code
 
@@ -53,7 +53,7 @@ The compiled [district loader](../src/core/districts.js) prioritises a destinati
 
 The [Rust simulation](../sim/core/) runs as WebAssembly in a dedicated [browser worker](../src/engine/simulation/bridgeWorker.js), as a native library on Apple and in the [offline runner](../sim/cli/). The [bridge](../sim/bridge/) exposes commands, events, checkpoints and nearby poses. The camera can return to any part of the city without spawning new traffic.
 
-Both viewers feed committed rows to the [Rust presentation sampler](../sim/bridge/src/presentation.rs). It matches identities across frames and supplies interpolated poses, gait cycles, steering, chassis angles and axle travel. The [mounted camera](../sim/bridge/src/camera.rs) uses the same chassis angles and the vehicle's measured seat. Each viewer handles input, terrain contact, skinning and drawing. The browser reuses the worker's compiled module in a separate display instance. The offline runner needs no presentation state, and saves contain only the simulation.
+Both viewers feed committed rows to the [Rust presentation sampler](../sim/bridge/src/presentation.rs). It matches identities across frames and supplies interpolated poses, gait cycles, steering, chassis angles and axle travel. The [mounted camera](../sim/bridge/src/camera.rs) uses the same chassis angles and the vehicle's measured seat. The [rig functions](../sim/bridge/src/rig.rs) use wheel contacts, vehicle measurements and boarding state to turn the wheels, pivot the shafts and cab doors, fit passengers and attach harness pieces. Each viewer handles input, terrain probes, skinning and drawing. The browser reuses the worker's compiled module in a separate display instance. The offline runner needs no presentation state, and saves contain only the simulation.
 
 The [city baker](../tools/sim-world.js) reads the compiled physical survey. Doors, walking and road graphs, crossings, service routes, obstacles and roof data enter the immutable [city](../sim/core/src/city.rs). The [simulation](../sim/core/src/lib.rs) advances it at 60 ticks per second. Commands, weather, schedules, positions and queues determine what happens next. Changing the camera or the lighting preview leaves city time and the residents' plans alone.
 

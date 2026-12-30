@@ -37,7 +37,7 @@ The [Rust workspace](../sim/Cargo.toml) pins its compiler in [rust-toolchain.tom
 ./oxford simulate --seconds 30 --person 48271
 ```
 
-`make sim-world` builds the native tools, reads `dist/pages/world-manifest.json` and writes `.cache/oxford/sim/world.oxcity`. The [baker](../tools/sim-world.cjs) uses Chromium during compilation. Once the city is baked, [offline runs](survey.md#simulate-street-movement) need only Python, the native executable and the compiled city. After a change confined to the simulation code, use `make sim-native` to rebuild `oxford-run` and `oxford-bake` under `.cache/oxford/cargo-target/release/`. Recompile the physical survey after a change to routes, geometry or the city format.
+`make world` compiles the city and builds the native simulation tools without packaging a viewer. `make sim-world` uses the same target. The [baker](../tools/sim-world.cjs) uses Chromium during compilation. Once the city is baked, [offline runs](survey.md#simulate-street-movement) need only Python, the native executable and `dist/world/world.oxcity`. After a change confined to the simulation code, use `make sim-native` to rebuild `oxford-run` and `oxford-bake` under `.cache/oxford/cargo-target/release/`. Recompile the physical survey after a change to routes, geometry or the city format.
 
 The [simulation protocol](../sim/protocol.json) defines pose and motion layouts, entity ranges, commands, events, flag fields and step lengths. After editing it, run `make sim-protocol` to regenerate Rust, C/Swift and browser bindings. Cargo checks the bindings when it builds the simulation. Rebuild both viewers before exchanging sessions after a rules change.
 
@@ -51,21 +51,35 @@ For Apple devices, install the [native build dependencies](../mac-native/README.
 
 ## What the compiler produces
 
-[`tools/build.py`](../tools/build.py) coordinates the build. [`build-city.cjs`](../tools/build-city.cjs) bundles the browser modules and runs the [city compiler](../tools/compile-city.js). A survey pass resolves placements, openings, surfaces and routes. The drawing pass turns the measured city into geometry and instance data. [Packing](../tools/pack-city.js) separates shared resources from the local street packets so a visit can start with one district.
+[`tools/build.py`](../tools/build.py) runs the [city compiler](../tools/compile-city.js) once for all consumers. A survey pass resolves placements, openings, surfaces and routes. The drawing pass records the [flight clearance survey](../tools/roof-survey.js) directly from the same placements that produce the street meshes. [Packing](../tools/pack-city.js) separates shared resources from local streets so a visit can start with one district.
 
 | Path | Role |
 | --- | --- |
-| `dist/pages/index.html` | Entry point with the [loader](../tools/loader.js) and addresses of the initial resources |
-| `dist/pages/world-manifest.json` | Logical names and published addresses for the compiled resources |
-| `dist/pages/world/` | Content-addressed world data. The street directory locates individual packets. |
-| `dist/.viewer.json` | Local build inputs, bundle dependencies and output inventory |
-| `.cache/oxford/city/` | Intermediate city data reused across builds |
+| `dist/world/manifest.json` | Versioned directory of named resources and street, independent building and door records |
+| `dist/world/objects/` | Immutable geometry, surface, terrain, light and survey packets |
+| `dist/world/world.oxcity` | Complete physical city for the offline runner and both viewers |
+| `dist/pages/` | Website built by `make build`, with compressed simulation, viewer bundles and a linked subset of world objects |
+| `dist/apple/World/` | Metal buffers, animation clips and other resources projected by `make apple-world` |
+| `dist/.world.json`, `dist/.viewer.json` | Local inputs, dependencies and outputs for the world and site respectively |
+| `.cache/oxford/city/` | Intermediate plans and packets reused across builds |
+
+Use `./oxford world` to see stored bytes by layer and the largest packets. Select a survey location to see the streets whose bounds intersect a radius in metres. Local totals exclude shared libraries and the simulation. The coordinates in `boundsXZ` use [world axes](architecture.md#coordinates-and-ground).
+
+```sh
+make world
+./oxford world --limit 3
+./oxford world --at 333 323 --radius 35 --kind ornament --limit 3
+```
+
+A result such as `unit/1` addresses `streets.unit[1]` in the manifest. Its `packet` names the file under `objects/`, `bytes` is the decoded budget, and `libraries` refers to shared resources by number. For example, library 12 resolves through `files["shapes-12.bin"]`. Use [openWorld](../tools/compiled-world.cjs) from Node or [open_world](../tools/build_assets.py) from Python to read the directory.
+
+After `make apple-world`, use `./oxford world --apple` for the files in `dist/apple/World`. This excludes the separate physical city and app executable. Metal pages report their offset in `streets.bin`, compressed size and decoded buffer size. A page shared by several draw distances counts once. To inspect the banks at New Mill weir, run `./oxford world --apple --kind bank --at -16794 -4533 --radius 50`.
 
 ## Incremental builds
 
-Rerun `make build` after an edit. The driver tracks files used by each bundle, so a WGSL change can rebuild the WebGPU bundle independently of the city. For individual properties with [surveyed plans](../src/districts/central/highPlans.js), the [unit compiler](../tools/unit-compiler.js) can redraw a [shop](../src/districts/central/highPremises.js) against existing measurements. Moving a party wall, entrance or lighting surface can invalidate those measurements and cause a wider survey.
+Rerun the target you need after an edit. Each viewer consumes the same compiled directory. The Apple exporter can reuse its projection when its artwork, code and the world directory match. The driver tracks files used by each bundle, so a WGSL change can rebuild the WebGPU bundle independently of the city. For individual properties with [surveyed plans](../src/districts/central/highPlans.js), the [unit compiler](../tools/unit-compiler.js) can redraw a [shop](../src/districts/central/highPremises.js) against existing measurements. Moving a party wall, entrance or lighting surface can invalidate those measurements and cause a wider survey.
 
-`make clean` removes the compiled viewer, survey outputs and local build manifests. It leaves the dependency cache, city cache and map sheets in place. [`make survey`](survey.md#modelling-atlas) builds the analysis outputs separately.
+`make clean` removes the compiled world, website, survey outputs and their local build manifests. It leaves the dependency cache, city cache and map sheets in place. [`make survey`](survey.md#modelling-atlas) builds the analysis outputs separately.
 
 ## Hosting
 

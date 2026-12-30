@@ -3,7 +3,7 @@
 Use Xcode with the destination SDKs, Metal Toolchain and XcodeGen, plus the [viewer build dependencies](../docs/build.md). Install the Rust targets for the Apple framework with the pinned toolchain.
 
 ```sh
-(cd sim && rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-tvos aarch64-apple-tvos-sim aarch64-apple-visionos aarch64-apple-visionos-sim)
+(cd sim && rustup target add aarch64-apple-darwin aarch64-apple-tvos aarch64-apple-tvos-sim)
 make macos
 ```
 
@@ -16,9 +16,20 @@ Open `dist/apple/build/Build/Products/Release/Oxford.app`. The Mac build require
 | OxfordMobile | iPhone and iPad |
 | OxfordVision | visionOS window |
 
-The world exporter reads the web archive and writes Metal geometry, motion clips, survey sheets, light sources and sound into `dist/apple/World`. JavaScript runs during export. The native app bundles the same physical city as the web viewer from `.cache/oxford/sim/world.oxcity`. Rust advances the simulation, Swift handles input, playback and audio, and Metal draws the city.
+The default XCFramework contains Mac and Apple TV slices. To include iOS and visionOS, add their Rust targets and pass `APPLE_ALL=1` when building the framework.
 
-After a city change, run `make apple-world`. Use `SITE=http://127.0.0.1:8080/` only with a matching local web build and its compiled physical city already present. Run `make apple-project` after changing Rust code or adding native files. This rebuilds `dist/apple/OxfordSimulation.xcframework` and regenerates the project.
+```sh
+(cd sim && rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-visionos aarch64-apple-visionos-sim)
+make tvos APPLE_ALL=1
+```
+
+After a city change, run `make apple-world`. This runs `make world` and reads the compiled world in `dist/world` directly. The exporter writes Metal geometry, motion clips, survey sheets, light sources and sound into `dist/apple/World`. It reuses them while the world catalogue, exporter, artwork and output files are unchanged.
+
+The native app bundles the same physical city as the web viewer from `dist/world/world.oxcity`. Rust advances the simulation, Swift handles input, playback and audio, and Metal draws the city. Changes to the simulation alone can reuse the exported artwork.
+
+Use [`./oxford world --apple`](../docs/build.md#what-the-compiler-produces) to inspect the exported resources. The [street loader](Sources/City.swift) restores each page directly into its Metal layout. [Motion clips](Sources/Activity.swift) share topology and colours. Each pose can be read independently with at most one reference pose, so seeking never has to decode an entire gait. The viewer keeps nearby poses in memory and releases old ones under pressure. Texture arrays load a sheet at a time.
+
+Run `make apple-project` after changing Rust code or adding native files. This rebuilds `dist/apple/OxfordSimulation.xcframework` and regenerates the project.
 
 ## Shared simulation sessions
 
