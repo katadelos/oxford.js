@@ -6,7 +6,7 @@ import {ironwork} from '../architecture/railings.js'
 import {face,passage,groundLevel} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
 import {parcel,lawn,gravel,path,pasture} from '../landscape/cover.js'
-import {level} from '../water/channelLevels.js'
+import {gardenWall} from '../survey/retainedBanks.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {site} from '../core/site.js'
@@ -15,7 +15,7 @@ import {collections} from '../landscape/v2/collections.js'
 import {cultivatedBeds} from '../landscape/v2/cultivation.js'
 import {plantings} from '../landscape/v2/habitat.js'
 import {plantStand} from '../landscape/v2/trees.js'
-import {garden,gardenBearing,gardenBank,basins} from '../survey/botanicSurvey.js'
+import {garden,gardenBearing,basins} from '../survey/botanicSurvey.js'
 import {magdalenBridge} from '../water/botanicBridge.js'
 
 export {botanicViews,botanicRoads,bridgeHeight,onBridge,cherwellHead,cherwellNorth} from '../survey/botanicSurvey.js'
@@ -144,15 +144,16 @@ function grounds(){
 }
 
 function river(){
+  const {line:gardenBank,water:level,thickness}=gardenWall
   const rubble=material('rubble','#9f926f'),coping=material('weatheredAshlar','#cabb96')
   for(let i=1;i<gardenBank.length;i++){
     const [a,b]=gardenBank[i-1],[x,z]=gardenBank[i],w=Math.hypot(x-a,z-b)
     const f=site(0,0,(x+a)/2,(z+b)/2,Math.atan2(z-b,x-a)),y=level-f.datum
-    f.box(0,y+.48,0,w+.16,2.26,.59,rubble)
+    f.box(0,y+.48,0,w+.16,2.26,thickness,rubble)
     f.box(0,y+.056,-.267,w+.12,.27,.22,'#655d46')
     const n=Math.ceil(w/.87)
     for(let j=0;j<n;j++)f.box((j+.5)*w/n-w/2,y+1.683,0,w/n-.014,.17,.706,coping)
-    f.obstacle(0,0,w,.61)
+    f.obstacle(0,0,w,thickness+.02)
   }
 }
 

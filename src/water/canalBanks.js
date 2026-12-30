@@ -6,6 +6,7 @@ import {placed} from '../core/placement.js'
 import {broadleaf,willow} from '../landscape/trees.js'
 import {canalLevel} from '../survey/lockSites.js'
 import {summertownCut,quaySide} from '../survey/canalBanks.js'
+import {brickworks} from '../survey/retainedBanks.js'
 
 const iron='#373331',tar='#483e32',oak='#785736',elm='#987855',stone='#baa589',brick='#8a4f3e'
 const sides=[-1,1]
@@ -93,33 +94,39 @@ function westLanding(s,{landing,dx,dz,length,skew,crest,toe,side}){
 // Timber repairs along the horse bank, masonry where the OS shows
 // hard landings. The exact limits of the repairs, mooring positions
 // and vegetation are interpretative. Keep the horse line unobstructed.
+function revetment(f,length,k,quay,{offset=0,slope=0,thickness=.36}){
+  const n=Math.ceil(length/4.2),step=length/n,angle=-Math.atan(slope)
+  const edge=u=>offset+u*slope
+  for(let j=0;j<n;j++){
+    const u=step*(j+.5),v=edge(u)
+    f.box(u,quay?-.17:-.27,v,step+.05,quay?1.35:1.14,thickness,quay?brick:tar,angle)
+    if(quay)f.box(u,.546,v,step-.028,.14,.56,stone,angle)
+    else f.box(u,.217,v-.19*k,step-.013,.152,.072,oak,angle)
+    f.cyl(u-step/2,.02,edge(u-step/2)-k*.17,.112,.159,.98,oak,8)
+    if(quay&&j%3===1){
+      f.cyl(u,.717,v+k*.19,.116,.158,.43,iron,10)
+      f.cyl(u,.937,v+k*.19,.184,.184,.074,iron,10)
+    }
+  }
+}
 function banks(s){
+  // Follow the retained yard through its corners. Offsetting each canal
+  // run independently opens the joints between successive brick courses.
+  for(let i=1;i<brickworks.line.length;i++){
+    const [x,z]=brickworks.line[i-1],[X,Z]=brickworks.line[i]
+    const base=s.level(x,z)
+    const f=placed(base,x,z,Math.atan2(z-Z,X-x),brickworks.water-base.height)
+    revetment(f,Math.hypot(X-x,Z-z),-brickworks.side,true,{thickness:brickworks.thickness})
+  }
   for(let i=1;i<summertownCut.length;i++){
     const [x,z,w]=summertownCut[i-1],[X,Z,W]=summertownCut[i]
     const length=Math.hypot(X-x,Z-z),b=(z+Z)/2
     if(Math.min(w,W)<8||b< -3325)continue
-    const base=s.level(x,z),f=placed(base,x,z,Math.atan2(z-Z,X-x),canalLevel-base.height)
-    const n=Math.ceil(length/4.2),step=length/n
+    // Hayfield Wharf and the brick works have their own lines to the east.
     const quayBank=quaySide(b)
-    for(const k of sides){
-      if(k<0&&b> -1510&&b< -1420)continue // Hayfield Wharf
-      const quay=k===quayBank
-      const slope=(W-w)*k/(2*length),angle=-Math.atan(slope)
-      const edge=u=>w*k/2+u*slope
-      if(quay||k>0&&(i%3===0||quayBank||b> -1570)){
-        for(let j=0;j<n;j++){
-          const u=step*(j+.5),v=edge(u)
-          f.box(u,quay?-.17:-.27,v,step+.05,quay?1.35:1.14,.36,quay?brick:tar,angle)
-          if(quay)f.box(u,.546,v,step-.028,.14,.56,stone,angle)
-          else f.box(u,.217,v-.19*k,step-.013,.152,.072,oak,angle)
-          f.cyl(u-step/2,.02,edge(u-step/2)-k*.17,.112,.159,.98,oak,8)
-          if(quay&&j%3===1){
-            f.cyl(u,.717,v+k*.19,.116,.158,.43,iron,10)
-            f.cyl(u,.937,v+k*.19,.184,.184,.074,iron,10)
-          }
-        }
-      }
-    }
+    if(i%3!==0&&!quayBank&&b<=-1570)continue
+    const base=s.level(x,z),f=placed(base,x,z,Math.atan2(z-Z,X-x),canalLevel-base.height)
+    revetment(f,length,1,quayBank===1,{offset:w/2,slope:(W-w)/(2*length)})
   }
   // OS fields 170, 172, 190 and 191 are open. Concentrate the trees
   // in small groups at watercourses, bridges and the Trap Grounds.
