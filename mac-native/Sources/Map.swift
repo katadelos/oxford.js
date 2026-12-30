@@ -113,13 +113,6 @@ final class Map: AtlasView {
     let printInfo: [String:Engraving]
     var fromMenu = false
     var centred = false { didSet { setNeedsDisplay() } }
-    #if os(tvOS)
-    weak var chauffeur: Motor?
-    weak var coachman: Traffic?
-    private(set) var proposed: Chauffeur?
-    private var planUpdate: DispatchWorkItem?
-    private var preview = ""
-    #endif
     private var marks: [(CGRect,Int)] = []
     private var selectedPoint = false
     private let navigation: SceneNavigation
@@ -227,10 +220,6 @@ final class Map: AtlasView {
     func focus(_ index: Int) {
         #if os(tvOS)
         routeError = nil
-        // A search sets selection before refresh compares it to the
-        // nearest pin. Discard any route priced for the previous pin.
-        planUpdate?.cancel()
-        planUpdate = nil
         #endif
         centre = points[index]
         scale = max(0.85,scale)
@@ -298,15 +287,6 @@ final class Map: AtlasView {
         stops = trip.stations.compactMap { name in navigation.places.firstIndex { $0.name == name } }
         if let first = trip.stations.first, let last = trip.stations.last { timetable = first+" → "+last }
         showRoute(trip.points,fit:true)
-    }
-
-    static func summary(_ points: [StreetPoint], length: Double, place: Place) -> String {
-        var text = length > 1000 ? String(format:"%.1f km",length/1000) : "\(Int(ceil(length))) m"
-        if let end = points.last {
-            let walk = Int(distance(end,StreetPoint(Double(place.x),Double(place.z))).rounded())
-            if walk > 15 { text += " · \(walk) m on foot" }
-        }
-        return text
     }
 
     private func offset(_ point: CGPoint) -> SIMD2<Float> {
@@ -377,7 +357,6 @@ final class Map: AtlasView {
         isHidden = false
         #if os(tvOS)
         routeError = nil
-        preview = ""
         contentScaleFactor = 1
         #endif
         if railway { showRailway() }
@@ -407,11 +386,6 @@ final class Map: AtlasView {
 
     func close() {
         #if os(tvOS)
-        planUpdate?.cancel()
-        planUpdate = nil
-        chauffeur = nil
-        coachman = nil
-        proposed = nil
         browsing = false
         #endif
         line = nil
@@ -499,34 +473,7 @@ final class Map: AtlasView {
             pendingFit = nil
         }
         #if os(tvOS)
-        let old = selection
         nearestPlace()
-        if (chauffeur != nil || coachman != nil) && (old != selection || planUpdate == nil) {
-            // Wait for the cursor to settle before pricing a new route.
-            planUpdate?.cancel()
-            proposed = nil
-            line = nil
-            preview = ""
-            let target = selection
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, !self.isHidden, self.selection == target else { return }
-                let place = self.navigation.places[target]
-                if let plan = self.chauffeur?.plan(to:.init(place.x,place.z)) {
-                    self.proposed = plan
-                    let path = plan.route.pathPoints
-                    self.preview = Self.summary(path,length:plan.route.length,place:place)
-                    self.showRoute(path,fit:false)
-                } else if let trip = self.coachman?.preview(place) {
-                    self.preview = Self.summary(trip.points,length:trip.length,place:place)
-                    self.showRoute(trip.points,fit:false)
-                } else {
-                    self.preview = "No route to this place"
-                    self.setNeedsDisplay()
-                }
-            }
-            planUpdate = work
-            DispatchQueue.main.asyncAfter(deadline:.now()+0.18,execute:work)
-        }
         #endif
         let window = visible
         if blend > 0 {
@@ -824,7 +771,7 @@ final class Map: AtlasView {
         case .fly: confirm = "Fly to place"; shoulder = "Fly to crosshair"
         case .chauffeur, .hire: confirm = "Drive to place"; shoulder = "Drive to crosshair"
         }
-        caption(routeError ?? (preview.isEmpty ? (timetable ?? source) : preview), edge, y+15, paper, size: 29)
+        caption(routeError ?? (timetable ?? source), edge, y+15, paper, size: 29)
         caption("\(length) from you", bounds.width - edge - 310, y+15, paper, size: 29)
         let controls: String
         if gamepad != nil {

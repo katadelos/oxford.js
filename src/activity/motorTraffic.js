@@ -1,18 +1,6 @@
 import {Group,Matrix4,MathUtils,Vector3} from 'three'
 import {character} from './people/palette.js'
 import {motorist,seatHeight} from './people/rig.js'
-import {body} from './vehicleSpacing.js'
-import {journeys,motorRoute} from './motorRoutes.js'
-
-// Cover the running boards between axles too. The tips of the guards
-// taper to the radiator and tail, while a pedestrian needs a shoulder
-// clear of the full rectangle, including the cranking handle.
-function envelope({width,length}){
-  const radius=width/2+.105,half=length/2-radius+.17
-  return {motor:true,halfLength:length/2+.26,halfWidth:width/2+.24,
-    offsets:[1.45-half,1.45-half/2,1.45,1.45+half/2,1.45+half],
-    radii:Array(5).fill(radius)}
-}
 
 function occupants(cart,model){
   const {driver,wheel,wheelRadius,passengers}=model
@@ -35,18 +23,11 @@ function occupants(cart,model){
 }
 
 export function motorTraffic(crowd,elevation){
-  const group=new Group(),ahead={},behind={},spare=new Map()
+  const group=new Group(),spare=new Map()
   let shadeActor
   function attach(scene,shade){
     shadeActor=shade
     scene.add(group)
-  }
-  function join(roads,clear,add){
-    journeys.forEach(({spec,name,speed,start,via,driver,passengers,role},i)=>{
-      const motor={spec,passengers,envelope:envelope(spec),wheelbase:spec.wheelbase}
-      const route=motorRoute(roads,clear,via,i)
-      add({motor,name,route,start,travel:0,speed,pace:speed,driver:character(driver,role)})
-    })
   }
   function hide(){
     for(const car of group.children)car.visible=false
@@ -83,17 +64,9 @@ export function motorTraffic(crowd,elevation){
     const y=source.chassis?source.chassis.y*.001:(fl+fr+rl+rr)/4
     frame.position.set(x,y+.004,z)
     frame.rotation.set(grade,Math.atan2(-u,-v),bank,'YXZ')
-    // Signed change in tangent over one wheelbase. Sample the display
-    // pose, including a reverse manoeuvre or an ongoing overtaking arc.
-    const delta=odometer-source.odometer
-    let steer=source.steer
-    if(steer===undefined){
-      body(source,delta-a,behind)
-      body(source,delta+a,ahead)
-      const turn=Math.atan2(behind.u*ahead.v-behind.v*ahead.u,behind.u*ahead.u+behind.v*ahead.v)
-      steer=MathUtils.clamp(Math.atan(turn),-.54,.54)
-    }
-    model.update(odometer,steer,pace)
+    // The body rotates about +Y. Motor controls take a positive right lock.
+    const steer=-source.steer
+    model.update(odometer,steer,pace,source.turn,source.front)
     frame.updateMatrixWorld(true)
     source.driver.restCycle=.5+steer*.8
     if(source.player)crowd.patron.drive(frame.matrixWorld,source.driversEye,steer,model)
@@ -108,5 +81,5 @@ export function motorTraffic(crowd,elevation){
         shade(x+i*a*u-j*w*v,i<0?j<0?rl:rr:j<0?fl:fr,z+i*a*v+j*w*u,.31,.12,yaw,grade,bank)
     }
   }
-  return {join,attach,group,hide,draw,release}
+  return {attach,group,hide,draw,release}
 }

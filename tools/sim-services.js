@@ -1,8 +1,7 @@
 import {mm,survey,axis} from './sim-survey.js'
-import {trafficPlan} from '../src/engine/simulation/traffic.js'
-import {motorTraffic} from '../src/activity/motorTraffic.js'
+import {trafficPlan} from './sim-traffic.js'
 import {morris} from '../src/activity/bullnose.js'
-import {journeys} from '../src/activity/motorRoutes.js'
+import {journeys,motorPlan} from '../src/activity/motorRoutes.js'
 import {teams,teamDimensions} from '../src/viewer/horseTeam.js'
 import {body} from '../src/activity/vehicleSpacing.js'
 import {cabRanks} from '../src/activity/cabs.js'
@@ -43,7 +42,7 @@ export function gateRoute({x,z},{period,enter,span,destination}){
 // Each duty keeps its own offset, even when the same path is driven
 // many times. The vehicle datum is the rear of the team on a bend.
 function streetServices(routes,{elevation,streetClear,plots}){
-  const {fleet,stands}=trafficPlan(streetClear,plots.pavement,motorTraffic())
+  const {fleet,stands}=trafficPlan(streetClear,plots.pavement,motorPlan)
   const ranks=stands.map(({x,z})=>survey(x,z))
   const dispatch=cabRanks.map(({name,x,z})=>({name,point:survey(x,z)}))
   const seats=Object.entries(cabTypes).map(([kind,spec])=>({
@@ -200,7 +199,7 @@ function canalServices(routes){
   const names=['Oxford Canal','Duke’s Cut','Oxford Wharf']
   for(const [i,channel] of canalTraffic().routes.entries()){
     const {line,boats}=channel
-    const points=line.map(({a,b,s})=>[mm(a),mm(b),mm(channel.position({s,side:0,direction:1}).y)])
+    const points=line.map(({a,b,y})=>[mm(a),mm(b),mm(y)])
     const stops=[]
     for(const {distance,site,boat} of channel.locks){
       const {name,number,a,b,angle,high,low}=site,at=mm(distance)

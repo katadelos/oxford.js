@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {clearDrays,freightLines,freightLeg,dockPoint,locate} from './witneyFreightRoute.js'
-import {worksPorters,landingHeight,landingZ,receivingX,receivingTravel,receivingHand} from './witneyPorters.js'
-import {carter,drayModel,cord} from './witneyDray.js'
+import {dockPoint} from './witneyFreightRoute.js'
+import {landingHeight,landingZ,receivingX,receivingTravel,receivingHand} from './witneyPorters.js'
+import {cord} from './witneyDray.js'
 import {millDoors,millFloor,millWorld,millYaw} from '../survey/witneyMill.js'
 import {world,angle} from '../survey/southRoads.js'
 import {part} from '../rail/engine.js'
@@ -9,7 +9,7 @@ import {blanketBale} from '../architecture/freight.js'
 
 const {smoothstep}=T.MathUtils
 const dockYaw=Math.atan2(11.6,11)
-const millDoor=millDoors[2].x,teamCount=12
+const millDoor=millDoors[2].x
 const up=new T.Vector3(0,1,0)
 const point=(x,h,z)=>new T.Vector3(x,h,z)
 function liftRate(phase){
@@ -101,112 +101,4 @@ export function transfers(scene,elevation,loading){
   }
   if(!loading)move.draw=receivingHand(dock,-dockYaw-angle)
   return move
-}
-
-export function witneyFreight(scene,elevation,inView,shadeActor){
-  const drays=[],nearby=[],idle=[]
-  const team=new T.Sphere(new T.Vector3(),7)
-  let active=false,legs,group,mill,station,clock=0,send,receive,porters,viewer
-  const [mx,mz]=millWorld(millDoor,0),[sx,sz]=world(...dockPoint(0,0))
-  function assemble(){
-    group=new T.Group()
-    mill=new T.Group()
-    station=new T.Group()
-    group.add(mill,station)
-    scene.add(group)
-    legs=freightLines().map(freightLeg)
-    for(let i=0;i<teamCount;i++)drays.push({
-      driver:carter(i),hook:new T.Vector3(),axle:{},front:{},body:{},horse:{},rear:{},visible:false
-    })
-  }
-  function update(seconds,eye){
-    // World bounds of the merged road and tenter routes, with a
-    // margin beyond the 165 m draw distance on every side.
-    if(eye.x< -14850||eye.x> -14110||eye.z< -7935||eye.z> -6155){
-      if(active){
-        active=group.visible=false
-        for(const d of nearby)d.visible=false
-        nearby.length=0
-      }
-      return
-    }
-    if(!group)assemble()
-    active=group.visible=true
-    clock=seconds
-    viewer=eye
-    nearby.length=0
-    for(let i=0;i<drays.length;i++){
-      const d=drays[i],time=(seconds+i*120)%1440
-      locate(d,legs,time,eye,elevation)
-      if(d.visible){
-        d.model??=idle.pop()??drayModel(group,shadeActor)
-        nearby.push(d)
-      }
-      if(d.model){
-        d.model.pose(d,seconds,elevation)
-        if(!d.visible){
-          idle.push(d.model)
-          d.model=null
-        }
-      }
-    }
-    mill.visible=(mx-eye.x)**2+(mz-eye.z)**2<180**2
-    if(mill.visible){
-      send??=transfers(mill,elevation,true)
-      porters??=worksPorters(mill,elevation)
-      porters.update(seconds,eye)
-      send(nearby.find(d=>d.loading),seconds%120)
-    }
-    station.visible=(sx-eye.x)**2+(sz-eye.z)**2<180**2
-    if(station.visible){
-      receive??=transfers(station,elevation,false)
-      receive(nearby.find(d=>d.unloading),seconds%120)
-    }
-  }
-  // Give a feeding bird the same warning as a town cart. Keep the
-  // horse and the trailing axle separate as they round a bend.
-  function disturbance(x,y,z){
-    for(const d of nearby){
-      if((x-d.horse.x)**2+(y-d.h)**2+(z-d.horse.z)**2<4.5**2||
-         (x-d.axle.x)**2+(y-d.y)**2+(z-d.axle.z)**2<4.5**2)return true
-    }
-    return false
-  }
-  function clear(x,z){
-    if(!active)return true
-    if(mill.visible&&!porters.clear(x,z,viewer.y))return false
-    return clearDrays(nearby,x,z)
-  }
-  function renderDrivers(crowd,shade){
-    if(!active)return
-    if(station.visible)receive.draw(crowd,clock,viewer,shade)
-    if(mill.visible)porters.draw(crowd,clock,viewer,shade)
-    for(const d of nearby){
-      // Keep the cart, shafts and horse together at the edge of the view.
-      // The route, freight transfers, collisions and hoofbeats run regardless.
-      team.center.set(d.x,d.y+1.5,d.z)
-      if(!inView(team))continue
-      d.model.driver(d,crowd,clock)
-      if((viewer.x-d.x)**2+(viewer.z-d.z)**2>65**2)continue
-      shade(d.x,d.y,d.z,2.86,1.48,d.yaw)
-      shade(d.horse.x,d.h,d.horse.z,1.71,.79,d.yaw+d.steer)
-      for(const k of [-1,1]){
-        const a=k<0?d.axle:d.front,angle=d.yaw+(k<0?0:d.steer)
-        for(const side of [-1,1]){
-          const x=a.x+.9*side*Math.sin(angle),z=a.z+.9*side*Math.cos(angle)
-          shade(x,elevation(x,z),z,.46,.212,angle)
-        }
-      }
-      if(d.loading||d.unloading)shade(d.hook.x,d.shadeY,d.hook.z,.716,.83,d.yaw)
-    }
-  }
-  function cast(visit){
-    if(!active)return
-    for(const d of nearby){
-      if((viewer.x-d.x)**2+(viewer.z-d.z)**2>55**2)continue
-      d.model.root.traverseVisible(visit)
-      d.model.horse.traverseVisible(visit)
-    }
-  }
-  return {drays,update,clear,disturbance,renderDrivers,cast}
 }

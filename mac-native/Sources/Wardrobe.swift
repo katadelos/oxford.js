@@ -1,4 +1,5 @@
 import Metal
+import OxfordSimulation
 import simd
 
 private struct Garment: Decodable {
@@ -67,54 +68,14 @@ private struct Patterns: Decodable {
     }
 }
 
-// Keep the rig's clip numbers beside the selection rules in people/crowd.js.
 private struct Walker {
-    let id, style, flags: Int
-    let scale, build, pace, gaze: Float
-    var point: SIMD3<Float>
-    var heading, cycle, weight, speed: Float
-    let sit: Float
-    let rise: SIMD2<Float>
-    // On a train these are carriage-local x, z and facing. On a street
-    // they contain paving grade and the existing social interaction times.
-    let detail: SIMD4<Float>
-    var turning = false
+    let id, style, motion: Int
+    let lady: Bool
+    let scale, build, stride, gaze: Float
+    let point: SIMD3<Float>
+    let heading, cycle, weight, speed: Float
+    var turning: Bool { stride == 0 }
     var left = Foot(), right = Foot()
-    var lady: Bool { flags & 1 != 0 }
-    var rider: Bool { flags & 128 != 0 }
-    var motion: Int {
-        if rider { return lady ? 4 : 1 }
-        if flags & 2 != 0 { return lady ? 33 : 32 }
-        if lady { return pace > 1.24 ? 9 : pace < 0.94 ? 40 : 4 }
-        if pace < 0.91 { return 5 }
-        if pace < 1.11 { return flags & 8 != 0 ? 35 : 1 }
-        if pace > 1.43 { return 3 }
-        return flags & 4 != 0 || pace > 1.31 ? 34 : id%3 == 0 ? 22 : 2
-    }
-    var rest: Int {
-        if flags & 32 != 0 { return id%2 == 0 ? 8 : 28 }
-        if flags & 64 != 0 || abs(gaze)>0.12 { return 31 }
-        return id%4 == 0 ? 38 : 0
-    }
-
-    mutating func walk(_ old: inout Walker, dt: Float, length: Float, near: Bool) {
-        let d = point-old.point, travel = hypot(d.x,d.z)
-        guard travel < 3.5*dt+0.035, abs(d.y)<0.5 else { old = self; return }
-        speed = travel/dt
-        let yaw = (heading-old.heading).remainder(dividingBy:2 * .pi)
-        heading = old.heading+yaw
-        let pivot = abs(yaw) > dt*(old.turning ? 0.65 : 1.05) && travel < abs(yaw)*(old.turning ? 0.43 : 0.29)
-        let settle = pivot != old.turning && old.weight > 0.11
-        turning = settle ? old.turning : pivot
-        cycle = old.cycle+(turning ? abs(yaw)/Float.pi : travel/length)
-        let target: Float = settle ? 0 : turning ? 1 : simd_smoothstep(0.035,0.41,speed)
-        weight = old.weight+(target-old.weight)*(1-exp(-16*dt))
-        if abs(weight-target)<0.01 { weight = target }
-        if near && !turning && weight > 0.45 {
-            left = Foot(self,old.left,side:-1,length:length)
-            right = Foot(self,old.right,side:1,length:length)
-        }
-    }
 }
 
 // Lock each sole to one world point through stance and release at the
@@ -153,8 +114,9 @@ final class Wardrobe {
     private let patterns: Patterns
     private let cuts: [Garment], lookup: [Int]
     private let buffer: MTLBuffer
-    private var previous = [Int:Walker]()
-    private var current = [Int:Walker]()
+    private var anchors = [Int:(Foot,Foot)]()
+    private var nextAnchors = [Int:(Foot,Foot)]()
+    private var current = [Walker]()
     private var visible = [[Person]](), casting = [[Person]]()
     private var reflected = [[Person]]()
 
@@ -181,57 +143,13 @@ final class Wardrobe {
         reflected = visible
     }
 
-    // Consume the street queue's typed buffer before the next tick reuses it.
-    private func pose(_ p: Walker, _ old: Walker, at: SIMD3<Float>, distance: Float, cycle: Float,
-                      alpha: Float, time: Float, prop: Int, shown: Bool) -> Person {
-        let angle = old.heading+(p.heading-old.heading)*alpha
-        let sit = old.sit+(p.sit-old.sit)*alpha
-        let beat = time + Float(p.id%997)*2.39
-        var gaze = p.gaze
-        var weight = old.weight+(p.weight-old.weight)*alpha
-        var moving = p.turning ? 6 : p.motion
-        var rest = p.rest
-        var phase = cycle, breathe = beat*0.295
-        var gesture: Float = 0
-        if sit>0 {
-            moving = 0
-            rest = p.id%3 == 1 ? 39 : 7
-            weight = 1-sit
-            phase = breathe
-        } else if p.flags & 512 != 0 {
-            let counter = p.flags & 256 != 0, vendor = p.flags & 16 != 0
-            moving = counter ? (vendor ? 29 : 30) : 31
-            rest = counter ? (vendor ? 26 : 27) : (p.id%2 == 0 ? 8 : 28)
-            let speaking = sin(time*1.29+Float(p.id/2))*(p.id%2 == 0 ? -1 : 1)
-            weight = counter ? (p.flags & 32 == 0 ? 1 : 0) : 1-simd_smoothstep(0.04,0.53,speaking)
-            phase = beat*(vendor ? 0.21 : 0.15)
-            breathe = beat*0.31
-        }
-        if distance < 16 {
-            let scan = time*(0.88+0.036*Float(p.id%9))+Float(p.id%997)*2.39
-            let pause = simd_smoothstep(0.22,0.91,sin(scan))
-            gaze += (1-simd_smoothstep(9,16,distance))*(0.35*pause*sin(0.53*scan)+0.048*sin(1.63*scan))
-            if !p.rider && p.flags & (512|2048) == 0 {
-                let hello = p.detail.y, adjust = beat.truncatingRemainder(dividingBy:17)
-                if hello >= 0 && hello < 1.6 && p.flags & 3 == 0 && prop != 2 {
-                    rest = 19
-                    breathe = hello/1.6
-                    gesture = simd_smoothstep(0,0.53,hello)*(1-simd_smoothstep(1.03,1.6,hello))
-                } else if p.lady && p.detail.w > 0 {
-                    rest = 20
-                    breathe = 0
-                    gesture = simd_smoothstep(0,0.34,p.detail.z)*simd_smoothstep(0,0.38,p.detail.w)
-                } else if prop == 2 && adjust < 1.9 {
-                    rest = 21
-                    breathe = 0
-                    gesture = simd_smoothstep(0,0.7,adjust)*(1-simd_smoothstep(1.2,1.9,adjust))
-                }
-            }
-        }
-        let lift = (old.rise+(p.rise-old.rise)*alpha)/p.scale
-        let grade = !p.rider && abs(p.detail.x) < 0.24 ? p.detail.x : 0
-        let left = old.left.shift+(p.left.shift-old.left.shift)*alpha
-        let right = old.right.shift+(p.right.shift-old.right.shift)*alpha
+    private func pose(_ p: Walker, distance: Float, time: Float, shown: Bool) -> Person {
+        let angle = p.heading, phase = p.cycle
+        let moving = p.turning ? Int(OX_GAIT_TURN) : p.motion
+        let rest = p.id%4 == 0 ? OX_GAIT_RESTLESS : OX_GAIT_IDLE
+        let breathe = (time + Float(p.id%997)*2.39)*0.295
+        let gaze = (1-simd_smoothstep(9,16,distance))*p.gaze
+        let left = p.left.shift, right = p.right.shift
         let motion = Float(moving*33)+(phase-floor(phase))*32
         let quiet = Float(rest*33)+(breathe-floor(breathe))*32
         // A portrait can have over twelve thousand vertices. Eyelids,
@@ -243,19 +161,17 @@ final class Wardrobe {
             let t = time+5*shape[0]
             let lid = (t+0.14*sin(t))*(0.243+0.065*shape[2])
             blink = 1-simd_smoothstep(0.012,0.106,abs(lid-floor(lid)-0.5)*4)
-            let speech = rest==8 || rest==28 || rest==26 ?
-                (0.49+0.32*sin(13*beat)+0.19*sin(7*beat))*(1-weight) : 0
             let turn = simd_clamp(gaze,-0.56,0.56)
-            face = SIMD4(sin(turn),cos(turn),0.003*gaze+0.00067*sin(t*2.8),speech)
+            face = SIMD4(sin(turn),cos(turn),0.003*gaze+0.00067*sin(t*2.8),0)
         }
-        return Person(position:SIMD4(at,p.scale),basis:SIMD4(sin(angle),cos(angle),p.build,Float(p.style*patterns.paints)),
-                      cycle:SIMD4(motion,quiet,weight,Float(prop)),action:SIMD4(gaze,Float(rest),blink,sit),
-                      support:SIMD4(lift.x,lift.y,grade,gesture),plant:SIMD4(left.x,left.y,right.x,right.y),face:face)
+        return Person(position:SIMD4(p.point,p.scale),basis:SIMD4(sin(angle),cos(angle),p.build,Float(p.style*patterns.paints)),
+                      cycle:SIMD4(motion,quiet,p.weight,0),action:SIMD4(gaze,Float(rest),blink,0),
+                      support:.zero,plant:SIMD4(left.x,left.y,right.x,right.y),face:face)
     }
 
     func prepare(eye: SIMD3<Float>, forward: SIMD3<Float>, right: SIMD3<Float>, slope: Float, aspect: Float,
-                 height: Float, sun: SIMD3<Float>, sunVector: SIMD4<Float>, time: Float, alpha: Float,
-                 wet: Bool, audio: Soundscape) {
+                 height: Float, sun: SIMD3<Float>, sunVector: SIMD4<Float>, time: Float,
+                 audio: Soundscape) {
         self.eye = eye
         for i in visible.indices {
             visible[i].removeAll(keepingCapacity:true)
@@ -273,14 +189,12 @@ final class Wardrobe {
         let styles = patterns.heads.count
         let thresholds: [Float] = [205,82,39]
         let projection = 0.895*height/slope
-        for (id,p) in current {
-            let old = previous[id] ?? p
-            let at = old.point+(p.point-old.point)*alpha
+        for p in current {
+            let id = p.id, at = p.point
             let delta = at+SIMD3(0,1,0)-eye
             let squared = simd_length_squared(delta)
-            let cycle = old.cycle+(p.cycle-old.cycle)*alpha
             if squared < 43*43 {
-                audio.pedestrian(at:at,speed:p.speed,cycles:cycle,stride:2*patterns.strides[p.motion]*p.scale)
+                audio.pedestrian(at:at,speed:p.turning ? 0 : p.speed,cycles:p.cycle,stride:p.stride)
             }
             let depth = simd_dot(delta,forward)
             let shown = depth > -1.8 && abs(simd_dot(delta,right)) < depth*horizontal+2.6 &&
@@ -295,40 +209,37 @@ final class Wardrobe {
             #endif
             if !shown && !shadow && !inMirror { continue }
             let distance = sqrt(squared)
-            let prop = wet && p.flags & 8 != 0 ? 2 : p.flags & 4 != 0 ? 1 : 0
-            let person = pose(p,old,at:at,distance:distance,cycle:cycle,alpha:alpha,time:time,prop:prop,shown:shown || inMirror)
+            let person = pose(p,distance:distance,time:time,shown:shown || inMirror)
             let pixels = projection*p.scale/max(1,shown ? depth : distance)
             let body = p.lady ? 5 : 0
             func cut(_ piece: Int) -> Int { lookup[piece*styles+p.style] }
+            #if os(macOS)
             if inMirror {
                 // A person walking behind the eye remains visible in the
                 // facing glass. Reuse this frame's joint pose and palette.
                 let level = distance < 7 ? 1 : distance < 17 ? 2 : 3
                 reflected[cut(body+level)].append(person)
                 if level == 1 { reflected[cut(20+patterns.heads[p.style])].append(person) }
-                if prop>0 { reflected[cut(29+prop)].append(person) }
             }
+            #endif
             if shown {
                 // The web wardrobe's final cut still has joint weights on
-                // both boots. Keep a wide dead band across motion rescaling
-                // and always draw a real body on a moving or seated rider.
+                // both boots. Keep a wide dead band across motion rescaling.
                 let prior = levels[id]
                 var level = min(3,prior ?? (pixels >= 205 ? 0 : pixels >= 82 ? 1 : pixels >= 39 ? 2 : 3))
                 while level > 0 && pixels > thresholds[level-1]*1.08 { level -= 1 }
                 while level < 3 && pixels < thresholds[level]*0.92 { level += 1 }
                 var figure = person
-                if !p.rider && prop == 0 && pixels < (prior == 4 ? 16.5 : 10.5) {
+                if pixels < (prior == 4 ? 16.5 : 10.5) {
                     level = 4
                     figure.action.z = -1
                 }
                 if prior != level { levels[id] = level }
                 visible[cut(body+level)].append(figure)
                 if level<2 { visible[cut(10+level*10+patterns.heads[p.style])].append(person) }
-                if prop>0 { visible[cut(29+prop)].append(person) }
             }
             if shadow {
                 casting[cut(body+(pixels >= 39 ? 2 : 3))].append(person)
-                if prop>0 { casting[cut(29+prop)].append(person) }
             }
         }
     }
@@ -360,32 +271,26 @@ extension Wardrobe {
         let triangles = visible.indices.reduce(0) { $0 + visible[$1].count * cuts[$1].count / 3 }
         return "\(current.count) residents, \(instances) garment instances, \(triangles) tris"
     }
-    // Map committed motion to existing clips. A skipped display sample never
-    // shortens the stride, and large entity IDs stay exact through binding.
-    func publish(_ frame: SimulationFrame, dt: Float) {
-        swap(&previous, &current)
+    // The bridge has sampled this display frame. Retain only the nearby
+    // support points needed to keep each boot planted during stance.
+    func publish(_ motions: UnsafeBufferPointer<OxfordMotion>) {
         current.removeAll(keepingCapacity: true)
-        if dt == 0 { previous.removeAll(keepingCapacity: true) }
-        for row in frame.poses where row.kind == 1 {
-            let id = Int(row.id), person = WalkIdentity(id)
-            let speed = Float(row.speed) / 1000
-            let scale = Float(person.scale)
-            // A person's authored stride stays fixed as the street slows.
-            // Switching clips with instantaneous speed would move both feet
-            // and rescale the entire odometer on every stop and restart.
-            let pace = 1 + Float((person.seed >> 8) % 571) / 1000
-            var p = Walker(id: id, style: person.style, flags: person.lady ? 1 : 0,
-                           scale: scale, build: Float(person.build), pace: pace, gaze: 0,
-                           point: row.position, heading: row.bearing, cycle: 0,
-                           weight: simd_smoothstep(0.035, 0.41, speed), speed: speed, sit: 0,
-                           rise: .zero, detail: SIMD4(0, -1, 0, 0))
-            let length = 2 * patterns.strides[p.motion] * scale
-            p.cycle = (Float(row.travel) / (1000 * length)).truncatingRemainder(dividingBy:1)
-            if var old = previous[id] {
-                p.walk(&old, dt:dt, length:length, near:simd_distance_squared(eye,p.point)<13*13)
-                previous[id] = old
+        nextAnchors.removeAll(keepingCapacity: true)
+        for motion in motions where motion.pose.kind == OX_KIND_RESIDENT {
+            let row = motion.pose
+            let id = Int(row.id)
+            var p = Walker(id:id, style:Int(motion.style), motion:Int(motion.clip), lady:motion.dress != 0,
+                           scale:motion.scale, build:motion.build, stride:motion.stride, gaze:motion.gaze,
+                           point:row.position, heading:motion.heading-surveyNorth, cycle:motion.phase,
+                           weight:motion.weight, speed:Float(row.speed)/Float(OX_UNIT_MM))
+            if !p.turning && p.weight > 0.45 && simd_distance_squared(eye,p.point) < 13*13 {
+                let old = motion.continuous != 0 ? anchors[id] : nil
+                p.left = Foot(p,old?.0 ?? Foot(),side:-1,length:motion.stride)
+                p.right = Foot(p,old?.1 ?? Foot(),side:1,length:motion.stride)
+                nextAnchors[id] = (p.left,p.right)
             }
-            current[id] = p
+            current.append(p)
         }
+        swap(&anchors, &nextAnchors)
     }
 }

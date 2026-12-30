@@ -1,10 +1,8 @@
-import {Group,Vector3,MathUtils} from 'three'
-import {yardWorking,yardWagon} from '../../src/rail/shunting.js'
+import {Group,Vector3} from 'three'
 import {branchTank} from '../../src/rail/branchTank.js'
 import {engine} from '../../src/rail/engine.js'
-import {wagonRadius} from '../../src/rail/goods.js'
 import {bays} from '../../src/rail/coachLayout.js'
-import {driverRadius} from '../../src/rail/dimensions.js'
+import {driverRadius,locomotiveDimensions} from '../../src/rail/dimensions.js'
 import {rollingStock} from '../../src/rail/stock.js'
 import {timetable} from '../../src/rail/timetable.js'
 import {gates} from '../../src/rail/gates.js'
@@ -68,49 +66,22 @@ function working(actors,{kind,number},distant){
   })
 }
 
-// The station pilot drops wagons, runs around and couples up again. Bake
-// each vehicle's path through the points, retaining rail-head pitch and
-// unwrapped wheel travel for interpolation at the display refresh rate.
 function yard(actors,station){
-  const yard=yardWorking(new Group(),{position:new Vector3()},null,()=>{},()=>0,station,()=>true)
-  const {period,bodies}=yard,count=Math.ceil(5*period)
-  const parts=bodies.map((body,i)=>{
-    const name='rail-yard'+(station?'1474':'2163')+'-'+i
-    const radius=i?wagonRadius:driverRadius(station?'local':'prairie')
-    const lights=new Float32Array(12)
-    lights.fill(100,0,8)
-    lights.set([0,body.length/2,1,0],8)
-    actors.coach(name,lights)
-    if(i){
-      const {group,axles,chain}=yardWagon(body,()=>{},i)
-      motion(actors,name+'-rod',group,t=>{for(const axle of axles)axle.rotation.z=t*tau},12)
-      motion(actors,name+'-hook',group,t=>chain(halfTurn(t)),6)
-      actors.pose(name,group)
-    }else{
-      const loco=station?branchTank('1474',false):engine('2163')
-      motion(actors,name+'-rod',loco.group,t=>loco.update(t*tau*radius,0,0,true),12)
-      actors.pose(name,loco.group)
-    }
-    return {name,radius,length:body.length}
-  })
-  const samples=new Float32Array(count*bodies.length*7)
-  for(let j=0;j<count;j++){
-    const state=yard.step(j?period/count:0,null,0)
-    const lift=MathUtils.smoothstep(state.elapsed,2.49,3.56)
-    for(const [i,p] of bodies.entries()){
-      const hook=i===5?(state.task==='split'?1-lift:0):
-        i===1?(state.task==='leave'?1-lift:state.task==='pick'?lift:Number(state.loaded)):1
-      samples.set([p.x,p.y,p.z,p.yaw,p.pitch,p.s,hook],(j*bodies.length+i)*7)
-    }
-  }
-  return {record:{period,count,parts},samples}
+  const name='rail-yard'+(station?'1474':'2163')+'-0'
+  const kind=station?'local':'prairie',radius=driverRadius(kind)
+  const lights=new Float32Array(12)
+  lights.fill(100,0,8)
+  lights.set([0,locomotiveDimensions(kind).length/2,1,0],8)
+  actors.coach(name,lights)
+  const loco=station?branchTank('1474',false):engine('2163')
+  motion(actors,name+'-rod',loco.group,t=>loco.update(t*tau*radius,0,0,true),12)
+  actors.pose(name,loco.group)
 }
 
 export async function rail(actors,write){
   await write('railway.json',JSON.stringify(railPlan()))
-  const yards=[yard(actors,true),yard(actors,false)]
-  await write('yard.json',JSON.stringify(yards.map(y=>y.record)))
-  for(const y of yards)await write('yard.bin',y.samples)
+  yard(actors,true)
+  yard(actors,false)
   for(const service of timetable){
     working(actors,service,false)
     working(actors,service,true)

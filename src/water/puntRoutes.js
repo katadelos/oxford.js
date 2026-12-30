@@ -17,8 +17,7 @@ const reaches=[
     [499,977],[464,949],[451,946],[449,943]]]
 ]
 
-// Each boat has its own stroke clock. Sample it at absolute time so
-// leaving a reach out of view never queues up strokes to replay.
+// Stable boat IDs follow the order of the surveyed reaches.
 export function puntRoutes(level){
   let total=0
   const routes=reaches.map(([count,speed,line])=>{
@@ -28,35 +27,9 @@ export function puntRoutes(level){
       const [x,z]=world(a,b)
       return new T.Vector3(x,level,z)
     })
-    // Leave a full chord around the control polygon for the spline at
-    // tight turns. The closing chord counts just like any other.
-    const chord=Math.max(...points.map((p,i)=>p.distanceTo(points.at(i-1))))
-    const bounds=new T.Box3().setFromPoints(points).expandByScalar(chord)
     const path=new T.CatmullRomCurve3(points,true)
     path.arcLengthDivisions=line.length*48
-    let length
-    function sample(i,time,pose){
-      length??=path.getLength()
-      const id=first+i,period=3.8+.17*(id%5)
-      const t=time+id*1.73,phase=t/period%1
-      const travel=speed*period*(phase-.026*Math.sin(2*Math.PI*phase))
-      const u=((i*length/count+speed*(t-phase*period)+travel)%length)/length
-      path.getPointAt(u,pose.center)
-      pose.id=id
-      pose.t=t
-      pose.phase=phase
-      pose.travel=travel
-      pose.u=u
-    }
-    const forward=new T.Vector3(),aft=new T.Vector3()
-    function heading(u){
-      // Steer along a chord of the track so the whole hull takes the turn.
-      path.getPointAt((u+2.8/length)%1,forward)
-      path.getPointAt((1+u-2.8/length)%1,aft)
-      forward.sub(aft)
-      return Math.atan2(forward.x,forward.z)
-    }
-    return {bounds,count,sample,heading,path,speed,first}
+    return {count,path,speed,first}
   })
   return {routes,total}
 }

@@ -1,16 +1,45 @@
 import {northLocks,northPounds,dukesPounds} from '../survey/northCanal.js'
 import {kidlingtonChannels} from '../survey/kidlingtonRiver.js'
 import {thruppCut,thruppLevel} from '../survey/thruppCanal.js'
-import {isis,wolvercot,mouth,along,canalLevel} from '../survey/lockSites.js'
+import {isis,wolvercot,mouth,along,canalLevel,halfLength} from '../survey/lockSites.js'
 import {wolvercotUpper} from '../survey/godstow.js'
 import {summertownCut} from '../survey/canalBanks.js'
 import {pound,isisHead,isisTail,sheepwash} from '../survey/canalSurvey.js'
-import {route} from './lockTraffic.js'
+
+// Downstream chart and initial placements. Movement, passing, lock
+// reservation and changes of head all belong to the canal service.
+function route(pounds,sites,level){
+  const line=[],locks=[],boats=[]
+  let length=0
+  for(const [i,points] of pounds.entries()){
+    for(const [a,b,width=10] of points){
+      const p=line.at(-1)
+      const d=p?Math.hypot(p.a-a,p.b-b):0
+      if(p&&d<.001)continue
+      length+=d
+      line.push({a,b,width,s:length})
+    }
+    if(sites[i])locks.push({site:sites[i],distance:length+halfLength})
+  }
+  for(const p of line){
+    p.y=level
+    for(const {site,distance} of locks){
+      if(p.s<=distance)break
+      p.y=site.low
+    }
+  }
+  function add(s,direction){
+    const boat={s,direction,pace:1.57+.16*Math.sin(boats.length*4)}
+    boats.push(boat)
+    return boat
+  }
+  return {line,length,locks,boats,add}
+}
 
 // The Oxford wharf and the Duke's Cut lighter work separately from
 // through traffic. Hold short of the closed lift bridge at Thrupp and
 // the railway at Sheepwash. Loads and sailing intervals are illustrative.
-function canalRoutes(){
+export function canalTraffic(){
   const [roundham,green,duke,stop]=northLocks
   const junction=pound.findIndex(([a])=>a===-482)
   const wharf=thruppCut.findIndex(([a])=>a===-2752)
@@ -26,7 +55,7 @@ function canalRoutes(){
   for(const r of [main,cut]){
     for(const [i,lock] of r.locks.entries()){
       const direction=i%2?-1:1
-      lock.admit(r.add(lock.distance,direction),true)
+      lock.boat=r.add(lock.distance-1.18,direction)
     }
     // Further traffic on the open pounds, including approaches to the
     // next locks. Leave enough room for a boat coming out in reverse.
@@ -37,21 +66,6 @@ function canalRoutes(){
       last=limit
     }
   }
-  return [main,cut,wharfBoat]
-}
-
-// Keep lock reservations, passing and reversals live on the whole cut.
-// A keeper can advance one navigation without changing any other clock.
-export function canalTraffic(){
-  const routes=canalRoutes()
-  const locks=routes.flatMap(route=>route.locks)
-  function advance(dt){
-    const steps=Math.max(1,Math.ceil(dt/.25))
-    for(let i=0;i<steps;i++)for(const route of routes)route.update(dt/steps)
-  }
-  function nextBoat(lock){
-    const route=routes.find(r=>r.locks.includes(lock))
-    for(let i=0;i<7200&&!lock.boat;i++)route.update(.25)
-  }
-  return {routes,locks,advance,nextBoat}
+  const routes=[main,cut,wharfBoat]
+  return {routes,locks:routes.flatMap(r=>r.locks)}
 }

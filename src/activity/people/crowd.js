@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {nextInstance} from '../figures.js'
 import * as rig from './rig.js'
-import {palette,portraitIndex,occupation,vendor} from './palette.js'
+import {palette,portraitIndex} from './palette.js'
 import {wardrobe,skinning} from './skin.js'
 import {traveller} from './patron.js'
 
-const {clamp,smoothstep,damp}=T.MathUtils
-const {abs,cos,sin,atan2,hypot,min,max,PI}=Math
+const {clamp,smoothstep}=T.MathUtils
+const {abs,cos,sin,max,PI}=Math
 const rows=rig.samples+1
 const {fields,stride}=rig
 const fraction=x=>x-Math.floor(x)
@@ -23,9 +23,9 @@ function stream(mesh,previous){
   return data
 }
 
-function update(buffer,start,end){
+function update(buffer,count){
   buffer.clearUpdateRanges()
-  buffer.addUpdateRange(start,end-start)
+  buffer.addUpdateRange(0,count)
   buffer.needsUpdate=true
 }
 
@@ -61,19 +61,13 @@ export function crowd(group,elevation,shade,air){
       mesh.setMatrixAt(i,matrix)
       data.array.set(values,i*stride)
     }
-    let street=0
-    function transport(reuse){
-      if(reuse)mesh.count=street
-      else street=mesh.count
-    }
-    function finish(reuse){
+    function finish(){
       mesh.visible=mesh.count>0
-      const start=reuse?street:0
-      if(mesh.count<=start)return
-      update(mesh.instanceMatrix,start*16,mesh.count*16)
-      update(data,start*stride,mesh.count*stride)
+      if(!mesh.visible)return
+      update(mesh.instanceMatrix,mesh.count*16)
+      update(data,mesh.count*stride)
     }
-    all.push({mesh,transport,finish})
+    all.push({mesh,finish})
     return append
   }
   const figures=bodies.map(levels=>levels.map(g=>batch(g,levels[3])))
@@ -81,31 +75,20 @@ export function crowd(group,elevation,shade,air){
   const portraits=heads.map(level=>level.map(g=>batch(g,null,8)))
   const bags=batch(bag),umbrellas=batch(umbrella)
   const patron=traveller(outfit,bodyCount),player=batch(outfit,null,1)
-  let frame,time,dt,focal,camera,view
-  function begin(tick,now,seconds,eye,pixels){
-    elapsed.value=0
+  let frame,time,focal,camera,view
+  function begin(tick,now,eye,pixels){
     for(const {mesh} of all)mesh.count=0
-    frame=tick;time=now;dt=seconds;camera=eye;focal=pixels
+    frame=tick;time=now;camera=eye;focal=pixels
     view=camera.matrixWorldInverse.elements
   }
 
-  function track(p){trackStride(p,frame,dt)}
-
-  // The railway supplies a live world transform and a separate stride
-  // clock in coach coordinates. Train speed never advances a walking clip.
-  function passenger(p){
-    const {rider}=p
-    if(rider.hidden)return
-    p.x=rider.x;p.y=rider.y;p.z=rider.z;p.heading=rider.heading
-    p.sit=rider.sit;p.talking=p.sit>.9
-    p.distance=hypot(p.x-camera.position.x,p.y+.94-camera.position.y,p.z-camera.position.z)
-    // The carriage floor and cushion have a fixed separation. Stand up
-    // before stepping into the aisle, keeping the seated feet on the deck.
-    p.scale=1
-    p.clip=p.sit?rig.idle:p.lady?rig.dress:rig.stroll
-    p.cycle=rider.step/(2*PI)
-    p.weight=rider.gait
-    pose(p)
+  // The towpath driver is an attachment of the horse. His step is
+  // supplied in radians by the same rope and harness transform.
+  function track(p){
+    p.clip=rig.walk
+    p.cycle=p.step/(2*PI)
+    p.weight=smoothstep(p.pace,.035,.41)
+    p.facing=p.heading
   }
 
   // Lock the point under each planted sole in world space, then release
@@ -198,29 +181,25 @@ export function crowd(group,elevation,shade,air){
       matrix.scale(scale.set(width,p.scale,p.scale)).setPosition(x,y,z)
     }
 
-    const now=time+elapsed.value,beat=now+p.phase
-    const chat=p.party?(1-p.party.file)*smoothstep(sin(now*.98+p.party.id),-.6,.64):0
-    const glance=chat?chat*p.party.reverse*(p.slot===0?.57:p.slot===1?-.57:.25):0
+    const now=time,beat=now+p.phase
     // Brief glances with a hold between turns. Keep attention on a
     // companion or passing walker, and lead the body around a corner.
     const driving=p.rest===rig.motorist
     const near=driving?1-smoothstep(distance,26,52):1-smoothstep(distance,9,16)
-    let look=(p.look??0)+glance+(p.socialLook??0)
+    let look=p.look??0
     values[18]=values[19]=0
     if(near){
       const scan=now*(.88+.036*(p.id%9))+p.phase
-      const pause=smoothstep(sin(scan),.22,.91)
-      look+=near*((p.lead??0)+(.35*pause*sin(.53*scan)+.048*sin(1.63*scan))*(1-abs(look)))
-      const nod=(p.talking||chat>.1)?.078*pause*sin(5.6*scan):0
+      const gaze=p.gaze??(.35*smoothstep(sin(scan),.22,.91)*sin(.53*scan)+.048*sin(1.63*scan))
+      look+=near*((p.lead??0)+gaze*(1-abs(look)))
+      const nod=(p.talking)?.078*pause*sin(5.6*scan):0
       values[18]=near*(.036+.033*sin(1.27*scan)+.083*smoothstep(cos(.81*scan),.47,.98)+nod)
       values[19]=near*(.028*sin(.72*scan)-.078*look)
     }
     const rain=air.wetness.value&&p.umbrella
-    const talking=!sit&&(p.talking||p.speaking||chat>.1)
-    const listening=p.focused||abs(p.socialLook??0)>.12
+    const talking=!sit&&(p.talking||p.speaking)
     const still=!(p.id%4)?rig.restless:rig.idle
-    const seat=p.rider&&p.id%3===1?rig.sitWatch:rig.seated
-    const rest=p.rest??(sit?seat:talking?(p.id%2?rig.explain:rig.talk):listening?rig.listen:still)
+    const rest=p.rest??(sit?rig.seated:talking?(p.id%2?rig.explain:rig.talk):still)
     const clip=p.turning?rig.turn:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
     values[0]=clip*rows
@@ -229,41 +208,13 @@ export function crowd(group,elevation,shade,air){
     values[3]=p.style
     const grounded=!mounted&&!p.passenger
     const c=grounded?cos(heading):0,s=grounded?sin(heading):0
-    values[4]=grounded&&!flat?(p.vx*c-p.vz*s)/width:0
-    values[5]=grounded&&!flat?(p.vz*c+p.vx*s)/p.scale:0
-    values[6]=grounded?p.rate:0
+    // The shared presentation cursor already sampled this display time.
+    values[4]=values[5]=values[6]=0
     values[7]=clamp(look,-.92,.92)
     values[8]=rain?2:p.casework?1:0
     const tempo=mounted&&sit?.127+.008*(p.id%5):.295
     values[9]=rest*rows+fraction(p.restCycle??beat*tempo)*rig.samples
-    values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
-    if(p.counter||p.route===false&&!mounted&&!p.passenger&&!sit){
-      const serving=occupation(p.style)===vendor
-      // Both sides of a counter heed the existing encounter clock. At
-      // the street corners the two stationary companions take turns.
-      const speech=p.counter?+talking:smoothstep(sin(now*1.29+Math.floor(p.id/2))*(p.id%2?1:-1),.04,.53)
-      p.reply=damp(p.reply??0,speech,6,dt)
-      const quiet=p.counter?serving?rig.sorting:rig.inspect:rig.listen
-      const reply=p.counter?serving?rig.offer:rig.enquire:p.id%2?rig.explain:rig.talk
-      values[0]=quiet*rows
-      values[1]=fraction(beat*(serving?.21:.15))
-      values[6]=0
-      values[2]=1-p.reply
-      values[9]=reply*rows+fraction(beat*.31)*rig.samples
-    }
-    if(near&&p.route&&!p.visit&&!sit){
-      const hello=time-p.hello,adjust=(now+p.phase)%17
-      if(hello>=0&&hello<1.6&&!p.lady&&!p.child&&!rain){
-        values[9]=rig.salute*rows+hello/1.6*rig.samples
-        values[10]=smoothstep(hello,0,.53)*(1-smoothstep(hello,1.03,1.6))
-      }else if(p.lady&&time<p.gatherUntil){
-        values[9]=rig.gather*rows
-        values[10]=smoothstep(time-p.gatherStart,0,.34)*smoothstep(p.gatherUntil-time,0,.38)
-      }else if(rain&&adjust<1.9){
-        values[9]=rig.adjust*rows
-        values[10]=smoothstep(adjust,0,.7)*(1-smoothstep(adjust,1.2,1.9))
-      }
-    }
+    values[10]=0
     values[11]=sit
     if(grounded&&distance<60)shade(x,y,z,.49,.65,heading)
     if(grounded&&distance<12){
@@ -273,10 +224,6 @@ export function crowd(group,elevation,shade,air){
     }else{
       values.fill(0,12,18)
       values.fill(0,20,24)
-      if(p.rider){
-        values[13]=p.rider.leftRise
-        values[16]=p.rider.rightRise
-      }
     }
 
     const draw=append??figures[+p.lady][level]
@@ -292,69 +239,11 @@ export function crowd(group,elevation,shade,air){
       else mesh.userData.shadowEnd=mesh.count
     }
   }
-  function transport(seconds){
-    elapsed.value=seconds
-    for(const b of all)b.transport(seconds>0)
+  function finish(){
+    patron.draw(matrix,pose,player,time)
+    for(const b of all)b.finish()
   }
-  function finish(reuse){
-    patron.draw(matrix,pose,player,time+elapsed.value)
-    for(const b of all)b.finish(reuse)
-  }
-  return {begin,track,pose,passenger,seated,mounted,attachment,casters,transport,finish,patron}
-}
-
-// Sample after traffic, door visits, party formation and separation have
-// decided the final position. Never integrate a jump across districts.
-export function trackStride(p,frame,dt){
-  if(p.clip===undefined){
-    const pace=p.party?.pace??p.pace
-    if(p.child)p.clip=p.lady?rig.childDress:rig.hurry
-    else if(p.lady)p.clip=pace>1.24?rig.quickDress:pace<.94?rig.slowDress:rig.dress
-    else if(pace<.91)p.clip=rig.elder
-    else if(pace<1.11)p.clip=p.umbrella?rig.cautious:rig.stroll
-    else if(pace>1.43)p.clip=rig.brisk
-    else p.clip=p.casework||pace>1.31?rig.purposeful:p.id%3?rig.walk:rig.amble
-    p.length=rig.stepLength[p.clip]*p.scale
-  }
-  const dx=p.x-p.poseX,dz=p.z-p.poseZ
-  const distance=hypot(dx,dz)
-  const tracked=p.poseFrame===frame-1&&dt>0&&distance<dt*3.5+.035
-  // Follow the stride through a merge. Keep the route tangent separate
-  // for traffic prediction and damp small corrections from neighbours.
-  let facing=p.heading
-  if(tracked&&p.route&&!p.visit&&!p.aside&&distance>.12*dt){
-    const forward=dx*p.sin+dz*p.cos,across=dx*p.cos-dz*p.sin
-    const steer=atan2(across,max(.08*dt,forward))
-    facing+=steer*smoothstep(distance/dt,.12,.58)
-  }
-  if(tracked&&p.focused&&p.route){
-    const angle=facing-p.heading
-    const turn=atan2(sin(angle),cos(angle))
-    const gaze=(p.socialLook??0)*(p.speaking?.73:.045)
-    facing=p.heading+turn+gaze
-  }
-  const delta=tracked?facing-p.poseYaw:0
-  const yaw=clamp(atan2(sin(delta),cos(delta))*(1-Math.exp(-10*dt)),-3.5*dt,3.5*dt)
-  p.facing=tracked?p.poseYaw+yaw:facing
-  const angle=atan2(sin(yaw),cos(yaw))
-  const turn=abs(angle)
-  if(p.distance<16)p.lead=tracked?damp(p.lead??0,clamp(.14*angle/dt,-.31,.31),7,dt):0
-  // A slow shuffle on the spot can cross the speed threshold several
-  // times. Settle on both feet before changing between steps and pivots.
-  const pivoting=p.turning?turn>dt*.65&&distance<turn*.43:turn>dt*1.05&&distance<turn*.29
-  const settling=tracked&&pivoting!==p.turning&&p.weight>.11
-  const turning=settling?p.turning:pivoting
-  const speed=tracked?distance/dt:p.gait*p.pace
-  p.turning=turning
-  p.rate=turning?turn/(dt*PI):speed/(2*p.length)
-  if(tracked)p.cycle+=p.rate*dt
-  else if(p.poseFrame!==frame-1||distance>.035)p.cycle=p.step/(2*PI)+p.id*.38197
-  const weight=settling?0:turning?1:smoothstep(speed,.035,.41)
-  p.weight=tracked?damp(p.weight,weight,16,dt):weight
-  if(abs(p.weight-weight)<.01)p.weight=weight
-  p.vx=tracked?dx/dt:0
-  p.vz=tracked?dz/dt:0
-  p.poseFrame=frame;p.poseX=p.x;p.poseZ=p.z;p.poseYaw=p.facing
+  return {begin,track,pose,seated,mounted,attachment,casters,finish,patron}
 }
 
 export function plantFoot(p,i,weight,c,s,frame){
@@ -366,7 +255,8 @@ export function plantFoot(p,i,weight,c,s,frame){
   const x=p.x+width*leg*c+p.scale*along*s
   const z=p.z+p.scale*along*c-width*leg*s
   const anchor=p.feet[i]
-  if(anchor.frame!==frame-1||phase<anchor.phase||phase>rig.toeOff||weight<.45){
+  if(anchor.frame!==frame-1||phase<anchor.phase||phase>rig.toeOff||weight<.45||
+     (p.continuous!==undefined&&!p.continuous)){
     anchor.x=x;anchor.z=z
   }
   anchor.phase=phase;anchor.frame=frame

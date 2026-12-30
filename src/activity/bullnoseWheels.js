@@ -122,23 +122,23 @@ function steering(group,wheel,base,track,radius){
   }
   // Keep each tyre's travelled arc through a turn. The inner front
   // knuckle has more lock, while the rear wheels share a fixed axis.
-  let last=0
-  return (distance,steer)=>{
-    const curvature=Math.tan(steer)/base,step=(distance-last)/radius
+  return (distance,steer,turn,front)=>{
+    const tangent=Math.tan(steer)
     for(const w of wheels){
-      const ratio=1-w.k*curvature*track/2
-      const yaw=w.front?Math.atan2(base*curvature,1-w.k*curvature*pin):0
+      const x=w.pivot.position.x
+      const yaw=w.front?Math.atan2(tangent,1-x*tangent/base):0
       if(w.front){
         joints[w.k<0?0:1].set(-w.k*.018,-.043,.087).applyAxisAngle(up,-yaw).add(w.pivot.position)
       }
       w.pivot.rotation.y=-yaw
-      w.spin.rotation.x-=step*Math.hypot(ratio,w.front?base*curvature:0)
+      // Use absolute travel so a pooled rig cannot inherit another
+      // vehicle's wheel rotation when it re-enters the district.
+      w.spin.rotation.x=-(distance-x*turn+(w.front?front:0))/radius
     }
     delta.subVectors(joints[1],joints[0])
     rod.position.copy(joints[0])
     rod.scale.x=delta.length()
     rod.quaternion.setFromUnitVectors(across,delta.normalize())
-    last=distance
   }
 }
 

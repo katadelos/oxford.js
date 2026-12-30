@@ -1,6 +1,5 @@
 import {figures} from './figures.js'
 import * as T from 'three'
-import {world} from '../survey/southRoads.js'
 import {cameraCentre} from '../survey/radcliffeSurvey.js'
 import {centre as theatre} from '../university/sheldonianPlan.js'
 import {bridge} from '../survey/botanicSurvey.js'
@@ -15,43 +14,6 @@ export const stations=[
   [[504.8,40.05],theatre,.24],
   [bridge(62,-8),[1081.62,341.69],.15]
 ]
-export function taunt(batches,elevation,air){
-  const stops=stations.map(([point,subject,pitch])=>{
-    const [x,z]=world(...point),[a,b]=world(...subject)
-    const yaw=Math.atan2(a-x,b-z),sin=Math.sin(yaw),cos=Math.cos(yaw)
-    // Both the operator and the spread tripod occupy the pavement.
-    const space=[0,.68].map(d=>({id:-1,baseX:x+d*sin,baseZ:z+d*cos,x:x+d*sin,z:z+d*cos,sin,cos}))
-    return {x,z,yaw,pitch,space}
-  })
-  let index=Math.floor(Math.random()*stops.length),next=90,exposureTime=0
-  const rig=cameraRig(batches)
-  let visible
-  function step(time,dt,eye,near){
-    visible=null
-    if(air.wetness.value)return
-    // Hold the bulb down for a longer exposure in the dark.
-    const holding=exposureTime>=17.1&&exposureTime<17.55
-    exposureTime=(exposureTime+dt*(holding&&air.night.value?.025:1))%29
-    let stop=stops[index]
-    if(time>=next&&(eye.x-stop.x)**2+(eye.z-stop.z)**2>90**2){
-      index=(index+1)%stops.length
-      stop=stops[index]
-      next=time+90
-    }
-    const {x,z,space}=stop
-    if((eye.x-x)**2+(eye.z-z)**2>90**2)return
-    const y=elevation(x,z)
-    if((eye.x-x)**2+(eye.y-y-.92)**2+(eye.z-z)**2>90**2)return
-    for(const p of space){p.y=y;near.push(p)}
-    visible=stop
-  }
-  function render(view,shade){
-    if(!visible)return
-    const {x,z,yaw,pitch,space}=visible
-    rig(view,shade,x,space[0].y,z,yaw,pitch,exposureTime)
-  }
-  return {step,render}
-}
 
 export function cameraRig(batches){
   const bounds=new T.Sphere(new T.Vector3(),1.55)

@@ -1,4 +1,4 @@
-import {crossings,onCrossing} from './crossings.js'
+import {crossings} from './crossings.js'
 import {timetable} from './timetable.js'
 import {trainEnds} from './dimensions.js'
 
@@ -36,49 +36,10 @@ function movements(p){
   return events
 }
 
-const swing=4,release=1.5
+// Export the warning windows alongside the crossings in the city archive.
 export function gatekeeper(){
   for(const p of crossings){
     p.events=movements(p)
     p.warning=p.foot?13:Math.ceil((2*p.reach+2)/1.1)+9
-    p.progress=0
-    p.due=Infinity
-  }
-  return (clock,dt,walker,jump)=>{
-    // Keep the timetable together if a road user is still in the way.
-    // Street time and the gate mechanisms continue while the train waits.
-    if(!jump&&!crossings.some(p=>p.stopping&&p.due>0&&p.due<7&&p.progress<1))clock+=dt
-    for(const p of crossings){
-      let due=Infinity,shut=false
-      for(const event of p.events){
-        const {period,enter,span}=event
-        const ahead=((enter-clock)%period+period)%period
-        const t=ahead-period
-        const active=t+span+release>0
-        const when=active?t:ahead
-        if(when<due){
-          due=when
-          p.destination=event.destination
-          p.passed=when+span<=0
-        }
-        // Hold through consecutive movements until the last tail clears.
-        if(active||ahead<=p.warning)shut=true
-      }
-      const occupied=p.walkBusy||p.cartBusy||walker&&onCrossing(p,walker.x,walker.z)
-      if(jump){
-        p.jump++
-        p.progress=shut?1:0
-      }else if(!shut)p.progress=Math.max(0,p.progress-dt/swing)
-      // Give traffic one complete update with admission stopped before
-      // swinging the leaves. Let any team already past its post clear.
-      else if(p.stopping&&!occupied)p.progress=Math.min(1,p.progress+dt/swing)
-      p.opening=!shut&&p.progress>0
-      p.due=due
-      p.stopping=shut||p.progress>0
-      p.closed=p.progress>0
-      p.amount=p.progress*p.progress*(3-2*p.progress)
-      p.cartBusy=p.walkBusy=false
-    }
-    return clock
   }
 }

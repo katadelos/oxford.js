@@ -17,7 +17,7 @@ export function millProduction(scene,nearby,photometric){
   const wheel=witneyWheel(scene),tend=tenterHands(),visible=[]
   const clip=new Matrix4(),local=new Matrix4(),view=new Frustum(),bounds=new Box3()
   let time,eye
-  function update(seconds,camera,casting){
+  function update(seconds,camera){
     eye=camera.position
     time=seconds
     wheel(seconds,eye)
@@ -27,6 +27,7 @@ export function millProduction(scene,nearby,photometric){
     if(!nearMill(eye.x,eye.z))return
     camera.updateMatrixWorld()
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    view.setFromProjectionMatrix(clip)
     const [a,b]=grid(eye.x,eye.z)
     let litRoom,approach=12
     for(const {room,floors} of halls){
@@ -59,8 +60,7 @@ export function millProduction(scene,nearby,photometric){
         storey.view.setFromProjectionMatrix(local.multiplyMatrices(clip,storey.frame))
         bounds.min.set(-room.width/2-.5,-.5,-room.depth-.5)
         bounds.max.set(room.width/2+.5,millStorey+.5,.5)
-        storey.inView=storey.view.intersectsBox(bounds)
-        if(!casting&&!storey.inView)continue
+        if(!storey.view.intersectsBox(bounds))continue
         if(!storey.group){
           const group=new Group()
           group.matrixAutoUpdate=false
@@ -76,25 +76,17 @@ export function millProduction(scene,nearby,photometric){
           scene.add(group)
           group.updateMatrixWorld(true)
         }
-        if(casting)storey.tick(seconds,0,null,true)
+        storey.tick(time,time%120/120,storey.view)
         storey.group.visible=true
         visible.push(storey)
       }
     }
     if(litRoom)lightWorkroom(litRoom,eye,photometric.value*Math.min(1,(12-approach)/6))
   }
-  function draw(){
-    if(!visible.length)return
-    view.setFromProjectionMatrix(clip)
-    for(const storey of visible){
-      storey.group.visible=storey.inView
-      if(storey.inView)storey.tick(time,time%120/120,storey.view)
-    }
-  }
   function renderHands(crowd,shade){
     if(!eye)return
-    for(const storey of visible)if(storey.inView)storey.hands(crowd,time,eye,shade,view)
+    for(const storey of visible)storey.hands(crowd,time,eye,shade,view)
     tend(crowd,time,eye)
   }
-  return {update,draw,renderHands}
+  return {update,renderHands}
 }

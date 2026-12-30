@@ -128,7 +128,7 @@ export function drayModel(scene,shadeActor){
     root.rotation.set(d.roll,d.yaw,d.slope,'YZX')
     pivot.rotation.set(d.foreRoll-d.roll,d.steer,0,'YXZ')
     back.rotation.z=-d.travel/.52
-    front.rotation.z=-d.travel/.43
+    front.rotation.z=-d.odometer/.43
     horse.group.position.set(d.horse.x,d.h,d.horse.z)
     horse.group.rotation.set(0,d.yaw+d.steer,d.pitch,'YXZ')
     horse.pose(time,d.odometer,d.pace,elevation,d)

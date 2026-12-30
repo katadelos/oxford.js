@@ -2,7 +2,6 @@ import {world} from '../survey/southRoads.js'
 import {yardPoint,stallPitch} from '../survey/newInnYard.js'
 import {drivingLine} from './carriageways.js'
 import {path,lane} from './routes.js'
-import {stableYard} from './stableYard.js'
 
 // The covered way at 108 St Aldate's is private. The road graph ends
 // on the carriageway, well outside both gateposts. Keep both axles on
@@ -30,8 +29,8 @@ function bend(line,control,end){
 function circuit(roads,drivable,berth,seed){
   const stop=(a,b)=>roads.nearest(...world(a,b))
   const town=stop(360,387),head=stop(-515,125),exit=stop(-505,179)
-  const outward=drivingLine(roads.trip(town,head,[]),drivable,null,null,seed)
-  const home=drivingLine(roads.trip(exit,town,[]),drivable,null,null,seed)
+  const outward=drivingLine(roads.trip(town,head),drivable,null,null,seed)
+  const home=drivingLine(roads.trip(exit,town),drivable,null,null,seed)
   const line=[yard(berth,8.75),yard(berth+3.1,8.75)]
   bend(line,yard(berth+5,8.75),yard(berth+6.5,6.9))
   bend(line,yard(berth+8,5.05),yard(berth+10,5.05))
@@ -82,108 +81,4 @@ export function stationCircuits(teams,roads,drivable){
     c.stage=i===1?'yard':'rank'
     c.travel=i===1?0:c.front-place++*10
   }
-}
-
-export function cabDuty(teams,elevation){
-  const yard=stableYard(teams,elevation)
-  const queue=[]
-  let time=0,trainUntil=0,lastFare=-45
-  function arrival(){
-    trainUntil=time+55
-  }
-  function start(c,stage,position){
-    c.stage=stage
-    c.elapsed=0
-    c.stopAt=position??c.travel
-    c.parked=c.travel>=c.stopAt
-    if(c.parked)c.pace=0
-  }
-  for(const c of teams){
-    start(c,c.stage)
-    if(c.stage==='yard')yard.receive(c)
-    else queue.push(c)
-  }
-  function advance(dt,night,eye){
-    time+=dt
-    for(const c of teams){
-      c.elapsed+=dt
-      const arrived=c.travel>=c.stopAt-.00001
-      if(arrived){c.parked=true;c.pace=0}
-      const late=night&&c!==teams[0]
-      switch(c.stage){
-        case 'yard':
-          if(yard.tend(c,dt,late,eye)){
-            c.travel=0
-            start(c,'out',c.front)
-          }
-          break
-        case 'out':
-          if(c.travel>c.front-59){
-            queue.push(c)
-            start(c,'rank',c.front-(queue.length-1)*10)
-          }
-          break
-        case 'rank': {
-          const place=queue.indexOf(c)
-          c.stopAt=c.front-place*10
-          c.parked=c.travel>=c.stopAt-.00001
-          // The timetable releases a party together with the walkers.
-          // Between arrivals allow occasional private hires. A late cab
-          // can go home empty once the last party has been dealt with.
-          if(place||!c.parked||c.elapsed<5)break
-          if(time<trainUntil&&time-lastFare>8||!late&&time-lastFare>105){
-            c.passenger={id:41000+c.driver.id*311+c.trips%11*23,board:0}
-            lastFare=time
-            trainUntil=0
-            start(c,'boarding')
-          }else if(late){
-            queue.shift()
-            start(c,'home',c.route.length)
-          }
-          break
-        }
-        case 'boarding':
-          c.passenger.board=Math.min(1,c.elapsed/13)
-          if(c.elapsed>=14){
-            queue.shift()
-            start(c,'fare',c.destination)
-          }
-          break
-        case 'fare':
-          if(arrived){
-            c.passenger.side=-1
-            start(c,'alighting')
-          }
-          break
-        case 'alighting':
-          c.passenger.board=Math.max(0,1-c.elapsed/13)
-          if(c.elapsed>=14){
-            c.passenger=null
-            start(c,'home',c.route.length)
-          }
-          break
-        case 'home':
-          if(c.travel>=c.route.length-.00001){
-            start(c,'yard')
-            yard.receive(c)
-          }
-          break
-      }
-    }
-    // One team through the covered way. Wait at the setting-down
-    // place or on the standing, never halfway round the turn in the road.
-    const leaving=teams.find(c=>c.stage==='out'&&c.travel>0&&c.travel<c.clearOfGate)
-    const arriving=teams.find(c=>c.stage==='home'&&c.travel>=c.destination)
-    const next=leaving??(arriving?null:teams.find(c=>c.stage==='out'&&!c.travel))
-    for(const c of teams){
-      const d=c.travel
-      c.speed=d<c.clearOfGate||d>=c.destination?1.34:Math.abs(d-c.front)<55?1.16:3.42
-      if(c.stage==='home')c.stopAt=leaving&&d<=c.destination?c.destination:c.route.length
-      if(c.stage==='out')c.stopAt=(d||c===next)?c.front:0
-      if(c.body)c.body.unhitched=!c.attached
-      c.parked=c.travel>=c.stopAt-.00001
-    }
-    yard.advance(dt,night,eye)
-  }
-  return {yard,advance,arrival}
 }

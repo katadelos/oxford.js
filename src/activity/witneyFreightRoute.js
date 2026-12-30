@@ -99,29 +99,6 @@ export function freightLeg(points){
 
 // Follow both axle centres through a bend. The forecarriage pivots
 // under the footboard and the horse follows the line of the shafts.
-export function locate(d,legs,time,eye,elevation){
-  const home=time>=720,leg=legs[+home],clock=time%720
-  const t=Math.max(0,clock-30),travel=leg.distance(t)
-  d.loading=!home&&clock<30
-  d.unloading=home&&clock<30
-  d.bales=home?Math.max(0,5-Math.floor(clock/5)):Math.min(6,Math.floor(clock/5))
-  d.pace=d.speed=t===0?0:(travel-leg.distance(Math.max(0,t-.04)))/.04
-  d.odometer=d.travel=travel+(home?legs[0].length:0)
-  leg.position(travel,d)
-  const dx=d.x-eye.x,dz=d.z-eye.z
-  d.visible=dx*dx+dz*dz<165*165
-  if(!d.visible)return
-  const {axle,front,horse}=d
-  leg.position(travel-1.26,axle)
-  leg.position(travel+1.26,front)
-  leg.position(travel+4.17,horse)
-  d.x=(axle.x+front.x)/2;d.z=(axle.z+front.z)/2
-  d.yaw=Math.atan2(axle.z-front.z,front.x-axle.x)
-  const yaw=Math.atan2(front.z-horse.z,horse.x-front.x)
-  d.steer=Math.atan2(Math.sin(yaw-d.yaw),Math.cos(yaw-d.yaw))
-  drayPose(d,elevation)
-}
-
 export function drayPose(d,elevation){
   const {axle,front,body,horse,rear}=d
   const yaw=d.yaw+d.steer
@@ -143,19 +120,4 @@ export function drayPose(d,elevation){
   const e=elevation(horse.x+.54*body.u,horse.z+.54*body.v)
   d.h=(c+e)/2
   d.pitch=Math.atan2(e-c,1.16)
-}
-
-// Body, shafts and horse occupy different angles around a bend.
-export function clearDrays(teams,x,z){
-  for(const d of teams){
-    if(!d.visible)continue
-    const dx=x-d.x,dz=z-d.z
-    if(dx*dx+dz*dz>49)continue
-    const c=Math.cos(d.yaw),s=Math.sin(d.yaw)
-    if(Math.abs(dx*c-dz*s)<2.27&&Math.abs(dx*s+dz*c)<1.28)return false
-    const {u,v}=d.body,a=x-d.front.x,b=z-d.front.z
-    const t=a*u+b*v
-    if(t>0&&t<4.62&&Math.abs(b*u-a*v)<.8)return false
-  }
-  return true
 }

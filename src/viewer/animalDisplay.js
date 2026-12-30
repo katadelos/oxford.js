@@ -1,3 +1,4 @@
+import {Kind,Bits,Unit} from '../engine/simulation/protocol.js'
 import * as T from 'three'
 import {world,C,S} from '../survey/southRoads.js'
 import {catRig} from '../activity/catRig.js'
@@ -11,9 +12,8 @@ import {cameraRig} from '../activity/taunt.js'
 import {millProduction} from '../activity/millProduction.js'
 import {worksPorters} from '../activity/witneyPorters.js'
 import {transfers} from '../activity/witneyFreight.js'
-import {dockPoint} from '../activity/witneyFreightRoute.js'
+import {dockPoint,drayPose} from '../activity/witneyFreightRoute.js'
 import {carter,drayModel} from '../activity/witneyDray.js'
-import {drayPose} from '../activity/witneyFreightRoute.js'
 
 const {sin,cos,atan2}=Math
 
@@ -53,7 +53,7 @@ function cow(scene,elevation,id,pen){
     mesh.rotateOnWorldAxis(T.Object3D.DEFAULT_UP,atan2(-dz,dx))
     mesh.updateMatrixWorld(true)
     plant()
-    pose(seconds,near,{weight:row.action?0:1,phase:row.travel/920})
+    pose(seconds,near,{weight:row.action?0:1,phase:row.phase})
   }
   return {draw,mesh}
 }
@@ -67,12 +67,13 @@ function dray(d,row,center,u,v,seconds,elevation){
   d.yaw=atan2(-v,u)
   d.axle.x=d.x-1.26*u;d.axle.z=d.z-1.26*v
   d.front.x=d.x+1.26*u;d.front.z=d.z+1.26*v
-  d.steer=Math.asin(T.MathUtils.clamp((row.flags>>8)*1e-6,-1,1))
-  d.bales=row.flags&255
-  d.handling=row.action!==0
-  d.clock=row.action?(row.action>>>4)/60:0
-  d.pace=d.speed=row.speed*.001
-  d.odometer=d.travel=row.travel*.001
+  d.steer=row.steer
+  d.bales=Bits.bales(row.flags)
+  d.handling=Bits.bale(row.action)!==0
+  d.clock=Bits.handling(row.action)/Unit.HZ
+  d.pace=d.speed=row.speed/Unit.MM
+  d.travel=row.travel/Unit.MM
+  d.odometer=d.travel+row.front
   d.visible=true
   drayPose(d,elevation)
   d.model.pose(d,seconds,elevation)
@@ -84,7 +85,7 @@ function streetCat(row,center,yaw,seconds){
   const still=row.action===1
   return {x:center.x,y:center.y,z:center.z,yaw,seed:t-seconds,
     coat:coats[Math.floor(seed*coats.length)],iris:sin(seed*37)>0?0xa0b86b:0xd8a347,
-    size:1+sin(seed*19)*.09,kitten:false,step:row.travel/380,stride:.38,speed:row.speed*.001,
+    size:1+sin(seed*19)*.09,kitten:false,step:row.travel/380,stride:.38,speed:row.speed/Unit.MM,
     look:still?.34*sin(t):0,nod:.03*cos(t*3),sniff:still?Math.max(0,sin(t*.81))**4:0,
     sleep:0,alarm:0,sit:0,groom:0,stalk:0,friendly:0}
 }
@@ -110,8 +111,8 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
   }
   figures.occupations.push((crowd,shade)=>{
     for(const s of stages){
-      if(s.kind===15)play(s,s.phase,!!(s.flags&1),s.flags&2?-1:1,eye,birds.view,shade,crowd)
-      if(s.kind===16)photo(birds.view,shade,s.x,s.y,s.z,s.yaw,s.pitch,s.phase,s.flags?s:null)
+      if(s.kind===Kind.CRICKET)play(s,s.phase,!!Bits.delivery(s.flags),Bits.reverseEnd(s.flags)?-1:1,eye,birds.view,shade,crowd)
+      if(s.kind===Kind.PHOTOGRAPHER)photo(birds.view,shade,s.x,s.y,s.z,s.yaw,s.pitch,s.phase,s.flags?s:null)
     }
     production?.renderHands(crowd,shade)
     if(mill.visible)porters.draw(crowd,millTime,eye,shade)
@@ -139,28 +140,28 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
     for(const d of drays.values())d.visible=false
     for(const c of herd.values())c.mesh.visible=false
     for(const p of rows){
-      if(p.kind!==8&&(p.kind<10||p.kind>18||p.kind===14))continue
-      const [x,z]=world(p.x*.001,p.z*.001)
-      center.set(x,p.y*.001,z)
+      if(p.kind!==Kind.DRAY&&(p.kind<Kind.CATTLE||p.kind>Kind.BIRD||p.kind===Kind.AIRCRAFT))continue
+      const [x,z]=world(p.x/Unit.MM,p.z/Unit.MM)
+      center.set(x,p.y/Unit.MM,z)
       const d=camera.position.distanceTo(center)
-      const u=(C*p.dx-S*p.dz)*1e-6,v=(S*p.dx+C*p.dz)*1e-6
+      const u=(C*p.dx-S*p.dz)/Unit.DIRECTION,v=(S*p.dx+C*p.dz)/Unit.DIRECTION
       const yaw=atan2(u,v)
-      if(p.kind===15||p.kind===16){
-        if(!pitches.has(p.id))pitches.set(p.id,{kind:p.kind,x,y:center.y,z,yaw,pitch:p.travel*.001})
+      if(p.kind===Kind.CRICKET||p.kind===Kind.PHOTOGRAPHER){
+        if(!pitches.has(p.id))pitches.set(p.id,{kind:p.kind,x,y:center.y,z,yaw,pitch:p.travel/Unit.MILLIRADIAN})
         const stage=pitches.get(p.id)
         stage.x=x;stage.z=z;stage.y=center.y;stage.yaw=yaw
-        stage.pitch=p.travel*.001
-        stage.phase=p.action/60
+        stage.pitch=p.travel/Unit.MILLIRADIAN
+        stage.phase=p.action/Unit.HZ
         stage.flags=p.flags
         stage.step=p.speed?p.travel*Math.PI/680:0
         stages.push(stage)
         continue
       }
-      if(p.kind===17){works=p;continue}
-      bounds.radius=p.kind===8?7:p.kind===13?5:2
-      if(p.kind!==8&&!birds.view.intersectsSphere(bounds))continue
+      if(p.kind===Kind.MILL){works=p;continue}
+      bounds.radius=p.kind===Kind.DRAY?7:p.kind===Kind.PUNT?5:2
+      if(p.kind!==Kind.DRAY&&!birds.view.intersectsSphere(bounds))continue
       switch(p.kind){
-        case 8:{
+        case Kind.DRAY:{
           if(d>165)continue
           if(!drays.has(p.id))drays.set(p.id,freight(group,shadeActor,p.id))
           const team=drays.get(p.id)
@@ -171,7 +172,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
           }
           break
         }
-        case 10:{
+        case Kind.CATTLE:{
           if(d>140)continue
           if(!hides){
             hides=herdCoats.acquire().then(()=>{hides=true})
@@ -181,10 +182,10 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
           herd.get(p.id).draw(p,center,u,v,seconds,d)
           break
         }
-        case 11:
+        case Kind.CAT:
           if(d<48)cats.draw(streetCat(p,center,yaw,seconds),seconds,birds.view,camera.position)
           break
-        case 12:{
+        case Kind.PIGEON:{
           const seed=(p.id%997)*.05,fold=p.action===1?1:0
           const peck=Math.max(0,sin(seconds*3.8+seed))**6
           birds.position.copy(center)
@@ -192,15 +193,15 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
           birds.draw(pigeon,seed,yaw,fold*(-.408+peck*.708),0,1-fold,fold,center)
           break
         }
-        case 18:{
+        case Kind.BIRD:{
           const seed=(p.id%997)*.05
           birds.position.copy(center)
           const beat=.5+.5*sin(seconds*.98+seed)
           birds.draw(flyingKinds[p.flags],seed,yaw,-.06*cos(p.action*Math.PI*.004),.24,beat)
           break
         }
-        case 13:
-          if(d<340)punts.push({id:p.flags,position:center.clone(),yaw,distance:d,phase:p.action*.001})
+        case Kind.PUNT:
+          if(d<340)punts.push({id:p.flags,position:center.clone(),yaw,distance:d,phase:p.action/Unit.PER_MILLE})
           break
       }
     }
@@ -209,7 +210,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
     // ahead of a cart delayed by a walker on the Witney road.
     mill.visible=!!works
     if(works){
-      millTime=loading?.clock??works.action/60
+      millTime=loading?.clock??works.action/Unit.HZ
       send??=transfers(mill,elevation,true)
       porters??=worksPorters(mill,elevation)
       porters.update(millTime,eye)
@@ -221,8 +222,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures){
       receive??=transfers(goods,elevation,false)
       receive(unloading,dockTime)
     }
-    production?.update(works?works.action/60:seconds,camera,false)
-    production?.draw()
+    production?.update(works?works.action/Unit.HZ:seconds,camera)
     birds.finish()
     cats.finish()
   }

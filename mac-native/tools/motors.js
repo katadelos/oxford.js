@@ -3,36 +3,14 @@
 import {morris} from '../../src/activity/bullnose.js'
 import {Group} from 'three'
 import {journeys} from '../../src/activity/motorRoutes.js'
-import {motorTraffic} from '../../src/activity/motorTraffic.js'
 import {driverSeat,rearAxle} from '../../src/activity/cabSeats.js'
 import {teams} from '../../src/viewer/horseTeam.js'
 import {draySeat} from '../../src/activity/witneyDray.js'
-import {bearing,garagePoint,showroom} from '../../src/survey/morris.js'
-import {world,angle} from '../../src/survey/southRoads.js'
-import {heightAt} from '../../src/landscape/terrain.js'
 import {character,aviator} from '../../src/activity/people/palette.js'
 import {head,motorist,seatHeight,seated} from '../../src/activity/people/rig.js'
 import {figurePoint,figurePose} from './people.js'
 
 const models=[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make))]
-const tracks=new Map()
-
-// Use the original routing and vehicle envelopes once at export. The
-// shared solver still chooses the speed, gaps and passing line each tick.
-export function motorRoutes(service){
-  const routes=[]
-  motorTraffic().join(service.roads,service.cabs.drivable,({motor,route,start,speed,name})=>{
-    const {spec,envelope,wheelbase}=motor
-    const points=new Float64Array(route.segments.length/3+2)
-    for(let i=0;i<route.segments.length;i+=6){
-      points[i/3]=route.segments[i+1]
-      points[i/3+1]=route.segments[i+2]
-    }
-    points.set(points.subarray(0,2),points.length-2)
-    routes.push({points,start,speed,name,motor:{envelope,wheelbase,track:tracks.get(spec),id:models.indexOf(spec)}})
-  })
-  return routes
-}
 
 export async function motors(actors,write){
   const vehicles=[]
@@ -40,10 +18,8 @@ export async function motors(actors,write){
   const actor={...character(0,aviator),patron:true}
   const grips=new Map()
   for(const [id,spec] of models.entries()){
-    const {group,driver,wheel,wheelRadius,track,update,passengers}=spec.build()
-    tracks.set(spec,track)
+    const {group,driver,wheel,wheelRadius,track,passengers}=spec.build()
     const {length,width,radius,make,drive,wheelbase}=spec
-    update(0,0,0)
     // Split the rim at its actual column head. Leave the column, dash
     // and instruments in the coachwork. The small Renault has a much
     // steeper column than the Morris.
@@ -120,7 +96,5 @@ export async function motors(actors,write){
     const eye=[m[14],m[13]+seatHeight+.8,setback-m[12]-.21]
     vehicles.push({make,length,width,kind,setback,eye,track:dray?1.8:1.7,wheelbase:dray?4.7:2*(setback-rearAxle(cab))})
   }
-  const garage=[...world(...garagePoint(0,.84)),bearing+Math.PI+angle]
-  const display=[showroom.x,heightAt(...showroom.origin)+showroom.floor,showroom.z,showroom.yaw]
-  await write('motors.json',JSON.stringify({vehicles,garage,display,neck:neck.toArray(),journeys:journeys.length}))
+  await write('motors.json',JSON.stringify({vehicles,neck:neck.toArray()}))
 }

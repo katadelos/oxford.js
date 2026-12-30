@@ -701,8 +701,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         wardrobe.prepare(eye:position,forward:forward,right:right,slope:slope,aspect:aspect,
                          height:renderHeight,sun:sunOrigin,
                          sunVector:atmosphere.weather >= 4 ? SIMD4(0,1,0,0) : atmosphere.night > 0 ? .zero : atmosphere.sun,
-                         time:actorTime,alpha:navigation.interpolation,
-                         wet:atmosphere.rain>0,audio:sound)
+                         time:actorTime,audio:sound)
         sound.finish()
         let grids = navigation.grids
         let sunVector = atmosphere.sun

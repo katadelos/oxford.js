@@ -4,7 +4,8 @@ import {openSimulation} from './engine/simulation/bridge.js'
 import {simulationControls} from './viewer/simulationControls.js'
 import {startPlace,simulationMaps} from './viewer/simulationMaps.js'
 import {serviceDisplay} from './viewer/serviceDisplay.js'
-import {sharedStreet,rows} from './viewer/sharedStreet.js'
+import {Entity,Unit} from './engine/simulation/protocol.js'
+import {sharedStreet} from './viewer/sharedStreet.js'
 import {profile,qualityModes} from './engine/profile.js'
 import {createRenderer} from './renderers/index.js'
 import {soundscape} from './activity/sound.js'
@@ -46,7 +47,6 @@ for(const event of ['pointerdown','keydown'])
 const materials=prepareMinerals()
 const s=workshop(scene),plots=plotIndex(),streets=new T.Group()
 const start=startPlace()
-const snapshots=rows()
 let ui,tick=0,pendingFrame,releaseFrame
 const params=new URLSearchParams(location.search)
 const config={scenario:params.get('scenario')??'day'}
@@ -74,12 +74,13 @@ const elevationClear=(a,b,x,z)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&c
 const vegetation=growth(scene,elevationClear,pavement),gravel=aggregate(scene,elevationClear,elevation)
 streets.userData.districts=true
 scene.add(streets)
-const metadata=await simulation.inspect(0xffffffff)
+const snapshots=simulation.display
+const metadata=await simulation.inspect(Entity.META)
 const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uniforms,renderer,false,lighting)
 air.uniforms.mineral.onError=failed
 const {flow,material:canalSurface}=river(scene,air.uniforms)
 const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata)
-const services=serviceDisplay(scene,air.uniforms,elevation,shadeActor,metadata,canalSurface)
+const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)
 const maps=simulationMaps({scene,sun:air.sun,renderer,camera,footways:plots.footways,nav,towns,elevation,simulation})
@@ -122,7 +123,6 @@ function retire(group){
   for(const mesh of nodes){
     if(mesh.isInstancedMesh)mesh.dispose()
     if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
-    if(mesh.userData.cow)mesh.retireAnimal()
     const map=mesh.userData.lazyTexture&&mesh.material.map
     if(map&&!map.userData.tradePrint)map.dispose()
   }
@@ -132,7 +132,7 @@ function retire(group){
 ui=simulationControls(simulation,nav,maps.visit,metadata,maps,
   ()=>display.photograph(()=>display.render(scene,camera,detail.forward)))
 await startup(display.prepare(scene,camera))
-let last=performance.now(),previous=0,cx=Infinity,cz=Infinity
+let last=performance.now(),cx=Infinity,cz=Infinity
 let opening=true
 function watch(){
   const [a,b]=grid(camera.position.x,camera.position.z)
@@ -152,7 +152,7 @@ function draw(t){
     releaseFrame()
     pendingFrame=releaseFrame=null
   }
-  snapshots.present(t,Number($('rate').value))
+  snapshots.present(t,$('rate').value)
   const distance=ui.follow(snapshots.visible,t)
   maps.frame()
   const {x,y,z}=camera.position
@@ -161,7 +161,7 @@ function draw(t){
   towns.update(x,z,height,display.range,false,camera,nav.controls.target,drop)
   backend.terrain?.()
   watch()?.catch(failed)
-  const seconds=snapshots.time/60
+  const seconds=snapshots.time/Unit.HZ
   ui.time(tick)
   flow(seconds,camera.position)
   let sounds
@@ -181,9 +181,8 @@ function draw(t){
   const hidden=detail(camera,air.sun.castShadow,viewport.height,display.range,null,false,ui.driving,nav.controls.enabled)
   if(air.sun.castShadow&&height<50)deposits.update(camera.position,detail.nearby,0)
   const lamps=shadows.select(camera)
-  const people=street.draw(camera,seconds,Math.max(0,Math.min(.2,seconds-previous)),lamps,hidden,viewport.height,sounds)
+  const people=street.draw(camera,seconds,lamps,hidden,viewport.height,sounds)
   sounds?.finish()
-  previous=seconds
   if(!city)shadows.render(camera,lamps,people)
   if(!ui.takePhoto())display.render(scene,camera,detail.forward)
   // Spend spare time preparing signs just outside the current view and

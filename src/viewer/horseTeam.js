@@ -61,7 +61,7 @@ export function horseTeam(kind,carts,elevation,shadeActor){
     })
     for(const paint of paints)paint.dispose()
   }
-  model.update=(travel,steer,speed,inside,driving)=>{
+  model.update=(travel,steer,speed,inside,driving,turn,front)=>{
     const yaw=Math.PI/2+group.rotation.y,u=Math.cos(yaw),v=-Math.sin(yaw)
     const x=group.position.x-u*setback,z=group.position.z-v*setback
     team.driver.firstPerson=inside
@@ -69,13 +69,16 @@ export function horseTeam(kind,carts,elevation,shadeActor){
     team.pace=Math.abs(speed)
     team.backing=speed<0
     team.odometer=travel
+    team.turn=turn
+    team.front=front
     if(dray){
       group.updateMatrix()
       const d=team.dray
       d.frame.matrix.copy(group.matrix).invert()
-      d.x=x;d.z=z;d.yaw=yaw;d.steer=-steer*.42
+      d.x=x;d.z=z;d.yaw=yaw;d.steer=steer
       d.seated=team.seated
-      d.travel=d.odometer=travel
+      d.travel=travel
+      d.odometer=travel+front
       d.pace=team.pace
       d.backing=team.backing
       d.axle.x=x-1.26*u;d.axle.z=z-1.26*v
@@ -84,7 +87,7 @@ export function horseTeam(kind,carts,elevation,shadeActor){
     }else{
       body.u=u;body.v=v
       rear.x=x;rear.z=z
-      team.steer=axle?-steer*.55:0
+      team.steer=axle?steer:0
       horse.x=x+1.38*u+1.53*Math.cos(yaw+team.steer)
       horse.z=z+1.38*v-1.53*Math.sin(yaw+team.steer)
     }

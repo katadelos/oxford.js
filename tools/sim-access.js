@@ -3,7 +3,6 @@ import {grid,world} from '../src/survey/southRoads.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../src/world/obstacles.js'
 import {plotGrid} from '../src/survey/plotIndex.js'
 import {walkingSpace} from '../src/activity/walkingSpace.js'
-import {landingSites} from '../src/engine/simulation/landing.js'
 import {mm,survey,axis} from './sim-survey.js'
 
 import {millWorld,millFloor} from '../src/survey/witneyMill.js'
@@ -92,7 +91,17 @@ export async function access(ground,roof,road){
   const {elevation,streetClear,plots,fittings}=ground
   const space=walkingSpace(fittings)
   const free=(x,z)=>space(x,z)&&streetClear(x,z)
-  const {clear}=landingSites({free,elevation,crowded:()=>false,roof})
+  // Survey the full skid radius on a single deck. Dynamic clearance belongs to Rust.
+  function clear(x,z){
+    if(!free(x,z))return false
+    const y=elevation(x,z)
+    if(roof(x,z)>y+.4)return false
+    for(let i=0;i<12;i++){
+      const a=x+1.45*Math.cos(i*Math.PI/6),b=z+1.45*Math.sin(i*Math.PI/6)
+      if(!free(a,b)||Math.abs(elevation(a,b)-y)>.055)return false
+    }
+    return true
+  }
   const landings=[]
   function offer(x,z){
     if(clear(x,z))landings.push([...survey(x,z),mm(elevation(x,z))])

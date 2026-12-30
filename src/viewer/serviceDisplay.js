@@ -1,3 +1,4 @@
+import {Kind,Entity,LockAction,Bits,Unit} from '../engine/simulation/protocol.js'
 import * as T from 'three'
 import {world,angle} from '../survey/southRoads.js'
 import {locks} from '../survey/canalNavigation.js'
@@ -41,10 +42,10 @@ function train(group,service,dusk,shadeActor,distant){
     if(datum)body.translateZ(-datum)
   }
   function draw(row,dt,camera,range){
-    const dir=row.flags&2?-1:1
+    const dir=Bits.trainReverse(row.flags)?-1:1
     const {road,calls}=dir>0?outTrip:backTrip
-    const s=calls[0].s+dir*(row.travel/1000-(dir>0?0:outward))
-    const stop=row.flags&1?calls.find(call=>Math.abs(call.s-s)<.02):null
+    const s=calls[0].s+dir*(row.travel/Unit.MM-(dir>0?0:outward))
+    const stop=Bits.trainStopped(row.flags)?calls.find(call=>Math.abs(call.s-s)<.02):null
     for(const [i,car] of cars.entries()){
       const d=s+(motor?saloon.datum:(i+.5-cars.length/2)*coachLength)
       const pivot=motor?saloon.pivot:bogieOffset
@@ -61,7 +62,7 @@ function train(group,service,dusk,shadeActor,distant){
     const power=motor?s:s+dir*(cars.length*coachLength+tank.length)/2
     for(const engine of engines){
       if(!motor)align(engine.group,road,power,tank.pivot)
-      engine.update?.(engine.sign*power,engine.sign*dir*row.speed/1000,dt,engine.sign===dir)
+      engine.update?.(engine.sign*power,engine.sign*dir*row.speed/Unit.MM,dt,engine.sign===dir)
     }
     stock.updateMatrixWorld(true)
     if(puffs.length){
@@ -84,19 +85,19 @@ function train(group,service,dusk,shadeActor,distant){
 
 // Each retained object is a rendering resource. No timetable, traffic,
 // interlock or chamber advances while processing a view sample.
-export function serviceDisplay(scene,air,elevation,shadeActor,catalog,canalSurface){
+export function serviceDisplay(scene,air,shadeActor,catalog,canalSurface){
   const actors=new Map()
   function build(row){
     const group=new T.Group()
     scene.add(group)
     let draw
-    if(row.kind===4){
-      const index=catalog.trains.indexOf(row.id-2_000_000_000),service=services[index]
+    if(row.kind===Kind.TRAIN){
+      const index=catalog.trains.indexOf(row.id-Entity.TRAIN),service=services[index]
       if(!service)throw Error('Unknown railway service '+row.id)
       let near,far,selected
       draw=(r,dt,camera)=>{
-        const [x,z]=world(r.x/1000,r.z/1000),p=camera.position
-        const range=Math.hypot(p.x-x,p.y-r.y/1000,p.z-z)
+        const [x,z]=world(r.x/Unit.MM,r.z/Unit.MM),p=camera.position
+        const range=Math.hypot(p.x-x,p.y-r.y/Unit.MM,p.z-z)
         const detailed=range<(near&&selected===near?100:75)
         const model=detailed?(near??=train(group,service,air.dusk,shadeActor,false)):
           (far??=train(group,service,air.dusk,shadeActor,true))
@@ -107,50 +108,51 @@ export function serviceDisplay(scene,air,elevation,shadeActor,catalog,canalSurfa
         }
         model.draw(r,dt,camera,Math.max(0,range-38))
       }
-    }else if(row.kind===19){
+    }else if(row.kind===Kind.SHUNT){
       let yard
       function shade(root){
         root.traverse(mesh=>{if(mesh.isMesh&&!mesh.material.isMeshBasicMaterial)shadeActor(mesh)})
       }
       draw=(r,dt,camera)=>{
-        yard??=yardWorking(group,camera,null,shade,elevation,!(r.flags&1),()=>true)
-        yard.present(r,dt)
+        yard??=yardWorking(group,camera,shade,!Bits.shuntShed(r.flags))
+        yard(r,dt)
       }
-    }else if(row.kind===5){
-      const i=row.id-2_100_000_000
+    }else if(row.kind===Kind.BOAT){
+      const i=row.id-Entity.BOAT
       const boat=narrowboat(group,colours[i%4],i%3!==1,true)
       boat.castShadow=false
       shadeActor(boat)
       draw=r=>{
-        const [x,z]=world(r.x/1000,r.z/1000)
-        group.position.set(x,r.y/1000,z)
+        const [x,z]=world(r.x/Unit.MM,r.z/Unit.MM)
+        group.position.set(x,r.y/Unit.MM,z)
         group.rotation.y=-angle-Math.atan2(r.dz,r.dx)
         group.updateMatrixWorld(true)
       }
-    }else if(row.kind===6){
-      const name=catalog.locks[row.id-2_200_000_000],site=locks.find(lock=>lock.name===name)
+    }else if(row.kind===Kind.LOCK){
+      const name=catalog.locks[row.id-Entity.LOCK],site=locks.find(lock=>lock.name===name)
       if(!site)throw Error('Unknown canal lock '+name)
       const lock={site,gates:[0,0],paddles:[0,0]}
       const apply=workingLock(group,lock,canalSurface)
       group.traverse(mesh=>{if(mesh.isMesh&&mesh.material!==canalSurface)shadeActor(mesh)})
       draw=r=>{
-        lock.water=r.y/1000
-        const t=r.travel/1e6
+        lock.water=r.y/Unit.MM
+        const t=r.travel/Unit.DIRECTION
         for(let i=0;i<2;i++){
-          const open=r.flags&(4<<i),turn=r.action===i+1?t:0
+          const open=i?Bits.gateLower(r.flags):Bits.gateUpper(r.flags)
+          const turn=r.action===(i?LockAction.LOWER:LockAction.UPPER)?t:0
           lock.gates[i]=open?1-turn:turn
-          lock.paddles[i]=r.action===i+3?Math.min(1,t/.08,(1-t)/.08):0
+          lock.paddles[i]=r.action===(i?LockAction.EMPTY:LockAction.FILL)?Math.min(1,t/.08,(1-t)/.08):0
         }
         apply()
       }
     }else{
-      const name=catalog.gates[row.id-4_000_000_000]
+      const name=catalog.gates[row.id-Entity.GATE]
       const source=crossings.find(site=>site.id===name)
       if(!source)throw Error('Unknown crossing '+name)
       const leaf={...source},apply=gates(group,[leaf],air.dusk)
       group.traverse(mesh=>{if(mesh.isMesh&&!mesh.material.isMeshBasicMaterial)shadeActor(mesh)})
       draw=(r,dt,camera)=>{
-        leaf.amount=r.action/240
+        leaf.amount=r.action/Unit.GATE_SWING
         apply(camera,true)
       }
     }
@@ -165,7 +167,7 @@ export function serviceDisplay(scene,air,elevation,shadeActor,catalog,canalSurfa
     stamp=seconds
     for(const {group} of actors.values())group.visible=false
     for(const row of rows){
-      if(row.kind!==19&&(row.kind<4||row.kind>7))continue
+      if(row.kind!==Kind.SHUNT&&(row.kind<Kind.TRAIN||row.kind>Kind.GATE))continue
       const actor=actors.get(row.id)??build(row)
       actor.group.visible=true
       actor.draw(row,dt,camera)

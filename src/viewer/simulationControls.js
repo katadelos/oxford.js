@@ -1,5 +1,5 @@
 import {downloadSession} from '../engine/simulation/bridge.js'
-import {driverView} from './sharedStreet.js'
+import {Command,Entity,Event as SimEvent,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {cabTypes} from '../activity/cabSeats.js'
 import {touchControls} from './touch.js'
 import {world,angle} from '../survey/southRoads.js'
@@ -67,15 +67,15 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     <div><button id="visit">Look here</button><button id="join">Walk here</button></div>
     <label>Follow player <input type="checkbox" id="followPlayer"></label>
     <label>Wait for <select id="condition">
-      <option value="train_arrived">Train arrival</option>
-      <option value="gate_open">Crossing opens</option>
-      <option value="lock_finished">Lock operation</option>
-      <option value="cab_ready">Cab pickup</option>
-      <option value="cab_arrived">Cab arrival</option>
-      <option value="motor_arrived">Motor arrival</option>
-      <option value="landed">Aircraft landing</option>
-      <option value="boarded">Boarding</option>
-      <option value="cart_clear">Cart clears crossing</option>
+      <option value="${SimEvent.TRAIN_ARRIVED}">Train arrival</option>
+      <option value="${SimEvent.GATE_OPEN}">Crossing opens</option>
+      <option value="${SimEvent.LOCK_FINISHED}">Lock operation</option>
+      <option value="${SimEvent.CAB_READY}">Cab pickup</option>
+      <option value="${SimEvent.CAB_ARRIVED}">Cab arrival</option>
+      <option value="${SimEvent.MOTOR_ARRIVED}">Motor arrival</option>
+      <option value="${SimEvent.LANDED}">Aircraft landing</option>
+      <option value="${SimEvent.BOARDED}">Boarding</option>
+      <option value="${SimEvent.CART_CLEAR}">Cart clears crossing</option>
     </select></label>
     <div><button id="wait">Wait</button><button id="stopWaiting" disabled>Stop waiting</button></div>
     <details><summary>Travel</summary>
@@ -220,7 +220,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   button('resume',()=>{splash.close();canvas.focus()})
   button('atlasButton',()=>{closePanels();release();maps.showMap()})
   button('train',()=>visit(maps.stationView,'railway'))
-  button('fly',()=>flying?command('land'):visit(['Flight',camera.position.x,camera.position.z,0,5],'fly'))
+  button('fly',()=>flying?command(Command.LAND):visit(['Flight',camera.position.x,camera.position.z,0,5],'fly'))
   button('viewpoint',()=>{outside=!outside})
   button('mode',async()=>{
     closePanels()
@@ -245,64 +245,64 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   }
   button('visit',async()=>{$('followPlayer').checked=false;await observe()})
   button('join',async()=>{
-    await command('relocate',point())
+    await command(Command.RELOCATE,point())
     await observe()
     $('followPlayer').checked=true
     $('view').focus()
   })
   for(const [i,spec] of Object.values(cabTypes).entries())$('carriage').add(new Option(spec.name,i+1))
-  button('hailCab',()=>command('hail',{value:Number($('carriage').value)}))
-  button('book',()=>command('book',point()))
+  button('hailCab',()=>command(Command.HAIL,{value:Number($('carriage').value)}))
+  button('book',()=>command(Command.BOOK,point()))
   button('rideTrain',async()=>{
-    const p=await sim.inspect(3000000000)
+    const p=await sim.inspect(Entity.PLAYER)
     if(!p)return message('Choose Walk here on the station platform first.')
     for(const i of metadata.trains){
-      const train=await sim.inspect(2000000000+i),door=train.platform
-      if(door&&Math.hypot(p.x-door.x,p.z-door.z)<=3200)return command('board',{target:train.id})
+      const train=await sim.inspect(Entity.TRAIN+i),door=train.platform
+      if(door&&Math.hypot(p.x-door.x,p.z-door.z)<=3200)return command(Command.BOARD,{target:train.id})
     }
     message('Move to the open doorway of a waiting train.')
   })
-  button('leave',()=>command('alight'))
-  button('cancelCab',()=>command('cancel'))
+  button('leave',()=>command(Command.ALIGHT))
+  button('cancelCab',()=>command(Command.CANCEL))
   for(const [i,id] of metadata.garage.entries())$('motorModel').add(new Option(metadata.vehicles[id],i+1))
   button('motorDrive',async()=>{
     const value=Number($('motorModel').value)
     await observe()
-    await command('drive',{...point(),value})
+    await command(Command.DRIVE,{...point(),value})
     $('followPlayer').checked=true
     closePanels()
     canvas.focus()
   })
-  button('drive',()=>command('drive'))
-  button('motorExit',()=>command('alight'))
+  button('drive',()=>command(Command.DRIVE))
+  button('motorExit',()=>command(Command.ALIGHT))
   button('motorView',()=>{outside=!outside;canvas.focus()})
   button('motorPilot',()=>{
-    if(automatic)return command('brake')
+    if(automatic)return command(Command.BRAKE)
     release()
     maps.chauffeur()
   })
-  button('chauffeur',()=>command('chauffeur',point()))
-  button('halt',()=>command('brake'))
-  button('flyTo',()=>command('fly',point()))
-  button('touchDown',()=>command('land'))
-  for(const [i,name] of metadata.locks.entries())$('chamber').add(new Option(name,2200000000+i))
+  button('chauffeur',()=>command(Command.CHAUFFEUR,point()))
+  button('halt',()=>command(Command.BRAKE))
+  button('flyTo',()=>command(Command.FLY,point()))
+  button('touchDown',()=>command(Command.LAND))
+  for(const [i,name] of metadata.locks.entries())$('chamber').add(new Option(name,Entity.LOCK+i))
   const lock=(verb,value=0)=>command(verb,{target:Number($('chamber').value),value})
-  button('lockAuto',()=>lock('lock_auto'))
-  button('lockManual',()=>lock('lock_manual'))
-  for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock('lock',i))
+  button('lockAuto',()=>lock(Command.LOCK_AUTO))
+  button('lockManual',()=>lock(Command.LOCK_MANUAL))
+  for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock(Command.LOCK,i))
   const touch=touchControls(),keys=new Set()
   const scales=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
   let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,mode
   let yaw=0,pitch=0,heading=0,lastMotion='',drag
   const clamp=value=>Math.max(-1,Math.min(1,value))
   function follow(poses,t){
-    const p=poses.find(p=>p.kind===9)
+    const p=poses.find(p=>p.kind===Kind.PLAYER)
     const vehicle=p?.parent?poses.find(q=>q.id===p.parent):null
     const watching=p&&$('followPlayer').checked
-    driving=watching&&vehicle?.kind===3
-    flying=watching&&vehicle?.kind===14
-    automatic=driving&&vehicle.action===6
-    const nearby=watching&&!vehicle&&poses.find(q=>q.kind===3&&!q.speed&&metadata.garage.includes(q.flags)
+    driving=watching&&vehicle?.kind===Kind.MOTOR
+    flying=watching&&vehicle?.kind===Kind.AIRCRAFT
+    automatic=driving&&vehicle.action===VehicleAction.CHAUFFEUR
+    const nearby=watching&&!vehicle&&poses.find(q=>q.kind===Kind.MOTOR&&!q.speed&&metadata.garage.includes(q.flags)
       &&Math.hypot(p.x-q.x,p.z-q.z)<5500)
     if($('motor').hidden!==(!driving&&!nearby))$('motor').hidden=!driving&&!nearby
     if($('drive').hidden!==!nearby)$('drive').hidden=!nearby
@@ -355,18 +355,17 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       if($('needle').getAttribute('transform')!==rotation)$('needle').setAttribute('transform',rotation)
       return distance
     }
-    const [x,z]=world(p.x*.001,p.z*.001)
-    const y=p.y*.001+(vehicle&&vehicle.kind!==4?0:1.65)
-    if(vehicle)heading=Math.atan2(vehicle.dx,-vehicle.dz)+angle+yaw
-    else heading=yaw
+    const bearing=vehicle?Math.PI-vehicle.heading+angle:0
+    heading=bearing+yaw
     if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
-    const tilt=outside?pitch-.24:pitch
-    const u=Math.sin(heading)*Math.cos(tilt),v=-Math.cos(heading)*Math.cos(tilt),h=Math.sin(tilt)
-    const reach=outside?6:0
-    eye.set(x-u*reach,y-h*reach,z-v*reach)
-    target.set(x+u*10,y+h*10,z+v*10)
-    camera.lookAt(target)
-    if(firstPerson&&driving)driverView(camera,vehicle,metadata)
+    const mounted=driving&&(outside||vehicle.action!==VehicleAction.BOARDING)
+    const origin=mounted?vehicle:p
+    const [x,z]=world(origin.x*.001,origin.z*.001),y=origin.y*.001
+    const kind=driving&&!mounted?Kind.CARRIAGE:vehicle?.kind??0
+    const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mounted?metadata.mounts[vehicle.flags]:null)
+    eye.set(x+view[0],y+view[1],z+view[2])
+    camera.quaternion.fromArray(view,3)
+    target.set(0,0,-10).applyQuaternion(camera.quaternion).add(eye)
     if(camera.near!==.06||camera.fov!==68){camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()}
     if(flying){
       $('instruments').textContent=Math.round(y)+' m · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
@@ -400,8 +399,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     const a=heading-angle,c=Math.cos(a),s=Math.sin(a)
     const x=Math.round((dx*c-dz*s)*speed),z=Math.round((dx*s+dz*c)*speed)
     const braking=driving&&(touch.braking||keys.has('Space'))
-    const motion=braking?['brake',{}]:driving?['steer',{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?(fast?12000:7500):2400))}]:
-      flying?['pilot',{x,z,value:Math.round(lift*9000)}]:['walk',{x,z}]
+    const motion=braking?[Command.BRAKE,{}]:driving?[Command.STEER,{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?(fast?12000:7500):2400))}]:
+      flying?[Command.PILOT,{x,z,value:Math.round(lift*9000)}]:[Command.WALK,{x,z}]
     const token=motion[0]+':'+motion[1].x+':'+(motion[1].z??0)+':'+(motion[1].value??0)
     if(token===lastMotion||!lastMotion&&!dx&&!dz&&!lift&&!braking)return
     lastMotion=dx||dz||lift||braking?token:''
@@ -516,7 +515,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     if(!$('followLight').checked)return
     for(const id of ['aurora','overrideSky'])if($(id).checked)$(id).click()
   }
-  $('weather').addEventListener('change',action(()=>command('weather',{
+  $('weather').addEventListener('change',action(()=>command(Command.WEATHER,{
     value:({Rain:1,Thunderstorm:1,Snow:2})[$('weather').value]??0
   })))
   function time(tick){
@@ -532,7 +531,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   }
   function events(batch){
     for(const event of batch){
-      if(['accepted','refused','boarded','alighted','cab_ready','cab_arrived','blocked'].includes(event.kind)){
+      if([SimEvent.ACCEPTED,SimEvent.REFUSED,SimEvent.BOARDED,SimEvent.ALIGHTED,SimEvent.CAB_READY,SimEvent.CAB_ARRIVED,SimEvent.BLOCKED].includes(event.kind)){
         message(event.kind.replaceAll('_',' ')+' · tick '+event.tick)
       }
     }

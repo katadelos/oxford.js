@@ -4,7 +4,6 @@ import * as T from 'three'
 import {heightAt} from '../../src/landscape/terrain.js'
 import {windowShape} from '../../src/core/windowShapes.js'
 import {foliage} from './foliage.js'
-import {skyline} from './roofs.js'
 import {specimens} from './specimens.js'
 import {deckMetal,setts} from '../../src/landscape/sett.js'
 
@@ -179,7 +178,7 @@ function lettering() {
 }
 
 export async function packer(write) {
-  const roofs = skyline(), leaves = foliage()
+  const leaves = foliage()
   const indexShape = vertexIndex()
   const shared = new WeakSet(), shapes = new WeakMap()
   const signs = lettering(), pages = [], streets = [], roads = [], draws = new Page()
@@ -393,7 +392,6 @@ export async function packer(write) {
       triangles += length*(shoots?mesh.count:end-begin)/3
       instances += end-begin
     }
-    const roof = roofs.capture(mesh)
     for (let i=0; i<count; i++) {
       const k = i*14
       if (!shoots && mesh.isInstancedMesh) {
@@ -402,7 +400,6 @@ export async function packer(write) {
       } else matrix.copy(mesh.matrixWorld)
       const e = matrix.elements
       if (street && mesh.isInstancedMesh) high = Math.max(high,e[13]-datum)
-      roof?.(i,e)
       for (let j=0; j<4; j++) {
         f[k+j*3] = e[j*4]
         f[k+j*3+1] = e[j*4+1]
@@ -515,7 +512,6 @@ export async function packer(write) {
     await write('draws.bin',draws.bytes())
     await write('crowns.bin',crowns.bytes())
     await write('crowns.json',JSON.stringify(tiers))
-    await roofs.finish(write)
     await leaves.finish(write)
     const atlas = await signs.finish(write)
     await write('city.json',JSON.stringify({pages,streets,atlas}))

@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {grounds} from '../landscape/pitches.js'
 import {figures} from './figures.js'
 import {character,cricketer,umpire} from './people/palette.js'
 import * as rig from './people/rig.js'
@@ -231,16 +230,5 @@ export function matchRig(batches,elevation){
     players=teams.get(ground)??lineup(ground)
     t=phase-3
     delivery(hit,side)
-  }
-}
-
-export function matches(batches,air,elevation){
-  const play=matchRig(batches,elevation)
-  return function(time,camera,frustum,contact,pedestrians){
-    if(air.wetness.value||air.snow.value||air.dusk.value||air.haze.value>.7)return
-    for(const ground of grounds){
-      const clock=time+Math.abs(ground.z)%20,number=Math.floor(clock/20)
-      play(ground,clock%20,number%2===0,number%4<2?1:-1,camera,frustum,contact,pedestrians)
-    }
   }
 }

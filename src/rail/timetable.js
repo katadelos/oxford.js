@@ -4,7 +4,7 @@ import {services} from './network.js'
 // (Culham Ticket Office, Lost stations and halts), records two Oxford
 // steam cars, serving the northern and Wycombe branches. Restricted
 // here to the surveyed stops. One train holds each single line.
-// All movements, including skipping a wait, share one railway clock.
+// Sample the service curves once while compiling city routes and crossings.
 const mod=(t,n)=>t-n*Math.floor(t/n)
 const dwell=22
 // Compute the speed profile in both directions once. Limit the
@@ -90,30 +90,6 @@ schedule(abingdon,southern/2,radley.phase+meet.start-8)
 export function position(train,clock){
   const t=mod(clock-train.phase,train.period)
   const leg=train.schedule.find(leg=>leg.end>t)??train.schedule[0]
-  const {dir,depart,end,stop,trip}=leg
-  const elapsed=t-depart,remaining=end-t
-  const {s,speed}=elapsed>0?leg.at(elapsed):{s:stop.s,speed:0}
-  const wait=Math.max(0,-elapsed),since=t-leg.start
-  const opening=Math.max(0,Math.min(1,since*1.25,(wait-.25)*1.25))
-  return {leg,road:trip.road,dir,s,speed,since,remaining,wait,opening}
-}
-export function until(train,leg,clock){
-  return mod(train.phase+leg.start-clock,train.period)
-}
-
-// Light engine runs clear of the points, comes back past the standing
-// rake on the loop and eases onto the other end, always facing the
-// same way. Both the frame and wheel motion follow the travelled path.
-export function enginePosition(state,offset){
-  const {s,road,leg,dir,since}=state
-  if(since>=leg.turn)return {road,s:s+dir*offset,speed:state.speed}
-  const {route,low,high,clear,pass,couple}=leg.trip.loop
-  const [start,end]=dir>0?[low,high]:[high,low]
-  function move(road,from,to,t,duration){
-    t/=duration
-    return {road,s:from+(to-from)*t*t*(3-2*t),speed:(to-from)*6*t*(1-t)/duration}
-  }
-  if(since<clear)return move(road,s-dir*offset,s+start,since,clear)
-  if(since<clear+pass)return move(route,dir>0?0:route.length,dir>0?route.length:0,since-clear,pass)
-  return move(road,s+end,s+dir*offset,since-clear-pass,couple)
+  const {depart,stop,trip}=leg
+  return {leg,road:trip.road,s:t>depart?leg.at(t-depart).s:stop.s}
 }

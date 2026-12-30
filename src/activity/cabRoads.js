@@ -1,7 +1,7 @@
 import {streets,roadSurfaces} from '../survey/plan.js'
 import {stationMouth} from '../survey/canalSurvey.js'
 import {broad,newWalk,bankWalk,world} from '../survey/southRoads.js'
-import {spatialIndex,streetIndex} from '../core/spatial.js'
+import {spatialIndex} from '../core/spatial.js'
 
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 const walks=new Set([broad,newWalk,bankWalk])
@@ -97,39 +97,8 @@ function network(local){
   return edges
 }
 
-let localRoads
 export function motorRoads(){
-  return localRoads??=roadNetwork(true)
-}
-
-// A vehicle brought to a village doesn't need a continuous cab route
-// back to Carfax. Use the surveyed carriageways before the destination
-// streams in, including single-track lanes but excluding gravel walks.
-export function drivingStart(place,spec){
-  const [name,x,z,degrees]=place,bearing=degrees*Math.PI/180
-  const end=spec.length/2+2,roads=motorRoads(),options=[]
-  for(const {a,b,width,length} of roads.edges){
-    if(length<2*end)continue
-    const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
-    const d=Math.max(end,Math.min(length-end,(x-a.x)*dx+(z-a.z)*dz))
-    if((a.x+d*dx-x)**2+(a.z+d*dz-z)**2>500**2)continue
-    const lane=Math.min(2.6,width/4,(width-spec.width)/2-.35)
-    for(const sign of [-1,1]){
-      const heading=Math.atan2(sign*dx,-sign*dz)
-      for(const offset of [0,-7,7,-16,16]){
-        const t=d+offset
-        if(t<end||t>length-end)continue
-        const p=a.x+t*dx+sign*lane*dz,q=a.z+t*dz-sign*lane*dx
-        if(roads.junction(p,q))continue
-        const cost=Math.hypot(p-x,q-z)-4*Math.cos(heading-bearing)
-        options.push({x:p,z:q,heading,cost})
-      }
-    }
-  }
-  options.sort((a,b)=>a.cost-b.cost)
-  const first=options[0]
-  const arrival=first?[name,first.x,first.z,degrees]:place
-  return {spec,options:options.filter(p=>distance(p,first)<140),arrival}
+  return {edges:network(true)}
 }
 
 // Round a turn within the available carriageway. Limit the tangent
@@ -183,90 +152,34 @@ export function corners(route){
   return out
 }
 
-// Compare delay in metres, with the same allowance for a stationary
-// line when pricing a new journey and when reconsidering a round.
-// A brief stop for a crossing costs less than a detour round the block.
-export function queueDelay(c){
-  const wait=Math.max(0,(c.held??0)-6)
-  return 40*(1-c.pace/2.8)**2+Math.min(150,wait*3)
-}
-
 export function cabRoads(){
-  return roadNetwork(false)
-}
-
-function roadNetwork(local){
-  const edges=network(local)
-  // Include the mouths of side streets, even when the approaching
-  // horse is following the straight arm of a junction.
-  const junctions=spatialIndex(16)
-  for(const edge of edges)for(const p of [edge.a,edge.b]){
-    if(p.links.length<3||p.links[0]!==edge)continue
-    const r=3+Math.max(...p.links.map(e=>e.a===p?e.first:e.last))/2
-    junctions.add({x:p.x,z:p.z,r},p.x-r,p.z-r,p.x+r,p.z+r)
-  }
-  function junction(x,z){
-    const near=junctions.at(x,z)
-    if(near)for(const p of near)if((p.x-x)**2+(p.z-z)**2<p.r*p.r)return true
-    return false
-  }
-  // Include the pavement up to three metres beyond either kerb.
-  const pickups=streetIndex(16)
-  edges.forEach(({a,b,first,last},i)=>{
-    const reach=Math.max(first,last)/2+3
-    pickups.add(i,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
-      Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach)
-  })
-  function nearest(x,z,pickup=false,heading){
+  const edges=network(false)
+  function nearest(x,z){
     let best=Infinity,stop
-    for(const edge of pickup?pickups.at(x,z)??[]:edges.keys()){
+    for(const edge of edges.keys()){
       const r=edges[edge],{a,b}=r,t=project({x,z},r),width=r.first+(r.last-r.first)*t
-      // At a junction the closest centreline can be the mouth of a
-      // narrow side road. Measure the width along the booked course.
-      if(heading!==undefined&&Math.abs((b.x-a.x)*Math.sin(heading)+(b.z-a.z)*Math.cos(heading))<.85*r.length)continue
       const u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z),d=(u-x)**2+(v-z)**2
       // On a broad avenue a distant side-street centreline may be
       // nearer than the crown of the road we are actually standing on.
       const gap=Math.sqrt(d)-width/2
       const score=Math.max(0,gap)+.01*Math.sqrt(d)
-      if(score>=best||pickup&&gap>3)continue
+      if(score>=best)continue
       best=score
       stop={x:u,z:v,edge,width,heading:Math.atan2(b.x-a.x,b.z-a.z)}
     }
     return stop
   }
 
-  // Price queues in equivalent metres of unobstructed travel. A team at a
-  // walking pace adds a small delay; a stopped line can justify another street.
-  function delays(carts,driver){
-    const queues=new Map()
-    for(const c of carts){
-      if(!c.body||c===driver||c.parked||c.away||c.pace>=2.8)continue
-      const {x,z,u,v}=c.body,p=nearest(x,z,true)
-      if(!p||distance(p,c.body)>p.width/2)continue
-      const along=u*Math.sin(p.heading)+v*Math.cos(p.heading)
-      if(Math.abs(along)<.7)continue
-      const edge=edges[p.edge]
-      if(!queues.has(edge))queues.set(edge,[])
-      queues.get(edge).push({at:project(p,edge),forward:along>0,delay:4+queueDelay(c)})
-    }
-    return queues
-  }
-
   // Dijkstra from the projected pickup to the projected destination.
   // Partial first and last edges allow both directions without detours
   // to a junction. Prefer the wider carriageways on longer journeys.
-  function trip(from,to,carts,driver){
-    const queues=delays(carts,driver)
+  function trip(from,to){
     const start=edges[from.edge],end=edges[to.edge]
     const queue=new Set(),cost=new Map(),prev=new Map()
     function visit(p,q,edge){
       const a=p===edge.a?0:p===edge.b?1:project(p,edge)
       const b=q===edge.a?0:q===edge.b?1:project(q,edge)
-      let next=(cost.get(p)??0)+Math.abs(b-a)*edge.cost
-      if(queues.has(edge))for(const team of queues.get(edge)){
-        if(team.forward===(b>a)&&team.at>=Math.min(a,b)&&team.at<=Math.max(a,b))next+=team.delay
-      }
+      const next=(cost.get(p)??0)+Math.abs(b-a)*edge.cost
       if(next>=(cost.get(q)??Infinity))return
       cost.set(q,next)
       prev.set(q,{p,first:edge.first+(edge.last-edge.first)*a,last:edge.first+(edge.last-edge.first)*b})
@@ -282,7 +195,6 @@ function roadNetwork(local){
       if(p===end.a||p===end.b)visit(p,to,end)
       for(const e of p.links)visit(p,p===e.a?e.b:e.a,e)
     }
-    if(local&&!prev.has(to))return null
     const points=[to]
     let q=to
     while(q!==from){
@@ -294,5 +206,5 @@ function roadNetwork(local){
     points.push(from)
     return corners(points.reverse())
   }
-  return {nearest,trip,edges,junction}
+  return {nearest,trip,edges}
 }

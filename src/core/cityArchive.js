@@ -14,7 +14,7 @@ import {bindings as books} from '../university/libraryPaint.js'
 import {canvasArt} from '../university/sheldonianPaint.js'
 import {almanack,bindings as presses} from '../districts/radcliffe/cameraPaint.js'
 import {emblem} from '../districts/north/eaglePaint.js'
-import {restoreCity,restoreHerds} from './cityState.js'
+import {restoreCity} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
 import {setts,deckMetal} from '../landscape/sett.js'
 import {treeShape} from '../landscape/v2/treeShapes.js'
@@ -185,7 +185,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       if(libraries)for(const library of libraries)library.dispose()
     }
   }
-  function* install({group,builder,plots,western,lighting,shared,resources,physical,library,herds=true},acquired){
+  function* install({group,builder,plots,western,lighting,shared,resources,physical,library},acquired){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
@@ -412,7 +412,6 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       group.userData.assets=shapes
       if(independent)shapes.push(...paints,...textures)
       else shapes.push(...paints.slice(shared.paints.length),...textures.slice(shared.textures.length))
-      if(!import.meta.simulation&&herds)yield* restoreHerds(group)
       group.userData.assets.push(...acquired)
       acquired.clear()
       if(libraries){

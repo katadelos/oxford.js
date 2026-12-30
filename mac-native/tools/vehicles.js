@@ -1,6 +1,6 @@
-import {exportTraffic} from './traffic.js'
 import * as T from 'three'
-import {traffic} from '../../src/activity/traffic.js'
+import {vehicleDisplay} from '../../src/activity/traffic.js'
+import {trafficPlan} from '../../tools/sim-traffic.js'
 import {stride,backStride} from '../../src/activity/horse.js'
 import {stable} from '../../src/activity/coats.js'
 import {stationClips} from './station.js'
@@ -9,7 +9,6 @@ import {aviator,character} from '../../src/activity/people/palette.js'
 import {seated} from '../../src/activity/people/rig.js'
 import {figurePose,figurePoint} from './people.js'
 import {freight} from './freight.js'
-import {motorRoutes} from './motors.js'
 
 const white=new T.MeshLambertMaterial({vertexColors:true})
 const lead=2.91
@@ -68,7 +67,7 @@ export function horseFrame({geometry,horsePose},coat){
 }
 
 // Run traffic.js's own presentation pass with one team and a level bed.
-// The native route supplies grade and bearing at the real rear axle.
+// Shared poses supply grade and bearing at the real rear axle.
 function driverRig(){
   let driver
   const crowd={
@@ -92,7 +91,8 @@ function driverRig(){
 function studio({streetClear,plots}){
   const {crowd,pose}=driverRig()
   const batches=[]
-  const service=traffic(batches,()=>0,crowd,streetClear,plots.pavement)
+  const {fleet}=trafficPlan(streetClear,plots.pavement)
+  const service=vehicleDisplay(batches,()=>0,crowd,null,{fleet})
   const [reins]=batches
   for(const batch of batches){
     batch.mesh=new T.InstancedMesh(batch.geometry,white,batch===reins?32:1)
@@ -107,22 +107,20 @@ function studio({streetClear,plots}){
     cart.odometer=distance
     cart.pace=pace
     cart.body={u:1,v:0,rear:{x:0,z:0},horse:{x:lead,z:0}}
-    service.select(eye,()=>true,null,[],[],1)
-    service.render(true,()=>{},false,1,time)
+    service.select(eye,()=>true,null,[],[])
+    service.render(true,()=>{},time)
     cart.body=null
     cart.odometer=odometer
     cart.pace=cruise
     cart.group=group
     cart.backing=backing
   }
-  return {service,sample,driver:()=>[pose(),reins.mesh]}
+  return {teams:fleet,costumes:service.costumes,sample,driver:()=>[pose(),reins.mesh]}
 }
 
 export async function vehicles(actors,ground,write){
   const paint=await livery()
-  const {service,sample,driver}=studio(ground)
-  await exportTraffic(write,{plots:ground.plots,streetClear:ground.streetClear,routes:motorRoutes(service)})
-  const teams=service.fleet.filter(cart=>cart!==service.cabs.vehicle)
+  const {teams,costumes,sample,driver}=studio(ground)
   const clips=new Set(),coats=new Map()
   function pose(name,...parts){
     const group=new T.Group()
@@ -136,7 +134,7 @@ export async function vehicles(actors,ground,write){
   const drivers=[],singles=new Map()
   for(const cart of teams){
     const kind=cart.kind??'carrier'
-    const parts=service.costumes.get(cart.driver)
+    const parts=costumes.get(cart.driver)
     const team=parts.filter(piece=>piece.batch.horsePose)
     const horses=team.map(({batch,offset,phase})=>{
       if(!coats.has(batch))coats.set(batch,coats.size)

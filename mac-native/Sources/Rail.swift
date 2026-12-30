@@ -14,156 +14,80 @@ struct RailSound {
     let effects: [Effect]
 }
 
-final class Rail {
-    let exhaust = Exhaust()
-    private let yard: Yard
-    private let navigation: Navigation
-    private var models = [RailPose]()
-    private var previous = [String:RailPose]()
-    private var oldSeat: (SIMD3<Float>,Float,Float)?
-    var viewpoint: (point: SIMD3<Float>, yaw: Float, pitch: Float) {
-        let eye = navigation.cameraPosition, yaw = navigation.yaw, pitch = navigation.pitch
-        guard riding, let (p,y,t) = oldSeat else { return (eye,yaw,pitch) }
-        let alpha = navigation.interpolation
-        return (p+(eye-p)*alpha,y+(yaw-y).remainder(dividingBy:2 * .pi)*alpha,t+(pitch-t)*alpha)
+// Coach spacing, door side and track geometry for articulated stock.
+enum RailPlan {
+    struct Layout: Decodable { let coachLength, bogieOffset: Double }
+    struct Service: Decodable {
+        let number: String
+        let radius: Double
+        let out, back: Trip
+        let legs: [Leg]
+        let coachCount: Int
+        let engine: Engine
+        let motor: Motor?
     }
-    private var movement = SIMD4<Float>.zero
-    private var revision = 0
-    private(set) var riding = false
-    private(set) var canAlight = false
-    private(set) var status: String?
-    private(set) var prompt: String?
-    private(set) var secondary: String?
-    private(set) var outside = false
-    private(set) var sound: RailSound?
-    private(set) var callLabel = "Whistle"
-    private var latestSound: RailSound?, priorSound: RailSound?
-    private var effects = [RailSound.Effect]()
-    private(set) var services = [String]()
-    private(set) var selected = -1
-    private(set) var connection = "", calling = "", next = ""
+    struct Engine: Decodable { let length, pivot: Double }
+    struct Motor: Decodable { let datum, pivot: Double }
+    struct Stop: Decodable { let name: String; let s, side: Double }
+    struct Leg: Decodable { let stop, next: Stop; let dir: Double }
+    struct Trip: Decodable { let knots: [SIMD4<Double>] }
+}
 
-    init(navigation: Navigation) throws {
-        self.navigation = navigation
-        yard = try Yard(Bundle.main.resourceURL!.appendingPathComponent("World"))
-        navigation.yard = yard
-    }
+func railEase(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double {
+    let t = min(1,max(0,(x-a)/(b-a)))
+    return t*t*(3-2*t)
+}
 
-    // Capture controls on the main thread. Navigation runs this closure
-    // before advancing the crowd and publishes both snapshots together.
-    func tick(_ dt: Float) -> () -> (() -> Bool) {
-        let input = arguments(.tick,dt:dt), railway = navigation.railway
-        movement = .zero
-        return { [self, revision] in
-            let state = railway.advance(input)
-            return {
-                guard self.revision == revision else { return false }
-                self.apply(state,render:true)
-                return true
-            }
+extension Array where Element == SIMD4<Double> {
+    // Carry on along the final chord for a bogie beyond a terminal stop.
+    func railPoint(_ s: Double) -> SIMD3<Double> {
+        var i = 0, j = count-1
+        while j-i > 1 {
+            let m = (i+j)/2
+            if self[m].w > s { j = m } else { i = m }
         }
+        let p = self[i], q = self[j]
+        let v = p + (q-p)*((s-p.w)/(q.w-p.w))
+        return SIMD3(v.x,v.y,v.z)
     }
+}
 
-    func action() { update(.action) }
-    func change() { if !connection.isEmpty { update(.change) } }
-    func choose(_ index: Int) { if services.indices.contains(index) { update(.service(index)) } }
-    func boardNext() { update(.board) }
-    func other() { update(.other) }
-    func whistle() { if riding { update(.whistle) } }
-    func takeEffects() -> [RailSound.Effect] {
-        guard !effects.isEmpty else { return [] }
-        defer { effects = [] }
-        return effects
-    }
-    func skip() { update(.skip) }
-    func toggle() { update(.toggle) }
-    func alight() { update(.alight) }
-    func leave() {
-        update(.leave)
-        sound = nil
-        priorSound = nil
-        latestSound = nil
-        effects.removeAll(keepingCapacity:true)
-        models.removeAll(keepingCapacity:true)
-        previous.removeAll(keepingCapacity:true)
-    }
-    func move(forward: Float, right: Float, yaw: Float, pitch: Float) {
-        if riding { movement += SIMD4(forward,right,yaw,pitch) }
-    }
-    private func arguments(_ command: Railway.Command, dt: Float) -> Railway.Input {
-        Railway.Input(command:command,dt:Double(dt),point:SIMD3<Double>(navigation.position),
-                      look:SIMD2(Double(navigation.yaw),Double(navigation.pitch)),
-                      flying:navigation.flying,movement:SIMD4<Double>(movement))
-    }
-    private func update(_ command: Railway.Command) {
-        revision += 1
-        movement = .zero
-        let input = arguments(command,dt:0)
-        let state = navigation.command { navigation.railway.advance(input) }
-        apply(state,render:false)
-    }
-    private func apply(_ state: Railway.Frame, render: Bool) {
-        let continuation = render && riding && state.riding
-        oldSeat = nil
-        riding = state.riding
-        yard.advance(state.clock,walker:riding || navigation.flying ? nil : navigation.position)
-        selected = state.selected
-        connection = state.connection
-        calling = state.calling
-        callLabel = state.callLabel
-        next = state.next
-        services = state.services
-        secondary = state.secondary
-        outside = state.outside
-        canAlight = state.canAlight
-        status = state.status
-        prompt = state.prompt
-        if let (point,yaw,pitch) = state.view {
-            if continuation && simd_distance_squared(navigation.position,point) < 49 {
-                oldSeat = (navigation.position,navigation.yaw,navigation.pitch)
-            }
-            navigation.ride(position:point,yaw:yaw,pitch:pitch)
-        }
-        if render {
-            previous.removeAll(keepingCapacity:true)
-            for model in models { previous[model.name] = model }
-            models = state.poses
-            priorSound = latestSound
-            latestSound = state.sound
-            if let train = state.sound { effects.append(contentsOf:train.effects) }
-        }
-    }
 
-    func place(_ activity: Activity, time: Float, eye: SIMD3<Float>, forward: SIMD3<Float>) {
-        exhaust.begin()
-        yard.place(activity,exhaust:exhaust,time:time,eye:eye,forward:forward)
-        let behind = 1-navigation.interpolation
-        // Match the sound source to the exact displayed engine frame.
-        // At line speed the simulation can already be a metre ahead.
-        sound = latestSound
-        for pose in models {
-            var point = pose.point, heading = pose.yaw, slope = pose.pitch, phase = pose.phase
-            if behind > 0, let old = previous[pose.name] {
-                let delta = old.point-point
-                if simd_length_squared(delta) < 49 {
-                    point += delta*behind
-                    heading += (old.yaw-heading).remainder(dividingBy:2 * .pi)*behind
-                    slope += (old.pitch-slope)*behind
-                    phase += (old.phase-phase)*behind
-                }
+// Vehicle-local x is across the coach, z along the running line. The
+// railmotor has an off-centre saloon, so rotate its offset on the grade.
+final class RailBody {
+    let name: String
+    private let offset, pivot, datum: Double
+    private(set) var point = SIMD3<Double>.zero
+    private(set) var yaw = 0.0, pitch = 0.0
+
+    init(_ name: String, offset: Double, pivot: Double, datum: Double = 0) {
+        self.name = name
+        self.offset = offset
+        self.pivot = pivot
+        self.datum = datum
+    }
+    static func formation(_ service: RailPlan.Service,_ layout: RailPlan.Layout) -> [RailBody] {
+        let n = service.coachCount
+        let base = "rail-"+service.number+"-"
+        var parts = [RailBody]()
+        if let motor = service.motor {
+            parts.append(RailBody(base+"0",offset:motor.datum,pivot:motor.pivot,datum:motor.datum))
+        } else {
+            for i in 0..<n {
+                let shift = (Double(i)+0.5-Double(n)/2)*layout.coachLength
+                parts.append(RailBody(base+String(i),offset:shift,pivot:layout.bogieOffset))
             }
-            if pose.name == sound?.source {
-                sound?.position = point
-                if let old = priorSound, let current = latestSound,
-                   old.source == current.source && abs(old.distance-current.distance) < 6 {
-                    sound?.distance = current.distance+(old.distance-current.distance)*behind
-                    sound?.coachPosition = current.coachPosition+(old.coachPosition-current.coachPosition)*behind
-                }
-            }
-            let rotation = simd_quatf(angle:heading,axis:SIMD3(0,1,0))*simd_quatf(angle:slope,axis:SIMD3(1,0,0))
-            activity.place(pose.name,at:point,rotation:rotation,scale:1,cycles:phase)
-            exhaust.emit(pose.name,at:point,rotation:rotation,turns:phase,time:time,
-                         sound:sound,eye:eye,forward:forward)
+            parts.append(RailBody(base+String(n),offset:0,pivot:service.engine.pivot))
         }
+        return parts
+    }
+    func align(_ road: [SIMD4<Double>], _ position: Double) {
+        let d = position+offset, p = road.railPoint(d-pivot), q = road.railPoint(d+pivot)
+        let delta = q-p
+        pitch = -atan2(delta.y,hypot(delta.x,delta.z))
+        yaw = atan2(delta.x,delta.z)
+        let c = cos(yaw), s = sin(yaw), cp = cos(pitch), sp = sin(pitch)
+        point = (p+q)*0.5 - SIMD3(s*cp,-sp,c*cp)*datum
     }
 }

@@ -1,12 +1,11 @@
 import * as T from 'three'
-import {birds} from '../../src/activity/birds.js'
+import {birdGeometry,flyingKinds,owl,pigeon} from '../../src/activity/birds.js'
+import {coats} from '../../src/activity/cats.js'
 import {catRig} from '../../src/activity/catRig.js'
 import {bovine,herdCoats} from '../../src/activity/bovine.js'
-import {world,angle} from '../../src/survey/southRoads.js'
-import {punts} from '../../src/activity/punts.js'
+import {puntRig} from '../../src/activity/punts.js'
 import {puntRoutes} from '../../src/water/puntRoutes.js'
 import {level} from '../../src/water/channelLevels.js'
-import {heightAt} from '../../src/landscape/terrain.js'
 import {figurePoint,figurePose} from './people.js'
 
 const white=new T.MeshLambertMaterial({vertexColors:true})
@@ -45,18 +44,16 @@ function plumage(source,phase,fold){
 }
 
 function flocks(actors){
-  const scene=new T.Group()
-  birds(scene,{},()=>{},heightAt,()=>true,null,null,[])
-  let id=0
-  scene.traverse(mesh=>{
-    if(!mesh.geometry?.attributes.wing)return
-    for(let i=0;i<14;i++)actors.pose('nature-'+id,plumage(mesh.geometry,tau*i/14,false))
-    actors.pose('nature-'+(id+1),plumage(mesh.geometry,0,true))
-    id+=2
-  })
+  // Keep the owl between kestrel and magpie in the Metal clip atlas.
+  const kinds=[...flyingKinds.slice(0,4),owl,...flyingKinds.slice(4),pigeon]
+  for(const [index,kind] of kinds.entries()){
+    const geometry=birdGeometry(kind)
+    for(let i=0;i<14;i++)actors.pose('nature-'+(2*index),plumage(geometry,tau*i/14,false))
+    actors.pose('nature-'+(2*index+1),plumage(geometry,0,true))
+  }
   const group=new T.Group(),model=catRig(group,()=>{})
   const cat={x:0,y:0,z:0,yaw:0,size:1,seed:2,step:0,speed:0,stride:.38,sleep:0,nap:0,stalk:0,
-    sit:0,sniff:0,groom:0,alarm:0,look:0,nod:0,friendly:0,iris:0xa0b86b,coat:[0xda965d,0xffebce,0x7c3a19,true]}
+    sit:0,sniff:0,groom:0,alarm:0,look:0,nod:0,friendly:0,iris:0xa0b86b,coat:coats[0]}
   // StreetCats advances each clip by the distance its paws actually
   // cover. Sample the articulated close rig, including toes and coat.
   const eye=new T.Vector3(0,0,2)
@@ -95,13 +92,13 @@ function flocks(actors){
 }
 
 // Sample one complete stroke about the real hull axis, with the pole
-// passing through both hands. Only the boat's rigid course runs on tvOS.
+// passing through both hands. Shared poses supply the hull transform.
 function boating(actors){
-  const group=new T.Group(),centre=new T.Vector3(),pose={center:centre}
+  const group=new T.Group(),centre=new T.Vector3()
   const batches=[null,new T.CylinderGeometry(1,1,1,12),null,new T.BoxGeometry()].map(geometry=>
     geometry&&{mesh:new T.InstancedMesh(geometry,white,128)})
   group.add(batches[1].mesh,batches[3].mesh)
-  const afloat=punts(new T.Group(),batches)
+  const rig=puntRig(new T.Group(),batches)
   function mount(actor,root,seat,hands){
     const clip=actor.clip??actor.rest,t=actor.cycle??actor.restCycle
     const matrix=new T.Matrix4().multiplyMatrices(root,seat)
@@ -111,18 +108,14 @@ function boating(actors){
     group.add(person)
   }
   const crew={attachment:(joint,source)=>({joint,source}),seated:mount,mounted:mount}
-  const view={intersectsSphere:bounds=>bounds.center.distanceToSquared(centre)<.01}
-  for(const route of puntRoutes(level).routes)for(let i=0;i<route.count;i++){
-    route.sample(i,0,pose)
-    const id=pose.id,period=3.8+.17*(id%5)
+  for(const {first,count} of puntRoutes(level).routes)for(let id=first;id<first+count;id++){
+    const period=3.8+.17*(id%5)
     for(let j=0;j<16;j++){
-      const time=period*(10+j/16)-id*1.73
-      route.sample(i,time,pose)
+      const phase=j/16
       for(const mesh of group.children.slice(2))group.remove(mesh)
       group.children[0].count=group.children[1].count=0
-      afloat(time,centre,view,crew)
-      group.rotation.y=-route.heading(pose.u)
-      group.position.copy(centre).negate().applyQuaternion(group.quaternion)
+      rig.begin()
+      rig.draw(crew,id,centre,0,0,period*(10+phase),phase)
       actors.pose('nature-'+(32+id),group)
     }
   }
@@ -131,16 +124,14 @@ function boating(actors){
 // Cattle use negative nature IDs. The three clips per coat share skin
 // and index buffers. Each end of a pause meets the passing half-stride
 // of the walk, with one beat to gather the feet or step out again.
-async function cattle(actors,rows,write){
+async function cattle(actors,rows){
   if(!rows.length)throw Error('No cattle in the street survey')
   await herdCoats.acquire()
   const samples=new Map()
-  const herd=rows.map(([,,,seed,phase,route])=>{
-    const {mesh,coat}=bovine(seed,phase??undefined,()=>0)
-    if(!route.market)samples.set(coat,seed)
-    const [x,z]=world(route.x,route.z)
-    return {...route,x,z,yaw:route.yaw+angle,model:-1-3*coat,size:mesh.scale.x}
-  })
+  for(const [,,,seed,phase,route] of rows)if(!route.market){
+    const {coat}=bovine(seed,phase??undefined,()=>0)
+    samples.set(coat,seed)
+  }
   for(const [coat,seed] of samples){
     const {mesh,plant,pose}=bovine(seed,0,()=>0)
     mesh.scale.setScalar(1)
@@ -164,13 +155,12 @@ async function cattle(actors,rows,write){
       }
     }
   }
-  await write('herd.json',JSON.stringify(herd))
   herdCoats.dispose()
-  console.log('Cattle:',herd.length,'animals,',samples.size,'coats')
+  console.log('Cattle:',rows.length,'animals,',samples.size,'coats')
 }
 
-export async function wildlife(actors,herd,write){
+export async function wildlife(actors,herd){
   flocks(actors)
   boating(actors)
-  await cattle(actors,herd,write)
+  await cattle(actors,herd)
 }

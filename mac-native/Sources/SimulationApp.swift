@@ -1,3 +1,4 @@
+import OxfordSimulation
 import SwiftUI
 import MetalKit
 import UniformTypeIdentifiers
@@ -69,7 +70,7 @@ final class SimulationSession: ObservableObject {
     }
 
     private func readTime(_ tick: UInt64) {
-        let current = Int(tick / 3600 % 1440)
+        let current = Int(tick / (UInt64(OX_UNIT_HZ) * 60) % 1440)
         if minute != current { minute = current }
     }
     @Published var speed = SimulationClient.Rate.normal {
@@ -97,7 +98,7 @@ final class SimulationSession: ObservableObject {
             nav.yaw += gamepad.rightThumbstick.xAxis.value * seconds * 1.7
             nav.pitch = simd_clamp(nav.pitch + gamepad.rightThumbstick.yAxis.value * seconds * 1.4,-1.51,1.51)
             let steer = gamepad.leftThumbstick.xAxis.value
-            if nav.aboard == 3 {
+            if nav.aboard == OX_KIND_MOTOR {
                 let throttle = gamepad.rightTrigger.value - gamepad.leftTrigger.value
                 move(gamepad.buttonA.isPressed ? .zero : SIMD2(steer, throttle))
             } else {
@@ -106,7 +107,7 @@ final class SimulationSession: ObservableObject {
         } else if let remote = pad.microGamepad {
             let horizontal = remote.dpad.xAxis.value
             let vertical = remote.dpad.yAxis.value
-            if nav.aboard == 3 { move(SIMD2(horizontal,vertical)) }
+            if nav.aboard == OX_KIND_MOTOR { move(SIMD2(horizontal,vertical)) }
             else {
                 nav.yaw += horizontal * seconds * 1.7
                 move(SIMD2(0,vertical * 1.625))
@@ -159,19 +160,19 @@ final class SimulationSession: ObservableObject {
                                           scenario: defaults.string(forKey: "scenario"),
                                           weather: sky == "Snow" ? "Snow" : sky == "Rain" || sky == "Thunderstorm" ? "Rain" : "Clear")
             let engine = try await SimulationClient.open(city: root.appendingPathComponent("world.oxcity"), config: config,
-                eventKinds: ["refused","cab_ready","boarded","alighted","cab_arrived","blocked","relocate",
-                             "motor_arrived","lock_manual","lock_auto","input_required","takeoff","landed"],
+                eventKinds: [OX_EVENT_REFUSED,OX_EVENT_CAB_READY,OX_EVENT_BOARDED,OX_EVENT_ALIGHTED,OX_EVENT_CAB_ARRIVED,OX_EVENT_BLOCKED,OX_EVENT_RELOCATE,
+                             OX_EVENT_MOTOR_ARRIVED,OX_EVENT_LOCK_MANUAL,OX_EVENT_LOCK_AUTO,OX_EVENT_INPUT_REQUIRED,OX_EVENT_TAKEOFF,OX_EVENT_LANDED],
                 onEvents: { [weak self] events, _ in
                     for e in events {
                         self?.status = e.kind.replacingOccurrences(of: "_", with: " ").capitalized
-                        if e.kind == "relocate" || e.kind == "boarded" { self?.observer?.follow = true }
+                        if e.kind == OX_EVENT_RELOCATE || e.kind == OX_EVENT_BOARDED { self?.observer?.follow = true }
                     }
                 }, onError: { [weak self] error in self?.status = error.localizedDescription })
             client = engine
             if let session = defaults.string(forKey: "session") {
                 try await engine.restore(from: URL(fileURLWithPath: session))
             }
-            let models = try await engine.inspect(.max)
+            let models = try await engine.inspect(OX_ENTITY_META)
             let nav = try await Task.detached(priority: .userInitiated) {
                 try SimulationDisplay(root.appendingPathComponent("World"), models: models)
             }.value
@@ -191,11 +192,11 @@ final class SimulationSession: ObservableObject {
             if defaults.string(forKey:"session") == nil, let make = defaults.string(forKey:"vehicle"),
                let index = nav.vehicles.firstIndex(where:{ $0.make == make }) {
                 let p = nav.location
-                _ = try await engine.enqueue([.init(verb:"drive",x:p.x,z:p.y,value:Int32(index+1))])
+                _ = try await engine.enqueue([.init(verb:OX_COMMAND_DRIVE,x:p.x,z:p.y,value:Int32(index+1))])
             } else if defaults.bool(forKey: "walk") || (defaults.string(forKey:"session") == nil && nav.places[nav.selected].flying == false) {
                 let p = nav.location
                 let floor = Int32(((nav.position.y-1.65)*1000).rounded())
-                _ = try await engine.enqueue([.init(verb:"relocate",actor:3_000_000_000,x:p.x,z:p.y,value:floor)])
+                _ = try await engine.enqueue([.init(verb:OX_COMMAND_RELOCATE,actor:OX_ENTITY_PLAYER,x:p.x,z:p.y,value:floor)])
             }
             if defaults.string(forKey: "session") != nil { nav.follow = true }
             try await engine.play(.normal)
@@ -258,11 +259,11 @@ final class SimulationSession: ObservableObject {
         movement = v
         if v == .zero && wheel != .zero {
             wheel = .zero
-            send(.init(verb: "brake"))
+            send(.init(verb: OX_COMMAND_BRAKE))
         }
         if v == .zero && lastWalk != .zero {
             lastWalk = .zero
-            send(.init(verb: "walk"))
+            send(.init(verb: OX_COMMAND_WALK))
         }
     }
 
@@ -277,18 +278,18 @@ final class SimulationSession: ObservableObject {
             let a = observer.yaw
             let dx = cos(a)*movement.x + sin(a)*movement.y
             let dz = sin(a)*movement.x - cos(a)*movement.y
-            if observer.follow && observer.aboard == 3 {
+            if observer.follow && observer.aboard == OX_KIND_MOTOR {
                 let drive = SIMD2<Int32>(Int32(9000*movement.y), Int32(1000*movement.x))
                 if drive != wheel {
                     wheel = drive
-                    send(.init(verb: "steer", x: drive.x, value: drive.y))
+                    send(.init(verb: OX_COMMAND_STEER, x: drive.x, value: drive.y))
                 }
             } else if observer.follow && observer.aboard == nil {
                 let velocity = SIMD2<Int32>(Int32(1600*(dx*cos(surveyNorth)+dz*sin(surveyNorth))),
                                             Int32(1600*(dz*cos(surveyNorth)-dx*sin(surveyNorth))))
                 if velocity != lastWalk {
                     lastWalk = velocity
-                    send(.init(verb: "walk", x: velocity.x, z: velocity.y))
+                    send(.init(verb: OX_COMMAND_WALK, x: velocity.x, z: velocity.y))
                 }
             } else if !observer.follow {
                 observer.position += SIMD3(dx, 0, dz) * seconds * 6
@@ -355,7 +356,7 @@ final class SimulationSession: ObservableObject {
     func walkHere() {
         guard let observer else { return }
         let p = observer.location
-        send(.init(verb: "relocate", x: p.x, z: p.y))
+        send(.init(verb: OX_COMMAND_RELOCATE, x: p.x, z: p.y))
     }
 
     func visitAircraft() {
@@ -366,9 +367,9 @@ final class SimulationSession: ObservableObject {
         guard let client else { return }
         Task {
             do {
-                let data = try await client.inspect(2_500_000_000)
+                let data = try await client.inspect(OX_ENTITY_AIRCRAFT)
                 let p = try JSONDecoder().decode(Aircraft.self, from: data).pose
-                send(.init(verb: "relocate", x: p.x, z: p.z))
+                send(.init(verb: OX_COMMAND_RELOCATE, x: p.x, z: p.z))
             } catch { status = error.localizedDescription }
         }
     }
@@ -391,7 +392,7 @@ final class SimulationSession: ObservableObject {
 
     func near(_ kind: UInt32, _ verb: String, value: Int32 = 0) {
         guard let target = observer?.nearest(kind) else {
-            status = kind == 4 ? "No nearby train" : "No nearby lock"
+            status = kind == OX_KIND_TRAIN ? "No nearby train" : "No nearby lock"
             return
         }
         send(.init(verb: verb, target: target, value: value))
@@ -485,10 +486,10 @@ private struct SimulationView: View {
                         Button("4×") { session.play(.four) }
                         Button("8×") { session.play(.eight) }
                         Button("Maximum") { session.play(.maximum) }
-                        Button("Wait for train") { session.wait("train_arrived") }
-                        Button("Wait for carriage") { session.wait("cab_ready") }
-                        Button("Wait for destination") { session.wait("cab_arrived") }
-                        Button("Wait for cart") { session.wait("cart_clear") }
+                        Button("Wait for train") { session.wait(OX_EVENT_TRAIN_ARRIVED) }
+                        Button("Wait for carriage") { session.wait(OX_EVENT_CAB_READY) }
+                        Button("Wait for destination") { session.wait(OX_EVENT_CAB_ARRIVED) }
+                        Button("Wait for cart") { session.wait(OX_EVENT_CART_CLEAR) }
                     }
                     Menu("Place") {
                         ForEach(stops, id: \.anchor) { place in Button(place.name) { session.visit(place) } }
@@ -509,44 +510,44 @@ private struct SimulationView: View {
                     }
                     Menu("Travel") {
                         Menu("Cab") {
-                            Button("Hail") { session.send(.init(verb: "hail")) }
-                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "book") } }
-                            Button("Cancel") { session.send(.init(verb: "cancel")) }
+                            Button("Hail") { session.send(.init(verb: OX_COMMAND_HAIL)) }
+                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: OX_COMMAND_BOOK) } }
+                            Button("Cancel") { session.send(.init(verb: OX_COMMAND_CANCEL)) }
                         }
-                        Button("Board train") { session.near(4, "board") }
-                        Button("Alight") { session.send(.init(verb: "alight")) }
+                        Button("Board train") { session.near(OX_KIND_TRAIN, OX_COMMAND_BOARD) }
+                        Button("Alight") { session.send(.init(verb: OX_COMMAND_ALIGHT)) }
                         Menu("Drive") {
                             let fleet = session.observer?.vehicles ?? []
                             ForEach(fleet.indices,id:\.self) { index in
                                 Menu(fleet[index].make) {
                                     ForEach(stops,id:\.anchor) { place in
-                                        Button(place.name) { session.travel(place,by:"drive",value:Int32(index+1)) }
+                                        Button(place.name) { session.travel(place,by:OX_COMMAND_DRIVE,value:Int32(index+1)) }
                                     }
                                 }
                             }
-                            Button("Drive parked vehicle") { session.send(.init(verb: "drive")) }
-                            Button("Brake") { session.send(.init(verb: "brake")) }
+                            Button("Drive parked vehicle") { session.send(.init(verb: OX_COMMAND_DRIVE)) }
+                            Button("Brake") { session.send(.init(verb: OX_COMMAND_BRAKE)) }
                             Menu("Chauffeur") {
-                                ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "chauffeur") } }
+                                ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: OX_COMMAND_CHAUFFEUR) } }
                             }
-                            Button("Wait for destination") { session.wait("motor_arrived") }
+                            Button("Wait for destination") { session.wait(OX_EVENT_MOTOR_ARRIVED) }
                         }
                         Menu("Canal lock") {
-                            Button("Automatic") { session.near(6, "lock_auto") }
-                            Button("Manual") { session.near(6, "lock_manual") }
-                            Button("Upper gate") { session.near(6, "lock", value: 0) }
-                            Button("Lower gate") { session.near(6, "lock", value: 1) }
-                            Button("Fill") { session.near(6, "lock", value: 2) }
-                            Button("Empty") { session.near(6, "lock", value: 3) }
+                            Button("Automatic") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK_AUTO) }
+                            Button("Manual") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK_MANUAL) }
+                            Button("Upper gate") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK, value: 0) }
+                            Button("Lower gate") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK, value: 1) }
+                            Button("Fill") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK, value: 2) }
+                            Button("Empty") { session.near(OX_KIND_LOCK, OX_COMMAND_LOCK, value: 3) }
                             Button("Wait for gear") {
-                                if let id = session.observer?.nearest(6) { session.wait("lock_finished", id: id) }
+                                if let id = session.observer?.nearest(OX_KIND_LOCK) { session.wait(OX_EVENT_LOCK_FINISHED, id: id) }
                             }
                         }
                         Menu("Flight") {
                             Button("Walk to aircraft") { session.visitAircraft() }
-                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: "fly") } }
-                            Button("Land") { session.send(.init(verb: "land")) }
-                            Button("Wait for landing") { session.wait("landed") }
+                            ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: OX_COMMAND_FLY) } }
+                            Button("Land") { session.send(.init(verb: OX_COMMAND_LAND)) }
+                            Button("Wait for landing") { session.wait(OX_EVENT_LANDED) }
                         }
                     }
                     Menu("Session") {

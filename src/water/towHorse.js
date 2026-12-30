@@ -69,12 +69,6 @@ export function towHorse(dray=false){
   horse.bind(new T.Skeleton(bones))
   group.add(horse)
   const matrices=bones.map(b=>b.matrix)
-  let time=0,travel=0
-  function step(dt,speed,elevation){
-    time+=dt
-    travel+=dt*Math.abs(speed)
-    pose(time,travel,Math.abs(speed),elevation)
-  }
   // Road teams can enter view halfway through a round. Their shoe
   // positions and audible impacts share one absolute distance.
   function pose(time,travel,pace,elevation,team){
@@ -83,6 +77,6 @@ export function towHorse(dray=false){
     carriage(matrices,time,travel,pace,centre)
     for(const bone of bones)bone.matrixWorldNeedsUpdate=true
   }
-  step(0,0)
-  return {group,mesh:horse,step,pose,eye,head:matrices[10],collar:matrices[witherJoint],axle:matrices[1]}
+  pose(0,0,0)
+  return {group,mesh:horse,pose,eye,head:matrices[10],collar:matrices[witherJoint],axle:matrices[1]}
 }

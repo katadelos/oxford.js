@@ -3,38 +3,17 @@
 import {atlas} from './atlas.js'
 import {surveyMap,coordinates} from './map.js'
 import {anchorFor,millViews} from '../survey/windrushPlaces.js'
-import {world,grid,angle} from '../survey/southRoads.js'
-import {garageView} from '../survey/morris.js'
-import {mooring} from './airship.js'
-import {townViews} from './registration.js'
-import {northOxfordViews} from '../survey/northOxfordViews.js'
-import {radcliffeViews,bodleianView} from '../survey/radcliffeViews.js'
-import {highSouthViews,highNorthViews} from '../districts/central/highViews.js'
-import {eastViews} from '../survey/eastSurvey.js'
-import {botanicViews} from '../survey/botanicSurvey.js'
-import {plainViews,plainWestViews,plainSouthViews,plainEastViews} from '../districts/east/plainViews.js'
-import {southPlaces} from '../survey/southPlaces.js'
-import {westPlaces} from '../survey/westPlaces.js'
+import {grid,angle} from '../survey/southRoads.js'
 import {churchBase,churchViews} from '../colleges/stPeterPlan.js'
 import {theatreViews} from '../university/sheldonianPlan.js'
 import {libraryViews} from '../university/libraryPlan.js'
 import {cameraViews,cameraDatum} from '../districts/radcliffe/cameraFloorWalk.js'
-import {crossingViews} from '../rail/crossings.js'
-import {yardViews} from '../rail/shunting.js'
 import {stationView,stationViews} from '../rail/shuttle.js'
 import {heightAt} from '../landscape/terrain.js'
+import {places} from './places.js'
+import {Command,Entity} from '../engine/simulation/protocol.js'
 
 const rad=Math.PI/180
-const places=[
-  ...[bodleianView,mooring,garageView,...townViews,...northOxfordViews,...radcliffeViews,
-    ...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,
-    ...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>
-      [name,...world(a,b),h+angle/rad,...view]),
-  ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,
-  ...yardViews,...crossingViews,...westPlaces
-].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
-
 function linked(){
   return places.find(([name])=>anchorFor(name)===location.hash.slice(1))
 }
@@ -90,16 +69,16 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     if(['walk','drive','railway','fly'].includes(travel)){
       const [a,b]=grid(place[1],place[2])
       const feet=floor(place)
-      const deck=feet==null?{}:{actor:3000000000,value:Math.round(feet*1000)}
+      const deck=feet==null?{}:{actor:Entity.PLAYER,value:Math.round(feet*1000)}
       const target={x:Math.round(a*1000),z:Math.round(b*1000)}
       if(travel==='fly'){
-        const aircraft=await simulation.inspect(2500000000)
+        const aircraft=await simulation.inspect(Entity.AIRCRAFT)
         if(!aircraft)return
-        if(!aircraft.aboard)await simulation.enqueue({verb:'relocate',x:aircraft.pose.x,z:aircraft.pose.z})
-        await simulation.enqueue({verb:'fly',...target})
+        if(!aircraft.aboard)await simulation.enqueue({verb:Command.RELOCATE,x:aircraft.pose.x,z:aircraft.pose.z})
+        await simulation.enqueue({verb:Command.FLY,...target})
       }else if(travel==='drive'){
-        await simulation.enqueue({verb:'drive',...target,value:$('startVehicle').selectedIndex||1})
-      }else await simulation.enqueue({verb:'relocate',...target,...deck})
+        await simulation.enqueue({verb:Command.DRIVE,...target,value:$('startVehicle').selectedIndex||1})
+      }else await simulation.enqueue({verb:Command.RELOCATE,...target,...deck})
       $('followPlayer').checked=true
     }
   }
@@ -108,7 +87,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     closeSurvey()
     guide.show(camera.position,false,{chauffeur:true,book:([,x,z])=>{
       const [a,b]=grid(x,z)
-      simulation.enqueue({verb:'chauffeur',x:Math.round(a*1000),z:Math.round(b*1000)}).catch(splash.failed)
+      simulation.enqueue({verb:Command.CHAUFFEUR,x:Math.round(a*1000),z:Math.round(b*1000)}).catch(splash.failed)
     }})
   }
   function showMap(){
@@ -141,7 +120,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     const place=places.find(p=>Math.abs(p[1]-x)+Math.abs(p[2]-z)<.05&&floor(p)!=null)
     if(place)return visit(place,'walk')
     const [a,b]=grid(x,z)
-    return simulation.enqueue({verb:'relocate',x:Math.round(a*1000),z:Math.round(b*1000)})
+    return simulation.enqueue({verb:Command.RELOCATE,x:Math.round(a*1000),z:Math.round(b*1000)})
   }
   return {places,stationView,position,visit,showMap,chauffeur,explore,walkHere,frame}
 }

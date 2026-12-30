@@ -4,15 +4,12 @@ import {streetDirectory} from '../../src/core/streetDirectory.js'
 import {setBarkSheet} from '../../src/landscape/v2/treeMaterials.js'
 import {reserveTerrain} from '../../src/landscape/terrain.js'
 import {navigation} from './navigation.js'
-import {streetGround} from './ground.js'
-import {interiors} from './interiors.js'
 import {packer} from './pack.js'
 import {surfaces} from './surfaces.js'
 import {prepareMinerals} from '../../src/lighting/grain.js'
 import {actors} from './actors.js'
 import {people} from './people.js'
 import {motors} from './motors.js'
-import {driveNetwork} from './driveNetwork.js'
 import {vehicles} from './vehicles.js'
 import {airship} from './airship.js'
 import {sound} from './sound.js'
@@ -46,15 +43,13 @@ const source=document.getElementById('terrain')
 const {asset,packet}=source
 await reserveTerrain(0,0,true)
 const ground=await navigation(write)
-await streetGround(write)
-await write('interiors.json', JSON.stringify(interiors()))
 const activity=actors()
 await motors(activity,write)
 await people(write)
 await vehicles(activity,ground,write)
-await airship(activity,write)
+airship(activity)
 await rail(activity,write)
-await wildlife(activity,ground.herd,write)
+await wildlife(activity,ground.herd)
 await canal(activity,write)
 await activity.finish(write)
 await lighting(write)
@@ -62,7 +57,6 @@ await write('vapour.bin',cloudNoise().image.data)
 await overview(write)
 await sound(write)
 await map(write,ground.plots.footways)
-await write('drive.bin',driveNetwork())
 await cellar(write,ground)
 const {image}=await prepareMinerals(true)
 await write('materials.bin',image.data)
@@ -96,7 +90,7 @@ async function exportStreets(){
 
   async function street(tile){
     const group=new T.Group()
-    await decode(packet(tile.packet),{group,shared,herds:false})
+    await decode(packet(tile.packet),{group,shared})
     group.updateMatrixWorld(true)
     return group
   }

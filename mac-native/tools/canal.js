@@ -1,15 +1,10 @@
 // Bake the same timber, iron, hull and horse meshes as the browser.
-// Keep the pivots and route chainage separate for the native lock keeper.
 import * as T from 'three'
 import {canalTraffic} from '../../src/water/canalRoutes.js'
 import {workingLock} from '../../src/water/canalLocks.js'
-import {narrowboat,osneyBoat,unloadingBoat} from '../../src/water/narrowboat.js'
-import {berth,canalLevel} from '../../src/water/valley.js'
-import {osneyPool} from '../../src/water/thamesLevels.js'
+import {narrowboat} from '../../src/water/narrowboat.js'
 import {halfLength,halfWidth} from '../../src/survey/lockSites.js'
 import {world,angle} from '../../src/survey/southRoads.js'
-import {tow as jerichoTow,hayfieldTow} from '../../src/survey/canalSurvey.js'
-import {towpath} from '../../src/survey/canalBanks.js'
 import {towHorse} from '../../src/water/towHorse.js'
 import {stride} from '../../src/activity/horse.js'
 import {character,boatman} from '../../src/activity/people/palette.js'
@@ -67,25 +62,10 @@ export async function canal(actors,write){
     }
   }
   await team(actors)
-  function stationary([a,b,yaw],water){
-    const [x,z]=world(a,b)
-    return {x,z,yaw:yaw-angle,water}
-  }
-  const chart={
-    halfLength,halfWidth,stride,
-    moored:[stationary(osneyBoat,osneyPool),stationary(unloadingBoat(berth),canalLevel)],
-    paths:[towpath,jerichoTow,hayfieldTow].map(line=>line.map(([a,b])=>world(a,b))),
-    routes:routes.map(r=>({
-      level:r.position({s:0,side:0,direction:1}).y,
-      line:r.line.map(({a,b,width,s})=>[...world(a,b),width,s]),
-      locks:r.locks.map(({site,distance,boat})=>{
-        const [x,z]=world(site.a,site.b)
-        return {number:site.number,name:site.name,x,z,axis:site.angle+angle,high:site.high,low:site.low,
-          distance,boat:r.boats.indexOf(boat)}
-      }),
-      boats:r.boats.map(({s,direction,pace})=>({s,direction,pace}))
-    }))
-  }
+  const chart={halfLength,halfWidth,locks:locks.map(({site})=>{
+    const [x,z]=world(site.a,site.b)
+    return {number:site.number,name:site.name,x,z,axis:site.angle+angle,high:site.high,low:site.low}
+  })}
   await write('canal.json',JSON.stringify(chart))
   console.log(locks.length,'locks,',routes.reduce((sum,r)=>sum+r.boats.length,0),'working narrowboats')
 }

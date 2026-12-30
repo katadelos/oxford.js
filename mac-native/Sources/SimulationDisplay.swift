@@ -7,36 +7,37 @@ extension OxfordPose {
         let p = StreetGround.world(Double(x) / 1000, Double(z) / 1000)
         return SIMD3(Float(p.x), Float(y) / 1000, Float(p.y))
     }
-    var bearing: Float { atan2(Float(dx), Float(dz)) - surveyNorth }
-    var steering: Float { Float(Int32(bitPattern: flags) >> 16) / 1000 }
-    var tilt: SIMD2<Float> {
-        guard kind == 3 && action == 4 else { return .zero }
-        return SIMD2(Float(Int32(bitPattern:parent) >> 16),Float(Int16(truncatingIfNeeded:parent))) / 1000
-    }
 }
 
 // Presentation only. The observer can move between named places without
 // submitting a physical command or changing the set of active travellers.
 final class SimulationDisplay {
     private struct Atlas: Decodable { let places: [Place], grids: [[Int]] }
-    private struct Models: Decodable { let vehicles, gates, locks, seats: [String], trains: [Int] }
+    private struct Mount: Decodable {
+        let centre, length: Int32
+        let eye: SIMD3<Int32>
+    }
+    private struct Models: Decodable {
+        let vehicles, gates, locks, seats: [String], trains: [Int]
+        let mounts: [Mount?]
+    }
     private struct Motors: Decodable { let vehicles: [Vehicle], neck: SIMD3<Float> }
     private struct Trains: Decodable {
         let services: [RailPlan.Service], layout: RailPlan.Layout
     }
     private(set) var selected = 0
     var outside = false {
-        didSet { if oldValue != outside { pitch = outside ? -0.308 : 0 } }
+        didSet { if oldValue != outside { pitch = 0 } }
     }
-    var flying: Bool { !follow || aboard == 14 }
+    var flying: Bool { !follow || aboard == OX_KIND_AIRCRAFT }
     var vehicles: [Vehicle] { cars.vehicles }
     func vehicle(_ pose: OxfordPose?) -> Vehicle? {
-        guard let pose, pose.kind == 3 else { return nil }
-        let model = Int(pose.flags & 0xffff)
+        guard let pose, pose.kind == OX_KIND_MOTOR else { return nil }
+        let model = Int(ox_model(pose.flags))
         guard motorIndex.indices.contains(model), let i = motorIndex[model] else { return nil }
         return vehicles[i]
     }
-    var driver: OxfordPose? { aboard == 3 ? mount : nil }
+    var driver: OxfordPose? { aboard == OX_KIND_MOTOR ? mount : nil }
     var seats: [String] { catalog.seats }
     private(set) var player: OxfordPose?
     private var mount: OxfordPose?
@@ -50,12 +51,12 @@ final class SimulationDisplay {
         return best
     }
     func service(_ id: UInt32) -> RailPlan.Service? {
-        guard let i = catalog.trains.firstIndex(of: Int(id)-2_000_000_000) else { return nil }
+        guard let i = catalog.trains.firstIndex(of: Int(id)-Int(OX_ENTITY_TRAIN)) else { return nil }
         return rail.services[i]
     }
-    func lockName(_ id: UInt32) -> String { catalog.locks[Int(id)-2_200_000_000] }
+    func lockName(_ id: UInt32) -> String { catalog.locks[Int(id)-Int(OX_ENTITY_LOCK)] }
     func itinerary() -> (points:[StreetPoint],stations:[String])? {
-        guard let id = nearest(4), let train = service(id) else { return nil }
+        guard let id = nearest(OX_KIND_TRAIN), let train = service(id) else { return nil }
         return (train.out.knots.map { StreetPoint($0.x,$0.z) }, train.legs.filter { $0.dir > 0 }.map { $0.stop.name })
     }
     func observe(_ eye: SIMD3<Float>, yaw: Float, pitch: Float) {
@@ -92,13 +93,13 @@ final class SimulationDisplay {
     let canal: LockDisplay
     let samples = SimulationFrames()
     private var frame: SimulationFrame?
-    private var previous = [UInt32:OxfordPose]()
-    // At a bend the outside horse covers a longer arc. Integrate the
-    // difference at each published axle, independently of Metal refreshes.
-    private var tracks = [UInt32:SIMD2<Float>]()
-    private var stamp = 0.0, shownTick = 0.0, firstTick = 0.0
+    private let presentation: OpaquePointer
+    private var stamp = 0.0, count = 0
+    // Borrowed only on the display thread, between calls to the sampler.
+    private var motions: UnsafeBufferPointer<OxfordMotion> {
+        UnsafeBufferPointer(start: ox_present_rows(presentation), count: count)
+    }
     var playbackRate = 1.0
-    private(set) var interpolation: Float = 1
     private(set) var presentationTime: Float = 0
     var tick: UInt64 { frame?.tick ?? 0 }
     var cadence: String { "simulation tick \(tick), \(frame?.poses.count ?? 0) sampled" }
@@ -108,9 +109,9 @@ final class SimulationDisplay {
     var liveSky = true
     var position = SIMD3<Float>.zero
     var yaw: Float = 0, pitch: Float = 0
-    private var rideTilt = simd_quatf(real:1,imag:.zero)
+    private var riderRotation: simd_quatf?
     var camera: Airship.Camera {
-        Airship.Camera(position, rideTilt * yAxis(-yaw) * xAxis(pitch), aboard == 3 ? (outside ? 80 : 84) : 78)
+        Airship.Camera(position, (follow ? riderRotation : nil) ?? (yAxis(-yaw) * xAxis(pitch)), aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78)
     }
     var location: SIMD2<Int32> {
         let p = StreetGround.grid(Double(position.x), Double(position.z))
@@ -152,8 +153,14 @@ final class SimulationDisplay {
         guard rail.services.count == catalog.trains.count, fleet.stride > 0, fleet.backStride > 0 else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        guard catalog.mounts.count == catalog.vehicles.count, let sampler = ox_present_create() else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        presentation = sampler
         visit(places.firstIndex { $0.anchor == "carfax" } ?? 0)
     }
+
+    deinit { ox_present_destroy(presentation) }
 
     func visit(_ index: Int) {
         selected = index
@@ -179,75 +186,61 @@ final class SimulationDisplay {
     }
 
     func display(at now: Double, sky: inout Atmosphere, wardrobe: Wardrobe) {
-        let elapsed = min(0.1, max(0, now-stamp))
+        let elapsed = max(0, now-stamp)
         stamp = now
-        let target = shownTick + elapsed*60*max(0,playbackRate)
-        // Keep the next bracket until the presentation cursor crosses its
-        // left endpoint. At 120 Hz a single 60 Hz tick spans two Metal frames.
-        if let next = samples.take(after: frame?.generation, ready: playbackRate <= 0 || target >= Double(tick)) {
-            let continuous = frame?.generation == next.generation && tick < next.tick &&
-                playbackRate > 0 && next.tick - tick <= UInt64(12 * playbackRate)
-            firstTick = Double(continuous ? tick : next.tick)
-            previous.removeAll(keepingCapacity: true)
-            if continuous, let last = frame {
-                for row in last.poses where row.kind != 1 { previous[row.id] = row }
-            } else {
-                tracks.removeAll(keepingCapacity:true)
-                shownTick = firstTick
-                rideBearing = nil
+        let next = samples.take()
+        if let next {
+            if frame?.generation != next.generation { rideBearing = nil }
+            let status = next.poses.withUnsafeBufferPointer {
+                ox_present_push(presentation,$0.baseAddress,UInt32($0.count),next.tick,next.generation)
             }
-            for row in next.poses where row.kind == 2 || row.kind == 3 {
-                guard let old = previous[row.id] else { tracks[row.id] = .zero; continue }
-                let turn = (old.bearing-row.bearing).remainder(dividingBy: 2 * .pi)
-                let steer = (row.steering+old.steering)*0.5
-                let ds = Float(row.travel &- old.travel) / 1000
-                tracks[row.id,default:.zero] += SIMD2(turn,ds*(1/cos(steer)-1))
-            }
-            wardrobe.publish(next, dt: Float(Double(next.tick)-firstTick)/60)
+            precondition(status == OX_OK)
             frame = next
-            player = next.poses.first { $0.kind == 9 }
-            if let id = player?.parent, id != 0 {
-                mount = next.poses.first { $0.id == id }
-            } else { mount = nil }
         }
-        sky.cityMinute = liveSky ? Int(tick / 3600 % 1440) : nil
-        // A Metal refresh can straddle one, two or several authored ticks.
-        // Keep a presentation cursor in tick units across publication jitter.
-        let end = Double(tick)
-        shownTick = min(end, max(firstTick, shownTick + elapsed*60*max(0,playbackRate)))
-        interpolation = end > firstTick ? Float((shownTick-firstTick)/(end-firstTick)) : 1
-        presentationTime = Float(shownTick.truncatingRemainder(dividingBy:5_184_000)/60)
-        rideTilt = simd_quatf(real:1,imag:.zero)
-        if follow, let rider = player {
-            let vehicle = mount
-            aboard = vehicle?.kind
-            if let vehicle {
-                let heading = bearing(vehicle)
-                if let prior = rideBearing { yaw += (prior - heading).remainder(dividingBy: 2 * .pi) }
-                else { yaw = .pi - heading; pitch = outside ? -0.308 : 0 }
-                rideBearing = heading
-            } else { rideBearing = nil }
-            let eyeHeight: Float = aboard == 2 || aboard == 3 ? 0 : 1.65
-            position = point(rider) + SIMD3(0, eyeHeight, 0)
-            if let vehicle, !outside, vehicle.action == 4, let spec = self.vehicle(vehicle) {
-                let a = inclination(vehicle)
-                let flat = yAxis(bearing(vehicle) + .pi)
-                let body = flat*xAxis(a.x)*zAxis(a.y)
-                rideTilt = body*flat.inverse
-                position += body.act(spec.eye)-flat.act(spec.eye)
-            }
-            if outside, let vehicle {
-                let spec = self.vehicle(vehicle)
-                let centre = spec?.setback ?? 1.45
-                let aim = aboard == 3 ? point(vehicle) + yAxis(bearing(vehicle)).act(SIMD3(0,0,centre)) : point(vehicle)
-                let reach: Float = aboard == 3 ? max(4.4,(spec?.length ?? 0)*1.33) : aboard == 4 ? 18 : 8
-                let from = SIMD3(-sin(yaw)*cos(pitch), -sin(pitch), cos(yaw)*cos(pitch))
-                position = aim + SIMD3(0, (spec?.eye.y ?? 2.015)-0.485, 0) + from * reach
-            }
-        } else {
+        let before = ox_present_tick(presentation)
+        count = Int(ox_present_sample(presentation,elapsed,playbackRate))
+        let shown = ox_present_tick(presentation)
+        let hz = Double(OX_UNIT_HZ)
+        presentationTime = Float(shown.truncatingRemainder(dividingBy:86_400*hz)/hz)
+        sky.cityMinute = liveSky ? Int(tick / (UInt64(OX_UNIT_HZ)*60) % 1440) : nil
+        let rows = motions
+        if next != nil || shown != before { wardrobe.publish(rows) }
+        player = rows.first { $0.pose.kind == OX_KIND_PLAYER }?.pose
+        let vehicle = player.flatMap { rider in
+            rider.parent == 0 ? nil : rows.first { $0.pose.id == rider.parent }
+        }
+        mount = vehicle?.pose
+        guard follow, let rider = player else {
             aboard = nil
             rideBearing = nil
+            riderRotation = nil
+            return
         }
+        aboard = mount?.kind
+        let bearing = vehicle.map { Float.pi - $0.heading + surveyNorth } ?? 0
+        if let vehicle {
+            if let prior = rideBearing, vehicle.continuous != 0 {
+                yaw += (bearing - prior).remainder(dividingBy: 2 * .pi)
+            } else if rideBearing == nil {
+                yaw = bearing
+                pitch = 0
+            }
+            rideBearing = bearing
+        } else { rideBearing = nil }
+        var kind = aboard ?? 0
+        var origin = rider.position, spec: Mount?
+        if kind == OX_KIND_MOTOR, let motor = mount {
+            if outside || motor.action != OX_VEHICLE_ACTION_BOARDING {
+                origin = motor.position
+                spec = catalog.mounts[Int(ox_model(motor.flags))]
+            } else { kind = OX_KIND_CARRIAGE }
+        }
+        var view = OxfordCamera()
+        let eye = spec?.eye ?? .zero
+        ox_camera(&view,kind,outside ? 1 : 0,yaw,pitch,bearing,vehicle?.pitch ?? 0,vehicle?.bank ?? 0,
+                  spec?.centre ?? 0,spec?.length ?? 0,eye.x,eye.y,eye.z)
+        position = origin + SIMD3(view.x,view.y,view.z)
+        riderRotation = simd_quatf(ix:view.qx,iy:view.qy,iz:view.qz,r:view.qw)
     }
 
     // The traffic datum trails the body centre by a fixed distance.
@@ -255,31 +248,9 @@ final class SimulationDisplay {
         point + root.act(SIMD3(0,0.004,1.45))
     }
 
-    private func bearing(_ row: OxfordPose) -> Float {
-        guard let old = previous[row.id], row.kind == 3 || old.parent == row.parent else { return row.bearing }
-        let start = old.bearing
-        return start + (row.bearing-start).remainder(dividingBy:2 * .pi)*interpolation
-    }
-
-    private func point(_ row: OxfordPose) -> SIMD3<Float> {
-        let p = row.position
-        guard let old = previous[row.id], row.kind == 3 || old.parent == row.parent else { return p }
-        let q = old.position
-        return q + (p-q)*interpolation
-    }
-
-    // Parent on a touring car carries two signed milliradian angles.
-    // The driver's camera and the whole rig must sample the same bracket.
-    private func inclination(_ row: OxfordPose) -> SIMD2<Float> {
-        let current = row.tilt
-        let prior = previous[row.id]?.tilt ?? current
-        return prior + (current-prior)*interpolation
-    }
-
-    private func chassis(_ row: OxfordPose,_ spec: Vehicle,_ centre: SIMD3<Float>,_ flat: simd_quatf) -> simd_quatf {
-        if row.action == 4 {
-            let tilt = inclination(row)
-            return flat*xAxis(tilt.x)*zAxis(tilt.y)
+    private func chassis(_ motion: OxfordMotion,_ spec: Vehicle,_ centre: SIMD3<Float>,_ flat: simd_quatf) -> simd_quatf {
+        if motion.pose.action == OX_VEHICLE_ACTION_RIDING {
+            return flat*xAxis(motion.pitch)*zAxis(motion.bank)
         }
         // Non-controlled traffic uses the drawn road surface to orient its
         // wheels. Never feed visual road triangulation back into the engine.
@@ -296,34 +267,25 @@ final class SimulationDisplay {
         return flat*xAxis(pitch)*zAxis(bank)
     }
 
-    private func steering(_ row: OxfordPose,_ old: OxfordPose) -> (angle:Float,turn:Float,extra:Float) {
-        let angle = old.steering + (row.steering-old.steering)*interpolation
-        let delta = (old.bearing-row.bearing).remainder(dividingBy: 2 * .pi)
-        let steer = (row.steering+old.steering)*0.5
-        let ds = Float(row.travel &- old.travel) / 1000
-        let track = (tracks[row.id] ?? .zero) - SIMD2(delta,ds*(1/cos(steer)-1))*(1-interpolation)
-        return (angle,track.x,track.y)
-    }
-
     // Align every coach on its own two bogies. The engine supplies the
     // distance along the return working, including the turn at each terminus.
     private func train(_ i: Int,_ row: OxfordPose,_ metres: Double,_ activity: Activity,
                        audible: Bool, forward: SIMD3<Float>) -> RailSound? {
         let run = rail.services[i]
-        let back = row.flags & 2 != 0
+        let back = ox_train_reverse(row.flags) != 0
         guard let origin = run.legs.first(where: { $0.dir > 0 })?.stop.s,
               let end = run.legs.last(where: { $0.dir > 0 })?.next.s,
               let turn = run.legs.first(where: { $0.dir < 0 })?.stop.s else { return nil }
         let road = back ? run.back.knots : run.out.knots
         let sign = back ? -1.0 : 1.0
         let s = back ? turn-(metres-(end-origin)) : origin+metres
-        let power = run.motor != nil ? s : s + sign*(Double(run.cars.count)*rail.layout.coachLength+run.engine.length)/2
+        let power = run.motor != nil ? s : s + sign*(Double(run.coachCount)*rail.layout.coachLength+run.engine.length)/2
         let crank = Float(power / (2 * .pi * run.radius))
         let side = run.legs.first { $0.dir == sign && abs($0.stop.s-s)<0.03 }?.stop.side ?? 0
         let opening = Float(side * 0.25 * railEase(Double(row.action)/90))
         var sound: RailSound?
         for (j,part) in stock[i].enumerated() {
-            let locomotive = j == run.cars.count
+            let locomotive = j == run.coachCount
             part.align(road,locomotive ? power : s)
             let p = SIMD3<Float>(part.point), name = part.name
             let rot = yAxis(Float(part.yaw))*xAxis(Float(part.pitch))
@@ -338,7 +300,7 @@ final class SimulationDisplay {
                         activity.place(name+"-wash1",at:p,rotation:rot,scale:1)
                     }
                     if j == 0 { activity.place(name+"-end0",at:p,rotation:rot,scale:1) }
-                    if j == run.cars.count-1 { activity.place(name+"-end1",at:p,rotation:rot,scale:1) }
+                    if j == run.coachCount-1 { activity.place(name+"-end1",at:p,rotation:rot,scale:1) }
                 }
             }
             if locomotive || run.motor != nil {
@@ -346,7 +308,7 @@ final class SimulationDisplay {
                 if !far { activity.place(id,at:p,rotation:rot,scale:1,cycles:crank) }
                 if audible {
                     sound = RailSound(source:id,position:p,distance:Float(power),coachPosition:Float(s),
-                                      motor:run.motor != nil,inside:aboard == 4 && !outside,
+                                      motor:run.motor != nil,inside:aboard == OX_KIND_TRAIN && !outside,
                                       speed:Float(sign)*Float(row.speed)/1000,
                                       pivot:Float(run.motor?.pivot ?? rail.layout.bogieOffset),
                                       datum:Float(run.motor?.datum ?? 0),
@@ -358,14 +320,14 @@ final class SimulationDisplay {
         return sound
     }
 
-    private func dray(_ at: SIMD3<Float>,_ heading: Float,_ tilt: SIMD2<Float>,_ steer: Float,_ metres: Float,_ speed: Float,
-                      _ bales: Int,_ mounted: Bool,_ activity: Activity,_ sound: Soundscape) {
+    private func dray(_ at: SIMD3<Float>,_ heading: Float,_ tilt: SIMD2<Float>,_ steer: Float,_ metres: Float,_ extra: Float,
+                      _ speed: Float,_ bales: Int,_ mounted: Bool,_ activity: Activity,_ sound: Soundscape) {
         let body = yAxis(heading - .pi/2)*zAxis(tilt.x)*xAxis(-tilt.y)
         let horse = at + body.act(SIMD3(1.26,0,0) + yAxis(steer).act(SIMD3(2.91,0,0)))
-        let gait = fleet.gait(metres,speed)
+        let gait = fleet.gait(metres+extra,speed)
         sound.horse(at:horse,gait:gait)
         Freight.team(base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-tilt.y,
-                     pitch:tilt.x,travel:metres,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
+                     pitch:tilt.x,travel:metres,frontTravel:metres+extra,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
             if !mounted || outside || !$0.hasPrefix("carter") { activity.place($0,at:$1,rotation:$2,scale:1,cycles:$3) }
         }
     }
@@ -374,10 +336,10 @@ final class SimulationDisplay {
     // uses the same coat and odometer as the one backing into the shafts.
     private func mount(_ p: OxfordPose, at: SIMD3<Float>, root: simd_quatf, travel: Float,
                        _ activity: Activity, _ sound: Soundscape) {
-        let index = Int(p.id)-2_600_000_000
+        let index = Int(p.id)-Int(OX_ENTITY_HORSE)
         guard fleet.boxes.indices.contains(index) else { return }
         let box = fleet.boxes[index]
-        let speed = Float(p.speed) / (p.flags & 0x8000_0000 == 0 ? 1000 : -1000)
+        let speed = Float(p.speed) / (ox_backing(p.flags) == 0 ? 1000 : -1000)
         let gait = fleet.gait(travel,speed)
         let clock = gait.motion(presentationTime,box.phase)
         sound.horse(at:at,gait:gait,phase:box.phase)
@@ -387,11 +349,11 @@ final class SimulationDisplay {
             activity.place(box.road+gait.teamClip,at:axle,rotation:root,scale:1,cycles:clock+box.phase)
             return
         }
-        let tied = p.flags & 0x4000_0000 != 0
-        let harness = p.flags & 1023, hitch = p.flags >> 10 & 1023
-        let feed = Float(p.flags >> 20 & 1023)/1000
-        let water = tied ? 0 : Float(p.action & 65535)/1000
-        let turn = Float(p.action >> 16)/1000
+        let tied = ox_tied(p.flags) != 0
+        let harness = ox_harness(p.flags), hitch = ox_hitch(p.flags)
+        let feed = Float(ox_feed(p.flags))/1000
+        let water = tied ? 0 : Float(ox_drink_or_rest(p.action))/1000
+        let turn = Float(ox_turn(p.action))/1000
         let action: String, phase: Float
         if turn > 0 {
             action = "turn"; phase = turn / .pi * 47/48
@@ -427,24 +389,66 @@ final class SimulationDisplay {
         }
     }
 
+    // The boat and its horse have independent sampled positions. Draw the
+    // towline only when both ends are inside this observer's interest area.
+    private func tow(_ motion: OxfordMotion, at horse: SIMD3<Float>, root: simd_quatf, _ activity: Activity) {
+        guard let boat = motions.first(where: { $0.pose.id == motion.pose.parent }) else { return }
+        let along = root*yAxis(-.pi/2)
+        let d = root.act(SIMD3<Float>(0,0,0.65))
+        let rise = height(horse.x+d.x,horse.z+d.z) - height(horse.x-d.x,horse.z-d.z)
+        let saddle = along*zAxis(atan2(rise,1.3))
+        activity.place("tow horse",at:horse,rotation:saddle,scale:1,cycles:motion.phase)
+        let side: Float = ox_tow_side(motion.pose.flags) != 0 ? 0.4 : -0.4
+        var driver = horse + along.act(SIMD3(1.94,0,side))
+        driver.y = height(driver.x,driver.z)
+        activity.place("tow driver",at:driver,rotation:root,scale:1,cycles:Float(motion.pose.travel)/1360)
+        let hull = yAxis(boat.heading - surveyNorth - .pi/2)
+        let stud = boat.pose.position + hull.act(SIMD3(5.749,1.617,0))
+        let eye = horse + saddle.act(SIMD3(-1.927,0.875,0))
+        var a = stud
+        for i in 1...12 {
+            let t = Float(i)/12
+            let b = stud+(eye-stud)*t-SIMD3(0,1.17*t*(1-t),0)
+            let span = b-a, length = simd_length(span)
+            if length > 0.001 {
+                let rotation = simd_quatf(from: SIMD3<Float>(0,1,0), to: span/length)
+                activity.place("tow line",at:(a+b)*0.5,rotation:rotation,scale:length*0.5)
+            }
+            a = b
+        }
+    }
+
     private func worker(_ p: OxfordPose, at: SIMD3<Float>, root: simd_quatf,
                         travel: Float, _ activity: Activity) {
-        let prefix = "stable-\(Int(p.id)-2_600_000_010)-"
-        let tasks = ["walk","lead","hold","brush","feed","tugs","traces","girth","reins","raise","inspect","step","climb"]
-        let i = Int(p.flags & 255)
-        guard tasks.indices.contains(i) else { return }
-        let action = tasks[i]
+        let prefix = "stable-\(Int(p.id)-Int(OX_ENTITY_GROOM))-"
+        let action: String
+        switch ox_task(p.flags) {
+        case OX_GROOM_TASK_WALK: action = "walk"
+        case OX_GROOM_TASK_LEAD: action = "lead"
+        case OX_GROOM_TASK_HOLD: action = "hold"
+        case OX_GROOM_TASK_BRUSH: action = "brush"
+        case OX_GROOM_TASK_FEED: action = "feed"
+        case OX_GROOM_TASK_TUGS: action = "tugs"
+        case OX_GROOM_TASK_TRACES: action = "traces"
+        case OX_GROOM_TASK_GIRTH: action = "girth"
+        case OX_GROOM_TASK_REINS: action = "reins"
+        case OX_GROOM_TASK_RAISE: action = "raise"
+        case OX_GROOM_TASK_INSPECT: action = "inspect"
+        case OX_GROOM_TASK_STEP: action = "step"
+        case OX_GROOM_TASK_CLIMB: action = "climb"
+        default: return
+        }
         var position = at, rotation = root
         let phase: Float
         if action == "climb" {
             rotation = root*yAxis(.pi)
             position = at - rotation.act(SIMD3(-0.99,0,-1.04))
-            phase = Float(p.action & 65535)/1000*47/48
+            phase = Float(ox_progress(p.action))/1000*47/48
         } else if action == "raise" {
-            phase = (1+Float(Int32(bitPattern:p.flags) >> 16)/1000)*0.5*15/16
+            phase = (1+Float(ox_lift(p.flags))/1000)*0.5*15/16
         } else if action == "lead" {
             phase = travel/1.164
-        } else if action == "walk" || p.action >> 16 > 500 {
+        } else if action == "walk" || ox_moving(p.action) > 500 {
             activity.place(prefix+"walk", at:at,rotation:root,scale:1,cycles:travel/1.36)
             return
         } else {
@@ -501,28 +505,28 @@ final class SimulationDisplay {
         canal.begin()
         wakes.removeAll(keepingCapacity: true)
         wakes.append(.zero)
-        guard let frame else { return }
-        let audible = aboard == 4 ? player?.parent : nearest(4)
+        guard frame != nil else { return }
+        let audible = aboard == OX_KIND_TRAIN ? player?.parent : nearest(OX_KIND_TRAIN)
         let forward = camera.forward
         var trainSound: RailSound?
-        let driver = follow && aboard == 3 ? player?.parent : nil
-        for row in frame.poses where row.kind != 1 {
-            let at = point(row)
-            if row.kind == 2 || row.kind == 3 || row.kind == 8 || (20...22).contains(row.kind) {
+        let driver = follow && aboard == OX_KIND_MOTOR ? player?.parent : nil
+        for motion in motions where motion.pose.kind != OX_KIND_RESIDENT {
+            let row = motion.pose, at = row.position
+            if row.kind == OX_KIND_CARRIAGE || row.kind == OX_KIND_MOTOR || row.kind == OX_KIND_DRAY ||
+               (OX_KIND_HORSE...OX_KIND_TOW_HORSE).contains(row.kind) {
                 guard activity.streetVisible(at) else { continue }
             }
-            let heading = bearing(row), root = yAxis(heading)
-            let old = previous[row.id] ?? row
-            let metres = Float(row.travel) / 1000 - Float(row.travel &- old.travel) / 1000 * (1-interpolation)
+            let heading = motion.heading - surveyNorth, root = yAxis(heading)
+            let metres = Float(row.travel) / Float(OX_UNIT_MM)
             switch row.kind {
-            case 2, 3:
-                let model = Int(row.flags & 0xffff)
+            case OX_KIND_CARRIAGE, OX_KIND_MOTOR:
+                let model = Int(ox_model(row.flags))
                 guard teams.indices.contains(model) else { continue }
-                let arc = steering(row,old)
+                let arc = (angle: motion.steer, turn: motion.turn, extra: motion.front)
                 let mounted = driver == row.id
                 if let team = teams[model] {
                     let name = team.kind
-                    let tilt = inclination(row)
+                    let tilt = SIMD2(motion.pitch,motion.bank)
                     let root = root*xAxis(-tilt.x)*zAxis(-tilt.y)
                     let steer = team.front ? arc.angle : 0
                     let pivot = SIMD3<Float>(0,0,1.38)
@@ -542,13 +546,13 @@ final class SimulationDisplay {
                         sound.horse(at:saddle,gait:step,phase:horse.phase)
                         contacts.horse(saddle,front,step,horse.phase)
                     }
-                    if (!team.duty || row.action & 256 != 0) && (!mounted || outside) {
+                    if (!team.duty || ox_seated(row.action) != 0) && (!mounted || outside) {
                         activity.place("driver-" + name + (gait.standing ? "-rank" : ""), at: at, rotation: root, scale: 1,
                                        cycles: gait.standing ? gait.motion(presentationTime,seed) : metres/(4*fleet.stride))
                     }
                     // The shafts turn about the hubs when the driver lifts
                     // them. The wheels stay planted on their gravel irons.
-                    let lift = team.duty ? Float(Int32(bitPattern:row.action) >> 16)/1000 : 0
+                    let lift = team.duty ? Float(ox_driver_lift(row.action))/1000 : 0
                     let tip = lift * (lift < 0 ? 0.157 : 0.228)
                     let hub = at + root.act(SIMD3(0, 0.73*(1-cos(tip)), 0.73*sin(tip)))
                     activity.place(name+"-0", at: hub, rotation: root*xAxis(-tip), scale: 1)
@@ -558,11 +562,11 @@ final class SimulationDisplay {
                 }
                 guard let i = motorIndex[model] else { continue }
                 if cars.vehicles[i].kind == "dray" {
-                    dray(at,heading,inclination(row),-arc.angle,metres,Float(row.speed)/1000,6,mounted,activity,sound)
+                    dray(at,heading,SIMD2(motion.pitch,motion.bank),-arc.angle,metres,arc.extra,Float(row.speed)/1000,6,mounted,activity,sound)
                     continue
                 }
                 let car = cars.vehicles[i], centre = motorCentre(at,root)
-                let body = chassis(row,car,centre,root*yAxis(.pi))
+                let body = chassis(motion,car,centre,root*yAxis(.pi))
                 let turn = tan(arc.angle)
                 activity.place("motor-\(i)", at: centre, rotation: body, scale: 1)
                 contacts.car(car, centre, body, passing: !mounted)
@@ -598,14 +602,13 @@ final class SimulationDisplay {
                         activity.place("motorist-head", at: origin + pose.act(cars.neck), rotation: pose, scale: 1)
                     }
                 }
-            case 4:
-                guard let i = catalog.trains.firstIndex(of: Int(row.id)-2_000_000_000) else { continue }
-                let station = old.travel > row.travel ? Float(row.travel)/1000 : metres
-                if let engine = train(i,row,Double(station),activity,audible:row.id == audible,forward:forward) {
+            case OX_KIND_TRAIN:
+                guard let i = catalog.trains.firstIndex(of: Int(row.id)-Int(OX_ENTITY_TRAIN)) else { continue }
+                if let engine = train(i,row,Double(metres),activity,audible:row.id == audible,forward:forward) {
                     trainSound = engine
                 }
-            case 5:
-                let index = Int(row.id) - 2_100_000_000
+            case OX_KIND_BOAT:
+                let index = Int(row.id) - Int(OX_ENTITY_BOAT)
                 let hull = root*yAxis(-.pi/2)
                 activity.place("canal-\(2*(index%4)+(index%3 == 1 ? 0 : 1))", at: at, rotation: hull, scale: 1)
                 activity.place("tiller-\(index%3)", at: at + hull.act(SIMD3(-8.972,0.211,-0.299)),
@@ -614,51 +617,53 @@ final class SimulationDisplay {
                     let d = root.act(SIMD3(0, 0, 1))
                     wakes.append(SIMD4(at.x, at.z, d.x, d.z))
                 }
-            case 6:
-                canal.place(Int(row.id)-2_200_000_000, water: Double(row.y)/1000, flags: row.flags,
+            case OX_KIND_LOCK:
+                canal.place(Int(row.id)-Int(OX_ENTITY_LOCK), water: Double(row.y)/1000, flags: row.flags,
                             action: row.action, progress: Double(row.travel)/1_000_000, activity: activity)
-            case 7:
-                let index = Int(row.id) - 4_000_000_000
+            case OX_KIND_GATE:
+                let index = Int(row.id) - Int(OX_ENTITY_GATE)
                 guard catalog.gates.indices.contains(index) else { continue }
                 activity.place("gate-"+catalog.gates[index], at: at-SIMD3(0, 0.04, 0),
-                               rotation: root*yAxis(-.pi/2), scale: 1, cycles: Float(row.action) / 480)
-            case 8:
-                let steer = asin(simd_clamp(Float(Int32(bitPattern: row.flags) >> 8)/1_000_000, -1, 1))
-                dray(at,heading,.zero,steer,metres,Float(row.speed)/1000,Int(row.flags & 255),false,activity,sound)
-            case 10:
+                               rotation: root*yAxis(-.pi/2), scale: 1, cycles: Float(row.action) / (2 * Float(OX_UNIT_GATE_SWING)))
+            case OX_KIND_DRAY:
+                let steer = motion.steer
+                dray(at,heading,.zero,steer,metres,motion.front,Float(row.speed)/1000,Int(ox_bales(row.flags)),false,activity,sound)
+            case OX_KIND_CATTLE:
                 let grazing = row.action == 1
                 let model = -1 - 3*Int(row.id % 5) - (grazing ? (row.flags == 1 ? 1 : 2) : 0)
                 let phase = grazing ? presentationTime/12 + Float(row.id % 10)/10 : metres/0.92
                 activity.place("nature-\(model)", at: at, rotation: root*yAxis(-.pi/2), scale: 1, cycles: phase)
-            case 11:
+            case OX_KIND_CAT:
                 let cat: StreetCats.Pose = row.action == 1 ? .watch : .walk
                 let detail = simd_distance_squared(position, at) < 64 ? "-close" : ""
                 let phase = cat == .watch ? presentationTime/4 : metres/0.38
                 contacts.cat(at, root, 1, cat, phase)
                 activity.place("cat-\(cat.rawValue)"+detail, at: at, rotation: root, scale: 1, cycles: phase)
-            case 12:
+            case OX_KIND_PIGEON:
                 let resting = row.action == 1
                 activity.place(resting ? "nature-15" : "nature-14", at: at + SIMD3(0,0.092,0), rotation: root,
                                scale: 1, cycles: presentationTime * (resting ? 0.6 : 6.3))
-            case 13:
+            case OX_KIND_PUNT:
                 activity.place("nature-\(32 + row.flags)", at: at, rotation: root, scale: 1, cycles: Float(row.action)/1000)
                 if simd_distance_squared(position, at) < 145*145 && row.speed > 0 && wakes.count < 255 {
                     let d = root.act(SIMD3(0,0,1))
                     wakes.append(SIMD4(at.x,at.z,d.x,d.z))
                 }
-            case 14:
+            case OX_KIND_AIRCRAFT:
                 let deck = root*yAxis(.pi)
                 activity.place("deck", at: at, rotation: deck, scale: 1)
-                let spin = row.flags & 1 == 1 ? presentationTime*4 : 0
+                let spin = ox_airborne(row.flags) != 0 ? presentationTime*4 : 0
                 activity.place("sail", at: at, rotation: deck*yAxis(spin), scale: 1)
                 if row.action != 0 {
-                    activity.place(aboard == 14 ? "pilot POV" : "pilot", at: at, rotation: deck, scale: 1)
+                    activity.place(aboard == OX_KIND_AIRCRAFT ? "pilot POV" : "pilot", at: at, rotation: deck, scale: 1)
                 }
-            case 20:
+            case OX_KIND_TOW_HORSE:
+                tow(motion, at:at, root:root, activity)
+            case OX_KIND_HORSE:
                 mount(row, at: at, root: root, travel: metres, activity, sound)
-            case 21:
+            case OX_KIND_GROOM:
                 worker(row, at: at, root: root, travel: metres, activity)
-            case 22:
+            case OX_KIND_FARE:
                 let progress = Float(row.action)/1000
                 let clip: String, phase: Float
                 if row.flags != 0 {
@@ -671,13 +676,13 @@ final class SimulationDisplay {
                     clip = "ride"; phase = presentationTime/7
                 }
                 activity.place("station-"+clip, at: at, rotation: root, scale: 1, cycles: phase)
-            case 18:
+            case OX_KIND_BIRD:
                 let kinds: [(Int,Float)] = [(0,5.3),(2,3.8),(4,2.2),(6,5.9),(10,5),(12,2.8)]
                 guard kinds.indices.contains(Int(row.flags)) else { continue }
                 let (clip,beat) = kinds[Int(row.flags)]
                 activity.place("nature-\(clip)",at:at,rotation:root,scale:1,cycles:presentationTime*beat+Float(row.id%59)/59)
-            case 19:
-                let shed = row.flags & 1 != 0
+            case OX_KIND_SHUNT:
+                let shed = ox_shunt_shed(row.flags) != 0
                 let name = shed ? "rail-yard2163-0" : "rail-yard1474-0"
                 let phase = -metres/(2 * .pi * (shed ? 0.70485 : 0.7874))
                 activity.place(name,at:at,rotation:root,scale:1)
@@ -687,7 +692,7 @@ final class SimulationDisplay {
             }
         }
         sound.motors(engines)
-        sound.rail(trainSound,riding:aboard == 4,stride:exhaust.stride)
+        sound.rail(trainSound,riding:aboard == OX_KIND_TRAIN,stride:exhaust.stride)
         whistle = false
         wakes[0].x = Float(wakes.count-1)
     }

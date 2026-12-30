@@ -1,6 +1,4 @@
 import * as T from 'three'
-import {puntRoutes} from '../water/puntRoutes.js'
-import {level} from '../water/channelLevels.js'
 import {figures,nextInstance} from './figures.js'
 import {character,punter} from './people/palette.js'
 import {forearm,punt,puntSeat} from './people/rig.js'
@@ -119,24 +117,4 @@ export function puntRig(group,batches){
     if(wake.visible)wake.instanceMatrix.needsUpdate=true
   }
   return {draw,finish,begin(){wake.count=0}}
-}
-
-export function punts(group,batches){
-  const {routes}=puntRoutes(level)
-  const rig=puntRig(group,batches)
-  const bounds=new T.Sphere(new T.Vector3(),5),pose={center:bounds.center}
-  return function afloat(time,eye,view,crowd){
-    rig.begin()
-    for(const route of routes){
-      if(route.bounds.distanceToPoint(eye)>340)continue
-      for(let i=0;i<route.count;i++){
-        route.sample(i,time,pose)
-        const distance=eye.distanceTo(bounds.center)
-        if(distance>340||!view.intersectsSphere(bounds))continue
-        const {t,phase,id,u}=pose
-        rig.draw(crowd,id,bounds.center,route.heading(u),distance,t,phase)
-      }
-    }
-    rig.finish()
-  }
 }

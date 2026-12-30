@@ -77,10 +77,10 @@ struct Preferences {
     var screen: Display { engine.screen }
     var nav: SimulationDisplay? { engine.observer }
     var orbit: Orbit? { renderer?.orbit }
-    var flying: Bool { nav?.aboard == 14 }
-    var railRiding: Bool { nav?.aboard == 4 }
+    var flying: Bool { nav?.aboard == OX_KIND_AIRCRAFT }
+    var railRiding: Bool { nav?.aboard == OX_KIND_TRAIN }
     var aboard: Bool { nav?.aboard != nil && !flying }
-    var cabRiding: Bool { nav?.aboard == 2 }
+    var cabRiding: Bool { nav?.aboard == OX_KIND_CARRIAGE }
     var mode: String {
         if insideCellar { return "Return to market" }
         if driving || aboard { return "Alight" }
@@ -89,18 +89,19 @@ struct Preferences {
     }
     struct Lock {
         let pose: OxfordPose
-        var manual: Bool { pose.flags & 1 != 0 }
+        var manual: Bool { ox_manual(pose.flags) != 0 }
         func label(_ i:Int) -> String {
             if i>1 { return i==2 ? "Fill" : "Empty" }
-            return (pose.flags & (4 << i) != 0 ? "Close " : "Open ") + (i == 0 ? "upper" : "lower")
+            let open = i == 0 ? ox_gate_upper(pose.flags) : ox_gate_lower(pose.flags)
+            return (open != 0 ? "Close " : "Open ") + (i == 0 ? "upper" : "lower")
         }
     }
     var lock: Lock? {
-        guard !settings, !aboard, !flying, let p = nav?.nearestPose(6,range:65) else { return nil }
+        guard !settings, !aboard, !flying, let p = nav?.nearestPose(OX_KIND_LOCK,range:65) else { return nil }
         return Lock(pose:p)
     }
     var lockID: UInt32? { lock?.pose.id }
-    var train: OxfordPose? { nav?.nearestPose(4,range:115,id:railRiding ? nav?.player?.parent : nil) }
+    var train: OxfordPose? { nav?.nearestPose(OX_KIND_TRAIN,range:115,id:railRiding ? nav?.player?.parent : nil) }
     struct FlightControls { var travelling = false }
     var flight = FlightControls()
     private var motorID: UInt32?
@@ -168,7 +169,7 @@ struct Preferences {
         guard let r = renderer else { return }
         if ready && r.atmosphere.weather != prefs.air.weather {
             let sky = prefs.air.weather
-            engine.send(.init(verb:"weather",value:sky == 6 ? 2 : sky >= 4 ? 1 : 0))
+            engine.send(.init(verb:OX_COMMAND_WEATHER,value:sky == 6 ? 2 : sky >= 4 ? 1 : 0))
         }
         if engine.followLight && (r.atmosphere.hour != prefs.air.hour || prefs.air.overridePresets || prefs.air.aurora) {
             engine.followLight = false
@@ -319,7 +320,7 @@ struct Preferences {
         if panel == .world, let r = renderer {
             if r.cellar.writing { r.cellar.stand(); updateStatus(); return }
             if r.cellar.below { leaveCellar(); return }
-            if lock?.manual == true { engine.near(6,"lock_auto"); updateStatus(); return }
+            if lock?.manual == true { engine.near(OX_KIND_LOCK,OX_COMMAND_LOCK_AUTO); updateStatus(); return }
         }
         if panel == .world && overlay { overlay = false; return }
         switch panel {
@@ -343,7 +344,7 @@ struct Preferences {
     }
 
     func leaveCab() {
-        engine.send(.init(verb:cabRiding ? "alight" : "cancel"))
+        engine.send(.init(verb:cabRiding ? OX_COMMAND_ALIGHT : OX_COMMAND_CANCEL))
         booked = false
         hiring = false
     }
@@ -377,17 +378,17 @@ struct Preferences {
         let q = StreetGround.grid(Double(p.x),Double(p.z))
         renderer?.orbit = nil
         nav?.yaw = heading
-        engine.send(.init(verb:"relocate",actor:deck ? 3_000_000_000 : 0,
+        engine.send(.init(verb:OX_COMMAND_RELOCATE,actor:deck ? OX_ENTITY_PLAYER : 0,
                           x:Int32((q.x*1000).rounded()),z:Int32((q.y*1000).rounded()),value:Int32(((p.y-1.65)*1000).rounded())))
     }
     func travel(view: Bool = false) {
         guard let place = selected, let r = renderer else { return }
         if routing {
-            engine.travel(place,by:routingFlight ? "fly" : directing ? "chauffeur" : "book")
+            engine.travel(place,by:routingFlight ? OX_COMMAND_FLY : directing ? OX_COMMAND_CHAUFFEUR : OX_COMMAND_BOOK)
             if booking { booked = true }
             if routingFlight { flight.travelling = true }
         } else if vehicle >= 0 && !view {
-            engine.travel(place,by:"drive",value:Int32(vehicle+1))
+            engine.travel(place,by:OX_COMMAND_DRIVE,value:Int32(vehicle+1))
         } else if !place.anchor.isEmpty, let i = map?.selection {
             visit(i,walk:!view)
             return
@@ -397,7 +398,7 @@ struct Preferences {
         resume()
     }
 
-    func alight() { engine.send(.init(verb:"alight")); controls() }
+    func alight() { engine.send(.init(verb:OX_COMMAND_ALIGHT)); controls() }
     func visit(_ index: Int, walk: Bool = false) {
         guard let r = renderer else { return }
         controls()
@@ -436,7 +437,7 @@ struct Preferences {
     func changeMode() {
         if insideCellar { leaveCellar(); return }
         if aboard { alight(); return }
-        if flying { engine.send(.init(verb:"land")); return }
+        if flying { engine.send(.init(verb:OX_COMMAND_LAND)); return }
         if let orbit { walk(orbit.target,heading:orbit.yaw,deck:false) }
         else { enableOrbit() }
     }
@@ -446,11 +447,11 @@ struct Preferences {
         guard let client = engine.client else { return }
         Task {
             do {
-                let info = try await client.inspect(2_500_000_000)
+                let info = try await client.inspect(OX_ENTITY_AIRCRAFT)
                 let data = try JSONSerialization.jsonObject(with:info) as? [String:Any]
                 guard let p = data?["pose"] as? [String:Any], let x = p["x"] as? Int32, let z = p["z"] as? Int32 else { return }
                 renderer?.orbit = nil
-                _ = try await client.enqueue([.init(verb:"relocate",x:x,z:z),.init(verb:"fly",x:x,z:z)])
+                _ = try await client.enqueue([.init(verb:OX_COMMAND_RELOCATE,x:x,z:z),.init(verb:OX_COMMAND_FLY,x:x,z:z)])
                 engine.play(.normal)
             } catch { message(error.localizedDescription) }
         }
@@ -463,18 +464,18 @@ struct Preferences {
         panel = .hire
     }
     func hail() {
-        engine.send(.init(verb:"hail",value:Int32((nav?.seats.firstIndex(of:cabKind) ?? -1)+1)))
+        engine.send(.init(verb:OX_COMMAND_HAIL,value:Int32((nav?.seats.firstIndex(of:cabKind) ?? -1)+1)))
         hiring = true
         booked = false
         resume()
         atlas(booking:true)
     }
     func boardMotor() {
-        if let id = motorID { engine.send(.init(verb:"drive",target:id)) }
+        if let id = motorID { engine.send(.init(verb:OX_COMMAND_DRIVE,target:id)) }
     }
     func takeOver() {
         chauffeur = false
-        engine.send(.init(verb:"brake"))
+        engine.send(.init(verb:OX_COMMAND_BRAKE))
     }
     func changeView() { nav?.outside.toggle(); objectWillChange.send() }
     func north() { if flying { nav?.yaw = surveyNorth } else { enableOrbit(); orbit?.north() } }
@@ -545,9 +546,9 @@ struct Preferences {
         }
         guard panel == .world else { return false }
         if let lock {
-            if key == "l" { engine.near(6,lock.manual ? "lock_auto":"lock_manual"); return true }
-            if key == "n" { engine.wait("boat_entered",id:lock.pose.id); return true }
-            if lock.manual, let i = ["1","2","up","down"].firstIndex(of:key) { engine.near(6,"lock",value:Int32(i)); return true }
+            if key == "l" { engine.near(OX_KIND_LOCK,lock.manual ? OX_COMMAND_LOCK_AUTO:OX_COMMAND_LOCK_MANUAL); return true }
+            if key == "n" { engine.wait(OX_EVENT_BOAT_ENTERED,id:lock.pose.id); return true }
+            if lock.manual, let i = ["1","2","up","down"].firstIndex(of:key) { engine.near(OX_KIND_LOCK,OX_COMMAND_LOCK,value:Int32(i)); return true }
         }
         switch key {
         case "e" where renderer?.door != nil: useDoor()
@@ -560,8 +561,8 @@ struct Preferences {
         case "c": changeView()
         case "e" where driving, "b" where aboard: alight()
         case "e" where nearMotor: boardMotor()
-        case "n" where train != nil: engine.wait("train_arrived",id:train?.id ?? 0)
-        case "e" where !flying: engine.near(4,"board")
+        case "n" where train != nil: engine.wait(OX_EVENT_TRAIN_ARRIVED,id:train?.id ?? 0)
+        case "e" where !flying: engine.near(OX_KIND_TRAIN,OX_COMMAND_BOARD)
         case "h" where railRiding: nav?.signal()
         case "h": hire()
         case "+","=": zoom(0.67)
@@ -575,14 +576,14 @@ struct Preferences {
     func updateStatus() {
         guard let r = renderer else { return }
         let nav = r.navigation
-        let car = nav.aboard == 3
+        let car = nav.aboard == OX_KIND_MOTOR
         if driving != car { driving = car }
         let driver = nav.driver
-        let automatic = driver?.action == 6
+        let automatic = driver?.action == OX_VEHICLE_ACTION_CHAUFFEUR
         if chauffeur != automatic { chauffeur = automatic }
         if r.cellar.below != insideCellar { insideCellar = r.cellar.below }
         if r.cellar.writing != writing { writing = r.cellar.writing }
-        let parked = !aboard && !flying ? motorID.flatMap { nav.nearestPose(3,range:5.5,id:$0) } : nil
+        let parked = !aboard && !flying ? motorID.flatMap { nav.nearestPose(OX_KIND_MOTOR,range:5.5,id:$0) } : nil
         let name = nav.vehicle(parked)?.make ?? ""
         if parkedName != name { parkedName = name }
         if nearMotor != (parked != nil) { nearMotor = parked != nil }
@@ -640,7 +641,7 @@ struct Preferences {
             if next != pilot {
                 pilot = next
                 flight.travelling = false
-                engine.send(.init(verb:"pilot",x:next.x,z:next.y,value:next.z))
+                engine.send(.init(verb:OX_COMMAND_PILOT,x:next.x,z:next.y,value:next.z))
             }
         } else if driving {
             let gas = (pad?.rightTrigger.value ?? 0)-(pad?.leftTrigger.value ?? 0)
@@ -660,7 +661,7 @@ struct Preferences {
     private func stopPilot(force:Bool = false) {
         guard force || pilot != .zero else { return }
         pilot = .zero
-        engine.send(.init(verb:"pilot"))
+        engine.send(.init(verb:OX_COMMAND_PILOT))
     }
 }
 
@@ -672,7 +673,7 @@ struct SimulationTravel: View {
                 Text(s.status)
                 Button(lock.manual ? "Auto" : "Work lock") { _ = s.press("l") }
                 if lock.manual {
-                    ForEach(0..<4,id:\.self) { i in Button(lock.label(i)) { s.engine.near(6,"lock",value:Int32(i)) } }
+                    ForEach(0..<4,id:\.self) { i in Button(lock.label(i)) { s.engine.near(OX_KIND_LOCK,OX_COMMAND_LOCK,value:Int32(i)) } }
                 }
                 Button("Next boat") { _ = s.press("n") }
             }.panel()
@@ -696,7 +697,7 @@ struct SimulationTravel: View {
                 } else if let train = s.train {
                     if s.railRiding { Button("Change view") { s.changeView() } }
                     Button(s.railRiding ? "Alight" : "Board") { if s.railRiding { s.alight() } else { _ = s.press("e") } }
-                    Button("Next stop") { s.engine.wait("train_arrived",id:train.id) }
+                    Button("Next stop") { s.engine.wait(OX_EVENT_TRAIN_ARRIVED,id:train.id) }
                 }
             }.panel()
         } else if s.orbit == nil {

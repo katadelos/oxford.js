@@ -1,9 +1,7 @@
 import {workshop} from './scene.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 import {captureLevels,restoreLevels} from '../survey/levelState.js'
-import {cow} from '../activity/cattle.js'
 import {fieldCircuit} from '../activity/herd.js'
-import {herdCoats} from '../activity/bovine.js'
 
 // The compiler builds both regions into shared collision indexes. Give
 // each archive its own rows so either region can be installed first.
@@ -47,20 +45,4 @@ export function restoreCity(builder,group,state,western){
     if(table?.values.length)(target.survey??=[]).push(table)
   }
   restoreLevels(state,western,blocks=>workshop(group,true,{blocks}))
-}
-
-export function* restoreHerds(group){
-  const pastures=[]
-  group.traverse(node=>{if(node.userData.herd)pastures.push(node)})
-  if(!pastures.length)return
-  yield herdCoats.acquire()
-  group.userData.assets.push(herdCoats)
-  for(const parent of pastures){
-    const animals=workshop(parent)
-    for(const [x,z,yaw,seed,phase,route] of parent.userData.herd){
-      cow(animals,x,z,yaw,seed,phase??undefined,route)
-      yield
-    }
-    delete parent.userData.herd
-  }
 }

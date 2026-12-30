@@ -64,7 +64,7 @@ export async function bakeRoofs(){
   const roofs=[],covers=spatialIndex(4000)
   async function street(tile){
     const group=new Group()
-    await decode(new URL(tile.packet,source.href).href,{group,shared,herds:false})
+    await decode(new URL(tile.packet,source.href).href,{group,shared})
     return capture(group)
   }
   for(let i=0;i<tiles.length;i+=8){

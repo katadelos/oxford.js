@@ -1,33 +1,22 @@
-import {cabTypes,isPair} from '../../activity/cabSeats.js'
-import {character,carrier,coachman} from '../../activity/people/palette.js'
-import {marketRoads} from '../../survey/marketSurvey.js'
-import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../../survey/castleSurvey.js'
-import {thomasRoads} from '../../survey/thomasSurvey.js'
-import {stationDrive} from '../../survey/canalSurvey.js'
-import {aldatesLine} from '../../survey/southRoads.js'
-import {upperHigh,lowerHigh} from '../../survey/eastSurvey.js'
-import {cowley} from '../../survey/plainSurvey.js'
-import {gilesAvenue,woodstock,banbury} from '../../survey/gilesSurvey.js'
-import {abingdonRoads} from '../../survey/southStreetSurvey.js'
-import {advanceTraffic,body,clearOfCab,gateLane} from '../../activity/vehicleSpacing.js'
-import {rightOfWay} from '../../activity/rightOfWay.js'
-import {cabService} from '../../activity/cabs.js'
-import {cabDuty,stationCircuits,stationStand} from '../../activity/cabDuty.js'
-import {cabRoads} from '../../activity/cabRoads.js'
-import {centreline,round,neighbourhoods} from '../../activity/carriageways.js'
-import {crossingRoad,lane,path,roundPoints} from '../../activity/routes.js'
-import {crossings} from '../../rail/crossings.js'
-import {spatialIndex} from '../../core/spatial.js'
-import {stationMount} from '../../survey/newInnYard.js'
-
-const broadCabs=['hansom','victoria','brougham']
-const gilesCabs=['brougham','hansom','landau']
-const stationCabs=['hansom','hansom','hansom']
-
-export function stationHorse(model){
-  const i=model-broadCabs.length-gilesCabs.length
-  if(i>=0&&i<stationCabs.length)return stationMount(i)
-}
+import {cabTypes,isPair} from '../src/activity/cabSeats.js'
+import {character,carrier,coachman} from '../src/activity/people/palette.js'
+import {marketRoads} from '../src/survey/marketSurvey.js'
+import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../src/survey/castleSurvey.js'
+import {thomasRoads} from '../src/survey/thomasSurvey.js'
+import {stationDrive} from '../src/survey/canalSurvey.js'
+import {aldatesLine} from '../src/survey/southRoads.js'
+import {upperHigh,lowerHigh} from '../src/survey/eastSurvey.js'
+import {cowley} from '../src/survey/plainSurvey.js'
+import {gilesAvenue,woodstock,banbury} from '../src/survey/gilesSurvey.js'
+import {abingdonRoads} from '../src/survey/southStreetSurvey.js'
+import {body,gateLane} from '../src/activity/vehicleSpacing.js'
+import {stationCircuits,stationStand} from '../src/activity/cabDuty.js'
+import {cabRoads} from '../src/activity/cabRoads.js'
+import {centreline,round,neighbourhoods} from '../src/activity/carriageways.js'
+import {crossingRoad,lane,path,roundPoints} from '../src/activity/routes.js'
+import {crossings} from '../src/rail/crossings.js'
+import {spatialIndex} from '../src/core/spatial.js'
+import {broadCabs,gilesCabs,stationCabs} from '../src/activity/cabs.js'
 
 // Local carriers turn short of the ends of the walked road. Narrow
 // approaches take just one cart, with room for people by each gatepost.
@@ -52,7 +41,7 @@ function carrierRound(p){
 
 // Build in the same order on every client. The vehicle IDs bind a
 // driver's route to the corresponding artwork on web and Metal.
-export function trafficPlan(free,paved,motors,installRounds){
+export function trafficPlan(free,paved,motors){
   // Reserve the big pairs for the through roads. Most passing cabs
   // and all the short neighbourhood rounds are single-horse vehicles.
   const singles=Object.keys(cabTypes).filter(kind=>!isPair(kind))
@@ -93,11 +82,6 @@ export function trafficPlan(free,paved,motors,installRounds){
   const hire=station.pop()
   station.forEach(add)
   const stands=[...carts,hire].map(c=>body(c))
-  function walkable(x,z){
-    if(!free(x,z))return false
-    for(const b of stands)if(!clearOfCab(b,x,z))return false
-    return true
-  }
   // Leave the entire stand clear, including the gaps for pulling out.
   function unobstructed(x,z){
     if(!free(x,z))return false
@@ -144,18 +128,15 @@ export function trafficPlan(free,paved,motors,installRounds){
     service([...aldatesLine.filter(([,b])=>b>=640&&b<1095),...abingdonRoads[0][0].slice(0,-1),
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     railwayTraffic()
-    const anchors=installRounds&&new Map()
-    const rounds=neighbourhoods(roads.edges,drivable,(line,next,place,edge,reverse)=>{
+    neighbourhoods(roads.edges,drivable,(line,place)=>{
       const id=carts.length,kind=id%3?singles[id%4%singles.length]:null
       const speed=kind?2.3+place*.65:1.95
       const build=points=>round(points,drivable,survey)(id)
       const route=build(line)
       if(route.length<80)return
-      if(anchors)anchors.set(id,{edge,reverse})
       add({route,kind,name:'Local round',speed,pace:speed,
-        start:place*route.length,travel:0,renew:()=>build(next())})
+        start:place*route.length,travel:0})
     })
-    installRounds?.({...rounds,anchors})
     survey.record=false
   }
   cityTraffic()
@@ -163,55 +144,5 @@ export function trafficPlan(free,paved,motors,installRounds){
   // Register the extra cab last to preserve the other drivers' IDs.
   add(hire)
   stationCircuits(station,roads,drivable)
-  return {fleet:carts,roads,ranks,stands,walkable,station,drivable,unobstructed}
-}
-
-export function streetTraffic(elevation,free,paved,motors,space){
-  const {fleet:carts,roads,walkable,station,drivable,unobstructed}=trafficPlan(free,paved,motors)
-  const cabs=cabService(carts,elevation,roads,drivable)
-  cabs.kerbClear=(x,z)=>unobstructed(x,z)&&(!space||space(x,z))
-  cabs.paved=paved
-  carts.push(cabs.vehicle)
-  const duty=cabDuty(station,elevation)
-  const street=rightOfWay(carts,cabs,elevation,free)
-  const {nearby,interact,publish,predict,quiet,clear}=street
-  function advance(dt,eye,night,walking){
-    duty.advance(dt,night,walking?eye:null)
-    advanceTraffic(carts,cabs,dt,eye,night,walking)
-    street.advance(eye,dt)
-  }
-  // Use the live poses, even between frames or when entering Walk from
-  // a distant orbit. The render list belongs to the previous camera.
-  function clearForWalker(x,z){
-    if(!duty.yard.clear(x,z))return false
-    for(const {body:b} of carts){
-      if(b&&Math.abs(b.x-x)<5&&Math.abs(b.z-z)<5&&!clearOfCab(b,x,z))return false
-    }
-    return true
-  }
-  // When a neighbourhood first enters detailed simulation, join it
-  // outside occupied wheel tracks. A tracked walker keeps their own feet.
-  function besideTeam(p){
-    if(p.tracked)return
-    const x=p.baseX,z=p.baseZ
-    for(const {body:b} of nearby){
-      if(clearOfCab(b,x,z))continue
-      const side=(x-b.x)*b.v-(z-b.z)*b.u
-      const sign=side<0?-1:1
-      for(const d of [1.62,2.1,-1.62,-2.1]){
-        const shift=sign*d-side,X=x+b.v*shift,Z=z-b.u*shift
-        if(free(X,Z)&&clearForWalker(X,Z))return [X,Z]
-      }
-    }
-  }
-  function disturbance(x,y,z){
-    for(let i=0;i<nearby.length;i++){
-      const c=nearby[i]
-      if((x-c.rear.x)**2+(y-c.y)**2+(z-c.rear.z)**2<4.5**2||
-         (x-c.horse.x)**2+(y-c.h)**2+(z-c.horse.z)**2<4.5**2)return true
-    }
-    return false
-  }
-  return {fleet:carts,interact,publish,predict,advance,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet,
-    roads,yard:duty.yard,stationArrival:duty.arrival}
+  return {fleet:carts,stands}
 }

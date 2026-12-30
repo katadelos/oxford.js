@@ -87,10 +87,10 @@ final class SimulationFrames: @unchecked Sendable {
         withExtendedLifetime(old) {}
     }
 
-    func take(after generation: UInt32?, ready: Bool) -> SimulationFrame? {
+    func take() -> SimulationFrame? {
         lock.lock()
         defer { lock.unlock() }
-        guard let frame = pending, ready || frame.generation != generation else { return nil }
+        let frame = pending
         pending = nil
         return frame
     }
@@ -246,8 +246,8 @@ final class SimulationClient: @unchecked Sendable {
         displayed = DispatchTime.now().uptimeNanoseconds
         samples.offer(frame)
         let tick = frame.tick
-        if let onMinute, minute != tick / 3600 {
-            minute = tick / 3600
+        if let onMinute, minute != tick / (UInt64(OX_UNIT_HZ) * 60) {
+            minute = tick / (UInt64(OX_UNIT_HZ) * 60)
             DispatchQueue.main.async { onMinute(tick) }
         }
     }

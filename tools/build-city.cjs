@@ -246,7 +246,6 @@ async function bundle(entry,name,gpu=false){
     define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
       'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
-      'import.meta.simulation':String(viewer),
       'import.meta.prebuilt':String(viewer)}
   })
   if(city){

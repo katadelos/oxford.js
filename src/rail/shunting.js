@@ -1,15 +1,14 @@
+import {Bits,Unit} from '../engine/simulation/protocol.js'
 import {Group,Quaternion,MathUtils} from 'three'
 import {angle,world} from '../survey/southRoads.js'
-import {centre,railHead,railLevel} from './line.js'
+import {railHead,railLevel} from './line.js'
 import {oxfordAxis,yardPoint,shuntLead,reliefLink,shedLead,secondRoad} from './sidings.js'
 import {road} from './turnoutPlan.js'
 import {locomotiveDimensions} from './dimensions.js'
-import {engine,exhaustStride,part} from './engine.js'
+import {engine,part} from './engine.js'
 import {branchTank} from './branchTank.js'
 import {wagon,wagonAxle,wagonLength,wagonRadius,axleOffset} from './goods.js'
 import {metalwork} from './metalwork.js'
-import {shuntSound} from './shuntSound.js'
-import {workers} from './workers.js'
 
 const turnout=road(reliefLink),shed=road(shedLead),loop=road(secondRoad)
 const start=shuntLead[0],excess=turnout.length+start,branch=shed.project(secondRoad[0])
@@ -57,14 +56,11 @@ function duty(from,orders){
   })
   function at(time){
     const t=time%period,leg=legs.findLast(p=>p.at<=t)
-    const {from,end,dir,wait,v,ramp,duration,diverging,loaded,task,at}=leg
+    const {from,end,dir,wait,v,ramp,duration,at}=leg
     const elapsed=t-at,run=Math.max(0,elapsed-wait),left=duration-run
     const speed=v*Math.min(1,run/ramp,left/ramp)
     const s=run<ramp?from+dir*speed*run/2:left<ramp?end-dir*speed*left/2:from+dir*v*(run-ramp/2)
-    const reach=MathUtils.smoothstep(elapsed,.35,2.45)*(1-MathUtils.smoothstep(elapsed,3.6,5.7))
-    const selected=elapsed<1.3?(legs[legs.indexOf(leg)-1]??legs.at(-1)).diverging:diverging
-    return {s,distance:-s,speed:-dir*speed,braking:left<ramp,diverging:selected,loaded,
-      task,elapsed,leg,reach,whistling:elapsed>=wait-1.35}
+    return {s}
   }
   return Object.assign(at,{period,legs})
 }
@@ -101,7 +97,7 @@ function locate(body,path,s,diverging){
   const yaw=Math.atan2(a-u,b-v)-angle
   body.x=x;body.y=(h+H)/2+railHead;body.z=z
   body.pitch=Math.atan2(H-h,Math.hypot(a-u,b-v))
-  body.yaw=yaw;body.sin=Math.sin(yaw);body.cos=Math.cos(yaw)
+  body.yaw=yaw
   body.s=s
 }
 
@@ -155,21 +151,20 @@ function model(body,shadow,i){
   return {group,axles,chain:drawchain(group,body.length)}
 }
 
-function working(scene,camera,audio,shadow,elevation,station,inView){
+export function yardWorking(scene,camera,shadow,station){
   const group=new Group(),power={...(station?tank:prairie)}
   const moving=rake(station?cut:[3,0],power.length/2)
   const standing=station?rake(rear,mainZ):[]
   const bodies=[power,...moving,...standing],path=station?platform:depot
   const plume=[],batches=[],facing=new Quaternion()
-  let sound,loco,state,time=station?0:17,last,range=Infinity
+  let loco
   group.visible=false
   scene.add(group)
   for(const car of standing)locate(car,path,car.offset,false)
   function assemble(){
     // The plate numbers and assignment of these engines are conjectural.
-    loco=station?branchTank('1474',false):{...engine('2163'),exhaustStride}
+    loco=station?branchTank('1474',false):engine('2163')
     shadow(loco.group,power.length)
-    if(audio)sound=shuntSound(audio,camera,loco)
     for(const [i,body] of bodies.entries()){
       body.model=i?model(body,shadow,i):loco
       group.add(body.model.group)
@@ -182,72 +177,31 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
       if(m.userData.levels||m.userData.maxRange)batches.push(m)
     })
   }
-  function occupied(x,z,margin){
-    for(const p of bodies){
-      const u=x-p.x,v=z-p.z
-      if(Math.abs(u)>10||Math.abs(v)>10)continue
-      if(Math.abs(u*p.cos-v*p.sin)<1.58&&Math.abs(u*p.sin+v*p.cos)<p.length/2+margin&&
-        Math.abs(elevation(x,z)-p.y)<3.9)return true
-    }
-    return false
-  }
-  function step(dt,walker,skip){
-    // Keep the same time as the line on timetable jumps. A walker
-    // ahead holds the cut until the track is clear.
-    const held=walker&&state&&occupied(walker.x,walker.z,1.5)
-    if(!held)time+=dt+skip
-    state=(station?pilot:transfer)(time)
-    if(held)state.speed=0
-    if(skip)last=null
-    return place()
-  }
-  function place(){
-    locate(power,path,state.s,state.diverging)
-    for(const car of moving)locate(car,path,(state.loaded?state.s:siding)+car.offset,!state.loaded||state.diverging)
-    state.z=state.s-(state.diverging?excess*MathUtils.smoothstep(state.s,start,0):0)
-    range=Infinity
-    for(const body of bodies){
-      const p=camera.position
-      range=Math.min(range,Math.hypot(p.x-body.x,p.z-body.z,p.y-body.y))
-    }
-    return state
-  }
-  function display(visible,dt){
-    const show=visible&&range<740
-    if(!show){
-      if(loco)sound?.(0)
-      group.visible=false
-      last=null
-      return
-    }
+  // Road, chainage, coupling and dwell come from the shared service.
+  // Articulate each wagon from its axle offsets, including a detached cut.
+  return (row,dt)=>{
+    const s=row.travel/Unit.MM,diverging=!!Bits.shuntSide(row.flags),loaded=!!Bits.shuntLoaded(row.flags)
+    const task=['','split','pick','leave'][Bits.shuntTask(row.flags)]
+    locate(power,path,s,diverging)
+    for(const car of moving)locate(car,path,(loaded?s:siding)+car.offset,!loaded||diverging)
+    const eye=camera.position
+    let range=Infinity
+    for(const body of bodies)range=Math.min(range,Math.hypot(eye.x-body.x,eye.z-body.z,eye.y-body.y))
+    group.visible=range<740
+    if(!group.visible)return
     if(!loco)assemble()
-    // The standing and moving cuts can be on different roads. Test each
-    // separately, allowing the same plume margin as the passenger trains.
-    group.visible=bodies.some(body=>inView(body,80))
-    const lift=MathUtils.smoothstep(state.elapsed,2.49,3.56)
+    const lift=MathUtils.smoothstep(row.action/Unit.HZ,2.49,3.56)
     for(const p of bodies){
       const {group,axles,chain}=p.model
       group.position.set(p.x,p.y,p.z)
       group.rotation.set(p.pitch,p.yaw,0,'YXZ')
       if(p===power)continue
       for(const axle of axles)axle.rotation.z=-p.s/wagonRadius
-      if(p===standing[0])chain(state.task==='split'?1-lift:0)
-      else if(p===moving[0])chain(state.task==='leave'?1-lift:state.task==='pick'?lift:Number(state.loaded))
+      if(p===standing[0])chain(task==='split'?1-lift:0)
+      else if(p===moving[0])chain(task==='leave'?1-lift:task==='pick'?lift:Number(loaded))
       else chain(1)
     }
-    loco.update(state.distance,state.speed,dt,true)
-    if(group.visible)draw()
-    if(!sound)return
-    const {task,leg,elapsed,whistling}=state
-    const active=last&&last.leg===leg
-    const hook=active&&last.elapsed<2.9&&elapsed>=2.9
-    state.whistle=active&&!last.whistling&&whistling
-    state.couple=hook&&task==='pick'||last&&!active&&(task==='split'||task==='pick')
-    state.uncouple=hook&&(task==='leave'||task==='split')
-    sound(dt,state)
-    last=state
-  }
-  function draw(){
+    loco.update(-s,row.speed/Unit.MM,dt,true)
     group.updateMatrixWorld(true)
     plume[0].parent.getWorldQuaternion(facing).invert().multiply(camera.quaternion)
     for(const puff of plume){
@@ -264,48 +218,4 @@ function working(scene,camera,audio,shadow,elevation,station,inView){
       }else mesh.visible=range<maxRange
     }
   }
-  // The packed service supplies the operating road, chainage, coupling
-  // order and elapsed dwell. Only wheel and drawhook articulation is local.
-  function present(row,dt){
-    const s=row.travel/1000
-    state={s,distance:-s,speed:row.speed/1000,diverging:!!(row.flags&2),loaded:!!(row.flags&4),
-      task:['','split','pick','leave'][(row.flags>>3)&3],elapsed:row.action/60}
-    place()
-    display(true,dt)
-  }
-  return {step,display,present,clear:(x,z)=>!occupied(x,z,0),bodies,period:(station?pilot:transfer).period}
-}
-
-export {working as yardWorking,model as yardWagon}
-
-export function shunting(scene,camera,audio,shadow,elevation,points,inView){
-  const station=working(scene,camera,audio,shadow,elevation,true,inView)
-  const north=working(scene,camera,audio,shadow,elevation,false,inView)
-  const [x,z]=world(centre(0),0),oxford=new Group()
-  oxford.position.set(x,railLevel,z)
-  oxford.rotation.y=yaw
-  scene.add(oxford)
-  let crew,time=0,state
-  function step(dt,walker,skip=0){
-    time+=dt+skip
-    state=station.step(dt,walker,skip)
-    const transfer=north.step(dt,walker,skip)
-    for(const [a,b] of [reliefLink[0],reliefLink.at(-1)])points.throwAt(a,b,state.diverging)
-    points.throwAt(secondRoad[0][0],secondRoad[0][1],transfer.diverging)
-    points.update(dt)
-  }
-  function display(visible,dt){
-    station.display(visible,dt)
-    north.display(visible,dt)
-    // The southern shunter is furthest out, 117.5 m from the yard datum.
-    oxford.visible=visible&&camera.position.distanceTo(oxford.position)<360&&inView(oxford.position,140)
-    if(oxford.visible){
-      crew??=workers(scene,camera,oxford,mainZ,reliefZ)
-      const {task,reach}=state
-      crew(true,time,task==='split'?reach:0,task==='leave'||task==='pick'?reach:0)
-      oxford.updateMatrixWorld(true)
-    }
-    return state
-  }
-  return {step,display,clear:(x,z)=>station.clear(x,z)&&north.clear(x,z)}
 }

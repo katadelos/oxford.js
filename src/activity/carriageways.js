@@ -230,9 +230,7 @@ export function neighbourhoods(edges,clear,add){
     if(density<1||length<19||atRank(a.x,a.z)||atRank(b.x,b.z)||!open(edge))continue
     density--
     const reverse=random()<.5
-    const next=()=>course(edge,reverse)
-    const line=next()
-    if(line.length>=3)add(line,next,random(),edge,reverse)
+    const line=course(edge,reverse)
+    if(line.length>=3)add(line,random())
   }
-  return {seed,use,eligible}
 }
