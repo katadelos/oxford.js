@@ -15,7 +15,7 @@ for(const [line,width,,sections] of streets)for(let i=1;i<line.length;i++){
     Math.min(b,v)>-6100+margin&&Math.max(b,v)<-3050-margin||
     Math.max(a,u)<west-margin||Math.max(b,v)<north-margin)continue
   const r=(sections?.[i-1].width??width)/2+2,s=(sections?.[i].width??width)/2+2
-  lanes.add({a,b,dx:u-a,dz:v-b,r,s},Math.min(a,u)-margin,Math.min(b,v)-margin,Math.max(a,u)+margin,Math.max(b,v)+margin)
+  lanes.add({a,b,dx:u-a,dz:v-b,r,s,margin},Math.min(a,u)-margin,Math.min(b,v)-margin,Math.max(a,u)+margin,Math.max(b,v)+margin)
 }
 
 // Plots within the village walls, including the gate mouths. Use
@@ -68,6 +68,10 @@ for(const bounds of [
   [-16825,8407,-16794,8448],[-16671,8481,-16605,8564],[-16829,8504,-16778,8559], // St George's and south walks
   [-13514,7363,-13440,7433],[-13604,7314,-13471,7371],[-13455,7819,-13406,7867] // Hinton Waldrist
 ])plots.add(bounds,...bounds)
+
+export function countrySurvey(){
+  return {plots:plots.values(),lanes:lanes.values()}
+}
 
 function countryLanes(a,b){
   // Keep sheet-edge junctions after the world/grid round trip.

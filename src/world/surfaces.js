@@ -6,9 +6,12 @@ const DECK=0,GRADE=1,LANDING=2,PAVED=3
 const byStage=(a,b)=>a.stage-b.stage
 export function surfaces(grid,heightAt){
   const cells=spatialIndex(128)
+  // First-hit priority is the registration order, even for a long deck
+  // that first appears in an earlier spatial bucket than its neighbour.
+  let order=0
   function register(stage){
     function add(sample,[west,north,east,south],water=false){
-      cells.add({stage,sample,west,north,east,south,water},west,north,east,south,byStage)
+      cells.add({stage,sample,west,north,east,south,water,order:order++},west,north,east,south,byStage)
     }
     // At a shared edge leave the line itself to the adjoining ground.
     add.inside=(sample,bounds)=>{
@@ -58,5 +61,5 @@ export function surfaces(grid,heightAt){
     }
   }
   return {deck:register(DECK),grade:register(GRADE),landing:register(LANDING),
-    paved:register(PAVED),crossesWater,walkingLevel}
+    paved:register(PAVED),crossesWater,walkingLevel,bounds:()=>cells.values()}
 }

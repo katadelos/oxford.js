@@ -136,14 +136,17 @@ function add(tri){
       bands.get(j).push(tri)
     }
 }
-for(const {rows} of [...margins,{rows:yard}])for(let i=1;i<rows.length;i++)
-  for(const tri of panels(...rows[i-1],...rows[i]))add(tri)
-add([doorstep[0],doorstep[1],doorstep[2]])
-add([doorstep[0],doorstep[2],doorstep[3]])
-for(const [a,b,c,d] of aprons){
-  add([a,b,c])
-  if(d)add([a,c,d])
+export function millTriangles(emit){
+  for(const {rows} of [...margins,{rows:yard}])for(let i=1;i<rows.length;i++)
+    for(const tri of panels(...rows[i-1],...rows[i]))emit(tri)
+  emit([doorstep[0],doorstep[1],doorstep[2]])
+  emit([doorstep[0],doorstep[2],doorstep[3]])
+  for(const [a,b,c,d] of aprons){
+    emit([a,b,c])
+    if(d)emit([a,c,d])
+  }
 }
+millTriangles(add)
 export function castleMillFloor(x,z){
   const road=castleMillDeck(x,z)
   if(road!==null)return road

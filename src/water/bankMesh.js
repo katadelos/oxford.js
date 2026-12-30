@@ -8,6 +8,7 @@ import {deposits} from './bankDeposits.js'
 // the nearest wet arm wins at a confluence, even on the back of an island.
 // Each fine cell splits on the same diagonal as its parent in the DTM.
 const side=24,n=side*perMetre,stride=n+3
+export {side as bankSide,patches as bankCuts,build as buildBank}
 const smooth=T.MathUtils.smoothstep
 const moss=new T.Color('#7c8046'),loam=new T.Color('#826343'),silt=new T.Color('#67503a')
 const sand=new T.Color('#b19b75'),track=new T.Color('#ac9777'),grit=new T.Color('#998467')

@@ -428,6 +428,7 @@ add(thruppRiver,12,b=>-2.86-(b+9445)*.0007)
 // Index only nearby banks when grading the terrain grid. Distances are
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
+export const waterSegments=()=>cells.values()
 export function turn(points,i){
   if(i<=0||i>=points.length-1)return 0
   const [a,b]=points[i-1],[x,z]=points[i],[u,v]=points[i+1]

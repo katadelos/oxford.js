@@ -48,7 +48,7 @@ export function channelSurface({segments},material){
 
 // Follow bends continuously. Drop the lip where a second channel cuts
 // through it. The innermost vertex is below the pool even on dry turns.
-function fringe(segment,material){
+export function fringe(segment,material){
   const {s}=segment
   const position=[],colour=[],index=[],uv=[]
   const origin=world(s.a,s.b)

@@ -33,7 +33,7 @@ import {bankHeight} from '../water/bankSurface.js'
 import {marketPaving,refuge} from './marketSurvey.js'
 import {stockRise} from './stockYard.js'
 
-const survey=surfaces(grid,heightAt)
+export const survey=surfaces(grid,heightAt)
 const {deck,grade,landing,paved,crossesWater}=survey
 export {crossesWater}
 

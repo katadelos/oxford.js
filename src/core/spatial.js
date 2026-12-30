@@ -25,6 +25,11 @@ export function spatialIndex(size){
         if(!bucket.length)cells.delete(k)
       }
     },
+    values(){
+      const items=new Set()
+      for(const list of cells.values())for(const item of list)items.add(item)
+      return items
+    },
     // Freeze integer references after the last insertion.
     compact(Type){
       for(const [k,bucket] of cells)cells.set(k,new Type(bucket))
@@ -69,6 +74,7 @@ export function streetIndex(size){
   }
   return {
     add,at:(x,z)=>lookup(cell(x),cell(z)),
+    values:()=>Array.from(blocks.values(),entry=>entry.item),
     collect(items,x,z,radius){
       for(let j=cell(z-radius);j<=cell(z+radius);j++)for(let i=cell(x-radius);i<=cell(x+radius);i++){
         const row=lookup(i,j)
