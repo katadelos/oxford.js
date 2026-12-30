@@ -48,23 +48,12 @@ export function exposedFittings(rows,clear,paths){
   }
   return new Float32Array(result)
 }
-export function walkingSpace(rows,streamed=false){
+export function walkingSpace(rows){
   const parts=spatialIndex(4)
-  const order=(a,b)=>a-b
-  function insert(k){
+  for(let k=0;k<rows.length;k+=6){
     const x=rows[k],z=rows[k+1],c=Math.abs(rows[k+2]),s=Math.abs(rows[k+3])
     const r=c*rows[k+4]+s*rows[k+5],b=s*rows[k+4]+c*rows[k+5]
-    parts.add(k,x-r,z-b,x+r,z+b,streamed?order:undefined)
-  }
-  if(!streamed)for(let k=0;k<rows.length;k+=6)insert(k)
-  // Clipping a junction depends on the order of overlapping returns.
-  // Keep survey offsets stable across page boundaries and long jumps.
-  space.install=(values,ids)=>{
-    for(let i=0;i<ids.length;i++){
-      const k=ids[i]*6
-      for(let j=0;j<6;j++)rows[k+j]=values[i*6+j]
-      insert(k)
-    }
+    parts.add(k,x-r,z-b,x+r,z+b)
   }
   function space(x,z){
     const row=parts.at(x,z)

@@ -233,5 +233,5 @@ export function aerialScrew(){
     frame.updateMatrixWorld(true)
     return spin
   }
-  return {frame,card,animate}
+  return {frame,card,animate,get phase(){return rotor.rotation.y}}
 }

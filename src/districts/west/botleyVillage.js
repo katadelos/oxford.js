@@ -307,7 +307,7 @@ function cornMill(){
   const mid=(split-half)/2,loft=face(f,mid,0),base=1.12,h=4.361,rise=3.582
   loft.w=half+split
   const {front,rear,ends}=streetRange({...mill,id:'botley-village/mill',wall:oak,
-    depth:d,eaves:h,gableBase:base,gableEnds:[-1],roof:{rise,cover:slabs}},loft)
+    depth:d,eaves:h,base,gableEnds:[-1],roof:{rise,cover:slabs}},loft)
   const west=-3.87,east=-8.386
   f.box((west+split)/2,(base-2.63)/2,-d/2,split-west,base+2.63,d,stone)
   for(const z of [-.292,-d/2,-d+.292]){

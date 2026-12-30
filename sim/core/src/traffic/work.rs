@@ -16,7 +16,7 @@ pub(super) struct Work {
 }
 
 pub(super) struct Fleet {
-    network: Network,
+    pub network: Network,
     book: Duties,
     booked: HashSet<(i32, i32)>,
 }
@@ -118,8 +118,8 @@ impl Fleet {
 }
 
 impl Traffic {
-    pub(super) fn work(&mut self, city: &City, now: u64) {
-        if self.fleet.is_none() {
+    pub(crate) fn restore_fleet(&mut self, city: &City) {
+        if !self.drivers.is_empty() {
             let mut f = Fleet::new(city);
             for d in &self.drivers {
                 if let Some(w) = &d.work {
@@ -129,7 +129,9 @@ impl Traffic {
             }
             self.fleet = Some(f);
         }
-        let f = self.fleet.as_mut().unwrap();
+    }
+    pub(super) fn work(&mut self, city: &City, now: u64) {
+        let Some(f) = self.fleet.as_mut() else { return };
         let mut budget = 2;
         for j in 0..self.drivers.len() {
             if budget == 0 {

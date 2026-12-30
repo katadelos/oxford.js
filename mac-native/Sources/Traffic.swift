@@ -17,7 +17,7 @@ struct Fleet: Decodable {
         let road: String
         let phase: Float
     }
-    let drivers: [Team]
+    let drivers: [Team?]
     let boxes: [Box]
     let anchors: [String:[SIMD3<Float>]]
     let tack: [String]

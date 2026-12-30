@@ -133,7 +133,7 @@ export function compileWalks(plots,{streetClear,elevation,blocks},plan=walkingSu
   const space=walkingSpace(fittings)
   const clear=(x,z)=>space(x,z)&&streetClear(x,z)
   index.fittings=fittings;index.space=space
-  const mesh=footmesh(clear,pavement,elevation,index,blocks)
+  const mesh=footmesh(clear,elevation,index,blocks)
   const nodes=[],edges=[],runs=new Map(),nearby=spatialIndex(12)
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   function addNode(x,z,run,d=0,width=0,demand=0){

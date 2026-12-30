@@ -53,7 +53,7 @@ export function newMill(ground){
   const r=placed(f,centre,-20.71,pi,0)
   r.w=len
   const back=streetRange({id:'crawley-new/back-mill',period:1904,source,
-    inferred:'Shared valley, sill heights and return lights',depth:10.31,eaves:6.78,gableBase:-2.81,wall,
+    inferred:'Shared valley, sill heights and return lights',depth:10.31,eaves:6.78,base:-2.81,wall,
     roof:{rise:2.66,cover:slate},gableEnds:sides},r,()=>{})
   for(const x of [-10.92,-7.41,-3.78,-.23,3.29,8.26]){
     millLight(back.front,x,5.39,1.52,1.64,true,true)

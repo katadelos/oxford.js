@@ -2,10 +2,9 @@ import {mm,survey,axis} from './sim-survey.js'
 import {trafficPlan} from './sim-traffic.js'
 import {morris} from '../src/activity/bullnose.js'
 import {motorCentre,motorEye} from '../src/activity/motorSeats.js'
-import {journeys,motorPlan} from '../src/activity/motorRoutes.js'
+import {journeys} from '../src/activity/motorRoutes.js'
 import {teams,teamDimensions} from '../src/viewer/horseTeam.js'
-import {body} from '../src/activity/vehicleSpacing.js'
-import {cabRanks} from '../src/activity/cabs.js'
+import {envelope} from '../src/activity/vehicleSpacing.js'
 import {cabTypes,driverSeat,rearAxle} from '../src/activity/cabSeats.js'
 import {yardOrders} from '../src/rail/shunting.js'
 import {railHead} from '../src/rail/line.js'
@@ -40,27 +39,20 @@ export function gateRoute({x,z},{period,enter,span,destination}){
   return timetable.indexOf(candidates[0])
 }
 
-// Each duty keeps its own offset, even when the same path is driven
-// many times. The vehicle datum is the rear of the team on a bend.
 function streetServices(routes,{elevation,streetClear,plots}){
-  const {fleet,stands}=trafficPlan(streetClear,plots.pavement,motorPlan)
+  const {fleet,stands}=trafficPlan(streetClear,plots.pavement)
   const ranks=stands.map(({x,z})=>survey(x,z))
-  const dispatch=cabRanks.map(({name,x,z})=>({name,point:survey(x,z)}))
   const seats=Object.entries(cabTypes).map(([kind,spec])=>({
     kind,seat:spec.seat.map(mm),driver:driverSeat(kind).elements.slice(12,15).map(mm),
     axle:mm(rearAxle(kind)),pair:!!spec.pair
   }))
-  const vehicles=[]
-  for(const [id,cart] of fleet.entries()){
-    const {route,kind,motor,name,start,travel,duty,stage,front,destination}=cart
-    const {x,z,u,v,envelope}=body(cart)
-    const vehicle=motor?.spec.make??kind??'carrier'
-    const offset=mm(((start+travel)%route.length+route.length)%route.length)
-    const row={id,name,vehicle,point:survey(x,z),axis:axis(u,v),parked:!!cart.parked,stage,
-      discs:envelope.offsets.map((at,i)=>[mm(at),mm(envelope.radii[i])])}
-    vehicles.push(row)
-    if(cart.parked&&!duty)continue
-    const points=[],lengths=[],stops=[],s=route.segments
+  function service({route,stand,motor,speed,start,clearOfGate,front,destination}){
+    if(!route){
+      if(!stand)return {work:mm(speed)}
+      const {x,z,heading}=stand
+      return {hire:{point:survey(x,z),axis:axis(Math.sin(heading),Math.cos(heading))}}
+    }
+    const points=[],lengths=[],s=route.segments
     for(let i=0;i<s.length;i+=6){
       const x=s[i+1],z=s[i+2]
       points.push([...survey(x,z),mm(elevation(x,z))])
@@ -69,14 +61,17 @@ function streetServices(routes,{elevation,streetClear,plots}){
     const end=route.at(route.length)
     points.push(point({...end,y:elevation(end.x,end.z)}))
     lengths.push(mm(route.length))
-    if(duty){
-      stops.push({name:'New Inn Yard',at:0,wait:0},{name,at:mm(front),wait:0},
-        {name:'Town Hall',at:mm(destination),wait:0})
-    }
-    row.route=routes.length
-    routes.push({kind:motor?'motor':'cart',name,points,lengths,speed:mm(duty?2.5:cart.speed),
-      start:offset,stops,vehicle,driver:id})
+    const index=routes.length
+    routes.push({kind:motor?'motor':'yard',name:motor?.name??'Oxford station',points,lengths,
+      speed:mm(motor?.speed??2.5),start:mm(start%route.length)})
+    return motor?{motor:index}:
+      {yard:{route:index,clear:mm(clearOfGate),front:mm(front),destination:mm(destination)}}
   }
+  const vehicles=fleet.map(cart=>{
+    const {offsets,radii}=envelope(cart)
+    return {id:cart.id,vehicle:cart.motor?.spec.make??cart.kind??'carrier',service:service(cart),
+      discs:offsets.map((at,i)=>[mm(at),mm(radii[i])])}
+  })
   // Use the atlas order for portable drive commands. Selectable rigs share a
   // single driver slot and never enter the list of working street services.
   const motors=[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make,'en'))]
@@ -98,11 +93,11 @@ function streetServices(routes,{elevation,streetClear,plots}){
     }
     const span=length-width,count=Math.ceil(span/(width*.4))
     const discs=Array.from({length:count+1},(_,i)=>[mm(centre+span*(i/count-.5)),mm(width/2)])
-    vehicles.push({id:vehicles.length,name:make,vehicle:make,discs,
-      driving:{team:!!kind,centre:mm(centre),eye:eye.map(mm),width:mm(width),length:mm(length),
-        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?.48:spec.radius),top:mm(kind?5.35:spec.drive.top)}})
+    vehicles.push({id:vehicles.length,vehicle:make,discs,
+      service:{drive:{team:!!kind,centre:mm(centre),eye:eye.map(mm),width:mm(width),length:mm(length),
+        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?.48:spec.radius),top:mm(kind?5.35:spec.drive.top)}}})
   }
-  return {ranks,vehicles,seats,dispatch}
+  return {ranks,vehicles,seats}
 }
 
 // A round trip uses both running lines. Clip at the actual stopping

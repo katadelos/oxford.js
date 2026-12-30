@@ -28,6 +28,10 @@ export const theatreViews=[
 // Only an adjacent riser can be reached, in either direction.
 const cells=new Map()
 export const theatreDecks=[]
+export function resetTheatreDecks(){
+  cells.clear()
+  theatreDecks.length=0
+}
 const key=(x,z)=>Math.floor(x)+64*Math.floor(z)
 export function deck(points,y){
   theatreDecks.push([points,y])

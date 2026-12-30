@@ -40,11 +40,12 @@ function screwDisplay(scene,elevation,patron){
     frame.position.set(x,y,z)
     frame.rotation.set(grounded?0:-.003*speed,-heading,0,'YXZ')
     card.rotation.z=heading-angle
-    machine.animate(dt,seconds,speed,lift,grounded,altitude)
+    const spin=machine.animate(dt,seconds,speed,lift,grounded,altitude)
     const aboard=poses.some(p=>p.kind===Kind.PLAYER&&p.parent===screw.id)
     if(aboard)patron.fly(frame.matrixWorld,false)
     lastTime=seconds
     lastY=y
+    return {spin,phase:machine.phase,source:frame.position,travel:aboard?speed:0,pilot:aboard}
   }
 }
 
@@ -99,7 +100,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     frame++
     district=poses
     patron.hide()
-    screw(poses,seconds)
+    const flight=screw(poses,seconds)
     service.seconds=seconds
     yard.sample(poses)
     walkers.length=0
@@ -189,6 +190,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         cars.delete(id)
       }
     }
+    return flight
   }
   function draw(camera,seconds,lamps,hidden,height,sounds){
     animals.frame(district,seconds,camera,height)

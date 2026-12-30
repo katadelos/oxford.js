@@ -1,5 +1,7 @@
 // A street reuses the production workshops. Probe their unculled meshes and
 // collision masks before the renderer attaches materials and detail bands.
+import {indoorRoutes} from './oxstreetroute.js'
+import {streetPaths,radius} from './oxroute.js'
 import {streetCost} from './oxbuildingcost.js'
 import {sourceMeshes,Stamp} from './oxgeometry.js'
 import {clearance,localFlags,probe} from './pavements.js'
@@ -12,27 +14,6 @@ import {streetFittings} from '/src/survey/streetFittings.js'
 let previous
 function inside([a,b],[w,n,e,s]){return a>=w&&a<=e&&b>=n&&b<=s}
 
-// Clip each segment independently. Never bridge a bend outside the window.
-function clip([a,b],[A,B],[w,n,e,s]){
-  let lo=0,hi=1
-  const dx=A-a,dz=B-b
-  for(const [p,q] of [[-dx,a-w],[dx,e-a],[-dz,b-n],[dz,s-b]]){
-    if(!p&&q<0)return
-    if(p<0)lo=Math.max(lo,q/p)
-    if(p>0)hi=Math.min(hi,q/p)
-  }
-  if(hi>lo)return [[a+dx*lo,b+dz*lo],[a+dx*hi,b+dz*hi]]
-}
-function routes(bounds){
-  const rows=[]
-  for(const [id,[line]] of streets.entries()){
-    for(let i=1;i<line.length;i++){
-      const points=clip(line[i-1],line[i],bounds)
-      if(points)rows.push({street:id,segment:i,points})
-    }
-  }
-  return rows
-}
 function mark(x,z,yaw,length,width,side,line,raised=false,rise=.09,back=rise){
   return {x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line,raised,rise,back}
 }
@@ -67,10 +48,8 @@ async function measure(units,flags,pavement,req){
   const gap=clearance(units.map(u=>u.root),flags,sourceMeshes)
   const paths=req.paths.map((points,i)=>({route:i+1,points}))
   for(const path of req.floorPaths)paths.push({...path,route:paths.length+1})
-  const decks=req.floorPaths.length||req.poses.some(p=>p.datum!=null)||
-    units.some(u=>u.key==='oldSchools'||u.key==='radcliffeCamera')
-  const indoor=decks?(await import('./oxstreetroute.js')).indoorRoutes(units,elevation,paths,req.poses):null
-  if(req.streets)paths.push(...routes(bounds))
+  const indoor=indoorRoutes(units,elevation,paths,req.poses,free)
+  if(req.streets)paths.push(...streetPaths(streets,bounds))
   const issues=[],contacts=new Map()
   function sample(run,a,b,feet){contacts.set(run,{a,b,feet})}
   function address(unit){return {source:unit.file,function:unit.key}}
@@ -78,7 +57,7 @@ async function measure(units,flags,pavement,req){
     // Attribute the worst sample before centimetre rounding. Another
     // builder can own the collision mask where a projecting bay clips it.
     const {a,b,feet}=probePoint,[x,z]=world(a,b),hit={}
-    gap(x,z,feet,.23,hit)
+    gap(x,z,feet,radius,hit)
     const masks=units.filter(u=>!u.free(x,z,a,b))
     const solid=units.find(u=>u.root===hit.root)
     const owner=issue.kind==='blocked'?masks[0]??solid:solid??masks[0]
@@ -104,7 +83,7 @@ async function measure(units,flags,pavement,req){
   for(const issue of localFlags(samples,gap,elevation))
     issues.push({...issue,kind:'pavement',street:issue.streetIndex})
   for(const [i,view] of req.poses.entries()){
-    const issue=indoor?.camera(view)
+    const issue=indoor.camera(view)
     if(issue!==undefined){
       if(issue)issues.push({...issue,part:'camera-'+(i+1)})
       continue

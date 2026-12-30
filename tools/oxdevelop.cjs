@@ -17,7 +17,7 @@ function changes(){
     if(now===before)continue
     watched.set(file,now)
     // The workshop and production builder must share one mutable deck index.
-    if(/\/(hall|libraryPlan|cameraFloor\w*|cameraRoom(?:Reading|Store|Gallery)|cameraExteriorStair)\.js$/.test(file)||!/^src\/(architecture|districts|colleges|university)\//.test(file))restart++
+    if(/\/(hall|cameraFloor\w*|cameraRoom(?:Reading|Store|Gallery)|cameraExteriorStair)\.js$/.test(file)||!/^src\/(architecture|districts|colleges|university)\//.test(file))restart++
     pending.add(file)
   }
   if(pending.size){
@@ -27,7 +27,7 @@ function changes(){
       for(const parent of parents.get(file)||[]){
         // An architecture module used by the original workshop itself
         // (e.g. a shared window shape) needs a fresh module graph.
-        if(parent.startsWith('src/core/'))restart++
+        if(parent.startsWith('src/core/')||parent==='src/survey/floorSites.js')restart++
         if(!parent.startsWith('src/survey/'))pending.add(parent)
       }
     }
@@ -89,7 +89,12 @@ function serve(req,res){
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])
     if(!file.startsWith('lib/'))watched.set(file,stamp(file))
-    if(file.startsWith('src/')&&file.endsWith('.js'))res.end(instrument(file,fs.readFileSync(file,'utf8')))
+    if(file==='tools/oxdevelop.html'){
+      // Take the same artwork, bark and terrain references as the selected city.
+      watched.set('index.html',stamp('index.html'))
+      const assets=fs.readFileSync('index.html','utf8').match(/<(?:meta|link) id="[^"]+"[^>]*>/g)
+      res.end(fs.readFileSync(file,'utf8').replace('<!-- scene assets -->',assets.join('\n')))
+    }else if(file.startsWith('src/')&&file.endsWith('.js'))res.end(instrument(file,fs.readFileSync(file,'utf8')))
     else fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
   }catch(error){
     if(error.code!=='ENOENT')console.error(error)
@@ -124,7 +129,7 @@ exports.command=async(req,browser)=>{
   const state=changes(),generation=serial
   if(req.action==='sheet'||req.action==='street'){
     // Include rendering inputs in addition to the geometry seen by each camera.
-    const inputs=['tools/oxviews.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin','assets/materials/scans.bin']
+    const inputs=['tools/oxviews.js','tools/oxcamera.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin','assets/materials/scans.bin']
     for(const dir of ['src/lighting','src/landscape','src/core','src/survey'])
       for(const file of fs.readdirSync(dir))if(file.endsWith('.js'))inputs.push(dir+'/'+file)
     if(!req.component&&req.views?.some(v=>['section','vertical','transverse'].includes(v)))inputs.push('tools/oxsection.js','tools/oxmembers.js')

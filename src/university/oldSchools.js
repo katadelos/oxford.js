@@ -1,4 +1,5 @@
 import {schoolsOrigin,schoolsAngle} from '../survey/radcliffeSurvey.js'
+import {librarySteps} from './libraryPlan.js'
 import {fiveOrders} from './fiveOrders.js'
 import {placed} from '../core/placement.js'
 import {divinitySchool} from './divinitySchool.js'
@@ -17,6 +18,7 @@ import {oldSchoolsCorners} from './oldSchoolsCorners.js'
 const stone='#bea988',light='#dac8a3',pale='#e3d4af',shadow='#857455'
 const honey='#c7af84',glass='#303c40',iron='#342f27',right=Math.PI/2
 export function oldSchools(){
+  librarySteps.length=0
   const s=site(0,0,...schoolsOrigin,-schoolsAngle)
   function face(x,z,a){
     const c=Math.cos(a),t=Math.sin(a)

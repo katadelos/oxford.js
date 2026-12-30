@@ -209,44 +209,42 @@ export function theatreHouses(){
 // rather than retail fronts. Keep the Society's shallow rear wing clear.
 export function row(s){
   const green='#30483b',blue='#334259',oak='#553927'
-  for(const [a,b,no,h,d,col,xs] of [
-    [91.3,98,36,9.1,11.7,red,[-2.16,0,2.16]],
-    [98,102.85,34,7.04,10.3,plaster,[-1.21,1.21]],
-    [102.85,109.6,28,8.82,12,clay,[-2.19,0,2.19]],
-    [118.67,123.42,24,7.98,8.24,plaster,[0]],
-    [196,205.5,14,11.68,15,buff,[-3.23,0,3.23]],
-    [233.6,237.8,4,9.01,12,clay,[-1.05,1.05]],
-    [237.8,245,2,10.95,13,red,[-2.56,0,2.56]]
-  ]){
-    const p=plot(s,a,b),w=p.w,wall=material(col===plaster?'render':col===buff?'ashlar':'brick',col)
-    const end=no===14?-1:no===24||no===2?1:0
-    const rise=d*.237
+  const houses=[
+    {no:36,span:[91.3,98],h:9.1,d:11.7,col:red,xs:[-2.16,0,2.16],
+      sign:['GIRLS’ FRIENDLY SOCIETY',2.8],rearLights:[[1.81,[1.79,4.88,7.68]],[-1.51,[7.68]]]},
+    {no:34,span:[98,102.85],h:7.04,d:10.3,col:plaster,xs:[-1.21,1.21],levels:[5.31],
+      shop:{name:'E. G. FRUIN',trade:'cloth',tint:green,entry:1}},
+    {no:28,span:[102.85,109.6],h:8.82,d:12,col:clay,xs:[-2.19,0,2.19],
+      shop:{name:'J. LISEMORE',trade:'jars',tint:blue,awning:'striped'}},
+    // Keep the printer’s three ground sashes on the return.
+    {no:24,span:[118.67,123.42],h:7.98,d:8.24,col:plaster,xs:[0],levels:[],
+      shop:{name:'BRIDGE & CO.',trade:'paper',tint:iron,entry:-1},printingRoom:true,
+      rearLevels:[4.87,6.81],rearHeight:1.14,side:{end:1,bays:3,levels:[4.96,6.92],height:1.21}},
+    {no:14,span:[196,205.5],h:11.68,d:15,col:buff,xs:[-3.23,0,3.23],levels:[5.7,9.49],
+      width:1.81,height:2.47,club:true,band:true,side:{end:-1,bays:4,door:0}},
+    {no:4,span:[233.6,237.8],h:9.01,d:12,col:clay,xs:[-1.05,1.05],sign:['R. H. J. BARTLETT',1.74]},
+    {no:2,span:[237.8,245],h:10.95,d:13,col:red,xs:[-2.56,0,2.56],levels:[5.45,8.86],
+      shop:{name:'FREEMAN, HARDY & WILLIS',trade:'boots',tint:green,awning:true},
+      height:2.08,band:true,side:{end:1,bays:4,door:3}}
+  ]
+  for(const house of houses){
+    const {span,no,h,d,col,xs,levels=[4.97,7.48],width=1.36,height=1.56,shop,club,sign,
+      rearLights,rearLevels=levels,rearHeight=1.49,side}=house
+    const p=plot(s,...span),w=p.w,wall=material(col===plaster?'render':col===buff?'ashlar':'brick',col)
+    const end=side?.end,rise=d*.237
     const {front:f,rear:r,ends}=streetRange({id:'george/'+no,period:1897,depth:d,eaves:h,wall,
-      gableEnds:end?[end]:undefined,roof:{rise,cover:slate},
+      gableEnds:end?[end]:[],roof:{rise,cover:slate},
       source:'Kelly 1896/7 via Oxford History, George Street. OS 25-inch north inset. Minn POX0102929, Gloucester Street corner.',
       inferred:'Party lines, printer width before widening, bay counts, heights, finishes, display contents and rear openings.'},p)
     function sash(g,x,y,width,height){
       g.opening({id:'sash-'+x+'-'+y,x,y,width,height,kind:'sash',lights:2,rows:4})
-      if(col===red||col===clay)brickHead(g,x,y+height/2,width)
+      if(wall.role==='brick')brickHead(g,x,y+height/2,width)
       else g.box(x,y+height/2+.115,.027,width+.19,.14,.17,bath)
     }
-    if(no===34)f.shop({name:'E. G. FRUIN',trade:'cloth',tint:green,entry:1})
-    if(no===28)f.shop({name:'J. LISEMORE',trade:'jars',tint:blue,awning:'striped'})
-    if(no===2)f.shop({name:'FREEMAN, HARDY & WILLIS',trade:'boots',tint:green,awning:true})
-    if(no===24){
-      f.shop({name:'BRIDGE & CO.',trade:'paper',tint:iron,entry:-1})
-      f.bay({id:'printing-room',width:3.38,projection:.47,lights:4,columns:2,
-        y:5.16,height:1.91,surround:oak,brackets:true})
-      sash(f,0,7.06,1.35,1.09)
-      const g=ends[1]
-      g.beam(-2.2,4.74,0,-2.2,3.84,1.52,.064,iron)
-      g.box(-2.2,3.84,.91,.085,.085,2.05,iron)
-      g.box(-2.2,3.33,1.05,.084,.96,1.69,iron)
-      for(const k of [-1,1])g.sign('PRINTERS',-2.2+k*.05,3.33,1.05,1.57,.77,iron,gold,k*Math.PI/2)
-    }
-    if(no===14||no===36||no===4){
-      const club=no===14,office=no===4,x=club?0:xs[0]
-      f.door({id:'entry',x,width:club?1.84:1.07,height:club?2.66:2.24,paired:club,
+    if(shop)f.shop(shop)
+    else{
+      const x=club?0:xs[0]
+      f.door({id:'entry',x,width:club?1.84:1.07,height:club?2.66:2.24,paired:!!club,
         paint:club?oak:blue,fanlight:'square',fanHeight:.52})
       for(const u of xs)if(u!==x)sash(f,u,1.86,club?2.05:1.4,club?2.35:1.93)
       f.course({y:.29,height:.58,depth:.19,material:bath})
@@ -254,33 +252,38 @@ export function row(s){
         for(const k of [-1,1])f.box(k*1.23,1.76,.17,.36,3.5,.49,bath)
         f.box(0,3.59,.19,3.17,.22,.64,bath)
         f.sign('CONSERVATIVE & UNIONIST CLUB',0,3.56,.53,3.04,.35,iron,gold)
-      }else f.sign(office?'R. H. J. BARTLETT':'GIRLS’ FRIENDLY SOCIETY',x,3.14,.073,office?1.74:2.8,.29,blue,bath)
+      }else f.sign(sign[0],x,3.14,.073,sign[1],.29,blue,bath)
     }
-    const levels=no===14?[5.7,9.49]:no===34?[5.31]:no===2?[5.45,8.86]:no===24?[]:[4.97,7.48]
-    for(const y of levels){
-      for(const x of xs)sash(f,x,y,no===14?1.81:1.36,no===14?2.47:no===2?2.08:1.56)
+    if(house.printingRoom){
+      f.bay({id:'printing-room',width:3.38,projection:.47,lights:4,columns:2,
+        y:5.16,height:1.91,surround:oak,brackets:true})
+      sash(f,0,7.06,1.35,1.09)
+      const g=ends[end]
+      g.beam(-2.2,4.74,0,-2.2,3.84,1.52,.064,iron)
+      g.box(-2.2,3.84,.91,.085,.085,2.05,iron)
+      g.box(-2.2,3.33,1.05,.084,.96,1.69,iron)
+      for(const k of [-1,1])g.sign('PRINTERS',-2.2+k*.05,3.33,1.05,1.57,.77,iron,gold,k*Math.PI/2)
     }
-    if(no!==36){
+    for(const y of levels)for(const x of xs)sash(f,x,y,width,height)
+    if(rearLights){
+      for(const [x,ys] of rearLights)for(const y of ys)sash(r,x,y,1.23,1.73)
+      r.cyl(3.11,4.43,.14,.068,.068,9.14,iron,8)
+    }else{
       r.door({id:'yard',x:-w/4,width:1.05,height:2.16,kind:'boarded',paint:oak})
       sash(r,w/4,1.71,1.16,1.39)
-      for(const y of no===24?[4.87,6.81]:levels)
-        for(const x of [-w/4,w/4])sash(r,x,y,1.13,no===24?1.14:1.49)
+      for(const y of rearLevels)for(const x of [-w/4,w/4])sash(r,x,y,1.13,rearHeight)
       r.cyl(w/2-.19,h/2,.14,.066,.066,h,iron,8)
-    }else{
-      for(const y of [1.79,4.88,7.68])sash(r,1.81,y,1.23,1.73)
-      sash(r,-1.51,7.68,1.23,1.73)
-      r.cyl(3.11,4.43,.14,.068,.068,9.14,iron,8)
     }
     for(const g of [f,r])g.box(0,h-.13,.14,w,.14,.18,iron)
-    if(no===14||no===2)f.course({y:3.89,height:.19,depth:.34,material:bath})
-    if(no===14)for(let j=0;j<Math.floor(w/.36);j++)f.box(-w/2+.18+j*.36,h-.4,.19,.17,.23,.27,bath)
-    if(end){
-      const g=ends[end],step=d/(no===24?3:4)
-      for(let i=0;i<(no===24?3:4);i++){
+    if(house.band)f.course({y:3.89,height:.19,depth:.34,material:bath})
+    if(club)for(let j=0;j<Math.floor(w/.36);j++)f.box(-w/2+.18+j*.36,h-.4,.19,.17,.23,.27,bath)
+    if(side){
+      const g=ends[end],step=d/side.bays
+      for(let i=0;i<side.bays;i++){
         const x=step*(i+.5)-d/2
-        if(i===(end<0?0:3))g.door({id:'side',x,width:1.14,height:2.24,paint:oak})
+        if(i===side.door)g.door({id:'side',x,width:1.14,height:2.24,paint:oak})
         else sash(g,x,1.73,1.24,1.61)
-        for(const y of no===24?[4.96,6.92]:levels)sash(g,x,y,1.24,no===24?1.21:1.61)
+        for(const y of side.levels??levels)sash(g,x,y,1.24,side.height??1.61)
       }
       sash(g,0,h+.79,1.02,1.03)
       g.cyl(end*(d/2-.23),h/2,.12,.067,.067,h,iron,8)

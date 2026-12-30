@@ -53,7 +53,7 @@ export function stoneGate(a,b,A,B){
 // The enclosing plot groups record sheet numbers and exceptions.
 function ruralPlot(kind,ends){
   return {id:'rural/'+kind+'/'+ends.join('_'),source:'OS 25-inch. See the district plot schedule.',
-    inferred:'Ducklington as a local analogue for the elevations, uses, roofs and yard openings',gableBase:-1.72}
+    inferred:'Ducklington as a local analogue for the elevations, uses, roofs and yard openings',base:-1.72}
 }
 
 export function house(ends,d,h,r,down,up,roof=slab,stacks='lr',party){

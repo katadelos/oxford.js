@@ -28,6 +28,7 @@ export function carriageLight(body,slot,air){
     }
     if(!source.isMeshLambertMaterial)return
     mesh.railBody=frame
+    if(import.meta.webgpu)return
     if(!painted.has(source)){
       const material=source.clone()
       material.customProgramCacheKey=()=>'rail '+source.customProgramCacheKey()
@@ -54,11 +55,11 @@ export function carriageLight(body,slot,air){
     frame.active=near
     inverse.copy(group.matrixWorld).invert()
     if(near&&slot!==3)air.railLamps=lamps
+    if(near&&slot>=3)air.railFire=hearth
     if(fire){
       // The firehole turns with the truck inside the motor room.
       local.setFromMatrixPosition(fire.matrixWorld).applyMatrix4(inverse)
       hearth.set(local.x,local.y,local.z-.11,fire.material.color.g)
-      if(near)air.railFire=hearth
     }
   }
 }

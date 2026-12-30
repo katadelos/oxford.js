@@ -6,7 +6,7 @@ import {material} from '../../architecture/materials.js'
 import {flashBreast} from '../../architecture/roofs/chimney.js'
 import {gaugedHead} from '../../architecture/masonry/gaugedHead.js'
 import {vent} from '../../architecture/barn.js'
-import {panels} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
@@ -19,7 +19,7 @@ const inferred='Openings, wall heights, heating and unrecorded returns estimated
 export function range(id,line,depth,eaves,rise,options={}){
   const {cover=slab,wall=stone,source=village,frame=run(...line),roof}=options
   return streetRange({id,depth,eaves,period:1908,wall,roof:{rise,cover},source,
-    inferred:options.inferred??inferred,gableEnds:options.ends??sides,gableBase:-2.2},frame,roof)
+    inferred:options.inferred??inferred,gableEnds:options.ends??sides,base:-2.2},frame,roof)
 }
 
 // Local floor pad. Preserve the long fall across the street and turn
@@ -46,21 +46,8 @@ export function room(id,f,depth,eaves,rise,source,estimate,{roof,cover=slab,ceil
   function plane(name,g,w,end){
     if(end)gableFace(g,{width:w,base,eaves,rise,wall})
     const p=model.elevation(name,g,{width:w,skin:!end,top:end?eaves+rise:eaves})
-    const cut=p.cut,holes=[],gaps=[]
-    p.cut=(x,y,W,H)=>{
-      const bottom=y-H/2,head=y+H/2,left=x-W/2,right=x+W/2
-      if(bottom<eaves)holes.push({left,right,bottom,head:Math.min(head,eaves)})
-      if(bottom<.25&&head>1.85)gaps.push([left,right])
-      return cut(x,y,W,H)
-    }
-    p.beforeBatch(()=>{
-      panels(w,0,eaves,holes,(x,y,W,H)=>p.box(x,y,-.255,W,H,.19,'#d5cbb6'))
-      let edge=-w/2
-      for(const [a,b] of gaps.sort(([a],[b])=>a-b).concat([[w/2,w/2]])){
-        if(a>edge)p.obstacle((edge+a)/2,-.17,a-edge,.34)
-        edge=b
-      }
-    })
+    lineWall(p,{base:0,top:eaves,depth:.19,material:'#d5cbb6'})
+    p.beforeBatch(()=>wallPiers(p,.34))
     return p
   }
   const front=plane('front',f,width),rear=plane('rear',face(f,0,-depth,pi),width)

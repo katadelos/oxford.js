@@ -10,7 +10,7 @@ import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {catteWalk,cameraCentre,cameraYaw,schoolsPoint} from '../../survey/radcliffeSurvey.js'
+import {catteWalk,schoolsPoint} from '../../survey/radcliffeSurvey.js'
 import {cameraEnclosure,cameraWalk} from './cameraExteriorFence.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
@@ -97,7 +97,7 @@ export function* radcliffe(s){
   hertfordNorth(s);yield
   hertfordBridge();yield
   oldSchools();yield
-  yield* radcliffeCamera(s,...cameraCentre,cameraYaw)
+  yield* radcliffeCamera(s)
   yield
   yield* prepareGlass()
   radcliffeMary();yield

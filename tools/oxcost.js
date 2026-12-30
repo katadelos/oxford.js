@@ -90,13 +90,15 @@ function tally({T,scene,camera,grid},limit){
 }
 
 export function cost(ox,{views,width,height,limit}){
-  const {places,anchorFor,nav,camera,elevation,scene,flow,air,vegetation,updateDetail,display}=ox
+  const {places,anchorFor,viewpoint,nav,camera,elevation,scene,flow,air,vegetation,updateDetail,display}=ox
   const cameras=views.map(view=>{
-    if(Array.isArray(view))return view
+    // Revision comparisons replay the resolved eye even when the earlier city lacks the place.
+    if(typeof view!=='string')return view
     const key=anchorFor(view.replace(/^#/,''))
     const item=places.find(([name])=>anchorFor(name)===key)
     if(!item)throw Error('Unknown place: '+view+'. Use ./oxford places to list viewpoints.')
-    return item
+    const {x,y,z,heading,pitch}=viewpoint(item,elevation)
+    return {place:item[0],x,y,z,heading,pitch}
   })
   if(!sources.size)scene.traverse(({geometry:g})=>{
     if(g?.attributes.position&&g.type!=='BufferGeometry')sources.set(g.attributes.position.id,classify(g))
@@ -108,10 +110,10 @@ export function cost(ox,{views,width,height,limit}){
   time.onchange()
   camera.aspect=width/height
   nav.resize()
-  const rad=Math.PI/180,pixels=Math.floor(height*display.resolution(width,height)[1])
+  const pixels=Math.floor(height*display.resolution(width,height)[1])
   return cameras.map(pose=>{
-    const [place,x,z,heading,above=1.7,tilt=0]=pose
-    nav.visit(x,z,elevation(x,z)+Math.max(above,1.7),heading*rad,tilt*rad,0)
+    const {place,x,y,z,heading,pitch}=pose
+    nav.visit(x,z,y,heading,pitch,0)
     const distance=nav.frame(0),target=nav.controls.target
     flow(0,camera.position)
     camera.far=air.update(0,target.x,elevation(target.x,target.z),target.z,distance,camera,null)

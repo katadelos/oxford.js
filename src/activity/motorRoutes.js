@@ -1,7 +1,7 @@
 import {wolseley,rollsRoyce,daimler,renault} from './grandMotors.js'
 import {ford,arrolJohnston,standard,belsize} from './familyMotors.js'
 import {singer,humberette,hupmobile,deDion} from './lightMotors.js'
-import {carrier,civilian,character} from './people/palette.js'
+import {carrier,civilian} from './people/palette.js'
 import {world} from '../survey/southRoads.js'
 import {drivingLine} from './carriageways.js'
 import {path} from './routes.js'
@@ -70,24 +70,7 @@ export function motorRoute(roads,clear,via,seed){
     line.push(...leg.slice(0,-1))
   }
   line.push(line[0])
-  const points=drivingLine(line,clear,null,null,seed)
+  const points=drivingLine(line,clear,seed)
   points[points.length-1]=points[0]
   return path(points)
 }
-
-// The world compiler bakes these vehicle bodies and routes. The viewer
-// receives the resulting model index and axle pose on each street row.
-function envelope({width,length}){
-  const radius=width/2+.105,half=length/2-radius+.17
-  return {motor:true,halfLength:length/2+.26,halfWidth:width/2+.24,
-    offsets:[1.45-half,1.45-half/2,1.45,1.45+half/2,1.45+half],
-    radii:Array(5).fill(radius)}
-}
-
-export const motorPlan={join(roads,clear,add){
-  journeys.forEach(({spec,name,speed,start,via,driver,passengers,role},i)=>{
-    const motor={spec,passengers,envelope:envelope(spec),wheelbase:spec.wheelbase}
-    const route=motorRoute(roads,clear,via,i)
-    add({motor,name,route,start,travel:0,speed,pace:speed,driver:character(driver,role)})
-  })
-}}

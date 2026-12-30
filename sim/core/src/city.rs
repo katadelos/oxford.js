@@ -107,18 +107,47 @@ pub struct Lock {
     pub at: i32,
     pub boat: i32,
 }
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
-#[serde(default)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Vehicle {
     pub id: u32,
-    pub name: String,
     pub vehicle: String,
+    pub discs: Vec<[i32; 2]>,
+    pub service: RoadService,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Stand {
     pub point: [i32; 2],
     pub axis: [i32; 2],
-    pub parked: bool,
-    pub discs: Vec<[i32; 2]>,
-    pub route: Option<u32>,
-    pub driving: Option<DrivingSpec>,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct StationDuty {
+    pub route: u32,
+    pub clear: i32,
+    pub front: i32,
+    pub destination: i32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoadService {
+    Hire(Stand),
+    Work(i32), // Normal pace in mm/s. Dispatch supplies both ends of every leg.
+    Yard(StationDuty),
+    Motor(u32),
+    Drive(DrivingSpec),
+}
+impl Vehicle {
+    pub fn driving(&self) -> Option<&DrivingSpec> {
+        match &self.service {
+            RoadService::Drive(spec) => Some(spec),
+            _ => None,
+        }
+    }
+    pub fn stand(&self) -> Option<Stand> {
+        match self.service {
+            RoadService::Hire(stand) => Some(stand),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DrivingSpec {
@@ -296,7 +325,7 @@ pub(crate) fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|e| e.to_string())?;
     Ok((key, value))
 }
-const WORLD: &[u8; 8] = b"OXWORLD4";
+const WORLD: &[u8; 8] = b"OXWORLD5";
 fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }
@@ -356,6 +385,11 @@ impl City {
             return Err("Invalid route".into());
         }
         crate::services::validate_city(self)?;
+        let scheduled = |route: u32, kind: &str| {
+            self.routes
+                .get(route as usize)
+                .filter(|r| r.kind == kind && (0..=*r.lengths.last().unwrap()).contains(&r.start))
+        };
         for (id, v) in self.vehicles.iter().enumerate() {
             if id != v.id as usize
                 || v.discs.is_empty()
@@ -363,27 +397,31 @@ impl City {
                     .iter()
                     .any(|&[s, r]| s.unsigned_abs() > 10000 || !(100..=3000).contains(&r))
                 || id > u16::MAX as usize
-                || v.driving.as_ref().is_some_and(|m| {
-                    v.discs.is_empty()
-                        || v.route.is_some()
-                        || !(500..=8000).contains(&m.wheelbase)
-                        || !(500..=3500).contains(&m.track)
-                        || !(500..=3500).contains(&m.width)
-                        || !(1000..=12000).contains(&m.length)
-                        || !(0..=4000).contains(&m.centre)
-                        || !(100..=1500).contains(&m.radius)
-                        || !(1000..=100_000).contains(&m.top)
-                        || m.eye.iter().any(|v| v.unsigned_abs() > 6000)
-                })
-                || v.point.iter().any(|&x| !valid(x))
-                || v.axis.iter().any(|n| n.unsigned_abs() > UNIT as u32)
-                || v.route.is_some_and(|i| {
-                    self.routes.get(i as usize).is_none_or(|r| {
-                        !matches!(r.kind.as_str(), "cart" | "motor")
-                            || r.start < 0
-                            || r.start > *r.lengths.last().unwrap()
-                    })
-                })
+                || match &v.service {
+                    RoadService::Hire(s) => {
+                        !s.point.into_iter().all(valid)
+                            || s.axis.iter().any(|n| n.unsigned_abs() > UNIT as u32)
+                            || !self.seats.iter().any(|seat| seat.kind == v.vehicle)
+                    }
+                    RoadService::Work(pace) => !(1..=9000).contains(pace),
+                    RoadService::Motor(route) => scheduled(*route, "motor").is_none(),
+                    RoadService::Yard(d) => scheduled(d.route, "yard").is_none_or(|r| {
+                        d.clear <= 0
+                            || d.clear >= d.front
+                            || d.front >= d.destination
+                            || d.destination >= *r.lengths.last().unwrap()
+                    }),
+                    RoadService::Drive(m) => {
+                        !(500..=8000).contains(&m.wheelbase)
+                            || !(500..=3500).contains(&m.track)
+                            || !(500..=3500).contains(&m.width)
+                            || !(1000..=12000).contains(&m.length)
+                            || !(0..=4000).contains(&m.centre)
+                            || !(100..=1500).contains(&m.radius)
+                            || !(1000..=100_000).contains(&m.top)
+                            || m.eye.iter().any(|v| v.unsigned_abs() > 6000)
+                    }
+                }
             {
                 return Err(format!("Invalid road vehicle {id}"));
             }

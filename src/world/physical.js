@@ -1,21 +1,14 @@
 import {spatialIndex} from '../core/spatial.js'
-import {walkingSpace} from '../activity/walkingSpace.js'
 import {addObstacles,siteBlocks,yardBlocks} from './obstacles.js'
 
-// Install a complete physical page in one turn. Keep visited collision
-// indexes while the GPU retires the meshes. Pedestrian journeys and
-// queries behind the camera continue to see the same ground.
+// Keep paving and planting obstacles resident after the meshes retire.
 export function physicalWorld(plots,reach,read){
   // One planning interval for movement and one for the path search
   // beyond the furthest walker, including the adjoining 12 m triangles.
   const interval=24,landing=reach+2*interval
   const cells=spatialIndex(512)
   let western
-  function register(directory,fittingLength){
-    if(fittingLength!==undefined){
-      const rows=plots.index.fittings=new Float32Array(fittingLength)
-      plots.index.space=walkingSpace(rows,true)
-    }
+  function register(directory){
     for(const page of directory){
       if(page.key==='western')western=page
       cells.add(page,...page.bounds)
@@ -29,8 +22,6 @@ export function physicalWorld(plots,reach,read){
       if(state.sites)addObstacles(siteBlocks,state.sites,page===western)
       if(state.yards)addObstacles(yardBlocks,state.yards,page===western)
       plots.index.install(state.panels,state.order)
-      if(state.fittings)plots.index.space.install(state.fittings,state.ids)
-      plots.index.revision=(plots.index.revision??0)+1
       page.ready=true
       // Only missing pages can block motion. Installed surveys stay resident.
       cells.remove(page,...page.bounds)
@@ -66,14 +57,5 @@ export function physicalWorld(plots,reach,read){
     lastX=x;lastZ=z;lastTime=now
     reserve(x,z,false,speed)?.catch(error=>console.warn('Physical survey unavailable',error))
   }
-  function ready(x,z){
-    const candidates=cells.at(x,z)
-    if(!candidates)return true
-    for(const page of candidates){
-      const [l,t,r,b]=page.bounds
-      if(x>=l&&x<=r&&z>=t&&z<=b)return false
-    }
-    return true
-  }
-  return {register,reserve,update,ready}
+  return {register,reserve,update}
 }

@@ -95,7 +95,7 @@ function prospect(){
   // The two small blocks lie beside the former landing for the
   // footbridge. They predate the modern halls occupying this bank.
   houses('prospect-west-head',[1394.21,433.02],[1390.18,418.44],4,6.603,5.188,1.869,common,
-    {ends:[-1,1],wing:1.85,gableBase:-1.86})
+    {ends:[-1,1],wing:1.85,base:-1.86})
   houses('prospect-east-head',[1399.31,415.8],[1404.66,433.77],4,6.814,5.332,2.025,common,
     {ends:[-1,1],hand:-1,wing:2.39})
   houses('prospect-west-foot',[1409.57,485.55],[1397.11,442.93],10,6.797,5.412,2.092,clay,

@@ -28,7 +28,7 @@ export function range(id,ends,depth,eaves,rise,{tint=rubble,cover=stoneRoof,atti
       wings:[{z:-depth/2,y:eaves-.12*pitch,width:f.w+.23,depth:depth+.24,rise:rise+.12*pitch}]})
   }:undefined
   return streetRange({id,depth,eaves,period:1913,source:evidence,inferred:estimate,
-    wall,gableEnds:endsCut,gableBase:base,roof:{rise,cover}},f,roof)
+    wall,gableEnds:endsCut,base,roof:{rise,cover}},f,roof)
 }
 
 export function step(f,id,x,w=.96,paint=green,h=1.99,style='boarded'){

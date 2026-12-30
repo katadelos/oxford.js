@@ -139,10 +139,10 @@ export function chimneys(scene,air,nearby){
   const view=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
   const origin=new T.Vector3(),facing=new T.Quaternion()
   let previous=-1,refresh=0,range=0
-  return (camera,enabled)=>{
+  return camera=>{
     const eye=camera.position
     const domestic=air.fast.value?74:profile.compact?100:146
-    const radius=enabled&&eye.y<=domestic+80?domestic:0
+    const radius=eye.y<=domestic+80?domestic:0
     // The scene has no temperature reading. Use the weather and light
     // presets to infer demand, leaving a few cooking fires on clear days.
     const demand=.095+.38*snow.value+.09*wetness.value+.21*haze.value+.12*dusk.value

@@ -87,7 +87,7 @@ impl Traffic {
         let Some((model, spec)) = city
             .vehicles
             .iter()
-            .filter_map(|v| v.driving.as_ref().map(|s| (v, s)))
+            .filter_map(|v| v.driving().map(|s| (v, s)))
             .nth((cmd.value - 1) as usize)
         else {
             return false;

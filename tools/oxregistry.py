@@ -13,8 +13,8 @@ from oxauthor import current_survey
 from oxregister import Registry, recorded_plot, source, validate
 
 # An entry names a module, its public builder and optionally the plot ID list
-# accepted by that builder (or "ground" for unrotated sites). These compact
-# ranges are fully addressable even in a new checkout with no city survey.
+# accepted by that builder (or "ground" for unrotated sites). A fourth
+# field draws shared structures such as the High Street portals.
 PLOTS = {}
 NEAR = {}
 
@@ -42,10 +42,6 @@ plots("districts/east/cowleyShops", "cowleyShops", "cowley-road",
       "94-100 102-104 108-116 118-126 128 130-134 136 138-142 144-150 152 154-158 160 162 "
       "164-166 168-170 172 174-180 182-184 186-188 119 121-123 125-129 131-137 139-143 145 147-151 153-157 159-161")
 plots("districts/east/wesleyHall", "wesleyHall", "cowley-road", "wesley-hall")
-NEAR["divinity"] = []
-for side, count in (("west", 40), ("east", 41)):
-    for i in range(1, count + 1):
-        PLOTS[f"divinity-road/{side}-{i}"] = ("districts/east/divinity", "divinity", "divinityPlots")
 plots("districts/west/osneyBridgeStreet", "bridgeCottages", "osney/bridge", "south-pairs north-row")
 plots("districts/west/osneyWest", "westTerraces", "osney", "swan west/1885 west/stone west/tall west/lane")
 plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
@@ -323,9 +319,10 @@ def builders(module, names):
 
 # Districts containing generated or data-driven IDs. Use the survey call
 # stack as a lookup hint for individual units. Never replay the survey here.
+HIGH_ROW = (CENTRAL+"high", "high", "highIds", "other")
 HIGH = [
     (CENTRAL+"highBrasenose", "highBrasenose", "highBrasenoseIds"),
-    (CENTRAL+"high", "high", "highIds"),
+    HIGH_ROW,
     (CENTRAL+"highNorthFronts", "northShops", "northShopIds"),
     (CENTRAL+"highNorthFronts", "wardensLodgings"),
     *builders(CENTRAL+"highSouth", "kingEdward westShops cooper eastShops"),
@@ -338,6 +335,7 @@ HIGH = [
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]
 GROUPS = [
+    (r"^divinity-road/", [("districts/east/divinity", "divinity", "divinityPlots")]),
     (r"^old-schools/", entries("university", "oldSchools")),
     (r"^windmill/", builders("districts/east/newHeadingtonWindmill", "windmillHouses")),
     (r"^iffley-fields/", entries("districts/east", "iffleyNurseryStreets")),
@@ -386,7 +384,7 @@ GROUPS = [
         *builders(CENTRAL+"cornmarketWest", "ploughRow banks crownRow eastCorner"),
         ("colleges/frewinGate", "frewinGate"),
         (CENTRAL+"cornmarketEast", "cornmarketEast", "cornmarketEastIds"),
-        (CENTRAL+"high", "high", "highIds"),
+        HIGH_ROW,
     ]),
     (r"^st-michaels/yards/", builders("districts/george/georgeSE", "michaelsYards")),
     (r"^george/south-east/", builders("districts/george/georgeSE", "southEastShops")),
@@ -528,30 +526,31 @@ def inventory(query=None):
     query = (query or "").lower()
     registry = Registry()
     stock = Counter()
-    ids, unsupported = set(), []
+    available, pending = set(), set()
     with snapshot_index() as (db, version):
         if db is not None:
-            for key, kinds in db.execute("SELECT id,kinds FROM plots"):
-                if query in key.lower():
-                    ids.add(key)
-                    stock.update(json.loads(kinds))
-                    if key not in registry.plots and not registry.matching(key):
-                        unsupported.append(key)
+            # Avoid replaying a whole district when the fresh survey already
+            # recorded its owner. A prefix alone still needs a measured hit.
+            sql = ("SELECT id,kinds,json_extract(model,'$.owner.frames') FROM plots "
+                   "JOIN models USING(id) WHERE instr(lower(id),?)")
+            for key, kinds, frames in db.execute(sql, (query,)):
+                stock.update(json.loads(kinds))
+                if registry.survey_owner(key, json.loads(frames) if frames else []):
+                    available.add(key)
+                else:
+                    pending.add(key)
     if version is None:
-        candidates = [u for key, u in registry.plots.items() if query in key.lower()]
-        for name, units in registry.units.items():
-            if query in name.lower() or any(query in key.lower() or key.endswith("/") and query.startswith(key)
-                                            for key in registry.ids[name]):
-                candidates.extend(units)
-        registry.record(candidates)
-        for models in registry.models.values():
-            for model in models:
-                if query in model["id"].lower():
-                    ids.add(model["id"])
-                    stock.update(o["kind"] for f in model["elevations"] for o in f["openings"] if o.get("leaf"))
-    available = sorted(ids.difference(unsupported))
-    return dict(buildings=available, count=len(available), survey=version is not None,
-                stockOpenings=dict(stock), unsupported=sorted(unsupported))
+        registry.record(registry.search(query))
+        for key in registry.owners:
+            if query in key.lower():
+                available.add(key)
+                model = registry.locate(key)
+                stock.update(o["kind"] for f in model["elevations"] for o in f["openings"] if o.get("leaf"))
+    else:
+        registry.measure(pending)
+        available.update(pending.intersection(registry.owners))
+    return dict(buildings=sorted(available), count=len(available), survey=version is not None,
+                stockOpenings=dict(stock), unsupported=sorted(pending.difference(available)))
 
 
 def workshop_units():
@@ -599,17 +598,13 @@ def builder_frame(registry, builder):
         return "none"
     registered = "ground" if entry and entry[2] == "ground" else "survey"
     for unit in registry.units.get(name, []):
-        if unit[1] == fn and len(unit) == 3:
+        if unit[1] == fn and len(unit) >= 3:
             # A registered list of plot IDs is an optional filter. The city
             # calls the complete row without passing a workshop as the ID.
             if unit[2] not in ("ground", "world"):
                 return "none"
             registered = unit[2]
-    for module in registry.modules.values():
-        for path, symbol, frame in module.get("builders", []):
-            if (path, symbol) == (name, fn):
-                return frame
-    return registered
+    return registry.builders.get((name, fn), registered)
 
 
 def production_units(builders, bounds, *, session="registry", touch=True, context=False, args=None, frame=None):

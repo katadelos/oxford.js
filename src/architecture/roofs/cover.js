@@ -65,7 +65,8 @@ function jointed(name,n,half,section,bed){
     rings.push(ring(x-d,section),ring(x-d*.36,bed),ring(x+d*.36,bed),ring(x+d,section))
   }
   rings.push(ring(.5,section))
-  return stockLoft(name,rings)
+  const stockShape={name,rings,jointed:true}
+  return paint=>({stockShape,paint})
 }
 
 // Use the grain of one piece across the cut edges and caps.

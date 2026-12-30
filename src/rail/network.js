@@ -3,11 +3,6 @@ import {mainLines,railNorth,railHead,centre} from './line.js'
 import {west,north,east,south,abingdon} from './formation.js'
 import {witneyLoop} from './west.js'
 
-// Convert between a platform frame and world coordinates.
-export const local=(p,x,z)=>{
-  const c=Math.cos(p.angle),s=Math.sin(p.angle)
-  return [(x-p.x)*c-(z-p.z)*s,(x-p.x)*s+(z-p.z)*c]
-}
 export function platformPoint(p,x,z){
   const c=Math.cos(p.angle),s=Math.sin(p.angle)
   return [p.x+c*x+s*z,p.z-s*x+c*z]

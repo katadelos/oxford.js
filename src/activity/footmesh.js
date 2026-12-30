@@ -1,7 +1,6 @@
 import {queries} from '../core/inspection.js'
-import {profile} from '../engine/profile.js'
 import {spatialIndex,streetIndex} from '../core/spatial.js'
-import {angle,world,grid} from '../survey/southRoads.js'
+import {angle,world} from '../survey/southRoads.js'
 import {roads,roadSurfaces} from '../survey/plan.js'
 import {mitres} from '../survey/streetProfile.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
@@ -72,12 +71,8 @@ function portals(faces){
   }
 }
 
-export function footmesh(clear,paved,elevation,index,blocks){
-  let masks,lines,revision
-  // The physical survey retains visited streets. Index local walls and
-  // pavement offsets, then expand just the polygons crossed by a tile.
-  const reach=import.meta.prebuilt&&profile.compact?2*profile.crowdRadius:Infinity
-  let centreX,centreZ
+export function footmesh(clear,elevation,index,blocks){
+  let masks,lines
   const tiles=new Map(),strips=new Map()
   function polygons(x,z){
     const pieces=[],v=index.surfaces
@@ -105,10 +100,7 @@ export function footmesh(clear,paved,elevation,index,blocks){
     return pieces
   }
   function walls(rows,local){
-    const [a,b]=local?[centreX,centreZ]:grid(centreX,centreZ)
-    const radius=local?reach:Math.SQRT2*reach
     function wall(x,z,w,d,c=1,s=0){
-      if(Math.abs(x-a)>radius+w+d||Math.abs(z-b)>radius+w+d)return
       if(!local){
         ;[x,z]=world(x,z)
         const yaw=Math.atan2(s,c)-angle
@@ -161,42 +153,19 @@ export function footmesh(clear,paved,elevation,index,blocks){
     strips.set(key,pieces)
     return pieces
   }
-  function surface(x,z){
-    if(!clear(x,z))return 'blocked'
-    if(paved(x,z))return 'pavement'
-    for(const {poly,kind} of streets(x,z)){
-      let gutter=false,inside=true
-      for(let i=0;i<4;i++){
-        const a=poly[i],b=poly[(i+1)%4],d=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])
-        if(d<0){inside=false;break}
-        if(!(i%2)&&d<.42*dist(a,b))gutter=true
-      }
-      if(inside)return gutter&&kind==='road'?'gutter':kind
-    }
-    return 'open'
-  }
   function tile(i,j){
     queries?.tile(i,j,size)
-    if(index.revision!==revision){
-      tiles.clear()
-      masks=null
-      revision=index.revision
-    }
     const key=i+65536*j
     if(tiles.has(key))return tiles.get(key)
     const x=i*size,z=j*size,triangles=[]
-    if(!masks||Math.abs(x-centreX)+size>=reach||Math.abs(z-centreZ)+size>=reach){
-      centreX=x
-      centreZ=z
+    if(!masks){
       masks=spatialIndex(size)
       walls(blocks,true);walls(siteBlocks,false);walls(yardBlocks,false);walls(southBlocks,false)
       if(queries)for(const rows of queries.districts)walls(rows,false)
       const v=index.surfaces
       for(let k=0;k<v.length;k+=10){
         const l=Math.min(v[k],v[k+2],v[k+4],v[k+6]),r=Math.max(v[k],v[k+2],v[k+4],v[k+6])
-        if(l>centreX+reach||r<centreX-reach)continue
         const t=Math.min(v[k+1],v[k+3],v[k+5],v[k+7]),b=Math.max(v[k+1],v[k+3],v[k+5],v[k+7])
-        if(t>centreZ+reach||b<centreZ-reach)continue
         masks.add(k,l,t,r,b)
       }
     }
@@ -286,5 +255,5 @@ export function footmesh(clear,paved,elevation,index,blocks){
       }
     }
   }
-  return {connect,straight,surface,tile,clear(){tiles.clear();masks=null}}
+  return {connect,straight}
 }

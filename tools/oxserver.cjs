@@ -173,10 +173,12 @@ async function dispatch(req){
     }else if(req.op==='plan'){
       result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
     }else{
-      result=await state.page.evaluate(paths=>{
+      result=await state.page.evaluate(({paths,streetBounds})=>{
         const {lint,free,world}=window.ox
-        return {paths:paths.map(points=>lint.probe(points,world,free))}
-      },req.paths)
+        const streets=streetBounds?lint.streetPaths(streetBounds).map(r=>[r.street,r.points]):[]
+        const routes=paths.concat(streets.map(r=>r[1]))
+        return {streets,paths:routes.map(points=>lint.probe(points,world,free))}
+      },req)
     }
     if(stale(state))throw Error('Scene edited during survey. Repeat the command.')
     return {...result,generation:state.ticket,update:state.update,invalidated:state.invalidated,
@@ -267,7 +269,7 @@ server.listen(socket)
 // Runs in Chromium. Grid metres increase east/south; camera bearings
 // increase clockwise from grid north. Each shot uses the same instant.
 async function render({views,width=800,height=480,columns=1,output}){
-  const {T,scene,renderer,air,shadows,display,deposits,shadowView,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
+  const {T,scene,renderer,air,shadows,display,deposits,shadowView,world,grid,elevation,updateDetail,flow,vegetation}=window.ox
   if(!views?.length||![width,height,columns].every(n=>Number.isInteger(n)&&n>0))throw Error('Invalid image dimensions or empty view list')
   columns=Math.min(columns,views.length)
   const sheet=document.createElement('canvas')
@@ -276,8 +278,8 @@ async function render({views,width=800,height=480,columns=1,output}){
   const g=sheet.getContext('2d')
   g.fillStyle='#eeeeea'
   g.fillRect(0,0,sheet.width,sheet.height)
+  const {aim}=await import('/tools/oxcamera.js')
   const rad=Math.PI/180
-  const slug=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
   function choose(id,value){
     const select=document.getElementById(id)
     const option=[...select.options].find(o=>o.value.toLowerCase()===String(value).toLowerCase())
@@ -343,14 +345,10 @@ async function render({views,width=800,height=480,columns=1,output}){
   }
 
   for(const [i,view] of views.entries()){
-    const {mode='street',span=100,place,at,fov=68,weather='Clear',time='Midday'}=view
-    const item=place&&places.find(([name])=>slug(name)===slug(place.replace(/^#/,'')))
-    if(place&&!item)throw Error('Unknown place: '+place)
-    if(!item&&!at)throw Error('Provide a place or survey coordinates')
-    const [x,z]=at?world(...at):item.slice(1,3)
-    const heading=view.heading??(item&&mode==='street'?item[3]-angle/rad:0)
-    const pitch=view.pitch??(mode==='top'?-90:item?.[5]??0)
-    const above=view.above??(mode==='top'?0:item?.[4]??1.7)
+    // The CLI resolves named places once so comparisons keep the same camera.
+    const {mode='street',span=100,at,fov=68,weather='Clear',time='Midday',datum,
+      heading=0,pitch=mode==='top'?-90:0,above=mode==='top'?0:1.7}=view
+    const [x,z]=world(...at)
     if(![x,z,heading,pitch,above,span,fov].every(Number.isFinite)||span<=0||fov<=0||fov>=180)throw Error('Invalid camera')
     g.save()
     g.translate(i%columns*width,Math.floor(i/columns)*height)
@@ -373,8 +371,7 @@ async function render({views,width=800,height=480,columns=1,output}){
       const top=mode==='top',aspect=width/frameHeight,r=span/2
       const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,view.distance?view.distance+span:Math.max(340,3*span)):new T.PerspectiveCamera(fov,aspect,.07,28000)
       const ground=elevation(x,z)
-      camera.position.set(x,view.datum===undefined?ground+above:view.datum+above,z)
-      camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
+      aim(camera,x,z,ground,{heading,pitch,above,datum})
       if(top){
         const distance=view.distance??Math.max(140,span)
         camera.translateZ(distance)

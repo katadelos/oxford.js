@@ -1,5 +1,5 @@
 import {placed,retain} from '../core/placement.js'
-import {panels} from '../core/facade.js'
+import {lineWall} from '../architecture/masonry/lining.js'
 import {material} from '../architecture/materials.js'
 import {face,sides,pi} from '../architecture/range.js'
 import {course,profile} from '../architecture/geometry/moulding.js'
@@ -17,13 +17,8 @@ const rendered=material('paint','#b89d70'),ivory=material('paint','#f6e6c4')
 // masonry. Back the bond with the same cuts on all four walls, including
 // the two reveals visible from the entrance to the court.
 function lining(f,top,depth,colour){
-  const holes=[],cut=f.cut
-  f.cut=(x,y,w,h)=>{
-    holes.push({left:x-w/2,right:x+w/2,bottom:y-h/2,head:y+h/2})
-    return cut(x,y,w,h)
-  }
-  const p=retain(f,'lime-lining'),span=f.w-(f.facing.left+f.facing.right||.688)
-  f.beforeBatch(()=>panels(span,-.308,top,holes,(x,y,w,h)=>p.box(x,y,-depth+.068,w,h,.136,colour)))
+  const width=f.w-(f.facing.left+f.facing.right||.688)
+  lineWall(f,{width,base:-.308,top,back:depth,depth:.136,material:colour,assembly:'lime-lining'})
 }
 
 // A blotter, cut to the width of the pen rest. Its edge stops

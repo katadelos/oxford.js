@@ -29,8 +29,8 @@ function bend(line,control,end){
 function circuit(roads,drivable,berth,seed){
   const stop=(a,b)=>roads.nearest(...world(a,b))
   const town=stop(360,387),head=stop(-515,125),exit=stop(-505,179)
-  const outward=drivingLine(roads.trip(town,head),drivable,null,null,seed)
-  const home=drivingLine(roads.trip(exit,town),drivable,null,null,seed)
+  const outward=drivingLine(roads.trip(town,head),drivable,seed)
+  const home=drivingLine(roads.trip(exit,town),drivable,seed)
   const line=[yard(berth,8.75),yard(berth+3.1,8.75)]
   bend(line,yard(berth+5,8.75),yard(berth+6.5,6.9))
   bend(line,yard(berth+8,5.05),yard(berth+10,5.05))
@@ -77,8 +77,7 @@ export function stationCircuits(teams,roads,drivable){
   let place=0
   for(const [i,c] of teams.entries()){
     const berth=(2*i-3)*stallPitch-.9
-    Object.assign(c,circuit(roads,drivable,berth,c.driver.id),{berth,duty:true,start:0,pace:0})
-    c.stage=i===1?'yard':'rank'
-    c.travel=i===1?0:c.front-place++*10
+    Object.assign(c,circuit(roads,drivable,berth,c.id))
+    c.start=i===1?0:c.front-place++*10
   }
 }

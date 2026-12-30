@@ -16,7 +16,7 @@ function range(id,from,to,depth,eaves,rise,level,roof){
   const host=placed(frame,0,0,0,level-frame.datum)
   host.w=frame.w
   return streetRange({id:'castle-mill/'+id,period:1907,source,inferred,from,to,depth,eaves,
-    roof:{rise,cover:slate},gableBase:-1.84,gableEnds:sides,wall},host,roof)
+    roof:{rise,cover:slate},base:-1.84,gableEnds:sides,wall},host,roof)
 }
 
 // Taunt looks past a blank gable on the far side of Quaking Bridge.

@@ -100,6 +100,7 @@ private struct Draw {
 private struct Catalogue: Decodable {
     let streets: [Street]
     let pages: [[Int]]
+    let strips: [[UInt32]]
     let atlas: Atlas
 }
 
@@ -471,6 +472,7 @@ private final class Page {
     private(set) var address: UnsafeMutableRawPointer?
     var clusters: [SIMD4<UInt32>:Clusters] = [:]
     var boxShapes = Set<UInt32>()
+    var strips = [UInt32:MTLBuffer]()
     #if os(macOS)
     var bevels = Set<UInt32>()
     var profiles = [UInt32:SIMD2<UInt32>]()
@@ -829,7 +831,6 @@ final class City {
     private var visible: [Batch] = []
     private var levelBatches: [Batch] = []
     private var retained: [Batch] = []
-    private var profiles: [SIMD4<UInt32>:MTLBuffer] = [:]
     #if os(macOS)
     private let bevel: MTLBuffer?
     #endif
@@ -863,7 +864,6 @@ final class City {
     private var roads: [Batch] = []
     private var growth: [Batch] = []
     private var blades: [Batch] = []
-    enum Canopy { case wood, sprays, movingSprays }
     private var woodwork: [Batch] = []
     private var sprays: [Batch] = []
     private var movingSprays: [Batch] = []
@@ -937,6 +937,11 @@ final class City {
         archive = navigation.archive
         records = try NSData(contentsOf: directory.appendingPathComponent("draws.bin"), options: .alwaysMapped)
         pages = index.pages.map(Page.init)
+        for strip in index.strips {
+            let indices = Array(strip.dropFirst(2))
+            pages[Int(strip[0])].strips[strip[1]] = device.makeBuffer(
+                bytes: indices, length: indices.count * 4, options: .storageModeShared)
+        }
         streets = index.streets
         navigation.banks.register(streets,pages:pages)
         let draws = records.bytes.assumingMemoryBound(to: Draw.self)
@@ -961,7 +966,7 @@ final class City {
             if d.shape & 0xe0000000 == 0 && d.length >= 18 && d.length <= 6144 &&
                 (d.count > 1 || d.length <= 288) && d.length%3 == 0 &&
                 d.indices > d.vertices && (d.indices-d.vertices)%24 == 0 &&
-                d.length != 840 && d.length != 1284 && d.length != 1680 && d.length != 1968 &&
+                pages[d.shapeIndex].strips[d.vertices] == nil &&
                 (d.length != 36 || d.indices != d.vertices+576) && pages[d.shapeIndex].packet.vertices == 0 {
                 pages[d.shapeIndex].profiles[d.vertices] = SIMD2(d.indices,d.length)
             }
@@ -1123,55 +1128,6 @@ final class City {
         return ready
     }
 
-    // cover.js jointed() repeats a section through a row of slates or
-    // ridge tiles. Below the resolving power of the display, bridge the
-    // narrow mortar cuts with the actual end vertices. The original end
-    // caps, drip, soffit and all changes of surface normal remain intact.
-    private func roofProfile(_ batch: Batch, kind: UInt8) -> MTLBuffer? {
-        let d = batch.draw
-        let sides: Int
-        switch (kind,d.length,(d.indices-d.vertices)/24) {
-        case (54,840,678): sides = 11
-        case (54,1284,1004): sides = 12
-        case (43,1680,1398): sides = 13
-        case (43,1968,1578): sides = 15
-        default: return nil
-        }
-        let key = SIMD4(d.shape,d.vertices,d.indices,d.length)
-        if let buffer = profiles[key] { return buffer }
-        let mesh = batch.vertices.contents()
-        let vertices = mesh.advanced(by:Int(d.vertices)).assumingMemoryBound(to:UInt32.self)
-        let indices = mesh.advanced(by:Int(d.indices)).assumingMemoryBound(to:UInt32.self)
-        func x(_ i: UInt32) -> Float { Float(bitPattern:vertices[6*Int(i)]) }
-        func section(_ i: UInt32) -> SIMD3<UInt32> {
-            let k = 6*Int(i)
-            return SIMD3(vertices[k+1],vertices[k+2],vertices[k+3])
-        }
-        var opposite = [SIMD3<UInt32>:UInt32]()
-        for i in 0..<(d.indices-d.vertices)/24 where x(i) == 0.5 {
-            opposite[section(i)] = i
-        }
-        var strip = [UInt32]()
-        strip.reserveCapacity((4*sides-4)*3)
-        for k in stride(from:0,to:Int(d.length),by:3) {
-            let a = indices[k], b = indices[k+1], c = indices[k+2]
-            if abs(x(a)) == 0.5 && x(a) == x(b) && x(b) == x(c) {
-                strip.append(contentsOf:[a,b,c])
-                continue
-            }
-            let u: UInt32, v: UInt32
-            if x(a) == -0.5 && x(b) == -0.5 { (u,v) = (a,b) }
-            else if x(b) == -0.5 && x(c) == -0.5 { (u,v) = (b,c) }
-            else if x(c) == -0.5 && x(a) == -0.5 { (u,v) = (c,a) }
-            else { continue }
-            guard let w = opposite[section(u)], let t = opposite[section(v)] else { return nil }
-            strip.append(contentsOf:[u,v,w,w,v,t])
-        }
-        guard strip.count == (4*sides-4)*3 else { return nil }
-        let buffer = device.makeBuffer(bytes:strip,length:strip.count*4,options:.storageModeShared)
-        profiles[key] = buffer
-        return buffer
-    }
 
     func prepare(eye: SIMD3<Float>, forward: SIMD3<Float>, right: SIMD3<Float>, aspect: Float, slope: Float, height: Float,
                  skyline: Float, updateSun: Bool, district: SIMD4<Float>?, sunRight: SIMD3<Float>, sunUp: SIMD3<Float>) {
@@ -1400,9 +1356,7 @@ final class City {
                         batch.fold = mesh.fold*mesh.stretch(pose)
                     }
                 }
-                if draw.length == 840 || draw.length == 1284 || draw.length == 1680 || draw.length == 1968 {
-                    batch.profile = roofProfile(batch,kind:kind)
-                }
+                if let strip = library.strips[draw.vertices] { batch.profile = strip }
                 if shadow && flags&4 == 0 {
                     for range in poses.panes(draw,kind:kind) {
                         shelterGlass.append(batch.section(range.lowerBound,range.upperBound))
@@ -1817,31 +1771,29 @@ final class City {
     }
     #endif
 
-    func encode(_ encoder: MTLRenderCommandEncoder, shadows: Bool, face: SIMD3<Float>? = nil, origin: SIMD3<Float> = .zero, mirror: ViewState? = nil, glazing: Bool = false, windows: Bool = false, foliage: Bool = false, water: Bool = false, vegetation: Bool = false, blades: Bool = false, masked: Bool = false, district: Bool = false, lantern: SIMD4<Float>? = nil, overhead: Bool = false, road: Bool = false, level: Bool = false, canopy: Canopy? = nil, architecture: (radius: Float, views: Int)? = nil) {
-        var vertexBuffer: MTLBuffer?, poseBuffer: MTLBuffer?
-        // A ray down a shopfront reaches beyond the facing shop. On Mac
-        // the larger cube can resolve the full set of local casters.
+    enum Shadow { case sun, overhead, district, lantern(SIMD4<Float>) }
+    enum Layer { case walls, foliage }
+    enum Pass {
+        case scene, level, road, wood, cutout, sprays, glazing, vegetation, movingSprays, blades, windows, water
+        case shadow(Shadow, Layer)
+        case cube(face: SIMD3<Float>, origin: SIMD3<Float>)
         #if os(macOS)
-        let reflectionRange: Float = 57
-        let solidCamera = !shadows && !glazing && !windows && !road && !water &&
-            !masked && !vegetation && !blades && canopy == nil && !district
-        #else
-        let reflectionRange: Float = 39
+        case mirror(ViewState)
+        case sky(centre: SIMD3<Float>, views: Int), solar(centre: SIMD3<Float>)
         #endif
-        let solids = district ? (foliage ? districtLeaves : districtWalls) :
-            shadows ? (foliage ? leaves : casters) : (glazing ? plates : windows ? self.windows : visible)
-        var hadShoots = false
-        var currentSheet: MTLTexture?
+    }
+
+    func encode(_ encoder: MTLRenderCommandEncoder, _ pass: Pass) {
+        var vertexBuffer: MTLBuffer?, poseBuffer: MTLBuffer?, currentSheet: MTLTexture?
+        var views = 1
+        #if os(macOS)
+        var cameraBevel: MTLBuffer?
+        #endif
         func submit(_ batch: Batch) {
-            if let sheet = batch.artwork, (!shadows || face != nil || mirror != nil), currentSheet !== sheet {
-                encoder.setFragmentTexture(sheet,index:1)
-                currentSheet = sheet
-            }
             let d = batch.draw
             if d.near == -3 {
                 encoder.setVertexBuffer(batch.vertices, offset:batch.twigStart, index:6)
-                hadShoots = true
-            } else if vertexBuffer == nil && !hadShoots {
+            } else if vertexBuffer == nil {
                 encoder.setVertexBuffer(batch.vertices, offset:0, index:6)
             }
             if vertexBuffer === batch.vertices {
@@ -1860,7 +1812,7 @@ final class City {
             // Only the two solid camera shaders accept a base vertex.
             // Keep the same draw count, transforms and page offsets. The
             // shader has already faded the cut to zero before this limit.
-            if solidCamera && d.length == 36 && d.indices == d.vertices+576, let bevel {
+            if let bevel = cameraBevel, d.length == 36 && d.indices == d.vertices+576 {
                 let b = d.bounds, range = b.w+17
                 if simd_distance_squared(viewpoint,SIMD3(b.x,b.y,b.z)) < range*range &&
                    pages[d.shapeIndex].bevels.contains(d.vertices) {
@@ -1872,41 +1824,48 @@ final class City {
             #endif
             let index = batch.profile
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: index.map { $0.length/4 } ?? Int(d.length), indexType: .uint32,
-                indexBuffer: index ?? batch.vertices, indexBufferOffset: index == nil ? Int(d.indices) : 0, instanceCount: Int(d.count)*(architecture?.views ?? 1))
+                indexBuffer: index ?? batch.vertices, indexBufferOffset: index == nil ? Int(d.indices) : 0, instanceCount: Int(d.count)*views)
         }
-        #if os(macOS)
-        if let architecture {
-            // The 28 mm sky texels cannot resolve individual slate
-            // joints. Keep the full profile for the 6 mm solar map.
-            if architecture.views > 1 {
-                architectureBatches(centre:origin,radius:architecture.radius,submit:submit)
-            } else {
-                localArchitecture(centre:origin,radius:architecture.radius,submit:submit)
+        func lit(_ batch: Batch) {
+            if let sheet = batch.artwork, currentSheet !== sheet {
+                encoder.setFragmentTexture(sheet,index:1)
+                currentSheet = sheet
             }
-            return
+            submit(batch)
         }
-        #endif
-        if let canopy {
-            switch canopy {
-            case .wood: for batch in woodwork { submit(batch) }
-            case .sprays: for batch in sprays { submit(batch) }
-            case .movingSprays: for batch in movingSprays { submit(batch) }
-            }
-            return
+        // Both reflections use a single pipeline for solid and cutout geometry.
+        func reflect(accepting: (Batch) -> Coverage, intersects: (Run) -> Bool) {
+            sections(casters,accepting:accepting,intersects:intersects,submit:lit)
+            sections(leaves,accepting:accepting,intersects:intersects,submit:lit)
         }
-        if !shadows || district {
-            let camera = level ? levelBatches : road ? roads : masked ? cutouts : solids
-            for batch in water ? rivers : blades ? self.blades : vegetation ? growth : camera { submit(batch) }
-            return
-        }
-        if overhead && !foliage {
-            for batch in shelterGlass { submit(batch) }
-        }
-        func casts(_ batch: Batch) -> Bool {
-            batch.poses.contents().load(fromByteOffset:Int(batch.draw.first)+52,as:UInt8.self)&4 != 0
-        }
+        switch pass {
+        case .scene:
+            #if os(macOS)
+            cameraBevel = bevel
+            #endif
+            visible.forEach(lit)
+        case .level: levelBatches.forEach(lit)
+        case .road: roads.forEach(lit)
+        case .wood: woodwork.forEach(lit)
+        case .cutout: cutouts.forEach(lit)
+        case .sprays: sprays.forEach(lit)
+        case .glazing: plates.forEach(lit)
+        case .vegetation: growth.forEach(lit)
+        case .movingSprays: movingSprays.forEach(lit)
+        case .blades: blades.forEach(lit)
+        case .windows: windows.forEach(lit)
+        case .water: rivers.forEach(lit)
+        case .shadow(let projection, let layer):
+            shadow(projection,layer:layer,submit:submit)
         #if os(macOS)
-        if let mirror {
+        case .sky(let centre, let count):
+            // The 28 mm sky texels cannot resolve individual slate joints.
+            views = count
+            architectureBatches(centre:centre,radius:18,submit:submit)
+        case .solar(let centre):
+            // Keep the full profile for the 6 mm solar map.
+            localArchitecture(centre:centre,radius:16,submit:submit)
+        case .mirror(let mirror):
             // Only draw the cone leaving the visible part of the pane.
             // Include the clip plane in both the coarse and run tests so
             // that an entire street behind a display need not be submitted.
@@ -1918,7 +1877,7 @@ final class City {
             }
             let edges = [mirror.clipPlane,edge(mirror.right,1),edge(mirror.right,-1),
                          edge(mirror.up,1),edge(mirror.up,-1)]
-            sections(solids,accepting:{ item in
+            reflect(accepting:{ item in
                 let b = item.draw.bounds, centre = SIMD4(xyz(b),1)
                 var inside = true
                 for plane in edges {
@@ -1931,15 +1890,20 @@ final class City {
                 let p = SIMD4(xyz(run.bounds),1)
                 for plane in edges where simd_dot(plane,p) < -simd_dot(abs(xyz(plane)),run.half) { return false }
                 return true
-            },submit:submit)
-            return
-        }
+            })
         #endif
-        if let face {
+        case .cube(let face, let origin):
+            // A ray down a shopfront reaches beyond the facing shop. On Mac
+            // the larger cube can resolve the full set of local casters.
+            #if os(macOS)
+            let reflectionRange: Float = 57
+            #else
+            let reflectionRange: Float = 39
+            #endif
             // The cube requires non-casters too. Keep the range test on
             // the complete assembly. Only clip parts outside this face.
             let axis = abs(face)
-            sections(solids, accepting:{ item in
+            reflect(accepting:{ item in
                 let b = item.draw.bounds
                 let q = SIMD3(b.x,b.y,b.z)-origin
                 let z = simd_dot(q,face), reach = reflectionRange+b.w
@@ -1950,8 +1914,39 @@ final class City {
                 let b = run.bounds, q = SIMD3(b.x,b.y,b.z)-origin
                 let z = simd_dot(q,face)+simd_dot(run.half,axis)
                 return z > 0 && simd_reduce_max(abs(q)-run.half) <= z
+            })
+        }
+    }
+
+    private func shadow(_ projection: Shadow, layer: Layer, submit: (Batch) -> Void) {
+        let solids = layer == .walls ? casters : leaves
+        func casts(_ batch: Batch) -> Bool {
+            batch.poses.contents().load(fromByteOffset:Int(batch.draw.first)+52,as:UInt8.self)&4 != 0
+        }
+        func parallel(_ right: SIMD3<Float>, _ up: SIMD3<Float>) {
+            // Independently clip the sun and overhead projections. The
+            // extra 125 mm covers both light-grid and plan-grid snapping.
+            let x = abs(right), y = abs(up), centre = lightCentre
+            let half: Float = 41.125
+            sections(solids, accepting:{ item in
+                let b = item.draw.bounds, q = SIMD3(b.x,b.y,b.z)-centre
+                let edge = max(abs(simd_dot(q,right)),abs(simd_dot(q,up)))
+                if edge > half+b.w || !casts(item) { return .outside }
+                return edge+b.w < half ? .inside : .partial
+            }, intersects:{ run in
+                let b = run.bounds, q = SIMD3(b.x,b.y,b.z)-centre
+                return abs(simd_dot(q,right)) <= half+simd_dot(run.half,x) &&
+                       abs(simd_dot(q,up)) <= half+simd_dot(run.half,y)
             }, submit:submit)
-        } else if let lantern {
+        }
+        switch projection {
+        case .sun: parallel(lightRight, lightUp)
+        case .overhead:
+            if layer == .walls { shelterGlass.forEach(submit) }
+            parallel(SIMD3(1,0,0), SIMD3(0,0,-1))
+        case .district:
+            (layer == .walls ? districtWalls : districtLeaves).forEach(submit)
+        case .lantern(let lantern):
             // Downward perspective with a 4:1 tangent and a 42 cm near
             // plane, matching lanternProjection in Lighting.h.
             sections(solids, accepting:{ item in
@@ -1965,23 +1960,6 @@ final class City {
                 let q = run.bounds-lantern
                 let depth = run.half.y-q.y
                 return depth >= 0.42 && abs(q.x)-run.half.x <= 4*depth && abs(q.z)-run.half.z <= 4*depth
-            }, submit:submit)
-        } else {
-            // Independently clip the sun and overhead projections. The
-            // extra 125 mm covers both light-grid and plan-grid snapping.
-            let right = overhead ? SIMD3<Float>(1,0,0) : lightRight
-            let up = overhead ? SIMD3<Float>(0,0,-1) : lightUp
-            let x = abs(right), y = abs(up), centre = lightCentre
-            let half: Float = 41.125
-            sections(solids, accepting:{ item in
-                let b = item.draw.bounds, q = SIMD3(b.x,b.y,b.z)-centre
-                let edge = max(abs(simd_dot(q,right)),abs(simd_dot(q,up)))
-                if edge > half+b.w || !casts(item) { return .outside }
-                return edge+b.w < half ? .inside : .partial
-            }, intersects:{ run in
-                let b = run.bounds, q = SIMD3(b.x,b.y,b.z)-centre
-                return abs(simd_dot(q,right)) <= half+simd_dot(run.half,x) &&
-                       abs(simd_dot(q,up)) <= half+simd_dot(run.half,y)
             }, submit:submit)
         }
     }

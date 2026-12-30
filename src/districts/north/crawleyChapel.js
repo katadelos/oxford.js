@@ -1,4 +1,4 @@
-import {panels} from '../../core/facade.js'
+import {lineWall} from '../../architecture/masonry/lining.js'
 import {Color} from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -40,12 +40,7 @@ function lancet(f,id,x,width=.79,head=3.97){
 // Panels stop at the rectangular replacement, including the full jamb.
 function elevation(model,id,f,width){
   const e=model.elevation(id,f,{width,skin:true,base:-1.12})
-  const cut=e.cut,open=[]
-  e.cut=(x,y,w,h)=>{
-    open.push({left:x-w/2,right:x+w/2,bottom:y-h/2,head:y+h/2})
-    return cut(x,y,w,h)
-  }
-  e.beforeBatch(()=>panels(width,-1.12,h,open,(x,y,w,H)=>e.box(x,y,-.31,w,H,.3,'#d9cfba')))
+  lineWall(e,{base:-1.12,top:h,depth:.3,material:'#d9cfba'})
   return e
 }
 

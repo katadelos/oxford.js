@@ -153,7 +153,7 @@ function wing(b,name,start,end,axes,stacks){
     for(const y of [1.3,4.31,7.94,10.92])pipe.cyl(z,y,.237,.101,.101,.142,lead,9)
   }
   court(rear,name==='north',(start+end)/2)
-  if(ends){
+  if(ends[1]){
     const g=ends[1]
     for(const [i,[y,h]] of levels.entries())lights(g,'lane-'+i,2.07,y,2,h)
     lights(g,'attic',0,12.054,2,1.242)

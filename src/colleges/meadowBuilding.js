@@ -267,7 +267,7 @@ export function serviceCourt(ground){
     p.w=Math.hypot(X-x,Z-z)
     const wall=coach?material('brick','#99664b'):material('ashlar',ash)
     const {front,rear}=streetRange({id:'meadow-yard/'+x+'-'+z,period:1907,depth:d,eaves:h,
-      wall,roof:{rise:d*.34,cover:coach?'#725449':roof},gableEnds:D,gableBase:-2.92,
+      wall,roof:{rise:d*.34,cover:coach?'#725449':roof},gableEnds:D,base:-2.92,
       source:'OS Oxford college plate, Christ Church south yards. Anatomy School NHLE 1369650.',
       inferred:'Pre-1970 roof form, coach doors, rear openings and sash sizes'},p)
     for(let j=0;j<bays;j++){

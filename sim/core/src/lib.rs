@@ -184,7 +184,7 @@ impl Simulation {
         let mut traffic = Traffic::new(&city, &config, origin.as_ref().map(|o| &o.visitor));
         if let Some(o) = &origin {
             services.set_manual_locks(&o.manual_locks);
-            traffic.resume(&city, &services, &o.visitor)?;
+            traffic.resume(&city, &services, &o.visitor, tick)?;
         }
         let mut obstacles = Vec::new();
         crossings.obstacles(&city, &mut obstacles);
@@ -510,8 +510,8 @@ impl Simulation {
             let c = &self.city;
             return json!({
                 "vehicles":c.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
-                "garage":c.vehicles.iter().filter(|v|v.driving.is_some()).map(|v|v.id).collect::<Vec<_>>(),
-                "mounts":c.vehicles.iter().map(|v|v.driving.as_ref().map(|d|json!({
+                "garage":c.vehicles.iter().filter(|v|v.driving().is_some()).map(|v|v.id).collect::<Vec<_>>(),
+                "mounts":c.vehicles.iter().map(|v|v.driving().map(|d|json!({
                     "centre":d.centre,"length":d.length,"eye":d.eye
                 }))).collect::<Vec<_>>(),
                 "seats":c.seats.iter().map(|s|&s.kind).collect::<Vec<_>>(),
@@ -568,7 +568,7 @@ impl Simulation {
                 config,
                 origin,
                 mut commands,
-                state,
+                mut state,
             },
         ) = city::decode::<Loaded>(SESSION, bytes)?;
         if key != city.identity {
@@ -612,7 +612,8 @@ impl Simulation {
             return Ok(sim);
         }
         state.crossings.validate(&city)?;
-        state.traffic.validate(&city)?;
+        state.traffic.validate(&city, state.tick)?;
+        state.traffic.restore_fleet(&city);
         state.services.validate(&city)?;
         state.population.validate(&city, config.count, state.tick)?;
         let sequence = commands

@@ -1,14 +1,13 @@
 """Local architecture workshop. Camera history is private to an edit session."""
 
 import base64
-from io import BytesIO
 from time import perf_counter
 import json
 from pathlib import Path
 import re
-from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
+from oxboards import atomic, capture, publish, save_png
 from oxregistry import surveyed, surroundings
 from oxsession import CACHE, TOOLS, Session, lock
 
@@ -116,19 +115,6 @@ def cases(args):
             for item, v, a in rows]
 
 
-def save_png(image, path):
-    buf = BytesIO()
-    image.save(buf, format="PNG", compress_level=1)
-    atomic(path, buf.getvalue())
-
-
-def atomic(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        temp.write(data)
-    Path(temp.name).replace(path)
-
-
 def elevation_image(building, elevation, path, size, plane=None):
     from oxregistry import resolve
     result = Session(session="photos").command("dev", action="sheet", id=building, touch=False, selection=resolve(building),
@@ -148,8 +134,6 @@ def sheet(args, results, previous, folder, title):
         row = []
         for tile in result.pop("tiles"):
             name = tile["name"]
-            target = tiles / (tile["key"] + ".png")
-            pixels = tile.pop("png", None)
             if name in ("path", "construction", "reflected", "radial"):
                 trace = tile.pop("trace", None)
                 for ext, key in ((".svg", "svg"), (".json", "paths"), ("-overlay.png", "overlay")):
@@ -161,19 +145,13 @@ def sheet(args, results, previous, folder, title):
                     if not dest.is_file():
                         raise ValueError(f"Missing {key} for front path")
                     tile[key] = str(dest)
-            if pixels:
-                atomic(target, base64.b64decode(pixels, validate=True))
-            if not target.is_file():
-                raise ValueError(f"Missing inspection tile {name}. Repeat the command.")
-            old = history.get(name, {}).get("key")
-            before = tiles / (old + ".png") if args.compare and old else None
-            if old != tile["key"]:
+            target, before, different = capture(tile, history)
+            if different:
                 changed.append("/".join(filter(None, [variant, name])))
-            tile.update(reused=pixels is None, file=str(target))
-            row.append((tile, target, before if before and before.exists() else None))
+            row.append((tile, target, before))
         result["views"] = [tile for tile, _, _ in row]
         rows.append((variant, row))
-    compare = bool(changed and any(old for _, row in rows for _, _, old in row))
+    compare = bool(args.compare and changed and any(old for _, row in rows for _, _, old in row))
     photo, caption = None, None
     if getattr(args, "registered", None):
         from oxphoto import registered
@@ -191,60 +169,61 @@ def sheet(args, results, previous, folder, title):
     if photo:
         caption = " · ".join(filter(None, [source.get("copyright"), source.get("date"),
                                             source.get("role") or "Reference"]))
-    signature = [title, [[t["key"], t.get("caption")] for _, row in rows for t, _, _ in row],
+    signature = [title, [[variant, t["name"], t["key"], t.get("caption")] for variant, row in rows for t, _, _ in row],
                  [str(photo), photo.stat().st_mtime_ns, caption] if photo else None]
-    prior = previous.get("board", {})
-    last = Path(prior.get("file", ""))
-    if not changed and signature == prior.get("signature") and last.is_file() and not prior.get("compared"):
-        path = last
-    else:
-        from PIL import Image, ImageDraw, ImageFont, ImageOps
-        from textwrap import shorten
-        width, height = args.size
-        if len(rows) > 1 and len(rows[0][1]) == 1:
-            rows = [("", [(dict(row[0][0], label=variant), *row[0][1:]) for variant, row in rows])]
-        columns = 3 if len(rows[0][1]) == 6 else min(4, len(rows[0][1]))
-        levels = 2 if compare else 1
-        lines = (len(rows[0][1]) + columns - 1) // columns
-        board = Image.new("RGB", ((columns + bool(photo)) * width,
-                                  len(rows) * lines * levels * (height + 26) + 36), "#152621")
-        draw = ImageDraw.Draw(board)
-        font = ImageFont.load_default(size=15)
-        draw.text((10, 8), title, font=font, fill="#faf6eb")
-        if photo:
-            with Image.open(photo) as original:
-                ref = ImageOps.contain(ImageOps.exif_transpose(original), (width, height))
-                board.paste(ref, ((width - ref.width) // 2, 36 + (height - ref.height) // 2),
-                            ref if ref.mode == "RGBA" else None)
-            caption = shorten(caption, width=width // 9, placeholder="…")
-            draw.text((10, height + 40), caption, font=font, fill="#dfc79e")
-        for j, (variant, row) in enumerate(rows):
-            for i, (tile, target, old) in enumerate(row):
-                x = (i % columns + bool(photo)) * width
-                y = 36 + (j * lines + i // columns) * levels * (height + 26)
-                for image, label in ([(old, "Previous"), (target, "Current")] if compare else [(target, "")]):
-                    if image:
-                        if tile["name"] == "path" and getattr(args, "registered", None):
-                            board.paste(ref, (x, y), ref)
-                            with Image.open(image.with_name(image.stem + "-overlay.png")) as lines_image:
-                                board.paste(lines_image, (x, y), lines_image)
-                        else:
-                            with Image.open(image) as frame:
-                                board.paste(frame, (x, y))
-                    text = " · ".join(filter(None, [tile.get("label", variant), tile.get("caption", tile["name"].title()), label if image else "No baseline"]))
-                    if draw.textlength(text, font=font) > width - 16:
-                        text = shorten(text, width=width // 10, placeholder="…")
-                    draw.text((x + 10, y + height + 4), text, font=font, fill="#dfc79e")
-                    y += height + 26
-        # An exported filename may be reused by a caller. Keep the internal
-        # result immutable, so a stale path cannot silently change meaning.
-        from tempfile import mkdtemp
-        folder.mkdir(parents=True, exist_ok=True)
-        path = Path(mkdtemp(prefix="view-", dir=folder)) / "sheet.png"
-        save_png(board, path)
+    board, rebuilt = publish(previous.get("board", {}), signature, compare,
+                             lambda: draw_sheet(args, folder, title, rows, photo, caption, compare))
     if args.output:
-        atomic(args.output, path.read_bytes())
-    return dict(file=str(path), signature=signature, compared=compare), changed
+        atomic(args.output, Path(board["file"]).read_bytes())
+    return board, changed, rebuilt
+
+
+def draw_sheet(args, folder, title, rows, photo, caption, compare):
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from textwrap import shorten
+    width, height = args.size
+    if len(rows) > 1 and len(rows[0][1]) == 1:
+        rows = [("", [(dict(row[0][0], label=variant), *row[0][1:]) for variant, row in rows])]
+    columns = 3 if len(rows[0][1]) == 6 else min(4, len(rows[0][1]))
+    levels = 2 if compare else 1
+    lines = (len(rows[0][1]) + columns - 1) // columns
+    board = Image.new("RGB", ((columns + bool(photo)) * width,
+                              len(rows) * lines * levels * (height + 26) + 36), "#152621")
+    draw = ImageDraw.Draw(board)
+    font = ImageFont.load_default(size=15)
+    draw.text((10, 8), title, font=font, fill="#faf6eb")
+    if photo:
+        with Image.open(photo) as original:
+            ref = ImageOps.contain(ImageOps.exif_transpose(original), (width, height))
+            board.paste(ref, ((width - ref.width) // 2, 36 + (height - ref.height) // 2),
+                        ref if ref.mode == "RGBA" else None)
+        caption = shorten(caption, width=width // 9, placeholder="…")
+        draw.text((10, height + 40), caption, font=font, fill="#dfc79e")
+    for j, (variant, row) in enumerate(rows):
+        for i, (tile, target, old) in enumerate(row):
+            x = (i % columns + bool(photo)) * width
+            y = 36 + (j * lines + i // columns) * levels * (height + 26)
+            for image, label in ([(old, "Previous"), (target, "Current")] if compare else [(target, "")]):
+                if image:
+                    if tile["name"] == "path" and getattr(args, "registered", None):
+                        board.paste(ref, (x, y), ref)
+                        with Image.open(image.with_name(image.stem + "-overlay.png")) as lines_image:
+                            board.paste(lines_image, (x, y), lines_image)
+                    else:
+                        with Image.open(image) as frame:
+                            board.paste(frame, (x, y))
+                text = " · ".join(filter(None, [tile.get("label", variant), tile.get("caption", tile["name"].title()), label if image else "No baseline"]))
+                if draw.textlength(text, font=font) > width - 16:
+                    text = shorten(text, width=width // 10, placeholder="…")
+                draw.text((x + 10, y + height + 4), text, font=font, fill="#dfc79e")
+                y += height + 26
+    # An exported filename may be reused by a caller. Keep the internal
+    # result immutable, so a stale path cannot silently change meaning.
+    from tempfile import mkdtemp
+    folder.mkdir(parents=True, exist_ok=True)
+    path = Path(mkdtemp(prefix="view-", dir=folder)) / "sheet.png"
+    save_png(board, path)
+    return path
 
 
 def inventory(args):
@@ -463,8 +442,7 @@ def run(args, *, scan=None):
             title = targets[0].get("component") or building
             if not component and result["elevation"] != building:
                 title += "  /  " + result["elevation"]
-            board, changed = sheet(args, results, previous, root, title + ("  ·  touch" if args.touch else ""))
-            board_changed = previous.get("board", {}).get("signature") != board["signature"]
+            board, changed, board_changed = sheet(args, results, previous, root, title + ("  ·  touch" if args.touch else ""))
             previous["board"] = board
             reply = result if len(results) == 1 else dict(variants=results, building=building, session=session.cache.name)
             reply.update(output=str(args.output.resolve()) if args.output else board["file"],

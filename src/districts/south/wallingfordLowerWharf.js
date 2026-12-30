@@ -17,7 +17,7 @@ function store(name,ends,depth,eaves,rise,wall,cover,exposed=sides){
     inferred:'Uses, openings, roof heights, finishes and weighing apparatus',
     roof:{kind:'pitched',rise,cover},gableEnds:exposed}
   // The inlet bank falls away under the rear of the store and its return.
-  if(name.startsWith('quay')) spec.gableBase=-2.5
+  if(name.startsWith('quay')) spec.base=-2.5
   return streetRange(spec,s)
 }
 

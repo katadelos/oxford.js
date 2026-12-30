@@ -1,3 +1,4 @@
+import {cameraCentre,cameraYaw} from '../../survey/radcliffeSurvey.js'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -23,7 +24,7 @@ const stairs=niches.filter(p=>p.i===7||p.i===9)
 const blind=niches.filter(p=>!stairs.includes(p))
 const gates=windows.filter(p=>p.i!==8)
 
-export function* radcliffeCamera(s,x,z,angle){
+export function* radcliffeCamera(s,x=cameraCentre[0],z=cameraCentre[1],angle=cameraYaw){
   const m=site(0,0,x,z,-angle)
   const perimeter=[]
   for(const {i,yaw} of bays){

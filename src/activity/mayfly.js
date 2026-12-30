@@ -193,7 +193,6 @@ function screw(group,f,x,y,z,r,count){
   }
   f.cyl(x,y,z,.144,.144,.53,brass,16,0,pi/2,pi/2)
   hub.add(blades)
-  return hub
 }
 
 // A soft footprint follows the meadow surface. Do not leave a flying
@@ -246,9 +245,7 @@ function mooring(moor,position){
   rig.add(lines)
   const pose=new T.Object3D(),d=new T.Vector3(),up=new T.Vector3(0,1,0)
   const inverse=moor.matrix.clone().invert(),relative=new T.Matrix4()
-  return (group,airborne)=>{
-    rig.visible=!airborne
-    if(airborne)return
+  return group=>{
     relative.multiplyMatrices(inverse,group.matrix)
     for(const [i,{a,b}] of ties.entries()){
       d.copy(b).applyMatrix4(relative).sub(a)
@@ -262,7 +259,7 @@ function mooring(moor,position){
   }
 }
 
-export function mayfly(scene){
+export function mayfly(scene,shadeActor){
   // OS 25-inch open pasture within New Walk, Broad Walk and the Cherwell.
   // X forward, Z starboard. Rotate the whole craft around the hull centre.
   const [x,z]=world(750,812),position=new T.Vector3(x,heightAt(x,z)+14,z)
@@ -274,42 +271,37 @@ export function mayfly(scene){
   moor.updateMatrix()
   const tie=mooring(moor,position)
   const f=workshop(group,true,{compact:false})
-  const seat=new T.Vector3(41.18,-9.57,0)
   envelope(group)
   planes(f)
   keel(f)
   car(f,40)
   car(f,-30)
-  const props=[]
   for(const k of sides){
     for(const j of sides){
       f.beam(39+j*1.32,-10.677,.85*k,39.36,-9.1,k*3.89,.088,iron)
       f.beam(39.36,-9.1,3.89*k,39+j*1.32,-6.27,k*2.51,.063,steel)
     }
     f.cyl(39.36,-9.1,3.89*k,.079,.079,1.18,steel,12,0,pi/2,pi/2)
-    props.push(screw(group,f,38.78,-9.1,3.89*k,1.805,4))
+    screw(group,f,38.78,-9.1,3.89*k,1.805,4)
   }
   f.beam(-34.2,-10.51,0,-35.36,-10.05,0,.132,steel)
-  props.push(screw(group,f,-35.35,-10.05,0,2.286,2))
+  screw(group,f,-35.35,-10.05,0,2.286,2)
   f.finish()
-  root.traverse(m=>{
-    m.castShadow=false
-    delete m.userData.levels
-  })
-  let spin=0,last=0
-  function update(time,airborne=false){
-    if(airborne){
-      spin+=(time-last)*17
-      props.forEach((p,i)=>p.rotation.x=spin*(i===1?-1:1)+.24)
-    }else{
-      group.position.copy(position)
-      group.position.y+=.101*Math.sin(.49*time)
-      group.rotation.set(.007*Math.sin(.38*time),yaw+.003*Math.sin(.23*time),.001*Math.sin(.51*time),'YXZ')
+  root.traverse(o=>{
+    o.castShadow=false
+    delete o.userData.levels
+    if(o.isMesh){
+      o.userData.level=true
+      if(!o.material.isMeshBasicMaterial)shadeActor(o)
     }
-    last=time
+  })
+  return (time,camera)=>{
+    root.visible=position.distanceToSquared(camera.position)<2400**2
+    if(!root.visible)return
+    group.position.copy(position)
+    group.position.y+=.101*Math.sin(.49*time)
+    group.rotation.set(.007*Math.sin(.38*time),yaw+.003*Math.sin(.23*time),.001*Math.sin(.51*time),'YXZ')
     root.updateMatrixWorld(true)
-    tie(group,airborne)
+    tie(group)
   }
-  update(0)
-  return {position,group,root,seat,update}
 }

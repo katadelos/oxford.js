@@ -39,7 +39,7 @@ export async function specimens(shared,emit){
   const sphere=new T.Sphere()
   return (lod,kind)=>{
     const spec=lod.userData.specimen
-    const [,medium,far]=lod.levels
+    const [,medium,far]=lod.tiers
     const near=spec.height>0?grow(spec):new T.Group()
     near.updateMatrix()
     near.matrixWorld.multiplyMatrices(lod.matrixWorld,near.matrix)
@@ -47,15 +47,15 @@ export async function specimens(shared,emit){
     // A single stem-centred volume for every part. Keep the sphere for
     // frustum tests, but compare tier distances with the planted origin.
     const bounds=new T.Sphere(new T.Vector3().setFromMatrixPosition(lod.matrixWorld),0)
-    for(const tier of [near,medium.object,far.object])for(const part of tier.children){
+    for(const parts of [near.children,medium.parts,far.parts])for(const part of parts){
       if(!part.geometry.boundingSphere)part.geometry.computeBoundingSphere()
       sphere.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld)
       bounds.radius=Math.max(bounds.radius,bounds.center.distanceTo(sphere.center)+sphere.radius)
     }
-    const range=medium.distance
+    const range=medium.near
     for(const part of near.children)emit(part,kind,part.isInstancedMesh?-3:-1,range,bounds)
-    emit(medium.object.children[0],kind,-2,far.distance,bounds)
-    emit(medium.object.children[1],kind,near.children.some(p=>p.isInstancedMesh)?-2:0,far.distance,bounds)
-    for(const part of far.object.children)emit(part,kind,far.distance,Infinity,bounds)
+    emit(medium.parts[0],kind,-2,far.near,bounds)
+    emit(medium.parts[1],kind,near.children.some(p=>p.isInstancedMesh)?-2:0,far.near,bounds)
+    for(const part of far.parts)emit(part,kind,far.near,Infinity,bounds)
   }
 }

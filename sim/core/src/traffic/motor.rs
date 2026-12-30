@@ -73,7 +73,7 @@ impl Motor {
         let model = city
             .vehicles
             .iter()
-            .find(|v| v.driving.is_some() && v.vehicle == "Renault AG1")?;
+            .find(|v| v.driving().is_some() && v.vehicle == "Renault AG1")?;
         // Inferred initial stop on the south side of High Street.
         let (x, z) = (746500, 238000);
         let y = city.road_level(x, z, 0)?;
@@ -89,13 +89,7 @@ impl Motor {
             dx: -UNIT,
             ..Pose::default()
         };
-        pose.y = model
-            .driving
-            .as_ref()?
-            .contacts(city, pose)?
-            .iter()
-            .sum::<i32>()
-            / 4;
+        pose.y = model.driving()?.contacts(city, pose)?.iter().sum::<i32>() / 4;
         Some(Driver {
             pose,
             model: model.id,
@@ -106,7 +100,6 @@ impl Motor {
             remainder: 0,
             held: 0,
             blocking: 0,
-            boarding: 0,
             shift: [0; 2],
             pull: [0; 2],
             passing_until: 0,
@@ -139,27 +132,28 @@ impl Traffic {
             return false;
         }
         match c.verb.as_str() {
-            command::DRIVE if self.cab.is_none() && p.parent == 0 => {
+            command::DRIVE if matches!(self.journey, Journey::Free) && p.parent == 0 => {
                 if distance(p.x - d.pose.x, p.z - d.pose.z) > 5500 || d.pose.speed != 0 {
                     return false;
                 }
-                self.cab = Some(i);
-                self.fare = Fare::Boarding;
+                self.journey = Journey::Road {
+                    driver: i,
+                    phase: Transfer::Boarding(c.tick + 2 * HZ),
+                };
                 self.movement = [0; 4];
                 d.held = 0;
                 d.blocking = 0;
                 d.pose.action = vehicle_action::BOARDING;
-                d.boarding = c.tick + 2 * HZ;
                 self.motor.manual = true;
             }
-            command::STEER if self.cab == Some(i) && self.motor.manual => {
+            command::STEER if self.journey.driver() == Some(i) && self.motor.manual => {
                 self.motor.wheel = c.value.clamp(-1000, 1000);
                 if self.motor.throttle.signum() != c.x.signum() {
                     self.motor.blocked_at = None;
                 }
                 self.motor.throttle = c.x.clamp(-3000, 12000)
             }
-            command::BRAKE if self.cab == Some(i) => {
+            command::BRAKE if self.journey.driver() == Some(i) => {
                 self.motor.throttle = 0;
                 if !self.motor.manual {
                     self.motor.manual = true;
@@ -167,30 +161,26 @@ impl Traffic {
                     d.route(Track::Standing)
                 }
             }
-            command::CHAUFFEUR
-                if self.cab == Some(i) && matches!(self.fare, Fare::Riding | Fare::Arrived) =>
-            {
-                let Some(search) = Search::to(&city.road, c.x, c.z) else {
+            command::CHAUFFEUR if self.journey.riding(i) => {
+                let Some(path) = self
+                    .fleet
+                    .as_ref()
+                    .and_then(|f| f.network.trip(city, d.pose, c.x, c.z))
+                else {
                     return false;
                 };
-                let Some((_, start)) = search.origin(&city.road, d.pose) else {
-                    return false;
-                };
-                let path = search.path(&city.road, d.pose, start);
                 let Some(end) = path.points.last() else {
                     return false;
                 };
                 if distance(end[0] - c.x, end[1] - c.z) > 50000 {
                     return false;
                 }
-                self.fare = Fare::Riding;
                 self.motor.stop();
                 d.pose.parent = 0;
                 d.pose.action = vehicle_action::CHAUFFEUR;
                 d.route(Track::Trip(path));
                 d.pace = city.vehicles[d.model as usize]
-                    .driving
-                    .as_ref()
+                    .driving()
                     .unwrap()
                     .top
                     .min(7850);
@@ -210,13 +200,13 @@ impl Traffic {
         let Some(i) = self.motor.index.filter(|_| self.motor.manual) else {
             return;
         };
-        if self.fare != Fare::Riding {
+        if !self.journey.riding(i) {
             return;
         }
         let d = &mut self.drivers[i];
         let mut q = d.pose;
         let model = &city.vehicles[d.model as usize];
-        let Some(car) = model.driving.as_ref() else {
+        let Some(car) = model.driving() else {
             return;
         };
         let v = q.speed as i64;
@@ -324,8 +314,7 @@ impl Traffic {
                 let (a, b) = ahead(
                     p,
                     city.vehicles[other.model as usize]
-                        .driving
-                        .as_ref()
+                        .driving()
                         .map_or(1450, |s| s.centre),
                 );
                 i64::from(u - x) * i64::from(x - a) + i64::from(v - z) * i64::from(z - b) > 0

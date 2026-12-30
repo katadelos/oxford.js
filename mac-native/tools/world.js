@@ -1,10 +1,8 @@
-import * as T from 'three'
 import {cityArchive} from '../../src/core/cityArchive.js'
 import {streetDirectory} from '../../src/core/streetDirectory.js'
 import {setBarkSheet} from '../../src/landscape/v2/treeMaterials.js'
-import {reserveTerrain} from '../../src/landscape/terrain.js'
 import {navigation} from './navigation.js'
-import {packer} from './pack.js'
+import {packer,streetDraws} from './pack.js'
 import {surfaces} from './surfaces.js'
 import {prepareMinerals} from '../../src/lighting/grain.js'
 import {actors} from './actors.js'
@@ -42,7 +40,6 @@ async function write(name,data){
 
 const source=document.getElementById('terrain')
 const {asset,packet}=source
-await reserveTerrain(0,0,true)
 const ground=await navigation(write)
 const activity=actors()
 await motors(activity,write)
@@ -89,16 +86,15 @@ async function exportStreets(){
   await surfaces(pack)
 
   async function street(tile){
-    const group=new T.Group()
-    await decode(packet(tile.packet),{group,shared})
-    group.updateMatrixWorld(true)
-    return group
+    const draws=streetDraws()
+    await decode(packet(tile.packet),{draws,shared})
+    return draws.rows
   }
   // Overlap the browser's decoder with packing, keeping the world's
   // order even when a small packet arrives before the previous large one.
   for(let i=0;i<tiles.length;i+=8){
-    const groups=await Promise.all(tiles.slice(i,i+8).map(street))
-    for(const [offset,group] of groups.entries())await pack.tile(group,tiles[i+offset])
+    const batches=await Promise.all(tiles.slice(i,i+8).map(street))
+    for(const [offset,rows] of batches.entries())await pack.tile(rows,tiles[i+offset])
     if(i%1000===0)console.log('Packing street',i+1,'of',tiles.length)
   }
   await pack.finish(async()=>{

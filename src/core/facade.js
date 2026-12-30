@@ -22,7 +22,7 @@ export function facade(s,w,top,base,material,depth=facingDepth){
       panel(x,(high+start)/2,(coat.depth-depth)/2,width,high-start,depth+coat.depth)
     })
   })
-  const cut=(x,y,width,height)=>{
+  const cut=(x,y,width,height,through=false)=>{
     const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2
     // Reconstructing an edge from centre and span can put it a few
     // ulps outside the host. Snap only within a tenth of a micron.
@@ -37,7 +37,7 @@ export function facade(s,w,top,base,material,depth=facingDepth){
       return .01
     }
     openings.push({left:left<=-w/2+eps?-w/2:left,right:right>=w/2-eps?w/2:right,
-      bottom:bottom<=base+eps?base:bottom,head:head>=top-eps?top:head})
+      bottom:bottom<=base+eps?base:bottom,head:head>=top-eps?top:head,through})
     return -.12
   }
   cut.leaf=depth

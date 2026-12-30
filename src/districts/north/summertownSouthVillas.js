@@ -94,10 +94,10 @@ export function kitchen(f,id,{x,depth,length,width,h,host,wall,cover,hand,period
   // Water Eaton Road falls steeply behind the house. The back door
   // lands at the garden grade, below the usual 1.42 m foundation.
   const sill=gradedSill(face(f,x,-depth-length,pi),0,1,.118)
-  const e=Math.max(h,sill+2.27),gableBase=Math.min(-1.42,sill-.327)
+  const e=Math.max(h,sill+2.27),base=Math.min(-1.42,sill-.327)
   const rise=Math.min(1.44,width*.404)
   const {front,rear,ends}=streetRange({id:id+'/kitchen',period,source,inferred,depth:width,
-    from:side.survey(-length/2,0),to:side.survey(length/2,0),eaves:e,wall,gableEnds:[1],gableBase,
+    from:side.survey(-length/2,0),to:side.survey(length/2,0),eaves:e,wall,gableEnds:[1],base,
     roof:{kind:'pitched',cover,rise}},side)
   const garden=ends[1]
   garden.door({id:'yard',x:0,sill,height:1.937,width:.921,paint:oak,kind:'boarded'})

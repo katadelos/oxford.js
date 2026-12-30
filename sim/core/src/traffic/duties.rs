@@ -236,10 +236,9 @@ impl Duties {
             _ => 6 + state % 10,
         };
         // Retain the team's authored pace and vary it slightly by load.
-        let normal = vehicle
-            .route
-            .and_then(|r| city.routes.get(r as usize))
-            .map_or(if carrier { 1850 } else { 2650 }, |r| r.speed);
+        let crate::RoadService::Work(normal) = vehicle.service else {
+            return None;
+        };
         let pace = normal * (94 + ((round >> 24) % 13) as i32) / 100;
         Some(Job {
             node: stop.node,

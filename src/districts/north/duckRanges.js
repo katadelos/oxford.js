@@ -112,7 +112,7 @@ export function store(id,ends,d,h=2.67,r=1.46,roof='#86543e',options={}){
   const doors=retain(f,'barn-frames'),timber=material('wood',oak)
   for(let i=0;i<count;i++){
     const x=bay*(i+.5)-f.w/2,width=Math.min(bay-.65,h>3?2.79:1.58)
-    const sill=Math.max(options.gableBase??-1.42,gradedSill(f,x,width,.046)),head=h-.365
+    const sill=Math.max(options.base??-1.42,gradedSill(f,x,width,.046)),head=h-.365
     f.front.door({id:'yard-'+i,x,width,height:head-sill,sill,paint:oak,trim:oak,kind:'boarded',paired:width>1.31})
     f.box(x,head+.146,.026,width+.43,.235,.247,timber)
     f.box(x,sill-.143,.027,width+.291,.241,.459,trim)

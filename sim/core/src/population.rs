@@ -130,7 +130,7 @@ impl Index {
             approach: (city
                 .routes
                 .iter()
-                .filter(|r| matches!(r.kind.as_str(), "motor" | "cart"))
+                .filter(|r| matches!(r.kind.as_str(), "motor" | "yard"))
                 .map(|r| r.speed)
                 .max()
                 .unwrap_or(0)

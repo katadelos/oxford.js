@@ -1,11 +1,48 @@
-// Transcode the viewer's decoded meshes into directly addressable Metal
+// Transcode street records into directly addressable Metal
 // buffers. One street can retire without taking its shared window shapes away.
 import * as T from 'three'
+import {surfaceCodes} from '../../src/core/archivePaint.js'
 import {heightAt} from '../../src/landscape/terrain.js'
 import {windowShape} from '../../src/core/windowShapes.js'
+import {readAffine} from '../../src/core/instanceGeometry.js'
 import {foliage} from './foliage.js'
 import {specimens} from './specimens.js'
 import {deckMetal,setts} from '../../src/landscape/sett.js'
+
+// Archive parents precede their children, even across page boundaries.
+// Carry transforms and tier limits forward without constructing an Object3D
+// tree and walking it again. Only planted specimens need their tiers together.
+export function streetDraws(){
+  const rows=[],identity=new T.Matrix4()
+  function node(draw,{type,matrix,lod},parent){
+    const frame=parent?.matrixWorld??identity
+    draw.matrixWorld=matrix?new T.Matrix4().fromArray(matrix).premultiply(frame):frame
+    draw.visible=parent?.visible!==false&&(draw.visible||!!lod||type==='LOD')
+    if(!draw.visible)return
+    // Siblings can arrive on different pages. Reserve their parent's
+    // place in the draw order, including for translucent shop lettering.
+    const output=parent?.output??rows
+    if(type==='LOD')draw.tiers=[]
+    if(lod){
+      const previous=parent.tiers.at(-1)
+      if(previous)previous.far=lod[0]
+      draw.tier={near:lod[0],far:Infinity}
+      if(parent.userData.specimen)draw.tier.parts=[]
+      parent.tiers.push(draw.tier)
+    }else draw.tier=parent?.tier
+    if(draw.tier?.parts){
+      if(draw.geometry)draw.tier.parts.push(draw)
+    }else if(draw.geometry||draw.userData.specimen)output.push(draw)
+    else{
+      draw.output=[]
+      output.push(draw.output)
+    }
+  }
+  function create(node,geometry,material,stride){
+    return {geometry,material,isInstancedMesh:!!stride}
+  }
+  return {get rows(){return rows.flat(Infinity)},node,create,add:mesh=>rows.push(mesh)}
+}
 
 const byte = n => Math.round(Math.max(0, Math.min(1, n)) * 255)
 function pigment(bytes, k, r, g, b) {
@@ -41,9 +78,9 @@ class Page {
 // Welding is local to one packed shape. Compare all six words, including
 // the shoot flag, door hardware, and both half-precision section offsets.
 // Reuse the table across streets without retaining any geometry.
-function vertexIndex() {
+function vertexIndex(strips) {
   let slots = new Uint32Array(0), remap = new Uint32Array(0)
-  return function index(page, vertices, count, length, source) {
+  return function index(page, vertices, count, length, source, strip) {
     const capacity = 2 ** Math.ceil(Math.log2(count * 2))
     if (slots.length < capacity) {
       slots = new Uint32Array(capacity)
@@ -51,10 +88,8 @@ function vertexIndex() {
     } else slots.fill(0, 0, capacity)
     const mask = capacity-1
     const words = new Uint32Array(page.buffer, vertices, count*6)
-    // City recognises complete unit boxes and jointed roof profiles by
-    // the offset of the first index. Reuse their corners in the draw
-    // while retaining those vertex slots for the profile construction.
-    const fixed = length===36 || length===840 || length===1284 || length===1680 || length===1968
+    // City recognises complete unit boxes by the first index offset.
+    const fixed = length===36
     let used = 0
     for (let i=0; i<count; i++) {
       const p = i*6
@@ -84,6 +119,7 @@ function vertexIndex() {
     const indices = page.reserve(length*4,4)
     const out = new Uint32Array(page.buffer, indices, length)
     for (let i=0; i<length; i++) out[i] = remap[source ? source[i] : i]
+    if(strip)strips.push([page.id,vertices,...strip.map(i=>remap[i])])
     return {id:page.id,vertices,indices,length,count:used}
   }
 }
@@ -185,7 +221,7 @@ function lettering() {
 
 export async function packer(write) {
   const leaves = foliage()
-  const indexShape = vertexIndex()
+  const strips=[], indexShape = vertexIndex(strips)
   const shared = new WeakSet(), shapes = new WeakMap()
   const signs = lettering(), pages = [], streets = [], roads = [], draws = new Page()
   const bands = [], profiles = new WeakMap(), sill = new T.BoxGeometry()
@@ -339,7 +375,7 @@ export async function packer(write) {
         halves[12*j+11] = T.DataUtils.toHalfFloat(coords.getY(j))
       }
     }
-    entry=indexShape(page,vertices,p.count,length,g.index?.array)
+    entry=indexShape(page,vertices,p.count,length,g.index?.array,g.userData.strip)
     cache.set(g,entry)
     return entry
   }
@@ -391,13 +427,12 @@ export async function packer(write) {
     const section = !!g.attributes.sectionOffset
     const glass = defs.PANE || defs.BOND === -.25
     const sheet = m.transparent && !m.depthWrite && !m.map && (m.userData.transmit || m.opacity<1)
-    const surface = kind === 'road' ? 8 : kind === 'water' ? 9 : defs.RIPARIAN ? 17 :
-      m.map && m.map===setts() ? 18 : m.map && m.map===deckMetal() ? 19 : defs.QUARRY_FLOOR ? 20 : defs.SHOP_PLATE ? 15 :
-      defs.EARTH_BANK ? 21 : defs.STOCK_YARD ? 22 :
-      defs.LEADED_GLASS ? (defs.GRISAILLE ? 26 : 25) : sheet ? 24 : glass ? 6 :
-      defs.TREE || defs.GROWTH || defs.CANOPY || (m.alphaTest>0 && m.map?.image) ? 7 :
-      m.transparent && !m.depthWrite && m.map?.image && !d.lazyTexture ? 16 : defs.PAVING ? 5 : defs.FINISH ? 32+defs.FINISH :
-      defs.BOND === 5 ? 13 : defs.BOND === 1.25 ? 14 : (defs.BOND ?? 0)
+    const paint=(m.surface??surfaceCodes(defs)).metal
+    const surface = kind === 'road' ? 8 : kind === 'water' ? 9 :
+      m.map && m.map===setts() ? 18 : m.map && m.map===deckMetal() ? 19 :
+      sheet && !defs.SHOP_PLATE && !defs.LEADED_GLASS ? 24 :
+      paint===7 || (m.alphaTest>0 && m.map?.image) ? 7 :
+      m.transparent && !m.depthWrite && m.map?.image && !d.lazyTexture ? 16 : paint
     const leaf = surface===7 || surface===16
     const label = leaf ? leaves.label(m) : surface===8 || surface===9 || (surface>=17 && surface<=20) ? 0 : signs.label(mesh)
     const mapped = !leaf && (label&0x8000)
@@ -459,7 +494,9 @@ export async function packer(write) {
     for (let i=0; i<count; i++) {
       const k = i*14
       if (!shoots && mesh.isInstancedMesh) {
-        mesh.getMatrixAt(i,matrix)
+        const {array,itemSize}=mesh.instanceMatrix
+        if(itemSize===12)readAffine(array,i,matrix)
+        else matrix.fromArray(array,i*16)
         matrix.premultiply(mesh.matrixWorld)
       } else matrix.copy(mesh.matrixWorld)
       const e = matrix.elements
@@ -527,22 +564,12 @@ export async function packer(write) {
     run(count,Infinity)
   }
   const tree = await specimens(shared,emit)
-  function visit(node, kind, near=0, far=Infinity) {
-    if (node.userData.specimen) return tree(node,kind)
-    if (node.isLOD) {
-      const levels = node.levels
-      for (let i=0; i<levels.length; i++) {
-        visit(levels[i].object,kind,levels[i].distance,levels[i+1]?.distance ?? Infinity)
-      }
-      return
-    }
-    if (!node.visible && !node.parent?.isLOD) return
-    if (node.isMesh) emit(node,kind,near,far)
-    for (const child of node.children) visit(child,kind,near,far)
-  }
-  async function tile(group,{kind,bounds,key,offsets}) {
+  async function tile(rows,{kind,bounds,key,offsets}) {
     let start = draws.used/48
-    visit(group,kind)
+    for(const row of rows){
+      if(row.userData.specimen)tree(row,kind)
+      else emit(row,kind,row.tier?.near??0,row.tier?.far??Infinity)
+    }
     if (local) {
       // Split only the draw directory. Both ranges retain the same
       // compressed page, poses and indices, with no runtime scan.
@@ -559,7 +586,7 @@ export async function packer(write) {
       if(kind==='road'){
         const at=local.reserve(offsets.byteLength,4)
         new Uint32Array(local.buffer,at,offsets.length).set(offsets)
-        const shape=shapes.get(group.geometry)
+        const shape=shapes.get(rows[0].geometry)
         if(shape.vertices!==0||shape.id!==local.id)throw Error('Expected a single road mesh')
         await save(local,shape.count)
         roads.push([key,shape.id])
@@ -580,7 +607,7 @@ export async function packer(write) {
     await write('crowns.json',JSON.stringify(tiers))
     await leaves.finish(write)
     const atlas = await signs.finish(write)
-    await write('city.json',JSON.stringify({pages,streets,atlas}))
+    await write('city.json',JSON.stringify({pages,streets,atlas,strips}))
     console.log('Metal archive',JSON.stringify({pages:pages.length,streets:streets.length,bytes,draws:draws.used/48,instances,triangles,atlas}))
   }
   return {tile,bank,finish,library(list) { for (const shape of list) if (shape) shared.add(shape) }}

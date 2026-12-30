@@ -176,7 +176,7 @@ function threshingFloor(f,d,h,r,crucks){
   for(const side of [f.front,f.rear]){
     const low=Math.min(...sides.map(k=>groundLevel(side,k*width/2,0)))-.052
     const top=h-.545
-    side.aperture({width,base:low,top})
+    side.aperture({width,base:low,top,through:true})
     side.part('threshing-floor',{kind:'passage',x:0,y:(low+top)/2,height:top-low,width})
     side.box(0,top+.137,-.081,width+.837,.274,.456,oak)
     for(const k of sides){

@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {Bits,Unit} from '../engine/simulation/protocol.js'
+import {world,angle} from '../survey/southRoads.js'
+import {railLevel} from './line.js'
+import {oxfordAxis,yardPoint} from './sidings.js'
 import {worker} from './crew.js'
 import {metalwork} from './metalwork.js'
 
@@ -204,9 +208,12 @@ function materials(m){
   }
 }
 
-export function workers(scene,camera,oxford,mainZ,reliefZ){
+export function workers(scene,mainZ,reliefZ,shade){
   const team=[],root=new T.Group(),shadow=contact()
-  oxford.add(root)
+  const [x,z]=world(...yardPoint(0,0))
+  root.position.set(x,railLevel,z)
+  root.rotation.y=oxfordAxis-angle
+  scene.add(root)
   function add(index,x,y,z,yaw,stride,task){
     const group=new T.Group()
     group.position.set(x,y,z)
@@ -234,22 +241,23 @@ export function workers(scene,camera,oxford,mainZ,reliefZ){
   }
   const stack=implement(root,materials)
   root.traverse(o=>{
-    if(o.isMesh)o.userData.level=true
+    if(o.isMesh){o.userData.level=true;shade(o)}
     o.userData.rollingStock=true
   })
   const eye=new T.Vector3()
-  return (visible,time,mainReach,reliefReach)=>{
-    root.visible=visible
-    if(!visible)return
-    eye.copy(camera.position)
-    oxford.worldToLocal(eye)
+  return (camera,time,row)=>{
+    root.visible=camera.position.distanceToSquared(root.position)<360**2
+    if(!root.visible)return
+    root.worldToLocal(eye.copy(camera.position))
+    const task=row?Bits.shuntTask(row.flags):0,t=row?row.action/Unit.HZ:0
+    const lift=smoothstep(t,.35,2.45)*(1-smoothstep(t,3.6,5.7))
     let yard=false
     for(const w of team){
       const range=w.group.position.distanceTo(eye)
       w.group.visible=range<142
       if(!w.group.visible)continue
       if(w.index===2||w.index===3)yard=true
-      const reach=w.index===0?mainReach:w.index===1?reliefReach:0
+      const reach=(w.index===0&&task===1||w.index===1&&task>1)?lift:0
       // Sample less often at distance, but follow every coupling event.
       const stamp=Math.floor(time*(range<21?42:range<55?21:9))
       if(w.stamp===stamp&&w.reach===reach)continue
@@ -258,5 +266,6 @@ export function workers(scene,camera,oxford,mainZ,reliefZ){
       w.animate(range,time,reach)
     }
     stack.visible=yard
+    root.updateMatrixWorld(true)
   }
 }

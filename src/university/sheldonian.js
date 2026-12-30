@@ -5,7 +5,7 @@ import {placed} from '../core/placement.js'
 import {repeatRelief} from '../architecture/nearby.js'
 import {carving,ornamentBand} from '../architecture/ornament/relief.js'
 import {inscription} from '../architecture/ornament/sculpture.js'
-import {centre,bearing,datum,rectangle} from './sheldonianPlan.js'
+import {centre,bearing,datum,rectangle,resetTheatreDecks} from './sheldonianPlan.js'
 import {sheldonianHall} from './sheldonianHall.js'
 import {both,pi} from './sheldonianFabric.js'
 import {plinth,arcade,casement,upperLight,courses,baluster,balustrade,vase,
@@ -232,5 +232,6 @@ export function sheldonianExterior(){
   return t
 }
 export function sheldonian(){
+  resetTheatreDecks()
   sheldonianHall(sheldonianExterior())
 }

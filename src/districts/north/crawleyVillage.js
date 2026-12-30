@@ -20,7 +20,7 @@ const estimated='Eaves and ridge levels, openings away from recorded fronts, joi
 function range(id,line,d,h,r,{source=plan,inferred=estimated,cover=stoneSlate,
   attics=[],stacks=[],brick=false,wall=rubble,gableEnds=sides,roof,frame=run(...line)}={}){
   const built=streetRange({id,period:1904,source,inferred,depth:d,eaves:h,wall,
-    roof:{cover,rise:r},gableEnds,gableBase:-2.55},frame,(s,{width})=>{
+    roof:{cover,rise:r},gableEnds,base:-2.55},frame,(s,{width})=>{
     if(roof)return roof(s)
     const z=-d/2,openings=[]
     for(const x of stacks){

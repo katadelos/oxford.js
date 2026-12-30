@@ -8,7 +8,8 @@ import {dormer} from '../../architecture/roofs/assembly.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {building} from '../../architecture/building.js'
-import {panels,facingDepth} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
+import {facingDepth} from '../../core/facade.js'
 import {path,parcel} from '../../landscape/cover.js'
 
 export const rubble=material('rubble','#bcac90'),stone=material('ashlar','#cfbea0')
@@ -67,22 +68,12 @@ function openRoom({front,rear,ends},{x,width,ceiling,end,stable},depth){
   const entry=end?ends[end]:front
   const h=gradedSill(entry,x,width,.058),w=front.w
   for(const f of [front,rear,...Object.values(ends)]){
-    const cuts=[],cut=f.cut
-    f.cut=(u,y,b,d)=>{
-      const bottom=Math.max(-1.5,y-d/2),head=Math.min(ceiling,y+d/2)
-      if(head>bottom)cuts.push({left:u-b/2,right:u+b/2,bottom,head})
-      return cut(u,y,b,d)
-    }
-    f.beforeBatch(()=>panels(f.w,-1.5,ceiling,cuts,(a,y,b,d)=>
-      f.box(a,y,-.29,b,d,.26,'#d1c6aa')))
-    if(f!==entry)f.obstacle(0,-.21,f.w,.42)
-  }
-  for(const k of sides){
-    const a=x+k*width/2,b=k*entry.w/2
-    entry.obstacle((a+b)/2,-.21,Math.abs(a-b),.42)
+    lineWall(f,{base:-1.5,top:ceiling,depth:.26,material:'#d1c6aa'})
+    if(f!==entry)wallPiers(f,.42)
   }
   entry.part('threshold',{kind:'passage',x,y:h+1.085,width,height:2.17})
-  entry.cut(x,h+1.085,width,2.17)
+  entry.aperture({x,base:h,top:h+2.17,width,through:true})
+  wallPiers(entry,.42)
   entry.box(x,h+2.27,-.087,width+.42,.2,.52,stone)
   for(const k of sides)entry.box(x+k*(width/2+.054),h+1.09,-.1,.115,2.18,.35,oak)
   const leaf=face(entry,x-width/2+.054,-.37,pi/2)

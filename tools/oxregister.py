@@ -90,7 +90,7 @@ def validate(modules, unit):
     name = source(unit)
     deps = dependencies(modules, [name])
     symbols = modules[name]["symbols"]
-    for symbol in unit[1:]:
+    for symbol in unit[1:3]:
         if symbol not in ("ground", "world") and symbol not in symbols:
             raise ValueError(f"{name} has no workshop export {symbol}. Check the registration and source.")
     return deps
@@ -110,6 +110,7 @@ def record_path(cache, unit):
 def record_inputs(root, unit, touch, deps):
     return dict(unit=list(unit), deps=deps, touch=touch,
                 renderer=signature(root / "tools/oxdevelop.js"),
+                production=signature(root / "tools/oxproduction.js"),
                 instrument=signature(TOOLS / "oxdevelop.cjs"),
                 trace=signature(TOOLS / "oxtrace.cjs"),
                 parser=signature(TOOLS / "oxregister.cjs"),
@@ -151,7 +152,9 @@ class Registry:
         routes, self.moved = scene_routes()
         self.plots = {key: tuple(unit) for key, unit in routes["plots"].items()}
         self.near = routes["neighbours"]
-        self.groups = routes["groups"]
+        self.groups = [(re.compile(pattern), [tuple(u) for u in units]) for pattern, units in routes["groups"]]
+        self.builders = {(path, fn): mode for module in self.modules.values()
+                         for path, fn, mode in module.get("builders", [])}
         areas = self.city.root / "tools/oxregions.json"
         self.areas = json.loads(areas.read_bytes()) if areas.exists() else {}
         self.units = {}
@@ -171,26 +174,37 @@ class Registry:
                     continue
                 if not any(start <= line <= end for _, line in item["ids"]):
                     continue
-                unit = (name[4:-3], fn)
+                unit = (name[4:-3], fn, "ground") if arg == "ground" else (name[4:-3], fn)
                 self.units.setdefault(name, []).append(unit)
         # An imported plot table or private helper can own the literal
         # while its caller owns the replayable workshop.
-        self.ids = {}
-        for name in self.units:
-            seen = set()
-            pending = [name]
-            for path in pending:
-                if path in seen or path not in self.modules:
-                    continue
-                seen.add(path)
-                pending.extend(dep for dep, _, _ in self.modules[path].get("imports", [])
-                               if dep not in self.units and dep.startswith(("src/districts/", "src/colleges/", "src/university/")))
-            self.ids[name] = {key for path in seen for key, _ in self.modules[path].get("ids", [])}
-        self.by_name = {u[1]: u for units in self.units.values() for u in units}
+        self.addresses = {}
+        for name, units in self.units.items():
+            for path in self.plot_sources(name):
+                for key, _ in self.modules.get(path, {}).get("ids", []):
+                    self.addresses.setdefault(key, set()).update(units)
+        for key, unit in self.plots.items():
+            self.addresses.setdefault(key, set()).add(unit)
+        self.by_call = {(name, u[1]): u for name, units in self.units.items() for u in units}
+        self.by_name = {u[1]: u for u in self.by_call.values()}
         self.sites = {}
         self.models = {}
         self.owners = {}
         self.contains = {}
+
+    def plot_sources(self, name):
+        """Cover a call split across files, without claiming shared architecture code."""
+        seen = set()
+        pending = [name]
+        for path in pending:
+            if path in seen:
+                continue
+            seen.add(path)
+            for dep, _, _ in self.modules.get(path, {}).get("imports", []):
+                if dep not in self.units and dep.startswith(("src/districts/", "src/colleges/", "src/university/",
+                                                              "src/rail/", "src/union/", "src/water/")):
+                    pending.append(dep)
+        return seen
 
     def candidates(self, bounds):
         result = []
@@ -210,23 +224,45 @@ class Registry:
                 result.extend(units)
         return result
 
-    def matching(self, building):
-        prefix = building.split("/")[0] + "/"
-        matches = [u for k, u in self.plots.items() if k.startswith(prefix)]
+    def survey_owner(self, key, frames):
+        # A city measurement records the actual call chain. Exact plot
+        # registrations can split a larger city call into smaller workshops.
+        if key in self.plots:
+            return self.plots[key]
+        for frame in frames:
+            owner = self.by_call.get((frame["source"], frame["function"]))
+            if owner:
+                return owner
+
+    def search(self, query):
+        """Find units worth measuring without a current city inventory."""
+        for address, units in self.addresses.items():
+            if query in address.lower() or address.endswith("/") and query.startswith(address.lower()):
+                yield from sorted(units)
         for name, units in self.units.items():
-            if any(key == building or key.startswith(prefix) for key in self.ids[name]):
-                matches.extend(units)
-        if not matches:
-            matches.extend(tuple(u) for pattern, units in self.groups if re.match(pattern, building) for u in units)
-        return list(dict.fromkeys(matches))
+            if query in name.lower():
+                yield from units
+        for pattern, units in self.groups:
+            if pattern.match(query):
+                yield from units
+
+    def measure(self, keys):
+        """Use a prefix only to schedule a build. Only emitted IDs establish ownership."""
+        keys = [k for k in keys if k not in self.owners]
+        if not keys:
+            return
+        self.record(self.plots[k] for k in keys if k in self.plots)
+        self.record(u for k in keys if k not in self.owners for u in sorted(self.addresses.get(k, ())))
+        prefixes = {k.partition("/")[0] for k in keys if k not in self.owners}
+        if prefixes:
+            self.record(u for key, units in self.addresses.items()
+                        if key.partition("/")[0] in prefixes for u in sorted(units))
+        missing = [k for k in keys if k not in self.owners]
+        if missing:
+            self.record(u for pattern, units in self.groups if any(map(pattern.match, missing)) for u in units)
 
     def locate(self, key):
-        if key in self.plots:
-            self.record([self.plots[key]])
-        if key not in self.owners:
-            self.record(self.matching(key))
-        if key not in self.owners:
-            self.record(tuple(u) for pattern, units in self.groups if re.match(pattern, key) for u in units)
+        self.measure([key])
         if key not in self.owners:
             raise ValueError(f"No workshop emitted {key}. Check the ID, module export and scene imports.")
         unit = self.owners[key]

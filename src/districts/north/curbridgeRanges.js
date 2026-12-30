@@ -3,7 +3,8 @@ import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {gableFace} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
-import {facade,panels} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
+import {facade} from '../../core/facade.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {path,gravel} from '../../landscape/cover.js'
 
@@ -48,32 +49,11 @@ export function openRange(s,id,depth,eaves,rise,source,inferred,buildRoof,ceilin
   const width=s.w,base=-1.22
   const model=building(s,{id,width,depth,eaves,wall:stone,period:1910,source,inferred,roof:{rise,cover}})
   s.footprint(0,-depth/2,width,depth)
-  const sidesAt=[]
   function elevation(name,q,w,end=false){
     if(end)gableFace(q,{width:w,base,eaves,rise,wall:stone})
     else q.cut=facade(q,w,eaves,base,stone,.41)
     const f=model.elevation(name,q,{width:w,base,top:end?eaves+rise:eaves})
-    const cut=f.cut,holes=[],doors=[]
-    f.cut=(x,y,W,H)=>{
-      const bottom=Math.max(base,y-H/2),head=Math.min(eaves,y+H/2)
-      if(end&&head>bottom)holes.push({left:x-W/2,right:x+W/2,bottom,head})
-      if(bottom<.55&&head>1.82)doors.push([x-W/2,x+W/2])
-      return cut(x,y,W,H)
-    }
-    if(end)f.beforeBatch(()=>{
-      panels(w,base,eaves,holes,(x,y,W,H)=>{
-        const l=Math.max(x-W/2,-w/2+.41),r=Math.min(x+W/2,w/2-.41)
-        if(r-l>.002)f.box((l+r)/2,y,-.285,r-l,H,.25,ceiling?'#c3b8a0':plinth)
-      })
-    })
-    sidesAt.push(()=>{
-      let edge=-w/2
-      for(const [l,r] of doors.sort((a,b)=>a[0]-b[0])){
-        if(l>edge)f.obstacle((l+edge)/2,-.205,l-edge,.41)
-        edge=r
-      }
-      if(edge<w/2)f.obstacle((w/2+edge)/2,-.205,w/2-edge,.41)
-    })
+    if(end)lineWall(f,{width:w-.82,base,top:eaves,depth:.25,material:ceiling?'#c3b8a0':plinth})
     return f
   }
   const front=elevation('front',s,width),rear=elevation('rear',face(s,0,-depth,pi),width)
@@ -81,7 +61,9 @@ export function openRange(s,id,depth,eaves,rise,source,inferred,buildRoof,ceilin
   for(const k of sides)ends[k]=elevation(k<0?'left-gable':'right-gable',face(s,k*width/2,-depth/2,k*pi/2),depth,true)
   if(ceiling)s.box(0,ceiling+.081,-depth/2,width-.82,.162,depth-.82,'#967e5c')
   buildRoof(s,{width,depth,eaves,rise})
-  return {front,rear,ends,finish:()=>sidesAt.forEach(close=>close())}
+  return {front,rear,ends,finish(){
+    for(const f of [front,rear,ends[-1],ends[1]])wallPiers(f,.41)
+  }}
 }
 
 function range(id,ends,depth,eaves,rise,cover,stacks=[]){

@@ -24,7 +24,7 @@ function arch(f,id,x,width,sill,head,rise,columns,pointed=false){
   const base=sill-(columns?.126:0),top=head+.169,w=width+.36
   const cut=d=>openingContour({sill,width:width+2*d,head:head+d,rise:rise+d,pointed,steps:9})
   const q=face(f,x,0),outline=cut(0)
-  f.aperture({x,width:w,base,top})
+  f.aperture({x,width:w,base,top,through:!columns})
   f.part(id,{kind:columns?'window':'entrance',x,y:(head+sill)/2,width,height:head-sill,rise,depth:.41})
   wallOpening(q,{width:w,base,top,depth:.41,front:limestone,layers:[
     {depth:0,cut:cut(.042)},{depth:.056,cut:outline},{depth:.217,cut:outline},

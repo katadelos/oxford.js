@@ -30,12 +30,6 @@ export function* resolveStreets(scene,builder,western,previous,physical){
   return yield* plotscapeSteps(scene,western,previous,builder.blocks,undefined,physical?.readPlan)
 }
 
-// A staged Oxford start already includes the full street plan. Only
-// the new buildings need recording when the outskirts become visible.
-export function traceOutskirts(scene,builder){
-  traceBuildings(scene,builder.footprints)
-}
-
 export function* farmland(scene,clear,western=false){
   const tiles=fieldBatches()
   const sheets=fieldSurvey(western)

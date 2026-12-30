@@ -3,28 +3,50 @@ import {garageView} from '../survey/morris.js'
 import {mooring} from './airship.js'
 import {townViews} from './registration.js'
 import {northOxfordViews} from '../survey/northOxfordViews.js'
-import {radcliffeViews,bodleianView} from '../survey/radcliffeViews.js'
+import {radcliffeViews,bodleianView,schoolsWalkViews} from '../survey/radcliffeViews.js'
 import {highSouthViews,highNorthViews} from '../districts/central/highViews.js'
 import {eastViews} from '../survey/eastSurvey.js'
 import {botanicViews} from '../survey/botanicSurvey.js'
 import {plainViews,plainWestViews,plainSouthViews,plainEastViews} from '../districts/east/plainViews.js'
 import {southPlaces} from '../survey/southPlaces.js'
 import {westPlaces} from '../survey/westPlaces.js'
-import {churchViews} from '../colleges/stPeterPlan.js'
+import {churchViews,churchBase} from '../colleges/stPeterPlan.js'
 import {theatreViews} from '../university/sheldonianPlan.js'
 import {libraryViews} from '../university/libraryPlan.js'
-import {cameraViews} from '../districts/radcliffe/cameraFloorWalk.js'
+import {cameraViews,cameraDatum} from '../districts/radcliffe/cameraFloorWalk.js'
 import {crossingViews} from '../rail/crossings.js'
 import {yardViews} from '../rail/shunting.js'
 import {stationViews} from '../rail/shuttle.js'
+import {heightAt} from '../landscape/terrain.js'
+import {millViews} from '../survey/windrushPlaces.js'
 
 const rad=Math.PI/180
+// Catalogue coordinates can be converted before the terrain is available.
+// Register each group's height convention here and resolve it only on a visit.
+const walking=new Map()
+function standing(views,level){
+  for(const [name] of views)walking.set(name,{level})
+  return views
+}
+standing([garageView,...schoolsWalkViews])
+standing(millViews,(h,street)=>street+h-1.65)
+const absolute=h=>h
 export const places=[
   ...[bodleianView,mooring,garageView,...townViews,...northOxfordViews,...radcliffeViews,
     ...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,
     ...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>
       [name,...world(a,b),h+angle/rad,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,
-  ...yardViews,...crossingViews,...westPlaces
+  ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
+  ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
+  ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
+
+export function viewpoint(place,elevation,streetClear){
+  const [name,x,z,bearing=0,h=1.7,tilt=0]=place
+  const street=elevation(x,z),rule=walking.get(name)
+  const floor=rule?.level?.(h,street)
+  const above=rule?1.65:Math.max(1.7,h),y=(floor??street)+above
+  if(!Number.isFinite(x+y+z+bearing+tilt))throw Error('Invalid location '+name)
+  return {x,y,z,floor,above,heading:bearing*rad,pitch:tilt*rad,walking:!!rule||h<=1.8&&streetClear?.(x,z)}
+}

@@ -24,13 +24,13 @@ async function read(key,options){
 
 // Keep the west and Oxford panel order at every overlap. A route may
 // span any number of district pages without loading a single render tile.
-export async function physicalSurvey(){
+export async function loadGround({withFittings=false}={}){
   const ready=reserveTerrain(0,0,true)
   const pages=[],blocks=[],herd=[],plots=plotIndex()
   let fittings
   plots.physical={register(directory,length){
     pages.push(...directory)
-    if(length!==undefined)fittings=new Float32Array(length)
+    if(withFittings&&length!==undefined)fittings=new Float32Array(length)
   }}
   for(const western of [true,false])
     await read(western?'western':'oxford',{group:new Group(),builder:{blocks},plots,western,physical:{herd}})
@@ -40,20 +40,24 @@ export async function physicalSurvey(){
     for(const {sites:site,yards:yard,panels,order,fittings:rows,ids} of states){
       if(site)sites.push(site)
       if(yard)yards.push(yard)
-      if(rows)for(const [j,id] of ids.entries())fittings.set(rows.subarray(j*6,j*6+6),id*6)
+      if(fittings&&rows)for(const [j,id] of ids.entries())fittings.set(rows.subarray(j*6,j*6+6),id*6)
       plots.index.install(panels,order)
     }
   }
   residentObstacles(siteBlocks,sites)
   residentObstacles(yardBlocks,yards)
   await ready
-  const ground=walkingGround(blocks,plots,clearSites)
+  return {...walkingGround(blocks,plots,clearSites),plots,herd,fittings}
+}
+
+export async function physicalSurvey(){
+  const ground=await loadGround({withFittings:true})
   const terrain=drivingTerrain((a,b)=>{
     const [x,z]=world(a,b)
     if(!surveyed(a,b,x,z)||inValleyWater(a,b)&&!crossesWater(a,b))return null
     return ground.elevation(x,z)
   })
-  return {...ground,plots,herd,fittings,terrain}
+  return {...ground,terrain}
 }
 
 export function walkingGraph({plots,elevation}){

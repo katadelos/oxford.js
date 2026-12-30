@@ -107,7 +107,7 @@ export function cottages(spec){
   const s=run(...from,...to),w=s.w/count
   const {front:f,rear,model,ends:gables}=streetRange({id,from,to,period:spec.period,source:spec.source,
     inferred:spec.inferred,depth,eaves:h,wall,roof:{kind:'pitched',rise,cover},
-    gableEnds:ends.length?ends:undefined,gableBase:spec.gableBase},s)
+    gableEnds:ends.length?ends:undefined,base:spec.base},s)
   const outlets=[-s.w/2+.121]
   for(let i=0;i<count;i++){
     const x=(i+.5-count/2)*w,k=Array.isArray(hand)?hand[i]:i%2?-hand:hand

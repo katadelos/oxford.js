@@ -93,6 +93,16 @@ function paint({map,...record},textures){
   return m
 }
 
+// Both projections consume the same shapes, instance columns and finishes.
+// Only the interactive viewer needs a live Three.js hierarchy.
+function sceneNode({type,matrix},geometry,material,stride){
+  const Instances=stride===12?AffineInstances:T.InstancedMesh
+  const node=type==='Group'?new T.Group():type==='LOD'?new T.LOD():
+    stride?new Instances(geometry,material,0):new T.Mesh(geometry,material)
+  if(matrix)node.applyMatrix4(new T.Matrix4().fromArray(matrix))
+  return node
+}
+
 // These stand-ins only reach renderer.compile. The normal lighting and
 // stream selectors choose their shaders just as they do on a live tile.
 function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box,glass,grid,taper}){
@@ -185,7 +195,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       if(libraries)for(const library of libraries)library.dispose()
     }
   }
-  function* install({group,builder,plots,western,lighting,shared,resources,physical,library},acquired){
+  function* install({group,draws,builder,plots,western,lighting,shared,resources,physical,library},acquired){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
@@ -208,13 +218,13 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       acquired.add(shape)
       return geometry
     }
-    const objects=[group],state=physical??{}
-    if(shared)group.userData.buffers=[]
+    const create=draws?.create??sceneNode,objects=[group],state=physical??{}
+    if(shared&&group)group.userData.buffers=[]
     let page,independent=false
     while((page=yield* read())){
       const {record:r,view}=page
-      if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
-      if(r.hinges)group.userData.doors=pageDoors(group,view(r.hinges),r.styles)
+      if(shared&&group&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
+      if(r.hinges)pageDoors(view(r.hinges),r.styles,mesh=>draws?draws.add(mesh):group.add(mesh))
       else if(r.courses)resources.courses=view(r.courses)
       else if(r.programs)resources.programs=r.programs.map(programSample)
       else if(r.ground){state.ground=r.ground;state.groundView=view}
@@ -231,10 +241,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         rows.push(...r.rows)
       }else if(r.paths){
         installPlots(plots,r.cells&&view(r.cells),r.paths)
-        if(r.walks){
-          plots.index.walks=r.walks.map(view)
-          plots.index.porters=r.porters
-        }
+        if(survey&&r.walks)plots.index.walks=r.walks.map(view)
       }else if(r.evening){
         const source=document.getElementById('terrain')
         const url=source.asset(rasterPath(r.evening)).href
@@ -310,6 +317,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
           }
           const shape=new T.BufferGeometry()
           shape.type=g.type
+          if(g.strip)shape.userData.strip=g.strip
           shape.parameters=g.parameters
           shape.groups=g.groups
           shape.boundingSphere=sphere(g.sphere)
@@ -345,17 +353,11 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         if(archivePoses)archivePoses.batches=layout.length/4
         let runs=r.packed?.size
         for(const node of r.nodes){
-          const {type,batch,data,flags,lod}=node
-          const geometry=shapeAt(node.geometry),material=paints[node.material]
-          let o
-          if(type==='Group')o=new T.Group()
-          else if(type==='LOD')o=new T.LOD()
-          else if(batch===undefined)o=new T.Mesh(geometry,material)
-          else{
-            const i=batch*4,offset=r.packed.offset+layout[i]
-            const count=layout[i+1],stride=layout[i+2],rgb=layout[i+3]
-            const Instances=stride===12?AffineInstances:T.InstancedMesh
-            o=new Instances(geometry,material,0)
+          const {batch,data,flags,lod}=node,parent=objects[node.parent]
+          const i=batch*4,stride=batch===undefined?0:layout[i+2]
+          const o=create(node,shapeAt(node.geometry),paints[node.material],stride)
+          if(stride){
+            const offset=r.packed.offset+layout[i],count=layout[i+1],rgb=layout[i+3]
             const matrix=new Float32Array(page.bytes,offset,count*stride)
             o.instanceMatrix=new T.InstancedBufferAttribute(matrix,stride)
             if(archivePoses)o.archivePoses=archivePoses
@@ -377,7 +379,6 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
             o.boundingSphere=new T.Sphere(new T.Vector3().fromArray(bounds,p),bounds[p+3])
             if(bounds[p+4]<=bounds[p+5])data.vertical=[bounds[p+4],bounds[p+5]]
           }
-          if(node.matrix)o.applyMatrix4(new T.Matrix4().fromArray(node.matrix))
           if(node.name)o.name=node.name
           if(node.order)o.renderOrder=node.order
           o.castShadow=!!(flags&1)
@@ -398,8 +399,8 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
             if(archivePoses)archivePoses.fixtureCount=(archivePoses.fixtureCount??0)+fixtures.length
           }
           if(data.lazyTexture)restoreTexture(o)
-          const parent=objects[node.parent]
-          if(lod)parent.addLevel(o,...lod)
+          if(draws)draws.node(o,node,parent)
+          else if(lod)parent.addLevel(o,...lod)
           else parent.add(o)
           objects.push(o)
           if(expanded||objects.length%48===0){expanded=false;yield}
@@ -408,7 +409,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       yield
     }
     if(state.blocks)restoreCity(builder,group,state,western)
-    if(shared){
+    if(shared&&group){
       group.userData.assets=shapes
       if(independent)shapes.push(...paints,...textures)
       else shapes.push(...paints.slice(shared.paints.length),...textures.slice(shared.textures.length))

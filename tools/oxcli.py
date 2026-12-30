@@ -114,11 +114,11 @@ def facade_view(args, model, name):
 
 def scoped_views(args, data, box, polygon, model, out, images):
     at = centre(box)
-    heading, pitch, above = 0, 0, 1.7
+    heading, pitch, above, datum = 0, 0, 1.7, None
     if args.place:
         p = place(data, args.place)
         at = [round(v, 3) for v in p[1:3]]
-        heading, above, pitch = p[3:6]
+        heading, above, pitch, datum = p[3:7]
     span = args.span or max(box[2] - box[0], (box[3] - box[1]) * args.size[0] / max(1, args.size[1]))
     if args.heading is not None:
         heading = args.heading
@@ -160,6 +160,8 @@ def scoped_views(args, data, box, polygon, model, out, images):
         if model and name in ("elevation", "detail", "street"):
             view.update(facade_view(args, model, name))
         elif mode == "street":
+            if datum is not None:
+                view.update(datum=datum, floor=True)
             view.update(
                 heading=(heading + (180 if name == "reverse" else 0)) % 360,
                 above=args.above if args.above is not None else above,
@@ -242,7 +244,7 @@ def render(args, commit, data=None, box=None, polygon=None, model=None):
         result["camera"] = name
     if photos:
         from PIL import Image, ImageDraw, ImageFont
-        from oxdevelop import save_png
+        from oxboards import save_png
         board = Image.new("RGB", (2 * w, sum(v["frameHeight"] + 26 for v in views)), "#152621")
         draw, font = ImageDraw.Draw(board), ImageFont.load_default(size=14)
         y = 0
@@ -467,7 +469,7 @@ def run(args):
         rows = [r for r in rows if r.get("building", model["id"]) == model["id"]]
         old = [r for r in old if r.get("building", model["id"]) == model["id"]]
     if op == "audit":
-        paths, streets, _ = oxaudit.probe(args, live, data, box)
+        paths, streets, _ = oxaudit.probe(args, live, box)
         if paths and stamp(live.root) != inputs:
             raise ValueError("Inputs changed during the path check. Rerun for a consistent survey.")
         return oxaudit.audit(args, data, box, rows, previous if commit else None, old, paths, streets, model)

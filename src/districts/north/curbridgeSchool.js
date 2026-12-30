@@ -65,7 +65,7 @@ function lobby(s,k,main){
   roofPlanes(q,{faces:[sheet],colour:slab,thickness:.105})
   q.box(k*(w/2+.17),2.486,-d/2,.135,.117,d+.35,iron)
   const u=-k*(depth/2-2.23)
-  main.cut(u,1.139,1.16,2.278)
+  main.aperture({x:u,width:1.16,base:0,top:2.278,through:true})
   main.part('inner-door',{x:u,y:1.139,kind:'passage',width:1.16,height:2.278})
   main.box(u,2.341,-.179,1.454,.126,.461,oak)
   main.box(u,1.134,-.286,1.108,2.268,.066,{door:'#827258',kind:'panelled',walkThrough:'left'})

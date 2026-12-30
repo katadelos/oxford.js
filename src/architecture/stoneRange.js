@@ -2,7 +2,7 @@ import {facade,facingDepth} from '../core/facade.js'
 import {building} from './building.js'
 import {gableFace} from './gable.js'
 import {roofPlanes} from './roofs/roofPlanes.js'
-import {eavesBoards,wallHead} from './roofs/cover.js'
+import {covering,eavesBoards,wallHead} from './roofs/cover.js'
 import {material} from './materials.js'
 import {stockSection} from './geometry/stock.js'
 import {run,face,passage,pitch,pi,sides,trim} from './range.js'
@@ -16,11 +16,11 @@ export function returnWall(plane,{width,base,eaves,wall,rise,rakeRun},{depth,lef
     (x,y,z,w,h,d)=>plane.box(x+centre,y,z,w,h,d,wall),depth)
   if(rise)gableFace(plane,{width,base:eaves,eaves,rise,rakeRun,wall,thickness:depth})
   const upper=rise&&plane.cut
-  plane.cut=(x,y,w,h)=>{
+  plane.cut=(x,y,w,h,through=false)=>{
     const bottom=y-h/2,head=y+h/2
     if(upper&&bottom>=eaves)return upper(x,y,w,h)
     const crosses=upper&&head>eaves
-    const seat=crosses?lower(x-centre,(bottom+eaves)/2,w,eaves-bottom):lower(x-centre,y,w,h)
+    const seat=crosses?lower(x-centre,(bottom+eaves)/2,w,eaves-bottom,through):lower(x-centre,y,w,h,through)
     if(seat>=0){
       // The survey matches rejected cuts to openings on the original axis.
       const cut=plane.rejectedCuts.at(-1)
@@ -56,23 +56,30 @@ function eavesBoard(s,depth,eaves,front,rear,ends,wall){
 // Survey points run from left to right as seen from the pavement.
 // A frame can be supplied when several wings share a surveyed datum.
 export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
-  const {depth,eaves,wall,roof,gableEnds=[],gableWall=wall,gableBase:base=-1.42,
+  const {depth,eaves,wall,roof,gableWall=wall,
     frontDepth=facingDepth,rearDepth=facingDepth,endDepth,endIds,workroom}=site
-  const {rise,rakeRun,cover}=roof,hip=roof.kind==='hipped'
+  const {rise,rakeRun,cover,cornice,extendRight=0}=roof,hip=roof.kind==='hipped'
+  const base=site.base??(cornice?-1.3:-1.42),gableEnds=cornice?sides:site.gableEnds??[]
   const end=k=>gableEnds.includes(k)?endDepth?.[k]??facingDepth:0
   const left=end(-1),right=end(1),width=s.w-left-right,span=depth-frontDepth-rearDepth
   if(!(Number.isFinite(width+span+eaves+base)&&frontDepth>0&&rearDepth>0&&width>0&&span>0&&
     left>=0&&right>=0&&gableEnds.length===Number(left>0)+Number(right>0)))
     throw Error(site.id+': check facing depths and exposed ends')
-  const model=building(s,{...site,width:s.w})
+  const model=building(s,{...site,width:s.w,...(cornice&&{base})})
   const soffit=workroom?.upstairs?eaves-.24:workroom?workroom.level-s.datum+workroom.ceiling:base
   // A mill with exposed trusses carries its ceiling on the rafters.
   if(!workroom?.openRoof)s.box((left-right)/2,(eaves+soffit)/2,-frontDepth-span/2,width,eaves-soffit,span,wall)
   if(workroom)s.footprint(0,-depth/2,s.w,depth)
   else s.block(0,-depth/2,s.w,depth)
+  if(cornice)s.box(0,eaves-.1,-depth/2,s.w+.32,.22,depth+.32,cornice)
   if(buildRoof)buildRoof(s,{width:s.w,depth,eaves,rise,rakeRun,colour:cover})
-  else if(hip)roofPlanes(s,{wings:[{width:s.w+.34,depth:depth+.34,z:-depth/2,y:eaves,
-    rise,hip:Math.min(s.w,depth)/2}],thickness:.11,colour:cover})
+  else if(hip&&!rise)s.box(0,eaves+.02,-depth/2,s.w+.26,.12,depth+.26,covering(cover))
+  else if(hip){
+    // An extension carries the roof alone across a neighbouring range.
+    const span=s.w+extendRight,out=cornice?.22:.34
+    roofPlanes(s,{wings:[{width:span+out,depth:depth+out,x:extendRight/2,z:-depth/2,y:eaves,
+      rise,hip:Math.min(span,depth)/2+(cornice?.11:0)}],thickness:cornice?Math.min(.096,rise*.18):.11,colour:cover})
+  }
   else pitch(s,0,eaves,-depth/2,s.w,depth,rise,cover,gableWall,
     sides.filter(k=>!gableEnds.includes(k)),gableEnds,roof.crossings)
 
@@ -82,21 +89,24 @@ export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
     f.facing={depth:d,left:0,right:0}
     return f
   }
-  const front=longWall('front',s,frontDepth),rear=longWall('rear',face(s,0,-depth,pi),rearDepth)
+  const front=longWall('front',cornice?{...s}:s,frontDepth),rear=longWall('rear',face(s,0,-depth,pi),rearDepth)
   const ends={}
   for(const k of gableEnds){
     const plane=face(s,k*s.w/2,-depth/2,k*pi/2)
-    const facing={depth:end(k),left:k>0?frontDepth:rearDepth,right:k>0?rearDepth:frontDepth}
-    const id=endIds?.[k]??(k<0?'left-gable':'right-gable')
+    // Corniced hips carry continuous brick courses around the corner.
+    // Their mitred returns need the full wall, including the arrises.
+    const facing=cornice?{depth:end(k),left:0,right:0}:
+      {depth:end(k),left:k>0?frontDepth:rearDepth,right:k>0?rearDepth:frontDepth}
+    const id=endIds?.[k]??(k<0?'left':'right')+(cornice?'':'-gable')
     returnWall(plane,{width:depth,base,eaves,wall:gableWall,rise:hip?0:rise,rakeRun},facing)
     ends[k]=model.elevation(id,plane,{width:depth,base,top:hip?eaves:eaves+rise,wall:gableWall})
     ends[k].facing=facing
   }
-  if(site.eavesTrim!==false){
+  if(!cornice&&site.eavesTrim!==false){
     if(!hip&&!buildRoof)eavesBoards(s,depth,eaves,rise,cover,wall,[front,rear])
     else s.beforeBatch(()=>eavesBoard(s,depth,eaves,front,rear,ends,wall))
   }
-  return site.gableEnds?{model,front,rear,ends}:{model,front,rear}
+  return {model,front,rear,ends,left:ends[-1],right:ends[1]}
 }
 
 export function stoneLight(f,id,x,y,width,height,lights,bars=1,options={}){

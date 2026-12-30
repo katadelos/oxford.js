@@ -138,7 +138,7 @@ export function citadel(){
   const f=placed(line,0,0,0,0)
   f.w=hall
   const {front,rear}=streetRange({id:'castle-street/citadel',period,source,inferred,depth,eaves:h,wall,
-    gableBase:-2.35,gableEnds:[],roof:{rise:2.5,cover:slate}},f,(s,{rise})=>{
+    base:-2.35,gableEnds:[],roof:{rise:2.5,cover:slate}},f,(s,{rise})=>{
     roofPlanes(s,{wings:[{width:hall,depth,z:-depth/2,y:h-.164,rise,hip:3.45}],
       thickness:.159,colour:slate})
   })

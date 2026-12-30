@@ -2,15 +2,10 @@
 // viewpoint in scene coordinates with a heading and pitch in degrees.
 import {atlas} from './atlas.js'
 import {surveyMap,coordinates} from './map.js'
-import {anchorFor,millViews} from '../survey/windrushPlaces.js'
+import {anchorFor} from '../survey/windrushPlaces.js'
 import {grid,angle} from '../survey/southRoads.js'
-import {churchBase,churchViews} from '../colleges/stPeterPlan.js'
-import {theatreViews} from '../university/sheldonianPlan.js'
-import {libraryViews} from '../university/libraryPlan.js'
-import {cameraViews,cameraDatum} from '../districts/radcliffe/cameraFloorWalk.js'
 import {stationView,stationViews} from '../rail/shuttle.js'
-import {heightAt} from '../landscape/terrain.js'
-import {places} from './places.js'
+import {places,viewpoint} from './places.js'
 import {Command,Entity} from '../engine/simulation/protocol.js'
 
 const rad=Math.PI/180
@@ -37,22 +32,15 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
   function closeSurvey(){
     if(!$('blend').hidden)$('survey').click()
   }
-  function floor(place){
-    const [name,x,z,,y]=place
-    if(churchViews.includes(place))return heightAt(...churchBase)+y
-    if(cameraViews.includes(place))return cameraDatum()+y
-    if(theatreViews.includes(place)||libraryViews.includes(place))return y
-    if(millViews.some(view=>view[0]===name))return elevation(x,z)+y-1.65
-  }
   function position(place){
-    const [name,x,z,heading=0,h=1.7,tilt=0]=place
-    const feet=floor(place)
-    const eye=feet==null?elevation(x,z)+Math.max(h,1.7):feet+1.65
-    nav.visit(x,z,eye,heading*rad,tilt*rad,0)
+    const [name,x,z]=place
+    const {y,heading,pitch,floor}=viewpoint(place,elevation)
+    nav.visit(x,z,y,heading,pitch,0)
     const [lat,lon]=coordinates(x,z)
     $('atlasButton').title=name+' · Map (G)'
-    $('street').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon+'&heading='+(heading+360-angle/rad)%360
+    $('street').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon+'&heading='+(360+(heading-angle)/rad)%360
     $('earth').href='https://earth.google.com/web/@'+lat+','+lon+',65a,225d,35y,346h,55t,0r'
+    return floor
   }
   async function visit(place,travel){
     const ticket=++destination
@@ -60,7 +48,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     if(ready&&await ready===false||ticket!==destination)return
     closeSurvey()
     detach()
-    position(place)
+    const feet=position(place)
     const url=new URL(location.href)
     url.hash=places.includes(place)?anchorFor(place[0]):''
     history.replaceState(null,'',url)
@@ -68,7 +56,6 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     canvas.focus()
     if(['walk','drive','railway','fly'].includes(travel)){
       const [a,b]=grid(place[1],place[2])
-      const feet=floor(place)
       const deck=feet==null?{}:{actor:Entity.PLAYER,value:Math.round(feet*1000)}
       const target={x:Math.round(a*1000),z:Math.round(b*1000)}
       if(travel==='fly'){
@@ -117,7 +104,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
   }
   function walkHere(){
     const {x,z}=camera.position
-    const place=places.find(p=>Math.abs(p[1]-x)+Math.abs(p[2]-z)<.05&&floor(p)!=null)
+    const place=places.find(p=>Math.abs(p[1]-x)+Math.abs(p[2]-z)<.05&&viewpoint(p,elevation).floor!=null)
     if(place)return visit(place,'walk')
     const [a,b]=grid(x,z)
     return simulation.enqueue({verb:Command.RELOCATE,x:Math.round(a*1000),z:Math.round(b*1000)})

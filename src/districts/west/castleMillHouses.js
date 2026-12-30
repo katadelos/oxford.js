@@ -72,7 +72,7 @@ function range(id,from,to,level,depth,eaves,rise,wall,hip=0,cover=slate){
   const s=placed(frame,0,0,0,level-frame.datum)
   s.w=frame.w
   const spec={id:'castle-mill/'+id,source,period,from,to,depth,eaves,wall,
-    roof:{rise,cover},gableBase:-2,gableEnds:hip?[-1]:sides,
+    roof:{rise,cover},base:-2,gableEnds:hip?[-1]:sides,
     inferred:'OS divisions and yards. Hipped end and loading doors after Minn. Openings, yard structures and heights estimated.'}
   const roof=hip?(p,{width,depth,eaves,rise})=>{
     roofPlanes(p,{wings:[{width:width+.22,depth:depth+.24,z:-depth/2,y:eaves+.08,rise,hip:[0,hip]}],colour:cover,thickness:.123})

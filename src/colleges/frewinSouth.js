@@ -169,7 +169,7 @@ export function frewinSouth(s){
   const {front,ends}=streetRange({id:'clarendon/over-drive',period:1911,source,
     inferred:'Loft, north lights, timber floor and braced carriage entry on masonry responds.',
     depth:6.115,eaves:5.94,frontDepth:.473,endDepth:{1:.457},wall:red,roof:{rise:1.39,cover:material('slate',roof)},
-    gableEnds:[1],gableBase:3.30,workroom:{level:bridge.datum,ceiling:3.30}},loft)
+    gableEnds:[1],base:3.30,workroom:{level:bridge.datum,ceiling:3.30}},loft)
   for(const u of [-2.203,0,2.203])
     light(front,'loft-'+u,u,4.608,1.102,1.51,3,'sash',4,cream)
   for(const u of [-1.319,1.319])

@@ -4,7 +4,7 @@ import {gableFace} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
 import {face,gradedSill,pitch} from '../../architecture/range.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
-import {panels} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {plot,oak,lime,brick,tile,stone,dress,pi,sides,slate,stack} from './marstonFabric.js'
@@ -33,18 +33,8 @@ export function range(s,id,x,z,w,d,a,h,r,c=stone,roof=tile,{room=false,joined=fa
     // jamb under each sill, with neither a backing across the glass
     // nor a collision rectangle over a door or open threshing bay.
     function lining(plane,width){
-      const cut=plane.cut,holes=[]
-      plane.cut=(u,y,b,t)=>{
-        const depth=cut(u,y,b,t)
-        if(depth<0&&y-t/2<h)holes.push({left:u-b/2,right:u+b/2,bottom:y-t/2,head:Math.min(h,y+t/2)})
-        return depth
-      }
-      plane.beforeBatch(()=>{
-        panels(width,base,h,holes,(u,y,b,t)=>{
-          plane.box(u,y,-.286,b,t,.252,wall)
-          if(y-t/2<1.68&&y+t/2>.36)plane.obstacle(u,-.202,b,.404)
-        })
-      })
+      lineWall(plane,{width,base,top:h,depth:.252,material:wall})
+      plane.beforeBatch(()=>wallPiers(plane,.404,width))
     }
     for(const plane of [f.front,f.rear]){
       plane.through=true
@@ -117,7 +107,7 @@ export function eavesLights(f,bays){
 // braced principals and purlins. Short returns house smaller stalls.
 export function wagonBay(f,u,width,h,open){
   const top=h-.26,half=width/2,id='cartway-'+u
-  f.aperture({x:u,width,base:-.15,top,part:id})
+  f.aperture({x:u,width,base:-.15,top,part:id,through:open})
   f.part(id,{kind:'passage',x:u,y:top/2,width,height:top})
   f.box(u,top+.102,.014,width+.57,.214,.33,oak)
   for(const k of sides){

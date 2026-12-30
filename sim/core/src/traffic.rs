@@ -4,16 +4,18 @@ mod flight;
 mod garage;
 pub(crate) mod jump;
 mod motor;
+mod passenger;
 mod player;
 mod queues;
 mod road;
 mod work;
 mod yard;
 use crate::{
-    City, Command, Config, Event, Gate, HZ, Obstacle, PLAYER, Pose, Stop, UNIT, crossing::GATE,
-    distance, population::Population,
+    City, Command, Config, Event, Gate, HZ, Obstacle, PLAYER, Pose, RoadService, Stop, UNIT,
+    crossing::GATE, distance, population::Population,
 };
-use road::{Search, Track, nearest, place};
+use passenger::{Journey, Transfer};
+use road::{Track, nearest, place};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -35,7 +37,6 @@ struct Driver {
     remainder: i32,
     held: u64,
     blocking: u32,
-    boarding: u64,
     shift: [i32; 2],
     pull: [i32; 2],
     passing_until: u64,
@@ -260,17 +261,6 @@ impl Driver {
         true
     }
 }
-#[derive(Default, Serialize, Deserialize, PartialEq, Eq, Clone, Copy)]
-enum Fare {
-    #[default]
-    Free,
-    Approach,
-    Pickup,
-    Boarding,
-    Riding,
-    Arrived,
-    Alighting,
-}
 #[derive(Serialize, Deserialize)]
 pub struct Traffic {
     drivers: Vec<Driver>,
@@ -279,14 +269,10 @@ pub struct Traffic {
     #[serde(skip)]
     fleet: Option<work::Fleet>,
     player: Option<Pose>,
-    exit: Option<[i32; 3]>,
+    journey: Journey,
     movement: [i32; 4],
     motor: motor::Motor,
     aircraft: Option<flight::Aircraft>,
-    train: Option<(u32, u64, Option<Pose>)>,
-    cab: Option<usize>,
-    destination: Option<(i32, i32)>,
-    fare: Fare,
     #[serde(skip)]
     grid: Vec<Vec<usize>>,
     #[serde(skip)]
@@ -320,7 +306,7 @@ impl Traffic {
         if let Some(carrier) = city
             .vehicles
             .iter()
-            .find(|v| v.vehicle == "carrier" && !v.parked)
+            .find(|v| v.vehicle == "carrier" && matches!(v.service, RoadService::Work(_)))
         {
             for (i, r) in city
                 .routes
@@ -342,7 +328,6 @@ impl Traffic {
                         remainder: 0,
                         held: 0,
                         blocking: 0,
-                        boarding: 0,
                         shift: [0; 2],
                         pull: [0; 2],
                         passing_until: 0,
@@ -354,7 +339,7 @@ impl Traffic {
                 }
             }
         }
-        let ambient = city.vehicles.iter().filter(|v| v.driving.is_none());
+        let ambient = city.vehicles.iter().filter(|v| v.driving().is_none());
         let count = ambient.clone().count();
         let size = if config.scenario == "crossing" {
             0
@@ -370,7 +355,7 @@ impl Traffic {
                 used.insert((p.x.div_euclid(6400), p.z.div_euclid(6400)));
             }
         }
-        for v in ambient.clone().filter(|v| v.route.is_none()) {
+        for v in ambient.clone().filter_map(|v| v.stand()) {
             used.insert((v.point[0].div_euclid(6400), v.point[1].div_euclid(6400)));
         }
         for d in freight.iter().chain(parked.iter()) {
@@ -382,68 +367,70 @@ impl Traffic {
             }
             // The stress population can repeat through routes, never
             // reserved berths or their single-track approaches.
-            if j >= count && v.parked {
+            if j >= count && matches!(v.service, RoadService::Yard(_) | RoadService::Hire(_)) {
                 continue;
             }
             let mut pose = Pose {
                 id: BASE + drivers.len() as u32,
                 flags: v.id,
                 kind: kind::CARRIAGE,
-                x: v.point[0],
-                z: v.point[1],
-                dx: v.axis[0],
-                dz: v.axis[1],
                 ..Pose::default()
             };
             let mut work = None;
-            let (track, at, pace) = if !v.parked
-                && v.route
-                    .is_some_and(|i| city.routes[i as usize].kind == "cart")
-            {
-                let Some((track, at, assignment)) =
-                    fleet
-                        .as_mut()
-                        .unwrap()
-                        .start(city, config.seed, &mut pose, v.id, &used)
-                else {
-                    continue;
-                };
-                let pace = assignment.job.pace;
-                work = Some(assignment);
-                used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
-                (track, at, pace)
-            } else if let Some(r) = v.route {
-                let path = &city.routes[r as usize];
-                if path.kind == "motor" {
-                    pose.kind = kind::MOTOR
-                }
-                let length = *path.lengths.last().unwrap();
-                let start = path.start as i64 + (j / count) as i64 * 187_723;
-                // Exhausted routes cannot accept a second team in the
-                // last attempted slot. Continue to the next route instead.
-                let Some(at) = (0..64).find_map(|trial| {
-                    let at = ((start + trial * 73_599) % length as i64) as i32;
-                    place(&mut pose, &path.points, &path.lengths, at);
-                    let a = pose.x.div_euclid(6400);
-                    let b = pose.z.div_euclid(6400);
-                    if (a - 1..=a + 1).all(|u| (b - 1..=b + 1).all(|v| !used.contains(&(u, v)))) {
-                        return Some(at);
+            let (track, at, pace) = match v.service {
+                RoadService::Drive(_) => unreachable!(),
+                RoadService::Hire(stand) => {
+                    [pose.x, pose.z] = stand.point;
+                    [pose.dx, pose.dz] = stand.axis;
+                    if let Some(i) = nearest(&city.road, pose.x, pose.z) {
+                        pose.y = city.road.nodes[i].y
                     }
-                    None
-                }) else {
-                    continue;
-                };
-                used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
-                place(&mut pose, &path.points, &path.lengths, at);
-                (Track::Duty(r), at, path.speed)
-            } else {
-                if j >= count {
-                    continue;
+                    (Track::Standing, 0, 0)
                 }
-                if let Some(i) = nearest(&city.road, pose.x, pose.z) {
-                    pose.y = city.road.nodes[i].y
+                RoadService::Work(_) => {
+                    let Some((track, at, assignment)) =
+                        fleet
+                            .as_mut()
+                            .unwrap()
+                            .start(city, config.seed, &mut pose, v.id, &used)
+                    else {
+                        continue;
+                    };
+                    let pace = assignment.job.pace;
+                    work = Some(assignment);
+                    used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
+                    (track, at, pace)
                 }
-                (Track::Standing, 0, 0)
+                RoadService::Yard(duty) => {
+                    let path = &city.routes[duty.route as usize];
+                    place(&mut pose, &path.points, &path.lengths, path.start);
+                    used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
+                    (Track::Duty(duty.route), path.start, 0)
+                }
+                RoadService::Motor(r) => {
+                    let path = &city.routes[r as usize];
+                    pose.kind = kind::MOTOR;
+                    let length = *path.lengths.last().unwrap();
+                    let start = path.start as i64 + (j / count) as i64 * 187_723;
+                    // Exhausted routes cannot accept a second team in the
+                    // last attempted slot. Continue to the next route instead.
+                    let Some(at) = (0..64).find_map(|trial| {
+                        let at = ((start + trial * 73_599) % length as i64) as i32;
+                        place(&mut pose, &path.points, &path.lengths, at);
+                        let a = pose.x.div_euclid(6400);
+                        let b = pose.z.div_euclid(6400);
+                        if (a - 1..=a + 1).all(|u| (b - 1..=b + 1).all(|v| !used.contains(&(u, v))))
+                        {
+                            return Some(at);
+                        }
+                        None
+                    }) else {
+                        continue;
+                    };
+                    used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
+                    place(&mut pose, &path.points, &path.lengths, at);
+                    (Track::Duty(r), at, path.speed)
+                }
             };
             drivers.push(Driver {
                 pose,
@@ -455,7 +442,6 @@ impl Traffic {
                 remainder: 0,
                 held: 0,
                 blocking: 0,
-                boarding: 0,
                 shift: [0; 2],
                 pull: [0; 2],
                 passing_until: 0,
@@ -479,43 +465,29 @@ impl Traffic {
             seed: config.seed,
             motor,
             aircraft: flight::Aircraft::new(city),
-            train: None,
             movement: [0; 4],
             player: None,
-            exit: None,
-            cab: None,
-            destination: None,
-            fare: Fare::Free,
+            journey: Journey::Free,
             grid: Vec::new(),
             cells: Vec::new(),
             marks: Vec::new(),
             chain: Vec::new(),
         }
     }
-    pub fn validate(&self, c: &City) -> Result<(), String> {
+    pub fn validate(&self, c: &City, tick: u64) -> Result<(), String> {
         self.flight_valid(c)?;
         if let Some(yard) = &self.yard {
             yard.validate(c, &self.drivers)?;
         }
-        if self.cab.is_some() != (self.fare != Fare::Free)
-            || self.exit.is_some() != (self.fare == Fare::Alighting)
-            || self.train.is_some() && self.cab.is_some()
-            || self.player.is_none() && (self.train.is_some() || self.cab.is_some())
-            || self.movement.iter().any(|v| v.unsigned_abs() > 5000)
-        {
+        if !self.valid_passenger(c, tick) || self.movement.iter().any(|v| v.unsigned_abs() > 5000) {
             return Err("Invalid attachment or player motion".into());
         }
         if !self.motor.valid(self.drivers.len())
             || self.motor.index.is_some_and(|i| {
                 c.vehicles
                     .get(self.drivers[i].model as usize)
-                    .is_none_or(|v| v.driving.is_none())
+                    .is_none_or(|v| v.driving().is_none())
             })
-            || self.cab.is_some_and(|i| i >= self.drivers.len())
-            || self.exit.is_some()
-                && self
-                    .cab
-                    .is_some_and(|i| !(1..=2 * HZ).contains(&self.drivers[i].boarding))
             || self.drivers.iter().any(|d| {
                 d.model as usize >= c.vehicles.len()
                     || d.work.as_ref().is_some_and(|w| {
@@ -569,18 +541,16 @@ impl Traffic {
     }
     fn detach(&mut self, city: &City) {
         self.flight_detach();
-        self.exit = None;
-        self.train = None;
+
         self.movement = [0; 4];
         if let Some(p) = self.player.as_mut() {
             p.parent = 0;
             p.action = vehicle_action::FREE;
             p.speed = 0;
         }
-        if let Some(j) = self.cab.take() {
+        if let Some(j) = std::mem::take(&mut self.journey).driver() {
             let d = &mut self.drivers[j];
-            let home = city.vehicles[d.model as usize].point;
-            d.boarding = 0;
+            let vehicle = &city.vehicles[d.model as usize];
             d.pose.action = vehicle_action::FREE;
             if self.motor.index == Some(j) {
                 if self.motor.manual {
@@ -590,58 +560,53 @@ impl Traffic {
                 d.blocking = 0;
                 d.pose.parent = 0;
                 self.motor.stop()
-            } else if let Some(search) = Search::to(&city.road, home[0], home[1])
-                && let Some((_, start)) = search.origin(&city.road, d.pose)
+            } else if let Some(home) = vehicle.stand().map(|s| s.point)
+                && let Some(mut path) = self
+                    .fleet
+                    .as_ref()
+                    .and_then(|f| f.network.trip(city, d.pose, home[0], home[1]))
             {
-                let mut path = search.path(&city.road, d.pose, start);
-                path.add([home[0], home[1], city.road.nodes[start].y]);
+                let y = path.points.last().unwrap()[2];
+                path.add([home[0], home[1], y]);
                 d.route(Track::Trip(path));
             }
         }
-        self.fare = Fare::Free;
-        self.destination = None;
     }
     fn hail(&mut self, c: &City, cmd: &Command) -> bool {
         let Some(p) = self.player else { return false };
-        if self.cab.is_some() || cmd.value < 0 || cmd.value as usize > c.seats.len() {
+        if cmd.value < 0 || cmd.value as usize > c.seats.len() {
             return false;
         }
-        let Some(search) = Search::to(&c.road, p.x, p.z) else {
+        let Some(fleet) = &self.fleet else {
             return false;
         };
         let spec = cmd
             .value
             .checked_sub(1)
             .and_then(|k| c.seats.get(k as usize));
-        let Some((_, j, start)) = self
-            .drivers
-            .iter()
-            .enumerate()
-            .filter_map(|(j, d)| {
-                let v = &c.vehicles[d.model as usize];
-                if !v.parked
-                    || self.yard.as_ref().is_some_and(|y| y.owns(j))
-                    || spec.is_some_and(|s| s.kind != v.vehicle)
-                    || cmd.target != 0 && cmd.target != d.pose.id
-                {
-                    return None;
-                }
-                let (cost, i) = search.origin(&c.road, d.pose)?;
-                Some((cost, j, i))
-            })
-            .min()
-        else {
+        let available = self.drivers.iter().enumerate().filter_map(|(j, d)| {
+            let v = &c.vehicles[d.model as usize];
+            if v.stand().is_none()
+                || spec.is_some_and(|s| s.kind != v.vehicle)
+                || cmd.target != 0 && cmd.target != d.pose.id
+            {
+                return None;
+            }
+            Some((j, d.pose))
+        });
+        let Some((j, trip)) = fleet.network.request(c, p.x, p.z, available) else {
             return false;
         };
         let driver = &mut self.drivers[j];
-        let trip = search.cab_path(c, driver.pose, start);
         if let Some(pt) = trip.points.last()
             && distance(pt[0] - p.x, pt[1] - p.z) > 14_000
         {
             return false;
         }
-        self.cab = Some(j);
-        self.fare = Fare::Approach;
+        self.journey = Journey::Waiting {
+            driver: j,
+            destination: None,
+        };
         driver.pace = 3100;
         driver.route(Track::Trip(trip));
         driver.pose.action = vehicle_action::APPROACH;
@@ -661,19 +626,19 @@ impl Traffic {
             }
             command::RELOCATE => self.relocate(city, c, events),
             command::LAND | command::FLY | command::PILOT
-                if self.cab.is_none() && self.train.is_none() =>
+                if matches!(self.journey, Journey::Free) =>
             {
                 self.flight_command(city, c, events)
             }
             _ if self.flying() => false,
             command::DRIVE | command::CHAUFFEUR | command::BRAKE | command::STEER
-                if self.train.is_none() =>
+                if !matches!(self.journey, Journey::Train { .. }) =>
             {
                 self.motor_command(city, c)
             }
-            command::WALK if self.fare != Fare::Boarding => self.walk(c),
+            command::WALK if !matches!(self.journey, Journey::Road { .. }) => self.walk(c),
             command::BOARD
-                if c.target >= entity::TRAIN && self.cab.is_none() && self.train.is_none() =>
+                if c.target >= entity::TRAIN && matches!(self.journey, Journey::Free) =>
             {
                 let Some(p) = self.player.as_mut() else {
                     return false;
@@ -682,27 +647,47 @@ impl Traffic {
                     return false;
                 }
                 self.movement = [0; 4];
-                self.train = Some((c.target, c.tick + 2 * HZ, None));
+                self.journey = Journey::Train {
+                    train: c.target,
+                    phase: Transfer::Boarding(c.tick + 2 * HZ),
+                };
                 p.parent = c.target;
                 true
             }
-            command::ALIGHT if self.train.is_some() => {
-                let Some((train, until, None)) = self.train else {
-                    return false;
-                };
-                if c.tick <= until {
-                    return false;
+            command::ALIGHT => match self.journey {
+                Journey::Train {
+                    train,
+                    phase: Transfer::Riding,
+                } => {
+                    let Some(mut platform) = services.alight(city, train) else {
+                        return false;
+                    };
+                    platform.action = vehicle_action::ARRIVED;
+                    self.journey = Journey::Train {
+                        train,
+                        phase: Transfer::Alighting(c.tick + 2 * HZ, platform),
+                    };
+                    true
                 }
-                let Some(platform) = services.alight(city, train) else {
+                Journey::Road {
+                    driver,
+                    phase: Transfer::Riding,
+                } if self.motor.manual
+                    || self.drivers[driver].pose.action == vehicle_action::ARRIVED =>
+                {
+                    self.leave_vehicle(city, driver, c.tick)
+                }
+                _ => false,
+            },
+            command::HAIL if matches!(self.journey, Journey::Free) => self.hail(city, c),
+            command::BOOK | command::BOARD => {
+                let Journey::Waiting {
+                    ref mut destination,
+                    ..
+                } = self.journey
+                else {
                     return false;
                 };
-                self.train = Some((train, c.tick + 2 * HZ, Some(platform)));
-                true
-            }
-            command::HAIL if self.train.is_none() => self.hail(city, c),
-            command::BOOK | command::BOARD
-                if matches!(self.fare, Fare::Pickup | Fare::Approach) =>
-            {
                 let Some(i) = nearest(&city.road, c.x, c.z) else {
                     return false;
                 };
@@ -710,67 +695,14 @@ impl Traffic {
                 if distance(n.x - c.x, n.z - c.z) > 100_000 {
                     return false;
                 }
-                self.destination = Some((c.x, c.z));
+                *destination = Some((c.x, c.z));
                 true
             }
-            command::ALIGHT
-                if self.fare == Fare::Arrived || self.motor.manual && self.fare == Fare::Riding =>
-            {
-                self.leave_vehicle(city)
-            }
-            command::CANCEL if matches!(self.fare, Fare::Pickup | Fare::Approach) => {
+            command::CANCEL if matches!(self.journey, Journey::Waiting { .. }) => {
                 self.detach(city);
                 true
             }
             _ => false,
-        }
-    }
-    pub fn ride(
-        &mut self,
-        city: &City,
-        services: &crate::Services,
-        now: u64,
-        events: &mut Vec<Event>,
-    ) {
-        let Some((train, until, exit)) = self.train else {
-            return;
-        };
-        let Some(p) = self.player.as_mut() else {
-            return;
-        };
-        let Some(to) = exit.or_else(|| services.ride(city, train)) else {
-            return;
-        };
-        let left = until.saturating_sub(now).max(1) as i32;
-        p.x += (to.x - p.x) / left;
-        p.y += (to.y - p.y) / left;
-        p.z += (to.z - p.z) / left;
-        p.dx = to.dx;
-        p.dz = to.dz;
-        p.speed = to.speed;
-        p.action = if exit.is_some() {
-            vehicle_action::ARRIVED
-        } else if now < until {
-            vehicle_action::BOARDING
-        } else {
-            vehicle_action::RIDING
-        };
-        if now == until {
-            events.push(Event::new(
-                now,
-                if exit.is_some() {
-                    event::ALIGHTED
-                } else {
-                    event::BOARDED
-                },
-                train,
-                PLAYER,
-            ));
-            if exit.is_some() {
-                self.train = None;
-                p.parent = 0;
-                p.action = vehicle_action::FREE
-            }
         }
     }
     pub fn flight_available(&self, id: u32, pending: &[Command]) -> bool {
@@ -781,7 +713,7 @@ impl Traffic {
     }
     pub fn cab_wait(&self, stop: &Stop, pending: &[Command]) -> Option<&'static str> {
         let motor = stop.kind == event::MOTOR_ARRIVED;
-        let Some(i) = self.cab else {
+        let Some(i) = self.journey.driver() else {
             let verb = if motor { command::DRIVE } else { command::HAIL };
             return (!pending.iter().any(|c| c.verb == verb)).then_some("lost");
         };
@@ -789,14 +721,33 @@ impl Traffic {
         if motor != (self.motor.index == Some(i)) || stop.id != 0 && stop.id != d.pose.id {
             return Some("lost");
         }
-        match (stop.kind.as_str(), self.fare) {
-            (event::CAB_READY, Fare::Pickup)
-            | (event::CAB_ARRIVED | event::MOTOR_ARRIVED, Fare::Arrived) => Some("matched"),
-            (event::CAB_READY, Fare::Approach) => None,
-            (event::CAB_READY, _) | (_, Fare::Alighting) => Some("lost"),
+        match (stop.kind.as_str(), d.pose.action) {
+            (_, _)
+                if matches!(
+                    self.journey,
+                    Journey::Road {
+                        phase: Transfer::Alighting(..),
+                        ..
+                    }
+                ) =>
+            {
+                Some("lost")
+            }
+            (event::CAB_READY, vehicle_action::PICKUP)
+            | (event::CAB_ARRIVED | event::MOTOR_ARRIVED, vehicle_action::ARRIVED) => {
+                Some("matched")
+            }
+            (event::CAB_READY, vehicle_action::APPROACH) => None,
+            (event::CAB_READY, _) => Some("lost"),
             _ if d.held >= 60 * HZ => Some(event::BLOCKED),
-            _ if self.fare == Fare::Pickup
-                && self.destination.is_none()
+            _ if d.pose.action == vehicle_action::PICKUP
+                && matches!(
+                    self.journey,
+                    Journey::Waiting {
+                        destination: None,
+                        ..
+                    }
+                )
                 && !pending
                     .iter()
                     .any(|c| matches!(c.verb.as_str(), command::BOARD | command::BOOK)) =>
@@ -888,10 +839,7 @@ impl Traffic {
         self.index_traffic();
         for j in 0..self.drivers.len() {
             let d = &self.drivers[j];
-            if self.cab == Some(j) && self.fare == Fare::Boarding {
-                continue;
-            }
-            if matches!(d.track, Track::Standing) {
+            if matches!(d.track, Track::Standing) || self.journey.boarding(j) {
                 continue;
             }
             let p = d.pose;
@@ -1055,7 +1003,7 @@ impl Traffic {
                 if self.player.is_some_and(|a| {
                     a.parent == 0
                         && distance(a.x - u, a.z - v) < body.width + 290
-                        && self.cab != Some(j)
+                        && self.journey.driver() != Some(j)
                 }) {
                     room = 0;
                     hold = PLAYER;
@@ -1145,7 +1093,7 @@ impl Traffic {
         for j in 0..self.drivers.len() {
             let (earlier, rest) = self.drivers.split_at_mut(j);
             let (d, later) = rest.split_first_mut().unwrap();
-            if matches!(d.track, Track::Standing) {
+            if matches!(d.track, Track::Standing) || self.journey.boarding(j) {
                 continue;
             }
             // The horse can swing into a neighbouring rig even after a
@@ -1202,7 +1150,7 @@ impl Traffic {
                 if d.held == STOP_AFTER {
                     events.push(Event::new(now, event::HELD, d.pose.id, d.blocking))
                 }
-                if d.held == 60 * HZ && self.cab == Some(j) {
+                if d.held == 60 * HZ && self.journey.driver() == Some(j) {
                     events.push(Event::new(now, event::BLOCKED, d.pose.id, d.blocking))
                 }
             } else {
@@ -1216,17 +1164,18 @@ impl Traffic {
                 w.departure = now + w.job.dwell;
                 continue;
             }
-            if self.cab != Some(j) {
+            if self.journey.driver() != Some(j) {
                 continue;
             }
-            match self.fare {
-                Fare::Approach => {
-                    self.fare = Fare::Pickup;
+            match self.journey {
+                Journey::Waiting { .. } => {
                     d.pose.action = vehicle_action::PICKUP;
                     events.push(Event::new(now, event::CAB_READY, d.pose.id, PLAYER));
                 }
-                Fare::Riding => {
-                    self.fare = Fare::Arrived;
+                Journey::Road {
+                    phase: Transfer::Riding,
+                    ..
+                } => {
                     d.pose.action = vehicle_action::ARRIVED;
                     events.push(Event::new(
                         now,
@@ -1242,88 +1191,7 @@ impl Traffic {
                 _ => {}
             }
         }
-        let (Some(j), Some(player)) = (self.cab, &mut self.player) else {
-            return;
-        };
-        let d = &mut self.drivers[j];
-        if let Some([x, z, y]) = self.exit {
-            let left = d.boarding.max(1) as i32;
-            player.x += (x - player.x) / left;
-            player.z += (z - player.z) / left;
-            player.y += (y - player.y) / left;
-            d.boarding -= 1;
-            if d.boarding == 0 {
-                events.push(Event::new(now, event::ALIGHTED, d.pose.id, PLAYER));
-                self.detach(city)
-            }
-            return;
-        }
-        if self.fare == Fare::Pickup
-            && let Some((x, z)) = self.destination
-        {
-            let gap = distance(player.x - d.pose.x, player.z - d.pose.z);
-            let steps = (gap / 200).max(1);
-            if gap > 14500
-                || (1..steps).any(|k| {
-                    !city.clear(
-                        player.x + (d.pose.x - player.x) * k / steps,
-                        player.z + (d.pose.z - player.z) * k / steps,
-                        220,
-                    )
-                })
-            {
-                self.destination = None;
-                events.push(Event::new(now, event::BLOCKED, d.pose.id, PLAYER));
-                return;
-            }
-            self.movement = [0; 4];
-            let Some(search) = Search::to(&city.road, x, z) else {
-                return;
-            };
-            let Some((_, i)) = search.origin(&city.road, d.pose) else {
-                self.destination = None;
-                events.push(Event::new(now, event::BLOCKED, d.pose.id, 0));
-                return;
-            };
-            let trip = search.cab_path(city, d.pose, i);
-            self.destination = None;
-            d.boarding = now + (2 * HZ).max(gap as u64 * HZ / 1400);
-            self.fare = Fare::Boarding;
-            d.pose.action = vehicle_action::BOARDING;
-            d.route(Track::Trip(trip));
-        }
-        if self.fare == Fare::Boarding && now >= d.boarding {
-            self.fare = Fare::Riding;
-            d.pose.action = vehicle_action::RIDING;
-            events.push(Event::new(now, event::BOARDED, d.pose.id, PLAYER));
-        }
-        if matches!(self.fare, Fare::Riding | Fare::Arrived | Fare::Boarding) {
-            let cab = d.pose;
-            let seat = if self.motor.index == Some(j) {
-                city.vehicles[d.model as usize]
-                    .driving
-                    .as_ref()
-                    .unwrap()
-                    .eye
-            } else {
-                city.seats
-                    .iter()
-                    .find(|s| s.kind == city.vehicles[d.model as usize].vehicle)
-                    .map_or([0, 0, 0], |s| s.seat)
-            };
-            let (x, z) = ahead(cab, seat[0]);
-            let x = x - (cab.dz as i64 * seat[2] as i64 / UNIT as i64) as i32;
-            let z = z + (cab.dx as i64 * seat[2] as i64 / UNIT as i64) as i32;
-            let left = d.boarding.saturating_sub(now) as i32 + 1;
-            player.x += (x - player.x) / left;
-            player.z += (z - player.z) / left;
-            player.y += (cab.y + seat[1] - player.y) / left;
-            player.dx = cab.dx;
-            player.dz = cab.dz;
-            player.action = cab.action;
-            player.speed = cab.speed;
-            player.parent = cab.id;
-        }
+        self.road_passenger(city, now, events);
     }
     pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
         if let Some(yard) = &self.yard {
@@ -1389,7 +1257,7 @@ impl Traffic {
             "blockedByWalker":self.drivers.iter().filter(|d|d.held>=STOP_AFTER&&d.blocking==PLAYER).count(),
             "blockedByRank":self.drivers.iter().filter(|d|d.held>=STOP_AFTER&&d.blocking>=BASE&&self.drivers.get((d.blocking-BASE)as usize).is_some_and(|q|matches!(q.track,Track::Standing))).count(),
             "held":self.drivers.iter().filter(|d|d.held>=STOP_AFTER).count(),
-            "motor":self.motor.index.map(|i|self.drivers[i].pose.id),"cab":self.cab.map(|j|self.drivers[j].pose.id),"player":self.player})
+            "motor":self.motor.index.map(|i|self.drivers[i].pose.id),"cab":self.journey.driver().map(|j|self.drivers[j].pose.id),"player":self.player})
     }
     pub fn attachment(&self) -> u32 {
         self.player.map_or(0, |p| p.parent)

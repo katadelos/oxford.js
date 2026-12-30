@@ -215,7 +215,7 @@ function range(spec,plots,options={}){
     }else sash(rear,'kitchen-'+no,-x,1.46,1.15,1.35,2)
     start=end
   }
-  for(const [end,g] of Object.entries(ends??{})){
+  for(const [end,g] of Object.entries(ends)){
     const k=Number(end)
     sash(g,'landing',k*depth*.22,4.21,.9,1.43,2)
     sash(g,'room',-k*depth*.22,level,1.12,1.49,2)

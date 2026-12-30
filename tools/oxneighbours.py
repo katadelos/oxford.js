@@ -44,20 +44,6 @@ def survey_owners(registry, window):
         return local, known, [[round(x, 2), round(z, 2)] for x, z in centres]
 
 
-def plot_sources(registry, name):
-    """Cover a call split across files, without claiming shared architecture code."""
-    seen = set()
-    pending = [name]
-    for path in pending:
-        if path in seen:
-            continue
-        seen.add(path)
-        for dep, _, _ in registry.modules.get(path, {}).get("imports", []):
-            if dep not in registry.units and dep.startswith(("src/districts/", "src/colleges/", "src/university/", "src/rail/")):
-                pending.append(dep)
-    return seen
-
-
 def street_context(registry, window, current):
     owners, known, infill = survey_owners(registry, window)
     candidates = registry.candidates(window)
@@ -79,25 +65,23 @@ def street_context(registry, window, current):
         approaches.append((radcliffe, "walks", "world"))
     roots = defaultdict(set)
     for name, rows in registry.units.items():
-        for path in plot_sources(registry, name):
+        for path in registry.plot_sources(name):
             roots[path].update(rows)
 
     # Only actual city entry points. A district can have both unregistered
     # houses and measured children (Wellington Square and Clarendon Street).
     # The registry collapses imported children with identical outlines.
     entries = {}
-    for item in registry.modules.values():
-        for name, fn, mode in item.get("builders", []):
-            module = registry.modules.get(name, {})
-            if fn not in module.get("functions", {}):
+    for (name, fn), mode in registry.builders.items():
+        module = registry.modules.get(name, {})
+        if fn not in module.get("functions", {}):
+            continue
+        if name in roots:
+            registered = {u[1] for u in roots[name]}
+            if fn in registered or not registered.intersection(module["children"].get(fn, [])):
                 continue
-            if name in roots:
-                registered = {u[1] for u in roots[name]}
-                if fn in registered or not registered.intersection(module["children"].get(fn, [])):
-                    continue
-            paths = plot_sources(registry, name)
-            unit = (name[4:-3], fn, "world") if mode == "world" else (name[4:-3], fn)
-            entries[unit] = paths
+        unit = (name[4:-3], fn, "world") if mode == "world" else (name[4:-3], fn)
+        entries[unit] = registry.plot_sources(name)
     for unit, paths in entries.items():
         for name in paths:
             roots[name].add(unit)

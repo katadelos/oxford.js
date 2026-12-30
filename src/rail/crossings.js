@@ -71,23 +71,3 @@ export function nearCrossing(x,z){
     if(Math.abs(u)<p.reach+19&&Math.abs(v)<p.width/2+2.5)return p
   }
 }
-
-export function onCrossing(p,x,z){
-  const [u,v]=crossingLocal(p,x,z)
-  return Math.abs(u)<p.reach+.56&&Math.abs(v)<p.width/2+.68
-}
-
-// Keep a pedestrian who was already between the gates free to leave.
-// A new arrival waits outside the swept area until both sides are open.
-export function crossingClear(x,z,from){
-  const p=nearCrossing(x,z)
-  if(!p)return true
-  if(p.stopping&&onCrossing(p,x,z)&&
-     (p.closed||!from||!onCrossing(p,from.x,from.z)))return false
-  if(p.foot)return true
-  const [u,v]=crossingLocal(p,x,z)
-  // Open leaves stand along the verges, between each post and the line.
-  const along=p.reach-Math.abs(u),across=p.width/2-Math.abs(v)
-  return Math.hypot(along,across)>.38&&
-    !(along>0&&along<p.width/2+.22&&Math.abs(across)<.33)
-}

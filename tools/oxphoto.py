@@ -86,7 +86,7 @@ def registered(building, name, elevation, centre_x, above, span, size):
     if not reused:
         import cv2
         import numpy as np
-        from oxdevelop import save_png
+        from oxboards import save_png
 
         with Image.open(path) as photo:
             source = ImageOps.exif_transpose(photo).convert("RGBA")

@@ -1,15 +1,14 @@
 import {Group} from 'three'
 import {world,angle} from '../survey/southRoads.js'
 import {heightAt,terrainRevision} from '../landscape/terrain.js'
-import {trainEnds,locomotiveDimensions} from './dimensions.js'
+import {trainEnds} from './dimensions.js'
 import {centre,railLevel} from './line.js'
 import {crossings} from './crossings.js'
 import {semaphoreShop} from './semaphore.js'
 
-// Lower quadrant signals, c.1912. The timetable owns the path and
-// authority. Derive the indications from that same movement, including
-// the detached engine at the loop, rather than a second signal clock.
-export function signals(scene,fleet,dusk){
+// Lower quadrant signals, c.1912. Indications follow observed train
+// and crossing poses. A service outside the observer leaves its arm on.
+export function signals(scene,fleet,dusk,gates){
   const posts=[],shop=semaphoreShop()
   let southStarter,revision
   function build({x,y,z},heading,type='stop',height=5.6){
@@ -36,27 +35,25 @@ export function signals(scene,fleet,dusk){
     p.y-=.273
     return build(p,heading,type,height)
   }
-  // A shared starter has a single arm per route. Don't release the
-  // train before a run-round has finished or a crossing is shut. Hold
-  // the signal off until the last vehicle has passed its actual post.
+  // Read the committed stop, hold and gate state. Keep the signal off
+  // until the last vehicle has passed its post.
   function route(train,leg,s,post,branch=false,gate){
     const [front,rear]=trainEnds(train.service,leg.dir)
     const crossing=gate&&leg.trip.road.nearest(gate.a,gate.b)
     post.heads[+branch].calls.push(()=>{
-      const state=train.state
-      if(state.leg!==leg||state.since<leg.turn||state.wait>=7)return false
-      const d=(s-state.s)*leg.dir
+      if(train.leg!==leg||train.held||train.wait>=7)return false
+      const d=(s-train.s)*leg.dir
       // At both stations the Up starter stands beyond the gates.
       // They can reopen after the tail has cleared the road while
       // the train is still approaching that starter.
-      if(gate&&gate.progress<1&&(state.s-crossing)*leg.dir<rear+gate.width/2)return false
+      if(gate&&gates.get(gate.id)!==1&&(train.s-crossing)*leg.dir<rear+gate.width/2)return false
       return d<front+405&&d> -rear-2
     })
   }
   const roadGate=name=>crossings.find(p=>p.id===(name==='Eynsham'?'eynsham':'leigh'))
   // OS 25-inch SP4314 and SP4308. Fit the mast and ladder already
   // standing at Handborough and Eynsham. Keep their platform datum.
-  for(const train of fleet)for(const leg of train.service.schedule){
+  for(const train of fleet)for(const leg of train.legs){
     const {stop,next,trip,dir}=leg,{road}=trip
     if(next.name==='Handborough'){
       const s=next.s-110,p=road.sample(s,4.81)
@@ -70,15 +67,8 @@ export function signals(scene,fleet,dusk){
       if(dir>0)route(train,leg,s,standing(road,s,dir,3.2,'stop'),false,roadGate(next.name))
       standing(road,s-dir*516,dir,3.16,'distant')
     }
-    if(leg.turn&&stop.name!=='Oxford'){
-      // Short shunt arms clear just for the initial light-engine move
-      // out of the platform road. No backing discs on this date.
-      const s=stop.s+(stop.name==='Witney'?94:69)
-      const post=standing(road,s,1,2.55,'shunt',.753)
-      const tail=locomotiveDimensions(train.service.kind).length/2
-      post.heads[0].calls.push(()=>train.state.leg===leg&&train.state.since<trip.loop.clear
-        &&train.power.s<s+tail+1)
-    }
+    if(trip.loop&&stop===trip.calls[0]&&stop.name!=='Oxford')
+      standing(road,stop.s+(stop.name==='Witney'?94:69),1,2.55,'shunt',.753)
     const south=stop.name==='Oxford'&&Math.cos(stop.angle)>0
     let distance,offset=3.2,type='stop',gate
     switch(stop.name){
@@ -138,7 +128,7 @@ export function signals(scene,fleet,dusk){
   ground(3.56,-56,true,p=>p&&p.speed<0&&p.z< -47)
   ground(-3.56,7,false,p=>p&&p.diverging&&p.speed>0&&p.z> -15)
   ground(.14,7,false,p=>p&&!p.diverging&&p.speed>0&&p.z> -15&&p.z<78)
-  return (camera,visible,dt,yard)=>{
+  return (camera,dt,yard)=>{
     if(revision!==terrainRevision&&southStarter){
       const p=southStarter.group.position
       p.y=heightAt(p.x,p.z)
@@ -148,7 +138,7 @@ export function signals(scene,fleet,dusk){
     shop.light(night)
     for(const {group,heads} of posts){
       const showing=group.visible
-      group.visible=visible&&camera.position.distanceToSquared(group.position)<550**2
+      group.visible=camera.position.distanceToSquared(group.position)<550**2
       if(!group.visible)continue
       let taken=false
       for(const {move,calls} of heads){

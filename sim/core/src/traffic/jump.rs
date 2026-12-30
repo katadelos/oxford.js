@@ -8,11 +8,8 @@ pub(crate) struct Origin {
     motor: Option<Driver>,
     manual: bool,
     cab: Option<Driver>,
-    fare: Fare,
-    destination: Option<(i32, i32)>,
-    exit: Option<[i32; 3]>,
+    journey: Journey,
     aircraft: Option<flight::Aircraft>,
-    train: Option<(u32, Option<Pose>)>,
 }
 
 impl Origin {
@@ -29,9 +26,6 @@ impl Traffic {
             let mut d = self.drivers[i].clone();
             // The rider's journey resumes at the same point, but a queue
             // or a passing decision belonged to the previous street scene.
-            if self.fare != Fare::Alighting && d.boarding > from {
-                d.boarding += to - from;
-            }
             d.blocking = 0;
             d.held = 0;
             d.back_until = 0;
@@ -44,16 +38,25 @@ impl Traffic {
         if let Some(p) = &mut player {
             p.speed = 0;
         }
+        let mut journey = self.journey;
+        if let Journey::Road {
+            phase: Transfer::Boarding(end) | Transfer::Alighting(end, _),
+            ..
+        } = &mut journey
+        {
+            *end += to - from;
+        }
         Origin {
             player,
             motor: self.motor.index.map(keep),
             manual: self.motor.manual,
-            cab: self.cab.filter(|&i| Some(i) != self.motor.index).map(keep),
-            fare: self.fare,
-            destination: self.destination,
-            exit: self.exit,
+            cab: self
+                .journey
+                .driver()
+                .filter(|&i| Some(i) != self.motor.index)
+                .map(keep),
+            journey,
             aircraft: self.aircraft.clone(),
-            train: self.train.map(|(id, _, exit)| (id, exit)),
         }
     }
 
@@ -62,12 +65,11 @@ impl Traffic {
         city: &City,
         services: &crate::Services,
         origin: &Origin,
+        tick: u64,
     ) -> Result<(), String> {
         self.player = origin.player;
         self.aircraft.clone_from(&origin.aircraft);
-        self.fare = origin.fare;
-        self.destination = origin.destination;
-        self.exit = origin.exit;
+        self.journey = origin.journey;
         self.motor.manual = origin.manual;
         if let Some(car) = &origin.motor {
             let i = self.motor.index.ok_or("Missing visitor vehicle")?;
@@ -75,12 +77,14 @@ impl Traffic {
             self.drivers[i].clone_from(car);
             self.drivers[i].pose.id = id;
         }
-        if self.fare != Fare::Free {
+        if let Journey::Road { driver, .. } | Journey::Waiting { driver, .. } = &mut self.journey {
             let i = if let Some(cab) = &origin.cab {
                 let i = self
                     .drivers
                     .iter()
-                    .position(|d| d.model == cab.model && city.vehicles[d.model as usize].parked)
+                    .position(|d| {
+                        d.model == cab.model && city.vehicles[d.model as usize].stand().is_some()
+                    })
                     .ok_or("Missing hired cab")?;
                 let id = self.drivers[i].pose.id;
                 self.drivers[i].clone_from(cab);
@@ -89,14 +93,18 @@ impl Traffic {
             } else {
                 self.motor.index.ok_or("Missing driver")?
             };
-            self.cab = Some(i);
+            *driver = i;
             if let Some(p) = &mut self.player
                 && p.parent != 0
             {
                 p.parent = self.drivers[i].pose.id;
             }
         }
-        if let Some((id, exit)) = origin.train {
+        if let Journey::Train { train: id, phase } = origin.journey {
+            let exit = match phase {
+                Transfer::Alighting(_, p) => Some(p),
+                _ => None,
+            };
             let p = self.player.as_mut().ok_or("Missing rail passenger")?;
             let seat = exit
                 .or_else(|| services.ride(city, id))
@@ -106,12 +114,16 @@ impl Traffic {
             if exit.is_some() {
                 p.parent = 0;
                 p.action = vehicle_action::FREE;
+                self.journey = Journey::Free;
             } else {
                 p.parent = id;
                 p.action = vehicle_action::RIDING;
-                self.train = Some((id, 0, None));
+                self.journey = Journey::Train {
+                    train: id,
+                    phase: Transfer::Riding,
+                };
             }
         }
-        self.validate(city)
+        self.validate(city, tick)
     }
 }

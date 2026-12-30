@@ -168,8 +168,8 @@ export function kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard){
   const id=street+'/'+Math.round(-a*10)+'-'+Math.round(-b*10)
   // Plantation drops towards the canal. Carry the foundations through
   // the full downhill run, including the threshold of the end house.
-  const gableBase=Math.min(-1.42,...sides.map(k=>groundLevel(f,k*f.w/2,-d)-.456))
-  const host={...houseWalls(f,plain?[]:sides),id,depth:d,eaves:h,wall,gableBase,
+  const base=Math.min(-1.42,...sides.map(k=>groundLevel(f,k*f.w/2,-d)-.456))
+  const host={...houseWalls(f,plain?[]:sides),id,depth:d,eaves:h,wall,base,
     roof:{kind:'pitched',rise:r,cover:rolfe||high?tile:slate},period,source,inferred}
   const plots=Array.from({length:n},(_,i)=>{
     const x=w*(i+.5-n/2),k=i%2?-1:1

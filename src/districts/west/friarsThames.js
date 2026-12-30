@@ -1,6 +1,6 @@
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {hippedRange,rangeRoof} from '../../architecture/hipped.js'
 import {material} from '../../architecture/materials.js'
 import {bondRun} from '../../architecture/masonry/brickwork.js'
 import {arch,brickHead,face,iron,oak,pi,run,slate,stack,stone,trim} from '../../architecture/range.js'
@@ -74,9 +74,9 @@ function cottages(name,from,to,n,d,h,wall,{source=thames,yard=0,wings=[],checks=
 function lodgings(name,from,to,n,hip,oriels){
   const h=hip?8.92:8.37,d=8.05
   const spec={id:'blackfriars/'+name,from,to,depth:d,eaves:h,period:1907,
-    wall:plum,roof:{rise:1.94,cover:slate},source:bank,
+    wall:plum,roof:rangeRoof(1.94,slate,hip),source:bank,
     inferred:'Fan glazing, rear bays carried back from 1944 and 1970, plot widths and heights'}
-  const {front:f,rear:r}=hip?hippedRange(spec):streetRange(spec)
+  const {front:f,rear:r}=streetRange(spec)
   const width=f.w/n,pipes=[]
   for(let i=0;i<n;i++){
     const p='house-'+(i+1),x=width*(i-(n-1)/2),k=i%2?-1:1

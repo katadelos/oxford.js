@@ -84,7 +84,7 @@ function routeAt(turn,road){
   if(Math.min(l,h)<.56)return {s,diverging:l<h}
 }
 
-export function movingSwitches(scene,camera,fleet){
+export function movingSwitches(scene,fleet){
   const shapes=tongues()
   const switches=turnoutPlan().switches.map(turn=>mount(scene,turn,shapes))
   function throwAt(a,b,diverging){
@@ -108,7 +108,7 @@ export function movingSwitches(scene,camera,fleet){
     }
     return points
   }
-  function update(dt){
+  function update(camera,dt){
     for(const sw of switches){
       const {turn,group}=sw
       group.visible=camera.position.distanceToSquared(group.position)<260**2
@@ -116,8 +116,8 @@ export function movingSwitches(scene,camera,fleet){
       if(!sw.manual){
         let range=122
         for(const train of fleet){
-          if(Math.hypot(train.point.x-group.position.x,train.point.z-group.position.z)>245)continue
-          const {road,s}=train.power
+          if(!train.leg||train.range>505)continue
+          const {road}=train.leg.trip,s=train.power
           const plan=routes(road)
           if(!plan.has(turn))plan.set(turn,routeAt(turn,road))
           const route=plan.get(turn)
@@ -133,5 +133,5 @@ export function movingSwitches(scene,camera,fleet){
       group.updateMatrixWorld(true)
     }
   }
-  return {throwAt,update,switches}
+  return {throwAt,update}
 }

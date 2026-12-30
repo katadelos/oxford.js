@@ -41,7 +41,7 @@ export function school(){
   glazed(ends[-1],'east',0,4.392,1.78,1.603,3,4.695)
   for(const k of sides)glazed(front,'class'+k,k*3.37,1.99,1.82,2.06,3,2.38)
   glazed(ends[1],'loft',0,4.392,1.78,1.603,3,4.695)
-  ends[1].aperture({width:1.01,base:.04,top:2.19})
+  ends[1].aperture({width:1.01,base:.04,top:2.19,through:true})
   ends[1].box(0,2.264,-.099,1.36,.144,.316,timber)
   // Short west extension. The two side walls meet the end wall of
   // the classroom. A single door opens towards the teacher's garden.
@@ -53,7 +53,7 @@ export function school(){
       roofPlanes(r,{wings:[{y:2.365,width:2.03,depth:3.89,rise:1.33}],colour:tile,thickness:.11})
     }})
   entry(annex.front,'garden',0,1.04,2.04,'left')
-  annex.ends[-1].aperture({width:1.01,base:.04,top:2.19})
+  annex.ends[-1].aperture({width:1.01,base:.04,top:2.19,through:true})
   glazed(annex.ends[1],'peg-rail',0,1.54,.79,1.04,2,1.72)
   // Elford 153: benches facing across the room, wall pictures above
   // the timber dado. The plan's curtain runs between the first two banks.

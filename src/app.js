@@ -16,7 +16,7 @@ import {daylight} from './lighting/daylight.js'
 import {osneyWalk} from './districts/west/osneyStreets.js'
 import {clearSites,freeYards} from './world/obstacles.js'
 import {orbit} from './viewer/orbit.js'
-import {places} from './viewer/places.js'
+import {places,viewpoint} from './viewer/places.js'
 import {anchorFor,landscapeVisit} from './survey/windrushPlaces.js'
 import {walkingGround} from './survey/walkingGround.js'
 import {world,grid,angle} from './survey/southRoads.js'
@@ -79,8 +79,12 @@ function walkingRoutes(){
 const routes=inspection?.phase==='render'?null:walkingRoutes()
 delete s.blocks.fittings
 if(inspection?.phase==='survey'){
+  const surveyPlaces=places.map(place=>{
+    const {x,z,above,floor}=viewpoint(place,elevation)
+    return [place[0],x,z,place[3],above,place[5],floor]
+  })
   await inspection.ready({places,world,grid,angle,elevation,free,parts,
-    lint:review.survey(scene,routes,places,elevation)})
+    lint:review.survey(scene,routes,surveyPlaces,elevation)})
 }
 const solids=inspection?null:review.solids(scene)
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)
@@ -109,11 +113,12 @@ resize()
 addEventListener('resize',resize)
 const updateDetail=sceneDetail(scene,surfaces,deposits,air)
 if(inspection?.phase==='render'){
-  await inspection.ready({places,world,grid,angle,elevation,T,scene,renderer,updateDetail,
+  await inspection.ready({places,viewpoint,world,grid,angle,elevation,T,scene,renderer,updateDetail,
     shadows,vegetation,flow,air,deposits,display,shadowView,camera,nav,anchorFor})
 }
-const [,x,z,heading]=places.find(([name])=>anchorFor(name)===location.hash.slice(1))??places[0]
-nav.visit(x,z,elevation(x,z)+1.7,heading*Math.PI/180,0,0)
+const start=places.find(([name])=>anchorFor(name)===location.hash.slice(1))??places[0]
+const {x,y,z,heading,pitch}=viewpoint(start,elevation)
+nav.visit(x,z,y,heading,pitch,0)
 review.inspect(solids,routes,places,elevation,(x,z,heading,focus)=>{
   nav.visit(x,z,elevation(x,z)+1.7,heading,-.09,0)
   nav.controls.target.set(focus.x,elevation(focus.x,focus.z)+1.05,focus.z)

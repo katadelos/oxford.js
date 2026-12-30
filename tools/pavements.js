@@ -1,3 +1,4 @@
+import {streetPaths,sampleRoute,report as reportRoute,radius} from './oxroute.js'
 import {Matrix4} from 'three'
 import {spatialIndex} from '../src/core/spatial.js'
 import {gardenFloor,nearGarden} from '../src/colleges/worcesterLevels.js'
@@ -14,7 +15,7 @@ const params=new URLSearchParams(location.search)
 const format=params.get('format')
 const agent=params.has('agent')?await import('./oxsurvey.js'):null
 export const batch=['city','geometry','complexity','json','server'].includes(format)
-const flags=[],radius=.23,minDepth=.12
+const flags=[],minDepth=.12
 collectFlags((x,z,yaw,length,width,side,line,raised=false)=>{
   flags.push({x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line,raised})
 })
@@ -304,40 +305,12 @@ function pavements(gap,routes,places,elevation,visit,cache,dirty){
 
 // Workshop and city use identical samples, shoulder margin and contact grouping.
 export function probe(points,world,free,elevation,distance,onContact){
-  const hits=[]
-  let length=0,previous,step=0,stepAt,samples=0,run,minimum=radius
-  for(let j=1;j<points.length;j++){
-    const [a,b]=points[j-1],[A,B]=points[j]
-    const span=Math.hypot(A-a,B-b),n=Math.max(1,Math.ceil(span/.1))
-    for(let i=j===1?0:1;i<=n;i++){
-      const u=a+(A-a)*i/n,v=b+(B-b)*i/n,at=[round(u),round(v)]
-      const [x,z]=world(u,v)
-      const floor=gardenFloor(x,z,previous),feet=floor??elevation(x,z)
-      if(!Number.isFinite(feet))throw Error('Invalid elevation at '+at)
-      const dy=Math.abs(feet-previous)
-      if(dy>step){step=dy;stepAt=at}
-      previous=feet
-      samples++
-      const clearance=distance(x,z,feet,radius)
-      minimum=Math.min(minimum,clearance)
-      const blocked=floor===null||floor===undefined&&!free(x,z)
-      const kind=blocked?'blocked':clearance<=0?'centre':clearance<radius?'shoulder':null
-      if(!kind){run=null;continue}
-      if(!run||run.kind!==kind){
-        run={kind,from:at,at,gap:clearance}
-        hits.push(run)
-        onContact?.(run,u,v,feet)
-      }else if(clearance<run.gap){
-        run.at=at
-        run.gap=clearance
-        onContact?.(run,u,v,feet)
-      }
-      run.to=at
-    }
-    length+=span
-  }
-  for(const hit of hits)hit.gap=hit.gap<radius?round(hit.gap):null
-  return {length_m:round(length),samples,min_gap_m:round(minimum),max_step_m:round(step),step_at:stepAt,contacts:hits}
+  return reportRoute(sampleRoute(points,.1,undefined,(a,b,previous)=>{
+    const [x,z]=world(a,b)
+    const floor=gardenFloor(x,z,previous),feet=floor??elevation(x,z)
+    const blocked=floor===null||floor===undefined&&!free(x,z)
+    return {x:a,z:b,feet,blocked,gap:distance(x,z,feet,radius)}
+  }),onContact)
 }
 
 export function localFlags(samples,gap,elevation){
@@ -367,13 +340,14 @@ export function survey(scene,routes,places,elevation){
       case 'complexity':return {...data('geometry'),...complexity(scene)}
       case 'atlas':return {...atlasPlan(places),...complexity(scene,true)}
       case 'survey':return measurements??={plates,streets,outlines:outlines.map(poly=>poly.map(p=>grid(...p))),...agent.agentSurvey(scene,elevation,terrainCache),
-        places:places.map(([name,x,z,h,y=1.7,t=0])=>[name,...grid(x,z),h-angle*180/Math.PI,y,t]),
+        places:places.map(([name,x,z,h,y=1.7,t=0,floor])=>[name,...grid(x,z),h-angle*180/Math.PI,y,t,floor]),
         city:data('city'),pavements:data('json')}
       default:throw Error('Unknown lint '+kind)
     }
   }
   // Survey geometry only. The player collision mask includes the body
   // allowance. Check visible fittings independently of that mask.
+  data.streetPaths=bounds=>streetPaths(streets,bounds)
   data.probe=(points,world,free)=>probe(points,world,free,elevation,solids())
   data.window=bounds=>{
     const snapshot=data('survey'),extents={}

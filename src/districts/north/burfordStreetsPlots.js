@@ -2,7 +2,7 @@ import {Color} from 'three'
 import {run,face,stack,gradedSill,groundLevel,pediment,pi,oak,iron,sides,trim,slate} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {crossGable} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
@@ -19,8 +19,8 @@ export function plot(id,ends,depth,eaves,rise,tint,options={}){
   const {hip=false,cover=stoneRoof,roofBuilder,...spec}=options
   const site={id:'burford/'+id,period:1913,source:'OS 25-inch SP2412, SP2512, SP2511',
     inferred:'Plot divisions, joinery, outbuildings and rear elevations',depth,eaves,
-    wall:fabric(tint),roof:{rise,cover},...spec}
-  return (hip?hippedRange:streetRange)(site,f,roofBuilder)
+    wall:fabric(tint),roof:rangeRoof(rise,cover,hip,spec.cornice),...spec}
+  return streetRange(site,f,roofBuilder)
 }
 
 // Level stone sill on the high jamb. Give the low jamb its own footing,

@@ -108,7 +108,6 @@ export function streamMaterial({geometry,material}){
 // draws use these buffers. Lamp and sun passes retain all original casters.
 export function visibleInstances(scene,nearest,invalidate){
   const streams=new Set(),records=staticInstances()
-  const moving=[]
   // A travelling sun map uploads the original workshop instances as well
   // as the shared colour streams. Retire cold GPU copies and run bounds
   // gradually, keeping the survey arrays for the return trip.
@@ -391,11 +390,8 @@ export function visibleInstances(scene,nearest,invalidate){
     const facing=margin!==undefined&&wallFitting(item.shape)
     if(!stream&&!facing&&(!walls||distant||source.count===1))return
     source.visible=false
-    // A moving leaf can update its visible copy between selections.
     // Never draw the shared store directly, even for a single street.
     if(item.row){
-      item.row.target=stream.mesh
-      moving.push(item.row)
       append(stream,source,item.row)
       return
     }
@@ -479,8 +475,6 @@ export function visibleInstances(scene,nearest,invalidate){
     }
   }
   function clear(casting){
-    for(const row of moving)row.target=null
-    moving.length=0
     // Only colour passes write the streams. A sun refresh in between
     // leaves the previous offsets intact for the next colour pass.
     if(!casting)frame++

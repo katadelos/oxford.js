@@ -2,7 +2,7 @@ import {material} from '../../architecture/materials.js'
 import {face,gradedSill,slate,brick,pi,sides,stack} from '../../architecture/range.js'
 import {pavedApron} from '../../survey/pavedApron.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
 
@@ -30,12 +30,10 @@ function wing(p,id,centre,start,width,length,eaves,rise,wall,cover=tile,hip=fals
   const f=face(p,centre+width/2,-start-length/2,pi/2)
   f.w=length
   const spec={id:'broad-street/'+id,period:1905,width:length,depth:width,eaves,wall,
-    from:f.survey(-length/2,0),to:f.survey(length/2,0),roof:{kind:hip?'hipped':'pitched',rise,cover},
+    from:f.survey(-length/2,0),to:f.survey(length/2,0),roof:rangeRoof(rise,cover,hip),gableEnds:sides,
     source:'Pantin, Oxoniensia II (1937), figs 29–33, plates XVI–XVII.',
     inferred:'Fit to street plot, extents before demolition, rear window stations, colours and heights.'}
-  if(hip)return hippedRange(spec,f)
-  const house=streetRange({...spec,gableEnds:sides},f)
-  return {...house,left:house.ends[-1],right:house.ends[1]}
+  return streetRange(spec,f)
 }
 
 // A small cottage used to look down the open strip behind 47. A single

@@ -156,7 +156,7 @@ def run(args, live):
         data["city"]["shells"] = {int(i): s for i, s in data["city"]["shells"].items()}
         owners = {int(i): o for i, o in data["shellOwners"].items()}
         rows = findings(dict(data, owners=owners), box)
-        paths, streets, timing = oxaudit.probe(args, live, data, box, generation=reply["generation"])
+        paths, streets, timing = oxaudit.probe(args, live, box, generation=reply["generation"])
         if stamp(live.root) != inputs:
             raise ValueError("Inputs changed during the audit. Repeat for a consistent measurement.")
         result = oxaudit.audit(args, data, box, rows, None, [], paths, streets, None)

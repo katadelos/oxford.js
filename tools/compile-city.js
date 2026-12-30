@@ -14,7 +14,6 @@ import {compileFields} from './field-plan.js'
 import {gradeWindrush,gradeOxford,architecture,buildWindrush,resolveStreets,drawFields} from '../src/world/construction.js'
 import {physicalPages} from './physical-pages.js'
 import {doorLayout} from '../src/activity/doors.js'
-import {porterPositions} from '../src/activity/quads.js'
 import {walkingGround} from '../src/survey/walkingGround.js'
 import {doorPages,resolveDoorAccess} from './door-pages.js'
 import {fieldLines} from '../src/survey/mapFields.js'
@@ -115,12 +114,11 @@ async function capture(group,builder,western){
   surfaceStart=plots.index.surfaces.length
   // Walking choices can involve a door or lodge outside the loaded
   // streets. Resolve them once against the complete collision survey.
-  let graph,porters
+  let graph
   if(!western){
     const ground=walkingGround(builder.blocks,plots,clearSites)
     graph=await walkArchive(plots,ground,grade,post)
     const clear=(x,z)=>plots.index.space(x,z)&&ground.streetClear(x,z)
-    porters=porterPositions(clear)
     resolveDoorAccess([...doorSurveys.flatMap(([doors])=>doors),...units.entries],graph,clear)
   }
   const pages=physicalPages(state,surfaces,western,graph?.[2])
@@ -154,7 +152,7 @@ async function capture(group,builder,western){
     if((line[0][0]<= -11000)===western&&plots.footways.has(line))paths.push(i)
   })
   const walks=graph?.slice(0,2).map((array,i)=>store(packPhysical(array,i===1?3:6)))
-  emit({cells:western?undefined:store(plots.index.cells),paths,walks,porters})
+  emit({cells:western?undefined:store(plots.index.cells),paths,walks})
 }
 
 async function atlas(walls,grade){

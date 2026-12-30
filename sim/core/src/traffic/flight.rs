@@ -311,7 +311,7 @@ impl Traffic {
                     .any(|v| v.unsigned_abs() > 110_000_000)
                 || p.dx.unsigned_abs() > 2_000_000
                 || p.dz.unsigned_abs() > 2_000_000
-                || self.flying() && (p.action == PARK || self.cab.is_some() || self.train.is_some())
+                || self.flying() && (p.action == PARK || !matches!(self.journey, Journey::Free))
             {
                 return Err("Invalid flight".into());
             }
@@ -378,8 +378,6 @@ impl Traffic {
         } else {
             if a.pose.action != PARK
                 || player.parent != 0
-                || self.train.is_some()
-                || self.cab.is_some()
                 || distance(a.pose.x - player.x, a.pose.z - player.z) > 4000
                 || (a.pose.y - player.y).abs() > 1500
             {

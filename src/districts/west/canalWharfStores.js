@@ -2,7 +2,7 @@ import {placed} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {gradedSill,run,sides,stack,brickHead} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {canalLevel} from '../../water/valley.js'
 
@@ -15,10 +15,10 @@ function range(id,from,to,depth,eaves,rise,wall,hip=false,level){
   const base=run(...from,...to)
   const s=level===undefined?base:placed(base,0,0,0,level-base.datum)
   s.w=base.w
-  const spec={id:'canal-wharf/'+id,from,to,depth,wall,eaves,roof:{cover:slate,rise},
-    period,source,inferred:'Heights, joinery and internal divisions',base:-2.5,gableBase:-2.5,
-    gableEnds:sides,cornice:wood}
-  const row=hip?hippedRange(spec,s):streetRange(spec,s)
+  const spec={id:'canal-wharf/'+id,from,to,depth,wall,eaves,roof:rangeRoof(rise,slate,hip,wood),
+    period,source,inferred:'Heights, joinery and internal divisions',base:-2.5,
+    gableEnds:sides}
+  const row=streetRange(spec,s)
   for(const f of [row.front,row.rear]){
     f.box(0,eaves-.08,.12,s.w+.18,.155,.174,iron)
     for(const k of sides)f.cyl(k*(s.w/2-.22),eaves/2-.26,.106,.063,.063,eaves+.5,iron,7)

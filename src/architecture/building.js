@@ -44,8 +44,8 @@ export function building(s,spec){
       const stops=face.abutments??=[]
       stops.push(stop)
     }
-    f.aperture=({x=0,width,base=face.base,top,part})=>{
-      const y=(base+top)/2,height=top-base,depth=f.cut(x,y,width,height)
+    f.aperture=({x=0,width,base=face.base,top,part,through=false})=>{
+      const y=(base+top)/2,height=top-base,depth=f.cut(x,y,width,height,through)
       if(depth<0)abut({x,y,width,height,part})
       return depth
     }
@@ -110,7 +110,7 @@ export function building(s,spec){
     if(f.rejectedCuts)face.rejectedCuts=f.rejectedCuts
     // Use the actual cuts, including unlabelled apertures, once doors,
     // bays, yard wings and any explicitly designed plinth are in place.
-    if(f.cut?.openings&&face.base<0&&face.top>=3.8&&!spec.workroom&&
+    if(f.cut?.openings&&face.base<0&&face.top>=3.8&&!spec.workroom&&!spec.roof?.cornice&&
       (face.wall?.role==='brick'||face.wall?.role==='render'))f.beforeBatch(()=>{
       if(f.facing&&f.cut?.openings&&!dressedBase)domesticFoot(f,face,model)
     })

@@ -1,6 +1,6 @@
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {face,gradedSill,stack} from '../../architecture/range.js'
 
 export const red=material('brick','#9e5a42'),brown=material('brick','#895440')
@@ -20,11 +20,9 @@ export function plot(s,[x,z],[X,Z]){
 }
 export function range(f,id,d,h,r,wall,evidence,ends,estimate){
   const spec=record(id,d,h,r,wall,evidence,estimate)
-  if(ends==='hip'){
-    spec.roof.kind='hipped'
-    return hippedRange(spec,f)
-  }
-  return streetRange({...spec,gableEnds:ends},f)
+  spec.roof=rangeRoof(r,slate,ends==='hip')
+  if(ends!=='hip')spec.gableEnds=ends
+  return streetRange(spec,f)
 }
 export function sash(f,id,x,y,w=1.08,h=1.6,n=2,head=false){
   f.opening({id,x,y,width:w,height:h,kind:'sash',lights:n,rows:n===2?2:4})

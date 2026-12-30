@@ -17,8 +17,7 @@ type Point = (i32, i32);
 
 impl Vehicle {
     pub(crate) fn footprint(&self, p: Pose) -> &[[i32; 2]] {
-        if self.parked
-            && self.route.is_some()
+        if matches!(self.service, RoadService::Yard(_))
             && p.kind == kind::CARRIAGE
             && bits::stage(p.action) == yard_stage::YARD
             && p.parent == 0
@@ -804,24 +803,10 @@ impl Yard {
             .iter()
             .enumerate()
             .filter_map(|(i, d)| {
-                let Track::Duty(route) = d.track else {
+                let RoadService::Yard(duty) = city.vehicles[d.model as usize].service else {
                     return None;
                 };
-                let r = &city.routes[route as usize];
-                if r.kind != "cart" || r.stops.len() != 3 || r.stops[0].name != "New Inn Yard" {
-                    return None;
-                }
-                // The arch is the only stretch a cab must retrace in reverse.
-                // The first shared segment on the way home starts at the
-                // outer gatepost. Leave a team length for the last wheel.
-                let out = r.lengths.partition_point(|&s| s < r.stops[1].at);
-                let home = r.lengths.partition_point(|&s| s < r.stops[2].at);
-                let gate = r.points[home..].windows(2).find_map(|inward| {
-                    r.points[..out]
-                        .windows(2)
-                        .position(|p| p[0] == inward[1] && p[1] == inward[0])
-                })?;
-                Some((i, r, r.lengths[gate + 1] + 5000))
+                Some((i, &city.routes[duty.route as usize], duty))
             })
             .collect();
         if stations.len() != 3 {
@@ -832,7 +817,7 @@ impl Yard {
         let mut hands = std::array::from_fn(Worker::new);
         let mut queue = Vec::new();
         let teams = std::array::from_fn(|i| {
-            let (driver, r, clear) = stations[i];
+            let (driver, r, duty) = stations[i];
             let d = &mut drivers[driver];
             let mut team = Team {
                 driver,
@@ -845,14 +830,11 @@ impl Yard {
                 seated: true,
                 stride: 0,
                 change: None,
-                clear,
-                front: r.stops[1].at,
-                destination: r.stops[2].at,
+                clear: duty.clear,
+                front: duty.front,
+                destination: duty.destination,
                 end: *r.lengths.last().unwrap(),
             };
-            d.at = r.start;
-            place(&mut d.pose, &r.points, &r.lengths, d.at);
-            d.pace = 0;
             if d.at == 0 {
                 team.receive(c, i, &mut mounts[team.mount], &mut hands[3 + i], d, start);
                 let h = &mounts[team.mount];
@@ -882,9 +864,6 @@ impl Yard {
         yard.ground(city);
         Some(yard)
     }
-    pub(super) fn owns(&self, j: usize) -> bool {
-        self.teams.iter().any(|t| t.driver == j)
-    }
     fn ground(&mut self, city: &City) {
         for p in self
             .mounts
@@ -911,6 +890,11 @@ impl Yard {
             let Some(r) = city.routes.get(route as usize) else {
                 return true;
             };
+            let Some(RoadService::Yard(duty)) =
+                city.vehicles.get(d.model as usize).map(|v| &v.service)
+            else {
+                return true;
+            };
             t.entered > self.now
                 || t.entered < self.born
                 || t.mount / 2 != i
@@ -921,10 +905,10 @@ impl Yard {
                     .as_ref()
                     .is_some_and(|j| !j.valid() || t.stage != Stage::Yard)
                 || t.stage == Stage::Boarding && self.queue.first() != Some(&i)
-                || r.stops.len() != 3
-                || r.stops[0].name != "New Inn Yard"
-                || r.stops[1].at != t.front
-                || r.stops[2].at != t.destination
+                || route != duty.route
+                || duty.clear != t.clear
+                || duty.front != t.front
+                || duty.destination != t.destination
                 || r.lengths.last() != Some(&t.end)
                 || t.seated && d.pose.parent != HORSE + t.mount as u32
         });

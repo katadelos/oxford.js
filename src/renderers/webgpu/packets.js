@@ -1,3 +1,4 @@
+import {surfaceCodes} from '../../core/archivePaint.js'
 import {archivePages} from './archive.js'
 import {visibility} from './visibility.js'
 import * as T from 'three'
@@ -720,21 +721,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     const {tileOrigin,sectionOffset,cycle,radii,paneGrid,fixture,stroke}=g.attributes
     const d=m.defines??{},t=m.color
-    let kind=d.BOND===-.25?4:d.BOND===4?5.5:d.BOND??0
-    if(d.FINISH)kind=d.FINISH/64
-    else if(d.PAVING)kind=.5
-    else if(d.QUARRY_FLOOR)kind=.75
-    else if(d.EARTH_BANK)kind=.8125
-    else if(d.STOCK_YARD)kind=.875
-    else if(water)kind=14
-    else if(d.DOOR)kind=15
-    else if(d.PANE)kind=6
-    else if(d.LEADED_GLASS)kind=d.GRISAILLE?13:7
-    else if(d.SHOP_PLATE)kind=12
-    else if(d.CANOPY)kind=10
-    else if(d.TREE)kind=16
-    else if(d.GROWTH)kind=18
-    else if(d.RIPARIAN)kind=22
+    let kind=(m.surface??=surfaceCodes(d)).webgpu
+    if(water)kind=14
     else if(stroke)kind=19
     else if(mesh.horsePose||mesh.isSkinnedMesh&&d.ACTOR)kind=20
     else if(g.userData.coat||mesh.userData.animal)kind=17

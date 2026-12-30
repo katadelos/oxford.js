@@ -16,7 +16,7 @@ import {cottage,store} from './duckRanges.js'
 const plan='OS 25-inch SP3512–3513, Hailey'
 const rubble=material('rubble','#bcae93'),dress='#d3c5a7',stoneSlate='#7e776a'
 function plot(name,source=plan){
-  return {id:'hailey/'+name,source,period:1904,gableBase:-2.1,
+  return {id:'hailey/'+name,source,period:1904,base:-2.1,
     inferred:'Heights, joinery, secondary openings, roof divisions and yard uses'}
 }
 

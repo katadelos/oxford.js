@@ -41,6 +41,23 @@ impl Lane {
         between(b, a, 3000.min(length / 3), length)
     }
 
+    fn entry(&self, city: &City, pose: Pose, continuing: bool) -> Option<i64> {
+        let origin = [pose.x, pose.z, pose.y];
+        if (pose.dx, pose.dz) != (0, 0)
+            && origin != self.start
+            && !clear(city, origin, self.inset(Some(origin)))
+        {
+            return None;
+        }
+        // A stopped hire may pull out in either direction from the rank.
+        // Through traffic and successive errands keep their approach bearing.
+        self.turn(if continuing {
+            (pose.dx, pose.dz)
+        } else {
+            (0, 0)
+        })
+    }
+
     fn turn(&self, heading: (i32, i32)) -> Option<i64> {
         let dot =
             (heading.0 as i64 * self.dx as i64 + heading.1 as i64 * self.dz as i64) / UNIT as i64;
@@ -107,17 +124,27 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
         return None;
     }
     let (dx, dz) = direction(b.x - a.x, b.z - a.z);
-    let offset = |width: i32, scale: i32| {
-        let r = (width / 2 - RADIUS - 145).clamp(0, 1710) * scale / 4;
+    // Broad Street's rank stands on the centre line. Leave a lane on
+    // each side wherever the surveyed width allows a team to pass.
+    let offset = |node: &crate::Node, width: i32| {
+        let rank = c
+            .ranks
+            .iter()
+            .any(|&[x, z]| distance(x - node.x, z - node.z) < 11_000);
+        (width / 2 - RADIUS - 145).clamp(0, if rank { 4000 } else { 1710 })
+    };
+    let (left, right) = (offset(a, w), offset(b, h));
+    let shift = |r: i32, scale: i32| {
+        let r = r * scale / 4;
         [
             (r as i64 * dz as i64 / UNIT as i64) as i32,
             (-r as i64 * dx as i64 / UNIT as i64) as i32,
         ]
     };
     for scale in [4, 3, 2, 1, 0] {
-        let [u, v] = offset(w, scale);
+        let [u, v] = shift(left, scale);
         let start = [a.x + u, a.z + v, a.y];
-        let [u, v] = offset(h, scale);
+        let [u, v] = shift(right, scale);
         let finish = [b.x + u, b.z + v, b.y];
         if clear(c, start, finish) {
             // Penalise single-file approaches rather than severing the
@@ -140,6 +167,13 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
         }
     }
     None
+}
+
+fn turn(lanes: &[Lane], blocked: &[(usize, usize)], i: usize, j: usize) -> Option<i64> {
+    if i ^ 1 == j || blocked.binary_search(&(i, j)).is_ok() {
+        return None;
+    }
+    lanes[j].turn((lanes[i].dx, lanes[i].dz))
 }
 
 #[derive(Default)]
@@ -219,11 +253,7 @@ impl Network {
         blocked_turns.sort_unstable();
         // Peel directed approaches that eventually require a U-turn.
         // Keep the spurs in the network for already committed journeys.
-        let follows = |i: usize, j: usize| {
-            i ^ 1 != j
-                && lanes[j].turn((lanes[i].dx, lanes[i].dz)).is_some()
-                && blocked_turns.binary_search(&(i, j)).is_err()
-        };
+        let follows = |i, j| turn(&lanes, &blocked_turns, i, j).is_some();
         let mut choices: Vec<_> = lanes
             .iter()
             .enumerate()
@@ -314,8 +344,6 @@ impl Network {
             return None;
         }
         let target = &city.road.nodes[end];
-        let origin = [from.x, from.z, from.y];
-        let entering = from.dx != 0 || from.dz != 0;
         let Search {
             heap,
             cost,
@@ -329,28 +357,17 @@ impl Network {
         let mut at = start;
         let mut prev = NONE;
         let mut spent = 0;
-        let mut heading = (from.dx, from.dz);
         loop {
             for &i in &self.exits[at] {
-                if i ^ 1 == prev {
-                    continue;
-                }
                 let lane = &self.lanes[i];
-                // Directional state allows a team to circle a block instead
-                // of pivoting in place at the start of its next order.
-                let Some(turn) = lane.turn(heading) else {
+                let movement = if prev == NONE {
+                    lane.entry(city, from, true)
+                } else {
+                    turn(&self.lanes, &self.blocked_turns, prev, i)
+                };
+                let Some(turn) = movement else {
                     continue;
                 };
-                if prev == NONE {
-                    if entering
-                        && origin != lane.start
-                        && !clear(city, origin, lane.inset(Some(origin)))
-                    {
-                        continue;
-                    }
-                } else if self.blocked_turns.binary_search(&(prev, i)).is_ok() {
-                    continue;
-                }
                 let mut hash = (seed ^ (i as u64)).wrapping_mul(0x9e3779b97f4a7c15);
                 hash = (hash ^ (hash >> 31)).wrapping_mul(0xbf58476d1ce4e5b9);
                 // A thirty-second queue is expensive but a sole access
@@ -404,7 +421,6 @@ impl Network {
                 spent = g;
                 let lane = &self.lanes[i];
                 at = lane.to;
-                heading = (lane.dx, lane.dz);
                 break;
             }
             if at == end {
@@ -416,32 +432,111 @@ impl Network {
             order.push(prev);
             prev = parent[prev];
         }
-        let mut path = Path::default();
-        let first = &self.lanes[*order.last()?];
-        let mut entry = if !entering { first.start } else { origin };
-        path.add(entry);
-        for (k, &i) in order.iter().rev().enumerate() {
-            let lane = &self.lanes[i];
-            let a = lane.start;
-            let b = lane.finish;
-            if entry != a {
-                connect(city, &mut path, lane.inset((k == 0).then_some(entry)));
-            }
-            if k + 1 == order.len() {
-                connect(city, &mut path, b);
-                break;
-            }
-            let next = &self.lanes[order[order.len() - k - 2]];
-            connect(city, &mut path, lane.trail());
-            let joint = between(b, next.start, 1, 2);
-            connect(city, &mut path, joint);
-            entry = joint;
-        }
+        order.reverse();
+        let path = self.path(city, from, &order);
         let streets = order
             .into_iter()
             .filter(|&i| self.lanes[i].single)
             .map(|i| i as u32)
             .collect();
         Some((path, streets))
+    }
+
+    fn path(&self, city: &City, from: Pose, order: &[usize]) -> Path {
+        let mut path = Path::default();
+        let mut entry = if (from.dx, from.dz) == (0, 0) && !order.is_empty() {
+            self.lanes[order[0]].start
+        } else {
+            [from.x, from.z, from.y]
+        };
+        path.add(entry);
+        for (k, &i) in order.iter().enumerate() {
+            let lane = &self.lanes[i];
+            if entry != lane.start {
+                connect(city, &mut path, lane.inset((k == 0).then_some(entry)));
+            }
+            let Some(&next) = order.get(k + 1) else {
+                connect(city, &mut path, lane.finish);
+                break;
+            };
+            connect(city, &mut path, lane.trail());
+            entry = between(lane.finish, self.lanes[next].start, 1, 2);
+            connect(city, &mut path, entry);
+        }
+        path
+    }
+
+    // A booking prices all available teams with one search towards the
+    // caller. Follow incoming lanes in reverse, retaining the forward turn
+    // at each junction. Only dispatched errands price demand and diversions.
+    pub fn request(
+        &self,
+        city: &City,
+        x: i32,
+        z: i32,
+        drivers: impl Iterator<Item = (usize, Pose)>,
+    ) -> Option<(usize, Path)> {
+        let end = self.origin(
+            city,
+            Pose {
+                x,
+                z,
+                ..Pose::default()
+            },
+        )?;
+        let mut cost = vec![i64::MAX; self.lanes.len()];
+        let mut via = vec![NONE; self.lanes.len()];
+        let mut heap = BinaryHeap::new();
+        for &out in &self.exits[end] {
+            let incoming = out ^ 1;
+            cost[incoming] = self.lanes[incoming].cost;
+            heap.push(Reverse((cost[incoming], incoming)));
+        }
+        while let Some(Reverse((spent, i))) = heap.pop() {
+            if cost[i] != spent {
+                continue;
+            }
+            let at = self.lanes[i ^ 1].to;
+            for &out in &self.exits[at] {
+                let j = out ^ 1;
+                let Some(bend) = turn(&self.lanes, &self.blocked_turns, j, i) else {
+                    continue;
+                };
+                let next = spent + self.lanes[j].cost + bend;
+                if next < cost[j] {
+                    cost[j] = next;
+                    via[j] = i;
+                    heap.push(Reverse((next, j)));
+                }
+            }
+        }
+        let (_, driver, mut first, pose) = drivers
+            .filter_map(|(driver, pose)| {
+                let start = self.origin(city, pose)?;
+                let a = &city.road.nodes[start];
+                let gap = i64::from(distance(a.x - pose.x, a.z - pose.z));
+                if start == end {
+                    return Some((gap, driver, NONE, pose));
+                }
+                let (price, i) = self.exits[start]
+                    .iter()
+                    .filter_map(|&i| {
+                        let entry = self.lanes[i].entry(city, pose, pose.speed != 0)?;
+                        Some((cost[i].checked_add(entry).filter(|&d| d < i64::MAX)?, i))
+                    })
+                    .min()?;
+                Some((price + gap, driver, i, pose))
+            })
+            .min_by_key(|&(d, j, ..)| (d, j))?;
+        let mut order = Vec::new();
+        while first != NONE {
+            order.push(first);
+            first = via[first];
+        }
+        Some((driver, self.path(city, pose, &order)))
+    }
+    pub fn trip(&self, city: &City, from: Pose, x: i32, z: i32) -> Option<Path> {
+        self.request(city, x, z, std::iter::once((0, from)))
+            .map(|(_, path)| path)
     }
 }

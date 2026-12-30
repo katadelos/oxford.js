@@ -19,7 +19,7 @@ function gateHouse(){
   const range=(frame,id,width,depth,eaves,rise,hip)=>{
     frame.w=width
     return streetRange({id:'swinford/toll-house/'+id,period:1910,wall:hip?dress:rubble,
-      depth,eaves,gableBase:-2.461,gableEnds:sides,roof:{rise,cover:stoneSlates,kind:hip?'hipped':'gable'},
+      depth,eaves,base:-2.461,gableEnds:sides,roof:{rise,cover:stoneSlates,kind:hip?'hipped':'gable'},
       source:'OS SP4408, NHLE 1048311.',inferred:'Hatch spacing, roof pitches, floor levels and rear openings.'},frame)
   }
   const main=face(f,-43.98,-8.92,pi/2)

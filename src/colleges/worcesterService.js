@@ -10,7 +10,7 @@ function range(p,name,x,z,yaw,width,depth,eaves,rise,level,inferred,roof){
   const s=placed(p,x,z,yaw,level)
   s.w=width
   return streetRange({id:'worcester-college/'+name,period:1909,wall,depth,eaves,
-    roof:{cover:tile,rise},gableEnds:[-1,1],gableBase:-2.1,
+    roof:{cover:tile,rise},gableEnds:[-1,1],base:-2.1,
     source:'OS north sheet, VCH Oxford III Worcester College, buildings and ground plan',inferred},s,roof)
 }
 

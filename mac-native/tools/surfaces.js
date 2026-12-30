@@ -59,9 +59,7 @@ function sheets(){
         const {min,max}=geometry.boundingBox
         const mesh=new T.Mesh(geometry,material)
         mesh.userData.level=true
-        const group=new T.Group()
-        group.add(mesh)
-        await pack.tile(group,{kind,bounds:[min.x,min.z,max.x,max.z]})
+        await pack.tile([mesh],{kind,bounds:[min.x,min.z,max.x,max.z]})
       }
     }
   }
@@ -169,7 +167,7 @@ async function streets(pack){
     g.computeBoundingBox()
     const {min,max}=g.boundingBox,mesh=new T.Mesh(g,material)
     mesh.userData.level=true
-    await pack.tile(mesh,{kind:'road',bounds:[min.x,min.z,max.x,max.z],key,offsets})
+    await pack.tile([mesh],{kind:'road',bounds:[min.x,min.z,max.x,max.z],key,offsets})
   }
 }
 

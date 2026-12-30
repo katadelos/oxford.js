@@ -1,7 +1,6 @@
 import {world} from '../survey/southRoads.js'
 import {court,streetGate,swithun,swithunWalk} from '../survey/eastSurvey.js'
 import {tomAngle} from '../survey/tomSurvey.js'
-import {path} from './routes.js'
 
 // Follow each college's own building axes from the pavement through the
 // open lodge. Turns inside follow the gravel walks around the lawns.
@@ -40,20 +39,4 @@ export function quads(){
     [streetGate(-56.85,5.2),streetGate(-56.85,3.15),streetGate(-56.85,-6),court(-17.3,-32.3),court(0,-32.3)],
     [swithun(-1,10.9),...swithunWalk]
   ].map(line=>line.map(([a,b])=>world(a,b)))
-}
-
-// Linger just inside the lodges, leaving the gate walk open. Resolve
-// both shoulders against the full survey, even for a distant arrival.
-export function porterPositions(clear){
-  const gates=quads(),positions=[]
-  for(const i of [3,4,5,6,7]){
-    const at=path(gates[i]).at(7)
-    for(const side of [-1.24,1.24]){
-      const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
-      if(!clear(x,z)||!clear(x+.24,z)||!clear(x-.24,z))continue
-      positions.push([x,z,at.heading+Math.PI+Math.sign(side)*.6])
-      break
-    }
-  }
-  return positions
 }

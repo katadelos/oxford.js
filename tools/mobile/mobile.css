@@ -94,7 +94,7 @@
 .handset:not(.walking) .lookHint,.handset[data-layout=pocket] .lookHint{
   right:50%;transform:translateX(50%);white-space:nowrap;top:calc(var(--top) + 62px);bottom:auto
 }
-.handset:is(.flying,.riding) .lookHint,.handset:has(:is(#rail,#lock,#airship,#cellarAction,#blend):not([hidden]),#cab:not([hidden]) #hail[hidden],small.notice) .lookHint{display:none}
+.handset:is(.flying,.riding) .lookHint,.handset:has(:is(#rail,#lock,#blend):not([hidden]),#cab:not([hidden]) #hail[hidden],small.notice) .lookHint{display:none}
 
 /* Show the actual thumb travel and reserve a separate row for speed and camera. */
 .handset.mobile .stick{
@@ -116,24 +116,24 @@
 .handset.mobile .stick.active span{background:#fff5d1}
 .handset.mobile[data-layout=pocket] .stick{border-color:#fff9;background:#0e282969;box-shadow:inset 0 0 16px #1027226b}
 .handset.mobile[data-layout=pocket] .stick span{background:#fffaefeb;box-shadow:var(--float)}
-.handset.mobile:not(.writing) #fast,.handset.mobile .flightKey{
+.handset.mobile #fast,.handset.mobile .flightKey{
   position:absolute;bottom:var(--speed);min-height:44px;padding:0 14px;gap:4px;border:1px solid var(--hair);
   border-radius:25px;color:var(--cream);background:var(--leaf);font-size:13px;box-shadow:var(--float)
 }
-.handset.mobile:not(.writing) #fast{left:calc(var(--inset) + var(--thumb)/2)}
+.handset.mobile #fast{left:calc(var(--inset) + var(--thumb)/2)}
 .handset.mobile #fast .glyph{width:18px}
 .handset.mobile #fast[aria-pressed=true]{background:var(--brass);color:#132c25}
 .handset.mobile.flying .flightKey{display:flex;right:calc(var(--inset) + var(--thumb)/2);transform:translateX(50%);padding:0 11px;white-space:nowrap}
 .handset.mobile.flying #flight{top:calc(var(--top) + 60px);background:#112d28eb}
 .handset.mobile footer{top:calc(var(--top) + 62px);bottom:auto}
 .handset.mobile #lock{top:calc(var(--top) + 58px)}
-.handset.mobile :is(#rail,#cab,#airship,#cellarAction){bottom:var(--above-bar);max-height:calc(100dvh - var(--above-bar) - var(--top) - 60px);overflow:auto}
-.handset.mobile[data-layout=pocket] :is(#rail,#cab,#airship,#cellarAction){bottom:calc(var(--above-bar) + 152px)}
-.handset.mobile :is(#orbit,#scale,#rail,#cab,#airship){background-color:var(--leaf)}
+.handset.mobile :is(#rail,#cab){bottom:var(--above-bar);max-height:calc(100dvh - var(--above-bar) - var(--top) - 60px);overflow:auto}
+.handset.mobile[data-layout=pocket] :is(#rail,#cab){bottom:calc(var(--above-bar) + 152px)}
+.handset.mobile :is(#orbit,#scale,#rail,#cab){background-color:var(--leaf)}
 .handset.mobile #orbit button{width:44px;height:44px}
 .handset .restoreKey{bottom:var(--bottom);right:var(--side)}
 .handset.quiet .restoreKey{display:flex}
-.handset:is(.quiet,.writing) :is(.keys,.flightKey,.lookHint,#fast,.stick,#orbit,#flight,#scale){display:none!important}
+.handset.quiet :is(.keys,.flightKey,.lookHint,#fast,.stick,#orbit,#flight,#scale){display:none!important}
 
 /* The drawer holds a single task, including the viewer's own settings. */
 .handset .travelSheet{
@@ -176,7 +176,7 @@
   .handset .keys>.primary .glyph{display:none}
 }
 @media(orientation:portrait){
-  .handset.swap.walking :is(#rail,#cab,#airship,#cellarAction){right:auto;left:var(--side)}
+  .handset.swap.walking :is(#rail,#cab){right:auto;left:var(--side)}
 }
 @media(max-height:500px) and (orientation:landscape){
   .handset.mobile,.handset[data-layout=guide],.handset[data-layout=pocket]{
@@ -197,16 +197,16 @@
   .handset.flying .headKeys{justify-content:start}
   .handset.flying .placeName{font:550 14px system-ui}
   .handset .lookHint{display:none}
-  .handset.mobile :is(#rail,#cab,#airship,#cellarAction),.handset.mobile[data-layout=pocket] :is(#rail,#cab,#airship,#cellarAction){
+  .handset.mobile :is(#rail,#cab),.handset.mobile[data-layout=pocket] :is(#rail,#cab){
     top:var(--top);bottom:auto;right:calc(var(--side) + 58px);max-width:calc(100% - var(--side) * 2 - 228px);
     max-height:calc(100dvh - var(--top) - var(--above-bar) - 6px)
   }
-  .handset:has(:is(#rail,#airship,#cellarAction):not([hidden]),#cab:not([hidden]) #hail[hidden]){
+  .handset:has(#rail:not([hidden]),#cab:not([hidden]) #hail[hidden]){
     & .headKeys{justify-content:start}
     & .headKeys .destinationKey{max-width:156px;padding-inline:8px}
     & .headKeys .destinationKey>:first-child{display:none}
   }
-  .handset[data-layout=guide] :is(#rail,#cab,#airship,#cellarAction){right:calc(var(--side) + 112px);max-width:calc(100% - var(--side) * 2 - 260px)}
+  .handset[data-layout=guide] :is(#rail,#cab){right:calc(var(--side) + 112px);max-width:calc(100% - var(--side) * 2 - 260px)}
   .handset .travelSheet{max-height:100%}
   .handset .travelSheet header{padding-block:3px}
   .handset[data-layout=pocket]:not(.walking,.flying) .thumbKeys{right:50%;transform:translateX(50%)}

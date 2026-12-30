@@ -161,38 +161,20 @@ async function localInfill(centres,updates){
 async function load({id,versions,action,selection}){
   const before=performance.now(),updates=[]
   if(!selection?.units?.length&&!selection?.infill?.length)throw Error('No workshop unit selected for '+id)
-  const modules=await Promise.all(selection.units.map(async ([path,fn,kind])=>{
-    const file='src/'+path+'.js',version=versions[file]||0
+  const modules=await Promise.all(selection.units.map(async unit=>{
+    const file='src/'+unit[0]+'.js',version=versions[file]||0
     const module=await import('/'+file+(version?'?v='+version:''))
-    if(typeof module[fn]!=='function')throw Error(file+' does not export builder '+fn+'. Check this scene’s registry and synced modules.')
-    const call=selection.calls?.[file+'#'+fn]
-    const items=kind&&kind!=='ground'&&kind!=='world'?[...module[kind]]:[kind]
-    if(!call&&fn==='high'){
-      if(!selection.context&&selection.units.length===1&&!items.includes(id))items.length=0
-      items.push('other')
-    }
-    return {fn,file,version,module,items,call}
+    return {...production(module,unit,selection,action,id),version}
   }))
-  const single=!selection.context&&modules.some(m=>m.items.includes(id))
   const units=[],registration=[],sites=[]
-  for(const {fn,file,version,module,items,call} of modules){
+  for(const {fn,file,version,builder,items,call} of modules){
     const start=units.length
-    const filter=action.startsWith('street')&&items.some(arg=>selection.ids.includes(arg))
-    for(const arg of items){
-      if(filter&&arg!=='other'&&!selection.ids.includes(arg))continue
-      if(single&&arg!==id)continue
-      const key=arg&&arg!=='ground'&&arg!=='world'&&arg!=='other'?arg:fn
+    for(const {arg,key} of items){
       const name=JSON.stringify([file,fn,arg,call])
       let unit=stages.get(name)
       if(!unit||unit.version!==version){
         // Equal pixels can still have different part attribution. Refresh
         // the source report and leave image reuse to the camera cache.
-        if(fn==='oldSchools'){
-          const {librarySteps}=await import('/src/university/libraryPlan.js')
-          librarySteps.length=0
-        }
-        const spec=call??(fn==='radcliffeCamera'?{frame:'world',placement:'radcliffeSurvey'}:null)
-        const builder=spec?production(module[fn],spec):module[fn]
         unit={...build(builder,arg),version,key,file,call}
         stages.set(name,unit)
         updates.push(key)

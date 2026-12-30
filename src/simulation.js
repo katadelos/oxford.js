@@ -8,6 +8,8 @@ import {Entity,Unit} from './engine/simulation/protocol.js'
 import {sharedStreet} from './viewer/sharedStreet.js'
 import {profile,qualityModes} from './engine/profile.js'
 import {createRenderer} from './renderers/index.js'
+import {mayfly} from './activity/mayfly.js'
+import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {environment} from './lighting/environment.js'
 import {daylight} from './lighting/daylight.js'
@@ -102,6 +104,8 @@ addEventListener('resize',resize)
 const detail=sceneDetail(scene,surfaces,deposits,air)
 street.setNearby(detail.nearby)
 const roofs=skyline(detail.nearby)
+const smoke=import.meta.webgpu?null:chimneys(scene,air.uniforms,detail.nearby)
+const moored=mayfly(scene,shadeActor)
 audio.prepare(pavement,roofs)
 function install(group,steps){
   return startup((function*(){
@@ -165,16 +169,18 @@ function draw(t){
   const seconds=snapshots.time/Unit.HZ
   ui.time(tick)
   flow(seconds,camera.position)
+  const flight=street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
   let sounds
   if(splash.open||$('atlas').open||!Number($('rate').value))audio.map()
-  else sounds=audio.frame(null,false,false,pavement,roofs)
+  else sounds=audio.frame(flight,pavement,roofs)
   const far=air.update(dt,x,ground,z,distance,camera,sounds,drop?.committed&&height<235?camera.position:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   gravel(camera)
   if(air.sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
   else laneWindow(camera.position)
-  street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
-  services.frame(snapshots.visible,seconds,camera)
+  services.frame(snapshots.visible,seconds,camera,sounds)
+  moored(seconds,camera)
+  smoke?.(camera)
   if(air.sun.castShadow&&renderer.shadowMap.needsUpdate){
     detail(camera,true,viewport.height,display.range,air.shadowVolume())
     backend.shadow(scene,camera,air)

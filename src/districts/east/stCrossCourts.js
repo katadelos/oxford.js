@@ -1,6 +1,6 @@
 import {Color} from 'three'
 import {placed,retain} from '../../core/placement.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {hippedRange,rangeRoof} from '../../architecture/hipped.js'
 import {crossGable} from '../../architecture/gable.js'
 import {face,run,wall,arch,pi,sides,groundLevel,gradedSill,brickHead,slate,oak,iron} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
@@ -550,14 +550,14 @@ export function parkVilla(frame,number,depth,h,rise,tint,cover){
   const [garden,gables,bay,shape]=parks[number-1],width=frame.w
   const wilkinson=number<=2,pale=number===4||number===10
   const wall=material('brick',wilkinson||number===3?'#ad9371':tint)
-  const data={id:'south-parks-road/'+number,period:1900,depth,eaves:h,storeys:2,base:-2.753,gableBase:-2.753,
-    wall,roof:{rise,cover,kind:shape==='hip'?'hipped':'pitched'},source:parksSource,
+  const data={id:'south-parks-road/'+number,period:1900,depth,eaves:h,storeys:2,base:-2.753,
+    wall,roof:rangeRoof(rise,cover,shape==='hip'),gableEnds:sides,source:parksSource,
     inferred:'Rear service divisions and finishes. Lost elevations outside Nos. 1–3 and 6–7 are provisional.'}
-  const house=shape==='hip'?hippedRange(data,frame):streetRange({...data,gableEnds:sides},frame)
+  const house=streetRange(data,frame)
   const {front:f,rear}=house
   const line=wilkinson?'#65493b':pale?'#aa8962':'#bf9f77'
   for(const k of sides){
-    const side=house.ends?house.ends[k]:k===1?house.right:house.left
+    const side=house.ends[k]
     for(const y of [2.118,5.736]){
       for(const u of [-.222*depth,.222*depth]){
         if(number===2&&k===1&&u<0&&y<3){plainDoor(side,u);continue}
@@ -565,7 +565,7 @@ export function parkVilla(frame,number,depth,h,rise,tint,cover){
         if(number===2)pointedHead(side,u,y+1.004,1.47)
       }
     }
-    if(house.ends)lights(side,'attic',0,h+.943,1.743,1.57,2,3)
+    if(shape!=='hip')lights(side,'attic',0,h+.943,1.743,1.57,2,3)
     side.box(0,4.101,.05,depth,.177,.174,line)
     const x=k*width*.32
     let rooms=f,axis=x

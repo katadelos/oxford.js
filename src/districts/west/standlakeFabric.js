@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
-import {panels,facingDepth} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
 import {run,sides,gradedSill,groundLevel,stack,iron} from '../../architecture/range.js'
 import {patch} from '../../architecture/nearby.js'
 import {roofPatch,covering} from '../../architecture/roofs/cover.js'
@@ -70,31 +70,20 @@ export function range(id,ends,depth,eaves,rise,wall=rubble,cover=stoneSlates,opt
   if(room){
     const {x=0,width=1.16,top}=room
     const base=gradedSill(f,x,width,.055)
-    for(const plane of [front,rear,...Object.values(returns)]){
-      const cut=plane.cut,holes=[]
-      plane.cut=(u,y,w,h)=>{
-        const low=y-h/2,high=y+h/2
-        if(low<top)holes.push({left:u-w/2,right:u+w/2,bottom:low,head:Math.min(high,top)})
-        return cut(u,y,w,h)
-      }
-      plane.beforeBatch(()=>panels(plane.w,-.65,top,holes,(u,y,w,h)=>
-        plane.box(u,y,-facingDepth-.107,w,h,.214,'#d2c6ac')))
-    }
-    for(const k of sides){
-      const w=f.w/2-width/2-k*x
-      f.obstacle(k*(f.w-w)/2,-.18,w,.37)
-      f.obstacle(k*(f.w/2-.18),-depth/2,.37,depth)
-    }
-    f.obstacle(0,.18-depth,f.w,.37)
+    for(const plane of [front,rear,...Object.values(returns)])
+      lineWall(plane,{base:-.65,top,depth:.214,material:'#d2c6ac'})
+    for(const k of sides)f.obstacle(k*(f.w/2-.18),-depth/2,.37,depth)
+    wallPiers(rear,.37,rear.w,-.18)
     paving(f,.145-f.w/2,.145-depth,f.w-.29,depth-.145,room.open?'#a08461':'#8d806a')
     f.box(0,top,-depth/2,f.w-.31,.11,depth-.31,'#ccc1a4')
     const beams=Math.ceil(f.w/2.47)
     for(let i=1;i<beams;i++)f.box(f.w*(i/beams-.5),top-.13,-depth/2,.167,.21,depth-.58,boards)
     if(room.open){
-      front.aperture({x,width,base,top:base+room.open,part:'cart-entry'})
+      front.aperture({x,width,base,top:base+room.open,part:'cart-entry',through:true})
       f.box(x,base+room.open+.11,.01,width+.64,.22,.4,boards)
     }else front.door({id:'entrance',x,width,height:room.height??2.11,sill:base,
       kind:'boarded',walkThrough:'left',paint:room.paint??paint})
+    wallPiers(front,.37,front.w,-.18)
     path([f.survey(x,.04),f.survey(x,room.apron??2.6)],width+.48)
   }
   if(cover!==straw)for(const side of [front,rear]){

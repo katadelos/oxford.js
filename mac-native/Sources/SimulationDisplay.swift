@@ -144,10 +144,10 @@ final class SimulationDisplay {
         let lookup = Dictionary(uniqueKeysWithValues:book.vehicles.enumerated().map { ($0.element.make,$0.offset) })
         motorIndex = catalog.vehicles.map { lookup[$0] }
         teams = catalog.vehicles.enumerated().map { index,make in
-            let kind = lookup[make].flatMap { book.vehicles[$0].kind } ?? make
+            if traffic.drivers.indices.contains(index) { return traffic.drivers[index] }
+            guard let i = lookup[make], let kind = book.vehicles[i].kind else { return nil }
             let name = kind == "cart" ? "carrier" : kind
-            return traffic.drivers.indices.contains(index) && traffic.drivers[index].kind == name
-                ? traffic.drivers[index] : traffic.drivers.first { $0.kind == name }
+            return traffic.drivers.compactMap { $0 }.first { $0.kind == name && !$0.duty }
         }
         let trains: Trains = try read("railway.json")
         rail = trains

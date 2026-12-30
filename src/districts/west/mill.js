@@ -3,7 +3,7 @@ import {building} from '../../architecture/building.js'
 import {facingDepth} from '../../core/facade.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {gableFace} from '../../architecture/gable.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {tree} from '../../landscape/trees.js'
 import {material} from '../../architecture/materials.js'
 import {face,stack,gradedSill,pi,wall as boundary} from '../../architecture/range.js'
@@ -33,9 +33,9 @@ export function parkEnd(s){
   }
   const source='POX0081074, POX0105912 (1907), Minn POX0106398 (1909), POX0106399 (1913), Taunt POX0105901 (1919), POX0105971 (1920)'
   function range(f,id,depth,eaves,rise,wall,hipped=false){
-    return (hipped?hippedRange:streetRange)({id:'park-end/'+id,period:1907,source,
+    return streetRange({id:'park-end/'+id,period:1907,source,
       inferred:'Plot divisions, heights, back lights, colours and shop fittings. Later views used for surviving fabric.',
-      depth,eaves,wall,gableEnds:[-1],roof:{kind:hipped?'hipped':'pitched',rise,cover:slate}},f)
+      depth,eaves,wall,gableEnds:[-1],roof:rangeRoof(rise,slate,hipped)},f)
   }
   function light(f,id,x,y,width=1.13,height=1.62){
     f.opening({kind:'sash',id,x,y,width,height,lights:3,rows:4})

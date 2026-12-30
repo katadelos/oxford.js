@@ -1,7 +1,7 @@
 import {face,trim,groundLevel} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
 import {streetRange,stoneLight} from '../architecture/stoneRange.js'
-import {hippedRange} from '../architecture/hipped.js'
+import {rangeRoof} from '../architecture/hipped.js'
 import {historicDoor} from '../architecture/craft/historicDoor.js'
 import {battlement,gothicOrder} from '../architecture/gothic/orders.js'
 import {drapedStatue} from '../architecture/ornament/figureRelief.js'
@@ -15,10 +15,9 @@ const tiles=material('slate','#827665')
 function range(site,id,[x,z,a,b],depth,eaves,rise,source,hip=false){
   const f=face(face(site,(x+a)/2,(z+b)/2,Math.atan2(z-b,a-x)),0,depth/2)
   f.w=Math.hypot(a-x,b-z)
-  return (hip?hippedRange:streetRange)({id:'corpus-christi/'+id,period:1908,source,
+  return streetRange({id:'corpus-christi/'+id,period:1908,source,
     inferred:'Heights, flue positions and obscured rear lights estimated. OS 25-inch ridge axes.',
-    depth,eaves,wall:hip?ashlar:rubble,roof:{rise,cover:hip?'#756d63':tiles},
-    gableEnds:hip?undefined:[-1,1]},f)
+    depth,eaves,wall:hip?ashlar:rubble,roof:rangeRoof(rise,hip?'#756d63':tiles,hip),gableEnds:[-1,1]},f)
 }
 function door(f,id,x,w=1.12){
   historicDoor(f,{id,x,width:w,height:2.34,rise:.28,trim,paint:'#49382c'})

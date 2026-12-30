@@ -139,7 +139,7 @@ function house([a,b,A,B],depth,eaves,rise,down,up,cover=slab,stacks='lr'){
     source:'OS SP3510–3611, WODC Witney & Cogges CAA §§8.3–4',
     inferred:'Openings, yard windows, chimneys and hood',
     from:[a,b],to:[A,B],depth,eaves,roof:{rise,cover},wall:material('rubble',stone),
-    gableEnds:[],gableBase:base
+    gableEnds:[],base
   },line)
   const width=front.w
   for(const [level,row] of [down,up].entries()){

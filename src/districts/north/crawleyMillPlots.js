@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {site} from '../../core/site.js'
-import {panels} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
 import {industrialFlue} from '../../architecture/industrial.js'
 import {blanketBale,spokedWheel} from '../../architecture/freight.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -21,20 +21,9 @@ import {fullingPlan as old} from './crawleyMillLevels.js'
 const stone=material('rubble','#b8a98d'),ash=material('ashlar','#cebf9f')
 const tile='#887f71',oak='#644a34',iron='#383731',paint=material('paint','#a79e81')
 
-// Limewashed lining under a solid upper storey. Stop it at every
-// aperture including the gables. The floor ends at the jamb reveals.
-function lining(f,h){
-  const holes=[],cut=f.cut
-  f.cut=(x,y,w,d)=>{
-    if(y-d/2<h)holes.push({left:x-w/2,right:x+w/2,bottom:y-d/2,head:Math.min(h,y+d/2)})
-    return cut(x,y,w,d)
-  }
-  f.beforeBatch(()=>panels(f.w,0,h,holes,(x,y,w,d)=>f.box(x,y,-.29,w,d,.26,'#d4cdb8')))
-}
-
 function entrance(f,plan,door){
   const [x,w,length]=door,h=2.49,dy=plan.foot(door)-plan.level,angle=-Math.atan2(dy,length)
-  f.aperture({x,width:w,base:0,top:h})
+  f.aperture({x,width:w,base:0,top:h,through:true})
   f.part('entry-'+x,{kind:'passage',x,y:h/2,width:w,height:h})
   f.box(x,h+.108,-.101,w+.53,.216,.63,oak)
   f.box(x,-.053,-.206,w,.106,.414,ash)
@@ -75,16 +64,11 @@ export function millHall(plan,{id,eaves,rise,ceiling,wall,cover,source,inferred,
     ends[k]=model.elevation(k===1?'right-gable':'left-gable',end,{width:d,base:-.21,top:eaves+rise})
     f.obstacle(k*(w/2-.21),-d/2,.42,d)
   }
-  for(const p of [front,rear,...Object.values(ends)])lining(p,ceiling)
-  let edge=-w/2
-  for(const door of doors){
-    const [x,width]=door,left=x-width/2
-    entrance(front,plan,door)
-    f.obstacle((left+edge)/2,-.21,left-edge,.42)
-    edge=left+width
-  }
-  f.obstacle((w/2+edge)/2,-.21,w/2-edge,.42)
-  f.obstacle(0,.21-d,w,.42)
+  for(const p of [front,rear,...Object.values(ends)])
+    lineWall(p,{base:0,top:ceiling,depth:.26,material:'#d4cdb8'})
+  for(const door of doors)entrance(front,plan,door)
+  wallPiers(front,.42)
+  wallPiers(rear,.42)
   for(const [lo,hi] of [[-w/2,race[0]],[race[1],w/2]]){
     f.box((lo+hi)/2,-2.31,-d/2,hi-lo,4.2,d,wall)
     for(const z of [-.054,.054-d])f.box((lo+hi)/2,-.36,z,hi-lo,.29,.16,ash)
@@ -244,7 +228,7 @@ export function worksRange(id,ends,depth,eaves,rise,bays,{cover=tile,wall=stone,
   const host=run(a,b,A,B)
   const low=Math.min(...sides.flatMap(k=>[0,-depth].map(z=>groundLevel(host,k*host.w/2,z))))
   const range=streetRange({id,period:1904,from:[a,b],to:[A,B],depth,wall,eaves,roof:{rise,cover},
-    gableEnds:returns,gableBase:Math.min(-1.42,low-.31),source,
+    gableEnds:returns,base:Math.min(-1.42,low-.31),source,
     inferred:'Use of individual ranges, roof height, stack, door and light positions'},host)
   const {front,rear:back}=range
   const room=eaves>4.74

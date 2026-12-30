@@ -154,41 +154,13 @@ def patches(mask, origin, limit):
             for i in ranked[:limit]]
 
 
-def street_paths(data, box):
-    """Clip in centimetres. Keep disjoint visits to the window separate."""
-    a, b, A, B = (round(v * 100) for v in box)
-    rect = (a, b, A - a + 1, B - b + 1)
-    for i, street in enumerate(data["streets"]):
-        if street is None:
-            continue
-        points = street[0]
-        if not overlaps(box, extent(points)):
-            continue
-        line = []
-        for p, q in zip(points, points[1:]):
-            hit, start, end = cv2.clipLine(rect, tuple(round(v * 100) for v in p), tuple(round(v * 100) for v in q))
-            if not hit or start == end:
-                continue
-            start, end = [[v / 100 for v in point] for point in (start, end)]
-            if line and line[-1] != start:
-                yield i, line
-                line = []
-            if not line:
-                line.append(start)
-            line.append(end)
-        if line:
-            yield i, line
-
-
-def probe(args, live, data, box, **options):
-    streets = list(street_paths(data, box)) if args.streets else []
-    routes = args.path + [line for _, line in streets]
-    if not routes:
-        return [], streets, None
-    reply = live.command("probe", paths=routes, **options)
-    if len(reply["paths"]) != len(routes):
+def probe(args, live, box, **options):
+    if not args.streets and not args.path:
+        return [], [], None
+    reply = live.command("probe", paths=args.path, streetBounds=box if args.streets else None, **options)
+    if len(reply["paths"]) != len(args.path) + len(reply["streets"]):
         raise ValueError("Incomplete route check. Repeat the audit.")
-    return reply["paths"], streets, reply["timing"]
+    return reply["paths"], reply["streets"], reply["timing"]
 
 
 def overlay(path, origin, image, missing, excess, unknown, context, walls, routes, paths, scan):

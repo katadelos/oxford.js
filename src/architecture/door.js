@@ -12,7 +12,7 @@ export function doorway(s,{id,x=0,z=s.cut?-.046:.092,width,height,sill=.12,
   paint='#463024',trim='#dfcdab',kind='panelled',fanlight,fanHeight=0,paired=false,walkThrough=false}){
   if(costs)s=costs.part(s,id)
   const total=height+fanHeight,y=sill+total/2
-  const depth=s.cut?.(x,y,width,total)
+  const depth=s.cut?.(x,y,width,total,!!walkThrough)
   const entry=s.part?.(id,{kind:'entrance',x,y,z,width,height:total,sill,paint,trim,
     leaf:kind,leafHeight:height,paired,fanlight,fanHeight,depth})
   doorcase(s,{x,z,width,height,sill,trim,fanlight,fanHeight})

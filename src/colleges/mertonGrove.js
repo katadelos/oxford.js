@@ -51,7 +51,7 @@ export function mertonGrove(ground){
     const axis=face(s,x,z,yaw),f=face(axis,0,depth/2)
     f.w=width
     return streetRange({id:'merton/'+id,period:1903,source,inferred,wall,depth,eaves,
-      roof:{rise,cover:material('slate',slate)},gableEnds:sides,gableBase:-2.62},f,()=>{
+      roof:{rise,cover:material('slate',slate)},gableEnds:sides,base:-2.62},f,()=>{
         wings.push({x,z,yaw,width:width+.2,depth:depth+.24,y:eaves,rise})
       })
   }

@@ -255,7 +255,7 @@ async function packStreets(tiles,surfaces,local,mark){
       attributes[name]=field??attributeColumn(a,store,probing?null:commands,name)
     }
     const levels=shape?.variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
-    shapes.push({type:g.type,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
+    shapes.push({type:g.type,strip:g.userData.strip,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
       parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
   }
   const images=new WeakMap()

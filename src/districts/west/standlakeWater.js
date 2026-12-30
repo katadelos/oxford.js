@@ -19,7 +19,7 @@ export function cornMill(id,ends,d,storeys,source){
   const f=placed(g,0,0,0,lift)
   f.w=g.w
   const {front,rear,ends:returns}=streetRange({id,source,period:1910,depth:d,eaves:h,
-    wall:rubble,roof:{rise:d*.38,cover:'#81654f'},gableEnds:sides,gableBase:-.27,
+    wall:rubble,roof:{rise:d*.38,cover:'#81654f'},gableEnds:sides,base:-.27,
     inferred:'Number of storeys, floor level, lucam, hoisting tackle, casements, apron and pentrough.'},f)
   const n=Math.round(f.w/3.25)
   for(let j=0;j<n;j++){

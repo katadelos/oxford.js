@@ -4,7 +4,7 @@ import {building} from '../../architecture/building.js'
 import {gableFace} from '../../architecture/gable.js'
 import {face,brickHead,stack,sides,pi,pitch} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {hippedRange} from '../../architecture/hipped.js'
+import {rangeRoof} from '../../architecture/hipped.js'
 import {material} from '../../architecture/materials.js'
 import {gateway,paling,standard} from './gwrApproach.js'
 
@@ -13,9 +13,9 @@ const iron='#323a39',wood='#69493a',paint='#405448',slate='#565659',sand='#bcaa8
 const source='OS 25-inch Jericho / Osney, SP 505 062'
 function range(f,id,w,depth,eaves,rise,wall,evidence,inferred,hip=false){
   f.w=w
-  return (hip?hippedRange:streetRange)({id:'gwr-station/'+id,period:1907,depth,eaves,wall,
-    gableEnds:sides,source:source+'. '+evidence,inferred,base:-2.7,gableBase:-2.7,
-    roof:{kind:hip?'hipped':'pitched',rise,cover:slate}},f)
+  return streetRange({id:'gwr-station/'+id,period:1907,depth,eaves,wall,
+    gableEnds:sides,source:source+'. '+evidence,inferred,base:-2.7,
+    roof:rangeRoof(rise,slate,hip)},f)
 }
 function sash(f,id,x,y,w=1.09,h=1.54,n=2){
   f.opening({id,kind:'sash',x,y,width:w,height:h,lights:n,rows:4})

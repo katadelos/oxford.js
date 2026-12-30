@@ -35,9 +35,6 @@ export function character(id,role=civilian){
     scale:fitted?1:(lady?.87:.93)+(id*7%11)*.014}
 }
 
-export function childStyle(style){
-  return young*styles+style%styles
-}
 export function occupation(style){
   return Math.floor(style/styles)
 }

@@ -2,13 +2,11 @@
 // and a horizontal deck can both occupy this point in plan.
 import {Ray,Vector3} from 'three'
 import {world} from '/src/survey/southRoads.js'
-import {libraryFloor,nearLibrary} from '/src/university/libraryPlan.js'
-import {cameraFloor,nearCamera} from '/src/districts/radcliffe/cameraFloorWalk.js'
+import {floorSites} from '/src/survey/floorSites.js'
 import {pieces,metres} from './oxmembers.js'
+import {sampleRoute,report,radius,height} from './oxroute.js'
 
-const radius=.23,height=1.78
 const address=u=>({source:u.file,function:u.key})
-const round=m=>Math.round(m*100)/100
 
 // A merged mesh can contain both sides of a stair well. Clip each face to
 // the body before measuring its horizontal distance. The centre ray checks
@@ -82,59 +80,23 @@ function clearance(units,samples){
   }
 }
 
-function report({length,samples}){
-  const contacts=[]
-  let run,step=0,stepAt,previous,nearest
-  for(const p of samples){
-    const {at,feet,room,blocked}=p
-    if(!blocked){
-      const dy=Math.abs(feet-previous)
-      if(dy>step){step=dy;stepAt=at}
-      if(room<(nearest?.room??Infinity))nearest=p
-    }
-    previous=blocked?undefined:feet
-    const centre=room<height||p.gap===0
-    const kind=blocked?'blocked':centre?'centre':p.gap<radius?'shoulder':null
-    if(!kind){run=null;continue}
-    const gap=centre?0:p.gap,solid=room<height?p.overhead:p.solid
-    if(!run||run.kind!==kind){
-      run={kind,from:at}
-      contacts.push(run)
-    }
-    if(run.gap==null||gap<run.gap||gap===run.gap&&room<run.headroom_m){
-      Object.assign(run,{at,gap,feet_m:metres(feet),headroom_m:room,owner:blocked?.owner??solid,
-        cause:blocked?.cause,solid})
-    }
-    run.to=at
-  }
-  for(const hit of contacts){
-    hit.gap=hit.gap<radius?metres(hit.gap):null
-    hit.headroom_m=Number.isFinite(hit.headroom_m)?metres(hit.headroom_m):null
-  }
-  const level=p=>p.blocked?null:metres(p.feet)
-  return {length_m:round(length),samples:samples.length,start_feet_m:level(samples[0]),
-    end_feet_m:level(samples.at(-1)),max_step_m:metres(step),step_at:stepAt,
-    min_headroom_m:nearest?metres(nearest.room):null,headroom_at:nearest?.at,
-    headroom_owner:nearest?.overhead,contacts}
-}
-
-export function indoorRoutes(units,elevation,paths,poses){
-  const library=units.find(u=>u.file==='src/university/oldSchools.js')
-  const camera=units.find(u=>u.file==='src/districts/radcliffe/radcliffeCamera.js')
+export function indoorRoutes(units,elevation,paths,poses,free){
+  const owners=new Map(units.map(u=>[u.key,u]))
+  const sites=floorSites(free).filter(site=>owners.has(site.owner))
   const checks=[],routes=new Map(),eyes=new Map()
   function sample(a,b,feet,snap,pose){
     const [x,z]=world(a,b),ground=elevation(x,z)
-    const host=camera&&nearCamera(x,z)?camera:library&&nearLibrary(x,z)?library:null
+    const site=sites.find(s=>s.near(x,z,a,b))
     if(pose&&!pose.floor){
       // A saved photograph can use a fixed datum for a raised lens
       // outside the building. Only --floor-eye asserts a standing deck.
-      if(!host)return
+      if(!site)return
       feet=(pose.datum??ground)+pose.above-1.65
     }
-    const floor=host&&(host===camera?cameraFloor:libraryFloor)(x,z,feet,snap)
+    const floor=site?.query(x,z,feet,snap,a,b)
     if(pose&&!pose.floor&&floor==null)return
     let blocked
-    if(host&&floor===null)blocked={cause:'Floor collision or missing deck',owner:address(host)}
+    if(floor===null)blocked={cause:'Floor collision or missing deck',owner:address(owners.get(site.owner))}
     else if(floor!=null)feet=floor
     else if(Math.abs(ground-feet)>.24)blocked={cause:'No reachable floor in selected builders'}
     else{
@@ -142,25 +104,13 @@ export function indoorRoutes(units,elevation,paths,poses){
       const mask=units.find(u=>!u.free(x,z,a,b))
       if(mask)blocked={cause:'Ground collision',owner:address(mask)}
     }
-    const p={at:[round(a),round(b)],x:a,z:b,feet,pose,blocked,gap:radius,room:Infinity}
+    const p={x:a,z:b,feet,pose,blocked,gap:radius,room:Infinity}
     checks.push(p)
     return p
   }
   for(const {points,feet} of paths){
     if(feet==null)continue
-    let length=0,previous=feet
-    const samples=[]
-    for(let j=1;j<points.length;j++){
-      const [a,b]=points[j-1],[u,v]=points[j]
-      const span=Math.hypot(u-a,v-b),n=Math.max(1,Math.ceil(span/.075))
-      for(let i=j===1?0:1;i<=n;i++){
-        const p=sample(a+(u-a)*i/n,b+(v-b)*i/n,previous,!samples.length)
-        samples.push(p)
-        if(!p.blocked)previous=p.feet
-      }
-      length+=span
-    }
-    routes.set(points,{length,samples})
+    routes.set(points,sampleRoute(points,.075,feet,sample))
   }
   for(const pose of poses){
     const p=sample(...pose.at,pose.datum,true,pose)

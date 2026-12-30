@@ -673,7 +673,7 @@ export function collegeChapel(c){
   const {front:street,rear:court,ends}=streetRange({...spec('chapel',depth,parapetBed,rise,
     '1744 Oxford Almanack and RCHME in Edgar/Oliver (2024), pp 18,34. POX0095847 (1899); POX0411151 (1987–89); Pembroke College Memorials, 1919 appeal.'),
     inferred:'North elevation proportions, hip, south blind panels, rear lighting and door furniture estimated. The shorter ante-chapel light is taken as the plain one. Glass colours stand for Kempe without reconstructing figures.',
-    gableBase:-3.4,frontDepth:.402,rearDepth:.402,gableEnds:sides,eavesTrim:false,
+    base:-3.4,frontDepth:.402,rearDepth:.402,gableEnds:sides,eavesTrim:false,
     roof:{kind:'hipped',rise,cover:slate}},g,(_,shape)=>chapelRoof(c,shape))
   const step=chapelOrder(court,ends[-1]),rearStone=material('ashlar','#b5a183')
   for(let i=0;i<4;i++){

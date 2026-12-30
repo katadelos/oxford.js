@@ -150,7 +150,7 @@ export function eastRow(map,id,start,end,count,form,brick,h,garden,back,options=
   const {front:f,rear,ends}=streetRange({id,from,to,depth,eaves:h,wall,period:1905,
     roof:{kind:'pitched',rise,cover:slateRoof},gableEnds:options.ends,frontDepth:entranceDepth(setback),
     source:source+' '+options.evidence,inferred},s)
-  for(const [side,end] of Object.entries(ends??{})){
+  for(const [side,end] of Object.entries(ends)){
     end.opening({...sash,id:'stair',x:+side*1.51,y:3.59,width:.87,height:1.39})
     end.opening({...sash,id:'pantry',x:-side*1.59,y:1.51,width:.81,height:1.16,lights:2})
   }

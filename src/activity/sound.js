@@ -1,3 +1,5 @@
+import {samples as trainSamples} from '../rail/voices.js'
+import {panelLength} from '../rail/trackPanel.js'
 import {millSound} from './millSound.js'
 import {gearAt,engineRPM} from './transmission.js'
 import {Vector3,MathUtils} from 'three'
@@ -42,9 +44,9 @@ function murmur(context){
 
 function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   const context=output.context,make=sampler(context)
-  const street=context.createBiquadFilter(),volume=context.createGain()
+  const street=context.createBiquadFilter()
   street.type='lowpass'
-  street.connect(volume).connect(output)
+  street.connect(output)
   // A scheduled exponential ramp keeps running on the audio clock.
   // Do not enqueue the same target again on every animation frame.
   const targets=new WeakMap()
@@ -94,10 +96,6 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   }
   const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
   const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
-  // Two slightly out-of-step engines under the propeller beat.
-  const engines=loop(make(4,(t,l,m)=>(
-    .26*Math.sin(tau*60*t)+.22*Math.sin(tau*60.75*t)+.13*Math.sin(tau*120*t)+2.3*l+.25*m
-  )*(.81+.19*Math.sin(tau*10.75*t))))
   const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
   const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
   // A second, resonant layer for individual drops hitting a roof.
@@ -158,7 +156,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     +(.22*Math.sin(2451*t)+.13*Math.sin(3084*t)+.22*Math.sin(4216*t))*Math.exp(-1.74*t))
   const east=new Vector3()
   const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
-  let nearLeft,nearRight,snow,wet,enclosed
+  let nearLeft,nearRight,snow,wet
   const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
   const flyerShift=doppler()
   let lastSpoke=0
@@ -178,7 +176,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     let i=Math.floor(Math.random()*bank.length)
     if(bank[i]===p.lastFoot)i=(i+1+Math.floor(Math.random()*(bank.length-1)))%bank.length
     p.lastFoot=bank[i]
-    const bus=self||boards&&enclosed?output:street
+    const bus=self?output:street
     const damp=exposed&&wet&&!snow
     voice(bank[i][d>5||damp?1:0],level,pan,pitch,false,when,bus)
     if(damp&&d<5){
@@ -261,7 +259,36 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     track.travel=travel
     track.time=now
   }
+  // Passenger and yard engines use the same committed distance and speed.
+  // Emit joint impacts only across continuous samples, never across a seek.
+  const trains=new Map(),audible=document.getElementById('trainSound')
+  let bank
+  function rail(row,x,z){
+    if(!audible.checked)return
+    const d=Math.hypot(camera.position.x-x,camera.position.z-z)
+    if(d>=250)return
+    bank??=trainSamples(context)
+    const at=row.travel*.001,speed=Math.abs(row.speed)*.001
+    let track=trains.get(row.id)
+    if(!track){
+      track={wheel:loop(bank.rolling),steam:loop(bank.hiss),at}
+      trains.set(row.id,track)
+    }
+    const gain=1/(1+(d/24)**2),side=pan(x,z,d)
+    track.active=true
+    track.wheel(.13*gain*Math.min(1,speed/8),.63+speed*.025,side)
+    track.steam(.046*gain,1,side)
+    if(speed&&Math.abs(at-track.at)<4&&Math.floor(at/panelLength)!==Math.floor(track.at/panelLength))
+      voice(bank.clack,.19*gain,side,random(.92,1.08))
+    track.at=at
+  }
   function finish(){
+    for(const [id,t] of trains){
+      if(t.active){t.active=false;continue}
+      t.wheel.stop()
+      t.steam.stop()
+      trains.delete(id)
+    }
     left(.16*nearLeft/(nearLeft+4),.93,-.58)
     right(.16*nearRight/(nearRight+4),1.04,.58)
     for(const [vehicle,track] of rolling){
@@ -344,9 +371,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const roll=smoothstep(pace,.1,3)*(.032+.007*pace+.043*wet+.034*scrub)
     track.tyres(roll*gain*(snow?.5:1),(.48+.08*pace)*ratio,side)
   }
-  const listeners={walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
-  return (flight,inside,covered)=>{
-    enclosed=inside
+  const listeners={rail,walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
+  return flight=>{
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=0
@@ -359,8 +385,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
       if(now-at<.5)voice(rumble,.84/(1+distance/820),pan(x,z,distance),random(.76,1.03))
       pending=null
     }
-    ease(street.frequency,enclosed?640:covered?2800:snow?4300:15500)
-    ease(volume.gain,enclosed?.14:covered?.77:1)
+    ease(street.frequency,snow?4300:15500)
     // A single linen helix with twelve radial battens per turn. Follow
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
@@ -375,10 +400,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const spoke=Math.floor(phase*6/tau)
     if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,shift*random(.82,1.05))
     lastSpoke=spoke
-    engines(flight?.airship?.19:0,.88+travel*.007)
-    const gust=flight&&!source&&!flight.airship ? .24 : 1
-    wind(.031+.084*air.storm.value+gust*(.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
-    const sheltered=wet&&(enclosed||covered||roof(eye.x,eye.z,0)>eye.y+.12)
+    wind(.031+.084*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32),.81+Math.min(.5,travel/62))
+    const sheltered=wet&&roof(eye.x,eye.z,0)>eye.y+.12
     rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))
     patter(sheltered?.135:0)
     const [a,b]=grid(eye.x,eye.z)
@@ -523,11 +546,11 @@ export function soundscape(camera,air){
     }
     return master.context.state==='running'
   }
-  function frame(flight,enclosed,covered,pavement,roof){
+  function frame(flight,pavement,roof){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(!update(false))return
     if(!mix)prepare(pavement,roof)
-    return mix?.(flight,enclosed,covered)
+    return mix?.(flight)
   }
-  return {start,prepare,frame,map:()=>update(true),get output(){return active&&master.context.state==='running'?effects:null}}
+  return {start,prepare,frame,map:()=>update(true)}
 }

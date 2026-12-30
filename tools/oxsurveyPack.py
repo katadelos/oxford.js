@@ -76,7 +76,7 @@ def lidar_samples(face, depth):
 
 
 def pack(args, model):
-    from oxdevelop import atomic
+    from oxboards import atomic
     from oxphoto import registered
 
     faces = model["elevations"]

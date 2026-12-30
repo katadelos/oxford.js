@@ -12,7 +12,7 @@ import {metalwork} from './metalwork.js'
 
 const turnout=road(reliefLink),shed=road(shedLead),loop=road(secondRoad)
 const start=shuntLead[0],excess=turnout.length+start,branch=shed.project(secondRoad[0])
-const mainZ=117.5,reliefZ=10.2
+export const mainZ=117.5,reliefZ=10.2
 const tank=locomotiveDimensions('local'),prairie=locomotiveDimensions('prairie')
 const cut=[0,4,3,1],rear=[2,5,6]
 const home=mainZ-tank.length/2-cut.reduce((sum,i)=>sum+wagonLength(i),0)

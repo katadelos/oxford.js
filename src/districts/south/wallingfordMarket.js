@@ -620,8 +620,8 @@ function islandShops(){
     data.inferred='Display stock, shop joinery, yard doors and roof depths'
     if(t===0||u===1)data.gableEnds=t===0?[-1]:[1]
     const range=streetRange(data,line(...at(t),...at(u)))
-    if(range.ends){
-      const end=range.ends[t===0?-1:1]
+    const end=range.ends[t===0?-1:1]
+    if(end){
       const x=t===0?-1.93:1.93
       end.door({id:'yard',x,width:1.11,height:2.21,paint:oak,kind:'boarded'})
       light(end,-x,4.83,1.12,1.41,'casement',2)

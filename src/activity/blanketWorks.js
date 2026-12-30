@@ -658,7 +658,3 @@ export function blanketRoom(parent,layout,room){
   if(!room)tick(0,0)
   return tick
 }
-
-export function blanketMachine(parent,id){
-  return blanketRoom(parent,[{id,x:0,z:0}])
-}

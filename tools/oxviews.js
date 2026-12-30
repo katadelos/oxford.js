@@ -3,7 +3,8 @@
 import * as T from 'three'
 import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/instanceGeometry.js'
-import {world,angle} from '/src/survey/southRoads.js'
+import {world} from '/src/survey/southRoads.js'
+import {aim} from './oxcamera.js'
 import {carriagewayHeight} from '/src/landscape/terrain.js'
 import {laneWindow} from '/src/landscape/v2/fieldMap.js'
 import {environment} from '/src/lighting/environment.js'
@@ -564,24 +565,43 @@ export function viewer(){
     })
     draw(active)
   }
+  function illuminate({time:hour,weather:sky}){
+    time.value=hour
+    weather.value=sky
+    time.onchange()
+    // A single still has no elapsed drying time after a rainy view.
+    air.uniforms.surfaceWater.value=air.uniforms.wetness.value
+  }
+  async function capture(frames,raw=false){
+    const tiles=frames.map(f=>f.tile),ready=performance.now()
+    const hits=raw?[]:await (await fetch('/tiles?'+tiles.map(t=>'key='+t.key).join('&'))).json()
+    const checked=performance.now()
+    for(const [i,{tile,view,w,h,light}] of frames.entries()){
+      if(hits[i])continue
+      const begin=performance.now()
+      illuminate(light)
+      if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
+      const colour=draw(view)
+      const rendered=performance.now()
+      tile.png=canvas.toDataURL().split(',')[1]
+      if(view.ground!=null){
+        tile.colour=colour
+        tile.drawMs=Math.round(rendered-begin)
+        tile.pngMs=Math.round(performance.now()-rendered)
+      }
+    }
+    return {tiles,lookupMs:Math.round(checked-ready)}
+  }
   async function streetViews(req,plan){
     const {streetLevel}=await import('./oxstreet.js')
-    const tiles=[],frames=[],rad=Math.PI/180
-    function illuminate(pose){
-      time.value=pose.time
-      weather.value=pose.weather
-      time.onchange()
-      // A single still has no elapsed drying time after a rainy view.
-      air.uniforms.surfaceWater.value=air.uniforms.wetness.value
-    }
+    const frames=[]
     const start=performance.now()
     for(const [i,pose] of req.poses.entries()){
-      const {at,heading,pitch,above,fov=68}=pose
+      const {at,above,fov=68}=pose
       const [x,z]=world(...at),w=req.size[0],h=pose.frameHeight??req.size[1]
       const camera=new T.PerspectiveCamera(fov,w/h,.07,28000)
       const ground=streetLevel(x,z,street.userData.pavement)
-      camera.position.set(x,(pose.datum??ground)+above,z)
-      camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
+      aim(camera,x,z,ground,pose)
       camera.updateMatrixWorld()
       const target=camera.getWorldDirection(new T.Vector3()).multiplyScalar(9).add(camera.position)
       const name=pose.time==='Night'?'night':'street'
@@ -589,45 +609,29 @@ export function viewer(){
       const view={camera,target,name,dusk:!!air.uniforms.dusk.value,ground,above}
       const style=[req.style,plan.key,pose.time,pose.weather,w,h,ground,above]
       const key=cameraKey(sources,view,{...req,style},name,air.uniforms.sunDir.value)
-      tiles.push({name:'camera-'+(i+1),key,camera:pose,eyeY:camera.position.y})
-      frames.push({view,w,h})
+      const tile={name:'camera-'+(i+1),key,camera:pose,eyeY:camera.position.y}
+      frames.push({tile,view,w,h,light:pose})
     }
-    const ready=performance.now()
-    const hits=await (await fetch('/tiles?'+tiles.map(t=>'key='+t.key).join('&'))).json()
-    const checked=performance.now()
-    for(const [i,tile] of tiles.entries()){
-      if(hits[i])continue
-      const {view,w,h}=frames[i],begin=performance.now()
-      illuminate(tile.camera)
-      renderer.setSize(w,h,false)
-      tile.colour=draw(view)
-      const rendered=performance.now()
-      tile.png=canvas.toDataURL().split(',')[1]
-      tile.drawMs=Math.round(rendered-begin)
-      tile.pngMs=Math.round(performance.now()-rendered)
-    }
-    return {tiles,keyMs:Math.round(ready-start),lookupMs:Math.round(checked-ready)}
+    const keyMs=Math.round(performance.now()-start)
+    return {...await capture(frames),keyMs}
   }
   async function sheet(model,face,req){
     const [w,h]=req.size
-    renderer.setSize(w,h,false)
-    const result=[]
+    const frames=[]
     const study=!req.detail&&req.views.some(v=>['approach','assembly','reveal','underside','joint'].includes(v))
       ?closeStudy(model,face,req):null
     for(const name of req.views){
       const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,
         street?.userData.pavement,sources,req.cameras?.[name],req.cutY,req.plane,study?.shots[name])
-      time.value=name==='night'?'Night':'Midday'
-      time.onchange()
+      const light={time:name==='night'?'Night':'Midday',weather:'Clear'}
+      illuminate(light)
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)
       const tile={name,span:view.span,above:view.above,key,camera:view.pose}
       if(view.caption)tile.caption=view.caption
-      result.push(tile)
-      if(!req.raw&&await (await fetch('/cached?key='+key)).json())continue
-      draw(view)
-      tile.png=canvas.toDataURL().split(',')[1]
+      frames.push({tile,view,w,h,light})
     }
-    return {tiles:result,scope:study?.scope(result)}
+    const {tiles}=await capture(frames,req.raw)
+    return {tiles,scope:study?.scope(tiles)}
   }
   // Survey views share face coordinates. Positive depth runs into the building.
   function survey(face,mode,[x,y,w,h],cut,W,H,depth){

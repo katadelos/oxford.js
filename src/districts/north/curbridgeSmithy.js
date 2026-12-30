@@ -25,7 +25,7 @@ function forge(s,id){
   })
   const {front,rear}=hall
   const x=1.203,w=3.286,leaf=material('wood',board),strap=material('iron',iron)
-  front.cut(x,.978,w,3.418)
+  front.aperture({x,width:w,base:-.731,top:2.687,through:true})
   front.part('shoeing-bay',{kind:'passage',x,y:1.344,width:w,height:2.688})
   front.box(x,2.821,-.106,w+.603,.255,.533,oak)
   for(const k of sides){

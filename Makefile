@@ -2,13 +2,26 @@ PORT ?= 8000
 LAN_IP ?= $(shell ipconfig getifaddr en0)
 LAN_CERT = .cache/oxford/https/lan
 
-.PHONY: build world survey dev lan clean
+.PHONY: build world survey dev lan clean dead-code
 
 build:
 	python3 tools/build.py
 
 world:
 	python3 tools/build.py --world
+
+# Report candidates without editing. Native exports and workshop recipes
+# also have consumers outside the Rust and JavaScript import graphs.
+KNIP_VERSION = 6.59.0
+KNIP = .cache/oxford/knip-$(KNIP_VERSION)
+$(KNIP)/node_modules/.bin/knip:
+	npm install --prefix $(KNIP) --no-package-lock --no-save --ignore-scripts knip@$(KNIP_VERSION)
+
+dead-code: $(KNIP)/node_modules/.bin/knip
+	RUSTFLAGS="$(RUSTFLAGS) -Wdead-code -Wunused-crate-dependencies" tools/sim-cargo check --locked --workspace --all-targets --message-format short
+	rustc --edition=2021 --emit=metadata --out-dir .cache/oxford -Wdead-code tools/world.rs
+	rustc --edition=2021 --emit=metadata --out-dir .cache/oxford -Wdead-code tools/landscape/compile.rs
+	$< --reporter compact --no-exit-code
 
 survey:
 	python3 tools/build.py --survey

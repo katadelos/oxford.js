@@ -142,8 +142,7 @@ impl Traffic {
 }
 
 impl Traffic {
-    pub(super) fn leave_vehicle(&mut self, city: &City) -> bool {
-        let Some(i) = self.cab else { return false };
+    pub(super) fn leave_vehicle(&mut self, city: &City, i: usize, now: u64) -> bool {
         let d = &self.drivers[i];
         if d.pose.speed != 0 {
             return false;
@@ -155,9 +154,16 @@ impl Traffic {
             if city.clear(x, z, 285)
                 && let Some([_, _, y]) = city.ground(x, z, 8500, false)
             {
-                self.exit = Some([x, z, y]);
-                self.fare = Fare::Alighting;
-                self.drivers[i].boarding = 2 * HZ;
+                let exit = Pose {
+                    x,
+                    z,
+                    y,
+                    ..self.player.unwrap()
+                };
+                self.journey = Journey::Road {
+                    driver: i,
+                    phase: Transfer::Alighting(now + 2 * HZ - 1, exit),
+                };
                 self.motor.throttle = 0;
                 return true;
             }

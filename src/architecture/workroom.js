@@ -1,5 +1,5 @@
 import {placed,retain} from '../core/placement.js'
-import {panels,facingDepth} from '../core/facade.js'
+import {lineWall,wallPiers} from './masonry/lining.js'
 import {clearPane} from './plateGlass.js'
 import {sides} from './range.js'
 import {floorboards,loadingBoards,loadingSill} from './millFloor.js'
@@ -7,19 +7,6 @@ import {layPaving} from '../survey/flagstones.js'
 
 const lime='#d2cbb6',wood='#695140',iron='#393c37'
 const casing={ornament:iron}
-
-// Back the outer masonry in limewash. Both layers use the measured
-// apertures, including doors in a rear elevation or lights in a gable.
-function line(f,base,top){
-  const cut=f.cut,holes=[]
-  f.cut=(x,y,w,h)=>{
-    const bottom=Math.max(base,y-h/2),head=Math.min(top,y+h/2)
-    if(bottom<head)holes.push({left:x-w/2,right:x+w/2,bottom,head})
-    return cut(x,y,w,h)
-  }
-  f.beforeBatch(()=>panels(f.w,base,top,holes,(x,y,w,h)=>
-    f.box(x,y,-facingDepth-.12,w,h,.24,lime)))
-}
 
 export function workroomLight(f,{x,y,width,height,rows}){
   clearPane(f,x,y,width,height)
@@ -30,7 +17,7 @@ export function workroomLight(f,{x,y,width,height,rows}){
 
 function entrance(f,id,x,door,base,level,plinthDepth){
   const {width:w,length}=door,h=2.48,dy=door.level-level
-  f.cut(x,base+h/2,w,h)
+  f.aperture({x,width:w,base,top:base+h,through:true})
   f.part(id,{kind:'passage',x,y:base+h/2,width:w,height:h})
   f.box(x,base+h+.114,-.103,w+.38,.227,.52,wood)
   // Apron slopes down into the yard. Tuck a thick lower edge into
@@ -94,19 +81,14 @@ export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHei
   // Keep the survey footprint for infill while obstacles follow the
   // actual piers. Number rear openings in the common floor frame.
   for(const f of [front,rear]){
-    line(f,base,base+top)
+    lineWall(f,{base,top:base+top,depth:.24,material:lime})
     const back=f===rear,k=back?-1:1
-    let edge=-w/2
-    for(const door of doors.filter(d=>d.rear===back).sort((a,b)=>k*(a.x-b.x))){
-      const x=k*door.x,left=x-door.width/2
-      f.obstacle((edge+left)/2,-.2,left-edge,.4)
-      entrance(f,'entry-'+door.bay,x,door,base,level,plinthDepth)
-      edge=x+door.width/2
-    }
-    f.obstacle((edge+w/2)/2,-.2,w/2-edge,.4)
+    for(const door of doors.filter(d=>d.rear===back).sort((a,b)=>k*(a.x-b.x)))
+      entrance(f,'entry-'+door.bay,k*door.x,door,base,level,plinthDepth)
+    wallPiers(f,.4)
   }
   for(const k of sides){
-    if(ends[k])line(ends[k],base,base+top)
+    if(ends[k])lineWall(ends[k],{base,top:base+top,depth:.24,material:lime})
     else floor.box(k*(w/2-.2),top/2,-d/2,.4,top,d-.32,wall)
     floor.obstacle(k*(w/2-.2),-d/2,.4,d)
   }

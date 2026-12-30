@@ -1,5 +1,4 @@
 """Persistent street inspection. A name fixes the window, cameras and clearance paths."""
-import base64
 import json
 import math
 import os
@@ -8,7 +7,7 @@ import re
 from tempfile import mkdtemp
 from time import perf_counter
 
-from oxdevelop import atomic, save_png
+from oxboards import atomic, capture, publish, save_png
 from oxselection import key, reference
 from oxsession import CACHE, TOOLS, Session, lock
 
@@ -151,33 +150,29 @@ def setup(args):
 def panel(result, config, folder, args):
     from PIL import Image, ImageChops
     folder.mkdir(parents=True,exist_ok=True)
-    history = folder / "views.json"
+    history = folder / "board.json"
     last = json.loads(history.read_bytes()) if history.exists() else {}
     tiles = result.pop("tiles")
-    changed, signatures = [], []
-    for i,tile in enumerate(tiles):
-        path = CACHE / "tiles" / (tile["key"] + ".png")
-        if pixels := tile.pop("png", None):
-            atomic(path, base64.b64decode(pixels, validate=True))
-        if not path.is_file():
-            raise ValueError("Missing street tile " + tile["name"])
-        tile.update(file=str(path),reused=not bool(pixels))
+    changed, signatures, baselines = [], {}, []
+    old = last.get("signature", {})
+    for tile in tiles:
+        name = tile["name"]
+        _, before, different = capture(tile, old)
+        baselines.append(before)
         photo = tile["camera"].get("photo")
-        source = Path(reference(photo)["file"]) if photo else None
-        signatures.append([tile["key"], source.stat().st_mtime_ns if source else None])
-        if last.get("signature", [])[i:i+1] != signatures[-1:]:
-            changed.append(tile["name"])
-    result.update(views=tiles,changedViews=changed,boardChanged=bool(changed))
-    old = last.get("files", [])
-    compare = args.compare and changed and len(old)==len(tiles) and all(Path(p).exists() for p in old)
-    result["compared"] = bool(compare)
+        stamp = Path(reference(photo)["file"]).stat().st_mtime_ns if photo else None
+        signatures[name] = dict(key=tile["key"], photo=stamp)
+        if different or old[name]["photo"] != stamp:
+            changed.append(name)
+    compare = bool(args.compare and changed and all(baselines))
+    result.update(views=tiles, changedViews=changed, compared=compare)
     if compare:
         changes = {}
-        for i,tile in enumerate(tiles):
-            tile["previous"] = old[i]
-            if tile["name"] not in changed or old[i] == tile["file"]:
+        for tile, before_file in zip(tiles, baselines):
+            tile["previous"] = str(before_file)
+            if tile["name"] not in changed or tile["previous"] == tile["file"]:
                 continue
-            with Image.open(old[i]) as before, Image.open(tile["file"]) as after:
+            with Image.open(before_file) as before, Image.open(tile["file"]) as after:
                 diff = ImageChops.difference(before.convert("RGB"),after.convert("RGB"))
                 if box := diff.getbbox():
                     r,g,b = diff.split()
@@ -185,14 +180,9 @@ def panel(result, config, folder, args):
                     changes[tile["name"]] = dict(box=box, pixels=mask.histogram()[255])
         result["pixelChanges"] = changes
     result["reused"] = sum(t["reused"] for t in tiles)
-    if not changed and not last.get("compared") and Path(last["board"]).is_file():
-        target = Path(last["board"])
-    else:
-        result["boardChanged"] = True
-        target = board(config, [result], folder)
-    result["completed"] = str(target)
-    atomic(history,json.dumps(dict(signature=signatures, files=[v["file"] for v in tiles],
-                                   board=str(target),compared=bool(compare))).encode())
+    published, result["boardChanged"] = publish(last, signatures, compare, lambda: board(config, [result], folder))
+    result["completed"] = published["file"]
+    atomic(history, json.dumps(published).encode())
 
 
 def board(config, results, folder):
@@ -309,16 +299,12 @@ def paired(results, cfg, folder):
                        for r in results]
     signature = key([r["completed"] for r in results])
     folder.mkdir(parents=True,exist_ok=True)
-    history = folder / "pair.json"
+    history = folder / "board.json"
     last = json.loads(history.read_bytes()) if history.exists() else {}
-    if last.get("signature") == signature and Path(last["board"]).is_file():
-        target = last["board"]
-        touch["boardChanged"] = False
-    else:
-        target = str(board(cfg,results,folder))
-        atomic(history,json.dumps(dict(signature=signature,board=target)).encode())
-        touch["boardChanged"] = True
-    touch.update(completed=target, desktop=desktop)
+    published, touch["boardChanged"] = publish(last, signature, False, lambda: board(cfg, results, folder))
+    if touch["boardChanged"]:
+        atomic(history, json.dumps(published).encode())
+    touch.update(completed=published["file"], desktop=desktop)
 
 
 def run(args):

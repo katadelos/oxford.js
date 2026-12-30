@@ -30,7 +30,7 @@ function court(){
     g.w=length
     const {ends,rear,front}=streetRange({id:'shipton/court/'+j,period:1913,
       source:evidence+', NHLE 1052592',inferred:estimate,depth:w,eaves:h,
-      wall,gableEnds:sides,gableBase:-4.3,roof:{rise,cover:stoneRoof}},g)
+      wall,gableEnds:sides,base:-4.3,roof:{rise,cover:stoneRoof}},g)
     const west=ends[-1]
     for(const [i,u] of (forward?[0]:[-2.48,0,2.48]).entries()){
       const span=forward?2.35:i===1?1.95:1.56

@@ -62,7 +62,7 @@ function curvedBand([r,rise,d]){
   return finish(vertices,indices)
 }
 
-export function stockGeometry({rings,arc,loop}){
+export function stockGeometry({rings,arc,loop,jointed}){
   if(arc)return curvedBand(arc)
   const vertices=[],indices=[]
   for(const {row} of solidLoft(rings,loop)){
@@ -71,7 +71,32 @@ export function stockGeometry({rings,arc,loop}){
     indices.push(i,i+1,i+2)
     if(row.length===4)indices.push(i,i+2,i+3)
   }
-  return finish(vertices,indices)
+  const shape=finish(vertices,indices)
+  if(jointed)shape.userData.strip=stripIndices(vertices,indices,rings[0].length)
+  return shape
+}
+
+// Below the scale of the mortar joints, join the two end sections.
+// Keep the caps, and pair oppositely wound edges on the same side
+// of the section so every bevel keeps its original shading normals.
+function stripIndices(p,index,sides){
+  const strip=[],ends=[new Map(),new Map()]
+  const key=(a,b)=>[p[3*a+1],p[3*a+2],p[3*b+1],p[3*b+2]].join()
+  for(let i=0;i<index.length;i+=3){
+    const a=index[i],b=index[i+1],c=index[i+2]
+    if(Math.abs(p[3*a])===.5&&p[3*a]===p[3*b]&&p[3*b]===p[3*c])strip.push(a,b,c)
+    else for(const [u,v] of [[a,b],[b,c],[c,a]]){
+      if(p[3*u]!==p[3*v])continue
+      if(p[3*u]===-.5)ends[0].set(key(u,v),[u,v])
+      if(p[3*u]===.5)ends[1].set(key(v,u),[v,u])
+    }
+  }
+  for(const [edge,[u,v]] of ends[0]){
+    const [w,t]=ends[1].get(edge)
+    strip.push(u,v,w,w,v,t)
+  }
+  if(strip.length!==(4*sides-4)*3)throw Error('Incomplete jointed section')
+  return strip
 }
 
 function finish(vertices,indices){

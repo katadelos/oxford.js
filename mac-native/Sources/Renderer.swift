@@ -832,8 +832,15 @@ final class Renderer: NSObject, MTKViewDelegate {
             encoder.setVertexBuffer(heights, offset: 0, index: 3)
             return encoder
         }
-        func cast(_ pass: MTLRenderPassDescriptor, _ light: inout ViewState, broad: Bool = false,
-                  lamp: SIMD4<Float>? = nil) {
+        func cast(_ projection: City.Shadow) {
+            let pass: MTLRenderPassDescriptor
+            var light = state
+            switch projection {
+            case .sun: pass = sun
+            case .overhead: pass = overhead; light = plan(overhead)
+            case .district: pass = districtMap; light.sunOrigin = district
+            case .lantern: pass = lamplight; light.sunOrigin.w = -1
+            }
             let encoder = start(pass)
             encoder.setVertexBytes(&light, length: MemoryLayout<ViewState>.stride, index: 0)
             encoder.setRenderPipelineState(pass === overhead ? weatherRoof : shadow)
@@ -848,10 +855,10 @@ final class Renderer: NSObject, MTKViewDelegate {
             #else
             encoder.setDepthBias(-0.00008,slopeScale:-1.15,clamp:-0.001)
             #endif
-            city.encode(encoder, shadows: true, district: broad, lantern: lamp, overhead:pass === overhead)
+            city.encode(encoder, .shadow(projection, .walls))
             encoder.setRenderPipelineState(leafShadow)
             encoder.setFragmentTexture(foliage, index: 5)
-            city.encode(encoder, shadows: true, foliage: true, district: broad, lantern: lamp, overhead:pass === overhead)
+            city.encode(encoder, .shadow(projection, .foliage))
             encoder.endEncoding()
         }
         func plan(_ pass: MTLRenderPassDescriptor) -> ViewState {
@@ -864,19 +871,13 @@ final class Renderer: NSObject, MTKViewDelegate {
             light.lightUp = SIMD4(0,0,-1,0)
             return light
         }
-        if updateSun {
-            var light = state
-            cast(sun, &light)
-        }
+        if updateSun { cast(.sun) }
         #if os(macOS)
         if updateSun || (state.skyLight.beam.x > 0 && skylight.needsSun) {
             skylight.update(command,view:state,city:city,heights:heights,shadow:skyCaster,depth:depth)
         }
         #endif
-        if updateRoof {
-            var light = plan(overhead)
-            cast(overhead, &light)
-        }
+        if updateRoof { cast(.overhead) }
         #if os(macOS)
         // One diffuse trace must see both refreshed maps. Keep the
         // previous probe field registered while the roof pass is pending.
@@ -889,18 +890,15 @@ final class Renderer: NSObject, MTKViewDelegate {
             // On a teleport the loader can deliver dozens of partial
             // page sets. Refresh once complete, throttling previews.
             if rebase || !city.missingDistrict || time-districtStamp > 0.25 {
-                var light = state
-                light.sunOrigin = district
-                cast(districtMap, &light, broad:true)
+                cast(.district)
                 districtStamp = time
             }
             city.releaseDistrict()
         }
         if relight && lantern.w != 0 {
-            var light = state, volume = lantern
-            light.sunOrigin.w = -1
+            var volume = lantern
             volume.w = Lighting.reach(lantern.w)
-            cast(lamplight,&light,lamp:volume)
+            cast(.lantern(volume))
         }
         func reflectionPass(_ pass: MTLRenderPassDescriptor, _ camera: ViewState,
                             _ pipeline: MTLRenderPipelineState) -> MTLRenderCommandEncoder {
@@ -933,8 +931,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             probe.right = SIMD4(simd_cross(up,face),1)
             probe.up = SIMD4(up,1)
             let encoder = reflectionPass(pass,probe,reflection)
-            city.encode(encoder, shadows: true, face: face, origin: centre)
-            city.encode(encoder, shadows: true, face: face, origin: centre, foliage: true)
+            city.encode(encoder, .cube(face:face, origin:centre))
             #if os(macOS)
             encoder.setRenderPipelineState(reflectionSky)
             encoder.setFragmentTexture(vapour,index:4)
@@ -949,8 +946,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             pass, camera, buildings in
             let encoder = reflectionPass(pass,camera,buildings ? reflection : reflectedWalker)
             if buildings {
-                city.encode(encoder,shadows:true,mirror:camera)
-                city.encode(encoder,shadows:true,mirror:camera,foliage:true)
+                city.encode(encoder, .mirror(camera))
             } else {
                 wardrobe.encode(encoder,shadows:false,mirror:true)
             }
@@ -1035,24 +1031,24 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
         func scenery(_ encoder: MTLRenderCommandEncoder, moving: Bool = false) {
             encoder.setRenderPipelineState(surfaces.scene)
-            city.encode(encoder, shadows: false)
+            city.encode(encoder, .scene)
             encoder.setRenderPipelineState(surfaces.rigid)
-            city.encode(encoder, shadows: false, level:true)
+            city.encode(encoder, .level)
             encoder.setRenderPipelineState(surfaces.carriageway)
-            city.encode(encoder,shadows:false,road:true)
+            city.encode(encoder, .road)
             encoder.setRenderPipelineState(surfaces.land)
             terrain.encode(encoder, view:state)
             encoder.setRenderPipelineState(surfaces.wood)
-            city.encode(encoder,shadows:false,canopy:.wood)
+            city.encode(encoder, .wood)
             if moving { bodies(encoder) }
             encoder.setRenderPipelineState(surfaces.cutout)
-            city.encode(encoder,shadows:false,masked:true)
+            city.encode(encoder, .cutout)
             encoder.setRenderPipelineState(surfaces.sprays)
-            city.encode(encoder,shadows:false,canopy:.sprays)
+            city.encode(encoder, .sprays)
             #if !os(macOS)
             encoder.setRenderPipelineState(plate)
             encoder.setDepthStencilState(glassDepth)
-            city.encode(encoder, shadows: false, glazing: true)
+            city.encode(encoder, .glazing)
             encoder.setDepthStencilState(depth)
             #endif
         }
@@ -1081,11 +1077,11 @@ final class Renderer: NSObject, MTKViewDelegate {
         func travellers(_ encoder: MTLRenderCommandEncoder, moving: Bool = false) {
             if !moving { bodies(encoder) }
             encoder.setRenderPipelineState(surfaces.growth)
-            city.encode(encoder,shadows:false,vegetation:true)
+            city.encode(encoder, .vegetation)
             encoder.setRenderPipelineState(surfaces.sprays)
-            city.encode(encoder,shadows:false,canopy:.movingSprays)
+            city.encode(encoder, .movingSprays)
             encoder.setRenderPipelineState(surfaces.blades)
-            city.encode(encoder,shadows:false,blades:true)
+            city.encode(encoder, .blades)
             if canal.seesWater {
                 encoder.setRenderPipelineState(surfaces.scene)
                 canal.water(encoder)
@@ -1094,12 +1090,12 @@ final class Renderer: NSObject, MTKViewDelegate {
             // A fixed eye can still see a pedestrian move across the
             // window. Draw opaque panes before the transparent sheets.
             encoder.setRenderPipelineState(surfaces.scene)
-            city.encode(encoder,shadows:false,windows:true)
+            city.encode(encoder, .windows)
             #endif
             encoder.setDepthStencilState(glassDepth)
             #if os(macOS)
             encoder.setRenderPipelineState(plate)
-            city.encode(encoder,shadows:false,glazing:true)
+            city.encode(encoder, .glazing)
             #endif
             encoder.setRenderPipelineState(movingGlass)
             activity.encode(encoder, shadows: false, glass:true)
@@ -1150,7 +1146,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             }
             let panes = start(paneDepth!)
             panes.setRenderPipelineState(weatherPane)
-            city.encode(panes,shadows:false,glazing:true)
+            city.encode(panes, .glazing)
             panes.setRenderPipelineState(vehiclePane)
             activity.encode(panes,shadows:false,glass:true)
             panes.endEncoding()
@@ -1220,7 +1216,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                 finish.setFragmentTexture(mirrors.previous,index:20)
                 finish.setFragmentTexture(mirrors.walkers,index:21)
                 #endif
-                city.encode(finish,shadows:false,water:true)
+                city.encode(finish, .water)
                 canal.water(finish)
             }
             if navigation.exhaust.visible {

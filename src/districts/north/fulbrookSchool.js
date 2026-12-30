@@ -7,7 +7,7 @@ import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {roofStack} from '../../architecture/roofs/assembly.js'
 import {clearPane} from '../../architecture/plateGlass.js'
-import {panels} from '../../core/facade.js'
+import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
@@ -18,24 +18,11 @@ const stone=material('rubble',honey),interior='#d8ccb0',frame='#594637',floor=.0
 // The cuts also control the limewashed inside of each jamb and the
 // collision piers on either side of a door.
 export function roomWall(model,id,s,width,top,rise=0,wall=stone){
-  const base=-1.28,holes=[]
+  const base=-1.28
   if(rise)gableFace(s,{base,width,eaves:top,rise,wall})
   const f=model.elevation(id,s,{base,width,top:top+rise,wall,skin:!rise})
-  const cut=f.cut
-  f.cut=(x,y,w,h)=>{
-    holes.push({left:x-w/2,right:x+w/2,bottom:y-h/2,head:Math.min(top,y+h/2)})
-    return cut(x,y,w,h)
-  }
-  f.beforeBatch(()=>{
-    panels(width,0,top,holes,(x,y,w,h)=>f.box(x,y,-.294,w,h,.268,interior))
-    let edge=-width/2
-    for(const {left,right,bottom} of holes){
-      if(bottom>.35)continue
-      if(left>edge)f.obstacle((edge+left)/2,-.2,left-edge,.4)
-      edge=right
-    }
-    if(width/2>edge)f.obstacle((edge+width/2)/2,-.2,width/2-edge,.4)
-  })
+  lineWall(f,{base:0,top,depth:.268,material:interior})
+  f.beforeBatch(()=>wallPiers(f,.4))
   return f
 }
 
@@ -163,7 +150,7 @@ export function fulbrookSchool(){
   roomWall(model,'lobby-end',face(f,-2.395,0),3.01,2.84,1.63)
   const spine=roomWall(model,'partition',face(f,-.89,-5.74,-pi/2),11.48,3.38,0,interior)
   for(const x of [-3.03,3.125]){
-    spine.aperture({x,width:1.08,base:floor,top:2.36})
+    spine.aperture({x,width:1.08,base:floor,top:2.36,through:true})
     spine.box(x,floor-.081,-.27,1.102,.177,.861,'#836446')
   }
   roomWall(model,'cloaks',face(f,-2.395,-5.33),3.01,3.38,0,interior)

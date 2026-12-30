@@ -19,7 +19,7 @@ export function mixedFront(from,to,depth,eaves,rise,finish,bays,name,kind,paint,
   const id='plain/lot-'+from.map(x=>Math.round(x*100)).join('-')
   const {model,front:f,rear,ends}=streetRange({id,from,to,depth,eaves,wall,period:1899,source,inferred,
     roof:{kind:'pitched',rise,cover:options.cover},frontDepth:store ? .389 : .16,
-    gableEnds:!store&&options.ends?.length?options.ends:undefined})
+    gableEnds:store?[]:options.ends})
   const w=f.w,head=store?3.774:2.87,step=(eaves-head)/n
   for(let i=0;i<bays;i++){
     const x=w*((i+.5)/bays-.5)
@@ -58,9 +58,7 @@ export function mixedFront(from,to,depth,eaves,rise,finish,bays,name,kind,paint,
   rear.door({id:'service',x:back,width:.896,height:2.021,sill:gradedSill(rear,back,.896),
     kind:'boarded',paint:'#493727'})
   rear.opening({...joinery,id:'scullery',x:-hand*.713,y:1.471,width:1.032,height:1.302,lights:2})
-  for(const k of options.ends??[]){
-    if(!ends)continue
-    const end=ends[k]
+  for(const end of Object.values(ends)){
     for(const y of [1.61,4.26])end.opening({...joinery,id:'return-'+y,x:0,y,width:1.11,height:1.4})
   }
   if(style==='band')f.box(0,head+.046,.057,w,.137,.226,dress)

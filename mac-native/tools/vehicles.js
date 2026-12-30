@@ -2,12 +2,12 @@ import * as T from 'three'
 import {vehicleDisplay} from '../../src/activity/traffic.js'
 import {cabTypes,rearAxle} from '../../src/activity/cabSeats.js'
 import {Tack} from '../../src/engine/simulation/protocol.js'
-import {trafficPlan} from '../../tools/sim-traffic.js'
+import {roadFleet} from '../../tools/sim-traffic.js'
 import {stride,backStride} from '../../src/activity/horse.js'
 import {stable} from '../../src/activity/coats.js'
 import {stationClips} from './station.js'
 import {coatAtlas} from '../../src/activity/equineCoat.js'
-import {aviator,character} from '../../src/activity/people/palette.js'
+import {aviator,character,coachman,carrier} from '../../src/activity/people/palette.js'
 import {seated} from '../../src/activity/people/rig.js'
 import {figurePose,figurePoint} from './people.js'
 import {freight} from './freight.js'
@@ -90,10 +90,11 @@ function driverRig(){
   return {crowd,pose:()=>driver()}
 }
 
-function studio({streetClear,plots}){
+function studio(){
   const {crowd,pose}=driverRig()
   const batches=[]
-  const {fleet}=trafficPlan(streetClear,plots.pavement)
+  const fleet=roadFleet().filter(c=>!c.motor)
+  for(const c of fleet)c.driver=character(c.id,c.kind?coachman:carrier)
   const service=vehicleDisplay(batches,()=>0,crowd,null,{fleet})
   const [reins]=batches
   for(const batch of batches){
@@ -123,7 +124,7 @@ function studio({streetClear,plots}){
 
 export async function vehicles(actors,ground,write){
   const paint=await livery()
-  const {teams,costumes,sample,driver}=studio(ground)
+  const {teams,costumes,sample,driver}=studio()
   const clips=new Set(),coats=new Map()
   function pose(name,...parts){
     const group=new T.Group()
@@ -197,5 +198,5 @@ export async function vehicles(actors,ground,write){
   for(let i=0;i<16;i++)actors.pose('fare',figurePose(passenger,seated,i/16))
   freight(actors,paint,horseFrame,driverRig())
   await write('traffic.json',JSON.stringify({drivers,boxes,anchors,stride,backStride,tack:Object.keys(Tack)}))
-  console.log(drivers.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
+  console.log(teams.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
 }

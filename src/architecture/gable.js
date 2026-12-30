@@ -26,14 +26,16 @@ export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2,thicknes
   if(!(Number.isFinite(thickness)&&thickness>0))throw Error('Invalid gable thickness')
   if(!(rakeRun>0&&rakeRun<=width/2))throw Error('Gable rake outside wall')
   const lower=[],upper=[],half=rakeRun
-  f.cut=(x,y,w,h)=>{
+  f.cut=(x,y,w,h,through=false)=>{
     const left=x-w/2,right=x+w/2,bottom=y-h/2,head=y+h/2
     const extent=Math.abs(x)+w/2,roof=eaves+rise*(1-extent/half)
     if(extent>width/2||bottom<base||(head>eaves&&head>roof))throw Error('Window outside gable')
     if(head>eaves)upper.push({left,right,bottom,head})
-    if(bottom<eaves)lower.push({left,right,bottom,head:Math.min(head,eaves)})
+    if(bottom<eaves)lower.push({left,right,bottom,head:Math.min(head,eaves),through})
     return -.12
   }
+  f.cut.openings=lower
+  f.cut.leaf=thickness
   f.beforeBatch(()=>{
     panels(width,base,eaves,lower,(x,y,w,h)=>f.box(x,y,-thickness/2,w,h,thickness,wall))
     if(!upper.length){

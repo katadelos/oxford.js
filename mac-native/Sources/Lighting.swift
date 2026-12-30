@@ -165,7 +165,7 @@ final class Skylight {
             encoder.setVertexBytes(&camera,length:MemoryLayout<ViewState>.stride,index:0)
             encoder.setVertexBuffer(heights,offset:0,index:3)
             if dome { encoder.setViewports(views) }
-            city.encode(encoder,shadows:true,origin:centre,architecture:(dome ? 18 : 16,dome ? views.count : 1))
+            city.encode(encoder, dome ? .sky(centre:centre, views:views.count) : .solar(centre:centre))
             encoder.endEncoding()
         }
         let eye = SIMD3(view.eye.x,view.eye.y,view.eye.z)

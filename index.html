@@ -117,7 +117,7 @@ button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{backgrou
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-nav,.panel,#orbit,#lock,#scale,#flight,#rail,#cab,#motor,#airship,small{
+nav,.panel,#orbit,#lock,#scale,#flight,#rail,#cab,#motor,small{
   border:1px solid var(--line);border-radius:15px;background:#0f211feb;
   box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
 }
@@ -182,15 +182,15 @@ footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX
 footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
 small{font:inherit;padding:9px 15px;color:#fffae5dc}
 .flying #flight{top:calc(var(--top) + 62px);padding:7px 14px;gap:4px;flex-direction:column;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-#rail,#cab,#motor,#airship{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
-#cab,#motor,#airship{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
-#cab button,#motor button,#airship button{padding:0 11px;background:#fff1;color:var(--gold)}
-#cab #hail,#motor #drive,#cab #cabMap,#airship #gondola,#motor #motorPilot.active{background:var(--gold);color:#172622;font-weight:650}
-#cab output,#motor output,#airship output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
-#cab output[hidden],#airship output[hidden]{display:none}
+#rail,#cab,#motor{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
+#cab,#motor{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
+#cab button,#motor button{padding:0 11px;background:#fff1;color:var(--gold)}
+#cab #hail,#motor #drive,#cab #cabMap,#motor #motorPilot.active{background:var(--gold);color:#172622;font-weight:650}
+#cab output,#motor output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
+#cab output[hidden]{display:none}
 #cab button:disabled,#choice button:disabled{opacity:.55;cursor:default}
-.mobile :is(#cab,#motor,#airship) button{min-height:44px}
-.mobile :is(#cab,#motor,#airship) output{line-height:24px}
+.mobile :is(#cab,#motor) button{min-height:44px}
+.mobile :is(#cab,#motor) output{line-height:24px}
 body:not(.mobile) #drive::after{content:' · E';white-space:pre}
 body:not(.mobile) #motorBrake{display:none}
 #motorBrake{touch-action:none}
@@ -258,10 +258,10 @@ body:not(.mobile):has(#minimap:not([hidden])) :is(footer,#lock){max-width:calc(1
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
 body.touch{--mobile:1}
 body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,min(26vw,28dvh),124px);--stick-bottom:calc(var(--above-bar) + 26px)}
-.mobile :is(nav,#orbit,#scale,#cab,#motor,#rail,#airship,#flight,small,#cellarAction){
+.mobile :is(nav,#orbit,#scale,#cab,#motor,#rail,#flight,small){
   background-color:#0f211f99;backdrop-filter:blur(8px);box-shadow:0 2px 8px #0002
 }
-.mobile :is(#mode,#cab #hail,#interact,#airship #gondola),.mobile:not(.riding) #boarding{background-color:#f4d699d9}
+.mobile :is(#mode,#cab #hail,#interact),.mobile:not(.riding) #boarding{background-color:#f4d699d9}
 .mobile #cab button{padding-inline:8px}
 #barToggle,#fullscreen{display:none}
 .mobile nav{top:auto;bottom:var(--bottom);width:max-content;justify-content:center;padding:3px;gap:0}
@@ -327,7 +327,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile.walking{--stick-bottom:var(--above-bar)}
 .mobile.walking nav.compact~:is(#stick,#fast){--stick-bottom:var(--bottom)}
 .mobile.walking #stick b{display:none}
-.mobile:not(.exterior,.passenger,.writing) #fast{
+.mobile:not(.exterior,.passenger) #fast{
   display:flex;position:fixed;bottom:calc(var(--stick-bottom) + var(--pad) + 8px);
   left:calc(var(--side) + 4vw + var(--pad) / 2);transform:translateX(-50%);
   touch-action:none;min-height:44px;min-width:76px;font-weight:650;border:1px solid #f7e9c27a;border-radius:22px
@@ -342,13 +342,12 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile #scale,.mobile footer{bottom:var(--above-bar)}
 .mobile #orbit{bottom:calc(var(--above-bar) + 54px)}
 .mobile #blend{top:auto;bottom:var(--above-bar)}
-.mobile :is(#cab,#motor,#rail,#airship,#cellarAction){
+.mobile :is(#cab,#motor,#rail){
   top:auto;bottom:var(--above-bar);left:auto;right:var(--side);transform:none;
   max-width:calc(100% - 2 * var(--side) - var(--pad) - 4vw - 8px)
 }
 .mobile:has(#rail:not([hidden])) #cab{top:auto;bottom:calc(var(--above-bar) + 108px)}
-.mobile :is(#cellarAction,#cab,#motor,#rail,#airship){z-index:1}
-.mobile #cellarAction{white-space:normal}
+.mobile :is(#cab,#motor,#rail){z-index:1}
 .mobile #atlasButton span{display:none}
 #atlasButton{color:var(--gold)}
 #atlas{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;overflow:hidden;background:#eddfb0;color:#352d23;--ink:#193c36;--sheet:#fff3d3}
@@ -444,11 +443,6 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
  #pins button{font-size:14px}
  #choice{padding-left:10px}
 }
-#cellarAction,#correspondence{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 50px);background:var(--panel);color:var(--gold);border:1px solid var(--gold)}
-#correspondence{bottom:var(--bottom);width:min(94%,560px);padding:10px;border-radius:14px;display:flex;flex-wrap:wrap;gap:6px}
-#correspondence input{min-width:0;flex:1;font:16px monospace;padding:8px;background:#fff3d4;border:none;border-radius:5px;color:#281a14}
-#correspondence output{width:100%;font:16px/1.3 monospace;overflow-wrap:anywhere}
-.writing :is(nav,footer,#orbit,.stick){display:none!important}
 #hire{
   position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,440px);max-width:none;max-height:calc(100dvh - var(--top));
   padding:0;border:1px solid #b19760;border-radius:20px 20px 0 0;background:#f7efd9;color:#232e27;
@@ -571,12 +565,6 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   </div>
 </nav>
 <output id="photoStatus" role="status"></output>
-<button hidden id="cellarAction"></button>
-<form hidden id="correspondence" autocomplete="off">
-  <output aria-live="polite"></output>
-  <input aria-label="Message to the Intelligence" placeholder="Type a message…" maxlength="120" required>
-  <button>Send</button><button type="button">Stand up</button>
-</form>
 <footer><small></small></footer>
 <div id="flight"><output id="instruments" aria-live="off" aria-label="Flight status"></output><output id="hold" hidden></output></div>
 <div id="rail" hidden>
@@ -604,13 +592,6 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     <button>Empty <kbd>↓</kbd></button>
   </div>
 </section>
-<div id="airship" hidden>
-  <output id="shipInfo" aria-live="off"></output>
-  <button id="gondola">Board Mayfly</button>
-  <button id="tour">Imagined flight</button>
-  <button id="shipView" hidden title="Change camera (C)">Outside</button>
-  <button id="disembark" hidden>Alight</button>
-</div>
 <dialog id="hire" aria-labelledby="hireTitle">
   <form id="hireForm">
     <header><h2 id="hireTitle">Carriages for Hire</h2><button type="button" aria-label="Close">×</button></header>
