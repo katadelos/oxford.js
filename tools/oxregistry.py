@@ -112,7 +112,17 @@ plots(BROAD+"broadCoxeter", "broadCoxeter", "broad-street", "9-10 11 12 13", "br
 plots(BROAD+"broadEast", "broadEast", "broad-street", "14 15 16 17 18 19-20 21 22", "broadCoxeter broadTurl turl balliol")
 plots(BROAD+"broadTurl", "broadTurl", "broad-street", "23 24-25", "broadEast turl broadSankey")
 plots(BROAD+"broadSankey", "broadSankey", "broad-street", "26 27", "broadTurl turl exeterBroad")
-plots(BROAD+"blackwells", "blackwells", "broad-street", "48-49 50-51 52", "kettellHall exeterBroad")
+plots("university/oldAsh", "oldAsh", "university", "old-ashmolean", "exeterBroad theatreScreen sheldonianExterior blackwells")
+plots("university/sheldonian", "sheldonianExterior", "university", "sheldonian", "theatreScreen clarendon oldAsh")
+plots("districts/radcliffe/clarendon", "clarendon", "broad-street", "clarendon", "theatreScreen sheldonianExterior theatreHouses")
+plots("districts/radcliffe/theatreScreen", "theatreScreen", "broad-street", "theatre-screen", "oldAsh sheldonianExterior clarendon theatreHouses")
+plots(BROAD+"theatreHouses", "theatreHouses", "broad-street", "35 36 37 38 39-41 42 43 44 45 46 47 "
+      "38/range acland/gable acland/study acland/library acland/north 43/gable 43/washhouse 45/return 45/chambers 47/cottage",
+      "blackwells theatreScreen clarendon")
+plots(BROAD+"holywellPress", "holywellPress", "broad-street", "29 30", "indianInstitute clarendon")
+plots(BROAD+"indianInstitute", "indianInstitute", "broad-street", "indian-institute", "clarendon theatreHouses holywellPress")
+plots(BROAD+"blissCourt", "blissYard", "broad-street", "bliss-yard bliss-shop-back bliss-rooms", "blackwells theatreHouses")
+plots(BROAD+"blackwells", "blackwells", "broad-street", "48-49 50-51 52", "kettellHall exeterBroad oldAsh theatreHouses blissYard")
 plots(BROAD+"kettellHall", "kettellHall", "broad-street", "53 54 54-wing", "blackwells trinityCottages broadGate exeterBroad")
 plots(BROAD+"balliolCabStand", "balliolCabStand", "broad-street", "balliol-cab-stand", "balliol broadEast")
 plots("colleges/mertonChapel", "mertonChapel", "merton", "chapel", "mertonFront mobQuad")
