@@ -14,6 +14,7 @@ const {chromium}=require(path.join(modules,'playwright'))
 const esbuild=require(path.join(modules,'esbuild'))
 const {values,positionals}=parseArgs({options:{site:{type:'string'},'activity-only':{type:'boolean'}},allowPositionals:true})
 const output=path.resolve(positionals[0]??'dist/apple/World')
+const packets=new Set(fs.readFileSync(path.join(__dirname,'world-files.txt'),'utf8').trim().split(/\r?\n/))
 const site=values.site&&new URL(values.site)
 if(site&&!site.pathname.endsWith('/')&&!site.pathname.endsWith('/index.html'))site.pathname+='/'
 
@@ -39,7 +40,9 @@ async function convert(){
   let origin
   async function request(req,res){
     if(req.method==='POST'&&req.headers.origin===origin&&/^\/save\/[\w-]+\.(bin|json)$/.test(req.url)){
-      const file=path.join(output,path.basename(req.url))
+      const name=path.basename(req.url)
+      if(!packets.has(name))throw Error('Unknown Apple packet '+name)
+      const file=path.join(output,name)
       await pipeline(req,fs.createWriteStream(file,{flags:created.has(file)?'a':'w'}))
       created.add(file)
       res.end()
@@ -89,6 +92,18 @@ async function convert(){
       source.activityOnly=activityOnly
       await import('/world.js')
     },{files,activityOnly:values['activity-only']})
+    if(!values['activity-only']){
+      created.add(path.join(output,'illustrations.bin'))
+      created.add(path.join(output,'illustrations.json'))
+      for(const name of packets)if(!created.has(path.join(output,name)))throw Error('Missing Apple packet '+name)
+    }
+    // Only prune the dedicated build directory. A custom output path may
+    // contain other projects' files alongside the exported packets.
+    if(output===path.join(root,'dist/apple/World')){
+      for(const entry of fs.readdirSync(output,{withFileTypes:true}))
+        if(entry.isFile()&&/\.(bin|json)$/.test(entry.name)&&!packets.has(entry.name))
+          fs.unlinkSync(path.join(output,entry.name))
+    }
     for(const name of created)console.log(path.basename(name),fs.statSync(name).size,'bytes')
   }finally{
     await browser.close()

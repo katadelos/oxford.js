@@ -10,7 +10,6 @@ targetTemplates:
     type: application
     sources:
       - path: Sources
-        excludes: [Oxford.swift, Explorer.swift, Menu.swift, Flight.swift]
       - Shaders.metal
       - path: ../assets/menu.webp
         buildPhase: resources
@@ -28,7 +27,7 @@ targetTemplates:
           set -eu
           /bin/cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
       - name: Package Oxford world
-        inputFiles: ["$(SRCROOT)/../dist/apple/World"]
+        inputFiles: ["$(SRCROOT)/../dist/apple/World", "$(SRCROOT)/tools/world-files.txt"]
         outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/World"]
         basedOnDependencyAnalysis: false
         script: |
@@ -36,13 +35,13 @@ targetTemplates:
           # Exporters replace individual packets without changing the directory.
           # Clone the resources before signing so all targets can share APFS blocks.
           mkdir -p "$SCRIPT_OUTPUT_FILE_0"
-          for source in "$SCRIPT_INPUT_FILE_0"/*; do
+          while IFS= read -r name; do
             # A fresh destination inode allows a clone even on rebuild.
-            /bin/cp -cp "$source" "$SCRIPT_OUTPUT_FILE_0/.packet"
-            /bin/mv -f "$SCRIPT_OUTPUT_FILE_0/.packet" "$SCRIPT_OUTPUT_FILE_0/${source##*/}"
-          done
+            /bin/cp -cp "$SCRIPT_INPUT_FILE_0/$name" "$SCRIPT_OUTPUT_FILE_0/.packet"
+            /bin/mv -f "$SCRIPT_OUTPUT_FILE_0/.packet" "$SCRIPT_OUTPUT_FILE_0/$name"
+          done < "$SCRIPT_INPUT_FILE_1"
           for packet in "$SCRIPT_OUTPUT_FILE_0"/*; do
-            if [ -f "$packet" ] && [ ! -f "$SCRIPT_INPUT_FILE_0/${packet##*/}" ]; then
+            if [ -f "$packet" ] && ! /usr/bin/grep -Fqx "${packet##*/}" "$SCRIPT_INPUT_FILE_1"; then
               /bin/unlink "$packet"
             fi
           done
@@ -75,7 +74,6 @@ targets:
     platform: macOS
     sources:
       - path: Viewer
-        excludes: [Session.swift]
     settings:
       base:
         PRODUCT_NAME: Oxford
@@ -85,7 +83,6 @@ targets:
     platform: iOS
     sources:
       - path: Viewer
-        excludes: [Session.swift]
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -99,7 +96,6 @@ targets:
     platform: visionOS
     sources:
       - path: Viewer
-        excludes: [Session.swift]
     settings:
       base:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
