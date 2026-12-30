@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {graniteCourses,pebbleGroups,groupPitch} from './sett.js'
+import {roadOwner} from './roadPlan.js'
 import {laneIndex} from './carriageway.js'
 import {laneWidth} from './wheelways.js'
 
@@ -61,6 +62,7 @@ function course(p,row,base,radius,level,throat){
     const across=(left+right)/2,d=along-skew*across
     const depth=(last-first)*(1+(p.start-p.end)*across/p.length)
     const x=p.a+p.c*d+p.t*across,z=p.b+p.t*d-p.c*across
+    if(roadOwner(x,z)?.line!==p.line)return
     // Turn some uneven heads end-for-end. Change the selection on
     // the next length of coursing without moving its joints. Keep a
     // plumb side on every stone cut up to the check rail.
@@ -90,20 +92,16 @@ function course(p,row,base,radius,level,throat){
 // On the High the pitched shoulders run up to the gutter. Stop short
 // of the next arm of a junction, and leave the rail bed to the granite.
 function pitched(x,z){
-  let best=1,keep=false
-  const near=laneIndex().at(x,z)
-  if(near)for(const p of near){
-    if(p.access)continue
+  const line=roadOwner(x,z)?.line
+  if(!line)return false
+  for(const p of laneIndex().at(x,z)??[]){
+    if(p.line!==line||!(p.finish===128||p.centre))continue
     const u=x-p.a,v=z-p.b,d=u*p.c+v*p.t,cross=v*p.c-u*p.t
-    const beyond=Math.max(0,-d,d-p.length)
-    if(Math.abs(cross)>p.radius||beyond>p.radius)continue
-    const r=laneWidth(p,d,cross),ratio=(cross*cross+beyond*beyond)/(r*r)
-    if(ratio>=best)continue
-    best=ratio
-    keep=beyond<.54&&Math.abs(cross)<r-.24&&
-      (p.finish===128||p.centre&&Math.abs(cross)>r*.375)
+    if(d<-.54||d>p.length+.54)continue
+    const r=laneWidth(p,d,cross)
+    if(Math.abs(cross)<r-.24&&(!p.centre||Math.abs(cross)>r*.375))return true
   }
-  return keep
+  return false
 }
 
 function shoulder(i,j,level){

@@ -1,5 +1,6 @@
-import {laneIndex,aprons} from '../carriageway.js'
+import {laneIndex} from '../carriageway.js'
 import {halfWidth} from '../wheelways.js'
+import {courseAt,localRoads,roadSide} from '../roadPlan.js'
 
 // Woodeaton Lane, OS SP52/53. Between the common and the wood the
 // metalling is 5.3 m wide. One country road texel on touch can span
@@ -25,24 +26,8 @@ function stroke(data,bed,line,left,top,step){
     const red=Math.round(step===2?Math.min(255,128+40*inside):
       inside>0?48+195*inside/radius:48+69*inside)
     const k=(j*512+i)*4
-    // The turning supplies the full width of the mouth. Its courses
-    // finish on the projected kerb, not on a bisector halfway to the
-    // rails. At Carfax the High itself carries the next run of iron.
     if(red<=data[k])continue
-    let surface=tram?192:centre&&offset>radius*5/14?128:finish
-    if(!tram&&data[k+1]===192){
-      const through=step===.5&&!centre
-      if(data[k]>=(through?135:181)){
-        data[k]=red
-        continue
-      }
-      if(through){
-        // The near lane chart encodes 48 at the kerb. Blend before
-        // sampling so the seam crosses texels at the actual bearing.
-        surface=Math.round(surface*Math.max(0,Math.min(1,(60-data[k])/39)))
-        if(surface===192)surface=191
-      }
-    }
+    const surface=tram?192:centre&&offset>radius*5/14?128:finish
     data[k]=red
     data[k+1]=surface
     data[k+2]=course
@@ -60,31 +45,36 @@ function stroke(data,bed,line,left,top,step){
   }
 }
 
-// Match the two polygon overrides painted over the district roads.
-// The open apron at The Plain surrounds an unpaved former churchyard.
-function parcel(data,[line,paved],left,top,step){
-  const origin=line[0]
-  if(Math.abs(origin[0]-left-256*step)>256*step+128||
-    Math.abs(origin[1]-top-256*step)>256*step+128)return
-  const crossings=[]
-  for(let j=0;j<512;j++){
+// The distance field supplies the verge, gutter and crown. Inside the
+// kerbs only the surveyed face can choose the finish and course chart.
+// Scan at sample centres, with shared edges half open on both axes.
+function parcel(data,bed,{poly,owner},left,top,step){
+  const {stone,width}=owner
+  if(stone==='gravel'||owner.priority<=1)return
+  let min=Infinity,max=-Infinity
+  for(const [,z] of poly){min=Math.min(min,z);max=Math.max(max,z)}
+  const start=Math.max(0,Math.ceil((min-top)/step-.5)),end=Math.min(512,Math.ceil((max-top)/step-.5))
+  for(let j=start;j<end;j++){
     const z=top+(j+.5)*step
-    crossings.length=0
-    for(let i=0,k=line.length-1;i<line.length;k=i++){
-      const [x,y]=line[i],[u,v]=line[k]
-      if((y<z)!==(v<z))crossings.push(x+(u-x)*(z-y)/(v-y))
+    let l=Infinity,r=-Infinity
+    for(let i=0,k=poly.length-1;i<poly.length;k=i++){
+      const [x,y]=poly[i],[u,v]=poly[k]
+      if((y>z)===(v>z))continue
+      const at=x+(u-x)*(z-y)/(v-y)
+      l=Math.min(l,at);r=Math.max(r,at)
     }
-    crossings.sort((a,b)=>a-b)
-    for(let k=1;k<crossings.length;k+=2){
-      const start=Math.max(0,Math.round((crossings[k-1]-left)/step))
-      const end=Math.min(512,Math.round((crossings[k]-left)/step))
-      for(let i=start;i<end;i++){
-        const a=(j*512+i)*4
-        data[a]=paved?step===2?192:154:0
-        data[a+1]=paved?255:0
-        data[a+2]=0
-        data[a+3]=0
-      }
+    const first=Math.max(0,Math.ceil((l-left)/step-.5)),last=Math.min(512,Math.ceil((r-left)/step-.5))
+    for(let i=first;i<last;i++){
+      const a=(j*512+i)*4
+      const {cross,along,course,skew,width:span}=courseAt(owner,left+(i+.5)*step,z)
+      if(!owner.line)data[a]=stone===null?0:step===2?192:154
+      else data[a]=Math.max(data[a],step===2?128:48)
+      data[a+1]=!stone?width<=3.5?24:0:stone==='macadam'?0:stone==='tram-setts'?192:
+        stone==='cobbles'||stone==='centre-setts'&&Math.abs(cross)>Math.min(1.78,.175*span)?128:255
+      data[a+2]=course
+      data[a+3]=128+Math.round(192*skew)
+      bed[a/2]=Math.round(1024*cross)
+      bed[a/2+1]=Math.round(1024*along)
     }
   }
 }
@@ -107,10 +97,12 @@ export function drawLanes(data,x,z,above){
     if(bucket)for(const line of bucket)if(!line.access)seen.add(line)
   }
   // Spatial bucket order changes when the window moves. Lay the
-  // through rails first and break equal-distance ties in survey order.
-  const lines=[...seen].sort((a,b)=>b.tram-a.tram||a.order-b.order)
+  // shoulders in survey order to break equal-distance ties.
+  const lines=[...seen].sort((a,b)=>a.order-b.order)
   for(const line of lines)stroke(data,bed,line,u-reach,v-reach,step)
-  for(const override of aprons)parcel(data,override,u-reach,v-reach,step)
+  for(let j=Math.floor((v-reach)/roadSide);j*roadSide<v+reach;j++)
+    for(let i=Math.floor((u-reach)/roadSide);i*roadSide<u+reach;i++)
+      for(const face of localRoads(i,j))parcel(data,bed,face,u-reach,v-reach,step)
   // The first sample lies outside the circular 220-sample view.
   // The easting is always even, leaving its low bit for the scale.
   new Uint16Array(data.buffer,data.byteOffset,2).set([u+32768+Number(step===2),v+32768])

@@ -6,6 +6,7 @@ import {habitatPages} from './habitat-pages.js'
 import {coverPages,atlasBatch} from './cover-pages.js'
 import {boundsFor} from '../src/landscape/ground.js'
 import {coverPlan,paintCover} from '../src/landscape/cover.js'
+import {compileRoadPlan} from '../src/landscape/roadPlan.js'
 import {roadSheet} from '../src/landscape/roads.js'
 import {grounds} from '../src/landscape/pitches.js'
 import {workedParcels} from '../src/landscape/v2/husbandry.js'
@@ -218,6 +219,8 @@ async function roads(grade){
   // The ground and road directories share the atlas with the lamps.
   // Keep them out of the independently compressed road pages.
   const header=packets.splice(0)
+  packets.push(compileRoadPlan())
+  await write('road-plan')
   if(import.meta.surveyCompiler)await roadCuts()
   emit({roads:await captureRoads()})
   await post(path+'/save',new Blob(packets))

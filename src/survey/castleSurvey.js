@@ -34,7 +34,7 @@ for(const width of widths)broadShopFronts.push(front(t+=width/total))
 
 // The north walk turns towards the Coach & Horses while the through
 // carriageway leads to Catte Street. Pick up the last Broad Street kerb
-// opposite Adams Biddick. Width towards the pub is inferred.
+// opposite the theatre. Width towards the pub is inferred.
 export const broadEnd=profiledStreet([
   [510.9,26.9,9.6,3,1.7],[529.1,18.6,9.6,2.5,1.92],[542.7,13.6,9.6,2.4,1.92],
   [556.2,11.7,9.6,2.4,1.92],[569.5,11,9.6,2.4,1.92]
@@ -43,6 +43,46 @@ const northKerb=[[509.207,22.408],[514.8,19.5],[520.2,16.5],[524.2,13.65],[531.5
   [535.44,6.35],[539.83,3.67],[544.17,.96],[547.6,-1.28],[551.97,-4.17]]
 frontagePavement(broadEnd,'left',broadEnd[0][0],broadEnd[0].at(-1),
   northKerb.map((kerb,i)=>[broadShopFronts[i+3],kerb]))
+
+// OS north, dotted line curving past the theatre and under L.B. at
+// the turn into Catte. Carry the line of flags across both entrances.
+// The gravel setbacks either side of the gate narrow to the tips of
+// the bowed treads (POX0101367). The last kerb under L.B. is inferred.
+const gateJoint=[[511.313,32.782],[510.463,30.979]]
+export const clarendonTurn=[[565.999,15.822],[567.638,14.613]]
+frontagePavement(broadCarriageway,'right',[470,43],[510.9,26.9],[
+  null,[[481.91,52.375],[480.62,49.096]],[[488.58,50.795],[487.18,46.512]],
+  [[494.13,47.765],[492.46,43.539]],[[498.515,44.099],[497.118,41.079]],
+  [[501.602,39.566],[500.362,37.903]],[[505.653,36.78],[504.611,35.121]],
+  [[509.373,33.764],[508.537,32.139]],gateJoint
+])
+frontagePavement(broadEnd,'right',broadEnd[0][0],broadEnd[0].at(-1),[
+  gateJoint,[[513.852,31.85],[512.986,29.72]],[[521.04,28.001],[520.026,25.986]],
+  [[531.523,23.11],[530.531,21.288]],[[540.106,19.679],[539.213,17.491]],
+  [[547.084,18.435],[546.563,15.315]],[[553.431,17.867],[552.804,13.858]],
+  [[560.449,17.445],[560.016,13.206]],[[564.825,16.111],[564.968,13.294]],
+  [[565.642,15.894],[566.614,13.714]],clarendonTurn
+])
+// Follow the two dotted turns on OS north. Return the flags against
+// the older pub wall, short of the later library line on the inset.
+// The kerb by the side door and the joint with the setts are inferred.
+const parks=profiledStreet([[557,-15],[547.9,-34.1],[537.3,-56.5],[526.7,-79.4],[516.8,-101.9],
+  [506.2,-126.8],[495.3,-151.2],[485.1,-173.5],[477.4,-190]]
+  .map(p=>[...p,9.4,1.92,1.92]),true,{left:'inferred',right:'inferred'})
+const pubTurn=[[broadShopFronts.at(-1),northKerb.at(-1)],
+  [[550.61,-6.3],[553.46,-5.42]],[[550.14,-7.04],[553.72,-6.65]],
+  [[546.84,-12.27],[551.28,-12.26]]]
+frontagePavement(parks,'left',parks[0][0],parks[0][1],[...pubTurn,null])
+const holywell=profiledStreet([[557,-15],[577.1,-19.5],[601,-22.3],[622,-23.4],[645.6,-24.2],
+  [662,-24.3],[675,-24]].map(p=>[...p,7.25,1.92,1.92]),true,{left:'inferred',right:'inferred'})
+// One joint across the flags, from the very tip to the round turret.
+export const instituteTurn=[[567.48,-10.68],[562.56,-11.332]]
+frontagePavement(holywell,'right',holywell[0][0],holywell[0][1],[
+  instituteTurn,[[568.89,-10.97],[566.85,-13.49]],[[573.52,-12.16],[572.8,-14.83]],null
+])
+export const broadMouth=[...northKerb.slice(3,-1),...pubTurn.map(p=>p[1]),
+  [550.6,-14.1],[554.62,-13.74],[560.76,2.53],[566.47,12.26],
+  [550.03,12.87],[530.12,18.68]]
 
 export const northRoads=[
   // Rewley Road, Hythe Bridge Street, Worcester Street and George Street
@@ -194,9 +234,7 @@ export const northRoads=[
   broadCarriageway,
   broadEnd,
   // Parks Road, Holywell and the western end of Savile Road
-  [[[557,-15],[547.9,-34.1],[537.3,-56.5],[526.7,-79.4],[516.8,-101.9],
-    [506.2,-126.8],[495.3,-151.2],[485.1,-173.5],[477.4,-190]],9.4,true],
-  [[[557,-15],[577.1,-19.5],[601,-22.3],[622,-23.4],[645.6,-24.2],[662,-24.3],[675,-24]],7.25,true],
+  parks,holywell,
   [[[611.8,-190],[617.8,-171.6],[623.7,-152.3],[628.2,-145.3],[645.3,-150.7],[657.9,-151.6],[675,-149.4]],2.48,false],
  ]
 

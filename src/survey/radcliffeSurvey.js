@@ -1,3 +1,6 @@
+import {profiledStreet,frontagePavement} from './streetProfile.js'
+import {clarendonTurn,instituteTurn} from './castleSurvey.js'
+
 // OS 25-inch sheet, British National Grid relative to E451000 N206500.
 // The axis of Gibbs's stair is distinct from that of the Schools passage.
 export const cameraCentre=[589.5,156.9],cameraYaw=.245
@@ -26,9 +29,27 @@ const ring=Array.from({length:49},(_,i)=>{
 })
 // The hand-laid walk beside the Camera, clear of the enclosure return.
 export const catteWalk=[[601.9,118.13],[615.1,159.47],[625.41,198.37]]
+// OS north, dotted kerb at the foot of the Institute. The return at
+// the Octagon is taken back to the street before the college extension.
+// Keep the passage at Broad open on the west and the Catte Street
+// walking line continuous south of the last shop.
+const catte=profiledStreet([
+  [557,-15],[564,1],[569.5,11],[576.4,24],[582.4,38.5],[586.7,55],[592.3,78.7],
+  [598.9,107.7],[599.7,117.6],[606,134],[611.9,154.5],[618.7,179.5],[622.8,198.9]
+].map(([x,z],i)=>[x,z,7.15,i<3?2.114:0,0]),true)
+frontagePavement(catte,'left',catte[0][0],catte[0][3],[
+  instituteTurn,[[566.36,-9.26],[563.211,-9.412]],
+  [[567.53,-6.326],[564.912,-5.37]],[[571.566,4.64],[569.197,5.332]],
+  [[574.31,12.1],[572.294,12.909]],[[578.35,18.31],[576.051,19.263]],
+  [[579.87,22.28],[577.992,22.148]],[[581.26,22.975],[579.136,24.532]]
+])
+frontagePavement(catte,'right',catte[0][2],catte[0][3],[
+  clarendonTurn,[[566.207,16.437],[568.381,15.682]],[[567.176,20.387],[570.563,19.52]],
+  [[568.103,24.108],[572.77,24.928]]
+])
 export const radcliffeRoads=[
   // Catte Street, from the Broad to the pinch between the two chapels.
-  [[[557,-15],[564,1],[569.5,11],[576.4,24],[582.4,38.5],[586.7,55],[592.3,78.7],[598.9,107.7],[599.7,117.6],[606,134],[611.9,154.5],[618.7,179.5],[622.8,198.9]],7.15,true],
+  catte,
   [[[622.8,198.9],[630.2,210.6],[638.2,231.1],[640.6,238.1],[641.8,246.39]],3.42,true],
   [[[582.4,38.5],[602.5,40.3],[610,40.1],[628,41.27],[644.9,42.98],[650.93,50.2],[649.96,65.02],[653.09,67.61],[672.44,70.65],[692.26,73.54],[691.53,78.88],[694.95,94.18],[697.46,106.92],[701.2,108.45]],4.21,'centre-setts'],
   // Building Conservation, Setts and the City, Radcliffe Square: river

@@ -1,6 +1,7 @@
 import {drawStreet} from '../survey/streetProfile.js'
+import {junctions} from './roadPlan.js'
 import {profile} from '../engine/profile.js'
-import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
+import {clements} from '../survey/plainSurvey.js'
 import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {carriagewayHeight} from './terrain.js'
@@ -136,7 +137,8 @@ export function* roadSheet(bounds){
     [[262,84],[284,67],[386,43],[457,32],[508,15],[542,-1],[571,10],[506,46],[460,62],[405,78],[350,80],[295,83],[269,91]],
     // Old Schools and the forecourts between the Sheldonian and Clarendon.
     [[541,69],[580,59],[590,101],[551,111]],
-    [[498,53],[533,34],[567,25],[583,57],[511,75]],
+    [[490,54],[498,43],[505,34],[529,24],[547,12],[564,9],[578,22],[583,57],[511,75],[495,71]],
+    [[537,6],[545,-15],[570,-16],[578,20],[554,23]],
     [[500,72],[544,61],[550,90],[507,101]],
     [[-57,47],[19,46],[90,53],[88,115],[34,125],[-30,123],[-55,119]],
     [[86,83],[103,80],[115,84],[129,84],[159,69],[164,79],[121,99],[138,125],[126,134],[106,98],[98,89]],
@@ -183,12 +185,8 @@ export function* roadSheet(bounds){
       drawStreet(g,street,band?1-(band-1)/14:1,band?0:1.35)
     }
   }
-  // The open head of St Giles between the two Magdalen Street arms.
-  // Taunt POX0104924, 1908. The metalling meets the island on both sides.
-  fillParcel([[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
-    [229,-2],[226.8,-19]],'#9affaa')
-  fillParcel(plainApron,'#9affaa')
-  fillParcel(churchyard,'black')
+  for(const [points,stone] of junctions)
+    fillParcel(points,stone===null?'black':stone==='macadam'?'#9a0000':'#9aff00')
   // Share alpha between shade (0–191) and ponding (191–255) so the
   // lamp map and survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'

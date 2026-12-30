@@ -4,7 +4,7 @@ import {roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {streetIndex} from '../core/spatial.js'
-import {mitres} from '../survey/streetProfile.js'
+import {roadRuns} from './roadPlan.js'
 import {wheelCut,wheelGrid,coachYard,halfWidth,laneWidth} from './wheelways.js'
 import {paths as farm} from '../survey/crawleyLandscape.js'
 import {paths as garden} from '../survey/botanicLandscape.js'
@@ -66,16 +66,12 @@ export function laneIndex(){
   runs=streetIndex(32)
   let order=0
   for(const [line,width,stone,sections] of [...roadSurfaces,...accessRuns()]){
-    const joints=mitres(line)
     const seed=Math.abs(Math.round(line[0][0]*7+line[0][1]*13))%61
     const access=stone==='yard'||stone==='cart'||stone==='garden'||stone==='bridle'?stone:null
-    let station=0
-    for(let i=1;i<line.length;i++){
-      const [a,b]=line[i-1],[x,z]=line[i],u=x-a,v=z-b
-      const r=(sections?.[i-1].width??width)/2,s=(sections?.[i].width??width)/2
-      const length=Math.hypot(u,v)
-      if(!length||!r||!s)continue
-      const c=u/length,t=v/length,walk=sections?.[i-1].pavements
+    for(const run of roadRuns(line,width,sections)){
+      const {a,b,c,t,length,r,s,i}=run,[x,z]=line[i]
+      if(!r||!s)continue
+      const walk=sections?.[i-1].pavements
       const left=trace(walk?.left,a,b,c,t,-1),right=trace(walk?.right,a,b,c,t,1)
       let radius=Math.max(r,s)
       for(const edge of [left,right])if(edge){
@@ -86,17 +82,11 @@ export function laneIndex(){
       // A narrow, unpitched walk has packed soil rather than road metal.
       const finish=access?stone==='yard'||stone==='cart'?0:24:
         !stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
-      // Measure along the centreline. At each bend both sets of courses
-      // terminate on the same mitre as the rails and the kerb stones.
-      const bevel=j=>Math.max(-.65,Math.min(.65,joints[j][0]*c+joints[j][1]*t))||0
-      const start=bevel(i-1),end=bevel(i)
-      const course=Math.round(Math.atan2(u,v)*128/Math.PI)&255
       const tram=stone==='tram-setts'
       const pad=3.2+radius
-      runs.add({a,b,u,v,r,s,c,t,length,radius,left,right,course,finish,station,start,end,tram,seed,access,order:order++,
+      runs.add({...run,radius,left,right,finish,tram,seed,access,order:order++,
         flat:stone==='passage',centre:stone==='centre-setts',coach:stone==='coach-setts'},
         Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
-      station+=length
     }
   }
   return runs

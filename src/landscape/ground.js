@@ -7,6 +7,7 @@ import {profile} from '../engine/profile.js'
 import {preview} from '../core/inspection.js'
 import {extent} from '../data/heights.js'
 import * as T from 'three'
+import {loadRoadPlan} from './roadPlan.js'
 import {roadSheet} from './roads.js'
 import {paintCover,installCover,primeCover,dressFields,groundPlan,planting} from './cover.js'
 import {workedParcels} from './v2/husbandry.js'
@@ -39,7 +40,7 @@ export function restoreGround({pitches,plants,habitat,worked,enclosures},view,ro
     pages,mask,
     *plants(){return {side:plants.side,stack:plants.stack,runs}}
   }
-  return Promise.all([primeCover(runs),planting,pages.prime()])
+  return Promise.all([primeCover(runs),planting,pages.prime(),loadRoadPlan(profile.capacity)])
 }
 
 export let landRevision=0
