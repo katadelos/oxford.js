@@ -42,7 +42,7 @@ export function submission(T,mesh,material,group){
   return {instances,passes,first,triangles,rigid}
 }
 
-function tally({T,scene,camera,moving,grid},limit){
+function tally({T,scene,camera,grid},limit){
   const frustum=new T.Frustum().setFromProjectionMatrix(
     new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   const groups=new Map(),batches=[]
@@ -71,7 +71,7 @@ function tally({T,scene,camera,moving,grid},limit){
       for(const group of mesh.geometry.groups)draw(mesh,mesh.material[group.materialIndex],group)
     }else draw(mesh,mesh.material)
   }
-  for(const root of scene.children)if(!moving.has(root))root.traverseVisible(count)
+  for(const root of scene.children)root.traverseVisible(count)
   const matrix=new T.Matrix4(),point=new T.Vector3()
   // A stream can span several buildings. Report a sample instance instead
   // of a batch centroid that may sit well outside the visible street.
@@ -90,7 +90,7 @@ function tally({T,scene,camera,moving,grid},limit){
 }
 
 export function cost(ox,{views,width,height,limit}){
-  const {places,anchorFor,nav,camera,elevation,scene,flow,air,vegetation,updateDetail,display,patron}=ox
+  const {places,anchorFor,nav,camera,elevation,scene,flow,air,vegetation,updateDetail,display}=ox
   const cameras=views.map(view=>{
     if(Array.isArray(view))return view
     const key=anchorFor(view.replace(/^#/,''))
@@ -106,7 +106,6 @@ export function cost(ox,{views,width,height,limit}){
   const time=document.getElementById('time')
   time.value='Midday'
   time.onchange()
-  patron.hide()
   camera.aspect=width/height
   nav.resize()
   const rad=Math.PI/180,pixels=Math.floor(height*display.resolution(width,height)[1])

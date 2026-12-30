@@ -260,7 +260,7 @@ server.listen(socket)
 // Runs in Chromium. Grid metres increase east/south; camera bearings
 // increase clockwise from grid north. Each shot uses the same instant.
 async function render({views,width=800,height=480,columns=1,output}){
-  const {T,scene,renderer,air,shadows,patron,display,deposits,shadowView,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
+  const {T,scene,renderer,air,shadows,display,deposits,shadowView,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
   if(!views?.length||![width,height,columns].every(n=>Number.isInteger(n)&&n>0))throw Error('Invalid image dimensions or empty view list')
   columns=Math.min(columns,views.length)
   const sheet=document.createElement('canvas')
@@ -375,7 +375,6 @@ async function render({views,width=800,height=480,columns=1,output}){
         camera.fov=2*Math.atan(r/aspect/Math.max(distance,span))/rad
         camera.aspect=aspect
       }
-      patron.hide()
       flow(0,camera.position)
       air.update(0,x,ground,z,top?span:above,camera,null)
       vegetation(camera)
