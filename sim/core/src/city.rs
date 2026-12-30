@@ -141,6 +141,15 @@ pub struct Terrain {
     pub cols: u32,
     pub data: Vec<i16>,
 }
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Bank {
+    /// Survey millimetres for spatial selection. Keep the exact survey
+    /// origin in metres so a joint between two pages has no rounding step.
+    pub bounds: [i32; 4],
+    pub origin: [f64; 2],
+    pub axis: [f64; 2],
+    pub recipe: Vec<u8>,
+}
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Seat {
@@ -206,6 +215,7 @@ pub struct City {
     pub roofs: Vec<[i32; 7]>,
     pub activities: Vec<Activity>,
     pub terrain: Vec<Terrain>,
+    pub banks: Vec<Bank>,
     /// East, south, exclusive east end (10 cm grid), entry range and floor (mm).
     pub decks: Vec<[i32; 6]>,
     #[serde(skip)]
@@ -286,12 +296,25 @@ pub(crate) fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|e| e.to_string())?;
     Ok((key, value))
 }
-const WORLD: &[u8; 8] = b"OXWORLD3";
+const WORLD: &[u8; 8] = b"OXWORLD4";
 fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }
 impl City {
     fn validate(&self) -> Result<(), String> {
+        for bank in &self.banks {
+            let [left, top, right, bottom] = bank.bounds;
+            let [c, s] = bank.axis;
+            if !bank.bounds.into_iter().all(valid)
+                || !(1..=2_000_000).contains(&(right - left))
+                || !(1..=2_000_000).contains(&(bottom - top))
+                || !bank.origin.iter().all(|x| x.abs() <= 100_000.)
+                || !((c * c + s * s - 1.).abs() < 1e-10)
+                || !crate::landscape::valid_sections(&bank.recipe)
+            {
+                return Err("Invalid river bank survey".into());
+            }
+        }
         for g in [&self.walk, &self.road] {
             if g.nodes.iter().any(|p| {
                 !valid(p.x) || !valid(p.z) || !valid(p.y) || p.width < 0 || !valid(p.width)

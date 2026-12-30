@@ -41,6 +41,14 @@ Take the Oxford Union debating chamber. A doorway there has a location on the su
 
 The [Botanic Garden](../src/survey/botanicLandscape.js) is a small example of the landscape pipeline. Parcels describe land use, paths cut through it and individual trees carry position, species and height. The [landscape compiler](../tools/landscape/compile.mjs) combines those records with terrain. [Stand generation](../src/landscape/v2/stand.js) accounts for neighbouring crowns. The [specimen builder](../src/landscape/v2/specimen.js) supplies close branches and shoots.
 
+### Rivers and retained ground
+
+The [upper Windrush survey](../src/survey/windrush.js) sets out each reach downstream. Name a node at every split, return or change of grade. Its reference level fixes the bed and banks. Controls assign flow in cubic metres per second to the next length. A covered passage carries flow across an obstruction without cutting an open channel. The [network compiler](../src/landscape/riverNetwork.js) checks the direction of fall and balances each node. A node stage override changes the water surface independently of the reference level. A survey row can supply measured left and right offsets and a bed ordinate in its fourth field.
+
+For a lawn behind a wall, a wharf or a level towpath, add a line to [retained banks](../src/survey/retainedBanks.js). Reuse the masonry centreline and thickness in the builder. Looking along the line, `side: 1` retains land on the left and `side: -1` on the right. Set `water` and the finished ground `crest` in world metres. Measure `flat` from the centreline, then allow `blend` metres to meet the inland survey. Choose `turf`, `gravel` or `earth` for the finish. The [ground section](../src/landscape/retainedGround.js) holds that width through bends, shortens the inland blend at tight returns and tapers the ends. Split acute returns where there is insufficient space for the flat strip. The masonry builder owns the visible face, coping and obstacles.
+
+[Surface pages](../src/landscape/surfacePages.js) carry cross-sections for surveyed banks and sparse samples for irregular margins. The [Rust surface builder](../sim/core/src/landscape.rs) makes triangles and stone deposits on demand in WebAssembly and Metal. The physical city indexes the surveyed sections for contacts without loading any visible meshes. Ordinary margins use the coarser terrain in the offline simulation.
+
 ## Loading and rendering
 
 The [workshop](../src/app.js) runs [district builders](../src/city.js) and `resolveStreets` directly. The [viewer](../src/simulation.js) opens a session and loads the surrounding artwork concurrently.

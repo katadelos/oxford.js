@@ -13,6 +13,7 @@ struct Cell {
     walk: Vec<u32>,
     road: Vec<u32>,
     edges: Vec<u32>,
+    banks: Vec<u32>,
 }
 #[derive(Debug, Default)]
 pub(crate) struct Space {
@@ -100,6 +101,19 @@ impl Space {
             solids: Surfaces::new(&c.obstacles)?,
             roofs: Surfaces::new(&c.roofs)?,
         };
+        for (i, bank) in c.banks.iter().enumerate() {
+            let [left, top, right, bottom] = bank.bounds;
+            for a in left.div_euclid(SIDE)..=right.div_euclid(SIDE) {
+                for b in top.div_euclid(SIDE)..=bottom.div_euclid(SIDE) {
+                    index
+                        .streets
+                        .entry((a, b))
+                        .or_default()
+                        .banks
+                        .push(i as u32);
+                }
+            }
+        }
         for (i, p) in c.walk.nodes.iter().enumerate() {
             index
                 .streets
@@ -191,6 +205,29 @@ impl City {
     pub(crate) fn road_level(&self, x: i32, z: i32, r: i32) -> Option<i32> {
         self.carriageway(x, z, r).map(|(_, y)| y)
     }
+    // Several strips can share a bend or a confluence. A bank's upper
+    // contact wins over adjacent returns and the coarse terrain sheet.
+    pub fn bank_level(&self, x: i32, z: i32) -> Option<i32> {
+        let cell = self
+            .space
+            .streets
+            .get(&(x.div_euclid(SIDE), z.div_euclid(SIDE)))?;
+        cell.banks
+            .iter()
+            .filter_map(|&i| {
+                let bank = &self.banks[i as usize];
+                let [left, top, right, bottom] = bank.bounds;
+                if x < left || x > right || z < top || z > bottom {
+                    return None;
+                }
+                let a = f64::from(x) / 1000. - bank.origin[0];
+                let b = f64::from(z) / 1000. - bank.origin[1];
+                let [c, s] = bank.axis;
+                let h = crate::landscape::height(&bank.recipe, a * c - b * s, a * s + b * c)?;
+                Some((h * 1000. + 0.5).floor() as i32)
+            })
+            .max()
+    }
     fn carriageway(&self, x: i32, z: i32, r: i32) -> Option<(i32, i32)> {
         let cell = self
             .space
@@ -265,6 +302,9 @@ impl City {
         if let Some((..=0, h)) = road {
             return Some(h);
         }
+        if let Some(h) = self.bank_level(x, z) {
+            return Some(h);
+        }
         let terrain = self.terrain_level(x, z);
         // A compact weight dies away at the search radius. Merely crossing
         // the bisector of two survey points cannot create another kerb.
@@ -306,6 +346,9 @@ impl City {
         }
     }
     pub fn ground(&self, x: i32, z: i32, range: i32, road: bool) -> Option<[i32; 3]> {
+        if !road && let Some(y) = self.bank_level(x, z) {
+            return Some([x, z, self.road_level(x, z, 0).unwrap_or(y)]);
+        }
         let graph = if road { &self.road } else { &self.walk };
         self.nearby(x, z, range)
             .flat_map(|c| if road { &c.road } else { &c.walk })

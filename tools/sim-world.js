@@ -8,6 +8,24 @@ import {decks} from './sim-decks.js'
 import {flocks} from './sim-wildlife.js'
 import {bakeRoofs,roofQuery} from './sim-roofs.js'
 import {compactRoofs} from './sim-skyline.js'
+import {sectionSites} from '../src/landscape/surfacePages.js'
+import {grid,C,S} from '../src/survey/southRoads.js'
+
+// Keep the sub-millimetre origin and rotation of the rendered sections.
+// The rotated survey bounds only select candidate pages for a contact.
+function physicalBanks(){
+  const banks=[]
+  for(const site of sectionSites()){
+    const page=site.build()
+    if(!page)continue
+    const {x,z,recipe,bounds:[l,,t,r,,b]}=page
+    const corners=[survey(l,t),survey(r,t),survey(l,b),survey(r,b)]
+    const east=corners.map(p=>p[0]),south=corners.map(p=>p[1])
+    const bounds=[Math.min(...east),Math.min(...south),Math.max(...east),Math.max(...south)]
+    banks.push({bounds,origin:grid(x,z),axis:[C,S],recipe:Array.from(recipe)})
+  }
+  return banks
+}
 
 function roadGraph({elevation}){
   const nodes=[],edges=[],ids=new Map(),widths=[]
@@ -50,9 +68,10 @@ const roof=roofQuery(raw)
 const space=await access(ground,roof,road)
 flocks(ground,routes,roof)
 const roofs=compactRoofs(raw,walk,road,space.landings)
-const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground)}
+const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),banks:physicalBanks()}
 const result=await fetch('/world',{method:'POST',body:JSON.stringify(world)})
 if(!result.ok)throw Error('Could not save simulation world')
 export const stats={walk:walk.nodes.length,road:road.nodes.length,doors:doors.length,decks:world.decks.length,
+  banks:world.banks.length,
   activities:space.activities.length,roofs:roofs.length,landings:space.landings.length,obstacles:space.obstacles.length,lamps:space.lamps.length,
   gates:gates.length,events:gates.reduce((n,g)=>n+g.events.length,0),routes:routes.length}
