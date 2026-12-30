@@ -2,6 +2,7 @@ import {workshop} from './scene.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 import {captureLevels,restoreLevels} from '../survey/levelState.js'
 import {cow} from '../activity/cattle.js'
+import {fieldCircuit} from '../activity/herd.js'
 import {herdCoats} from '../activity/bovine.js'
 
 // The compiler builds both regions into shared collision indexes. Give
@@ -19,11 +20,14 @@ export function detachHerds(group,recordProgram){
   const cattle=[]
   group.traverse(node=>{if(node.userData.cow)cattle.push(node)})
   if(cattle.length)recordProgram?.(cattle[0])
+  const rows=cattle.map(animal=>animal.userData.cow)
+  for(const row of rows)row[5]??=fieldCircuit(row,rows)
   for(const animal of cattle){
     const herd=animal.parent.userData.herd??=[]
     herd.push(animal.userData.cow)
     animal.removeFromParent()
   }
+  return rows
 }
 
 export function captureCity(builder,western){
@@ -53,8 +57,8 @@ export function* restoreHerds(group){
   group.userData.assets.push(herdCoats)
   for(const parent of pastures){
     const animals=workshop(parent)
-    for(const [x,z,yaw,seed,phase] of parent.userData.herd){
-      cow(animals,x,z,yaw,seed,phase??undefined)
+    for(const [x,z,yaw,seed,phase,route] of parent.userData.herd){
+      cow(animals,x,z,yaw,seed,phase??undefined,route)
       yield
     }
     delete parent.userData.herd

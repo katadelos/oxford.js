@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cow} from '../../activity/cattle.js'
+import {penCircuit,cattleStep} from '../../activity/herd.js'
 import {material} from '../../architecture/materials.js'
 import {pens,cartways,edge,stockPlot,stockRelief,stockRise} from '../../survey/stockYard.js'
 
@@ -235,10 +236,9 @@ export function* cattleMarket(s){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const count=stock[i*m+j]
       for(let k=0;k<count;k++){
-        const u=(i+.5)*step+(k-(count-1)/2)*1.72+(rand()-.5)*.25
-        const v=(j+.5)*span+(rand()-.5)*(span-4)
-        const yaw=a+(rand()<.5?1:-1)*Math.PI/2+(rand()-.5)*(count===1?2:.32)
-        cow(s,...at(u,v),yaw,animal++)
+        const route=penCircuit(...at((i+.5)*step,(j+.5)*span),a,step,span,animal-k,k,count)
+        const p=cattleStep(route,0)
+        cow(s,p.x,p.z,p.yaw,animal++,undefined,route)
       }
     }
   }

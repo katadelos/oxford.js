@@ -63,7 +63,7 @@ import {disposeInstanceShape} from './core/instanceGeometry.js'
 import {cellar} from './districts/central/cellar.js'
 import {threshold,outside} from './districts/central/cellarPlan.js'
 import {typewriter} from './activity/typewriter.js'
-import {graze,castCattle} from './activity/cattle.js'
+import {graze,castCattle,clearOfCattle} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
 import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
@@ -165,7 +165,7 @@ function populate(){
     return inspection.ready({scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms})
   }
   if(inspection)staticRoots=scene.children.slice()
-  const free=(x,z)=>train.clear(x,z)&&streetClear(x,z)
+  const free=(x,z)=>train.clear(x,z)&&clearOfCattle(x,z)&&streetClear(x,z)
   const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index)
   delete s.blocks.fittings
   population={elevation,free,...people}
@@ -434,7 +434,7 @@ let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,catRig(scene,shadeActor),plots.index,population.trips.nodes)
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free,catRig(scene,shadeActor),plots.index,population.trips.nodes,carts.fleet)
 const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
 const production=millProduction(scene,updateDetail.nearby,air.uniforms.photometric)
 const freight=witneyFreight(scene,elevation,updateDetail.inView,shadeActor)

@@ -147,6 +147,7 @@ export function bovine(seed,phase,rise){
   // The residual of the local slope is taken up through each pastern.
   const leading=rand()<.5?1:3,reach=.096+rand()*.068
   const heightAtHoof=new Float32Array(4)
+  const stride=new Float32Array(4),heightOfStep=new Float32Array(4)
   let forwardHeight
   function plant(){
     for(const [i,{x,z,count}] of body.soles.entries()){
@@ -159,7 +160,7 @@ export function bovine(seed,phase,rise){
   // lip on the actual patch of turf at full extension. The skull has
   // its own pitch so that the nostrils point forward as it comes up.
   const {lowest,lipX}=body
-  function pose(time,near=true){
+  function pose(time,near=true,{weight=0,phase:step=0}={}){
     const next=near?body.near:body.far
     if(level!==next){
       mesh.geometry.dispose()
@@ -170,10 +171,20 @@ export function bovine(seed,phase,rise){
     const {rest,normal:axes,joints}=level
     const t=time+offset,cycle=t-period*Math.floor(t/period)
     const grazing=phase!==undefined
-    const lift=grazing?smooth(cycle,0,1.88)-smooth(cycle,4.67,7.03):1
+    const walking=smooth(weight,0,.76)
+    const lift=grazing?Math.max(walking,smooth(cycle,0,1.88)-smooth(cycle,4.67,7.03)):1
     const low=1-lift,look=.263*sin(t*.457+idle)+.156*sin(t*.89)+turn
-    const advance=grazing?1-smooth(cycle,.48,1.36)+smooth(cycle,5.03,5.9):0
+    const advance=grazing?(1-walking)*(1-smooth(cycle,.48,1.36)+smooth(cycle,5.03,5.9)):0
     const stepHeight=.082*sin(Math.PI*advance)+(forwardHeight-heightAtHoof[leading])*advance
+    // Lateral sequence, one hind hoof followed by the forefoot on the
+    // same side. Hold the hoof over the ground for 62% of a stride.
+    for(let foot=0;foot<4;foot++){
+      const t=(step+1-foot*.25)%1,swing=smooth(t,.62,1)
+      const dx=.92*weight*(.31+swing-t)/mesh.scale.x
+      const {x,z,count}=body.soles[foot]
+      stride[foot]=dx
+      heightOfStep[foot]=weight?rise(x/count+dx,z/count)+.092*weight*sin(Math.PI*swing):heightAtHoof[foot]
+    }
     const breath=.006*sin(t*1.757+idle)
     const yaw=look*(.57+.43*lift)+.111*low*sin(t*1.15)
     const Y=sin(yaw),C=cos(yaw)
@@ -182,7 +193,7 @@ export function bovine(seed,phase,rise){
     const grind=.014*cos(chew)*(.5+.5*opening)
     const height=rise(sx+(.58+lipX)*C,(.58+lipX)*Y)+.023+.011*opening+.009*sin(t*2.38)-lowest
     const down=base-Math.asin(clamp((height-sy)/length,-.987,.98))
-    const bend=low*down+lift*(.084+.057*sin(.758*t+idle))
+    const bend=low*down+lift*(.084+.057*sin(.758*t+idle)+.033*weight*sin(4*Math.PI*step))
     const pitch=low*(bite+.029*sin(1.65*t))+lift*(.19+.089*cos(.841*t)+.017*sin(chew))
     const c=cos(bend),s=sin(bend),a=cos(pitch),b=sin(pitch)
     const jointX=dx*c+dy*s+.051*low,jointY=dy*c-dx*s
@@ -199,7 +210,8 @@ export function bovine(seed,phase,rise){
       const nx=axes[j],ny=axes[j+1],nz=axes[j+2]
       if(limb){
         const foot=+(x>0)+2*(z>0)
-        y+=heightAtHoof[foot]*limb
+        x+=stride[foot]*limb
+        y+=heightOfStep[foot]*limb
         if(foot===leading){
           x+=reach*advance*limb
           y+=stepHeight*limb
@@ -249,5 +261,5 @@ export function bovine(seed,phase,rise){
     }
     position.needsUpdate=normal.needsUpdate=true
   }
-  return {mesh,plant,pose}
+  return {mesh,plant,pose,coat}
 }

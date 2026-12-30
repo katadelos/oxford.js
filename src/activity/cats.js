@@ -1,12 +1,13 @@
 import {bearing,distance,excursion,homeWalk,quietSpot,random} from './catTrips.js'
 import {roadMargin} from '../landscape/carriageway.js'
+import {motorApproach} from './rightOfWay.js'
 import * as T from 'three'
 
 const {sin,cos,atan2,hypot}=Math
 const {damp,smoothstep,clamp}=T.MathUtils
 const cream=0xffebce,ink=0x1f1b1b
 // Coat, bib, markings and tabby pattern. Street populations and litters are illustrative.
-const coats=[
+export const coats=[
   [0xda965d,cream,0x7c3a19,true],[0x29272c,cream,ink],[0x9f856c,0xdcc7a5,0x483930,true],
   [0x777984,0xa2a1a7,0x464954,true],[cream,cream,0xbd7441,true],[0x262429,0x262429,ink],
   [0xebe2d3,cream,0x38343c],[0xa25832,0xe3b886,0x63331f,true]
@@ -73,24 +74,28 @@ export function cats(model,elevation,free,walks){
     cat.chase=null
   }
   // Follow the cat's bearing around walls and stop short of traffic.
-  function roam(cat,time,mode='roam',heading){
+  function roam(cat,time,mode='roam',heading,car){
     const home=cat.adult||cat.home,back=distance(cat,home)>cat.range
     const a=heading??(back?bearing(cat,home):cat.yaw+(random(cat)-.5)*4.8)
     const length=mode==='roam'?(cat.kitten?1+2*random(cat):3+8*random(cat)):3+3*random(cat)
-    for(const turn of [0,1,-1,1.8,-1.8,Math.PI]){
+    const margin=car&&roadMargin(cat.x,cat.z)
+    for(const turn of car?[0,.65,-.65,1.23,-1.23]:[0,1,-1,1.8,-1.8,Math.PI]){
       const dx=sin(a+turn),dz=cos(a+turn)
       let end=0,y=cat.y
       for(let d=.25;d<=length;d+=.25){
         const x=cat.x+d*dx,z=cat.z+d*dz
-        if(!free(x,z)||roadMargin(x,z)<.3)break
+        if(!free(x,z)||(car?!car.clear(x,z):roadMargin(x,z)<.3))break
         const h=elevation(x,z)
         if(Math.abs(h-y)>.18)break
         y=h;end=d
       }
-      if(end<1)continue
+      // On a broad road even a full sprint may take two bounds to
+      // reach the flags. Allow the first if it gains ground towards them.
+      if(end<(car?.75:1))continue
+      if(car&&roadMargin(cat.x+dx*(end-.22),cat.z+dz*(end-.22))<Math.min(.15,margin+.25))continue
       cat.goal={x:cat.x+dx*(end-.22),z:cat.z+dz*(end-.22)}
       cat.mode=mode
-      cat.pace=mode==='roam'?.52+.54*random(cat):mode==='flee'?3.7:2.1
+      cat.pace=car?4.6:mode==='roam'?.52+.54*random(cat):mode==='flee'?3.7:2.1
       cat.until=time+end/cat.pace+1.2
       return
     }
@@ -138,14 +143,15 @@ export function cats(model,elevation,free,walks){
     pair.turn=time+2.3
   }
 
-  function move(cat,p,pace,stop,dt){
+  function move(cat,p,pace,stop,dt,car){
     const d=distance(cat,p),turn=angle(bearing(cat,p)-cat.yaw)
-    if(d>.01)cat.yaw+=clamp(turn,-6*dt,6*dt)
+    const limit=(cat.mode==='flee'?10:6)*dt
+    if(d>.01)cat.yaw+=clamp(turn,-limit,limit)
     const speed=Math.min(pace,Math.max(0,d-stop)*5)*Math.max(0,cos(turn))*(1-cat.sit)*(1-cat.sleep)
     const travel=Math.min(Math.max(0,d-stop),dt*damp(cat.speed,speed,10,dt))
     if(travel<.00001)return 0
     const x=cat.x+sin(cat.yaw)*travel,z=cat.z+cos(cat.yaw)*travel
-    if(!free(x,z))return -1
+    if(!free(x,z)||car&&!car.clear(x,z))return -1
     const y=elevation(x,z)
     if(Math.abs(y-cat.y)>.18)return -1
     for(const other of active){
@@ -160,7 +166,7 @@ export function cats(model,elevation,free,walks){
     cat.x=x;cat.z=z;cat.y=y
     return travel
   }
-  function act(cat,time,dt){
+  function act(cat,time,dt,car){
     const {pair,adult,chase}=cat
     const friend=pair&&(pair.a===cat?pair.b:pair.a)
     let p,pace=0,stop=0
@@ -187,7 +193,7 @@ export function cats(model,elevation,free,walks){
         p=cat.goal;pace=cat.pace
         break
     }
-    const travel=p?move(cat,p,pace,stop,dt):0
+    const travel=p?move(cat,p,pace,stop,dt,car):0
     if(travel<0){
       if(pair)separate(pair,time)
       else rest(cat,time)
@@ -201,8 +207,8 @@ export function cats(model,elevation,free,walks){
     cat.nod=damp(cat.nod,clamp(nod,-.48,.48),6,dt)
     cat.look=damp(cat.look,look,8,dt)
     cat.stalk=damp(cat.stalk,crouch?1:0,6,dt)
-    cat.sleep=damp(cat.sleep,cat.mode==='sleep'?1:0,3,dt)
-    cat.sit=damp(cat.sit,cat.mode==='sit'||cat.mode==='groom'?1:0,5,dt)
+    cat.sleep=damp(cat.sleep,cat.mode==='sleep'?1:0,cat.mode==='flee'?12:3,dt)
+    cat.sit=damp(cat.sit,cat.mode==='sit'||cat.mode==='groom'?1:0,cat.mode==='flee'?12:5,dt)
     cat.groom=damp(cat.groom,cat.mode==='groom'?1:0,4,dt)
     cat.sniff=damp(cat.sniff,cat.mode==='sniff'?1:0,6,dt)
     cat.friendly=damp(cat.friendly,pair?1:0,5,dt)
@@ -235,7 +241,7 @@ export function cats(model,elevation,free,walks){
       families.set(key,cat)
     })
   }
-  function update(dt,time,eye,view,groups,states,disturbance){
+  function update(dt,time,eye,view,groups,states,disturbance,car){
     model.reset()
     if(groups)settle(eye,time,disturbance)
     for(const cat of active)cat.active=false
@@ -253,6 +259,16 @@ export function cats(model,elevation,free,walks){
     for(const cat of active)cat.active=true
     for(const cat of active){
       if(cat.pair&&(cat.pair.a===cat||!cat.pair.a.active))encounter(cat.pair,time)
+      const risk=motorApproach(car,cat.x,cat.z,0,0,1.45)
+      if(risk&&Math.abs(cat.y-elevation(car.x,car.z))<2){
+        const sign=risk.side<0?-1:1
+        if(cat.mode==='flee'&&time<cat.until&&
+          sign*((cat.goal.x-cat.x)*car.c+(cat.goal.z-cat.z)*car.s)>.2)continue
+        if(cat.pair)separate(cat.pair,time)
+        cat.chase=null
+        roam(cat,time,'flee',atan2(sign*car.c,sign*car.s),car)
+        continue
+      }
       if(time<cat.alert||distance(cat,eye)>45)continue
       cat.alert=time+.32
       const near=distance(cat,eye)<1.25&&Math.abs(eye.y-cat.y)<2.4
@@ -305,7 +321,7 @@ export function cats(model,elevation,free,walks){
       const close=distance(cat,eye)<48
       cat.elapsed+=dt
       if(!close&&cat.elapsed<.18)continue
-      for(let left=Math.min(cat.elapsed,.25);left>0;left-=.04)act(cat,time,Math.min(left,.04))
+      for(let left=Math.min(cat.elapsed,.25);left>0;left-=.04)act(cat,time,Math.min(left,.04),car)
       cat.elapsed=0
     }
     for(const cat of active)if(distance(cat,eye)<48)model.draw(cat,time,view,eye)

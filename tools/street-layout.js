@@ -15,8 +15,8 @@ export async function streetLayout(local,group){
     const bounds=new Sphere(),part=new Sphere()
     function gather(o){
       if(o.userData.herd)for(const animal of o.userData.herd){
-        const [x,z]=world(...animal)
-        streets.push({o,x,z,r:0,cost:500,animal})
+        const route=animal[5],[x,z]=world(route.x,route.z)
+        streets.push({o,x,z,r:Math.max(route.a,route.b)+1.7,cost:500,animal})
       }
       if(o.isGroup){
         const children=o.placementRecords??o.children

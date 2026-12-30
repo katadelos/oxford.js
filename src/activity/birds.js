@@ -25,7 +25,7 @@ const kestrel={name:'Kestrel',span:.76,speed:9,beat:5.9,back:0xac673a,head:0x817
 const owl={name:'Barn owl',span:.94,speed:7,beat:3.6,back:0xd7ae79,head:0xfff5df,tip:0xece0cb}
 
 const magpie={name:'Magpie',span:.59,speed:8,beat:5,back:0x162531,head:0x10151b,tip:0x153446}
-const pigeon={name:'Feral pigeon',span:.69,speed:10,beat:6.3,back:0x9ba0ae,head:0x375350,tip:0x343844}
+export const pigeon={name:'Feral pigeon',span:.69,speed:10,beat:6.3,back:0x9ba0ae,head:0x375350,tip:0x343844}
 // A deliberate modern visitor. Chilterns National Landscape, Red kites:
 // birds from Spain were released in the Chilterns in 1989–94.
 const kite={name:'Red kite',span:1.82,speed:10,beat:2.8,back:0xad552b,head:0xd8cebc,tip:0x362e30}
@@ -433,6 +433,37 @@ function clearOfStreets(x,z){
   return true
 }
 
+export const flyingKinds=[jackdaw,rook,heron,kestrel,magpie,kite]
+export function flockSite(i,j,cell={}){
+  const size=34
+  cell.i=i;cell.j=j
+  let state=Math.imul(i,1597334677)^Math.imul(j,3812015801)^1937
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+  cell.x=(i+rand()*.55-.275)*size
+  cell.z=(j+rand()*.55-.275)*size
+  const [a,b]=grid(cell.x,cell.z)
+  const water=nearestBank(a,b)!==null||signedDistance(a,b)<9
+  const open=meadow(a,b)
+  cell.seed=rand()*tau
+  cell.ground=heightAt(cell.x,cell.z)
+  cell.open=open
+  cell.water=water
+  cell.radius=15+rand()*14
+  const r=rand()
+  cell.kind=water?heron:r<.115?kite:r<.27&&open?kestrel:r<.48?magpie:open?rook:jackdaw
+  // Reserve one in sixteen cells for a potential flock. Elsewhere
+  // corvids fly singly or in pairs, including above the colleges.
+  const flock=open&&!water&&j%4===0&&i%4===0&&clearOfStreets(cell.x,cell.z)
+  if(flock){
+    cell.kind=rook
+    cell.count=7+Math.floor(7*rand())
+  }else{
+    const corvid=cell.kind===rook||cell.kind===jackdaw||cell.kind===magpie
+    cell.count=corvid&&rand()<.32?2:1
+  }
+  return cell
+}
+
 // Generate just the neighbouring cells. The seed belongs to the landscape,
 // so turning around, crossing a cell edge or revisiting a place never
 // resets a flock. Fly farther afield in the open than over the streets.
@@ -456,31 +487,7 @@ function neighbourhood(){
         cell.ground=heightAt(cell.x,cell.z)
         continue
       }
-      cell.i=i;cell.j=j
-      let state=Math.imul(i,1597334677)^Math.imul(j,3812015801)^1937
-      const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-      cell.x=(i+rand()*.55-.275)*size
-      cell.z=(j+rand()*.55-.275)*size
-      const [a,b]=grid(cell.x,cell.z)
-      const water=nearestBank(a,b)!==null||signedDistance(a,b)<9
-      const open=meadow(a,b)
-      cell.seed=rand()*tau
-      cell.ground=heightAt(cell.x,cell.z)
-      cell.open=open
-      cell.water=water
-      cell.radius=15+rand()*14
-      const r=rand()
-      cell.kind=water?heron:r<.115?kite:r<.27&&open?kestrel:r<.48?magpie:open?rook:jackdaw
-      // Reserve one in sixteen cells for a potential flock. Elsewhere
-      // corvids fly singly or in pairs, including above the colleges.
-      const flock=open&&!water&&j%4===0&&i%4===0&&clearOfStreets(cell.x,cell.z)
-      if(flock){
-        cell.kind=rook
-        cell.count=7+Math.floor(7*rand())
-      }else{
-        const corvid=cell.kind===rook||cell.kind===jackdaw||cell.kind===magpie
-        cell.count=corvid&&rand()<.32?2:1
-      }
+      flockSite(i,j,cell)
     }
     return cells
   }
@@ -547,16 +554,14 @@ function feedingPlaces(walks,index,elevation,free){
   }
 }
 
-export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
-  const walks=neighbourhoodWalks(nodes),clear=(x,z)=>index.space(x,z)&&free(x,z)
-  const streetCats=cats(catModel,elevation,clear,walks)
+export function birdRig(scene,flocks){
   // A fixed pool shared across the whole view. Upload just the visible
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()
   scene.add(group)
   const shadows=contactShadows(88),patch=new T.Matrix4(),scale=new T.Vector3()
   group.add(shadows)
-  for(const [kind,capacity] of [[jackdaw,128],[rook,128],[heron,16],[kestrel,12],[owl,24],[magpie,56],[kite,14],[pigeon,88]]){
+  for(const [kind,capacity] of flocks){
     const geometry=shape(kind)
     const stroke=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
     geometry.setAttribute('stroke',stroke.setUsage(T.DynamicDrawUsage))
@@ -576,9 +581,16 @@ export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
 
   const view=new T.Frustum(),projection=new T.Matrix4(),pose=new T.Object3D()
   const position=pose.position,body=new T.Sphere(position,1)
-  const bounds=new T.Sphere(new T.Vector3(),48)
-  const roofs=rooftops(nearby),cells=neighbourhood()
+  const viewer=new T.Vector3()
   let time=0,metresPerPixel
+  function begin(seconds,camera,pixels){
+    time=seconds
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {mesh} of batches.values())mesh.count=0
+    shadows.count=0
+    viewer.copy(camera.position)
+    metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
+  }
   function draw(kind,phase,yaw,pitch,roll,strength,fold=0,perch){
     if(!view.intersectsSphere(body))return
     const {mesh,stroke,capacity}=batches.get(kind)
@@ -609,6 +621,29 @@ export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
     stroke.setXYZ(mesh.count,.12+.82*strength*sin(beat),-.1-.48*strength*cos(beat),fold)
     mesh.setMatrixAt(mesh.count++,pose.matrix)
   }
+  function finish(){
+    shadows.visible=shadows.count>0
+    if(shadows.visible)shadows.instanceMatrix.needsUpdate=true
+    for(const {mesh,stroke} of batches.values()){
+      mesh.visible=mesh.count>0
+      if(!mesh.visible)continue
+      for(const attribute of [mesh.instanceMatrix,stroke]){
+        attribute.clearUpdateRanges()
+        attribute.addUpdateRange(0,mesh.count*attribute.itemSize)
+        attribute.needsUpdate=true
+      }
+    }
+  }
+  return {position,view,begin,draw,finish}
+}
+
+export function birds(scene,air,nearby,elevation,free,catModel,index,nodes,fleet){
+  const walks=neighbourhoodWalks(nodes),clear=(x,z)=>index.space(x,z)&&free(x,z)
+  const streetCats=cats(catModel,elevation,clear,walks)
+  const {position,view,begin,draw,finish}=birdRig(scene,[[jackdaw,128],[rook,128],[heron,16],[kestrel,12],[owl,24],[magpie,56],[kite,14],[pigeon,88]])
+  const bounds=new T.Sphere(new T.Vector3(),48)
+  const roofs=rooftops(nearby),cells=neighbourhood()
+  let time=0
   const feeding=feedingPlaces(walks,index,elevation,clear),states=new Map()
   let frame=0
   // Give a walker the right of way. A startled bird can leave away from
@@ -677,26 +712,19 @@ export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
   function prune(state,seed){
     if(state.frame!==frame)states.delete(seed)
   }
-  const viewer=new T.Vector3()
   return (seconds,camera,disturbance,pixels)=>{
     time+=seconds
     frame++
-    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    for(const {mesh} of batches.values())mesh.count=0
-    shadows.count=0
+    begin(time,camera,pixels)
     const eye=camera.position,night=air.night.value
-    viewer.copy(eye)
-    metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
     const low=eye.y-heightAt(eye.x,eye.z)<100
     const groups=low?feeding(eye.x,eye.z):null
-    streetCats.update(seconds,time,eye,view,groups,night?null:states,disturbance)
+    streetCats.update(seconds,time,eye,view,groups,night?null:states,disturbance,fleet.motor)
     if(low){
       for(const pair of roofs.update(eye.x,eye.z))perch(pair,night,eye,disturbance)
       if(!night)for(const pair of groups)perch(pair,night,eye,disturbance)
     }
     states.forEach(prune)
-    shadows.visible=shadows.count>0
-    if(shadows.visible)shadows.instanceMatrix.needsUpdate=true
     for(const cell of cells(eye.x,eye.z)){
       const {x,z,seed,open,water,ground}=cell
       if(night&&seed>2.8&&!water)continue
@@ -730,14 +758,6 @@ export function birds(scene,air,nearby,elevation,free,catModel,index,nodes){
         draw(kind,phase,yaw,-.14*Math.max(0,hover)-.07*cos(u*2+seed),bank,strength)
       }
     }
-    for(const {mesh,stroke} of batches.values()){
-      mesh.visible=mesh.count>0
-      if(!mesh.visible)continue
-      for(const attribute of [mesh.instanceMatrix,stroke]){
-        attribute.clearUpdateRanges()
-        attribute.addUpdateRange(0,mesh.count*attribute.itemSize)
-        attribute.needsUpdate=true
-      }
-    }
+    finish()
   }
 }

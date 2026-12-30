@@ -119,7 +119,7 @@ export function catRig(scene,shadeActor){
 
   // Stance moves backwards by the distance travelled. Swing returns the
   // paw over the ground. The walk has four beats, the bound leads on one side.
-  function leg(cat,side,fore,y,z,walk,run,near){
+  function leg(cat,side,fore,y,z,track,walk,run,near){
     const [base,bib]=cat.coat
     const phase=cat.step+(side>0?.5-.41*run:0)+(fore?.24+.25*run:0)
     const t=phase%1,stance=.62-.34*run,swing=Math.max(0,(t-stance)/(1-stance))
@@ -128,7 +128,9 @@ export function catRig(scene,shadeActor){
     const lift=walk*sin(PI*swing)*(.038+.046*run)
     const {sit,sleep}=cat
     const x=side*(fore?.035:.036),wash=fore&&side===1?cat.groom:0
-    const footZ=z+offset+(fore?.003+.024*sit+.064*sleep:.021+.094*sit+.075*sleep)-.033*wash
+    // The spine contracts in a bound. Move the shoulder over the planted
+    // paw without pulling the toe along with it.
+    const footZ=track+offset+(fore?.003+.024*sit+.064*sleep:.021+.094*sit+.075*sleep)-.033*wash
     const footY=.016+lift+.182*wash
     // The scapula glides with the stride. A loaded foreleg straightens
     // and the wrist folds back under the elbow during recovery.
@@ -242,7 +244,8 @@ export function catRig(scene,shadeActor){
     const bob=.006*walk*sin(cycle*2)+.023*run*sin(cycle)
     const hip=.222+bob-.122*sit-.04*stalk-.127*sleep
     const chest=.214+bob+.013*sit-.106*sleep-.071*stalk-.031*sniff+.003*sin(beat)-.027*run*sin(cycle)
-    const rear=-.132+.037*sit+.063*sleep+.031*run*cos(cycle),front=.117-.041*sleep-.044*sit-.03*run*cos(cycle)
+    const hindTrack=-.132+.037*sit+.063*sleep,foreTrack=.117-.041*sleep-.044*sit
+    const rear=hindTrack+.031*run*cos(cycle),front=foreTrack-.03*run*cos(cycle)
     root.makeRotationY(yaw).scale(scale.setScalar(size)).setPosition(x,y,z)
     local.makeScale(.23+.08*sleep,1,.4-.08*sleep).setPosition(0,.018,0)
     shadows.setMatrixAt(nextInstance(shadows),local.premultiply(root))
@@ -254,8 +257,8 @@ export function catRig(scene,shadeActor){
     }else if(!near)part(root,base,0,(hip+chest)/2,(rear+front)/2,1,1,hypot(front-rear,chest-hip)/.26,
       -atan2(chest-hip,front-rear),tabby?body:plain)
     for(const s of sides){
-      leg(cat,s,false,hip,rear,walk,run,near)
-      leg(cat,s,true,chest,front,walk,run,near)
+      leg(cat,s,false,hip,rear,hindTrack,walk,run,near)
+      leg(cat,s,true,chest,front,foreTrack,walk,run,near)
     }
     const lick=groom*(.82+.18*sin(beat*3))
     // Walking profiles (Depositphotos 546525040, 440409592 seated).

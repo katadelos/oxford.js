@@ -185,7 +185,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       if(libraries)for(const library of libraries)library.dispose()
     }
   }
-  function* install({group,builder,plots,western,lighting,shared,resources,physical,library},acquired){
+  function* install({group,builder,plots,western,lighting,shared,resources,physical,library,herds=true},acquired){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
@@ -412,7 +412,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
       group.userData.assets=shapes
       if(independent)shapes.push(...paints,...textures)
       else shapes.push(...paints.slice(shared.paints.length),...textures.slice(shared.textures.length))
-      yield* restoreHerds(group)
+      if(!import.meta.simulation&&herds)yield* restoreHerds(group)
       group.userData.assets.push(...acquired)
       acquired.clear()
       if(libraries){

@@ -101,12 +101,13 @@ let surfaceStart=0
 async function capture(group,builder,western){
   // The survey writes walking geometry. Both stages collect lamps
   // and detach herds before the drawing records its shaders.
-  detachHerds(group,surveying?null:recordProgram)
+  const herd=detachHerds(group,surveying?null:recordProgram)
   group.updateMatrixWorld(true)
   group.traverse(lights.collect)
   if(!western)units.separate()
   if(!surveying)return
   const state=captureCity(builder,western)
+  state.herd=herd
   const doors=doorLayout(group)
   doorSurveys.push([western?doors:units.sharedDoors(doors),western])
   const surfaces=plots.index.surfaces.slice(surfaceStart)

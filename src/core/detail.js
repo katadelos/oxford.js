@@ -309,6 +309,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
     }
     if(mesh.userData.specimen)return specimens.add(mesh)
     if(mesh.userData.specimenPart)return
+    // A grazer's original box can be metres behind its current hooves.
+    // Cull the moving mesh at draw time, outside the fixed street cells.
+    if(mesh.userData.cow)return
     if(mesh.isLOD)for(const level of mesh.levels){
       const {distance}=level
       lods.add({level,distance})
