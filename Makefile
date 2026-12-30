@@ -34,7 +34,10 @@ include mac-native/apple.mk
 SIM_DIR ?= .cache/oxford/sim
 SIM_TARGET = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
 
-.PHONY: sim-world sim-bake sim-native sim-wasm
+.PHONY: sim-world sim-bake sim-native sim-wasm sim-protocol
+
+sim-protocol:
+	python3 tools/sim-protocol.py
 
 sim-native:
 	tools/sim-cargo build --locked --release -p oxford-bake -p oxford-run

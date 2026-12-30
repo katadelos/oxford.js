@@ -8,9 +8,12 @@ use canal::Canal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-const TRAIN: u32 = 2_000_000_000;
-const BOAT: u32 = 2_100_000_000;
-pub(crate) const LOCK: u32 = 2_200_000_000;
+pub(crate) use crate::protocol::entity::LOCK;
+use crate::protocol::{
+    bits,
+    entity::{BOAT, TRAIN},
+    event, kind,
+};
 
 #[derive(Serialize, Deserialize)]
 struct Train {
@@ -202,10 +205,12 @@ impl Train {
         }
         let wait = stop.depart.saturating_sub(t);
         p.id = TRAIN + self.route;
-        p.kind = 4;
+        p.kind = kind::TRAIN;
         p.speed = if self.held { 0 } else { speed };
         p.action = wait as u32;
-        p.flags = (wait > 0) as u32 | ((stop.direction < 0) as u32) << 1 | (self.held as u32) << 2;
+        p.flags = bits::pack_train_stopped((wait > 0) as u32)
+            | bits::pack_train_reverse((stop.direction < 0) as u32)
+            | bits::pack_train_held(self.held as u32);
         p
     }
     fn tick(&mut self, r: &Route, clock: u64, tick: u64, events: &mut Vec<Event>) {
@@ -218,8 +223,8 @@ impl Train {
         let index = self.station(r);
         let stop = &r.stops[index];
         for (at, name) in [
-            (stop.arrive, "train_arrived"),
-            (stop.depart, "train_departed"),
+            (stop.arrive, event::TRAIN_ARRIVED),
+            (stop.depart, event::TRAIN_DEPARTED),
         ] {
             if at == t {
                 events.push(Event::new(tick, name, TRAIN + self.route, index as u32))
@@ -290,7 +295,7 @@ impl Services {
         p.x += ((forward * p.dx as i64 + lateral * p.dz as i64) / UNIT as i64) as i32;
         p.z += ((forward * p.dz as i64 - lateral * p.dx as i64) / UNIT as i64) as i32;
         p.y += if platform { 710 } else { r.floor };
-        p.kind = 9;
+        p.kind = kind::PLAYER;
         p.id = crate::PLAYER;
         p.parent = if platform { 0 } else { train };
         p.action = 0;
@@ -361,7 +366,7 @@ impl Services {
             emit(t.pose(&city.routes[t.route as usize]))
         }
         self.canal.sample(city, tick, |p| {
-            if p.kind == 5
+            if p.kind == kind::BOAT
                 && visible(&p, x, z, radius.saturating_add(48_000))
                 && let Some(leader) = canal::leader(city, &self.index(city).tow, p)
             {

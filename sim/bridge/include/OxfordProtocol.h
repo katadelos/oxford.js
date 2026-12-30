@@ -1,0 +1,261 @@
+// Generated from sim/protocol.json by tools/sim-protocol.py.
+
+#ifndef OXFORD_PROTOCOL_H
+#define OXFORD_PROTOCOL_H
+#include <stdint.h>
+
+typedef struct OxfordPose {
+    uint32_t id;
+    uint32_t kind;
+    int32_t x;
+    int32_t y;
+    int32_t z;
+    int32_t dx;
+    int32_t dz;
+    int32_t speed;
+    int32_t travel;
+    uint32_t flags;
+    uint32_t action;
+    uint32_t parent;
+} OxfordPose;
+
+typedef struct OxfordMotion {
+    OxfordPose pose;
+    float heading;
+    float steer;
+    float pitch;
+    float bank;
+    float turn;
+    float front;
+    float stride;
+    float phase;
+    float weight;
+    uint32_t continuous;
+    uint32_t clip;
+    uint32_t style;
+    uint32_t dress;
+    float scale;
+    float build;
+    float gaze;
+} OxfordMotion;
+
+enum {
+    OX_ABI = 1,
+    OX_OK = 0,
+    OX_IDLE = 1,
+    OX_STOPPED = 2,
+    OX_YIELD = 3,
+    OX_ERROR = -1,
+};
+
+#define OX_UNIT_HZ 60u
+#define OX_UNIT_MM 1000u
+#define OX_UNIT_DIRECTION 1000000u
+#define OX_UNIT_MILLIRADIAN 1000u
+#define OX_UNIT_PER_MILLE 1000u
+#define OX_UNIT_GATE_SWING 240u
+#define OX_UNIT_ROUTINE_SLOTS 32u
+
+#define OX_GAIT_IDLE 0u
+#define OX_GAIT_STROLL 1u
+#define OX_GAIT_WALK 2u
+#define OX_GAIT_BRISK 3u
+#define OX_GAIT_DRESS 4u
+#define OX_GAIT_TURN 6u
+#define OX_GAIT_QUICK_DRESS 9u
+#define OX_GAIT_AMBLE 22u
+#define OX_GAIT_PURPOSEFUL 34u
+#define OX_GAIT_RESTLESS 38u
+
+#define OX_KIND_RESIDENT 1u
+#define OX_KIND_CARRIAGE 2u
+#define OX_KIND_MOTOR 3u
+#define OX_KIND_TRAIN 4u
+#define OX_KIND_BOAT 5u
+#define OX_KIND_LOCK 6u
+#define OX_KIND_GATE 7u
+#define OX_KIND_DRAY 8u
+#define OX_KIND_PLAYER 9u
+#define OX_KIND_CATTLE 10u
+#define OX_KIND_CAT 11u
+#define OX_KIND_PIGEON 12u
+#define OX_KIND_PUNT 13u
+#define OX_KIND_AIRCRAFT 14u
+#define OX_KIND_CRICKET 15u
+#define OX_KIND_PHOTOGRAPHER 16u
+#define OX_KIND_MILL 17u
+#define OX_KIND_BIRD 18u
+#define OX_KIND_SHUNT 19u
+#define OX_KIND_HORSE 20u
+#define OX_KIND_GROOM 21u
+#define OX_KIND_FARE 22u
+#define OX_KIND_TOW_HORSE 23u
+
+#define OX_ENTITY_RESIDENT 1u
+#define OX_ENTITY_VEHICLE 1000000000u
+#define OX_ENTITY_TRAIN 2000000000u
+#define OX_ENTITY_BOAT 2100000000u
+#define OX_ENTITY_TOW_HORSE 2150000000u
+#define OX_ENTITY_LOCK 2200000000u
+#define OX_ENTITY_ROUTINE 2300000000u
+#define OX_ENTITY_AIRCRAFT 2500000000u
+#define OX_ENTITY_HORSE 2600000000u
+#define OX_ENTITY_GROOM 2600000010u
+#define OX_ENTITY_FARE 2600000020u
+#define OX_ENTITY_ACTIVITY 2700000000u
+#define OX_ENTITY_PLAYER 3000000000u
+#define OX_ENTITY_CROSSING_WALKER 3999999998u
+#define OX_ENTITY_CROSSING_CART 3999999999u
+#define OX_ENTITY_GATE 4000000000u
+#define OX_ENTITY_META 4294967295u
+
+#define OX_VEHICLE_ACTION_FREE 0u
+#define OX_VEHICLE_ACTION_APPROACH 1u
+#define OX_VEHICLE_ACTION_PICKUP 2u
+#define OX_VEHICLE_ACTION_BOARDING 3u
+#define OX_VEHICLE_ACTION_RIDING 4u
+#define OX_VEHICLE_ACTION_ARRIVED 5u
+#define OX_VEHICLE_ACTION_CHAUFFEUR 6u
+
+#define OX_FLIGHT_ACTION_PARK 0u
+#define OX_FLIGHT_ACTION_BOARD 1u
+#define OX_FLIGHT_ACTION_CLIMB 2u
+#define OX_FLIGHT_ACTION_CRUISE 3u
+#define OX_FLIGHT_ACTION_HOVER 4u
+#define OX_FLIGHT_ACTION_DESCEND 5u
+#define OX_FLIGHT_ACTION_ALIGHT 6u
+#define OX_FLIGHT_ACTION_PILOT 7u
+
+#define OX_LOCK_ACTION_IDLE 0u
+#define OX_LOCK_ACTION_UPPER 1u
+#define OX_LOCK_ACTION_LOWER 2u
+#define OX_LOCK_ACTION_FILL 3u
+#define OX_LOCK_ACTION_EMPTY 4u
+
+#define OX_YARD_STAGE_YARD 1u
+#define OX_YARD_STAGE_OUT 2u
+#define OX_YARD_STAGE_RANK 3u
+#define OX_YARD_STAGE_BOARDING 4u
+#define OX_YARD_STAGE_FARE 5u
+#define OX_YARD_STAGE_ALIGHTING 6u
+#define OX_YARD_STAGE_HOME 7u
+
+#define OX_GROOM_TASK_WALK 0u
+#define OX_GROOM_TASK_LEAD 1u
+#define OX_GROOM_TASK_HOLD 2u
+#define OX_GROOM_TASK_BRUSH 3u
+#define OX_GROOM_TASK_FEED 4u
+#define OX_GROOM_TASK_TUGS 5u
+#define OX_GROOM_TASK_TRACES 6u
+#define OX_GROOM_TASK_GIRTH 7u
+#define OX_GROOM_TASK_REINS 8u
+#define OX_GROOM_TASK_RAISE 9u
+#define OX_GROOM_TASK_INSPECT 10u
+#define OX_GROOM_TASK_STEP 11u
+#define OX_GROOM_TASK_CLIMB 12u
+
+#define OX_COMMAND_RELOCATE "relocate"
+#define OX_COMMAND_WALK "walk"
+#define OX_COMMAND_HAIL "hail"
+#define OX_COMMAND_BOOK "book"
+#define OX_COMMAND_BOARD "board"
+#define OX_COMMAND_CANCEL "cancel"
+#define OX_COMMAND_ALIGHT "alight"
+#define OX_COMMAND_FLY "fly"
+#define OX_COMMAND_PILOT "pilot"
+#define OX_COMMAND_LAND "land"
+#define OX_COMMAND_DRIVE "drive"
+#define OX_COMMAND_STEER "steer"
+#define OX_COMMAND_CHAUFFEUR "chauffeur"
+#define OX_COMMAND_BRAKE "brake"
+#define OX_COMMAND_LOCK_AUTO "lock_auto"
+#define OX_COMMAND_LOCK_MANUAL "lock_manual"
+#define OX_COMMAND_LOCK "lock"
+#define OX_COMMAND_WEATHER "weather"
+
+#define OX_EVENT_ACCEPTED "accepted"
+#define OX_EVENT_REFUSED "refused"
+#define OX_EVENT_RELOCATE "relocate"
+#define OX_EVENT_BLOCKED "blocked"
+#define OX_EVENT_HELD "held"
+#define OX_EVENT_DEADLOCK "deadlock"
+#define OX_EVENT_BOARDED "boarded"
+#define OX_EVENT_ALIGHTED "alighted"
+#define OX_EVENT_CAB_READY "cab_ready"
+#define OX_EVENT_CAB_ARRIVED "cab_arrived"
+#define OX_EVENT_MOTOR_ARRIVED "motor_arrived"
+#define OX_EVENT_TAKEOFF "takeoff"
+#define OX_EVENT_LANDED "landed"
+#define OX_EVENT_GATE_WARNING "gate_warning"
+#define OX_EVENT_GATE_CLOSED "gate_closed"
+#define OX_EVENT_GATE_OPEN "gate_open"
+#define OX_EVENT_CART_CLEAR "cart_clear"
+#define OX_EVENT_WALKER_CLEAR "walker_clear"
+#define OX_EVENT_TRAIN_HELD "train_held"
+#define OX_EVENT_TRAIN_ENTER "train_enter"
+#define OX_EVENT_TRAIN_CLEAR "train_clear"
+#define OX_EVENT_TRAIN_ARRIVED "train_arrived"
+#define OX_EVENT_TRAIN_DEPARTED "train_departed"
+#define OX_EVENT_BOAT_TURNED "boat_turned"
+#define OX_EVENT_BOAT_ENTERED "boat_entered"
+#define OX_EVENT_BOAT_CLEARED "boat_cleared"
+#define OX_EVENT_LOCK_STARTED "lock_started"
+#define OX_EVENT_LOCK_FINISHED "lock_finished"
+#define OX_EVENT_LOCK_RESERVED "lock_reserved"
+#define OX_EVENT_INPUT_REQUIRED "input_required"
+#define OX_EVENT_LOCK_AUTO "lock_auto"
+#define OX_EVENT_LOCK_MANUAL "lock_manual"
+#define OX_EVENT_STABLE_UNHITCHED "stable_unhitched"
+#define OX_EVENT_STABLE_RETURN "stable_return"
+#define OX_EVENT_STABLE_HITCHED "stable_hitched"
+#define OX_EVENT_STABLE_WATER "stable_water"
+#define OX_EVENT_STATION_QUEUE "station_queue"
+#define OX_EVENT_STATION_BOARDING "station_boarding"
+#define OX_EVENT_STATION_FARE "station_fare"
+#define OX_EVENT_STATION_ALIGHTING "station_alighting"
+#define OX_EVENT_STATION_HOME "station_home"
+static inline uint32_t ox_model(uint32_t word) { return (word >> 0) & 65535u; }
+static inline int32_t ox_steering(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+static inline int32_t ox_bank(uint32_t word) { return (int32_t)(word << 16) >> 16; }
+static inline int32_t ox_pitch(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+static inline uint32_t ox_train_stopped(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_train_reverse(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_train_held(uint32_t word) { return (word >> 2) & 1u; }
+static inline uint32_t ox_boat_reverse(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_boat_waiting(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_tow_side(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_manual(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_full(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_gate_upper(uint32_t word) { return (word >> 2) & 1u; }
+static inline uint32_t ox_gate_lower(uint32_t word) { return (word >> 3) & 1u; }
+static inline uint32_t ox_inside(uint32_t word) { return (word >> 4) & 1u; }
+static inline uint32_t ox_leaving(uint32_t word) { return (word >> 5) & 1u; }
+static inline uint32_t ox_stopping(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_train_present(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_busy(uint32_t word) { return (word >> 2) & 1u; }
+static inline uint32_t ox_bales(uint32_t word) { return (word >> 0) & 255u; }
+static inline int32_t ox_dray_steering(uint32_t word) { return (int32_t)(word << 0) >> 8; }
+static inline uint32_t ox_bale(uint32_t word) { return (word >> 0) & 15u; }
+static inline uint32_t ox_handling(uint32_t word) { return (word >> 4) & 268435455u; }
+static inline uint32_t ox_airborne(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_delivery(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_reverse_end(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_shunt_shed(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_shunt_side(uint32_t word) { return (word >> 1) & 1u; }
+static inline uint32_t ox_shunt_loaded(uint32_t word) { return (word >> 2) & 1u; }
+static inline uint32_t ox_shunt_task(uint32_t word) { return (word >> 3) & 3u; }
+static inline uint32_t ox_harness(uint32_t word) { return (word >> 0) & 1023u; }
+static inline uint32_t ox_hitch(uint32_t word) { return (word >> 10) & 1023u; }
+static inline uint32_t ox_feed(uint32_t word) { return (word >> 20) & 1023u; }
+static inline uint32_t ox_tied(uint32_t word) { return (word >> 30) & 1u; }
+static inline uint32_t ox_backing(uint32_t word) { return (word >> 31) & 1u; }
+static inline uint32_t ox_drink_or_rest(uint32_t word) { return (word >> 0) & 65535u; }
+static inline int32_t ox_turn(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+static inline uint32_t ox_task(uint32_t word) { return (word >> 0) & 255u; }
+static inline int32_t ox_lift(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+static inline uint32_t ox_progress(uint32_t word) { return (word >> 0) & 65535u; }
+static inline uint32_t ox_moving(uint32_t word) { return (word >> 16) & 65535u; }
+static inline uint32_t ox_stage(uint32_t word) { return (word >> 0) & 255u; }
+static inline uint32_t ox_seated(uint32_t word) { return (word >> 8) & 1u; }
+static inline int32_t ox_driver_lift(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+#endif

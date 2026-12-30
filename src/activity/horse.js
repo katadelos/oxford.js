@@ -1,5 +1,7 @@
 // +X is the line of draught. The same distance clock drives road teams,
 // canal horses and the four individual shoe impacts.
+import {horseStride as stride,horseBackStride as backStride} from '../engine/simulation/protocol.js'
+export {stride,backStride}
 const {sin,cos,PI}=Math
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 export const legs=[-1,1].flatMap(side=>[true,false].map(hind=>({
@@ -9,8 +11,6 @@ export const legs=[-1,1].flatMap(side=>[true,false].map(hind=>({
 export const shoeJoint=13,neckJoint=shoeJoint+legs.length
 export const croupJoint=18,witherJoint=19,stifleJoint=20,earJoint=22,lidJoint=24,brushJoint=26,jointCount=27
 export const trunkWeight=x=>ease((x-2.45)/.89)
-// Let the hind toe clear the rising fore heel on its own track.
-export const stride=1.84
 // The pair share a draught bar. Keep the feet, shoe sounds and
 // head movement on the same distance clock for each horse.
 export const single=[{offset:0,phase:0}]
@@ -25,7 +25,6 @@ export function contact(leg,run){
 // Dressage Rules, art. 406). In the half turn the near fore moves out
 // before the off fore comes across. Both the skin and sound count these
 // contacts forwards, even as the distance to the cab decreases.
-export const backStride=.98
 const turnStep=PI/4
 const turnOffset=leg=>leg.side<0?(leg.hind?.075:.5):(leg.hind?.54:.12)
 export function hoofPhase(leg,travel,run,backing,turn){

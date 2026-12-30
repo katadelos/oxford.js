@@ -105,10 +105,10 @@ impl Traffic {
             (p.dx, p.dz, p.speed) = (seat.dx, seat.dz, seat.speed);
             if exit.is_some() {
                 p.parent = 0;
-                p.action = 0;
+                p.action = vehicle_action::FREE;
             } else {
                 p.parent = id;
-                p.action = 4;
+                p.action = vehicle_action::RIDING;
                 self.train = Some((id, 0, None));
             }
         }

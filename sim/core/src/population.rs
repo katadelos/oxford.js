@@ -5,6 +5,7 @@ mod movement;
 mod plans;
 mod routing;
 
+use crate::protocol::kind;
 use crate::{City, Config, DAY, HZ, Obstacle, Pose};
 mod street;
 use movement::{GATE, Grid, HORIZON, Hold, Journey, Neighbours, REACH, in_gate};
@@ -548,7 +549,7 @@ impl Population {
         let (dx, dz) = trip.bearing(tick);
         Pose {
             id: trip.id,
-            kind: 1,
+            kind: kind::RESIDENT,
             x: at.x,
             y: at.y,
             z: at.z,

@@ -3,16 +3,8 @@
 use super::*;
 use crate::direction;
 
-const SCREW: u32 = 2_500_000_000;
+use crate::protocol::{entity::AIRCRAFT as SCREW, flight_action::*};
 const DECK: i32 = 520;
-const PARK: u32 = 0;
-const BOARD: u32 = 1;
-const CLIMB: u32 = 2;
-const CRUISE: u32 = 3;
-const HOVER: u32 = 4;
-const DESCEND: u32 = 5;
-const ALIGHT: u32 = 6;
-const PILOT: u32 = 7;
 const STEP: u64 = 2 * HZ;
 const SKIDS: i32 = 1450;
 const ROTOR: i32 = 2850;
@@ -75,7 +67,7 @@ impl Aircraft {
             .min_by_key(|&&[x, z, _]| distance(x - 593526, z - 65883))?;
         let pose = Pose {
             id: SCREW,
-            kind: 14,
+            kind: kind::AIRCRAFT,
             x,
             z,
             y: y + DECK,
@@ -100,7 +92,9 @@ impl Aircraft {
         self.elapsed = 0;
         self.duration = duration.max(1);
         self.pose.action = action;
-        self.pose.flags = u32::from((CLIMB..=DESCEND).contains(&action) || action == PILOT);
+        self.pose.flags = bits::pack_airborne(u32::from(
+            (CLIMB..=DESCEND).contains(&action) || action == PILOT,
+        ));
         self.pose.speed = 0;
     }
     fn plan(&mut self, city: &City, aim: [i32; 3]) {
@@ -299,7 +293,7 @@ impl Traffic {
         if let Some(a) = &self.aircraft {
             let p = a.pose;
             if p.id != SCREW
-                || p.kind != 14
+                || p.kind != kind::AIRCRAFT
                 || p.action > PILOT
                 || a.demand
                     .iter()
@@ -358,14 +352,14 @@ impl Traffic {
         if c.target != 0 && c.target != SCREW {
             return false;
         }
-        if c.verb == "pilot" {
+        if c.verb == command::PILOT {
             if !aboard || !matches!(a.pose.action, CLIMB | CRUISE | HOVER | PILOT) {
                 return false;
             }
             a.pilot(c);
             return true;
         }
-        if c.verb == "land" {
+        if c.verb == command::LAND {
             if !aboard || !matches!(a.pose.action, BOARD | CLIMB | CRUISE | HOVER | PILOT) {
                 return false;
             }
@@ -440,7 +434,7 @@ impl Traffic {
             a.move_leg();
         } else if phase == PILOT && !a.steer(city) {
             a.phase(HOVER, 1);
-            events.push(Event::new(now, "blocked", SCREW, 0))
+            events.push(Event::new(now, event::BLOCKED, SCREW, 0))
         }
         if let Some(p) = self.player.as_mut().filter(|p| p.parent == SCREW) {
             let (mut x, mut z, mut y) = (a.pose.x, a.pose.z, a.pose.y);
@@ -475,7 +469,7 @@ impl Traffic {
         match phase {
             BOARD if done => {
                 a.climb();
-                events.push(Event::new(now, "takeoff", SCREW, PLAYER))
+                events.push(Event::new(now, event::TAKEOFF, SCREW, PLAYER))
             }
             CLIMB if done => a.cruise(),
             CRUISE if done => a.phase(HOVER, 1),
@@ -493,13 +487,13 @@ impl Traffic {
                     a.approach(city, s)
                 } else {
                     a.landing = false;
-                    events.push(Event::new(now, "blocked", SCREW, 0))
+                    events.push(Event::new(now, event::BLOCKED, SCREW, 0))
                 }
             }
             DESCEND if a.pose.y - a.aim[2] < 5000 && !clear(a.pose.x, a.pose.z) => {
                 a.landing = false;
                 a.climb();
-                events.push(Event::new(now, "blocked", SCREW, 0))
+                events.push(Event::new(now, event::BLOCKED, SCREW, 0))
             }
             DESCEND if done => {
                 a.landing = false;
@@ -507,12 +501,12 @@ impl Traffic {
                     a.phase(ALIGHT, STEP)
                 } else {
                     a.phase(PARK, 1);
-                    events.push(Event::new(now, "landed", SCREW, 0))
+                    events.push(Event::new(now, event::LANDED, SCREW, 0))
                 }
             }
             ALIGHT if done => {
                 a.phase(PARK, 1);
-                events.push(Event::new(now, "landed", SCREW, PLAYER))
+                events.push(Event::new(now, event::LANDED, SCREW, PLAYER))
             }
             _ => {}
         }

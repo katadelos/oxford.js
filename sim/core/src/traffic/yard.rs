@@ -5,9 +5,10 @@ use super::*;
 use crate::{Vehicle, direction};
 use std::collections::VecDeque;
 
-const HORSE: u32 = 2_600_000_000;
-const HAND: u32 = HORSE + 10;
-const FARE: u32 = HORSE + 20;
+use crate::protocol::{
+    entity::{FARE, GROOM as HAND, HORSE},
+    groom_task, yard_stage,
+};
 const SADDLE: i32 = 2910;
 const STAND: i32 = 8750;
 const BOX: i32 = -2400;
@@ -18,8 +19,8 @@ impl Vehicle {
     pub(crate) fn footprint(&self, p: Pose) -> &[[i32; 2]] {
         if self.parked
             && self.route.is_some()
-            && p.kind == 2
-            && p.action & 255 == 1
+            && p.kind == kind::CARRIAGE
+            && bits::stage(p.action) == yard_stage::YARD
             && p.parent == 0
         {
             // Shafts remain, but the horse is an independent obstacle.
@@ -149,7 +150,7 @@ impl Mount {
         Self {
             pose: Pose {
                 id: HORSE + i as u32,
-                kind: 20,
+                kind: kind::HORSE,
                 x,
                 z,
                 dx: -c.origin.dz,
@@ -169,16 +170,16 @@ impl Mount {
     }
     fn sample(&self) -> Pose {
         Pose {
-            flags: self.harness as u32
-                | (self.hitch as u32) << 10
-                | (self.feed as u32) << 20
-                | (self.tied as u32) << 30
-                | (self.backing as u32) << 31,
-            action: (if self.tied {
+            flags: bits::pack_harness(self.harness as u32)
+                | bits::pack_hitch(self.hitch as u32)
+                | bits::pack_feed(self.feed as u32)
+                | bits::pack_tied(self.tied as u32)
+                | bits::pack_backing(self.backing as u32),
+            action: bits::pack_drink_or_rest(if self.tied {
                 (self.rest / HZ).min(65535) as u32
             } else {
                 self.drink as u32
-            }) | (self.turn as u32) << 16,
+            }) | bits::pack_turn(self.turn),
             ..self.pose
         }
     }
@@ -198,19 +199,19 @@ impl Mount {
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[repr(u8)]
 enum Action {
-    Walk,
-    Lead,
-    Hold,
-    Brush,
-    Feed,
-    Tugs,
-    Traces,
-    Girth,
-    Reins,
-    Raise,
-    Inspect,
-    Step,
-    Climb,
+    Walk = groom_task::WALK as u8,
+    Lead = groom_task::LEAD as u8,
+    Hold = groom_task::HOLD as u8,
+    Brush = groom_task::BRUSH as u8,
+    Feed = groom_task::FEED as u8,
+    Tugs = groom_task::TUGS as u8,
+    Traces = groom_task::TRACES as u8,
+    Girth = groom_task::GIRTH as u8,
+    Reins = groom_task::REINS as u8,
+    Raise = groom_task::RAISE as u8,
+    Inspect = groom_task::INSPECT as u8,
+    Step = groom_task::STEP as u8,
+    Climb = groom_task::CLIMB as u8,
 }
 use Action::*;
 #[derive(Serialize, Deserialize)]
@@ -226,7 +227,7 @@ impl Worker {
         Self {
             pose: Pose {
                 id: HAND + i as u32,
-                kind: 21,
+                kind: kind::GROOM,
                 ..Pose::default()
             },
             action: Walk,
@@ -237,8 +238,9 @@ impl Worker {
     }
     fn sample(&self) -> Pose {
         Pose {
-            flags: self.action as u32 | (self.lift as u32) << 16,
-            action: self.progress as u32 | (self.moving as u32) << 16,
+            flags: bits::pack_task(self.action as u32) | bits::pack_lift(self.lift),
+            action: bits::pack_progress(self.progress as u32)
+                | bits::pack_moving(self.moving as u32),
             ..self.pose
         }
     }
@@ -694,13 +696,13 @@ impl Job {
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
 #[repr(u8)]
 enum Stage {
-    Yard = 1,
-    Out,
-    Rank,
-    Boarding,
-    Fare,
-    Alighting,
-    Home,
+    Yard = yard_stage::YARD as u8,
+    Out = yard_stage::OUT as u8,
+    Rank = yard_stage::RANK as u8,
+    Boarding = yard_stage::BOARDING as u8,
+    Fare = yard_stage::FARE as u8,
+    Alighting = yard_stage::ALIGHTING as u8,
+    Home = yard_stage::HOME as u8,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -757,7 +759,9 @@ impl Team {
         } else {
             0
         };
-        d.pose.action = self.stage as u32 | (self.seated as u32) << 8 | (self.lift as u32) << 16;
+        d.pose.action = bits::pack_stage(self.stage as u32)
+            | bits::pack_seated(self.seated as u32)
+            | bits::pack_driver_lift(self.lift);
     }
     fn waiting(&self) -> bool {
         matches!(self.stage, Stage::Rank | Stage::Boarding)
@@ -771,8 +775,8 @@ impl Team {
             _ => return None,
         };
         Some(Pose {
-            id: FARE + 41000 + (p.flags & 0xffff) * 311 + self.trips % 11 * 23,
-            kind: 22,
+            id: FARE + 41000 + bits::model(p.flags) * 311 + self.trips % 11 * 23,
+            kind: kind::FARE,
             parent: p.id,
             action,
             flags: (self.stage == Stage::Alighting) as u32,
@@ -1005,7 +1009,7 @@ impl Yard {
                             } else {
                                 events.push(Event::new(
                                     now,
-                                    "stable_unhitched",
+                                    event::STABLE_UNHITCHED,
                                     d.pose.id,
                                     h.pose.id,
                                 ));
@@ -1044,13 +1048,13 @@ impl Yard {
             }
             if t.stage != before {
                 let name = match t.stage {
-                    Stage::Yard => "stable_return",
-                    Stage::Out => "stable_hitched",
-                    Stage::Rank => "station_queue",
-                    Stage::Boarding => "station_boarding",
-                    Stage::Fare => "station_fare",
-                    Stage::Alighting => "station_alighting",
-                    Stage::Home => "station_home",
+                    Stage::Yard => event::STABLE_RETURN,
+                    Stage::Out => event::STABLE_HITCHED,
+                    Stage::Rank => event::STATION_QUEUE,
+                    Stage::Boarding => event::STATION_BOARDING,
+                    Stage::Fare => event::STATION_FARE,
+                    Stage::Alighting => event::STATION_ALIGHTING,
+                    Stage::Home => event::STATION_HOME,
                 };
                 events.push(Event::new(now, name, d.pose.id, HORSE + t.mount as u32));
             }
@@ -1187,7 +1191,7 @@ impl Yard {
             self.round = Some(Job::water(c));
             events.push(Event::new(
                 now,
-                "stable_water",
+                event::STABLE_WATER,
                 HORSE + SPARE as u32,
                 HAND + SPARE as u32,
             ));
@@ -1288,9 +1292,9 @@ impl Traffic {
     pub(crate) fn station_arrivals(&mut self, city: &City, now: u64, events: &[Event]) {
         if let Some(yard) = &mut self.yard
             && events.iter().any(|e| {
-                e.kind == "train_arrived"
+                e.kind == event::TRAIN_ARRIVED
                     && e.id
-                        .checked_sub(2_000_000_000)
+                        .checked_sub(entity::TRAIN)
                         .and_then(|r| city.routes.get(r as usize))
                         .and_then(|r| r.stops.get(e.other as usize))
                         .is_some_and(|s| s.name == "Oxford")

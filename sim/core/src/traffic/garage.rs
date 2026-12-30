@@ -123,7 +123,7 @@ impl Traffic {
             for sign in [1, -1] {
                 let mut p = Pose {
                     id,
-                    kind: 3,
+                    kind: kind::MOTOR,
                     flags: model.id,
                     x,
                     z,
@@ -208,7 +208,7 @@ impl Traffic {
                 self.detach(city);
                 self.player = Some(Pose {
                     id: PLAYER,
-                    kind: 9,
+                    kind: kind::PLAYER,
                     x,
                     z,
                     y: height,

@@ -1,11 +1,13 @@
 //! One owner per handle. Only this translation layer knows about host time,
 //! pointer lifetimes and the two transports. See include/OxfordSimulation.h.
+mod camera;
+mod presentation;
 use oxford_sim::{City, Command, Config, Event, Pose, Progress, Simulation, Stop};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{slice, sync::Arc};
 
-include!(concat!(env!("OUT_DIR"), "/layout.rs"));
+include!("layout.rs");
 
 const SECOND: u128 = 1_000_000_000;
 
@@ -74,7 +76,10 @@ impl OxfordSim {
 
     fn completed(&mut self, progress: Progress, manual: bool) -> Reply {
         let events = self.world()?.events();
-        if events.iter().any(|event| event.kind == "relocate") {
+        if events
+            .iter()
+            .any(|event| event.kind == oxford_sim::protocol::event::RELOCATE)
+        {
             self.generation = self.generation.wrapping_add(1);
         }
         self.events.extend(events);

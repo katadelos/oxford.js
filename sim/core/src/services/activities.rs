@@ -3,7 +3,7 @@
 use super::*;
 use crate::Obstacle;
 
-const FIRST: u32 = 2_600_000_000;
+use crate::protocol::entity::ACTIVITY as FIRST;
 const DELIVERY: u64 = 20 * HZ;
 const WORKS: u64 = 120 * HZ;
 
@@ -43,7 +43,7 @@ impl Services {
         if t < s.depart && !self.wet {
             return Some(Pose {
                 id,
-                kind: 16,
+                kind: kind::PHOTOGRAPHER,
                 x: a.x,
                 z: a.z,
                 y: a.y,
@@ -65,7 +65,7 @@ impl Services {
             (arrive - s.depart) as i32,
         );
         let mut p = on_line(r, at, 350);
-        p.kind = 16;
+        p.kind = kind::PHOTOGRAPHER;
         p.id = id;
         p.flags = 1;
         p.speed = if t >= s.depart { r.speed } else { 0 };
@@ -109,12 +109,13 @@ impl Services {
                 "cricket" if !self.wet => {
                     let clock = self.tick + a.z.unsigned_abs() as u64 * HZ / 1000 % DELIVERY;
                     let number = clock / DELIVERY;
-                    p.kind = 15;
+                    p.kind = kind::CRICKET;
                     p.action = (clock % DELIVERY) as u32;
-                    p.flags = (number % 2 == 0) as u32 | ((number % 4 >= 2) as u32) << 1;
+                    p.flags = bits::pack_delivery((number % 2 == 0) as u32)
+                        | bits::pack_reverse_end((number % 4 >= 2) as u32);
                 }
                 "mill" => {
-                    p.kind = 17;
+                    p.kind = kind::MILL;
                     p.action = (self.tick % WORKS) as u32;
                 }
                 _ => continue,

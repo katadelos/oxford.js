@@ -2,6 +2,7 @@
 mod city;
 mod crossing;
 pub mod population;
+pub mod protocol;
 mod services;
 mod space;
 mod traffic;
@@ -14,30 +15,15 @@ use services::Services;
 use std::sync::Arc;
 use traffic::Traffic;
 
-pub const HZ: u64 = 60;
+pub const HZ: u64 = unit::HZ as u64;
 pub const DAY: u64 = 86400 * HZ;
-pub const UNIT: i32 = 1_000_000;
+pub const UNIT: i32 = unit::DIRECTION as i32;
 const SESSION: &[u8; 8] = b"OXSESS03";
 const RULES: &str = env!("OXFORD_RULES");
-const PLAYER: u32 = 3_000_000_000;
+use protocol::{command, entity, entity::PLAYER, event, unit};
 const MAX_TICK: u64 = DAY * 365 * 100;
 
-#[repr(C)]
-#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Pose {
-    pub id: u32,
-    pub kind: u32,
-    pub x: i32,
-    pub y: i32,
-    pub z: i32,
-    pub dx: i32,
-    pub dz: i32,
-    pub speed: i32,
-    pub travel: i32,
-    pub flags: u32,
-    pub action: u32,
-    pub parent: u32,
-}
+pub use protocol::Pose;
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Obstacle {
     pub(crate) body: Option<population::Body>,
@@ -177,27 +163,7 @@ impl Command {
         {
             return Err("Command out of range".into());
         }
-        if !matches!(
-            self.verb.as_str(),
-            "relocate"
-                | "walk"
-                | "hail"
-                | "book"
-                | "board"
-                | "cancel"
-                | "alight"
-                | "fly"
-                | "pilot"
-                | "land"
-                | "drive"
-                | "steer"
-                | "chauffeur"
-                | "brake"
-                | "lock_auto"
-                | "lock_manual"
-                | "lock"
-                | "weather"
-        ) {
+        if !command::ALL.contains(&self.verb.as_str()) {
             return Err(format!("Unknown command {}", self.verb));
         }
         Ok(())
@@ -278,14 +244,14 @@ impl Simulation {
         let cut = self.commands.partition_point(|cmd| cmd.tick <= start);
         for cmd in &self.commands[self.state.cursor..cut] {
             match cmd.verb.as_str() {
-                "weather" if (0..3).contains(&cmd.value) => {
+                command::WEATHER if (0..3).contains(&cmd.value) => {
                     config.weather = ["Clear", "Rain", "Snow"][cmd.value as usize].into()
                 }
-                "lock_auto" | "lock_manual" => {
+                command::LOCK_AUTO | command::LOCK_MANUAL => {
                     if let Some(i) = cmd.target.checked_sub(services::LOCK)
                         && let Some(lock) = origin.manual_locks.get_mut(i as usize)
                     {
-                        *lock = cmd.verb == "lock_manual";
+                        *lock = cmd.verb == command::LOCK_MANUAL;
                     }
                 }
                 _ => {}
@@ -336,20 +302,26 @@ impl Simulation {
         let now = s.tick;
         while let Some(cmd) = self.commands.get(s.cursor).filter(|c| c.tick == now) {
             let accepted = match cmd.verb.as_str() {
-                "weather" if (0..3).contains(&cmd.value) => {
+                command::WEATHER if (0..3).contains(&cmd.value) => {
                     s.weather = ["Clear", "Rain", "Snow"][cmd.value as usize].into();
                     s.population.set_weather(cmd.value != 0);
                     s.services.set_weather(cmd.value != 0);
                     true
                 }
-                "lock_auto" | "lock_manual" | "lock" => s.services.command(city, cmd, events),
+                command::LOCK_AUTO | command::LOCK_MANUAL | command::LOCK => {
+                    s.services.command(city, cmd, events)
+                }
                 _ => s
                     .traffic
                     .command(city, &s.services, &s.population, cmd, events),
             };
             events.push(Event::new(
                 now,
-                if accepted { "accepted" } else { "refused" },
+                if accepted {
+                    event::ACCEPTED
+                } else {
+                    event::REFUSED
+                },
                 cmd.actor,
                 cmd.target,
             ));
@@ -376,10 +348,11 @@ impl Simulation {
         if !stop.kind.is_empty()
             && self.state.services.pending_input(id)
             && !self.commands[self.state.cursor..].iter().any(|cmd| {
-                matches!(cmd.verb.as_str(), "lock" | "lock_auto") && (id == 0 || id == cmd.target)
+                matches!(cmd.verb.as_str(), command::LOCK | command::LOCK_AUTO)
+                    && (id == 0 || id == cmd.target)
             })
         {
-            return Some(if stop.kind == "input_required" {
+            return Some(if stop.kind == event::INPUT_REQUIRED {
                 "matched"
             } else {
                 "input"
@@ -388,39 +361,55 @@ impl Simulation {
         let present =
             match stop.kind.as_str() {
                 "" => return None,
-                "cab_ready" | "cab_arrived" | "motor_arrived" => {
+                event::CAB_READY | event::CAB_ARRIVED | event::MOTOR_ARRIVED => {
                     return self
                         .state
                         .traffic
                         .cab_wait(stop, &self.commands[self.state.cursor..]);
                 }
-                "cart_clear" | "walker_clear" => {
+                event::CART_CLEAR | event::WALKER_CLEAR => {
                     self.config.scenario == "crossing"
                         && c.gates.iter().enumerate().any(|(i, g)| {
                             g.name == "eynsham" && (id == 0 || id == crossing::GATE + i as u32)
                         })
                 }
-                "gate_warning" | "gate_closed" | "gate_open" | "train_held" | "train_enter"
-                | "train_clear" => c.gates.iter().enumerate().any(|(i, g)| {
+                event::GATE_WARNING
+                | event::GATE_CLOSED
+                | event::GATE_OPEN
+                | event::TRAIN_HELD
+                | event::TRAIN_ENTER
+                | event::TRAIN_CLEAR => c.gates.iter().enumerate().any(|(i, g)| {
                     !g.events.is_empty() && (id == 0 || id == crossing::GATE + i as u32)
                 }),
-                "train_arrived" | "train_departed" => {
+                event::TRAIN_ARRIVED | event::TRAIN_DEPARTED => {
                     c.routes.iter().enumerate().any(|(i, r)| {
-                        r.kind == "train" && (id == 0 || id == 2_000_000_000 + i as u32)
+                        r.kind == "train" && (id == 0 || id == entity::TRAIN + i as u32)
                     })
                 }
-                "lock_finished" | "lock_started" | "lock_reserved" | "lock_auto"
-                | "lock_manual" | "boat_cleared" | "boat_entered" | "input_required" => {
+                event::LOCK_FINISHED
+                | event::LOCK_STARTED
+                | event::LOCK_RESERVED
+                | event::LOCK_AUTO
+                | event::LOCK_MANUAL
+                | event::BOAT_CLEARED
+                | event::BOAT_ENTERED
+                | event::INPUT_REQUIRED => {
                     !c.locks.is_empty()
                         && (id == 0
-                            || (2_200_000_000..2_200_000_000 + c.locks.len() as u32).contains(&id))
+                            || (entity::LOCK..entity::LOCK + c.locks.len() as u32).contains(&id))
                 }
-                "takeoff" | "landed" => self
+                event::TAKEOFF | event::LANDED => self
                     .state
                     .traffic
                     .flight_available(id, &self.commands[self.state.cursor..]),
-                "boat_turned" | "held" | "deadlock" | "blocked" | "accepted" | "relocate"
-                | "boarded" | "alighted" => true,
+                event::BOAT_TURNED
+                | event::HELD
+                | event::DEADLOCK
+                | event::BLOCKED
+                | event::ACCEPTED
+                | event::RELOCATE
+                | event::BOARDED
+                | event::ALIGHTED => true,
                 _ => return Some("invalid"),
             };
         (!present).then_some("lost")
@@ -442,16 +431,16 @@ impl Simulation {
                             reason = "matched";
                             break;
                         }
-                        if e.kind == "refused" {
+                        if e.kind == event::REFUSED {
                             reason = "invalid";
                             break;
                         }
-                        if e.kind == "input_required" && (stop.id == 0 || e.id == stop.id) {
+                        if e.kind == event::INPUT_REQUIRED && (stop.id == 0 || e.id == stop.id) {
                             reason = "input";
                             break;
                         }
-                        if e.kind == "blocked" && (stop.id == 0 || e.id == stop.id) {
-                            reason = "blocked";
+                        if e.kind == event::BLOCKED && (stop.id == 0 || e.id == stop.id) {
+                            reason = event::BLOCKED;
                             break;
                         }
                     }
@@ -516,11 +505,14 @@ impl Simulation {
                 "population":self.state.population.stats(),"traffic":self.state.traffic.stats(),
                 "crossings":self.state.crossings,"commands":self.state.cursor,"pending":self.commands.len()-self.state.cursor});
         }
-        if id == u32::MAX {
+        if id == entity::META {
             let c = &self.city;
             return json!({
                 "vehicles":c.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
                 "garage":c.vehicles.iter().filter(|v|v.driving.is_some()).map(|v|v.id).collect::<Vec<_>>(),
+                "mounts":c.vehicles.iter().map(|v|v.driving.as_ref().map(|d|json!({
+                    "centre":d.centre,"length":d.length,"eye":d.eye
+                }))).collect::<Vec<_>>(),
                 "seats":c.seats.iter().map(|s|&s.kind).collect::<Vec<_>>(),
                 "gates":c.gates.iter().map(|g|&g.name).collect::<Vec<_>>(),
                 "locks":c.locks.iter().map(|l|&l.name).collect::<Vec<_>>(),

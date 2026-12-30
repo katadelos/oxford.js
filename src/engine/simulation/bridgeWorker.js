@@ -64,15 +64,14 @@ async function load(asset){
   return new Uint8Array(await source.arrayBuffer())
 }
 async function open({wasm,city,config}){
-  const [module,bytes]=await Promise.all([load(wasm),load(city)])
-  const {instance}=await WebAssembly.instantiate(module)
-  api=instance.exports
+  const [compiled,bytes]=await Promise.all([load(wasm).then(bytes=>WebAssembly.compile(bytes)),load(city)])
+  api=(await WebAssembly.instantiate(compiled)).exports
   if(api.ox_abi()!==1)throw Error('Incompatible Oxford simulation module')
   handle=api.ox_create()
   check(api.ox_describe(handle))
   layout=read()
   input(bytes,(p,n)=>input(config,(q,m)=>check(api.ox_open(handle,p,n,q,m))))
-  return layout
+  return {layout,compiled}
 }
 async function restore(file,fork){
   const size=file.size,pointer=allocate(size)

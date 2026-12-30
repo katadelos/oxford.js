@@ -34,10 +34,10 @@ impl crate::DrivingSpec {
         // bank raises the right-hand wheels.
         let tilt = |rise: i32, span: i32| {
             let t = (i64::from(rise) * 500 / i64::from(span)).clamp(-1000, 1000);
-            (t * 1_000_000 / (1_000_000 + t * t * 3 / 10)) as u16 as u32
+            (t * 1_000_000 / (1_000_000 + t * t * 3 / 10)) as i32
         };
-        p.parent =
-            (tilt(fl + fr - rl - rr, self.wheelbase) << 16) | tilt(fr + rr - fl - rl, self.track);
+        p.parent = bits::pack_pitch(tilt(fl + fr - rl - rr, self.wheelbase))
+            | bits::pack_bank(tilt(fr + rr - fl - rl, self.track));
     }
     fn roll(&self, mut p: Pose, step: i32, steer: i32) -> Pose {
         // tan(a) = a (15 - a²)/(15 - 6a²) over the steering lock.
@@ -81,7 +81,7 @@ impl Motor {
             return None;
         }
         let mut pose = Pose {
-            kind: 3,
+            kind: kind::MOTOR,
             flags: model.id,
             x,
             y,
@@ -139,7 +139,7 @@ impl Traffic {
             return false;
         }
         match c.verb.as_str() {
-            "drive" if self.cab.is_none() && p.parent == 0 => {
+            command::DRIVE if self.cab.is_none() && p.parent == 0 => {
                 if distance(p.x - d.pose.x, p.z - d.pose.z) > 5500 || d.pose.speed != 0 {
                     return false;
                 }
@@ -148,26 +148,26 @@ impl Traffic {
                 self.movement = [0; 4];
                 d.held = 0;
                 d.blocking = 0;
-                d.pose.action = 3;
+                d.pose.action = vehicle_action::BOARDING;
                 d.boarding = c.tick + 2 * HZ;
                 self.motor.manual = true;
             }
-            "steer" if self.cab == Some(i) && self.motor.manual => {
+            command::STEER if self.cab == Some(i) && self.motor.manual => {
                 self.motor.wheel = c.value.clamp(-1000, 1000);
                 if self.motor.throttle.signum() != c.x.signum() {
                     self.motor.blocked_at = None;
                 }
                 self.motor.throttle = c.x.clamp(-3000, 12000)
             }
-            "brake" if self.cab == Some(i) => {
+            command::BRAKE if self.cab == Some(i) => {
                 self.motor.throttle = 0;
                 if !self.motor.manual {
                     self.motor.manual = true;
-                    d.pose.action = 4;
+                    d.pose.action = vehicle_action::RIDING;
                     d.route(Track::Standing)
                 }
             }
-            "chauffeur"
+            command::CHAUFFEUR
                 if self.cab == Some(i) && matches!(self.fare, Fare::Riding | Fare::Arrived) =>
             {
                 let Some(search) = Search::to(&city.road, c.x, c.z) else {
@@ -186,7 +186,7 @@ impl Traffic {
                 self.fare = Fare::Riding;
                 self.motor.stop();
                 d.pose.parent = 0;
-                d.pose.action = 6;
+                d.pose.action = vehicle_action::CHAUFFEUR;
                 d.route(Track::Trip(path));
                 d.pace = city.vehicles[d.model as usize]
                     .driving
@@ -227,7 +227,7 @@ impl Traffic {
         if let Some(levels) = before {
             car.settle(&mut q, levels)
         }
-        q.action = 4;
+        q.action = vehicle_action::RIDING;
         d.pose = q;
         let climb = before.map_or(0, |[fl, fr, rl, rr]| fl + fr - rl - rr);
         let grade = (4905 * climb.clamp(-3000, 3000) / car.wheelbase).clamp(-1600, 1600);
@@ -360,7 +360,7 @@ impl Traffic {
                 .blocked_at
                 .is_none_or(|s| s.abs_diff(q.travel) > 400)
             {
-                events.push(Event::new(now, "blocked", q.id, d.blocking))
+                events.push(Event::new(now, event::BLOCKED, q.id, d.blocking))
             }
             self.motor.blocked_at = Some(q.travel);
             d.held += 1;

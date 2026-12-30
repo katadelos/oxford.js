@@ -35,7 +35,7 @@ impl Traffic {
         self.movement = [0; 4];
         self.player = Some(Pose {
             id: PLAYER,
-            kind: 9,
+            kind: kind::PLAYER,
             x,
             z,
             y,
@@ -43,7 +43,7 @@ impl Traffic {
             dx: UNIT,
             ..Pose::default()
         });
-        events.push(Event::new(c.tick, "relocate", PLAYER, 0));
+        events.push(Event::new(c.tick, event::RELOCATE, PLAYER, 0));
         true
     }
     pub(super) fn walk(&mut self, cmd: &Command) -> bool {

@@ -1,7 +1,7 @@
 #ifndef OXFORD_SIMULATION_H
 #define OXFORD_SIMULATION_H
 
-#include <stdint.h>
+#include "OxfordProtocol.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -10,32 +10,6 @@ extern "C" {
 // One serial owner per handle. All byte counts are in bytes, ticks in 1/60 s
 // and survey coordinates in mm. Inputs remain caller-owned for the call.
 typedef struct OxfordSim OxfordSim;
-
-// A row is a contiguous run of 32-bit words. build.rs verifies every offset
-// and type against the core and exports this layout to the browser.
-typedef struct OxfordPose {
-    uint32_t id;
-    uint32_t kind;
-    int32_t x;
-    int32_t y;
-    int32_t z;
-    int32_t dx;
-    int32_t dz;
-    int32_t speed;
-    int32_t travel;
-    uint32_t flags;
-    uint32_t action;
-    uint32_t parent;
-} OxfordPose;
-
-enum {
-    OX_ABI = 1,
-    OX_OK = 0,
-    OX_IDLE = 1,
-    OX_STOPPED = 2,
-    OX_YIELD = 3,
-    OX_ERROR = -1
-};
 
 OxfordSim *ox_create(void);
 void ox_destroy(OxfordSim *);
@@ -71,6 +45,26 @@ int32_t ox_pump(OxfordSim *, uint64_t elapsed_ns, uint32_t max_work);
 int32_t ox_sample(OxfordSim *, int32_t x, int32_t z, int32_t radius);
 const OxfordPose *ox_poses(const OxfordSim *);
 uint32_t ox_count(const OxfordSim *);
+
+// Independent display cursor. Push copies a complete sample in one call.
+// Sample advances by elapsed real seconds, returning the number of rows
+// in the latest push order. Rows are valid until push, sample or destroy.
+// Rate 0 (paused) or -1 (unbounded) selects the latest published tick.
+// Tick includes the fractional part. Fraction is progress through the
+// current interval, measured from the last displayed point.
+// OxfordMotion angles are radians. Heading is atan2(east,south), turn
+// accumulates right turns and front adds metres at the steered axle.
+// Stride is metres per cycle (zero on a pivot), phase is a cycle fraction
+// and clip indexes the wardrobe atlas. Reset contacts if continuous is 0.
+typedef struct OxfordPresentation OxfordPresentation;
+OxfordPresentation *ox_present_create(void);
+void ox_present_destroy(OxfordPresentation *);
+int32_t ox_present_push(OxfordPresentation *, const OxfordPose *poses,
+                        uint32_t count, uint64_t tick, uint32_t generation);
+uint32_t ox_present_sample(OxfordPresentation *, double elapsed_seconds, double rate);
+double ox_present_tick(const OxfordPresentation *);
+double ox_present_fraction(const OxfordPresentation *);
+const OxfordMotion *ox_present_rows(const OxfordPresentation *);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,91 @@
+// Generated from sim/protocol.json by tools/sim-protocol.py.
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct OxfordMotion {
+    pub pose: Pose,
+    pub heading: f32,
+    pub steer: f32,
+    pub pitch: f32,
+    pub bank: f32,
+    pub turn: f32,
+    pub front: f32,
+    pub stride: f32,
+    pub phase: f32,
+    pub weight: f32,
+    pub continuous: u32,
+    pub clip: u32,
+    pub style: u32,
+    pub dress: u32,
+    pub scale: f32,
+    pub build: f32,
+    pub gaze: f32,
+}
+
+const _: () = assert!(std::mem::offset_of!(Pose, id) == 0);
+const _: fn(Pose) -> u32 = |row| row.id;
+const _: () = assert!(std::mem::offset_of!(Pose, kind) == 4);
+const _: fn(Pose) -> u32 = |row| row.kind;
+const _: () = assert!(std::mem::offset_of!(Pose, x) == 8);
+const _: fn(Pose) -> i32 = |row| row.x;
+const _: () = assert!(std::mem::offset_of!(Pose, y) == 12);
+const _: fn(Pose) -> i32 = |row| row.y;
+const _: () = assert!(std::mem::offset_of!(Pose, z) == 16);
+const _: fn(Pose) -> i32 = |row| row.z;
+const _: () = assert!(std::mem::offset_of!(Pose, dx) == 20);
+const _: fn(Pose) -> i32 = |row| row.dx;
+const _: () = assert!(std::mem::offset_of!(Pose, dz) == 24);
+const _: fn(Pose) -> i32 = |row| row.dz;
+const _: () = assert!(std::mem::offset_of!(Pose, speed) == 28);
+const _: fn(Pose) -> i32 = |row| row.speed;
+const _: () = assert!(std::mem::offset_of!(Pose, travel) == 32);
+const _: fn(Pose) -> i32 = |row| row.travel;
+const _: () = assert!(std::mem::offset_of!(Pose, flags) == 36);
+const _: fn(Pose) -> u32 = |row| row.flags;
+const _: () = assert!(std::mem::offset_of!(Pose, action) == 40);
+const _: fn(Pose) -> u32 = |row| row.action;
+const _: () = assert!(std::mem::offset_of!(Pose, parent) == 44);
+const _: fn(Pose) -> u32 = |row| row.parent;
+const _: () = assert!(std::mem::size_of::<Pose>() == 48);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, pose) == 0);
+const _: fn(OxfordMotion) -> Pose = |row| row.pose;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, heading) == 48);
+const _: fn(OxfordMotion) -> f32 = |row| row.heading;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, steer) == 52);
+const _: fn(OxfordMotion) -> f32 = |row| row.steer;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, pitch) == 56);
+const _: fn(OxfordMotion) -> f32 = |row| row.pitch;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, bank) == 60);
+const _: fn(OxfordMotion) -> f32 = |row| row.bank;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, turn) == 64);
+const _: fn(OxfordMotion) -> f32 = |row| row.turn;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, front) == 68);
+const _: fn(OxfordMotion) -> f32 = |row| row.front;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, stride) == 72);
+const _: fn(OxfordMotion) -> f32 = |row| row.stride;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, phase) == 76);
+const _: fn(OxfordMotion) -> f32 = |row| row.phase;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, weight) == 80);
+const _: fn(OxfordMotion) -> f32 = |row| row.weight;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, continuous) == 84);
+const _: fn(OxfordMotion) -> u32 = |row| row.continuous;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, clip) == 88);
+const _: fn(OxfordMotion) -> u32 = |row| row.clip;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, style) == 92);
+const _: fn(OxfordMotion) -> u32 = |row| row.style;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, dress) == 96);
+const _: fn(OxfordMotion) -> u32 = |row| row.dress;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, scale) == 100);
+const _: fn(OxfordMotion) -> f32 = |row| row.scale;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, build) == 104);
+const _: fn(OxfordMotion) -> f32 = |row| row.build;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, gaze) == 108);
+const _: fn(OxfordMotion) -> f32 = |row| row.gaze;
+const _: () = assert!(std::mem::size_of::<OxfordMotion>() == 112);
+const OX_ABI: i32 = 1;
+const OX_OK: i32 = 0;
+const OX_IDLE: i32 = 1;
+const OX_STOPPED: i32 = 2;
+const OX_YIELD: i32 = 3;
+const OX_ERROR: i32 = -1;
+const LAYOUT: &[u8] = br#"{"stride":12,"offset":{"id":0,"kind":1,"x":2,"y":3,"z":4,"dx":5,"dz":6,"speed":7,"travel":8,"flags":9,"action":10,"parent":11},"motion":{"stride":28,"offset":{"pose":0,"heading":12,"steer":13,"pitch":14,"bank":15,"turn":16,"front":17,"stride":18,"phase":19,"weight":20,"continuous":21,"clip":22,"style":23,"dress":24,"scale":25,"build":26,"gaze":27}},"OX_ABI":1,"OX_OK":0,"OX_IDLE":1,"OX_STOPPED":2,"OX_YIELD":3,"OX_ERROR":-1}"#;

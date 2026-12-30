@@ -1,3 +1,5 @@
+import {presentation} from './presentation.js'
+
 // Bytes passed at startup transfer to the worker. A URL (or {url,gzip:true})
 // keeps the download and decompression off the render thread.
 function source(asset,transfer){
@@ -33,7 +35,7 @@ function frame(layout,{count,tick,generation,buffer}){
 export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,onStop,onError}){
   const transfer=[],module=source(await wasm,transfer),world=source(await city,transfer)
   const owner=script(await worker)
-  let next=1,tick=0n,generation=0,layout,closed=false,delivery=Promise.resolve()
+  let next=1,tick=0n,generation=0,layout,display,closed=false,delivery=Promise.resolve()
   let waiting=0,held=0
   const pending=new Map(),batches=[]
   const report=onError??(error=>console.error(error))
@@ -55,7 +57,9 @@ export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,o
     while(held>0){notify('received');held--}
   }
   function dispose(error){
+    if(closed)return
     closed=true
+    display?.dispose()
     owner.terminate()
     document.removeEventListener('visibilitychange',visibility)
     for(const request of pending.values())request.reject(error)
@@ -94,7 +98,9 @@ export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,o
     }else if(data.type==='stop')onStop?.(data.result)
   }
   try{
-    layout=await ask('open',{wasm:module,city:world,config},transfer)
+    const opened=await ask('open',{wasm:module,city:world,config},transfer)
+    layout=opened.layout
+    if(onFrame)display=await presentation(opened.compiled,layout)
     Object.freeze(layout.offset)
     document.addEventListener('visibilitychange',visibility)
     visibility()
@@ -103,6 +109,7 @@ export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,o
     throw error
   }
   return {
+    display,
     get tick(){return tick},
     get generation(){return generation},
     enqueue:commands=>ask('enqueue',Array.isArray(commands)?commands:[commands]),

@@ -3,8 +3,7 @@
 use super::{lerp, on_line, point};
 use crate::{City, DAY, HZ, Pose, Route};
 
-const FIRST: u32 = 2_300_000_000;
-const SLOTS: u32 = 32;
+use crate::protocol::{bits, entity::ROUTINE as FIRST, kind, unit::ROUTINE_SLOTS as SLOTS};
 
 pub(super) fn valid(r: &Route) -> bool {
     if r.kind == "photographer" {
@@ -105,11 +104,13 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
                 "leave" => 3,
                 _ => 0,
             };
-            flags =
-                route.driver | u32::from(selected.side > 0) << 1 | (loaded as u32) << 2 | task << 3;
+            flags = bits::pack_shunt_shed(route.driver)
+                | bits::pack_shunt_side(u32::from(selected.side > 0))
+                | bits::pack_shunt_loaded(loaded as u32)
+                | bits::pack_shunt_task(task);
             gait = Some(from + s.direction * (at - s.at));
             (
-                19,
+                kind::SHUNT,
                 at,
                 -s.direction * speed,
                 1200,
@@ -122,7 +123,8 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
             let (at, speed) = profile(route, t);
             let handling = t % (route.period / 2);
             let action = if handling < 30 * HZ {
-                (1 + (handling / (5 * HZ)) as u32) | (handling as u32) << 4
+                bits::pack_bale(1 + (handling / (5 * HZ)) as u32)
+                    | bits::pack_handling(handling as u32)
             } else {
                 0
             };
@@ -132,7 +134,7 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
             } else {
                 5u32.saturating_sub(hoisted)
             };
-            (8, at, speed, 1260, false, action)
+            (kind::DRAY, at, speed, 1260, false, action)
         }
         "punt" => {
             let id = route.start as u64 + slot as u64;
@@ -143,7 +145,7 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
             let at =
                 (length * slot as u64 / route.count as u64 + t * route.speed as u64 / HZ) % length;
             (
-                13,
+                kind::PUNT,
                 at as i32,
                 route.speed,
                 2800,
@@ -159,14 +161,21 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
             let at = (route.start as u64 + (cycle % length) * stride + d as u64) % length;
             flags = (route.vehicle == "pen") as u32;
             gait = Some(d);
-            (10, at as i32, speed, 300, false, (speed == 0) as u32)
+            (
+                kind::CATTLE,
+                at as i32,
+                speed,
+                300,
+                false,
+                (speed == 0) as u32,
+            )
         }
         "bird" => {
             flags = route.driver;
             let t = (time + route.period - ((slot as u64 * 86) % route.period)) % route.period;
             let at = (t * length / route.period) as i32;
             (
-                18,
+                kind::BIRD,
                 at,
                 route.speed,
                 5200,
@@ -182,7 +191,11 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
             gait = Some(if back { length + at } else { at } as i32);
             let at = if back { length - at } else { at };
             (
-                if route.kind == "cat" { 11 } else { 12 },
+                if route.kind == "cat" {
+                    kind::CAT
+                } else {
+                    kind::PIGEON
+                },
                 at as i32,
                 speed,
                 150,
@@ -193,13 +206,13 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
         _ => return None,
     };
     let mut p = on_line(route, at, chord);
-    if kind == 18 && slot > 0 {
+    if kind == kind::BIRD && slot > 0 {
         let offset = (slot as i32 + 1) / 2 * 600 * if slot % 2 == 0 { 1 } else { -1 };
         p.x += (offset as i64 * p.dz as i64 / crate::UNIT as i64) as i32;
         p.z -= (offset as i64 * p.dx as i64 / crate::UNIT as i64) as i32;
         p.y += 340 * (slot % 3) as i32;
     }
-    if kind == 8 {
+    if kind == kind::DRAY {
         // Bed and shafts take different bearings through a bend. The low
         // byte gives the load and the signed high bits carry sin(steer).
         let [a, b, _] = point(route, at - 1260);
@@ -207,7 +220,7 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
         let [horse_x, horse_z, _] = point(route, at + 4170);
         let (dx, dz) = crate::city::direction(horse_x - x, horse_z - z);
         let sine = (p.dz as i64 * dx as i64 - p.dx as i64 * dz as i64) / crate::UNIT as i64;
-        flags |= (sine as u32) << 8;
+        flags = bits::pack_bales(flags) | bits::pack_dray_steering(sine as i32);
         p.x = (a + x) / 2;
         p.z = (b + z) / 2;
     }

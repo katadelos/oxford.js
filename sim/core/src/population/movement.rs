@@ -2,7 +2,7 @@ use super::{DOOR, NONE, Point, routing::point};
 use crate::{City, Gate, HZ, Obstacle, direction};
 use serde::{Deserialize, Serialize};
 
-pub(super) const GATE: u32 = 4_000_000_000;
+pub(super) use crate::protocol::entity::GATE;
 pub(super) const HORIZON: u64 = 24;
 // Covers the longest committed sweep with room for integer rounding.
 pub(super) const REACH: i32 = 660;

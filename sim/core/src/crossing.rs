@@ -2,8 +2,9 @@
 use crate::{City, Event, Gate, GateEvent, HZ, Obstacle, Pose};
 use serde::{Deserialize, Serialize};
 
-pub(crate) const GATE: u32 = 4_000_000_000;
-const SWING: u32 = 4 * HZ as u32;
+pub(crate) use crate::protocol::entity::GATE;
+use crate::protocol::entity::{CROSSING_CART, CROSSING_WALKER};
+use crate::protocol::{bits, event, kind, unit::GATE_SWING as SWING};
 const HOLD: u64 = 7 * HZ;
 const RELEASE: u64 = HZ + HZ / 2;
 
@@ -125,7 +126,12 @@ impl Crossings {
                 let ahead = until(e, self.clocks[route]);
                 if (1..=HOLD).contains(&ahead) {
                     if ahead == HOLD && !leaf.busy {
-                        events.push(Event::new(tick, "train_held", GATE + index as u32, e.route))
+                        events.push(Event::new(
+                            tick,
+                            event::TRAIN_HELD,
+                            GATE + index as u32,
+                            e.route,
+                        ))
                     }
                     self.held[route] = true;
                 }
@@ -141,7 +147,7 @@ impl Crossings {
             let (shut, train) = condition(g, &self.clocks);
             let was_stopping = leaf.stopping;
             if shut && !was_stopping {
-                events.push(Event::new(tick, "gate_warning", id, 0))
+                events.push(Event::new(tick, event::GATE_WARNING, id, 0))
             }
             let mut busy = false;
             if let Some(a) = &mut self.approach
@@ -151,14 +157,14 @@ impl Crossings {
                     let before = a.walker;
                     a.walker += 15;
                     if before <= g.reach + 560 && a.walker > g.reach + 560 {
-                        events.push(Event::new(tick, "walker_clear", id, 0))
+                        events.push(Event::new(tick, event::WALKER_CLEAR, id, 0))
                     }
                 }
                 if (!shut && !was_stopping || a.cart > -g.reach - 5600) && a.cart < g.reach + 9000 {
                     let before = a.cart;
                     a.cart += 40;
                     if before <= g.reach + 1500 && a.cart > g.reach + 1500 {
-                        events.push(Event::new(tick, "cart_clear", id, 0))
+                        events.push(Event::new(tick, event::CART_CLEAR, id, 0))
                     }
                 }
                 busy = a.walker <= g.reach + 560
@@ -167,7 +173,11 @@ impl Crossings {
             if train != leaf.train {
                 events.push(Event::new(
                     tick,
-                    if train { "train_enter" } else { "train_clear" },
+                    if train {
+                        event::TRAIN_ENTER
+                    } else {
+                        event::TRAIN_CLEAR
+                    },
                     id,
                     0,
                 ));
@@ -177,14 +187,14 @@ impl Crossings {
             } else if was_stopping && leaf.swing < SWING && !busy && !occupied(i, g) {
                 leaf.swing += 1;
                 if leaf.swing == SWING {
-                    events.push(Event::new(tick, "gate_closed", id, 0))
+                    events.push(Event::new(tick, event::GATE_CLOSED, id, 0))
                 }
             }
             leaf.busy = g.events.iter().any(|e| self.held[e.route as usize]);
             leaf.train = train;
             leaf.stopping = shut || leaf.swing > 0;
             if was_stopping && !leaf.stopping {
-                events.push(Event::new(tick, "gate_open", id, 0))
+                events.push(Event::new(tick, event::GATE_OPEN, id, 0))
             }
         }
     }
@@ -205,13 +215,15 @@ impl Crossings {
         for (i, (l, g)) in self.leaves.iter().zip(&city.gates).enumerate() {
             push(Pose {
                 id: GATE + i as u32,
-                kind: 7,
+                kind: kind::GATE,
                 x: g.x,
                 z: g.z,
                 y: g.head,
                 dx: g.dx,
                 dz: g.dz,
-                flags: l.stopping as u32 | ((l.train as u32) << 1) | ((l.busy as u32) << 2),
+                flags: bits::pack_stopping(l.stopping as u32)
+                    | bits::pack_train_present(l.train as u32)
+                    | bits::pack_busy(l.busy as u32),
                 action: l.swing,
                 ..Pose::default()
             });
@@ -219,8 +231,8 @@ impl Crossings {
         if let Some(a) = &self.approach {
             let g = &city.gates[a.index];
             for (id, kind, along, side) in [
-                (GATE - 2, 1, a.walker, -g.width / 3),
-                (GATE - 1, 2, a.cart, g.width / 5),
+                (CROSSING_WALKER, kind::RESIDENT, a.walker, -g.width / 3),
+                (CROSSING_CART, kind::CARRIAGE, a.cart, g.width / 5),
             ] {
                 let (x, z) = g.point(along, side);
                 push(Pose {

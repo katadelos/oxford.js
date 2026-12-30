@@ -1,3 +1,5 @@
+import {Gait} from '../../engine/simulation/protocol.js'
+
 // The two limbs of each pair are consecutive, negative local X first.
 // Local +Z is forward, soles are at y=0 and all distances are metres.
 export const pelvis=0,chest=1,head=2,upperArm=3,forearm=5,thigh=7,shin=9,boot=11,
@@ -5,16 +7,15 @@ export const pelvis=0,chest=1,head=2,upperArm=3,forearm=5,thigh=7,shin=9,boot=11
   caseFingers=25,rainFingers=26,apron=27,gown=28,coatHem=29,tips=31,caseTips=33,rainTips=34,joints=35
 
 // Nominal travel per step. A complete clip covers two steps.
-export const idle=0,stroll=1,walk=2,brisk=3,dress=4,elder=5,turn=6,seated=7,talk=8,quickDress=9,driving=10,waiting=11,pilot=12
+export const idle=Gait.IDLE,stroll=Gait.STROLL,walk=Gait.WALK,brisk=Gait.BRISK,dress=Gait.DRESS,elder=5,turn=Gait.TURN,seated=7,talk=8,quickDress=Gait.QUICK_DRESS,driving=10,waiting=11,pilot=12
 export const tend=13,feed=14,liftCloth=15,observe=16,carry=17,hold=18
-export const salute=19,gather=20,adjust=21,amble=22,punt=23,puntSeat=24,fielding=25
+export const salute=19,gather=20,adjust=21,amble=Gait.AMBLE,punt=23,puntSeat=24,fielding=25
 export const offer=26,enquire=27,explain=28,sorting=29,inspect=30,listen=31
-export const hurry=32,childDress=33,purposeful=34,cautious=35,rank=36,cab=37,restless=38,sitWatch=39,slowDress=40
+export const hurry=32,childDress=33,purposeful=Gait.PURPOSEFUL,cautious=35,rank=36,cab=37,restless=Gait.RESTLESS,sitWatch=39,slowDress=40
 export const tiller=41,motorist=42
 export const leadHorse=43,holdHorse=44,rubDown=45,buckle=46,hookTrace=47,bellyBand=48,
   gatherReins=49,liftShaft=50,offerPail=51,boardCab=52,stoop=53,climbBox=54
-export const stepLength=[0,.555,.68,.749,.555,.483,0,0,0,.66,0,0,0,0,0,0,0,.555,0,0,0,0,.604,0,0,0,
-  0,0,0,0,0,0,.609,.566,.715,.538,0,0,0,0,.493,0,0,.582,0,0,0,0,0,0,0,0,0,0,0]
+export {stepLength} from '../../engine/simulation/protocol.js'
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',

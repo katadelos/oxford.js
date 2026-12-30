@@ -254,7 +254,8 @@ def sources(survey):
         # Capture potential imports before the first build that uses them.
         result.update(stamps(tools.glob('*.js')))
         rust = ROOT / 'sim'
-        result.update(stamps([rust / 'Cargo.lock', *rust.glob('*.toml'), *rust.glob('*/Cargo.toml'),
+        result.update(stamps([rust / 'Cargo.lock', rust / 'protocol.json', tools / 'sim-protocol.py',
+                              *rust.glob('*.toml'), *rust.glob('*/Cargo.toml'),
                               *rust.glob('*/build.rs'), *rust.glob('*/include/*.h'), *rust.glob('*/src/**/*.rs')]))
         packages = ROOT / '.cache/oxford/node_modules'
         for module in ('esbuild', 'playwright', 'meshoptimizer'):

@@ -29,12 +29,17 @@ def bake(name):
                         ignore=shutil.ignore_patterns("*.js", "__pycache__"))
         shutil.copy2(ROOT / "Makefile", stage / "Makefile")
         (stage / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
+        # The protocol belongs to the live Rust toolchain, like the bridge.
+        bindings = Path("src/engine/simulation/protocol.js")
+        (stage / bindings).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / bindings, stage / bindings)
         cache = stage / ".cache/oxford"
         cache.mkdir(parents=True)
         for entry in ("browsers", "node_modules", "tiles", "rust"):
             if (CACHE / entry).exists():
                 (cache / entry).symlink_to(CACHE / entry, target_is_directory=True)
         env = os.environ.copy()
+        env["PYTHON"] = sys.executable
         for var in ("SCENE", "MAKEFLAGS", "MFLAGS", "OXFORD_PINNED"):
             env.pop(var, None)
         env["CARGO_TARGET_DIR"] = str(Path(env.get("CARGO_TARGET_DIR", CACHE / "cargo-target")).resolve())

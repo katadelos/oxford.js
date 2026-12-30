@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn nose(p: Pose) -> i32 {
-    if p.kind == 3 { 2400 } else { 4500 }
+    if p.kind == kind::MOTOR { 2400 } else { 4500 }
 }
 
 // Two team lengths, measured along the actual lane. A tangent taken before
@@ -295,18 +295,19 @@ impl Traffic {
                 // the pavement. Try turning the horse away from that
                 // shoulder before asking the whole queue to back up.
                 let p = d.pose;
-                let offset = if p.kind == 2 && !matches!(d.track, Track::Freight { .. }) {
-                    [640, -640, 360, -360].into_iter().find_map(|side| {
-                        let shift = |n: i32| (i64::from(n) * side / i64::from(UNIT)) as i32;
-                        let delta = [shift(p.dz), shift(-p.dx)];
-                        let goal = [d.shift[0] + delta[0], d.shift[1] + delta[1]];
-                        (distance(goal[0], goal[1]) <= 1400
-                            && self.escape_clear(city, people, tick, start, delta))
-                        .then_some(goal)
-                    })
-                } else {
-                    None
-                };
+                let offset =
+                    if p.kind == kind::CARRIAGE && !matches!(d.track, Track::Freight { .. }) {
+                        [640, -640, 360, -360].into_iter().find_map(|side| {
+                            let shift = |n: i32| (i64::from(n) * side / i64::from(UNIT)) as i32;
+                            let delta = [shift(p.dz), shift(-p.dx)];
+                            let goal = [d.shift[0] + delta[0], d.shift[1] + delta[1]];
+                            (distance(goal[0], goal[1]) <= 1400
+                                && self.escape_clear(city, people, tick, start, delta))
+                            .then_some(goal)
+                        })
+                    } else {
+                        None
+                    };
                 if let Some(offset) = offset {
                     let d = &mut self.drivers[start];
                     d.pull = offset;
@@ -326,7 +327,7 @@ impl Traffic {
                     let delay = cycle.iter().map(|&j| self.drivers[j].held).min().unwrap();
                     if (STOP_AFTER..STOP_AFTER + HZ).contains(&delay) {
                         let d = &self.drivers[cycle[0]];
-                        events.push(Event::new(tick, "deadlock", d.pose.id, d.blocking));
+                        events.push(Event::new(tick, event::DEADLOCK, d.pose.id, d.blocking));
                     }
                     if delay % (3 * HZ) >= 2 * HZ {
                         self.yield_cycle(city, people, tick, cycle);

@@ -1,3 +1,4 @@
+use crate::protocol::kind;
 use crate::{City, Graph, Pose, Route, UNIT, direction, distance};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Reverse, collections::BinaryHeap};
@@ -271,7 +272,11 @@ pub fn steer(p: &mut Pose, dx: i32, dz: i32) {
     }
     let cross = dx as i64 * p.dz as i64 - dz as i64 * p.dx as i64;
     let dot = dx as i64 * p.dx as i64 + dz as i64 * p.dz as i64;
-    let limit = if p.kind == 3 { 21_000 } else { 16_000 };
+    let limit = if p.kind == kind::MOTOR {
+        21_000
+    } else {
+        16_000
+    };
     if dot > 0 && cross.abs() <= limit * UNIT as i64 {
         return;
     }

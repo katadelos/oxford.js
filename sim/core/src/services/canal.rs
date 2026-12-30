@@ -2,6 +2,7 @@
 //! Actions, equalisation and blocked gates all use the same committed clock.
 use super::{BOAT, LOCK, lerp, on_line, point, segment};
 use crate::city::direction;
+use crate::protocol::{bits, command, entity, event, kind, lock_action};
 use crate::{City, Command, Event, HZ, Lock, MAX_TICK, Pose, Route, UNIT};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -107,7 +108,7 @@ impl Chamber {
             start: tick,
             end: tick + duration,
         });
-        events.push(Event::new(tick, "lock_started", id, action));
+        events.push(Event::new(tick, event::LOCK_STARTED, id, action));
     }
     fn tick(&mut self, site: &Lock, id: u32, boats: &[Boat], tick: u64, events: &mut Vec<Event>) {
         if let Some(m) = &self.motion {
@@ -123,7 +124,7 @@ impl Chamber {
             }
             self.motion = None;
             self.ready = tick + HZ;
-            events.push(Event::new(tick, "lock_finished", id, action));
+            events.push(Event::new(tick, event::LOCK_FINISHED, id, action));
         }
         if let Some(i) = self.owner {
             let b = &boats[i];
@@ -135,7 +136,7 @@ impl Chamber {
             if self.manual {
                 if !self.prompted {
                     self.prompted = true;
-                    events.push(Event::new(tick, "input_required", id, action));
+                    events.push(Event::new(tick, event::INPUT_REQUIRED, id, action));
                 }
             } else if tick >= self.ready {
                 self.start(site, id, tick, action, events);
@@ -163,21 +164,15 @@ impl Chamber {
         end + ((start - end) as i64 * left * left / (840_000_i64.pow(2))) as i32
     }
     fn pose(&self, site: &Lock, id: u32, tick: u64) -> Pose {
-        let bits = [
-            self.manual,
-            self.full,
-            self.gates[0],
-            self.gates[1],
-            self.inside,
-            self.leaving,
-        ];
-        let flags = bits
-            .iter()
-            .enumerate()
-            .fold(0, |v, (i, &on)| v | ((on as u32) << i));
+        let flags = bits::pack_manual(self.manual as u32)
+            | bits::pack_full(self.full as u32)
+            | bits::pack_gate_upper(self.gates[0] as u32)
+            | bits::pack_gate_lower(self.gates[1] as u32)
+            | bits::pack_inside(self.inside as u32)
+            | bits::pack_leaving(self.leaving as u32);
         Pose {
             id,
-            kind: 6,
+            kind: kind::LOCK,
             x: site.x,
             z: site.z,
             dx: site.dx,
@@ -185,7 +180,10 @@ impl Chamber {
             y: self.water(site, tick),
             travel: self.progress(tick),
             flags,
-            action: self.motion.as_ref().map_or(0, |m| m.action + 1),
+            action: self
+                .motion
+                .as_ref()
+                .map_or(lock_action::IDLE, |m| m.action + lock_action::UPPER),
             parent: self.owner.map_or(0, |i| BOAT + i as u32),
             ..Pose::default()
         }
@@ -274,7 +272,7 @@ impl Canal {
                 c.owner = Some(i);
                 events.push(Event::new(
                     tick,
-                    "lock_reserved",
+                    event::LOCK_RESERVED,
                     LOCK + index as u32,
                     BOAT + i as u32,
                 ));
@@ -357,7 +355,7 @@ impl Canal {
                 }
                 b.sign *= -1;
                 b.until = 0;
-                events.push(Event::new(tick, "boat_turned", BOAT + i as u32, 0));
+                events.push(Event::new(tick, event::BOAT_TURNED, BOAT + i as u32, 0));
             }
             if b.room == 0 {
                 continue;
@@ -384,11 +382,11 @@ impl Canal {
                 c.owner = None;
                 c.inside = false;
                 c.leaving = false;
-                events.push(Event::new(tick, "boat_cleared", id, BOAT + i as u32));
+                events.push(Event::new(tick, event::BOAT_CLEARED, id, BOAT + i as u32));
             } else if !c.inside && b.at == site.at - BERTH {
                 c.inside = true;
                 c.ready = tick + HZ;
-                events.push(Event::new(tick, "boat_entered", id, BOAT + i as u32));
+                events.push(Event::new(tick, event::BOAT_ENTERED, id, BOAT + i as u32));
             }
         }
     }
@@ -400,12 +398,12 @@ impl Canal {
             return false;
         };
         match cmd.verb.as_str() {
-            "lock_auto" | "lock_manual" => {
-                c.manual = cmd.verb == "lock_manual";
+            command::LOCK_AUTO | command::LOCK_MANUAL => {
+                c.manual = cmd.verb == command::LOCK_MANUAL;
                 c.prompted = false;
                 events.push(Event::new(cmd.tick, &cmd.verb, cmd.target, cmd.actor));
             }
-            "lock" if c.allowed(&self.boats, cmd.value as u32) => {
+            command::LOCK if c.allowed(&self.boats, cmd.value as u32) => {
                 c.manual = true;
                 c.start(
                     &city.locks[i as usize],
@@ -460,11 +458,12 @@ impl Canal {
         pose.x -= (b.side as i64 * pose.dz as i64 / UNIT as i64) as i32;
         pose.z += (b.side as i64 * pose.dx as i64 / UNIT as i64) as i32;
         pose.id = BOAT + i as u32;
-        pose.kind = 5;
+        pose.kind = kind::BOAT;
         pose.dx *= b.sign;
         pose.dz *= b.sign;
         pose.speed = b.speed;
-        pose.flags = (b.sign < 0) as u32 | ((b.until > tick) as u32) << 1;
+        pose.flags = bits::pack_boat_reverse((b.sign < 0) as u32)
+            | bits::pack_boat_waiting((b.until > tick) as u32);
         pose
     }
     pub(super) fn sample(&self, city: &City, tick: u64, mut emit: impl FnMut(Pose)) {
@@ -600,11 +599,13 @@ pub(super) fn leader(city: &City, paths: &[usize], p: Pose) -> Option<Pose> {
                 dz = -dz
             }
             best = dist;
-            let flags = u32::from((x - e) as i64 * dz as i64 > (z - n) as i64 * dx as i64);
+            let flags = bits::pack_tow_side(u32::from(
+                (x - e) as i64 * dz as i64 > (z - n) as i64 * dx as i64,
+            ));
             horse = Some(Pose {
-                id: p.id + 50_000_000,
+                id: entity::TOW_HORSE + (p.id - BOAT),
                 parent: p.id,
-                kind: 20,
+                kind: kind::TOW_HORSE,
                 x: e,
                 z: n,
                 dx,
@@ -612,7 +613,7 @@ pub(super) fn leader(city: &City, paths: &[usize], p: Pose) -> Option<Pose> {
                 y: project(y, h),
                 flags,
                 speed: p.speed,
-                travel: if p.flags & 1 != 0 {
+                travel: if bits::boat_reverse(p.flags) != 0 {
                     -p.travel
                 } else {
                     p.travel
