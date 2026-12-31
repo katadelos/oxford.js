@@ -81,13 +81,9 @@ function dray(d,row,center,u,v,seconds,elevation,rig){
 
 function streetCat(row,center,yaw,seconds){
   const seed=(Math.imul(row.id,0x9e3779b1)>>>0)/4294967296
-  const t=seconds+seed*10
-  const still=row.action===1
-  return {x:center.x,y:center.y,z:center.z,yaw,seed:t-seconds,
-    coat:coats[Math.floor(seed*coats.length)],iris:sin(seed*37)>0?0xa0b86b:0xd8a347,
-    size:1+sin(seed*19)*.09,kitten:false,step:row.travel/380,stride:.38,speed:row.speed/Unit.MM,
-    look:still?.34*sin(t):0,nod:.03*cos(t*3),sniff:still?Math.max(0,sin(t*.81))**4:0,
-    sleep:0,alarm:0,sit:0,groom:0,stalk:0,friendly:0}
+  const size=1+sin(seed*19)*.09,walking=row.action!==1
+  const phase=walking?row.travel/(380*size):seconds*.48+seed
+  return {x:center.x,y:center.y,z:center.z,yaw,size,walking,phase,coat:coats[Math.floor(seed*coats.length)]}
 }
 
 // Append the punter, visitors and carter to the street's figure batches.
@@ -101,7 +97,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
   const boats=puntRig(group,figures.batches),hands=boatCrew(group,elevation,shadeActor)
   const drays=new Map(),herd=new Map(),punts=[]
   const bounds=new T.Sphere(new T.Vector3(),1),center=bounds.center
-  const pitches=new Map(),stages=[],play=matchRig(figures.batches,elevation),photo=cameraRig(figures.batches)
+  const pitches=new Map(),stages=[],play=matchRig(elevation),photo=cameraRig()
   const mill=new T.Group(),goods=new T.Group()
   const [gx,gz]=world(...dockPoint(0,0))
   group.add(mill,goods)
@@ -111,8 +107,8 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
   }
   figures.occupations.push((crowd,shade)=>{
     for(const s of stages){
-      if(s.kind===Kind.CRICKET)play(s,s.phase,!!Bits.delivery(s.flags),Bits.reverseEnd(s.flags)?-1:1,eye,birds.view,shade,crowd)
-      if(s.kind===Kind.PHOTOGRAPHER)photo(birds.view,shade,s.x,s.y,s.z,s.yaw,s.pitch,s.phase,s.flags?s:null)
+      if(s.kind===Kind.CRICKET)play(s,s.phase,!!Bits.delivery(s.flags),Bits.reverseEnd(s.flags)?-1:1,eye,birds.view,crowd)
+      if(s.kind===Kind.PHOTOGRAPHER)photo(s,eye,birds.view,shade,crowd)
     }
     production?.renderHands(crowd,shade)
     if(mill.visible)porters.draw(crowd,millTime,eye,shade)
@@ -153,7 +149,8 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
         stage.pitch=p.travel/Unit.MILLIRADIAN
         stage.phase=p.action/Unit.HZ
         stage.flags=p.flags
-        stage.step=p.speed?p.travel*Math.PI/680:0
+        stage.travel=p.travel/Unit.MM
+        stage.speed=p.speed/Unit.MM
         stages.push(stage)
         continue
       }
@@ -183,7 +180,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
           break
         }
         case Kind.CAT:
-          if(d<48)cats.draw(streetCat(p,center,yaw,seconds),seconds,birds.view,camera.position)
+          if(d<48)cats.draw(streetCat(p,center,yaw,seconds),birds.view,camera.position)
           break
         case Kind.PIGEON:{
           const seed=(p.id%997)*.05,fold=p.action===1?1:0

@@ -63,7 +63,7 @@ export const Tack=Object.freeze({
   offLoop:1024,
   bellyband:2048,
 })
-export const stepLength=Object.freeze([0, 0.555, 0.68, 0.749, 0.555, 0.483, 0, 0, 0, 0.66, 0, 0, 0, 0, 0, 0, 0, 0.555, 0, 0, 0, 0, 0.604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.609, 0.566, 0.715, 0.538, 0, 0, 0, 0, 0.493, 0, 0, 0.582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+export const stepLength=Object.freeze([0, 0.555, 0.68, 0.749, 0.555, 0.483, 0, 0, 0, 0.66, 0, 0, 0, 0, 0, 0, 0, 0.555, 0, 0, 0, 0, 0.604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.609, 0.566, 0.715, 0.538, 0, 0, 0, 0, 0.493, 0, 0, 0.582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.555, 0.555, 0, 0, 0, 0, 0, 0])
 export const [horseStride,horseBackStride]=Object.freeze([1.84, 0.98])
 export const Unit=Object.freeze({
   HZ:60,
@@ -73,6 +73,21 @@ export const Unit=Object.freeze({
   PER_MILLE:1000,
   GATE_SWING:240,
   ROUTINE_SLOTS:32,
+})
+export const Garb=Object.freeze({
+  TOWN:0,
+  MANUAL:1,
+  RURAL:2,
+  SERVICE:3,
+  SHOP:4,
+  CLERK:5,
+  AFFLUENT:6,
+  UNDERGRADUATE:7,
+  DON:8,
+  RAILWAY:9,
+  CONSTABLE:10,
+  BASE:1200,
+  VARIANTS:32,
 })
 export const Gait=Object.freeze({
   IDLE:0,
@@ -85,6 +100,12 @@ export const Gait=Object.freeze({
   AMBLE:22,
   PURPOSEFUL:34,
   RESTLESS:38,
+  ELDER:5,
+  HURRY:32,
+  CHILD_DRESS:33,
+  SLOW_DRESS:40,
+  PUSH_PRAM:55,
+  WALK_DOG:56,
 })
 export const Kind=Object.freeze({
   RESIDENT:1,
@@ -244,6 +265,11 @@ export const Event=Object.freeze({
   STATION_HOME:"station_home",
 })
 export const Bits=Object.freeze({
+  held:word=>word&1,
+  outfit:word=>(word>>>1)&4095,
+  companion:word=>(word>>>13)&3,
+  prop:word=>(word>>>15)&3,
+  pace:word=>(word>>>17)&2047,
   model:word=>word&65535,
   steering:word=>word>>16,
   bank:word=>(word<<16)>>16,

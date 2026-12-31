@@ -1,23 +1,26 @@
 //! A resident occupies a place, waits at its threshold, or owns one live
 //! journey. The calendar wakes indoor residents. Only due path segments and
 //! contacts do work on street ticks, independent of the camera.
+mod demography;
 mod movement;
+mod patrol;
 mod plans;
 mod routing;
-
-use crate::protocol::kind;
-use crate::{City, Config, DAY, HZ, Obstacle, Pose};
 mod street;
-use movement::{GATE, Grid, HORIZON, Hold, Journey, Neighbours, REACH, in_gate};
+
+use crate::protocol::{bits, kind};
+use crate::{City, Config, DAY, HZ, Obstacle, Pose};
+use movement::{EXTENSION, GATE, Grid, HORIZON, Hold, Journey, Neighbours, REACH, in_gate};
 use plans::{Resident, Role};
 use routing::{Network, Search, point};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 use std::sync::OnceLock;
 pub(crate) use street::Body;
 
+pub(crate) const DEFAULT_COUNT: u32 = demography::population();
 const DOOR: u32 = 1 << 31;
 const NONE: u32 = u32::MAX;
 const ROUTING: u32 = NONE - 1;
@@ -113,7 +116,13 @@ impl Index {
         }
         if state.pops != 0 {
             let p = &state.people[state.requests[0] as usize - 1];
-            router.begin(city, p.place, p.next().destination, state.search_wet);
+            router.begin(
+                city,
+                p.place,
+                p.next().destination,
+                state.search_wet,
+                p.accompanied(),
+            );
             let mut replay = state.pops;
             router.advance(city, &graph, &state.demand, &state.queues, &mut replay);
         }
@@ -194,30 +203,48 @@ impl State {
             };
             let p = &self.people[id as usize - 1];
             let leg = p.next();
-            if self.pops == 0 {
-                // Recent bookings make busy narrow links less attractive.
-                // Decay only between searches so a checkpoint can recreate
-                // the exact frontier even if it straddles a demand refresh.
-                if tick >= self.refresh {
-                    for v in &mut self.demand {
-                        *v /= 2
-                    }
-                    self.refresh = tick + 5 * 60 * HZ;
+            let path = if let Some(beat) = &p.patrol {
+                // A complete circuit is one continuous journey. A street
+                // corner cannot swallow the officer between two sections.
+                let mut path = beat.path.clone();
+                if p.stage % 2 != 0 {
+                    path.reverse();
                 }
-                self.search_wet = self.wet;
-                index
-                    .router
-                    .begin(city, p.place, leg.destination, self.search_wet);
-            }
-            let before = budget;
-            let result =
-                index
-                    .router
-                    .advance(city, &index.graph, &self.demand, &self.queues, &mut budget);
-            self.expanded += u64::from(before - budget);
-            self.pops += before - budget;
-            let Some(path) = result else {
-                break;
+                path
+            } else {
+                if self.pops == 0 {
+                    // Recent bookings make busy narrow links less attractive.
+                    // Decay only between searches so a checkpoint can recreate
+                    // the exact frontier even if it straddles a demand refresh.
+                    if tick >= self.refresh {
+                        for v in &mut self.demand {
+                            *v /= 2
+                        }
+                        self.refresh = tick + 5 * 60 * HZ;
+                    }
+                    self.search_wet = self.wet;
+                    index.router.begin(
+                        city,
+                        p.place,
+                        leg.destination,
+                        self.search_wet,
+                        p.accompanied(),
+                    );
+                }
+                let before = budget;
+                let result = index.router.advance(
+                    city,
+                    &index.graph,
+                    &self.demand,
+                    &self.queues,
+                    &mut budget,
+                );
+                self.expanded += u64::from(before - budget);
+                self.pops += before - budget;
+                let Some(path) = result else {
+                    break;
+                };
+                path
             };
             self.requests.pop_front();
             self.pops = 0;
@@ -234,7 +261,7 @@ impl State {
                 *load = load.saturating_add(1);
             }
             let initial = if warming {
-                (tick - p.scheduled) * u64::from(p.pace) / HZ
+                ((tick % DAY + DAY - leg.departure) % DAY) * u64::from(p.pace) / HZ
             } else {
                 0
             };
@@ -300,9 +327,13 @@ impl State {
                     let from = i - usize::from(reverse);
                     let crowded = load(&trip.path[from + 1..end]);
                     if crowded >= 5 {
-                        index
-                            .bypass
-                            .begin(city, trip.path[from], trip.path[end], self.wet);
+                        index.bypass.begin(
+                            city,
+                            trip.path[from],
+                            trip.path[end],
+                            self.wet,
+                            p.accompanied(),
+                        );
                         let before = budget;
                         let route = index.bypass.advance(
                             city,
@@ -457,24 +488,42 @@ impl Population {
         }
     }
 
-    pub fn occupied(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32) -> bool {
-        if radius > 50000 {
-            return self
-                .state
-                .journeys
-                .iter()
-                .any(|j| !j.indoor && j.motion.at(tick).within(x, z, radius));
-        }
+    fn footprints(
+        &self,
+        city: &City,
+        tick: u64,
+        x: i32,
+        z: i32,
+        radius: i32,
+    ) -> impl Iterator<Item = movement::Motion> + '_ {
         self.index(city)
             .walkers
-            .nearby(x, z, radius + REACH)
-            .any(|id| {
-                let i = self.state.people[id as usize - 1].slot;
-                self.state.journeys[i as usize]
-                    .motion
-                    .at(tick)
-                    .within(x, z, radius)
+            .nearby(x, z, radius + REACH + EXTENSION)
+            .flat_map(move |id| {
+                let resident = &self.state.people[id as usize - 1];
+                let j = &self.state.journeys[resident.slot as usize];
+                let facing = if resident.profile.companion == demography::Companion::Alone {
+                    (0, 0)
+                } else {
+                    j.bearing(tick)
+                };
+                j.motion.parts(resident.profile.companion, facing)
             })
+    }
+
+    pub fn occupied(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32) -> bool {
+        let contains = |m: movement::Motion| m.at(tick).within(x, z, radius);
+        if radius > 50000 {
+            return self.state.journeys.iter().filter(|j| !j.indoor).any(|j| {
+                j.motion
+                    .parts(
+                        self.state.people[j.id as usize - 1].profile.companion,
+                        j.bearing(tick),
+                    )
+                    .any(contains)
+            });
+        }
+        self.footprints(city, tick, x, z, radius).any(contains)
     }
 
     /// Test the closest point on the relative sweep of a moving vehicle
@@ -490,56 +539,49 @@ impl Population {
     ) -> bool {
         let (x, z) = from;
         let (u, v) = to;
-        self.index(city)
-            .walkers
-            .nearby(u, v, radius + REACH + 500)
-            .any(|id| {
-                let i = self.state.people[id as usize - 1].slot;
-                let j = &self.state.journeys[i as usize];
-                if j.indoor {
-                    return false;
-                }
-                let a = j.motion.at(tick);
-                if !a.within(x, z, radius + 1000) {
-                    return false;
-                }
-                let b = j.motion.at(tick + 1);
-                let (ax, az) = (i64::from(x - a.x), i64::from(z - a.z));
-                let (bx, bz) = (i64::from(u - b.x), i64::from(v - b.z));
-                let r = i64::from(radius).pow(2);
-                let d = ax * ax + az * az;
-                if d < r {
-                    return i64::from(u - x) * ax + i64::from(v - z) * az < 0;
-                }
-                let (dx, dz) = (bx - ax, bz - az);
-                let dot = -(ax * dx + az * dz);
-                if dot <= 0 {
-                    return false;
-                }
-                let span = dx * dx + dz * dz;
-                if dot >= span {
-                    return bx * bx + bz * bz < r;
-                }
-                (d - r) * span < dot * dot
-            })
+        self.footprints(city, tick, u, v, radius + 500).any(|part| {
+            let a = part.at(tick);
+            if !a.within(x, z, radius + 1000) {
+                return false;
+            }
+            let b = part.at(tick + 1);
+            let (ax, az) = (i64::from(x - a.x), i64::from(z - a.z));
+            let (bx, bz) = (i64::from(u - b.x), i64::from(v - b.z));
+            let r = i64::from(radius).pow(2);
+            let d = ax * ax + az * az;
+            if d < r {
+                return i64::from(u - x) * ax + i64::from(v - z) * az < 0;
+            }
+            let (dx, dz) = (bx - ax, bz - az);
+            let dot = -(ax * dx + az * dz);
+            if dot <= 0 {
+                return false;
+            }
+            let span = dx * dx + dz * dz;
+            if dot >= span {
+                return bx * bx + bz * bz < r;
+            }
+            (d - r) * span < dot * dot
+        })
     }
 
     pub fn gate_occupied(&self, city: &City, tick: u64, gate: u32) -> bool {
         let Some(g) = city.gates.get(gate as usize) else {
             return false;
         };
-        let radius = g.reach + g.width / 2 + REACH + 1120;
+        let radius = g.reach + g.width / 2 + 1120;
+        let inside = |m: movement::Motion| in_gate(g, m.at(tick), 560);
         if radius > 50000 {
-            return self
-                .state
-                .journeys
-                .iter()
-                .any(|j| !j.indoor && in_gate(g, j.motion.at(tick), 560));
+            return self.state.journeys.iter().filter(|j| !j.indoor).any(|j| {
+                j.motion
+                    .parts(
+                        self.state.people[j.id as usize - 1].profile.companion,
+                        j.bearing(tick),
+                    )
+                    .any(inside)
+            });
         }
-        self.index(city).walkers.nearby(g.x, g.z, radius).any(|id| {
-            let i = self.state.people[id as usize - 1].slot;
-            in_gate(g, self.state.journeys[i as usize].motion.at(tick), 560)
-        })
+        self.footprints(city, tick, g.x, g.z, radius).any(inside)
     }
 
     fn pose(&self, _city: &City, tick: u64, trip: &Journey) -> Pose {
@@ -557,7 +599,8 @@ impl Population {
             dz,
             speed: (u64::from(m.step) * HZ / (m.end - m.start)) as i32,
             travel: m.travel(tick).min(i32::MAX as u64) as i32,
-            flags: u32::from(trip.hold != Hold::Clear),
+            flags: bits::pack_held(u32::from(trip.hold != Hold::Clear))
+                | p.profile.flags(p.pace, self.state.wet, p.pattern),
             action: p.next().action,
             parent: 0,
         }
@@ -593,9 +636,20 @@ impl Population {
                 "x":pos.x,"z":pos.z,"y":pos.y})
         };
         let next = p.next();
-        let mut result = json!({"id":id,"role":p.role,"home":location(p.home),
+        let mut result = json!({"id":id,"role":p.role,"profile":p.profile,"wardrobe":p.profile.wardrobe(),
+            "outfit":p.profile.outfit(),"home":location(p.home),
             "work":location(p.work),"trips":p.trips,"state":"indoors","place":location(p.place),
             "scheduled":p.scheduled,"wake":p.wake,"destination":location(next.destination),"action":next.action});
+        if let Some(beat) = &p.patrol {
+            result["patrol"] = json!({"station":beat.station,"beat":beat.beat,"shiftStart":beat.start,
+                "round":p.stage+1,"rounds":beat.rounds,"interval":beat.interval,"duration":beat.duration});
+        }
+        if p.role == Role::Dependent {
+            result["destination"] = Value::Null;
+            result["wake"] = Value::Null;
+            result["scheduled"] = Value::Null;
+            result["action"] = json!(0);
+        }
         if p.slot == ROUTING {
             result["state"] = json!("routing");
         } else if p.slot != NONE {
@@ -623,12 +677,26 @@ impl Population {
 
     pub fn stats(&self) -> Value {
         let s = &self.state;
+        let mut districts = BTreeMap::<_, demography::Counts>::new();
+        let mut student_returns = BTreeMap::new();
+        for resident in &s.people {
+            if resident.role != Role::Unassigned {
+                districts
+                    .entry(resident.profile.area)
+                    .or_default()
+                    .add(resident.profile);
+                if let Some(record) = resident.profile.student_return {
+                    *student_returns.entry(record).or_insert(0u32) += 1;
+                }
+            }
+        }
         let mut waiting = 0;
         let mut held = 0;
         let mut stalled = 0;
         let mut blocked_exit = 0;
         let mut vehicle = 0;
         let mut gates = 0;
+        let (mut patrolling, mut prams, mut dogs) = (0, 0, 0);
         for j in &s.journeys {
             if s.tick - j.progress >= 15 * HZ
                 && j.motion.at(s.tick).within(j.anchor.x, j.anchor.z, 999)
@@ -637,6 +705,11 @@ impl Population {
             }
             if j.indoor {
                 blocked_exit += 1;
+            } else {
+                let p = &s.people[j.id as usize - 1];
+                patrolling += usize::from(p.patrol.is_some());
+                prams += usize::from(p.profile.companion == demography::Companion::Pram);
+                dogs += usize::from(p.profile.companion == demography::Companion::Dog);
             }
             if j.hold != Hold::Clear {
                 waiting += 1;
@@ -652,8 +725,10 @@ impl Population {
             }
         }
         json!({"people":s.people.len(),"active":s.journeys.len()-blocked_exit,
+            "districts":districts,"studentReturns":student_returns,
             "indoors":s.people.len()-s.unassigned as usize-s.journeys.len()+blocked_exit,
             "unassigned":s.unassigned,"inferredHomes":s.inferred_homes,"inferredWorkplaces":s.inferred_jobs,
+            "patrolling":patrolling,"prams":prams,"dogs":dogs,
             "journeys":s.journeys.len(),"completed":s.completed,"routing":s.requests.len(),
             "routeFailures":s.failed,"expanded":s.expanded,"waiting":waiting,"held":held,
             "stalled":stalled,"diversions":s.diversions,"atDoor":blocked_exit,"yielding":vehicle,"atGate":gates})
@@ -679,6 +754,7 @@ impl Population {
         {
             return Err(invalid());
         }
+        let graph = Network::new(&city.walk);
         let mut selected = vec![false; s.people.len()];
         for &id in &s.requests {
             if id == 0
@@ -699,7 +775,24 @@ impl Population {
                 missing += 1;
                 continue;
             }
-            if !(1000..=1570).contains(&p.pace)
+            if !(790..=1570).contains(&p.pace)
+                || p.profile.dress > crate::protocol::garb::CONSTABLE
+                || p.profile.variant >= crate::protocol::garb::VARIANTS
+                || p.patrol.is_some() != (p.role == Role::Constable)
+                || p.patrol.as_ref().is_some_and(|b| {
+                    b.rounds < 2
+                        || b.interval == 0
+                        || b.interval > DAY / u64::from(b.rounds)
+                        || b.start >= DAY
+                        || b.path.len() < 4
+                        || b.path.first() != Some(&p.work)
+                        || b.path.last() != Some(&p.work)
+                        || b.path.iter().any(|&n| n & DOOR != 0 || !valid(n))
+                        || b.path
+                            .windows(2)
+                            .any(|edge| !graph.linked(edge[0], edge[1]))
+                })
+                || (p.role == Role::Dependent && (p.slot != NONE || p.wake != u64::MAX))
                 || p.stage >= p.leg_count()
                 || p.scheduled > p.wake
                 || ![p.home, p.work, p.shop, p.calls[0], p.calls[1], p.place]
@@ -720,7 +813,6 @@ impl Population {
         if missing != s.unassigned {
             return Err(invalid());
         }
-        let graph = Network::new(&city.walk);
         for (slot, j) in s.journeys.iter().enumerate() {
             let m = j.motion;
             if j.id == 0

@@ -20,7 +20,7 @@ pub struct Pose {
 }
 
 #[rustfmt::skip]
-pub const STEP_MM: [u32; 55] = [0, 555, 680, 749, 555, 483, 0, 0, 0, 660, 0, 0, 0, 0, 0, 0, 0, 555, 0, 0, 0, 0, 604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const STEP_MM: [u32; 63] = [0, 555, 680, 749, 555, 483, 0, 0, 0, 660, 0, 0, 0, 0, 0, 0, 0, 555, 0, 0, 0, 0, 604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 555, 555, 0, 0, 0, 0, 0, 0];
 
 #[rustfmt::skip]
 pub const HORSE_STEP_MM: [u32; 2] = [1840, 980];
@@ -35,6 +35,22 @@ pub mod unit {
     pub const ROUTINE_SLOTS: u32 = 32;
 }
 
+pub mod garb {
+    pub const TOWN: u32 = 0;
+    pub const MANUAL: u32 = 1;
+    pub const RURAL: u32 = 2;
+    pub const SERVICE: u32 = 3;
+    pub const SHOP: u32 = 4;
+    pub const CLERK: u32 = 5;
+    pub const AFFLUENT: u32 = 6;
+    pub const UNDERGRADUATE: u32 = 7;
+    pub const DON: u32 = 8;
+    pub const RAILWAY: u32 = 9;
+    pub const CONSTABLE: u32 = 10;
+    pub const BASE: u32 = 1200;
+    pub const VARIANTS: u32 = 32;
+}
+
 pub mod gait {
     pub const IDLE: u32 = 0;
     pub const STROLL: u32 = 1;
@@ -46,6 +62,12 @@ pub mod gait {
     pub const AMBLE: u32 = 22;
     pub const PURPOSEFUL: u32 = 34;
     pub const RESTLESS: u32 = 38;
+    pub const ELDER: u32 = 5;
+    pub const HURRY: u32 = 32;
+    pub const CHILD_DRESS: u32 = 33;
+    pub const SLOW_DRESS: u32 = 40;
+    pub const PUSH_PRAM: u32 = 55;
+    pub const WALK_DOG: u32 = 56;
 }
 
 pub mod kind {
@@ -278,6 +300,36 @@ pub mod event {
 }
 
 pub mod bits {
+    pub const fn held(word: u32) -> u32 {
+        word & 1
+    }
+    pub const fn pack_held(value: u32) -> u32 {
+        value & 1
+    }
+    pub const fn outfit(word: u32) -> u32 {
+        (word >> 1) & 4095
+    }
+    pub const fn pack_outfit(value: u32) -> u32 {
+        (value & 4095) << 1
+    }
+    pub const fn companion(word: u32) -> u32 {
+        (word >> 13) & 3
+    }
+    pub const fn pack_companion(value: u32) -> u32 {
+        (value & 3) << 13
+    }
+    pub const fn prop(word: u32) -> u32 {
+        (word >> 15) & 3
+    }
+    pub const fn pack_prop(value: u32) -> u32 {
+        (value & 3) << 15
+    }
+    pub const fn pace(word: u32) -> u32 {
+        (word >> 17) & 2047
+    }
+    pub const fn pack_pace(value: u32) -> u32 {
+        (value & 2047) << 17
+    }
     pub const fn model(word: u32) -> u32 {
         word & 65535
     }

@@ -6,13 +6,24 @@ import {berth,canalLevel} from './valley.js'
 import {osneyPool} from './thamesLevels.js'
 import {towHorse} from './towHorse.js'
 import {character,boatman} from '../activity/people/palette.js'
-import {tiller} from '../activity/people/rig.js'
+import {tiller,stepLength,walk} from '../activity/people/rig.js'
+
+export const stern=[-8.972,.211,-.299],pace=[1.94,.4]
+export const steerer=index=>character(371+index,boatman)
+export const driver=index=>character(1371+index,boatman)
+export function moored(){
+  function berthHand([a,b,yaw],y,id){
+    const [x,z]=world(a,b)
+    return {x,y,z,yaw:yaw-angle,id}
+  }
+  return [berthHand(osneyBoat,osneyPool,401),berthHand(unloadingBoat(berth),canalLevel,402)]
+}
 
 const rope=new T.MeshLambertMaterial({color:0xa48b63})
 rope.defines={ACTOR:1}
-function tow(scene,elevation,shadeActor,id){
+function tow(scene,elevation,shadeActor,person){
   const horse=towHorse()
-  const driver={...character(id,boatman),cycle:0,gait:1,step:0}
+  const driver={...person,cycle:0,gait:1,step:0}
   shadeActor(horse.mesh)
   // A laid rope from mast to swingletree has a visible section on
   // both renderers. Keep the vertices local to the boat's towing stud.
@@ -39,12 +50,12 @@ function tow(scene,elevation,shadeActor,id){
     // One hand steers, the other walks at the horse's head. Give the
     // driver the landward side and resolve his own steps on the path.
     driver.heading=yaw+Math.PI/2
-    driver.x=x+1.94*Math.cos(yaw)+h.land*.4*Math.sin(yaw)
-    driver.z=z-1.94*Math.sin(yaw)+h.land*.4*Math.cos(yaw)
+    driver.x=x+pace[0]*Math.cos(yaw)+h.land*pace[1]*Math.sin(yaw)
+    driver.z=z-pace[0]*Math.sin(yaw)+h.land*pace[1]*Math.cos(yaw)
     driver.y=elevation(driver.x,driver.z)
     driver.distance=Math.hypot(camera.x-driver.x,camera.y-driver.y-.94,camera.z-driver.z)
     driver.pace=speed
-    driver.step=h.travel*Math.PI/.68
+    driver.step=h.travel*Math.PI/stepLength[walk]
     driver.look=h.land*.19
     horse.group.localToWorld(to.copy(horse.eye))
     vessel.localToWorld(from.set(5.749,1.617,0))
@@ -63,25 +74,22 @@ function tow(scene,elevation,shadeActor,id){
 // Render only attachments. The tugging horse, its heading, direction
 // of pull and mileage are all sampled by the canal service.
 export function boatCrew(scene,elevation,shadeActor){
-  const deck=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(-8.972,.211,-.299)
+  const deck=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(...stern)
   const crews=new Map(),leaders=new Map()
-  function hand(id){
-    return {...character(id,boatman),clip:tiller,weight:1}
+  function hand(person){
+    return {...person,clip:tiller,weight:1}
   }
-  function tied([a,b,yaw],height,id){
-    const [x,z]=world(a,b)
-    return {x,z,actor:hand(id),matrix:new T.Matrix4().makeRotationY(yaw-angle).setPosition(x,height,z)}
-  }
-  const docked=[tied(osneyBoat,osneyPool,401),tied(unloadingBoat(berth),canalLevel,402)]
+  const docked=moored().map(({x,y,z,yaw,id})=>({x,z,actor:hand(character(id,boatman)),
+    matrix:new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)}))
   function present(rows,seconds,eye){
     leaders.clear()
-    for(const p of rows)if(p.kind===Kind.HORSE)leaders.set(p.parent,p)
+    for(const p of rows)if(p.kind===Kind.TOW_HORSE)leaders.set(p.parent,p)
     for(const c of crews.values())c.visible=false
     for(const p of rows){
       if(p.kind!==Kind.BOAT)continue
       const [x,z]=world(p.x/Unit.MM,p.z/Unit.MM)
       if((eye.x-x)**2+(eye.z-z)**2>230**2)continue
-      if(!crews.has(p.id))crews.set(p.id,{actor:hand(371+p.id-Entity.BOAT),frame:new T.Object3D()})
+      if(!crews.has(p.id))crews.set(p.id,{actor:hand(steerer(p.id-Entity.BOAT)),frame:new T.Object3D()})
       const c=crews.get(p.id)
       c.visible=true
       c.frame.position.set(x,p.y/Unit.MM,z)
@@ -89,7 +97,7 @@ export function boatCrew(scene,elevation,shadeActor){
       c.frame.updateMatrixWorld(true)
       const q=leaders.get(p.id)
       if(q){
-        c.horse??=tow(scene,elevation,shadeActor,c.actor.id+1000)
+        c.horse??=tow(scene,elevation,shadeActor,driver(p.id-Entity.BOAT))
         const pose={x:q.x/Unit.MM,z:q.z/Unit.MM,heading:Math.atan2(q.dz,q.dx),land:Bits.towSide(q.flags)?1:-1,
           seconds,travel:q.travel/Unit.MM}
         c.horse.pull(c.frame,pose,q.speed/Unit.MM,eye)

@@ -2,7 +2,7 @@
 use crate::{OX_ERROR, OX_OK, OxfordMotion};
 use oxford_sim::{
     HZ, Pose, UNIT,
-    protocol::{HORSE_STEP_MM, STEP_MM, bits, gait, kind::*},
+    protocol::{HORSE_STEP_MM, STEP_MM, bits, gait, garb, kind::*},
 };
 use std::{
     collections::HashMap,
@@ -30,21 +30,45 @@ fn point(p: &mut Pose, angle: f32) {
     p.dz = (cos * UNIT as f32).round() as i32;
 }
 
-// Civilian palette index and the corresponding wardrobe atlas. A fixed
-// authored pace selects the cut even when a queue slows to a shuffle.
+// Read the same atlas address at every street corner, even while stopped.
+// The chosen walking pace, rather than the instantaneous speed in a queue,
+// selects the gait. The player and grooms have separate fitted outfits.
 fn walk(row: &mut OxfordMotion) {
-    let id = u64::from(row.pose.id);
-    let style = ((id * 37 + id / 17 * 13) % 120) as u32;
+    let p = row.pose;
+    let id = u64::from(p.id);
+    let (style, dress, age, pace, companion) = if p.kind == RESIDENT {
+        let style = bits::outfit(p.flags);
+        let cut = style.saturating_sub(garb::BASE) / garb::VARIANTS;
+        (
+            style,
+            cut & 4 != 0,
+            cut & 3,
+            bits::pace(p.flags),
+            bits::companion(p.flags),
+        )
+    } else {
+        let style = ((id * 37 + id / 17 * 13) % 120) as u32;
+        (style, style % 5 < 2, 2, 1200, 0)
+    };
     let seed = (style + 1).wrapping_mul(0x9e3779b1);
-    let pace = 1000 + (seed >> 8) % 571;
-    let dress = style % 5 < 2;
-    let scale = (if dress { 0.87 } else { 0.93 }) + (id * 7 % 11) as f32 * 0.014;
-    let clip = match (dress, pace) {
-        (true, 1241..) => gait::QUICK_DRESS,
-        (true, _) => gait::DRESS,
-        (false, ..1110) => gait::STROLL,
-        (false, 1431..) => gait::BRISK,
-        (false, 1311..) => gait::PURPOSEFUL,
+    let height = (id * 7 % 11) as f32;
+    let scale = match age {
+        0 => 0.625 + height * 0.022,
+        3 => (if dress { 0.83 } else { 0.89 }) + height * 0.013,
+        _ => (if dress { 0.855 } else { 0.915 }) + height * 0.014,
+    };
+    let clip = match (companion, age, dress, pace) {
+        (1, ..) => gait::PUSH_PRAM,
+        (2, ..) => gait::WALK_DOG,
+        (_, 0, true, _) => gait::CHILD_DRESS,
+        (_, 0, false, _) => gait::HURRY,
+        (_, 3, true, _) => gait::SLOW_DRESS,
+        (_, 3, false, _) => gait::ELDER,
+        (_, _, true, 1241..) => gait::QUICK_DRESS,
+        (_, _, true, _) => gait::DRESS,
+        (_, _, false, ..1110) => gait::STROLL,
+        (_, _, false, 1431..) => gait::BRISK,
+        (_, _, false, 1311..) => gait::PURPOSEFUL,
         _ if id % 3 == 0 => gait::AMBLE,
         _ => gait::WALK,
     };

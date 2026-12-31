@@ -71,9 +71,8 @@ export function puntRig(group,batches){
     worker.weight=1
     // These are the same seated figures as in the railway, with feet
     // stretched forward on the low floor between the thwart and seat.
-    const visitors=[0,3,5,8,13,24].map(id=>character(id))
     const passengers=Array.from({length:i%4===3?0:i%3===0?2:1},(_,j)=>{
-      const p=visitors[(i+j*2)%visitors.length]
+      const p=character(940+i*11+j*3)
       p.scale=p.build=1
       p.rest=puntSeat
       return p

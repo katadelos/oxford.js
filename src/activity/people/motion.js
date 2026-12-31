@@ -1,6 +1,7 @@
 import * as T from '../../../lib/three.core.min.js'
 import * as rig from './rig.js'
-import {cricketPose} from './cricketPose.js'
+import {cricketPose,wicketPose} from './cricketPose.js'
+import {cameraPose} from './cameraPose.js'
 import {stableGrip,stepUp} from './stablePose.js'
 
 const {sin,cos,PI,min,max,sqrt,abs}=Math
@@ -107,16 +108,18 @@ function handle(out,spine,hand,rain,swing=0){
 
 // Solve to the wrist with the knuckles over the crossbar. Its axis
 // fixes the glove orientation while the elbow and shoulders can move.
-function pilotGrip(out,i,spine){
-  const side=2*i-1,{span,height,reach}=rig.controls
+function barGrip(out,i,spine,bar){
+  const {span,height,reach}=bar
+  const side=2*i-1
+  const pushing=bar===rig.pramGrip
   const grip=new T.Matrix4().set(
     0,0,-side,side*span,
-    side,0,0,height+.056,
+    side,0,0,height+(pushing?.032:.056),
     0,-1,0,reach,
     0,0,0,1
   ).multiply(shift(-side*.22,-.714,-.103))
   const wrist=new T.Vector3(side*.22,.79,.09)
-  reachHand(out,i,spine,wrist.clone().applyMatrix4(grip),{palm:wrist})
+  reachHand(out,i,spine,wrist.clone().applyMatrix4(grip),{palm:wrist,lap:pushing})
   out[rig.fingers+i]=grip
 }
 
@@ -268,6 +271,8 @@ export function motoristPose(phase,grip){
 
 function pose(clip,phase,grip=morrisGrip){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
+  const pram=clip===rig.pushPram||clip===rig.pramWait||clip===rig.pramTurn
+  const dog=clip===rig.walkDog||clip===rig.dogWait||clip===rig.dogTurn
   const keys=gestures[clip],child=clip===rig.hurry||clip===rig.childDress
   const steering=clip===rig.tiller
   const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
@@ -278,11 +283,12 @@ function pose(clip,phase,grip=morrisGrip){
   const cab=clip===rig.rank||clip===rig.cab
   const motoring=clip===rig.motorist
   const waiting=clip===rig.waiting||clip===rig.rank,driving=clip===rig.driving||cab||waiting||motoring
-  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||driving||afloat,turning=clip===rig.turn
+  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||driving||afloat
+  const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn
   const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
   const ease=clip===rig.amble?.78:carrying?.58:slow?.83:child?1.28:clip===rig.cautious?.71:1
   const sway=sin(cycle-.13)*effort,reach=cos(cycle+.12)*effort*ease
-  const rest=clip===rig.idle||clip===rig.talk||!!keys
+  const rest=clip===rig.idle||clip===rig.talk||clip===rig.pramWait||clip===rig.dogWait||!!keys
   const watch=clip===rig.observe
   // Move the centre of mass over the planted leg. During single support
   // the unloaded hip drops while the shoulder above it rises. The lowest
@@ -302,6 +308,10 @@ function pose(clip,phase,grip=morrisGrip){
   let lean=slow?.128:clip===rig.brisk?.098:.057,twist=-.103*reach,roll=.03*sway
   if(rest){roll=-weight*.52;twist=.052*cos(cycle+.31);lean=.026+.014*sin(cycle-.56)}
   if(clip===rig.amble)lean=.024
+  if(pram){
+    lean=.108+.013*cos(2*cycle)
+    twist*=.4
+  }
   let bounce=0,scan=0
   if(keys){
     const reach=smoothstep(sin(cycle-1.17),-.68,.89)
@@ -398,14 +408,24 @@ function pose(clip,phase,grip=morrisGrip){
   const pitch=hitching?(clip===rig.gatherReins?-.251:clip===rig.liftShaft?.25-1.07*phase:.141-.47*lean):
     working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):
     clip===rig.sorting||clip===rig.inspect?.22+.047*cos(cycle):clip===rig.cautious?.052:-.69*lean
+  // At a pause the walker looks into the hood or down at the dog.
+  const glance=(pram||dog)&&rest?smoothstep(sin(cycle),.11,.81):0
   out[rig.head]=shift(0,-.17*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
-    pitch+nod,.081*cos(cycle-.22)*effort*ease+.31*scan,-.69*roll))
+    pitch+nod+glance*(pram?.4:.64),.081*cos(cycle-.22)*effort*ease+.31*scan+(dog?.56*glance:0),-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
     leg(out,i,hip,climbing?stepUp(i,phase,clip):
       motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):
       length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
+    if(pram){
+      barGrip(out,i,spine,rig.pramGrip)
+      continue
+    }
+    if(dog&&i){
+      reachHand(out,i,spine,new T.Vector3(...rig.leadGrip),{curl:1.17})
+      continue
+    }
     if(keys){
       gesture(out,i,spine,keys,phase)
       continue
@@ -442,7 +462,7 @@ function pose(clip,phase,grip=morrisGrip){
         reachHand(out,i,spine,hand,{curl:1.1})
       }else if(driving)holdReins(out,i,spine,cycle,waiting,cab)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
-      else pilotGrip(out,i,spine)
+      else barGrip(out,i,spine,rig.controls)
       continue
     }
     // Lead with the opposite shoulder, then flex and draw the hand
@@ -462,7 +482,7 @@ function pose(clip,phase,grip=morrisGrip){
   // Pull the front and train independently from the waist, keeping
   // the cloth clear of the two moving boot uppers through swing.
   let front=0,back=0
-  if(clip===rig.dress||clip===rig.quickDress||clip===rig.childDress||clip===rig.slowDress){
+  if(clip===rig.dress||clip===rig.quickDress||clip===rig.childDress||clip===rig.slowDress||pram||dog){
     for(let i=0;i<2;i++){
       const foot=out[rig.boot+i]
       const x=(2*i-1)*rig.hipOffset
@@ -488,6 +508,7 @@ function pose(clip,phase,grip=morrisGrip){
   handle(out,spine,new T.Vector3(.27-.013*sway,adjust?1.038:.969+.43*lift,
     adjust?.319:.35+.016*reach),true)
   if(clip===rig.fielding)cricketPose(out,phase,leg,reachHand,pivot)
+  if(clip>=rig.batting&&clip<=rig.bowlRun)wicketPose(out,clip,phase,leg,reachHand,pivot)
   if(clip===rig.punt)riverPose(out,phase)
   // The apron clears the knees in front, a gown streams behind.
   // Coat skirts pick up opposing motion from the legs at each vent.
@@ -504,24 +525,31 @@ function pose(clip,phase,grip=morrisGrip){
       const cloth=new T.Vector3(side*rig.hipOffset,.56,.179).applyMatrix4(out[rig.coatHem+i])
       easeHem=max(easeHem,leg.z-cloth.z)
     }
-    const curl=driving||carrying||steering&&!i||stable?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
+    const curl=driving||carrying||steering&&!i||stable||pram||dog&&i?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
     out[rig.tips+i]=out[rig.fingers+i].clone().multiply(pivot(.216*side,.671,.103,0,0,-side*curl))
   }
   // A fastening just above the knees lifts both quarters together.
   if(easeHem)for(let i=0;i<2;i++)out[rig.coatHem+i].premultiply(shift(0,.14*easeHem,easeHem))
   out[rig.caseTips]=out[rig.caseFingers].clone().multiply(pivot(.216,.671,.103,0,0,-.72))
   out[rig.rainTips]=out[rig.rainFingers].clone().multiply(pivot(.216,.671,.103,0,0,-.84))
+  if(clip>=rig.fieldCamera&&clip<rig.photograph+rig.cameraPitches.length)
+    cameraPose(out,clip,phase,reachHand,pivot)
   return out
 }
 
 // Three RGBA16F texels per bone, rows stored transposed for dot products.
 // Duplicate the first pose at the end to filter across the wrap.
-export function motionAtlas(){
-  const data=new Uint16Array(rig.stepLength.length*(rig.samples+1)*rig.joints*12)
+export function motionAtlas(companionPose){
+  const data=new Uint16Array(rig.poseClips*(rig.samples+1)*rig.joints*12)
   let at=0
-  for(let c=0;c<rig.stepLength.length;c++)for(let k=0;k<=rig.samples;k++)
-    for(const matrix of pose(c,k/rig.samples))
+  for(let c=0;c<rig.poseClips;c++)for(let k=0;k<=rig.samples;k++){
+    const t=k/rig.samples
+    // Keep the animal meshes out of the static builders which also
+    // use the arm and leg solvers for figures at work.
+    const bones=c>=rig.rolling&&c<rig.fieldCamera?companionPose(c,t,hinge,segment,pivot):pose(c,t)
+    for(const matrix of bones)
       for(let i=0;i<3;i++)for(let j=0;j<4;j++)
         data[at++]=T.DataUtils.toHalfFloat(matrix.elements[i+4*j])
+  }
   return data
 }

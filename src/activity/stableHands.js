@@ -112,7 +112,7 @@ export function stableHands(batches,crowd,elevation,articulation){
     for(const lady of [true,false]){
       let p
       do p=character(id++)
-      while(p.lady!==lady||p.scholar)
+      while(p.lady!==lady)
       p.scale=lady?.881:.891
       riders.push(p)
     }

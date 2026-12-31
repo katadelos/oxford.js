@@ -2,7 +2,11 @@ import * as T from 'three'
 import * as rig from '../../src/activity/people/rig.js'
 import {motoristPose} from '../../src/activity/people/motion.js'
 import {wardrobe} from '../../src/activity/people/skin.js'
-import {palette,portraitIndex} from '../../src/activity/people/palette.js'
+import {palette,portraitIndex,photographer,character,boatman} from '../../src/activity/people/palette.js'
+import {teamCount,lineup,delivery} from '../../src/activity/cricket.js'
+import {Unit} from '../../src/engine/simulation/protocol.js'
+import {canalTraffic} from '../../src/water/canalRoutes.js'
+import {steerer,driver,moored,stern,pace} from '../../src/water/workingBoats.js'
 
 const outfit=wardrobe(),dyes=palette().image.data
 const keys=outfit.poses.image.data
@@ -112,6 +116,39 @@ export function figurePose(actor,clip,phase=0,grip){
   return group
 }
 
+function crews(){
+  const count=canalTraffic().routes.reduce((n,r)=>n+r.boats.length,0)
+  const moving=Array.from({length:count},(_,i)=>[steerer(i).style,driver(i).style])
+  const fixed=moored().map(({x,y,z,yaw,id})=>({x,y,z,yaw,id,style:character(id,boatman).style}))
+  return {moving,fixed,stern,pace,clip:rig.tiller,stride:2*rig.stepLength[rig.walk]}
+}
+
+// Four deliveries complete a change of ends and a return to the
+// opening pair. Store joint cursors rather than duplicating posed meshes.
+function cricket(store){
+  const teams=Array.from({length:teamCount},(_,i)=>lineup(i).map(p=>p.style))
+  const ticks=20*Unit.HZ,frames=new Float32Array(4*ticks*16*7)
+  const key=(clip,phase)=>clip*(rig.samples+1)+(phase-Math.floor(phase))*rig.samples
+  let base
+  function player(slot,x,z,yaw,clip,phase,weight,rest,quiet,look=0){
+    frames.set([x,z,yaw,key(clip,phase),key(rest,quiet),weight,look],base+7*slot)
+  }
+  function ball(x,z,y){frames.set([x,z,y],base+7*15)}
+  function held(slot,hand){
+    const at=base+7*slot
+    const sample=k=>figurePoint(rig.forearm+hand,hand?[.192,.696,.103]:rig.palm(-1),
+      Math.floor(k/(rig.samples+1)),k%(rig.samples+1)/rig.samples)
+    const p=sample(frames[at+4]).lerp(sample(frames[at+3]),frames[at+5])
+    const c=Math.cos(frames[at+2]),s=Math.sin(frames[at+2])
+    ball(frames[at]+c*p.x+s*p.z,frames[at+1]+c*p.z-s*p.x,p.y)
+  }
+  for(let i=0;i<4;i++)for(let t=0;t<ticks;t++){
+    base=(i*ticks+t)*16*7
+    delivery(t/Unit.HZ-3,!(i&1),i<2?1:-1,player,ball,held)
+  }
+  return {teams,ticks,frames:store(frames),piece:32+rig.companionPieces+rig.cameraPieces,ball:rig.bowling}
+}
+
 export async function people(write){
   // Keep the full wardrobe in bind pose. Every passer-by can use the
   // fitted body, head, dye row, props and all 33 samples of each action.
@@ -125,7 +162,8 @@ export async function people(write){
     return at
   }
   const poses=store(keys),palette=store(dyes)
-  const pieces=[...outfit.bodies.flat(),...outfit.heads.flat(),outfit.bag,outfit.umbrella].map(g=>{
+  const pieces=[...outfit.bodies.flat(),...outfit.heads.flat(),outfit.bag,outfit.umbrella,
+    ...outfit.companions,...outfit.camera,...outfit.cricket].map(g=>{
     const {position,normal,color,binding}=g.attributes
     const bytes=new Uint8Array(position.count*24),points=new Float32Array(bytes.buffer)
     for(let i=0;i<position.count;i++){
@@ -136,6 +174,10 @@ export async function people(write){
     return {vertices:store(bytes),faces:store(g.index.array),count:g.index.count}
   })
   const heads=Array.from({length:dyes.length/(rig.paints.length*4)-1},(_,i)=>portraitIndex(i))
+  const match=cricket(store)
   await write('wardrobe.bin',new Blob(chunks))
-  await write('wardrobe.json',JSON.stringify({poses,palette,pieces,heads,paints:rig.paints.length,strides:rig.stepLength}))
+  const camera={style:photographer,clip:rig.fieldCamera,period:rig.exposure,stride:2*rig.stepLength[rig.fieldCamera],
+    pitches:rig.cameraPitches.map(r=>Math.round(1000*r)),piece:32+rig.companionPieces}
+  await write('wardrobe.json',JSON.stringify({poses,palette,pieces,heads,camera,paints:rig.paints.length,clips:rig.poseClips,
+    match,crews:crews(),pramRun:Math.PI*2*rig.tyre,dogs:rig.dogs,axles:rig.axles}))
 }

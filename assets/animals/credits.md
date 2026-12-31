@@ -12,6 +12,22 @@ Mint, [Dapple Gray Horse](https://mint.gg/free-3d-models/dapple-gray-horse),
 Oxford uses adapted meshes and coat maps from the static GLB files, with
 local anatomical changes, additional coat patterns, rigs and animation.
 
+## Dogs
+
+Mint, [Cocker Spaniel](https://mint.gg/free-3d-models/cocker-spaniel-dog),
+[Border Collie](https://mint.gg/free-3d-models/border-collie-dog) and
+[Whippet](https://mint.gg/free-3d-models/whippet-dog).
+The walking dogs use welded meshes from the static GLB files with
+baked coat colours, reduced distant meshes, fitted rigs, collars,
+leads and local animation.
+
+## Cats
+
+Grab3D, [Maine Coon Cat](https://grab3d.com/models/animals/maine-coon-cat/).
+The street tabbies use the rigged GLB's mesh, diffuse chart, joint weights
+and walk and idle clips. The two mesh resolutions, smaller scale, coat
+tints and paw tracks are local adaptations.
+
 ## Portraits
 
 MakeHuman Community, HM08 base mesh and shape and expression targets

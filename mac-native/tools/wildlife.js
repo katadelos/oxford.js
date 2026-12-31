@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {birdGeometry,flyingKinds,owl,pigeon} from '../../src/activity/birds.js'
 import {coats} from '../../src/activity/cats.js'
+import {frames} from '../../src/activity/catData.js'
 import {catRig} from '../../src/activity/catRig.js'
 import {bovine,herdCoats} from '../../src/activity/bovine.js'
 import {puntRig} from '../../src/activity/punts.js'
@@ -51,43 +52,37 @@ function flocks(actors){
     for(let i=0;i<14;i++)actors.pose('nature-'+(2*index),plumage(geometry,tau*i/14,false))
     actors.pose('nature-'+(2*index+1),plumage(geometry,0,true))
   }
+}
+
+function streetCats(actors){
   const group=new T.Group(),model=catRig(group,()=>{})
-  const cat={x:0,y:0,z:0,yaw:0,size:1,seed:2,step:0,speed:0,stride:.38,sleep:0,nap:0,stalk:0,
-    sit:0,sniff:0,groom:0,alarm:0,look:0,nod:0,friendly:0,iris:0xa0b86b,coat:coats[0]}
-  // StreetCats advances each clip by the distance its paws actually
-  // cover. Sample the articulated close rig, including toes and coat.
-  const eye=new T.Vector3(0,0,2)
-  function cycle(id,frames,speed=0){
-    const name='cat-'+id+detail
-    cat.speed=speed
-    cat.stride=.38+.48*smoothstep(speed,1,3)
-    cat.sit=Number(id===22||id===28)
-    cat.sleep=Number(id===23)
-    if(id!==20&&id!==23)actors.cycle(name,'cat-20'+detail)
-    for(let i=0;i<frames;i++){
-      model.reset()
-      const phase=tau*i/frames
-      cat.step=speed?i/frames:0
-      cat.sniff=id===29?.82+.16*sin(phase):0
-      cat.groom=id===28?.84+.16*sin(phase):0
-      cat.look=speed?0:.27*sin(phase)
-      cat.nod=speed?0:.045*cos(phase)
-      model.draw(cat,0,{intersectsSphere:()=>true},eye)
-      model.finish()
-      for(const mesh of group.children)if(!mesh.userData.animal)mesh.visible=false
-      actors.pose(name,group)
-    }
-  }
-  let detail
-  for(detail of ['','-close']){
+  const cat={x:0,y:0,z:0,yaw:0,size:1}
+  const eye=new T.Vector3(),view={intersectsSphere:()=>true}
+  // Each coat shares the complete reel, plus a table of vertex
+  // tints. Keep paw placement identical on both sides of the cut.
+  for(const detail of ['','-close']){
     eye.z=detail?2:9
-    cycle(20,12)
-    cycle(21,24,1)
-    cycle(22,12)
-    for(const [j,speed] of [1.65,2,2.35,3].entries())cycle(24+j,24,speed)
-    cycle(28,12)
-    cycle(29,12)
-    cycle(23,1)
+    for(const [walking,count] of frames.entries()){
+      const name='cat-'+(20+walking)+detail
+      cat.walking=!!walking
+      if(walking)actors.cycle(name,'cat-20'+detail)
+      function sample(i,coat){
+        model.reset()
+        cat.coat=coats[coat]
+        cat.phase=i/count
+        model.draw(cat,view,eye)
+        model.finish()
+        for(const mesh of group.children)if(!mesh.userData.animal)mesh.visible=false
+      }
+      for(let i=0;i<count;i++){
+        sample(i,0)
+        actors.pose(name,group)
+      }
+      for(let k=1;k<coats.length;k++){
+        sample(0,k)
+        actors.pose(name+'-'+k,group,name)
+      }
+    }
   }
 }
 
@@ -161,6 +156,7 @@ async function cattle(actors,rows){
 
 export async function wildlife(actors,herd){
   flocks(actors)
+  streetCats(actors)
   boating(actors)
   await cattle(actors,herd)
 }

@@ -46,7 +46,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             seed: 1897,
-            count: 53048,
+            count: population::DEFAULT_COUNT,
             start: 7 * 3600 * HZ,
             scenario: "day".into(),
             weather: "Clear".into(),

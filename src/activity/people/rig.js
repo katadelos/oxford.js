@@ -1,4 +1,4 @@
-import {Gait} from '../../engine/simulation/protocol.js'
+import {Gait,stepLength as steps} from '../../engine/simulation/protocol.js'
 
 // The two limbs of each pair are consecutive, negative local X first.
 // Local +Z is forward, soles are at y=0 and all distances are metres.
@@ -7,15 +7,35 @@ export const pelvis=0,chest=1,head=2,upperArm=3,forearm=5,thigh=7,shin=9,boot=11
   caseFingers=25,rainFingers=26,apron=27,gown=28,coatHem=29,tips=31,caseTips=33,rainTips=34,joints=35
 
 // Nominal travel per step. A complete clip covers two steps.
-export const idle=Gait.IDLE,stroll=Gait.STROLL,walk=Gait.WALK,brisk=Gait.BRISK,dress=Gait.DRESS,elder=5,turn=Gait.TURN,seated=7,talk=8,quickDress=Gait.QUICK_DRESS,driving=10,waiting=11,pilot=12
+export const idle=Gait.IDLE,stroll=Gait.STROLL,walk=Gait.WALK,brisk=Gait.BRISK,dress=Gait.DRESS,elder=Gait.ELDER,turn=Gait.TURN,seated=7,talk=8,quickDress=Gait.QUICK_DRESS,driving=10,waiting=11,pilot=12
 export const tend=13,feed=14,liftCloth=15,observe=16,carry=17,hold=18
 export const salute=19,gather=20,adjust=21,amble=Gait.AMBLE,punt=23,puntSeat=24,fielding=25
 export const offer=26,enquire=27,explain=28,sorting=29,inspect=30,listen=31
-export const hurry=32,childDress=33,purposeful=Gait.PURPOSEFUL,cautious=35,rank=36,cab=37,restless=Gait.RESTLESS,sitWatch=39,slowDress=40
+export const hurry=Gait.HURRY,childDress=Gait.CHILD_DRESS,purposeful=Gait.PURPOSEFUL,cautious=35,rank=36,cab=37,restless=Gait.RESTLESS,sitWatch=39,slowDress=Gait.SLOW_DRESS
 export const tiller=41,motorist=42
 export const leadHorse=43,holdHorse=44,rubDown=45,buckle=46,hookTrace=47,bellyBand=48,
   gatherReins=49,liftShaft=50,offerPail=51,boardCab=52,stoop=53,climbBox=54
-export {stepLength} from '../../engine/simulation/protocol.js'
+export const pushPram=Gait.PUSH_PRAM,walkDog=Gait.WALK_DOG,
+  pramWait=57,dogWait=58,pramTurn=59,dogTurn=60,rolling=61,sniff=62
+// Leading hand and crossbar centres in the walker's frame. Wheel radius
+// and stride set the two independent travel clocks in the display.
+export const pramGrip={span:.164,height:.951,reach:.432}
+export const leadGrip=[.286,.919,.253]
+export const tyre=.205,axles=[.734,1.34]
+// Each dog has its own pair of pose rows and paw contact stations.
+export const dogs=[
+  {run:.468,hind:.212,fore:.527}, // spaniel
+  {run:.628,hind:.19,fore:.532}, // collie
+  {run:.656,hind:.151,fore:.567} // whippet
+]
+export const companionPieces=2+2*dogs.length,cameraPieces=2
+export const fieldCamera=rolling+2*dogs.length,cameraWait=fieldCamera+1,photograph=fieldCamera+2
+export const cameraPitches=[.19,.24,.15],exposure=29
+export const batting=photograph+cameraPitches.length,batRun=batting+1,keeping=batting+2,
+  bowling=batting+3,bowlRun=batting+4,cricketPieces=3
+export const poseClips=bowlRun+1
+export const stepLength=Array.from({length:poseClips},(_,i)=>
+  i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:steps[i]??0)
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',
@@ -23,7 +43,9 @@ export const paints=['fixed','skin','hair','top','suit','trousers','band','whisk
   'facing','finery','waistcoat','leather','metal','linen','features','breeches','portrait','build',
   // Slots 31–37 share the animal and vehicle finishes.
   'oilskin','tack','horsehair','eye','lip','horn','wheel',
-  'storm','stud','garter','fichu','edging','knickers','sailor','longCoat','sleeve','neckerchief']
+  'storm','stud','garter','fichu','edging','knickers','sailor','longCoat','sleeve','neckerchief',
+  'enamel','fur','spectacles','sideburns','board','bonnet','country','helmet','peaked','tunic',
+  'shawl','braces','satchel','frock','commoner','bow']
 // Matches Motion in native.wgsl. One interleaved stream for both renderers.
 export const fields={cycle:4,velocity:4,action:4,leftFoot:3,rightFoot:3,incline:2,soleGrade:4}
 export const stride=Object.values(fields).reduce((a,b)=>a+b)

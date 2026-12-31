@@ -105,6 +105,7 @@ inline Surface tailor(ClothVertex a, Person person, device const half4 *keys,
     }
     float3 local=float4(point,1)*pose;
     float3 n=float4(normal,0)*pose;
+    if(person.action.w<0) local.y+=(person.support.x+person.support.y*local.z)*(1-float(a.normal.w)/127);
     if(a.joint.x==13 && person.action.w>0) {
         // The skirt is a single continuous shell over two moving thighs.
         // Let the front fold over the knees before returning to the hem.
@@ -199,6 +200,10 @@ inline float3 tailoring(Surface s,float3 rgb,float3 colour,float3 n,float3 eye,f
                         float3 ambient,float3 direct,float3 light,float width,float variance,
                         thread float& lampGloss,thread float3& indirect) {
     uint slot=s.bake&63, draft=(s.bake>>6)&7;
+    if(slot==48)slot=30; // enamel
+    if(slot==49 || slot==51)slot=2; // dog hair and sideburns
+    if(slot==50)slot=25; // spectacle rims
+    if(slot==60)slot=24; // satchel leather
     float2 tex=s.uv;
     if(slot==1 || (slot>=34 && slot<=36)) {
         // Both the living rig and the seated meshes carry these metre

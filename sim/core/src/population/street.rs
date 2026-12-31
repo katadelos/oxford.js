@@ -79,17 +79,12 @@ impl Population {
         let (u, v) = b.world(b.centre + b.half + reach / 2, 0);
         let (x, z) = (p.x + u, p.z + v);
         let mut room = i32::MAX;
-        for id in self
-            .index(city)
-            .walkers
-            .nearby(x, z, reach / 2 + REACH + b.width + 850)
-        {
-            let j = &self.state.journeys[self.state.people[id as usize - 1].slot as usize];
-            let a = j.motion.at(tick);
+        for part in self.footprints(city, tick, x, z, reach / 2 + b.width + 850) {
+            let a = part.at(tick);
             if (a.y - p.y).abs() > 1650 || !a.within(x, z, reach / 2 + b.width + 850) {
                 continue;
             }
-            let c = j.motion.at(tick + 6);
+            let c = part.at(tick + 6);
             let (front, side) = b.local(a.x - p.x, a.z - p.z);
             let (last, other) = b.local(c.x - p.x, c.z - p.z);
             let gap = front.min(last) - b.centre - b.half;
@@ -117,13 +112,12 @@ impl Population {
         let (u, v) = body.world(body.centre, 0);
         let (x, z) = (after.x + u, after.z + v);
         let reach = body.half + 315;
-        for id in self.index(city).walkers.nearby(x, z, reach + REACH) {
-            let j = &self.state.journeys[self.state.people[id as usize - 1].slot as usize];
-            let a = j.motion.at(tick);
+        for part in self.footprints(city, tick, x, z, reach) {
+            let a = part.at(tick);
             if (a.y - after.y).abs() > 1650 || !a.within(x, z, reach) {
                 continue;
             }
-            let b = j.motion.at(tick + 1);
+            let b = part.at(tick + 1);
             let (s, t) = body.local(b.x - after.x, b.z - after.z);
             if t.abs() > body.width + 315 {
                 continue;

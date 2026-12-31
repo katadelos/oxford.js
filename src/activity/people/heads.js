@@ -98,6 +98,16 @@ function facialHair({joint,surface},points,lady,cut,compact){
       const t=sin(PI*u)**.54
       return [x,y,skin(x,y)-.33+(4+3.7*sin(PI*v)+strand)*t,tint(white,.77+.18*strand+.3*v)]
     },false,d<0)
+    joint(3,'sideburns')
+    // The thick end follows the turn of the lower jaw. Thin the hair
+    // to a point in front of the ear and bury the sides in the cheek.
+    surface(compact?5:16,compact?7:24,(u,v)=>{
+      const a=d*(.72+.45*v+.36*u+.11*u*(1-v))
+      const curl=sin(54*u-11*v)+.49*cos(39*u+14*v)
+      const y=1514+24*u+v*(83-12*u)+4*curl*(1-v)**4
+      const r=18+skin(0,y,a)-4+(15+curl*1.8)*sin(PI*u)**.54*sin(PI*v)**.27
+      return [r*sin(a),y,r*cos(a)-18,tint(white,.75+.22*curl+.14*v)]
+    },false,d<0)
   }
   if(lady||cut===3)return
   joint(3,'beard')
@@ -116,6 +126,24 @@ function facialHair({joint,surface},points,lady,cut,compact){
     const r=root-1.18+curl*(11-2*t+locks)-42*(1-v)**5*(1-t**3)-10*t**37
     return [r*sin(a),y,r*cos(a)-18,tint(white,.68+.26*locks+.22*v)]
   })
+}
+
+// Oval wire rims, a saddle bridge and two fine temples turning down
+// behind the ears. Keep the eye and lid visible through the aperture.
+function spectacles({joint,line},lady,compact){
+  joint(3,'spectacles')
+  const depth=lady?107:103,metal='#967953'
+  for(const d of sides){
+    const radius=compact?1.8:1.36
+    line(metal,radius,Array.from({length:33},(_,i)=>{
+      const a=i*tau/32
+      return [d*(31+20*cos(a)),1594+17*sin(a),depth-3*cos(a)]
+    }),0,4,compact?44:64)
+    line('#5d4a33',radius,[[d*51,1595,depth-3],[d*63,1595,depth-7],
+      [d*75,1591,59],[d*78,1591,14],[d*78,1577,1]],0,4,16)
+  }
+  line(metal,1.45,[[-11,1595,depth+3],[-7,1602,depth+5],[0,1604,depth+5],
+    [7,1602,depth+5],[11,1595,depth+3]],0,4,16)
 }
 
 // Parted men's hair and the forward roll above a woman's brow, after the
@@ -168,11 +196,31 @@ function groom({joint,surface},lady,cut,compact){
     })
   }
   if(!lady)return
+  if(child){
+    // Two plaits tied off above the collar. Three interlaced strands
+    // spring from the swept hair behind each ear.
+    for(const d of sides){
+      joint(3,'hair')
+      for(let i=0;i<3;i++)surface(compact?4:7,compact?12:36,(u,v)=>{
+        const a=tau*u,b=tau*(v*3+i/3),r=7+4*v
+        return [d*(61-15*v)+r*(sin(a)+sin(b)),1472+107*v,
+          -62-13*v+r*(cos(a)+.43*cos(2*b)),tint(white,.81+.13*sin(b)+.17*cos(a))]
+      },true)
+      joint(3,'frock')
+      for(const side of sides)surface(compact?4:8,compact?3:6,(u,v)=>{
+        const fold=sin(PI*v),x=side*26*v
+        return [61*d+x,1491+.25*x*d+5*sin(tau*u),-63+(9+8*fold)*cos(tau*u),
+          tint(white,.76+.28*fold+.21*cos(tau*u))]
+      },true,side<0)
+    }
+    return
+  }
   // Drawn-up back hair turns into a coiled knot beneath the brim.
   surface(compact?14:40,compact?5:12,(u,v)=>{
     const a=u*tau,b=(v-.5)*PI,k=cos(b),ridge=sin(a*13+9*b)+.4*cos(7*a-2*b)
     const r=k*(1+.037*ridge)
-    return [r*(child?36:59)*sin(a),1571+49*sin(b)+(old?12:0),-89+36*r*cos(a)-12*sin(b),
+    const height=[1571,1593,1583,0,1550][cut]
+    return [r*(old?49:59)*sin(a),height+47*sin(b),-89+36*r*cos(a)-12*sin(b),
       tint(white,.7+.21*ridge+.11*sin(b))]
   },true)
 }
@@ -193,6 +241,7 @@ export function head(index,compact=false){
   eyes(b,points,compact)
   facialHair(b,points,lady,cut,compact)
   groom(b,lady,cut,compact)
+  if(cut!==3)spectacles(b,lady,compact)
   const parts=b.finish((_,p)=>{
     for(let i=0;i<p.count;i++)p.setXYZ(i,...fitted(p.getX(i),p.getY(i),p.getZ(i)))
   })

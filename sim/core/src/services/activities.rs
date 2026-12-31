@@ -6,6 +6,18 @@ use crate::Obstacle;
 use crate::protocol::entity::ACTIVITY as FIRST;
 const DELIVERY: u64 = 20 * HZ;
 const WORKS: u64 = 120 * HZ;
+const HOUR: u64 = 3600 * HZ;
+
+// A summer weekday, with early practice in the Parks and later club
+// matches. The sessions and Taunt's working hours are illustrative.
+fn playing(i: usize, tick: u64) -> bool {
+    let hour = tick % DAY / HOUR;
+    match i % 3 {
+        0 => (10..17).contains(&hour),
+        1 => (13..19).contains(&hour),
+        _ => (7..12).contains(&hour) || (14..18).contains(&hour),
+    }
+}
 
 pub(super) fn validate(city: &City) -> Result<(), String> {
     for a in &city.activities {
@@ -30,7 +42,11 @@ impl Services {
     }
     fn photographer(&self, city: &City, tick: u64) -> Option<Pose> {
         let r = &city.routes[self.index(city).photographer?];
-        let t = tick % r.period;
+        let day = tick % DAY;
+        if !(7 * HOUR..19 * HOUR).contains(&day) {
+            return None;
+        }
+        let t = (day - 7 * HOUR) % r.period;
         let index = r.stops.partition_point(|s| s.arrive <= t) - 1;
         let s = &r.stops[index];
         let mut stations = city
@@ -106,7 +122,7 @@ impl Services {
                 ..Pose::default()
             };
             match a.kind.as_str() {
-                "cricket" if !self.wet => {
+                "cricket" if !self.wet && playing(i, self.tick) => {
                     let clock = self.tick + a.z.unsigned_abs() as u64 * HZ / 1000 % DELIVERY;
                     let number = clock / DELIVERY;
                     p.kind = kind::CRICKET;

@@ -24,13 +24,19 @@
     "HZ": 60, "MM": 1000, "DIRECTION": 1000000, "MILLIRADIAN": 1000,
     "PER_MILLE": 1000, "GATE_SWING": 240, "ROUTINE_SLOTS": 32
   },
+  "garb": {
+    "TOWN": 0, "MANUAL": 1, "RURAL": 2, "SERVICE": 3, "SHOP": 4, "CLERK": 5, "AFFLUENT": 6,
+    "UNDERGRADUATE": 7, "DON": 8, "RAILWAY": 9, "CONSTABLE": 10, "BASE": 1200, "VARIANTS": 32
+  },
   "gait": {
     "IDLE": 0, "STROLL": 1, "WALK": 2, "BRISK": 3, "DRESS": 4, "TURN": 6,
-    "QUICK_DRESS": 9, "AMBLE": 22, "PURPOSEFUL": 34, "RESTLESS": 38
+    "QUICK_DRESS": 9, "AMBLE": 22, "PURPOSEFUL": 34, "RESTLESS": 38, "ELDER": 5,
+    "HURRY": 32, "CHILD_DRESS": 33, "SLOW_DRESS": 40, "PUSH_PRAM": 55, "WALK_DOG": 56
   },
   "step_mm": [
     0, 555, 680, 749, 555, 483, 0, 0, 0, 660, 0, 0, 0, 0, 0, 0, 0, 555, 0, 0, 0, 0, 604, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    555, 555, 0, 0, 0, 0, 0, 0
   ],
   "horse_step_mm": [1840, 980],
   "kind": {
@@ -67,6 +73,9 @@
     "station_fare", "station_alighting", "station_home"
   ],
   "bits": {
+    "resident.flags": {
+      "held": [0,1], "outfit": [1,12], "companion": [13,2], "prop": [15,2], "pace": [17,11]
+    },
     "vehicle.flags": {"model":[0,16],"steering":[16,-16]},
     "motor.parent": {"bank":[0,-16],"pitch":[16,-16]},
     "train.flags": {"train_stopped":[0,1],"train_reverse":[1,1],"train_held":[2,1]},

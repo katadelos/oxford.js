@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::protocol::entity::GATE;
 use crate::protocol::entity::{CROSSING_CART, CROSSING_WALKER};
-use crate::protocol::{bits, event, kind, unit::GATE_SWING as SWING};
+use crate::protocol::{bits, event, garb, kind, unit::GATE_SWING as SWING};
 const HOLD: u64 = 7 * HZ;
 const RELEASE: u64 = HZ + HZ / 2;
 
@@ -244,6 +244,11 @@ impl Crossings {
                     dx: g.dx,
                     dz: g.dz,
                     travel: along,
+                    flags: if id == CROSSING_WALKER {
+                        bits::pack_outfit(garb::BASE + 2 * garb::VARIANTS) | bits::pack_pace(900)
+                    } else {
+                        0
+                    },
                     ..Pose::default()
                 });
             }

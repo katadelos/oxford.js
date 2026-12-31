@@ -1,4 +1,4 @@
-use super::{DOOR, NONE, Point, routing::point};
+use super::{DOOR, NONE, Point, demography::Companion, routing::point};
 use crate::{City, Gate, HZ, Obstacle, direction};
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +7,7 @@ pub(super) const HORIZON: u64 = 24;
 // Covers the longest committed sweep with room for integer rounding.
 pub(super) const REACH: i32 = 660;
 // Centre separations, including a margin for rounding each sweep.
+pub(super) const EXTENSION: i32 = 1320;
 const GAP: i32 = 710;
 const HEADWAY: i32 = 1120;
 const SIDE_ON: i32 = 630;
@@ -168,6 +169,32 @@ pub(super) struct Motion {
 }
 
 impl Motion {
+    // Use the same reservation for the person and the load. Two discs
+    // follow the pram's wheelbase, one covers the dog beside its handler.
+    // The walker remains the sole owner of the spatial index entry.
+    pub fn parts(self, companion: Companion, facing: (i32, i32)) -> impl Iterator<Item = Motion> {
+        let offsets: &[(i32, i32)] = match companion {
+            Companion::Alone => &[],
+            Companion::Pram => &[(0, 705), (0, 1320)],
+            Companion::Dog => &[(440, 440)],
+        };
+        std::iter::once(self).chain(offsets.iter().map(move |&(side, along)| {
+            let (u, v) = facing;
+            let x = (u * along + v * side) / crate::UNIT;
+            let z = (v * along - u * side) / crate::UNIT;
+            let offset = |p: Point| Point {
+                x: p.x + x,
+                z: p.z + z,
+                ..p
+            };
+            Motion {
+                a: offset(self.a),
+                b: offset(self.b),
+                ..self
+            }
+        }))
+    }
+
     // Shorten a sideways or backward step *before* reserving it. Keep a
     // little room to retreat while the body pivots, then open the stride.
     fn turning(mut self, facing: (i32, i32)) -> Self {
@@ -332,6 +359,25 @@ impl Neighbours<'_> {
         clearance: i32,
         explain: bool,
     ) -> Hold {
+        let resident = &self.people[id as usize - 1];
+        let companion = resident.profile.companion;
+        if companion == Companion::Alone {
+            return self.clearance(id, m, entering, clearance, explain);
+        }
+        let mut facing = self.journeys[resident.slot as usize].bearing(m.start);
+        if facing == (0, 0) {
+            facing = direction((m.b.x - m.a.x) * 4096, (m.b.z - m.a.z) * 4096);
+        }
+        for part in m.parts(companion, facing) {
+            let blocked = self.clearance(id, part, entering, clearance.max(GAP), explain);
+            if blocked != Hold::Clear {
+                return blocked;
+            }
+        }
+        Hold::Clear
+    }
+
+    fn clearance(&self, id: u32, m: Motion, entering: bool, clearance: i32, explain: bool) -> Hold {
         for (i, g) in self.city.gates.iter().enumerate() {
             if self.closed[i] && (entering || !in_gate(g, m.a, 560)) && in_gate(g, m.b, 560) {
                 return Hold::Crossing(i as u32);
@@ -413,17 +459,23 @@ impl Neighbours<'_> {
         let mut person = NONE;
         for other in self
             .walkers
-            .nearby(m.a.x, m.a.z, HEADWAY + m.step as i32 + REACH)
+            .nearby(m.a.x, m.a.z, HEADWAY + m.step as i32 + REACH + EXTENSION)
         {
             if other == id || other >= person {
                 continue;
             }
-            let j = &self.journeys[self.people[other as usize - 1].slot as usize];
+            let resident = &self.people[other as usize - 1];
+            let j = &self.journeys[resident.slot as usize];
+            let extra = if resident.profile.companion == Companion::Alone {
+                0
+            } else {
+                EXTENSION
+            };
             if (j.motion.a.y - m.a.y).abs() > 1350
                 || !m.a.within(
                     j.motion.a.x,
                     j.motion.a.z,
-                    HEADWAY + m.step as i32 + j.motion.step as i32 + 2,
+                    HEADWAY + m.step as i32 + j.motion.step as i32 + 2 + extra,
                 )
             {
                 continue;
@@ -431,18 +483,28 @@ impl Neighbours<'_> {
             // A following queue leaves room for the front person to turn.
             // The next lane and passing arcs need only shoulder clearance.
             let (dx, dz) = (i64::from(m.b.x - m.a.x), i64::from(m.b.z - m.a.z));
-            let p = j.motion.at(m.start);
-            let across = dx * i64::from(p.z - m.a.z) - dz * i64::from(p.x - m.a.x);
-            let gap = if clearance == HEADWAY && across.abs() < i64::from(m.step) * 510 {
-                HEADWAY
+            let facing = if extra == 0 {
+                (0, 0)
             } else {
-                clearance.min(GAP)
+                j.bearing(m.start)
             };
-            if entering && m.a.within(p.x, p.z, gap) || m.conflicts(j.motion, p, gap) {
-                if !explain {
-                    return Hold::Person(other);
+            for part in j.motion.parts(resident.profile.companion, facing) {
+                let p = part.at(m.start);
+                let across = dx * i64::from(p.z - m.a.z) - dz * i64::from(p.x - m.a.x);
+                let gap = if clearance == HEADWAY && across.abs() < i64::from(m.step) * 510 {
+                    HEADWAY
+                } else {
+                    clearance.min(GAP)
+                };
+                // A doorway may only admit one person. Leave space for
+                // an arrival to finish before stepping out into their path.
+                if entering && m.a.within(p.x, p.z, HEADWAY) || m.conflicts(part, p, gap) {
+                    if !explain {
+                        return Hold::Person(other);
+                    }
+                    person = person.min(other);
+                    break;
                 }
-                person = person.min(other);
             }
         }
         if person != NONE {
@@ -921,7 +983,7 @@ impl Journey {
         }
         let moving_pace = pace;
         let mut pace = pace;
-        if !self.indoor && escape.is_none() && self.hold == Hold::Clear {
+        if !self.indoor && !delayed && escape.is_none() && self.hold == Hold::Clear {
             let (limit, opposed) = near.anticipate(self.id, tick, a, end, length, pace);
             if let Some(other) = opposed
                 && length > 500
@@ -957,7 +1019,18 @@ impl Journey {
                 step,
             };
             let motion = motion.turning(facing);
-            let reason = near.conflict(self.id, motion, self.indoor, HEADWAY, dt == 1);
+            // A walker already passing shoulder to shoulder needs the
+            // same clearance on the final straight step as on the arc.
+            // Requiring a full queue gap here can trap an opposing pair
+            // at the join between an offset footway and a narrow link.
+            let clearance = if delayed && tick - self.progress >= 5 * HZ {
+                SQUEEZE
+            } else if delayed {
+                SIDE_ON
+            } else {
+                HEADWAY
+            };
+            let reason = near.conflict(self.id, motion, self.indoor, clearance, dt == 1);
             if reason == Hold::Clear {
                 // A short final stride ends at the waypoint. Banking a
                 // partial tick here makes the next stride up to twice as long.
@@ -969,7 +1042,9 @@ impl Journey {
                     reason,
                 ));
             }
-            if dt > 1 {
+            // Shortening the first stride to a few millimetres can
+            // strand a departure in the opening, blocking both flows.
+            if dt > 1 && !self.indoor {
                 dt = if self.hold == Hold::Clear { dt / 2 } else { 1 };
                 continue;
             }

@@ -209,7 +209,7 @@ final class SimulationDisplay {
         presentationTime = Float(shown.truncatingRemainder(dividingBy:86_400*hz)/hz)
         sky.cityMinute = liveSky ? Int(tick / (UInt64(OX_UNIT_HZ)*60) % 1440) : nil
         let rows = motions
-        if next != nil || shown != before { wardrobe.publish(rows) }
+        if next != nil || shown != before { wardrobe.publish(rows, roads:roads, time:presentationTime, height:height) }
         player = rows.first { $0.pose.kind == OX_KIND_PLAYER }?.pose
         let vehicle = player.flatMap { rider in
             rider.parent == 0 ? nil : rows.first { $0.pose.id == rider.parent }
@@ -387,10 +387,6 @@ final class SimulationDisplay {
         let rise = height(horse.x+d.x,horse.z+d.z) - height(horse.x-d.x,horse.z-d.z)
         let saddle = along*zAxis(atan2(rise,1.3))
         activity.place("tow horse",at:horse,rotation:saddle,scale:1,cycles:motion.phase)
-        let side: Float = ox_tow_side(motion.pose.flags) != 0 ? 0.4 : -0.4
-        var driver = horse + along.act(SIMD3(1.94,0,side))
-        driver.y = height(driver.x,driver.z)
-        activity.place("tow driver",at:driver,rotation:root,scale:1,cycles:Float(motion.pose.travel)/1360)
         let hull = yAxis(boat.heading - surveyNorth - .pi/2)
         let stud = boat.pose.position + hull.act(SIMD3(5.749,1.617,0))
         let eye = horse + saddle.act(SIMD3(-1.927,0.875,0))
@@ -637,8 +633,6 @@ final class SimulationDisplay {
                 let index = Int(row.id) - Int(OX_ENTITY_BOAT)
                 let hull = root*yAxis(-.pi/2)
                 activity.place("canal-\(2*(index%4)+(index%3 == 1 ? 0 : 1))", at: at, rotation: hull, scale: 1)
-                activity.place("tiller-\(index%3)", at: at + hull.act(SIMD3(-8.972,0.211,-0.299)),
-                               rotation: root, scale: 1, cycles: presentationTime*0.137 + Float(index)*2.39)
                 if simd_distance_squared(position, at) < 170*170 && row.speed > 0 && wakes.count < 255 {
                     let d = root.act(SIMD3(0, 0, 1))
                     wakes.append(SIMD4(at.x, at.z, d.x, d.z))
@@ -663,9 +657,14 @@ final class SimulationDisplay {
             case OX_KIND_CAT:
                 let cat: StreetCats.Pose = row.action == 1 ? .watch : .walk
                 let detail = simd_distance_squared(position, at) < 64 ? "-close" : ""
-                let phase = cat == .watch ? presentationTime/4 : metres/0.38
-                contacts.cat(at, root, 1, cat, phase)
-                activity.place("cat-\(cat.rawValue)"+detail, at: at, rotation: root, scale: 1, cycles: phase)
+                let hash = row.id &* 0x9e3779b1
+                let seed = Float(hash) / 4294967296
+                let scale = 1 + sin(seed*19)*0.09
+                let coat = hash >> 29
+                let tint = coat == 0 ? "" : "-\(coat)"
+                let phase = cat == .watch ? presentationTime*0.48 + seed : metres/(0.38*scale)
+                contacts.cat(at, root, scale, cat, phase)
+                activity.place("cat-\(cat.rawValue)"+detail+tint, at: at, rotation: root, scale: scale, cycles: phase)
             case OX_KIND_PIGEON:
                 let resting = row.action == 1
                 activity.place(resting ? "nature-15" : "nature-14", at: at + SIMD3(0,0.092,0), rotation: root,

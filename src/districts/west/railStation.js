@@ -5,7 +5,7 @@ import {yardRoads} from '../../rail/sidings.js'
 import {gradeYards,turntable,bufferStop} from '../../rail/yardEquipment.js'
 import {goodsDock} from '../../rail/goodsDock.js'
 import {lineside} from '../../rail/lineside.js'
-import {luggageBarrows,trunk} from '../../rail/stationFurniture.js'
+import {platformLuggage} from '../../rail/stationFurniture.js'
 import {wagon,wagonLength} from '../../rail/goods.js'
 import {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,waltonEast,waltonHeight,crossingHeight,roadCoordinates,pathLevel,pathCentre} from './railStationLevels.js'
 import {gradeRewley} from './rewleyTerminus.js'
@@ -457,7 +457,7 @@ export function gwrStation(s){
   const p=placed(frame,centre(0),0,angle,0)
   station(p)
   gwrPassenger(s,frame,p)
-  luggageBarrows(p)
+  platformLuggage(p)
   approach(s,p)
   yardBuildings(s,p)
   botleyBridge(frame)
@@ -467,7 +467,6 @@ export function gwrStation(s){
 export function* railStation(s){
   const {p}=gwrStation(s)
   yield
-  passengers(p)
   sheepwashBridge(p,-83/along,24.6)
   yield
   locomotive(placed(p,1.85,173,pi/2,0))
@@ -482,39 +481,6 @@ export function* railStation(s){
   northStations(s,wagon)
   radleyStation()
   abingdonBridges()
-}
-
-// Small groups waiting clear of the stairheads and the platform edge.
-function passengers(p){
-  let i=0
-  for(const [u,v,a] of [[12,70,-1.48],[11.45,71.3,-2.78],[11.8,81,-1.79],
-    [12.68,106,-1.24],[13.36,108,-2.63],[9.88,119,-1.34],[12,140,-1.23],
-    [13.49,152,-.74],[-12.14,51,1.63],[-11.23,92,1.48],[-13.4,111,1.25],
-    [-10.25,130,1.78],[-10,131.21,2.52],[-11.9,181,1.46]]){
-    const f=placed(p,u,v,a,.77)
-    const dress=i%3===1,coat=['#454340','#6a4850','#485053','#2e3841','#526057'][i%5]
-    const skin=i%2?'#bf8e71':'#d2a080'
-    for(const k of K){
-      f.ball(k*.105,.068,.05,.086,.067,.15,black)
-      if(!dress)f.cyl(k*.106,.459,0,.099,.079,.797,coat,7)
-      f.beam(k*.194,1.366,0,k*.246,.887,.085,.127,coat)
-      f.ball(k*.25,.85,.09,.062,.082,.061,skin)
-    }
-    if(dress)f.cyl(0,.551,0,.158,.325,.91,coat,10)
-    f.ball(0,1.16,0,.21,.36,.151,coat)
-    f.ball(0,1.372,.127,.078,.109,.041,cream)
-    f.ball(0,1.44,.159,.061,.032,.021,red)
-    f.cyl(0,1.494,0,.092,.097,.111,cream,8)
-    f.ball(0,1.615,.023,.118,.152,.124,skin)
-    f.ball(0,1.663,-.037,.129,.133,.116,brown)
-    f.ball(0,1.607,.148,.025,.029,.03,skin)
-    for(const k of K)f.ball(k*.042,1.639,.136,.011,.009,.008,iron)
-    const brim=dress?.221:.171
-    f.cyl(0,1.739,0,brim,brim,.028,black,12)
-    f.cyl(0,1.811,0,.112,.132,.132,dress?coat:black,12)
-    if(i%4===1)trunk(placed(f,-.82,0,.12,0),0,i)
-    i++
-  }
 }
 
 // GWR and LNWR formations. Blend only the shoulders back into the

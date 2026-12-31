@@ -559,7 +559,7 @@ function silhouette({joint,loft,surface},lady,level,living){
    loft([[1.63,.141,.146,.034],[1.639,.103,.12,.034],[1.702,.092,.11,.034],[1.744,.037,.045,.034]],white,tiny?5:9)
    joint(3,'straw')
    loft([[1.64,.16,.16,.034],[1.65,.109,.123,.034],[1.736,.11,.121,.034],[1.738,0,0,.034]],white,tiny?5:9)
-   joint(3,'academic')
+   joint(3,'board')
    loft([[1.625,.114,.12,.034],[1.718,.119,.122,.034],[1.75,.213,.213,.034],[1.754,0,0,.034]],white,4)
  }
  if(lady){
@@ -616,8 +616,11 @@ export function figure(lady,level,aviator=false,dress){
    // archive attaches fitted living portraits independently.
    if(!dress)portrait(b,+lady,level===0)
    if(dress)dress(b,lady,level,aviator,front)
- }else if(level===4)outline(b,lady)
- else silhouette(b,lady,level,!!dress)
+ }else{
+   if(level===4)outline(b,lady)
+   else silhouette(b,lady,level,!!dress)
+   if(dress)dress(b,lady,level,aviator)
+ }
  return b.finish((joint,pos)=>{
    if(level>1)return
    for(let j=0;j<pos.count;j++){

@@ -1,4 +1,5 @@
 import {figure,sculpt,tint,blend} from './figure.js'
+import {streetDress} from './streetDress.js'
 
 const {cos,sin,abs,PI,exp,max,min}=Math
 const tau=PI*2,mix=(a,b,t)=>a+(b-a)*t,saturate=x=>min(1,max(0,x))
@@ -153,7 +154,7 @@ function trimmings({joint,loft,oval,surface,line},lady,front,fine){
        .046+h*r*.81,tint(white,j<2?.52:j===2?.79:1)]
    })
    if(fine)oval(white,0,1.747,0,.009,.005,.009)
-   joint(3,'academic')
+   joint(3,'board')
    loft([[1.658,.093,.108],[1.764,.101,.118]],white,18)
    // A square board has four corners, even on the closest model.
    loft([[1.757,.219,.219],[1.771,.219,.219],[1.771,0,0]],white,4,
@@ -412,6 +413,8 @@ export function prop(rain){
 function dress(b,lady,level,aviator,front){
  if(aviator)flyingCap(b)
  else{
+   streetDress(b,lady,level,front)
+   if(level>1)return
    hats(b,+lady,level===0)
    if(!lady)hats(b,2,level===0)
    trimmings(b,lady,front,level===0)

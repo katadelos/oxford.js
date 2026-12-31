@@ -32,7 +32,7 @@ function update(buffer,count){
 export function crowd(group,elevation,shade,air){
   const elapsed={value:0},all=[]
   const matrix=new T.Matrix4(),scale=new T.Vector3(),values=new Float32Array(stride)
-  const {poses,bodies,heads,bag,umbrella,patron:outfit,bodyCount}=wardrobe()
+  const {poses,bodies,heads,bag,umbrella,companions,camera:tripods,cricket,patron:outfit,bodyCount}=wardrobe()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={CROWD:1}
   const colours=palette()
@@ -74,6 +74,9 @@ export function crowd(group,elevation,shade,air){
   // The body proxy already includes the head in the lamp shadow.
   const portraits=heads.map(level=>level.map(g=>batch(g,null,8)))
   const bags=batch(bag),umbrellas=batch(umbrella)
+  const escorts=companions.map((g,i)=>batch(g,companions[i|1],4))
+  const cameras=tripods.map(g=>batch(g,g,1))
+  const kit=cricket.map(g=>batch(g,g,2))
   const patron=traveller(outfit,bodyCount),player=batch(outfit,null,1)
   let frame,time,focal,camera,view
   function begin(tick,now,eye,pixels){
@@ -164,6 +167,40 @@ export function crowd(group,elevation,shade,air){
     if(attachments)for(const item of attachments)item.update()
   }
 
+  // The wheels cover their own circumference per turn. The dog can
+  // trot through two strides in a single stride of its walker, then
+  // lower its head and investigate the pavement during a hold.
+  function companion(p,level,s,c,beat){
+    const pram=p.companion===1
+    const breed=(p.id>>>3)%rig.dogs.length,dog=rig.dogs[breed]
+    const run=pram?2*PI*rig.tyre:dog.run
+    const offset=pram?0:2*breed
+    values[0]=(rig.rolling+offset)*rows
+    values[1]=fraction(!pram&&p.turning?3*p.cycle:p.travel/(run*p.scale))
+    values[2]=pram?1:p.weight
+    values[9]=(rig.sniff+offset)*rows+fraction(beat*.234)*rig.samples
+    const a=pram?rig.axles[0]:dog.hind,b=pram?rig.axles[1]:dog.fore
+    const x=pram?0:.44*p.scale*p.build
+    const X=p.x+x*c,Z=p.z-x*s
+    function contact(z){
+      const d=z*p.scale
+      return clamp(elevation(X+d*s,Z+d*c)-p.y,-.19,.19)
+    }
+    // Fit both axle heights to the kerb. Cap the gradient when one
+    // axle is over a stair. The handle stays at its walker's hands.
+    const near=contact(a),far=contact(b)
+    const grade=clamp((far-near)/(b-a),-.21,.21)
+    const lift=near-grade*a
+    values[11]=-1
+    values[12]=lift/p.scale
+    values[13]=grade/p.scale
+    if(p.distance<35){
+      const z=.5*(a+b)
+      shade(X+z*s*p.scale,p.y+lift+z*grade,Z+z*c*p.scale,pram?.77:.36,pram?1.19:.75,p.heading,0,grade/p.scale)
+    }
+    escorts[(pram?0:2+offset)+Number(level>0)](p)
+  }
+
   function pose(p,mounted=false,append){
     const {x,y,z,distance,sit=0}=p
     const heading=p.facing??p.heading
@@ -188,7 +225,7 @@ export function crowd(group,elevation,shade,air){
     const near=driving?1-smoothstep(distance,26,52):1-smoothstep(distance,9,16)
     let look=p.look??0
     values[18]=values[19]=0
-    if(near){
+    if(near&&p.camera===undefined&&!p.playing){
       const scan=now*(.88+.036*(p.id%9))+p.phase
       const gaze=p.gaze??(.35*smoothstep(sin(scan),.22,.91)*sin(.53*scan)+.048*sin(1.63*scan))
       look+=near*((p.lead??0)+gaze*(1-abs(look)))
@@ -199,8 +236,10 @@ export function crowd(group,elevation,shade,air){
     const rain=air.wetness.value&&p.umbrella
     const talking=!sit&&(p.talking||p.speaking)
     const still=!(p.id%4)?rig.restless:rig.idle
-    const rest=p.rest??(sit?rig.seated:talking?(p.id%2?rig.explain:rig.talk):still)
-    const clip=p.turning?rig.turn:p.clip??rest
+    const rest=p.companion?(p.companion===1?rig.pramWait:rig.dogWait):
+      p.rest??(sit?rig.seated:talking?(p.id%2?rig.explain:rig.talk):still)
+    const pivot=p.companion===1?rig.pramTurn:p.companion===2?rig.dogTurn:rig.turn
+    const clip=p.turning?pivot:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
     values[0]=clip*rows
     values[1]=fraction(p.cycle??0)
@@ -229,8 +268,18 @@ export function crowd(group,elevation,shade,air){
     const draw=append??figures[+p.lady][level]
     draw(p)
     if(!append&&level<rig.headLevels)portraits[level][portraitIndex(p.style)](p)
-    if(rain)umbrellas(p)
+    if(p.camera!==undefined&&level<4)cameras[p.camera](p)
+    if(p.kit!==undefined&&level<4)kit[p.kit](p)
+    if(p.companion&&level<4)companion(p,level,s,c,beat)
+    else if(rain)umbrellas(p)
     else if(p.casework&&level<4)bags(p)
+  }
+
+  function ball(actor,point){
+    matrix.makeTranslation(...point)
+    values.fill(0)
+    values[9]=rig.bowling*rows
+    kit[2](actor)
   }
 
   function casters(start){
@@ -243,7 +292,7 @@ export function crowd(group,elevation,shade,air){
     patron.draw(matrix,pose,player,time)
     for(const b of all)b.finish()
   }
-  return {begin,track,pose,seated,mounted,attachment,casters,finish,patron}
+  return {begin,track,pose,seated,mounted,attachment,ball,casters,finish,patron}
 }
 
 export function plantFoot(p,i,weight,c,s,frame){

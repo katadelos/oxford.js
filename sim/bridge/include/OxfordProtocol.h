@@ -116,6 +116,20 @@ typedef struct OxfordLeadRig {
 #define OX_UNIT_GATE_SWING 240u
 #define OX_UNIT_ROUTINE_SLOTS 32u
 
+#define OX_GARB_TOWN 0u
+#define OX_GARB_MANUAL 1u
+#define OX_GARB_RURAL 2u
+#define OX_GARB_SERVICE 3u
+#define OX_GARB_SHOP 4u
+#define OX_GARB_CLERK 5u
+#define OX_GARB_AFFLUENT 6u
+#define OX_GARB_UNDERGRADUATE 7u
+#define OX_GARB_DON 8u
+#define OX_GARB_RAILWAY 9u
+#define OX_GARB_CONSTABLE 10u
+#define OX_GARB_BASE 1200u
+#define OX_GARB_VARIANTS 32u
+
 #define OX_GAIT_IDLE 0u
 #define OX_GAIT_STROLL 1u
 #define OX_GAIT_WALK 2u
@@ -126,6 +140,12 @@ typedef struct OxfordLeadRig {
 #define OX_GAIT_AMBLE 22u
 #define OX_GAIT_PURPOSEFUL 34u
 #define OX_GAIT_RESTLESS 38u
+#define OX_GAIT_ELDER 5u
+#define OX_GAIT_HURRY 32u
+#define OX_GAIT_CHILD_DRESS 33u
+#define OX_GAIT_SLOW_DRESS 40u
+#define OX_GAIT_PUSH_PRAM 55u
+#define OX_GAIT_WALK_DOG 56u
 
 #define OX_KIND_RESIDENT 1u
 #define OX_KIND_CARRIAGE 2u
@@ -274,6 +294,11 @@ typedef struct OxfordLeadRig {
 #define OX_EVENT_STATION_FARE "station_fare"
 #define OX_EVENT_STATION_ALIGHTING "station_alighting"
 #define OX_EVENT_STATION_HOME "station_home"
+static inline uint32_t ox_held(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_outfit(uint32_t word) { return (word >> 1) & 4095u; }
+static inline uint32_t ox_companion(uint32_t word) { return (word >> 13) & 3u; }
+static inline uint32_t ox_prop(uint32_t word) { return (word >> 15) & 3u; }
+static inline uint32_t ox_pace(uint32_t word) { return (word >> 17) & 2047u; }
 static inline uint32_t ox_model(uint32_t word) { return (word >> 0) & 65535u; }
 static inline int32_t ox_steering(uint32_t word) { return (int32_t)(word << 0) >> 16; }
 static inline int32_t ox_bank(uint32_t word) { return (int32_t)(word << 16) >> 16; }

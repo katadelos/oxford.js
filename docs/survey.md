@@ -34,7 +34,7 @@ For a citywide view, `make dev` serves [pavement review](http://127.0.0.1:8000/?
 
 ## Simulate street movement
 
-After [baking a city](build.md#build-the-shared-simulation), `./oxford simulate` runs the [shared simulation](architecture.md#movement-and-street-life) offline. Each new day scenario starts at 07:00 with seed 1897 and 53,048 synthetic residents unless overridden. `--at` and `--person` select what to observe. The whole city advances regardless of the observation area.
+After [baking a city](build.md#build-the-shared-simulation), `./oxford simulate` runs the [shared simulation](architecture.md#movement-and-street-life) offline. Each new day scenario starts at 07:00 with seed 1897 and 88,539 synthetic residents unless overridden. `--at` and `--person` select what to observe. The whole city advances regardless of the observation area.
 
 ```sh
 ./oxford simulate --at 333 323 --weather Rain --seconds 30 --measure
@@ -51,6 +51,33 @@ The clock advances at 60 ticks per city second. `--start` takes an absolute tick
 `--span` is the full width of a north-up square in survey metres, centred on `--at EAST SOUTH`. The default width is 32 m. `--trace FILE.jsonl` writes a new file with sampled poses for the area or person. Positions and travel are in millimetres, speed in millimetres per second. `--sample-every` changes the sampling interval from six ticks. Observation spacing leaves the simulation clock unchanged.
 
 `--measure` summarises the samples. A measured hold is 15 seconds without a metre of net progress in the observation window. This includes deliberate waits. `closePairSamples` counts pairs of walkers within 56 cm horizontally and less than 60 cm apart in height at a sample. The motion figures use the bodies' headings and displacement. `--plot FILE.png` includes measurements and draws the paths, doors, lamps and holds with [Pillow](../tools/requirements.txt). Walkers use teal and road traffic uses brown. The background shows surveyed route widths.
+
+### Residents and patrols
+
+`./oxford simulate --person 1 --inspect` shows the Blue Boar Street constable on the Carfax beat. For any resident, `profile` gives the home district, age group and companion, and `wardrobe` identifies the dress group. `summary.population` counts people out on patrol, pushing prams or walking dogs under `patrolling`, `prams` and `dogs`. Try `--start 1843200` for 08:32 during the school and college journeys.
+
+The [population model](../sim/core/src/population/demography.rs) represents a term-time weekday around 1911. The default combines three estimates of who is present.
+
+| Population | Basis |
+| --- | --- |
+| Oxford, 53,048 | The [1911 census](https://www.visionofbritain.org.uk/census/table/EW1911GEN_M9) counted 29,636 women and girls. The model divides St Giles's 13,243 between Jericho and North Oxford and uses St Thomas's 8,901 for the western district including Osney. The walking districts approximate parish boundaries. |
+| Surrounding places, 32,049 | Parish weights include Headington 4,488, Cowley 2,510, Marston 716, Iffley 357 and Wolvercot 1,297. The survey also reaches other towns including Abingdon and Witney. Botley (450) and the remaining scattered villages (2,800 together) are estimates. Only catchments with reachable homes receive a share. |
+| Students, 3,442 | The [1911 census fell in the vacation](https://oxfordhistory.org.uk/war/colleges/jesus.html). Adding the [1910–11 full-time enrolment](https://eprints.soton.ac.uk/485659/1/Mathematical_women_in_the_British_Isles_1878_1940_using_the_Davis_archive.pdf#page=5) of 3,114 men and 328 women may count some local students twice. Women’s starting places approximate the [four halls and Home-Students](https://www.firstwomenatoxford.ox.ac.uk/1910) using public approaches and lodgings. The walk from St Hilda’s starts at the Plain. |
+
+Parish counts and sex ratios are adapted from Schürer and Wakelam’s [I-CeM population tables](https://www.repository.cam.ac.uk/items/bbf8511b-9e5a-4963-9fed-befaa486ada9), 1911 sheet. Age, occupation and birthplace estimates draw on Reid, Jaadla, Schürer and Garrett’s [Populations Past](https://www.repository.cam.ac.uk/items/e57b2d9e-a629-4e8f-a798-752ed3120e27), 1911 registration subdistricts. Both datasets are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model groups places and rounds rates. For example, the Oxford subdistrict gives 26.2% under 14 and 5.8% aged 65 or over, against 25.5% and 10.1% around Burford. Each rate describes a wider area than a single street. Inspect `summary.population.districts` for the counts assigned in a particular run.
+
+The [24% overseas figure](https://ndl.ethernet.edu.et/bitstream/123456789/69395/1/149.pdf.pdf#page=61) describes **new matriculations in 1910**. Intakes varied considerably even [within one college](https://www.exeter.ox.ac.uk/file/2026/05/Register-2017.pdf#page=29). The simulation uses two narrower returns in `summary.population.studentReturns`.
+
+- [176 Rhodes scholars](https://archive.dartmouthalumnimagazine.com/article/1912/5/1/the-rhodes-scholarships) were in residence during 1910–11. The scholarship constituencies accounted for 89 from the United States, 77 from British colonies and 10 from Germany.
+- The [Bureau of Education table](https://dspace.gipe.ac.in/xmlui/bitstream/handle/10973/28981/GIPE-018797.pdf?isAllowed=y&sequence=2#page=148) counts 56 Indian students in residence in June 1911. [Indian Rhodes scholarships](https://www.rhodeshouse.ox.ac.uk/scholarships/applications/india/) came later.
+
+These are partial counts with different reference periods. The remaining students have unspecified origins. A birthplace overseas could also reflect [a British family in imperial service](https://web.prm.ox.ac.uk/tibet/tibet_Charles_Bell.html). The simulation makes no inference about ancestry, family profession, clothing or complexion from birthplace or student records. Colour frequencies are artistic estimates.
+
+[Daily plans](../sim/core/src/population/plans.rs) favour local work and errands, with journeys to colleges, markets, railway approaches and households in service. The mix of jobs and clothing in [Osney](https://www.oxford.gov.uk/downloads/file/107/osney-town-conservation-area-appraisal#page=5) and [Jericho](https://www.oxford.gov.uk/directory-record/226/jericho) reflects their industrial and working households. The precise mix, individual addresses, school stops and daily times are inferred. Under-fives stay in the household count. An infant in a pram is part of the model of the pram.
+
+The [patrol roster](../sim/core/src/population/patrol.rs) uses public walks outside the stations, including the [Blue Boar Street entrance](https://www.oxfordhistory.org.uk/streets/inscriptions/central/old_law_courts.html) and [James Street station](https://www.thamesvalley.police.uk/police-forces/thames-valley-police/areas/au/about-us/who-we-are/thames-valley-police-museum/world-war-one-centenary/ww1---oxford-city-police/). Officers work staggered shifts around 06:00, 14:00 and 22:00. They return to the station between rounds and alternate direction. The beats, reliefs and staffing are reconstructions. The station doubles as each officer’s off-duty address.
+
+For [Henry Taunt’s circuit](../tools/sim-photographer.js), choose **Radcliffe Camera** at 07:00 in clear weather. Look for the tripod to the north. He visits the Sheldonian and Magdalen Bridge before returning. On wet days the camera stays packed. For cricket, choose **University Parks** and follow the ground north towards the pitch. [Outdoor activities](../sim/core/src/services/activities.rs) use an illustrative summer schedule. Photography runs from 07:00 to 19:00. All nine grounds have play at 14:00 in dry weather.
 
 ### Choose the time in a viewer
 

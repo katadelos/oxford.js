@@ -130,12 +130,17 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           continue
         }
         let actor=actors.get(p.id)
-        if(!actor){
+        if(!actor||actor.style!==p.style){
           actor={id:p.id,style:p.style,lady:p.lady,scale:p.scale,build:p.build,
             seed:Math.imul(p.style+1,0x9e3779b1)>>>0,phase:p.id%997*2.39}
           actors.set(p.id,actor)
         }
         actor.seen=frame
+        const prop=p.kind===Kind.RESIDENT?Bits.prop(p.flags):0
+        actor.companion=p.kind===Kind.RESIDENT?Bits.companion(p.flags):0
+        actor.travel=p.travel*.001
+        actor.casework=prop===1
+        actor.umbrella=prop===2
         actor.x=x;actor.z=z;actor.y=y
         actor.pace=p.speed*.001
         actor.clip=p.clip;actor.cycle=p.phase;actor.weight=p.weight;actor.gaze=p.gaze

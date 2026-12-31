@@ -50,3 +50,54 @@ export function cricketPose(out,phase,leg,reachHand,pivot){
     reachHand(out,i,spine,hand,{curl:.15+.72*(low+draw)+.34*throwing})
   }
 }
+
+// At the wicket the hand, willow and ball share a single clock.
+// The two running rows retain the ordinary leg solver and shoe roll.
+export function wicketPose(out,clip,phase,leg,reachHand,pivot){
+  const batter=clip===rig.batting||clip===rig.batRun,keeper=clip===rig.keeping
+  const running=clip===rig.batRun||clip===rig.bowlRun
+  const turn=phase*2*Math.PI,swing=running?.88+.1*Math.cos(turn):phase*2.5-1
+  const lift=smoothstep(swing,.45,1.25)
+  const toss=smoothstep(phase,.5,.75),gather=smoothstep(phase,0,.5)
+  const high=.5-.5*Math.cos(turn)
+  if(!running){
+    const drop=batter?.081-.04*lift:keeper?.17+.12*gather-.26*toss:.018
+    const bend=batter?.25-.09*lift:keeper?.37+.16*gather-.41*toss:.132
+    const twist=batter?-.61+.36*swing:keeper?0:-.33*Math.sin(turn)
+    const retreat=keeper?-.113*(1-toss):batter?-.033:0
+    const shift=batter?-.052:0
+    const root=new T.Matrix4().makeTranslation(shift,-drop,retreat)
+    const hip=out[rig.pelvis]=root.clone().multiply(pivot(0,.86,0,bend*.3,twist*.49))
+    const chest=out[rig.chest]=root.multiply(pivot(0,.88,0,bend,twist,clip===rig.bowling?-.24*high:0))
+    out[rig.head]=chest.clone().multiply(pivot(0,1.475,.012,-.71*bend,-.88*twist))
+    for(let i=0;i<2;i++){
+      const side=2*i-1
+      const foot=new T.Matrix4().makeTranslation(side*(keeper?.137:batter?.044:.013),0,
+        side*(keeper?.032:batter?.157:.103))
+        .multiply(pivot(side*rig.hipOffset,0,0,0,(batter?-.42:0)+side*.17))
+      leg(out,i,hip,foot)
+      out[rig.coat+i]=hip
+    }
+  }
+  // Rotate about the centre of the two gloves. During a drive the
+  // face crosses the line of the ball 50 cm ahead of the batsman.
+  if(batter)out[rig.bag]=new T.Matrix4().makeRotationX(-swing)
+    .setPosition(-.29,running?.94+.034*Math.sin(turn):.94+.15*lift,.245)
+  if(clip===rig.bowling)out[rig.parasol]=new T.Matrix4() // free ball
+  for(let i=0;i<2;i++){
+    const side=2*i-1
+    let hand
+    if(batter){
+      hand=new T.Vector3(0,side*.054,0).applyMatrix4(out[rig.bag])
+    }else if(keeper){
+      hand=new T.Vector3(side*(.157-.092*gather),.64-.11*gather+.97*toss,.42+.1*gather)
+    }else if(running){
+      hand=new T.Vector3(side*.233,.984-.113*side*Math.cos(turn),.19+.21*side*Math.cos(turn))
+    }else if(i){
+      hand=new T.Vector3(.344,.76+.48*high,.15+.31*high+.11*Math.sin(turn))
+    }else{
+      hand=new T.Vector3(-.246,1.36-.63*Math.cos(turn),.113-.63*Math.sin(turn))
+    }
+    reachHand(out,i,out[rig.chest],hand,{curl:batter?1.18:keeper?.47:i?.38:1})
+  }
+}

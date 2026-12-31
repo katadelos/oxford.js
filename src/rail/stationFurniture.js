@@ -97,7 +97,7 @@ export function platformLamp(frame,x,y,z,name,post=paint){
 // centre of the cart and timber end rails. SMG handcart 1981-7018 for
 // large wheels and twin shafts. Loads, hardware and sizes inferred.
 const leathers=['#73432f','#925d3c','#69513c','#4f3f31']
-export function trunk(frame,y,i){
+function trunk(frame,y,i){
   const f=retain(placed(frame,0,0,0,y),'luggage'),skin=leathers[i%4]
   f.box(0,.205,0,.88,.386,.527,skin)
   f.box(0,.408,0,.886,.081,.538,skin)
@@ -203,7 +203,10 @@ function barrow(frame,kind){
   }
 }
 
-export function luggageBarrows(p){
+export function platformLuggage(p){
   for(const [i,[x,z,a]] of [[14.3,79,.12],[-11.8,116,-.15],[13.46,150,.03]].entries())
     barrow(placed(p,x,z,a,.77),i)
+  for(const [x,z,a] of [[12.217,71.01,-2.66],[9.692,118.202,-1.22],
+    [-11.304,92.817,1.6],[-11.991,181.815,1.58]])
+    trunk(placed(p,x,z,a,.77),0,1)
 }

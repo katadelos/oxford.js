@@ -87,7 +87,7 @@ export function streetFigures(air,elevation,sample){
         p.lastBeat=beat
       }
       bounds.center.set(p.x,p.y+.94,p.z)
-      bounds.radius=p.umbrella&&air.wetness.value?1.65:1.35
+      bounds.radius=p.companion===1?2.05:p.umbrella&&air.wetness.value?1.65:1.35
       const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
       else if(!visible(bounds))continue

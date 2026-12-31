@@ -3,12 +3,12 @@ import * as rig from './rig.js'
 import bytes from './assets.js'
 
 const rows=rig.samples+1
-const height=rig.stepLength.length*rows
+const height=rig.poseClips*rows
 
 // Restore the packed byte planes once in the loader's buffer. Only the
 // largest channel needs a scratch copy. Meshes share the decoded data.
 function unpack(){
-  const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3 // bag, umbrella, patron
+  const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3+rig.companionPieces+rig.cameraPieces+rig.cricketPieces
   const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
   let n=0,offset=bytes.byteOffset+header.byteLength
   for(let i=1;i<header.length;i+=2)n+=header[i]
@@ -63,8 +63,10 @@ export function wardrobe(){
   }
   const bodies=[rig.levels.map(mesh),rig.levels.map(mesh)]
   const heads=Array.from({length:rig.headLevels},()=>Array.from({length:rig.portraits},mesh))
-  const bag=mesh(),umbrella=mesh()
-  return {poses,bodies,heads,bag,umbrella,bodyCount:header[0],patron:mesh()}
+  const bag=mesh(),umbrella=mesh(),companions=Array.from({length:rig.companionPieces},mesh)
+  const camera=Array.from({length:rig.cameraPieces},mesh)
+  const cricket=Array.from({length:rig.cricketPieces},mesh)
+  return {poses,bodies,heads,bag,umbrella,companions,camera,cricket,bodyCount:header[0],patron:mesh()}
 }
 
 const declarations=`
@@ -204,6 +206,7 @@ const skin=`
 `
 const vertex=`
   vec3 transformed=posed;
+  if(action.w<0.)transformed.y+=(leftFoot.x+leftFoot.y*posed.z)*(1.-uv.x/127.);
   if(binding.x>=${rig.thigh}. && binding.x<=${rig.boot+1}.){
     bool left=mod(binding.x-${rig.thigh}.,2.)==0.;
     vec3 plant=left?leftFoot:rightFoot;

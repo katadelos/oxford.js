@@ -7,9 +7,6 @@ import {halfLength,halfWidth} from '../../src/survey/lockSites.js'
 import {world,angle} from '../../src/survey/southRoads.js'
 import {towHorse} from '../../src/water/towHorse.js'
 import {stride} from '../../src/activity/horse.js'
-import {character,boatman} from '../../src/activity/people/palette.js'
-import {tiller,walk} from '../../src/activity/people/rig.js'
-import {figurePose} from './people.js'
 import {horseFrame,livery} from './vehicles.js'
 
 async function team(actors){
@@ -24,12 +21,9 @@ async function team(actors){
       for(let j=0;j<12;j++)rows[index*12+j]=m[(j>>2)+4*(j%4)]
     }
     actors.pose('tow horse',horseFrame({geometry,horsePose:{rows}},colours))
-    actors.pose('tow driver',figurePose(character(1371,boatman),walk,i/12))
   }
   const rope=new T.Mesh(new T.CylinderGeometry(.008,.008,2,7,1,true),new T.MeshLambertMaterial({color:0xa48b63}))
   actors.pose('tow line',rope)
-  for(let j=0;j<3;j++)for(let i=0;i<6;i++)
-    actors.pose('tiller-'+j,figurePose(character(371+j,boatman),tiller,i/6))
 }
 
 export async function canal(actors,write){

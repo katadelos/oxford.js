@@ -68,7 +68,15 @@ impl Network {
             // an admissible lower bound even on chains of short mesh links.
             let length = (square.saturating_sub(1).max(0) as u64).isqrt() + 1;
             let width = (u.width as i64 + v.width as i64).max(300) as u64;
-            let cost = (length + length * 90 / width + exposure as u64 * 64 / 100)
+            // The tightest surveyed bends have no space to pass. Keep
+            // them accessible to their own doors but discourage through
+            // traffic from meeting head-on in a single-file passage.
+            let passage = match u.width.min(v.width) {
+                ..=260 => 10,
+                261..900 => 3,
+                _ => 1,
+            };
+            let cost = (length * passage + length * 90 / width + exposure as u64 * 64 / 100)
                 .min(u32::MAX as u64) as u32;
             for (from, to) in [(a, b), (b, a)] {
                 let i = &mut start[from as usize];
@@ -132,6 +140,7 @@ pub(super) struct Search {
     start: u32,
     goal: u32,
     wet: bool,
+    wide: bool,
 }
 
 impl Search {
@@ -145,10 +154,11 @@ impl Search {
             start: NONE,
             goal: NONE,
             wet: false,
+            wide: false,
         }
     }
 
-    pub fn begin(&mut self, city: &City, origin: u32, destination: u32, wet: bool) {
+    pub fn begin(&mut self, city: &City, origin: u32, destination: u32, wet: bool, wide: bool) {
         for i in self.touched.drain(..) {
             self.distance[i as usize] = u64::MAX;
         }
@@ -156,6 +166,7 @@ impl Search {
         self.start = access(city, origin);
         self.goal = access(city, destination);
         self.wet = wet;
+        self.wide = wide;
         self.touched.push(self.start);
         self.distance[self.start as usize] = 0;
         self.open.push(Reverse((0, self.start, 0)));
@@ -190,8 +201,11 @@ impl Search {
                 return Some(path);
             }
             for edge in network.outgoing(node) {
+                // Favour the open walk with a pram or lead. A narrow
+                // doorstep can still be the only way out of a house.
+                let narrow = self.wide && city.walk.nodes[edge.to as usize].width < 1050;
                 let next = cost
-                    + edge.cost as u64
+                    + edge.cost as u64 * if narrow { 3 } else { 1 }
                     + u64::from(edge.queue_cost) * u64::from(demand[edge.to as usize].min(300))
                     + u64::from(queues[edge.to as usize].min(16)) * 8000
                     + if self.wet {

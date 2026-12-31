@@ -3,6 +3,9 @@
 import {model,prop} from './wardrobe.js'
 import {head} from './heads.js'
 import {motionAtlas} from './motion.js'
+import {companions,companionPose} from './companions.js'
+import {cameraParts} from './camera.js'
+import {cricketKit} from './cricketKit.js'
 import * as rig from './rig.js'
 
 function blend(y,lo,hi){
@@ -74,21 +77,21 @@ function breadth(joint,x,y,z){
   }
 }
 
-function mesh(parts){
+function mesh(parts,rigid=false){
   const n=parts.reduce((sum,p)=>sum+p.geometry.attributes.position.count,0)
   const count=parts.reduce((sum,p)=>sum+p.geometry.index.count,0)
   const positions=new Float32Array(n*3),normals=new Int8Array(n*4)
   const colours=new Uint8Array(n*4),binding=new Uint8Array(n*4)
   const indices=new Uint16Array(count)
   let base=0,index=0
-  for(const {joint,dye,geometry,expression} of parts){
+  for(const {joint,dye,geometry,expression,bind} of parts){
     const {position,normal,color}=geometry.attributes
     const paint=rig.paints.indexOf(dye)
     if(paint<0||n>65535)throw Error('Invalid pedestrian mesh '+dye)
     positions.set(position.array,base*3)
     for(let i=0;i<position.count;i++){
       const j=4*(base+i)
-      let [a,b=a,w=0]=weights(joint,position.getX(i),position.getY(i),position.getZ(i),dye)
+      let [a,b=a,w=0]=bind?bind(i):rigid?[joint]:weights(joint,position.getX(i),position.getY(i),position.getZ(i),dye)
       if(w===1&&a!==rig.skirt){a=b;w=0}
       // The fourth normal and colour bytes carry lid or mouth travel.
       // Other surfaces have zero travel in both directions.
@@ -120,6 +123,9 @@ function pack(){
   for(let level=0;level<rig.headLevels;level++)for(let i=0;i<rig.portraits;i++)
     meshes.push(mesh(head(i,level===1)))
   for(const rain of [false,true])meshes.push(mesh(prop(rain)))
+  for(const parts of companions())meshes.push(mesh(parts,true))
+  for(const parts of cameraParts())meshes.push(mesh(parts,true))
+  for(const parts of cricketKit())meshes.push(mesh(parts,true))
   // Keep the whole head at the end of the index buffer so a first-person
   // view can omit it without a second model or a second draw.
   const patron=model(false,0,true).filter(part=>part.dye!=='beard')
@@ -128,7 +134,7 @@ function pack(){
   meshes.push(mesh([...body,...head(0).filter(p=>p.dye!=='beard'),...cap]))
   const bodyCount=body.reduce((n,p)=>n+p.geometry.index.count,0)
   const header=new Uint32Array([bodyCount,...meshes.flatMap(({n,count})=>[n,count])])
-  const poses=motionAtlas()
+  const poses=motionAtlas(companionPose)
   const length=meshes.reduce((size,m)=>size+24*m.n+2*m.count,header.byteLength+poses.byteLength)
   const data=new Uint8Array(length)
   data.set(new Uint8Array(header.buffer))
