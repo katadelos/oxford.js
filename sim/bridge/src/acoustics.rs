@@ -38,19 +38,37 @@ fn market([e, s, y]: Point) -> Option<(f32, f32)> {
 }
 
 // Entrance centre, axis towards court, half-width, half-depth.
-// Tom Tower, Exeter on the Turl and Merton Street, after the model cuts.
-const GATES: [[f32; 6]; 3] = [
+// Tom Tower, Exeter on the Turl, Merton Street and the Wheatsheaf arch.
+const GATES: [[f32; 6]; 4] = [
     [417.45, 515.06, 0.99577, -0.09187, 2.65, 6.25],
     [435.43, 133.68, 0.965, -0.261, 2., 4.44],
     [718.605, 395.73, 0.26, 0.966, 1.33, 3.63],
+    [424.66, 319.16, 0.1644, 0.9864, 1.45, 7.5],
 ];
 fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
     let (a, b) = (e - x, s - z);
     (a * u + b * v, b * u - a * v)
 }
+
+// Same front and room depths as the Wheatsheaf appointments. The open
+// stair carries voices between floors. From outside, test the ray at the
+// actual door plane so the long brick returns still screen the bar.
+fn sheaf([e, s, y]: Point) -> Option<(f32, f32)> {
+    let (u, v) = (e - 438.535, s - 362.285);
+    if u.abs() > 7.6 || v.abs() > 12.6 || !(-0.7..7.25).contains(&y) {
+        return None;
+    }
+    let x = 0.184678 * u + 0.982799 * v;
+    let d = 0.982799 * u - 0.184678 * v;
+    (x.abs() < 11.61 && (0. ..5.27).contains(&d)).then_some((x, d))
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
     let p = [e, s, y];
+    if sheaf(p).is_some() {
+        return 4;
+    }
     if let Some(room) = cooper::room(p) {
         return match room {
             cooper::Room::Vault => 3,
@@ -89,6 +107,25 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
 fn path(a: Point, b: Point) -> f32 {
     if let Some(transmission) = cooper::path(a, b) {
         return transmission;
+    }
+    match (sheaf(a), sheaf(b)) {
+        (Some((x, _)), Some((u, _))) if (a[2] >= 3.) != (b[2] >= 3.) => {
+            return 0.18 + 0.58 * smooth(3.8, 6., x.min(u));
+        }
+        (Some((x, d)), None) | (None, Some((x, d))) => {
+            let (inside, outside) = if sheaf(a).is_some() { (a, b) } else { (b, a) };
+            let (u, v) = (outside[0] - inside[0], outside[1] - inside[1]);
+            let through = 0.184678 * v - 0.982799 * u;
+            if through <= d {
+                return 0.18;
+            }
+            let t = d / through;
+            let at = x + t * (0.184678 * u + 0.982799 * v);
+            let gap = (at + 2.).abs().min((at - 9.15).abs());
+            let y = inside[2] + t * (outside[2] - inside[2]);
+            return 0.24 + 0.7 * (1. - smooth(0.5, 1., gap)) * (1. - smooth(1.8, 2.2, y));
+        }
+        _ => {}
     }
     match (market(a), market(b)) {
         (Some((x, z)), Some((u, v))) => {
@@ -443,7 +480,7 @@ impl Street {
         // radius keeps it behind the door even on a busy St Giles evening.
         let mut at = position(p);
         let task = p.action & 255;
-        let tavern = (16..=28).contains(&task) && cooper::room(at).is_none();
+        let tavern = matches!(task, 16..=28 | 42) && cooper::room(at).is_none();
         if tavern {
             // The Eagle is west of St Giles. Its room keeps the same
             // pitch as the closest drinker changes, even mid-conversation.
@@ -491,7 +528,7 @@ impl Street {
             ),
             // Two draws from the cylinder (pumpStroke.js). The sound of
             // ale hitting the measure spans the short return between them.
-            20 | 24 | 25 if hit(14418) || hit(31326) => {
+            20 | 24 | 25 | 42 if hit(14418) || hit(31326) => {
                 if hit(14418) {
                     self.play(
                         c"ale",

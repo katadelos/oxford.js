@@ -1,8 +1,11 @@
-// Keeper coordinates, facing +Z. Lamb & Flag, Eagle & Child, Roebuck.
+import {capePump as cape} from '../../survey/cape.js'
+// Keeper coordinates, facing +Z. Lamb & Flag, Eagle & Child, Roebuck, Cape.
 // The swan neck stays fixed while the upright travels back to the keeper.
-export const beerPivots=[[-.145,1.396,.49],[-.145,1.206,.49],[-.145,1.353,.49]]
-export const gripHeight=[.18,.276,.191]
-export const nozzles=[[-.145,1.1195,.253],[-.145,.986,.256],[-.145,1.186,.282]]
+export const beerPivots=[[-.145,1.396,.49],[-.145,1.206,.49],[-.145,1.353,.49],
+  [-cape.hand,cape.pivot,cape.stand-cape.axis]]
+export const gripHeight=[.18,.276,.191,cape.grip]
+export const nozzles=[[-.145,1.1195,.253],[-.145,.986,.256],[-.145,1.186,.282],
+  [-cape.hand,cape.lip,cape.stand-cape.jet]]
 const strokes=[.22,.478]
 function ease(t,start,duration){
   const u=Math.max(0,Math.min(1,(t-start)/duration))
@@ -20,7 +23,7 @@ export function pullAngle(index,t){
   // Interpolate on the same stations as the baked wrists and native
   // lever, especially through the quick return between pulls.
   const u=32*t,j=Math.floor(u),r=u-j
-  const stop=[.84,.84,.84][index]
+  const stop=index===3?.76:.84
   return stop*((1-r)*travel(j/32)+r*travel((j+1)/32))
 }
 

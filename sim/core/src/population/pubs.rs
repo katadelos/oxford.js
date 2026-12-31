@@ -1,9 +1,11 @@
 //! Give each place at the bar or a table to one local adult with a free
 //! interval at home. Their own street journey joins the fitted room path.
+use super::demography::Age;
 use super::plans::draw;
 use super::routing::access;
 use super::*;
-use crate::services::town::bookings;
+use crate::protocol::garb;
+use crate::services::town::{bookings, cape_engine, wheatsheaf_engine};
 
 const MIN: u64 = HZ * 60;
 
@@ -35,12 +37,28 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
     let mut houses = BTreeMap::new();
     for (i, b) in appointments.iter().enumerate() {
         houses
-            .entry(b.route[0])
+            .entry((b.in_yard(), b.route[0]))
             .or_insert_with(Vec::new)
             .push((i, b));
     }
-    for (door, mut slots) in houses {
-        let Some(node) = routing::entrance(city, door) else {
+    for ((yard, door), mut slots) in houses {
+        // The through passage from the High to Blue Boar Street is a
+        // footway. Join that graph, not a street outside the passage.
+        let node = if yard {
+            let (x, z) = door;
+            city.walk
+                .nodes
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| {
+                    n.kind == "walk" && n.x.abs_diff(x) < 5000 && n.z.abs_diff(z) < 5000
+                })
+                .min_by_key(|(_, n)| (n.x - x).pow(2) + (n.z - z).pow(2))
+                .map(|(i, _)| i as u32)
+        } else {
+            routing::entrance(city, door)
+        };
+        let Some(node) = node else {
             continue;
         };
         // One walk-distance survey per house. A neighbour across an
@@ -50,6 +68,8 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
         for (i, p) in people.iter().enumerate() {
             if p.visit.is_some()
                 || p.accompanied()
+                || (yard
+                    && (p.shift.is_some() || !matches!(p.profile.age, Age::Mature | Age::Older)))
                 || !matches!(
                     p.role,
                     Role::HomeWorker | Role::Resident | Role::Worker | Role::Student | Role::Don
@@ -67,15 +87,20 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
         if neighbours.is_empty() {
             continue;
         }
-        // Fill counter appointments first in small population scenarios.
-        slots.sort_by_key(|(_, b)| (b.order.is_none(), b.start));
+        // Fill shifts first, then the counter and tables in that order.
+        slots.sort_by_key(|(_, b)| (!b.keeper, b.order.is_none(), b.start));
         let pavement = point(city, node);
         for (i, b) in slots {
             let first = draw(seed, i as u32, 220) as usize % neighbours.len();
             for offset in 0..neighbours.len() {
                 let (j, distance) = neighbours[(first + offset) % neighbours.len()];
                 let p = &mut people[j];
-                if p.visit.is_some() {
+                if p.visit.is_some() || (b.lodge() && p.profile.female) {
+                    continue;
+                }
+                // Fit the shift between the resident's household calls.
+                // No second job, missed lecture or doubled-up workday.
+                if b.keeper && !matches!(p.role, Role::Resident | Role::HomeWorker) {
                     continue;
                 }
                 let inside = b.duration((pavement.x, pavement.z), p.pace);
@@ -95,10 +120,15 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
                     (16.., 0..=45) | (_, 0..=11) => 1,
                     _ => 0,
                 };
+                if b.keeper {
+                    p.work = node;
+                    p.profile.dress = garb::SHOP;
+                    p.profile.variant |= 1;
+                }
                 p.visit = Some(Box::new(Visit {
                     node,
                     booking: i,
-                    unsteady,
+                    unsteady: if b.keeper || b.lodge() { 0 } else { unsteady },
                     stage,
                     set_off,
                     travel,
@@ -112,6 +142,55 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
 }
 
 impl Population {
+    pub(super) fn sample_pubs(
+        &self,
+        city: &City,
+        tick: u64,
+        x: i32,
+        z: i32,
+        radius: i32,
+        out: &mut Vec<Pose>,
+    ) {
+        let mut keeper = None;
+        let mut yard_keeper = None;
+        let near = |p: Pose| {
+            Point {
+                x: p.x,
+                z: p.z,
+                y: p.y,
+            }
+            .within(x, z, radius)
+        };
+        for &id in &self.state.regulars {
+            let Some(p) = self.visiting_pose(city, tick, id) else {
+                continue;
+            };
+            let v = self.state.people[id as usize - 1].visit.as_ref().unwrap();
+            let b = &self.index(city).bookings[v.booking];
+            if b.keeper {
+                if b.in_yard() {
+                    yard_keeper = Some(p);
+                } else {
+                    keeper = Some(p);
+                }
+            }
+            if near(p) {
+                out.push(p)
+            }
+        }
+        for p in [
+            cape_engine(city, keeper),
+            wheatsheaf_engine(city, yard_keeper),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if near(p) {
+                out.push(p);
+            }
+        }
+    }
+
     pub(super) fn pub_pose(&self, city: &City, tick: u64, id: u32) -> Option<Pose> {
         let p = self.state.people.get(id.checked_sub(1)? as usize)?;
         let v = p.visit.as_ref()?;
@@ -142,7 +221,8 @@ impl Population {
             tick.saturating_sub(v.arrived),
             left,
         )?;
-        pose.flags |= bits::pack_outfit(p.profile.outfit());
+        pose.flags |=
+            bits::pack_outfit(p.profile.outfit()) | bits::pack_fitted(u32::from(b.at_counter()));
         if left == 0 {
             pose.speed = 0;
             pose.flags |= bits::pack_held(1);

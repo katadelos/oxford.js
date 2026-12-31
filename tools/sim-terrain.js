@@ -19,11 +19,11 @@ export function drivingTerrain(sample,openings){
   }
   // The gravel in Merton Front Quad is one open walking surface. The
   // street graph stops at the gate, too far away to board the aircraft.
-  // Sample the St Giles pubs and Roebuck to the back of the parlours.
+  // Sample the pubs to the back of the parlours.
   // Walking graph nodes out by the kerb don't give the floor at a pump.
   const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
     sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
-    sheet(313,240,327,258,.25),
+    sheet(432,348,448,376,.25),sheet(313,240,327,258,.25),sheet(1286,555,1312,579,.25),
     // Randolph. Take two or more samples per 315 mm tread round all
     // three turns. The writing desk is beyond the entrance tile.
     sheet(190,-27,209,-11,.125),

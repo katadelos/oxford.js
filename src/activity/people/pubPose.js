@@ -15,16 +15,16 @@ export function pubPose(out,clip,t,reachHand,pivot){
     {palm:new Vector3(...rig.reinGrip(2*i-1)),curl,lap})
   const cup=out[rig.bag]=new Matrix4()
   const grip=new Vector3(-.078,0,0)
-  const pour=clip===rig.lambPull||clip===rig.eaglePull||clip===rig.roebuckPull
+  const pump=[rig.lambPull,rig.eaglePull,rig.roebuckPull,rig.capePull].indexOf(clip)
+  const pour=pump>=0
   const wipe=clip===rig.wipeGlass
   if(pour||wipe||clip===rig.barWait||clip===rig.barWalk||clip===rig.barTurn||clip===rig.serve){
     const centre=new Vector3(.064,1.134+.008*beat,.283)
     const right=new Vector3(-.158,.897+.009*wave,.203)
     let tilt=0,turn=0
     if(pour){
-      const index=clip===rig.lambPull?0:clip===rig.eaglePull?1:2
-      const [x,y,z]=beerPivots[index],[nx,ny,nz]=nozzles[index]
-      const r=gripHeight[index],angle=pullAngle(index,t)
+      const [x,y,z]=beerPivots[pump],[nx,ny,nz]=nozzles[pump]
+      const r=gripHeight[pump],angle=pullAngle(pump,t)
       // Clear the return of the counter before sliding under the
       // outlet. Keep both hands in contact until the second return.
       const slide=fade(.091,.196)-fade(.723,.87)

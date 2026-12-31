@@ -644,6 +644,11 @@ impl Population {
             }
         }
         let mut flags = p.profile.flags(p.pace, self.state.wet, p.pattern);
+        // Keep the indoor reach and stride on the walk to and from work.
+        let fitted = p.shift.is_some()
+            || p.visit
+                .as_ref()
+                .is_some_and(|v| self.index(city).bookings[v.booking].at_counter());
         if let Some(v) = &p.order
             && (p.stage == v.stage || p.stage == v.stage + 1)
         {
@@ -663,7 +668,7 @@ impl Population {
             speed: (u64::from(m.step) * HZ / (m.end - m.start)) as i32,
             travel: m.travel(tick).min(i32::MAX as u64) as i32,
             flags: bits::pack_held(u32::from(trip.hold != Hold::Clear))
-                | bits::pack_fitted(u32::from(p.shift.is_some()))
+                | bits::pack_fitted(u32::from(fitted))
                 | bits::pack_unsteady(p.unsteady(tick))
                 | flags,
             action,
@@ -689,18 +694,7 @@ impl Population {
 
     pub fn sample(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32, out: &mut Vec<Pose>) {
         self.sample_works(city, tick, x, z, radius, out);
-        for &id in &self.state.regulars {
-            if let Some(p) = self.visiting_pose(city, tick, id)
-                && (Point {
-                    x: p.x,
-                    z: p.z,
-                    y: p.y,
-                })
-                .within(x, z, radius)
-            {
-                out.push(p);
-            }
-        }
+        self.sample_pubs(city, tick, x, z, radius, out);
         for j in &self.state.journeys {
             if !j.indoor && j.motion.at(tick).within(x, z, radius) {
                 out.push(self.pose(city, tick, j));
@@ -763,9 +757,13 @@ impl Population {
             }
         }
         if let Some(pose) = self.pub_pose(city, tick, id) {
-            result["state"] = json!("at_pub");
-            result["pub"] =
-                json!(self.index(city).bookings[p.visit.as_ref().unwrap().booking].name);
+            let booking = &self.index(city).bookings[p.visit.as_ref().unwrap().booking];
+            result["state"] = json!(if booking.keeper {
+                "pub_shift"
+            } else {
+                "at_pub"
+            });
+            result["pub"] = json!(booking.name);
             result["pose"] = json!(pose);
         } else if p.slot == ROUTING {
             result["state"] = json!("routing");

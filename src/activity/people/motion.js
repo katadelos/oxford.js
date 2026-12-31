@@ -329,7 +329,7 @@ function pose(clip,phase,grip=morrisGrip){
   const driving=clip===rig.driving||coach||waiting||motoring
   const platform=clip===rig.tramDrive||clip===rig.collectFare,boarding=clip===rig.tramStep
   const tram=clip===rig.tramSeat||clip===rig.tramWatch
-  const pub=clip>=rig.seatSip&&clip<=rig.barTurn
+  const pub=clip>=rig.seatSip&&clip<=rig.barTurn||clip===rig.capePull
   const bench=pub&&clip<=rig.seatListen||clip===rig.cutFruit||clip===rig.ledger
   const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||tram||driving||afloat||bench
   const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn||clip===rig.barTurn

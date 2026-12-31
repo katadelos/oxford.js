@@ -46,12 +46,13 @@ export const sway=Gait.SWAY,stagger=Gait.STAGGER,catchLeft=Gait.CATCH_LEFT,recov
 export const stirPan=recoverRight+1,cutFruit=stirPan+1,tiePot=cutFruit+1
 export const pushBarrow=tiePot+1,holdBarrow=pushBarrow+1
 export const packPot=holdBarrow+1,scoopSugar=packPot+1,passCrate=scoopSugar+1,carryCrate=passCrate+1
-export const ledger=carryCrate+1,punchClock=ledger+1,poseClips=punchClock+1
+export const ledger=carryCrate+1,punchClock=ledger+1,capePull=punchClock+1,poseClips=capePull+1
 // Town task and hand-prop order in services/town.rs. The empty cart
 // and clock-out play the original clip backwards in both viewers.
 export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read,
   seatSip,seatTalk,seatListen,standSip,lambPull,wipeGlass,standTalk,standListen,eaglePull,roebuckPull,barWait,serve,receive,
-  stirPan,cutFruit,tiePot,pushBarrow,holdBarrow,pushBarrow,packPot,scoopSugar,passCrate,carryCrate,ledger,passCrate,punchClock]
+  stirPan,cutFruit,tiePot,pushBarrow,holdBarrow,pushBarrow,packPot,scoopSugar,passCrate,carryCrate,ledger,passCrate,punchClock,
+  capePull]
 export const townPieces=32
 export const stepLength=Array.from({length:poseClips},(_,i)=>
   i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:i===barWalk?steps[dress]:

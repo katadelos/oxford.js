@@ -2,11 +2,12 @@ import * as T from 'three'
 import {coachParts} from './coachwork.js'
 import {axis} from './coachMetal.js'
 import {gold,trim,iron} from './coachGear.js'
+import {capePump} from '../survey/cape.js'
 export {beerPivots,gripHeight} from './people/pumpStroke.js'
 
 // One working motion per case. The other pulls and all the spouts
 // stay with the building. Local origin is the through-pin between the
-// stationary cheeks. All three servers face +Z in the upright frame.
+// stationary cheeks. All servers face +Z in the upright frame.
 // Match the neighbouring pulls' silhouettes at rest. Finishes and
 // construction are inferred, with no beer names or pump clips.
 const plate='#cc9e53',porcelain='#f4e7cd'
@@ -64,7 +65,15 @@ function roebuck(f){
     [.317,.022],[.326,.031],[.335,.031],[.346,.025],[.352,.011],[.352,0]])
 }
 
-const handles=[lamb,eagle,roebuck]
+function cape(f){
+  turn(f,plate,capePump.foot)
+  turn(f,porcelain,capePump.handle)
+  turn(f,plate,capePump.cap)
+  f.ring([0,.043,0],axis.y,.024,.002,trim,24)
+  f.box(0,.3032,0,.009,.0008,.001,iron)
+}
+
+const handles=[lamb,eagle,roebuck,cape]
 export function beerLever(index){
   const [{geometry}]=coachParts(f=>{
     tongue(f)

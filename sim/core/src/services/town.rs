@@ -7,8 +7,10 @@ pub(crate) mod cooper;
 mod pubs;
 mod randolph;
 mod roebuck;
+mod wheatsheaf;
 use pubs::*;
-pub(crate) use pubs::{Booking, bookings};
+pub(crate) use pubs::{Booking, bookings, cape_engine};
+pub(crate) use wheatsheaf::wheatsheaf_engine;
 
 const MIN: u64 = 60 * HZ;
 const HOUR: u64 = 60 * MIN;
@@ -77,7 +79,7 @@ fn gesture(id: u32, task: u32, item: u32, age: u64) -> u32 {
         cooper::STIR..=cooper::PUNCH => cooper::period(id, task),
         SET_DOWN | TAKE => HZ,
         SEATED_SIP | STAND_SIP => 4 * HZ,
-        PULL | EAGLE_PULL | ROEBUCK_PULL => DRAW,
+        PULL | EAGLE_PULL | ROEBUCK_PULL | CAPE_PULL => DRAW,
         WIPE => 5 * HZ,
         KNOCK => HZ,
         CHOP => 3 * HZ / 2,

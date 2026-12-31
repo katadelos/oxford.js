@@ -53,6 +53,7 @@ pub(super) fn customers(out: &mut Vec<Booking>) {
         route.push(hotel(at));
         out.push(Booking {
             name: "Roebuck",
+            keeper: false,
             route,
             seat: if order.is_some() { 0 } else { STOOL },
             facing: hotel(facing),
@@ -141,7 +142,7 @@ impl Rooms<'_, '_> {
         // twelve seconds before the bar closes and cut a stroke in half.
         let open = minute >= 10 * 60 + 45 && clock < 22 * HOUR + 30 * MIN;
         self.street.engine(
-            2,
+            Engine::Roebuck,
             hotel(PUMP),
             hotel(FACING),
             self.floor,

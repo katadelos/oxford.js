@@ -112,7 +112,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   // to the crowd, coachwork and tack before their first colour pass.
   figures.attach(scene,display).traverse(shadeActor)
   motors.attach(scene,shadeActor)
-  const active=[],levers=[]
+  const active=[],levers=new Map()
   let frame=0,district=[]
   function frameRows(poses,seconds,camera,firstPerson){
     frame++
@@ -128,20 +128,25 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
       else cart.body=null
     }
     active.length=0
-    for(const lever of levers)if(lever)lever.visible=false
+    for(const lever of levers.values())lever.visible=false
     pans.mist.visible=false
     const ride=poses.find(p=>p.kind===Kind.PLAYER)?.parent
     for(const p of poses){
       if(p.kind===Kind.BEER_ENGINE){
         const i=p.flags
-        if(!levers[i]){
-          const lever=levers[i]=beerLever(i)
+        // Two houses can use the same pattern of handle.
+        let lever=levers.get(p.id)
+        if(!lever){
+          lever=beerLever(i)
+          levers.set(p.id,lever)
           scene.add(lever)
-          lever.traverse(m=>{if(m.isMesh){m.userData.dray=true;shadeActor(m)}})
+          // Receive the roof's shadow like the fixed grips alongside it.
+          lever.receiveShadow=true
+          lever.userData.dray=true
+          shadeActor(lever)
         }
         const [x,z]=world(p.x*.001,p.z*.001),a=p.heading-angle
         const [u,h,v]=beerPivots[i],s=Math.sin(a),c=Math.cos(a)
-        const lever=levers[i]
         lever.visible=true
         lever.position.set(x+c*u+s*v,p.y*.001+h,z-s*u+c*v)
         lever.rotation.set(-pullAngle(i,p.action/65536),a,0,'YXZ')

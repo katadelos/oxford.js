@@ -1,5 +1,5 @@
-//! Public rooms on St Giles, 1911. Street levels and furniture from the
-//! Lamb and Eagle house frames. Company, shifts, stock and orders staged.
+//! Public rooms on St Giles (1911), the Plain (1900) and Wheatsheaf Yard (1913).
+//! Company, shifts, stock and orders staged.
 use super::*;
 
 // Keep these in the order of rig.townClips and the pub pieces of townKit.
@@ -13,6 +13,7 @@ pub(super) const STAND_TALK: u32 = 22;
 pub(super) const STAND_LISTEN: u32 = 23;
 pub(super) const EAGLE_PULL: u32 = 24;
 pub(super) const ROEBUCK_PULL: u32 = 25;
+pub(super) const CAPE_PULL: u32 = 42;
 pub(super) const STAFF_IDLE: u32 = 26;
 pub(super) const ALE: u32 = 13;
 pub(super) const TANKARD: u32 = 14;
@@ -33,34 +34,77 @@ pub(super) fn measure(round: u64) -> (u32, u32) {
     }
 }
 
+// Flags select the corresponding grip in beerEngine.js.
+#[derive(Clone, Copy)]
+pub(super) enum Engine {
+    Lamb = 0,
+    Eagle = 1,
+    Roebuck = 2,
+    Cape = 3,
+    Wheatsheaf = 4,
+}
+
+impl Engine {
+    fn opening(self) -> u64 {
+        match self {
+            Self::Eagle => 9 * HOUR + 25 * MIN,
+            Self::Cape => 6 * HOUR + 45 * MIN,
+            Self::Wheatsheaf => wheatsheaf::OPEN,
+            _ => 9 * HOUR,
+        }
+    }
+}
+
+// The Cape handle remains visible at rest. Drive the pull from the
+// actual keeper's gesture, so an empty house cannot operate the engine.
+pub(crate) fn cape_engine(city: &City, keeper: Option<Pose>) -> Option<Pose> {
+    let bar = cape_bar();
+    let (x, z) = bar.at_pump;
+    let base = city.ground(x, z, 5000, false)?[2];
+    let floor = city.deck(x, z, base, true).ok()?.unwrap_or(base);
+    let phase = keeper
+        .filter(|p| p.action & 255 == CAPE_PULL)
+        .map_or(0, |p| p.action >> 16);
+    Some(lever(bar.engine, bar.at_pump, bar.facing, floor, phase))
+}
+
+pub(super) fn lever(engine: Engine, at: Point, facing: Point, y: i32, action: u32) -> Pose {
+    let (x, z) = at;
+    let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
+    Pose {
+        id: FIRST + 273 + engine as u32,
+        kind: kind::BEER_ENGINE,
+        x,
+        y,
+        z,
+        dx,
+        dz,
+        action,
+        // The Wheatsheaf has its own handle, mounted at the same
+        // height and throw as the four-way engine at the Roebuck.
+        flags: match engine {
+            Engine::Wheatsheaf => Engine::Roebuck as u32,
+            _ => engine as u32,
+        },
+        ..Pose::default()
+    }
+}
+
 impl Street<'_> {
     // A fitting stays in the room even when there is no one at the bar.
     // Use the keeper's frame and exactly the same stroke clock.
     pub(super) fn engine(
         &mut self,
-        index: u32,
+        engine: Engine,
         at: Point,
         facing: Point,
         y: i32,
         elapsed: Option<u64>,
     ) {
-        let (x, z) = at;
-        let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
         let action = elapsed
             .filter(|&age| age < DRAW)
             .map_or(0, |age| (age * 65536 / DRAW) as u32);
-        (self.emit)(Pose {
-            id: FIRST + 273 + index,
-            kind: kind::BEER_ENGINE,
-            x,
-            y,
-            z,
-            dx,
-            dz,
-            action,
-            flags: index,
-            ..Pose::default()
-        });
+        (self.emit)(lever(engine, at, facing, y, action));
     }
 }
 
@@ -86,6 +130,7 @@ pub(crate) struct Booking {
     pub end: u64,
     pub order: Option<(u64, u64)>,
     pub side: u32,
+    pub keeper: bool,
 }
 
 fn distance(a: Point, b: Point) -> u64 {
@@ -93,6 +138,29 @@ fn distance(a: Point, b: Point) -> u64 {
 }
 
 impl Booking {
+    pub(crate) fn in_yard(&self) -> bool {
+        matches!(self.name, wheatsheaf::HOUSE | wheatsheaf::LODGE)
+    }
+
+    pub(crate) fn lodge(&self) -> bool {
+        self.name == wheatsheaf::LODGE
+    }
+
+    fn floor(&self, city: &City, at: Point, leg: usize) -> Option<i32> {
+        if self.in_yard() {
+            return wheatsheaf::height(city, at, leg, self.lodge());
+        }
+        let (x, z) = at;
+        let base = city.ground(x, z, 5000, false)?[2];
+        Some(city.deck(x, z, base, true).ok()?.unwrap_or(base))
+    }
+
+    // Pump, spout and exchange point are fixed in the room. The hands
+    // of both people at the counter use the corresponding full-size rig.
+    pub(crate) fn at_counter(&self) -> bool {
+        self.keeper || self.order.is_some()
+    }
+
     fn length(&self, pavement: Point) -> u64 {
         distance(pavement, self.route[0])
             + self
@@ -107,6 +175,9 @@ impl Booking {
     }
 
     fn company(&self, t: u64) -> (u32, u32, u64) {
+        if self.lodge() {
+            return wheatsheaf::meeting(t, self.side);
+        }
         if let Some((take, serial)) = self.order {
             let full = measure(serial).1;
             if t < take {
@@ -190,8 +261,8 @@ impl Booking {
         let outbound = left < elapsed;
         let mut position = pavement;
         let mut facing = self.facing;
-        let mut walking = false;
-        for &end in &self.route {
+        let mut leg = self.route.len();
+        for (i, &end) in self.route.iter().enumerate() {
             let length = distance(position, end);
             if d < length {
                 let dx = end.0 - position.0;
@@ -200,15 +271,39 @@ impl Booking {
                 position = (position.0 + step(dx), position.1 + step(dz));
                 let sign = if outbound { -1 } else { 1 };
                 facing = (position.0 + sign * dx, position.1 + sign * dz);
-                walking = true;
+                leg = i;
                 break;
             }
             d -= length;
             position = end;
         }
+        let walking = leg < self.route.len();
+        if self.keeper && !walking {
+            let bar = if self.in_yard() {
+                wheatsheaf::bar()
+            } else {
+                cape_bar()
+            };
+            let job = duty(&bar, tick % DAY, id);
+            let (x, z) = job.at;
+            let (dx, dz) = direction((job.toward.0 - x) * 100, (job.toward.1 - z) * 100);
+            return Some(Pose {
+                id,
+                kind: kind::TOWNSPERSON,
+                x,
+                z,
+                dx,
+                dz,
+                y: self.floor(city, job.at, leg)?,
+                speed: job.pace as i32,
+                travel: (job.age * u64::from(job.pace) / HZ) as i32,
+                flags: bits::pack_pace(job.pace.max(950)),
+                action: gesture(id, job.task, job.item, job.age),
+                parent: 0,
+            });
+        }
         let (x, z) = position;
-        let base = city.ground(x, z, 5000, false)?[2];
-        let floor = city.deck(x, z, base, true).ok()?.unwrap_or(base);
+        let floor = self.floor(city, position, leg)?;
         let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
         let (task, item, age) = if walking {
             (IDLE, 0, elapsed)
@@ -242,47 +337,55 @@ impl Booking {
     }
 }
 
-struct Bar {
-    keeper: Person,
+pub(super) struct Bar {
     // The last point faces the server directly across the counter.
-    approach: [Point; 5],
-    serve: Point,
-    at_pump: Point,
-    facing: Point,
-    pump: u32,
-    interval: u64,
+    pub(super) approach: [Point; 5],
+    pub(super) serve: Point,
+    pub(super) at_pump: Point,
+    pub(super) facing: Point,
+    pub(super) engine: Engine,
+    pub(super) interval: u64,
 }
 
-fn serve(s: &mut Street, bar: Bar) {
+struct Duty {
+    at: Point,
+    toward: Point,
+    task: u32,
+    item: u32,
+    age: u64,
+    pace: u32,
+}
+
+impl Bar {
+    fn takes_order(&self, start: u64, drinking: u64) -> bool {
+        start >= self.engine.opening()
+            && start + drinking + 15 * HZ < 23 * HOUR
+            && (!matches!(self.engine, Engine::Wheatsheaf) || wheatsheaf::round(start))
+    }
+}
+
+// Each resident keeper and the two St Giles servers use the same sequence.
+// Only the employer decides when a particular keeper is here.
+fn duty(bar: &Bar, time: u64, id: u32) -> Duty {
     let order = *bar.approach.last().unwrap();
-    // The two houses have independent rounds, lining up once at 19:15.
+    // Independent rounds with a common service at 19:15.
     let cycle = bar.interval * MIN;
-    let round = (s.t + cycle - (19 * HOUR + 15 * MIN) % cycle) % cycle;
-    let start = s.t.saturating_sub(round);
+    let round = (time + cycle - (19 * HOUR + 15 * MIN) % cycle) % cycle;
+    let start = time.saturating_sub(round);
     let serial = (start / cycle) as u32;
     let drinking = 5 * MIN + (serial as u64 * 41 % 149) * HZ;
     let (filling, full) = measure(serial.into());
-    let (index, opening) = if bar.pump == EAGLE_PULL {
-        (1, 9 * HOUR + 25 * MIN)
+    let t = if bar.takes_order(start, drinking) {
+        round
     } else {
-        (0, 9 * HOUR)
+        cycle
     };
-    let open = start >= opening && start + drinking + 15 * HZ < 23 * HOUR;
-    let keeper = bar.keeper;
-    let t = if open { round } else { cycle };
     let (x, z) = bar.serve;
     let (dx, dz) = (bar.at_pump.0 - x, bar.at_pump.1 - z);
     let length = crate::distance(dx, dz) as u64;
     let walk = length * HZ / 790;
     let arrive = 13 * HZ;
     let leave = arrive + DRAW;
-    let Some(floor) = s.floor(bar.at_pump) else {
-        return;
-    };
-    s.engine(index, bar.at_pump, bar.facing, floor, t.checked_sub(arrive));
-    if s.t < opening || s.t >= 23 * HOUR {
-        return;
-    }
     // On the outward walk the server threads the gap between the two
     // hatches. Return with a full glass, back to the same place on the lip.
     if (arrive - walk..arrive).contains(&t) || (leave..leave + walk).contains(&t) {
@@ -300,31 +403,30 @@ fn serve(s: &mut Street, bar: Bar) {
             (0, bar.at_pump, u)
         };
         let toward = if at == facing { order } else { facing };
-        s.on_deck(
-            Person { item, ..keeper },
+        Duty {
             at,
             toward,
-            STAFF_IDLE,
+            task: STAFF_IDLE,
+            item,
             age,
-            790,
-            0,
-        );
+            pace: 790,
+        }
     } else if (arrive..leave).contains(&t) {
-        s.pose_at(
-            Person {
-                item: filling,
-                ..keeper
+        Duty {
+            at: bar.at_pump,
+            toward: bar.facing,
+            item: filling,
+            age: t - arrive,
+            pace: 0,
+            task: match bar.engine {
+                Engine::Lamb => PULL,
+                Engine::Cape => CAPE_PULL,
+                Engine::Eagle => EAGLE_PULL,
+                Engine::Roebuck | Engine::Wheatsheaf => ROEBUCK_PULL,
             },
-            bar.at_pump,
-            bar.facing,
-            bar.pump,
-            t - arrive,
-            0,
-            floor,
-            0,
-        );
+        }
     } else {
-        let wiping = (s.t + keeper.id as u64 * HZ) % (53 * HZ);
+        let wiping = (time + id as u64 * HZ) % (53 * HZ);
         let (task, item, age) = match t / HZ {
             18..=20 => (STAFF_IDLE, full, t - leave),
             21 => (SET_DOWN, full, t - 21 * HZ),
@@ -335,22 +437,47 @@ fn serve(s: &mut Street, bar: Bar) {
             _ if t < drinking && wiping / HZ >= 42 && wiping / HZ < 47 => (EXPLAIN, 0, wiping),
             _ => (STAFF_IDLE, 0, wiping),
         };
-        s.on_deck(Person { item, ..keeper }, bar.serve, order, task, age, 0, 0);
+        Duty {
+            at: bar.serve,
+            toward: order,
+            task,
+            item,
+            age,
+            pace: 0,
+        }
     }
 }
 
-fn counter(out: &mut Vec<Booking>, bar: Bar, name: &'static str) {
-    let cycle = bar.interval * MIN;
-    let opening = if bar.pump == EAGLE_PULL {
-        9 * HOUR + 25 * MIN
-    } else {
-        9 * HOUR
+fn serve(s: &mut Street, bar: Bar, keeper: Person) {
+    let Some(floor) = s.floor(bar.at_pump) else {
+        return;
     };
+    let d = duty(&bar, s.t, keeper.id);
+    let draw = matches!(d.task, PULL | EAGLE_PULL).then_some(d.age);
+    s.engine(bar.engine, bar.at_pump, bar.facing, floor, draw);
+    if s.t >= bar.engine.opening() && s.t < 23 * HOUR {
+        s.on_deck(
+            Person {
+                item: d.item,
+                ..keeper
+            },
+            d.at,
+            d.toward,
+            d.task,
+            d.age,
+            d.pace,
+            0,
+        );
+    }
+}
+
+pub(super) fn counter(out: &mut Vec<Booking>, bar: Bar, name: &'static str) {
+    let cycle = bar.interval * MIN;
     let mut start = (19 * HOUR + 15 * MIN) % cycle;
     while start < 23 * HOUR {
         let serial = start / cycle;
         let drinking = 5 * MIN + (serial * 41 % 149) * HZ;
-        if start >= opening && start + drinking + 15 * HZ < 23 * HOUR {
+        if bar.takes_order(start, drinking) {
             out.push(Booking {
                 name,
                 route: bar.approach.to_vec(),
@@ -360,6 +487,7 @@ fn counter(out: &mut Vec<Booking>, bar: Bar, name: &'static str) {
                 end: start + drinking,
                 order: Some((start + 22 * HZ, serial)),
                 side: 0,
+                keeper: false,
             });
         }
         start += cycle;
@@ -376,12 +504,11 @@ fn beerhouse() -> Bar {
     // Align the wrist with it, following the .16 skew of Wellington Place.
     let [apron, sill, lobby] = eagle_entry();
     Bar {
-        keeper: person(200, woman(SHOP) + 1, 0),
         approach: [apron, sill, lobby, eagle(-2980, -3510), eagle(-2945, -5326)],
         serve: eagle(-1795, -5326),
         at_pump: eagle(-2070, -7179),
         facing: eagle(-3070, -7019),
-        pump: EAGLE_PULL,
+        engine: Engine::Eagle,
         interval: 17,
     }
 }
@@ -395,16 +522,14 @@ fn eagle_entry() -> [Point; 3] {
 // https://oxfordhistory.org.uk/stgiles/tour/east/12_13_lamb.html
 // Keep visitors in No.12. The partitions, two smoke rooms and short
 // counter are projected back from SJCA BUNDLE12/210A (1935–36).
-fn inn(t: u64) -> Bar {
-    let keeper = if t < 16 * HOUR { 230 } else { 237 };
+fn inn() -> Bar {
     let [apron, arch, lane, sill] = lamb_entry(-8951);
     Bar {
-        keeper: person(keeper, woman(SHOP), 0),
         approach: [apron, arch, lane, sill, lamb(-1695, -8951)],
         serve: lamb(-2845, -8951),
         at_pump: lamb(-3570, -8420),
         facing: lamb(-4570, -8420),
-        pump: PULL,
+        engine: Engine::Lamb,
         interval: 13,
     }
 }
@@ -414,14 +539,40 @@ fn lamb_entry(z: i32) -> [Point; 4] {
     [lamb(2720, 850), lamb(2720, 0), lamb(2720, z), lamb(1200, z)]
 }
 
+// src/survey/cape.js, millimetres in the bow window frame. The working
+// bearing on the dresser is 145 mm to the keeper's right, with the
+// centre of the exchange 575 mm from either side of the counter.
+fn cape(x: i32, z: i32) -> Point {
+    let turn = |a, b| ((-616460_i64 * a as i64 - 787386_i64 * b as i64) / 1_000_000) as i32;
+    (1289990 + turn(x, z), 559327 + turn(z, -x))
+}
+
+fn iffley_door() -> [Point; 3] {
+    [(1287731, 562888), (1288930, 562835), (1290178, 562780)]
+}
+
+fn cape_bar() -> Bar {
+    let [apron, sill, lobby] = iffley_door();
+    Bar {
+        approach: [apron, sill, lobby, cape(1220, -3420), cape(720, -4980)],
+        serve: cape(720, -6130),
+        // Third spindle at +85 mm, 145 mm to the right of the keeper.
+        at_pump: cape(-60, -6830),
+        facing: cape(-60, -7830),
+        engine: Engine::Cape,
+        interval: 16,
+    }
+}
+
 // Licensing (Consolidation) Act 1910, Sixth Schedule 1B. Town weekday
 // closing hours 23:00–06:00. The smaller attendance windows are staged.
 pub(super) fn poses(s: &mut Street) {
-    serve(s, beerhouse());
-    serve(s, inn(s.t));
+    serve(s, beerhouse(), person(200, woman(SHOP) + 1, 0));
+    let relief = if s.t < 16 * HOUR { 230 } else { 237 };
+    serve(s, inn(), person(relief, woman(SHOP), 0));
 }
 
-fn table(
+pub(super) fn table(
     out: &mut Vec<Booking>,
     name: &'static str,
     aisle: &[Point],
@@ -451,6 +602,7 @@ fn table(
                 end: clock(until) - early * HZ,
                 order: None,
                 side,
+                keeper: false,
             });
         }
     }
@@ -466,7 +618,7 @@ fn appointments() -> Vec<Booking> {
     let eagle_name = "Eagle and Child";
     let lamb_name = "Lamb and Flag";
     counter(&mut out, beerhouse(), eagle_name);
-    counter(&mut out, inn(0), lamb_name);
+    counter(&mut out, inn(), lamb_name);
     // Pass the two short lobby screens at their open returns. Approach
     // the settles from an end, leaving the trestle in front of the knees.
     let e = eagle_entry();
@@ -615,5 +767,133 @@ fn appointments() -> Vec<Booking> {
         &[(1243, 1345), (1552, 1701), (1917, 2117)],
     );
     super::roebuck::customers(&mut out);
+    let name = "Cape of Good Hope";
+    let bar = cape_bar();
+    // An inferred weekday rota. Keep the window tables in use on the
+    // morning walk to work. Both changes of keeper fall between rounds.
+    for (start, end) in [
+        (bar.engine.opening(), 9 * HOUR + 49 * MIN),
+        (9 * HOUR + 53 * MIN, 15 * HOUR + 56 * MIN),
+        (16 * HOUR, 23 * HOUR),
+    ] {
+        let mut route = iffley_door().to_vec();
+        route.extend([
+            cape(2470, -3380),
+            cape(3080, -4700),
+            cape(3160, -5550),
+            cape(3090, -6280),
+            bar.serve,
+        ]);
+        out.push(Booking {
+            name,
+            route,
+            seat: 0,
+            facing: bar.approach[4],
+            start,
+            end,
+            order: None,
+            side: 0,
+            keeper: true,
+        });
+    }
+    counter(&mut out, bar, name);
+    // Arrive by the door on the same side as the table. Approach the
+    // far chair between the end of the bar and the round table edge.
+    let cowley = [(1292734, 556475), (1292865, 557668), (1293001, 558910)];
+    for (side, door, times) in [
+        (
+            -1,
+            cowley,
+            [
+                (652, 724),
+                (841, 917),
+                (1034, 1132),
+                (1210, 1328),
+                (1703, 1932),
+                (2021, 2215),
+            ],
+        ),
+        (
+            1,
+            iffley_door(),
+            [
+                (737, 838),
+                (914, 1018),
+                (1142, 1251),
+                (1448, 1604),
+                (1834, 2018),
+                (2110, 2240),
+            ],
+        ),
+    ] {
+        let aisle = cape(side * 2330, -3380);
+        table(
+            &mut out,
+            name,
+            &door,
+            [
+                (&[aisle, cape(side * 4060, -3640)], 465),
+                (
+                    &[
+                        aisle,
+                        cape(side * 2440, -4710),
+                        cape(side * 3060, -4970),
+                        cape(side * 4060, -5020),
+                    ],
+                    465,
+                ),
+            ],
+            &times,
+        );
+    }
+    // Behind the dresser the two passages serve different rooms.
+    // Take the bench from its open end, the chair from the aisle.
+    let parlour: Vec<_> = iffley_door()
+        .into_iter()
+        .chain([
+            cape(2470, -3380),
+            cape(3080, -4700),
+            cape(3160, -5550),
+            cape(3850, -6770),
+            cape(3950, -7660),
+            cape(3950, -8630),
+        ])
+        .collect();
+    table(
+        &mut out,
+        name,
+        &parlour,
+        [
+            (&[cape(3230, -8180), cape(2217, -8134)], 466),
+            (&[cape(3190, -9570), cape(2217, -9563)], 465),
+        ],
+        &[(1220, 1347), (1609, 1741), (1855, 2118)],
+    );
+    let club: Vec<_> = cowley
+        .into_iter()
+        .chain([
+            cape(-2470, -3380),
+            cape(-3080, -4700),
+            cape(-3160, -5550),
+            cape(-3820, -6490),
+            cape(-3920, -7660),
+            cape(-3920, -8580),
+            cape(-2740, -8880),
+            cape(-2740, -11580),
+            cape(-3800, -12870),
+            cape(-3800, -14900),
+        ])
+        .collect();
+    table(
+        &mut out,
+        name,
+        &club,
+        [
+            (&[cape(-4930, -14980), cape(-5285, -15916)], 466),
+            (&[cape(-3480, -15270), cape(-3878, -15916)], 465),
+        ],
+        &[(1312, 1433), (1742, 1921), (1956, 2132)],
+    );
+    wheatsheaf::appointments(&mut out);
     out
 }
