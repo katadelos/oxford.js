@@ -6,6 +6,7 @@ use super::*;
 pub(super) enum Journey {
     #[default]
     Free,
+    Tram(tram::Trip),
     Waiting {
         driver: usize,
         destination: Option<(i32, i32)>,
@@ -95,6 +96,7 @@ impl Traffic {
         let player = self.player;
         let (id, phase) = match self.journey {
             Journey::Free => return true,
+            Journey::Tram(trip) => return trip.valid(city, tick, player),
             Journey::Waiting { driver, .. } => {
                 return player.is_some_and(|p| p.parent == 0)
                     && self
@@ -143,6 +145,10 @@ impl Traffic {
         now: u64,
         events: &mut Vec<Event>,
     ) {
+        if let Journey::Tram(trip) = self.journey {
+            self.ride_tram(city, trip, now, events);
+            return;
+        }
         let Journey::Train {
             train,
             ref mut phase,

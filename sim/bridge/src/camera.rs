@@ -102,6 +102,9 @@ pub extern "C" fn ox_camera(
         }
     }
     if chase {
+        if mount == kind::TRAM {
+            offset[1] += 1.45;
+        }
         let reach = match mount {
             kind::MOTOR => (0.00133 * length as f32).max(4.4),
             kind::TRAIN => 18.,

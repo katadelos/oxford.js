@@ -1,6 +1,8 @@
-import {Bits,Kind,VehicleAction} from '../engine/simulation/protocol.js'
+import {Bits,Entity,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {Vector3} from 'three'
 import {townClips} from '../activity/people/rig.js'
+import {beerLever,beerPivots} from '../activity/beerEngine.js'
+import {pullAngle} from '../activity/people/pumpStroke.js'
 import {streetFigures} from './streetFigures.js'
 import {cabTypes,isPair,rearAxle} from '../activity/cabSeats.js'
 import {stationHorse} from '../activity/cabs.js'
@@ -103,7 +105,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   // to the crowd, coachwork and tack before their first colour pass.
   figures.attach(scene,display).traverse(shadeActor)
   motors.attach(scene,shadeActor)
-  const active=[]
+  const active=[],levers=[]
   let frame=0,district=[]
   function frameRows(poses,seconds,camera,firstPerson){
     frame++
@@ -118,8 +120,25 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
       else cart.body=null
     }
     active.length=0
+    for(const lever of levers)if(lever)lever.visible=false
     const ride=poses.find(p=>p.kind===Kind.PLAYER)?.parent
     for(const p of poses){
+      if(p.kind===Kind.BEER_ENGINE){
+        const i=p.flags
+        if(!levers[i]){
+          const lever=levers[i]=beerLever(i)
+          scene.add(lever)
+          lever.traverse(m=>{if(m.isMesh){m.userData.dray=true;shadeActor(m)}})
+        }
+        const [x,z]=world(p.x*.001,p.z*.001),a=p.heading-angle
+        const [u,h,v]=beerPivots[i],s=Math.sin(a),c=Math.cos(a)
+        const lever=levers[i]
+        lever.visible=true
+        lever.position.set(x+c*u+s*v,p.y*.001+h,z-s*u+c*v)
+        lever.rotation.set(-pullAngle(i,p.action/65536),a,0,'YXZ')
+        lever.updateMatrixWorld(true)
+        continue
+      }
       if(p.kind!==Kind.RESIDENT&&p.kind!==Kind.TOWNSPERSON&&p.kind!==Kind.CARRIAGE&&p.kind!==Kind.MOTOR&&p.kind!==Kind.PLAYER)continue
       const [x,z]=world(p.x*.001,p.z*.001),y=p.y*.001
       const u=(C*p.dx-S*p.dz)*1e-6,v=(S*p.dx+C*p.dz)*1e-6
@@ -130,10 +149,12 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           // supplies the passenger's eye, a train supplies the aisle floor.
           const vehicle=poses.find(q=>q.id===p.parent)
           if(vehicle&&vehicle.kind!==Kind.AIRCRAFT&&vehicle.kind!==Kind.MOTOR){
-            const seated=vehicle.kind!==Kind.TRAIN
+            const stairs=vehicle.kind===Kind.TRAM&&
+              (p.action===VehicleAction.BOARDING||p.action===VehicleAction.ALIGHTING)
+            const seated=vehicle.kind!==Kind.TRAIN&&!stairs
             const cab=cabTypes[metadata.vehicles[vehicle.flags]]
             const heading=p.heading-angle
-            patron.ride(eye.set(x,y,z),heading,seated?rig.passenger(heading,cab?.facing??0):null)
+            patron.ride(eye.set(x,stairs?y-1.65:y,z),heading,seated?rig.passenger(heading,cab?.facing??0):null,stairs)
           }
           continue
         }
@@ -145,12 +166,23 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         }
         actor.seen=frame
         const prop=p.kind===Kind.PLAYER?0:Bits.prop(p.flags)
+        actor.clip=p.clip;actor.cycle=p.phase;actor.weight=p.weight;actor.gaze=p.gaze
         if(p.kind===Kind.TOWNSPERSON){
           const task=p.action&255
+          const id=p.id-Entity.TOWNSPERSON,pub=id>=200&&id<280
+          actor.sit=+(task>=16&&task<=18)
+          // Fitted seats and pumps in town/{pubs,roebuck}.rs. Keep the
+          // same stature on the way in and through the handover.
+          actor.scale=pub?1:p.scale
+          actor.build=pub?1:p.build
           actor.rest=townClips[task]
           actor.restCycle=(p.action>>>16)/65536
           actor.townItem=(p.action>>>8)&255
-          actor.talking=task===1||task===2||task===5||task===7||task===8
+          actor.talking=task===1||task===2||task===5||task===7||task===8||task===17||task===22
+          // Residual turning weight must not move the glass away from the
+          // pump. Only the carrying action blends in a walking cycle.
+          if(task>=16&&task!==26)actor.weight=0
+          if(task===16||task===19)actor.gaze=0
         }
         actor.companion=p.kind===Kind.RESIDENT?Bits.companion(p.flags):0
         actor.travel=p.travel*.001
@@ -158,7 +190,6 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         actor.umbrella=prop===2
         actor.x=x;actor.z=z;actor.y=y
         actor.pace=p.speed*.001
-        actor.clip=p.clip;actor.cycle=p.phase;actor.weight=p.weight;actor.gaze=p.gaze
         actor.turning=p.stride===0;actor.continuous=p.continuous
         actor.facing=actor.heading=p.heading-angle
         actor.sin=u;actor.cos=v

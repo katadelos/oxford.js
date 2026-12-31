@@ -57,6 +57,8 @@ struct Preferences {
     @Published var insideCellar = false
     @Published var writing = false
     @Published var nearMotor = false
+    @Published var tramAction = ""
+    var onTram: Bool { nav?.aboard == OX_KIND_TRAM }
     @Published var parkedName = ""
     @Published private(set) var nearMayfly = false
     @Published var driving = false
@@ -83,6 +85,7 @@ struct Preferences {
     var cabRiding: Bool { nav?.aboard == OX_KIND_CARRIAGE }
     var mode: String {
         if insideCellar { return "Return to market" }
+        if onTram { return tramAction.isEmpty ? "Top deck" : tramAction }
         if driving || aboard { return "Alight" }
         if flying { return "Land" }
         return orbit == nil ? "Orbit" : "Walk"
@@ -155,7 +158,8 @@ struct Preferences {
                 apply()
                 ready = true
                 if defaults.string(forKey:"snapshot") != nil { return }
-                if nav.places[nav.selected].flying { r.orbit = Orbit(nav) }
+                let here = nav.places[nav.selected]
+                if here.flying && !nav.follow { r.orbit = Orbit(nav,focus:here.focus) }
                 pause()
                 if let entry = pending { choose(entry) }
                 else if defaults.string(forKey:"open") == "map" { self.atlas() }
@@ -253,7 +257,7 @@ struct Preferences {
         if button === pad.buttonA && !driving {
             if flying { atlas() }
             else if orbit != nil { changeMode() }
-            else if renderer?.door != nil || nearMotor || train != nil { _ = press("e") }
+            else if renderer?.door != nil || !tramAction.isEmpty || nearMotor || train != nil { _ = press("e") }
             else if lock != nil { _ = press("l") }
             else { atlas() }
         }
@@ -407,7 +411,7 @@ struct Preferences {
         let nav = r.navigation
         nav.visit(index)
         if nav.places[index].flying {
-            let orbit = Orbit(nav)
+            let orbit = Orbit(nav,focus:nav.places[index].focus)
             if walk { self.walk(orbit.target,heading:nav.yaw,deck:false) }
             else { r.orbit = orbit }
         } else { self.walk(nav.position,heading:nav.yaw) }
@@ -560,6 +564,8 @@ struct Preferences {
         case "l" where flying: changeMode()
         case "c": changeView()
         case "e" where driving, "b" where aboard: alight()
+        case "b" where !tramAction.isEmpty, "e" where !tramAction.isEmpty:
+            if onTram { alight() } else { engine.boardTram() }
         case "e" where nearMotor: boardMotor()
         case "n" where train != nil: engine.wait(OX_EVENT_TRAIN_ARRIVED,id:train?.id ?? 0)
         case "e" where !flying: engine.near(OX_KIND_TRAIN,OX_COMMAND_BOARD)
@@ -588,13 +594,33 @@ struct Preferences {
         if parkedName != name { parkedName = name }
         if nearMotor != (parked != nil) { nearMotor = parked != nil }
         var line = ""
+        var tramButton = ""
+        if !hiring, let tram = nav.tram {
+            let route = ["Cowley Road","Railway Stations","New Hinksey","Banbury Road"][Int(tram.flags)]
+            if onTram {
+                switch nav.player?.action {
+                case OX_VEHICLE_ACTION_BOARDING: line = "Boarding · " + route
+                case OX_VEHICLE_ACTION_ALIGHTING: line = "Alighting · " + route
+                case OX_VEHICLE_ACTION_STOP_REQUESTED:
+                    line = "Stop requested · " + route
+                    tramButton = "Cancel stop"
+                default:
+                    line = "Top deck · " + route
+                    tramButton = tram.speed == 0 ? "Alight" : "Request stop"
+                }
+            } else {
+                line = "Tram · " + route
+                tramButton = "Board upstairs"
+            }
+        }
+        if tramAction != tramButton { tramAction = tramButton }
         if let lock {
             line = nav.lockName(lock.pose.id) + (lock.manual ? " · Manual" : " · Automatic")
         } else if let door = r.door { line = door }
         else if driving { line = nav.vehicle(driver)?.make ?? "Driving" }
         else if flying { line = "Aerial screw" }
         else if cabRiding || hiring { line = cabRiding ? "Carriage" : "Cab requested" }
-        else if let p = train, let service = nav.service(p.id) { line = "Train " + service.number }
+        else if line.isEmpty, let p = train, let service = nav.service(p.id) { line = "Train " + service.number }
         if status != line { status = line }
         let angle = round((nav.yaw-surveyNorth)*180 / .pi)
         if compass != angle { compass = angle }
@@ -682,7 +708,11 @@ struct SimulationTravel: View {
         } else if !s.status.isEmpty {
             HStack {
                 Text(s.status)
-                if s.driving {
+                if s.onTram {
+                    Button(s.nav?.outside == true ? "Top deck" : "Outside") { s.changeView() }
+                } else if !s.tramAction.isEmpty {
+                    Button(s.tramAction) { s.engine.boardTram() }
+                } else if s.driving {
                     Button(s.chauffeur ? "Take over" : "Chauffeur") {
                         if s.chauffeur { s.takeOver() } else { s.atlas() }
                     }

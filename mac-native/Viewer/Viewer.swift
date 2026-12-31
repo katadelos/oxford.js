@@ -318,8 +318,12 @@ private struct Controls: View {
                 if !s.collapsed {
                     HStack(alignment:.bottom) {
                         if s.orbit != nil && s.scale > 0 {
-                            let metres = [1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].first { Float($0)*s.scale > 63 } ?? 5000
-                            VStack { Text("\(metres) m"); Rectangle().frame(width:min(160,CGFloat(s.scale)*CGFloat(metres)),height:2) }.panel(10)
+                            let units: [Float] = [0.01,0.02,0.05,0.1,0.2,0.25,0.5,1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
+                            let span = units.first { $0*s.scale > 63 } ?? 5000
+                            VStack {
+                                Text(span < 1 ? "\(Int((100*span).rounded())) cm" : "\(Int(span)) m")
+                                Rectangle().frame(width:CGFloat(s.scale*span),height:2)
+                            }.panel(10)
                         }
                         Spacer()
                         #if os(macOS)

@@ -18,6 +18,7 @@ final class Orbit {
     private var glide: (from: Pose, to: Pose, duration: Float, elapsed: Float)?
     private var aspect: Float = 1
     private let nav: SceneNavigation
+    private let minimum: Float
     var target: SIMD3<Float> { pose.target }
     var radius: Float { pose.radius }
     var yaw: Float { pose.yaw }
@@ -32,11 +33,14 @@ final class Orbit {
     private var slope: Float { tan(fov * .pi/360) }
     private var right: SIMD3<Float> { SIMD3(cos(yaw),0,sin(yaw)) }
 
-    init(_ nav: SceneNavigation) {
+    init(_ nav: SceneNavigation, focus: Float? = nil) {
         self.nav = nav
+        minimum = focus == nil ? 7 : 0.5
         let p = nav.position, tilt = min(nav.pitch,17 * .pi/180)
         let height = p.y-nav.height(p.x,p.z)
-        let range: Float = tilt < -0.15 ? max(10,(height-3)/(-sin(tilt))) : 12
+        // Aim at the vessel or table in close views. A target several
+        // rooms away can be below ground, lifting the eye on the first pan.
+        let range: Float = focus ?? (tilt < -0.15 ? max(10,(height-3)/(-sin(tilt))) : 12)
         pose = Pose(target: p, radius: range, yaw: nav.yaw, pitch: tilt)
         pose.target += pose.forward*range
     }
@@ -69,7 +73,7 @@ final class Orbit {
 
     func zoom(_ factor: Float, at cursor: SIMD2<Float>? = nil) {
         var end = cursor == nil ? glide?.to ?? pose : pose
-        let r = simd_clamp(end.radius*factor,7,min(20500,max(6400,5700/aspect)))
+        let r = simd_clamp(end.radius*factor,minimum,min(20500,max(6400,5700/aspect)))
         if let p = cursor {
             end.target += (right*(p.x*aspect) + simd_cross(right,pose.forward)*p.y)*(slope*(end.radius-r))
         }

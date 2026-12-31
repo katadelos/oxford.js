@@ -148,7 +148,7 @@ final class Soundscape {
     }
 
     private static let beds = ["wind", "rain", "patter", "water", "engine", "wheels", "crowd", "hiss", "rolling"]
-    private static let rolling = ["tramRoll","cycleChain"]
+    private static let rolling = ["tramRoll","cycleChain","tavern"]
 
     // The worker owns the whole unpublished effects graph. It never opens
     // the output device or activates a session while a menu is on screen.

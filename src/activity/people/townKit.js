@@ -1,11 +1,95 @@
 import {sculpt,tint} from './figure.js'
-import {bag,townPieces} from './rig.js'
+import {bag,parasol,caseHand,rainHand,townPieces} from './rig.js'
 
 const willow=0xb98548,leather=0x673d25,brass=0xd2a759,paper=0xeadfc9,twine=0xe2c699
+
+// One imperial pint occupies 104 mm at an inside radius of 41.7 mm.
+// Both stages of each vessel share the same mouth, heel, grip and bore.
+// On the opaque actor pass the clear areas between the facets stay open.
+function measure({joint,line,loft,surface},item){
+  const pewter=item===14||item===18,empty=item===15,filling=item===16||item===18,tea=item===17
+  const edge=pewter?0xa6a7a2:tea?0xf0e6d4:0xb2c5c1
+  const finish=tea?'fixed':'tack'
+  const reflect=(p,t,j)=>p[3].multiplyScalar((j===2?1.52:.81)+.26*Math.cos(5*t))
+  const ring=(rows,c,shade=reflect)=>loft(rows.map(([y,r])=>[y,r,r]),c,28,shade,true)
+  joint(bag,finish)
+  ring([[-.065,0],[-.065,.048],[-.062,.051],[-.056,.051],[-.05,.046],[-.05,0]],edge)
+  ring([[.053,.045],[.061,.046],[.064,.0468],[.065,.045],[.065,.042],[.061,.0419],[.053,.0419]],edge)
+  line(edge,.008,[[-.044,.045,0],[-.063,.05,0],[-.081,.039,0],[-.078,-.004,0],
+    [-.065,-.031,0],[-.044,-.036,0]],.17,8,35)
+  if(pewter||tea){
+    // Interior wall and floor stay put, including while the liquid
+    // moves up the bore. The lower foot and raised bands take the light.
+    ring([[-.054,.047],[-.043,.047],[.031,.045],[.055,.045],[.055,.0419],
+      [-.05,.0419],[-.05,0]],edge,(p,t,j)=>{
+        const polish=.78+.32*Math.cos(4*t)+.16*Math.cos(9*t)
+        p[3].multiplyScalar(j<4?polish:j===4?.54:.28)
+      })
+    for(const y of [-.048,-.041,.038]){
+      const d=y<0?.047:.045
+      ring([[y-.002,d],[y-.001,d+.0015],[y+.001,d+.0015],[y+.002,d]],tea?0x274469:0xc0baa9)
+    }
+    for(const y of [.045,-.036])loft([[y-.01,.006,.009,0,-.046],[y+.01,.006,.009,0,-.046]],
+      edge,12,reflect,true)
+  }else{
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      line(i%3?0xadc1bd:0xe3e9da,i%3?.0011:.00185,[-.054,-.033,.056].map(y=>{
+        const r=y<0?.0465:.0448
+        return [r*Math.sin(a),y,r*Math.cos(a)]
+      }))
+    }
+  }
+  if(!empty){
+    joint(filling?caseHand:bag)
+    ring([[-.05,.0417],[.031,.0417],[.054,.0417],[.054,0]],tea?0x794627:0xb96a24,
+      (p,t,j)=>{
+        p[3].multiplyScalar((j===0?.47:j===3?.54:.91)+.25*Math.cos(8*t))
+        if(!tea&&!pewter&&j<3)p[3].lerp(tint(edge,1),.37*Math.cos(5*t)**12)
+      })
+    if(!tea){
+      if(filling)joint(rainHand)
+      const y=filling?0:.054
+      ring([[y-.001,.0418],[y+.005,.0418],[y+.007,.039],[y+.006,.028],[y+.007,.012],[y+.004,0]],
+        0xf3e3bc,(p,t,j)=>{
+          if(j>0&&j<5)p[1]+=.0012*Math.sin(6*t+j)
+          p[3].multiplyScalar(j===5?.78:.9+.1*Math.sin(7*t+j))
+        })
+    }
+  }
+  if(filling){
+    // Unit-height stream. The upper end stays at the outlet while
+    // the thinner lower end and its splash ring ride up with the head.
+    joint(parasol)
+    loft([[0,.008,.008],[.094,.0066,.0066],[.36,.007,.007],[.74,.0085,.0085],[1,.0095,.0095]],
+      0xe59b42,16,(p,t,j)=>{
+        p[3].multiplyScalar(.83+.22*Math.sin(3*t+j*.3))
+        p[3].lerp(tint(0xffedbd,1),.78*Math.cos(2*t+.23*j)**14)
+      },true)
+    ring([[.015,.006],[.052,.012],[.066,.015],[.035,.02]],0xf3dfaa,(p,t,j)=>{
+      if(j===2)p[1]+=.036*Math.sin(7*t)
+    })
+  }
+  if(empty){
+    // The cloth moves with the wiping hand. Fold the two faces in
+    // opposite directions under the palm and hem the hanging ends.
+    joint(parasol)
+    for(const sign of [-1,1])surface(14,18,(u,v)=>{
+      const wave=Math.sin(13*u+5*v)
+      const side=u*2-1,drape=Math.abs(2*v-1)
+      const x=.079*side*(1-.3*drape)+.006*wave
+      const y=-.017-.168*drape**2+.007*wave
+      const z=.079*Math.sin((v-.5)*Math.PI)+.007*Math.sin(19*u)+sign*.0015
+      return [x,y,z,tint(drape>.84&&drape<.97?0x8b453e:paper,.85+.21*wave)]
+    },false,sign<0)
+  }
+}
+
 // Cases, straps and basket bows share the hanging hand. Reading,
 // calling the news and working with tools use the two-hand poses.
 function goods(item){
-  const {joint,oval,loft,line,finish}=sculpt(0)
+  const model=sculpt(0)
+  const {joint,oval,loft,line,finish}=model
   joint(bag)
   function block(c,x,y,z,w,h,d){
     const a=y-h/2,b=y+h/2,r=w/2,s=d/2
@@ -17,7 +101,8 @@ function goods(item){
   function bow(c,r,drop,width){
     line(c,r,[[0,-drop,-width],[0,-.009,-.073],[0,0,0],[0,-.009,.073],[0,-drop,width]],0,5,28)
   }
-  if(item===1||item===7){
+  if(item>=13)measure(model,item)
+  else if(item===1||item===7){
     loft([[-.358,0,0],[-.352,.103,.153],[-.196,.143,.207],[-.195,.135,.199],
       [-.339,.095,.143],[-.34,0,0]],willow,28,null,true)
     for(let j=0;j<9;j++){
@@ -102,7 +187,7 @@ function goods(item){
     line(0xf0e6d4,.009,[[.047,.033,0],[.081,.019,0],[.08,-.019,0],[.043,-.031,0]],0,4,24)
   }
   return finish((joint,points)=>{
-    if([6,11,12].includes(item))return
+    if(item>=11||item===6)return
     for(let i=0;i<points.count;i++)
       points.setXYZ(i,points.getX(i)+.204,points.getY(i)+.694,points.getZ(i)+.103)
   })

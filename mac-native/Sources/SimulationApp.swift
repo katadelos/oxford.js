@@ -353,7 +353,21 @@ final class SimulationSession: ObservableObject {
         }
     }
 
-    func send(_ command: SimulationCommand) {
+    func boardTram() {
+        guard let observer, let tram = observer.stoppedTram else { status = "Move closer to a stopped tram"; return }
+        var steps: [SimulationCommand] = []
+        if !observer.follow {
+            let p = observer.location
+            steps.append(.init(verb:OX_COMMAND_RELOCATE,x:p.x,z:p.y))
+        }
+        steps.append(.init(verb:OX_COMMAND_BOARD,target:tram.id))
+        renderer?.orbit = nil
+        send(steps)
+    }
+
+    func send(_ command: SimulationCommand) { send([command]) }
+
+    private func send(_ commands: [SimulationCommand]) {
         guard let client else { return }
         Task {
             do {
@@ -361,7 +375,7 @@ final class SimulationSession: ObservableObject {
                     try await client.play(.normal)
                     speed = .normal
                 }
-                if let refusal = try await client.enqueue([command]).first?.error { status = refusal }
+                if let refusal = try await client.enqueue(commands).compactMap({ $0.error }).first { status = refusal }
             } catch { status = error.localizedDescription }
         }
     }
@@ -528,6 +542,7 @@ private struct SimulationView: View {
                             ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: OX_COMMAND_BOOK) } }
                             Button("Cancel") { session.send(.init(verb: OX_COMMAND_CANCEL)) }
                         }
+                        Button("Board tram upstairs") { session.boardTram() }
                         Button("Board train") { session.near(OX_KIND_TRAIN, OX_COMMAND_BOARD) }
                         Button("Alight") { session.send(.init(verb: OX_COMMAND_ALIGHT)) }
                         Menu("Drive") {

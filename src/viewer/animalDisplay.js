@@ -135,7 +135,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     camera.updateMatrixWorld()
     birds.begin(seconds,camera,pixels)
     cats.reset()
-    traffic.begin()
+    traffic.begin(rows.find(p=>p.kind===Kind.PLAYER)?.parent)
     punts.length=0
     for(const d of drays.values())d.visible=false
     for(const c of herd.values())c.mesh.visible=false

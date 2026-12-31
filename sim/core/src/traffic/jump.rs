@@ -100,6 +100,11 @@ impl Traffic {
                 p.parent = self.drivers[i].pose.id;
             }
         }
+        // A jump starts a new service day at the requested minute. A
+        // timed tram cannot carry its old rider into another trip.
+        if let Journey::Tram(trip) = origin.journey {
+            self.leave_tram(city, trip);
+        }
         if let Journey::Train { train: id, phase } = origin.journey {
             let exit = match phase {
                 Transfer::Alighting(_, p) => Some(p),

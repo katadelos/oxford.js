@@ -205,6 +205,19 @@ inline float3 tailoring(Surface s,float3 rgb,float3 colour,float3 n,float3 eye,f
     if(slot==50)slot=25; // spectacle rims
     if(slot==60)slot=24; // satchel leather
     float2 tex=s.uv;
+    if(slot==32) {
+        // Turned pewter and the narrow glints on a held glass. Keep the
+        // glint view-dependent as the drink tips towards the mouth.
+        float3 halfRay=normalize(eye+light);
+        float face=saturate(dot(n,halfRay));
+        float rim=schlickWeight(saturate(dot(n,eye)));
+        float sky=smoothstep(-.14f,.32f,reflect(-eye,n).y);
+        float3 shine=mix(float3(.65f),sqrt(max(rgb,0.f)),.32f);
+        float3 reflected=shine*ambient*(.074f+rim)*(.035f+.27f*sky);
+        lampGloss=.44f;
+        indirect=ambient*rgb+reflected;
+        return colour+reflected+direct*shine*pow(face,42.f)*.23f*max(.09f,1.f-5.f*variance);
+    }
     if(slot==1 || (slot>=34 && slot<=36)) {
         // Both the living rig and the seated meshes carry these metre
         // coordinates from the bind pose. Resolve pores only up close.

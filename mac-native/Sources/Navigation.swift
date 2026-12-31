@@ -5,6 +5,7 @@ struct Place: Decodable {
     let name, anchor: String
     let x, y, z, heading, pitch: Float
     let flying: Bool
+    let focus: Float?
 }
 
 typealias StreetPoint = SIMD2<Double>

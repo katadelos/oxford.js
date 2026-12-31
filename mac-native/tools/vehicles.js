@@ -12,6 +12,8 @@ import {aviator,character,coachman,carrier} from '../../src/activity/people/pale
 import {seated} from '../../src/activity/people/rig.js'
 import {figurePose,figurePoint} from './people.js'
 import {transport} from './transport.js'
+import {beerLever,beerPivots} from '../../src/activity/beerEngine.js'
+import {pullAngle} from '../../src/activity/people/pumpStroke.js'
 import {freight} from './freight.js'
 
 const white=new T.MeshLambertMaterial({vertexColors:true})
@@ -210,11 +212,17 @@ export async function vehicles(actors,ground,write){
   for(let i=0;i<16;i++)actors.pose('fare',figurePose(passenger,seated,i/16))
   freight(actors,paint,horseFrame,driverRig())
   transport(actors)
+  // A rigid handle turns about the valve spindle. Sample the angle at
+  // the same 33 keyframes as the fingers rather than baking 33 meshes.
+  const pumps=beerPivots.map((pivot,i)=>{
+    actors.pose('handpull '+i,beerLever(i))
+    return {pivot,angles:Array.from({length:33},(_,j)=>pullAngle(i,j/32))}
+  })
   // The same lift as the browser, sampled into the native clip's +Z axes.
   const transfers=Array.from({length:packages},(_,i)=>Array.from({length:33},(_,j)=>{
     const t=j/32,[x,y,z]=packagePosition(i,t)
     return [[-z,y,x],handPosition(i,t,0),handPosition(i,t,1)]
   }))
-  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,transfers,stride,backStride,tack:Object.keys(Tack)}))
+  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,transfers,pumps,stride,backStride,tack:Object.keys(Tack)}))
   console.log(teams.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
 }

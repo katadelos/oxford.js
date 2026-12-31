@@ -8,6 +8,7 @@ mod passenger;
 mod player;
 mod queues;
 mod road;
+mod tram;
 mod wharf;
 mod work;
 mod yard;
@@ -676,11 +677,14 @@ impl Traffic {
             }
             _ if self.flying() => false,
             command::DRIVE | command::CHAUFFEUR | command::BRAKE | command::STEER
-                if !matches!(self.journey, Journey::Train { .. }) =>
+                if !matches!(self.journey, Journey::Train { .. } | Journey::Tram(_)) =>
             {
                 self.motor_command(city, c)
             }
             command::WALK if !matches!(self.journey, Journey::Road { .. }) => self.walk(c),
+            command::BOARD if c.target >= entity::TRAM && matches!(self.journey, Journey::Free) => {
+                self.board_tram(city, c)
+            }
             command::BOARD
                 if c.target >= entity::TRAIN && matches!(self.journey, Journey::Free) =>
             {
@@ -699,6 +703,7 @@ impl Traffic {
                 true
             }
             command::ALIGHT => match self.journey {
+                Journey::Tram(ref mut trip) => trip.request_stop(),
                 Journey::Train {
                     train,
                     phase: Transfer::Riding,

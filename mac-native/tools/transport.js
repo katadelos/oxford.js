@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {tramBoard,transportModel,passengers,boarding,cyclist} from '../../src/activity/transport.js'
-import {character} from '../../src/activity/people/palette.js'
+import {character,aviator} from '../../src/activity/people/palette.js'
 import * as rig from '../../src/activity/people/rig.js'
 import {figurePose} from './people.js'
 
@@ -32,6 +32,8 @@ export function transport(actors){
         for(const seat of moving)crew.add(rider(seat,i/16))
         actors.pose('tram crew',crew)
       }
+      const visitor={...character(0,aviator),patron:true}
+      for(let i=0;i<16;i++)actors.pose('tram stairs',figurePose(visitor,rig.walk,i/16))
       const fare=character(149)
       for(let i=0;i<=48;i++){
         const b=boarding(i*150)

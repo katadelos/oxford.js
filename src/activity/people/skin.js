@@ -120,7 +120,9 @@ const skin=`
       float t=actorClock+5.*shape.x;
       float blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
       bool speaking=(action.y>=264.&&action.y<297.)||(action.y>=858.&&action.y<957.)
-        ||(action.y>=${rig.hawk*rows}.&&action.y<${(rig.hawk+1)*rows}.);
+        ||(action.y>=${rig.hawk*rows}.&&action.y<${(rig.hawk+1)*rows}.)
+        ||(action.y>=${rig.seatTalk*rows}.&&action.y<${(rig.seatTalk+1)*rows}.)
+        ||(action.y>=${rig.standTalk*rows}.&&action.y<${(rig.standTalk+1)*rows}.);
       float beat=mod(action.y,33.)*.19635;
       float emphasis=speaking?1.-cycle.z*(1.-action.z):0.;
       float speech=(.49+.32*sin(13.*beat)+.19*sin(7.*beat))*emphasis;

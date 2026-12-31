@@ -6,21 +6,23 @@
 // The section, furniture, service fittings, colours and minor joinery are
 // interpretations. The heritage statement (pp.16–17) records neither an
 // earlier plan nor any early interior photograph.
-import {Color} from 'three'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {face,pi,sides} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {revolve} from '../../architecture/geometry/surfaces.js'
 import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
 import {retain} from '../../core/placement.js'
-import {bottle} from '../../architecture/shopVessels.js'
-import {tankard as mug} from '../../architecture/innFittings.js'
+import {bottle} from '../../architecture/barStock.js'
+import {polishedBar,backBar,finish,turned,brass,black as iron,steel as pewter} from './lambCabinet.js'
+import {wallFinishes,dressTables,mantel,shade,settleBack,stairJoinery} from './lambRooms.js'
+import {tankard as mug,motionBearing} from '../../architecture/innFittings.js'
 import {stairs} from '../../architecture/circulation/stairs.js'
 
-const plaster='#d9c9a6',oak='#765036',rail='#482d21',pine='#976a45'
-const mahogany='#683729',brass='#bd9252',pewter='#9f9884',iron='#302d29'
+const plaster=material('render','#e6d6b4'),oak=material('wood','#845734')
+const rail=material('wood','#533525'),pine=material('wood','#ac7d50')
+const mahogany=material('wood','#773d2c')
 const mark=(f,id,width,height)=>f.part(id,{kind:'fitting',x:0,y:height/2,width,height})
 function turn(f,c,x,z,y,trace){
-  revolve(f,new Color(c),trace.map(([v,r])=>[v+y,r]),{x,z,steps:12,range:185,caps:true})
+  turned(f,x,y,z,c.role?c:reliefColour(c,'glaze'),trace,20)
 }
 
 // Compare the four-motion engine at the George in Southwark (Victorian
@@ -35,11 +37,16 @@ function engine(f){
   casework.box(0,.944,.46,1.13,.038,.22,pewter)
   for(const k of sides)casework.box(k*.53,1.13,.364,.047,.345,.056,oak)
   for(const x of [-.36,-.12,.12,.36]){
-    casework.cyl(x,1.382,.24,.05,.068,.032,brass)
-    turn(casework,x>0?'#e7d7af':'#251e1a',x,.24,1.396,
-      [[0,.025],[.045,.032],[.083,.024],[.25,.045],[.297,.041],[.333,.028]])
-    casework.cyl(x,1.71,.24,.036,.038,.021,brass)
-    casework.ball(x,1.749,.24,.043,.038,.043,brass)
+    if(x===.12){
+      casework.cyl(x,1.374,.24,.054,.068,.009,brass)
+      motionBearing(casework,x,1.396,.24)
+    }else{
+      casework.cyl(x,1.382,.24,.05,.068,.032,brass)
+      turn(casework,x>0?'#e7d7af':'#251e1a',x,.24,1.396,
+        [[0,.025],[.045,.032],[.083,.024],[.25,.045],[.297,.041],[.333,.028]])
+      casework.cyl(x,1.71,.24,.036,.038,.021,brass)
+      casework.ball(x,1.749,.24,.043,.038,.043,brass)
+    }
     casework.cyl(x,1.206,.368,.049,.049,.038,brass,12,0,pi/2)
     casework.cyl(x,1.206,.432,.018,.018,.114,pewter,10,0,pi/2)
     casework.cyl(x,1.17,.477,.016,.019,.088,pewter)
@@ -76,6 +83,7 @@ function dresser(f){
     for(let i=0;i<5;i++)bottle(p,centre+(i-2)*.132,1.7905,.187,i+(k<0?3:0),k<0?'beer':'wine',.925)
   }
   engine(f)
+  backBar(p)
 }
 
 // Keep the working aisle on the north side. Removable fielded panels
@@ -88,18 +96,19 @@ function counter(f){
   for(const h of [.164,.899])p.box(0,h,-.074,w,.089,.053,oak)
   for(let i=0;i<5;i++){
     const x=(i-2)*w/5
-    p.box(x,.532,-.067,.483,.543,.055,'#774331')
-    p.box(x,.532,-.034,.426,.487,.037,'#633526')
+    p.box(x,.532,-.067,.483,.543,.055,material('wood','#774331'))
+    p.box(x,.532,-.034,.426,.487,.037,material('wood','#633526'))
     p.box(x,.831,-.048,.143,.037,.077,brass)
     p.box(x,.833,-.018,.093,.018,.021,rail)
     p.cyl(x,.18,.063,.021,.021,.258,brass,8,0,pi/2)
   }
   p.cyl(0,.18,.177,.028,.028,w-.18,brass,12,pi/2)
   p.box(0,.975,-.313,w,.074,.588,rail)
-  p.box(0,1.041,-.31,w,.059,.622,'#8e5436')
+  p.box(0,1.041,-.31,w,.059,.622,material('wood','#8e5436'))
   runMoulding(p,{path:[[-1.6,1,-.025],[1.6,1,-.025]],
-    section:profile(0,0).ovolo(.037,.031).astragal(.016).weather(.016,.007).points,colour:'#ac7750'})
+    section:profile(0,0).ovolo(.037,.031).astragal(.016).weather(.016,.007).points,colour:reliefColour('#bc895d','glaze')})
   p.obstacle(0,-.31,w,.62)
+  polishedBar(p)
   mug(p,.97,1.0705,-.219)
   mug(p,-1.16,1.0705,-.308)
 }
@@ -197,7 +206,7 @@ function parlourFire(f){
   p.box(0,.023,.465,1.61,.046,.464,'#494842')
   p.obstacle(0,.348,1.7,.696)
   p.box(0,.47,.293,.73,.85,.03,'#191917')
-  const draw=mouldings(p),ironwork=new Color(iron),marble=new Color(green)
+  const draw=mouldings(p),ironwork=finish(iron),marble=reliefColour(green,'glaze')
   const circle=(i,r,z)=>[r*Math.cos(i*pi/20),.572+r*Math.sin(i*pi/20),z]
   for(let i=0;i<20;i++){
     const a=circle(i,.307,.487),b=circle(i+1,.307,.487)
@@ -217,7 +226,7 @@ function parlourFire(f){
   p.box(0,1.196,.392,1.369,.041,.225,edge)
   p.box(0,1.243,.413,1.426,.057,.276,iron)
   // Pale broken seams in the painted finish, interrupted by the pads.
-  const vein=new Color('#8d9074')
+  const vein=reliefColour('#9a9d7d','glaze')
   for(const k of sides)for(const y of [.376,.75]){
     const x=k*.55,z=.479
     draw(vein,[x-.098,y-.053,z],[x+.018,y,z],[x+.033,y+.021,z])
@@ -225,6 +234,7 @@ function parlourFire(f){
     draw(vein,[x+.023,y+.012,z],[x+.105,y+.051,z],[x+.028,y+.006,z])
   }
   grate(p,.566,.421)
+  mantel(p,false)
 }
 
 // Large east-end stone fireplace against the old kitchen (A1–2,
@@ -249,6 +259,7 @@ function rearFire(f){
   runMoulding(p,{path:[[-1.107,1.349,.28],[-1.107,1.349,.62],[1.107,1.349,.62],[1.107,1.349,.28]],
     section:profile(-.014,0).ovolo(.042,.058).fillet(.021).cavetto(.033,.053).points,colour:trim})
   grate(p,.776,.321)
+  mantel(p,true)
   for(const k of sides){
     turn(p,brass,k*.903,.493,1.58,
       [[0,.089],[.036,.083],[.048,.046],[.066,.052],[.105,.035],[.133,.052],[.16,.055],[.194,.039],[.213,.06],[.222,.059]])
@@ -269,6 +280,7 @@ function rearFire(f){
 // chairs. Fit the settle between reveals, including its stopped ends.
 function settle(f,length){
   f.obstacle(0,.271,length,.542)
+  settleBack(f,length)
   f.box(0,.42,.278,length,.067,.526,pine)
   f.box(0,.235,.396,length,.34,.078,oak)
   f.box(0,.76,.074,length,.65,.056,oak,0,0,-.079)
@@ -300,7 +312,7 @@ function table(f,length){
   f.box(0,.217,0,.055,.082,length-.179,rail)
   // Through stretcher tenoned into the ends.
   for(const k of sides)f.box(0,.218,k*(length/2-.153),.341,.094,.072,oak)
-  for(let i=-1;i<=1;i++)f.box(i*w/3,.751,0,w/3-.002,.049,length,i?pine:'#a47852')
+  for(let i=-1;i<=1;i++)f.box(i*w/3,.751,0,w/3-.002,.049,length,i?pine:material('wood','#a47852'))
 }
 
 // A small circular top lets the sitter turn between the window and
@@ -340,6 +352,7 @@ function gas(f,x,z,h){
   p.cyl(0,y+.13,0,.125,.128,.032,brass,12)
   p.ball(0,y,0,.161,.175,.161,{gas:'#ffdfa4',burner:3})
   p.cyl(0,y-.168,0,.075,.041,.042,brass)
+  shade(p,y,h)
 }
 
 // The kink in A1–2 leaves a narrow service enclosure and the windowed
@@ -419,6 +432,9 @@ export function lambInterior(s,b){
   partition(s,-4.30,-1.943,-5.155,.816,3.23)
   partition(s,-4.30,-3.58,-6.204,1.28,3.23)
   houseStair(s)
+  stairJoinery(s)
+  wallFinishes(s)
+  dressTables(s)
   frontRoom(s)
   backRoom(s)
   gas(s,-2.131,-2.58,3.23)

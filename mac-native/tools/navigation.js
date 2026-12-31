@@ -11,7 +11,7 @@ export async function navigation(write){
   const locations=places.map(place=>{
     const [name,x,z]=place
     const {y,heading,pitch,walking}=viewpoint(place,ground.elevation,ground.streetClear)
-    return {name,anchor:anchorFor(name),x,y,z,heading,pitch,flying:!walking}
+    return {name,anchor:anchorFor(name),x,y,z,heading,pitch,flying:!walking,focus:place[6]}
   })
   await write('navigation.json',JSON.stringify({grids,tileSize,places:locations}))
   return ground

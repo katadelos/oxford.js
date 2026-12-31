@@ -13,10 +13,13 @@ import {picture,teaTable,writingDesk,gasPendant,halfCurtain} from '../../archite
 import {panel,shelves} from '../../architecture/craft/oak.js'
 import {tradePrint} from '../../architecture/tradePrint.js'
 import {beerEngine,goblet,tankard} from '../../architecture/innFittings.js'
-import {bottle,china} from '../../architecture/shopVessels.js'
+import {bottle} from '../../architecture/barStock.js'
+import {walls,casing,ceiling as ceilingTrim} from './roebuckJoinery.js'
+import {barBack,barCase,service,stool,post,office} from './roebuckService.js'
 
 const floor=.148,ceiling=3.342,high=ceiling-floor
-const oak=material('wood','#6b412b'),bright=reliefColour('#b68b4e','brass')
+const oak=material('wood','#6b412b'),gold=material('brass','#b68b4e')
+const bright=reliefColour(gold.tint,'polishedBrass')
 const show=ornament=>({ornament})
 export const saloon={floor:floor-.044,ceiling,depth:5.758}
 const back=-saloon.depth
@@ -30,6 +33,7 @@ export function saloonSash(f,i,opening){
     for(const k of sides)clearPane(face(f,0,k>0?.049:0),x,y+k*(h-.144)/4,w-.157,(h-.144)/2)
     f.box(x,y-h/2-.024,-.226,w+.147,.054,.19,oak)
     if(i<3)halfCurtain(f,x,y-h/2+.018,w-.068,[.897,.898,.756][i])
+    casing(face(f,x,0),w,i>=3&&i<6)
   })
 }
 
@@ -54,40 +58,32 @@ function buffet(f){
   for(const k of [-1,0,1])panel(face(f,k*.783,.308),{width:.774,height:.94,colour:oak})
   f.box(0,.986,0,2.514,.052,.644,show('#e1d4bb'))
   f.box(0,1.183,-.274,2.44,.344,.046,oak)
-  for(let i=0;i<4;i++)china(f,-.822+i*.513,1.012,.01,[0,1,3,2][i])
+  service(f)
 }
 
 function publicBar(f){
   const rack=face(f,0,back+.105)
   shelves(rack,{width:2.984,height:2.654,tiers:5,colour:oak})
-  for(let j=0;j<5;j++){
-    const y=.109+j*(2.654-.173)/5
-    for(const k of sides){
-      if(!j||j===2&&k<0){
-        for(let i=0;i<3;i++)china(rack,k*(.277+i*.456),y,.194,(i+j)%3)
-      }else{
-        const count=j===4?5:j===3&&k<0?8:4
-        for(let i=0;i<count;i++)bottle(rack,k*(.182+i*.149+(j===1?.39:0)),y,.185+.048*(i%2),i+j,j===1?'beer':'wine')
-      }
-    }
-  }
+  barBack(rack)
   const counter=face(f,.255,-2.314)
   counter.box(0,.505,0,2.91,1.01,.619,oak)
   for(let i=-2;i<=2;i++)panel(face(counter,.574*i,.347),{width:.571,height:.966,colour:oak})
   counter.box(0,.989,0,2.953,.056,.784,oak)
-  counter.box(0,.963,.395,2.96,.039,.041,show(bright))
-  beerEngine(counter,-.592,1.017,-.114,4)
+  counter.box(0,.963,.395,2.96,.039,.041,gold)
+  beerEngine(counter,-.592,1.017,-.114,4,1)
   bottle(counter,.803,1.017,.051,3)
   goblet(counter,.363,1.017,.271)
   tankard(counter,.552,1.017,.223,true,.24)
+  barCase(counter)
   for(const k of [-1,0,1]){
-    counter.cyl(k*1.193,.172,.463,.023,.023,.202,show(bright),10,0,pi/2)
+    counter.cyl(k*1.193,.172,.463,.023,.023,.202,gold,10,0,pi/2)
     const seat=face(f,.272+k*.851,-1.364)
-    revolve(seat,reliefColour(oak),[[0,.168],[.039,.162],[.084,.077],[.463,.038],
+    revolve(seat,reliefColour(oak.tint,'glaze'),[[0,.168],[.039,.162],[.084,.077],[.463,.038],
       [.546,.079],[.564,.082],[.631,.052],[.669,.197],[.708,.206]],{steps:16,range:95,caps:true})
     seat.cyl(0,.714,0,.189,.202,.052,show('#713733'),20)
+    stool(seat)
   }
-  counter.cyl(0,.172,.566,.027,.027,2.791,show(bright),12,pi/2)
+  counter.cyl(0,.172,.566,.027,.027,2.791,gold,12,pi/2)
   gasPendant(f,-.139,-1.912,high-.043,2.331)
 }
 
@@ -100,7 +96,10 @@ export function saloonRooms(front,cheeks){
   // A partition stops short of the back passage, so both the bar
   // and the writing tables have an approach from the side door.
   f.box(divide,high/2,-1.758,.126,high,3.196,'#d7c7a9')
-  for(const k of sides)f.box(divide+k*.073,1.03,-1.758,.043,.064,3.196,oak)
+  walls(f,front.w,divide)
+  ceilingTrim(f,-front.w/2+.16,divide,-7.132,-1.912)
+  ceilingTrim(f,divide,north.edge-.16,-.144,-2.63)
+  ceilingTrim(f,south.edge+.16,front.w/2-.16,8.495,-2.29)
   picture(f,-9.43,1.824,back+.013,3,1.53)
   picture(f,-4.69,1.845,back+.013,2,1.105)
   publicBar(face(f,-6.993,0))
@@ -116,7 +115,7 @@ export function saloonRooms(front,cheeks){
     if(j===2)continue
     for(let i=-3;i<=3;i++)if((i+j)%4!==1){
       const x=i*.195,y=2.089+j*.253
-      keys.cyl(x,y,.151,.019,.019,.141,show('#ae8852'),8,0,pi/2)
+      keys.cyl(x,y,.151,.019,.019,.141,gold,8,0,pi/2)
       keys.box(x,y-.043,.207,.055,.119,.019,show('#e4c790'))
     }
   }
@@ -124,6 +123,8 @@ export function saloonRooms(front,cheeks){
   tradePrint(desk,'ledger',.282,1.158,.028,.58,.42,0,{pitch:-pi/2})
   revolve(desk,bright,[[1.1,.098],[1.126,.105],[1.139,.092],[1.178,.074],[1.196,.023],
     [1.217,.013],[1.226,.026]],{x:1.438,z:.142,steps:20,caps:true,range:95})
+  office(desk,keys)
+  post(face(f,-2.314,back+.074))
   writingDesk(f,-2.313,-1.045,.084)
   teaTable(f,1.344,-1.362,-.304,2)
   picture(f,1.744,1.836,back+.013,1,1.19)

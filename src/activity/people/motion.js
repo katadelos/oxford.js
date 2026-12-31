@@ -3,6 +3,7 @@ import * as rig from './rig.js'
 import {cricketPose,wicketPose} from './cricketPose.js'
 import {cyclingPose} from './cyclingPose.js'
 import {townPose} from './townPose.js'
+import {pubPose} from './pubPose.js'
 import {cameraPose} from './cameraPose.js'
 import {stableGrip,stepUp} from './stablePose.js'
 
@@ -324,8 +325,9 @@ function pose(clip,phase,grip=morrisGrip){
   const driving=clip===rig.driving||coach||waiting||motoring
   const platform=clip===rig.tramDrive||clip===rig.collectFare,boarding=clip===rig.tramStep
   const tram=clip===rig.tramSeat||clip===rig.tramWatch
-  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||tram||driving||afloat
-  const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn
+  const pub=clip>=rig.seatSip&&clip<=rig.barTurn,bench=pub&&clip<=rig.seatListen
+  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||tram||driving||afloat||bench
+  const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn||clip===rig.barTurn
   const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
   const ease=clip===rig.amble?.78:carrying?.58:slow?.83:child?1.28:clip===rig.cautious?.71:1
   const sway=sin(cycle-.13)*effort,reach=cos(cycle+.12)*effort*ease
@@ -340,7 +342,7 @@ function pose(clip,phase,grip=morrisGrip){
   const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:
     clip===rig.hookTrace?.144:clip===rig.bellyBand?.063:clip===rig.liftShaft?.171*max(0,1-6*phase):
     climbing?.109+.045*cos(2*cycle):ducking?.226:0
-  const lift=sitting?(driving?rig.seatHeight+.09:tram?.523:.548)-.86:
+  const lift=sitting?(driving?rig.seatHeight+.09:tram?.523:bench?.559:.548)-.86:
     boarding?-.115*sin(phase*PI)**2:platform?-.014:
     effort?-.01-drop*cos(cycle+.13)**2:
     working||hitching||climbing||ducking?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
@@ -396,6 +398,15 @@ function pose(clip,phase,grip=morrisGrip){
   }else if(carrying){
     lean=.173+.016*cos(2*cycle)
     scan=.24*sin(cycle-.35)
+  }else if(pub){
+    const talk=clip===rig.seatTalk||clip===rig.standTalk
+    const emphasis=talk?smoothstep(sin(cycle-.56),-.23,.78):0
+    const reach=clip===rig.serve?phase:clip===rig.receive?1-phase:0
+    lean=(bench?.095:.041)+.018*sin(cycle)+.085*emphasis+.139*smoothstep(reach,0,.85)
+    twist=.053*sin(cycle)+.096*emphasis
+    scan=(talk?.56:.29)*sin(cycle)
+    roll=.014*sin(2*cycle)+.029*emphasis
+    bounce=.006*sin(2*cycle)
   }else if(platform){
     const driver=clip===rig.tramDrive
     lean=(driver?.076:.042)+.026*sin(2*cycle)
@@ -471,6 +482,7 @@ function pose(clip,phase,grip=morrisGrip){
       motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):
       length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting,coach,cab))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
+    if(pub)continue
     if(platform||boarding){
       platformHand(out,i,spine,cycle,clip===rig.tramDrive,boarding)
       continue
@@ -567,6 +579,7 @@ function pose(clip,phase,grip=morrisGrip){
   if(clip===rig.fielding)cricketPose(out,phase,leg,reachHand,pivot)
   if(clip>=rig.batting&&clip<=rig.bowlRun)wicketPose(out,clip,phase,leg,reachHand,pivot)
   if(clip>=rig.knock&&clip<=rig.tea)townPose(out,clip,phase,reachHand,pivot)
+  if(pub)pubPose(out,clip,phase,reachHand,pivot)
   if(clip===rig.cycling||clip===rig.balancing)cyclingPose(out,clip,phase,leg,reachHand,pivot)
   if(clip===rig.punt)riverPose(out,phase)
   // The apron clears the knees in front, a gown streams behind.
@@ -584,7 +597,7 @@ function pose(clip,phase,grip=morrisGrip){
       const cloth=new T.Vector3(side*rig.hipOffset,.56,.179).applyMatrix4(out[rig.coatHem+i])
       easeHem=max(easeHem,leg.z-cloth.z)
     }
-    const curl=driving||carrying||steering&&!i||stable||pram||dog&&i?.73:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
+    const curl=driving||carrying||steering&&!i||stable||pram||dog&&i?.73:pub?.55:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
     out[rig.tips+i]=out[rig.fingers+i].clone().multiply(pivot(.216*side,.671,.103,0,0,-side*curl))
   }
   // A fastening just above the knees lifts both quarters together.

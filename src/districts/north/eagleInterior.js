@@ -1,13 +1,15 @@
 import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {face,pi,sides} from '../../architecture/range.js'
-import {material} from '../../architecture/materials.js'
+import {tabletop,parlourWalls,gasTrim,fireGoods,shelfStock} from './eagleRoomDetails.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {loft} from '../../architecture/geometry/surfaces.js'
 import {course,profile} from '../../architecture/geometry/moulding.js'
 import {eagleBar,measure} from './eagleInteriorBar.js'
 
-const oak='#69432e',mahogany='#563529',edge='#875a36',brass='#bc9557'
-const iron='#363635',lime=material('render','#d9cba8'),skew=Math.atan(.16)
+const oak=material('wood','#69432e'),mahogany=material('wood','#563529'),edge=material('wood','#875a36')
+const brass=material('brass','#bc9557')
+const iron=material('iron','#363635'),lime=material('render','#d9cba8'),skew=Math.atan(.16)
 const ceiling=2.76
 
 // Insall, 49–51 St Giles (2024), pp.6, 36, 41, 49, 62, 66–67.
@@ -92,7 +94,8 @@ function closedDoor(f,w,x,top){
 // brought in later. Give both openings a small iron register grate
 // with an inset summer hearth and coloured tile slips.
 function hearth(f,paint,tile){
-  const wash=material('render',paint)
+  const wash=material('render',paint),ceramic=material('tile',tile)
+  fireGoods(f,paint==='#8d977e')
   f.box(0,1.835,.126,1.351,1.85,.255,wash)
   f.box(0,.015,.333,1.157,.03,.66,'#706861')
   f.obstacle(0,.145,1.35,.29)
@@ -102,11 +105,11 @@ function hearth(f,paint,tile){
     f.box(k*.401,.441,.267,.096,.882,.061,iron)
     f.box(k*.247,.422,.168,.036,.808,.245,iron)
     for(let j=0;j<6;j++){
-      f.box(k*.309,.106+.122*j,.269,.09,.119,.033,tile)
-      f.box(k*.309,.106+.122*j,.288,.04,.04,.009,'#ceb079',0,pi/4)
+      f.box(k*.309,.106+.122*j,.269,.09,.119,.033,ceramic)
+      f.box(k*.309,.106+.122*j,.288,.04,.04,.009,material('tile','#ceb079'),0,pi/4)
     }
     f.box(k*.406,.095,.292,.121,.171,.078,'#252425')
-    f.cyl(k*.401,.483,.304,.022,.022,.604,'#63594c',7)
+    f.cyl(k*.401,.483,.304,.022,.022,.604,material('iron','#63594c'),12)
     f.box(k*.401,.804,.302,.121,.056,.073,iron)
     f.box(k*.205,.193,.325,.03,.326,.032,iron)
     f.box(k*.188,.092,.132,.03,.13,.035,iron)
@@ -115,7 +118,7 @@ function hearth(f,paint,tile){
   f.box(0,.858,.247,.879,.117,.143,iron)
   f.box(0,.914,.218,.996,.045,.276,mahogany)
   const shelf=profile().projection(.056).cavetto(.029,.037).fillet(.01).ovolo(.015,.019)
-  course(f,new Color(oak),[[-.503,.93,.253],[.503,.93,.253]],shelf.points,{range:48})
+  course(f,reliefColour(oak.tint,'glaze'),[[-.503,.93,.253],[.503,.93,.253]],shelf.points,{range:48})
   f.box(0,1.005,.313,1.103,.04,.22,edge)
   f.box(0,.161,.206,.403,.052,.232,iron)
   for(let j=0;j<6;j++)f.box(0,.106+.041*j,.325,.411,.017,.023,iron)
@@ -126,6 +129,12 @@ function hearth(f,paint,tile){
 function dial(f){
   for(const [z,r,d,c] of [[.295,.219,.096,mahogany],[.349,.188,.02,brass],[.361,.18,.01,'#ddcda7']])
     f.cyl(0,1.848,z,r,r,d,c,24,0,pi/2)
+  for(const [z,r,c] of [[.337,.226,oak],[.346,.214,edge],[.356,.198,mahogany],[.361,.19,brass]])
+    f.cyl(0,1.848,z,r,r,.009,c,40,0,pi/2)
+  for(let i=0;i<60;i++){
+    const a=i*pi/30
+    f.box(.167*Math.sin(a),1.848+.167*Math.cos(a),.368,.002,i%5?.007:.016,.004,iron,0,-a)
+  }
   for(let i=0;i<12;i++){
     const a=i*pi/6
     f.box(.147*Math.sin(a),1.848+.147*Math.cos(a),.368,.009,.028,.006,iron,0,-a)
@@ -137,8 +146,8 @@ function dial(f){
 
 // Short loose settles and scrubbed tables, with through stretchers.
 // Keep the street lights clear over the tops of the settle backs.
-function sitting(f,w,side){
-  const elm='#996a43'
+function sitting(f,w,side,back=false){
+  const elm=material('wood','#996a43')
   f.box(0,.438,0,w,.059,.364,edge)
   f.box(0,.369,.147,w-.13,.104,.046,mahogany)
   f.box(0,.769,-.164,w,.141,.053,oak)
@@ -160,7 +169,8 @@ function sitting(f,w,side){
   }
   f.box(0,.201,.523,t*.8,.067,.054,edge)
   f.obstacle(0,.523,t,.448)
-  measure(f,side*t*.29,.7545,.573)
+  tabletop(f,t,side,back)
+  measure(f,side>0?-.357:-t*.29,.7545,.573)
   if(side>0){
     f.cyl(-.14,.832,.491,.054,.073,.155,'#b69368',10)
     f.cyl(-.14,.929,.491,.059,.052,.043,'#744524',10)
@@ -207,31 +217,25 @@ function crush(f){
   const z=-8.955
   const boarded=face(f,-5.35+.16*(z+6.35),z,pi/2+skew)
   shelves(boarded,2.43)
-  for(const k of sides){
-    const x=-.736+k*.102
-    boarded.cyl(x,2.184,.122,.071,.069,.174,'#c5a375',10)
-    boarded.cyl(x,2.288,.122,.037,.071,.04,'#66442e',10)
-    boarded.cyl(x,2.326,.122,.034,.034,.039,'#725138',10)
-  }
+  shelfStock(boarded)
   measure(boarded,.677,1.024,.113)
   const back=face(f,-4.593,-6.351,pi)
   shelves(back,1.294)
   measure(back,.239,1.024,.111)
-  sitting(face(f,-4.227,-9.886),1.164,-1)
+  sitting(face(f,-4.227,-9.886),1.164,-1,true)
 }
 
 function hanging(f,light,x,y,z,top){
   const drop=top-y-.101
-  f.cyl(x,top-.024,z,.088,.051,.048,mahogany,9)
-  f.cyl(x,top-drop/2,z,.014,.014,drop,'#65503a',7)
-  f.cyl(x,y+.126,z,.026,.069,.068,brass,9)
-  f.cyl(x,y+.091,z,.068,.068,.021,'#947344',9)
+  gasTrim(f,x,y,z,top)
+  f.cyl(x,top-drop/2,z,.014,.014,drop,brass,10)
   light(x,y,z)
 }
 
 export function eagleInterior(frame,light){
   const f=retain(frame,'st-giles/49/parlours')
   partitions(f)
+  parlourWalls(f)
   hearth(face(f,-5.43,-2.01,pi/2),'#b69772','#8e4f35')
   sitting(face(f,-4.5,-.551,pi),1.401,1)
   chair(face(f,-3.954,-1.684,-.98))

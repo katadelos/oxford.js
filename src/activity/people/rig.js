@@ -34,15 +34,20 @@ export const cameraPitches=[.19,.24,.15],exposure=29
 export const batting=photograph+cameraPitches.length,batRun=batting+1,keeping=batting+2,
   bowling=batting+3,bowlRun=batting+4,cricketPieces=3
 export const knock=bowlRun+1,chop=knock+1,sweep=chop+1,read=sweep+1,hawk=read+1,tea=hawk+1
-// Town task and hand-prop order in services/town.rs.
-export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read]
-export const townPieces=12
 export const cycling=tea+1,balancing=cycling+1
 export const boxDrive=balancing+1,boxWait=boxDrive+1
 export const tramDrive=boxWait+1,collectFare=tramDrive+1,tramSeat=collectFare+1,tramWatch=tramSeat+1,tramStep=tramWatch+1
-export const poseClips=tramStep+1
+export const seatSip=tramStep+1,seatTalk=seatSip+1,seatListen=seatTalk+1,standSip=seatListen+1
+export const lambPull=standSip+1,wipeGlass=lambPull+1,standTalk=wipeGlass+1,standListen=standTalk+1
+export const eaglePull=standListen+1,roebuckPull=eaglePull+1,barWait=roebuckPull+1
+export const serve=barWait+1,receive=serve+1,barWalk=receive+1,barTurn=barWalk+1
+export const poseClips=barTurn+1
+// Town task and hand-prop order in services/town.rs.
+export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read,
+  seatSip,seatTalk,seatListen,standSip,lambPull,wipeGlass,standTalk,standListen,eaglePull,roebuckPull,barWait,serve,receive]
+export const townPieces=18
 export const stepLength=Array.from({length:poseClips},(_,i)=>
-  i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:steps[i]??0)
+  i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:i===barWalk?steps[dress]:steps[i]??0)
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',

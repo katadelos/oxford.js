@@ -60,7 +60,7 @@ export function eagleAndChild(s){
 }
 
 function floor(f){
-  const boards=['#896348','#89654d','#936f51','#825c43','#997458']
+  const boards=['#896348','#89654d','#936f51','#825c43','#997458'].map(c=>material('floorboard',c))
   for(const [start,end,count] of [[.32,depth,34],[depth,8.35,11],[8.35,10.16,10]]){
     const d=(end-start)/count
     const right=barEnd(-(start+end)/2)+.16*d/2-.12

@@ -59,6 +59,20 @@ final class SimulationDisplay {
         }
         return best
     }
+    var stoppedTram: OxfordPose? {
+        guard mount == nil, let poses = frame?.poses else { return nil }
+        let foot = follow ? player?.position ?? position : position - SIMD3<Float>(0,1.65,0)
+        var best: OxfordPose?
+        var range: Float = 9.75
+        for car in poses where car.kind == OX_KIND_TRAM && car.speed == 0 {
+            let delta = car.position - foot
+            let d = simd_length(SIMD2(delta.x,delta.z))
+            if abs(delta.y) < 0.94 && d < range { best = car; range = d }
+        }
+        return best
+    }
+    var tram: OxfordPose? { aboard == OX_KIND_TRAM ? mount : stoppedTram }
+
     func service(_ id: UInt32) -> RailPlan.Service? {
         guard let i = catalog.trains.firstIndex(of: Int(id)-Int(OX_ENTITY_TRAIN)) else { return nil }
         return rail.services[i]
@@ -240,9 +254,18 @@ final class SimulationDisplay {
         if let vehicle {
             let boarding = rider.action == OX_VEHICLE_ACTION_BOARDING
             if rideBearing == nil || priorPlayer?.parent != rider.parent || (boarding && priorPlayer?.action != rider.action) {
+                let top = aboard == OX_KIND_TRAM
+                outside = !top || boarding
+                yaw = bearing + (top ? (boarding ? 0.58 : 0.22) : 0)
+                pitch = top ? -0.16 : 0
+            } else if aboard == OX_KIND_TRAM && priorPlayer?.action == OX_VEHICLE_ACTION_BOARDING && !boarding {
+                outside = false
+                yaw = bearing + 0.22
+                pitch = -0.16
+            } else if aboard == OX_KIND_TRAM && rider.action == OX_VEHICLE_ACTION_ALIGHTING && priorPlayer?.action != rider.action {
                 outside = true
-                yaw = bearing
-                pitch = 0
+                yaw = bearing + 0.58
+                pitch = -0.16
             } else if let prior = rideBearing, vehicle.continuous != 0 {
                 yaw += (bearing - prior).remainder(dividingBy: 2 * .pi)
             }
@@ -266,7 +289,8 @@ final class SimulationDisplay {
         var view = OxfordCamera()
         ox_camera(&view,aboard ?? 0,outside ? 1 : 0,yaw,pitch,bearing,vehicle?.pitch ?? 0,vehicle?.bank ?? 0,
                   spec?.centre ?? 0,spec?.length ?? 0,eye.x,eye.y,eye.z)
-        position = (mount ?? rider).position + SIMD3(view.x,view.y,view.z)
+        let origin = aboard == OX_KIND_TRAM && !outside ? rider : (mount ?? rider)
+        position = origin.position + SIMD3(view.x,view.y,view.z)
         riderRotation = simd_quatf(ix:view.qx,iy:view.qy,iz:view.qz,r:view.qw)
     }
 
@@ -524,6 +548,10 @@ final class SimulationDisplay {
             let heading = motion.heading - surveyNorth, root = yAxis(heading)
             let metres = Float(row.travel) / Float(OX_UNIT_MM)
             switch row.kind {
+            case OX_KIND_BEER_ENGINE:
+                let pump = fleet.pumps[Int(row.flags)]
+                activity.place("handpull " + String(row.flags), at: at + root.act(pump.pivot),
+                               rotation: root*xAxis(-pump.stroke(row.action)), scale: 1)
             case OX_KIND_BELL:
                 if row.id == OX_ENTITY_BELL && simd_distance_squared(at,position) < 380*380 {
                     activity.carfax(at: SIMD3(at.x,height(at.x,at.z),at.z), seconds:presentationTime)
@@ -532,12 +560,22 @@ final class SimulationDisplay {
                 guard activity.streetVisible(at) else { continue }
                 let gait = fleet.gait(metres,Float(row.speed)/1000)
                 StreetTransport.place(row,at:at,bearing:heading,gait:gait,time:presentationTime,
+                                      occupied:player?.parent == row.id,
                                       activity:activity,contacts:contacts,height:height)
             case OX_KIND_PLAYER:
-                guard let mount, mount.kind == OX_KIND_CARRIAGE, !follow || outside,
-                      let team = teams[Int(ox_model(mount.flags))] else { continue }
+                guard let mount, !follow || outside else { continue }
+                let facing: Float
+                if mount.kind == OX_KIND_TRAM {
+                    if row.action == OX_VEHICLE_ACTION_BOARDING || row.action == OX_VEHICLE_ACTION_ALIGHTING {
+                        activity.place("tram stairs",at:at-SIMD3(0,1.65,0),rotation:root,scale:1,cycles:presentationTime*1.16)
+                        continue
+                    }
+                    facing = 0
+                } else if mount.kind == OX_KIND_CARRIAGE, let team = teams[Int(ox_model(mount.flags))] {
+                    facing = team.facing
+                } else { continue }
                 var seat = OxfordCamera()
-                ox_passenger(&seat,heading,team.facing)
+                ox_passenger(&seat,heading,facing)
                 let rotation = simd_quatf(ix:seat.qx,iy:seat.qy,iz:seat.qz,r:seat.qw)
                 activity.place("fare",at:at+SIMD3(seat.x,seat.y,seat.z),rotation:rotation,scale:1,
                                cycles:presentationTime*0.127)

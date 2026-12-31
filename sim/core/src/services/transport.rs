@@ -204,20 +204,41 @@ pub(super) fn poses(city: &City, tick: u64, wet: bool, mut emit: impl FnMut(Pose
     if !(4 * 3600 * HZ..23 * 3600 * HZ).contains(&clock) {
         return;
     }
+    for (i, line) in lines().iter().enumerate() {
+        trams(city, line, i as u32, clock, &mut emit);
+        cycles(city, line, i as u32, clock, wet, &mut emit);
+    }
+}
+
+// A trip keeps its ID across passing loops. Passenger movement samples
+// the same position as the service, independently of the visible region.
+pub(crate) fn tram_at(city: &City, id: u32, tick: u64) -> Option<Pose> {
+    let route = id.checked_sub(entity::TRAM)? / 10000;
+    let line = lines().get(route as usize)?;
+    let clock = tick % DAY;
+    if !(4 * 3600 * HZ..23 * 3600 * HZ).contains(&clock) {
+        return None;
+    }
+    let mut car = None;
+    trams(city, line, route, clock, &mut |p| {
+        if p.id == id {
+            car = Some(p)
+        }
+    });
+    car
+}
+
+fn lines() -> &'static [Line; 2] {
     static LINES: OnceLock<[Line; 2]> = OnceLock::new();
     // The High loop between Catte Street and Queen's Lane is described
     // in the Culham account. Folly Bridge follows POX0106373. Other
     // passing stations are approximate. Offsets keep the diamond clear.
-    let lines = LINES.get_or_init(|| {
+    LINES.get_or_init(|| {
         [
             Line::new(HIGH, 0, &[-500, -139, 221, 706, 1057, 1507, 1852, 2141]),
             Line::new(CORNMARKET, 1, &[-778, -411, 96, 515, 970, 1320, 1623]),
         ]
-    });
-    for (i, line) in lines.iter().enumerate() {
-        trams(city, line, i as u32, clock, &mut emit);
-        cycles(city, line, i as u32, clock, wet, &mut emit);
-    }
+    })
 }
 
 // Stations, Park End Street, New Road, Queen Street, High Street, Magdalen Bridge, Cowley Road.

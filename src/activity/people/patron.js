@@ -18,8 +18,8 @@ export function traveller(geometry,bodyCount){
     actor.restCycle=undefined
     actor.clip=walk
   }
-  function ride(eye,heading,seat){
-    show(false,seat?seated:idle)
+  function ride(eye,heading,seat,stairs=false){
+    show(false,seat?seated:stairs?walk:idle)
     if(seat){
       root.makeRotationFromQuaternion(orientation.fromArray(seat,3))
         .setPosition(eye.x+seat[0],eye.y+seat[1],eye.z+seat[2])

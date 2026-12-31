@@ -3,7 +3,7 @@ import OxfordSimulation
 
 enum StreetTransport {
     static func place(_ row: OxfordPose, at centre: SIMD3<Float>, bearing: Float, gait: HorseGait,
-                      time: Float, activity: Activity, contacts: VehicleContacts,
+                      time: Float, occupied: Bool, activity: Activity, contacts: VehicleContacts,
                       height: (Float, Float) -> Float) {
         let tram = row.kind == OX_KIND_TRAM
         let yaw = yAxis(bearing - .pi/2)
@@ -27,7 +27,7 @@ enum StreetTransport {
                 activity.place(gait.drayClip,at:horse,rotation:body,scale:1,cycles:gait.motion(time,0)+offset)
                 contacts.horse(horse,body*yAxis(.pi/2),gait,offset)
             }
-            if row.action > 0 {
+            if !occupied && row.action > 0 {
                 let step = min(48,Float(row.action)/150)
                 activity.place("tram passenger",at:centre,rotation:body,scale:1,cycles:step/49)
             }

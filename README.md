@@ -16,6 +16,12 @@ Open [localhost:8000](http://127.0.0.1:8000/) and run `make build` before reload
 
 For the native viewer on Mac, iPhone, iPad, Apple TV and Vision Pro, see the [Apple build guide](mac-native/README.md).
 
+At **Cornmarket tram**, set the city clock to 09:00 and watch for the southbound car about 45 seconds later. Choose the boarding button or press **B** while it stands. Drag to look around from the top deck, press **C** for an outside view and **B** to get off or request the next stop.
+
+For a close look at a pint being drawn, choose **Lamb and Flag beer engine** or **Eagle and Child beer engine**. Start the clock at 19:15. The first pull comes about 14 seconds later. The **bar** and **parlour** views show the handover and the company at the tables. On Cornmarket, choose **Roebuck beer engine** at 17:30, then look into the coffee room. The orders and timings are staged.
+
+In the web viewer, put the city time before the place in a link, as in [the Lamb at 19:15:07](http://127.0.0.1:8000/?at=19:15:07#lamb-and-flag-beer-engine) or [Cornmarket at 09:00:47](http://127.0.0.1:8000/?at=09:00:47#cornmarket-tram).
+
 ## Find your way around the code
 
 The **[architecture guide](docs/architecture.md)** traces how the city is built, simulated and drawn. [`src/simulation.js`](src/simulation.js) brings these systems together in the browser.

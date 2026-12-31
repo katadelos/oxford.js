@@ -139,6 +139,7 @@ export const Kind=Object.freeze({
   CYCLE:25,
   TOWNSPERSON:26,
   BELL:27,
+  BEER_ENGINE:28,
 })
 export const Entity=Object.freeze({
   RESIDENT:1,
@@ -171,6 +172,8 @@ export const VehicleAction=Object.freeze({
   RIDING:4,
   ARRIVED:5,
   CHAUFFEUR:6,
+  STOP_REQUESTED:7,
+  ALIGHTING:8,
 })
 export const FlightAction=Object.freeze({
   PARK:0,

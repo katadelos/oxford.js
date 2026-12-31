@@ -3,6 +3,9 @@
 //! are staged. Everything, including who has the parcel, follows city time.
 use super::*;
 use crate::protocol::{entity::TOWNSPERSON as FIRST, garb::*};
+mod pubs;
+mod roebuck;
+use pubs::*;
 
 const MIN: u64 = 60 * HZ;
 const HOUR: u64 = 60 * MIN;
@@ -72,16 +75,45 @@ impl Street<'_> {
     }
 
     fn show(&mut self, actor: Person, at: Point, toward: Point, task: u32, age: u64, pace: u32) {
-        let (x, z) = at;
-        if !self.city.clear(x, z, 220) {
-            return;
+        if self.city.clear(at.0, at.1, 220) {
+            self.on_deck(actor, at, toward, task, age, pace, 0);
         }
-        let Some([_, _, base]) = self.city.ground(x, z, 5000, false) else {
-            return;
-        };
-        let Ok(floor) = self.city.deck(x, z, base, true) else {
-            return;
-        };
+    }
+
+    // Fitted occupants of the chairs and settles sit inside their furniture's
+    // walking obstruction. Keep the same deck lookup as for the street.
+    fn on_deck(
+        &mut self,
+        actor: Person,
+        at: Point,
+        toward: Point,
+        task: u32,
+        age: u64,
+        pace: u32,
+        seat_mm: i32,
+    ) {
+        if let Some(floor) = self.floor(at) {
+            self.pose_at(actor, at, toward, task, age, pace, floor, seat_mm);
+        }
+    }
+
+    fn floor(&self, (x, z): Point) -> Option<i32> {
+        let [_, _, base] = self.city.ground(x, z, 5000, false)?;
+        Some(self.city.deck(x, z, base, true).ok()?.unwrap_or(base))
+    }
+
+    fn pose_at(
+        &mut self,
+        actor: Person,
+        at: Point,
+        toward: Point,
+        task: u32,
+        age: u64,
+        pace: u32,
+        floor_mm: i32,
+        seat_mm: i32,
+    ) {
+        let (x, z) = at;
         let (dx, dz) = direction((toward.0 - x) * 100, (toward.1 - z) * 100);
         let Person { id, cut, item } = actor;
         let mut variant = (id * 19 + id / 3) % VARIANTS;
@@ -92,8 +124,13 @@ impl Street<'_> {
             variant &= !1;
         } // commoner's gown
         let style = BASE + cut * VARIANTS + variant;
-        let hand = item != 0 && !matches!(task, READ | HAWK | SWEEP | CHOP | TEA);
+        let hand =
+            item != 0 && task < SEATED_SIP && !matches!(task, READ | HAWK | SWEEP | CHOP | TEA);
         let span = match task {
+            SET_DOWN | TAKE => HZ,
+            SEATED_SIP | STAND_SIP => 4 * HZ,
+            PULL | EAGLE_PULL | ROEBUCK_PULL => DRAW,
+            WIPE => 5 * HZ,
             KNOCK => HZ,
             CHOP => 3 * HZ / 2,
             SWEEP => 2 * HZ,
@@ -106,7 +143,7 @@ impl Street<'_> {
             kind: kind::TOWNSPERSON,
             x,
             z,
-            y: floor.unwrap_or(base),
+            y: floor_mm + if seat_mm == 0 { 0 } else { seat_mm - 467 },
             dx,
             dz,
             speed: pace as i32,
@@ -716,6 +753,9 @@ pub(super) fn poses(city: &City, tick: u64, wet: bool, mut emit: impl FnMut(Pose
         t: tick % DAY,
         emit: &mut emit,
     };
+    // The beer engines remain part of the bars after closing.
+    pubs::poses(&mut s);
+    roebuck::poses(&mut s);
     if s.t < 5 * HOUR + 30 * MIN || s.t >= 23 * HOUR {
         return;
     }

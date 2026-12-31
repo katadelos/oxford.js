@@ -5,6 +5,7 @@ mod canal;
 pub(crate) mod routines;
 mod town;
 mod transport;
+pub(crate) use transport::tram_at;
 use crate::city::direction;
 use crate::{City, Command, DAY, Event, HZ, MAX_TICK, Pose, Route, UNIT};
 use canal::Canal;

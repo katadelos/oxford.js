@@ -69,6 +69,7 @@ On foot, press **H** to hail a cab. Choose a carriage and press **Hail**, then c
 | Drive | W accelerates, S brakes then reverses, A and D steer, Space brakes |
 | Change view, interact or exit | C, E |
 | Railway | T for Oxford station, E to board, H to whistle, N for the next stop, B to alight |
+| Horse tram | B or E beside a stopped car to board upstairs, C to change view, B to alight or request the next stop. Press B again to cancel a pending request. |
 | Flying machine | F to fly, E to climb, Q to descend, WASD to move and turn, L to land |
 | Work a canal lock | L switches between manual and automatic, 1 and 2 operate gates, ↑ and ↓ fill and empty, N waits for a boat |
 
@@ -87,5 +88,7 @@ Under **Time → Simulation time**, press left or right to change minutes and up
 ## Launch options
 
 Use web anchors such as `-place botanic-garden`, `-place isis-lock` or `-place oxford-station`. Other options include `-time Afternoon`, `-weather Rain`, `-start 1512000` (07:00 at 60 ticks per second), `-count 1000` and `-seed 1897`. On Mac, `-open map` opens the atlas, `-session /tmp/Oxford.oxsession` resumes a session and `-snapshot /tmp/oxford.png -delay 10` saves a photograph after ten seconds.
+
+Use `-place cornmarket-tram -start 1946820` to catch the southbound horse tram at 09:00:47. For a close view of a pint being drawn, use `-place lamb-and-flag-beer-engine -start 4158420` to arrive at 19:15:07, about seven seconds before the first pull.
 
 Use `-place high-street -vehicle "Morris Oxford"` to start at the wheel or `-place carfax -vehicle "Hansom"` for a cab.

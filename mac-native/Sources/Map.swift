@@ -247,7 +247,7 @@ final class Map: AtlasView {
         guard let horizon = navigation.grids.last, q.x >= horizon.x, q.y >= horizon.y,
               q.x <= horizon.x+(horizon.z-1)*20, q.y <= horizon.y+(horizon.w-1)*20 else { return nil }
         return Place(name:"Map point",anchor:"",x:q.x,y:0,z:q.y,heading:atan2(atlas.frame.w,atlas.frame.z),
-                     pitch:0,flying:false)
+                     pitch:0,flying:false,focus:nil)
     }
 
     var centrePlace: Place? { destination(at:centre) }

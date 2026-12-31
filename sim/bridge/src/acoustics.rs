@@ -4,7 +4,7 @@ mod horses;
 use crate::{OxfordMotion, presentation::smooth};
 use oxford_sim::{
     HZ, Pose,
-    protocol::{HORSE_STEP_MM, gait, kind::*},
+    protocol::{HORSE_STEP_MM, entity, gait, kind::*},
 };
 use std::{
     collections::HashMap,
@@ -340,6 +340,18 @@ impl Street {
     }
 
     fn town(&mut self, p: Pose, old: Option<Pose>) {
+        // Let the strongest occupied table carry the room tone. A low
+        // radius keeps it behind the door even on a busy St Giles evening.
+        let mut at = position(p);
+        let pub_actor = p.id.wrapping_sub(entity::TOWNSPERSON + 200) < 73;
+        if pub_actor && (16..=28).contains(&(p.action & 255)) {
+            let pitch = if p.id < entity::TOWNSPERSON + 230 {
+                0.94
+            } else {
+                1.02
+            };
+            self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], 0.102, 2.85, pitch);
+        }
         let Some(q) = old else { return };
         // services/town.rs packs the activity, load and a normalised
         // stroke. Count the impact once even when a pose spans many paints.
@@ -371,9 +383,24 @@ impl Street {
             12 if hit(21000) => (c"sweep", 0.135, 5., 0.1),
             13 if hit(46000) => (c"cup", 0.085, 3., 1.1),
             15 if hit(26000) => (c"paper", 0.08, 3., 1.1),
+            17 | 22 if hit(8500) && p.id % 3 != 0 => (
+                if p.id % 2 == 0 { c"talk" } else { c"reply" },
+                0.055,
+                2.5,
+                if task == 17 { 1.15 } else { 1.55 },
+            ),
+            // Two draws from the cylinder (pumpStroke.js). The sound of
+            // ale hitting the measure spans the short return between them.
+            20 | 24 | 25 if hit(14418) || hit(31326) => {
+                if hit(14418) {
+                    self.play(c"ale", [at[0], at[1], at[2] + 1.], 0.114, 3., 0.95, 0, 0.065);
+                }
+                (c"pump", 0.086, 3.5, 1.2)
+            }
+            27 if hit(35000) => (c"tankard", 0.102, 3., 1.),
+            16 | 19 if (p.action >> 8) & 255 == 17 && hit(58500) => (c"cup", 0.058, 2., 0.94),
             _ => return,
         };
-        let mut at = position(p);
         at[2] += height;
         self.effect(name, at, vol, reach);
     }

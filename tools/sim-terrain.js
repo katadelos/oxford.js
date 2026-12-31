@@ -19,7 +19,10 @@ export function drivingTerrain(sample){
   }
   // The gravel in Merton Front Quad is one open walking surface. The
   // street graph stops at the gate, too far away to board the aircraft.
+  // Sample both St Giles public houses to the back of the parlours.
+  // Walking graph nodes out by the kerb don't give the floor at a pump.
   return [sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
+    sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
     sheet(-1500,-1500,1750,1250,4),sheet(9000,16500,10500,18000,8),
     sheet(-27000,-12500,9500,10600,24)]
 }

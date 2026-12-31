@@ -8,7 +8,7 @@ import {tramBoard,transportModel,turn,cyclist,passengers,boarding} from '../acti
 const half=Math.PI/2
 export function transportDisplay(group,elevation,shadeActor){
   const cars=[],cycles=[]
-  let trams=0,bikes=0
+  let trams=0,bikes=0,ridden
   function model(tram){
     const m=transportModel(tram)
     const board=tram?tramBoard(0).clone():null
@@ -25,7 +25,7 @@ export function transportDisplay(group,elevation,shadeActor){
     return {...m,horses,board,seat:new T.Matrix4().makeRotationY(half),
       passengers:tram?passengers():[],fare:tram?character(149):null}
   }
-  function begin(){trams=bikes=0}
+  function begin(ride){trams=bikes=0;ridden=ride}
   function draw(p,center,u,v,seconds,distance){
     const tram=p.kind===Kind.TRAM
     if(distance>(tram?185:127))return
@@ -43,7 +43,7 @@ export function transportDisplay(group,elevation,shadeActor){
     if(tram){
       root.updateMatrixWorld(true)
       m.board.geometry=tramBoard(p.flags).geometry
-      m.action=p.action
+      m.action=p.id===ridden?0:p.action
       for(const [i,h] of horses.entries()){
         h.group.visible=true
         h.group.position.set(4.68,0,i?.52:-.52).applyMatrix4(root.matrix)

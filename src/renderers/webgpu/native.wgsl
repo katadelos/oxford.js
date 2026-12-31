@@ -417,7 +417,9 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
         let t=view.weather.w+5.*shape.x;
         let blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
         let speaking=(m.action.y>=264.&&m.action.y<297.)||(m.action.y>=858.&&m.action.y<957.)
-            ||(m.action.y>=2673.&&m.action.y<2706.); // news seller
+            ||(m.action.y>=2673.&&m.action.y<2706.) // news seller
+            ||(m.action.y>=3069.&&m.action.y<3102.) // speaking at table
+            ||(m.action.y>=3234.&&m.action.y<3267.); // speaking at bar
         let beat=(m.action.y%33.)*.19635;
         let emphasis=select(0.,1.-m.cycle.z*(1.-m.action.z),speaking);
         let speech=(.49+.32*sin(13.*beat)+.19*sin(7.*beat))*emphasis;

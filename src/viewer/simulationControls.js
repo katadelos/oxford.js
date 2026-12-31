@@ -2,9 +2,10 @@ import {downloadSession} from '../engine/simulation/bridge.js'
 import {Command,Entity,Event as SimEvent,Kind,VehicleAction,WalkSpeed} from '../engine/simulation/protocol.js'
 import {cabTypes} from '../activity/cabSeats.js'
 import {touchControls} from './touch.js'
-import {world,angle} from '../survey/southRoads.js'
+import {world,grid,angle} from '../survey/southRoads.js'
 import {mertonAircraft} from '../survey/southPlaces.js'
 
+const tramDestinations=['Cowley Road','Railway Stations','New Hinksey','Banbury Road']
 const places=[
   ['Carfax',333,323],['Broad Street',356,57.8],['Cornmarket',285.25,176.99],
   ['Oxford station',-559.906,101.095],['High Street',745,238],
@@ -274,6 +275,21 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     closePanels()
     canvas.focus()
   })
+  let stop
+  button('boardTram',async()=>{
+    if(!stop)return
+    const target=stop.id
+    closePanels()
+    release()
+    if(!$('followPlayer').checked){
+      const [east,south]=grid(camera.position.x,camera.position.z)
+      await command(Command.RELOCATE,{x:Math.round(east*1000),z:Math.round(south*1000)})
+    }
+    await command(Command.BOARD,{target})
+    $('followPlayer').checked=true
+    canvas.focus()
+  })
+  button('tramStop',()=>command(Command.ALIGHT))
   button('drive',()=>command(Command.DRIVE))
   button('motorExit',()=>command(Command.ALIGHT))
   button('motorView',()=>{outside=!outside;canvas.focus()})
@@ -292,7 +308,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   button('lockManual',()=>lock(Command.LOCK_MANUAL))
   for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock(Command.LOCK,i))
   const touch=touchControls(),keys=new Set()
-  const scales=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
+  const scales=[.01,.02,.05,.1,.2,.25,.5,1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
   let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,mode
   let yaw=0,pitch=0,heading=0,lastMotion='',drag,mount,aboard,boarding=false
   const clamp=value=>Math.max(-1,Math.min(1,value))
@@ -304,22 +320,55 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     flying=watching&&vehicle?.kind===Kind.AIRCRAFT
     automatic=driving&&vehicle.action===VehicleAction.CHAUFFEUR
     const next=!watching?'orbit':flying?'flight':driving?'drive':vehicle?'ride':'walk'
+    const tram=watching&&vehicle?.kind===Kind.TRAM
     const entering=watching&&p.action===VehicleAction.BOARDING
+    const stairs=tram&&(entering||p.action===VehicleAction.ALIGHTING)
+    const takeSeat=tram&&boarding&&!entering
+    const leaving=tram&&p.action===VehicleAction.ALIGHTING
     const changed=mode!==next||aboard!==vehicle?.id||entering&&!boarding
     mount=driving?metadata.mounts[vehicle.flags]:null
-    if(changed)outside=!!(watching&&vehicle)
+    if(changed)outside=!!(watching&&vehicle)&&(!tram||stairs)
+    if(takeSeat){outside=false;yaw=.22;pitch=-.16}
+    if(leaving&&!outside){outside=true;yaw=.58;pitch=-.16}
     aboard=vehicle?.id
     boarding=entering
     const nearby=watching&&!vehicle&&poses.find(q=>q.kind===Kind.MOTOR&&!q.speed&&metadata.garage.includes(q.flags)
       &&Math.hypot(p.x-q.x,p.z-q.z)<5500)
-    if($('motor').hidden!==(!driving&&!nearby))$('motor').hidden=!driving&&!nearby
-    if($('drive').hidden!==!nearby)$('drive').hidden=!nearby
-    if(nearby){
-      const title='Drive '+metadata.vehicles[nearby.flags]
-      if($('drive').textContent!==title)$('drive').textContent=title
+    const eye=camera.position,target=nav.controls.target
+    stop=null
+    if(!vehicle&&!nearby){
+      const [e,s]=watching?[p.x/1000,p.z/1000]:grid(eye.x,eye.z)
+      const floor=watching?p.y/1000:eye.y-1.65
+      let best=9.75
+      for(const q of poses){
+        if(q.kind!==Kind.TRAM||q.speed||Math.abs(floor-q.y/1000)>.94)continue
+        const d=Math.hypot(e-q.x/1000,s-q.z/1000)
+        if(d<best){best=d;stop=q}
+      }
     }
-    if($('motorView').hidden!==!driving)
-      for(const id of ['motorView','motorBrake','motorExit','motorPilot','motorGear'])$(id).hidden=!driving
+    function show(id,on){
+      const element=$(id)
+      if(element.hidden===!!on)element.hidden=!on
+    }
+    function label(id,text){
+      if($(id).textContent!==text)$(id).textContent=text
+    }
+    show('motor',driving||nearby||stop||tram)
+    show('drive',nearby)
+    show('boardTram',stop)
+    show('tramStop',tram&&!stairs)
+    show('motorView',driving||tram&&!stairs)
+    show('motorGear',driving||tram)
+    for(const id of ['motorBrake','motorExit','motorPilot'])show(id,driving)
+    if(nearby)label('drive','Drive '+metadata.vehicles[nearby.flags])
+    if(stop)label('boardTram','Board tram · '+tramDestinations[stop.flags])
+    if(tram){
+      const requested=p.action===VehicleAction.STOP_REQUESTED
+      const status=stairs?(entering?'Boarding':'Alighting'):requested?'Stop requested':'Top deck'
+      label('motorGear',tramDestinations[vehicle.flags]+' · '+status)
+      label('motorView',outside?'Top deck':'Outside')
+      label('tramStop',requested?'Cancel stop':vehicle.speed?'Request stop':'Alight')
+    }
     if(driving){
       const label=metadata.vehicles[vehicle.flags]+' · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
       if($('motorGear').textContent!==label)$('motorGear').textContent=label
@@ -330,11 +379,10 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       const view=outside?'Driver’s seat':'Outside'
       if($('motorView').textContent!==view)$('motorView').textContent=view
     }
-    const eye=camera.position,target=nav.controls.target
     if(changed){
       heading=Math.atan2(target.x-eye.x,eye.z-target.z)
-      yaw=vehicle?0:heading
-      pitch=0
+      yaw=tram?(stairs ? .58 : .22):vehicle?0:heading
+      pitch=tram ? -.16 : 0
       nav.controls.enabled=!watching
       $('mode').textContent=watching?'Orbit':'Walk'
       $('fly').textContent=flying?'Land':'Fly'
@@ -344,6 +392,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       hint.textContent=!watching?'Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach':
         flying?'E to lift · Q to descend · WASD to fly · C for camera':
         driving?'W and S for speed · A and D to steer · Space to brake · C for camera · E to alight':
+        tram?'Drag to look · C for camera · B to request a stop':
         vehicle?'Drag to look · C for camera · B to alight':'Drag to look · WASD to move · Shift to hurry'
       touch.mode(next)
       lastMotion=''
@@ -354,7 +403,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       const distance=nav.frame(t)
       const px=innerHeight/(2*Math.tan(Math.PI*camera.fov/360)*distance)
       const span=scales.find(n=>n*px>63)??5000
-      if($('metres').textContent!==span+' m')$('metres').textContent=span+' m'
+      const unit=span<1?Math.round(span*100)+' cm':span+' m'
+      if($('metres').textContent!==unit)$('metres').textContent=unit
       const width=Math.round(span*px*10)/10+'px'
       if($('ruler').style.width!==width)$('ruler').style.width=width
       const rotation='rotate('+((angle-Math.atan2(target.x-eye.x,eye.z-target.z))*180/Math.PI).toFixed(2)+' 24 24)'
@@ -364,7 +414,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     const bearing=vehicle?Math.PI-vehicle.heading+angle:0
     heading=bearing+yaw
     if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
-    const origin=vehicle??p
+    const origin=tram&&!outside?p:vehicle??p
     const [x,z]=world(origin.x*.001,origin.z*.001),y=origin.y*.001
     const kind=vehicle?.kind??0
     const seat=kind===Kind.CARRIAGE?metadata.cabEyes[metadata.vehicles[vehicle.flags]]:
@@ -428,6 +478,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       else if($('blend').hidden)$('mainMenu').click()
       return
     }
+    if(e.code==='KeyB'&&stop)return $('boardTram').click()
     const id={KeyG:'atlasButton',KeyP:'snapshot',KeyF:'fly',KeyT:'train',KeyB:mode==='walk'?'rideTrain':'leave'}[e.code]
     if(id)return $(id).click()
     if(e.code==='KeyE'&&driving)return $('motorExit').click()

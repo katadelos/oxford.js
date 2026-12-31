@@ -89,6 +89,9 @@ impl Services {
     }
     pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
         town::poses(city, self.tick + 1, self.wet, |p| {
+            if p.kind == kind::BEER_ENGINE {
+                return;
+            }
             out.push(Obstacle {
                 body: None,
                 id: p.id,
@@ -185,6 +188,7 @@ impl Services {
         let category = match pose?.kind {
             kind::BELL => "bell",
             kind::TOWNSPERSON => "townsperson",
+            kind::BEER_ENGINE => "beer_engine",
             kind::TRAM => "tram",
             kind::CYCLE => "cycle",
             _ => return None,

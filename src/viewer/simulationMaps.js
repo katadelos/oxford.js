@@ -35,7 +35,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
   function position(place){
     const [name,x,z]=place
     const {y,heading,pitch,floor}=viewpoint(place,elevation)
-    nav.visit(x,z,y,heading,pitch,0)
+    nav.visit(x,z,y,heading,pitch,0,place[6])
     const [lat,lon]=coordinates(x,z)
     $('atlasButton').title=name+' · Map (G)'
     $('street').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon+'&heading='+(360+(heading-angle)/rad)%360

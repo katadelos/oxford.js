@@ -2,6 +2,17 @@ import Foundation
 import simd
 
 struct Fleet: Decodable {
+    struct Pump: Decodable {
+        let pivot: SIMD3<Float>
+        let angles: [Float]
+
+        func stroke(_ phase: UInt32) -> Float {
+            let key = Float(phase) * Float(angles.count-1) / 65536
+            let j = Int(key)
+            return angles[j] + (angles[j+1]-angles[j]) * (key-Float(j))
+        }
+    }
+    let pumps: [Pump]
     struct Horse: Decodable {
         let clip: String
         let offset, phase: Float

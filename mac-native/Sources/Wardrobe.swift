@@ -16,7 +16,7 @@ private struct Patterns: Decodable {
         let pitches: [Int32]
     }
     struct Town: Decodable {
-        let piece, count: Int
+        let piece, count, carry, walk, turn: Int
         let clips: [Int]
     }
     struct Cricket: Decodable {
@@ -114,6 +114,7 @@ private struct Walker {
     var kit: Int?
     var task: Int?, gesture: Float?, townItem: Int?
     var speaking = false
+    var seated = false
 
     mutating func support(_ roads: RoadSurface, _ atlas: Patterns) {
         let pram = companion == 1, c = cos(heading), s = sin(heading)
@@ -185,6 +186,7 @@ final class Wardrobe {
               match.piece == atlas.camera.piece+2, atlas.town.piece == match.piece+3,
               atlas.pieces.count == atlas.town.piece+atlas.town.count,
               atlas.town.clips.allSatisfy((0..<atlas.clips).contains),
+              [atlas.town.carry,atlas.town.walk,atlas.town.turn].allSatisfy((0..<atlas.clips).contains),
               match.ball == atlas.camera.clip+2+atlas.camera.pitches.count+3, match.ticks == 20*Int(OX_UNIT_HZ), match.teams.count == 20,
               match.teams.allSatisfy({ $0.count == 15 && $0.allSatisfy(atlas.heads.indices.contains) }),
               match.frames >= 0, match.frames+4*match.ticks*16*7*4 <= data.count,
@@ -213,7 +215,8 @@ final class Wardrobe {
     private func pose(_ p: Walker, distance: Float, time: Float, prop: Int, shown: Bool) -> Person {
         let angle = p.heading, phase = p.cycle
         let turn = p.companion == 0 ? Int(OX_GAIT_TURN) : 58+p.companion
-        let moving = p.turning ? turn : p.motion
+        let moving = p.task == patterns.town.carry ? (p.turning ? patterns.town.turn : patterns.town.walk) :
+            (p.turning ? turn : p.motion)
         let idle = p.id%4 == 0 ? OX_GAIT_RESTLESS : OX_GAIT_IDLE
         let camera = p.style == patterns.camera.style
         let rest = p.task ?? (camera ? p.motion : p.companion == 0 ? Int(idle) : 56+p.companion)
@@ -240,7 +243,7 @@ final class Wardrobe {
             }
         }
         return Person(position:SIMD4(p.point,p.scale),basis:SIMD4(sin(angle),cos(angle),p.build,Float(p.style*patterns.paints)),
-                      cycle:SIMD4(motion,quiet,p.weight,Float(prop)),action:SIMD4(gaze,Float(rest),blink,0),
+                      cycle:SIMD4(motion,quiet,p.weight,Float(prop)),action:SIMD4(gaze,Float(rest),blink,p.seated ? 1 : 0),
                       support:.zero,plant:SIMD4(left.x,left.y,right.x,right.y),face:face)
     }
 
@@ -346,7 +349,7 @@ final class Wardrobe {
                 while level > 0 && pixels > thresholds[level-1]*1.08 { level -= 1 }
                 while level < 3 && pixels < thresholds[level]*0.92 { level += 1 }
                 var figure = person
-                if p.motion != patterns.crews.clip && pixels < (prior == 4 ? 16.5 : 10.5) {
+                if !p.seated && p.motion != patterns.crews.clip && pixels < (prior == 4 ? 16.5 : 10.5) {
                     level = 4
                     figure.action.z = -1
                 }
@@ -481,17 +484,26 @@ extension Wardrobe {
                            point:row.position, heading:motion.heading-surveyNorth, cycle:cycle,
                            weight:moving ? 1 : 0, speed:Float(row.speed)/Float(OX_UNIT_MM))
             } else if row.kind == OX_KIND_RESIDENT || row.kind == OX_KIND_TOWNSPERSON {
+                let task = row.kind == OX_KIND_TOWNSPERSON ? Int(row.action & 255) : 0
+                let seated = (16...18).contains(task)
+                let sipping = task == 16 || task == 19
+                let fixed = task >= 16 && task != 26
+                // Keep the fitted actors at their seat and counter heights
+                // while approaching, collecting a drink or leaving.
+                let pub = (200..<280).contains(id - Int(OX_ENTITY_TOWNSPERSON))
                 p = Walker(id:id, style:Int(motion.style), motion:Int(motion.clip),
                            companion:Int(ox_companion(row.flags)), prop:Int(ox_prop(row.flags)),
                            travel:Float(row.travel)/Float(OX_UNIT_MM), lady:motion.dress != 0,
-                           scale:motion.scale, build:motion.build, stride:motion.stride, gaze:motion.gaze,
+                           scale:pub ? 1 : motion.scale, build:pub ? 1 : motion.build,
+                           stride:motion.stride, gaze:sipping ? 0 : motion.gaze,
                            point:row.position, heading:motion.heading-surveyNorth, cycle:motion.phase,
-                           weight:motion.weight, speed:Float(row.speed)/Float(OX_UNIT_MM))
+                           weight:fixed ? 0 : motion.weight, speed:Float(row.speed)/Float(OX_UNIT_MM))
                 if row.kind == OX_KIND_TOWNSPERSON {
-                    let task = Int(row.action & 255), item = Int((row.action >> 8) & 255)
+                    let item = Int((row.action >> 8) & 255)
                     guard patterns.town.clips.indices.contains(task), item <= patterns.town.count else { continue }
                     p.task = patterns.town.clips[task]
-                    p.speaking = task == 1 || task == 2 || task == 5 || task == 7 || task == 8
+                    p.seated = seated
+                    p.speaking = task == 1 || task == 2 || task == 5 || task == 7 || task == 8 || task == 17 || task == 22
                     p.gesture = Float(row.action >> 16)/65536
                     if item > 0 { p.townItem = item-1 }
                 }

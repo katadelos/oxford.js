@@ -150,7 +150,7 @@ function outfit(style,p,row){
     neckerchief:scarf&&(crew&&seed&2?'#8d3325':band),bow:bow&&band,
     facing:jacket&&top,finery:!uniform&&!bow&&!bag&&!child&&(office||role===civilian)&&(seed>>15&1)&&white,
     waistcoat:jacket&&!uniform&&['#66584c','#474440','#3f4243','#5b5148'][seed>>19&3],
-    metal:white,leather:white,linen:white,eye:white,storm:storm&&top,stud:storm&&white,
+    metal:white,tack:white,leather:white,linen:white,eye:white,storm:storm&&top,stud:storm&&white,
     longCoat:storm&&role!==coachman&&top,tunic:uniform&&white,
     garter:(mill||shop||braces||apron&&!lady)&&band,fichu:lace&&linen,edging:lady&&!child&&!apron&&!work&&band,
     knickers:child&&!lady&&trousers,sailor:sailor&&'#344057',frock:child&&lady&&suit,

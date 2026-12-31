@@ -103,6 +103,7 @@ pub mod kind {
     pub const CYCLE: u32 = 25;
     pub const TOWNSPERSON: u32 = 26;
     pub const BELL: u32 = 27;
+    pub const BEER_ENGINE: u32 = 28;
 }
 
 pub mod entity {
@@ -137,6 +138,8 @@ pub mod vehicle_action {
     pub const RIDING: u32 = 4;
     pub const ARRIVED: u32 = 5;
     pub const CHAUFFEUR: u32 = 6;
+    pub const STOP_REQUESTED: u32 = 7;
+    pub const ALIGHTING: u32 = 8;
 }
 
 pub mod flight_action {

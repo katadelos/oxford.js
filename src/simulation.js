@@ -55,6 +55,13 @@ const start=startPlace()
 let ui,tick=0,pendingFrame,releaseFrame
 const params=new URLSearchParams(location.search)
 const config={scenario:params.get('scenario')??'day'}
+// Links to a scheduled service or a round at the bar should arrive
+// before the action begins. The two scripted scenarios own their clocks.
+const at=params.get('at')
+if(config.scenario==='day'&&at&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(at)){
+  const [hours,minutes,seconds]=at.split(':').map(Number)
+  config.start=((hours*60+minutes)*60+seconds)*Unit.HZ
+}
 if(config.scenario==='crossing')Object.assign(config,{start:0,count:0})
 if(config.scenario==='morning-rush')Object.assign(config,{start:1634400,count:100000})
 const sim=openSimulation({

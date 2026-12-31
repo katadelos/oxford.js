@@ -243,7 +243,9 @@ impl Interval {
         m.weight = mix(a.weight, b.weight);
         // The high half of a town action is a wrapping stroke, e.g. the
         // cleaver over its block. Keep item and task switches discrete.
-        if q.kind == TOWNSPERSON && p.action as u16 == q.action as u16 {
+        if q.kind == BEER_ENGINE && q.action >= p.action {
+            m.pose.action = mm(p.action as i32, q.action as i32) as u32;
+        } else if q.kind == TOWNSPERSON && p.action as u16 == q.action as u16 {
             let advance = q.action.wrapping_sub(p.action) >> 16;
             let phase = (p.action >> 16) + (advance as f32 * f).round() as u32;
             m.pose.action = (phase << 16) | (q.action & 0xffff);

@@ -67,9 +67,12 @@ export function orbit(camera,canvas,elevation,ground){
     hit.point.y+=2
     fly(hit.point,s,730)
   })
-  function visit(x,z,height,yaw,pitch,ms){
+  function visit(x,z,height,yaw,pitch,ms,distance){
     const focus=new T.Vector3(x,height,z)
-    const radius=pitch<-.15?Math.max(10,(height-elevation(x,z)-3)/-Math.sin(pitch)):12
+    // Looking down at a small fitting with the street radius would put
+    // the target under the floor and lift the eye through the ceiling.
+    controls.minDistance=distance ? .5 : 7
+    const radius=distance??(pitch<-.15?Math.max(10,(height-elevation(x,z)-3)/-Math.sin(pitch)):12)
     const s=new T.Spherical(radius,Math.min(controls.maxPolarAngle,Math.PI/2+pitch),-yaw)
     focus.sub(new T.Vector3().setFromSpherical(s))
     fly(focus,s,inTown(z)===inTown(target.z)?ms:0)

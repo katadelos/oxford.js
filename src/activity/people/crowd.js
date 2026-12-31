@@ -211,7 +211,7 @@ export function crowd(group,elevation,shade,air){
     while(level>0&&height>rig.levels[level-1]*1.08)level--
     while(height<rig.levels[level]*(p.detail===undefined?1:.92))level++
     p.detail=level
-    if(level===4&&(mounted||p.passenger))level=3
+    if(level===4&&(mounted||p.passenger||sit))level=3
     const flat=level===4,width=p.scale*p.build
     if(!mounted){
       if(flat)matrix.makeRotationFromQuaternion(camera.quaternion)
@@ -240,7 +240,7 @@ export function crowd(group,elevation,shade,air){
     const rest=p.companion?(p.companion===1?rig.pramWait:rig.dogWait):
       p.rest??(sit?rig.seated:talking?(p.id%2?rig.explain:rig.talk):still)
     const pivot=p.companion===1?rig.pramTurn:p.companion===2?rig.dogTurn:rig.turn
-    const clip=p.turning?pivot:p.clip??rest
+    const clip=rest===rig.barWait?(p.turning?rig.barTurn:rig.barWalk):p.turning?pivot:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
     values[0]=clip*rows
     values[1]=fraction(p.cycle??0)
@@ -257,7 +257,7 @@ export function crowd(group,elevation,shade,air){
     values[10]=0
     values[11]=sit
     if(grounded&&distance<60)shade(x,y,z,.49,.65,heading)
-    if(grounded&&distance<12){
+    if(grounded&&!sit&&distance<12){
       p.feet??=[{},{}]
       foot(p,0,p.turning?0:weight,c,s)
       foot(p,1,p.turning?0:weight,c,s)

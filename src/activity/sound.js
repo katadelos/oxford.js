@@ -144,7 +144,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
   })
-  const beds={tramRoll:loop(fx.tramRoll[0]),cycleChain:loop(fx.cycleChain[0])}
+  const beds={tramRoll:loop(fx.tramRoll[0]),cycleChain:loop(fx.cycleChain[0]),tavern:loop(fx.tavern[0])}
   const lastTake={}
   function cue(name,level,pan,pitch,delay,kind){
     if(kind===3)return reset()

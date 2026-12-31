@@ -8,7 +8,9 @@ const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,pai
 export const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 // 4 projects a field of coursed slates. 22 retains the same mineral
 // grain on individually cut slates, without drawing a second set of seams.
-const cutIds={...surfaceIds,cutSlate:22,ashlar:9,rubble:10,brick:11,render:12,flint:13,weatheredAshlar:14,lead:15,tile:11,floorboard:19}
+// A polished metal surface colours its reflection. A clear fired or
+// varnished skin uses the same dielectric response as coach enamel.
+const cutIds={...surfaceIds,cutSlate:22,ashlar:9,rubble:10,brick:11,render:12,flint:13,weatheredAshlar:14,lead:15,tile:11,floorboard:19,polishedBrass:20,glaze:21}
 // Daylight adds terrain displacement to the material itself. Rigid parts
 // such as a wagon side already travel at the surveyed rail height.
 const terrainFabrics=new Map(),levelFabrics=new Map()

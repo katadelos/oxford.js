@@ -185,7 +185,7 @@ small{font:inherit;padding:9px 15px;color:#fffae5dc}
 #rail,#cab,#motor{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
 #cab,#motor{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
 #cab button,#motor button{padding:0 11px;background:#fff1;color:var(--gold)}
-#cab #hail,#motor #drive,#cab #cabMap,#motor #motorPilot.active{background:var(--gold);color:#172622;font-weight:650}
+#cab #hail,#motor #boardTram,#motor #drive,#cab #cabMap,#motor #motorPilot.active{background:var(--gold);color:#172622;font-weight:650}
 #cab output,#motor output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
 #cab output[hidden]{display:none}
 #cab button:disabled,#choice button:disabled{opacity:.55;cursor:default}
@@ -713,6 +713,8 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   <output aria-label="Speed in miles per hour" aria-live="off"></output>
 </div>
 <div id="motor" hidden>
+  <button id="boardTram" hidden title="Board the open top deck (B)">Board tram</button>
+  <button id="tramStop" hidden title="Request or cancel a stop (B)">Request stop</button>
   <button id="drive" title="Drive the 1913 Morris Oxford (E)">Drive Morris Oxford</button>
   <output id="motorGear" aria-live="off" hidden></output>
   <button id="motorPilot" hidden aria-haspopup="dialog">Chauffeur</button>
