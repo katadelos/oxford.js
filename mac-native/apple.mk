@@ -1,4 +1,9 @@
-.PHONY: tvos macos apple-world apple-project
+.PHONY: tvos macos apple-world apple-project prune-releases
+
+build world apple-project: prune-releases
+
+prune-releases:
+	python3 tools/prune-releases.py
 
 apple-world: world sim-wasm
 	node mac-native/tools/export.cjs dist/apple/World
@@ -6,8 +11,7 @@ apple-world: world sim-wasm
 apple-project: apple-sim
 	xcodegen generate --spec mac-native/project.yml --use-cache --cache-path "$(CURDIR)/dist/apple/project.cache"
 
-tvos: apple-world
-	$(MAKE) apple-project
+tvos: apple-world apple-project
 
 macos: tvos
 	xcodebuild -project mac-native/Oxford.xcodeproj -scheme OxfordMac -configuration Release -destination 'platform=macOS' -derivedDataPath dist/apple/build build

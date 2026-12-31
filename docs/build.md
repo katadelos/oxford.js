@@ -81,6 +81,8 @@ Keep `dist/world`, `dist/pages` and `.cache/oxford/city` between edits. The comp
 
 Keep `dist/apple/World` and `dist/apple/projection.json` together. On a projection change, the exporter compares existing Metal pages and preserves matching ranges. The `Apple packets` line counts bytes sent to the output files, excluding filesystem metadata and build tools. An export to an empty directory writes the whole projection.
 
+`make build`, `make world` and `make apple-project` prune local app copies in `dist/apple/releases/<build>/`. They keep the highest build number separately for Apple TV (`Oxford.app`) and Mac (`Mac/Oxford.app`). Run `make prune-releases` after copying apps there to free space immediately. Store any releases you want to archive outside `dist`.
+
 Rerun the target you need after an edit. Each viewer consumes the same compiled directory. The Apple exporter can reuse its projection when its artwork, code and the world directory match. The driver tracks files used by each bundle, so a WGSL change can rebuild the WebGPU bundle independently of the city. For individual properties with [surveyed plans](../src/districts/central/highPlans.js), the [unit compiler](../tools/unit-compiler.js) can redraw a [shop](../src/districts/central/highPremises.js) against existing measurements. Moving a party wall, entrance or lighting surface can invalidate those measurements and cause a wider survey.
 
 `make clean` removes the compiled world, website, survey outputs and their local build manifests. It leaves the dependency cache, city cache and map sheets in place. [`make survey`](survey.md#modelling-atlas) builds the analysis outputs separately.

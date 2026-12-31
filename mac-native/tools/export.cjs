@@ -129,7 +129,9 @@ async function convert(){
       document.getElementById('terrain').activityOnly=activityOnly
       await import('/world.js')
     },!!values['activity-only'])
-    const survey=JSON.parse(fs.readFileSync(packet('navigation.json').path))
+    // A shorter survey still has the old file's tail until Packet.commit().
+    const navigation=packet('navigation.json')
+    const survey=JSON.parse(fs.readFileSync(navigation.path).subarray(0,navigation.size))
     packet('terrain.bin').write(await terrain(world,survey))
     if(!values['activity-only']){
       for(const name of packets)if(!created.has(name))throw Error('Missing Apple packet '+name)
