@@ -1,7 +1,7 @@
 import {hertfordWest} from '../../colleges/hertfordWest.js'
 import {prepareGlass} from './maryGlass.js'
 import {passageLamp} from './marysPassage.js'
-import {flags,lamp} from '../central/pavement.js'
+import {lamp} from '../central/pavement.js'
 import {hertfordBridge} from '../../colleges/hertfordBridge.js'
 import {hertfordNorth} from '../../colleges/hertfordNorth.js'
 import {radcliffeHertford} from '../../colleges/radcliffeHertford.js'
@@ -77,20 +77,11 @@ export function schoolsCourt(s){
 }
 export function walks(s){
   schoolWalks(s)
-  for(const [p,q,w] of [
-    [[587.8,35.5],[612.5,36.1],1.88],[[612.5,36.1],[629.5,37.36],1.88],
-    [[602.05,45.51],[611.78,43.88],1.88],[[611.78,43.88],[631.61,44.76],1.88],
-    [[599.86,49.13],[604.1,75.22],1.89]
-  ])flags(s,p,q,w)
   squareGround()
   // Keep the standards at the outside of the flags, clear of the
   // gate swings and the carriageway. Exact stations inferred.
-  lamp([613,43.12])
   for(const p of [[558.78,145.54],[596.63,107.87],[616.04,154.28],[568.68,180.27]])lamp(p,.085)
   planting(s)
-  // Return the pavement around the rounded corner of Hertford.
-  const [x,z]=world(602.72,48.46)
-  s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
 }
 export function* radcliffe(s){
   radcliffeBroad();yield

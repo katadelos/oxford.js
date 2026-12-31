@@ -1,3 +1,4 @@
+import {newCollegeStreets} from './newCollegeStreet.js'
 import {profiledStreet,frontagePavement} from './streetProfile.js'
 import {clarendonTurn,instituteTurn} from './castleSurvey.js'
 import {cameraKerbs,churchCorner,collegeCorner,churchyard} from './radcliffeSquare.js'
@@ -121,15 +122,14 @@ frontagePavement(catteSouth,'left',se,catteSouth[0][6],[
   collegeCorner
 ])
 
+const {lane,queens}=newCollegeStreets(catte)
 export const radcliffeRoads=[
   // Catte Street, from the Broad to the pinch between the two chapels.
   catte,catteSouth,
-  [[[582.4,38.5],[602.5,40.3],[610,40.1],[628,41.27],[644.9,42.98],[650.93,50.2],[649.96,65.02],[653.09,67.61],[672.44,70.65],[692.26,73.54],[691.53,78.88],[694.95,94.18],[697.46,106.92],[701.2,108.45]],4.21,'centre-setts'],
+  lane,
   // Building Conservation, Setts and the City, Radcliffe Square: river
   // cobbles bedded in hoggin, with areas of granite. The carriageway
   // along Catte Street retains setts. The transitions are inferred.
-  // Oxford Central Conservation Area Appraisal, zone 4, street materials:
-  // mixed cobbles and stone setts in New College Lane.
   // OS city. No separate footways in Brasenose Lane. Run the
   // setts from the Exeter kitchen and hall to Lincoln. The service
   // gate steps back half a metre as the garden wall changes bearing.
@@ -160,5 +160,6 @@ export const radcliffeRoads=[
     [-11.7,-7.74],[-9.43,-5.8],[-7.2,-.21]
   ].map(([x,z])=>schoolsPoint(x,z))],2.97,false],
   [[[487.7,130],[492.3,142.1],[509.9,141.2],[528,138.3],[539,132],[549,130.4]],1.55,false],
-  [[schoolsPoint(-6.1,-35.93),schoolsPoint(-10.3,-35.93),schoolsPoint(-10.3,-43.6),schoolsPoint(-5.36,-51.76)],1.89,false]
+  [[schoolsPoint(-6.1,-35.93),schoolsPoint(-10.3,-35.93),schoolsPoint(-10.3,-43.6),schoolsPoint(-5.36,-51.76)],1.89,false],
+  queens
 ]

@@ -1,4 +1,4 @@
-import {streetRange} from './stoneRange.js'
+import {streetRange,splayedShop} from './stoneRange.js'
 import {material} from './materials.js'
 import {eavesGutter,fallPipe,pipeSocket,pipeShoe} from './roofs/eavesIron.js'
 import {streetDormer} from './roofs/streetDormer.js'
@@ -41,8 +41,9 @@ const bedMould=stockSection('shop-cornice',[[-.5,-.5],[.19,-.5],[.19,-.372],[.25
   [.085,.5],[-.5,.5]])(cream)
 const coping=cope(material('ashlar','#b8ab94'))
 
-function partyWall(f,k,h,d,rise,wall){
-  const side=face(f,k*(f.w/2-.15),-d/2,pi/2)
+function partyWall(f,k,h,d,rise,wall,offset){
+  const side=face(f,k*(f.w/2-.15)+offset,-d/2,pi/2-Math.atan2(offset,d/2))
+  d=Math.hypot(d,2*offset)
   const mid=d/2,fall=rise/mid,rake=Math.atan(fall)
   // Finish each slope in the chimney breast. At the street end the
   // horizontal coping runs back until the pitch catches up with it.
@@ -170,19 +171,19 @@ export function streetHouse(site){
     plan.gableEnds=[...new Set([...(site.gableEnds??[]),side.end])]
     plan.endIds={...site.endIds,[side.end]:side.id}
   }
-  const {model,front,rear,ends}=streetRange(plan,s)
+  const {model,front,rear,ends,ridgeEnd}=site.party?splayedShop(plan,s,site.party):streetRange(plan,s)
   if(roof.parapet){
     front.box(0,h+.284,0,w,.768,.384,wall)
     front.box(0,h+.715,0,w+.064,.128,.514,coping)
     if(roof.kind==='pitched'&&depth>3&&roof.rise>1&&roof.rise<depth/2)
       for(const k of roof.stacks)if(Math.abs(k)===1&&site.side?.end!==k&&!site.gableEnds?.includes(k))
-        partyWall(front,k,h,depth,roof.rise,wall)
+        partyWall(front,k,h,depth,roof.rise,wall,site.party?.end===k?ridgeEnd(k)-k*w/2:0)
   }
   if(site.cornice)cornice(front,h,site.dentils)
   upperFloors(front,rear,centres,site)
   dormers.forEach((d,i)=>d.build(model,front,i))
   if(roof.kind==='pitched'&&site.eavesTrim!==false){
-    eavesGutter(rear,w,h-.043)
+    eavesGutter(rear,rear.w,h-.043)
     const u=rear.w/2-.157
     rear.beforeBatch(()=>{
       for(const o of rear.courseStops(0,h))if(Math.abs(o.x-u)<o.width/2+.122)return
@@ -190,7 +191,7 @@ export function streetHouse(site){
     })
   }
   if(site.pilasters)for(const k of sides)front.box(k*(w/2-.166),h/2,.139,.344,h,.316,trim)
-  for(const k of roof.stacks)stack(front,k*(w/2-.521),h+roof.rise-.278,-depth/2,3,roof.chimney)
+  for(const k of roof.stacks)stack(front,(ridgeEnd?ridgeEnd(k):k*w/2)-k*.521,h+roof.rise-.278,-depth/2,3,roof.chimney)
   shopFloor(front,site)
   if(site.rooms)residence(front,site.rooms)
   if(side)cornerReturn(ends[side.end],side)

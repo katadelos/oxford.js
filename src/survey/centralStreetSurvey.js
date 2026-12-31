@@ -1,3 +1,5 @@
+import {profiledStreet,frontagePavement} from './streetProfile.js'
+
 // College grid aligned with the long north range on the OS 25-inch plan.
 export const mansfieldYaw=.392
 const c=Math.cos(mansfieldYaw),t=Math.sin(mansfieldYaw)
@@ -39,9 +41,24 @@ export const norhamRoads=[
 export const queensWalk=[[[791.94,239.06],[792.69,230.4],[793.19,219.62],[795.61,179.48],[796.37,167.33],[797.42,158.18],[797.7,149.11],
     [799.85,147.03],[800.51,144.19],[799.53,141.5],[796.41,139.84],[796.06,133.61]],2.17,false]
 
+// OS east. Continue the unkerbed bed from the garden corner of
+// Queen's Lane, past the library. The garden wall cuts across the
+// angle of the library. The inset obscures the joins under the name.
+const queens=profiledStreet([
+  [824.4,121.1,6.32,0,0],[807.51,121.23,6.91,0,0],[783.44,121.17,6.1,0,0],
+  [762.5,119.11,11.98,0,0],[740.1,115.92,10.2,0,0],[719.41,111.93,9.55,0,0],
+  [701.2,108.45,8.97,0,0]
+],'cobbles')
+for(const [side,points] of [
+  ['left',[[824.24,124.04],[811.95,125.55],[780.65,124.56],[778.54,125.81],
+    [766.96,125.29],[759.97,125.31],[703.49,115.01],[700.31,113.64]]],
+  ['right',[[824.58,117.89],[808.96,117.98],[783.21,118.51],[783.12,114.03],
+    [747.25,111.69],[702.22,104.83]]]
+])frontagePavement(queens,side,queens[0][0],queens[0].at(-1),points.map(p=>[p,p]))
+
 export const highNorthRoads=[
   [[[827.5,244.1],[827.5,236.1],[828.53,226.35],[830.66,206.73],[833.35,184.71],[833.83,178.95],[831.78,161.4],[831.33,156.25],[832.61,150.04],[831.55,143.4],[829.89,135.6],[827.25,131.83],[824.4,121.1]],4.66,true],
-  [[[824.4,121.1],[807.51,121.23],[783.44,121.17],[762.5,122],[740.1,118.08],[719.41,114.05],[701.2,108.45]],3.27,true],
+  queens,
   [[[832.56,194.16],[847.82,197.97],[868.11,199.53]],1.84,false]
 ]
 

@@ -4,7 +4,7 @@ import {retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
-import {streetRange} from '../../architecture/stoneRange.js'
+import {streetRange,splayedShop} from '../../architecture/stoneRange.js'
 import {run,face,arch,stack,pi,sides,brick,slate,iron} from '../../architecture/range.js'
 import {facingDepth} from '../../core/facade.js'
 
@@ -15,6 +15,9 @@ import {facingDepth} from '../../core/facade.js'
 // F_0I_X9BvUk8tqSW-7Mpvw for sash patterns, returns and changes of plane.
 const light='#ebe2cf',green='#243b32',wine='#5e312a',oak='#513225'
 const painted=material('paint',light),sash={kind:'sash',lights:2,rows:2,trim:painted}
+// The service wing at the market backs against both ranges.
+export const turlBend=[[446.73,207.32],[445.4,202.66],[440.7,193.92]]
+export const bendDepths=[7.7,12.54]
 function house(line,no,depth,eaves,rise,tint,source,gables=0,frontDepth=facingDepth){
   const wall=material('render',tint),from=line.slice(0,2),to=line.slice(2)
   const site={from,to,id:'turl-street/'+no,period:1908,depth,eaves,wall,frontDepth,
@@ -44,15 +47,19 @@ function house(line,no,depth,eaves,rise,tint,source,gables=0,frontDepth=facingDe
       for(const k of sides)f.box(k*(w/2-.068),(eaves+6.39)/2,over/2,.137,eaves-6.39,over,wall)
     }
   }else{
-    const range=streetRange(site,s)
+    // Keep the double gable at 14 square. Its inferred party carries
+    // through the bend, narrowing the two yard bays of 13.
+    const range=no===13?splayedShop(site,s,{end:1,along:turlBend[2]}):streetRange(site,s)
     f=range.front
     rear=range.rear
     stack(s,-w/2+.57,eaves+rise-.23,-depth/2,2,brick)
   }
-  const count=Math.max(2,Math.round(w/3.1))
+  const count=Math.max(2,Math.round(rear.w/3.1))
   for(let i=0;i<count;i++){
-    const x=w*((i+.5)/count-.5)
+    const x=rear.w*((i+.5)/count-.5)
     for(const [j,y] of [1.67,4.86,7.41].entries()){
+      // The pitched service wing rises to the first-floor sills.
+      if(j<2&&(no===13||no===14&&i===count-1))continue
       if(!i&&!j)rear.door({id:'entry',x,width:1.04,height:2.15})
       else rear.opening({...sash,id:'light-'+i+'-'+j,x,y,width:1.04,height:1.31})
     }
@@ -187,14 +194,14 @@ export function maidenhead(){
 }
 
 export function hedderly(){
-  const next=house([446.73,207.32,445.4,202.66],13,7.7,8.68,1.63,'#bc8470','POX0109270, two sash axes and parapet.')
+  const next=house([...turlBend[0],...turlBend[1]],13,bendDepths[0],8.68,1.63,'#bc8470','POX0109270, two sash axes and parapet.')
   next.shop({entry:1,arched:true,tint:green,lights:4})
   pair(next,5.12,1.127,1.987)
   pair(next,7.587,1.073,1.44,3,4)
   next.box(0,8.975,0,next.w,.791,.31,'#bc8470')
   next.box(0,9.381,0,next.w,.085,.402,slate)
 
-  const f=house([445.4,202.66,440.7,193.92],14,12.54,9.106,2.791,'#dcd8c5',
+  const f=house([...turlBend[1],...turlBend[2]],14,bendDepths[1],9.106,2.791,'#dcd8c5',
     'POX0109270. Oxford History, Hedderly at 14 Turl Street, Wilkinson & Moore 1881, Kelly’s 1899 and census 1901.',2)
   f.shop({name:'W. HEDDERLY',tint:'#28312e',entry:0,lights:1,trade:'cigars',arched:true})
   for(const k of sides){

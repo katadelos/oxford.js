@@ -89,7 +89,7 @@ function gardenQuad(){
   // the end of the kitchen before turning east to the open garden.
   bed(plan,66,-70,156,4.1,gravel)
   path([[97,-73],[97,-60],[102,-57],[120,-56],[128,-52],[128,-43],
-    [129,axis],[123,axis]].map(p=>world(...at(...p))),2.32)
+    [128,axis],[123,axis]].map(p=>at(...p)),2.32)
 }
 function rampart(a,b,A,B){
   const f=run(a,b,A,B)

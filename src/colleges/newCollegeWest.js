@@ -208,10 +208,11 @@ function bridge(order){
   masonryAssembly(flat).add('splay',flat,prism(inside,base,e),limestone)
     .add('cap',flat,prism(local,e,e+.09),cover).finish()
   flat.footprintPolygon(local)
-  for(let i=0;i<6;i++){
-    const z=(i-2.5)*11.36/6,w=5-z*4.18/11.36
-    flat.obstacle(5-w/2,z,w,11.36/6)
-  }
+  // Follow the splayed wall right out of the arch. A staircase of
+  // square obstacles clipped a shoulder at every change of width.
+  flat.obstacle(3.545,0,2.91,11.36)
+  flat.obstacle(1.455,-5.58,7.09,.2)
+  f.obstacle(0,-.118,f.w,.236)
   const flank=side.elevation('lane',f,{skin:true,base})
   crown(order,flank,e)
   for(const [i,x] of [-3.79,-.48,2.83].entries()){

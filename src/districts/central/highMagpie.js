@@ -52,7 +52,8 @@ function cornerHouse(premises){
 function unionBank(premises){
   const {front:f}=premises({
     id:'high-street/91',period:1911,source:'Union of London & Smiths Bank from 1908, dentist Arthur Chaundy above. 091_in_2018 for four lower bays and five upper.',
-    from:[667.5,251.23],to:[656.77,253.13],depth:13.036,eaves:12.683,
+    // The bank tapers against the longer return of Spencer’s at the bend.
+    party:{end:-1,along:[678.91,249.61]},from:[667.5,251.23],to:[656.77,253.13],depth:13.036,eaves:12.683,
     wall:render,roof:{...slateRoof,rise:2.172,stacks:sides,chimney:brick},
     bays:5,storeys:[{...sash,width:1.139,height:2.227},{...sash,width:1.153,height:1.972},{...sash,width:1.132,height:1.473}],rearWindows:false
   })

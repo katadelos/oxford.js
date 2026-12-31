@@ -56,8 +56,8 @@ function survey(footways,add,across){
   for(const road of plainStreets)streetWalkers(road,2)
   // The Catte Street and square kerbs share their survey with the
   // public walking lines. Inside the ironwork use the gravel walk.
-  const [catte,catteSouth,,brasenose,west,north,south,,schools,court]=radcliffeRoads
-  for(const road of [catte,catteSouth,west,north,south])streetWalkers(road,road===catte?3:1)
+  const [catte,catteSouth,collegeLane,brasenose,west,north,south,,schools,court]=radcliffeRoads
+  for(const road of [catte,catteSouth,collegeLane,west,north,south])streetWalkers(road,road===catte?3:1)
   walkers(brasenose[0],1.29,2)
   walkers(schools[0],.53,2)
   walkers(court[0],.66,2)

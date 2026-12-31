@@ -1,8 +1,11 @@
 import {facade,facingDepth} from '../core/facade.js'
 import {building} from './building.js'
 import {gableFace} from './gable.js'
-import {roofPlanes} from './roofs/roofPlanes.js'
-import {covering,eavesBoards,wallHead} from './roofs/cover.js'
+import {masonryAssembly} from './geometry/assembly.js'
+import {prism} from './geometry/solids.js'
+import {stackBearing} from './roofs/chimney.js'
+import {roofPlanes,roofField} from './roofs/roofPlanes.js'
+import {covering,eavesBoards,wallHead,laidEaves,pitchSection,ridgeCap} from './roofs/cover.js'
 import {material} from './materials.js'
 import {stockSection} from './geometry/stock.js'
 import {run,face,passage,pitch,pi,sides,trim} from './range.js'
@@ -51,6 +54,47 @@ function eavesBoard(s,depth,eaves,front,rear,ends,wall){
     const f=ends[k]??face(s,k*s.w/2,-depth/2,k*pi/2)
     wallHead(f,depth-.01,top,.237,out-.07,.14,finish)
   }
+}
+
+// The deeper neighbour takes the square return. Intersect its party
+// line with the yard eaves of the shorter pitched range. The ridge,
+// gable, chimney and occupied edge all follow that same line.
+export function splayedShop(site,s,{end,along}){
+  const {id,from,to,depth,eaves,wall,roof,frontDepth=facingDepth}=site
+  const {rise,cover}=roof,w=s.w,base=-1.42
+  const [x,z]=end>0?to:from,dx=along[0]-x,dz=along[1]-z
+  const a=to[0]-from[0],b=to[1]-from[1],shift=(a*dz-b*dx)/(a*dx+b*dz)
+  const inset=-end*shift*depth
+  if(!(inset>0&&inset<w))throw Error(id+': party line misses the rear')
+  const at=(k,d)=>[k*w/2+(k===end?shift*d:0),-d]
+  const plan=(front,back)=>[at(-1,front),at(1,front),at(1,back),at(-1,back)]
+  const outline=plan(0,depth)
+  const model=building(s,{...site,width:w,outline:outline.map(p=>s.survey(...p))})
+  const back=face(s,shift*depth/2,-depth,pi)
+  s.cut=facade(s,w,eaves,base,wall,frontDepth)
+  const front=model.elevation('front',s,{base})
+  front.facing={depth:frontDepth,left:0,right:0}
+  const rear=model.elevation('rear',back,{base,width:w-inset,skin:true})
+  masonryAssembly(s).add(id,s,prism(plan(frontDepth,depth-facingDepth),base,eaves),wall).finish()
+  s.footprintPolygon(outline)
+  s.obstacle(shift*depth/2,-depth/2,w-inset,depth)
+  const yaw=-Math.atan(shift),length=Math.hypot(inset,depth)
+  const centre=end*(w-inset)/2
+  s.obstacle(centre-end*.09*Math.cos(yaw),-depth/2+end*.09*Math.sin(yaw),.18,length,yaw)
+  s.obstacle(0,-.09,w,.18)
+  s.gable(centre-end*.096*Math.cos(yaw),eaves,-depth/2+end*.096*Math.sin(yaw),.192,rise,length,wall,yaw)
+  s.gable(-end*(w/2-.096),eaves,-depth/2,.192,rise,depth,wall)
+  const {fall,thickness,reach}=pitchSection(depth,rise),top=eaves+rise+thickness/2
+  const pair=d=>sides.map(k=>[at(k,d)[0],top-Math.abs(d-depth/2)*fall,-d])
+  const [l,r]=pair(-reach),[u,v]=pair(depth/2),[p,q]=pair(depth+reach)
+  const colour=covering(cover)
+  roofPlanes(s,{faces:[...roofField([l,r,v,u]),...roofField([u,v,q,p])],colour,thickness})
+  laidEaves(s,l,r,fall,colour)
+  laidEaves(s,q,p,fall,colour)
+  ridgeCap(s,shift*depth/4,top,-depth/2,w-inset/2,fall,colour)
+  stackBearing(s,shift*depth/4,top,-depth/2,w-inset/2,depth,fall)
+  for(const f of [front,rear])eavesBoards(f,depth,eaves,rise,cover,wall,[f])
+  return {model,front,rear,ridgeEnd:k=>at(k,depth/2)[0]}
 }
 
 // Survey points run from left to right as seen from the pavement.

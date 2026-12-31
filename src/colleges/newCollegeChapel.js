@@ -162,7 +162,10 @@ function gallery(order,g,f,id,w,n,{end=0,gate=-1,entry=false}={}){
   const d=4.95,length=w+2*end
   const model=range('cloister/'+id,f,length,d,4.55,'North door position and roof sections estimated, 8 by 12 bays after ADS VAG 4082')
   const front=model.elevation('green',f,{skin:true,width:w})
-  const back=model.elevation('outer',face(f,0,-d,pi),{skin:true})
+  // The street sides of the cloister and barn enclose the dark
+  // turn into the gate (Oxford Heritage Walks III, p.35).
+  const outside=id==='south'||id==='west'?material('rubble','#91816c'):wall
+  const back=model.elevation('outer',face(f,0,-d,pi),{wall:outside,skin:true})
   f.footprint(0,-d/2,length,d)
   // Preserve the inherited passage centre 3.20 m from the south
   // corner. Reserve the full jamb and its return before spacing lights.

@@ -1,6 +1,10 @@
 import {pillarBox} from '../../architecture/letterBoxes.js'
 import {material} from '../../architecture/materials.js'
-import {turlShops} from './turlShops.js'
+import {intersect,line,offset} from '../../architecture/geometry/settingOut.js'
+import {masonryAssembly} from '../../architecture/geometry/assembly.js'
+import {prism} from '../../architecture/geometry/solids.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {turlShops,turlBend,bendDepths} from './turlShops.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {marketGrid} from '../../survey/marketSurvey.js'
@@ -41,6 +45,10 @@ function wing(a,b,A,B,d,h,r,wall=brick){
   s.box(0,h/2-.4,-d/2,w,h+.8,d,wall)
   s.block(0,-d/2,w,d)
   roof(s,d,h,r,wall)
+  wingFront(s,d,h,r,w)
+}
+function wingFront(s,d,h,r,backWidth){
+  const w=s.w
   if(h>5)stack(s,w/2-.61,h+r*.55,-d*.55)
   const count=Math.max(1,Math.floor(w/2.65))
   for(let i=0;i<count;i++){
@@ -50,10 +58,40 @@ function wing(a,b,A,B,d,h,r,wall=brick){
       for(const y of [.48,1.83])s.box(u,y,.14,1.38,.12,.09,lead)
       s.box(u,2.35,.08,1.65,.2,.28,ash)
     }else sash(s,u,1.69,0,1.18,1.29,3)
-    if(h>4.85)for(const k of both)sash(s,u,h-1.42,k>0?0:-d,1.03,1.29,2,k)
+    if(h>4.85)for(const k of both){
+      if(k<0&&u+.6>backWidth-w/2)continue
+      sash(s,u,h-1.42,k>0?0:-d,1.03,1.29,2,k)
+    }
   }
   s.box(0,h,.11,w,.16,.19,lead)
   s.cyl(w/2-.19,h/2,.17,.074,.074,h,lead,7)
+}
+// The low return runs up to 13 Turl. Its back eaves stop much
+// sooner at 14. Continue the front slope under both tall walls;
+// the ridge ends at the first one. Tail depths and stack inferred.
+function marketReturn(){
+  const start=[423.41,212.96],front=line(start,[441.5,207.58]),d=4.41,h=5.24,r=1.53
+  const [a,b,c]=turlBend,shop=line(b,c)
+  const first=offset(line(a,b),-bendDepths[0]),next=offset(shop,-bendDepths[1])
+  const party=line(b,offset(b,shop.normal)),end=intersect(front,first)
+  const s=range(...start,...end),w=s.w
+  const local=([x,z])=>{
+    const [u,v]=front.direction,X=x-start[0],Z=z-start[1]
+    return [X*u+Z*v-w/2,Z*u-X*v]
+  }
+  const p=local(intersect(first,party)),q=local(intersect(next,party))
+  const t=local(intersect(next,offset(front,-d))),ridge=local(intersect(next,offset(front,-d/2)))
+  const plan=[[-w/2,0],[w/2,0],p,q,t,[-w/2,-d]]
+  masonryAssembly(s).add('market-return',s,prism(plan,-.8,h),material('brick',brick)).finish()
+  s.footprintPolygon(plan)
+  s.obstacle((t[0]-w/2)/2,-d/2,t[0]+w/2,d)
+  s.obstacle(0,q[1]/2,w,-q[1])
+  const peak=([x,z])=>[x,h+r+.055-Math.abs(z+d/2)*2*r/d,z]
+  const [A,B,P,Q,T,F]=plan.map(peak),U=peak([-w/2,-d/2]),V=peak(ridge)
+  roofPlanes(s,{faces:[[A,B,Q],[Q,B,P],[A,Q,V],[A,V,U],[U,V,T,F]],colour:slate,thickness:.121})
+  s.gable(-w/2+.09,h,-d/2,.18,r,d,brick)
+  s.beam(...U,...V,.152,lead)
+  wingFront(s,d,h,r,t[0]+w/2)
 }
 function wall(a,b,A,B,h){
   const {box,obstacle,w}=range(a,b,A,B)
@@ -132,7 +170,7 @@ export function marketEast(){
   northCourt()
   // Northern outhouses and the cross ranges behind the inn.
   wing(421.65,204.95,431.29,202.43,3.94,3.36,1.04)
-  wing(423.41,212.96,441.5,207.58,4.41,5.24,1.53)
+  marketReturn()
   wing(426,221.35,443.23,216.49,5.01,5.65,1.71,ash)
   wing(428,227.82,445.75,222.41,6.62,7.93,2.13)
   // Long back range against the market wall, parallel to its last aisle.
