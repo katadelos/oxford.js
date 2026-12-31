@@ -1,3 +1,4 @@
+import {wardenCottage,gardeners} from './wadhamCottage.js'
 import {face,pi,sides,stack} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
 import {streetRange,stoneLight} from '../architecture/stoneRange.js'
@@ -5,7 +6,8 @@ import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
 import {dormer} from '../architecture/roofs/assembly.js'
 import {downpipe,gutter} from '../architecture/roofs/rainwater.js'
 import {building} from '../architecture/building.js'
-import {ironwork} from '../architecture/railings.js'
+import {gardenIron} from '../architecture/railings.js'
+import {retain} from '../core/placement.js'
 import {bed,surround,parcel,lawn} from '../landscape/cover.js'
 
 const ash=material('ashlar','#bfab8b'),rubble=material('rubble','#b6a080')
@@ -52,41 +54,14 @@ function staircase(m){
   for(const k of sides)stoneLight(ends[k],'loft',0,11.39,.8,.99,2,0)
 }
 
-// The link to the cottage dates from Jackson's 1871 alterations.
-// OS distinguishes two masses and a narrow unhatched yard. The passage
-// is taken along its street edge. Window disposition here is conjectural.
-function lodgings(m){
-  const source='RCHME Oxford, Wadham, Warden’s Lodgings and 1871 passage'
-  const {front,rear,ends}=range(face(m,-33.5,-25.5),'lodgings',15.8,6.68,6.34,2.78,source)
-  for(const a of [front,rear]){
-    for(const [i,x] of [-6.1,-3.02,.11,3.05,6.04].entries()){
-      if(a===front&&i===4)continue
-      if(a===rear&&i===2)a.door({id:'yard',x,width:1.3,height:2.24,kind:'boarded'})
-      else stoneLight(a,'lower-'+i,x,1.84,1.59,1.61,3)
-      stoneLight(a,'upper-'+i,x,4.69,1.59,1.58,3)
-    }
-    a.box(0,3.19,.053,a.w,.159,.21,dress)
-  }
-  for(const y of [1.84,4.69,7.14])stoneLight(ends[-1],'west-'+y,0,y,1.32,1.37,2)
-  stack(front,2.3,8.62,-3.35,3)
-  const house=range(face(m,-34.98,-43.86,pi/2),'warden-cottage',12.6,6.35,5.63,2.68,source,rubble)
-  for(const a of [house.front,house.rear]){
-    for(const [i,x] of [-4.61,-1.56,1.56,4.61].entries()){
-      if(a===house.front&&i===1)a.door({id:'garden',x,width:1.09,height:2.2,kind:'boarded'})
-      else stoneLight(a,'lower-'+i,x,1.56,1.24,1.31,2,0)
-      stoneLight(a,'upper-'+i,x,4.26,1.24,1.31,2,0)
-    }
-  }
-  stack(house.front,-2.85,7.85,-3.1,2)
-  const link=range(face(m,-39.13,-34.87,pi/2),'lodging-link',5.38,2.2,2.91,.88,source,rubble)
-  for(const x of [-1.25,1.25])stoneLight(link.front,'link-'+x,x,1.7,1.42,1.25,2,0)
-}
-
+// The lawn side is blind below the eaves. Warden's stable, cottage
+// and enclosed link are set out together from the street gables.
 export function precinct(m,g){
-  lodgings(m)
+  wardenCottage(m)
   staircase(m)
   // POX0078986 (1905–15) and Minn POX0065790 show ironwork, removed
   // in the later forecourt. Keep the break centred on the tower.
+  // The iron heads, inward stays and coping joints are estimates.
   for(const [a,b] of [[-25.5,-.93],[3.21,28.3]]){
     // The road and range diverge. Hold the fence just inside the
     // pavement and let the grass narrow towards Staircase 9.
@@ -97,9 +72,20 @@ export function precinct(m,g){
     const length=Math.hypot(b-a,edge(b)-edge(a))
     const rail=face(m,edge(b),b,Math.atan2(b-a,edge(a)-edge(b)))
     rail.box(length/2,-.24,0,length,.86,.34,ash)
-    rail.box(length/2,.19,0,length,.13,.39,dress)
-    ironwork(rail,{width:length,height:1.37,spacing:.155,rails:[.34,1.16]})
-    for(let j=0;j<=10;j++)rail.box(length*j/10,.82,0,.079,1.27,.079,'#383431')
+    const blocks=Math.round(length/.81),pitch=length/blocks
+    for(let j=0;j<blocks;j++)rail.box((j+.5)*pitch,.215,0,pitch-.006,.08,.394,dress)
+    rail.obstacle(length/2,0,length,.394)
+    gardenIron(rail,{x:length/2,width:length,bed:.255,top:1.369,hand:1})
+    const stays=retain(rail,'forecourt-stays'),iron=material('iron','#383431')
+    const span=length-.148,n=Math.round(span/.139)
+    for(let j=1;j<10;j++){
+      const x=.074+span*Math.round(n*j/10)/n
+      stays.box(x,.783,.034,.038,1.064,.047,iron)
+      stays.beam(x,1.229,.051,x,.161,.457,.024,iron)
+      stays.box(x,.064,.445,.18,.207,.197,ash)
+      stays.box(x,.178,.445,.069,.021,.103,iron)
+      for(const k of sides)stays.ball(x,.193,.445+k*.036,.008,.007,.008,iron)
+    }
   }
   bed(g,-30.6,1.14,21.39,4.14,surround)
 }
@@ -126,16 +112,7 @@ export function gardenBuildings(s){
   serviceYard(s)
   // The cottage row diverges from the street, leaving a wedge of
   // ground by the pump. The greenhouses belong to parksEnvirons.
-  const row=face(s.level(484,-214),481.41,-213.57,-1.438)
-  const {front,rear}=range(row,'cottages',20.91,5.42,5.41,2.59,'HE 1001293, paired gardeners’ houses',rubble)
-  for(const a of [front,rear]){
-    for(const [i,x] of [-8.52,-5.05,-1.37,1.37,5.05,8.52].entries()){
-      stoneLight(a,'upper-'+i,x,4.1,1.21,1.32,2,0)
-      if(Math.abs(x)===1.37)a.door({id:'entry-'+i,x,width:1.02,height:2.13,kind:'boarded'})
-      else if(a!==rear||i!==0)stoneLight(a,'lower-'+i,x,1.68,1.27,1.38,2,0)
-    }
-  }
-  stack(front,0,7.49,-2.71,4)
+  const row=gardeners(s)
   const stores=range(face(s.level(485.9,-228.2),486.1,-227,-.24),'garden-store',5.65,2.65,2.37,.91,
     'North service yard, use and openings inferred',rubble)
   stores.front.door({id:'boards',x:-1.26,width:1.57,height:2.05,kind:'boarded',paired:true})

@@ -5,6 +5,7 @@ import {ShapeUtils,Vector2} from 'three'
 import {roads,roadSurfaces,streets} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {mitres} from '../survey/streetProfile.js'
+import {gilesGreen,johnsCourt} from '../survey/gilesSurvey.js'
 import {broadMouth} from '../survey/castleSurvey.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {paths as walks} from '../survey/botanicLandscape.js'
@@ -14,7 +15,8 @@ import {paths as walks} from '../survey/botanicLandscape.js'
 const gilesMouth=[[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
   [229,-2],[226.8,-19]]
 export const junctions=[
-  [gilesMouth,true],[broadMouth,'macadam'],[plainApron,true],[churchyard,null]
+  [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
+  [broadMouth,'macadam'],[plainApron,true],[churchyard,null]
 ]
 
 export const roadSide=128

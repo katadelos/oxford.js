@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {frontagePavement,profiledStreet} from './streetProfile.js'
 
 // NLS OS 25-inch north inset, SP 511 068. Use the outside kerbs across
 // St Giles, before the war memorial. Carry both arms into the open apron
@@ -15,7 +15,16 @@ export const gilesAvenue=profiledStreet([
   [186.5,-240,52.1,3.6,2.95],[183,-260,52,3.6,3.1],
   [179.3,-280,49.8,3.1,3],[174.8,-300,47.7,3,2.55],[169.5,-320,49.1,3.2,2.9],
   [158,-362,55.3,2.7,2.7]
-],true,(_,z)=>z> -144?{right:'frontage'}:undefined)
+],'macadam',(_,z)=>z> -144?{right:'frontage'}:undefined)
+
+// OS north inset, POX0066131 and POX0594048. Keep the eastern walk
+// against the college, with gravel inside the projecting enclosure.
+// The latter remains outside the street surface on both sides of the gate.
+export const johnsCourt=[[230.973,-104.579],[238.939,-106.152],[226.003,-168.395],[214.942,-166.211]]
+frontagePavement(gilesAvenue,'right',[226.2,-85],[197.7,-190],[
+  null,[[243.594,-108.285],johnsCourt[1]],[[238.478,-132.227],[233.705,-131.284]],
+  [[235.169,-150.941],[229.837,-149.887]],[[230.98,-169.78],johnsCourt[2]],null
+])
 
 // Woodstock Road widens markedly at the churchyard. The second plate
 // (northward, SP 508 077) shows the villa boundaries more clearly than
@@ -48,18 +57,36 @@ export const banbury=profiledStreet([
   [149.6,-725,10.3,3,3.2],[146,-756,10.2,3,3.3],[142.4,-778.9,10.2,3,3]
 ],true)
 
+// The rounded end of the grass in front of the graveyard. Trace the
+// OS dotted kerb through the turn, sharing the crown flag at the nose.
+// The inner edge and the walk before the memorial are interpolated.
+const nose=[[162.4,-364.95],[162.4,-362.48]]
+export const gilesGreen=[[143.64,-411.92],[151.91,-385.03],[158.24,-368.31],[159.17,-366.35],
+  [160.62,-365.39],nose[0],[164.14,-365.31],[165.83,-366.32],[166.02,-368.38],
+  [167.59,-382.19],[167.21,-414.93]]
+frontagePavement(woodstock,'right',[161,-351],[128.5,-403],[
+  nose,[[160.62,-365.39],[159.39,-363.19]],[[159.28,-366.61],[157.24,-365.33]],
+  [[158.46,-368.66],[156.03,-367.75]],[[152.33,-385.39],[149.82,-384.42]],null
+])
+frontagePavement(banbury,'left',[161,-351],[175.4,-402],[
+  nose,[[164.14,-365.31],[165.32,-363.19]],[[165.51,-366.62],[167.56,-365.35]],
+  [[166.02,-368.38],[168.45,-368.05]],[[167.27,-382.02],[169.82,-382.15]],null
+])
+
 // North inset at Keble and the University Museum. Keep the eastern
 // verge between the carriageway and the iron railings beyond the flags.
 export const parks=profiledStreet([
-  [477.4,-190,9.4,2.1,2.1],[469.8,-210,7.8,2.1,2.3],[462.2,-230,7,2,2.3],
-  [454.8,-250,7,2.1,2.4],[446.8,-270,6.9,2.1,2.5],[437.8,-290,6.3,2.4,2.4],
+  [477.4,-190,8.06,2.42,2.49],[472.61,-201.73,7.96,2.52,2.66],
+  [469.31,-210,7.78,2.55,2.72],[465.23,-220.68,7.31,2.46,2.77],[462.2,-230,7,2.37,2.55],
+  [454.8,-250,7,2.36,2.51],[446.8,-270,6.9,2.4,2.5],[441.75,-281.28,6.64,2.48,2.54],
+  [437.8,-290,6.3,2.44,2.5],[433.41,-301.3,6.36,2.36,2.63],
   [428.6,-314,6.4,2.1,2.5],[421.7,-330,6.3,2.1,2.6],[411.3,-355,6.6,2.1,2.6],
-  [404.7,-370,6.7,2,2.6],[397.5,-390,6.5,1.9,2.8],[391.1,-410,6.3,1.9,3],
-  [388,-423,6.7,1.75,3],[381,-450,7.3,1.75,2.6],[374.8,-470,7.4,1.85,2.6],
+  [404.7,-370,6.7,2,2.6],[397.5,-390,6.5,1.9,2.8],[391.51,-410,6.13,1.75,2.98],
+  [390.26,-415.43,6.03,1.67,2.91],[388,-423,6.48,1.75,3],[381,-450,7.3,1.75,2.6],[374.8,-470,7.4,1.85,2.6],
   [367.9,-490,8.5,2.4,3.1],[360.5,-510,8.7,2.3,3],[354.2,-524,9,2.3,3],
   [339.6,-541,9.4,2.9,3.1],[315.6,-563,10.1,3,3],[289.7,-585,10.2,2.9,3],
   [269.4,-605,10.6,2.9,3.2],[251.5,-629,10.9,2.8,3.2],[246,-640,9.65,2.7,3]
-],true,{right:'profile'})
+],'macadam',(_,z)=>({right:'profile',left:z> -282?'profile':z> -354?'frontage':undefined}))
 export const museumRoad=profiledStreet([
   [262,-278.6,3.4,1,1],[278,-286.9,4.6,1.5,1.4],[296,-299.1,7.6,2,1.7],
   [316,-309,7.7,2,1.7],[338,-319.6,7.7,1.9,1.8],[356,-328.7,7.9,1.9,1.8],
@@ -71,11 +98,13 @@ export const museumRoad=profiledStreet([
 // sites. See the respective departments' histories. Paths between the
 // working courts and widths at the gates are reconstructed.
 export const museumWalks=[
-  [[[386.8,-423],[401,-428],[411,-433],[417,-436],[423,-436],[430,-431],[437,-419],[441,-413],[447,-409],[451,-399],[452,-393],[449,-387],[441,-378],[428,-370],[412,-363]],3.45,false],
-  [[[441,-413],[447,-415.5]],4.8,false],
-  [[[449,-387],[454,-391],[456,-392]],2.31,false],
+  [[[388,-423],[401,-428],[411,-433],[417,-436],[423,-436],[430,-431],[437,-419],[441,-413],[447,-409],[451,-399],[452,-393],[449,-387],[441,-378],[428,-370],[412,-363]],3.45,false],
+  // Same gravel as the drive. The apron widens to the foot of the
+  // steps in museumGrounds without a pair of street kerbs.
+  [[[441,-413],[444.56,-414.69]],3.45,false],
+  [[[449,-387],[453.87,-390.81],[454.91,-391.36]],2.31,false],
   [[[510,-344],[505,-355],[503,-367]],2.76,false],
-  [[[553,-362],[549,-372],[548,-388],[545,-395]],2.83,false],
+  [[[554.4,-354.82],[553,-362],[549,-372],[548,-388],[545,-395]],2.83,false],
   [[[576,-373],[574,-381],[567,-384],[562,-388],[560,-397],[565,-405],[566,-427],[562,-447],[555,-465],[552,-480],[556,-491],[568,-498],[589,-505],[596,-515],[598,-532],[608,-549]],3.11,false],
   [[[555,-465],[550,-474],[534,-472],[520,-465],[508,-455]],2.71,false],
   [[[566,-427],[571,-449],[569,-457],[562,-461],[557,-460]],1.85,false],
@@ -93,7 +122,12 @@ export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
   // St John's Road before the change to St Bernard's. The stagger
   // across Woodstock Road continues into Bevington Road.
   [[[-395,-763],[-338.6,-776.7],[-276,-789.9],[-227.3,-801.4],[-149.3,-819.6],[-124.8,-824.4],[-84,-834.8],[-54.7,-842]],7.7,true],
-  [[[-296.8,-625.5],[-264,-658.7],[-210.5,-697.2],[-140.7,-747.5],[-99.3,-777.3],[-79,-788],[-34.5,-799]],8.8,true],
+  // North inset, Observatory Street. The kerbs converge beyond L.B.
+  // before turning past the splay at the end of St John's Terrace.
+  profiledStreet([[-296.8,-625.5,8.8,1.7,1.7],[-264,-658.7,8.8,1.7,1.7],
+    [-210.5,-697.2,8.8,1.7,1.7],[-140.7,-747.5,8.8,1.7,1.7],
+    [-99.3,-777.3,8.8,1.7,1.7],[-79,-788,7.46,1.68,1.65],
+    [-55,-797.24,5.4,1.7,1.7],[-34.5,-799,6.3,1.81,1.84]],true),
   [[[-331.8,-660.4],[-288,-691.9],[-221.4,-739.9],[-164.6,-780.8],[-140.7,-747.5]],5.4,true],
   [[[-243.1,-633.1],[-264,-658.7],[-288,-691.9],[-305.1,-714.1],[-331,-741]],3.3,true],
   // Little Clarendon Street, the approach to Wellington Square and its

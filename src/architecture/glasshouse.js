@@ -1,3 +1,4 @@
+import {mouldings} from './nearby.js'
 import * as T from 'three'
 import {material} from './materials.js'
 import {face,sides} from './range.js'
@@ -99,4 +100,30 @@ export function glasshouse(f,{length,width,eave,rise,lantern=false,hip=0,paint='
     }
   }
   finish()
+}
+
+export function plantBenches(f,length,width,eave){
+  const count=Math.floor(length/1.35),leaf=mouldings(f,90)
+  const shades=['#628634','#46713c','#779741','#34592f'].map(c=>new T.Color(c))
+  for(const k of sides){
+    const z=k*(width/2-.72)
+    f.box(0,.53,z,length-.55,.085,.86,'#715034')
+    for(let i=0;i<count;i++){
+      const x=length*((i+.5)/count-.5),h=(eave-.85)*(.37+.18*(i%4))
+      f.box(x,.26,z,.09,.55,.58,'#444939')
+      f.cyl(x,.76,z,.254,.157,.38,'#aa6447',8)
+      f.cyl(x,.94,z,.28,.28,.072,'#bd7956',8)
+      f.cyl(x,.97+h/2,z,.033,.076,h,'#665e34',6)
+      for(let j=0;j<9;j++){
+        const a=i+j*2.4,u=Math.sin(a),v=Math.cos(a),y=.97+h-.046*j
+        const stem=[x,y,z],rib=[x+u*.37,y+.26,z+v*.37],tip=[x+u*.65,y-.07,z+v*.65]
+        for(const side of sides){
+          const edge=[rib[0]+side*.128*v,rib[1]-.095,rib[2]-side*.128*u]
+          const colour=shades[(j+i+(side+1)/2)%4]
+          leaf(colour,stem,rib,edge)
+          leaf(colour,edge,rib,tip)
+        }
+      }
+    }
+  }
 }

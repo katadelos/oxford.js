@@ -30,7 +30,7 @@ const vent=casting('vent',10,[[0,.469],[.171,.5],[.362,.379],[.401,.292],
 // a flared rain hood, narrower drum and a projecting bottom cage.
 // Infer the post fittings from the former Local Board gas lights.
 export function gasStandard(f,{post=iron,y=3.56,h=.54,r=.28,base=.19,tint='#e4dabb',rest=true}={}){
-  const paint=enamel(post),lo=y-h/2,hi=y+h/2
+  const paint=enamel(post),lo=y-h/2
   const width=.371
   f.box(0,.437,0,width,1.054,width,foot(paint))
   f.cyl(0,(lo+.781)/2,0,.047,.076,lo-1.023,paint,12)
@@ -40,6 +40,11 @@ export function gasStandard(f,{post=iron,y=3.56,h=.54,r=.28,base=.19,tint='#e4da
     f.cyl(0,lo-.458,0,.024,.024,.76,black,8,Math.PI/2)
     for(const k of sides)f.ball(k*.369,lo-.458,0,.038,.038,.038,black)
   }
+  gasLantern(f,{y,h,r,base,tint})
+}
+
+export function gasLantern(f,{y,h,r,base,tint}){
+  const lo=y-h/2,hi=y+h/2
   f.cyl(0,lo-.112,0,.074,.061,.121,black,10)
   f.cyl(0,lo-.028,0,base+.02,.06,.075,black,4)
   f.cyl(0,y,0,r,base,h,{gas:tint},4)

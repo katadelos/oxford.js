@@ -1,3 +1,4 @@
+import {brooksGarden,bathGarden} from './holywellYards.js'
 import {throughPassage} from '../../architecture/passage.js'
 import {entranceDepth,recessedEntrance} from '../../architecture/entrance.js'
 import {crossGable} from '../../architecture/gable.js'
@@ -67,7 +68,7 @@ function plot(number,source,line,depth,eaves,rise,wall,options={}){
   const {parapet=false,cover=grey,pots=[1],down,shop=false,gableEnds}=options
   const [a,b,A,B]=line
   const roof={kind:'pitched',rise,cover,parapet}
-  const spec={id:'holywell/'+number,period:1907,source:'OS 25-inch. '+source,
+  const spec={id:'holywell/'+number,period:options.period??1907,source:'OS 25-inch. '+source,
     inferred:'Paint, rear lights, joinery sections and roof pitch.',
     from:[a,b],to:[A,B],depth,eaves,wall,roof,gableEnds,frontDepth:options.reveal??(shop?.56:facingDepth)}
   const house=options.rightBoundary?mitredRange({...spec,rightBoundary:options.rightBoundary}):streetRange(spec)
@@ -83,13 +84,13 @@ function plot(number,source,line,depth,eaves,rise,wall,options={}){
 // The passage is a separate roof bay with occupied space overhead. One
 // cheek carries a side door back from the street. Nothing spans the track
 // below the lintel, including the building and infill collision records.
-function coach(number,source,line,depth,h,r,c,{head=3.07,pier=.265,doorSide,cover=grey}={}){
+function coach(number,source,line,depth,h,r,c,{head=3.07,pier=.265,doorSide,cover=grey,period=1907}={}){
   const s=run(...line),w=s.w,[a,b,A,B]=line
   const reveals=doorSide?[{id:'inner',side:doorSide,doors:[
     {id:'door',at:2.14,step:.133,width:1.01,height:2.08,fanHeight:.27,fanlight:'square',paint:umber,trim:white}
   ]}]:[]
   const joist=.147,clearance=head-.049-joist/2
-  const {model,front,rear,section}=throughPassage(s,{id:'holywell/'+number,period:1907,source,
+  const {model,front,rear,section}=throughPassage(s,{id:'holywell/'+number,period,source,
     inferred:'Opening width and joist heights.',from:[a,b],to:[A,B],base:-1,depth,eaves:h,
     wall:c,roof:{kind:'pitched',rise:r,cover}},
     {id:'drive',width:w-2*pier,height:head-.031,soffit:{thickness:.031,material:umber},clearance,reveals})
@@ -760,10 +761,13 @@ function lowerSouth(){
 }
 
 function brooksYard(){
+  const yard='Taunt POX0116856, POX0089657 and POX0116736, 1913. Oxford History 65 Holywell.'
   // POX0116856, 1913. One projecting double sash over the coachway,
   // one over the shuttered parlour. Carving on the feet is unresolved.
-  const west=plot(65,south,[706.638,-17.294,701.818,-17.548],11.371,8.924,2.813,wash,{parapet:true})
-  const drive=coach('65/brooks-yard',south,[710.128,-16.977,706.638,-17.294],6.558,8.924,2.813,wash,{doorSide:1})
+  const west=plot(65,yard,[706.638,-17.294,701.818,-17.548],11.371,8.924,2.813,wash,
+    {parapet:true,period:1913,gableEnds:[-1]})
+  const drive=coach('65/brooks-yard',yard,[710.128,-16.977,706.638,-17.294],6.558,8.924,2.813,wash,
+    {doorSide:1,period:1913})
   finish(drive.front,drive.h,wash,true,-1.629)
   light(west.front,'parlour',0,1.814,2.051,1.907)
   shutters(west.front,0,1.814,2.051,1.907)
@@ -773,8 +777,27 @@ function brooksYard(){
       {splay:.185,brackets:true,surround:wash,base:3.618,top:8.604})
     p.front.box(0,3.286,.102,p.s.w,.145,.261,white)
   }
-  backRooms(west,1)
+  // The return fills the width behind the parlour. Keep its party
+  // wall blind below the cottage roof, with one sash above the ridge.
+  light(west.rear,'upper',-.581,7.677,1.098,1.37)
+  const cheek=west.ends[-1]
+  entrance(cheek,-2.507,{width:.863,fan:.213,step:.159,paint:umber})
+  light(cheek,'back',-4.211,1.533,1.654,1.617,3,'casement',3,umber)
+  light(cheek,'upper',-3.86,4.424,1.28,1.536)
   for(const y of [4.948,7.464])light(drive.rear,'room-'+y,0,y,1.251,1.518)
+  // OS north, return up to the garden paling. Oxford History records
+  // 65A separately. Both plates show glazing running under the sign.
+  // The depth, division into rooms and back of this range are inferred.
+  const tail=west.rear.survey(west.rear.w/2,0)
+  const cottage=plot('65a',yard,[705.081,2.031,...tail],4.046,5.384,1.753,wash,
+    {period:1913,rightBoundary:west.rear.survey(-west.rear.w/2,0),cover:tiles,pots:[-1]})
+  const office=cottage.front
+  entrance(office,2.742,{width:.904,height:2.027,fan:.207,step:.114,paint:umber})
+  light(office,'office',.583,1.394,2.841,1.667,5,'casement',3,umber)
+  light(office,'return',-2.485,1.443,1.371,1.367,2,'casement',3,umber)
+  for(const x of [-2.285,1.626])light(office,'upper-'+x,x,3.895,1.228,1.466,3,'casement',3)
+  backRooms(cottage,2,{levels:2})
+  for(const y of [1.606,3.831])light(cottage.ends[-1],'end-'+y,.071,y,1.147,1.281,2,'casement',3)
   // The clear plot on the later inset was occupied in 1907. Oxford
   // History, 66–67, 1905–14 directory (Cooper, baker). Two storeys
   // per Jenkins' caption to the Matthison detail. Case and oven wing inferred.
@@ -788,7 +811,17 @@ function brooksYard(){
   const end=lodging(69,south,[731.77,-14.036,724.734,-15.331],9.978,8.778,2.782,wash,
     [-2.142,0,2.142],null,[4.733,7.234],{parapet:true,cellar:true})
   for(const x of [-2.142,0,2.142])hood(end.front,x,5.724,1.369)
-  kitchen('south/yard',[695.247,16.849,722.981,20.956],13.894,6.866,3.246,rubble,7,3)
+  const back=kitchen('south/yard',[695.247,16.849,722.981,20.956],13.894,6.866,3.246,rubble,7,3)
+  // The top of the light at the end of the garden is lost in foliage.
+  // Keep the service wall visible behind the gate and leave the near
+  // corner clear for the turn along the foot of the return.
+  for(let i=-3;i<=3;i++){
+    const x=i*3.708+.313
+    if(i===1)entrance(back.rear,x,{width:1.027,height:2.03,fan:0,paint:umber})
+    else light(back.rear,'store-'+i,x,1.542,1.228,1.436,2,'casement',3)
+    light(back.rear,'upper-'+i,x,4.962,1.31,1.53,2,'casement',3)
+  }
+  brooksGarden(drive,cheek,office,back.rear)
 }
 
 // Bath Place. Taunt POX0116741 (1900–05), POX0143783 (1908), Minn
@@ -796,16 +829,16 @@ function brooksYard(){
 // the end wall with only one paired window at each level facing back up
 // the lane. Keep the offset garden palings clear of the public route.
 function bathPlace(){
-  const ref='Bath Place. POX0116741, POX0143783, POX0103878.'
+  const ref='Bath Place. POX0116741, POX0143783, POX0103877, POX0103878 and POX0251520.'
   const west=plot('bath/west',ref,[649.175,7.792,650.839,-6.883],4.122,5.687,2.342,lime,
-    {gableEnds:[1],pots:[-1],cover:tiles})
+    {gableEnds:[1],pots:[-1],cover:tiles,period:1913})
   row(west.front,'ground',[-5.554,1.604,5.422],1.543,1.277,2.038,3,'casement',3)
   entrance(west.front,-1.86,{width:.919,fan:0,paint:umber})
   row(west.front,'chambers',[-5.554,-1.86,1.604,5.422],4.254,1.377,1.477,2,'casement',3)
   const g=west.ends[1]
-  light(g,'pair',.18,1.433,1.254,1.489,2,'casement',2,umber)
-  light(g,'pair-above',.18,4.118,1.254,1.487,2,'casement',2,umber)
-  const cottages=plot('bath/east',ref,[654.202,-11.818,653.828,1.441],4.84,7.264,2.198,wash,{pots:sides,cover:tiles})
+  light(g,'pair',-.913,1.433,1.254,1.489,2,'casement',2,umber)
+  light(g,'pair-above',-.913,4.118,1.254,1.487,2,'casement',2,umber)
+  const cottages=plot('bath/east',ref,[654.202,-11.818,653.828,1.441],4.84,7.264,2.198,wash,{pots:sides,cover:tiles,period:1913})
   const f=cottages.front
   for(const [i,x] of [-4.621,.087,4.392].entries()){
     const w=i===2?1.967:2.329
@@ -814,14 +847,14 @@ function bathPlace(){
     if(i<2){
       bay(f,'jetty-'+i,x+.536,w,.478,[[3.569,1.337],[5.978,1.349]],{splay:.087,joinery:'casement',
         lights:4,rows:3,base:2.324,brackets:true,surround:lime})
-      f.box(x+.536,6.84,.281,w+.172,.106,.679,tiles,0,0,.217)
+      f.box(x+.536,6.84,.281,w+.172,.106,.679,tiles,0,0,0,.217)
     }else{
       light(f,'upper',x+.563,3.569,1.476,1.255,3,'casement',3)
       light(f,'loft',x+.563,5.978,1.438,1.189,2,'casement',3)
     }
   }
   backRooms(cottages,3)
-  const turf=plot('turf',ref,[642.411,19.087,649.142,19.316],11.66,5.172,2.457,lime,{cover:tiles,gableEnds:[1]})
+  const turf=plot('turf',ref,[642.411,19.087,649.142,19.316],11.66,5.172,2.457,lime,{cover:tiles,gableEnds:[1],period:1913})
   const tavern=turf.front
   entrance(tavern,0,{fan:0,width:1.018,height:2.071})
   row(tavern,'bar',[-2.051,2.051],1.454,1.337,1.629,3,'casement',3)
@@ -836,14 +869,27 @@ function bathPlace(){
   drain(flank,turf.h,-.237,false)
   // Minn's projecting room crosses the way from garden to inn.
   const bridge=coach('turf/passage',ref,[652.56,15.773,649.276,15.521],3.347,5.188,1.902,lime,
-    {head:2.834,pier:.224,cover:tiles})
+    {head:2.636,pier:.717,cover:tiles,period:1913})
   for(const a of [bridge.front,bridge.rear])light(a,'pair',0,4.305,1.741,1.266,4,'casement',2,umber)
-  bridge.front.box(0,3.304,.144,1.913,.539,.146,green)
-  bridge.front.sign('TURF TAVERN',0,3.304,.223,1.756,.33,green,'#d6b36f')
+  bridge.front.box(0,3.158,.144,1.913,.787,.146,green)
+  bridge.front.sign('TURF TAVERN',0,3.276,.223,1.756,.348,green,'#d6b36f')
+  // The high return beyond the pickets is visible between the roofs
+  // in Taunt's view. OS north shows a short cross-passage behind the
+  // last jetty and a gable facing back up it. The yard side is inferred.
+  const rowEnd=plot('bath/return',ref,[653.786,4.812,653.021,15.767],3.969,5.648,1.967,lime,
+    {gableEnds:[-1],cover:tiles,pots:[-1],period:1913})
+  const north=rowEnd.ends[-1]
+  for(const y of [1.56,4.044])light(north,'court-'+y,.943,y,1.156,1.442,2,'sash',3)
+  light(north,'attic',0,6.163,.76,.711,2,'casement',2)
+  row(rowEnd.front,'first',[-3.147,.058,3.163],4.079,1.313,1.21,2,'casement',3)
+  row(rowEnd.front,'ground',[-3.147,3.163],1.518,1.289,1.23,2,'casement',3)
+  backRooms(rowEnd,3,{levels:2})
   kitchen('bath/court',[655.284,16.349,671.537,18.216],5.126,5.462,2.364,rubble,5,2)
   kitchen('bath/washhouses',[618.634,12.416,640.878,13.116],3.539,4.51,1.985,red,6,2)
-  for(const edge of [[649.794,-18.73,650.839,-6.877],[653.828,1.441,653.375,4.924],
-    [652.331,18.711,675.308,22.746],[653.456,4.498,687.138,7.483],[689.211,18.347,689.398,-6.139]])
+  // The tall stone corner already forms the west side of the entry.
+  // Return to the gable behind the projecting pair of casements.
+  for(const edge of [[649.828,-9.335,648.141,-7.035],[653.828,1.441,653.592,2.467],
+    [652.331,18.711,675.308,22.746],[657.717,5.142,687.138,7.483],[689.211,18.347,689.398,-6.139]])
     wall(...edge,2.187,rubble)
   const fence=run(653.375,4.924,652.56,15.773)
   for(const y of [.412,1.236])fence.box(0,y,0,fence.w,.095,.11,umber)
@@ -853,6 +899,7 @@ function bathPlace(){
     fence.gable(x,1.498,.064,.067,.093,.103,umber,pi/2)
   }
   fence.block(0,0,fence.w,.145,false)
+  bathGarden(f,west.front,fence,flank,bridge)
 }
 export function southernPlots(){
   southWest()

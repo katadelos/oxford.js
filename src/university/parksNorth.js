@@ -75,10 +75,43 @@ export function parksNorth(s){
   block(plot(441.62,-463.11),9.42,8.64,9.62,2.11,3,1)
   block(plot(435.03,-461.01),5.43,3.68,4.11,1.22,2,0)
   block(plot(447.89,-454.16,-1.23),9.71,3.26,4.49,1.14,3,0)
-  block(plot(470.72,-462.99),23.54,8.51,8.73,2.62,6,2,brick)
-  block(plot(460.42,-457.22,-1.23),7.91,4.29,6.21,1.67,2,0,brick)
-  block(plot(481.37,-465.11,-1.23),8.32,5.37,7.22,2.19,2,0,brick)
-  block(plot(462.41,-487.63),18.73,7.82,8.91,2.62,5,2)
+  // The short wings turn across the ends of the two longer ranges.
+  // Set the cheek against the end, stop the cross wall at the long face
+  // and run the ridge back into the higher roof. Dimensions and sash
+  // stations derived from the former full rectangles.
+  function crossWing(parent,half,depth,x,front,back,w,h,r,c){
+    const k=Math.sign(x),side=Math.sign(front),pointed=c===brick
+    const p=placed(parent,x,front,side<0?pi:0,0)
+    const meet=Math.abs(front)-depth,span=Math.abs(front-back)
+    const extra=Math.abs(x)+w/2-half
+    function wall(u,z,a,d){
+      masonry(p,u,h/2-.51,z,a,h+1.02,d,c,0,pointed?'brick':'ashlar')
+      p.block(u,z,a,d)
+    }
+    wall(0,-meet/2,w,meet)
+    wall(k*side*(w-extra)/2,-(span+meet)/2,extra,span-meet)
+    p.box(0,.066,-meet/2,w+.143,1.208,meet+.167,'#a28e74')
+    p.gable(0,h,-.11,.22,r,w,c,pi/2)
+    for(const t of D){
+      const edge=placed(p,t*w/2,0,t*pi/2,0)
+      const run=t===k*side?span:meet
+      p.box(t*w/2,h-.147,-run/2,.237,.244,run+.117,trim)
+      p.box(t*w/4,h+r/2,-span/2,Math.hypot(r,w/2)+.184,.144,span+.33,slate,0,-t*Math.atan2(2*r,w))
+      p.beam(t*w/2,h,.113,0,h+r,.113,.178,trim)
+      for(const y of [h*.287,h*.743]){
+        if(w>4)sash(p,t*w*.231,y,w*.274,h*.269,pointed)
+        if(run>3.81)for(const a of [.246,.739])sash(edge,t*run*a,y,1.319,h*.286,pointed)
+      }
+    }
+    p.box(0,h+r+.051,-span/2,.208,.131,span+.359,trim)
+  }
+  const physiology=plot(470.72,-462.99)
+  block(physiology,23.54,8.51,8.73,2.62,6,2,brick)
+  crossWing(physiology,11.77,4.255,-11.639,5.937,-1.974,4.29,6.21,1.67,brick)
+  crossWing(physiology,11.77,4.255,10.744,5.735,-2.586,5.37,7.22,2.19,brick)
+  const north=plot(462.41,-487.63)
+  block(north,18.73,7.82,8.91,2.62,5,2)
+  crossWing(north,9.365,3.91,-7.65,-13.304,3.866,5.17,6.35,1.86,ash)
   block(plot(455.82,-478.36,-1.23),7.03,3.39,4.38,1.53,2,0)
   block(plot(498.13,-492.39,-1.23),39.56,9.29,11.73,4.47,11,2,brick)
   block(plot(483.92,-504.11),15.04,7.94,10.55,3.43,4,1,brick)
@@ -96,7 +129,6 @@ export function parksNorth(s){
   block(plot(522.45,-485.71),13.91,11.72,8.35,3.11,4,2,brick)
   block(plot(512.58,-480.22),7.05,3.98,5.34,1.48,2,1)
   block(plot(467.06,-475.99),10.48,3.93,4.38,1.04,3,1)
-  block(plot(453.62,-489.51,-1.23),17.17,5.17,6.35,1.86,4,1)
   block(plot(475.85,-483.44,-1.23),10.25,3.24,4.83,1.74,3,0)
   block(plot(482.68,-513.93),11.54,6.97,7.44,2.04,3,2,brick)
   // Gate and boundary of the recreation ground

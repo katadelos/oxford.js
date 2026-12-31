@@ -9,6 +9,7 @@ import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {balliolCabStand} from './balliolCabStand.js'
 import {theatreHouses} from './theatreHouses.js'
+import {parksHouses} from './parksHouses.js'
 
 export function broadNorth(s){
   balliolCabStand(s)
@@ -39,6 +40,7 @@ export function broadNorth(s){
   blackwells()
   blissYard()
   theatreHouses()
+  parksHouses()
   indianInstitute()
   holywellPress()
   // Oblique pre-demolition photograph looking over the Broad. Back
@@ -72,15 +74,12 @@ export function broadNorth(s){
     sash(works,x,8.48,0,1.52,1.28)
     for(const k of both)works.box(x+k*1.87,9.43,-4.69,5.53,.13,9.81,slate,0,-k*.797)
   }
-  back(539.96,-14.62,534.52,-25.74,6.63,6.19,2.8)
-  back(524.34,-53.77,539.26,-19.68,8.13,7.08,2.93,buff)
   back(482.63,-28.38,502.54,-36.67,6.22,5.82,2.09)
   for(const [[x,z],[X,Z]] of [
     [[450.8,9.15],[438.45,-38.9]],[[463.3,-17.48],[457.4,-46.6]],
     [[478.8,-23.48],[468.08,-50.99]],
     [[502,-36.6],[494.56,-61.9]],
-    [[501.6,-41],[520.6,-49.2]],[[518.86,-16],[533.77,-22.3]],
-    [[523,-54.03],[516.11,-68.67]],[[478,-22.9],[451.4,-14.6]]]){
+    [[478,-22.9],[451.4,-14.6]]]){
     const p=frame(x,z,X,Z),w=Math.hypot(X-x,Z-z)
     p.box(0,.85,0,w,2.89,.39,buff)
     p.box(0,2.34,0,w+.09,.17,.48,stone)

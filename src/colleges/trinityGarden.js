@@ -9,13 +9,16 @@ import {placed,retain} from '../core/placement.js'
 import {facingDepth} from '../core/facade.js'
 import {building} from '../architecture/building.js'
 import {face,gradedSill,pi,sides} from '../architecture/range.js'
-import {material} from '../architecture/materials.js'
+import {material,reliefColour} from '../architecture/materials.js'
 import {jointedPassage} from '../architecture/masonry/jointedPassage.js'
 import {stoneBalustrade} from '../architecture/balustrade.js'
 import {roofOnPlan} from '../architecture/roofs/planRoof.js'
 import {roofFootprint} from '../architecture/roofs/roofPlanes.js'
 import {profile} from '../architecture/geometry/moulding.js'
-import {revolve} from '../architecture/geometry/surfaces.js'
+import {revolve,samples,sweep} from '../architecture/geometry/surfaces.js'
+import {ironBar,scroll,castLeaf,collar} from '../architecture/craft/wrought.js'
+import {stoneBed} from '../architecture/masonry/jointedStone.js'
+import {parksBoundary,boardedGate} from './parksBoundary.js'
 import {parcel,lawn,path,gravel,bed} from '../landscape/cover.js'
 import {tree,shrub,standard} from '../landscape/trees.js'
 
@@ -302,7 +305,19 @@ function vase(f,x,z){
   f.box(x,5.21,z,.65,.22,.64,stone)
   revolve(f,new Color(stone.tint),[[5.31,.238],[5.4,.238],[5.436,.174],[5.493,.162],[5.56,.26],
     [5.683,.316],[5.795,.303],[5.96,.171],[6.152,.129],[6.21,.178],[6.267,.182],[6.309,.072],
-    [6.407,.089],[6.497,.009]],{x,z,steps:14,creases:[1,3,6,8,10],caps:true})
+    [6.407,.089],[6.497,.009]],{x,z,tolerance:.002,creases:[1,3,6,8,10],caps:true})
+  const band=reliefColour(ash)
+  for(const [y,r] of [[5.391,.234],[5.902,.22],[6.221,.191]])
+    revolve(f,band,[[y-.013,r],[y-.006,r+.008],[y+.006,r+.008],[y+.013,r]],
+      {x,z,tolerance:.002,range:380})
+}
+
+const pierCap=profile(-.026).projection(.079).fillet(.024).astragal(.013).ovolo(.069,.065)
+  .projection(.095).drip(.037,.008).projection(.03).fillet(.092).projection(.023)
+  .cymaRecta(.054,.069).fillet(.033).weather(.361,.04).points
+function lid(p,y,x,z,section){
+  sweep(p,reliefColour(stone),[[-x,y,z],[x,y,z],[x,y,-z],[-x,y,-z]],section,
+    {closed:true,loop:true,range:640})
 }
 // Parks & Gardens, Trinity College, Oxford (Historic England register,
 // 1001111): 1713 grille, angled piers, secondary gate to south.
@@ -314,8 +329,13 @@ function parksPier(g,k){
   p.box(0,2.056,0,2.08,4.93,1.41,ash)
   for(const sign of sides){
     const q=face(p,0,.705*sign,sign===1?0:pi)
+    const bed=stoneBed(q,{joint:.006,arris:.005})
     for(const t of sides){
-      q.box(.737*t,2.176,.134,.606,3.853,.289,stone)
+      q.box(.737*t,2.176,.119,.606,3.853,.252,stone)
+      for(let j=0;j<8;j++){
+        const a=.477+j*.42,b=a+.42
+        bed.stone([[.434*t,a],[1.04*t,a],[1.04*t,b],[.434*t,b]],.277,.055,stone)
+      }
       q.box(.737*t,4.038,.142,.675,.14,.347,stone)
       q.box(.737*t,3.913,.151,.63,.086,.317,ash)
     }
@@ -327,53 +347,93 @@ function parksPier(g,k){
     trace.plane(new Color(ash.tint),.277,panel)
     trace.bevel(new Color(ash.tint),panel,.277,panel,0)
     const key=[[-.187,4.168],[-.088,3.592],[.088,3.592],[.187,4.168]]
-    trace.plane(new Color(stone.tint),.356,key)
-    trace.bevel(new Color(stone.tint),key,.356,key,.245)
+    bed.block(key,.356,.135,stone,.009)
+    const border=profile(-.032).projection(.046).fillet(.022).astragal(.009)
+      .ovolo(.028,.028).fillet(.019).points
+    sweep(q,reliefColour(stone),[[-.44,.999,.276],...arc.map(([x,y])=>[x,y,.276]),
+      [.44,.999,.276]],border,{up:[0,0,1],closed:true,caps:true,range:380})
   }
   for(const [y,w,h,d,c] of [[.117,2.17,.576,2.034,ash],[.421,2.14,.11,2.047,stone],
-    [4.173,2.196,.177,2.168,stone],[4.457,2.135,.4,2.035,ash],[4.758,2.263,.211,2.188,stone],
-    [4.924,2.484,.126,2.309,stone],[5.068,2.629,.18,2.413,ash]])p.box(0,y,0,w,h,d,c)
+    [4.173,2.196,.177,2.168,stone],[4.457,2.135,.4,2.035,ash],[4.882,2.157,.466,2.071,ash]])
+    p.box(0,y,0,w,h,d,c)
+  lid(p,4.674,1.078,1.035,pierCap)
+  lid(p,.365,1.064,1.021,profile(-.026).projection(.076).astragal(.011)
+    .fillet(.028).ovolo(.032,.035).fillet(.015).weather(.112,.038).points)
   for(const [x,z] of [[-.712,.641],[.712,.641],[0,-.637]])vase(p,x,z)
 }
+// Thomas POX0324090. Read the clear field through the grille: a wide
+// centre, two pierced standards in scrolling iron, then the drooping
+// shoulders. The narrow bands run across the standards at knee height.
 function ironCrest(f){
-  const paint={ornament:iron}
-  for(const k of sides){
-    const frame=face(f,k*1.422,0)
-    frame.box(0,1.99,0,.085,4,.101,paint)
-    frame.cyl(0,4.162,0,.009,.065,.348,paint,6)
-    for(const [x,y,r] of [[.762,3.925,.263],[.426,4.258,.214],[.184,4.501,.138],[1.42,3.783,.146]]){
-      for(const t of sides){
-        let a=k*x,b=y-r
-        for(let j=1;j<=16;j++){
-          const angle=j*.466,rad=r*(1-j/20),u=k*(x+t*rad*Math.sin(angle)),v=y-rad*Math.cos(angle)
-          f.beam(a,b,0,u,v,0,.028,paint)
-          a=u;b=v
-        }
-      }
+  const g=retain(f,'grille-crest',380),paint=material('iron',iron)
+  const post=(x,b,t,w)=>g.box(x,(b+t)/2,0,w,t-b,w*1.16,paint)
+  const rail=(x,y,w)=>g.box(x,y,0,w,.036,.066,paint)
+  const eye=(x,y,r,hand,to)=>scroll(f,{x,y,radius:r,hand,width:.015,depth:.021,
+    start:hand>0?pi:0,to,colour:iron})
+  function spray(x,y,r){
+    for(const k of sides){
+      eye(x+k*r,y,r,k,[x,y-r*1.414,0])
+      castLeaf(f,{x,y:y+r*.21,length:r*1.833,angle:k*.628,colour:iron})
     }
-    f.beam(k*1.205,3.702,0,0,4.694,0,.039,paint)
-    f.beam(k*.354,3.712,0,0,4.666,0,.029,paint)
-    for(let j=0;j<8;j++){
-      const x=1.46+.16*j,a=3.75-.32*Math.sin(pi*j/8),b=3.75-.32*Math.sin(pi*(j+1)/8)
-      f.box(k*x,(a+3.09)/2,0,.026,a-3.09,.03,paint)
-      f.beam(k*x,a,0,k*(x+.16),b,0,.038,paint)
-    }
+    castLeaf(f,{x,y:y+r*.85,length:r*1.927,colour:iron})
   }
-  f.box(0,2.422,0,.061,4.715,.069,paint)
-  retain(f,'grille-crest').ball(0,4.77,0,.097,.145,.088,'#a48445')
+  for(const y of [.108,.896,1.054])rail(0,y,5.696)
+  for(const y of [3.347,3.642])rail(0,y,3.437)
+  for(let i=-8;i<=8;i++){
+    const x=i*.161
+    post(x,.094,3.352,i?.021:.049)
+    for(const y of [.888,1.058])collar(f,{x,y,r:.022,colour:iron})
+    if(i<8)eye(x+.08,.971,.064,1,[x,.896,0])
+  }
+  for(const k of sides){
+    for(const x of [1.321,1.704])post(x*k,.081,3.679,.048)
+    const spine=k*1.513
+    post(spine,.083,4.114,.018)
+    for(let i=0;i<9;i++){
+      const v=.307+i*.383
+      for(const hand of sides){
+        const x=spine+hand*.083,heel=[spine,v-.164,0]
+        eye(x,v,.083,hand,heel)
+        castLeaf(f,{x:spine,y:v+.009,length:.112,angle:hand*.532,colour:iron})
+        g.box(spine+hand*.167,v,.001,.027,.022,.029,paint)
+      }
+      collar(f,{x:spine,y:v-.136,r:.022,colour:iron})
+    }
+    spray(k*1.513,3.841,.112)
+    const shoulder=t=>[k*(1.706+t*1.149),3.41-.328*Math.sin(t*pi),0]
+    ironBar(f,samples(20,shoulder),{width:.033,depth:.05,colour:iron})
+    for(let i=1;i<8;i++){
+      const [x,y]=shoulder(i/8)
+      post(x,.092,y,.022)
+      castLeaf(f,{x,y:y-.026,length:.146,angle:k*(i-4)*.096,colour:iron})
+    }
+    for(const [x,y,r] of [[.976,3.77,.129],[.667,3.91,.17],[.347,4.204,.152],
+      [.175,4.475,.113]]){
+      spray(k*x,y,r)
+      const seat=3.648+1.047*((1.276-x)/1.258)**2
+      ironBar(f,[[k*x,y-r*1.414,0],[k*x,seat+.023,0]],{width:.014,depth:.019,colour:iron})
+    }
+    ironBar(f,samples(18,t=>[k*(1.276-1.258*t),3.648+1.047*t*t,0]),
+      {width:.028,depth:.037,colour:iron})
+    for(const [x,y,r] of [[.167,3.804,.127],[.397,3.778,.096],[.132,4.067,.099]])
+      eye(k*x,y,r,k,[0,y-r,0])
+    for(let i=0;i<5;i++)eye(k*(.144+i*.256),3.476,.12,k,[k*i*.256,3.347,0])
+  }
+  post(0,3.351,4.846,.041)
+  spray(0,4.765,.086)
+  f.obstacle(0,0,5.696,.094)
 }
 function parks(s){
-  const gate=face(s.level(493.84,-123.93),493.84,-123.93,1.897)
+  const gate=face(s.level(497.31,-126.4),497.31,-126.4,1.982)
   const b=building(gate,{id:'trinity/parks-grille',period:1910,width:9.72,depth:2,eaves:5.153,wall:ash,
     source:'POX0324090, POX0411087 and HE 1001111',inferred:'Scroll distribution and moulding profiles.'})
   const f=b.elevation('front',gate,{top:6.5})
   for(const k of sides)parksPier(f,k)
-  ironwork(f,{x:-1.461,width:2.922,spacing:.136,height:3.736,rails:[.118,.855,1.05,3.442,3.727]})
-  for(const x of [-2.841,1.461])ironwork(f,{x,width:1.38,spacing:.159,height:3.09,rails:[.123,.855,1.05,3.086]})
+  f.part('grille',{kind:'ironwork',x:0,y:2.478,width:5.696,height:4.956,depth:.094})
   ironCrest(f)
   // POX0411085 for moulded piers. The timber leaves in that view are
   // modern. Infer boarded predecessors, open against the garden wall.
-  const yard=face(s.level(511.35,-73.5),511.35,-73.5,1.897)
+  const yard=face(s.level(514.04,-82.45),514.04,-82.45,1.934)
   for(const k of sides){
     const q=face(yard,k*1.994,0)
     q.block(0,0,.784,.836)
@@ -382,28 +442,33 @@ function parks(s){
     for(const y of [.22,2.99,3.185,3.414])q.box(0,y,0,.87+(y>3?.16:0),.148,1,stone)
     q.cyl(0,3.624,0,.168,.305,.278,ash,8)
     q.ball(0,3.988,0,.327,.327,.327,stone)
-    const leaf=face(q,-k*.443,-.853,pi/2)
-    leaf.obstacle(0,0,1.57,.115)
-    for(let j=-4;j<=4;j++)leaf.box(j*.174,1.36,0,.171,2.584,.098,'#63533d')
-    for(const y of [.42,2.26])leaf.box(0,y,.062,1.583,.082,.07,iron)
-    leaf.beam(-.737,.42,.08,.737,2.26,.08,.069,iron)
+    lid(q,3.023,.392,.418,pierCap.map(([d,y])=>[d*.581,y*.951]))
+    boardedGate(q,-k*.443,-k,1.548,2.651,true)
   }
-  boundary(s,[318.92,-105],[368.56,-119.49],[483.86,-152.44],gate.survey(4.78,0))
-  boundary(s,gate.survey(-4.78,0),yard.survey(2.346,0))
-  boundary(s,yard.survey(-2.346,0),[512.79,-69.87],[436.26,-39.05])
+  // OS north, east edge of Trinity. The north end meets St John's,
+  // the south returns along the back of the houses in Parks Road.
+  boundary(s,[318.92,-105],[368.56,-119.49],[483.86,-152.44])
+  parksBoundary(s,gate.survey(4.78,0),[483.86,-152.44],
+    [[.249,1.921,2.161],[.331,1.64,1.386],[.716,.886,.445]],2.154,
+    [[489.167,-141,.041],[486.139,-148,-.023]])
+  parksBoundary(s,yard.survey(2.346,0),gate.survey(-4.78,0),
+    [[.077,1.05,.705],[.24,1.565,.543],[.717,1.838,1.714],[.924,1.667,.892]],2.154,
+    [[511.253,-89,.027],[507.097,-100,-.034],[502.972,-109,.048]])
+  parksBoundary(s,[521.6,-62],yard.survey(-2.346,0),[[.638,1.481,.641]],2.154)
+  boundary(s,[521.6,-62],[436.26,-39.05])
   boundary(s,[329.55,-99.9],[326.11,-106.99])
 }
 // Preserve the skew gravel walk, long lawns and curving southern branch
 // from the OS. Tree groups estimated from Taunt POX0098201, POX0098234
 // and the register's description of yews against the St John's wall.
 function gardens(s){
-  const enclosure=[[361,-117],[483.86,-152.44],[512.79,-69.87],[436.26,-39.05],
+  const enclosure=[[361,-117],[483.86,-152.44],[497.31,-126.4],[514.04,-82.45],[521.6,-62],[436.26,-39.05],
     [420,-51.12],[411.4,-80.05],[384.7,-70.91],[375.45,-76.39],[365,-100.69]]
   s.footprintPolygon(enclosure)
   parcel(enclosure,lawn)
   bed(placed(s,427.1,-104.66,.27,0),0,0,111,43,lawn,30)
-  path([[369.74,-89.61],[493.84,-123.93]],3.67)
-  path([[369.74,-89.61],[361.28,-113.28],[479.96,-146.84],[488.8,-123.25],[505.27,-75.23],[511.35,-73.5]],2.44)
+  path([[369.74,-89.61],[497.31,-126.4]],3.67)
+  path([[369.74,-89.61],[361.28,-113.28],[479.96,-146.84],[488.8,-123.25],[505.27,-75.23],[514.04,-82.45]],2.44)
   path([[505.27,-75.23],[425.12,-47.25],[414,-87.7],[410.45,-96.14]],2.59)
   path([[369.74,-89.61],[377.5,-81.5],[391,-75.2],[413,-82]],2.47)
   path([[419,-54],[440,-55],[461,-61],[484,-69],[502,-73]],1.81)

@@ -1,3 +1,4 @@
+import {infirmaryBeds} from './woodstockGardens.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -252,17 +253,7 @@ function courtyard(s,site,g){
   for(const k of sides)g.box(k*12.64,-.087,2.26,22.7,.311,4.22,gravel)
   g.cyl(0,.023,22.61,9.02,9.02,.124,'#7b884d',48)
   fountain(site(0,22.61))
-  for(const k of sides){
-    for(let j=-1;j<=1;j++){
-      const x=k*(19.63+j*.17),z=18.38+j*7.47
-      g.cyl(x,.048,z,2.28,2.28,.149,'#79864a',20)
-      for(let i=0;i<6;i++){
-        const a=i*pi/3
-        g.ball(x+Math.cos(a)*1.28,.447,z+Math.sin(a)*1.28,.72,.49,.71,'#586039')
-      }
-    }
-    for(const [x,z,h] of [[16,6,8],[9,33,4.3],[22,33,7.53],[22,10,6.41]])tree(s,...g.point(x*k,z),h)
-  }
+  infirmaryBeds(s,g)
   // HE 1369463: stone piers with balls, cast gates. Keep the
   // fence shown by Taunt, missing at the later listing survey.
   const gate=site(0,37.14)
@@ -280,14 +271,6 @@ function courtyard(s,site,g){
       for(const dy of [.12,.89])a.box(length/2,y+height*dy,0,length,.062,.082,iron)
       const count=Math.ceil(length/.188)
       for(let i=0;i<=count;i++)a.box(i*length/count,y+height/2,0,i%9?.041:.087,height,.051,iron)
-    }
-  }
-  // Shrub beds beside the cross wings, clear of the steps.
-  for(const k of sides){
-    for(let i=0;i<11;i++){
-      const x=k*(11.78+i*.913),z=4.81+.64*Math.sin(i*1.22)
-      g.ball(x,.61,z,1.12,.914+.19*Math.cos(i*1.78),1.02,i%2?'#535e32':'#65713d')
-      for(let j=-1;j<=1;j++)g.ball(x+.28*j,1.35+.13*Math.cos(i+j),z+.63,.148,.153,.148,i%3?'#b0806a':'#d8b270')
     }
   }
 }
@@ -326,7 +309,9 @@ function grounds(s,site,g){
   ward(-26.37,1.87,5.51,6.54,4.64,1.55,2,1)
   ward(-29.75,17.32,28.07,13.92,6.08,3.49,8,1,stone,R)
   ward(-29.91,33.94,11.94,6.83,5.32,2.89,3,1)
-  ward(-39.94,34.41,8.11,6.43,4.63,2.16,2,1)
+  // The end of the service range stands back from the flags at the
+  // bend. Keep the southern corner of its eaves inside the kerb line.
+  ward(-39.94,33.92,8.11,5.98,4.63,2.16,2,1)
   ward(-41,-13.01,35.63,5.66,3.86,1.92,6,1,red,R)
   // Northern links and the women's and children's blocks behind.
   ward(25.65,-3.07,6.79,11.96,7.69,2.86,2)

@@ -10,8 +10,7 @@ import {clock} from '../../architecture/clock.js'
 import {section,archPath} from '../../architecture/profiles.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
-import {path} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {churchyard} from './gilesYard.js'
 
 const ash='#b9a688',buff='#d2bf9d',dress='#e1d0ae',oak='#51382b'
 const wall=material('rubble',ash),stone=new Color(buff)
@@ -198,36 +197,5 @@ function churchRow(s){
       f.box(-w/2,h+3.34,-4.12,.94,.18,1.34,brick)
       for(const k of sides)f.cyl(-w/2,h+3.68,-4.12+k*.32,.141,.17,.53,'#ad6748',10)
     }
-  }
-}
-
-function churchyard(s,church){
-  for(const [x,z,h] of [[160,-477,9],[128,-472,6.5],[162,-499,9]])tree(s,x,z,h,0,true)
-  // A short gravel walk through the break in the boundary. The OS
-  // line runs south from the porch into the open ground at the fork.
-  path([church.point(-2.03,9.75),[138.7,-470.4],[139.56,-463.58]],1.83)
-  for(const [x,z] of [[136.84,-470.11],[140.56,-470.7]]){
-    const pier=face(s.level(x,z),x,z,.154)
-    pier.box(0,.63,0,.61,1.67,.61,wall)
-    pier.box(0,1.466,0,.734,.153,.734,buff)
-    pier.obstacle(0,0,.61,.61)
-  }
-  function boundary(A,B){
-    const q=plane(s,...A,...B),w=Math.hypot(A[0]-B[0],A[1]-B[1])
-    q.box(0,.362,0,w,1.281,.432,ash)
-    q.box(0,1.021,0,w+.09,.154,.54,buff)
-    q.block(0,0,w,.432)
-  }
-  boundary([119.27,-467.41],[136.84,-470.11])
-  boundary([140.56,-470.7],[166.47,-473.2])
-  boundary([166.47,-473.2],[161.69,-507.88])
-  boundary([161.69,-507.88],[117.67,-497.64])
-  for(let i=0;i<12;i++)for(let j=0;j<3;j++){
-    const x=-18+i*3.107+j*.22,z=-10.18-j*1.797
-    if((i*5+j)%6===0)continue
-    const h=.778+(i*j+2)%5*.097
-    church.box(x,h/2,z,.137,h,.614,ash)
-    church.cyl(x,h,z,.306,.306,.14,ash,10,pi/2)
-    church.box(x,.144,z,.42,.307,.841,buff)
   }
 }

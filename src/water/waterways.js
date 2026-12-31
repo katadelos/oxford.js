@@ -17,6 +17,7 @@ import {radii,water} from '../districts/west/castleMillPlan.js'
 import {race,mouths} from '../districts/west/castleMillRace.js'
 import * as T from 'three'
 import {garden,basins,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
+import {pressPool} from '../university/pressPlan.js'
 import {gradeTerrainSteps,terrain,townTerrain} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 // Raise the gravel circuit above the flood meadow without filling the
@@ -221,7 +222,8 @@ export function river(scene,air,landscape){
     bankside.push(i,i+1,i+2)
   }
   surface(spill,bankside)
-  for(const [outline,y,islands=[]] of [[blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
+  for(const [outline,y,islands=[]] of [[pressPool.bank,pressPool.level],
+    [blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
     [coolingPond,pondLevel],[minsterPond,minsterPondLevel],[ducklingtonPond,ducklingtonPondLevel],
     ...parkLakes.map(({bank,level,islands})=>[bank,level,islands])]){
     const vectors=points=>points.map(([x,z])=>new T.Vector2(x,z))

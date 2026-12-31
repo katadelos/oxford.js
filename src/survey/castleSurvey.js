@@ -66,13 +66,29 @@ frontagePavement(broadEnd,'right',broadEnd[0][0],broadEnd[0].at(-1),[
 // Follow the two dotted turns on OS north. Return the flags against
 // the older pub wall, short of the later library line on the inset.
 // The kerb by the side door and the joint with the setts are inferred.
-const parks=profiledStreet([[557,-15],[547.9,-34.1],[537.3,-56.5],[526.7,-79.4],[516.8,-101.9],
-  [506.2,-126.8],[495.3,-151.2],[485.1,-173.5],[477.4,-190]]
-  .map(p=>[...p,9.4,1.92,1.92]),true,{left:'inferred',right:'inferred'})
+// North inset XXXIII.15, dotted lines and the gate breaks. POX0078986
+// for the open crossing to Wadham. The later library obscures the old
+// west plots. Hold Pantin's frontage and interpolate at the inn yard.
+// On the garden stretches keep the strip between flags and wall green.
+const parks=profiledStreet([
+  [557,-15,7.62,2.45,1.92],[551.04,-26.41,9.68,3.27,2.75],
+  [546.06,-36.09,11.37,3.22,3.07],[540.18,-47.85,11.37,3.46,3.18],
+  [534.11,-59.39,10.42,3.74,2.59],[527.81,-73.47,10.86,3.26,3.62],
+  [522.44,-85.68,10.53,3.19,3.35],[516.03,-99.86,10.07,3.02,3.17],
+  [512.18,-109.56,9.58,2.81,2.86],[507.13,-122.15,8.5,1.72,2.73],
+  // The two angled piers at Trinity take nearly a metre out of the walk.
+  [505.16,-126.35,8.34,1.61,2.71],
+  [501.72,-134,8.61,1.94,2.65],[498.28,-141.22,8.9,2.38,2.64],[493.46,-151.47,9.12,2.72,2.65],
+  [487.73,-165.52,8.62,2.51,2.58],[482.81,-177.21,8.35,2.43,2.47],
+  [477.4,-190,8.06,2.42,2.49]
+],'macadam',(_,z)=>z< -151?{left:'profile',right:'profile'}:{right:'frontage'})
 const pubTurn=[[broadShopFronts.at(-1),northKerb.at(-1)],
   [[550.61,-6.3],[553.46,-5.42]],[[550.14,-7.04],[553.72,-6.65]],
-  [[546.84,-12.27],[551.28,-12.26]]]
-frontagePavement(parks,'left',parks[0][0],parks[0][1],[...pubTurn,null])
+  [[546.831,-12.268],[551.28,-12.26]]]
+frontagePavement(parks,'left',parks[0][0],parks[0][5],[...pubTurn,
+  [[541.546,-22.687],[545.63,-24.51]],[[536.41,-32.81],[539.87,-34.58]],
+  [[529.983,-45.477],[533.47,-47.05]],[[527.629,-50.116],[531.26,-51.72]],
+  [[521.6,-62],[525.52,-63.77]],null])
 const holywell=profiledStreet([[557,-15],[577.1,-19.5],[601,-22.3],[622,-23.4],[645.6,-24.2],
   [662,-24.3],[675,-24]].map(p=>[...p,7.25,1.92,1.92]),true,{left:'inferred',right:'inferred'})
 // One joint across the flags, from the very tip to the round turret.

@@ -1,3 +1,4 @@
+import {gilesAvenueTrees} from './gilesAvenue.js'
 import {lambInn} from './lambInn.js'
 import {stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
@@ -5,9 +6,12 @@ import {masonry,material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
 import {streetRange,projection} from '../../architecture/stoneRange.js'
 import {run,face,gradedSill,stack,pitch,sides,pi} from '../../architecture/range.js'
-import {ironwork} from '../../architecture/railings.js'
+import {gardenIron,ironwork} from '../../architecture/railings.js'
 import {gableFace} from '../../architecture/gable.js'
-import {tree} from '../../landscape/trees.js'
+import {parcel,path,lawn} from '../../landscape/cover.js'
+import {ivy} from '../../landscape/shoots.js'
+import {shrubbery} from '../../university/parksPlanting.js'
+import {standard,shrub,tree} from '../../landscape/trees.js'
 
 const ash='#bfaa89',cream='#ded2bc',trim='#e6d7b8',red='#9b604d',slate='#515354'
 const green='#273e35',gold='#ecd194',glass='#384041',iron='#353734',oak='#634331'
@@ -183,10 +187,19 @@ function campion(){
   rail(g,-.89,.52,6.36,0,1.02)
 }
 
+// Narrow enclosed gardens in Minn POX0108500. The rails set the
+// depth. Keep low at the bows, breaking for the actual door axis.
+// Bed widths and planting behind the masonry are inferred.
+function beds(s,f,a,b,depth,height){
+  const p=(x,z)=>f.survey(x,z)
+  parcel([p(a,.04),p(b,.04),p(b,depth),p(a,depth)],{...lawn,priority:17})
+  shrubbery(s,p(a+.345,depth-.48),p(b-.345,depth-.48),.615,height)
+}
+
 // POX0097535 and POX0072145 (1890). Four little pediments, the inner
 // pair partly masked by the big one. The street gate stands a little
 // north of the door in both views. Keep the service lane to its south.
-function judges(){
+function judges(s){
   const f=range('16',[199.5,-328.8],[204,-312],14,9.43,3.51,stone,'POX0097535, POX0072145.')
   const axes=[-6.69,-4.46,-2.23,0,2.23,4.46,6.69]
   for(const x of axes){
@@ -217,11 +230,18 @@ function judges(){
       f.obstacle(u,z,.58,.59)
     }
   }
-  rail(f,0,z,2.36,.12,3.22)
-  for(const k of sides)f.beam(0,3.69,z,k*1.19,3.2,z,.074,iron)
+  path([f.survey(0,0),f.survey(0,z+.42)],2.18)
+  for(const k of sides){
+    beds(s,f,k<0?-8.48:1.31,k<0?-1.31:8.48,3.71,1.29)
+    const gate=face(f,k*1.147,z-.296,pi/2)
+    ironwork(gate,{width:1.121,height:3.226,rails:[.17,1.426,3.079],lattice:true})
+    gate.beam(0,3.207,0,1.12,3.69,0,.074,iron)
+    for(const y of [.307,2.782])gate.cyl(0,y,0,.052,.052,.157,iron,10)
+  }
+  standard(s,...f.survey(5.61,2.27),10.26,'lime',{spread:.79})
 }
 
-function lodgingHouses(){
+function lodgingHouses(s){
   const f=range('17-19',[196,-345],[199.5,-328.8],12,10.27,2.81,buff,'POX0108500, 1911; Oxford History, Nos 17–19.')
   for(const k of sides){
     const x=k*5.49
@@ -240,7 +260,12 @@ function lodgingHouses(){
   for(const x of [-2.63,2.63])f.box(x,4.91,.12,.105,10.21,.113,iron)
   f.box(-2,.27,3.27,12.48,1.35,.42,stone)
   f.block(-2,3.27,12.48,.42)
+  f.box(-2,.955,3.27,12.52,.096,.482,buff)
+  gardenIron(f,{x:-2,z:3.27,width:12.48,hand:1,bed:1.003,top:1.711,leaf:.68})
   rail(f,6.9,3.27,2.53,0,1.13)
+  beds(s,f,-8.16,4.09,3.02,1.17)
+  standard(s,...f.survey(-4.184,1.941),11.96,'elm',{spread:.86})
+  path([f.survey(4.92,.14),f.survey(4.92,3.78)],1.19)
   const g=range('20',[193,-361],[196,-345],13,10.83,2.6,lime,'Oxford History, No 20, bow-windowed breakfast parlour.')
   g.bay({id:'breakfast',x:-4.39,width:5.76,frontWidth:2.72,projection:1.31,lights:1,columns:3,
     aperture:1.31,returnAperture:1.07,returnColumns:3,rows:5,tiers:[{y:2.08,height:2.14},{y:5.64,height:2.32}],
@@ -250,12 +275,17 @@ function lodgingHouses(){
   row(g,'drawing',[0,2.88,5.89],5.64,1.3,2.32)
   row(g,'attic',[-5.89,-2.88,0,2.88,5.89],9.01,1.27,1.37)
   cornice(g,10.61)
-  for(const k of sides)rail(g,4.57*k,1.83,6.81,.1,1.32)
+  for(const k of sides){
+    rail(g,4.57*k,1.83,6.81,.1,1.32)
+    beds(s,g,k<0?-7.91:1.19,k<0?-1.19:7.91,1.754,k<0?.438:.817)
+  }
+  path([g.survey(0,.06),g.survey(0,2.16)],1.61)
+  standard(s,...g.survey(4.87,.977),9.842,'lime',{spread:.86})
 }
 
 // POX0077919 (1881). The chamfered stack of windows is three storeys
 // high. The two little lights above it belong to the gable itself.
-function blackHall(){
+function blackHall(scene){
   const from=[187.4,-377],to=[189,-370],s=run(...from,...to)
   const depth=14.5,eaves=10.28,rise=3.91,width=s.w
   const b=building(s,{...plot('21',from,to,depth,eaves,rise,stone,'POX0077919.'),width})
@@ -267,6 +297,7 @@ function blackHall(){
     const end=b.elevation(name,p,{base:-1.26,top:eaves+rise})
     window(end,'attic',0,11.06,1.85,1.25,2,'square')
     for(const k of sides)end.beam(0,eaves+rise,.094,k*width/2,eaves,.094,.18,trim)
+    if(name==='garden')ivy(p,[[3.019,3.17,.127,1.14,3.63],[1.662,3.31,.202,1.85,.616],[-2.97,2.77,.167,.719,2.99]])
     if(name==='garden')for(const y of [1.93,5.09,8.05])row(end,'rear-'+y,[-1.62,1.62],y,1.27,1.65,2)
   }
   const side=b.elevation('south',face(s,width/2,-depth/2,pi/2),{width:depth,base:-1.26,skin:true})
@@ -284,6 +315,12 @@ function blackHall(){
   row(g,'ground',[-2.54,-.82,.91],1.73,.88,1.51,2)
   row(g,'first',[-2.54,0,2.54],4.94,1.17,1.87)
   g.box(0,3.35,.06,g.w,.161,.26,trim)
+  // POX0108739 looks from the east across the inner lawn. Retain
+  // the conifer to one side, clear of the long view of the gable.
+  parcel([[201.9,-381.21],[218.1,-387.25],[221.73,-371.07],[207.44,-365.81]],lawn)
+  standard(scene,209.41,-372.51,10.464,'pine',{spread:1.34})
+  shrubbery(scene,[205.22,-379.46],[219.75,-383.61],1.85,2.21)
+  path([[189.23,-364.31],[193.31,-366.14],[201.16,-368.13],[211.27,-371.21]],2.47)
   // NHLE 1065706. Retain the break between the two piers.
   const boundary=run(189,-370,193,-361)
   for(const k of sides){
@@ -302,7 +339,7 @@ function blackHall(){
 
 // POX0108698 (1913) looking north. The shop projects beyond the
 // four-storey rebuild next door. NHLE 5/533 describes its three gables.
-function northEnd(){
+function northEnd(s){
   const f=range('22-23',[181,-413],[183,-399],9,6.62,3.26,lime,'POX0108698; NHLE 5/533.')
   const step=f.w/3
   for(let i=-1;i<=1;i++)gable(f,'roof-'+i,i*step,6.62,step-.09,.36,2.91,lime,i<0?'sash':'casement',2,1.65)
@@ -324,7 +361,14 @@ function northEnd(){
     window(g,'landing-'+i,u,5.91,1.34,2.26)
     row(g,'chamber-'+i,[u-3.04,u,u+3.04],9.28,1.38,2.02)
     row(g,'attic-'+i,[u-3.04,u,u+3.04],12.19,1.23,1.63)
-    for(const k of sides)rail(g,u+k*3.41,3.24,4.68,.13,1.17)
+    // POX0108698, 1913. Little turf between the pairs of bays
+    // and the low iron front, with a clipped mass at the north end.
+    for(const k of sides){
+      rail(g,u+k*3.41,3.24,4.68,.13,1.17)
+      beds(s,g,u+k*3.41-2.33,u+k*3.41+2.33,3.19,.534)
+    }
+    path([g.survey(u,.15),g.survey(u,3.54)],1.55)
+    if(i===-1)for(const x of [-4.83,-4,-3.09])shrub(s,...g.survey(u+x,1.97),1.924)
     if(i<1)stack(g,u+g.w/6,17.15,-7.05,5,red)
   }
   cornice(g,10.64)
@@ -368,10 +412,10 @@ export function gilesEast(s){
   middleton()
   lamb(s)
   campion()
-  judges()
-  lodgingHouses()
-  blackHall()
-  northEnd()
+  judges(s)
+  lodgingHouses(s)
+  blackHall(s)
+  northEnd(s)
   function edge(x,z,X,Z){
     const a=(x+X)/2,b=(z+Z)/2
     return [placed(s.level(a,b),a,b,Math.atan2(z-Z,X-x),0),Math.hypot(X-x,Z-z)]
@@ -398,5 +442,6 @@ export function gilesEast(s){
     f.box(0,2.05,0,w,.15,.53,trim)
     f.block(0,0,w,.39)
   }
-  for(const [x,z,h] of [[201,-457,9],[215,-431,7],[216,-407,13],[232,-416,11],[246,-399,9],[220,-385,10],[231,-361,9],[256,-370,13],[225,-328,8],[238,-337,10],[188,-152,12],[215,-172,10],[176,-189,11],[165,-228,12],[200,-247,10],[155,-288,10],[192,-299,12],[181,-339,11],[137,-355,10],[153,-396,12],[138,-428,10],[154,-456,12],[121,-450,9],[405,-360,10],[456,-267,11],[468,-193,12]])tree(s,x,z,h)
+  for(const [x,z,h] of [[201,-457,9],[215,-431,7],[216,-407,13],[232,-416,11],[246,-399,9],[220,-385,10],[231,-361,9],[256,-370,13],[225,-328,8],[238,-337,10]])tree(s,x,z,h)
+  gilesAvenueTrees(s)
 }

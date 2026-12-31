@@ -1,4 +1,5 @@
 import {waltonEast} from './waltonManorHouses.js'
+import {eastGardens,frontGarden,observatoryBelt,paradeTrees,terraceGarden} from './woodstockGardens.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {housePlan} from '../../architecture/housePlan.js'
@@ -213,19 +214,8 @@ function terrace(s){
     build(lean,2.65,6.54,5.91,1.38,red)
     sash(lean,0,4.24,1,1.32)
     door(lean,0,1,2.04)
-    const d=9.46+j*.36
     const garden=face(f.ground,x,0)
-    garden.box(left,-.045,d/2,1.23,.22,d,'#bca88f')
-    garden.box(right,-.056,d/2,2.5,.192,d-.5,'#79814c')
-    for(const v of [2.1,d-1.34])garden.ball(right,.57,v,.93,.79,.82,'#516240')
-    p.box(-w/2,.21,d/2,.21,1.26,d,brick)
-    p.box(k*.71,.22,d,w-1.4,1.48,.36,red)
-    p.box(k*.71,.92,d,w-1.4,.11,.43,ash)
-    p.box(k*.71,1.34,d,w-1.4,.065,.08,iron)
-    for(let i=-8;i<=8;i++)p.box(k*.71+i*.215,1.21,d,.038,.61,.05,iron)
-    p.box(-w/2,.51,d,.39,1.91,.43,red)
-    p.box(-w/2,1.51,d,.49,.14,.58,trim)
-    p.block(k*.71,d,w-1.4,.31)
+    terraceGarden(s,p,j,w,k,left)
     const yard=33-j*1.43
     garden.box(.26,-.04,-9-yard/2,.92,.16,yard,'#b8a586')
     garden.box(-1.1,-.06,-14-yard/2,1.81,.2,yard-12,'#7b7644')
@@ -286,7 +276,9 @@ function parade(s){
   brewery.cyl(2.75,7,-14,.53,.98,15,brick,12)
   brewery.cyl(2.75,14.29,-14,.69,.7,.36,red,12)
   const rear=range(s,[-113,-822],[-77,-830])
-  build(rear,rear.w,5.31,4.97,1.94,brick)
+  // St John's Road crosses behind the brewery shed on a sharper
+  // bearing. Hold its north-west corner inside the road bend.
+  build(rear,rear.w,4.35,4.97,1.94,brick)
   for(let i=-3;i<=3;i++)opening(rear,i*4.92,2.71,1.62,1.7)
   fence(s,[[-111,-822],[-110,-811],[-105,-799]],2.01)
   // Horse & Jockey rebuilt in brick in 1880 (WMRA, Woodstock Road).
@@ -308,6 +300,7 @@ function parade(s){
   }
   for(const k of sides)stack(inn,k*7.69,12.81,-5.5,4,brick)
   innSign(inn,-8.6,'JOCKEY')
+  paradeTrees(s,shops,inn)
   row(s,[-111.28,-832.65],[-99.86,-835.41],2,9.43,6.36,2.24,stock)
   const stable=range(s,[-107,-845],[-114,-862])
   build(stable,stable.w,5.33,3.81,1.94,brick)
@@ -419,18 +412,18 @@ function gilesTerrace(s){
 // Oxford History, Woodstock Road numbering, even nos 46–60 (1876,
 // 1881 and 1891). Reconstruct the deep gardens before the new lodge
 // of 1904 and the institutional buildings on the later sheet.
+// The pair at 58–60 belongs to the Woodstock return of Bevington.
 function villas(s){
-  for(const [a,b,A,B,d,h,c,depth] of [
+  for(const [index,[a,b,A,B,d,h,c,depth]] of [
     [46.82,-672.11,51.2,-661.55,10.16,6.35,stock,19],
     [36,-696.3,41.4,-683.66,14.26,8.96,red,21],
     [27.28,-722.47,32.4,-710.66,12.83,9.34,brick,29],
     [5.1,-748.91,9.86,-738.3,11.12,7.44,stock,43],
     [-4.94,-771.37,-.38,-761.67,10.8,6.73,white,49],
-    [-14.8,-796.58,-8.91,-784.38,14.43,9.48,red,42],
-    [-32.49,-830.74,-25.2,-814.21,13.61,9.71,stock,32]
-  ]){
+    [-14.8,-796.58,-8.91,-784.38,14.43,9.48,red,42]
+  ].entries()){
     const f=range(s,[a,b],[A,B]),w=f.w,back=build(f,w,d,h,3.6,c)
-    const paired=b< -800
+    frontGarden(s,f,index)
     for(const k of sides){
       const x=k*w*.31
       const bay=face(f,x,1.08)
@@ -439,7 +432,7 @@ function villas(s){
       bay.box(0,3.39,.08,3.55,.24,.42,trim)
       sash(f,x,5.07,1.55,1.84)
       if(h>8)sash(f,x,h-1.39,1.32,1.51)
-      if(paired||k<0)door(f,paired?k*1.31:0,1.37,2.74,green)
+      if(k<0)door(f,0,1.37,2.74,green)
       stack(f,k*(w/2-1.19),h+3.02,-d*.59,4,red)
       for(let j=0;j<3;j++){
         const flank=face(f,k*w/2,-d*(j+.5)/3,k*pi/2)
@@ -455,23 +448,17 @@ function villas(s){
     const q=face(f,0,-d-depth/2)
     const garden=f.ground
     garden.box(0,-.07,-d-depth/2,1.24,.21,depth,'#b8a98c')
-    garden.box(0,-.081,4.26,1.83,.24,8.58,'#baaa8c')
     garden.box(-w*.32,-.066,-d-depth*.74,4.17,.21,depth*.34,'#798452')
     q.box(-w*.79,.28,0,.26,1.92,depth+d,stock)
     for(const k of sides)tree(s,...f.point(k*(w*.54+2),-d-depth*(k===1?.53:.81)),k===1?8:11)
   }
-  for(const line of [
-    [[40,-669],[45,-657]],[[32.6,-684],[37,-675]],
-    [[18,-717],[29,-691]],[[6,-743],[15,-724]],
-    [[-5,-765],[2,-750]],[[-17,-788],[-8,-772]],[[-32,-816],[-21,-796]],
-    [[-47,-843],[-37,-825]]
-  ])fence(s,line,1.18,ash)
   // Terrace-end boundaries return along the garden plots to Banbury.
-  fence(s,[[18,-717],[32,-719],[59,-727],[81,-734]],1.36,stock)
+  fence(s,[[10.21,-728],[30,-732],[59,-741],[81,-748]],1.36,stock)
   fence(s,[[-24,-803],[4,-814],[30,-821],[73,-832]],1.29,stock)
-  fence(s,[[-2,-762],[37,-775],[77,-783]],1.32,stock)
+  fence(s,[[.49,-751],[37,-765],[77,-778]],1.32,stock)
   fence(s,[[54,-662],[70,-667],[79,-671]],1.41,stock)
-  for(const [x,z,h] of [[37,-680,9],[26,-711,8],[4,-775,9],[-9,-798,8],[-16,-814,11],[2,-816,9],[52,-674,6]])tree(s,x,z,h)
+  eastGardens(s)
+  observatoryBelt(s)
 }
 
 export function waltonManor(s){

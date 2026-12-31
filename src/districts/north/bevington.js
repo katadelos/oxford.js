@@ -1,4 +1,5 @@
 import {districtPlan} from '../../architecture/districtPlan.js'
+import {conventGrounds,frontGarden} from './woodstockGardens.js'
 import {face,door,sash,pitch,stack,trim,ash,cream,slate,brick,pane,iron,oak,sides,pi} from '../../architecture/range.js'
 import {tree,shrub} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
@@ -136,7 +137,7 @@ function convent(s){
 // gardens. Earth shows a mix of red brick, buff gables and projecting
 // bays. EA ridge profiles 12–14 m. Porch and bay joinery and planting
 // are interpretations, with no college links in the back gardens.
-function pair(s,x,z,yaw,w,d,h,c,project){
+function pair(s,x,z,yaw,w,d,h,c,project,woodstock=false){
   const g=face(s.level(x,z),x,z,yaw)
   const f=range(g,0,0,w,d,h,3.38,c,slate)
   const back=face(f,0,-d,pi)
@@ -170,10 +171,12 @@ function pair(s,x,z,yaw,w,d,h,c,project){
     lancet(p,0,2.07,1.46,2.67)
     door(face(p,0,.19),0,1.33,3.08,k===1?'#324238':oak)
     for(let j=0;j<4;j++)p.box(0,.56-j*.165,.69+j*.291,1.77,.23,.34,trim)
-    g.box(u,-.093,3.21,1.64,.27,3.93,'#b89b71')
-    g.box(k*half*.46,.12,4.32,half-2.24,1.18,.27,'#a15b45')
-    g.box(k*half*.46,.78,4.32,half-2.1,.153,.37,trim)
-    for(let i=0;i<4;i++)shrub(s,...f.survey(k*(1+i*.71),3.72),1.22,{diameter:.051})
+    if(!woodstock){
+      g.box(u,-.093,3.21,1.64,.27,3.93,'#b89b71')
+      g.box(k*half*.46,.12,4.32,half-2.24,1.18,.27,'#a15b45')
+      g.box(k*half*.46,.78,4.32,half-2.1,.153,.37,trim)
+      for(let i=0;i<4;i++)shrub(s,...f.survey(k*(1+i*.71),3.72),1.22,{diameter:.051})
+    }
     if(project){
       const service=range(back,-X,-.06,3.26,3.57,5.87,1.68,c,slate)
       for(const y of [1.71,4.38])sash(face(service,0,-3.57,pi),0,y,1.01,1.66,2)
@@ -212,7 +215,7 @@ function bevingtonHouses(s){
     f.box(x,-.07,32.71,1.08,.258,19.54,'#a08a6b')
   }
   // Woodstock Road 58 and 60 and the opposite side of Bevington.
-  pair(s,...f.point(-59.94,27.19),.307-pi/2,15.7,11.59,9.78,'#c3a277',false)
+  pair(s,...woodstockPair(s),15.7,11.59,9.78,'#c3a277',false,true)
   pair(s,...f.point(57.63,-16.48),.307,15.73,11.36,9.03,red,true)
   const a=face(s.level(48,-901),48,-901,.307)
   const end=range(a,0,4.1,9.07,12.21,9.38,3.37,brick,slate)
@@ -249,8 +252,8 @@ function gardens(s){
     if(w>6)for(const k of sides)sash(g,k*4.05,1.81,1.19,1.73,2)
   }
   for(const path of [
-    [[-64,-884],[-75,-910],[-85,-933],[-39,-951],[-10,-962]],
-    [[-62,-878],[-55,-862],[-52,-858],[-24,-868],[32,-885],[20,-927],[-9,-956]],
+    [[-84.86,-933],[-39,-951],[-10,-962]],
+    [[-24,-868],[32,-885],[20,-927],[-9,-956]],
     [[-69,-904],[-17,-923],[17,-934]]
   ])for(let i=1;i<path.length;i++)line(s,path[i-1],path[i],1.68,'#ae9475')
   for(const [x,z,h] of [[-42,-865,7],[-31,-870,6],[-9,-880,9],[5,-884,8],[16,-887,6],
@@ -262,8 +265,14 @@ function gardens(s){
   }
 }
 
+function woodstockPair(s){
+  return [...face(s,20,-868,.307).point(-59.94,27.19),.307-pi/2]
+}
+
 export function bevington(s){
   districtPlan(s,'north/bevington',drawDistrict)
+  frontGarden(s,face(s,...woodstockPair(s)),6)
+  conventGrounds(s)
 }
 
 export function drawDistrict(s){

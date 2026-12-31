@@ -102,7 +102,7 @@ function coach(){
   const gable=joinedGable(house,{id:'south-gable',x:0,width:3.912,z:.118,rise:2.748,coping:oak})
   house.roof.crossings=[gable.wing]
   house.gableEnds=[1]
-  const {front:f,rear,ends}=streetRange(house),side=ends[1],attic=gable.build(f)
+  const {front:f,ends}=streetRange(house),side=ends[1],attic=gable.build(f)
   for(const [i,[b,y,ht]] of [[f,4.128,1.307],[f,6.452,1.292],[attic,8.665,.915]].entries()){
     const width=i===2?1.32:1.523
     light(b,'triple-'+i,0,y,width,ht,3,4,oak,'casement')
@@ -147,7 +147,7 @@ function coach(){
     for(const [i,y] of [4.147,6.426].entries())light(side,'chamber-'+x+'-'+i,x,y,1.113,1.389,2,3,umber)
   }
   light(side,'stair',.082,h+1.041,1.276,1.126,2,3,oak,'casement')
-  back(rear,[1.672,4.156,6.471],[-1.16,.891],1)
+  // Pantin fig.29. The stair wall is shared with 2 Parks Road.
   stack(f,.611,10.549,-d/2,4,brick)
   pipe(f,w/2-.14,8.217)
 }

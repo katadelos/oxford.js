@@ -1,3 +1,4 @@
+import {parksCorner} from './marcons.js'
 import {districtPlan} from '../../architecture/districtPlan.js'
 import {framedSash,fanSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
@@ -9,6 +10,7 @@ import {masonry} from '../../architecture/materials.js'
 // racquet courts where 33–41 stand on the later OS. Their heights,
 // and the lost villas' detailing, are interpreted.
 export function museumStreet(s){
+  parksCorner(s)
   districtPlan(s,'north/museumRoad',drawDistrict)
 }
 
@@ -139,35 +141,6 @@ export function drawDistrict(s){
     roof(placed(p,0,-.91,pi/2,0),0,h+1.036,0,2.381,w*.39,2.185,c)
     sash(p,0,h+.924,.92,1.151,true)
   }
-  // Charsley Hall at the junction with Parks Road, before the 1913
-  // extension to its neighbour and the School of Rural Economy.
-  const hall=face([407.98,-345.41],[391.58,-337.53])
-  shell(hall,18.196,13.11,10.519,4.173,red)
-  stack(hall,-5.77,14.66,-5.95)
-  stack(hall,6.31,14.52,-6.736)
-  for(let f of [hall,placed(hall,-9.099,-6.555,-pi/2,0)]){
-    let w=f===hall?18.19:13.114
-    door(f,0,oak)
-    for(let j=0;j<3;j++){
-      f.box(0,j*3.441+.558,.108,w,.197,.324,buff)
-      for(let k of two)for(let i of [1,2])sash(f,k*i*w*.188,1.893+j*3.438,1.151,1.666,true)
-    }
-    for(let j=1;j<=2;j++)sash(f,0,1.894+j*3.438,1.27,1.899,true)
-    if(f===hall){
-      f.box(0,5.106,.493,5.352,10.814,1.048,red)
-      roof(placed(f,0,-1.176,pi/2,0),0,10.512,0,4.36,5.352,4.24,red)
-      const g=placed(f,0,1.041,0,0)
-      door(g,0,oak)
-      for(let k of two)for(let j of [1,2])sash(g,k*.872,j*3.429+1.736,1.238,1.928,true)
-      sash(g,0,11.84,1.05,1.42,true)
-    }
-  }
-  // OS north plate, lodge west of Parks Road with entrance facing east.
-  const lodge=face([421.16,-314.98],[414.02,-332.26])
-  shell(lodge,18.69,9.34,7.923,3.53,buff)
-  door(lodge,-3.12,green)
-  for(let j=0;j<2;j++)for(let i of [-2,-1,0,1,2])if(j||i!==-1)sash(lodge,i*3.119,2.079+j*3.681,1.542,2.095,true)
-  stack(lodge,6.54,11.414,-4)
   // The paired indoor courts, clerestory and a lower entrance range.
   const courts=face([309.13,-297.51],[261.99,-274.57])
   for(let k of two){

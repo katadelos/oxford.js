@@ -1,5 +1,6 @@
+import {scienceLibrary} from './scienceLibrary.js'
 import {site} from '../core/site.js'
-import {run,face,shell,pitch,opening,door,arch,sash,stack,stone,trim,slate,iron,brick,pi,sides} from '../architecture/range.js'
+import {run,face,shell,pitch,opening,door,sash,stack,stone,trim,slate,iron,brick,pi,sides} from '../architecture/range.js'
 
 // Museum precinct, autumn 1914. OS north 25-inch, checked against
 // Earth L20 493,-370 and L21 487,-386 (plan and obliques from S and NW).
@@ -78,47 +79,8 @@ function chemistry(){
     pitch(face(g,0,-1.89,R),0,8.54,0,3.97,3.82,3.67,slate,bath)
     opening(g,0,9.51,1.61,1.38,2,0)
   }
-  range(475.08,-386.3,471.62,-395.44,4.32,6.48,2.21,3)
+  // The short return against the museum octagon shares its stair setting-out in museumWest.
   range(481.56,-354.99,478.37,-364.02,6.54,6.65,2.74,2)
-}
-
-// Jackson's 1901 Drapers' gift (JOJ 22 June 1901 p8, NHLE 1047093).
-// Eight tall reading-room bays. Omit Worthington's 1933–34 return to
-// Parks Road, present on the later OS mosaic. EA ridge 14–16 m.
-function library(){
-  const f=run(446.9,-328.2,493.3,-344.63)
-  const rear=shell(f,11.1,11.46,3.21,'#d2c1a4','#83918b')
-  for(const g of [f,rear]){
-    for(const y of [.83,4.29,7.41,10.89,11.47])g.box(0,y,.1,f.w+.22,.21,.48,trim)
-    for(let i=-4;i<=4;i++){
-      const x=i*4.81
-      g.box(x,5.24,.16,.57,11.48,.49,bath)
-      for(const y of [1.13,4.52,10.53])g.box(x,y,.24,.83,.28,.65,trim)
-      if(i===4)continue
-      const u=x+2.405
-      opening(g,u,2.67,2.93,2.31,3,1)
-      opening(g,u,7.41,3.13,5.08,3,3)
-      for(let j=-1;j<=1;j++)arch(g,u+j*1.04,9.44,.5,.46,.24,.1)
-      arch(g,u,9.87,1.77,.62,.19,.2)
-    }
-    for(const k of sides){
-      const p=face(g,k*21.92,.59)
-      p.box(0,5.37,-.25,5.31,12.48,.73,bath)
-      for(const y of [.91,4.32,11.64])p.box(0,y,.08,5.44,.29,.52,trim)
-      if(k>0&&g===f){
-        door(p,0,2.32,3.13)
-        arch(p,0,3,1.32,.83,.24,.24)
-      }else opening(p,0,2.63,2.75,2.47,3)
-      opening(p,0,7.49,3.33,4.78,3,3)
-      p.gable(0,11.69,-.43,1.17,2.72,5.47,bath,R)
-      for(const j of sides)p.beam(j*2.93,11.72,.25,0,14.57,.25,.24,trim)
-      p.cyl(0,12.62,.26,.52,.52,.21,stone,12,0,R)
-    }
-  }
-  for(const k of sides){
-    const end=face(f,k*f.w/2,-5.55,k*R)
-    for(const y of [2.6,7.45])for(const x of [-2.59,2.59])opening(end,x,y,3.17,y>5?4.86:2.41,3,2)
-  }
 }
 
 // The south annexe and glazed connection to the Pitt Rivers follow
@@ -129,7 +91,8 @@ function library(){
 function courts(){
   const south=range(518.4,-413.7,533.6,-419.14,13.02,7.63,3.05,4)
   for(const x of [-4.06,4.06])stack(south,x,10.91,-6.49,3,brick)
-  const link=run(529.44,-428,541.37,-432.4)
+  // The glass link starts at the annexe return and follows its skew.
+  const link=run(...south.survey(south.w/2,-9.743),541.37,-432.4)
   shell(link,8.64,5.86,1.76,stone,'#8d9e9c')
   for(let i=-6;i<=6;i++)for(const k of sides)
     link.box(i*.92,6.79,-4.32+k*2.17,.09,.12,4.78,iron,0,0,k*.39)
@@ -197,7 +160,7 @@ function works(){
 
 export function museumLabs(){
   chemistry()
-  library()
+  scienceLibrary()
   courts()
   works()
 }

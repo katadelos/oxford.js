@@ -3,6 +3,7 @@ import {stoneWindow} from '../../core/sash.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
+import {shrubbery} from '../../university/parksPlanting.js'
 import {tree} from '../../landscape/trees.js'
 
 const stone='#c9b794',trim='#e0cca6',shade='#927f64',slate='#595750',pane='#354046',oak='#523929'
@@ -320,6 +321,11 @@ function churchyards(s){
     tomb.box(0,.34,0,1.84,.84,.85,rubble)
     tomb.box(0,.8,0,2.09,.14,1.04,stone)
   }
+  // Taunt POX0104924, 1908, and Minn POX0144741, 1910. A second,
+  // lower mass comes down to the rails just behind the Memorial.
+  shrubbery(s,[241.62,-11.58],[250.73,-13.91],1.74,3.12)
+  shrubbery(s,[242.21,-7.83],[245.11,9.12],1.63,2.29)
+  shrubbery(s,[253.24,-9.62],[259.19,5.03],1.85,2.77)
   for(const [x,z,h] of [[245,-8,12],[252,-4,10],[246,7,13],[260,10,11],
     [258,51,9],[267,47,13],[269,63,11],[258,68,12]])tree(s,x,z,h)
 }

@@ -1,5 +1,8 @@
 import {placed} from '../core/placement.js'
 import {housePlan} from '../architecture/housePlan.js'
+import {pressGate,pressTurn} from './pressPlan.js'
+import {pressGrounds} from './pressGrounds.js'
+import {ivy} from '../landscape/shoots.js'
 
 const P=Math.PI,R=P/2,D=[-1,1],face=(b,x,z,r=0)=>placed(b,x,z,r,0)
 const bath='#d2bd98',pale='#e4d6b7',ash='#af9878',grey='#8a795f',lead='#646566',pane='#3c494b',timber='#524035',brick='#965c45'
@@ -30,6 +33,7 @@ function bands(b,w,y){
 function column(b,x,h,offset=.48){
   b.box(x,.069,offset,1.46,2.38,1.56,ash)
   b.box(x,1.21,offset,1.56,.201,1.61,pale)
+  b.obstacle(x,offset,1.56,1.61)
   for(const y of [1.41,1.62,h-1.29])b.cyl(x,y,offset,.653,.672,.176,pale,16)
   b.cyl(x,(h+.39)/2,offset,.474,.563,h-2.89,bath,16)
   b.cyl(x,h-.776,offset,.737,.484,.935,pale,12)
@@ -60,65 +64,79 @@ function row(b,w,n,floors,doors=[],pitch=4.16){
 // reproduced at oxfordhistory.org.uk/old_oxford/walton_street/oup.html.
 // The later OS sheet supplies the original quadrangle, not its war memorial.
 export function press(s){
-  const g=face(s,-158,-434,.734),datum=(x,z)=>face(s.level(...g.point(x,z)),-158,-434,.734)
-  housePlan(datum(2,0),'university/press#quadrangle',[],quadrangle)
+  const g=face(s,...pressGate,pressTurn),datum=(x,z)=>face(s.level(...g.point(x,z)),...pressGate,pressTurn)
+  const main=datum(2,0)
+  housePlan(main,'university/press#quadrangle',[],quadrangle)
+  innerGate(face(main,start,0,-R))
   housePlan(datum(-69,14),'university/press#stores',[],stores)
-  g.box(-35,.019,0,60,.072,54.37,'#b9aa8e')
-  g.box(-35,.042,0,42,.09,40,'#77834a')
-  // Fountain basin and coping.
-  g.cyl(-39,.22,0,6.82,6.87,.52,ash,42)
-  g.cyl(-39,.42,0,6.51,6.51,.21,'#738c86',42)
-  g.cyl(-39,1.12,0,.38,.82,1.6,pale,12)
-  g.cyl(-39,2,0,1.81,.42,.56,ash,24)
-  g.cyl(-39,2.31,0,1.86,1.87,.16,pale,24)
-  for(let i=0;i<36;i++){
-    const a=i*P/18,u=-39+6.77*Math.sin(a),v=6.77*Math.cos(a)
-    g.box(u,.54,v,1.21,.23,.54,pale,a)
-    g.obstacle(u,v,1.21,.54,a)
-  }
+  pressGrounds(s,g,datum)
   housePlan(datum(34,-57.9),'university/press#stPauls',[],stPauls)
+}
+
+// POX0109506, clarified by Some Account of the Oxford University Press
+// (1921), plate facing p.20. On the garden side the ivy lies flat across
+// the gatehouse, cut back from four sashes. No second column screen.
+const piers=[[-6.09,-4.94],[-3.44,-1.79],[1.79,3.44],[4.94,6.09]]
+const start=-6.18
+function innerGate(b){
+  const growth=[]
+  for(const [x,X] of piers){
+    const u=(x+X)/2
+    growth.push([u,3.04,.024,(X-x)/2-.035,3.03],[u,5.34,.048,(X-x)/2,1.95])
+  }
+  for(const k of D){
+    growth.push([4.2*k,5.33,.057,1.32,1.02],[3.9*k,6.4,.036,2.09,.857])
+    for(const x of [2.91,5.77])growth.push([x*k,8.417,.039,.62,1.826])
+  }
+  growth.push([0,7.126,.043,2.43,.328],[0,8.436,.021,.739,1.637],
+    [-.22,10.21,.039,5.94,.505],[-2.44,10.687,.052,3.04,.442])
+  for(const x of [-4.364,-1.455,1.455,4.364])light(b,x,8.568,1.302,2.115)
+  bands(b,12.74,11.31)
+  b.box(0,13.19,.12,12.98,.24,.77,pale)
+  b.cyl(0,12.246,.041,.818,.818,.134,ash,32,0,R)
+  b.cyl(0,12.246,.127,.72,.72,.054,bath,32,0,R)
+  ivy(b,growth)
 }
 
 function quadrangle(p){
   // The gate is built from piers and extrados segments. All three
   // openings lead to the quadrangle.
-  const piers=[[-6.09,-4.94],[-3.44,-1.79],[1.79,3.44],[4.94,6.09]]
+  const end=5.355,centre=(start+end)/2,depth=end-start
   for(const [a,b] of piers){
-    p.box(.2,5.03,(a+b)/2,10.31,12.79,b-a,bath)
-    p.block(.2,(a+b)/2,10.31,b-a)
+    p.box(centre,5.03,(a+b)/2,depth,12.79,b-a,bath)
+    p.block(centre,(a+b)/2,depth,b-a)
   }
   for(const [z,r,h] of [[-4.19,.75,3.41],[0,1.79,4.94],[4.19,.75,3.41]]){
-    p.box(.2,(h+r+11.43)/2,z,10.31,11.43-h-r,2*r,bath)
+    p.box(centre,(h+r+11.43)/2,z,depth,11.43-h-r,2*r,bath)
     for(let j=0;j<24;j++){
       const x=r*(2*(j+.5)/24-1),rise=Math.sqrt(r*r-x*x)
-      p.box(.2,h+(r+rise)/2,z+x,10.31,r-rise+.03,r/12+.008,bath)
+      p.box(centre,h+(r+rise)/2,z+x,depth,r-rise+.03,r/12+.008,bath)
     }
     for(const k of D){
-      const b=face(p,k===1?5.355:-4.955,z,k*R)
+      const b=face(p,k===1?end:start,z,k*R)
       for(let j=0;j<17;j++){
         const a=(j+.5)*P/17
         b.box((r+.13)*Math.cos(a),h+(r+.13)*Math.sin(a),.119,.32,(r+.16)*.195,.35,pale,0,a)
       }
-      if(z){
+      if(z&&k===1){
         b.cyl(0,6.13,.114,.82,.82,.19,ash,20,0,R)
         b.cyl(0,6.13,.228,.575,.575,.099,pane,20,0,R)
       }
     }
   }
-  p.box(.2,12.24,0,10.78,1.78,12.52,bath)
+  p.box(centre,12.24,0,depth,1.78,12.52,bath)
+  const b=face(p,end,0,R)
+  for(const [a,c] of piers){
+    const x=(a+c)/2
+    column(b,x,9.56,.94)
+    b.box(x,10.24,.64,1.68,1.55,2.19,bath)
+    b.box(x,12.16,.54,1.61,2.14,1.93,bath)
+    b.box(x,13.23,.59,1.9,.239,2.07,pale)
+  }
+  bands(b,12.69,9.85)
+  bands(b,12.74,11.31)
+  b.box(0,13.19,.12,12.98,.24,.77,pale)
   for(const k of D){
-    const b=face(p,k===1?5.355:-4.955,0,k*R)
-    for(const [a,c] of piers){
-      const x=(a+c)/2
-      column(b,x,9.56,.94)
-      b.box(x,10.24,.64,1.68,1.55,2.19,bath)
-      b.box(x,12.16,.54,1.61,2.14,1.93,bath)
-      b.box(x,13.23,.59,1.9,.239,2.07,pale)
-      p.obstacle(k===1?6.29:-5.89,-k*x,1.42,1.42,0)
-    }
-    bands(b,12.69,9.85)
-    bands(b,12.74,11.31)
-    b.box(0,13.19,.12,12.98,.24,.77,pale)
     // Five bays of the lower screen on each side.
     const mid=k*16.64
     shell(p,-6.18,4.52,k===1?6.09:-27.19,k===1?27.19:-6.09,7.33,0)

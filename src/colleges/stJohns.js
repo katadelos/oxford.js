@@ -1,8 +1,10 @@
+import {johnsForecourt} from './stJohnsForecourt.js'
 import {johnsPaving} from './stJohnsPaving.js'
 import {johnsChapel} from './stJohnsChapel.js'
 import {johnsNorth} from './stJohnsNorth.js'
 import {johnsCanterbury} from './stJohnsCanterbury.js'
 import {johnsFront} from './stJohnsFront.js'
+import {johnsParks} from './stJohnsParks.js'
 import {bed,parcel,path} from '../landscape/cover.js'
 import {tree as plant} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
@@ -18,9 +20,11 @@ export function stJohns(s){
   const p=datum(24,2)
   johnsPaving(p)
   johnsFront(p)
+  johnsForecourt(s,p)
   johnsChapel(p)
   johnsCanterbury(p)
   johnsNorth(datum(10,-74))
+  johnsParks(s)
   function line(w,pts,isWall=false){
     if(!isWall)return path(pts.map(p=>ground.point(...p)),w)
     for(let i=1;i<pts.length;i++){
@@ -32,13 +36,15 @@ export function stJohns(s){
   }
   for(const pts of [
     [[6,-109],[45,-105],[49,-98],[54,-74]],
-    [[8,-89],[39,-89]],[[8,-81],[32,-81]],[[54,-70],[99,-73],[99,-83],[213,-105],[241,32],[105,42],[94,35]],
+    // Trinity owns the shared south wall up to Parks Road.
+    [[8,-89],[39,-89]],[[8,-81],[32,-81]],[[54,-70],[99,-73],[99,-83],[213,-105]],
+    [[105,42],[94,35]],
     [[99,-73],[102,-23],[93,-15]],[[54,-56],[48,-26]]
   ])line(.48,pts,true)
   for(const [x,z,w,d] of [
     [18,-57,27,47],[73,-43,47,54]
   ])bed(ground,x,z,w,d)
-  parcel([[94,-22],[100,-22],[100,-83],[213,-105],[241,32],[105,42],[94,35]]
+  parcel([[94,-22],[100,-22],[100,-83],[213,-105],[240.268,31.72],[105,42],[94,35]]
     .map(p=>ground.point(...p)),{colour:'#77864a',height:.102})
   line(3.12,[[94.2,8.9],[109,8.9]])
   line(2.83,[[21.35,-26],[21.35,-38],[18,-55],[18,-78],[-5.54,-78]])

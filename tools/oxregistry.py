@@ -44,6 +44,9 @@ plots("districts/east/cowleyShops", "cowleyShops", "cowley-road",
 plots("districts/east/wesleyHall", "wesleyHall", "cowley-road", "wesley-hall")
 plots("districts/west/osneyBridgeStreet", "bridgeCottages", "osney/bridge", "south-pairs north-row")
 plots("districts/west/osneyWest", "westTerraces", "osney", "swan west/1885 west/stone west/tall west/lane")
+plots("university/ruralEconomy", "ruralEconomy", "parks-road", "rural-economy rural-south rural-north rural-link")
+plots("university/museumLabs", "museumLabs", "university-museum", "science-library")
+plots("university/universityMuseum", "universityMuseum", "university-museum", "west north south pitt-rivers anatomy")
 plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
 plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge cottage service", "botanicHouses")
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
@@ -114,7 +117,10 @@ plots("districts/radcliffe/clarendon", "clarendon", "broad-street", "clarendon",
 plots("districts/radcliffe/theatreScreen", "theatreScreen", "broad-street", "theatre-screen", "oldAsh sheldonianExterior clarendon theatreHouses")
 plots(BROAD+"theatreHouses", "theatreHouses", "broad-street", "35 36 37 38 39-41 42 43 44 45 46 47 "
       "38/range acland/gable acland/study acland/library acland/north 43/gable 43/washhouse 45/return 45/chambers 47/cottage",
-      "blackwells theatreScreen clarendon")
+      "blackwells theatreScreen clarendon parksHouses")
+plots(BROAD+"parksHouses", "parksHouses", "parks-road",
+      "2 3 4 4/cottage tall-house lane-house south-pair north-pair yard-wing",
+      "theatreHouses clarendon indianInstitute")
 plots(BROAD+"holywellPress", "holywellPress", "broad-street", "29 30", "indianInstitute clarendon")
 plots(BROAD+"indianInstitute", "indianInstitute", "broad-street", "indian-institute", "clarendon theatreHouses holywellPress")
 plots(BROAD+"blissCourt", "blissYard", "broad-street", "bliss-yard bliss-shop-back bliss-rooms", "blackwells theatreHouses")
@@ -266,6 +272,7 @@ plots(NORTH+"/clarendonNorth", "clarendonNorth", "little-clarendon",
       "1-2/wing 3/wing 4/wing 5/wing 7/wing 8/wing 10/wing 11-12/wing 13/wing 16/wing 18/wing "
       "23/wing 25/wing 26/wing 27/wing",
       "woodstockCorner waltonReturn")
+plots(NORTH+"/museumRoad", "museumStreet", "parks-road", "marcons 9")
 plots(NORTH+"/gilesWest", "gilesWest", "st-giles",
       "31 32 33 33a 34 35 36 37 37a 38-39 39a 40 41 42 43 44 45-46 49 50 51 52 53-54 55 56")
 plots(NORTH+"/gilesSouth", "gilesSouth", "st-giles", "57 58-59 60 61 62 63 64 65 66 67 68 69 70 71 72 73")

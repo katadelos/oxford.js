@@ -1,15 +1,21 @@
+import {glasshouse,plantBenches} from '../architecture/glasshouse.js'
+import {path,parcel,lawn} from '../landscape/cover.js'
+import {gardenHedge} from '../landscape/v2/hedges.js'
+import {wardenWall} from './wardenWall.js'
+import {ruralEconomy} from './ruralEconomy.js'
+import {parksPlanting,shrubbery} from './parksPlanting.js'
 import {pillarBox} from '../architecture/letterBoxes.js'
 import {tree} from '../landscape/trees.js'
 import {masonry} from '../architecture/materials.js'
 import {lamp} from '../districts/central/pavement.js'
-import {run,face,wall,shell,pitch,door,opening,sash,stack,pediment,slate,stone,cream,trim,iron,brick,oak,sides,pi} from '../architecture/range.js'
+import {run,face,wall,shell,pitch,door,opening,sash,stack,slate,stone,cream,trim,iron,brick,oak,sides,pi} from '../architecture/range.js'
 
 // 1914. OS 25-inch north plate and 1876 town plan index XXXIII.15.7/12.
 // Keble Terrace, Jackson's Oxford Journal 16 Oct 1869 6d and 14 Oct
 // 1871 6c, Oxford City conservation boundary review fig.33 (1898).
 // Earth 342:20 and plan at 249,-535, EA 1 m surface minus terrain
 // 17–19 m. Rear service rooms and the garden divisions are inferred.
-const buff='#c8af82',red='#985840',roof='#734e40',green='#30492e'
+const buff='#c8af82',red='#985840',green='#30492e'
 
 function crossGable(f,x,y,w,r,d,c){
   const g=face(f,x,.35)
@@ -206,85 +212,39 @@ function blackhall(s){
   ])tree(s,x,z,h)
 }
 
-// NHLE 1369433, Harrison's 1906–14 Schools of Rural Economy and
-// Forestry. Four bays, broken segmental doorway and mullioned lights.
-// Surviving facade at 415,-302 (Earth 0:90 and 290:22, EA ridge c.10 m).
-// Low return wings around the former rear court extrapolated from OS.
-function school(){
-  const f=run(432.8,-285.4,423.2,-312.6)
-  const back=shell(f,7.63,7.29,2.78,'#d5c39f',roof)
-  for(const y of [3.72,6.94,7.71])f.box(0,y,.09,f.w+.12,.23,.51,cream)
-  f.box(0,7.37,0,f.w,.58,.36,stone)
-  for(const i of [-1.5,-.5,.5,1.5]){
-    const x=i*6.97
-    for(const a of [f,back]){
-      opening(a,x,2.04,3.11,2.31,3)
-      opening(a,x,5.47,3.54,2.19,4)
-    }
-    f.box(x,3.4,.19,3.56,.14,.36,trim)
-  }
-  pediment(f,0,7.8,7.94,1.59,stone)
-  door(f,0,1.78,2.85,oak)
-  for(const k of sides){
-    f.box(k*1.11,1.44,.22,.33,3.1,.39,stone)
-    for(let j=0;j<7;j++){
-      const x=i=>k*1.36*Math.cos(i*.166),y=i=>3.05+.91*Math.sin(i*.166)
-      f.beam(x(j),y(j),.34,x(j+1),y(j+1),.34,.24,trim)
-    }
-    const wing=face(f,k*9.57,-7.57,pi)
-    const side=face(wing,-k*3.04,7.83,-k*pi/2)
-    side.w=15.68
-    const inner=shell(side,6.11,4.21,2.29,buff,roof)
-    for(const u of [-5.61,-1.87,1.87,5.61]){
-      opening(inner,u,2.22,2.17,2.37,3)
-      opening(side,u,2.22,2.17,2.37,3)
-    }
-  }
-  const link=face(f,0,-23.12,pi)
-  link.w=24.59
-  shell(link,4.63,4.12,1.97,stone,roof)
-  for(const x of [-10,-6,-2,2,6,10])sash(link,x,2.09,1.92,2.11)
-}
-
 // Oxford Heritage Walks 3 pp.15–16, Tyack, Oxoniensia 62 (1997)
 // p.288. The Warden's garden continued to the road in 1914. Retain
 // the double belt of trees, greenhouses and Victorian wall box instead
 // of the much later Rhodes House. Walks and planting density inferred.
 function garden(s){
-  wall(442.3,-308.3,458.9,-314.3,2.47)
-  wall(462.3,-315.5,485,-322,2.47)
-  const edge=wall(463,-245,442.3,-308.3,2.47)
-  const box=face(edge,edge.w/2-3.52,.27)
-  box.box(0,1.33,0,.63,.98,.14,'#9e2920')
-  box.box(0,1.56,.08,.46,.07,.09,iron)
-  box.box(0,1.66,.11,.57,.057,.21,'#86241b')
-  box.box(0,1.25,.08,.32,.29,.043,cream)
-  box.sign('V R',0,.98,.092,.42,.14,'#9e2920','#dfbf71')
-  for(const [x,z] of [[458.9,-314.3],[462.3,-315.5]]){
-    const a=run(x-.35,z,x+.35,z)
-    a.box(0,1.18,0,.71,3.46,.71,stone)
-    a.box(0,2.96,0,.92,.25,.92,cream)
-    a.block(0,0,.71,.71)
-  }
-  for(const [x,z,X,Z] of [[460.6,-314.9,469,-291],[469,-291,486,-298],[486,-298,509,-262],[469,-291,478,-265],[478,-265,509,-262]]){
-    s.box((x+X)/2,.048,(z+Z)/2,Math.hypot(X-x,Z-z)+.17,.104,1.61,'#bcab8e',Math.atan2(z-Z,X-x))
-  }
-  for(const [x,z,h] of [
-    [449,-304,8],[454,-295,11],[458,-285,12],[464,-274,9],[469,-266,11],
-    [471,-306,8],[477,-302,7],[486,-287,10],[475,-279,7],[480,-273,8],
-    [455,-268,11],[470,-223,10],[486,-186,11],[497,-161,12],[505,-141,9]
-  ])tree(s,x,z,h)
+  wardenWall(s)
+  path([[460.6,-314.9],[469,-291],[486,-298],[500.42,-264.69],[478,-265],[469,-291]],1.61)
+  parksPlanting(s)
   for(let i=0;i<5;i++)for(const j of [0,1])
     tree(s,475+i*5.61+j*1.72,-259-i*2.13+j*5.3,8+i%3+1.7*j,6,true)
+  // Both sheds sit tight against the yard boundaries. The walk passes
+  // east of the north store, returning to the break in the south wall.
+  const turn=[490.014,-231.312]
+  path([turn,[490.54,-228.19],[489.88,-219.01],[491.81,-215.41],[499,-211.23],
+    [513,-213.87],[518,-212.8],[521,-210]],1.23)
+  path([[491.81,-215.41],[493.84,-209.47],[493.48,-206.09]],1.07)
+  // Keep the centre open between the walks and the south glasshouse.
+  // The position of the bed and the low clipped edging is conjectural.
+  const edging=[[492.27,-226.95],[491.51,-219.18],[493.12,-216.42],[499.26,-212.91],[511.23,-215.32]]
+  parcel([...edging,[505.33,-231.52]],{...lawn,priority:1})
+  gardenHedge(edging,.48,.43)
+  shrubbery(s,[493.25,-228.92],[503.64,-232.41],1.08,.726)
+  shrubbery(s,[495.6,-207.53],[505.59,-208.53],1.07,1.261)
   for(let j=0;j<2;j++){
     const f=run(490+j*1.65,-235+j*4.66,502+j*1.65,-239+j*4.66)
-    shell(f,2.89,1.48,.87,'#849598','#94a1a1')
-    for(let i=-6;i<=6;i++){
-      const x=i*.975
-      f.box(x,.73,.03,.066,1.48,.071,cream)
-      f.beam(x,1.49,.05,x,2.41,-1.44,.075,cream)
-      f.beam(x,2.41,-1.44,x,1.49,-2.93,.075,cream)
-    }
+    const width=2.89,eave=1.976,g=face(f,0,-width/2)
+    // The OS gives two narrow houses. Use the Botanic Gardens' glazing
+    // and staging at their shorter span. Contents are conjectural.
+    glasshouse(g,{length:f.w,width,eave,rise:.866})
+    g.block(0,0,f.w,width)
+    plantBenches(g,f.w,width,eave)
+    const west=g.survey(-f.w/2,0)
+    path(j?[west,turn]:[west,g.survey(-f.w/2-1.263,0),turn],1.23)
   }
 }
 
@@ -303,6 +263,6 @@ export function parksEnvirons(s){
   streetFurniture()
   terrace(s)
   blackhall(s)
-  school()
+  ruralEconomy()
   garden(s)
 }

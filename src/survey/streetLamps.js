@@ -3,7 +3,7 @@ import {aldatesStreet} from './southRoads.js'
 import {mitres} from './streetProfile.js'
 import {plainStreets} from './plainSurvey.js'
 import {eastStreets,holywellLine} from './eastSurvey.js'
-import {gilesRoads} from './gilesSurvey.js'
+import {banbury,gilesRoads,woodstock} from './gilesSurvey.js'
 import {site} from '../core/site.js'
 import {arcStandard,gasStandard} from '../architecture/lampStandards.js'
 import {northRoads,broadCarriageway} from './castleSurvey.js'
@@ -62,6 +62,14 @@ export function streetLamps(){
         continue
       }
       if(a<1300&&b<559&&plainStreets.some(([path])=>path===line))continue
+      // One standard on the nose of the fork. The first Banbury
+      // section is still in the open carriageway, west of No. 20.
+      if(line===banbury[0]&&j===1)continue
+      if(line===banbury[0]&&a===173.7){
+        // POX0560620, the corner of the lane between the two yards.
+        lamp(167.84,-472.97)
+        continue
+      }
       const side=(j%2?1:-1)/length
       // Inferred kerb positions along the surveyed carriageways.
       const count=Math.ceil(length/38)
@@ -73,6 +81,8 @@ export function streetLamps(){
         let t=(i+(sections?.31:.5))/count
         // Keep the north kerb lamp beside the shops west of Park Passage.
         if(line===holywellLine[0]&&a===759&&i===1)t-=2.45/length
+        // Stand beside the Infirmary piers, clear of its gate axis.
+        if(line===woodstock[0]&&a===58.3)t=.692
         const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width
         const k=(i%2?-side:side)*(w/2+.42)
         const arc=i===0&&electric.get(line)?.includes(j)
