@@ -1,6 +1,6 @@
 import {Matrix4} from 'three'
 import {stockGeometry,stockSection} from '../architecture/geometry/stock.js'
-import {beaumontTrack,easements} from './tramCurves.js'
+import {beaumontTrack,easements,cowleyTrack} from './tramCurves.js'
 import {detailRanges} from '../core/placement.js'
 import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesLine,world} from './southRoads.js'
@@ -8,7 +8,6 @@ import {stationDrive} from './canalSurvey.js'
 import {castleRoads} from './castleSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {upperHigh,lowerHigh} from './eastSurvey.js'
-import {cowley} from './plainSurvey.js'
 import {cowleyRoads} from './eastStreetSurvey.js'
 import {gilesAvenue,banbury} from './gilesSurvey.js'
 import {abingdonRoads} from './southStreetSurvey.js'
@@ -165,7 +164,7 @@ export function carfaxTram(paving,near){
     ...castleRoads[0][0].slice(1),...castleRoads[1][0].slice(1,-1)],0,[-139])
   passing(cross,0,[221],north)
   passing([...upperHigh[0],...lowerHigh[0].slice(1)],0,[706,1057])
-  passing([...cowley[0],...cowleyRoads[0][0].slice(1)],0,[1507,1852])
+  passing([...cowleyTrack,...cowleyRoads[0][0].slice(1)],0,[1507,1852])
   passing(abingdonRoads[0][0],1,[1320])
   track(north,pair(cross),.0008)
   // POX0107777 (1900), looking north from Speedwell Street. The

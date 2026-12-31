@@ -1,123 +1,23 @@
 import {circusAndTemple} from './plainCourts.js'
-import * as T from 'three'
+import {cape} from './plainCape.js'
+import {frontage,southTrades,prince,cricketers} from './plainCapeShops.js'
+import {capeYard,firstCowley,firstVillas,cowleyShop,forecourt} from './plainCapeRows.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,wall,stack,opening,sash,door,arch,trim,slate,pane,iron,oak,gilt,cream,sides,pi} from '../../architecture/range.js'
+import {run,face,shell,pitch,wall,stack,opening,sash,door,arch,trim,slate,pane,iron,gilt,cream,sides,pi} from '../../architecture/range.js'
 
 // Between Cowley and Iffley Roads. The OS plan fixes the streets, setbacks,
 // rear wings and plot divisions. The EA surface and oblique Earth views
 // distinguish the tall Iffley houses from the low terraces around the mill.
 // The shop uses follow Kelly’s 1895, p.208, and the 1893 numbering tables.
-// Lettering, stock and some colours are interpretations for 1897.
+// Lettering, stock and some colours are interpretations for 1900.
 const red='#a65b45',brick='#985341',terracotta='#904835',brown='#835243'
 const straw='#c6a370',buff='#b99161',yellow='#bd995c',stucco='#d7cdb8',light='#e3dac9'
-const tile='#7c4539',flashing='#626163',green='#1d3e36',blue='#273846',port='#602c27'
+const tile='#7c4539',flashing='#626163',green='#1d3e36',port='#602c27'
 
-// The 25-inch polygon and the Plain postcard show Drinkwater's 1892 pub
-// already cut back to make space for the road. Its ridge runs around the
-// splayed corner to meet the two timbered cross gables towards the rear.
-function cape(){
-  const base=site(0,0,1295.5,565.5)
-  const eaves=7.256
-  const corners=[[15.156,1.91],[8.769,-2.561],[2.992,-6.737],[-.91,-8.022],
-    [-4.36,-7.643],[-6.661,-4.704],[-6.48,-.626],[-3.074,4.919],[1.206,12.186]]
-  const ridges=[[12.013,-.241],[6.916,.63],[1.166,-3.352],[-.474,-3.761],
-    [-2.016,-3.326],[-2.708,-2.512],[-2.795,-1.182],[.597,3.821],[-.878,8.461]]
-  const points=[]
-  function facet(a,b,c,d){
-    points.push(...a,...b,...c)
-    if(d)points.push(...a,...c,...d)
-  }
-  const down=([x,z])=>[x,eaves,z],up=([x,z])=>[x,10.872,z]
-  for(let i=0;i<corners.length;i++){
-    const j=(i+1)%corners.length,[a,b]=corners[i],[A,B]=corners[j]
-    const f=face(base,(a+A)/2,(b+B)/2,-Math.atan2(B-b,A-a))
-    const w=Math.hypot(A-a,B-b)
-    f.box(0,eaves/2-.678,-.325,w+.139,eaves+1.356,.673,red)
-    f.block(0,-.361,w,.824)
-    for(const y of [.44,3.536,6.998,7.224])f.box(0,y,.039,w+.119,.146,.349,y>6?terracotta:buff)
-    if(i>0&&i<7){
-      facet(down(corners[i]),down(corners[j]),up(ridges[j]),up(ridges[i]))
-      base.beam(...down(corners[i]),...up(ridges[i]),.121,tile)
-      base.beam(...up(ridges[i]),...up(ridges[j]),.184,tile)
-    }
-    if(i===0||i===7){
-      const h=3.616
-      f.gable(0,eaves,-.119,.291,h,w,light,pi/2)
-      f.box(0,eaves,.039,w,.169,.261,oak)
-      for(const k of sides){
-        f.beam(k*w*.51,eaves,.118,0,eaves+h,.118,.177,tile)
-        f.beam(k*w*.401,eaves+.069,.111,k*w*.203,eaves+h*.566,.111,.136,oak)
-        f.box(k*w/4,eaves+h/2,-3.219,Math.hypot(w/2,h)+.164,.128,6.552,tile,0,-k*Math.atan2(2*h,w))
-        for(let t=1;t<6;t++){
-          const u=w*t/12,ht=h*(1-t/6)
-          f.box(k*u,eaves+ht/2,.043,.113,ht,.198,oak)
-        }
-        for(const y of [1.982,5.362])opening(f,k*1.361,y,2.083,2.156,2,1)
-      }
-      opening(face(f,0,.119),0,8.534,1.093,1.193,2,1)
-      continue
-    }
-    if(i===8){
-      for(const y of [1.911,5.159])for(let t=-2;t<=2;t++)sash(f,t*3.024,y,1.198,1.737)
-      continue
-    }
-    f.box(0,.439,.096,w,.793,.191,brown)
-    if(i===1||i===6){
-      const k=i===1?1:-1
-      const entry=k*1.487
-      opening(f,-k*1.392,1.973,2.121,1.924,3)
-      opening(f,-k*1.442,5.462,2.188,2.065,3)
-      opening(f,entry,5.462,2.636,2.065,3)
-      door(f,entry,1.655,2.851,oak)
-      f.box(entry,2.976,.279,1.861,.362,.124,pane)
-      for(const t of sides)f.box(entry+t*1.034,1.589,.183,.247,3.681,.557,trim)
-      f.sign(i===1?'COWLEY ROAD':'IFFLEY ROAD',entry,3.317,.296,2.74,.259,green,gilt)
-    }else{
-      const mid=i===4
-      const v=w-.562
-      f.box(0,1.713,.073,w,3.654,.171,trim)
-      const b0=face(f,0,.164)
-      opening(b0,0,1.991,v,2.198,mid?4:3)
-      opening(f,0,5.48,v,2.015,mid?4:3)
-      const fascia=i===3?'CAPE':i===4?'OF GOOD':i===5?'HOPE':''
-      f.box(0,3.692,.14,w+.11,.618,.363,green)
-      if(fascia)f.sign(fascia,0,3.699,.325,w-.068,.507,green,gilt)
-      if(mid){
-        f.gable(0,7.066,-.075,.263,2.319,w,cream,pi/2)
-        for(const k of sides){
-          f.box(k*w/4,8.216,-1.128,Math.hypot(w/2,2.326)+.088,.126,2.423,tile,0,-k*Math.atan2(4.636,w))
-          f.beam(k*w/2,7.06,.154,0,9.422,.154,.162,oak)
-          for(const u of [.337,.732,1.124]){
-            const h=2.327*(1-u*2/w)
-            f.box(k*u,7.072+h/2,.124,.103,h,.139,oak)
-          }
-        }
-        f.box(0,8.208,.117,.133,2.192,.117,oak)
-        f.box(0,7.108,.088,w,.148,.166,oak)
-      }
-    }
-  }
-  // Fold the inner slopes into the lead valley behind the hips.
-  const valley=[.99,7.657,1.142]
-  for(let i=1;i<7;i++)facet(up(ridges[i]),up(ridges[i+1]),valley)
-  facet(up(ridges[7]),up(ridges[1]),valley)
-  facet(up(ridges[7]),up(ridges[1]),up(ridges[0]),up(ridges[8]))
-  facet(up(ridges[8]),up(ridges[0]),down(corners[0]),down(corners[8]))
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geo.computeVertexNormals()
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:tile,side:T.DoubleSide}))
-  mesh.castShadow=mesh.receiveShadow=true
-  base.add(mesh)
-  base.block(1.543,1.091,9.841,9.218)
-  for(const [x,z] of [[2.428,-1.211],[4.992,1.756],[.322,2.481]]){
-    stack(base,x,10.371,z,4,red)
-    base.box(x,11.862,z,1.927,.322,.961,terracotta)
-  }
-}
-function attic(f,x,h,w,r,c,d=3.722){
+function attic(f,x,h,w,r,c){
+  const d=3.722
   f.gable(x,h,-.036,.273,r,w,c,pi/2)
   for(const k of sides){
     f.box(x+k*w*.25,h+r/2,-d/2,Math.hypot(w/2,r)+.13,.119,d+.198,slate,0,-k*Math.atan2(2*r,w))
@@ -163,49 +63,6 @@ function fence(f,w,d,gate){
     f.obstacle(p,d,span,.262)
   }
 }
-function frontage(f,w,name,paint,trade){
-  f.box(0,1.166,.099,w,3.789,.267,paint)
-  door(face(f,0,.197),0,1.049,2.449,paint)
-  f.box(0,1.713,.468,.784,1.109,.088,pane)
-  for(const k of sides){
-    const x=k*(w+1.3)/4,v=(w-1.786)/2
-    f.box(x,1.491,.29,v+.228,1.999,.226,paint)
-    f.box(x,1.491,.433,v,1.797,.106,pane)
-    f.box(x,.587,.454,v+.214,.111,.532,paint)
-    f.box(x,2.233,.547,v,.056,.092,gilt)
-    f.box(x,1.48,.586,.059,1.825,.071,paint)
-    for(const a of sides)f.beam(x+a*v/2,1.953,.521,x+a*v*.275,2.236,.521,.07,paint)
-    for(const u of [.624,w/2-.132]){
-      f.box(k*u,1.182,.277,.196,3.358,.561,paint)
-      f.box(k*u,2.534,.344,.358,.169,.601,trim)
-      f.box(k*u,.317,.368,.281,.243,.533,paint)
-    }
-    const count=Math.max(3,Math.floor(v/.284))
-    for(let j=0;j<count;j++){
-      const u=x+v*((j+.5)/count-.5)
-      if(trade==='baker')for(let t=0;t<=j%2;t++)f.ball(u,.74+t*.152,.551,.129,.083,.108,t?buff:straw)
-      else if(trade==='milk'||trade==='beer'){
-        f.cyl(u,.879,.567,.069,.091,.468,trade==='milk'?light:green,8)
-        f.cyl(u,1.153,.568,.054,.048,.147,trade==='milk'?cream:green,8)
-      }else if(trade==='fruit'){
-        f.box(u,.767,.568,.238,.243,.165,oak)
-        for(const a of sides)f.ball(u+a*.048,.906,.589,.071,.063,.069,j%2?'#9a4429':'#c3913f')
-      }else if(trade==='cloth')f.cyl(u,1.138,.571,.116,.109,.976,[cream,port,blue,green][j%4],9)
-      else if(trade==='meat'){
-        f.box(u,2.082,.558,.029,.298,.037,iron)
-        f.ball(u,1.792,.568,.119,.226,.107,j%2?'#a96f50':'#985743')
-      }else{
-        f.box(u,.845,.567,.227,.354,.133,[red,straw,buff,cream][j%4])
-        f.box(u,.852,.635,.156,.148,.021,light)
-      }
-    }
-  }
-  f.box(0,2.856,.328,w,.536,.596,paint)
-  f.box(0,3.168,.363,w+.135,.124,.812,paint)
-  f.sign(name,0,2.851,.632,w-.146,.489,paint,gilt)
-  f.obstacle(0,.257,w,.568)
-}
-
 // Rotated OS cuts. The stationing runs away from the Plain, positive
 // offsets towards the south-west side of either carriageway.
 function axis(x,z,X,Z){
@@ -228,7 +85,7 @@ function wing(f,x,depth,length,width,h,c=brick){
 // The shared pair wall takes the main stack. Gate openings line up
 // with recessed doors, with the bay projecting inside the little garden.
 function dwelling(f,d,h,r,n,c,kind,k=1,front=0,business=null){
-  const w=f.w,rear=shell(f,d,h,r,c)
+  const w=f.w,rear=shell(f,d,h,r,c,slate,business?.657:.16)
   const step=h/n,tall=n>=3
   const group=w>7.086?3:2
   const gate=group===3?0:k*(w/2-1.041)
@@ -236,12 +93,12 @@ function dwelling(f,d,h,r,n,c,kind,k=1,front=0,business=null){
   const lintel=c===buff||c===yellow||c===straw?terracotta:trim
   const bow=kind==='oriel'||kind==='gabled'||kind==='bay'?Math.min(n-1,2):kind==='canted'?1:0
   if(bow)bay(f,x,0,bow,step,kind==='gabled'?cream:light)
-  f.box(0,.274,.026,w,.197,.158,brown)
+  if(!business)f.box(0,.274,.026,w,.197,.158,brown)
   if(kind==='pair'||kind==='oriel'||kind==='gabled'){
     for(let j=1;j<n;j++)f.box(0,j*step+.031,.046,w,.138,.142,lintel)
     for(const t of sides)f.box(t*(w/2-.092),h/2,.026,.204,h,.136,lintel)
   }
-  if(business)frontage(f,w,...business)
+  if(business)frontage(f,w,business)
   else{
     door(f,gate,.913,tall?2.335:2.246,k===1?green:port)
     if(front>0)fence(f,w,front,gate)
@@ -263,14 +120,6 @@ function dwelling(f,d,h,r,n,c,kind,k=1,front=0,business=null){
   if(kind==='gabled'){
     attic(f,x,h-.042,Math.min(w-.119,4.318),r+.268,cream)
     f.box(x,h-.098,.141,3.713,.123,.317,cream)
-  }else if(kind==='dormer'){
-    const b=face(f,-k*.367,-.468)
-    b.box(0,h+.337,-.703,1.683,.893,1.449,c)
-    attic(b,0,h+.758,1.697,1.162,c,2.378)
-    opening(b,0,h+.413,1.122,1.243,2)
-  }else if(kind==='flat'){
-    f.box(0,h+.269,.007,w,.652,.393,c)
-    f.box(0,h+.611,.052,w+.014,.15,.492,trim)
   }
   if(k===1||group===3)stack(f,-w/2+.418,h+r-.243,-d/2,3,c===red?brick:brown)
   return f
@@ -278,48 +127,53 @@ function dwelling(f,d,h,r,n,c,kind,k=1,front=0,business=null){
 function shopfronts(){
   // The old house numbers ran back towards the Plain. These are the
   // even numbers assigned in 1891–92 and used in Kelly's 1893 directory.
-  const shops={
-    8:['BOOT MAKER',green,'cloth'],36:['E. HERMAN',port,'baker'],38:['R. W. MATTINGLY',green,'meat'],
-    48:['W. MILLIN & SON',green,'cloth'],52:['W. LEE',blue,'grocer'],54:['T. BIRT & SON',port,'grocer'],
-    56:['W. WIXON',port,'meat'],64:['W. E. ANDREWS',oak,'milk'],66:['C. CRIPPS',blue,'cloth'],
-    70:['FRUITERER',green,'fruit'],72:['A. GRAHAM',port,'baker'],74:['BAUGHAN & HICKS',blue,'grocer'],
-    76:['HAIR DRESSER',green,'milk'],78:['W. BARRINGTON',port,'beer'],
-    82:['JESSE JONES',oak,'meat'],84:['E. RADBONE & SON',green,'grocer'],86:['G. W. TURNER',port,'cloth'],
-    88:['DRAPERY',port,'cloth'],90:['G. W. TURNER',port,'cloth'],92:['W. H. BRAKSPEAR & SONS',green,'beer']
-  }
   // One measured span for each party wall. Successive ranges advance
   // to the footway, leaving the earlier cottage gardens behind the shops.
-  function group(line,n,edges,v,V,d,h,r,levels,c,kind,front=0,out=0){
+  function plots(line,n,edges,v,V,d,build){
     const start=edges[0],end=edges.at(-1)
     const p=u=>line(u,v+(V-v)*(u-start)/(end-start))
     let last
     for(let j=1;j<edges.length;j++){
       const a=edges[j-1],b=edges[j],no=n+2*(j-1),k=j%2===1?-1:1
       const f=run(...p(b),...p(a))
-      const style=Array.isArray(kind)?kind[j-1]:kind
-      const finish=Array.isArray(c)?c[j-1]:c
-      dwelling(f,d,h,r,levels,finish,style,k,front,shops[no])
-      if(out)wing(f,k*(f.w/2-1.158),d,out,2.311,h-.242,finish)
+      build(f,no,d,k,j-1)
       last=f
     }
     return last
   }
-  group(cowley,2,[4.435,15.374],.392,1.551,6.112,7.163,3.242,2,brown,'gabled')
-  group(cowley,4,[16.146,20.45,24.742],1.582,1.887,7.15,5.551,2.188,2,red,'plain')
-  group(cowley,8,[24.742,29.198,33.567],1.887,2.226,8.621,5.697,2.335,2,brick,'plain')
-  group(cowley,12,[33.567,37.818,42.041,46.424],2.226,2.524,8.225,8.467,2.863,3,straw,'dormer')
+  function group(line,n,edges,v,V,d,h,r,levels,c,kind,front=0,out=0){
+    return plots(line,n,edges,v,V,d,(f,no,d,k,i)=>{
+      const style=Array.isArray(kind)?kind[i]:kind
+      const finish=Array.isArray(c)?c[i]:c
+      if(southTrades[no])cowleyShop(f,no,d)
+      else dwelling(f,d,h,r,levels,finish,style,k,front)
+      if(out)wing(f,k*(f.w/2-1.158),d,out,2.311,h-.242,finish)
+    })
+  }
+  plots(cowley,2,[4.435,15.374],.392,1.551,6.112,firstCowley)
+  plots(cowley,4,[16.146,20.45,24.742],1.582,1.887,7.15,firstCowley)
+  plots(cowley,8,[24.742,29.198,33.567],1.887,2.226,8.621,firstCowley)
+  plots(cowley,12,[33.567,37.818,42.041,46.424],2.226,2.524,8.225,firstCowley)
   group(cowley,18,[46.424,54.431,59.813,64.569,69.376,74.028,78.983],7.101,7.932,7.721,5.839,2.046,2,
     [brick,red,brick,brown,red,brick],'plain',3.692,3.895)
   group(cowley,30,[78.983,84.62,89.677,95.174],7.932,8.077,7.609,6.127,2.182,2,
     [brick,red,stucco],['plain','plain','canted'],3.471,3.445)
-  group(cowley,36,[95.174,100.524,106.024,111.947],8.077,7.357,8.464,6.082,2.26,2,[stucco,brick,light],'plain')
+  // At the turn the flank of 42 fixes the taper of the tailor's yard.
+  const party={end:-1,along:cowley(123.206,7.902)}
+  const shop=(f,no,d)=>cowleyShop(f,no,d,no===40?party:null)
+  plots(cowley,36,[95.174,100.524,106.024,111.947],8.077,7.357,8.464,shop)
   group(cowley,42,[111.947,117.493,123.206],7.357,7.902,8.124,5.752,2.278,2,stucco,'plain',2.256)
   group(cowley,46,[123.206,128.622,133.745],7.902,7.121,8.447,6.075,2.118,2,[stucco,brown],['canted','plain'])
   group(cowley,50,[133.745,139.808,144.968,155.281],5.574,4.533,10.228,6.317,2.039,2,[cream,light,brick],['bay','plain','plain'])
-  group(east,56,[.551,5.444,10.152,15.506],1.116,.934,9.161,6.331,2.387,2,buff,'plain',0,3.221)
-  group(east,62,[15.506,20.314,24.744,30.138],.934,.935,9.713,6.437,2.478,2,[brick,red,brick],'plain')
-  const corner=group(east,68,[33.191,38.631,42.862,47.728,52.371,57.181,63.002],1.225,1.175,9.409,5.866,2.257,2,
-    [brick,brick,red,brown,brick,brick],'plain',0,3.23)
+  plots(east,56,[.551,5.444,10.152,15.506],1.116,.934,9.161,(f,no,d,k)=>{
+    cowleyShop(f,no,d)
+    wing(f,k*(f.w/2-1.158),d,3.221,2.311,6.089,buff)
+  })
+  plots(east,62,[15.506,20.314,24.744,30.138],.934,.935,9.713,shop)
+  const corner=plots(east,68,[33.191,38.631,42.862,47.728,52.371,57.181,63.002],1.225,1.175,9.409,(f,no,d,k,i)=>{
+    cowleyShop(f,no,d)
+    wing(f,k*(f.w/2-1.158),d,3.23,2.311,5.624,[brick,brick,red,brown,brick,brick][i])
+  })
   const flank=face(corner,-corner.w/2,-4.706,-pi/2)
   for(const u of [-2.661,.214]){
     sash(flank,u,4.441,1.289,1.673,2)
@@ -329,8 +183,9 @@ function shopfronts(){
   // The Prince of Wales on Temple Street shared the site with the
   // volunteer brigade. Its stables occupy the long strip behind.
   const inn=run(...east(89.487,5.159),...east(78.757,4.822))
-  shell(inn,9.752,6.824,2.241,stucco)
-  frontage(inn,inn.w,'PRINCE OF WALES',green,'beer')
+  shell(inn,9.752,6.824,2.241,stucco,slate,.657)
+  frontage(inn,inn.w,prince)
+  forecourt(inn,80)
   const side=face(inn,inn.w/2,-4.865,pi/2)
   for(let i=-1;i<=1;i++){
     sash(inn,i*3.338,5.172,1.506,1.914)
@@ -340,8 +195,8 @@ function shopfronts(){
   door(side,0,1.368,2.573,green)
   side.sign('PRINCE OF WALES',0,3.298,.391,6.875,.506,green,gilt)
   stack(inn,3.981,8.482,-5.119,4,brick)
-  group(east,82,[89.487,94.422,100.497],2.546,3.534,11.843,6.8,2.519,2,[stucco,red],'flat')
-  group(east,86,[100.497,105.872,112.276,118.747,124.846],3.534,6.153,14.896,10.03,2.937,3,[straw,buff,brick,red],'pair')
+  plots(east,82,[89.487,94.422,100.497],2.546,3.534,11.843,shop)
+  plots(east,86,[100.497,105.872,112.276,118.747,124.846],3.534,6.153,14.896,shop)
 }
 function villas(){
   function line(p,first,edges,v,V,d,h,r,n,colors,types,setback){
@@ -352,7 +207,8 @@ function villas(){
       const c=Array.isArray(colors)?colors[j-1]:colors
       const style=Array.isArray(types)?types[j-1]:types,k=j%2?1:-1
       const bar=no===43
-      dwelling(f,d,h,r,n,c,style,k,bar?0:setback,bar?['CRICKETERS’ ARMS',green,'beer']:null)
+      if(no<=7)firstVillas(f,no,d)
+      else dwelling(f,d,h,r,n,c,style,k,bar?0:setback,bar?cricketers:null)
       if([1,3,5,7,11,13,19,21,23,27,29,31,33,35,39,41,55,57,59,61,67,69,73].includes(no))
         wing(f,k*(f.w/2-1.094),d,3.294,2.171,h-1.869,c)
       if(no===17||no===43||no===45){
@@ -368,15 +224,16 @@ function villas(){
   }
   // Eight late Victorian houses, Ivy Dene and Portland Terrace,
   // Rose Cottage, the two pairs of villas, then the Cricketers' Arms.
-  line(iffley,1,[13.402,18.925,24.371,29.961,35.867],-3.141,-3.373,9.076,9.464,3.356,3,straw,['gabled','gabled','oriel','gabled'],2.97)
-  line(iffley,9,[35.867,40.843,45.921,51.234,55.617],-3.373,-3.68,8.588,8.752,3.227,3,[brick,red,red,brick],['oriel','oriel','gabled','oriel'],2.865)
+  line(iffley,1,[13.402,18.925,24.371,29.961,35.867],-3.141,-3.373,9.076,9.464,3.356,3,straw)
+  line(iffley,9,[35.867,40.843,45.921,51.234,55.617],-3.373,-3.68,8.588,8.752,3.227,3,[brick,red,red,brick],['oriel','oriel','gabled','oriel'],2.41)
   line(iffley,17,[62.597,75.541],-4.098,-4.06,7.262,6.614,3.811,2,buff,'gabled',3.419)
   line(iffley,19,[77.978,83.328,88.952,94.488,100.047],-3.354,-3.431,7.711,8.784,2.919,3,brick,'pair',2.735)
   line(iffley,27,[100.047,105.386],-3.431,-3.486,7.643,5.853,2.293,2,stucco,'plain',2.656)
   line(iffley,29,[105.386,110.847,116.199],-3.486,-3.623,7.768,8.734,2.916,3,brown,'bay',2.747)
   line(iffley,33,[121.851,127.172,132.695],-6.64,-6.703,11.291,8.493,3.658,3,red,'oriel',5.356)
+  // Return the little garden wall inside the outside flag at the bend.
   line(iffley,37,[138.167,143.652,149.382,154.745,160.854],-4.838,-4.813,10.482,10.151,3.315,3,
-    [brick,red,brick,brown],['oriel','oriel','oriel','plain'],3.813)
+    [brick,red,brick,brown],['oriel','oriel','oriel','plain'],3.156)
   line(south,45,[-1.312,4.992,10.014,15.185,20.676,26.316],-5.097,-5.196,13.067,11.732,3.344,4,red,'oriel',3.541)
   line(south,55,[26.316,31.654,37.119,41.795,47.817],-5.196,-5.417,9.581,6.564,2.72,2,[stucco,brick,brick,red],'canted',3.528)
   line(south,63,[59.238,67.612,73.394],-5.048,-5.147,9.435,6.792,2.987,2,red,['plain','pair'],4.11)
@@ -385,6 +242,7 @@ function villas(){
 }
 export function plainSouth(s){
   cape()
+  capeYard()
   shopfronts()
   villas()
   sideStreets(s)
@@ -414,9 +272,10 @@ function sideStreets(g){
     return f
   }
   shed([1300.131,577.772],[1303.644,575.399],1.865,2.967,1.312,brown,tile)
-  shed([1330.348,618.321],[1336.772,608.747],3.813,3.319,1.342)
+  // Stop behind the back rooms of 11–13 Iffley and 52–54 Cowley.
+  shed([1334.924,611.501],[1336.772,608.747],3.813,3.319,1.342)
   shed([1380.349,640.112],[1378.412,644.676],5.262,3.686,1.147)
-  shed([1420.312,670.093],[1438.112,642.153],3.489,3.011,1.182,brown)
+  shed([1420.312,670.093],[1435.454,646.325],3.489,3.011,1.182,brown)
   // The two long yard sheds stop behind the Temple Street kitchens.
   // Their outer ends and axes are surveyed, the clearances inferred.
   shed([1490.39,684.19],[1477.459,679.867],3.277,3.621,1.33,brick,tile)

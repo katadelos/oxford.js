@@ -1,10 +1,13 @@
 import {williamAndAlma} from './plainCourts.js'
-import {narrowGoods,goods as stock} from '../../architecture/shopStock.js'
+import {goods as stock} from '../../architecture/shopStock.js'
 import {produce} from '../../architecture/foodDisplay.js'
 import {tradePrint} from '../../architecture/tradePrint.js'
-import {plane,hammer} from '../../architecture/workshopStock.js'
-import {clearPane} from '../../architecture/plateGlass.js'
+import {plane,hammer,pan,tongs} from '../../architecture/workshopStock.js'
+import {blackHorseInn} from './plainBlackHorse.js'
+import {plainIronmonger} from './plainIronmonger.js'
+import {simonds} from './plainSimonds.js'
 import {material} from '../../architecture/materials.js'
+import {rail} from './plainCases.js'
 import {mixedFront} from './plainStClements.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -43,11 +46,51 @@ function panes(f,x,y,w,h,n=3){
   f.box(x,y,.204,w,.081,.066,white)
   f.box(x,y-h/2-.097,.137,w+.334,.146,.281,stone)
 }
-function goods(f,x,w,kind){
+// E. Ludecke. An upright behind the wide plate and a rack of
+// printed covers in the shorter return. Contents conjectural. Leave
+// enough depth ahead of the fall board for the key slip and cheeks.
+function upright(f,polish){
+  const walnut=material('wood',polish),ebony=material('wood','#271f1c')
+  const brass=material('brass','#bb9257')
+  f.box(0,.634,.132,1.447,1.268,.343,walnut)
+  for(const k of sides){
+    f.box(k*.674,.627,.303,.085,1.255,.086,walnut)
+    f.box(k*.688,.678,.422,.077,.119,.308,walnut)
+    f.cyl(k*.681,.341,.501,.039,.034,.54,walnut,12)
+    for(const y of [.123,.162,.547,.59]){
+      f.cyl(k*.681,y,.501,.047,.047,.026,walnut,16)
+      f.cyl(k*.681,y+.017,.501,.042,.042,.008,brass,16)
+    }
+    f.box(k*.632,.062,.381,.189,.124,.416,walnut)
+    f.box(k*.328,.343,.316,.564,.417,.032,oak)
+    f.box(k*.328,.343,.328,.526,.381,.038,walnut)
+    f.box(k*.072,.067,.401,.04,.022,.168,brass)
+    f.ball(k*.072,.071,.496,.027,.014,.052,brass)
+  }
+  for(const y of [.586,.823,1.232]){
+    const z=y===.586?.526:.367
+    rail(f,0,y,z,1.484,walnut,[[-.069,0],[.01,0],[.013,.008],[.017,.008],[.029,.029],
+      [.039,.034],[.041,.039],[.041,.051],[-.069,.051]],.178)
+  }
+  f.box(0,1.291,.149,1.515,.039,.47,walnut)
+  f.box(0,.651,.409,1.362,.077,.338,ebony)
+  for(let j=0;j<52;j++){
+    const x=(j-25.5)*.024
+    f.box(x,.701,.482,.023,.027,.159,cream)
+    if(j<51&&![1,4].includes(j%7))f.box(x+.012,.719,.445,.012,.019,.088,ebony)
+  }
+  f.box(0,.798,.377,1.298,.106,.042,walnut)
+  f.box(0,.782,.399,.174,.009,.004,brass)
+  if(polish==='#553429')return
+  for(const k of sides){
+    f.box(.144*k,1.038,.366,.276,.333,.027,cream)
+    tradePrint(f,'music',.144*k,1.038,.382,.262,.317,k>0?1:0)
+  }
+}
+function goods(f,x,w,kind,base){
   const b=(u,y,z,a,h,d,c)=>f.box(x+u,y,z,a,h,d,c)
   if(kind==='fruit'){
-    // The recessed cases of mixedFront put the plate 497 mm forward
-    // of this frame. Leave a lip on the back of each open crate.
+    // The upper crate is braced back to the lining.
     const count=Math.floor((w-.08)/.497),bays=Math.ceil(w/1.064)
     const wood=material('wood',oak)
     for(let i=0;i<=bays;i++){
@@ -57,7 +100,7 @@ function goods(f,x,w,kind){
       f.beam(x+u,1.094,.019,x+u,1.367,.418,.045,wood)
     }
     for(let row=0;row<2;row++){
-      const y=.846+row*.596
+      const y=base+.153+row*.596
       b(0,y,.254,w,.169,.466,material('wood',buff))
       for(let i=0;i<count;i++){
         const u=x+w*((i+.5)/count-.5)
@@ -65,64 +108,45 @@ function goods(f,x,w,kind){
         if(i===1||i===count-2)tradePrint(f,'produce',u,y,.488,.165,.098,0)
       }
     }
-  }else if(kind==='clock'){
-    f.cyl(x,1.57,.199,.706,.706,.218,gilt,20,0,pi/2)
-    f.cyl(x,1.57,.323,.618,.618,.055,cream,20,0,pi/2)
-    f.beam(x,1.57,.364,x-.26,1.74,.364,.054,ink)
-    f.beam(x,1.57,.364,x+.36,1.942,.364,.04,ink)
   }else if(kind==='boots'||kind==='iron'){
     const count=Math.floor((w-.08)/.478)
     for(let j=0;j<2;j++){
-      const y=.917+j*.653
-      b(0,y,.302,w,.084,.224,oak)
+      const y=base+.118+j*.584
+      b(0,y,.302,w,.084,.447,oak)
+      for(let i=0;i<=Math.floor(w/1.01);i++){
+        const u=(w-.083)*(i/Math.max(1,Math.floor(w/1.01))-.5)
+        b(u,y+.243,.09,.052,.576,.077,oak)
+        if(j)f.beam(x+u,y-.235,.096,x+u,y-.038,.493,.038,oak)
+      }
       for(let i=0;i<count;i++){
         const u=x+w*((i+.5)/count-.5)
         if(kind==='boots')stock(face(f,0,-.071),u,y+.042,i,j,{trade:kind})
-        else if((i+j)%3)plane(f,u,y+.042,.297)
-        else hammer(f,u-.137,y+.042,.327)
+        else if(j)pan(f,u,y+.042,.325,i)
+        else if(i%3===1)tongs(f,u-.099,y+.042,.309)
+        else{
+          plane(f,u,y+.042,.236)
+          hammer(f,u-.137,y+.042,.421)
+        }
       }
     }
-  }else if(kind==='music'){
-    b(0,1.302,.238,w*.66,.954,.284,oak)
-    for(let i=0;i<22;i++)b(w*((i+.5)/22-.5)*.62,1.214,.392,w*.025,.207,.06,i%3?cream:ink)
-    b(0,1.867,.193,w*.73,.082,.351,red)
-    for(let i=-1;i<=1;i++){
-      const u=x+.348*i
-      f.box(u,1.77,.345,.279,.352,.032,cream)
-      tradePrint(f,'music',u,1.77,.362,.257,.331,i+1)
+  }else if(kind==='music'&&w>3){
+    const count=Math.floor(w/1.61)
+    for(let i=0;i<count;i++){
+      const spot=x+w*((i+.5)/count-.5)
+      upright(placed(f,spot,0,0,base),['#382c24','#783e23','#553429'][i%3])
     }
   }else{
-    const shelf=face(f,0,.292),trade=kind==='papers'?'paper':kind==='herbs'?'drugs':kind
-    const count=Math.floor((w-.08)/.557)
-    for(let j=0;j<2;j++){
-      const y=.793+.677*j
-      shelf.box(x,y,0,w,.058,.218,oak)
-      for(let i=0;i<count;i++)narrowGoods(shelf,x+w*((i+.5)/count-.5),y+.029,i,j,trade,x<0?1:0)
+    const trade=kind==='papers'?'paper':kind
+    const count=Math.floor(w/(trade==='chair'?.845:trade==='cloth'?.605:.493))
+    const shelves=trade==='chair'?1:trade==='bread'||trade==='beer'?3:2
+    for(let j=0;j<shelves;j++){
+      const y=base+.054+(trade==='bread'?.405:trade==='beer'?.481:.652)*j
+      b(0,y,.296,w,.043,.491,oak)
+      b(0,y-.006,.545,w,.036,.018,material('wood','#976745'))
+      if(j)for(const k of sides)f.beam(x+k*w*.384,y-.245,.063,x+k*w*.384,y-.025,.422,.031,iron)
+      for(let i=0;i<count;i++)stock(f,x+w*((i+.5)/count-.5),y+.0215,i,j,{trade,spacing:w/count,shelves})
     }
   }
-}
-
-export function shop(f,name,kind,color,side=-1){
-  const w=f.w,dx=side*(w/2-.874),x=-side*.664,a=w-1.992
-  f.box(0,1.125,.053,w-.05,3.604,.141,color)
-  f.box(x,1.573,.138,a,1.979,.098,material('paint','#2e3334'))
-  goods(f,x,a,kind)
-  clearPane(face(f,0,.545),x,1.585,a,1.925)
-  f.box(x,.57,.262,a+.14,.109,.484,color)
-  const n=Math.max(2,Math.round(a/1.102))
-  for(let i=0;i<=n;i++)f.box(x+a*(i/n-.5),1.589,.417,.073,2.085,.084,color)
-  f.box(x,2.152,.412,a,.079,.081,color)
-  for(const u of [-w/2+.111,w/2-.111,dx-side*.682]){
-    f.box(u,1.046,.186,.245,3.562,.362,color)
-    for(const y of [.36,2.471])f.box(u,y,.209,.337,.192,.426,color)
-  }
-  f.box(dx,1.137,.143,1.082,2.893,.131,oak)
-  f.box(dx,1.729,.228,.828,1.236,.046,pane)
-  f.box(dx,.567,.252,.796,.626,.091,color)
-  f.ball(dx+side*.392,1.01,.279,.049,.053,.048,gilt)
-  f.box(0,2.866,.247,w-.039,.586,.432,color)
-  if(name)f.sign(name,0,2.862,.479,w-.285,.511,color,gilt)
-  for(const y of [2.597,3.182])f.box(0,y,.235,w,.088,.653,color)
 }
 
 // Every street interval is a frontage on the sheet, measured in the
@@ -133,63 +157,12 @@ export function premises(p,q,d,h,r,c,n,name,kind,paint,style='',hand=-1,options=
   const f=mixedFront(p,q,d,h,r,c,n,name,kind,paint||pine,style,hand,
     {role,cover:style==='tile'?tile:slate,goods,...options})
   const w=f.w
-  if(style==='dormer')for(let i=0;i<n;i++)dormer(f,w*((i+.5)/n-.5),h-.046,Math.min(1.65,w/n*.712))
+  if(style==='dormer'&&!options.pair)for(let i=0;i<n;i++)dormer(f,w*((i+.5)/n-.5),h-.046,Math.min(1.65,w/n*.712))
   if(style==='gable'){
     cross(f,0,h-.07,w-.033,r+.263,d*.543,c,tile)
     opening(face(f,0,.066),0,h+.654,1.452,.942,3,0)
   }
   return f
-}
-
-function plain(){
-  // Three pale gables, two with contrasting brick string courses, then
-  // the splayed corner of Simonds's depot and the dormers along Cowley.
-  const a=run(1304.82,509.66,1302.38,526.24)
-  shell(a,7.69,7.353,2.853,chalk,tile)
-  for(let i=-1;i<=1;i++){
-    const x=i*a.w/3
-    cross(a,x,7.283,a.w/3-.042,2.972,4.268,chalk,tile)
-    opening(a,x,5.187,2.369,2.192,3,1)
-    opening(face(a,x,.069),0,8.077,1.652,1.062,3,0)
-    const g=face(a,x,0)
-    g.w=a.w/3-.037
-    shop(g,'',i===1?'papers':'cloth',i===1?blue:ink,i<0?1:-1)
-  }
-  const side=face(a,-a.w/2,-3.845,-pi/2)
-  side.w=7.69
-  opening(side,0,5.187,2.314,2.186,3,1)
-  shop(side,'A. SAVAGE','papers',ink)
-  stack(a,6.83,9.673,-4.263,3,brick)
-  const b=run(1302.38,526.24,1300.22,538.61)
-  shell(b,8.776,8.715,2.722,red)
-  for(const k of sides){
-    const x=k*b.w/4
-    cross(b,x,8.674,b.w/2-.086,2.636,4.864,red)
-    for(const y of [4.469,7.351])opening(b,x,y,2.571,1.891,3,1,stone)
-    opening(face(b,x,.092),0,9.438,1.329,1.031,2,0)
-    const g=face(b,x,0);g.w=b.w/2
-    shop(g,'','cloth',k<0?wine:pine,k)
-    stack(b,x,10.847,-5.954,2,brick)
-  }
-  for(const y of [3.34,5.853,8.653])b.box(0,y,.126,b.w,.149,.331,stone)
-  const c=run(1300.22,538.61,1300.28,542.17)
-  const d=run(1300.28,542.17,1309.52,549.78)
-  for(const f of [c,d]){
-    shell(f,f===c?2.176:8.562,6.926,f===c?1.984:3.894,cream,tile)
-    if(f===d)shop(f,'H. & G. SIMONDS LTD','beer',pine)
-    else{
-      opening(f,0,1.498,2.923,1.893,3,1)
-      f.sign('BREWERS',0,2.924,.239,3.419,.468,pine,gilt)
-    }
-    const count=f===d?4:1
-    for(let i=0;i<count;i++){
-      const x=f.w*((i+.5)/count-.5)
-      opening(f,x,4.782,2.059,2.019,3,1)
-      if(f===d)dormer(f,x,6.913,1.822,red)
-    }
-    for(const y of [3.346,6.69])f.box(0,y,.142,f.w,.199,.491,brick)
-  }
-  stack(d,2.482,10.351,-4.586,3,brick)
 }
 
 function row(p,plots){
@@ -200,24 +173,28 @@ function row(p,plots){
 }
 function cowley(){
   row([1309.52,549.78],[
-    [1316.06,554.67,8.491,6.933,3.937,brick,3,'G. J. WAKELIN','boots',wine,'dormer',1],
-    [1319.42,557.18,8.852,6.361,2.197,render,1,'H. TYRRELL','fruit',pine],
-    [1323.96,560.24,8.122,6.262,2.184,buff,1,'H. BEESLEY','papers',blue],
-    [1327.46,562.54,9.145,6.218,2.122,chalk,1,'J. PIKE','bread',pine,'',1],
-    [1331.89,565.11,8.673,6.209,2.062,chalk,1,'BAKER','bread',pine],
-    [1336.21,567.73,10.423,8.342,2.419,render,2,'F. WESTON','cloth',wine],
+    // The two narrow end lights flank each principal sash on the
+    // surviving double front. The division into the two shops of
+    // the 1893 sequence is inferred, as is the deployed bread blind.
+    [1316.06,554.67,8.491,6.933,3.222,brick,2,'G. J. WAKELIN','boots',wine,'dormer',1,
+      {pair:true}],
+    [1319.42,557.18,8.852,8.316,2.197,render,1,'H. TYRRELL','fruit',pine,'',1,{case:{plates:2,head:2.659,blind:true,fan:false}}],
+    [1323.96,560.24,8.122,8.289,2.184,brick,1,undefined,undefined,wine,'',-1,{offset:.721}],
+    [1327.46,562.54,9.145,8.261,2.122,chalk,1,'J. PIKE','bread',pine,'',-1,{offset:-.39,case:{base:.476,plates:1,head:2.507,blind:true,fan:false,splay:.093}}],
+    [1331.89,565.11,8.673,8.252,2.062,chalk,1,'','bread',pine,'',-1,{case:{base:.49,fan:false,plates:2,head:2.532,board:.331}}],
+    [1336.21,567.73,10.423,8.342,2.419,render,2,'F. WESTON','barber',wine,'',1,{case:{detail:'fine',plates:1,base:.718,board:.516}}],
     [1340.03,569.92,9.292,8.385,2.391,brick,1],
     [1344.41,572.47,9.842,8.388,2.185,buff,2],
     [1350.64,575.84,9.217,7.154,2.343,red,2],
-    [1359.63,580.91,9.621,6.373,2.103,stone,3,'JOHN DEAN & SON','iron',blue,'band',1]
+    [1359.63,580.91,9.621,6.373,2.103,stone,3,'JOHN DEAN & SON','iron',blue,'band',1,{case:{centre:-1.08,plates:3,detail:'fine',fan:true,board:.527}}]
   ])
   // Nos 25–39 before the loss of the two shops on the corner of the yard.
   row([1367.19,585.36],[
-    [1372.27,588.57,8.481,6.57,2.011,rubble,1,'E. ENGLISH','papers',pine,'',1],
-    [1377.38,591.07,8.266,8.694,2.159,render,2,'H. GREENAWAY','papers',blue],
+    [1372.27,588.57,8.481,6.57,2.011,rubble,1,'E. ENGLISH','papers',pine,'',1,{case:{plates:1,head:2.557,fan:false,blind:true}}],
+    [1377.38,591.07,8.266,8.694,2.159,render,2,'H. GREENAWAY','papers',blue,'',-1,{case:{detail:'fine',plates:3,head:2.872}}],
     [1382.14,593.12,9.392,8.633,2.177,buff,1],
     [1386.29,595.34,10.891,8.666,2.219,render,1],
-    [1390.68,597.47,9.025,8.612,2.283,brick,2,'F. G. TANNER','cloth',wine],
+    [1390.68,597.47,9.025,8.612,2.283,brick,2,'F. G. TANNER','chair',wine],
     [1394.67,599.31,7.367,6.193,2.192,render,1,'T. H. ABBOTT','boots',pine]
   ])
   // No.37/39. One refaced C17 building, twin dormers and end stacks.
@@ -233,9 +210,9 @@ function cowley(){
   }
   old.sign('J. MOUNTFORD',3.721,2.744,.2,3.168,.357,wine,gilt)
   row([1406.04,603.84],[
-    [1416.24,608.23,8.012,7.321,2.371,buff,3,'E. LUDECKE','music',ink,'dormer'],
-    [1420.47,609.72,8.154,8.58,2.32,render,1,'J. GANTER','clock',blue],
-    [1425.46,611.97,9.146,8.52,2.488,brick,2,'J. C. ADAMS','cloth',pine],
+    [1416.24,608.23,8.012,7.321,2.371,buff,3,'E. LUDECKE','music',ink,'dormer',-1,{case:{plates:2,centre:1.52,detail:'fine',leaf:1.172}}],
+    [1420.47,609.72,8.154,8.58,2.32,render,1,'J. GANTER','clock',blue,'',1,{case:{plates:1,detail:'fine',fan:true}}],
+    [1425.46,611.97,9.146,8.52,2.488,brick,2,'J. C. ADAMS','paint',pine],
     [1430.19,613.79,11.541,8.631,2.74,brick,2]
   ])
   row([1438.04,616.84],[
@@ -263,84 +240,36 @@ function cowley(){
 }
 
 function blackHorse(s){
-  // NHLE 1047128. Four north gables, timber bar front, projecting
-  // tiled pent, the smaller cottage on the west and the old stabling.
-  const f=run(1376.68,523.36,1359.58,527.59)
-  const rear=shell(f,6.462,5.029,2.926,render,tile)
-  f.box(0,1.04,.361,f.w-.124,3.16,.71,brick)
-  f.box(0,1.681,.761,f.w-.562,1.676,.141,ink)
-  const n=4
-  for(let i=0;i<n;i++){
-    const x=f.w*((i+.5)/n-.5)
-    cross(f,x,4.841,f.w/n-.101,2.738,3.683,i<2?tile:render,tile)
-    if(i<2)opening(f,x,5.813,2.264,1.117,4,0,cream)
-    else panes(face(f,x,.124),0,5.767,.987,1.129,2)
-    if(i===0||i===1)opening(f,x,3.871,2.688,1.273,4,1,white)
-    else sash(f,x,3.89,1.646,1.351,2)
-    panes(face(f,x,.786),0,1.635,3.091,1.324,5)
-    opening(rear,x,3.874,1.408,1.222,2,1)
-  }
-  for(const x of [-4.328,4.328])door(face(f,x,.741),0,1.178,2.345,wine)
-  for(const y of [.726,2.532])f.box(0,y,.936,f.w+.088,.141,.24,ink)
-  f.box(0,2.846,.593,f.w+.387,.14,1.481,tile,0,0,.391)
-  f.box(0,2.784,1.296,6.682,.586,.121,ink)
-  f.sign('BLACK HORSE INN',0,2.769,1.365,6.572,.479,ink,gilt)
-  for(const x of [-6.63,5.721])stack(f,x,7.163,-3.14,3,brick)
-  for(const k of sides)cross(rear,k*2.611,4.91,4.803,2.637,3.258,render,tile)
-  const c=run(1359.58,527.59,1354.91,528.41)
-  shell(c,5.539,3.336,2.451,chalk)
-  dormer(c,0,3.239,1.659)
-  c.box(-.491,.192,.313,2.418,1.069,.643,brick)
-  const centre=face(c,-.491,.543)
-  panes(centre,0,1.585,1.421,1.653,3)
-  for(const k of sides)panes(face(c,-.491+k*1.017,.283,k*.757),0,1.585,.646,1.647,1)
-  door(c,1.523,1.003,2.301,pine)
-  c.box(-.491,2.548,.418,2.849,.172,.918,slate)
-  walk(s,1357.9,521.72,1376.4,520.53,7.486,'#938979')
+  blackHorseInn(s)
   walk(s,1366.18,534.91,1365.63,541.11,14.592,'#a59276')
-  for(const [x,z,h] of [[1362.82,521.47,6.22],[1373.01,519.94,6.78]])tree(s,...world(x,z),h)
-  const sign=run(1371.78,518.78,1371.28,518.71)
-  sign.box(0,1.919,0,.17,4.981,.18,ink)
-  sign.box(.77,4.229,0,1.809,.134,.166,oak)
-  sign.beam(0,3.592,0,.762,4.247,0,.109,ink)
-  sign.box(.871,3.433,0,1.153,1.314,.126,ink)
-  for(const j of sides){
-    const side=placed(sign,.87,j*.077,j<0?pi:0,3.433)
-    side.sign('BLACK HORSE',0,-.436,.014,1.131,.261,ink,gilt)
-    side.ball(0,.069,0,.393,.157,.053,cream)
-    side.beam(.211,.103,0,.328,.379,0,.151,cream)
-    side.ball(.391,.372,0,.147,.08,.055,cream)
-    for(const k of sides)side.beam(k*.198,.053,0,k*.265,-.227,0,.053,cream)
-  }
-  sign.obstacle(0,0,.171,.179)
 }
 
 function clements(){
-  // The numbers increase westwards, closing on Savage's corner shop.
+  // The numbers increase westwards, closing on the Plain.
   row([1357.56,515.91],[
-    [1344.91,514.22,8.511,5.662,2.478,brick,4,'RICHARD HATTON','boots',ink,'dormer'],
-    [1340.18,513.79,7.556,5.537,2.18,rubble,1,'E. WHITFORD','cloth',pine],
-    [1332.84,512.61,7.466,5.508,2.268,render,2,'J. PHILLIPS','bread',blue],
-    [1325.91,511.91,8.98,5.437,2.21,buff,2,'W. TRUEMAN','beer',wine],
-    [1320.23,511.21,8.641,6.271,2.371,brick,2,'C. RIPPINGTON','iron',pine],
+    [1344.91,514.22,8.511,5.662,2.478,brick,4,'RICHARD HATTON','boots',ink,'dormer',-1,{case:{centre:.78,plates:4,base:.633,fan:true,head:2.611,detail:'fine'}}],
+    [1340.18,513.79,7.556,5.537,2.18,rubble,1,'E. WHITFORD','cloth',pine,'',1,{case:{plates:1,base:.672,fan:false,head:2.472}}],
+    [1332.84,512.61,7.466,5.508,2.268,render,2,'J. PHILLIPS','bread',blue,'',-1,{case:{centre:-.211,plates:2,blind:'stripe',head:2.608}}],
+    [1325.91,511.91,8.98,5.437,2.21,buff,2,'W. TRUEMAN','beer',wine,'',1,{case:{plates:4,base:.786,board:.478,fan:true,detail:'fine'}}],
+    [1320.23,511.21,8.641,6.271,2.371,brick,2,'C. RIPPINGTON','iron',pine,'',-1,{case:{plates:3,head:2.86,fan:false,splay:.036}}],
     [1315.26,510.52,8.58,7.067,2.74,brick,1],
-    [1311.77,510.04,8.979,7.364,2.407,chalk,1,'E. UNDERHILL','bread',pine]
+    [1311.77,510.04,8.979,7.364,2.407,chalk,1,'E. UNDERHILL','bread',pine,'',1,{case:{plates:1,base:.493,tiled:true,ink:'#fff3d4'}}]
   ])
   // Nos 89-94, NHLE 1047127. Three plastered storeys, changing from
   // one to two upper sashes and with shop fronts at 89, 93 and 94.
   row([1465.94,499.32],[
-    [1458.34,501.26,9.163,8.411,2.752,buff,2,'OXFORD CO-OPERATIVE','bread',pine,'band'],
+    [1458.34,501.26,9.163,8.411,2.752,buff,2,'OXFORD CO-OPERATIVE','bread',pine,'band',1,{case:{centre:-.57,plates:2,blind:'stripe',tiled:true,detail:'fine'}}],
     [1453.79,502.24,7.841,7.781,2.07,red,1],
     [1449.57,503.42,6.861,7.793,1.894,chalk,1,'F. VALTERS & CO','papers',wine],
-    [1444.19,504.71,7.767,7.825,1.931,render,1],
-    [1439.61,505.92,6.741,7.867,1.907,grey,1],
-    [1434.06,507.28,7.685,7.893,1.936,chalk,1],
-    [1427.54,509.02,8.379,7.914,1.878,render,2,'E. CROSS','bread',ink],
-    [1421.33,510.72,8.462,7.859,1.913,chalk,2,'J. HAWES','fruit',pine,'',1],
+    [1444.19,504.71,7.767,7.825,1.931,render,1,undefined,undefined,ink,'',1,{offset:.375}],
+    [1439.61,505.92,6.741,7.867,1.907,grey,1,undefined,undefined,ink,'',-1,{offset:-.435}],
+    [1434.06,507.28,7.685,7.893,1.936,chalk,1,undefined,undefined,ink,'',1,{offset:.26}],
+    [1427.54,509.02,8.379,7.914,1.878,render,2,'E. CROSS','bread',ink,'',-1,{case:{centre:.318,plates:2,fan:true,tiled:true}}],
+    [1421.33,510.72,8.462,7.859,1.913,chalk,2,'J. HAWES','fruit',pine,'',1,{case:{plates:3,blind:true}}],
     [1416.48,512.14,7.253,8.63,2.159,brick,1],
     [1410.93,513.54,7.817,8.612,2.097,buff,2],
     [1405.78,514.74,10.581,8.688,2.424,buff,2,'J. GRANT','cloth',blue],
-    [1396.63,517.16,8.141,8.726,2.431,brick,3,'CITY TECHNICAL SCHOOL','papers',ink,'band'],
+    [1396.63,517.16,8.141,8.726,2.431,brick,3,'CITY TECHNICAL SCHOOL','papers',ink,'band',-1,{school:true}],
     [1390.46,518.49,7.673,8.416,2.215,rubble,2],
     [1381.03,519.54,6.266,6.248,2.094,render,2]
   ])
@@ -474,7 +403,7 @@ function yards(s){
     [1392.61,563.22,1424.89,571.29],[1407.46,542.21,1408.27,566.76],
     [1417.04,542.56,1419.07,569.68],[1424.89,571.29,1425.17,579.49],
     [1425.17,579.49,1437.59,580.36],[1405.48,565.86,1408.21,595.82],
-    [1417.42,569.37,1417.47,601.42],[1437.24,580.4,1436.47,617.84],
+    [1417.42,569.37,1417.47,601.42],[1437.24,580.4,1436.51,615.94],
     [1444.63,615.62,1457.16,619.48],[1486.21,558.19,1490.21,587.64],
     [1490.21,587.64,1495.18,624.51]
   ])wall(...e,1.669,rubble)
@@ -487,7 +416,8 @@ function yards(s){
 }
 
 export function plainEast(s){
-  plain()
+  plainIronmonger(goods)
+  simonds()
   cowley()
   blackHorse(s)
   clements()

@@ -19,7 +19,7 @@ import {mansfieldRoads} from './centralStreetSurvey.js'
 import {marstonLink} from './marstonSurvey.js'
 import {osneyRoads} from '../districts/west/osneyStreets.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
-import {cowley,iffley,clements,cowleyPlace,plainKerbs,plainStreets,plainRoads} from './plainSurvey.js'
+import {cowley,iffley,clements,cowleyPlace,churchWalk,depotRoad,plainStreets,plainRoads} from './plainSurvey.js'
 import {botanicRoads} from './botanicSurvey.js'
 import {walton} from './canalSurvey.js'
 import {gilesAvenue,gilesRoads} from './gilesSurvey.js'
@@ -289,7 +289,6 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
     const a=-.084-i*(Math.PI/2-.034)/8
     return [-699.4+2.65*Math.cos(a),294.3+2.65*Math.sin(a)]
   })
-  const edges=[...plainKerbs,islandReturn].map(line=>[line,0])
   const wide=([,width])=>width>=4.5
   const paved=new Set([
     ...clementRoads.filter(wide),...cowleyRoads.filter(wide),
@@ -302,7 +301,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
     // mouths on Cornmarket. Neither has raised footways down both walls.
     ...marketRoads.filter(([,w])=>w>=3.3),
     ...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),
-    ...edges,...thomasRoads.filter(wide),castleRoads[1],
+    depotRoad,churchWalk,[islandReturn,0],...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
@@ -370,11 +369,11 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
           if(b> -2591)track(0,0)
           else for(const side of [-1,1])track(b===-2591?0:side*1.31,B===-2649?0:side*1.31)
         }
-        if(!width&&k<0)continue
+        if((!width&&k<0)||(street===depotRoad&&k>0))continue
         const h=k<0?0:1,run=sections?.[i-1].pavements?.[h?'right':'left']
         const from=sides[h][i-1],to=sides[h][i]
-        const plain=street===cowley&&i<=10||street===iffley&&i<=2||
-          street===cowleyPlace&&i<=2||street===clements&&i<=(k>0?5:4)
+        const plain=street===cowley&&i<=9||street===iffley&&i===1||
+          street===clements&&i<=4
         let anchor
         if(run){
           if(traced[h]?.run!==run)traced[h]={run,point:tracedWalk(run,line,k,stones,between)}

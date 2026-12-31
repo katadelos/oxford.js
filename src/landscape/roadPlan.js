@@ -6,7 +6,7 @@ import {roads,roadSurfaces,streets} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {mitres} from '../survey/streetProfile.js'
 import {gilesGreen,johnsCourt,squareApron,squareRim} from '../survey/gilesSurvey.js'
-import {beaumontTrack} from '../survey/tramCurves.js'
+import {beaumontTrack,plainTrack} from '../survey/tramCurves.js'
 import {broadMouth} from '../survey/castleSurvey.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {paths as walks} from '../survey/botanicLandscape.js'
@@ -25,7 +25,7 @@ export const junctions=[
   [sheafYard,'cobbles'],
   [squareApron,'macadam'],[squareRim,null],
   [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
-  [broadMouth,'macadam'],[plainApron,true],[churchyard,null]
+  [broadMouth,'macadam'],[plainApron,'macadam'],[churchyard,null]
 ]
 
 export const roadSide=128
@@ -109,8 +109,10 @@ function* surveyOwners(){
   // take a much wider turn than the street centrelines. Use their
   // actual stations for both edges and transverse joints, including
   // the crossing of the open apron by the Martyrs’ Memorial.
-  const line=beaumontTrack().map(p=>world(...p))
-  yield {line,width:3.62,stone:'tram-setts',joints:mitres(line),priority:5.5}
+  for(const path of [beaumontTrack(),plainTrack]){
+    const line=path.map(p=>world(...p))
+    yield {line,width:3.62,stone:'tram-setts',joints:mitres(line),priority:5.5}
+  }
 }
 
 function compile(){

@@ -1,10 +1,11 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement,mitres} from './streetProfile.js'
 import {bridge,bridgeLength} from './botanicSurvey.js'
+import {plainWestRoads} from './eastStreetSurvey.js'
 
 // OS 25-inch, BNG metres from SP 51000 06500. The tram ran round the
-// south of the disused churchyard. There was no roundabout in 1897.
+// south of the disused churchyard. There was no roundabout in 1900.
 // NLS east plate. Keep the surveyed points around the churchyard
-// shared with plainKerbs. Follow the kerbs between the dotted edges
+// shared with the flagstones. Follow the kerbs between the dotted edges
 // of the tramway approach and the narrows beyond Magdalen Prospect.
 export const cowley=profiledStreet([
   [...bridge(bridgeLength,0),9.34,1.9,1.9],[1229.4,488.02,9.34,2,2],
@@ -20,7 +21,7 @@ export const cowley=profiledStreet([
   [1484.3,639.15,8.2,2,2],[1507.43,645.7,8.4,2,2.1],
   [1524.3,653.3,8.4,2,2.2],[1549.83,664.15,8.1,2,2],
   [1566.21,671.2,8.2,2,2.2],[1579.7,675.69,8.8,2.1,2.5]
-],true)
+],'tram-setts')
 // OS east inset. The pub-side kerb straightens south of the junction.
 export const iffley=profiledStreet([
   [1278.11,539.43,9.1,2,2],[1279.37,556.69,9.1,2,2],
@@ -28,10 +29,10 @@ export const iffley=profiledStreet([
   [1328.45,641.54,8,2.6,2.6],[1353.21,682.98,8.1,2.7,2.5],
   [1378.7,721,8.3,2.2,3.6],[1391.4,742.76,8.3,2.2,3.6],
   [1408.7,771.4,8.2,2.2,3.6],[1420,790,8.2,2.2,3.6],[1433.4,819.6,8.7,2.7,2]
-],true)
+],'macadam')
 export const clements=profiledStreet([
-  [1229.4,488.02,8.72,2,2],[1243.2,494.63,8.72,2,2],
-  [1258.9,499.07,8.72,2,2],[1277.8,501.35,8.72,2,2],
+  [1229.4,488.02,8.72,2,2],[1243.2,492.53,8.35,2,2],
+  [1258.9,496.18,6.08,2,2],[1277.8,501.35,8.72,2,2],
   [1296.44,503.62,6.35,1.4,1.4],[1323.74,505.88,6.35,1.4,1.4],
   [1342.4,507.54,6.35,1.4,1.4],[1361.5,509.87,6.35,1.4,1.4],
   [1379.03,512.4,8.3,1.9,2],[1390.6,511.1,8.4,1.9,2],
@@ -40,17 +41,20 @@ export const clements=profiledStreet([
   [1519.67,480.7,8.7,2.5,1.85],[1547.69,473.2,8.4,2.5,1.8],
   [1564.8,467.5,7.9,2.5,1.7]
 ],true)
-export const cowleyPlace=[[[1260.53,530.44],[1247.31,547.72],[1236.64,559.39],[1228.15,571.53],
+export const cowleyPlace=profiledStreet([[1260.53,530.44],[1247.31,547.72],[1236.64,559.39],[1228.15,571.53],
   [1223.73,582.19],[1220.27,599.78],[1218.01,628.45],[1216.49,652.26],[1216.45,663.67],
-  [1211.35,671.25],[1202.65,682.9],[1191.07,691.23],[1174.16,697.13]],7.61,false]
+  [1211.35,671.25],[1202.65,682.9],[1191.07,691.23],[1174.16,697.13]].map(p=>[...p,7.61,1.92,1.92]),'macadam')
+export const depotRoad=profiledStreet([
+  [1296.44,503.62,6.34,1.7,1.38],[1296.03,512.25,6.56,1.7,1.38],
+  [1294.09,526.67,6.38,1.7,1.38],[1291.18,546.61,7.35,2,1.38]
+],true)
 export const plainStreets=[cowley,iffley,clements,cowleyPlace]
+const blackHorseYard=[[[1379.03,512.4],[1379.33,536.55],[1377.02,548.54],[1372.01,563.62],[1362.65,589.6]],3.24,true]
+const williamStreet=[[[1448.77,538.13],[1452.87,560.34],[1463.14,614.53],[1459.13,633]],6.31,true]
+const almaPlace=[[[1516.83,532.64],[1519.57,578.6],[1527.69,640.27],[1524.3,653.3]],8.11,true]
+const eastLane=[[[1468.67,491.6],[1479.8,525.41],[1486.07,557.55],[1517.4,553.59]],5.67,true]
 export const plainRoads=[...plainStreets,
-  [[[1296.44,503.62],[1294.09,526.67],[1291.18,546.61]],7.35,true],
-  // Black Horse Yard, William Street, Alma Place and the connection to St Clement's.
-  [[[1379.03,512.4],[1379.33,536.55],[1377.02,548.54],[1372.01,563.62],[1362.65,589.6]],3.24,true],
-  [[[1448.77,538.13],[1452.87,560.34],[1463.14,614.53],[1459.13,633]],6.31,true],
-  [[[1516.83,532.64],[1519.57,578.6],[1527.69,640.27],[1524.3,653.3]],8.11,true],
-  [[[1468.67,491.6],[1479.8,525.41],[1486.07,557.55],[1517.4,553.59]],5.67,true],
+  depotRoad,blackHorseYard,williamStreet,almaPlace,eastLane,
   // Circus Street, Temple Street, Stockmore Street and the back lane.
   [[[1375,721],[1393,710],[1408,700],[1415.6,693],[1424.4,681.6],[1438,664.1],[1445,657],[1452,639],[1454.5,630.22]],6.9,true],
   [[[1405.1,771.4],[1429.5,756.8],[1456.9,740.1],[1477,726.9],[1492,715.5],[1502.2,701.8],[1514.4,682.6],[1524.3,653.3]],7.35,true],
@@ -68,21 +72,140 @@ export const plainRoads=[...plainStreets,
   [[[1547.69,473.2],[1534.17,449.83],[1521.77,430.53],[1510.33,412.22],[1494.37,392.16],[1477.01,371.96],[1464.85,356.19]],7.4,true]
 ]
 
-// The open junction widens well beyond the ordinary carriageway edges.
-export const plainApron=[[1210.61,480.68],[1234.93,506.55],[1246.53,533.83],[1231.27,553.54],
-  [1241.36,561.22],[1255.34,548.06],[1263.3,547.11],[1269.66,549.55],[1285,574.38],
-  [1292.4,567.97],[1286.56,561.71],[1288.25,555.29],[1295.47,554.99],[1314,566.81],
-  [1318.13,559.42],[1297.91,542.56],[1302.05,507.83],[1331,508.42],[1331,501.61],
-  [1286.34,495.25],[1256.54,490.17],[1237.55,481.42],[1220,469.71]]
-export const churchyard=[[1261.8,506.91],[1293.09,510.53],[1291.23,525.66],[1289.21,529.71],
-  [1284.91,531.14],[1274,529.51],[1269.25,527.54],[1263.47,521.06],[1261.88,517.65]]
+// OS 25-inch east inset, SP 522 059. The dotted line turns well before
+// the buildings. Pair each change of direction with the back of the
+// flags. The short diagonal through the last stone belongs to both arms.
+// Widths under the map lettering and individual threshold cuts inferred.
+const school=[[1246.44,534.42],[1249.42,534.87]]
+const paddock=[[1259.1,552.74],[1259.14,550.61]]
+const cape=[[1288.84,560.8],[1286.65,560.03]]
+const depot=[[1300.28,542.17],[1298.2,542.91]]
+const paper=[[1304.82,509.66],[1302.81,507.89]]
+const dean=[[1350.64,575.84],[1348.79,578.64]]
+const forecourt=[[1360.9,515.87],[1361.08,513.02]]
 
-// Follow the building side of the open space, with the footway on the
-// right. Offsetting each road independently would cut across The Plain.
-export const plainKerbs=[
-  [bridge(bridgeLength,5.04),[1233.87,498.51],[1238.14,504.77],[1246.53,525.76],[1247.1,531.86],[1245.33,537.1],[1233.72,556.92]],
-  [[1239.54,561.86],[1254.83,548.5],[1258.55,546.63],[1263.3,546.82],[1267.21,549.11],[1287.04,581.61]],
-  [[1295.02,577.23],[1286.72,565.16],[1286.78,560.51],[1289.87,556.21],[1293.26,555.6],[1296.11,555]],
-  [[1300.97,547.02],[1298.31,542.75],[1301.95,511.23],[1304.01,509.3],[1323.36,510.58]],
-  [[1297,499.64],[1278.35,497.01],[1259.8,494.67],[1242.13,488.27],[1229.41,480.21],bridge(bridgeLength,-5.04)]
+frontagePavement(cowley,'right',cowley[0][0],[1260.53,530.44],[
+  [bridge(bridgeLength,7.12),bridge(bridgeLength,5.04)],
+  [[1229.5,499.65],[1231.22,497.83]],[[1241.6,516.18],[1243.46,514.9]],
+  [[1244.78,521.28],[1246.72,520.16]],[[1246.75,529.72],[1249.3,529.07]],school
+],[plainWestRoads[0]])
+frontagePavement(cowleyPlace,'right',[1260.53,530.44],[1228.15,571.53],[
+  school,[[1245.91,536.78],[1249.03,537.36]],[[1245.08,539.78],[1248.37,540.8]],
+  [[1245.05,541.12],[1247.23,543.19]],
+  [[1230.51,555.03],[1232.84,557.27]],null
+])
+frontagePavement(cowleyPlace,'left',[1260.53,530.44],[1223.73,582.19],[
+  paddock,[[1256.45,553.9],[1255.91,551.01]],[[1254.13,555.01],[1252.63,552.93]],
+  [[1237.17,574.58],[1234.92,573.08]],null
+])
+frontagePavement(iffley,'right',[1279.37,556.69],[1306.91,605.66],[
+  paddock,[[1262.92,553.74],[1262.92,550.87]],[[1265.27,554.26],[1266.21,552.46]],
+  [[1267.42,557.62],[1269,554.97]],[[1292.68,596.87],[1294.74,595.29]],null
+])
+
+// POX0066453. Continuous pavement under the pub's five-sided bow,
+// broadening into the recesses at either door. The rail of the first
+// villa is on the same line as the gable, not the house behind it.
+frontagePavement(iffley,'left',[1279.37,556.69],[1328.45,641.54],[
+  cape,[[1289.02,564.87],[1286.82,565.63]],[[1292.43,570.42],[1290.47,571.5]],
+  [[1296.71,577.69],[1294.6,578.87]],[[1304.12,589.55],[1301.96,590.97]],
+  [[1315.9,609.01],[1313.6,610.44]],null
+])
+frontagePavement(cowley,'right',[1287.39,544.16],[1362.65,589.6],[
+  cape,[[1291.14,557.86],[1289.79,555.98]],[[1294.59,557.48],[1294.43,555.18]],
+  [[1298.49,558.76],[1299.73,556.71]],[[1304.27,562.94],[1305.57,560.86]],
+  [[1310.66,567.41],[1311.99,565.32]],[[1313.82,569.29],[1314.95,567.38]],
+  [[1323.15,575.11],[1324.42,573.04]],[[1331.43,579.48],[1332.59,577.42]],
+  [[1350.67,589.57],[1351.87,587.57]],null
+])
+frontagePavement(cowley,'left',[1287.39,544.16],[1347.19,581.58],[
+  depot,[[1309.52,549.78],[1308.12,551.64]],[[1319.42,557.18],[1318.14,559.1]],
+  [[1327.46,562.54],[1326.38,564.45]],[[1336.21,567.73],[1335.07,569.76]],
+  [[1344.41,572.47],[1343.04,575.37]],dean
+])
+frontagePavement(depotRoad,'left',[1296.44,503.62],[1291.18,546.61],[
+  paper,[[1304.61,511.11],[1302.26,510.49]],[[1302.38,526.24],[1300.15,525.9]],
+  [[1300.22,538.61],[1298.07,538.16]],depot
+])
+frontagePavement(clements,'right',[1296.44,503.62],[1361.5,509.87],[
+  paper,[[1311.77,510.04],[1311.97,508.15]],[[1320.23,511.21],[1320.45,509.29]],
+  [[1332.84,512.61],[1333.06,510.52]],[[1344.91,514.22],[1345.13,512.02]],
+  [[1357.56,515.91],[1357.81,512.62]],forecourt
+])
+// Insall, Waynflete, 2.23–24. The flags are exceptionally deep in
+// front of the blinds. Follow the curve into the old bridge parapet.
+frontagePavement(clements,'left',[1229.4,488.02],[1323.74,505.88],[
+  [bridge(bridgeLength,-7.12),bridge(bridgeLength,-5.04)],
+  [[1234.87,471.52],[1229.72,478.87]],[[1234.63,472.18],[1230.25,479.23]],
+  [[1234.99,473.83],[1231.08,479.76]],[[1235.56,474.35],[1231.99,480.33]],
+  [[1242.51,478.55],[1239.38,484.52]],
+  [[1250.19,483.21],[1247.3,488.11]],[[1259.18,488.26],[1257.58,492.47]],
+  [[1267.01,490.48],[1266.12,494.61]],[[1274.43,491.63],[1273.73,495.67]],
+  [[1287.59,493.934],[1287.13,497.69]],[[1299.92,495.64],[1299.47,499.17]],
+  [[1310.85,497.78],[1310.4,501.02]],[[1316.67,498.76],[1316.23,501.81]],null
+])
+
+// Northern shops from York Place to Boulter Street, OS 25-inch east.
+// The sheet changes revision at Penson's Gardens. Follow the shop sills
+// on both sheets, taking the kerb under the road name and east of the
+// Mission Hall from the approach to each junction. Keep the five mouths
+// distinct, including the narrow dropped crossing of Penson's Gardens.
+frontagePavement(clements,'left',[1323.74,505.88],[1564.8,467.5],[
+  null,[[1326.63,500.38],[1326.45,502.97]],[[1340.26,501.19],[1340.1,504.14]],
+  [[1352.79,501.61],[1352.57,505.43]],[[1357.99,501.83],null],[[1363.59,501.7],null],
+  [[1369.12,501.03],[1368.45,507.08]],[[1374.84,503.97],[1374.66,507.74]],
+  [[1383.51,504.55],[1383.68,507.98]],[[1390.26,503.43],[1390.91,506.83]],
+  [[1394.76,502.11],[1395.69,505.48]],[[1405.68,498.87],[1406.65,502.13]],
+  [[1414.17,495.76],[1415.04,499.27]],[[1418.94,492.63],[1420.02,498.03]],
+  [[1431.32,490.79],[1432.18,495.89]],[[1442.94,488.74],[1443.91,493.73]],
+  [[1453.03,486.58],[1453.88,490.91]],[[1464.17,484.27],[1464.88,487.74]],
+  [[1476.06,481.63],[1476.58,484.19]],[[1484.52,479.02],[1485.04,481.59]],
+  [[1494.56,476.61],[1495.28,479.41]],[[1506.16,473.94],null],
+  [[1512.7,472.01],[1513.68,475.84]],[[1526.27,468.71],[1527.33,472.79]],
+  [[1535.88,465.15],[1537.13,470.04]],[[1544.47,463.48],[1545.98,469.3]],
+  [[1556.62,460.21],[1558.31,465.53]],[[1564.74,457.78],[1563.55,463.75]]
+],plainRoads.slice(-5))
+
+// Independent, closed right-hand walk round the former parish church.
+// The south edge is rounded in the OS, the north-east corner square.
+export const churchyard=[[1261.8,506.91],[1293.09,510.53],[1291.23,525.66],[1290.48,528.03],
+  [1289.21,529.71],[1287.17,530.71],[1284.91,531.14],[1274,529.51],[1271.37,528.86],
+  [1269.25,527.54],[1263.47,521.06],[1262.41,519.37],[1261.88,517.65]]
+const closed=[...churchyard,churchyard[0]]
+const normals=mitres([churchyard.at(-1),...closed,churchyard[1]])
+const rim=closed.map(([x,z],i)=>{
+  const [u,v]=normals[i+1],w=[1.64,1.46,1.41,1.37,1.39,1.42,1.48,1.51,1.48,1.48,1.57,1.58,1.59,1.64][i]
+  return [[x-.172*u,z-.172*v],[x-w*u,z-w*v]]
+})
+export const churchWalk=profiledStreet(rim.slice(0,-1).map(([,p])=>[...p,0,0,1.4]),false)
+frontagePavement(churchWalk,'right',rim[0][1],rim.at(-2)[1],rim)
+
+// Close the five wedges on the actual kerbs, not on the tram centreline.
+// The central metalling continues beneath the fountain steps.
+const kerbs=(road,i,side)=>road[3][i].pavements[side].points.map(p=>p[1])
+export const plainApron=[
+  ...kerbs(cowley,0,'right'),...kerbs(cowleyPlace,0,'right').slice(1),
+  ...kerbs(cowleyPlace,0,'left').reverse(),...kerbs(iffley,1,'right').slice(1,-1),
+  ...kerbs(iffley,1,'left').slice(0,5).reverse(),...kerbs(cowley,9,'right').slice(1,7),
+  ...kerbs(cowley,9,'left').slice(0,3).reverse(),...kerbs(depotRoad,0,'left').reverse().slice(1),
+  ...kerbs(clements,4,'right').slice(1,3),...kerbs(clements,0,'left').slice(0,-1).reverse()
 ]
+
+// OS East, the two mouths of Black Horse Yard. Keep the flags back
+// against the shops. Where the ink covers the kerb, continue the
+// adjacent straight run. Leave the inn's own stonework to the yard.
+frontagePavement(clements,'right',[1361.5,509.87],[1468.67,491.6],[
+  forecourt,[[1377.5,518.4],[1377.47,516.29]],[[1381.03,519.54],[1380.89,516.34]],
+  [[1390.46,518.49],[1390.07,515.64]],[[1396.63,517.16],[1395.89,514.13]],
+  [[1410.93,513.54],[1410.12,509.89]],[[1421.33,510.72],[1420.45,506.92]],
+  [[1434.06,507.28],[1433.47,504.49]],[[1444.19,504.71],[1443.57,502.1]],
+  [[1458.34,501.26],[1457.64,498.68]],[[1465.94,499.32],[1465.43,496.74]],null
+],[blackHorseYard,eastLane])
+frontagePavement(cowley,'left',[1347.19,581.58],[1459.13,633],[
+  dean,[[1359.63,580.91],[1358.27,583.57]],[[1367.19,585.36],[1365.9,587.77]],
+  [[1372.27,588.57],[1371.21,590.77]],[[1382.14,593.12],[1381.09,596.22]],
+  [[1390.68,597.47],[1389.12,600.56]],[[1394.67,599.31],[1393.14,602.67]],
+  [[1406.04,603.84],[1404.77,608.53]],[[1416.24,608.23],[1414.93,612.9]],
+  [[1430.19,613.79],[1428.92,617.63]],[[1438.04,616.84],[1436.73,619.97]],
+  [[1444.44,619.23],[1443.16,622]],[[1449.64,621.42],[1448.43,624.24]],null
+],[blackHorseYard,williamStreet])

@@ -20,6 +20,8 @@ import {railHeight} from '../districts/west/railStationLevels.js'
 import {crossingHeight} from '../rail/crossingLevels.js'
 import {crossings} from '../rail/crossings.js'
 import {bridgeHeight} from './botanicSurvey.js'
+import {fountain,fountainRise} from './victoriaFountain.js'
+import {capeOrigin,capeRise,insideCape} from './cape.js'
 import {churchBase,churchDeck,nearChurch} from '../colleges/stPeterPlan.js'
 import {oldAshHeight} from '../university/oldAshPlan.js'
 import {axis,gateRise} from './theatreGate.js'
@@ -87,6 +89,10 @@ deck((a,b)=>{
 },randolphBounds)
 deck(eagleFloor,[118,-264,154.1,-241])
 deck(roebuckFloor,[314,240,326,257])
+const cape=world(...capeOrigin)
+deck((a,b)=>{
+  if(insideCape(a,b))return heightAt(...cape)+capeRise
+},[1288,557,1311,578])
 const libraryBase=world(...libraryFoot)
 deck((a,b)=>{
   const step=libraryRise(a,b)
@@ -110,6 +116,11 @@ grade(follyFloor,[354,deckStart-1,480,deckEnd+1])
 
 // The market floors, wharf and Sheepwash crossing replace the pavement.
 landing(marketPaving,[366,180,441,300])
+const fountainFoot=world(fountain.east,fountain.south)
+landing((a,b)=>{
+  const rise=fountainRise(a,b)
+  if(rise)return heightAt(...fountainFoot)+rise
+},[1254,499,1261,506])
 const refugeBase=world(refuge.east,refuge.south)
 landing((a,b)=>{
   if((a-refuge.east)**2+(b-refuge.south)**2<=refuge.radius**2)return heightAt(...refugeBase)+refuge.rise

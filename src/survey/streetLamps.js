@@ -9,6 +9,25 @@ import {arcStandard,gasStandard} from '../architecture/lampStandards.js'
 import {northRoads,broadCarriageway} from './castleSurvey.js'
 import {marketRoads} from './marketSurvey.js'
 
+// A standard set off the tram axis can land in the middle of a path.
+// Keep the estimated station along the street, but measure the socket
+// from the closest segment of the traced kerb, towards the thresholds.
+function onFlags(points,x,z){
+  let nearest=Infinity,post
+  for(let j=1;j<points.length;j++){
+    const [[l,p],[a,b]]=points[j-1],[[r,q],[u,v]]=points[j]
+    const dx=u-a,dz=v-b
+    if(!dx&&!dz)continue
+    const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
+    const e=a+dx*t,s=b+dz*t,d=Math.hypot(e-x,s-z)
+    if(d>=nearest)continue
+    const i=l+(r-l)*t-e,k=p+(q-p)*t-s,f=.42/Math.hypot(i,k)
+    post=[e+f*i,s+f*k]
+    nearest=d
+  }
+  return post
+}
+
 export function streetLamps(){
   function lamp(x,z,arc=false,dx=0,dz=0) {
     const s=site(0,0,x,z)
@@ -67,7 +86,8 @@ export function streetLamps(){
         lamp(236.65,-8.18,true,dz/length,-dx/length)
         continue
       }
-      if(a<1300&&b<559&&plainStreets.some(([path])=>path===line))continue
+      const plain=plainStreets.some(([path])=>path===line)
+      if(a<1300&&b<559&&plain)continue
       // One standard on the nose of the fork. The first Banbury
       // section is still in the open carriageway, west of No. 20.
       if(line===banbury[0]&&j===1)continue
@@ -92,9 +112,15 @@ export function streetLamps(){
         const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width
         const k=(i%2?-side:side)*(w/2+.42)
         const arc=i===0&&electric.get(line)?.includes(j)
-        lamp(a+dx*t-k*dz,b+dz*t+k*dx,arc,side*dz,-side*dx)
+        const x=a+dx*t-k*dz,z=b+dz*t+k*dx
+        const run=plain&&sections[j-1].pavements?.[k>0?'right':'left']
+        if(run)lamp(...onFlags(run.points,x,z))
+        else lamp(x,z,arc,side*dz,-side*dx)
       }
     }
   }
-  for(const p of [[1239.6,482.8],[1260.1,509.85],[1260.17,550.11],[1242.82,534.44],[1296.8,531.87]])lamp(...p)
+  // POX0066453 and Insall pl 2.23. One at the nose below the
+  // Cape, another along the school fence. POX0626470 (1906) for
+  // the position of the lamp west of the piano warehouse door.
+  for(const p of [[1248.14,488.02],[1247.04,521.94],[1287.24,559.95],[1262.48,551.27],[1299.49,531.87]])lamp(...p)
 }

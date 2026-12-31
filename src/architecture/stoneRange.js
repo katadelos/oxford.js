@@ -93,7 +93,7 @@ export function splayedShop(site,s,{end,along}){
   laidEaves(s,q,p,fall,colour)
   ridgeCap(s,shift*depth/4,top,-depth/2,w-inset/2,fall,colour)
   stackBearing(s,shift*depth/4,top,-depth/2,w-inset/2,depth,fall)
-  for(const f of [front,rear])eavesBoards(f,depth,eaves,rise,cover,wall,[f])
+  if(site.eavesTrim!==false)for(const f of [front,rear])eavesBoards(f,depth,eaves,rise,cover,wall,[f])
   return {model,front,rear,ridgeEnd:k=>at(k,depth/2)[0]}
 }
 

@@ -1,3 +1,5 @@
+import {boardingRange} from './plainSchool.js'
+import {fieldRails,plainRails} from './plainRails.js'
 import {school,grange,villa} from '../../survey/eastStreetSurvey.js'
 import {plainCrossings,profile} from './plainWestLevels.js'
 import {cowleyPlaceCottages} from './plainCourts.js'
@@ -9,7 +11,8 @@ import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {world,angle as rotation} from '../../survey/southRoads.js'
 import {surveyPoint} from '../../landscape/terrain.js'
-import {tree,standard} from '../../landscape/trees.js'
+import {tree,standard,shrub} from '../../landscape/trees.js'
+import {lawn,pasture,parcel,path,oval} from '../../landscape/cover.js'
 
 // The Plain, Cowley Place and the cricket ground. OS 1898 revision (published 1900).
 // Local axes run along each building, in metres from its own survey point.
@@ -66,11 +69,14 @@ function dormer(f,x,h){
 // Oxford History views looking down the bridge and the surviving roof plan.
 function schoolHouse(){
   const f=site(0,0,...school.origin)
-  const east=range(f,-10.434,-.85,20.296,7.534,9.326,3.264,rubble,slate,pi/2)
+  boardingRange(f)
   const road=range(f,2.501,-12.421,11.05,6.546,9.462,3.221,rubble,slate,pi)
-  const garden=range(f,12.477,-3.274,26.406,4.787,9.495,3.174,rubble,slate,-pi/2)
+  // The garden range runs up to the back of the front range. Retain
+  // the six dormer stations independently of the length of the return.
+  const frontDepth=7.776,join=17.247-frontDepth,length=join+16.477
+  const garden=range(f,12.477,join-length/2,length,4.787,9.495,3.174,rubble,slate,-pi/2)
   const tower=range(f,18.377,-16.279,11.83,9.822,9.599,3.206,rubble,slate,pi)
-  const front=range(f,8.726,17.247,20.922,7.776,9.393,3.164,rubble)
+  const front=range(f,8.726,17.247,20.922,frontDepth,9.393,3.164,rubble)
   range(f,2.253,9.579,10.976,8.643,3.783,1.186,rubble,lead)
   bayLine(front,20.922,9.393)
   for(const x of [-7.11,-2.523,2.045,6.963]){
@@ -91,14 +97,6 @@ function schoolHouse(){
   window(end,0,1.732,2.221,1.703,3)
   end.cyl(0,10.876,.066,.401,.401,.271,ashlar,10,0,pi/2)
   for(const x of [-1.344,8.496])chimney(front,x,-3.689,12.876,sand,3)
-  for(const x of [-6.674,-.866,4.75]){
-    gable(east,x,9.054,5.644,3.06,4.071,rubble)
-    for(const y of [1.86,5.071,8.231])window(east,x,y,2.393,1.878,3)
-    window(east,x,10.366,1.316,1.145,2)
-  }
-  bayLine(east,20.296,9.326)
-  chimney(east,-8.576,-3.977,12.688,rubble,3)
-  chimney(east,7.25,-3.977,12.556,rubble,2)
   for(const x of [-3.461,0,3.461]){
     for(const y of [1.816,5.149,8.032])window(road,x,y,1.906,1.769,3)
     dormer(road,x,9.45)
@@ -113,9 +111,9 @@ function schoolHouse(){
   for(const x of [-3.67,.12,3.822])for(const y of [2.063,5.313,8.333])window(tower,x,y,1.674,1.799)
   bayLine(tower,11.83,9.599)
   chimney(tower,-4.392,-4.82,12.345,rubble,3)
-  bayLine(garden,26.406,9.495)
+  bayLine(garden,length,9.495)
   for(let j=0;j<6;j++){
-    const x=(j-2.5)*3.489
+    const x=(j-2.5)*3.489-3.274-(join-length/2)
     dormer(garden,x,9.42)
     window(garden,x,7.798,1.265,1.506)
     if(j===1)doorway(garden,x,1.672,3.14)
@@ -318,9 +316,22 @@ function fence(points,style='timber'){
 function grounds(s){
   // Building frontages on the west. The railings terminate at the individual
   // entrances, including Woodward's porch and the Grange carriage drive.
-  fence([[1210.12,479.551],[1229.341,499.816],[1241.414,516.34]],'iron')
-  fence([[1244.56,521.417],[1249.725,533.37],[1244.92,540.931]],'iron')
-  fence([[1230.45,555.141],[1203.409,545.274],[1171.749,534.777]],'iron')
+  plainRails([[1210.12,479.551],[1229.341,499.816],[1241.414,516.34]],true)
+  plainRails([[1244.56,521.417],[1246.55,529.72],[1246.22,534.36],[1245.7,536.68],school(-9.7,9.298)],true)
+  plainRails([[1230.45,555.141],[1203.409,545.274],[1171.749,534.777]],true)
+  // Keep the open sweep of the school drive. Low planting against
+  // the bars, with the hedge stopping short of the Cowley Place door.
+  // Extent and species inferred from the surviving enclosure.
+  const schoolBed=[[1243.59,521.86],[1245.43,529.8],[1245.19,534.12],[1243.96,538.82]]
+  parcel([[1244.56,521.417],[1246.55,529.72],[1246.22,534.36],[1244.47,540.56],
+    [1238.4,534.47],[1236.48,526.05]],lawn)
+  path(schoolBed,1.47,{colour:'#584731',height:.041,priority:2})
+  for(let i=1;i<schoolBed.length;i++){
+    const [x,z]=schoolBed[i-1],[a,b]=schoolBed[i]
+    const n=Math.ceil(Math.hypot(a-x,b-z)/.62)
+    for(let j=0;j<n;j++)shrub(s,...world(x+(a-x)*j/n,z+(b-z)*j/n),i===1?1.197:i===2?1.08:.914)
+  }
+  standard(s,...world(1243.63,533.44),9.35,'lime',{spread:.82})
   fence([[1222.043,568.935],[1215.562,581.821],[1215.3,583.3]],'wall')
   fence([[1214.55,587.731],[1213.811,592.053]],'wall')
   fence([[1213.542,596.219],[1212.766,603.408]],'iron')
@@ -332,9 +343,24 @@ function grounds(s){
   fence([[1209.712,635.661],[1194.623,634.906],[1156.442,631.145]],'wall')
   // Paddocks on the west of Iffley, before the transfer of classes from
   // Longwall. The field divisions lead down towards the cricket ground.
-  fence([[1226.611,614.647],[1227.385,599.489],[1231.825,586.291],[1237.302,574.655],
-    [1254.065,554.968],[1259.132,552.795],[1265.354,554.215],[1292.743,596.792],[1318.313,637.97]])
-  fence([[1324,644.11],[1348.78,687.57]])
+  const field=[[1226.611,614.647],[1227.385,599.489],[1231.825,586.291],[1237.302,574.655],
+    [1254.065,554.968],[1259.132,552.795],[1265.354,554.215],[1292.743,596.792],[1318.313,637.97]]
+  fieldRails(field)
+  fieldRails([[1324,644.11],[1348.78,687.57]])
+  parcel([...field,[1319.51,641.326],[1229.56,707.602],[1216.697,676.044],
+    [1224.069,667.121],[1223.549,656.448]],pasture)
+  // A grazed centre with a rougher margin beyond the rail, and the
+  // worn patch where the diagonal path slips between the end posts.
+  const verge={colour:'#727b41',height:.36,priority:3}
+  path([[1227.42,614.6],[1228.16,599.67],[1232.55,586.56],[1237.96,575.09],
+    [1254.53,555.61],[1259.16,553.58],[1264.9,554.94],[1292.09,597.26],[1317.62,638.38]],1.49,verge)
+  path([[1225.647,631.741],[1290.19,592.385]],1.27,verge)
+  path([[1223.549,656.448],[1300.087,609.52]],1.18,verge)
+  oval(1319.4,641.17,3.41,1.54,-.541,{colour:'#ac9869',height:.034,priority:4})
+  for(const [x,z,h] of [[1232.33,587.78,.93],[1232.67,586.9,.61],[1237.97,575.68,.84],
+    [1255.13,555.88,.64],[1255.78,555.66,.47],[1263.97,554.93,.49],[1289.43,592.17,.74],
+    [1288.67,593.28,.62],[1299.7,610.46,1.33],[1298.53,610.66,.76],[1317.23,638.19,.95]])
+    shrub(s,...world(x,z),h)
   fence([[1351.43,693.714],[1376.241,740.119],[1392.413,765.139]],'iron')
   fence([[1397.548,774.928],[1410.243,797.162],[1420.49,815]],'iron')
   fence([[1226.611,614.647],[1223.549,656.448],[1224.069,667.121],[1216.697,676.044],[1230.638,703.71]])

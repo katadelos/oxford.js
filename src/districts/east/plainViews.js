@@ -1,8 +1,10 @@
 import {bridge,bridgeLength} from '../../survey/botanicSurvey.js'
 import {grange} from '../../survey/eastStreetSurvey.js'
+import {barPoint} from '../../survey/cape.js'
 
 export const plainViews=[
   ['The Plain',...bridge(bridgeLength-9,1.07),128,1.7,3.7],
+  ['Victoria Fountain',1247.21,494.38,129,1.68,13],
   ['St Clement’s Street',1247.62,502.41,76,1.7,5.2],
   ['Old St Clement’s churchyard',1296.32,534.11,309,1.7,2.4],
   ['The Half Moon',1309.95,506.94,25,1.7,12],
@@ -23,6 +25,10 @@ export const plainWestViews=[
 
 export const plainSouthViews=[
   ['Cape of Good Hope',1271.56,546.81,126,1.68,8],
+  ['Cape of Good Hope bar',...barPoint(-1.31,-2.37),150,1.65,-5,3.3],
+  ['Cape of Good Hope beer engine',...barPoint(1.66,-6.56),56.4,1.58,-12,1.6],
+  ['Cape of Good Hope parlour',...barPoint(-1,-10.1),174.8,1.65,-7,3.1],
+  ['Cape of Good Hope club room',...barPoint(1.5,-17.15),26.6,1.65,-10,3.1],
   ['Iffley Road',1299.2,595.64,114,1.69,12],
   ['Circus Terrace',1414.4,615.63,134,1.7,8],
   ['Cricketers’ Arms',1369.37,714.96,41,1.7,11],
