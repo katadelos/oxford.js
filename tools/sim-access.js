@@ -47,18 +47,24 @@ async function lampPosts(pitches){
 
 function barriers({blocks,fittings,plots}){
   const rows=[]
-  function boxes(p,inWorld){
+  // The walking survey already allows for the walker's shoulder. Rust
+  // tests the radius of each moving body against solid dimensions.
+  // Keeping both margins pinches the Eagle and Child shut at the latch.
+  function boxes(p,inWorld,shoulder){
     for(let i=0;i<p.length;i+=6){
       const x=p[i],z=p[i+1],c=p[i+2],s=-p[i+3]
       const [a,b]=inWorld?survey(x,z):[mm(x),mm(z)]
       const [dx,dz]=inWorld?axis(c,s):[Math.round(c*1e6),Math.round(s*1e6)]
-      const w=mm(p[i+4]),d=mm(p[i+5])
+      const w=mm(p[i+4])-shoulder,d=mm(p[i+5])-shoulder
       if(w>0&&d>0)rows.push([a,b,dx,dz,w,d])
     }
   }
   for(const source of [blocks,siteBlocks,yardBlocks,southBlocks])
-    for(const table of source.survey??[])boxes(table.values,source===blocks)
-  boxes(fittings,true)
+    for(const table of source.survey??[])boxes(table.values,source===blocks,230)
+  // exposedFittings starts with the protected railway bed, then
+  // projection rectangles with 240 mm of clearance on each side.
+  boxes(fittings.subarray(0,6),true,0)
+  boxes(fittings.subarray(6),true,240)
   // The high-resolution plan also contains irregular plots cut away
   // from the rectangular collision survey. Merge identical horizontal
   // runs vertically so a solid block needs just one physical record.

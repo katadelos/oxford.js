@@ -300,7 +300,8 @@ export function crowd(group,elevation,shade,air){
 export function plantFoot(p,i,weight,c,s,frame){
   const phase=fraction(p.cycle+.5*i)
   const side=i?1:-1
-  const leg=side*(rig.hipOffset+(rig.trackOffset-rig.hipOffset)*weight+.009*(1-weight))
+  const track=rig.trackOffset+rig.extraTrack(p.clip,p.cycle,side)
+  const leg=side*(rig.hipOffset+(track-rig.hipOffset)*weight+.009*(1-weight))
   const along=rig.travel(phase,rig.stepLength[p.clip])*weight+.032*side*(1-weight)
   const width=p.scale*p.build
   const x=p.x+width*leg*c+p.scale*along*s

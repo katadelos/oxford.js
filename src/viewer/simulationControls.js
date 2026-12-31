@@ -309,7 +309,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock(Command.LOCK,i))
   const touch=touchControls(),keys=new Set()
   const scales=[.01,.02,.05,.1,.2,.25,.5,1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-  let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,mode
+  let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,coveredSeat=false,mode
   let yaw=0,pitch=0,heading=0,lastMotion='',drag,mount,aboard,boarding=false
   const clamp=value=>Math.max(-1,Math.min(1,value))
   function follow(poses,t){
@@ -399,6 +399,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       mode=next
     }
     firstPerson=!!watching&&!outside
+    coveredSeat=firstPerson&&(vehicle?.kind===Kind.TRAIN||
+      vehicle?.kind===Kind.CARRIAGE&&!!cabTypes[metadata.vehicles[vehicle.flags]].covered)
     if(!watching){
       const distance=nav.frame(t)
       const px=innerHeight/(2*Math.tan(Math.PI*camera.fov/360)*distance)
@@ -594,5 +596,5 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       }
     }
   }
-  return {time,events,follow,takePhoto,get firstPerson(){return firstPerson},get driving(){return driving}}
+  return {time,events,follow,takePhoto,get firstPerson(){return firstPerson},get coveredSeat(){return coveredSeat},get driving(){return driving}}
 }

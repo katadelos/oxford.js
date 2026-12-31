@@ -3,7 +3,7 @@ mod activities;
 mod bells;
 mod canal;
 pub(crate) mod routines;
-mod town;
+pub(crate) mod town;
 mod transport;
 pub(crate) use transport::tram_at;
 use crate::city::direction;

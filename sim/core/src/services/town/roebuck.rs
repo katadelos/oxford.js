@@ -15,8 +15,8 @@ const CHAIR: i32 = 507;
 const STOOL: i32 = 740;
 
 // cornmarketEast.js, run(314.8,242.6,322,262.5). Use roebuckSaloon.js
-// coordinates, with negative z going into the hotel. Both closed rooms
-// are visible through real glazing. Keep the drive x=3305..6355 empty.
+// coordinates, with negative z going into the hotel. The bar is reached
+// through reception, behind the short partition left of the desk.
 fn hotel((x, z): Point) -> Point {
     let c = 340225_i64;
     let s = 940344_i64;
@@ -26,6 +26,92 @@ fn hotel((x, z): Point) -> Point {
         318400 + ((c * u - s * v) / 1000000) as i32,
         252550 + ((s * u + c * v) / 1000000) as i32,
     )
+}
+
+// The bar has no street door. Turn out of the drive, pass in front
+// of the hotel desk and round the end of the screen at (-3796,-3356).
+pub(super) fn customers(out: &mut Vec<Booking>) {
+    let approach = [
+        (4830, 1480),
+        (4830, -3260),
+        (3920, -3470),
+        (2500, -3470),
+        // Pass on the carpet side of the porter at (-2190,-3680)
+        // before turning behind the screen's projecting end post.
+        (-2350, -2870),
+        (-3020, -3330),
+        (-3400, -3910),
+        (-4280, -3890),
+        (-4480, -1739),
+    ];
+    let mut visit = |at: Point, facing, start: u64, end: u64, order: Option<(u64, u64)>, side| {
+        let mut route: Vec<_> = approach.into_iter().map(hotel).collect();
+        if order.is_none() {
+            // Reach a stool from the window side, behind the other guests.
+            route.extend([(-4680, -710), (at.0, -710)].map(hotel));
+        }
+        route.push(hotel(at));
+        out.push(Booking {
+            name: "Roebuck",
+            route,
+            seat: if order.is_some() { 0 } else { STOOL },
+            facing: hotel(facing),
+            start,
+            end,
+            order,
+            side,
+        });
+    };
+    for serial in 65..135 {
+        let clock = serial * 10 * MIN - 12 * HZ;
+        visit(
+            (-5460, -1739),
+            (-5460, -2889),
+            clock + 3 * HZ,
+            clock + 202 * HZ,
+            Some((clock + 19 * HZ, serial)),
+            0,
+        );
+    }
+    // Overlapping visits leave time for a second round and for a
+    // neighbour to arrive mid-conversation. Stagger the narrow turns.
+    for (start, end) in [
+        (661, 695),
+        (707, 784),
+        (803, 845),
+        (917, 943),
+        (1027, 1098),
+        (1106, 1153),
+        (1162, 1264),
+        (1275, 1332),
+    ] {
+        visit(
+            (-7572, -1364),
+            (-7244, -2358),
+            start * MIN,
+            end * MIN,
+            None,
+            0,
+        );
+        visit(
+            (-6721, -1364),
+            (-7083, -2358),
+            (start + 3) * MIN,
+            (end - 4) * MIN,
+            None,
+            1,
+        );
+    }
+    for (start, end) in [(727, 753), (1083, 1121), (1157, 1202), (1221, 1311)] {
+        visit(
+            (-5870, -1364),
+            (-6382, -2430),
+            start * MIN,
+            end * MIN,
+            None,
+            0,
+        );
+    }
 }
 
 struct Rooms<'a, 'b> {
@@ -64,58 +150,7 @@ impl Rooms<'_, '_> {
         if !open {
             return;
         }
-        let lunch = (11 * 60 + 45..14 * 60).contains(&minute);
-        let evening = (17 * 60..22 * 60 + 12).contains(&minute);
-        let occupied = lunch || evening || minute % 60 < 32;
         self.order(round, clock / (10 * MIN));
-        if !occupied {
-            return;
-        }
-
-        // Two commercial visitors on the stools turn a little towards
-        // each other. The third place remains free most of the day.
-        let pair = (lunch || evening) && minute % 60 < 47;
-        let left = person(261, man(CLERK), ALE);
-        let right = person(262, man(AFFLUENT), TANKARD);
-        let age = t % (37 * HZ);
-        let (a, b) = match age / HZ {
-            0..=3 => (SEATED_SIP, SEATED_TALK),
-            4..=9 | 26..=30 => (SEATED_LISTEN, SEATED_TALK),
-            10..=15 | 20..=25 => (SEATED_TALK, SEATED_LISTEN),
-            16..=19 => (SEATED_TALK, SEATED_SIP),
-            _ => (SEATED_LISTEN, SEATED_LISTEN),
-        };
-        self.at(
-            left,
-            (-7572, -1364),
-            (-7244, -2358),
-            STOOL,
-            if pair || a == SEATED_SIP {
-                a
-            } else {
-                SEATED_LISTEN
-            },
-            age,
-        );
-        if pair {
-            self.at(right, (-6721, -1364), (-7083, -2358), STOOL, b, age);
-        }
-        if evening && (12..41).contains(&(minute % 60)) {
-            let age = (t + 11 * HZ) % (43 * HZ);
-            let task = if age < 4 * HZ {
-                SEATED_SIP
-            } else {
-                SEATED_LISTEN
-            };
-            self.at(
-                person(263, man(TOWN), ALE),
-                (-5870, -1364),
-                (-6382, -2430),
-                STOOL,
-                task,
-                age,
-            );
-        }
     }
 
     fn order(&mut self, t: u64, serial: u64) {
@@ -126,7 +161,6 @@ impl Rooms<'_, '_> {
         let end = (-5460, -2889);
         let visitor = (-5460, -1739);
         let server = |item| person(260, man(SHOP), item);
-        let guest = |item| person(268, man(TOWN), item);
         let second = t / HZ;
         let wiping = t % (67 * HZ);
         match second {
@@ -143,27 +177,6 @@ impl Rooms<'_, '_> {
             5..=8 | 44..=50 => self.at(server(0), end, visitor, 0, TALK, t),
             30.. if wiping < 5 * HZ => self.at(server(TOWEL), end, visitor, 0, WIPE, wiping),
             _ => self.at(server(0), end, visitor, 0, STAFF_IDLE, t),
-        }
-        let door = (-4280, -4071);
-        let corner = (-4480, -1739);
-        let drink = (t + 17 * HZ) % (53 * HZ);
-        match second {
-            0..=1 => self.cross(guest(0), door, corner, t, 2 * HZ),
-            2 => self.cross(guest(0), corner, visitor, t - 2 * HZ, HZ),
-            3..=5 => self.at(guest(0), visitor, end, 0, ASK, t),
-            6..=18 => self.at(guest(0), visitor, end, 0, LISTEN, t),
-            19 => self.at(guest(full), visitor, end, 0, TAKE, t),
-            20..=201 => {
-                let task = match drink / HZ {
-                    0..=3 => STAND_SIP,
-                    11..=18 => STAND_TALK,
-                    _ => STAND_LISTEN,
-                };
-                self.at(guest(full), visitor, end, 0, task, drink);
-            }
-            202 => self.cross(guest(0), visitor, corner, t - 202 * HZ, HZ),
-            203..=204 => self.cross(guest(0), corner, door, t - 203 * HZ, 2 * HZ),
-            _ => {}
         }
     }
 
@@ -234,8 +247,7 @@ impl Rooms<'_, '_> {
         }
     }
 
-    // Furniture stands inside the same footprint that keeps pedestrians
-    // out. Only interpolate along the known clear strips between it.
+    // Keep staff on the clear strips between fittings.
     fn cross(&mut self, p: Person, a: Point, b: Point, age: u64, duration: u64) {
         let (x, z) = (b.0 - a.0, b.1 - a.1);
         let scale = |d| d * age as i32 / duration as i32;
@@ -308,13 +320,11 @@ impl Rooms<'_, '_> {
 
 pub(super) fn poses(s: &mut Street) {
     let minute = s.t / MIN;
-    let Some([_, _, base]) = s.city.ground(318400, 252550, 5000, false) else {
+    let (x, z) = hotel(PUMP);
+    let Some([_, _, floor]) = s.city.ground(x, z, 5000, false) else {
         return;
     };
-    let mut rooms = Rooms {
-        street: s,
-        floor: base + 148,
-    };
+    let mut rooms = Rooms { street: s, floor };
     rooms.bar(minute);
     if (7 * 60..22 * 60 + 30).contains(&minute) {
         rooms.coffee(minute);

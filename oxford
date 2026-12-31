@@ -122,7 +122,7 @@ def parser():
                 action="store_true",
                 help="new or higher-scoring issues vs REV (default HEAD)",
             )
-            p.add_argument("--kind", action="append", help="restrict to a category, repeatable")
+            p.add_argument("--kind", action="append", help="restrict to a category, repeatable. Use doorway alone to probe the compiled city's walk-through openings")
         if op in ("measure", "render"):
             p.add_argument("--level", type=int, default=20)
             p.add_argument("--offline", action="store_true", help="only use cached references")
@@ -240,6 +240,9 @@ def execute(args):
     if args.command == "simulate":
         from oxrun import simulate
         return simulate(args)
+    if args.command == "lint" and "doorway" in (args.kind or ()):
+        from oxrun import doorways
+        return doorways(args)
     import oxdevelop
     oxdevelop.preflight(args)
     import oxstreet

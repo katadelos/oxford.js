@@ -5,11 +5,9 @@ import {gearAt,engineRPM} from './transmission.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,C,S} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
-import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/valley.js'
-import {signedDistance,level as riverLevel} from '../water/channelLevels.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
-import {sampler,doppler,impacts,roofDrops} from './samples.js'
+import {sampler,doppler,impacts} from './samples.js'
 import {Kind} from '../engine/simulation/protocol.js'
 
 const {smoothstep,clamp}=MathUtils
@@ -101,27 +99,32 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
   const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
   const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
-  const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
-  const patter=loop(roofDrops(make))
-  // Independent washes of filtered noise. Let the brighter eddies rise
-  // and subside at irregular intervals while the low current continues.
-  function wash(seconds,body,edge){
-    let swell=.5,target=.5,next=0
-    return loop(make(seconds,(t,l,m,h)=>{
-      if(t>=next){
-        target=Math.random()
-        next=t+random(.14,1.6)
-      }
-      swell+=(target-swell)*.00022
-      return body*(1.24*l+.42*m)*(.76+.33*swell)+edge*(.53*m+.27*h)*(.16+swell)
-    }))
+  const rain=loop(fx.rainStreet[0]),patter=loop(fx.rainRoof[0])
+  const squall=loop(fx.rainSquall[0]),drift=loop(fx.snowDrift[0])
+  // Look to either side of an eave in world space. Roof taps lead on
+  // the dry side and the wash of falling water stays out on the street.
+  function weather(eye,ground,coveredSeat,now){
+    let cover=floor||coveredSeat?1:0,edge=0
+    if(!cover&&(snow||wet)&&ground){
+      const {x,y,z}=eye,h=y+.12
+      const xp=Number(roof(x+1.5,z,0)>h),xm=Number(roof(x-1.5,z,0)>h)
+      const zp=Number(roof(x,z+1.5,0)>h),zm=Number(roof(x,z-1.5,0)>h)
+      cover=.72*Number(roof(x,z,0)>h)+.07*(xp+xm+zp+zm)
+      edge=.43*((xp-xm)*east.x+(zp-zm)*east.z)
+    }
+    const gust=.5+.3*Math.sin(now*.61)+.2*Math.sin(now*1.19)
+    const storm=air.storm.value
+    const open=1-cover*(floor===3?.58:.84)
+    const taps=floor===3?.035:(floor||coveredSeat)?.145:.105
+    const shower=ground*wet
+    rain(shower*open*(.139+.025*gust),1,-edge)
+    patter(shower*cover*taps*(1+.35*storm),1,edge)
+    squall(ground*storm*open*(.14+.09*gust),1,-edge+.16*Math.sin(.41*now))
+    drift(ground*snow*open*(.048+.036*gust),1,-edge+.21*Math.sin(.26*now))
+    const cutoff=floor?10000:15500
+    ease(street.frequency,cutoff+(4100-cutoff)*snow*open)
+    return open
   }
-  const current=wash(9.7,1,.35),ripples=wash(7.13,.26,1)
-  const laps=[.36,.59,.83].map(duration=>make(duration,(t,l,m,h)=>{
-    const u=t/duration
-    return Math.min(1,u*9)*(1-u)**2*(1.5*l+.74*m+.33*h*(1-u))
-  }))
-  let nextLap=0
   const crowd=loop(fx.crowd[0])
   const hooves=impacts(context,strikes)
   const takes={}
@@ -144,13 +147,16 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
   })
-  const beds={tramRoll:loop(fx.tramRoll[0]),cycleChain:loop(fx.cycleChain[0]),tavern:loop(fx.tavern[0])}
+  const beds={}
+  for(const name of ['tramRoll','cycleChain','tavern','bridgeLap','lockRush','streamFlow','motorPull','motorTyres'])
+    beds[name]=loop(fx[name][0])
   const lastTake={}
   function cue(name,level,pan,pitch,delay,kind){
     if(kind===3)return reset()
     if(kind===2){
       const bed=beds[name]
       bed.active=true
+      if(name==='motorTyres')level*=(1+.48*wet)*(1-.52*snow)
       return bed(level,pitch,pan)
     }
     const hoof=name==='hooves'
@@ -158,11 +164,11 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     let i=Math.floor(Math.random()*clips.length)
     if(i===lastTake[name])i=(i+1)%clips.length
     lastTake[name]=i
-    const sample=hoof?clips[i][snow||level<.04?1:0]:clips[i]
+    const sample=hoof?clips[i][snow>.35||level<.04?1:0]:clips[i]
     if((hoof||name==='hoofShift')&&snow){
       const crunch=takes.snow[i%takes.snow.length]
-      voice(crunch[1],level*.41,pan,pitch*.84,false,context.currentTime+delay)
-      level*=.38
+      voice(crunch[1],level*.41*snow,pan,pitch*.84,false,context.currentTime+delay)
+      level*=1-.62*snow
     }
     if(kind!==1)pitch*=random(.965,1.035)
     const offset=Math.max(0,-delay*pitch)
@@ -190,7 +196,6 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const exposed=!boards&&!surface&&(wet||snow)&&roof(x,z,0)<y+(self?.12:1.77)
     let bank
     if(boards)bank=takes.boards
-    else if(exposed&&snow)bank=takes.snow
     else if(!surface&&!pavement(x,z)&&!landUse(x,z,...grid(x,z)))bank=takes.grass
     else bank=p.lady||(p.seed&12)===4?takes.shoes:takes.boots
     // Give each walker a consistent shoe and avoid repeating its last take.
@@ -204,11 +209,19 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
       voice(scuff[1],level*.37,pan,pitch*.85,false,when+.014,bus)
       level*=.42
     }
-    const damp=exposed&&wet&&!snow
+    if(exposed&&snow){
+      const depth=smoothstep(snow,0,.72)
+      let j=Math.floor(Math.random()*takes.snow.length)
+      if(j===p.lastCrunch)j=(j+1)%takes.snow.length
+      p.lastCrunch=j
+      voice(takes.snow[j][d>5?1:0],level*depth*1.16,pan,pitch,false,when,bus)
+      level*=1-.91*depth
+    }
+    const damp=exposed&&wet
     voice(bank[i][d>5||damp||surface===2?1:0],level,pan,pitch,false,when,bus)
     if(damp&&d<5){
       const splash=takes.wet[Math.floor(Math.random()*takes.wet.length)]
-      voice(splash[0],level*random(.27,.48),pan,pitch,false,when+.009,bus)
+      voice(splash[0],level*wet*random(.38,.62),pan,pitch,false,when+.009,bus)
     }
   }
   // Integrate only accepted horizontal travel (coach-local when aboard).
@@ -253,7 +266,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const strength=transmission(rear.x,y,rear.z)*Math.min(1,pace/1.7)
     const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
     const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
-    const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
+    const rumble=(.087-.055*snow)*strength/(1+(distance/8)**1.8)
     track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
   }
   // Passenger and yard engines use the same committed distance and speed.
@@ -291,10 +304,9 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     for(const [vehicle,track] of rolling){
       if(track.active){track.active=false;continue}
       track.wheel?.stop()
-      track.tyres?.stop()
       rolling.delete(vehicle)
     }
-    if(!driverPresent)exhaust?.(0)
+    if(!driverPresent)exhaust(0)
     driverPresent=false
   }
   // A short crack and successive low echoes from the length of the bolt.
@@ -308,52 +320,27 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
       return crack+(2.4*l+.14*m)*roll*Math.exp(-t*.84)
     })
   }
-  // Four-cylinder four-stroke. Two exhaust pulses per revolution,
-  // with a different attack on each of the four successive beats.
-  let exhaust,pulses,rubber,driverPresent=false
-  function engine(){
-    pulses??=make(2,(t,l,m,h)=>{
-      const beat=t*32,u=beat%1,stroke=Math.floor(beat)%4
-      const burst=Math.exp(-5.2*u)*(1+.084*Math.cos(stroke*Math.PI/2))
-      return burst*(.47*Math.sin(tau*3*u)+.28*Math.sin(tau*5*u)+.55*m+.96*l)
-        +.13*Math.sin(tau*beat*2)+.046*h*Math.exp(-24*((u+.38)%1))
-    })
-    return loop(pulses)
-  }
+  // The exhaust recording is tuned to 32 beats per second, two
+  // per revolution of a four-cylinder four-stroke at 960 rpm.
+  const exhaust=loop(fx.drive[0])
+  let driverPresent=false
   function motor(rpm,drive){
     driverPresent=!!rpm
-    if(rpm)exhaust??=engine()
-    exhaust?.(rpm?.145+rpm*.000031:0,rpm?rpm*drive.cylinders/3840:1)
-  }
-  // Pneumatic tyres soften the individual joints heard under iron
-  // wheels. Their road noise rises with speed independently of gear.
-  function tyres(){
-    rubber??=make(3.7,(t,l,m,h,a)=>{
-      const ripple=.8+.1*Math.sin(tau*4.6*t)+.1*Math.sin(tau*13.5*t)
-      return (1.8*l+.49*m+.14*h+.045*a)*ripple
-    })
-    return loop(rubber)
+    exhaust(rpm?.145+rpm*.000031:0,rpm?rpm*drive.cylinders/3840:1)
   }
   function passingMotor(vehicle,point,d){
-    const {pace,backing,source:{driversEye,steer,motor:{spec}}}=vehicle
+    const {pace,backing,source:{driversEye,motor:{spec},motion}}=vehicle
     const now=context.currentTime
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:engine(),tyres:tyres(),shift:doppler(),gear:0,pace,time:now,load:0}
+      track={wheel:loop(fx.drive[0]),shift:doppler(),gear:0}
       rolling.set(vehicle,track)
     }
     track.active=true
-    // Infer engine load from the committed speed. Gear selection and
-    // pitch are presentation only and cannot advance the car.
-    const dt=now-track.time
-    if(dt>0){
-      const pull=dt<.3?clamp((pace-track.pace)/(2.2*dt),0,1):0
-      track.load=MathUtils.damp(track.load,pull,8,dt)
-      track.time=now
-      track.pace=pace
-    }
-    track.gear=backing?0:gearAt(spec.drive,pace,track.gear,track.load)
-    const rpm=engineRPM(spec,backing?-pace:pace,track.gear,track.load)
+    // Engine load follows simulated seconds even when playback is accelerated.
+    const load=clamp(motion.acceleration/2.2,0,1)
+    track.gear=backing?0:gearAt(spec.drive,pace,motion.continuous?track.gear:0,load)
+    const rpm=engineRPM(spec,backing?-pace:pace,track.gear,load)
     const {x,y,z}=point
     const ratio=driversEye?1:track.shift(now,camera.position,x,y,z)
     const side=driversEye?0:pan(x,z,d)
@@ -362,15 +349,12 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
       motor(rpm,spec.drive)
       track.wheel(0)
     }else{
-      track.wheel((.13+pace*.012+track.load*.055)*gain,rpm*spec.drive.cylinders/3840*ratio,side)
+      track.wheel((.13+pace*.012+load*.055)*gain,rpm*spec.drive.cylinders/3840*ratio,side)
     }
-    const scrub=Math.min(.6,Math.abs(steer??0))
-    const roll=smoothstep(pace,.1,3)*(.032+.007*pace+.043*wet+.034*scrub)
-    track.tyres(roll*gain*(snow?.5:1),(.48+.08*pace)*ratio,side)
   }
   const listeners={rail,walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
   let priorTravel=0,priorTime=-1
-  function frame(flight,snapshots,seconds,firstPerson){
+  function frame(flight,snapshots,seconds,firstPerson,coveredSeat){
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=0
@@ -382,13 +366,14 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     ease(reflections.gain,floor===3?.34:floor?.21:0)
     const ground=1-smoothstep(eye.y,12,76)
     wet=air.wetness.value
+    const open=weather(eye,ground,coveredSeat,now)
     if(!air.storm.value)pending=null
     if(pending&&now>=pending.at){
       const {x,z,distance,at}=pending
-      if(now-at<.5)voice(rumble,.84/(1+distance/820),pan(x,z,distance),random(.76,1.03))
+      const level=(.5+.34*open)*air.storm.value/(1+distance/820)
+      if(now-at<.5)voice(rumble,level,pan(x,z,distance),random(.76,1.03))
       pending=null
     }
-    ease(street.frequency,snow?4300:floor?10000:15500)
     scene.sounds(a,b,eye.y,C*east.x+S*east.z,C*east.z-S*east.x,cue)
     for(const bed of Object.values(beds)){
       if(!bed.active)bed(0)
@@ -415,25 +400,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const spoke=Math.floor(phase*6/tau)
     if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,shift*random(.82,1.05))
     lastSpoke=spoke
-    wind((floor?.25:1)*(.031+.084*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
-    const sheltered=wet&&(floor||roof(eye.x,eye.z,0)>eye.y+.12)
-    rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))
-    patter(sheltered?.135*wet:0)
-    // Include the managed quays omitted by the pedestrian collision query.
-    const bank=ground?nearestBank(a,b,true):null
-    const south=ground?signedDistance(a,b):100
-    const valley=bank&&bank.distance<south
-    const waterY=valley?bank.y:riverLevel
-    const still=valley&&(waterY===canalLevel||waterY===lakeLevel||waterY===hinkseyLevel||waterY===pondLevel)
-    const reach=still?5:6
-    const distance=Math.hypot(Math.max(0,valley?bank.distance:south),Math.max(0,eye.y-waterY-2))
-    const shore=1-smoothstep(distance,0,reach)
-    current(shore*(still?.011:.076),.82,-.21)
-    ripples(shore*(still?.017:.045),.93,.24)
-    if(shore>0&&now>=nextLap){
-      nextLap=now+(still?random(2.2,8):random(.48,3.3))
-      voice(laps[Math.floor(Math.random()*laps.length)],shore*random(.021,.058),random(-.65,.65),random(.65,1.16))
-    }
+    wind(open*(.031*(1-.72*snow)+.062*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
     if(now>=nextBird){
       nextBird=now+random(6,19)
       if(!floor&&!air.dusk.value&&!snow&&!wet&&ground>.7)
@@ -565,11 +532,11 @@ export function soundscape(camera,air){
     }
     return master.context.state==='running'
   }
-  function frame(flight,pavement,roof,snapshots,seconds,firstPerson){
+  function frame(flight,pavement,roof,snapshots,seconds,firstPerson,coveredSeat){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(!update(false))return
     if(!mix)prepare(pavement,roof)
-    return mix?.(flight,snapshots,seconds,firstPerson)
+    return mix?.(flight,snapshots,seconds,firstPerson,coveredSeat)
   }
   return {start,prepare,frame,map:()=>update(true)}
 }

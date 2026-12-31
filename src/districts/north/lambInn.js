@@ -9,7 +9,7 @@ import {facade} from '../../core/facade.js'
 import {placed,retain} from '../../core/placement.js'
 import {setts} from '../../landscape/sett.js'
 import {lambInterior} from './lambInterior.js'
-import {rise,coachRise,covered,jamb,end,tap,porch,stepOut,flagEdge,apronEnd,apronTop} from './lambLevels.js'
+import {rise,coachRise,covered,jamb,end,stepOut,flagEdge,apronEnd,apronTop,lambThresholds} from './lambLevels.js'
 import {lambPassage} from './lambPassage.js'
 
 const lime=material('render','#dfd1b6'),plaster='#d9c9a6',stone='#c5b496'
@@ -54,8 +54,8 @@ function sash(f,id,x,sill,w,h,cols){
 
 // Narrow lights either side of the old paired doors in SJCA BUNDLE12,
 // November 1950, as existing. The proposal replaces these with a box bay.
-function entrance(lane,id,u,width,paired){
-  const light=paired?.43:0,h=paired?2.06:2.21
+function entrance(lane,{id,d,width,height:h}){
+  const paired=id==='porch',u=d-5.275,light=paired?.43:0
   const span=width+light*2
   lane.part(id,{kind:'door',x:u,y:h/2,width:span,height:h})
   lane.aperture({x:u,width:span,base:0,top:h,part:id})
@@ -126,8 +126,7 @@ function rooms(s,b,left){
   front.box(0,-.03,.021,w,.285,.08,lead)
   front.obstacle(0,-.20,w,.40)
   const lane=wall(b,'lane',face(s,jamb,-5.275,pi/2),9.75,ceiling,.38)
-  entrance(lane,'door',tap-5.275,1.25,false)
-  entrance(lane,'porch',porch-5.275,1.21,true)
+  for(const threshold of lambThresholds)entrance(lane,threshold)
   for(const [a,c] of [[.4,4.805],[6.055,8.455],[9.665,10.15]])
     s.obstacle(1.01,-(a+c)/2,.38,c-a)
   const back=wall(b,'smoke',face(s,.34,-14.15,pi/2),8,2.76,.38,material('render','#cfc0a3'))

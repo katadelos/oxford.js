@@ -1,6 +1,6 @@
 import {Bits,Entity,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {Vector3} from 'three'
-import {townClips} from '../activity/people/rig.js'
+import {seated,seatHeight,townClips} from '../activity/people/rig.js'
 import {beerLever,beerPivots} from '../activity/beerEngine.js'
 import {pullAngle} from '../activity/people/pumpStroke.js'
 import {streetFigures} from './streetFigures.js'
@@ -17,6 +17,7 @@ import {morris} from '../activity/bullnose.js'
 import {horseTeam,teams,alignTeam} from './horseTeam.js'
 import {character,coachman,carrier} from '../activity/people/palette.js'
 import {world,C,S,angle} from '../survey/southRoads.js'
+import {waterSurvey} from '../water/acoustics.js'
 
 // The aircraft position, including the flying deck, is committed by
 // the simulation. Tail cloth and the unpowered rotor are visual effects.
@@ -54,6 +55,7 @@ function screwDisplay(scene,elevation,patron){
 }
 
 export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
+  rig.water(waterSurvey())
   const actors=new Map(),walkers=[],cars=new Map()
   const figures=streetFigures(air,elevation,()=>walkers)
   const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig)
@@ -64,11 +66,14 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   const service={fleet:[],yard,seconds:0,rig}
   const makes=new Map(journeys.map(j=>[j.spec.make,j]))
   makes.set(morris.make,{spec:morris,passengers:[]})
+  const origin=world(0,0)
   // Only permanent teams. Each station horse brings its own pose through
   // the yard, changeover and journey, even when attached to a hired cab.
   metadata.vehicles.forEach((make,model)=>{
     const kind=teams.find(t=>t.make===make)?.kind??make
-    if(!stationHorse(model)&&!makes.has(make))rig.horses(model,isPair(kind)?2:1,!!rearAxle(kind),kind==='dray')
+    const spec=makes.get(make)?.spec
+    if(spec)rig.axle(model,motorCentre-spec.wheelbase/2,spec.track)
+    else if(!stationHorse(model))rig.horses(model,isPair(kind)?2:1,!!rearAxle(kind),kind==='dray')
   })
   const firstPrivate=metadata.garage[0]
   function vehicle(model,id){
@@ -109,6 +114,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   let frame=0,district=[]
   function frameRows(poses,seconds,camera,firstPerson){
     frame++
+    rig.skids(air.skids.value,camera.position,origin,C,S)
     district=poses
     patron.hide()
     const flight=screw(poses,seconds)
@@ -144,7 +150,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
       const u=(C*p.dx-S*p.dz)*1e-6,v=(S*p.dx+C*p.dz)*1e-6
       if(firstPerson&&p.kind===Kind.PLAYER)continue
       if(p.kind===Kind.RESIDENT||p.kind===Kind.TOWNSPERSON||p.kind===Kind.PLAYER){
-        if(p.parent){
+        if(p.parent&&p.kind===Kind.PLAYER){
           // The shared row follows the rider through boarding. A carriage
           // supplies the passenger's eye, a train supplies the aisle floor.
           const vehicle=poses.find(q=>q.id===p.parent)
@@ -159,8 +165,10 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           continue
         }
         let actor=actors.get(p.id)
-        if(!actor||actor.style!==p.style){
-          actor={id:p.id,style:p.style,lady:p.lady,scale:p.scale,build:p.build,
+        // A resident keeps their ID through a pub visit. Leave the seated
+        // pose, hand prop and idle cycle behind on returning to the street.
+        if(!actor||actor.kind!==p.kind||actor.style!==p.style||actor.parent!==p.parent){
+          actor={id:p.id,kind:p.kind,parent:p.parent,style:p.style,lady:p.lady,scale:p.scale,build:p.build,
             seed:Math.imul(p.style+1,0x9e3779b1)>>>0,phase:p.id%997*2.39}
           actors.set(p.id,actor)
         }
@@ -193,7 +201,20 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         actor.turning=p.stride===0;actor.continuous=p.continuous
         actor.facing=actor.heading=p.heading-angle
         actor.sin=u;actor.cos=v
-        actor.distance=Math.hypot(x-camera.position.x,y+.94-camera.position.y,z-camera.position.z)
+        if(p.parent){
+          const vehicle=poses.find(q=>q.id===p.parent)
+          if(!vehicle)continue
+          const facing=cabTypes[metadata.vehicles[vehicle.flags]].facing??0
+          const offset=rig.passenger(actor.heading,facing)
+          actor.heading=actor.facing=actor.heading+facing
+          actor.sin=Math.sin(actor.heading);actor.cos=Math.cos(actor.heading)
+          actor.x+=offset[0];actor.y+=offset[1];actor.z+=offset[2]
+          actor.sit=1;actor.rest=seated;actor.pace=actor.weight=actor.gaze=0
+          actor.umbrella=actor.casework=false
+        }
+        // The seat fixes the hips. Shorter coats still sit on the cushion.
+        if(actor.sit)actor.y+=(1-actor.scale)*(p.parent?seatHeight:.467)
+        actor.distance=Math.hypot(actor.x-camera.position.x,actor.y+.94-camera.position.y,actor.z-camera.position.z)
         walkers.push(actor)
       }else{
         let cart=cars.get(p.id)

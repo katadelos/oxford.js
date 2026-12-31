@@ -1,5 +1,6 @@
 import Foundation
 import simd
+import OxfordSimulation
 
 struct Vehicle: Decodable {
     struct Drive: Decodable {
@@ -36,7 +37,10 @@ final class VehicleContacts {
     }
     // Mirror VehicleField in Contact.h. A 16 × 16 street grid indexes
     // 32 poses with one word per cell, all within Metal's 4 KB inline limit.
-    let bytes = NSMutableData(length:16 + 256*4 + 32*64)!
+    private static let skidOffset = 16 + 256*4 + 32*64
+    private static let origin = StreetGround.world(0,0)
+    private static let east = StreetGround.world(1,0) - origin
+    let bytes = NSMutableData(length:VehicleContacts.skidOffset + MemoryLayout<OxfordSkids>.size)!
     private var entries: [Body] = []
     private var eye = SIMD3<Float>.zero
     private let rear: [String:Float]
@@ -52,9 +56,12 @@ final class VehicleContacts {
         entries.reserveCapacity(32)
     }
 
-    func begin(_ eye: SIMD3<Float>) {
+    func begin(_ eye: SIMD3<Float>, _ presentation: OpaquePointer) {
         self.eye = eye
         entries.removeAll(keepingCapacity:true)
+        let marks = ox_present_skids(presentation,eye.x,eye.z,Float(Self.origin.x),Float(Self.origin.y),
+                                     Float(Self.east.x),Float(Self.east.y))!
+        bytes.mutableBytes.advanced(by:Self.skidOffset).copyMemory(from:marks,byteCount:MemoryLayout<OxfordSkids>.size)
     }
 
     private func add(_ p: SIMD3<Float>, _ pose: simd_quatf, _ axles: SIMD4<Float>, _ gear: SIMD4<Float>) {

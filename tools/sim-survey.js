@@ -16,6 +16,9 @@ import {inValleyWater} from '../src/water/valley.js'
 import {drivingTerrain} from './sim-terrain.js'
 import {goodsLevel} from '../src/districts/west/goodsLevels.js'
 import {canalLevel} from '../src/survey/lockSites.js'
+import {eagleThreshold} from '../src/districts/north/eagleLevels.js'
+import {lambThresholds} from '../src/districts/north/lambLevels.js'
+import {receptionThreshold} from '../src/districts/central/roebuckLevels.js'
 
 const source=document.getElementById('terrain')
 async function read(key,options){
@@ -103,6 +106,12 @@ export async function entrances(){
       for(const row of rows)(row.node>=0?doors:thresholds).push(row)
   }
   if(!doors.length)throw Error('No accessible doors in physical survey')
+  // Pinned-open leaves have no animated hinge in the door pages.
+  for(const t of [eagleThreshold,...lambThresholds,receptionThreshold]){
+    const [x,z]=t.at.map(mm),[dx,dz]=t.normal.map(n=>Math.round(n*1e6))
+    thresholds.push({x,z,y:mm(t.level()),dx,dz,width:mm(t.width),height:mm(t.height),
+      node:-1,kind:t.kind,through:true})
+  }
   const order=(a,b)=>a.x-b.x||a.z-b.z||a.y-b.y||a.dx-b.dx||a.dz-b.dz
   return {doors:doors.sort(order),thresholds:thresholds.sort(order)}
 }

@@ -1,5 +1,6 @@
 use super::demography::{Age, Area, Companion, PLACES, Profile};
 use super::patrol::{Patrol, roster};
+use super::pubs::Visit;
 use super::routing::{Network, access, point};
 use super::{DAY, DOOR, NONE};
 use crate::protocol::garb;
@@ -11,6 +12,7 @@ pub(super) const WORK: u32 = 1;
 pub(super) const ERRAND: u32 = 2;
 pub(super) const HOME: u32 = 3;
 pub(super) const PATROL: u32 = 4;
+pub(super) const PUBLIC_HOUSE: u32 = 5;
 const MINUTE: u64 = 60 * HZ;
 
 // Each draw belongs to an individual and a decision, independent of the order
@@ -46,6 +48,7 @@ pub(super) struct Resident {
     pub role: Role,
     pub profile: Profile,
     pub patrol: Option<Box<Patrol>>,
+    pub visit: Option<Box<Visit>>,
     pub pace: u16,
     pub pattern: u32,
     pub place: u32,
@@ -63,7 +66,7 @@ pub(super) struct Leg {
     pub action: u32,
     pub destination: u32,
     pub departure: u64,
-    minimum_stay: u64,
+    pub minimum_stay: u64,
 }
 
 impl Resident {
@@ -116,7 +119,7 @@ impl Resident {
             };
             let (place, minute) = match stage / 2 {
                 0 => (self.shop, first),
-                1 if self.leg_count() == 6 => (self.calls[0], midday),
+                1 if self.base_count() == 6 => (self.calls[0], midday),
                 _ => (self.calls[1], last),
             };
             let stay = 6 + (r >> 18) % 16;
@@ -144,7 +147,7 @@ impl Resident {
                 1 => (ERRAND, self.shop, 12 * 60 + 53 + (r >> 15) % 28, 8),
                 2 => (HOME, self.home, 13 * 60 + 25 + (r >> 12) % 46, 15),
                 3 => (ERRAND, self.calls[1], 15 * 60 + 43 + (r >> 15) % 96, 18),
-                4 if self.leg_count() == 5 => (HOME, self.home, dinner - 23 + (r >> 5) % 20, 35),
+                4 if self.base_count() == 5 => (HOME, self.home, dinner - 23 + (r >> 5) % 20, 35),
                 4 => (WORK, self.work, dinner - 23 + (r >> 5) % 20, 35),
                 _ => (HOME, self.home, dinner + 44 + (r >> 13) % 139, 30),
             };
@@ -190,6 +193,10 @@ impl Resident {
     }
 
     pub fn leg_count(&self) -> u8 {
+        self.base_count() + if self.visit.is_some() { 2 } else { 0 }
+    }
+
+    fn base_count(&self) -> u8 {
         if let Some(beat) = &self.patrol {
             return beat.rounds;
         }
@@ -224,8 +231,32 @@ impl Resident {
         }
     }
 
-    fn at(&self, cursor: u8) -> Leg {
-        if self.patrol.is_none() && self.role != Role::Pupil && self.leg_count() == 2 && cursor == 1
+    pub fn at(&self, mut cursor: u8) -> Leg {
+        if let Some(v) = &self.visit {
+            if cursor == v.stage {
+                return Leg {
+                    action: PUBLIC_HOUSE,
+                    destination: v.node,
+                    departure: v.set_off,
+                    minimum_stay: 1,
+                };
+            }
+            if cursor == v.stage + 1 {
+                return Leg {
+                    action: HOME,
+                    destination: self.home,
+                    departure: v.leave,
+                    minimum_stay: 5 * MINUTE,
+                };
+            }
+            if cursor > v.stage {
+                cursor -= 2;
+            }
+        }
+        if self.patrol.is_none()
+            && self.role != Role::Pupil
+            && self.base_count() == 2
+            && cursor == 1
         {
             self.leg(3)
         } else {
@@ -239,6 +270,10 @@ impl Resident {
 
     pub fn arrive(&mut self, tick: u64) {
         let done = self.next();
+        if done.action == PUBLIC_HOUSE {
+            let v = self.visit.as_mut().unwrap();
+            v.arrived = tick;
+        }
         self.slot = NONE;
         self.place = done.destination;
         self.trips = self.trips.saturating_add(1);
@@ -255,6 +290,12 @@ impl Resident {
             }
         };
         let mut scheduled = following(next);
+        // A missed appointment frees the seat. Never replay an expired order.
+        if next.action == PUBLIC_HOUSE && earliest > scheduled + MINUTE {
+            self.stage = (self.stage + 2) % self.leg_count();
+            next = self.next();
+            scheduled = following(next);
+        }
         // If the meal window has passed, keep working. A late homecoming
         // cannot make the next shift begin in the past.
         if next.action == ERRAND
@@ -294,7 +335,9 @@ impl Resident {
             .destination;
         let next = self.next();
         let distance = point(city, self.place).distance(point(city, next.destination)) as u64;
-        let estimate = if let Some(beat) = &self.patrol {
+        let estimate = if next.action == PUBLIC_HOUSE {
+            self.visit.as_ref().unwrap().travel
+        } else if let Some(beat) = &self.patrol {
             beat.duration
         } else {
             (distance * HZ * 5 / (4 * self.pace as u64)).min(60 * MINUTE)
@@ -303,6 +346,9 @@ impl Resident {
             self.scheduled = tick.saturating_sub(age);
             self.wake = tick;
         } else {
+            if next.action == PUBLIC_HOUSE {
+                self.visit.as_mut().unwrap().arrived = tick.saturating_sub(age - estimate);
+            }
             self.place = next.destination;
             self.stage = (stage + 1) % self.leg_count();
             self.scheduled = tick.saturating_add((DAY + self.next().departure - tick % DAY) % DAY);
@@ -643,6 +689,7 @@ pub(super) fn assign(
             role: Role::Unassigned,
             profile: Profile::new(area, slot, seed, id),
             patrol: None,
+            visit: None,
             place: NONE,
             stage: 0,
             trips: 0,
@@ -678,10 +725,16 @@ pub(super) fn assign(
         }
         if person.role == Role::Dependent {
             person.place = home;
-        } else if person.role != Role::Unassigned {
-            person.start(city, start);
         }
         residents.push(person);
+    }
+    if !rush {
+        super::pubs::assign(city, network, seed, &mut residents);
+    }
+    for person in &mut residents {
+        if !matches!(person.role, Role::Dependent | Role::Unassigned) {
+            person.start(city, start);
+        }
     }
     residents
 }

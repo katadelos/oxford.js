@@ -16,7 +16,8 @@ private struct Patterns: Decodable {
         let pitches: [Int32]
     }
     struct Town: Decodable {
-        let piece, count, carry, walk, turn: Int
+        let piece, count, carry, walk, turn, seated: Int
+        let seatHeight: Float
         let clips: [Int]
     }
     struct Cricket: Decodable {
@@ -144,7 +145,20 @@ private struct Foot {
         let beat = p.cycle+(side>0 ? 0.5 : 0)
         phase = beat-floor(beat)
         guard phase < 0.5625 else { return }
-        let leg = side*(0.101-0.039*p.weight)*p.scale*p.build
+        // rig.extraTrack during support. The bracing boot is already
+        // planted wide at heel strike and swings back only after release.
+        var track: Float = 0.062
+        if p.motion == OX_GAIT_SWAY { track += 0.016 }
+        if (Int(OX_GAIT_STAGGER)...Int(OX_GAIT_RECOVER_RIGHT)).contains(p.motion) {
+            track += 0.03
+            let left = p.motion == OX_GAIT_CATCH_LEFT || p.motion == OX_GAIT_RECOVER_LEFT
+            let recover = p.motion == OX_GAIT_RECOVER_LEFT || p.motion == OX_GAIT_RECOVER_RIGHT
+            let t = p.cycle + (recover ? 1 : 0) - (left ? 1 : 0.5)
+            if p.motion != OX_GAIT_STAGGER && (side < 0) == left && t >= 0 && t < 0.5625 {
+                track += 0.084
+            }
+        }
+        let leg = side*(0.101+(track-0.101)*p.weight)*p.scale*p.build
         let travel = (0.445-2*phase)*length*0.5*p.weight+0.032*side*(1-p.weight)*p.scale
         let c = cos(p.heading), s = sin(p.heading)
         let sole = SIMD2(p.point.x+leg*c+travel*s,p.point.z+travel*c-leg*s)
@@ -427,7 +441,7 @@ extension Wardrobe {
     // The bridge has sampled this display frame. Retain only the nearby
     // support points needed to keep each boot planted during stance.
     func publish(_ motions: UnsafeBufferPointer<OxfordMotion>, roads: RoadSurface, time: Float,
-                 height: (Float,Float) -> Float) {
+                 teams: [Fleet.Team?], height: (Float,Float) -> Float) {
         current.removeAll(keepingCapacity: true)
         nextAnchors.removeAll(keepingCapacity: true)
         let crews = patterns.crews
@@ -491,14 +505,28 @@ extension Wardrobe {
                 // Keep the fitted actors at their seat and counter heights
                 // while approaching, collecting a drink or leaving.
                 let pub = (200..<280).contains(id - Int(OX_ENTITY_TOWNSPERSON))
+                let scale: Float = pub ? 1 : motion.scale
+                var point = row.position, heading = motion.heading-surveyNorth
+                let riding = row.parent != 0
+                if riding {
+                    guard let cab = motions.first(where: { $0.pose.id == row.parent }),
+                          let team = teams[Int(ox_model(cab.pose.flags))] else { continue }
+                    var seat = OxfordCamera()
+                    ox_passenger(&seat,heading,team.facing)
+                    heading += team.facing
+                    point += SIMD3(seat.x,seat.y+(1-scale)*patterns.town.seatHeight,seat.z)
+                } else if seated { point.y += (1-scale)*0.467 }
                 p = Walker(id:id, style:Int(motion.style), motion:Int(motion.clip),
-                           companion:Int(ox_companion(row.flags)), prop:Int(ox_prop(row.flags)),
+                           companion:Int(ox_companion(row.flags)), prop:riding ? 0 : Int(ox_prop(row.flags)),
                            travel:Float(row.travel)/Float(OX_UNIT_MM), lady:motion.dress != 0,
-                           scale:pub ? 1 : motion.scale, build:pub ? 1 : motion.build,
-                           stride:motion.stride, gaze:sipping ? 0 : motion.gaze,
-                           point:row.position, heading:motion.heading-surveyNorth, cycle:motion.phase,
-                           weight:fixed ? 0 : motion.weight, speed:Float(row.speed)/Float(OX_UNIT_MM))
-                if row.kind == OX_KIND_TOWNSPERSON {
+                           scale:scale, build:pub ? 1 : motion.build,
+                           stride:motion.stride, gaze:sipping || riding ? 0 : motion.gaze,
+                           point:point, heading:heading, cycle:motion.phase,
+                           weight:fixed || riding ? 0 : motion.weight, speed:riding ? 0 : Float(row.speed)/Float(OX_UNIT_MM))
+                if riding {
+                    p.task = patterns.town.seated
+                    p.seated = true
+                } else if row.kind == OX_KIND_TOWNSPERSON {
                     let item = Int((row.action >> 8) & 255)
                     guard patterns.town.clips.indices.contains(task), item <= patterns.town.count else { continue }
                     p.task = patterns.town.clips[task]

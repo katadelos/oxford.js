@@ -711,7 +711,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         horizontal = right
         if updateSun { sunOrigin = position }
         sound.night = atmosphere.night
-        sound.rain = atmosphere.rain
+        sound.rain = atmosphere.weather == 4 || atmosphere.weather == 5 ? atmosphere.climate.y : 0
         sound.snow = atmosphere.snow
         sound.thunder = atmosphere.flash(time)
         sound.wind = atmosphere.weather == 5 ? atmosphere.rain : 0
@@ -878,6 +878,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
         #endif
         if updateRoof { cast(.overhead) }
+        sound.roof.update(command,from:overhead.depthAttachment.texture!,origin:roofOrigin,changed:updateRoof,
+                          needed:sound.enabled && (sound.rain > 0 || sound.snow > 0) && position.y < 76)
         #if os(macOS)
         // One diffuse trace must see both refreshed maps. Keep the
         // previous probe field registered while the roof pass is pending.

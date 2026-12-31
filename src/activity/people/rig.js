@@ -41,7 +41,9 @@ export const seatSip=tramStep+1,seatTalk=seatSip+1,seatListen=seatTalk+1,standSi
 export const lambPull=standSip+1,wipeGlass=lambPull+1,standTalk=wipeGlass+1,standListen=standTalk+1
 export const eaglePull=standListen+1,roebuckPull=eaglePull+1,barWait=roebuckPull+1
 export const serve=barWait+1,receive=serve+1,barWalk=receive+1,barTurn=barWalk+1
-export const poseClips=barTurn+1
+export const sway=Gait.SWAY,stagger=Gait.STAGGER,catchLeft=Gait.CATCH_LEFT,recoverLeft=Gait.RECOVER_LEFT,
+  catchRight=Gait.CATCH_RIGHT,recoverRight=Gait.RECOVER_RIGHT
+export const poseClips=recoverRight+1
 // Town task and hand-prop order in services/town.rs.
 export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read,
   seatSip,seatTalk,seatListen,standSip,lambPull,wipeGlass,standTalk,standListen,eaglePull,roebuckPull,barWait,serve,receive]
@@ -70,6 +72,21 @@ export const hipOffset=.092,trackOffset=.062
 // starts bringing the foot forward while the toe is still bearing.
 export const toeOff=18/32
 export const swingTime=t=>Math.max(0,(t-toeOff)/(1-toeOff))
+// Time from the bracing heel strike, in strides. Left and right land
+// half a stride apart. The pressure on the sole spans the clip boundary.
+export function brace(clip,t){
+  const recover=clip===recoverLeft||clip===recoverRight
+  return t+(recover?1:0)-(clip===catchLeft||clip===recoverLeft?1:.5)
+}
+export function extraTrack(clip,t,side){
+  if(clip===sway)return .016
+  if(clip<stagger||clip>recoverRight)return 0
+  if(clip===stagger||side!==(clip<=recoverLeft?-1:1))return .03
+  const u=brace(clip,t)
+  // Move across only during the two swings either side of support.
+  const k=Math.min(1,Math.max(0,1-Math.max(-u,u-toeOff)/(1-toeOff)))
+  return .03+.084*k*k*(3-2*k)
+}
 export function travel(t,length){
   const swing=swingTime(t)
   return length*(.445-2*t+2*swing*swing*(3-2*swing))

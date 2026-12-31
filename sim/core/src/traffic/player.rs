@@ -82,11 +82,10 @@ impl Traffic {
                 continue;
             }
             let (x, z) = (p.x + u, p.z + v);
-            let Ok(deck) = city.deck(x, z, p.y, false) else {
+            let Ok((height, deck)) = city.walking_level(x, z, p.y, Some(p.flags == 1)) else {
                 continue;
             };
-            if deck.is_none() && !city.clear(x, z, 230)
-                || deck.is_none() && people.occupied(city, tick - 1, x, z, 510)
+            if !deck && people.occupied(city, tick - 1, x, z, 510)
                 || obstacles.iter().any(|o| {
                     if o.id < GATE {
                         let next = distance(x - o.x, z - o.z);
@@ -116,28 +115,10 @@ impl Traffic {
             {
                 continue;
             }
-            let h = if let Some(h) = deck {
-                h
-            } else {
-                let Some(h) = city
-                    .road_level(x, z, 0)
-                    .or_else(|| city.ground(x, z, 12_000, false).map(|p| p[2]))
-                else {
-                    continue;
-                };
-                if p.flags == 1 && p.y.abs_diff(h) > 350 {
-                    continue;
-                }
-                h
-            };
             p.x = x;
             p.z = z;
-            p.flags = u32::from(deck.is_some());
-            p.y = if deck.is_some() {
-                h
-            } else {
-                p.y + (h - p.y).clamp(-35, 35)
-            };
+            p.flags = u32::from(deck);
+            p.y = height;
             let step = distance(u, v);
             p.speed = step * hz;
             p.travel = p.travel.wrapping_add(step);

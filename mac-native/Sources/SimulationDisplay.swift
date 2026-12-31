@@ -43,6 +43,11 @@ final class SimulationDisplay {
         return vehicles[i]
     }
     var driver: OxfordPose? { aboard == OX_KIND_MOTOR ? mount : nil }
+    var coveredSeat: Bool {
+        guard follow, !outside, let mount else { return false }
+        return mount.kind == OX_KIND_TRAIN ||
+            (mount.kind == OX_KIND_CARRIAGE && teams[Int(ox_model(mount.flags))]?.covered == true)
+    }
     func requestedSpeed(_ pedal: Float) -> Int32 {
         guard let driver, let spec = catalog.mounts[Int(ox_model(driver.flags))] else { return 0 }
         return Int32((simd_clamp(pedal,-1,1) * Float(pedal < 0 ? spec.reverse : spec.top)).rounded())
@@ -92,9 +97,6 @@ final class SimulationDisplay {
         observe(position,yaw:yaw,pitch:pitch)
         follow = true
     }
-    func surroundings() -> (shore:Float,grass:Bool) {
-        (nearestPose(5, range:55) == nil ? 0 : 1, false)
-    }
     let terrain: TerrainSurvey
     let grids: [SIMD4<Float>]
     private let roads: RoadSurface
@@ -110,6 +112,7 @@ final class SimulationDisplay {
     private let stock: [[RailBody]]
     let exhaust = Exhaust()
     private var engines = [Soundscape.ExhaustNote]()
+    private var gears = [UInt32:Int]()
     private var leadRings = [UInt32:SIMD3<Float>]()
     private var whistle = false
     func signal() { whistle = true }
@@ -177,7 +180,14 @@ final class SimulationDisplay {
         guard rail.services.count == catalog.trains.count, fleet.stride > 0, fleet.backStride > 0 else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        let water = try Data(contentsOf: directory.appendingPathComponent("water.bin"), options: .mappedIfSafe)
         guard catalog.mounts.count == catalog.vehicles.count, let sampler = ox_present_create() else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        guard water.count.isMultiple(of: 36), water.withUnsafeBytes({ bytes in
+            ox_sound_water(sampler,bytes.bindMemory(to: Float.self).baseAddress,UInt32(bytes.count/4))
+        }) == OX_OK else {
+            ox_present_destroy(sampler)
             throw CocoaError(.fileReadCorruptFile)
         }
         presentation = sampler
@@ -186,6 +196,9 @@ final class SimulationDisplay {
                 ox_sound_team(sampler,UInt32(index),UInt32(team.horses.count),team.front ? 1 : 0,0)
             } else if let i = motorIndex[index], cars.vehicles[i].kind == "dray" {
                 ox_sound_team(sampler,UInt32(index),1,1,1)
+            } else if let i = motorIndex[index], cars.vehicles[i].drive != nil {
+                let car = cars.vehicles[i]
+                ox_motor_axle(sampler,UInt32(index),cars.centre-car.wheelbase/2,car.track)
             }
         }
         visit(places.firstIndex { $0.anchor == "carfax" } ?? 0)
@@ -236,7 +249,9 @@ final class SimulationDisplay {
         presentationTime = Float(shown.truncatingRemainder(dividingBy:86_400*hz)/hz)
         sky.cityMinute = liveSky ? Int(tick / (UInt64(OX_UNIT_HZ)*60) % 1440) : nil
         let rows = motions
-        if next != nil || shown != before { wardrobe.publish(rows, roads:roads, time:presentationTime, height:height) }
+        if next != nil || shown != before {
+            wardrobe.publish(rows, roads:roads, time:presentationTime, teams:teams, height:height)
+        }
         let priorPlayer = player
         player = rows.first { $0.pose.kind == OX_KIND_PLAYER }?.pose
         let vehicle = player.flatMap { rider in
@@ -527,7 +542,7 @@ final class SimulationDisplay {
     }
 
     func draw(_ activity: Activity, wakes: inout [SIMD4<Float>], sound: Soundscape) {
-        contacts.begin(position)
+        contacts.begin(position,presentation)
         leadRings.removeAll(keepingCapacity:true)
         exhaust.begin()
         engines.removeAll(keepingCapacity:true)
@@ -653,7 +668,7 @@ final class SimulationDisplay {
                 let driven = personal && row.action != OX_VEHICLE_ACTION_CHAUFFEUR
                 let level = driven ? SIMD4(repeating:centre.y) : roadLevels(car,centre,flat)
                 var rig = OxfordMotorRig()
-                ox_motor_rig(&rig,travel,motion.steer,motion.turn,motion.front,radius,car.track,car.wheelbase,pin,
+                ox_motor_rig(&rig,travel,motion.slip,motion.steer,motion.turn,motion.front,radius,car.track,car.wheelbase,pin,
                              level.x,level.y,level.z,level.w)
                 centre.y = rig.height + cars.clearance
                 let body = flat*xAxis(driven ? motion.pitch : rig.pitch)*zAxis(driven ? motion.bank : rig.bank)
@@ -661,9 +676,14 @@ final class SimulationDisplay {
                 contacts.car(car, centre, body, passing: !mounted)
                 if !parked, simd_distance_squared(centre,position)<56*56, let drive = car.drive {
                     let speed = Float(row.speed)/1000, turns = 30/(Float.pi*radius)
-                    let ratio = speed < 0 ? drive.reverse : drive.gears[drive.gearAt(speed,0)]
-                    let rpm = max(310,drive.top*drive.gears.last!*turns*0.21,abs(speed)*ratio*turns)
-                    let gain = mounted ? 0.145+rpm*0.000031 : 0.108+abs(speed)*0.012
+                    let load = min(1,max(0,motion.acceleration/2.2))
+                    let old = motion.continuous != 0 ? min(gears[row.id] ?? 0,drive.gears.count-1) : 0
+                    let gear = speed < 0 ? 0 : drive.gearAt(speed,old,load:load)
+                    gears[row.id] = gear
+                    let ratio = speed < 0 ? drive.reverse : drive.gears[gear]
+                    let idle = max(310,drive.top*drive.gears.last!*turns*0.21)
+                    let rpm = max(idle*(1+0.55*load),abs(speed)*ratio*turns)
+                    let gain = mounted ? 0.145+rpm*0.000031 : 0.13+abs(speed)*0.012+load*0.055
                     engines.append(.init(id:mounted ? 0 : Int(row.id),point:centre+SIMD3(0,1.1,0),
                                          gain:gain,pitch:rpm*drive.cylinders/3840))
                 }

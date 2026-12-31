@@ -75,7 +75,6 @@ final class Soundscape {
     private var score: AVAudioPlayer?
     private var eye = SIMD3<Float>.zero, east = SIMD3<Float>.zero
     private var streetTime: Float = 0, actorInterval: Float = 0
-    private var ground = (shore: Float(0), grass: false)
     private var nearLeft: Float = 0, nearRight: Float = 0
     private var wheels: Float = 0, side: Float = 0
     private var phase: Float = 0.72, foot: Float = 1, lastMove: Float = -1
@@ -85,6 +84,7 @@ final class Soundscape {
     private var previousTrain: RailSound?
     private var signalUntil: Float = 0
     private var railTails = [(time:Float,name:String,level:Float,pan:Float)]()
+    var roof = SoundRoof()
     var rain: Float = 0, wind: Float = 0, night: Float = 0, thunder: Float = 0, snow: Float = 0
     var airship = false
     var trainSounds = true
@@ -142,13 +142,15 @@ final class Soundscape {
             }
         }
         for name in Self.beds + Self.rolling where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
-        let pulses = Self.exhaustPulses(format)
-        for key in exhaust { samples[key] = [pulses] }
+        guard let engine = samples["drive"] else { throw CocoaError(.fileReadCorruptFile) }
+        for key in exhaust { samples[key] = engine }
         watchOutput()
     }
 
-    private static let beds = ["wind", "rain", "patter", "water", "engine", "wheels", "crowd", "hiss", "rolling"]
-    private static let rolling = ["tramRoll","cycleChain","tavern"]
+    private static let beds = ["wind","rainStreet","rainRoof","rainSquall","snowDrift",
+                               "engine","wheels","crowd","hiss","rolling"]
+    private static let rolling = ["tramRoll","cycleChain","tavern","bridgeLap","lockRush","streamFlow",
+                                  "motorPull","motorTyres"]
 
     // The worker owns the whole unpublished effects graph. It never opens
     // the output device or activates a session while a menu is on screen.
@@ -157,6 +159,7 @@ final class Soundscape {
         let mixer = AVAudioMixerNode()
         let room = AVAudioMixerNode()
         let echo = AVAudioUnitDelay()
+        let snowFilter = AVAudioUnitEQ(numberOfBands:1)
         static let bells = 6, horses = 4
         var pitches: [AVAudioUnitVarispeed] = []
         var loops: [String:Loop] = [:]
@@ -171,9 +174,15 @@ final class Soundscape {
             // or between stalls. Keep weather and rail beds outside it.
             let stereo = AVAudioFormat(standardFormatWithSampleRate:format.sampleRate,channels:2)!
             engine.attach(room)
+            engine.attach(snowFilter)
             engine.attach(echo)
-            engine.connect(room,to:echo,format:stereo)
+            engine.connect(room,to:snowFilter,format:stereo)
+            engine.connect(snowFilter,to:echo,format:stereo)
             engine.connect(echo,to:mixer,format:stereo)
+            let band = snowFilter.bands[0]
+            band.filterType = .lowPass
+            band.frequency = 11000
+            band.bypass = true
             echo.delayTime = 0.033
             echo.lowPassCutoff = 5900
             echo.feedback = 22
@@ -520,7 +529,8 @@ final class Soundscape {
                 guard let index = Self.rolling.firstIndex(of:key) else { continue }
                 let rate = graph.rates[exhaust.count+index]
                 rate.rate += (note.pitch-rate.rate)*blend
-                mix(key,note.level,note.pan)
+                let road: Float = key == "motorTyres" ? (1+0.48*rain)*(1-0.52*snow) : 1
+                mix(key,note.level*road,note.pan)
                 audible |= 1 << index
             default:
                 // Only the static sample name pointer is borrowed by value.
@@ -532,9 +542,9 @@ final class Soundscape {
             let note = pending.remove(at:i).note
             let name = String(cString:note.name)
             if name == "hooves" || name == "hoofShift" {
-                let soft = name == "hooves" && (snow > 0 || note.level < 0.04)
-                play(soft ? "hoovesFar" : name,snow > 0 ? note.level*0.38 : note.level,note.pan)
-                if snow > 0 { play("snow",note.level*0.41,note.pan) }
+                let soft = name == "hooves" && (snow > 0.35 || note.level < 0.04)
+                play(soft ? "hoovesFar" : name,note.level*(1-0.62*snow),note.pan)
+                if snow > 0 { play("snowFar",note.level*0.41*snow,note.pan) }
             } else {
                 let pitched = note.kind == 1 || note.kind == 4
                 play(name,note.level,note.pan,pitch:pitched ? note.pitch : nil,horse:note.kind == 4,
@@ -543,15 +553,60 @@ final class Soundscape {
         }
     }
 
-    private func step(_ shoe: String, at floor: UInt32, volume: Float, pan: Float, distant: Bool = false) {
+    private func step(_ shoe: String, at floor: UInt32, head: SIMD3<Float>, volume: Float, pan: Float, distant: Bool = false) {
         if floor == 2 {
             play(shoe+"Far",volume*0.42,pan)
             play("grassFar",volume*0.37,pan)
-        } else if floor == 0 && snow > 0 {
-            play("snow",volume,pan)
-        } else {
-            play(distant ? shoe+"Far" : shoe,volume,pan)
-            if floor == 0 && rain > 0 && !distant { play("wet",0.4*volume*rain,pan) }
+            return
+        }
+        let exposed = floor == 0 && (snow > 0 || rain > 0) && !roof.covered(head)
+        let depth = exposed ? ease(snow,0,0.72) : 0
+        if depth > 0 { play(distant ? "snowFar" : "snow",volume*depth*1.16,pan) }
+        let damp = exposed && rain > 0
+        play(distant || damp ? shoe+"Far" : shoe,volume*(1-0.91*depth),pan)
+        if damp && !distant { play("wet",Float.random(in:0.38...0.62)*volume*rain,pan) }
+    }
+
+    // Match activity/sound.js. The open side of a doorway carries the
+    // street wash. Above the opposite shoulder the roof takes the drops.
+    private func weather(_ nav: SceneNavigation, time: Float, altitude: Float) {
+        let ground = 1-altitude
+        var cover: Float = surface > 0 || nav.coveredSeat ? 1 : 0
+        var edge: Float = 0
+        if cover == 0 && (snow > 0 || rain > 0) && ground > 0 {
+            func dry(_ x: Float, _ z: Float) -> Float { roof.covered(eye + SIMD3(x,0,z)) ? 1 : 0 }
+            let xp = dry(1.5,0), xm = dry(-1.5,0), zp = dry(0,1.5), zm = dry(0,-1.5)
+            cover = 0.72*dry(0,0)+0.07*(xp+xm+zp+zm)
+            edge = 0.43*((xp-xm)*east.x+(zp-zm)*east.z)
+        }
+        let gust: Float = 0.5+0.3*sin(time*0.61)+0.2*sin(time*1.19)
+        let open = 1-cover*(surface == 3 ? 0.58 : 0.84)
+        let taps: Float = surface == 3 ? 0.035 : (surface > 0 || nav.coveredSeat) ? 0.145 : 0.105
+        let shower = ground*rain
+        mix("rainStreet",shower*open*(0.139+0.025*gust),-edge)
+        mix("rainRoof",shower*cover*taps*(1+0.35*wind),edge)
+        mix("rainSquall",ground*wind*open*(0.14+0.09*gust),-edge+0.16*sin(0.41*time))
+        mix("snowDrift",ground*snow*open*(0.048+0.036*gust),-edge+0.21*sin(0.26*time))
+        mix("wind",open*(0.031*(1-0.72*snow)+0.062*wind+0.038*altitude))
+        if let band = graph?.snowFilter.bands.first {
+            let cutoff = 11000-6900*snow*open
+            if abs(band.frequency-cutoff) > 1 { band.frequency += (cutoff-band.frequency)*blend }
+            let bypass = snow == 0 && band.frequency > 10990
+            if band.bypass != bypass { band.bypass = bypass }
+        }
+        // The camera can turn between a flash and its thunder. Project
+        // Weather.h's stormBearing onto the listener's right at arrival.
+        if wind == 0 { boom = .infinity }
+        if thunder > 0 && time-bolt > 3 {
+            bolt = time
+            boom = time + Float.random(in:365...840)/343
+        }
+        if time >= boom {
+            let azimuth = 0.8 + floor((bolt+6)/10.4)*2.39996
+            let stereo = east.x*sin(azimuth)-east.z*cos(azimuth)
+            let level = (0.5+0.34*open)*wind/(1+(boom-bolt)*343/820)
+            play("thunder",level,simd_clamp(stereo,-0.88,0.88))
+            boom = .infinity
         }
     }
 
@@ -574,7 +629,6 @@ final class Soundscape {
         eye = observer
         east = right
         street(nav)
-        ground = nav.surroundings()
         actorInterval = max(0,min(0.1, nav.presentationTime-streetTime))
         streetTime = nav.presentationTime
         // Integrate accepted movement only. A jump to another place, a wall
@@ -588,31 +642,17 @@ final class Soundscape {
             if phase >= 1 {
                 phase -= 1
                 foot = -foot
-                step(surface == 0 && ground.grass ? "grass" : "boots",at:surface,volume:0.20+0.055*run,pan:foot*0.095)
+                step("boots",at:surface,head:eye,volume:0.20+0.055*run,pan:foot*0.095)
             }
         }
         let altitude = ease(eye.y, 12, 76)
         mix("engine", airship ? 0.19 : 0)
-        // Panning an outside camera can move the eye metres in a frame.
-        // Only an exposed flight or a storm should raise the wind.
-        let exposed = (nav.flying || airship) && !riding
-        mix("wind", (0.055*wind+(exposed ? 0.036*altitude : 0))*(surface == 0 ? 1 : 0.25))
-        mix("water", ground.shore*0.024, -0.21)
-        mix("rain", (surface == 0 ? 0.115 : 0.021)*rain*(1+0.46*wind))
-        mix("patter",surface == 0 ? 0 : 0.135*rain)
+        weather(nav,time:time,altitude:altitude)
         if time >= bird {
             bird = time + Float.random(in: 6...19)
             if surface == 0 && rain == 0 && snow == 0 && night == 0 && altitude < 0.3 {
                 play("bird", Float.random(in: 0.009...0.023), Float.random(in: -0.85...0.85))
             }
-        }
-        if thunder > 0 && time-bolt > 3 {
-            bolt = time
-            boom = time + 1.3
-        }
-        if time >= boom {
-            boom = .infinity
-            if rain > 0 { play("thunder", 0.53, Float.random(in: -0.65...0.65)) }
         }
     }
 
@@ -629,7 +669,8 @@ final class Soundscape {
         if d < 13 && floor(2*prior) < floor(2*cycles) {
             let volume = 0.115*(1-ease(d,7,13))/(1+pow(d/2.55,1.85))
             let p = SIMD2<Float>(StreetGround.grid(Double(point.x),Double(point.z)))
-            step("shoes",at:ox_sound_floor(p.x,p.y,point.y),volume:through*volume,pan:stereo,distant:d > 5)
+            step("shoes",at:ox_sound_floor(p.x,p.y,point.y),head:point+SIMD3(0,1.65,0),
+                 volume:through*volume,pan:stereo,distant:d > 5)
         }
     }
 
@@ -638,35 +679,9 @@ final class Soundscape {
         let delta = point-eye, d = simd_length(delta)
         guard d < 42 else { return }
         let stereo = pan(delta,d), strength = transmission(point)*min(1,abs(gait.pace)/1.7)
-        let rumble = (snow > 0 ? Float(0.032) : 0.087)*strength/(1+pow(d/8,1.8))
+        let rumble = (0.087-0.055*snow)*strength/(1+pow(d/8,1.8))
         wheels += rumble
         side += rumble*stereo
-    }
-
-    // Four-stroke exhaust from activity/sound.js. Each cylinder has a
-    // slightly different attack over the same low-frequency rumble.
-    private static func exhaustPulses(_ format: AVAudioFormat) -> AVAudioPCMBuffer {
-        let count = Int(2*format.sampleRate)
-        let sample = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:AVAudioFrameCount(count))!
-        sample.frameLength = sample.frameCapacity
-        let data = sample.floatChannelData![0]
-        var low: Float = 0, mid: Float = 0, high: Float = 0
-        var random: UInt32 = 413
-        for i in 0..<count {
-            random = 1664525 &* random &+ 1013904223
-            let noise = Float(Int32(bitPattern:random))/2147483648
-            low += (noise-low)*0.022
-            mid += (noise-mid)*0.17
-            high += (noise-high)*0.53
-            let t = Float(i)/Float(format.sampleRate)
-            let beat = t*32, u = beat-floor(beat)
-            let hit = exp(-5.2*u)*(1+0.084*cos(floor(beat) * .pi/2))
-            let bark = 0.47*sin(6 * .pi*u)+0.28*sin(10 * .pi*u)
-            let tap = 0.046*(high-mid)*exp(-24*((u+0.38).truncatingRemainder(dividingBy:1)))
-            let pulse = hit*(bark+0.55*(mid-low)+0.96*low)+0.13*sin(4 * .pi*u)+tap
-            data[i] = pulse*min(1,t*1300,(2-t)*100)
-        }
-        return sample
     }
 
     struct ExhaustNote {

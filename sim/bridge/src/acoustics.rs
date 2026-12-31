@@ -1,10 +1,14 @@
 //! The two mixers receive the same sound onsets, at the same displayed
 //! contacts. No listener state is part of a save or the physical simulation.
 mod horses;
-use crate::{OxfordMotion, presentation::smooth};
+mod water;
+use crate::{
+    OxfordMotion,
+    presentation::{smooth, tyres::Tyres},
+};
 use oxford_sim::{
     HZ, Pose,
-    protocol::{HORSE_STEP_MM, entity, gait, kind::*},
+    protocol::{HORSE_STEP_MM, gait, kind::*},
 };
 use std::{
     collections::HashMap,
@@ -137,8 +141,17 @@ pub struct Street {
     eye: Point,
     right: [f32; 2],
     horses: horses::Stable,
+    brakes: HashMap<u32, Brake>,
+    pub waterways: water::Waterways,
     prior: HashMap<u32, Pose>,
     current: HashMap<u32, Pose>,
+}
+#[derive(Default)]
+struct Brake {
+    slip: f32,
+    applied: bool,
+    skid: bool,
+    release: f64,
 }
 fn position(p: Pose) -> Point {
     [p.x as f32 * 0.001, p.z as f32 * 0.001, p.y as f32 * 0.001]
@@ -148,6 +161,7 @@ impl Street {
     pub fn listen(
         &mut self,
         rows: &[OxfordMotion],
+        tyres: &Tyres,
         tick: f64,
         generation: Option<u32>,
         eye: Point,
@@ -160,6 +174,7 @@ impl Street {
             || (eye[0] - self.eye[0]).abs() + (eye[1] - self.eye[1]).abs() > 15.;
         if jump {
             self.prior.clear();
+            self.brakes.clear();
             self.notes.push(OxfordSound {
                 name: c"".as_ptr(),
                 level: 0.,
@@ -173,6 +188,7 @@ impl Street {
         self.eye = eye;
         self.right = right;
         self.current.clear();
+        self.water();
         self.horses(rows, tick, if jump { 0. } else { dt }, jump);
         for row in rows {
             let p = row.pose;
@@ -180,8 +196,12 @@ impl Street {
             if p.kind != BELL && ((eye[0] - at[0]).abs() > 80. || (eye[1] - at[1]).abs() > 80.) {
                 continue;
             }
-            let old = self.prior.get(&p.id).copied();
+            let old = self.prior.get(&p.id).copied().filter(|q| q.kind == p.kind);
             match p.kind {
+                LOCK => {
+                    self.lock(p);
+                    continue;
+                }
                 BELL => {
                     // travel is civil tick, action the age of the strike.
                     // Rejoining mid-peal starts in the decay of one blow.
@@ -216,6 +236,7 @@ impl Street {
                 TRAM | CYCLE => {
                     self.transport(p, old);
                 }
+                MOTOR if tyres.motor(p) => self.motor(row, old, tick),
                 TOWNSPERSON => self.town(p, old),
                 CATTLE | PIGEON | RESIDENT => {
                     if p.kind == RESIDENT {
@@ -250,6 +271,7 @@ impl Street {
             }
             self.current.insert(p.id, p);
         }
+        self.brakes.retain(|id, _| self.current.contains_key(id));
         std::mem::swap(&mut self.current, &mut self.prior);
         self.tick = tick;
     }
@@ -310,6 +332,72 @@ impl Street {
             a.level = a.level.hypot(q.level).min(0.20);
         }
     }
+    fn motor(&mut self, row: &OxfordMotion, old: Option<Pose>, tick: f64) {
+        let p = row.pose;
+        let [x, z, y] = position(p);
+        let (u, v) = (p.dx as f32 * 1e-6, p.dz as f32 * 1e-6);
+        let speed = (p.speed as f32).abs() * 0.001;
+        let rolling = smooth(0.15, 3., speed);
+        let scrub = row.steer.abs().min(0.6);
+        let road = rolling * (0.041 + 0.007 * speed.min(14.) + 0.04 * scrub);
+        self.rolling(
+            c"motorTyres",
+            [x + u, z + v, y],
+            road,
+            6.5,
+            (0.57 + 0.074 * speed).min(1.7),
+        );
+        // Add the loaded mechanical bark near the bonnet. Each viewer
+        // also follows the individual car's gearbox for its exhaust loop.
+        let load = smooth(0.12, 1.95, row.acceleration);
+        self.rolling(
+            c"motorPull",
+            [x + 2.25 * u, z + 2.25 * v, y + 0.72],
+            0.14 * load,
+            10.,
+            0.72 + 0.2 * load + 0.035 * speed.min(15.),
+        );
+
+        let brake = self.brakes.entry(p.id).or_default();
+        let first = old.is_none() || row.continuous == 0;
+        let slipping = row.slip != brake.slip;
+        brake.slip = row.slip;
+        // Ignore ordinary coasting, including the quadratic drag at the
+        // top of a gear. Let repeated decisions count as one pedal press.
+        let decel = -row.acceleration;
+        if decel < 0.55 || speed < 0.1 {
+            brake.applied = false;
+            brake.skid = false;
+        }
+        let squeeze = decel > 1.15 + 0.002 * speed * speed && speed > 0.65;
+        let squeak = squeeze && !brake.applied && tick >= brake.release && !first;
+        let scuff = slipping && !brake.skid && !first;
+        brake.applied |= squeeze;
+        brake.skid |= slipping;
+        if squeak {
+            brake.release = tick + 0.85 * HZ as f64;
+            self.play(
+                c"motorBrake",
+                [x, z, y + 0.35],
+                0.115 + 0.065 * smooth(1., 5., decel),
+                7.5,
+                0.92 + 0.03 * (p.id % 6) as f32,
+                0,
+                0.,
+            );
+        }
+        if scuff {
+            self.play(
+                c"motorSkid",
+                [x, z, y],
+                0.14 + 0.085 * smooth(3., 11., speed),
+                9.,
+                0.91 + 0.012 * speed.min(19.),
+                0,
+                0.,
+            );
+        }
+    }
     fn transport(&mut self, p: Pose, old: Option<Pose>) {
         let at = position(p);
         let speed = p.speed as f32 * 0.001;
@@ -343,13 +431,10 @@ impl Street {
         // Let the strongest occupied table carry the room tone. A low
         // radius keeps it behind the door even on a busy St Giles evening.
         let mut at = position(p);
-        let pub_actor = p.id.wrapping_sub(entity::TOWNSPERSON + 200) < 73;
-        if pub_actor && (16..=28).contains(&(p.action & 255)) {
-            let pitch = if p.id < entity::TOWNSPERSON + 230 {
-                0.94
-            } else {
-                1.02
-            };
+        if (16..=28).contains(&(p.action & 255)) {
+            // The Eagle is west of St Giles. Its room keeps the same
+            // pitch as the closest drinker changes, even mid-conversation.
+            let pitch = if p.x < 164_000 { 0.94 } else { 1.02 };
             self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], 0.102, 2.85, pitch);
         }
         let Some(q) = old else { return };
@@ -393,7 +478,15 @@ impl Street {
             // ale hitting the measure spans the short return between them.
             20 | 24 | 25 if hit(14418) || hit(31326) => {
                 if hit(14418) {
-                    self.play(c"ale", [at[0], at[1], at[2] + 1.], 0.114, 3., 0.95, 0, 0.065);
+                    self.play(
+                        c"ale",
+                        [at[0], at[1], at[2] + 1.],
+                        0.114,
+                        3.,
+                        0.95,
+                        0,
+                        0.065,
+                    );
                 }
                 (c"pump", 0.086, 3.5, 1.2)
             }

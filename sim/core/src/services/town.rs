@@ -6,6 +6,7 @@ use crate::protocol::{entity::TOWNSPERSON as FIRST, garb::*};
 mod pubs;
 mod roebuck;
 use pubs::*;
+pub(crate) use pubs::{Booking, bookings};
 
 const MIN: u64 = 60 * HZ;
 const HOUR: u64 = 60 * MIN;
@@ -69,6 +70,22 @@ struct Street<'a> {
     emit: &'a mut dyn FnMut(Pose),
 }
 
+fn gesture(id: u32, task: u32, item: u32, age: u64) -> u32 {
+    let span = match task {
+        SET_DOWN | TAKE => HZ,
+        SEATED_SIP | STAND_SIP => 4 * HZ,
+        PULL | EAGLE_PULL | ROEBUCK_PULL => DRAW,
+        WIPE => 5 * HZ,
+        KNOCK => HZ,
+        CHOP => 3 * HZ / 2,
+        SWEEP => 2 * HZ,
+        HAWK => 3 * HZ,
+        _ => 3 * HZ + (id as u64 * 29) % HZ,
+    };
+    let phase = ((age % span) * 65536 / span) as u32;
+    task | (item << 8) | (phase << 16)
+}
+
 impl Street<'_> {
     fn clock(&self, h: u64, m: u64) -> Option<u64> {
         self.t.checked_sub(h * HOUR + m * MIN)
@@ -126,18 +143,6 @@ impl Street<'_> {
         let style = BASE + cut * VARIANTS + variant;
         let hand =
             item != 0 && task < SEATED_SIP && !matches!(task, READ | HAWK | SWEEP | CHOP | TEA);
-        let span = match task {
-            SET_DOWN | TAKE => HZ,
-            SEATED_SIP | STAND_SIP => 4 * HZ,
-            PULL | EAGLE_PULL | ROEBUCK_PULL => DRAW,
-            WIPE => 5 * HZ,
-            KNOCK => HZ,
-            CHOP => 3 * HZ / 2,
-            SWEEP => 2 * HZ,
-            HAWK => 3 * HZ,
-            _ => 3 * HZ + (id as u64 * 29) % HZ,
-        };
-        let phase = ((age % span) * 65536 / span) as u32;
         (self.emit)(Pose {
             id: FIRST + id,
             kind: kind::TOWNSPERSON,
@@ -151,7 +156,7 @@ impl Street<'_> {
             flags: bits::pack_outfit(style)
                 | bits::pack_pace(pace.max(950))
                 | bits::pack_prop(hand as u32),
-            action: task | (item << 8) | (phase << 16),
+            action: gesture(id, task, item, age),
             parent: 0,
         });
     }

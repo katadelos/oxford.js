@@ -59,8 +59,9 @@ def duration(args):
 
 
 def world_for(args):
+    world = getattr(args, "world", None)
     if args.scene:
-        if args.world:
+        if world:
             raise ValueError("Choose either --scene or --world")
         import oxscene
         with oxscene.pinned(args.scene) as scene:
@@ -69,7 +70,46 @@ def world_for(args):
             if not path.is_file():
                 raise ValueError(f"Bake scene generation {generation} with make sim-world SCENE={args.scene}")
             return path, generation
-    return args.world or ROOT / "dist/world/world.oxcity", None
+    return world or ROOT / "dist/world/world.oxcity", None
+
+
+def doorways(args):
+    if args.kind != ["doorway"] or any((args.place, args.district, args.module, args.changed,
+                                        args.compare, args.regressions, args.queue)):
+        raise ValueError("Use --kind doorway with --building, --at or --bounds on the compiled city")
+    if args.limit < 0 or args.radius < 0:
+        raise ValueError("Radius and limit must be nonnegative")
+    bounds = args.bounds
+    if args.at:
+        x, z = args.at
+        r = args.radius
+        bounds = [x-r, z-r, x+r, z+r]
+    if bounds and (not all(map(math.isfinite, bounds)) or bounds[0] > bounds[2] or bounds[1] > bounds[3]):
+        raise ValueError("Use finite bounds in west, north, east, south order")
+    world, generation = world_for(args)
+    if not RUNNER.is_file():
+        raise ValueError("Build the native runner with make sim-native")
+    proc = subprocess.run([RUNNER, "--world", world, "--doorways"], capture_output=True, text=True)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip())
+    report = json.loads(proc.stdout)
+    if generation is not None:
+        report.update(scene=args.scene, sceneGeneration=generation)
+    groups = {"blocked": [], "offsetOnly": [], "missingGround": [], "passed": []}
+    for row in report["results"]:
+        x, z = row["at"]
+        if bounds and not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
+            continue
+        if args.building and row["kind"] != args.building and not row["kind"].startswith(args.building + "/"):
+            continue
+        if not args.full and "paths" in row:
+            row["centre"] = row.pop("paths")[0]
+        groups[row["status"]].append(row)
+    issues = groups["blocked"] + groups["offsetOnly"] + groups["missingGround"]
+    report.update({group: len(rows) for group, rows in groups.items()})
+    report.update(tested=len(issues)+report["passed"], issues=len(issues),
+                  results=(issues + (groups["passed"] if args.full else []))[:args.limit])
+    return report
 
 
 def simulate(args):

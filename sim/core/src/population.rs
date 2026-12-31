@@ -1,10 +1,12 @@
 //! A resident occupies a place, waits at its threshold, or owns one live
 //! journey. The calendar wakes indoor residents. Only due path segments and
 //! contacts do work on street ticks, independent of the camera.
+mod cabs;
 mod demography;
 mod movement;
 mod patrol;
 mod plans;
+mod pubs;
 mod routing;
 mod street;
 
@@ -24,6 +26,7 @@ pub(crate) const DEFAULT_COUNT: u32 = demography::population();
 const DOOR: u32 = 1 << 31;
 const NONE: u32 = u32::MAX;
 const ROUTING: u32 = NONE - 1;
+const CAB: u32 = NONE - 2;
 const BUCKETS: usize = HORIZON as usize + 1;
 const SEARCH_BUDGET: u32 = 4096;
 
@@ -64,6 +67,8 @@ pub struct Population {
 #[derive(Serialize, Deserialize)]
 struct State {
     people: Vec<Resident>,
+    regulars: Vec<u32>,
+    fares: Vec<cabs::Fare>,
     journeys: Vec<Journey>,
     requests: VecDeque<u32>,
     pops: u32,
@@ -87,6 +92,7 @@ struct State {
 /// segment's end tick. Neither bucket order nor query order breaks ties.
 struct Index {
     graph: Network,
+    bookings: &'static [crate::services::town::Booking],
     router: Search,
     bypass: Search,
     awake: BinaryHeap<Reverse<(u64, u32)>>,
@@ -128,6 +134,7 @@ impl Index {
         }
         Self {
             graph,
+            bookings: crate::services::town::bookings(),
             router,
             bypass: Search::new(&city.walk),
             awake: awake.into(),
@@ -193,6 +200,9 @@ impl State {
                 break;
             }
             index.awake.pop();
+            if self.meet_cab(id) {
+                continue;
+            }
             self.people[id as usize - 1].slot = ROUTING;
             self.requests.push_back(id);
         }
@@ -443,8 +453,15 @@ impl Population {
             .iter()
             .filter(|p| p.work != p.home && p.work & DOOR == 0)
             .count() as u32;
+        let regulars = people
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| p.visit.is_some().then_some(i as u32 + 1))
+            .collect();
         let mut state = State {
             people,
+            regulars,
+            fares: Vec::new(),
             journeys: Vec::new(),
             requests: VecDeque::new(),
             pops: 0,
@@ -597,7 +614,11 @@ impl Population {
         {
             let door = &city.doors[(place ^ DOOR) as usize];
             if !door.through && at.within(door.x, door.z, 620) {
-                action |= if door.kind == "glazed" { 2 << 24 } else { 1 << 24 };
+                action |= if door.kind == "glazed" {
+                    2 << 24
+                } else {
+                    1 << 24
+                };
             }
         }
         Pose {
@@ -611,6 +632,7 @@ impl Population {
             speed: (u64::from(m.step) * HZ / (m.end - m.start)) as i32,
             travel: m.travel(tick).min(i32::MAX as u64) as i32,
             flags: bits::pack_held(u32::from(trip.hold != Hold::Clear))
+                | bits::pack_unsteady(p.unsteady(tick))
                 | p.profile.flags(p.pace, self.state.wet, p.pattern),
             action,
             parent: 0,
@@ -619,11 +641,28 @@ impl Population {
 
     pub(crate) fn resident_pose(&self, city: &City, tick: u64, id: u32) -> Option<Pose> {
         let resident = self.state.people.get(id.checked_sub(1)? as usize)?;
+        if resident.visit.is_some()
+            && let Some(pose) = self.visiting_pose(city, tick, id)
+        {
+            return Some(pose);
+        }
         let trip = self.state.journeys.get(resident.slot as usize)?;
         (!trip.indoor).then(|| self.pose(city, tick, trip))
     }
 
     pub fn sample(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32, out: &mut Vec<Pose>) {
+        for &id in &self.state.regulars {
+            if let Some(p) = self.visiting_pose(city, tick, id)
+                && (Point {
+                    x: p.x,
+                    z: p.z,
+                    y: p.y,
+                })
+                .within(x, z, radius)
+            {
+                out.push(p);
+            }
+        }
         for j in &self.state.journeys {
             if !j.indoor && j.motion.at(tick).within(x, z, radius) {
                 out.push(self.pose(city, tick, j));
@@ -661,9 +700,22 @@ impl Population {
             result["scheduled"] = Value::Null;
             result["action"] = json!(0);
         }
-        if p.slot == ROUTING {
+        if let Some(fare) = self.state.fares.iter().find(|f| f.id == id) {
+            result["cab"] = json!(fare.cab_id());
+            if p.slot == CAB {
+                result["state"] = json!(fare.activity());
+                result["place"] = Value::Null;
+                result["pose"] = json!(fare.pose);
+            }
+        }
+        if let Some(pose) = self.pub_pose(city, tick, id) {
+            result["state"] = json!("at_pub");
+            result["pub"] =
+                json!(self.index(city).bookings[p.visit.as_ref().unwrap().booking].name);
+            result["pose"] = json!(pose);
+        } else if p.slot == ROUTING {
             result["state"] = json!("routing");
-        } else if p.slot != NONE {
+        } else if p.slot != NONE && p.slot != CAB {
             let j = &self.state.journeys[p.slot as usize];
             result["state"] = json!(if j.indoor {
                 "awaiting_exit"
@@ -735,9 +787,15 @@ impl Population {
                 }
             }
         }
-        json!({"people":s.people.len(),"active":s.journeys.len()-blocked_exit,
+        let cab_riders = s
+            .fares
+            .iter()
+            .filter(|f| s.people[f.id as usize - 1].slot == CAB)
+            .count();
+        json!({"people":s.people.len(),"active":s.journeys.len()-blocked_exit+cab_riders,
             "districts":districts,"studentReturns":student_returns,
-            "indoors":s.people.len()-s.unassigned as usize-s.journeys.len()+blocked_exit,
+            "indoors":s.people.len()-s.unassigned as usize-s.journeys.len()+blocked_exit-cab_riders,
+            "pubFares":s.fares.iter().map(|f| json!({"resident":f.id,"cab":f.cab_id(),"state":f.activity()})).collect::<Vec<_>>(),
             "unassigned":s.unassigned,"inferredHomes":s.inferred_homes,"inferredWorkplaces":s.inferred_jobs,
             "patrolling":patrolling,"prams":prams,"dogs":dogs,
             "journeys":s.journeys.len(),"completed":s.completed,"routing":s.requests.len(),
@@ -766,6 +824,8 @@ impl Population {
             return Err(invalid());
         }
         let graph = Network::new(&city.walk);
+        let mut regulars = s.regulars.iter();
+        let mut reserved = vec![false; crate::services::town::bookings().len()];
         let mut selected = vec![false; s.people.len()];
         for &id in &s.requests {
             if id == 0
@@ -779,6 +839,25 @@ impl Population {
         }
         let mut missing = 0;
         for (i, p) in s.people.iter().enumerate() {
+            if let Some(v) = &p.visit {
+                if regulars.next() != Some(&(i as u32 + 1))
+                    || p.role == Role::Unassigned
+                    || p.patrol.is_some()
+                    || v.booking >= reserved.len()
+                    || reserved[v.booking]
+                    || v.node as usize >= city.walk.nodes.len()
+                    || v.unsteady > 3
+                    || v.stage == 0
+                    || v.stage >= p.leg_count() - 1
+                    || v.arrived > tick
+                    || v.leave >= DAY
+                    || v.set_off >= v.leave
+                    || v.travel >= v.leave - v.set_off
+                {
+                    return Err(invalid());
+                }
+                reserved[v.booking] = true;
+            }
             if p.role == Role::Unassigned {
                 if p.slot != NONE || p.wake != u64::MAX {
                     return Err(invalid());
@@ -810,6 +889,7 @@ impl Population {
                     .iter()
                     .all(|&place| valid(place))
                 || match p.slot {
+                    CAB => !s.fares.iter().any(|f| f.id == i as u32 + 1),
                     ROUTING => !selected[i],
                     NONE => p.wake <= s.tick,
                     slot => s
@@ -821,7 +901,7 @@ impl Population {
                 return Err(invalid());
             }
         }
-        if missing != s.unassigned {
+        if missing != s.unassigned || regulars.next().is_some() {
             return Err(invalid());
         }
         for (slot, j) in s.journeys.iter().enumerate() {

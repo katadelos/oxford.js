@@ -5,7 +5,25 @@ struct View {
   streetOrigin:vec4f, skyLight:vec4f, depositBase:vec4f, flash:vec4f, solar:vec4f, sunTint:vec4f,
   previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f,
   localOrigin:vec4f, pendants:array<vec4f,4>,
-  trainFrames:array<mat4x4f,4>, railLamps:array<vec4f,3>, railFire:vec4f
+  trainFrames:array<mat4x4f,4>, railLamps:array<vec4f,3>, railFire:vec4f,
+  skids:array<vec4f,49>
+}
+fn tyreInk(p:vec3f)->f32{
+  let box=view.skids[0];
+  if(any(p.xz<box.xy)||any(p.xz>box.zw)){return 0.;}
+  var ink=0.;
+  for(var i=1;i<49;i+=2){
+    let a=view.skids[i];
+    let b=view.skids[i+1];
+    if(a.w==0.){break;}
+    let d=p-a.xyz;
+    if(abs(d.y)>.13){continue;}
+    let along=abs(dot(d.xz,b.xy))-b.z;
+    let across=abs(abs(dot(d.xz,vec2f(-b.y,b.x)))-b.w);
+    let tread=(1.-smoothstep(.024,.052,across))*(1.-smoothstep(.012,.082,along));
+    ink=max(ink,a.w*tread*(1.-smoothstep(.065,.13,abs(d.y))));
+  }
+  return ink;
 }
 @group(0) @binding(31) var coverPages:texture_2d_array<f32>;
 fn cutGrad(uv:vec2f,dx:vec2f,dy:vec2f,layer:vec3f)->vec4f{
@@ -1672,6 +1690,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     }
   }
   result=nightLighting(p,n,eye,tint,result,lampGloss,fixture,roomPower);
+  if(faceNormal.y>.7&&(kind<=5.5||kind==8.||kind==9.||kind==22.)){result*=1.-tyreInk(p);}
   return vec4f(aerialLight(p,result),alpha);
 }
 @fragment fn colour(s:Surface)->@location(0) vec4f{

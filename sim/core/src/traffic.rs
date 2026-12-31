@@ -832,7 +832,7 @@ impl Traffic {
         self.index_traffic();
         for j in 0..self.drivers.len() {
             let d = &self.drivers[j];
-            if matches!(d.track, Track::Standing) || self.journey.boarding(j) {
+            if matches!(d.track, Track::Standing) || self.journey.boarding(j) || d.boarding_fare() {
                 continue;
             }
             let p = d.pose;
@@ -1124,7 +1124,7 @@ impl Traffic {
         for j in 0..self.drivers.len() {
             let (earlier, rest) = self.drivers.split_at_mut(j);
             let (d, later) = rest.split_first_mut().unwrap();
-            if matches!(d.track, Track::Standing) || self.journey.boarding(j) {
+            if matches!(d.track, Track::Standing) || self.journey.boarding(j) || d.boarding_fare() {
                 continue;
             }
             // The horse can swing into a neighbouring rig even after a

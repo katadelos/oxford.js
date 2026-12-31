@@ -1,4 +1,5 @@
 //! Display state for one observer. Never referenced by the world or a save.
+pub(crate) mod tyres;
 use crate::{OX_ERROR, OX_OK, OxfordMotion};
 use oxford_sim::{
     HZ, Pose, UNIT,
@@ -57,7 +58,18 @@ fn walk(row: &mut OxfordMotion) {
         3 => (if dress { 0.83 } else { 0.89 }) + height * 0.013,
         _ => (if dress { 0.855 } else { 0.915 }) + height * 0.014,
     };
+    let unsteady = if p.parent == 0
+        && companion == 0
+        && age != 0
+        && (p.kind == RESIDENT || p.kind == TOWNSPERSON && (p.action & 0xffff) < 16)
+    {
+        bits::unsteady(p.flags)
+    } else {
+        0
+    };
     let clip = match (companion, age, dress, pace) {
+        _ if unsteady > 1 => gait::STAGGER,
+        _ if unsteady == 1 => gait::SWAY,
         (1, ..) => gait::PUSH_PRAM,
         (2, ..) => gait::WALK_DOG,
         (_, 0, true, _) => gait::CHILD_DRESS,
@@ -78,6 +90,25 @@ fn walk(row: &mut OxfordMotion) {
     row.dress = u32::from(dress);
     row.scale = scale;
     row.build = 0.89 + ((seed >> 20) & 7) as f32 * 0.034;
+}
+
+// One wider, bracing footfall occupies two consecutive stride clips.
+// Select both from the same travelled distance. Stopping at a crossing
+// or seeking back into the walk cannot skip or repeat the recovery.
+fn stagger(row: &mut OxfordMotion) {
+    let p = row.pose;
+    let cycles = p.travel as f64 / (1000. * row.stride as f64);
+    row.phase = cycles.rem_euclid(1.) as f32;
+    let period = if bits::unsteady(p.flags) == 3 { 5 } else { 10 } + p.id % 4;
+    let step = cycles.floor() as u32 + p.id % period;
+    let left = (step / period + p.id) & 1 == 0;
+    row.clip = match (step % period, left) {
+        (0, true) => gait::CATCH_LEFT,
+        (1, true) => gait::RECOVER_LEFT,
+        (0, false) => gait::CATCH_RIGHT,
+        (1, false) => gait::RECOVER_RIGHT,
+        _ => gait::STAGGER,
+    };
 }
 
 impl OxfordMotion {
@@ -240,6 +271,8 @@ impl Interval {
         m.bank = mix(a.bank, b.bank);
         m.turn = mix(a.turn, b.turn);
         m.front = mix(a.front, b.front);
+        m.acceleration = mix(a.acceleration, b.acceleration);
+        m.slip = mix(a.slip, b.slip);
         m.weight = mix(a.weight, b.weight);
         // The high half of a town action is a wrapping stroke, e.g. the
         // cleaver over its block. Keep item and task switches discrete.
@@ -262,6 +295,7 @@ impl Interval {
 #[derive(Default)]
 pub struct OxfordPresentation {
     sounds: crate::acoustics::Street,
+    tyres: tyres::Tyres,
     generation: Option<u32>,
     tick: u64,
     begin: f64,
@@ -275,9 +309,8 @@ pub struct OxfordPresentation {
 impl OxfordPresentation {
     fn push(&mut self, poses: impl Iterator<Item = Pose>, tick: u64, generation: u32) {
         let gap = tick.saturating_sub(self.tick);
-        let continuous = self.generation == Some(generation)
-            && tick >= self.tick
-            && gap as f64 <= 12. * self.rate.clamp(1., 8.);
+        let same_run = self.generation == Some(generation) && tick >= self.tick;
+        let continuous = same_run && gap as f64 <= 12. * self.rate.clamp(1., 8.);
         self.prior.clear();
         if continuous {
             for (i, s) in self.intervals.iter().enumerate() {
@@ -285,6 +318,11 @@ impl OxfordPresentation {
             }
         } else {
             self.shown = tick as f64;
+            // A slow street upload can interrupt interpolation while the
+            // same road remains in view. Only a new timeline erases its ink.
+            if !same_run {
+                self.tyres.clear();
+            }
         }
         self.intervals.clear();
         self.tick = tick;
@@ -297,6 +335,9 @@ impl OxfordPresentation {
                 && to.follows(&old, dt)
             {
                 to.connect(old, dt);
+                if p.kind == MOTOR && self.tyres.motor(p) {
+                    tyres::braking(&mut to, old, dt);
+                }
                 self.rows[i]
             } else {
                 to
@@ -328,8 +369,15 @@ impl OxfordPresentation {
         let f = self.fraction() as f32;
         let seconds = (self.shown / HZ as f64).rem_euclid(86_400.) as f32;
         for (row, interval) in self.rows.iter_mut().zip(&self.intervals) {
+            let last = *row;
             *row = interval.sample(f);
+            if row.pose.kind == MOTOR && row.slip != last.slip && row.continuous != 0 {
+                self.tyres.mark(last, *row, self.shown);
+            }
             if matches!(row.pose.kind, RESIDENT | TOWNSPERSON | PLAYER) {
+                if row.clip == gait::STAGGER && row.stride > 0. {
+                    stagger(row);
+                }
                 let id = row.pose.id;
                 let scan = seconds * (0.88 + 0.036 * (id % 9) as f32) + (id % 997) as f32 * 2.39;
                 row.gaze = 0.35 * smooth(0.22, 0.91, scan.sin()) * (0.53 * scan).sin()
@@ -392,6 +440,24 @@ pub extern "C" fn ox_present_rows(h: &OxfordPresentation) -> *const OxfordMotion
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn ox_motor_axle(h: &mut OxfordPresentation, model: u32, rear: f32, track: f32) {
+    h.tyres.axle(model, rear, track);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_present_skids(
+    h: &mut OxfordPresentation,
+    eye_x: f32,
+    eye_z: f32,
+    x: f32,
+    z: f32,
+    c: f32,
+    s: f32,
+) -> *const tyres::Field {
+    h.tyres.field(h.shown, [eye_x, eye_z], [x, z], c, s)
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn ox_present_tick(h: &OxfordPresentation) -> f64 {
     h.shown
 }
@@ -399,6 +465,26 @@ pub extern "C" fn ox_present_tick(h: &OxfordPresentation) -> f64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_present_fraction(h: &OxfordPresentation) -> f64 {
     h.fraction()
+}
+
+/// # Safety
+/// The host lends a packed survey of `words` readable floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ox_sound_water(
+    h: &mut OxfordPresentation,
+    data: *const f32,
+    words: u32,
+) -> i32 {
+    if data.is_null() || words % 9 != 0 || words > 9 * 100_000 {
+        return OX_ERROR;
+    }
+    for i in 0..(words / 9) as usize {
+        let line = unsafe { data.cast::<[f32; 9]>().add(i).read_unaligned() };
+        if !h.sounds.waterways.add(line) {
+            return OX_ERROR;
+        }
+    }
+    OX_OK
 }
 
 #[unsafe(no_mangle)]
@@ -423,6 +509,7 @@ pub extern "C" fn ox_present_sounds(
 ) -> u32 {
     h.sounds.listen(
         &h.rows,
+        &h.tyres,
         h.shown,
         h.generation,
         [e, s, y],

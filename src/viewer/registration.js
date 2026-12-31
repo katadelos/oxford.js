@@ -30,6 +30,7 @@ export const townViews=[
   ['Carfax from above',357,349,299,44,-31],
   ['Cornmarket',300,229,136],
   // Interior views end with the distance to the fitting being inspected.
+  ['Roebuck reception',323.307,255.911,340.11,1.7,-6,2.4],
   ['Roebuck bar',320.69,247.13,310,1.7,-6,2.6],
   ['Roebuck beer engine',318.84,245.488,325,1.7,-18,1.05],
   ['Roebuck coffee room',324.99,257.54,208,1.7,-6,2.7],
@@ -127,6 +128,7 @@ export const townViews=[
   ['St John’s gardens',386,-190,253,1.7,5],
   ['St Giles',205,-128,279,1.7,13],
   ['Eagle and Child',164,-260.5,263,1.7,13],
+  ['Eagle and Child entrance',154.526,-260.73,258.98,1.7,-4,4],
   ['Eagle and Child bar',147.218,-259.306,278,1.7,-7,2.25],
   ['Eagle and Child parlour',147.92,-258.511,110,1.7,-10,2.2],
   ['Eagle and Child beer engine',144.01,-259.564,237,1.7,-38,1.05],

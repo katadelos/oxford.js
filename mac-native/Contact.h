@@ -14,7 +14,25 @@ struct VehicleField {
     float4 grid;
     uint bins[256];
     WheelPose bodies[32];
+    float4 skids[49]; // OxfordSkids. The marks remain after the vehicle has left.
 };
+
+inline float tyreInk(float3 p,constant VehicleField& field) {
+    float4 bounds=field.skids[0];
+    if(any(p.xz<bounds.xy)||any(p.xz>bounds.zw)) return 0;
+    float ink=0;
+    for(uint i=1;i<49;i+=2) {
+        float4 a=field.skids[i],b=field.skids[i+1];
+        if(a.w==0) break;
+        float3 d=p-a.xyz;
+        if(abs(d.y)>.13f) continue;
+        float along=abs(dot(d.xz,b.xy))-b.z;
+        float across=abs(abs(dot(d.xz,float2(-b.y,b.x)))-b.w);
+        float tread=(1-smoothstep(.024f,.052f,across))*(1-smoothstep(.012f,.082f,along));
+        ink=max(ink,a.w*tread*(1-smoothstep(.065f,.13f,abs(d.y))));
+    }
+    return ink;
+}
 
 inline float ellipse2(float2 p,float2 radius) {
     float2 a=p/radius;

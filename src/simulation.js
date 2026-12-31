@@ -42,7 +42,10 @@ const towns=districts($('terrain').city,install,retire,failed)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const backend=await createRenderer(canvas,scene,()=>{})
 const {city,renderer,viewport}=backend
-const air=environment(scene,renderer,city,'Clear')
+const params=new URLSearchParams(location.search)
+const requested=params.get('weather')
+const sky=['Rain','Thunderstorm','Snow'].includes(requested)?requested:'Clear'
+const air=environment(scene,renderer,city,sky)
 $('music').value=''
 const audio=soundscape(camera,air.uniforms)
 // The title can be used while districts and the simulation are loading.
@@ -53,8 +56,7 @@ const materials=prepareMinerals()
 const s=workshop(scene),plots=plotIndex(),streets=new T.Group()
 const start=startPlace()
 let ui,tick=0,pendingFrame,releaseFrame
-const params=new URLSearchParams(location.search)
-const config={scenario:params.get('scenario')??'day'}
+const config={scenario:params.get('scenario')??'day',weather:sky==='Thunderstorm'?'Rain':sky}
 // Links to a scheduled service or a round at the bar should arrive
 // before the action begins. The two scripted scenarios own their clocks.
 const at=params.get('at')
@@ -200,7 +202,7 @@ function draw(t){
   const flight=street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
   let sounds
   if(splash.open||$('atlas').open||!Number($('rate').value))audio.map()
-  else sounds=audio.frame(flight,pavement,roofs,snapshots,seconds,ui.firstPerson)
+  else sounds=audio.frame(flight,pavement,roofs,snapshots,seconds,ui.firstPerson,ui.coveredSeat)
   const far=air.update(dt,x,ground,z,distance,camera,sounds,drop?.committed&&height<235?camera.position:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   gravel(camera)

@@ -18,12 +18,13 @@ import {inscription} from '../../architecture/ornament/sculpture.js'
 import {ironBar} from '../../architecture/craft/wrought.js'
 import {band,crown,archivolt,flowerBox,gallery} from './cornmarketEastJoinery.js'
 import {saloon,saloonRooms,saloonSash} from './roebuckSaloon.js'
+import {drive as coach,span,door,floor,receptionThreshold} from './roebuckLevels.js'
 
 const lime=material('render','#dfd2bc'),stone='#c6b69d',graphite='#3a4241'
 const limewash=material('paint',trim),lead=material('lead','#75736c')
 const timber=material('wood',oak),metal=material('iron',graphite)
 const ash=material('ashlar',stone),cover=material('slate',slate)
-const coach=4.83,span=3.05,depth=10.8,eaves=10.68,rise=2.84
+const depth=10.8,eaves=10.68,rise=2.84
 function passage(f){
   const s=face(f,coach,0),gates=retain(s,'carriage-gates')
   // Shallow broken falls in the wheel courses follow the surveyed ground.
@@ -156,7 +157,9 @@ export function roebuck(s){
     source:'Taunt POX0104141, POX0103813 and POX0103780. Oxford History, Cornmarket 8–10. OS 25-inch city plate.',
     inferred:'Depth of drive, side doors, wheel courses and yard elevation. Bed mouldings, flowers and saloon interiors.'
   },{id:'carriageway',x:coach,width:span,height:3.4,clearance:3.215,reveals:sides.map(side=>({
-    side,id:side<0?'reception':'coffee',room:saloon,doors:[{id:'door',at:side<0?3.47:4.731,width:1.363,height:2.22,
+    side,id:side<0?'reception':'coffee',room:saloon,doors:[{id:'door',at:side<0?door:4.731,
+      width:receptionThreshold.width,height:receptionThreshold.height,
+      ...(side<0?{sill:floor,walkThrough:'both'}:{}),
       fanlight:'square',fanHeight:.496,kind:'glazed',paint:graphite,paired:true}]
   }))})
   passage(f)

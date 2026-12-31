@@ -2,6 +2,23 @@
 //! traffic, so each supplies its seat at the end of its own tick.
 use super::*;
 
+impl Driver {
+    pub(super) fn passenger_eye(&self, city: &City) -> Option<Pose> {
+        let vehicle = &city.vehicles[self.model as usize];
+        let seat = if let Some(spec) = vehicle.driving() {
+            spec.eye
+        } else {
+            city.seats.iter().find(|s| s.kind == vehicle.vehicle)?.seat
+        };
+        let mut to = self.pose;
+        (to.x, to.z) = ahead(self.pose, seat[0]);
+        to.x -= (self.pose.dz as i64 * seat[2] as i64 / UNIT as i64) as i32;
+        to.z += (self.pose.dx as i64 * seat[2] as i64 / UNIT as i64) as i32;
+        to.y += seat[1];
+        Some(to)
+    }
+}
+
 #[derive(Default, Clone, Copy, Serialize, Deserialize)]
 pub(super) enum Journey {
     #[default]
@@ -216,21 +233,7 @@ impl Traffic {
             return;
         };
         let d = &mut self.drivers[driver];
-        let vehicle = &city.vehicles[d.model as usize];
-        let seat = if let Some(spec) = vehicle.driving() {
-            spec.eye
-        } else {
-            city.seats
-                .iter()
-                .find(|s| s.kind == vehicle.vehicle)
-                .unwrap()
-                .seat
-        };
-        let mut to = d.pose;
-        (to.x, to.z) = ahead(d.pose, seat[0]);
-        to.x -= (d.pose.dz as i64 * seat[2] as i64 / UNIT as i64) as i32;
-        to.z += (d.pose.dx as i64 * seat[2] as i64 / UNIT as i64) as i32;
-        to.y += seat[1];
+        let mut to = d.passenger_eye(city).unwrap();
         if to.action == vehicle_action::BOARDING {
             to.action = vehicle_action::RIDING
         }

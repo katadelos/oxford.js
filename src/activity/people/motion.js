@@ -19,7 +19,7 @@ function pivot(x,y,z,rx,ry=0,rz=0){
 // Gait, "Phases of the gait cycle". The ground contact migrates from
 // heel to sole to toe. During support the pivot retreats exactly as far
 // as the root advances. Swing returns it with continuous velocity.
-function shoe(t,length,turning,side){
+function shoe(t,length,turning,side,spread=0){
   const swing=rig.swingTime(t)
   const rise=sin(PI*swing)**2
   const reach=rig.travel(t,length)
@@ -33,7 +33,7 @@ function shoe(t,length,turning,side){
   const s=sin(angle),c=cos(angle)
   const sole=angle>0?min(.048*s,.019*s+.002*c,.005*s+.004*c,.006*c):0
   const lift=rise*(turning?.052:.019+length*.026+.03*(1-rise))-sole
-  const across=turning?0:side*(rig.trackOffset-rig.hipOffset+.011*rise)
+  const across=turning?0:side*(rig.trackOffset+spread-rig.hipOffset+.011*rise)
   // Toe-out belongs to the whole footprint. Yawing about the changing
   // rocker would slide the sole sideways when it comes down flat.
   return shift(across,lift,reach)
@@ -333,20 +333,29 @@ function pose(clip,phase,grip=morrisGrip){
   const sway=sin(cycle-.13)*effort,reach=cos(cycle+.12)*effort*ease
   const rest=clip===rig.idle||clip===rig.talk||clip===rig.pramWait||clip===rig.dogWait||!!keys
   const watch=clip===rig.observe
+  // The foot goes out first. The body overshoots and drops onto that knee,
+  // the far arm rises, then the shoulders recover before the head comes up.
+  const unsteady=clip===rig.sway?.48:clip>=rig.stagger&&clip<=rig.recoverRight?1:0
+  const catchSide=clip>=rig.catchLeft&&clip<=rig.recoverRight?(clip<=rig.recoverLeft?-1:1):0
+  const at=catchSide?rig.brace(clip,phase):2
+  const tip=smoothstep(at,-.29,.049)-smoothstep(at,.083,.41)
+  const bend=smoothstep(at,-.09,.093)-smoothstep(at,.13,.49)
+  const arms=smoothstep(at,-.25,.074)-smoothstep(at,.21,.71)
+  const downcast=smoothstep(at,-.14,.205)-smoothstep(at,.31,.84)
   // Move the centre of mass over the planted leg. During single support
   // the unloaded hip drops while the shoulder above it rises. The lowest
   // point follows heel strike as the knee accepts the weight.
   const weight=rest?.039*sin(cycle)+.012:working||hitching?.032*sin(cycle-.23):steering?.017*sin(cycle):0
-  const balance=weight-(turning?.079:.033)*sway
+  const balance=weight-(turning?.079:.033)*sway-.044*unsteady*sin(cycle-.49)+.084*catchSide*tip
   const drop=max(.013,.105*length*length-.013)+(child?.016:0)
   const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:
     clip===rig.hookTrace?.144:clip===rig.bellyBand?.063:clip===rig.liftShaft?.171*max(0,1-6*phase):
     climbing?.109+.045*cos(2*cycle):ducking?.226:0
   const lift=sitting?(driving?rig.seatHeight+.09:tram?.523:bench?.559:.548)-.86:
     boarding?-.115*sin(phase*PI)**2:platform?-.014:
-    effort?-.01-drop*cos(cycle+.13)**2:
+    effort?-.01-drop*cos(cycle+.13)**2-.013*unsteady-.075*bend:
     working||hitching||climbing||ducking?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
-  const retreat=working&&!watch||hitching||ducking?-.041-load*.61:carrying?-.017:steering?-.031:0
+  const retreat=working&&!watch||hitching||ducking?-.041-load*.61:carrying?-.017:steering?-.031:.025*tip
   const hip=out[rig.pelvis]=shift(balance,lift,retreat)
     .multiply(pivot(0,.86,0,0,.103*reach+.55*weight,-.042*sway+.83*weight))
   let lean=slow?.128:clip===rig.brisk?.098:.057,twist=-.103*reach,roll=.03*sway
@@ -357,7 +366,12 @@ function pose(clip,phase,grip=morrisGrip){
     twist*=.4
   }
   let bounce=0,scan=0
-  if(keys){
+  if(unsteady){
+    lean+=unsteady*(.044+.047*sin(cycle-.93))+.245*tip
+    roll+=unsteady*(.099*sin(cycle-.82)+.022*cos(2*cycle))-.20*catchSide*tip
+    twist+=.075*unsteady*sin(cycle-.68)+.105*catchSide*arms
+    scan=.31*unsteady*sin(cycle-1.6)+.33*catchSide*downcast
+  }else if(keys){
     const reach=smoothstep(sin(cycle-1.17),-.68,.89)
     const looking=clip===rig.sorting||clip===rig.inspect
     lean+=looking?.108+.156*reach:clip===rig.offer?.197*reach:clip===rig.listen?.069:.054*reach
@@ -474,13 +488,15 @@ function pose(clip,phase,grip=morrisGrip){
   // At a pause the walker looks into the hood or down at the dog.
   const glance=(pram||dog)&&rest?smoothstep(sin(cycle),.11,.81):0
   out[rig.head]=shift(0,-.17*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
-    pitch+nod+glance*(pram?.4:.64),.081*cos(cycle-.22)*effort*ease+.31*scan+(dog?.56*glance:0),-.69*roll))
+    pitch+nod+glance*(pram?.4:.64)+.225*downcast+.023*unsteady,
+    .081*cos(cycle-.22)*effort*ease+.31*scan+(dog?.56*glance:0),(-.69+.32*unsteady)*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
     leg(out,i,hip,boarding?tramFoot(i,phase):platform?shift(side*.051,0,side*.059):
       climbing?stepUp(i,phase,clip):
       motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):
-      length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting,coach,cab))
+      length||turning?shoe((phase+i*.5)%1,length,turning,side,rig.extraTrack(clip,phase,side)):
+      station(side,working||steering||hitching,driving,sitting,coach,cab))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
     if(pub)continue
     if(platform||boarding){
@@ -539,10 +555,12 @@ function pose(clip,phase,grip=morrisGrip){
     // of emphasis and a much slower return to the resting position.
     const beat=clip===rig.talk&&!i?smoothstep(sin(cycle-1),-.66,.81):0
     const swing=side*effort*ease*(1+side*.055)*cos(cycle-.09+.047*side)
-    const pitch=.114-.231*swing-.214*beat+(rest?.021*sin(cycle+side):0)
-    const open=.026+.015*effort+.073*beat
+    const pitch=.114-.231*swing-.214*beat+(rest?.021*sin(cycle+side):0)-.27*arms
+    const open=.026+.015*effort+.073*beat+unsteady*(.121+.067*side*sin(cycle-.22))+
+      arms*(side===catchSide?.34:.83)
     out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,pitch,-side*.11,side*open))
-    const bend=(child?.51:clip===rig.purposeful?.282:.179)+.106*side*effort*ease*cos(cycle-.46)+beat*(1.16+.17*sin(2*cycle))
+    const bend=(child?.51:clip===rig.purposeful?.282:.179)+.106*side*effort*ease*cos(cycle-.46)+
+      beat*(1.16+.17*sin(2*cycle))+.18*arms
     out[rig.forearm+i]=out[rig.upperArm+i].clone().multiply(
       pivot(side*.22,1.035,.006,-bend,-side*(.092*swing+.17*beat),side*.01))
     out[rig.fingers+i]=out[rig.forearm+i].clone().multiply(
@@ -551,7 +569,7 @@ function pose(clip,phase,grip=morrisGrip){
   // Pull the front and train independently from the waist, keeping
   // the cloth clear of the two moving boot uppers through swing.
   let front=0,back=0
-  if(clip===rig.dress||clip===rig.quickDress||clip===rig.childDress||clip===rig.slowDress||pram||dog){
+  if(clip===rig.dress||clip===rig.quickDress||clip===rig.childDress||clip===rig.slowDress||pram||dog||unsteady){
     for(let i=0;i<2;i++){
       const foot=out[rig.boot+i]
       const x=(2*i-1)*rig.hipOffset

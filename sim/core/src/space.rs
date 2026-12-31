@@ -163,6 +163,38 @@ struct RoadSection {
 }
 
 impl City {
+    pub const PLAYER_RADIUS: i32 = 230;
+
+    /// Static part of a player's step. At the start of a probe there is
+    /// no previous floor, so snap to the landing nearest the given level.
+    pub fn walking_level(
+        &self,
+        x: i32,
+        z: i32,
+        feet: i32,
+        previous_deck: Option<bool>,
+    ) -> Result<(i32, bool), &'static str> {
+        if let Some(h) = self
+            .deck(x, z, feet, previous_deck.is_none())
+            .map_err(|_| "deck")?
+        {
+            return Ok((h, true));
+        }
+        if !self.clear(x, z, Self::PLAYER_RADIUS) {
+            return Err("obstacle");
+        }
+        let ground = self
+            .road_level(x, z, 0)
+            .or_else(|| self.ground(x, z, 12_000, false).map(|p| p[2]))
+            .ok_or("no-ground")?;
+        let h = match previous_deck {
+            Some(true) if feet.abs_diff(ground) > 350 => return Err("level"),
+            Some(_) => feet + (ground - feet).clamp(-35, 35),
+            None => ground,
+        };
+        Ok((h, false))
+    }
+
     /// A point may be on a gallery, its stair or the ground floor. Use
     /// the level under the player's feet to choose the adjacent surface.
     pub(crate) fn deck(&self, x: i32, z: i32, feet: i32, snap: bool) -> Result<Option<i32>, ()> {

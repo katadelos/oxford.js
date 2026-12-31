@@ -14,6 +14,8 @@ function station(x,z){
 }
 const sill=world(...station(entry,0))
 export const floorHeight=()=>heightAt(...sill)+2*step
+export const eagleThreshold={kind:'st-giles/49/entry',at:station(entry,-.27),normal:[s,c],
+  width:1.09,height:2.22,level:floorHeight}
 
 export function eagleFrame(s){
   const base=s.level(...origin)

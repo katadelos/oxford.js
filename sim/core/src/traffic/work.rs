@@ -26,6 +26,12 @@ fn berth(city: &City, node: usize) -> (i32, i32) {
     (p.x.div_euclid(8000), p.z.div_euclid(8000))
 }
 
+impl Driver {
+    pub(super) fn boarding_fare(&self) -> bool {
+        self.work.is_some() && self.pose.action == vehicle_action::BOARDING
+    }
+}
+
 impl Fleet {
     pub fn new(city: &City) -> Self {
         let network = Network::new(city);
@@ -136,6 +142,92 @@ impl Fleet {
 }
 
 impl Traffic {
+    // The rank is reserved for player hires. A resident can book a working
+    // carriage on its rounds. Both calls use the same kerb and turning
+    // rules as a hire, with a pedestrian connection checked before booking.
+    pub(crate) fn cab_to(
+        &mut self,
+        city: &City,
+        x: i32,
+        z: i32,
+        driver: Option<usize>,
+        pavement: impl FnOnce(Pose) -> Option<u32>,
+    ) -> Option<(usize, u32)> {
+        let fleet = self.fleet.as_mut()?;
+        let node = fleet.network.origin(
+            city,
+            Pose {
+                x,
+                z,
+                ..Pose::default()
+            },
+        )?;
+        let available = self.drivers.iter().enumerate().filter_map(|(j, d)| {
+            let w = d.work.as_ref()?;
+            if let Some(i) = driver {
+                return (i == j).then_some((j, d.pose));
+            }
+            let vehicle = &city.vehicles[d.model as usize];
+            (d.pose.action == vehicle_action::FREE
+                && matches!(
+                    vehicle.vehicle.as_str(),
+                    "hansom" | "victoria" | "brougham" | "landau"
+                )
+                && d.passenger_eye(city).is_some()
+                && (w.departure != 0 || !matches!(w.job.purpose, duties::Purpose::SetDown))
+                && distance(x - d.pose.x, z - d.pose.z) < 440_000)
+                .then_some((j, d.pose))
+        });
+        let (j, path) = fleet
+            .network
+            .request(city, x, z, available, &self.drivers)?;
+        let end = *path.lengths.last()?;
+        if end < 5500 || (driver.is_none() && end > 540_000) {
+            return None;
+        }
+        let d = &mut self.drivers[j];
+        let mut arrival = d.pose;
+        place(&mut arrival, &path.points, &path.lengths, end);
+        let stop = pavement(arrival)?;
+        let w = d.work.as_mut()?;
+        let old = berth(city, w.job.node);
+        let new = berth(city, node);
+        if old != new && fleet.booked.contains(&new) {
+            return None;
+        }
+        fleet.network.release(&w.single);
+        w.single.clear();
+        fleet.booked.remove(&old);
+        fleet.booked.insert(new);
+        w.job.node = node;
+        w.departure = 0;
+        (w.job.purpose, d.pose.action) = if driver.is_none() {
+            (duties::Purpose::CollectPassenger, vehicle_action::APPROACH)
+        } else {
+            (duties::Purpose::SetDown, vehicle_action::BOARDING)
+        };
+        d.route(Track::Trip(path));
+        Some((j, stop))
+    }
+
+    pub(crate) fn fare_seat(&self, city: &City, driver: usize) -> Option<(Pose, bool)> {
+        let d = self.drivers.get(driver)?;
+        d.work.as_ref()?;
+        Some((d.passenger_eye(city)?, matches!(d.track, Track::Standing)))
+    }
+
+    pub(crate) fn depart_cab(&mut self, driver: usize) {
+        self.drivers[driver].pose.action = vehicle_action::RIDING;
+    }
+
+    pub(crate) fn release_cab(&mut self, driver: usize, now: u64) {
+        let d = &mut self.drivers[driver];
+        d.pose.action = vehicle_action::FREE;
+        if matches!(d.track, Track::Standing) {
+            d.work.as_mut().unwrap().departure = now + 4 * HZ;
+        }
+    }
+
     pub(crate) fn restore_fleet(&mut self, city: &City) {
         if !self.drivers.is_empty() {
             let mut f = Fleet::new(city);
@@ -157,6 +249,11 @@ impl Traffic {
             }
             let d = &self.drivers[j];
             let Some(w) = &d.work else { continue };
+            // A passenger, including one still coming out to meet the
+            // carriage, owns its departure clock and the exact kerb stop.
+            if d.pose.action != vehicle_action::FREE {
+                continue;
+            }
             if w.departure != 0 && now >= w.departure {
                 let start = w.job.node;
                 let leg = w.completed;

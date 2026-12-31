@@ -10,6 +10,8 @@ pub struct OxfordMotion {
     pub bank: f32,
     pub turn: f32,
     pub front: f32,
+    pub acceleration: f32,
+    pub slip: f32,
     pub stride: f32,
     pub phase: f32,
     pub weight: f32,
@@ -61,34 +63,38 @@ const _: () = assert!(std::mem::offset_of!(OxfordMotion, turn) == 64);
 const _: fn(OxfordMotion) -> f32 = |row| row.turn;
 const _: () = assert!(std::mem::offset_of!(OxfordMotion, front) == 68);
 const _: fn(OxfordMotion) -> f32 = |row| row.front;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, stride) == 72);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, acceleration) == 72);
+const _: fn(OxfordMotion) -> f32 = |row| row.acceleration;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, slip) == 76);
+const _: fn(OxfordMotion) -> f32 = |row| row.slip;
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, stride) == 80);
 const _: fn(OxfordMotion) -> f32 = |row| row.stride;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, phase) == 76);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, phase) == 84);
 const _: fn(OxfordMotion) -> f32 = |row| row.phase;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, weight) == 80);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, weight) == 88);
 const _: fn(OxfordMotion) -> f32 = |row| row.weight;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, continuous) == 84);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, continuous) == 92);
 const _: fn(OxfordMotion) -> u32 = |row| row.continuous;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, clip) == 88);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, clip) == 96);
 const _: fn(OxfordMotion) -> u32 = |row| row.clip;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, style) == 92);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, style) == 100);
 const _: fn(OxfordMotion) -> u32 = |row| row.style;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, dress) == 96);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, dress) == 104);
 const _: fn(OxfordMotion) -> u32 = |row| row.dress;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, scale) == 100);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, scale) == 108);
 const _: fn(OxfordMotion) -> f32 = |row| row.scale;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, build) == 104);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, build) == 112);
 const _: fn(OxfordMotion) -> f32 = |row| row.build;
-const _: () = assert!(std::mem::offset_of!(OxfordMotion, gaze) == 108);
+const _: () = assert!(std::mem::offset_of!(OxfordMotion, gaze) == 116);
 const _: fn(OxfordMotion) -> f32 = |row| row.gaze;
-const _: () = assert!(std::mem::size_of::<OxfordMotion>() == 112);
+const _: () = assert!(std::mem::size_of::<OxfordMotion>() == 120);
 const OX_ABI: i32 = 1;
 const OX_OK: i32 = 0;
 const OX_IDLE: i32 = 1;
 const OX_STOPPED: i32 = 2;
 const OX_YIELD: i32 = 3;
 const OX_ERROR: i32 = -1;
-const LAYOUT: &[u8] = br#"{"stride":12,"offset":{"id":0,"kind":1,"x":2,"y":3,"z":4,"dx":5,"dz":6,"speed":7,"travel":8,"flags":9,"action":10,"parent":11},"motion":{"stride":28,"offset":{"pose":0,"heading":12,"steer":13,"pitch":14,"bank":15,"turn":16,"front":17,"stride":18,"phase":19,"weight":20,"continuous":21,"clip":22,"style":23,"dress":24,"scale":25,"build":26,"gaze":27}},"OX_ABI":1,"OX_OK":0,"OX_IDLE":1,"OX_STOPPED":2,"OX_YIELD":3,"OX_ERROR":-1}"#;
+const LAYOUT: &[u8] = br#"{"stride":12,"offset":{"id":0,"kind":1,"x":2,"y":3,"z":4,"dx":5,"dz":6,"speed":7,"travel":8,"flags":9,"action":10,"parent":11},"motion":{"stride":30,"offset":{"pose":0,"heading":12,"steer":13,"pitch":14,"bank":15,"turn":16,"front":17,"acceleration":18,"slip":19,"stride":20,"phase":21,"weight":22,"continuous":23,"clip":24,"style":25,"dress":26,"scale":27,"build":28,"gaze":29}},"OX_ABI":1,"OX_OK":0,"OX_IDLE":1,"OX_STOPPED":2,"OX_YIELD":3,"OX_ERROR":-1}"#;
 
 #[repr(C)]
 pub struct OxfordMotorRig {

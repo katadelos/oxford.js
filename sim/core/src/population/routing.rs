@@ -102,6 +102,26 @@ impl Network {
         self.outgoing(from).iter().any(|edge| edge.to == to)
     }
 
+    pub fn catchment(&self, city: &City, origin: u32, limit: u32) -> Vec<u32> {
+        let mut lengths = vec![u32::MAX; city.walk.nodes.len()];
+        let mut frontier = BinaryHeap::from([Reverse((0, origin))]);
+        lengths[origin as usize] = 0;
+        while let Some(Reverse((distance, node))) = frontier.pop() {
+            if distance != lengths[node as usize] {
+                continue;
+            }
+            let from = point(city, node);
+            for edge in self.outgoing(node) {
+                let d = distance + from.distance(point(city, edge.to));
+                if d <= limit && d < lengths[edge.to as usize] {
+                    lengths[edge.to as usize] = d;
+                    frontier.push(Reverse((d, edge.to)));
+                }
+            }
+        }
+        lengths
+    }
+
     /// Components with no path out cannot support a home-to-work assignment.
     pub fn districts(&self) -> Vec<u32> {
         let mut component = vec![NONE; self.start.len() - 1];

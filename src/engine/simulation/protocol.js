@@ -63,7 +63,7 @@ export const Tack=Object.freeze({
   offLoop:1024,
   bellyband:2048,
 })
-export const stepLength=Object.freeze([0, 0.555, 0.68, 0.749, 0.555, 0.483, 0, 0, 0, 0.66, 0, 0, 0, 0, 0, 0, 0, 0.555, 0, 0, 0, 0, 0.604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.609, 0.566, 0.715, 0.538, 0, 0, 0, 0, 0.493, 0, 0, 0.582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.555, 0.555, 0, 0, 0, 0, 0, 0])
+export const stepLength=Object.freeze([0, 0.555, 0.68, 0.749, 0.555, 0.483, 0, 0, 0, 0.66, 0, 0, 0, 0, 0, 0, 0, 0.555, 0, 0, 0, 0, 0.604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.609, 0.566, 0.715, 0.538, 0, 0, 0, 0, 0.493, 0, 0, 0.582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.555, 0.555, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.535, 0.502, 0.502, 0.502, 0.502, 0.502])
 export const [horseStride,horseBackStride]=Object.freeze([1.84, 0.98])
 export const Unit=Object.freeze({
   HZ:60,
@@ -110,6 +110,12 @@ export const Gait=Object.freeze({
   SLOW_DRESS:40,
   PUSH_PRAM:55,
   WALK_DOG:56,
+  SWAY:107,
+  STAGGER:108,
+  CATCH_LEFT:109,
+  RECOVER_LEFT:110,
+  CATCH_RIGHT:111,
+  RECOVER_RIGHT:112,
 })
 export const Kind=Object.freeze({
   RESIDENT:1,
@@ -285,6 +291,7 @@ export const Bits=Object.freeze({
   companion:word=>(word>>>13)&3,
   prop:word=>(word>>>15)&3,
   pace:word=>(word>>>17)&2047,
+  unsteady:word=>(word>>>28)&3,
   model:word=>word&65535,
   steering:word=>word>>16,
   bank:word=>(word<<16)>>16,

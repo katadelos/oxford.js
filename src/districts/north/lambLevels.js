@@ -5,6 +5,11 @@ import {passageSections} from './lambPassagePlan.js'
 export const rise=.15,paving=.044,covered=6.12,jamb=1.20,end=4.43
 export const tap=5.43,porch=9.06,stepOut=.251
 const width=Math.hypot(.9,9.35),centre=world(208.42,-281.125)
+const c=.9/width,s=9.35/width
+export const lambThresholds=[['door',tap,1.25,2.21],['porch',porch,1.21,2.06]].map(([id,d,width,height])=>({
+  id,d,width,height,kind:'st-giles/east/12/lane/'+id,normal:[c,s],
+  at:[208.42+c*jamb+s*d,-281.125+s*jamb-c*d],level:()=>heightAt(...centre)+rise
+}))
 const boundary=[...passageSections.map(p=>p[0]),...passageSections.map(p=>p[1]).reverse()]
 
 function inLane(a,b){

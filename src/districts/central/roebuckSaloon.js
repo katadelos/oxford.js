@@ -16,12 +16,13 @@ import {beerEngine,goblet,tankard} from '../../architecture/innFittings.js'
 import {bottle} from '../../architecture/barStock.js'
 import {walls,casing,ceiling as ceilingTrim} from './roebuckJoinery.js'
 import {barBack,barCase,service,stool,post,office} from './roebuckService.js'
+import {floor,back as depth} from './roebuckLevels.js'
 
-const floor=.148,ceiling=3.342,high=ceiling-floor
+const ceiling=3.342,high=ceiling-floor
 const oak=material('wood','#6b412b'),gold=material('brass','#b68b4e')
 const bright=reliefColour(gold.tint,'polishedBrass')
 const show=ornament=>({ornament})
-export const saloon={floor:floor-.044,ceiling,depth:5.758}
+export const saloon={floor:floor-.044,ceiling,depth}
 const back=-saloon.depth
 
 export function saloonSash(f,i,opening){
@@ -64,8 +65,10 @@ function buffet(f){
 function publicBar(f){
   const rack=face(f,0,back+.105)
   shelves(rack,{width:2.984,height:2.654,tiers:5,colour:oak})
+  rack.obstacle(0,.13,2.984,.47)
   barBack(rack)
   const counter=face(f,.255,-2.314)
+  counter.obstacle(0,0,2.953,.784)
   counter.box(0,.505,0,2.91,1.01,.619,oak)
   for(let i=-2;i<=2;i++)panel(face(counter,.574*i,.347),{width:.571,height:.966,colour:oak})
   counter.box(0,.989,0,2.953,.056,.784,oak)
@@ -81,6 +84,7 @@ function publicBar(f){
     revolve(seat,reliefColour(oak.tint,'glaze'),[[0,.168],[.039,.162],[.084,.077],[.463,.038],
       [.546,.079],[.564,.082],[.631,.052],[.669,.197],[.708,.206]],{steps:16,range:95,caps:true})
     seat.cyl(0,.714,0,.189,.202,.052,show('#713733'),20)
+    seat.obstacle(0,0,.405,.405)
     stool(seat)
   }
   counter.cyl(0,.172,.566,.027,.027,2.791,gold,12,pi/2)
@@ -96,6 +100,8 @@ export function saloonRooms(front,cheeks){
   // A partition stops short of the back passage, so both the bar
   // and the writing tables have an approach from the side door.
   f.box(divide,high/2,-1.758,.126,high,3.196,'#d7c7a9')
+  f.obstacle(divide,-1.79,.16,3.26)
+  f.obstacle(-front.w/2+.65,-2.959,1.3,2.01)
   walls(f,front.w,divide)
   ceilingTrim(f,-front.w/2+.16,divide,-7.132,-1.912)
   ceilingTrim(f,divide,north.edge-.16,-.144,-2.63)
@@ -105,6 +111,8 @@ export function saloonRooms(front,cheeks){
   publicBar(face(f,-6.993,0))
   // The bell, keys and ledger are within reach from behind the counter.
   const desk=face(f,-.83,back+1.347)
+  desk.obstacle(0,0,3.869,.682)
+  desk.obstacle(.314,-1.102,1.68,.167)
   desk.box(0,.519,0,3.775,1.037,.489,oak)
   desk.box(0,1.057,0,3.869,.085,.682,oak)
   for(let j=-2;j<=2;j++)panel(face(desk,j*.741,.285),{width:.737,height:1.013})
@@ -126,7 +134,9 @@ export function saloonRooms(front,cheeks){
   office(desk,keys)
   post(face(f,-2.314,back+.074))
   writingDesk(f,-2.313,-1.045,.084)
+  f.obstacle(-2.313,-1.045,1.46,1.07,.084)
   teaTable(f,1.344,-1.362,-.304,2)
+  f.obstacle(1.344,-1.362,1.68,.88,-.304)
   picture(f,1.744,1.836,back+.013,1,1.19)
   gasPendant(f,-.144,-2.63,high-.043,2.284)
   buffet(face(f,8.521,back+.454))

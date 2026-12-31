@@ -15,9 +15,22 @@ export async function presentation(compiled,layout){
     return data
   }
   const rig={
+    water(lines){
+      const ptr=api.ox_alloc(lines.byteLength)
+      if(!ptr)throw Error('Insufficient memory for the water survey')
+      new Float32Array(api.memory.buffer,ptr,lines.length).set(lines)
+      const status=api.ox_sound_water(h,ptr,lines.length)
+      api.ox_free(ptr,lines.byteLength)
+      if(status!==layout.OX_OK)throw Error('Invalid water sound survey')
+    },
     horses(model,count,front,dray){api.ox_sound_team(h,model,count,+front,+dray)},
+    axle(model,rear,track){api.ox_motor_axle(h,model,rear,track)},
+    skids(out,eye,origin,c,s){
+      const ptr=api.ox_present_skids(h,eye.x,eye.z,origin[0],origin[1],c,s)
+      out.set(new Float32Array(api.memory.buffer,ptr,out.length))
+    },
     motor(out,p,radius,model,fl,fr,rl,rr){
-      api.ox_motor_rig(view,p.travel*.001,p.steer,p.turn,p.front,radius,model.track,model.wheelbase,model.pin,fl,fr,rl,rr)
+      api.ox_motor_rig(view,p.travel*.001,p.slip,p.steer,p.turn,p.front,radius,model.track,model.wheelbase,model.pin,fl,fr,rl,rr)
       return readMotorRig(out,floats())
     },
     team(out,p,front,lift,board){
@@ -64,6 +77,10 @@ export async function presentation(compiled,layout){
       p.speed=i[r+o.speed];p.travel=i[r+o.travel]
       p.heading=f[k+m.heading];p.steer=f[k+m.steer];p.pitch=f[k+m.pitch];p.bank=f[k+m.bank]
       p.turn=f[k+m.turn];p.front=f[k+m.front];p.stride=f[k+m.stride]
+      if(p.kind===Kind.MOTOR){
+        p.slip=f[k+m.slip]
+        p.acceleration=f[k+m.acceleration]
+      }
       if(p.kind===Kind.RESIDENT||p.kind===Kind.TOWNSPERSON||p.kind===Kind.PLAYER){
         p.style=u[k+m.style];p.lady=!!u[k+m.dress]
         p.scale=f[k+m.scale];p.build=f[k+m.build];p.gaze=f[k+m.gaze]

@@ -1,6 +1,6 @@
 import {footsteps} from '../../src/data/footsteps.js'
 import {strikes} from '../../src/data/hoofbeats.js'
-import {impacts,rate,sampler,roofDrops} from '../../src/activity/samples.js'
+import {impacts,rate,sampler} from '../../src/activity/samples.js'
 import {voices as railway} from '../../src/rail/voices.js'
 
 const tau=2*Math.PI
@@ -27,7 +27,7 @@ export async function sound(write){
   for(const [name,bank] of Object.entries({...footsteps,hooves:strikes})){
     for(const [near,far] of impacts(context,bank)){
       store(name,near)
-      if(['hooves','shoes','boots','grass'].includes(name))store(name+'Far',far)
+      if(['hooves','shoes','boots','grass','snow'].includes(name))store(name+'Far',far)
     }
   }
   // Keep the railmotor's communication bell distinct from the tower.
@@ -39,15 +39,11 @@ export async function sound(write){
   for(const buffer of light)store('light',buffer)
 
   const {sin,exp}=Math
-  store('patter',roofDrops(make))
   store('bird',make(.86,t=>{
     const u=t%.215
     return sin(Math.PI*u/.215)**3*sin(tau*((2360-320*t)*u+560*u*u)+3*sin(138*t))
   }))
   store('wind',make(5.8,(t,l,m)=>(3.3*l+.18*m)*(.7+.18*sin(3*t)+.12*sin(7*t))))
-  store('water',make(9.7,(t,l,m,h)=>(1.24*l+.42*m)*(.8+.21*sin(3.5*t))+
-    (.53*m+.27*h)*(.36+.21*sin(5*t)+.09*sin(14*t))))
-  store('rain',make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*sin(27000*t)))
   store('thunder',make(5.6,(t,l,m,h)=>exp(-t*8)*(.83*m+.32*h)+
     (2.4*l+.14*m)*(.83+.21*sin(9*t)+.19*sin(15*t))*exp(-t*.84)))
   store('engine',make(4,(t,l,m)=>(.26*sin(tau*60*t)+.22*sin(tau*60.75*t)+

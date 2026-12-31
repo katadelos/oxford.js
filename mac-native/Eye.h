@@ -131,6 +131,7 @@ inline float2 localVisibility(float3 p,float shine,Contact contact,constant View
                               ) {
     float light=1-contact.loss*(1-.62*shine);
     if(wheels.grid.z>0) light*=vehicleContact(p,contact.upward,wheels);
+    if(contact.upward>.7f) light*=1-tyreInk(p,wheels);
     float open=1;
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
     // The cached scene includes the direct light visible at each point.

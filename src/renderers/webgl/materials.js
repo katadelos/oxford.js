@@ -194,6 +194,23 @@ export function materials(scene,air,renderer,atlas,cover,initial){
     #endif
     ${atlasUV}
     uniform sampler2D roadMap;
+    uniform vec4 skids[49];
+    // Test height as well as plan, to keep rubber on the correct bridge deck.
+    float tyreInk(vec3 p){
+      if(any(lessThan(p.xz,skids[0].xy))||any(greaterThan(p.xz,skids[0].zw)))return 0.;
+      float ink=0.;
+      for(int i=1;i<49;i+=2){
+        vec4 a=skids[i],b=skids[i+1];
+        if(a.w==0.)break;
+        vec3 d=p-a.xyz;
+        if(abs(d.y)>.13)continue;
+        float along=abs(dot(d.xz,b.xy))-b.z;
+        float across=abs(abs(dot(d.xz,vec2(-b.y,b.x)))-b.w);
+        float tread=(1.-smoothstep(.024,.052,across))*(1.-smoothstep(.012,.082,along));
+        ink=max(ink,a.w*tread*(1.-smoothstep(.065,.13,abs(d.y))));
+      }
+      return ink;
+    }
     uniform vec3 skyLight,sunDir,zenith;
     ${aerialField}
     ${filmShader}
@@ -574,6 +591,7 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       }
       #endif
     #endif
+    if(!actor&&axis.y>.7)weather*=1.-tyreInk(site);
     outgoingLight*=weather;
     #ifdef CLEAR_QUARRY
       // Light scattered by individual leaded panes in the Divinity School.

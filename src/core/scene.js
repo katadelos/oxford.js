@@ -254,10 +254,13 @@ export function workshop(scene,fixed=false,{compact=profile.compact,architecture
     const {door,kind,paired}=color
     const width=paired?w/2:w,c=Math.cos(a),s=Math.sin(a)
     for(let i=0;i<(paired?2:1);i++){
-      const u=-w/2+i*width+.006
+      const open=paired&&color.walkThrough==='both',leaf=width-.012
+      // A pair pinned open against the two inner reveals. The right
+      // leaf is drawn from its meeting stile back to its hinge.
+      const u=-w/2+i*width+.006+(open&&i?leaf:0),v=open&&i?-leaf:0
       const hand=color.walkThrough==='right'?1:i
       place('leaf/'+kind+'/'+hand,()=>doorLeaf(kind,hand===1),
-        x+c*u,y-h/2+.005,z-s*u,width-.012,h-.009,1,door,a)
+        x+c*u+s*v,y-h/2+.005,z-s*u+c*v,leaf,h-.009,1,door,a+(open?(i?-.5:.5)*Math.PI:0))
     }
   }
   const joinery=architecture?windowJoinery(solid,scene,fitWindow,fixedDoor):null

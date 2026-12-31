@@ -16,6 +16,7 @@ fn roll(distance: f64, radius: f64) -> f32 {
 pub extern "C" fn ox_motor_rig(
     out: &mut OxfordMotorRig,
     travel: f64,
+    slip: f32,
     steer: f32,
     turn: f32,
     extra: f32,
@@ -33,6 +34,7 @@ pub extern "C" fn ox_motor_rig(
     let tangent = steer.tan();
     let lock = |x| -tangent.atan2(1. - x * tangent / wheelbase);
     let front = travel + extra as f64;
+    let rear = travel - slip as f64;
     let rear_arc = (0.5 * track * turn) as f64;
     let front_arc = (pin * turn) as f64;
     *out = OxfordMotorRig {
@@ -41,8 +43,8 @@ pub extern "C" fn ox_motor_rig(
         bank: (fr + rr - fl - rl).atan2(2. * track),
         left_lock: lock(-pin),
         right_lock: lock(pin),
-        rear_left: roll(travel + rear_arc, radius as f64),
-        rear_right: roll(travel - rear_arc, radius as f64),
+        rear_left: roll(rear + rear_arc, radius as f64),
+        rear_right: roll(rear - rear_arc, radius as f64),
         front_left: roll(front + front_arc, radius as f64),
         front_right: roll(front - front_arc, radius as f64),
         wheel: -1.6 * steer,

@@ -164,7 +164,7 @@ export async function nativeCity(canvas,device,context,format){
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   draws.ground=ground
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const params=new Float32Array(272),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
+  const params=new Float32Array(272+4+24*8),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -687,6 +687,7 @@ export async function nativeCity(canvas,device,context,format){
       params[155]=u.airDensity.value
       params[98]=rig?.elapsed.value??0
       params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
+      params.set(u.skids.value,272)
       const castActors=batch.moving&&actorMode(u)
       const actorEye=castActors&&actorsLight(camera,u.sunDir.value,town.width,castActors<0)
       if(actorEye){

@@ -319,7 +319,7 @@ function fittings(b,c,k){
 function car(c){
   const {wheelbase,track}=c
   const width=track+.244,length=wheelbase+1.06
-  return {make:c.model,wheelbase,width,length,radius:c.radius,drive:c.drive,build:()=>build(c,width,length)}
+  return {make:c.model,wheelbase,track,width,length,radius:c.radius,drive:c.drive,build:()=>build(c,width,length)}
 }
 
 // The two levers stay on the column as the wheel turns. The tail of

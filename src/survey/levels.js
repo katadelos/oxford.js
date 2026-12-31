@@ -4,6 +4,7 @@ import {registerCrossings} from './crossings.js'
 import {lambFloor} from '../districts/north/lambLevels.js'
 import {terraceFloor} from '../colleges/worcesterLevels.js'
 import {eagleFloor} from '../districts/north/eagleLevels.js'
+import {roebuckFloor} from '../districts/central/roebuckLevels.js'
 import {museumFloor} from '../university/ashmoleanLevels.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill} from './millLevels.js'
@@ -73,6 +74,7 @@ deck((a,b)=>{
   if(step!==undefined)return heightAt(...porch)+step
 },[194,-25,198,-20])
 deck(eagleFloor,[118,-264,154.1,-241])
+deck(roebuckFloor,[314,240,326,257])
 const libraryBase=world(...libraryFoot)
 deck((a,b)=>{
   const step=libraryRise(a,b)

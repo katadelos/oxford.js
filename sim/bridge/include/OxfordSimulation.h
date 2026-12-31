@@ -67,6 +67,15 @@ double ox_present_tick(const OxfordPresentation *);
 double ox_present_fraction(const OxfordPresentation *);
 const OxfordMotion *ox_present_rows(const OxfordPresentation *);
 
+// Rear axle in metres ahead of the pose and tyre centres across the car.
+// Only registered motor cars receive engine, brake and road effects.
+void ox_motor_axle(OxfordPresentation *, uint32_t model, float rear, float track);
+// World bounds xmin,zmin,xmax,zmax and up to 24 pairs of marks. Each is
+// (x,y,z,darkness),(u,v,half length,half track). Zero darkness ends the list.
+typedef struct { float bounds[4], marks[24][8]; } OxfordSkids;
+const OxfordSkids *ox_present_skids(OxfordPresentation *, float eyeX, float eyeZ,
+                                    float originX, float originZ, float cosine, float sine);
+
 // Survey metres, including the camera's right vector in the same axes.
 // Cue names are static. Rows last until the next listen or destruction.
 typedef struct {
@@ -74,6 +83,9 @@ typedef struct {
     float level, pan, pitch, delay; // seconds, negative to enter a bell's decay
     uint32_t kind; // 0 impact, 1 clock, 2 moving loop, 3 reset, 4 horse voice
 } OxfordSound;
+// Copy water sound sources in survey metres. Each nine-float record is
+// type (0 stream, 1 still, 2 bridge, 3 drop) then two (e,s,y,half width).
+int32_t ox_sound_water(OxfordPresentation *, const float *data, uint32_t words);
 // Register the same team as the drawing rig. Detachable horses arrive
 // as independent HORSE rows, so their empty cabs have no permanent team.
 void ox_sound_team(OxfordPresentation *, uint32_t model, uint32_t count,
@@ -87,7 +99,7 @@ float ox_sound_path(float e, float s, float y, float source_e, float source_s, f
 // Rig outputs are local to the authored mesh, in metres and radians.
 // Pass steering, turn and extra travel directly from the sampled motion.
 // Pin is the distance from the centre line to either front kingpin.
-void ox_motor_rig(OxfordMotorRig *out, double travel, float steer, float turn,
+void ox_motor_rig(OxfordMotorRig *out, double travel, float slip, float steer, float turn,
                   float extra, float radius, float track, float wheelbase, float pin,
                   float frontLeft, float frontRight, float rearLeft, float rearRight);
 void ox_team_rig(OxfordTeamRig *out, double travel, float steer, float turn,

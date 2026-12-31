@@ -337,6 +337,9 @@ impl Simulation {
         s.traffic
             .tick(city, now, &s.population, &self.obstacles, events);
         s.traffic.obstacles(city, &mut self.obstacles);
+        // Set passengers down before routing so the walk from the kerb
+        // can begin on the very tick they leave their cab.
+        s.population.cab_fares(city, now, &mut s.traffic);
         s.population.tick(city, now, &self.obstacles);
         let arrivals = events.len();
         s.services.tick(city, now, &s.crossings.clocks, events);
@@ -618,6 +621,7 @@ impl Simulation {
         state.traffic.restore_fleet(&city);
         state.services.validate(&city)?;
         state.population.validate(&city, config.count, state.tick)?;
+        state.population.validate_fares(&city, &state.traffic)?;
         let sequence = commands
             .iter()
             .map(|c| c.sequence)

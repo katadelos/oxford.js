@@ -27,6 +27,8 @@ typedef struct OxfordMotion {
     float bank;
     float turn;
     float front;
+    float acceleration;
+    float slip;
     float stride;
     float phase;
     float weight;
@@ -149,6 +151,12 @@ typedef struct OxfordLeadRig {
 #define OX_GAIT_SLOW_DRESS 40u
 #define OX_GAIT_PUSH_PRAM 55u
 #define OX_GAIT_WALK_DOG 56u
+#define OX_GAIT_SWAY 107u
+#define OX_GAIT_STAGGER 108u
+#define OX_GAIT_CATCH_LEFT 109u
+#define OX_GAIT_RECOVER_LEFT 110u
+#define OX_GAIT_CATCH_RIGHT 111u
+#define OX_GAIT_RECOVER_RIGHT 112u
 
 #define OX_KIND_RESIDENT 1u
 #define OX_KIND_CARRIAGE 2u
@@ -313,6 +321,7 @@ static inline uint32_t ox_outfit(uint32_t word) { return (word >> 1) & 4095u; }
 static inline uint32_t ox_companion(uint32_t word) { return (word >> 13) & 3u; }
 static inline uint32_t ox_prop(uint32_t word) { return (word >> 15) & 3u; }
 static inline uint32_t ox_pace(uint32_t word) { return (word >> 17) & 2047u; }
+static inline uint32_t ox_unsteady(uint32_t word) { return (word >> 28) & 3u; }
 static inline uint32_t ox_model(uint32_t word) { return (word >> 0) & 65535u; }
 static inline int32_t ox_steering(uint32_t word) { return (int32_t)(word << 0) >> 16; }
 static inline int32_t ox_bank(uint32_t word) { return (int32_t)(word << 16) >> 16; }

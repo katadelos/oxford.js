@@ -151,7 +151,7 @@ export async function vehicles(actors,ground,write){
     // A team may be hired from a rank or come to a halt in a queue.
     // Its driver ID stays with the carriage throughout the journey.
     drivers[cart.driver.id]={horses,kind,front:parts.some(p=>p.joint===11),duty:!!cart.duty,
-      facing:cabTypes[kind]?.facing??0,rear:rearAxle(kind)}
+      facing:cabTypes[kind]?.facing??0,rear:rearAxle(kind),covered:!!cabTypes[kind]?.covered}
     // Yard duty has detachable mounts. Its permanent costume consists
     // solely of the cab, while ordinary teams already include a horse.
     if(!cart.duty&&team.length===1)singles.set(stable[cart.driver.id%stable.length],team[0].batch)

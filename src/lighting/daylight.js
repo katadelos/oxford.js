@@ -9,6 +9,8 @@ import {profile} from '../engine/profile.js'
 
 export async function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
+  // OxfordSkids bounds and 24 pairs of tyre contact strips.
+  air.skids={value:new Float32Array(4+24*8)}
   // Workshop comparisons adjust these multipliers on the production pass.
   air.surfaceWear={value:1}
   air.glassStrength={value:1}

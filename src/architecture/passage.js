@@ -37,8 +37,7 @@ function passageCore(s,spec,{id,x=0,width,height,clearance=height,soffit,cheekWa
     if(w<=cut)throw Error(name+': no backing behind cheek '+side)
     const centre=u+side*cut/2,room=reveal?.room
     if(room){
-      // A closed street room keeps the party wall, passage reveal and
-      // full obstruction. The floor and ceiling meet the front leaf.
+      // The floor and ceiling meet the front leaf.
       const {floor,ceiling,depth:back}=room,d=back-frontDepth
       if(!(base<floor&&floor<ceiling&&ceiling<eaves&&d>0&&d<span&&w>cut+facingDepth))
         throw Error(name+': room outside passage cheek')
@@ -48,7 +47,21 @@ function passageCore(s,spec,{id,x=0,width,height,clearance=height,soffit,cheekWa
       s.box(edge+side*(w-facingDepth/2),(floor+ceiling)/2,-frontDepth-d/2,
         facingDepth,ceiling-floor,d,cheekWall)
     }else s.box(centre,(eaves+base)/2,z,w-cut,eaves-base,span,cheekWall)
-    s.block(u,-depth/2,w,depth)
+    if(room&&reveal.doors.some(door=>door.walkThrough)){
+      // Preserve the survey footprint. Split the solid around the
+      // public room and the actual gaps in its carriageway wall.
+      s.footprint(u,-depth/2,w,depth)
+      s.obstacle(u,-frontDepth/2,w,frontDepth)
+      s.obstacle(u,-(room.depth+depth)/2,w,depth-room.depth)
+      s.obstacle(edge+side*(w-facingDepth/2),-room.depth/2,facingDepth,room.depth)
+      const wall=(a,b)=>s.obstacle(edge+side*cut/2,-(a+b)/2,cut,b-a)
+      let from=0
+      for(const door of reveal.doors.filter(d=>d.walkThrough).sort((a,b)=>a.at-b.at)){
+        wall(from,door.at-door.width/2)
+        from=door.at+door.width/2
+      }
+      wall(from,room.depth)
+    }else s.block(u,-depth/2,w,depth)
     if(!reveal)continue
     // The two outer facings own the arrises. Measure door stations from
     // the street even when the rear skin is deeper than the front.

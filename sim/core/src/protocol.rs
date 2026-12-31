@@ -20,7 +20,7 @@ pub struct Pose {
 }
 
 #[rustfmt::skip]
-pub const STEP_MM: [u32; 63] = [0, 555, 680, 749, 555, 483, 0, 0, 0, 660, 0, 0, 0, 0, 0, 0, 0, 555, 0, 0, 0, 0, 604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 555, 555, 0, 0, 0, 0, 0, 0];
+pub const STEP_MM: [u32; 113] = [0, 555, 680, 749, 555, 483, 0, 0, 0, 660, 0, 0, 0, 0, 0, 0, 0, 555, 0, 0, 0, 0, 604, 0, 0, 0, 0, 0, 0, 0, 0, 0, 609, 566, 715, 538, 0, 0, 0, 0, 493, 0, 0, 582, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 555, 555, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 535, 502, 502, 502, 502, 502];
 
 #[rustfmt::skip]
 pub const HORSE_STEP_MM: [u32; 2] = [1840, 980];
@@ -73,6 +73,12 @@ pub mod gait {
     pub const SLOW_DRESS: u32 = 40;
     pub const PUSH_PRAM: u32 = 55;
     pub const WALK_DOG: u32 = 56;
+    pub const SWAY: u32 = 107;
+    pub const STAGGER: u32 = 108;
+    pub const CATCH_LEFT: u32 = 109;
+    pub const RECOVER_LEFT: u32 = 110;
+    pub const CATCH_RIGHT: u32 = 111;
+    pub const RECOVER_RIGHT: u32 = 112;
 }
 
 pub mod kind {
@@ -345,6 +351,12 @@ pub mod bits {
     }
     pub const fn pack_pace(value: u32) -> u32 {
         (value & 2047) << 17
+    }
+    pub const fn unsteady(word: u32) -> u32 {
+        (word >> 28) & 3
+    }
+    pub const fn pack_unsteady(value: u32) -> u32 {
+        (value & 3) << 28
     }
     pub const fn model(word: u32) -> u32 {
         word & 65535

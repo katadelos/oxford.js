@@ -20,7 +20,7 @@ struct Fleet: Decodable {
     struct Team: Decodable {
         let horses: [Horse]
         let kind: String
-        let front, duty: Bool
+        let front, duty, covered: Bool
         let facing, rear: Float
     }
     struct Box: Decodable {

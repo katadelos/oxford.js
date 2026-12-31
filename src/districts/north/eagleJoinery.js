@@ -5,6 +5,7 @@ import {mouldings} from '../../architecture/nearby.js'
 import {section} from '../../architecture/profiles.js'
 import {face,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
+import {eagleThreshold} from './eagleLevels.js'
 
 const stone=material('ashlar','#cfc5af'),paint=material('paint','#dbd2b9')
 const fastener=material('brass','#a37d42')
@@ -49,7 +50,7 @@ export function casement(f,id,x,sill,height,rows=6,width=1.14){
 // Insall 3.30. The low segmental head of the original six-panel door
 // is particularly clear against the whitework in POX0108738.
 export function entryDoor(front,x){
-  const width=1.09,top=2.22
+  const {width,height:top}=eagleThreshold
   const depth=front.aperture({x,width,top,base:0,part:'entry'})
   front.part('entry',{kind:'entrance',x,y:top/2,z:-.27,width,height:top,
     leaf:'panelled',leafHeight:2.11,sill:0,walkThrough:'left',depth})

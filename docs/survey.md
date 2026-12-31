@@ -28,6 +28,10 @@ For a private, north-up OS crop, `audit` accepts `--scan FILE --scan-bounds W N 
 
 A path is a sequence of east/south pairs. A centre contact puts the walking line inside a solid. A shoulder contact leaves less than 23 cm. A paving overlap can lie outside both. The sample position `at` locates the contact more precisely than the nearest named view.
 
+After `make world`, run `./oxford lint --kind doorway` to check the baked walk-through entrances. Each probe walks 1.3 m either side of the sill, in and out along the centre and four parallel lines, with the player's shoulder clearance and step limits. `blocked` means no straight crossing worked both ways. `offsetOnly` means the centre failed but a line to one side worked. `missingGround` means the player has no usable floor sample on the approach. Check turns and nearby furniture at the reported point. These probes ignore passing people and vehicles.
+
+Use `./oxford lint --kind doorway --building st-giles/49 --full` to see the Eagle and Child, including successful crossings. For unnamed hinges, use `--at EAST SOUTH --radius METRES` or `--bounds WEST NORTH EAST SOUTH`.
+
 `--replay NAME` saves the bounds and paths for repeated audits. Repeating the name reuses the setup. Add `--integrated` to rebuild the city for that comparison. Use `./oxford explain RUN list --updated` to inspect changed findings.
 
 For a citywide view, `make dev` serves [pavement review](http://127.0.0.1:8000/?lint=pavements#carfax). [Kerb alignment](http://127.0.0.1:8000/?alignment#carfax) accepts the output of `python3 tools/lint_alignment.py -o /tmp/alignment.json` and compares road centres against dashed lines on the map.

@@ -1,4 +1,5 @@
 //! Native offline host. Commands, physics and checkpoint semantics live in oxford-sim.
+mod doorways;
 use oxford_sim::{City, Command, Config, Event, HZ, Simulation, Stop};
 use serde_json::{Value, json};
 use std::{
@@ -14,7 +15,8 @@ const USAGE: &str = "oxford-run --world FILE.oxcity [--scenario day|morning-rush
   [--ticks DURATION --until EVENT --target ID --commands FILE.jsonl]
   [--load FILE --fork-tick TICK | --seek-tick TICK] [--jump-minute MINUTE] [--save FILE]
   [--person ID --inspect --at EAST SOUTH --span METRES --sample-every TICKS]
-  [--trace FILE.jsonl --limit N --profile]";
+  [--trace FILE.jsonl --limit N --profile]
+oxford-run --world FILE.oxcity --doorways";
 type Result<T> = std::result::Result<T, String>;
 struct Options {
     world: PathBuf,
@@ -35,6 +37,7 @@ struct Options {
     trace: Option<PathBuf>,
     limit: usize,
     profile: bool,
+    doorways: bool,
 }
 fn metres(s: &str) -> Result<i32> {
     let x = s.parse::<f64>().map_err(|_| "Invalid coordinates")?;
@@ -64,6 +67,7 @@ fn parse() -> Result<Options> {
         trace: None,
         limit: 20,
         profile: false,
+        doorways: false,
     };
     let (mut inspect, mut start, mut count, mut configured) = (false, false, false, false);
     let mut duration = None;
@@ -81,6 +85,7 @@ fn parse() -> Result<Options> {
         }
         match flag.as_str() {
             "--world" => o.world = next()?.into(),
+            "--doorways" => o.doorways = true,
             "--scenario" => {
                 o.config.scenario = next()?;
                 configured = true
@@ -344,6 +349,9 @@ fn execute() -> Result<Value> {
     })?;
     let city = Arc::new(City::decode(&bytes)?);
     drop(bytes);
+    if o.doorways {
+        return Ok(doorways::probe(&city));
+    }
     if o.seeds == 1 {
         return run(city, &o, 0);
     }
