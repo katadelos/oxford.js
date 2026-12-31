@@ -1,10 +1,13 @@
+import {wellingtonHouses} from './wellingtonHouses.js'
+import {south} from './rewleySchool.js'
 import {clarendonNorth} from './clarendonNorth.js'
 import {clarendonSouth} from './clarendonSouth.js'
 import {woodstockCorner,instrumentShop,waltonReturn} from './clarendonEnds.js'
 import {placed} from '../../core/placement.js'
-import {tree,shrub} from '../../landscape/trees.js'
+import {wellingtonGarden} from './wellingtonGarden.js'
+import {tree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
-import {face,pitch,stack,sash,opening,door,pediment,trim,ash,slate,iron,oak,brick,sides,pi} from '../../architecture/range.js'
+import {face,pitch,stack,sash,opening,door,trim,ash,slate,oak,brick,sides,pi} from '../../architecture/range.js'
 
 // OS north sheet; compare the 1876 plan, 1874 OS detail, EPW038403
 // (1932) and photographs of the lost northern range in Stanton Williams,
@@ -28,184 +31,9 @@ function shell(f,w,d,h,r,c,roof=slate){
   return face(f,0,-d,pi)
 }
 
-function railing(f,w,y,z,height){
-  for(const j of [.1,.91])f.box(0,y+j*height,z,w,.057,.067,iron)
-  const count=Math.ceil(w/.217)
-  for(let i=0;i<count;i++){
-    const t=i%8?.032:.063
-    f.box(w*(i/count-.5),y+height/2,z,t,height,t,iron)
-  }
-}
-
-function partition(f,x,z,d,h=1.68){
-  f.box(x,h/2-.44,z,.219,h+.88,d,'#967057')
-  f.box(x,h,z,.31,.103,d,ash)
-  f.obstacle(x,z,.219,d,0)
-}
-
 function cross(f,w,d,h,r,c,roof=slate){
   pitch(face(f,0,-d/2,pi/2),0,h,0,d,w,r,roof,c)
   for(const k of sides)f.beam(k*w/2,h,.079,0,h+r,.079,.141,trim)
-}
-
-function terrace(f,n,d,garden,c,balcony){
-  const w=f.w/n,h=12.67,r=4.16
-  shell(f,f.w,d,h,r,c)
-  for(const y of [1.05,4.89,8.51,9.23,12.24])f.box(0,y,.057,f.w,.156,.23,buff)
-  if(!balcony){
-    const gable=face(f,f.w/2,-d/2,pi/2)
-    for(const y of [2.9,6.64,10.71])sash(gable,0,y,1.21,1.97,2)
-    opening(gable,0,13.82,.84,1.21,1)
-    gable.sign('WELLINGTON SQUARE',-3.46,4.19,.12,2.32,.38,trim,iron)
-  }
-  for(let i=0;i<n;i++){
-    const a=face(f,(i+.5-n/2)*w,0)
-    const x=w*.21
-    for(const j of sides){
-      sash(a,x*j,6.64,1.36,2.42,2)
-      sash(a,x*j,10.71,1.33,1.89,2)
-      for(const y of [7.99,11.8])a.box(x*j,y,.083,1.69,.198,.188,'#98785b')
-    }
-    const bay=face(a,x*.81,1.04)
-    a.box(x*.81,2.2,.48,3.33,5.13,1.12,c)
-    a.block(x*.81,.52,3.33,1.04)
-    a.box(x*.81,4.68,.54,3.58,.28,1.27,trim)
-    opening(bay,0,2.91,2.81,2.37,3,1)
-    for(const k of sides)opening(face(a,x*.81+k*1.665,.53,k*pi/2),0,2.91,.64,2.37,1)
-    const entry=face(a,-x-.32,0)
-    door(placed(entry,0,0,0,1.03),0,1.27,2.81,i%3?oak:green)
-    opening(entry,0,4.21,1.24,.477,3,0)
-    for(let j=0;j<6;j++)entry.box(0,.91-j*.155,.28+j*.29,1.78,.224,.56,ash)
-    if(balcony){
-      a.box(0,4.81,.59,w,.14,1.34,'#766e63')
-      railing(a,w,4.86,1.17,1.04)
-    }
-    a.box(-w/2,6.34,.122,.097,12.64,.111,iron)
-    const attic=face(a,0,-.92)
-    attic.box(0,h+1.34,-1.61,2.93,2.78,3.22,c)
-    cross(attic,3.19,3.46,h+2.73,1.06,c)
-    opening(attic,0,h+1.868,2.23,1.57,2)
-    stack(a,w/2,h+r-.08,-d/2,4,c)
-    const rear=face(a,0,-d,pi)
-    for(const k of sides)for(let j=0;j<3;j++){
-      if(j<2&&k===1)continue
-      sash(rear,k*x,2.81+3.83*j,1.14,1.85,2)
-    }
-    const wing=face(rear,w/2-1.44,0)
-    const depth=balcony?3.8:2.67
-    const end=shell(face(wing,0,0,pi),2.88,depth,7.43,1.06,stock)
-    sash(end,0,5.93,1.16,1.62,2)
-    door(end,0,1.1,2.34)
-    const length=typeof garden==='function'?garden(i):garden
-    partition(rear,-w/2,length/2,length)
-  }
-}
-
-// On the south, four smaller gabled houses and the taller St Anne's
-// Rewley School (1873, Oxford Lifelong Learning, "Rosa Stromeyer").
-// Return wings use the earlier footprint rather than the modern quad.
-function south(s){
-  const houses=range(s,[40.5,-280.7],[17.54,-269.53])
-  shell(houses,houses.w,10.49,10.39,4.18,buff)
-  const streetEnd=face(houses,houses.w/2,-5.245,pi/2)
-  for(const y of [2.12,5.86,9.11])sash(streetEnd,.14,y,1.22,1.75,2)
-  streetEnd.sign('WELLINGTON SQUARE',-3.28,3.66,.12,2.36,.39,trim,iron)
-  const w=houses.w/4
-  for(let j=0;j<4;j++){
-    const a=face(houses,(j-1.5)*w,0)
-    const bay=face(a,-.68,.74)
-    a.box(-.68,4.99,.34,3.84,10.8,.8,buff)
-    cross(bay,4.16,4.56,10.39,2.87,buff)
-    opening(bay,0,11.02,1.64,1.41,j%2?2:1)
-    for(const y of [2.38,6.17]){
-      opening(bay,0,y,2.41,2.18,2)
-      bay.box(0,y+1.43,.18,2.94,.21,.46,ash)
-      pediment(bay,0,y+1.52,2.63,.46,'#857260')
-    }
-    door(a,1.96,1.13,2.69)
-    for(const y of [5.76,9.41])sash(a,1.96,y,.75,1.3,1)
-    stack(a,w/2,14.18,-5.25,3,buff)
-    partition(a,w/2,-15.73,10.54)
-    for(const y of [2,5.62,9.07])sash(face(a,0,-10.49,pi),0,y,1.31,1.67,2)
-  }
-  const f=range(s,[60,-290.35],[42,-281.28])
-  shell(f,f.w,7.28,12.19,3.89,stock)
-  for(const x of [-8.32,-4,1.46,6.95]){
-    const w=x===1.46?3.04:4.53
-    const a=face(f,x,.58)
-    if(x!==-8.32){
-      f.box(x,5.92,.25,w,12.54,.66,stock)
-      cross(a,w+.18,4.3,12.21,w*.69,stock)
-      opening(a,0,12.78,w*.44,1.14,w<4?1:2)
-    }
-    for(let j=0;j<3;j++){
-      const n=x===1.46||x===-8.32?1:2
-      for(let i=0;i<n;i++)sash(x===-8.32?f:a,(x===-8.32?x:0)+(i-(n-1)/2)*1.78,2.57+3.7*j,1.11,j===1?2.37:1.84,2)
-    }
-  }
-  door(f,3.49,1.55,3.01,'#282c32')
-  pediment(f,3.49,3.36,2.89,.91)
-  for(let x of [-6.59,.22,8.79])stack(f,x,15.71,-3.82,3,buff)
-  const side=face(f,6.69,-12.01,pi/2)
-  shell(side,13.81,6.91,10.26,3.5,stock)
-  const back=face(f,-.61,-20.77,pi)
-  shell(back,18.86,7.18,8.85,4.09,red,tile)
-  for(let j=-2;j<=2;j++){
-    for(const y of [2.2,6.39])opening(back,j*3.49,y,1.64,2.4,2)
-    if(j===-1||j===1)cross(face(back,j*3.49,.18),3.21,2.91,8.8,2.53,red,tile)
-    for(const y of [2.17,5.46,8.53])sash(side,j*2.75,y,1.23,1.78,2)
-  }
-}
-
-// Oxfordshire Gardens Trust, Wellington Square (2023), pp. 3–5:
-// the two original gates and perimeter beds. Follow the north plate's
-// loop walk and tree symbols. Plant heights and ironwork are estimates.
-function gardens(s){
-  const rim=[[-11,-301],[-13,-309],[-12.7,-313],[-11,-317],[-8,-320.2],
-    [5.5,-329.3],[9,-330.8],[14,-330.24],[19,-328.83],[22.5,-326.4],
-    [25,-323],[29.2,-315.3],[30.6,-312.75],[37.6,-300.15],[38.6,-296],
-    [37.9,-292],[35.6,-289.4],[32.55,-287.35],[11.9,-278.32],[7.52,-278],
-    [3.26,-279.3],[-.81,-282.02],[-2.38,-284.5],[-9.96,-298.1]]
-  for(let i=0;i<rim.length;i++){
-    if(i===11||i===23)continue
-    const f=range(s,rim[i],rim[i+1])
-    f.box(0,-.29,0,f.w+.1,1.24,.31,stock)
-    f.box(0,.34,0,f.w+.14,.091,.37,'#7f7362')
-    f.block(0,0,f.w,.31,false)
-    railing(f,f.w,.38,0,1.32)
-    for(let j=2;j<f.w-1;j+=1.51){
-      const [x,z]=f.point(j-f.w/2,1.61)
-      shrub(s,x,z,1.41+.64*Math.sin(i+j),{diameter:.051})
-    }
-  }
-  for(const i of [0,11,12,23]){
-    const [x,z]=rim[i]
-    s.box(x,.71,z,.19,2.11,.19,iron)
-    s.ball(x,1.86,z,.141,.17,.141,iron)
-  }
-  for(const [x,z,h] of [[-6.1,-318.33,8.94],[.82,-324.2,10.27],[10.4,-327.12,10.6],
-    [21.46,-325.48,12.67],[31.66,-304.1,8.72],[31.74,-296.36,9.64],[22.13,-288.5,8.11],
-    [14.7,-283.85,10.87],[5.04,-286.37,7.52],[-4.1,-298.07,9.45]])tree(s,x,z,h)
-  function walk([a,b],[A,B]){
-    const d=Math.hypot(A-a,B-b)
-    s.box((a+A)/2,-.05,(b+B)/2,d+.29,.19,1.48,'#c1ac87',Math.atan2(b-B,A-a))
-  }
-  const arc=t=>[11.76+14.5*Math.cos(t)+6.67*Math.sin(t),-304.53-6.17*Math.cos(t)+15.97*Math.sin(t)]
-  for(let i=0;i<36;i++)walk(arc(i*pi/18),arc((i+1)*pi/18))
-  walk([-11.1,-299.5],arc(pi))
-  walk([30.61,-314.32],arc(-.2))
-  for(const [x,z] of [[-11,-301],[29.2,-315.3],[6.51,-277.4],[11.68,-331.5],[37.65,-289.8]]){
-    s.cyl(x,1.97,z,.055,.118,4.44,iron)
-    s.cyl(x,.26,z,.131,.217,1.22,iron)
-    s.cyl(x,4.24,z,.113,.341,.18,iron,6)
-    s.cyl(x,4.67,z,.351,.208,.72,{gas:'#dcc99d'},6)
-    s.cyl(x,5.14,z,.079,.413,.29,iron,6)
-    s.ball(x,5.33,z,.082,.111,.082,iron)
-  }
-  // Letter box on the OS just outside the southern bend.
-  s.cyl(6.93,.54,-276.22,.258,.258,1.42,'#932f27',16)
-  s.cyl(6.93,1.31,-276.22,.237,.345,.15,'#902a1f',16)
-  s.box(6.93,1.12,-275.97,.24,.057,.048,iron)
 }
 
 // Oxford West Area Planning Committee, 14 March 2017, pp.60–65:
@@ -336,29 +164,20 @@ function clarendon(s){
   clarendonSouth()
   instrumentShop()
   for(const [a,b] of [
-    [[-39.88,-346.12],[-1.15,-370.61]],[[-1.15,-370.61],[10.4,-347]],
-    [[-48.32,-338.88],[-44.8,-317.5]],[[-44.8,-317.5],[-29,-251.2]],
     [[-76,-389],[-20,-418]],[[-20,-418],[39,-454]],
     [[39,-454],[45,-443]],[[45,-443],[81,-460]],
     [[-60,-355],[-67,-369]],[[-55,-356],[-64,-377]],
     [[-22,-381],[-33,-411]],[[-8,-391],[-20,-418]],
     [[5.05,-384.51],[-13.15,-423]],[[26,-402],[10,-436]],
-    [[51,-414],[37,-452]],[[77,-442],[72,-456]],
-    [[49,-377],[91.5,-310]]
+    [[51,-414],[37,-452]],[[77,-442],[72,-456]]
   ])line(a,b)
   for(const [x,z,h] of [[-54,-378,6],[-50,-371,5],[-32,-397,8],[-25,-401,5],[-10,-403,7],
-    [-2,-409,8],[8,-414,6],[18,-419,5],[38,-441,8],[52,-462,6],[65,-475,9],
-    [-36,-310,5],[-37.5,-299,7],[-31,-292,5],[-35.5,-286,5],[-33.5,-274,6],[-28.7,-257,5],
-    [43,-365,5],[54,-357,7],[55,-349,5],[61,-337,5],[68,-330,5],[82,-313,5],[85,-316,5],
-    [-25,-342,4],[-12,-353,5],[-8,-359,4],[32,-255,4],[39,-259,5],[46,-261,4],
-    [-35,-303,6],[-31,-282,5],[-28,-268,6],[61,-344,5],[73,-326,7],[78,-319,4]])tree(s,x,z,h)
+    [-2,-409,8],[8,-414,6],[18,-419,5],[38,-441,8],[52,-462,6],[65,-475,9]])tree(s,x,z,h)
 }
 
 export function wellington(s){
-  terrace(range(s,[-7.79,-262.12],[-28.18,-322.16]),12,10.72,i=>12.49+i*.92,stock,true)
-  terrace(range(s,[-29.07,-322.9],[10.44,-346.79]),8,10.81,13.41,stock,true)
-  terrace(range(s,[19.94,-358.71],[59.94,-292.02]),15,10.37,24.19,buff,false)
+  wellingtonHouses(s)
   south(s)
-  gardens(s)
+  wellingtonGarden(s)
   clarendon(s)
 }

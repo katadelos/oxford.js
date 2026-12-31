@@ -1,6 +1,6 @@
 import {Matrix4} from 'three'
 import {stockGeometry,stockSection} from '../architecture/geometry/stock.js'
-import {cubicPath} from '../architecture/geometry/curves.js'
+import {beaumontTrack,easements} from './tramCurves.js'
 import {detailRanges} from '../core/placement.js'
 import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesLine,world} from './southRoads.js'
@@ -23,24 +23,7 @@ function rolling(name,width,depth,top,tint,arris){
 const table=rolling('tram-head',.051,.034,.016,'#a49f93',.004)
 const check=rolling('tram-lip',.021,.031,.013,'#665a4e',.0025)
 const bed=rolling('tram-seat',.116,.031,.004,'#382f26',.002)
-const distance=([x,z],[X,Z])=>Math.hypot(X-x,Z-z)
 const towards=([x,z],[X,Z],t)=>[x+t*(X-x),z+t*(Z-z)]
-
-// The two straight surveys at Carfax end several metres apart.
-// Keep a tangent through the diamond, easing the approach to the bank
-// and the turn under the tower. See Taunt POX0103584 (1907) and
-// POX0066232. The exact tongue and crossing stations are conjectural.
-function easements(line){
-  const path=[line[0]]
-  for(let i=1;i<line.length-1;i++){
-    const a=line[i-1],b=line[i],c=line[i+1]
-    const l=distance(a,b),r=distance(b,c),cut=Math.min(.46*l,.46*r,7)
-    const p=towards(b,a,cut/l),q=towards(b,c,cut/r)
-    path.push(...cubicPath(p,[[towards(p,b,2/3),towards(q,b,2/3),q]],.0015))
-  }
-  path.push(line.at(-1))
-  return path
-}
 
 // A flangeway cuts the other running table and check lip, leaving the
 // dark seat continuous. Cut in the direction of the crossing rail.
@@ -135,6 +118,7 @@ export function carfaxTram(paving,near){
   // single line is closer to the east flags along the old narrow plots.
   const south=aldatesLine.filter(([,b])=>b>=345&&b<=906)
   track(pair(easements(south.map(([x,z])=>[x+Math.max(0,Math.min(1,(z-591)/84,(803-z)/85)),z]))))
+  track(pair(beaumontTrack()))
   const west=loop(-1),east=loop(1)
   track(west,east)
   track(east,west,.0008)

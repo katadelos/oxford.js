@@ -347,6 +347,12 @@ HIGH = [
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]
 GROUPS = [
+    (r"^alfred/", builders(NORTH+"/alfred", "alfred")),
+    (r"^walton-east/", builders(NORTH+"/stJohnStreet", "walton")),
+    (r"^beaumont-buildings/", builders(NORTH+"/stJohnStreet", "beaumontBuildings")),
+    (r"^clarendon-institute/", builders(NORTH+"/stJohnStreet", "institute")),
+    (r"^st-john-street/(coach|wing)-", builders(NORTH+"/stJohnStreet", "stJohnStreet")),
+    (r"^wellington/", builders(NORTH+"/wellington", "wellington")),
     (r"^divinity-road/", [("districts/east/divinity", "divinity", "divinityPlots")]),
     (r"^old-schools/", entries("university", "oldSchools")),
     (r"^windmill/", builders("districts/east/newHeadingtonWindmill", "windmillHouses")),

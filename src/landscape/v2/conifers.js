@@ -124,7 +124,10 @@ export function conifer(scene,species,seed){
   const map=wood.scaffoldOnly?null:specimenBark(species)
   if(core)core.finish(scene,map,'Yew')
   wood.finish(scene,species+' · boughs',v(0,0,0),h,map)
-  const branches=colonise(sites,targets,rand,upright?1.02:.72)
+  // Each of the 42 redwood arms carries five fans of eight sites.
+  // Allow half a unit per site on that scaffold. Otherwise a dense
+  // first flush can divide the supply below .49 at every single bud.
+  const branches=colonise(sites,targets,rand,upright?1.02:.72,redwood?arms*20:undefined)
   const budget=upright?6100:7200
   for(const {path,radii,tip} of branches){
     limb(twig,path,radii,5,0x796142)

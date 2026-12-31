@@ -5,7 +5,7 @@ import {skylight,allocate} from './light.js'
 // Author the surviving scaffold. Allow only exposed sites to extend it.
 // Each attraction point remembers its nearest node, so only new wood
 // needs to compete again. The grid indexes the stationary points.
-export function colonise(scaffold,points,rand,spacing=1){
+export function colonise(scaffold,points,rand,spacing=1,capacity=720){
   const nodes=[],bins=new Map(),stride=2.6
   const reach=stride*stride,consumed=(.39*spacing)**2
   const key=(x,y,z)=>x+64*y+4096*z
@@ -76,7 +76,7 @@ export function colonise(scaffold,points,rand,spacing=1){
       node.sum.add(delta)
       node.bud=true
     }
-    allocate(nodes)
+    allocate(nodes,capacity)
     const before=nodes.length
     for(let i=0;i<before;i++){
       const node=nodes[i]

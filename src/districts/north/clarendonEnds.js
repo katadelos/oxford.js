@@ -1,3 +1,9 @@
+import {gardenGate} from './alfredGardens.js'
+import {light,lobby} from '../../union/streetFabric.js'
+import {ivy} from '../../landscape/shoots.js'
+import {parcel,gravel} from '../../landscape/cover.js'
+import {pavedApron} from '../../survey/pavedApron.js'
+import {recessedShop} from '../../architecture/shopfront.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {material} from '../../architecture/materials.js'
@@ -10,7 +16,8 @@ const stone=material('ashlar','#d1b994')
 const source='Kelly’s Oxfordshire 1911 pp.243, 260, OS 25-inch north inset'
 
 function sash(f,id,x,y,width,height,dressed=false){
-  f.opening({id,x,y,width,height,kind:'sash',lights:1,rows:2,trim,sill:stone})
+  if(f.cut?.leaf>.34)light(f,id,x,y,width,height,1,'sash',2,trim,{blind:x===0?.386:.154})
+  else f.opening({id,x,y,width,height,kind:'sash',lights:1,rows:2,trim,sill:stone})
   if(!dressed)return
   const top=y+height/2
   f.box(x,top+.122,.021,width+.39,.245,.141,stone)
@@ -92,15 +99,16 @@ export function instrumentShop(){
   // POX0202688, August 1971: two storeys of stock brick over the
   // case, flat heads, multi-pane transom, tall boarded gate beside
   // the villas. Assignment to Acutt by directory sequence only.
-  const {front:f,rear}=mitredRange({id:'little-clarendon/acutt',
+  const {front:f,rear,ends}=mitredRange({id:'little-clarendon/acutt',
     from:[-51.18,-339.38],to:[-57.92,-335.82],rightBoundary:[-56.76,-327.8],
-    depth:7.94,eaves:9.46,wall:stock,period:1911,roof:{rise:2.51,cover:slate},
+    frontDepth:.793,rearDepth:.381,endDepth:{'-1':.487},depth:7.94,eaves:9.46,wall:stock,period:1911,roof:{rise:2.51,cover:slate},
     source:'Kelly’s Oxfordshire 1911 p.243, POX0202688, OS 25-inch north inset',
     inferred:'Width at Walton party wall, rear, roof and association with the instrument makers and window stock'})
-  f.shop({name:'ACUTT, HARRIS & CO.',trade:'music',shelves:1,entry:1,style:'paint',tint:'#283735',return:'square',lights:4})
-  f.box(-.59,2.34,.287,5.93,.043,.054,oak)
-  for(const x of [-2.82,1.63])strings(f,x,1,'#ae5725')
-  for(const x of [-1.36,.16])strings(f,x,1.91,'#8c411e')
+  const shop=recessedShop(f,{id:'music',setback:.392,shop:{name:'ACUTT, HARRIS & CO.',trade:'music',
+    shelves:1,entry:1,style:'paint',tint:'#283735',return:'square',lights:4}})
+  shop.box(-.59,2.34,.287,5.93,.043,.054,oak)
+  for(const x of [-2.82,1.63])strings(shop,x,1,'#ae5725')
+  for(const x of [-1.36,.16])strings(shop,x,1.91,'#8c411e')
   for(const x of [-2.41,0,2.41]){
     for(const [j,y] of [5.17,8.18].entries()){
       sash(f,'room-'+j+'-'+x,x,y,1.08,1.78)
@@ -110,11 +118,16 @@ export function instrumentShop(){
   }
   f.box(0,9.39,0,f.w,.164,.228,iron)
   stack(f,2.94,11.53,-3.94,4,stock)
-  const gate=-f.w/2-1.15
-  f.box(gate,1.27,-.34,2.3,3.05,.12,oak)
-  for(let i=-6;i<=6;i++)f.box(gate+i*.172,1.38,-.263,.163,2.78,.063,'#283735')
-  f.box(gate,2.8,-.28,2.31,.115,.23,iron)
-  f.obstacle(gate,-.34,2.3,.16)
+  gardenGate(-49.19,-340.56,-51.18,-339.38,-1,2.739,1.563)
+  // The oblique wall from Wellington Square pinches this alley to
+  // nothing. Infer a side door before the pinch and a stair light above.
+  const side=ends[-1]
+  lobby(side,.941,.928,2.107,{id:'side-door',paint:'#35433e',step:.138,setback:.261,fan:.233})
+  light(side,'stair',.192,4.476,.977,1.833,2)
+  pavedApron(side,.284,0,1.314,.452,2,1,.083,.042)
+  parcel([[-49.19,-340.56],[-51.18,-339.38],[-48.173,-333.687],[-47.391,-333.331],[-48.32,-338.88]],gravel)
+  ivy(side,[[-1.48,1.543,.034,.335,1.605],[-1.124,2.661,.037,.681,.599],
+    [-1.713,3.527,.042,.427,1.142],[-.752,1.469,.037,.641,.584]])
 }
 
 // Kelly 1911 p.258: Robinson beside Bedford House, then the grocer,

@@ -58,7 +58,7 @@ export function skylight(nodes){
 // A simplified Borchert–Honda allocation inspired by Palubicki et al.
 // Sum light demand towards the base, then send vigour back to growing
 // sites. A continuation has a modest advantage over a competing lateral.
-export function allocate(nodes){
+export function allocate(nodes,capacity){
   let total=0
   for(let i=nodes.length-1;i>=0;i--){
     const n=nodes[i]
@@ -71,7 +71,7 @@ export function allocate(nodes){
     if(!n.parent)total+=n.demand
   }
   if(!total)return
-  const supply=Math.min(720,total*1.22)
+  const supply=Math.min(capacity,total*1.22)
   for(const n of nodes){
     if(!n.demand)continue
     n.supply=n.parent?n.parent.share*n.priority*n.demand:supply*n.demand/total

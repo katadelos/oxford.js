@@ -5,7 +5,8 @@ import {ShapeUtils,Vector2} from 'three'
 import {roads,roadSurfaces,streets} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 import {mitres} from '../survey/streetProfile.js'
-import {gilesGreen,johnsCourt} from '../survey/gilesSurvey.js'
+import {gilesGreen,johnsCourt,squareApron,squareRim} from '../survey/gilesSurvey.js'
+import {beaumontTrack} from '../survey/tramCurves.js'
 import {broadMouth} from '../survey/castleSurvey.js'
 import {plainApron,churchyard} from '../survey/plainSurvey.js'
 import {paths as walks} from '../survey/botanicLandscape.js'
@@ -15,6 +16,7 @@ import {paths as walks} from '../survey/botanicLandscape.js'
 const gilesMouth=[[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
   [229,-2],[226.8,-19]]
 export const junctions=[
+  [squareApron,'macadam'],[squareRim,null],
   [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
   [broadMouth,'macadam'],[plainApron,true],[churchyard,null]
 ]
@@ -96,6 +98,12 @@ function* surveyOwners(){
     const priority=index>=roadSurfaces.length||path?1:stone==='tram-setts'?4:stone==='centre-setts'?3:2
     yield {line,width,stone:path?'gravel':stone,sections,joints,priority,index}
   }
+  // A setted strip through macadam. At the Walton bend the rails
+  // take a much wider turn than the street centrelines. Use their
+  // actual stations for both edges and transverse joints, including
+  // the crossing of the open apron by the Martyrs’ Memorial.
+  const line=beaumontTrack().map(p=>world(...p))
+  yield {line,width:3.62,stone:'tram-setts',joints:mitres(line),priority:5.5}
 }
 
 function compile(){

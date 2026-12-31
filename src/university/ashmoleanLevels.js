@@ -12,6 +12,10 @@ function level(x,z){
 // The first riser lies between the gate piers and the cross walk is clear
 // beyond the top tread. Rise and going estimated from the rustication.
 export const front=-3.6,terrace=1.42,gate=21.42
+// The court paving butts against the inner face of the retaining
+// wall. Its outer face is the back of the Beaumont pavement. A level
+// continued through the wall picks up the street at the skew joints.
+export const terraceEdge=gate-.837
 export const beaumontStair=monumentalPlan({width:8.74,rise:1.87,landing:0,
   flights:[{length:3.85,steps:11}]})
 export const head=gate-beaumontStair.run
@@ -52,6 +56,6 @@ export function museumFloor(a,b){
   if(x< -23.93||z<front)return
   const climb=beaumontStair.floor(x,z-head)
   if(climb!==null)return museumDatum()+terrace-beaumontStair.rise+climb
-  if(z<=gate)return museumDatum()+terrace
-  if(Math.abs(x)<=apronWidth/2&&z<=streetEdge(x))return apronLevel(x,z)
+  if(z<=terraceEdge)return museumDatum()+terrace
+  if(Math.abs(x)<=apronWidth/2&&z>=gate&&z<=streetEdge(x))return apronLevel(x,z)
 }

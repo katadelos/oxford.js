@@ -1,3 +1,11 @@
+import {facade} from '../../core/facade.js'
+import {light,lobby,gutter,putty,ledge} from '../../union/streetFabric.js'
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {recessedShop} from '../../architecture/shopfront.js'
+import {pavedApron} from '../../survey/pavedApron.js'
+import {parcel,gravel,path} from '../../landscape/cover.js'
+import {ivy} from '../../landscape/shoots.js'
+import {spray} from '../../architecture/beddingPlants.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {hip,hippedRange} from '../../architecture/hipped.js'
@@ -16,12 +24,13 @@ const stock=material('brick','#b39a73'),red=material('brick','#9f543e')
 const gold='#d8b974',green='#243e39',claret='#672c27',band='#765449'
 const square=[11.19,-376.36],party=[32.71,-389.76]
 function plot(id,from,to,depth,eaves,rise,wall,photo,inferred,kind='pitched'){
-  return {id:'little-clarendon/'+id,period:1911,from,to,depth,eaves,wall,
+  return {id:'little-clarendon/'+id,period:1911,from,to,depth,eaves,wall,frontDepth:.812,rearDepth:.377,
     source:source+photo,inferred,roof:{kind,rise,cover:slate}}
 }
 
 function sash(f,id,x,y,width,height,lights=1,rows=2){
-  f.opening({kind:'sash',id,x,y,width,height,lights,rows})
+  light(f,id,x,y,width,height,lights,'sash',rows,putty,
+    {blind:x>0&&y<6?.251:.104,lift:y<6&&x<0?.138:0,drape:y>6&&x<0?'#b59e7e':null})
 }
 
 // POX0202688, August 1971. Both flights climb between the two canted
@@ -46,16 +55,26 @@ function villas(){
       f.opening({id:'attic-'+id+'-'+j,kind:'fan',x:a,y:8.68,width:.86,height:1.95,lights:1,rows:2})
     }
     const ground=gradedSill(f,u,1.02,.025,1.8)
-    f.door({id:'villa-'+id,x:u,width:1.035,height:2.21,sill:ground+.83,fanlight:'square',
-      fanHeight:.39,paint:k<0?green:oak,trim:oak})
+    lobby(f,u,1.035,2.21,{id:'villa-'+id,step:.854,fan:.39,paint:k<0?green:oak,trim:oak,setback:.416})
     for(let i=0;i<5;i++){
       const height=.166*(5-i)
-      f.box(u,ground+height/2-.1,.195+i*.287,1.31,height+.2,.34,'#918575')
+      const z=.195+i*.287
+      f.box(u,ground+height/2-.1,z,1.31,height+.2,.34,'#918575')
+      f.box(u,ground+height-.034,z+.127,1.34,.068,.142,'#ad9c87')
+      f.box(u,ground+height-.049,z+.196,1.319,.018,.014,'#857561')
     }
     for(const j of sides){
       const a=u+j*.643
       f.beam(a,ground+1.72,.17,a,ground+.9,1.62,.054,iron)
-      for(let i=0;i<6;i++)f.box(a,ground+1.27-i*.164,.17+i*.29,.041,.91,.041,iron)
+      for(let i=0;i<6;i++){
+        const y=ground+1.27-i*.164,z=.17+i*.29
+        f.box(a,y,z,.036,.91,.036,iron)
+        for(const d of [-.421,.319])f.cyl(a,y+d,z,.049,.049,.036,iron,12)
+        if(i===5){
+          f.cyl(a,y,z,.036,.044,1.091,iron,12)
+          f.ball(a,y+.564,z,.071,.071,.071,iron)
+        }
+      }
     }
     sash(f,'landing-'+id,u,5.42,.76,1.79)
     const chimney=k*(r-.55)
@@ -65,6 +84,11 @@ function villas(){
     for(const [i,y] of [2.35,5.45,8.54].entries())sash(rear,'back-'+id+'-'+i,-x,y,1.18,1.68,2)
     ironwork(line,{x:k<0?-r:1.53,width:r-1.53,height:1.13,rails:[.27,1]})
     line.box(k*(r+1.53)/2,.045,0,r-1.53,.39,.23,stock)
+    line.box(k*(r+1.53)/2,.232,0,r-1.49,.069,.316,'#b29479')
+    for(let j=-3;j<=3;j++)spray(f,x+j*.214,.119,1.343,j+4,j%2?'#e4bca6':'#b54d36')
+    for(const j of sides)f.box(x+j*1.184,.021,1.319,.104,.262,.71,red)
+    f.box(x,.028,1.631,2.43,.21,.109,red)
+    f.box(x,.038,1.302,2.319,.166,.581,'#5c4935')
   }
   f.box(0,3.67,.058,3.06,.28,.196,trim)
   f.obstacle(0,.75,f.w,1.5)
@@ -86,8 +110,10 @@ function upper(f,axes){
 // them in Graham's view from the mouth of Wellington Square.
 function attic(f,x,width,id){
   const g=face(f,x,-.51)
-  g.box(0,10.72,-1.15,width,1.56,2.3,'#787268')
+  g.box(0,10.72,-1.342,width,1.56,1.916,'#787268')
   g.box(0,11.53,-1.14,width+.19,.12,2.55,slate)
+  g.box(0,11.462,.071,width+.154,.061,.103,'#484946')
+  g.cut=facade(g,width,11.49,9.93,stock,.384)
   const a=f.elevation(id,g,{width,base:9.93,top:11.49})
   for(const k of width>2?sides:[0])sash(a,'light-'+k,k*.54,10.81,.94,1.18)
 }
@@ -123,12 +149,15 @@ function squareCorner(){
   s.footprintPolygon(plan)
   s.obstacle(0,-(d+c)/2,w,d-c)
   s.obstacle(-c/2,-c/2,w-c,c)
-  const f=b.elevation('front',face(s,-c/2,0),{width:w-c,skin:true})
+  const front=face(s,-c/2,0)
+  front.cut=facade(front,w-c,h,-1.3,stock,.824)
+  const f=b.elevation('front',front,{width:w-c})
+  f.facing={depth:.824,left:0,right:0}
   const angle=b.elevation('splay',face(s,r-c/2,-c/2,pi/4),{width:c*Math.SQRT2,skin:true})
   const side=b.elevation('square',face(s,r,-(d+c)/2,pi/2),{width:d-c,skin:true})
   const rear=b.elevation('rear',face(s,0,-d,pi),{skin:true})
   s.box(-.08,4.27,-(d+c-.16)/2,w-.16,h+1.3,d-c-.16,stock)
-  s.box(-c/2,4.27,-(c+.16)/2,w-c,h+1.3,c-.16,stock)
+  s.box(-c/2,4.27,-(c+.824)/2,w-c,h+1.3,c-.824,stock)
   angle.box(0,4.27,-.79,angle.w,h+1.3,1.26,stock)
   angle.obstacle(0,-.56,angle.w,1.12)
   const [a,m,n,q,t]=plan.map(([x,z])=>[x,h,z]),l=[-r+d/2,h+3.05,-d/2],u=[r-d/2,h+3.05,-d/2]
@@ -144,11 +173,12 @@ function squareCorner(){
       stack(f,stops[i+1],12.47,-d/2,4,stock)
       f.cyl(stops[i+1],6.72,.16,.052,.052,6.07,iron,9)
     }
-    if(i===0)f.shop({id:'ward',x,width:w,name:'J. WARD',trade:'tailor',entry:-1,tint:'#2f3844'})
-    if(i===1)f.shop({id:'blake',x:x+(stops[3]-stops[2])/2,width:stops[3]-a,
-      name:'G. BLAKE & CO.',trade:'chair',entry:0,tint:oak,lights:3})
-    if(i===3)f.shop({id:'court',x,width:w,name:'G. F. COURT',trade:'drugs',entry:1,
-      tint:green,lights:3,return:'bow',arched:true})
+    if(i===0)recessedShop(f,{id:'ward',x,width:w,setback:.417,base:-1.3,
+      shop:{name:'J. WARD',trade:'tailor',entry:-1,tint:'#2f3844'}})
+    if(i===1)recessedShop(f,{id:'blake',x:x+(stops[3]-stops[2])/2,width:stops[3]-a,setback:.451,base:-1.3,
+      shop:{name:'G. BLAKE & CO.',trade:'chair',entry:0,tint:oak,lights:3}})
+    if(i===3)recessedShop(f,{id:'court',x,width:w,setback:.391,base:-1.3,
+      shop:{name:'G. F. COURT',trade:'drugs',entry:1,tint:green,lights:3,return:'bow',arched:true}})
     if(i===4)breadCase(f,x,w,'C. EXON')
   }
   upper(f,axes)
@@ -177,26 +207,35 @@ function cottages(){
   const {front:f,rear}=streetRange(plot('40-43',axis.survey(-r+2.85,.93),axis.survey(r,.93),
     7.56,6.57,2.26,stock,'POX0033586, POX0033568 and POX0033583. Kelly’s p.281.',
     'Offset at No.40, upper lights, handedness and Symm’s office.'))
+  gutter(f,6.57)
+  gutter(rear,6.57)
   const a=-f.w/2
   for(const [number,l,u] of [[43,a,a+5.23],[42,a+5.23,a+9.89],[41,a+9.89,a+14.66],[40,a+14.66,-a]]){
     const x=(l+u)/2,w=u-l
     if(number===41){
-      f.shop({id:'bennett',x,width:w,tint:oak,trade:'boots',name:'J. BENNETT',entry:1,return:'square'})
+      recessedShop(f,{id:'bennett',x,width:w,setback:.436,
+        shop:{tint:oak,trade:'boots',name:'J. BENNETT',entry:1,return:'square'}})
     }else{
       const door=number===43?l+1.07:u-1.07
-      f.door({id:'door-'+number,x:door,width:1,height:2.11,sill:gradedSill(f,door,1,.197),
-        paint:number===42?green:oak,fanlight:'round',fanHeight:.51})
+      lobby(f,door,1,2.11,{id:'door-'+number,step:.194,round:true,fan:.51,
+        paint:number===42?green:oak,setback:.344})
+      pavedApron(f,door-.674,0,1.348,.568,2,1,.127,.076)
+      brickHead(f,number===43?x+.78:x-.79,2.515,1.43,'#a77f59')
       sash(f,'ground-'+number,number===43?x+.78:x-.79,1.63,1.43,1.77,3,4)
       if(number===43)f.sign('SYMM & CO.',x+.77,3.02,.048,2.89,.39,oak,gold)
     }
-    for(const k of sides)sash(f,'first-'+number+'-'+k,x+k*1.05,4.98,1.04,1.51,2,4)
+    for(const k of sides){
+      sash(f,'first-'+number+'-'+k,x+k*1.05,4.98,1.04,1.51,2,4)
+      brickHead(f,x+k*1.05,5.735,1.04,'#a77f59')
+    }
     sash(rear,'rear-'+number,-x,4.78,1.11,1.42,2,4)
     stack(f,l+.69,8.49,-3.78,3,stock)
   }
   for(const [i,x,d] of [[0,a+1.59,4.78],[1,a+8.51,2.89],[2,a+12.62,3.21]]){
     const {rear:end}=streetRange(plot('scullery-'+i,f.survey(x-1.24,-7.56),f.survey(x+1.24,-7.56),
       d,3.03,1.03,stock,'OS rear outshots.','Depth, service use and joinery.'))
-    end.door({id:'yard',width:.92,height:2.03,kind:'boarded'})
+    historicDoor(end,{id:'yard',width:.92,height:2.03,sill:gradedSill(end,0,.92),head:'square',paint:green})
+    gutter(end,3.03)
   }
 }
 
@@ -221,7 +260,15 @@ function yard(){
         f.door({id,x,width,height:id==='store'?3.03:2.15,kind:id==='store'?'boarded':'panelled',
           paired:id==='store',paint:green,fanlight:id==='store'?null:'square',fanHeight:id==='store'?0:.43})
     }
-    if(i===2)for(let j=-2;j<=2;j++)sash(f,'yard-'+j,j*3.13,5.17,1.17,1.45,2,4)
+    if(i===1){
+      light(f,'stair',-.348,4.43,1.14,2.311,3,'fixed',6)
+      brickHead(f,-.348,5.586,1.14)
+      ivy(f,[[2.441,1.421,.027,.511,1.475],[2.151,2.495,.035,.714,.632]])
+    }
+    if(i===2)for(let j=-2;j<=2;j++){
+      sash(f,'yard-'+j,j*3.13,5.17,1.17,1.45,2,4)
+      if(j%2)light(f,'cellar-'+j,j*3.13,2.022,1.262,.981,3,'fixed',3)
+    }
   }
   s.obstacle(1.36,-d/2,s.w-2.72,d)
   face(s,-r+1.36,-d/2,Math.atan2(-d,-2.72)).obstacle(0,-1.42,Math.hypot(d,2.72)-2.59,2.84)
@@ -231,26 +278,70 @@ function yard(){
 }
 
 function coachworks(){
-  const {front:f,rear}=streetRange(plot('coachworks',[71.31,-414.12],[52.1,-401.89],10.26,7.89,2.63,red,
+  const {front:f,rear,ends}=streetRange({...plot('coachworks',[71.31,-414.12],[52.1,-401.89],10.26,7.89,2.63,red,
     'Kelly’s 1911 pp.243,285, Cridland (unnumbered). POX0104491, exposed brick end.',
-    'Coachworks assigned to the yard behind Symm’s. Workshop doors, lights and roof pitch.'))
+    'Coachworks assigned to the yard behind Symm’s. Workshop doors, lights and roof pitch.'),
+    gableEnds:sides,endDepth:{'-1':.392,1:.392}})
+  gutter(f,7.89)
+  gutter(rear,7.89)
+  for(const k of sides){
+    const end=ends[k]
+    light(end,'turn',0,6.017,1.381,1.891,3,'fixed',4)
+    brickHead(end,0,6.963,1.381)
+    historicDoor(end,{id:'yard',x:k*1.944,width:1.125,height:2.229,sill:gradedSill(end,k*1.944,1.125,.113),
+      head:'segmental',rise:.193,paint:oak,trim:'#8a523a',boards:8,z:-.179})
+    light(end,'smithy',-k*2.447,2.198,2.336,1.463,4,'fixed',4)
+    brickHead(end,-k*2.447,2.931,2.336)
+  }
   for(const [j,x] of [-8.95,-4.75,-.89,3.57,8.01].entries()){
-    f.opening({id:'shop-light-'+j,kind:'fixed',x,y:5.91,width:2.11,height:2.13,lights:4,rows:5})
+    light(f,'shop-light-'+j,x,5.91,2.11,2.13,4,'fixed',5,putty,{glass:'#394549'})
     brickHead(f,x,6.98,2.11)
     sash(rear,'yard-'+j,-x,5.77,1.27,1.76,2,4)
   }
   for(const [j,x] of [-8.95,3.57,8.01].entries()){
-    f.door({id:'carriage-'+j,x,width:3.27,height:3.56,kind:'boarded',paired:true,paint:green})
+    const sill=gradedSill(f,x,3.27,.071)
+    historicDoor(f,{id:'carriage-'+j,x,sill,width:3.27,height:3.56,head:'square',paired:true,
+      paint:green,trim:oak,boards:12,z:-.266,projection:.087})
     f.box(x,3.88,.046,3.65,.23,.26,oak)
+    ledge(f,x,3.997,3.737)
+    pavedApron(f,x-1.779,0,3.558,.813,5,2,.086,.061)
+    for(const k of sides){
+      const a=x+1.463*k
+      f.box(a,.235,-.021,.18,.662,.214,iron)
+      f.box(a,.545,-.021,.199,.054,.243,iron)
+      for(const y of [.132,.4,.556])f.cyl(a,y,.096,.021,.021,.023,iron,8,0,pi/2)
+    }
   }
-  f.door({id:'office',x:-5.49,width:1.22,height:2.45,fanlight:'square',fanHeight:.41})
-  f.opening({id:'office-light',x:-1.85,y:1.99,width:3.77,height:1.97,kind:'fixed',lights:5,rows:3})
+  lobby(f,-5.49,1.22,2.45,{id:'office',fan:.41,setback:.527,paint:oak})
+  light(f,'office-light',-1.85,1.99,3.77,1.97,5,'fixed',3,putty,{blind:.286})
+  // The street gap leads to an enclosed loading pocket, ending at
+  // the old division against the back cottages of Bridgwater's Yard.
+  const approach=run(71.31,-414.12,74.14,-416.2)
+  pavedApron(approach,-1.506,-.105,3.012,1.09,4,2,.102,.042)
+  parcel([[71.31,-414.12],[74.14,-416.2],[77.56,-411.18],[76.11,-408.7],[74.87,-408.63]],gravel)
+  path([[72.71,-415.13],[74.69,-412.09],[76.436,-410.32]],1.651,gravel)
   f.sign('F. J. CRIDLAND',-3.02,3.67,.07,6.62,.51,green,gold)
   stack(f,-4.61,10.21,-5.13,3,red)
 }
 
 export function clarendonSouth(){
   villas()
+  // North face of Wellington Square's long garden wall. The gap
+  // between the coping and the flag edge closes up towards the square.
+  // Only wall climbers will fit here, rooted at the wider western end.
+  const closure=run(-39.88,-346.12,-41.34,-345.11)
+  closure.box(0,.617,0,closure.w+.097,2.214,.313,stock)
+  closure.box(0,1.726,0,closure.w+.142,.123,.398,'#bca985')
+  closure.obstacle(0,0,closure.w,.313)
+  const fence=run(-41.34,-345.11,-40.387,-343.466)
+  fence.box(0,.046,0,fence.w,.391,.232,stock)
+  fence.box(0,.232,0,fence.w,.073,.311,'#b29479')
+  ironwork(fence,{x:-fence.w/2,width:fence.w,height:1.131,rails:[.27,1]})
+  const garden=run(-1.15,-370.61,-39.88,-346.12)
+  for(const x of [-16.14,-14.357,-9.682,-.841,1.456,8.942,11.708,13.188,19.32]){
+    ivy(garden,[[x,.894,.161,.298,.927],[x-.243,1.451,.187,.673,.442],
+      [x-.97,1.132,.152,.58,.467],[x+.562,.258,.158,.782,.273]])
+  }
   squareCorner()
   const {front:f}=streetRange(plot('square-return',[17.09,-367.25],[20.11,-362.64],6.62,6.14,1.98,stock,
     'OS Wellington Square return.','Service building and upper windows.'))

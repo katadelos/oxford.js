@@ -17,6 +17,14 @@ export const gilesAvenue=profiledStreet([
   [158,-362,55.3,2.7,2.7]
 ],'macadam',(_,z)=>z> -144?{right:'frontage'}:undefined)
 
+// Follow the public edge of the Taylor Institution. The outer
+// cross-section also closes the sweep at the head of Beaumont.
+// At Alfred Street leave the mouth open. The narrower lanes have
+// dropped flags (OS north plate, SP 511 067 and 068).
+export const taylorBend=[[212.692,-46.526],[215.98,-44.01]]
+const alfredCorner=[[161.39,-210.82],[164.76,-213.92]]
+const alfredNorth=[[159.65,-219.86],[162.91,-218.72]]
+
 // OS north inset, POX0066131 and POX0594048. Keep the eastern walk
 // against the college, with gravel inside the projecting enclosure.
 // The latter remains outside the street surface on both sides of the gate.
@@ -118,6 +126,9 @@ export const museumWalks=[
   [[[382,-553],[389,-556.4]],2.54,false],
   [[[392,-499],[414,-488],[437,-497],[454,-504],[470,-515],[483,-523],[511,-531]],2.74,false]
 ]
+const alfred=profiledStreet([[186,-224,5.54,1.38,1.31],[160,-215,5.26,1.55,1.6],
+    [114,-199,5.05,1.36,1.33],[89,-190,5.02,1.36,1.34]],'macadam')
+
 export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
   // St John's Road before the change to St Bernard's. The stagger
   // across Woodstock Road continues into Bevington Road.
@@ -147,14 +158,23 @@ export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
     [89.24,-435.95,2.33,.64,.58],
     [99.8,-440.68,4.95,1.69,1.49],[113.2,-444.1,5.6,1.83,1.77]
   ],true),
-  [[[1.6,-376.86],[13.9,-354.2],[20.2,-344.1],[39.2,-313.5],[53.8,-292.4]],6.4,true],
-  [[[20.2,-344.1],[13.6,-341.9],[-21.5,-320.2]],6.2,true],
-  [[[-21.5,-320.2],[-2.5,-268.6],[10.5,-270.7],[53.8,-292.4]],6.1,true],
-  [[[10.5,-270.7],[20.4,-233.1],[32.7,-190]],8.5,true],
-  [[[-7.7,-190],[-11.4,-211.4]],3.9,true],
-  // Alfred Lane ends in the backs below the square. Wellington Place,
-  // Eagle & Child Yard and Drewett’s Yard were separate blind entries.
-  [[[72.3,-184.1],[60.4,-216.5],[46.2,-251.2]],3.68,true],
+  // The dotted kerb runs against the terraces, not round the lawn.
+  // Road metal right up to the low brick wall. Give the foresteps
+  // more room than the bays and retain both exits into St John Street.
+  profiledStreet([[1.6,-376.86,6.12,1.91,1.78],[13.9,-354.2,6.35,2.28,1.83],
+    [20.2,-344.1,8.04,2.71,0],[30.41,-327.36,10.03,2.86,0],[39.2,-313.5,10.25,2.9,0],
+    [49.41,-298.46,10.56,2.51,0],[53.8,-292.4,9.36,2.86,0]],'macadam'),
+  profiledStreet([[20.2,-344.1,8.04,0,2.4],[13.6,-341.9,7.84,0,2.58],
+    [-21.5,-320.2,8.41,0,2.67]],'macadam'),
+  profiledStreet([[-21.5,-320.2,8.41,0,2.72],[-18.6,-311.37,7.36,0,2.56],
+    [-12.92,-294.41,7.24,0,2.38],[-2.5,-268.6,8.43,0,2.83],[10.5,-270.7,8.41,0,2.5],
+    [32.16,-281.1,8.14,0,2.4],[53.8,-292.4,9.36,0,2.21]],'macadam'),
+  profiledStreet([[10.5,-270.7,8.14,2.43,2.41],[16.35,-249.1,7.93,2.4,2.31],
+    [20.4,-233.1,7.92,2.34,2.35],[32.7,-190,7.91,2.31,2.35]],'macadam'),
+  [[[-7.7,-190],[-11.4,-211.4]],3.9,false],
+  // Worlledge, Pusey Lane (2022) p.11. Continuous cobbled lane
+  // behind the houses. Bend round the workshops below the square.
+  [[[72.3,-184.1],[60.4,-216.5],[54.02,-236.86],[46.2,-251.2]],3.68,'cobbles'],
   [[[178,-274],[149.6,-265],[126.4,-257.8],[116,-254.1],[97,-246.3],[81.5,-239.94]],2.91,true],
   // Continue the foot passage over the flags to the west kerb.
   // Inferred turns round the rear of 33A and the yard cottage corners.
@@ -180,8 +200,69 @@ export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
     [739.6,-459.5,8.2,5,2],[750,-464.6,8.2,5,2]
   ],true),
 
-  [[[186,-224],[160,-215],[114,-199],[89,-190]],5.4,true],
+  alfred,
   [[[174,-305],[201,-306],[230,-316],[249,-322],[281,-340],[307,-355],[316,-363]],3.12,true],
   [[[176,-283],[208.7,-278.2],[220,-279.3],[235,-280],[244,-280],[250,-280.7],[256,-280.1],[260,-277.6],[262,-278.6]],2.23,true],
   ...museumWalks
 ]
+
+// One continuous walk against the Taylor and west houses. Run it
+// into the corner flags on Alfred Street and skirt the dark entries
+// between the houses (Taunt POX0104924, OS St Giles inset).
+frontagePavement(alfred,'left',[186,-224],[89,-190],[
+  alfredCorner,[[148.8,-206.78],[148.28,-208.21]],[[107.88,-192.51],[107.41,-193.89]],null
+])
+frontagePavement(alfred,'right',[186,-224],[89,-190],[
+  alfredNorth,[[146.11,-213.62],[146.61,-212.21]],[[112.7,-202.04],[113.16,-200.69]],null
+])
+frontagePavement(gilesAvenue,'left',[235,-40.8],[190.2,-220],[
+  taylorBend,[[208.473,-63.839],[211.91,-64.68]],[[204.709,-79.287],[208.21,-80.14]],
+  [[200.46,-83.34],[205.61,-84.56]],[[197.68,-99.52],[201.85,-100.46]],
+  [[195.46,-109.61],[199.61,-110.47]],[[193.47,-116.18],[197.41,-117.12]],
+  [[188.33,-136.22],[192.51,-137.45]],[[181.35,-148.35],[186.84,-150.37]],
+  [[174.44,-168.73],[178.96,-170.15]],[[167.93,-189.49],[172.34,-190.88]],
+  [[163.93,-202.78],[168.46,-204.17]],alfredCorner
+])
+frontagePavement(gilesAvenue,'left',[190.2,-220],[158,-362],[
+  alfredNorth,[[156.79,-226.31],[161.01,-227.42]],[[154.62,-239.06],[158.49,-239.88]],
+  [[153.91,-244.33],[157.55,-245.12]],[[151.68,-254.42],[155.52,-255.27]],
+  // The railed areas of 45–46 project either side of the three
+  // porch piers. The pavement butts against their low plinths.
+  [[150.161,-267.476],[154.04,-268.31]],[[148.876,-273.902],[152.411,-274.739]],
+  [[147.102,-282.776],[149.97,-283.06]],
+  [[146.07,-282.57],[149.81,-283.53]],[[144.51,-288.89],[148.45,-289.86]],
+  [[140.33,-298.15],[145.35,-299.43]],[[136.06,-313.81],[140.24,-314.84]],
+  [[130.55,-337.38],[134.24,-338.71]],null
+],[gilesRoads[16],gilesRoads[17],gilesRoads[18]])
+
+// OS north plate, SP 510 068. These lines also set the limits of
+// the unslabbed carriage apron. The railings stand on the inner line.
+export const squareRim=[[-11,-301],[-12.55,-306.78],[-13,-309],[-12.7,-313],[-11,-317],[-8,-320.2],
+  [5.5,-329.3],[9,-330.8],[14,-330.24],[19,-328.83],[22.5,-326.4],
+  [25,-323],[29.2,-315.3],[30.6,-312.75],[37.6,-300.15],[38.6,-296],
+  [37.9,-292],[35.6,-289.4],[32.55,-287.35],[11.9,-278.32],[7.52,-278],
+  [3.26,-279.3],[-.81,-282.02],[-2.38,-284.5],[-9.96,-298.1]]
+const [east,top,west,link]=gilesRoads.slice(10,14)
+const nw=[[-28.18,-322.16],[-24.88,-320.74]]
+const se=[[59.94,-292.02],[55.17,-293.06]]
+const sw=[[-7.79,-262.12],[-6.22,-266.19]]
+const johnTurn=[[17.54,-269.53],[14.78,-268.02]]
+const northEdge=[nw,[[-12.16,-333.12],[-10.25,-329.93]],[[10.44,-346.79],[12.29,-343.36]]]
+const eastEdge=[[[24.65,-350.86],[21.41,-348.78]],[[39.94,-325.36],[36.6,-323.45]],
+  [[50.68,-307.46],[47.4,-305.5]],se]
+const westEdge=[nw,[[-19.18,-295.65],[-15.62,-296.85]],sw]
+const southEdge=[johnTurn,[[40.5,-280.7],[39.24,-283.27]],[[42,-281.28],[40.82,-283.82]],se]
+frontagePavement(east,'left',[1.6,-376.86],[53.8,-292.4],[
+  null,[[11.19,-376.36],[6.45,-373.7]],[[19.94,-358.71],[16.86,-356.84]],...eastEdge
+])
+frontagePavement(top,'right',[20.2,-344.1],[-21.5,-320.2],northEdge.slice().reverse())
+frontagePavement(west,'right',[-21.5,-320.2],[10.5,-270.7],westEdge)
+frontagePavement(west,'right',[10.5,-270.7],[53.8,-292.4],southEdge)
+frontagePavement(link,'left',[10.5,-270.7],[32.7,-190],[
+  johnTurn,[[23.5,-244.5],[20.92,-243.79]],[[34.63,-204.34],[32.64,-203.8]],null
+])
+frontagePavement(link,'right',[10.5,-270.7],[32.7,-190],[
+  [[3,-265.5],[7.52,-266.85]],[[10.8,-233],[14.59,-234.18]],[[14.7,-229.1],[16.8,-229.68]],null
+])
+export const squareApron=[...northEdge,...eastEdge,...southEdge.slice(0,-1).reverse(),
+  [[3,-265.5],[7.52,-266.85]],...westEdge.slice(1).reverse()].map(pair=>pair[1])

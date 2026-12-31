@@ -1,3 +1,4 @@
+import {yards} from './ashmoleanYards.js'
 import {placed} from '../core/placement.js'
 import {forecourt} from './ashmoleanCourt.js'
 import {front,origin,bearing,museumDatum} from './ashmoleanLevels.js'
@@ -22,5 +23,6 @@ export function ashmolean(s){
   portico(gallery)
   forecourt(f)
   northGalleries(f)
+  yards(s,f)
   for(const k of [-1,1])pavilion(f,k)
 }

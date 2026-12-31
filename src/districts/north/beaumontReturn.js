@@ -1,6 +1,7 @@
+import {opening,divide} from './beaumontGardens.js'
 import {facingDepth} from '../../core/facade.js'
 import {Color} from 'three'
-import {face,pi,run,groundLevel} from '../../architecture/range.js'
+import {face,pi,groundLevel} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {patch} from '../../architecture/nearby.js'
 
@@ -124,24 +125,8 @@ function serviceWing(model,s){
 // yards and both lane mouths between the houses and the stable ranges.
 // Brick on the west survives. East enclosure and gate details inferred,
 // before the library entrance of 2001.
-function enclosure(a,b,A,B,h){
-  const f=run(a,b,A,B)
-  f.box(0,h/2-.35,0,f.w,h+.7,.28,material('brick','#98533c'))
-  f.box(0,h,0,f.w+.05,.102,.36,'#baa58a')
-  f.block(0,0,f.w,.28)
-}
-
 export function beaumontYards(){
-  enclosure(72.69,-29.93,69.03,-39.79,2.66)
-  enclosure(84.19,-36.9,81.26,-46.37,2.44)
-  enclosure(81.26,-46.37,91.8,-49.23,2.44)
-  const f=run(69.03,-39.79,68.12,-41.6)
-  f.box(0,1.08,0,f.w,2.45,.112,'#354345')
-  f.obstacle(0,0,f.w,.13)
-  for(const k of [-1,1]){
-    f.box(k*f.w/2,1.11,0,.21,2.84,.23,'#403a32')
-    for(const y of [.43,1.93])f.box(k*f.w*.31,y,.073,f.w*.38,.062,.044,iron)
-  }
-  f.box(0,1.18,.067,.062,2.28,.046,iron)
-  f.box(0,2.35,0,f.w+.34,.115,.245,'#403a32')
+  divide([[72.69,-29.93],[69.03,-39.79]],2.66,true)
+  opening([69.03,-39.79],[68.12,-41.6],2.34,-1)
+  divide([[84.19,-36.9],[81.26,-46.37],[91.8,-49.23]],2.44,true)
 }

@@ -1,4 +1,12 @@
-import {facingDepth} from '../../core/facade.js'
+import {facade} from '../../core/facade.js'
+import {light as glazing,lobby,putty,ledge} from '../../union/streetFabric.js'
+import {ivy} from '../../landscape/shoots.js'
+import {shrub,standard} from '../../landscape/trees.js'
+import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
+import {pavedApron} from '../../survey/pavedApron.js'
+import {spray} from '../../architecture/beddingPlants.js'
+import {recessedShop} from '../../architecture/shopfront.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {stoneBalustrade} from '../../architecture/balustrade.js'
@@ -40,12 +48,37 @@ function mansard(f,h,d,r){
 // Endpoints run north to south. The northern jamb is on the right.
 function house(no,from,to,depth,eaves,rise,wall,source,roof='pitch'){
   const p=run(...to,...from),width=p.w
-  const model=building(p,{id:'st-giles/'+no,width,depth,eaves,wall,base:-.79,roof:{rise},
+  const spec={id:'st-giles/'+no,width,depth,eaves,wall,base:-.79,roof:{rise,cover:slate},
     period:1899,source:'Oxford History, St Giles west tour '+no+'; '+source,
-    inferred:'DSM heights, opening sizes and reveals, colours, shop fittings, rear and return lights'})
-  p.box(0,(eaves-.79)/2,-depth/2,width,eaves+.79,depth-2*facingDepth,wall)
+    inferred:'DSM heights, opening sizes and reveals, colours, shop fittings, rear and return lights'}
+  const leaf=.806,rear=.387,end=no===31?1:no===56?-1:0,side=end?.391:0
+  if(no===43||no===44){
+    // The two street chords turn ten degrees at the shared jamb.
+    // Carry their bisector through both roofs and the back rooms.
+    const turn=no===43?{previous:[146.07,-282.57]}:{next:[140.33,-298.15]}
+    const {front,rear:back}=mitredRange({...spec,...turn,frontDepth:leaf,rearDepth:rear},p)
+    const count=Math.floor(width/3)
+    for(let i=0;i<count;i++)for(let j=0;j<2;j++)
+      light(back,'room-'+j+'-'+i,axis(back,i,count),1.74+j*3.06,1.08,1.58,'sash',2)
+    stack(front,width/2-(no===43?.78:1.263),eaves+rise,-depth/2,3,brick)
+    front.fabric=wall
+    return front
+  }
+  const model=building(p,spec)
+  p.box(-side*end/2,(eaves-.79)/2,-(depth+leaf-rear)/2,width-side,eaves+.79,depth-leaf-rear,wall)
   p.block(0,-depth/2,width,depth)
-  const f=model.elevation('front',p,{skin:true}),back=model.elevation('rear',face(p,0,-depth,pi),{skin:true})
+  const q=face(p,0,-depth,pi)
+  p.cut=facade(p,width,eaves,-.79,wall,leaf)
+  q.cut=facade(q,width,eaves,-.79,wall,rear)
+  const f=model.elevation('front',p),back=model.elevation('rear',q)
+  f.facing={depth:leaf,left:0,right:0}
+  back.facing={depth:rear,left:0,right:0}
+  if(end){
+    const g=face(p,width*end/2,-(depth+leaf-rear)/2,end*pi/2)
+    g.cut=facade(g,depth-leaf-rear,eaves,-.79,wall,side)
+    f.flank=model.elevation('return',g,{width:depth-leaf-rear})
+    f.flank.facing={depth:side,left:0,right:0}
+  }
   f.fabric=wall
   const count=Math.max(1,Math.floor(width/3))
   for(let i=0;i<count;i++)for(let j=0;j<2;j++)
@@ -69,7 +102,13 @@ function light(f,id,x,y,width,height,kind='sash',lights=3){
     f.box(x,y-height/2-.04,.017,width+.14,.09,.23,buff)
     return
   }
-  f.opening({id,kind,x,y,width,height,lights,rows:4})
+  const room=kind==='sash'&&width>.93&&y<6
+  glazing(f,id,x,y,width,height,lights,kind,4,putty,
+    {blind:room&&x<0?.243:0,drape:room&&x>0?'#c8b794':null,lift:room&&x>1?.153:0})
+}
+
+function casework(f,shop){
+  return recessedShop(f,{id:'display',setback:.439,base:-.79,shop})
 }
 
 function frame(f,x,y,w,h,head){
@@ -84,8 +123,8 @@ function frame(f,x,y,w,h,head){
 }
 
 function entrance(f,x,sill=.19,paint=green,fanlight='round',width=1.16,height=2.21){
-  f.door({id:'entry-'+x.toFixed(2),x,sill,paint,trim:pale,width,height,fanlight,
-    fanHeight:fanlight==='round'?width/2+.07:.4})
+  lobby(f,x,width,height,{id:'entry-'+x.toFixed(2),step:sill,paint,trim:pale,
+    round:fanlight==='round',fan:fanlight==='round'?width/2+.07:.4,setback:.414})
   const steps=Math.ceil(sill/.17),dy=sill/steps
   for(let i=0;i<steps;i++)f.box(x,sill-(i+.5)*dy,.13+i*.26,width+.31,dy+.015,.329,stone)
 }
@@ -120,10 +159,12 @@ function band(f,y){f.course({y,height:.144,depth:.256,material:stone})}
 
 function dormer(f,x,h,w,wall=render,z=-.364){
   const g=face(f,x,z)
-  g.box(0,h+.829,-1.23,w,1.681,2.46,wall)
+  g.box(0,h+.829,-1.414,w,1.681,2.092,wall)
+  g.cut=facade(g,w,h+1.669,h-.012,wall,.368)
+  const roof=f.elevation('attic-'+x,g,{width:w,base:h-.012,top:h+1.669,wall})
   pitch(face(g,0,-1.23,pi/2),0,h+1.659,0,2.47,w,w*.41,slate,wall)
   for(const k of sides)g.beam(k*(w/2+.054),h+1.684,.081,0,h+1.713+w*.41,.081,.097,pale)
-  g.box(0,h+.931,.024,Math.min(1.24,w-.27),1.149,.06,{window:{kind:'sash',glass:'#38484c',trim:pale,sill:buff,lights:2,rows:4}})
+  glazing(roof,'sash',0,h+.931,Math.min(1.24,w-.27),1.149,2)
 }
 
 function rails(f,x,y,z,w,height=1){
@@ -133,6 +174,11 @@ function rails(f,x,y,z,w,height=1){
   for(let i=0;i<=n;i++){
     const u=x+w*(i/n-.5),g=i===0||i===n?.059:.025
     f.box(u,y+height/2,z,g,height+.065,g,paint)
+    if(i%4===0||i===n){
+      f.cyl(u,y+height+.054,z,.021,.038,.086,paint,9)
+      f.ball(u,y+height+.105,z,.036,.036,.036,paint)
+      for(const h of [.117,height-.139])f.box(u,y+h,z,.052,.026,.052,paint)
+    }
   }
 }
 function balcony(f,x,y,w,d){
@@ -143,9 +189,12 @@ function balcony(f,x,y,w,d){
 }
 
 function flank(f,d,k,n,h){
-  const q=face(f,f.w*k/2,-d/2,k*pi/2)
-  for(let j=0;j<3;j++)for(let i=0;i<n;i++)
-    q.box(d*((i+.5)/n-.5),h*(j+.53)/3,0,1.26,j===2?1.28:1.77,.06,{window:{kind:'sash',glass:'#38484c',trim:pale,sill:buff,lights:3,rows:4}})
+  const q=f.flank
+  for(let j=0;j<3;j++)for(let i=0;i<n;i++){
+    const x=k*(q.w/2+d*((i+.5)/n-1)+.806),y=h*(j+.53)/3,height=j===2?1.28:1.77
+    light(q,'side-'+j+'-'+i,x,y,1.26,height)
+    ledge(q,x,y+height/2+.011,1.53)
+  }
 }
 
 export function gilesWest(s){
@@ -159,16 +208,16 @@ export function gilesWest(s){
   // Charles Wiblin in 1891, Alfred by 1901. The initials for 1899
   // are uncertain. Hanging stock inferred from the Covered Market.
   let f=next(31,103.51,-426.16,11.1,9.04,2.04,stone,'NHLE 1068551')
-  f.shop({name:'WIBLIN   •   FAMILY BUTCHER',tint:'#4e372d',entry:0,return:'square',lights:3})
+  const shop=casework(f,{name:'WIBLIN   •   FAMILY BUTCHER',tint:'#4e372d',entry:0,return:'square',lights:3})
   for(const k of sides){
-    f.box(k*2.89,2.446,.352,4.251,.036,.036,{ornament:iron})
+    shop.box(k*2.89,2.446,.352,4.251,.036,.036,{ornament:iron})
     for(const [dx,len] of [[1.171,.724],[1.802,.925],[2.293,.837],[3.175,1.181],[3.872,.682],[4.59,.891]]){
       const x=k*dx
-      f.box(x,2.372,.352,.016,.172,.016,{ornament:iron})
+      shop.box(x,2.372,.352,.016,.172,.016,{ornament:iron})
       const joint=[[0,.036],[.241,.056],[.526,.172],[.798,.192],[.96,.122],[1,.047]]
       const rings=joint.map(([t,r])=>samples(10,a=>[x+k*.077*t+r*Math.cos(2*pi*a),
         2.316-t*len,.352+.753*r*Math.sin(2*pi*a)],true))
-      loft(f,new Color(len>.86?'#c49272':'#e3c3a0'),rings,{caps:true,range:44})
+      loft(shop,new Color(len>.86?'#c49272':'#e3c3a0'),rings,{caps:true,range:44})
     }
   }
   for(let i=0;i<5;i++){
@@ -188,7 +237,7 @@ export function gilesWest(s){
     ['33a',107.72,-406.68,8.66,9.16,2.67,1,{name:'A. T. WALKER',tint:'#3b4549',trade:'china',entry:1}]
   ]){
     f=next(no,x,z,d,h,r,no===32?material('render','#d8bfae'):render,no===32?'Oxford History 32–33A':'NHLE 1068561')
-    f.shop(shop)
+    casework(f,shop)
     for(let i=0;i<n;i++){
       light(f,'upper-'+i,axis(f,i,n),4.96,1.36,1.78)
       light(f,'top-'+i,axis(f,i,n),h-1.29,1.32,1.36)
@@ -314,6 +363,37 @@ export function gilesWest(s){
     wall.ball(k*1.09,2.37,0,.258,.258,.258,pale)
   }
 
+  // No 40 lay behind a garden. Set the route out from the ball
+  // finials and turn towards the off-centre porch. Bed positions,
+  // foliage, iron gates and the curve of the walk are inferred.
+  const porch=f.survey(4.375,1.47)
+  parcel([[119.92,-325.66],[130.21,-330.29],[136.06,-313.81],[123.17,-313.07]],lawn)
+  path([[133.39,-322.14],[131.74,-321.58],[129.84,-321.286],[127.95,-321.531],
+    [125.71,-323.172],[124.34,-323.872],porch],1.239,{...gravel,colour:'#c3aa87'})
+  pavedApron(wall,-.795,-.645,1.59,1.174,2,2,.061,.069)
+  pavedApron(f,3.516,0,1.718,1.705,2,3,.093,.029)
+  for(const k of sides){
+    wall.obstacle(k*1.09,0,.491,.62)
+    for(const [y,d,w] of [[.138,.412,.61],[1.647,.124,.53],[2.158,.131,.596]])
+      wall.box(k*1.09,y,0,w,d,w+.09,stone)
+    const hinge=face(wall,k*.901,-.358,-k*1.79)
+    const leaf=face(hinge,-k*.428,0)
+    rails(leaf,0,.11,0,.821,1.303)
+    leaf.obstacle(0,0,.821,.063)
+    for(const y of [.303,1.33])hinge.cyl(0,y,0,.033,.033,.127,iron,12)
+    for(let i=0;i<11;i++){
+      const x=k*(1.847+i*.612)
+      shrub(s,...wall.survey(x,-.814-.123*Math.sin(i)),.87+.197*Math.cos(i*.73))
+    }
+    ivy(wall,[[k*1.52,.825,.247,.347,.816],[k*2.287,1.248,.245,.881,.362],
+      [k*6.882,.596,.239,1.29,.541],[k*6.41,1.016,.241,.674,.55]])
+    ivy(f,[[4.375+k*.907,1.452,1.186,.124,1.472],[4.375+k*.828,2.78,1.251,.301,.377]])
+  }
+  for(const [a,b,h] of [[125.61,-327.111,5.437],[127.108,-316.151,6.845]])
+    standard(s,a,b,h,'orchard',{spread:.534})
+  ivy(f,[[-5.994,1.615,.029,.504,1.631],[-5.54,3.309,.067,.937,.612],
+    [-3.106,.751,.039,.714,.804],[-2.811,1.738,.028,.415,1.459]])
+
   // Before the 1956 refacing. NHLE 1047144 gives four gables and a
   // different pediment order from 37A. The early finish is conjectural.
   start=[136.06,-313.81]
@@ -372,6 +452,15 @@ export function gilesWest(s){
   // The string passes straight through the springing of all four arches.
   f=next('45-46',149.13,-267.27,11.22,10.65,3.16,material('render','#e5dfcf'),'NHLE 1047146; Minn 1911 pl. 2.22')
   const span=f.w/4
+  // Set the second course between the three porch bases. The iron
+  // areas beyond the two outside piers retain their own stone beds.
+  pavedApron(f,-3.7535,0,7.507,.7355,9,1,.087)
+  for(const k of sides){
+    pavedApron(f,k<0?-3.2885:.2325,.7355,3.056,.3155,4,1,.087)
+    const w=f.w/2-3.7535
+    f.box(k*(3.7535+w/2),-.094,.5255,w,.36,1.051,stone)
+    for(let j=0;j<4;j++)f.box(k*(3.7535+(j+.5)*w/4),.074,.5255,w/4-.006,.041,1.051,cap)
+  }
   for(const k of sides){
     for(let j=0;j<25;j++){
       const w=j%2?.58:.94
@@ -385,6 +474,7 @@ export function gilesWest(s){
     f.obstacle(k*f.w*.369,.451,f.w*.256,.94)
   }
   for(const k of [-1,0,1]){
+    f.obstacle(k*3.521,.968,.465,.465)
     f.box(k*3.521,1.866,.968,.333,3.423,.333,stone)
     f.box(k*3.521,.219,.968,.465,.544,.465,cap)
     f.box(k*3.521,3.309,.968,.488,.191,.488,cap)
@@ -412,7 +502,7 @@ export function gilesWest(s){
     [51,153.59,-244.27,-1,{name:'F. W. GIBBS',trade:'confectioner',tint:'#5f3931',entry:1}]
   ]){
     f=next(no,x,z,9.45,9.36,2.18,stone,'NHLE 1047106; Insall pls 2.21–23','end')
-    f.shop(shop)
+    casework(f,shop)
     for(const [j,y,h] of [[1,5.173,2.107],[2,7.947,1.742]]){
       light(f,'blind-'+j,k*1.838,y,.739,h,'blind')
       if(no===50)light(f,'sash-'+j,-.369,y,1.395,h,'sash',2)
@@ -426,7 +516,7 @@ export function gilesWest(s){
   // All three paired heads are legible in Minn, c.1910. Use the exposed
   // dark flank shown there in preference to the later rendered finish.
   f=next(52,154.33,-240.49,9.23,12.48,1.97,brick,'NHLE 1047107; Insall pl. 2.21','end')
-  f.shop({name:'F. MATTHEWS',tint:green,trade:'cigars',entry:-1,return:'square'})
+  casework(f,{name:'F. MATTHEWS',tint:green,trade:'cigars',entry:-1,return:'square'})
   for(const k of sides){
     f.beam(k*1.98,12.48,.118,0,14.54,.118,.194,white)
     f.box(k*1.81,6.31,.028,.197,12.52,.24,buff)
@@ -446,7 +536,7 @@ export function gilesWest(s){
   // smaller panes, like its dormer. Leave the full opening to Drewett's.
   start=[154.62,-239.06]
   f=next('53-54',156,-231.42,10.55,6.96,3.59,render,'NHLE 1369439; Insall pls 2.21, 2.23','stone')
-  f.shop({name:'J. LISEMORE',tint:oak,trade:'china',entry:0,return:'bow'})
+  casework(f,{name:'J. LISEMORE',tint:oak,trade:'china',entry:0,return:'bow'})
   f.box(4.59,4.92,-4.53,1.51,4.07,9.06,render)
   f.box(4.59,7,-4.53,1.66,.15,9.24,slate)
   f.box(4.59,3.093,.027,1.506,.451,.198,stone)
@@ -460,7 +550,13 @@ export function gilesWest(s){
   }
 
   f=next(55,156.79,-226.31,10.03,10.36,2.93,render,'NHLE 1047108','mansard')
+  // Minn POX0108709. Two low groups of climbing foliage on No 55
+  // leave the door order and the shop immediately adjoining it clear.
   entrance(f,0,.219,green,'square',1.069)
+  for(const k of sides){
+    ivy(f,[[k*2.31,1.367,.031,.292,1.426],[k*2.023,2.687,.048,.574,.773],[k*1.874,.443,.076,.732,.426]])
+    for(let j=-1;j<=1;j++)spray(f,k*1.691+.192*j,.832,.142,j+3,k===1?'#bb7865':'#d1a16f')
+  }
   order(f,0,3.011,2.023)
   for(const k of sides){
     light(f,'ground-'+k,k*1.711,1.838,1.07,1.944)
@@ -473,7 +569,7 @@ export function gilesWest(s){
   parapet(f,10.36)
 
   f=next(56,159.65,-219.86,13.45,10.48,2.91,stone,'NHLE 1369440','mansard')
-  f.shop({name:'MRS A. COOK   •   TEA & GROCERY',tint:green,entry:-1,trade:'tea'})
+  casework(f,{name:'MRS A. COOK   •   TEA & GROCERY',tint:green,entry:-1,trade:'tea'})
   for(const k of sides){
     const x=k*f.w/4
     light(f,'upper-'+k,x,5.381,1.479,2.167)

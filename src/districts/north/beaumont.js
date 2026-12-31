@@ -6,6 +6,7 @@ import {patch} from '../../architecture/nearby.js'
 import {perimeter} from '../../architecture/geometry/perimeter.js'
 import {facingDepth} from '../../core/facade.js'
 import {beaumontReturn} from './beaumontReturn.js'
+import {northGardens,westReturn,backStep} from './beaumontNorthGardens.js'
 import {westernGardens} from './beaumontGardens.js'
 import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 
@@ -206,7 +207,7 @@ function gloucester(model,frame,end,depth,eaves){
 
 export function terrace(s,corners,depths,side){
   const row=(side===1?'n':'s')+(corners[0][0]<80?'w':'e')
-  const fronts=[]
+  const fronts=[],doors=[]
   for(const [i,depth] of depths.entries()){
     const from=corners[side===1?i:i+1],to=corners[side===1?i+1:i]
     const frame=run(...from,...to),width=frame.w,eaves=11.46,base=-1.06
@@ -224,10 +225,9 @@ export function terrace(s,corners,depths,side){
       {width:width-Math.abs(inset),skin:true,wall:brick})
     fronts.push(f)
     if(returnHand)gloucester(model,frame,returnHand,depth,eaves)
-    if(side<0){
-      eavesGutter(rear,rear.w,eaves-.029)
-      fallPipe(rear,rear.w/2-.16,eaves-.029,groundLevel(rear,rear.w/2-.16,.2))
-    }
+    if(row==='nw'&&!i)westReturn(frame,depth)
+    eavesGutter(rear,rear.w,eaves-.029)
+    fallPipe(rear,rear.w/2-.16,eaves-.029,groundLevel(rear,rear.w/2-.16,.2))
     if(end){
       const sideFace=beaumontReturn(model,frame,end,depth,eaves)
       if(end===1)fronts.push(sideFace)
@@ -235,6 +235,10 @@ export function terrace(s,corners,depths,side){
     }
     const spacing=width/bays
     const entry=door==='side'?-1:door==='left'?0:door==='right'?bays-1:1
+    // The service wing on the St John return and three mews
+    // ranges leave a narrow open court beside each rear door.
+    const wings=row==='ne'?[[0,1],[0],[1],[1,2]][i]:[]
+    const gardenBay=row==='ne'?(i===3?0:2):Math.max(0,entry)
     for(let j=0;j<bays;j++){
       const x=spacing*(j+.5-bays/2)
       if(j===entry)entrance(f,x,style,style?'#363b40':'#284139')
@@ -244,15 +248,25 @@ export function terrace(s,corners,depths,side){
       }
       f.opening({kind:'sash',id:'first-'+j,x,y:5.965,width:1.23,height:2.504,rows:6})
       f.opening({kind:'sash',id:'second-'+j,x,y:9.237,width:1.17,height:1.592,rows:4})
+      const tight=row==='ne'&&i===2&&j===2
       const u=-x-inset/2
-      const service=side<0&&!(row==='se'&&[0,2].includes(i))&&
+      const service=side>0?j===gardenBay:!(row==='se'&&[0,2].includes(i))&&
         (row==='se'&&[7,10].includes(i)?j===0:j===entry)
       for(const [floor,y] of [2.38,5.95,9.23].entries()){
+        if(wings.includes(j)){
+          if(!floor||!i&&floor===1)continue
+          if(floor===1){
+            rear.opening({kind:'sash',id:'landing-'+j,x:u,y:7.598,width:.926,height:1.112,rows:2})
+            continue
+          }
+        }
         if(service&&!floor){
-          rear.door({id:'garden',x:u,width:1.074,height:2.199,fanlight:'square',fanHeight:.381,
-            paint:'#394437',trim:light,sill:groundLevel(rear,u,.321)+.188})
-          rear.box(u,groundLevel(rear,u,.321)+.027,.217,1.451,.254,.551,bath)
-          rear.box(u,2.952,.111,1.498,.169,.416,bath)
+          const doorX=u-(tight?.582:0)
+          if(side>0)doors.push(backStep(rear,doorX,tight))
+          rear.door({id:'garden',x:doorX,width:1.074,height:2.199,fanlight:'square',fanHeight:.381,
+            paint:'#394437',trim:light,sill:groundLevel(rear,doorX,.321)+.188})
+          rear.box(doorX,groundLevel(rear,doorX,.321)+.027,.217,tight?1.199:1.451,.254,.551,bath)
+          rear.box(doorX,2.952,.111,tight?1.242:1.498,.169,.416,bath)
         }else rear.opening({kind:'sash',id:'room-'+floor+'-'+j,x:u,y,width:.99,height:1.61})
       }
       if(rail==='guards')balcony(f,x,1.526,false)
@@ -261,6 +275,7 @@ export function terrace(s,corners,depths,side){
     if(rail==='veranda')balcony(f,0,width-.245,true)
     attic(model,frame,depth,eaves,mansard,end,bays)
   }
+  if(side>0)northGardens(s,row==='nw',doors)
   beaumontCourses(side===1?fronts:fronts.reverse())
 }
 

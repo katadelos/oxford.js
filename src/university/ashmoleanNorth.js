@@ -3,7 +3,9 @@ import {placed,retain} from '../core/placement.js'
 import {facingDepth as skin} from '../core/facade.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
-import {sides,pi,gradedSill} from '../architecture/range.js'
+import {sides,pi,gradedSill,groundLevel} from '../architecture/range.js'
+import {stockSection} from '../architecture/geometry/stock.js'
+import {pavedApron} from '../survey/pavedApron.js'
 import {mouldings} from '../architecture/nearby.js'
 import {archPath,section} from '../architecture/profiles.js'
 import {roofWing,roofPlanes,roofFootprint} from '../architecture/roofs/roofPlanes.js'
@@ -20,6 +22,10 @@ const brick=material('brick','#a96e53'),red=material('brick','#8c513c')
 const trim=material('ashlar','#d6bd96'),sill=material('ashlar','#c0a587')
 const slate='#57585b',lead='#707073',iron=material('iron','#3d3e38')
 const glass=material('glass','#445356'),paint=material('paint','#a9a18b')
+const nose=stockSection('museum-sill',[
+  [-.5,-.5],[.303,-.5],[.331,-.39],[.359,-.36],[.394,-.39],[.419,-.5],
+  [.482,-.5],[.5,-.453],[.5,.238],[.481,.303],[-.047,.5],[-.5,.5]
+])(trim)
 const source='OS 1898, Worlledge, Pusey Lane, pp.11–13. EPW022533, EAW003128, POX 450677. Summary Guide (1931), p.14.'
 const inferred='Colour, fenestration outside north view, exact heights, roof glazing, stack and loading door positions.'
 
@@ -40,10 +46,22 @@ function light(f,x,id,lo,top,w,rise=0){
   const h=top-lo,head=top-rise,r=w/2
   f.opening({id,x,y:lo+h/2,width:w,height:h,kind:rise?'fan':'sash',
     glass,trim:paint,sill:false,lights:3,rows:h>2.8?5:3,rise})
-  f.box(x,lo-.085,.075,w+.382,.17,.356,trim)
+  f.box(x,lo-.085,.075,w+.382,.17,.356,nose)
+  const g=retain(f,'gallery-light')
+  for(const k of sides){
+    g.box(x+k*(r+.045),lo+.077,.018,.102,.145,.092,red)
+    g.box(x+k*(r-.031),(head+lo)/2,-.011,.038,head-lo,.051,paint)
+  }
+  g.box(x,lo+.027,-.012,w,.048,.079,paint)
+  g.box(x,lo+.012,.029,w-.012,.011,.013,'#d9cbac')
   if(!rise){
-    f.box(x,top+.131,.029,w+.404,.262,.165,red)
-    retain(f,'key').box(x,top+.094,.119,.21,.26,.094,trim)
+    const n=Math.ceil((r+.113)/.097),len=r+.095
+    f.box(x,top+.131,.019,w+.404,.262,.091,red)
+    for(const k of sides)for(let i=0;i<n;i++){
+      g.box(x+k*(.107+len*(i+.5)/n),top+.13,.084,len/n-.006,.246,.056,red)
+    }
+    g.box(x,top+.094,.119,.21,.26,.094,trim)
+    g.box(x,top+.232,.114,.24,.043,.135,sill)
     return
   }
   const path=archPath(x,head,r,rise,false,12),q=mouldings(f,380)
@@ -56,15 +74,53 @@ function light(f,x,id,lo,top,w,rise=0){
   section(block,[[0,.117],[0,.029]],(...p)=>q(stone,...p))
 }
 
+// Cast-iron sockets and collars at the ends of the valley drains.
+// Keep the gallery wall visibly behind the pipe, round the projecting
+// sill course with the shoe and cut the grate flush with the paving.
+function rainwater(f,x,top){
+  const g=retain(f,'rain-head'),lo=groundLevel(g,x,.31)
+  const high=top-.303,mid=(high+lo)/2,z=.314
+  g.cyl(x,mid+.124,z,.063,.063,high-lo-.248,iron,12)
+  g.cyl(x,high+.12,z,.162,.082,.26,iron,6)
+  for(const [dy,d,t] of [[.027,.203,.046],[.223,.32,.073],[.274,.352,.034]])
+    g.box(x,high+dy,z,d,t,d*.92,iron)
+  const n=Math.ceil((high-lo)/2.164)
+  for(let j=0;j<n;j++){
+    const y=lo+.606+(high-lo-.876)*j/n
+    g.cyl(x,y,z,.079,.076,.154,iron,14)
+    for(const v of [-.067,.074])g.cyl(x,y+v,z,.086,.086,.021,iron,14)
+    g.box(x,y,.119,.043,.069,.273,iron)
+    g.box(x,y,.184,.273,.064,.049,iron)
+    for(const k of sides)g.ball(x+k*.109,y,.214,.011,.011,.011,'#6b6658')
+  }
+  g.beam(x,lo+.266,z,x,lo+.116,.461,.121,iron)
+  g.box(x,lo+.116,.481,.132,.122,.113,iron)
+  g.box(x,lo+.017,.648,.355,.037,.39,'#292a28')
+  for(let j=-3;j<=3;j++)g.box(x+.048*j,lo+.037,.648,.021,.024,.375,iron)
+  for(const k of sides)g.box(x,lo+.04,.648+k*.18,.373,.029,.033,iron)
+}
+
 function row(f,n,{door=-1,low=false,span=f.w,at=0}={}){
   const spacing=span/n,w=Math.min(1.83,spacing*.615)
   for(let i=0;i<n;i++){
     const x=at+(i-(n-1)/2)*spacing
     if(i===door){
       const y=gradedSill(f,x,1.87,.092)
-      f.door({id:'yard-door',x,sill:y,height:3.29-y,width:1.87,paint:'#3d493f',paired:true})
+      f.door({id:'yard-door',x,sill:y,height:3.29-y,width:1.87,paint:'#3d493f',kind:'boarded',paired:true})
       f.box(x,y-.173,.116,2.042,.346,.396,sill)
       f.box(x,3.422,.053,2.293,.264,.321,trim)
+      f.box(x,3.584,.076,2.401,.073,.368,nose)
+      for(const k of sides){
+        const u=x+k*.992
+        f.box(u,(3.29+y)/2,.051,.116,3.29-y,.132,red)
+        f.box(u,y+.148,.084,.17,.311,.185,sill)
+        for(const v of [y+.494,2.779]){
+          f.box(u,v,.131,.098,.213,.04,iron)
+          f.cyl(u-.053*k,v,.147,.021,.021,.172,iron,9)
+          for(const j of sides)f.ball(u,v+j*.072,.155,.011,.011,.007,iron)
+        }
+      }
+      pavedApron(f,x-1.04,.299,2.08,1.155,3,2,.071,.022)
     }else light(f,x,'lower-'+i,low?.77:1.11,low?3.04:4.55,w)
     if(low)light(f,x,'upper-'+i,4.87,7.15,w)
     else light(f,x,'upper-'+i,6.84,10.71,w,.485)
@@ -128,12 +184,7 @@ function gallery(f,id,x0,x1,n,s,rise,count,stack=false){
   for(const k of sides){
     const g=retain(front,'gutter')
     g.box(k*(width/2-.202),5.98,.047,.361,12.02,.157,red)
-    if(k>0){
-      const x=width/2-.194
-      g.cyl(x,5.896,.254,.07,.07,11.894,iron,9)
-      g.box(x,11.878,.236,.286,.281,.322,iron)
-      for(const y of [.938,4.124,7.32,10.47])g.box(x,y,.207,.196,.068,.237,iron)
-    }
+    if(k>0)rainwater(front,width/2-.194,eaves)
   }
   gable(front,width,eaves,rise,true)
   gable(back,width,eaves,rise,false)
@@ -149,6 +200,7 @@ function link(f,id,a,b,south,door){
   const {b:g,width,depth,eaves:y,rise,west}=shell(f,id,a,b,-19.21,south,8.14,1.51)
   if(door){
     row(west,2,{door:1,low:true})
+    rainwater(west,-depth/2+.319,y)
     gable(west,depth,y,rise,false)
   }
   const wing=roofWing({width,depth,y,rise}),openings=[]
@@ -166,6 +218,7 @@ function studio(f){
   const r=shell(f,'slade',-52.27,-39.21,-39.79,-27.18,8.14,2.63)
   const {front,west,back,width,depth,eaves:y,rise,b}=r
   row(back,4,{low:true})
+  for(const k of sides)rainwater(back,k*(width/2-.371),y)
   row(west,3,{low:true,door:1})
   row(front,4,{low:true})
   gable(west,depth,y,rise,false)
@@ -198,6 +251,7 @@ export function northGalleries(f){
   // east gallery. Keep the store corner and the long garden wall fixed.
   const east=gallery(f,'north-east',-7.39,6.46,-42.59,-12,3.18,4)
   row(east.east,8,{door:2})
+  for(const k of sides)rainwater(east.east,k*(east.depth/2-.511),east.eaves)
   row(west.west,2,{at:6.305,span:7.65})
   link(f,'lecture-room',-39.21,-23.93,-12.3,true)
   link(f,'library',-23.93,-7.39,-12,false)

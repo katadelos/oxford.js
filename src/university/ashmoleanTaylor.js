@@ -1,9 +1,10 @@
 import {Color} from 'three'
 import {placed,retain} from '../core/placement.js'
 import {facingDepth as skin} from '../core/facade.js'
-import {world,angle} from '../survey/southRoads.js'
-import {layFlag} from '../survey/streetProfile.js'
-import {groundLevel} from '../architecture/range.js'
+import {shrub} from '../landscape/trees.js'
+import {handrail} from '../architecture/circulation/stairs.js'
+import {layPaving} from '../survey/flagstones.js'
+import {basementGrille} from './ashmoleanIron.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {mouldings,repeatRelief} from '../architecture/nearby.js'
@@ -22,7 +23,7 @@ import {terrace,taylorStair} from './ashmoleanLevels.js'
 const bath=material('ashlar','#d4b88b'),stone=material('ashlar','#e4d4b9'),
   cap=material('ashlar','#f0dfc3'),sand=material('weatheredAshlar','#988572'),
   glass=material('glass','#485556'),paint=material('paint','#d7c9b4'),
-  bronze=material('iron','#36342f'),oak=material('wood','#493525')
+  bronze=material('iron','#36342f'),brass=material('brass','#987143'),oak=material('wood','#493525')
 const portland=new Color(stone.tint),light=new Color(cap.tint),side=[-1,1]
 const width=15.28,depth=31.80,base=-2.65,eaves=17.84,pitch=4.32,axis=3.60
 
@@ -71,10 +72,9 @@ export function pavilion(f,k){
     b.footprint(0,0,width,depth)
     const stair=placed(f,23.93+plan.landing,axis,Math.PI/2,foot)
     monumentalStair(stair,plan,{id:'taylor',stone,trim:cap,cheek:.14,coping:.17,guard:.16})
-    stair.box(0,plan.rise-.12,-plan.landing/2,clear,.24,plan.landing,stone)
+    stair.box(0,plan.rise-.133,-plan.landing/2,clear,.24,plan.landing,stone)
     stGiles(outside)
     passage(outside,foot,plan)
-    apron(outside,foot)
     for(const j of side){
       const start=j*1.34,end=j*depth/2,edge=j*(1.5*pitch+.729)
       const gaps=[j*2*pitch,j*3*pitch].sort((a,b)=>a-b)
@@ -89,7 +89,9 @@ export function pavilion(f,k){
     panel(corner,0,1.92)
     panel(placed(corner,0,0,Math.PI/2,0),-1.338,0)
     const bottom=width+1.92-plan.landing-plan.run
-    stair.box(0,-.12,plan.run+bottom/2,clear,.24,bottom,sand)
+    stair.box(0,-.133,plan.run+bottom/2,clear,.24,bottom,sand)
+    landing(stair,plan,bottom)
+    shrubbery(outside)
   }else{
     service(outside,7,depth,true,false)
     b.box(0,(eaves+base)/2,0,w,eaves-base,d,bath)
@@ -119,6 +121,20 @@ function taylorLight(g,id,x,w,{upper=false,tablet=false,blind=false,pediment=fal
       f.box(x+k*(r+.141),head-.057,.092,.39,.114,.2,stone)
     }
     return
+  }
+  if(!blind){
+    // A weatherboard laps the foremost rail. Carry its projecting
+    // drip round both horns and set the pivot plates behind it.
+    f.box(x,sill+.025,-.022,w-.015,.052,.131,paint)
+    f.box(x,sill+.013,.051,w-.013,.017,.022,paint)
+    for(const k of side){
+      const u=x+k*(r-.061)
+      for(const y of [sill+.242,head-.239]){
+        f.box(u,y,-.022,.042,.146,.052,bronze)
+        f.cyl(u-k*.017,y,.014,.012,.012,.111,bronze,9)
+        for(const s of side)f.ball(u+k*.011,y+.052*s,.006,.006,.006,.005,brass)
+      }
+    }
   }
   const lip=tablet?.16:.37
   f.box(x,sill-.074,.096,w+lip*2,.148,.423,cap)
@@ -244,13 +260,11 @@ function plinth(g,a,b,grilles=[]){
   g.box(x,(base+1.39)/2,.86,w,1.39-base,1.72,sand)
   for(const [y,h,d,c] of [[(base-.434)/2,-.434-base,1.917,sand],[1.173,.147,1.888,sand],[1.296,.099,1.916,sand],[1.374,.063,1.854,stone]])
     g.box(x,y,d/2,w,h,d,c)
-  const f=retain(g,'grille'),cuts=[[a,b]]
+  const cuts=[[a,b]]
   for(const u of grilles){
     const left=u-.741,right=u+.741,last=cuts.pop()
     cuts.push([last[0],left],[right,last[1]])
-    f.box(u,.34,1.739,1.48,1.53,.041,glass)
-    for(let i=-6;i<=6;i++)f.box(u+i*.109,.34,1.793,.033,1.538,.041,bronze)
-    for(const y of [-.308,.95])f.box(u,y,1.789,1.51,.051,.068,bronze)
+    basementGrille(g,u,.34,1.856,1.48,1.53,13)
   }
   for(const [l,r] of cuts){
     for(let i=0;i<3;i++){
@@ -329,8 +343,18 @@ function leaves(g,sill,w,h){
       const y=sill+(j+.5)*h/3
       f.box(x,y,.064,w*.365,h*.252,.024,'#30241f')
       f.box(x,y,.079,w*.326,h*.238,.03,'#574231')
+      const a=w*.163,b=h*.119
+      // Return the stepped ovolo around all four corners.
+      const ring=(u,v,z)=>[[-u,-v],[u,-v],[u,v],[-u,v]].map(([i,t])=>[x+i,y+t,z])
+      loft(g,new Color('#59402c'),[ring(a+.021,b+.021,.077),ring(a+.013,b+.013,.104),
+        ring(a+.004,b+.004,.113),ring(a-.003,b-.003,.111),ring(a-.006,b-.006,.094)],{smooth:false})
+      for(const s of side)f.ball(x+s*(a+.04),y,.083,.013,.013,.008,brass)
     }
-    f.cyl(.113*k,sill+1.093,.064,.034,.034,.066,'#7c502d',8,0,Math.PI/2)
+    f.box(k*.112,sill+1.044,.064,.098,.253,.019,brass)
+    f.box(k*.112,sill+.988,.078,.012,.037,.009,'#241d19')
+    f.cyl(k*.112,sill+1.011,.078,.012,.012,.01,'#241d19',10,0,Math.PI/2)
+    for(const y of [.949,1.143])f.ball(k*.112,sill+y,.074,.006,.006,.004,'#c4a667')
+    f.cyl(.113*k,sill+1.093,.072,.034,.034,.066,'#7c502d',12,0,Math.PI/2)
     f.ball(.113*k,sill+1.093,.107,.047,.048,.057,'#986637')
   }
 }
@@ -371,6 +395,48 @@ function balcony(g){
   }
 }
 
+// The small crown in the baluster bay to the north of the Taylor
+// entrance (POX0110097) stops at the bottom panes. Its container is
+// hidden. Keep it inside the parapet and keep the other recess empty.
+function shrubbery(g){
+  const x=pitch+.081,z=.773
+  const pot=placed(g,x,z,0,1.389)
+  revolve(pot,new Color('#946348'),[[0,.271],[.039,.284],[.373,.354],[.381,.38],
+    [.435,.386],[.449,.374],[.449,.318],[.417,.311]],{steps:24,creases:[1,2,3,4,5,6]})
+  pot.cyl(0,.388,0,.321,.321,.058,'#574333',21)
+  const soil=placed(pot,0,0,0,.417)
+  for(let i=0;i<11;i++){
+    const a=i*2.4,r=.225*Math.sqrt(i/10)
+    shrub(soil,r*Math.sin(a),r*Math.cos(a),2.437-3.65*r+.248*Math.sin(i*3.52))
+  }
+}
+
+function landing(f,plan,bottom){
+  const data=[],half=plan.width/2
+  function set(near,length,rise,rows){
+    for(let i=0;i<rows;i++){
+      const a=near+i*length/rows,b=near+(i+1)*length/rows
+      const cuts=i%2?[-half,-half/2,half/2,half]:[-half,0,half]
+      for(let j=1;j<cuts.length;j++){
+        const l=cuts[j-1],r=cuts[j]
+        data.push(l,rise,a,r,rise,a,r,rise,b,l,rise,b,(5*i+j)%8)
+      }
+    }
+  }
+  set(-plan.landing,plan.landing,plan.rise,11)
+  set(plan.run,bottom,0,3)
+  layPaving(f,data)
+}
+
+function support(g,k,y,z){
+  const x=k*1.34
+  g.cyl(x-k*.011,y-.108,z,.081,.081,.031,bronze,16,Math.PI/2)
+  g.cyl(x-k*.058,y-.108,z,.019,.019,.093,bronze,10,Math.PI/2)
+  g.cyl(x-k*.108,y-.073,z,.017,.017,.099,bronze,9)
+  g.box(x-k*.108,y-.033,z,.069,.023,.128,brass)
+  for(const j of side)g.ball(x-k*.026,y-.104,z+.059*j,.008,.008,.008,brass)
+}
+
 // Bordeleau, Charles Robert Cockerell, Architect in Time, pp.144–45,
 // figs 5.4–5.5. The stair ascends INSIDE the gateway. The opposite
 // order comes into view before reaching the door of the library.
@@ -391,6 +457,18 @@ function passage(g,foot,plan){
       f.cyl(x,foot+2.805,z,.015,.046,.154,bronze,6)
     }
     for(const h of [.23,.468,2.463,2.63])f.box(x,foot+h,-.041,.085,.078,1.363,bronze)
+    for(const h of [.23,2.63]){
+      f.cyl(x,foot+h,.608,.058,.058,.141,bronze,11)
+      f.box(k*1.449,foot+h,.342,.096,.092,.625,bronze)
+      f.box(k*1.365,foot+h,.612,.175,.076,.082,bronze)
+      f.box(k*1.431,foot+h,.09,.197,.167,.074,bronze)
+      for(let i=1;i<=9;i++)f.ball(x-k*.043,foot+h,.61-.13*i,.009,.009,.009,'#5a5246')
+    }
+    for(let i=1;i<=9;i++){
+      const z=.61-i*.13
+      f.cyl(x,foot+2.707,z,.036,.036,.024,bronze,9)
+      f.cyl(x,foot+2.893,z,.006,.018,.047,brass,8)
+    }
     f.obstacle(x,-.041,.121,1.367)
     f.box(2.16*k,.968,1.883,1.54,.419,.096,sand)
     f.sign(k<0?'INSTITUTIO':'TAYLORIANA',k*2.16,.968,1.936,1.326,.231,'#aa977b','#473d2d')
@@ -406,42 +484,31 @@ function passage(g,foot,plan){
     }
     f.box(k*1.283,5.279,-width/2,.129,.214,width,stone)
     const low=plan.run+plan.landing-width,high=plan.landing-width
-    f.beam(k*1.245,terrace+.927,high,k*1.245,foot+.927,low,.057,oak)
-    for(let j=0;j<=3;j++)f.box(k*1.287,terrace+.927-plan.rise*j/3,high+plan.run*j/3,.139,.057,.063,bronze)
+    const u=k*1.232,y=terrace+.927,v=foot+.927
+    handrail(g,[[k*1.337,y,high-.28],[u,y,high-.256],[u,y,high],[u,v,low],[u,v,low+.207],[k*1.337,v,low+.239]],{colour:oak})
+    for(let j=0;j<=3;j++)support(f,k,y-plan.rise*j/3,high+plan.run*j/3)
+    for(let j=0;j<4;j++){
+      const z=-5.235-j*3.219
+      f.box(k*1.274,terrace+.19,z,.153,.395,.396,stone)
+      f.box(k*1.268,terrace+.393,z,.164,.071,.406,cap)
+      f.box(k*1.263,terrace+.459,z,.119,.053,.345,stone)
+      for(const y of [4.839,4.955,5.181])f.box(k*1.252,y,z,.175,.056,.389,cap)
+    }
   }
   for(let i=0;i<8;i++){
     const z=-(i+.5)*width/8
     f.box(0,5.364,z,2.41,.072,width/8-.173,stone)
     f.box(0,5.321,z+width/16,2.481,.136,.145,cap)
-  }
-}
-
-// Cut flags between the straight plinth and the two mitred St Giles
-// footway sections. At the angle (209.00,-65.67) the last strip opens
-// to 94 cm. It dies into the regular pavement south of the door.
-function apron(g,foot){
-  const stations=[[-9.374,0],[1.659,.943],[15.9,.568]]
-  const line=stations.map(([x,d])=>g.survey(x,1.92+d/2))
-  const draw=mouldings(g,380),stones=[new Color('#b6aa95'),new Color('#bcaf99')]
-  for(let i=1;i<stations.length;i++){
-    const [a,d]=stations[i-1],[b,D]=stations[i],n=Math.ceil((b-a)/1.05)
-    const bed=(t,outer)=>{
-      const x=a+t*(b-a),z=1.92+(outer?d+(D-d)*t:0)
-      const y=!outer&&Math.abs(x)<1.34?foot:groundLevel(g,x,z)+.09
-      return [x,y,z]
+    for(const k of side){
+      f.box(0,5.312,z+k*(width/16-.106),2.281,.06,.057,bath)
+      f.box(k*1.106,5.312,z,.064,.063,width/8-.214,bath)
+      f.box(k*1.051,5.33,z,.038,.039,width/8-.255,cap)
     }
-    for(let j=0;j<n;j++){
-      const l=(j+.004)/n,r=(j+.996)/n
-      const tile=[bed(l,false),bed(r,false),bed(r,true),bed(l,true)]
-      const below=([x,y,z])=>[x,y-.15,z]
-      const tone=stones[j%2]
-      draw(tone,...tile)
-      for(let k=0;k<4;k++){
-        const p=tile[k],q=tile[(k+1)%4]
-        draw(tone,p,q,below(q),below(p))
-      }
-      const z=Math.max(tile[2][2],tile[3][2])-1.92
-      layFlag(...world(...g.survey((tile[0][0]+tile[1][0])/2,1.92+z/2)),g.yaw-angle,(b-a)/n,z,0,line)
+    f.cyl(0,5.308,z,.171,.154,.047,cap,24)
+    for(let j=0;j<10;j++){
+      const a=j*.2*Math.PI
+      f.ball(.107*Math.sin(a),5.28,z+.107*Math.cos(a),.043,.031,.047,stone)
     }
+    f.ball(0,5.259,z,.073,.053,.073,cap)
   }
 }

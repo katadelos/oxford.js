@@ -165,37 +165,4 @@ export function drawDistrict(s){
   wall([[279,-291.92],[280,-301.85]],2.538)
   wall([[263.07,-263.67],[266.91,-254.85],[333,-282],[386,-306.77],[410,-317.69]],2.59)
   wall([[333,-282],[327.17,-296.79]],1.982)
-
-  // Alfred Street, before Regent's Park College. The 1931 conveyance
-  // lists 1, 2, 3, 3a and 4 together with the corner grocer's house.
-  // Retain the lane and the walled service yards. Joinery inferred.
-  const plots=[[115.48,-204.92],[120.53,-206.63],[125.91,-208.41],[131.84,-210.38],[137.38,-212.18],[144.67,-214.71]]
-  for(let i=0;i<5;i++){
-    const A=plots[i],B=plots[i+1],p=face(A,B),w=length(A,B),d=[8.32,8.67,6.15,8.6,8.988][i],h=[8.44,8.46,6.39,6.43,9.59][i]
-    shell(p,w,d,h,2.347,[buff,buff,red,red,'#ded5c5'][i])
-    const k=i%2?1:-1
-    door(p,k*w*.239,i%2?oak:green)
-    sash(p,-k*w*.239,1.781,1.227,1.809)
-    for(let j of two){
-      sash(p,j*w*.239,4.972,1.224,1.67)
-      if(h>8)sash(p,j*w*.239,h-1.221,1.131,1.313)
-      sash(placed(p,0,-d,pi,0),j*w*.239,4.763,1.221,1.53)
-    }
-    stack(p,w/2-.471,h+1.748,-d/2)
-  }
-  wall([[74.19,-190.41],[101.38,-199.94],[109.55,-202.79]],2.24)
-  wall([[111.21,-203.38],plots[0]],2.24)
-  wall([[78.31,-181.69],[115.34,-195.18]],2.32)
-  wall([[142.36,-204.79],[150.51,-206.34]],2.32)
-  const sheds=face([140.54,-204.08],[115.34,-195.18])
-  shell(sheds,26.74,5.07,3.411,1.56,red)
-  for(let i=-2;i<=2;i++){
-    const x=i*5.31
-    sheds.box(x,1.332,.193,4.058,2.73,.148,oak)
-    for(let j of two){
-      sheds.beam(x,2.61,.291,x+j*1.95,.21,.291,.126,'#785239')
-      sheds.box(x+j,.485,.307,1.912,.078,.041,iron)
-      sheds.box(x+j,2.212,.307,1.912,.078,.041,iron)
-    }
-  }
 }
