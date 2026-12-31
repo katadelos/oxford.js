@@ -4,6 +4,7 @@
 use super::*;
 use crate::protocol::{entity::TOWNSPERSON as FIRST, garb::*};
 mod pubs;
+mod randolph;
 mod roebuck;
 use pubs::*;
 pub(crate) use pubs::{Booking, bookings};
@@ -168,6 +169,18 @@ impl Street<'_> {
     // A walk returns elapsed ticks at the far end. The same clock can
     // then drive both ends of a conversation or an exchange of goods.
     fn walk(&mut self, actor: Person, route: &[Point], age: u64, pace: u32) -> Option<u64> {
+        self.walk_on(actor, route, age, pace, None)
+    }
+
+    // A route on an upper floor passes above the street obstacles.
+    fn walk_on(
+        &mut self,
+        actor: Person,
+        route: &[Point],
+        age: u64,
+        pace: u32,
+        floor: Option<i32>,
+    ) -> Option<u64> {
         let mut distance = age * pace as u64 / HZ;
         for leg in route.windows(2) {
             let [a, b] = [leg[0], leg[1]];
@@ -176,7 +189,12 @@ impl Street<'_> {
             if distance < len {
                 let step = |d| (d as i64 * distance as i64 / len as i64) as i32;
                 let p = (a.0 + step(x), a.1 + step(z));
-                self.show(actor, p, (p.0 + x, p.1 + z), IDLE, age, pace);
+                let toward = (p.0 + x, p.1 + z);
+                if let Some(y) = floor {
+                    self.pose_at(actor, p, toward, IDLE, age, pace, y, 0);
+                } else {
+                    self.show(actor, p, toward, IDLE, age, pace);
+                }
                 return None;
             }
             distance -= len;
@@ -761,6 +779,7 @@ pub(super) fn poses(city: &City, tick: u64, wet: bool, mut emit: impl FnMut(Pose
     // The beer engines remain part of the bars after closing.
     pubs::poses(&mut s);
     roebuck::poses(&mut s);
+    randolph::poses(&mut s);
     if s.t < 5 * HOUR + 30 * MIN || s.t >= 23 * HOUR {
         return;
     }

@@ -203,6 +203,7 @@ impl Crossings {
             if l.stopping {
                 out.push(Obstacle {
                     body: None,
+                    floor: None,
                     id: GATE + i as u32,
                     x: g.x,
                     z: g.z,

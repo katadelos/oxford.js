@@ -88,6 +88,9 @@ impl Traffic {
             if !deck && people.occupied(city, tick - 1, x, z, 510)
                 || obstacles.iter().any(|o| {
                     if o.id < GATE {
+                        if !o.at_level(height) {
+                            return false;
+                        }
                         let next = distance(x - o.x, z - o.z);
                         return next < o.radius + 230 && next < distance(p.x - o.x, p.z - o.z);
                     }

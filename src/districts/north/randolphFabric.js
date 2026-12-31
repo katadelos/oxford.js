@@ -1,3 +1,4 @@
+import {randolphFirst} from '../../survey/randolph.js'
 import {retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {face,pi,sides} from '../../architecture/range.js'
@@ -11,7 +12,7 @@ import {randolphLight} from './randolphLights.js'
 // rooms runs through to the two blind inner cheeks of the end blocks.
 export const half=19.22,centre=9.95,wing=half-centre,recess=2.64
 export const east=27.70,west=21,back=11.86,porch=4.96,tower=6.72
-export const cornice=17.32,lower=14.53,first=6.37,second=10.56,third=14.04
+export const cornice=17.32,lower=14.53,first=randolphFirst,second=10.56,third=14.04
 export const wall=material('brick','#c4a783'),stone=material('ashlar','#dac9a7')
 export const pale='#e4d8bf',plinth='#a09077',iron='#302e2a',slate='#554f4e',lead='#686664'
 

@@ -26,7 +26,7 @@ import {maryDeck} from './maryDeck.js'
 import {examinationDeck} from './examinationPorch.js'
 import {schoolsHeight} from './radcliffeSurvey.js'
 import {grid,world} from './southRoads.js'
-import {randolphPorch,randolphRise} from './randolph.js'
+import {randolphPorch,randolphRise,randolphBounds,randolphEntrance,randolphFloor} from './randolph.js'
 import {deckStart,deckEnd,follyFloor} from './folly.js'
 import {balliolFloor} from './balliolSteps.js'
 import {foot as libraryFoot,bedRise,libraryRise} from './townHallSteps.js'
@@ -69,10 +69,11 @@ deck(storeFloor,[-132,151,-71,217])
 deck(storeFloor,[3,248,54,288])
 deck(museumFloor,[143,-68,211,-30])
 const porch=world(randolphPorch.east,randolphPorch.south)
+export const randolphThreshold={...randolphEntrance,level:()=>heightAt(...porch)+randolphFloor}
 deck((a,b)=>{
   const step=randolphRise(a,b)
   if(step!==undefined)return heightAt(...porch)+step
-},[194,-25,198,-20])
+},randolphBounds)
 deck(eagleFloor,[118,-264,154.1,-241])
 deck(roebuckFloor,[314,240,326,257])
 const libraryBase=world(...libraryFoot)

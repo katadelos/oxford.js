@@ -12,7 +12,8 @@ import {half,centre,wing,recess,east,west,back,porch,tower,cornice,lower,first,s
 import {randolphLight as light,randolphDoor,randolphDetail} from './randolphLights.js'
 import {hotelRoofs} from './randolphRoof.js'
 import {balconies,carriageShelter} from './randolphIron.js'
-import {randolphPorch as entry,randolphPoint} from '../../survey/randolph.js'
+import {randolphPorch as entry,randolphPoint,hotelDoors} from '../../survey/randolph.js'
+import {publicRooms} from './randolphInterior.js'
 
 // Wilkinson's original hotel with Moore's 1889 additions, before the
 // post-war extension over the west yard. Taunt's 1908 view fixes the date.
@@ -25,7 +26,7 @@ function hotel(s){
   const model=building(p,{id:'north/randolph',period:1908,base:-.77,width:2*half,
     depth:east,eaves:cornice,wall,outline:outline.map(q=>p.survey(...q)),
     source:'Taunt POX0104924 (1908), POX0146869 and POX0146872 (1890 coach and porch), POX0146874 (1915 corner), POX0131849 (1870s), Minn POX0102990 (west and rear). Historic England 1369325. Earth plan, LiDAR and Street View July 2026 and June 2022.',
-    inferred:'Yard and ballroom fabric, flue counts, ironwork sections, glazing, colours and small carvings. Sign letters from 1915.'})
+    inferred:'Yard and ballroom fabric, flue counts, ironwork sections, glazing, colours and small carvings. Sign letters from 1915. Interior room positions, stair section, furnishings and finishes. See randolphInterior and randolphStair for sources.'})
   entrance(p,model)
   for(const k of K){
     const name=k<0?'east':'west',depth=k<0?east:west
@@ -82,20 +83,26 @@ function wingFront(model,g,name){
 // asymmetric stair on the west rises through both upper storeys.
 function entrance(p,model){
   const depth=back-recess
-  p.block(0,-recess-depth/2,2*centre,depth)
-  p.box(0,(lower-.77)/2,-recess-depth/2,2*centre,lower+.77,depth-.32,wall)
+  p.footprint(0,-recess-depth/2,2*centre,depth)
   p.box(0,(lower+17.82)/2,-recess-depth/2,tower,17.82-lower,depth-.32,wall)
   const g=model.elevation('front',face(p,0,-recess),{width:centre*2,skin:true,top:lower})
+  g.aperture({width:entry.width,top:4.52,part:'vestibule',through:true})
+  g.aperture({x:-(centre+porch/2)/2,width:centre-porch/2,top:3.65,part:'coffee',through:true})
+  const eastWindows=[[-1.196,2.498,3],[1.778,2.498,3]]
+  publicRooms(p,eastWindows)
   for(const k of K){
     const name=k<0?'east':'west',w=centre-porch/2,x=k*(centre+porch/2)/2
     const ground=face(p,x,0)
-    ground.block(0,-recess/2,w,recess)
-    ground.box(0,1.497,-1.4,w,4.534,recess-.16,wall)
+    ground.footprint(0,-recess/2,w,recess)
+    if(k>0){
+      ground.obstacle(0,-recess/2,w,recess)
+      ground.box(0,1.497,-1.4,w,4.534,recess-.16,wall)
+    }
     const r=model.elevation('reading-'+name,ground,{width:w,top:3.824,skin:true})
     base(r,[0,0])
     // The later door in the west reading room cuts the middle pair.
-    const row=k<0?[[-1.196,2.498,3],[1.778,2.498,3]]:[[-2.318,1.531,2],[0,1.588,2],[2.318,1.531,2]]
-    for(const [i,[u,a,n]] of row.entries())light(r,'light-'+i,u,1.171,a,2.019,'flat',n)
+    const row=k<0?eastWindows:[[-2.318,1.531,2],[0,1.588,2],[2.318,1.531,2]]
+    for(const [i,[u,a,n]] of row.entries())light(r,'light-'+i,u,1.171,a,2.019,k<0?'coffee':'flat',n)
     r.box(0,3.809,-recess/2,w,.114,recess+.018,'#67635e')
     r.box(0,3.714,.049,w,.141,.321,dress)
     r.box(0,3.945,-.145,w,.223,.293,wall)
@@ -107,7 +114,7 @@ function entrance(p,model){
       if(k>0&&j===1){
         randolphDetail(g,'stair',u)
       }else{
-        light(g,'first-'+id,u,6.642,1.927,2.879,'lancet',2,8.57)
+        light(g,'first-'+id,u,6.642,1.927,2.879,k<0?'guest':'lancet',2,8.57)
         light(g,'second-'+id,u,10.827,1.882,2.107,'segmental',2,12.658)
       }
     }
@@ -128,7 +135,8 @@ function entrance(p,model){
   courses(g,[4.28,first,8.57,second,12.66,third],[-1,-1])
   const front=face(p,0,entry.front)
   front.footprint(0,-entry.depth/2,porch,entry.depth)
-  front.obstacle(0,-entry.depth+entry.screen/2,entry.width,entry.screen)
+  for(const k of K)front.obstacle(k*(entry.width+hotelDoors.width)/4,-entry.depth+entry.screen/2,
+    (entry.width-hotelDoors.width)/2,entry.screen)
   const door=model.elevation('porch',front,{width:porch,top:6.42,skin:true})
   randolphDetail(door,'entrance',0)
   front.box(0,6.351,-entry.depth/2,porch,.151,entry.depth,dress)

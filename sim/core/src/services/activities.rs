@@ -94,6 +94,7 @@ impl Services {
             }
             out.push(Obstacle {
                 body: None,
+                floor: Some(p.y),
                 id: p.id,
                 x: p.x,
                 z: p.z,
@@ -112,6 +113,7 @@ impl Services {
                 let offset = |v: i32| (i64::from(v) * i64::from(d) / i64::from(UNIT)) as i32;
                 out.push(Obstacle {
                     body: None,
+                    floor: Some(p.y),
                     id: p.id,
                     x: p.x + offset(p.dx),
                     z: p.z + offset(p.dz),
@@ -122,6 +124,7 @@ impl Services {
         if let Some(p) = self.photographer(city, self.tick + 1) {
             out.push(Obstacle {
                 body: None,
+                floor: Some(p.y),
                 id: p.id,
                 x: p.x,
                 z: p.z,
@@ -130,6 +133,7 @@ impl Services {
             if p.flags == 0 {
                 out.push(Obstacle {
                     body: None,
+                    floor: Some(p.y),
                     id: p.id,
                     x: p.x + p.dx * 680 / UNIT,
                     z: p.z + p.dz * 680 / UNIT,

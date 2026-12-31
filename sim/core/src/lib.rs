@@ -28,11 +28,21 @@ pub use protocol::Pose;
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Obstacle {
     pub(crate) body: Option<population::Body>,
+    pub(crate) floor: Option<i32>,
     pub id: u32,
     pub x: i32,
     pub z: i32,
     pub radius: i32,
 }
+
+impl Obstacle {
+    // The vehicle clearance also applies to people on stacked floors.
+    // Gates and the low aircraft reserve their whole footprint.
+    fn at_level(&self, y: i32) -> bool {
+        self.floor.is_none_or(|h| h.abs_diff(y) <= 1650)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {

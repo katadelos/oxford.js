@@ -504,8 +504,8 @@ extension Wardrobe {
                 let fixed = task >= 16 && task != 26
                 // Keep the fitted actors at their seat and counter heights
                 // while approaching, collecting a drink or leaving.
-                let pub = (200..<280).contains(id - Int(OX_ENTITY_TOWNSPERSON))
-                let scale: Float = pub ? 1 : motion.scale
+                let fitted = (200..<289).contains(id - Int(OX_ENTITY_TOWNSPERSON))
+                let scale: Float = fitted ? 1 : motion.scale
                 var point = row.position, heading = motion.heading-surveyNorth
                 let riding = row.parent != 0
                 if riding {
@@ -519,7 +519,7 @@ extension Wardrobe {
                 p = Walker(id:id, style:Int(motion.style), motion:Int(motion.clip),
                            companion:Int(ox_companion(row.flags)), prop:riding ? 0 : Int(ox_prop(row.flags)),
                            travel:Float(row.travel)/Float(OX_UNIT_MM), lady:motion.dress != 0,
-                           scale:scale, build:pub ? 1 : motion.build,
+                           scale:scale, build:fitted ? 1 : motion.build,
                            stride:motion.stride, gaze:sipping || riding ? 0 : motion.gaze,
                            point:point, heading:heading, cycle:motion.phase,
                            weight:fixed || riding ? 0 : motion.weight, speed:riding ? 0 : Float(row.speed)/Float(OX_UNIT_MM))

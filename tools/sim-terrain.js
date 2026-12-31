@@ -23,7 +23,10 @@ export function drivingTerrain(sample,openings){
   // Walking graph nodes out by the kerb don't give the floor at a pump.
   const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
     sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
-    sheet(313,240,327,258,.25)]
+    sheet(313,240,327,258,.25),
+    // Randolph. Take two or more samples per 315 mm tread round all
+    // three turns. The writing desk is beyond the entrance tile.
+    sheet(190,-27,209,-11,.125)]
   // A walkable room may have no pavement graph at all. Carry the
   // surveyed floor, yard and approach over the same quarter-metre grid.
   // Share tile boundaries, including between adjacent market stalls.

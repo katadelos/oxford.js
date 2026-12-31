@@ -984,7 +984,7 @@ impl Traffic {
                     // Give the scheduled car and its horses priority. The
                     // distances below are measured from this team's nose.
                     let (a, b) = (o.x - x, o.z - z);
-                    if a.abs().max(b.abs()) <= CELL {
+                    if a.abs().max(b.abs()) <= CELL && o.at_level(p.y) {
                         let (along, across) = body.local(a, b);
                         let gap = along - o.radius - 450;
                         if along > 0 && across.abs() < body.width + o.radius && gap < room {
@@ -1252,6 +1252,7 @@ impl Traffic {
             let (x, z) = ahead(p, body.centre);
             out.push(Obstacle {
                 id: p.id,
+                floor: Some(p.y),
                 x,
                 z,
                 radius: body.half,
@@ -1263,6 +1264,7 @@ impl Traffic {
         {
             out.push(Obstacle {
                 id: PLAYER,
+                floor: Some(p.y),
                 body: None,
                 x: p.x,
                 z: p.z,

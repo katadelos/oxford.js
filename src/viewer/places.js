@@ -1,4 +1,5 @@
 import {world,angle} from '../survey/southRoads.js'
+import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
 import {garageView} from '../survey/morris.js'
 import {mooring} from './airship.js'
 import {townViews} from './registration.js'
@@ -37,6 +38,10 @@ export const places=[
     ...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>
       [name,...world(a,b),h+angle/rad,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
+  ...standing([
+    ['Randolph Hotel bedroom',...world(...randolphPoint(-5.61,-7.423)),330.73+angle/rad,1.65,-8,3],
+    ['Randolph Hotel single room',...world(...randolphPoint(-7.407,-3.906)),135.66+angle/rad,1.65,-13,2.53]
+  ],()=>heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst),
   ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
   ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
   ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces

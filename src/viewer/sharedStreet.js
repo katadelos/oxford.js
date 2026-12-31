@@ -177,12 +177,12 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         actor.clip=p.clip;actor.cycle=p.phase;actor.weight=p.weight;actor.gaze=p.gaze
         if(p.kind===Kind.TOWNSPERSON){
           const task=p.action&255
-          const id=p.id-Entity.TOWNSPERSON,pub=id>=200&&id<280
+          const id=p.id-Entity.TOWNSPERSON,fitted=id>=200&&id<289
           actor.sit=+(task>=16&&task<=18)
-          // Fitted seats and pumps in town/{pubs,roebuck}.rs. Keep the
+          // Fitted seats and counters in the pubs and hotels. Keep the
           // same stature on the way in and through the handover.
-          actor.scale=pub?1:p.scale
-          actor.build=pub?1:p.build
+          actor.scale=fitted?1:p.scale
+          actor.build=fitted?1:p.build
           actor.rest=townClips[task]
           actor.restCycle=(p.action>>>16)/65536
           actor.townItem=(p.action>>>8)&255

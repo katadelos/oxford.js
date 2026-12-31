@@ -1251,6 +1251,7 @@ impl Yard {
                 let (x, z) = ahead(h.pose, d);
                 out.push(Obstacle {
                     id: h.pose.id,
+                    floor: Some(h.pose.y),
                     x,
                     z,
                     radius: 455,
@@ -1262,6 +1263,7 @@ impl Yard {
             if self.present(i) {
                 out.push(Obstacle {
                     id: w.pose.id,
+                    floor: Some(w.pose.y),
                     x: w.pose.x,
                     z: w.pose.z,
                     radius: 220,

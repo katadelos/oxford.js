@@ -266,6 +266,7 @@ impl Traffic {
         };
         low.then_some(Obstacle {
             body: None,
+            floor: None,
             id: SCREW,
             x: p.x,
             z: p.z,

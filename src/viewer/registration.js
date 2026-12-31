@@ -4,6 +4,7 @@ import {mansfieldAt,norhamPoint} from '../survey/centralStreetSurvey.js'
 import {norhamEastPoint,norhamNorthPoint} from '../survey/norhamSurvey.js'
 import {marketGrid,aisles,crownGrid,portals} from '../survey/marketSurvey.js'
 import {yardPoint} from '../survey/newInnYard.js'
+import {randolphPoint} from '../survey/randolph.js'
 
 export const cabWalks=[
   ['Taylor’s stables',...yardPoint(1.76,1.38),317,1.65,-4],
@@ -127,6 +128,12 @@ export const townViews=[
   ['St John’s Canterbury Quad',311.44,-141.54,79,1.7,12],
   ['St John’s gardens',386,-190,253,1.7,5],
   ['St Giles',205,-128,279,1.7,13],
+  ['Randolph Hotel entrance',...randolphPoint(0,2.42),165.1,1.68,4,3],
+  ['Randolph Hotel hall',...randolphPoint(-1.437,-6.06),231.2,1.67,11,3],
+  ['Randolph Hotel reception',...randolphPoint(.29,-7.5),264.8,1.65,3,2.39],
+  ['Randolph Hotel staircase',...randolphPoint(5.11,-9.975),345.1,1.67,20,2.45],
+  ['Randolph Hotel coffee room',...randolphPoint(-4.889,-6.08),1.77,1.65,0,2.7],
+  ['Randolph Hotel drawing room',...randolphPoint(-4,-8.21),105.64,1.65,1,2.48],
   ['Eagle and Child',164,-260.5,263,1.7,13],
   ['Eagle and Child entrance',154.526,-260.73,258.98,1.7,-4,4],
   ['Eagle and Child bar',147.218,-259.306,278,1.7,-7,2.25],

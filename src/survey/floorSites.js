@@ -1,4 +1,5 @@
-import {grid} from './southRoads.js'
+import {randolphPorch,randolphPoint,randolphUpper,randolphFirst} from './randolph.js'
+import {grid,world} from './southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
 import {nearCamera,cameraDatum,cameraFloor} from '../districts/radcliffe/cameraFloorWalk.js'
 import {nearLibrary,libraryFloor} from '../university/libraryPlan.js'
@@ -26,6 +27,9 @@ export function floorSites(streetClear){
   function add(owner,centre,w,d,near,query,low,high,step,gate){
     sites.push({owner,centre,w,d,near,query,low,high,step,gate})
   }
+  const gallery=heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst
+  add('randolph',randolphPoint(-4,-7),8,6,(x,z,e,n)=>e>194&&e<209&&n> -26&&n< -11,
+    (x,z,y,snap,e,n)=>randolphUpper(e,n,y,gallery),gallery,gallery,1,260)
   add('radcliffeCamera',cameraCentre,23,26,nearCamera,cameraFloor,eye-1,eye+12,.39,229)
   add('oldSchools',schoolsPoint(-17,-25.25),33,25,nearLibrary,libraryFloor,-.4,12,.42,239)
   add('sheldonian',centre,20,22,nearTheatre,theatreFloor,-3.2,20.6,.48,265)

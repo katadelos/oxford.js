@@ -14,7 +14,9 @@ import {inscription} from '../../architecture/ornament/sculpture.js'
 import {glassFaces} from '../../architecture/masonry/deepOpening.js'
 import {diamondQuarries} from '../../architecture/craft/leaded.js'
 import {doorway} from '../../architecture/door.js'
-import {randolphPorch as porch} from '../../survey/randolph.js'
+import {knobStation} from '../../architecture/doorLeaf.js'
+import {clearPane} from '../../architecture/plateGlass.js'
+import {randolphPorch as porch,hotelDoors} from '../../survey/randolph.js'
 
 // Randolph, c.1908. Taunt POX0146869 and POX0146872 show the dark frames,
 // the colonnettes in front of the glazing bars and the two name boards.
@@ -79,13 +81,21 @@ function colonnette(f,x,b,y,r,z=0,limestone=false){
 
 // The head belongs to the upper sash. Its lower rail slides in front
 // of the inner one. Stop every bar at the actual shaped edge of its leaf.
-function sash(f,path,small,fan,arch){
+function sash(f,path,small,fan,arch,clear=false){
   const [[a,b],[,spring]]=path,c=path.at(-1)[0],x=(a+c)/2,r=(c-a)/2
   const t=Math.max(...path.map(v=>v[1])),meeting=b+.49*(t-b),pen=draw(f)
   // A continuous pane behind the two sliding frames keeps the room
   // lighting together. The stone spandrels mask the corners of the head.
   const trim=stoneTrace(pen),plane=-.155
-  retain(f,'sash-pane',800).box(x,(b+t)/2,plane-.002,2*r-.032,t-b-.032,.004,glass)
+  if(clear){
+    clearPane(face(f,0,plane+.13),x,(b+t)/2,2*r-.032,t-b-.032)
+    // The inside staff bead, meeting rail and sash fastener show above
+    // the half curtain. Close the back of each box against the lining.
+    for(const k of sides)f.box(x+k*(r-.017),(b+t)/2,-.176,.035,t-b,.044,wood)
+    for(const y of [b+.018,meeting,t-.018])f.box(x,y,-.176,2*r,.041,.045,wood)
+    f.box(x,meeting+.024,-.203,.089,.017,.057,material('brass','#c4934a'))
+    f.beam(x,meeting+.038,-.213,x+.061,meeting+.042,-.243,.012,'#d6a052')
+  }else retain(f,'sash-pane',800).box(x,(b+t)/2,plane-.002,2*r-.032,t-b-.032,.004,glass)
   function bar(p,q,z,gauge){
     const u=gauge/2
     sweep(pen,bead,[p,q],[[-u,plane],[-u,z+.012],[.005-u,z+.017],[u-.005,z+.017],[u,z+.012],[u,plane]])
@@ -136,7 +146,7 @@ function shoulder(x,b,r,t,seat){
 
 // Recess the main rebate, with a stopped hollow and a small fillet
 // carried around the corners of the lintel and the curved shoulders.
-function reveal(f,path,small,fan,arch){
+function reveal(f,path,small,fan,arch,clear){
   const [[a,b]]=path,c=path.at(-1)[0]
   const inset=d=>arch?[[a+d,b+d],...arch(d),[c-d,b+d]]:insetContour(path,d)
   const cut=trace(f),bevel=inset(.024),lipLine=inset(.034)
@@ -145,7 +155,7 @@ function reveal(f,path,small,fan,arch){
   cut.bevel(stone,bevel,-.013,lipLine,-.015)
   cut.bevel(shade,lipLine,-.015,woodLine,-.052)
   cut.bevel(stone,woodLine,-.052,woodLine,-.13)
-  sash(f,woodLine,small,fan,arch)
+  sash(f,woodLine,small,fan,arch,clear)
 }
 
 // Carry the host bond up between the arches. The spandrels over the
@@ -217,7 +227,7 @@ function lancets(f,r,b,t,n,style,spring,small){
   })
   puncture(f,rect(0,b,r,t),slots,oriel?null:brick)
   for(const [i,path] of slots.entries()){
-    reveal(f,path,small,!segment,arc(i))
+    reveal(f,path,small,!segment,arc(i),style==='narrow'||style==='guest')
     const head=path.slice(1,-1)
     // A shared mitre at each apex. On the grouped heads the two
     // archivolts meet on the abacus instead of overlapping at the foot.
@@ -291,7 +301,7 @@ function squareHeads(f,r,b,t,n,style,spring,small){
     sweep(draw(f),stone,rect(0,b,r,t),[[0,.012],[.024,.033],[.039,.033],[.049,.013],[p,.013],[p,0]])
   }
   for(const [i,hole] of holes.entries()){
-    reveal(f,hole,small,false,dining||bay?arch(i):undefined)
+    reveal(f,hole,small,false,dining||bay?arch(i):undefined,style==='coffee')
     if(i)colonnette(f,pitch*(i-n/2),b,y,Math.min(.071,.077*pitch))
   }
   if(bay||dining)for(const k of sides){
@@ -334,7 +344,25 @@ function stair(f,r,b,t){
   const holes=[lower,upper,eye,crown,...spandrels]
   const recess=insetContour(mouth,.05)
   cut.plane(stone,-.027,recess,holes)
-  for(const hole of holes)lead(f,hole)
+  for(const hole of holes){
+    const edge=insetContour(hole,.026)
+    cut.bevel(stone,hole,-.027,edge,-.128)
+    diamondQuarries(f,edge,{z:-.119,gauge:.008,pitch:.158})
+  }
+  // One clear protective sheet behind the tracery. The paired lower
+  // bosses obscure it, but the top eye looks through to Beaumont Street.
+  clearPane(f,0,(b+t)/2,2*r,t-b)
+  // The surviving stained stair light is described by Iceni §4.11.
+  // The coloured quarries here are conjectural. Centre each between
+  // four cames, with the two saddle bars passing through clear rows.
+  const pane=glassFaces(f,640),amber=new Color('#d99431'),ruby=new Color('#a63832')
+  for(const row of [89,103,119,127,141,149]){
+    const h=row*.079
+    for(const i of [-2,0,2]){
+      const x=i*.158
+      pane(i?amber:ruby,[x,h-.074,-.124],[x+.074,h,-.124],[x,h+.074,-.124],[x-.074,h,-.124])
+    }
+  }
   for(const k of sides){
     const x=k*a*.463
     const rim=circle(x,d,.34*a),back=circle(x,d,.29*a)
@@ -368,7 +396,7 @@ function rose(f,r,b,t){
 export function randolphLight(f,id,x,sillY,width,height,style,n=1,spring,small=false){
   if(costs)f=costs.part(f,id)
   const r=width/2,b=sillY,t=b+height
-  const pointed=style==='lancet'||style==='narrow'||style==='oriel'
+  const pointed=style==='lancet'||style==='guest'||style==='narrow'||style==='oriel'
   const segment=style==='segmental'
   const traceried=style==='stair'||style==='rose'
   const rise=spring!=null?t-spring:pointed?.67*width/n:segment?.2*width/n:style==='stair'?2.14*r:0
@@ -495,18 +523,32 @@ function vestibule(f,r,b,spring,arch,z,side){
   // one order of stone in front of its tall glazed transom.
   const pen=draw(f),outline=[[-r,b],...arch,[r,b]]
   sweep(pen,stone,outline,[[0,z],[0,side?-.027:-.15]])
-  const doorTop=side?2.89:b+2.28,span=side?2*r-.106:1.61
+  const doorTop=side?2.89:b+hotelDoors.height,span=side?2*r-.106:hotelDoors.width
   const opening=rect(0,b+.044,span/2,doorTop)
-  const glassPlane=sheet(f)
+
   const q=trace(f)
   const border=insetContour(outline,.044)
   q.plane(wood,z,outline,[border])
   q.bevel(bead,border,z,border,z-.033)
   // Sidelights merge into the fan. Follow the arch right across the
   // screen so the upper corners have no concealed rectangular pane.
-  glassPlane.plane(glass,z-.034,[...border,...opening.slice().reverse()])
+  if(side)sheet(f).plane(glass,z-.034,[...border,...opening.slice().reverse()])
+  else{
+    const pane=face(f,0,z+.096),top=arch[arch.length>>1][1]
+    clearPane(pane,0,(doorTop+top)/2,2*r,top-doorTop)
+    for(const k of sides)clearPane(pane,k*(r+span/2)/2,(b+doorTop)/2,r-span/2,doorTop-b)
+  }
   doorway({box:f.box},{id:'leaves',z,width:span,height:doorTop-b,sill:b,paint:'#493125',
-    trim:'#613f2d',kind:side?'panelled':'glazed',paired:true})
+    trim:'#613f2d',kind:side?'panelled':'clear',paired:true,walkThrough:side?false:'both'})
+  if(!side)for(const k of sides){
+    // The fixed pair folds inward at the stops. Glaze the actual open
+    // leaves, including a reflecting face in each direction.
+    const w=span/2-.012,h=doorTop-b-.009
+    const leaf=face(f,k*(span/2-.006),z-w/2,-k*pi/2)
+    leaf.obstacle(0,0,w,.06)
+    leaf.obstacle(-k*w*(knobStation('clear')-.5),.069,.072,.078)
+    for(const a of sides)clearPane(face(leaf,0,.13*a,a<0?pi:0),0,b+.005+1.5725*h/2.15,.636*w,.809*h/2.15)
+  }
   const radius=(r*r+(arch[arch.length>>1][1]-spring)**2)/(2*r)
   for(const k of sides){
     const x=k*r*.333
@@ -528,8 +570,9 @@ export function randolphDoor(f,id,x,width,height,depth){
   const side=depth==='magdalen',r=width/2,b=side?.18:porch.sill+porch.treads.length*porch.rise
   const y=side?4.08:2.36,z=side?-.104:porch.screen-depth
   const base=side?b:porch.sill
-  const cut=f.aperture({x,width,base,top:height,part:id})
-  f.part(id,{kind:'entrance',x,y:(base+height)/2,width,height:height-base,sill:b,depth:cut,z,paired:true})
+  const cut=f.aperture({x,width,base,top:height,part:id,through:!side})
+  f.part(id,{kind:'entrance',x,y:(base+height)/2,width,height:height-base,sill:b,depth:cut,z,paired:true,
+    ...(!side?{leaf:'clear',walkThrough:'both',leafHeight:hotelDoors.height}:{})})
   const g=face(f,x,0),arch=archPath(0,y,r,height-y,true,22)
   const fill=masonryFaces(g,brick)
   for(const k of sides)stoneTrace((_,...p)=>fill(...p)).plane(stone,0,

@@ -392,10 +392,10 @@ impl Neighbours<'_> {
             if obj.id >= blocker || !m.a.within(obj.x, obj.z, obj.radius + REACH + 450) {
                 continue;
             }
+            if !obj.at_level(m.a.y) {
+                continue;
+            }
             let hit = if let Some(body) = obj.body {
-                if (m.a.y - body.y).abs() > 1650 {
-                    continue;
-                }
                 let (a, b) = body.local(m.a.x - obj.x, m.a.z - obj.z);
                 let (c, d) = body.local(m.b.x - obj.x, m.b.z - obj.z);
                 let start = Point { x: a, z: b, y: 0 };
@@ -811,16 +811,13 @@ impl Journey {
         for i in near.vehicles.nearby(a.x, a.z, near.radius + 10000) {
             let v = &near.obstacles[i as usize];
             let range = (v.x - a.x).abs().max((v.z - a.z).abs()) - v.radius;
-            if range > 10000 {
+            if range > 10000 || !v.at_level(a.y) {
                 continue;
             }
             let Some(body) = v.body else {
                 window = window.min(((range - 285) / near.approach).max(1) as u64);
                 continue;
             };
-            if (body.y - a.y).abs() > 1650 {
-                continue;
-            }
             let (s, t) = body.local(a.x - v.x, a.z - v.z);
             let (u, w) = body.local(end.x - v.x, end.z - v.z);
             let free = (s.abs() - body.half).max(t.abs() - body.width) - 285;
