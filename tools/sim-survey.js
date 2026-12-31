@@ -5,6 +5,7 @@ import {plotIndex} from '../src/survey/plotIndex.js'
 import {siteBlocks,yardBlocks,residentObstacles,clearSites} from '../src/world/obstacles.js'
 import {walkingGround} from '../src/survey/walkingGround.js'
 import {doorStride} from '../src/activity/doors.js'
+import {openLeaf,knobStation} from '../src/architecture/doorLeaf.js'
 import {uses} from '../src/activity/walks.js'
 import {reserveTerrain} from '../src/landscape/terrain.js'
 import {mm,survey,axis} from './survey-units.js'
@@ -57,13 +58,14 @@ export async function loadGround({withFittings=false}={}){
 
 export async function physicalSurvey(){
   const ground=await loadGround({withFittings:true})
+  const {doors,thresholds,leaves}=await entrances()
   const terrain=drivingTerrain((a,b)=>{
     const [x,z]=world(a,b)
     if(!surveyed(a,b,x,z)||inValleyWater(a,b)&&!crossesWater(a,b))return null
     if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
     return ground.elevation(x,z)
-  })
-  return {...ground,terrain}
+  },[...doors,...thresholds].filter(d=>d.through))
+  return {...ground,terrain,doors,thresholds,leaves}
 }
 
 export function walkingGraph({plots,elevation}){
@@ -81,7 +83,7 @@ export function walkingGraph({plots,elevation}){
 
 // Door pages include all construction units. Read the resolved station
 // directly from the hinge, before renderer batching or detail selection.
-export async function entrances(){
+async function entrances(){
   const doors=[],thresholds=[]
   const tiles=source.streets.doors
   async function readDoors({packet}){
@@ -106,12 +108,23 @@ export async function entrances(){
       for(const row of rows)(row.node>=0?doors:thresholds).push(row)
   }
   if(!doors.length)throw Error('No accessible doors in physical survey')
-  // Pinned-open leaves have no animated hinge in the door pages.
+  // Keep the shoulder probe clear of the door and the projecting knob.
+  // Use the same inward quarter-turn as the painted leaf and its glass.
+  const leaves=[]
+  for(const d of thresholds)if(d.through){
+    const {x,z,s,c}=openLeaf(d.x/1000,d.z/1000,d.dx/1e6,d.dz/1e6,d.width/1000,d.right)
+    const span=d.width-12
+    const box=(u,v,w,h)=>leaves.push([Math.round(1000*x+c*u+s*v),Math.round(1000*z-s*u+c*v),
+      Math.round(c*1e6),Math.round(-s*1e6),w,h])
+    box(0,0,Math.round(span/2),30)
+    box((d.right?-1:1)*span*(knobStation(d.kind)-.5),69,36,39)
+  }
+  // Bespoke and paired leaves already contribute their own obstacles.
   for(const t of [eagleThreshold,...lambThresholds,receptionThreshold]){
     const [x,z]=t.at.map(mm),[dx,dz]=t.normal.map(n=>Math.round(n*1e6))
     thresholds.push({x,z,y:mm(t.level()),dx,dz,width:mm(t.width),height:mm(t.height),
       node:-1,kind:t.kind,through:true})
   }
   const order=(a,b)=>a.x-b.x||a.z-b.z||a.y-b.y||a.dx-b.dx||a.dz-b.dz
-  return {doors:doors.sort(order),thresholds:thresholds.sort(order)}
+  return {doors:doors.sort(order),thresholds:thresholds.sort(order),leaves}
 }

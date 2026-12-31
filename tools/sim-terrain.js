@@ -7,7 +7,7 @@ export {tileSize,tiledSamples} from '../src/landscape/terrainTiles.js'
 // same graded surface under the wheels. The wharf has a closer survey
 // for footsteps across open yards, where the nearest walking graph node
 // may be up on a bridge. The stacked warehouse floors have their own decks.
-export function drivingTerrain(sample){
+export function drivingTerrain(sample,openings){
   function sheet(a,b,e,s,pitch){
     const cols=1+Math.ceil((e-a)/pitch),rows=1+Math.ceil((s-b)/pitch)
     const data=new Array(cols*rows)
@@ -21,9 +21,26 @@ export function drivingTerrain(sample){
   // street graph stops at the gate, too far away to board the aircraft.
   // Sample the St Giles pubs and Roebuck to the back of the parlours.
   // Walking graph nodes out by the kerb don't give the floor at a pump.
-  return [sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
+  const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
     sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
-    sheet(313,240,327,258,.25),
+    sheet(313,240,327,258,.25)]
+  // A walkable room may have no pavement graph at all. Carry the
+  // surveyed floor, yard and approach over the same quarter-metre grid.
+  // Share tile boundaries, including between adjacent market stalls.
+  const tiles=new Set(),size=16,reach=8
+  const first=m=>size*Math.floor((m-reach)/size)
+  for(const {x,z} of openings){
+    const east=x/1000,south=z/1000
+    for(let a=first(east);a<east+reach;a+=size){
+      for(let b=first(south);b<south+reach;b+=size){
+        const key=a+','+b
+        if(tiles.has(key))continue
+        tiles.add(key)
+        fine.push(sheet(a,b,a+size,b+size,.25))
+      }
+    }
+  }
+  return [...fine,
     sheet(-1500,-1500,1750,1250,4),sheet(9000,16500,10500,18000,8),
     sheet(-27000,-12500,9500,10600,24)]
 }

@@ -1,7 +1,7 @@
 import {placements,registerBatch} from '../world/placements.js'
 import {recorder,costs} from './inspection.js'
 import {doorcaseShape} from '../architecture/doorcase.js'
-import {doorLeaf} from '../architecture/doorLeaf.js'
+import {doorLeaf,openLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
 import {fabric as wallFabric,surfaceIds,cutPaint} from '../architecture/materials.js'
 import {stockGeometry} from '../architecture/geometry/stock.js'
@@ -252,6 +252,13 @@ export function workshop(scene,fixed=false,{compact=profile.compact,architecture
   }
   function fixedDoor({x,y,z,w,h,color,a}){
     const {door,kind,paired}=color
+    // Show the same clear path in the workshop as in the city.
+    if(!paired&&color.walkThrough){
+      const p=openLeaf(x,z,Math.sin(a),Math.cos(a),w,color.walkThrough==='right')
+      x=p.x
+      z=p.z
+      a=Math.atan2(p.s,p.c)
+    }
     const width=paired?w/2:w,c=Math.cos(a),s=Math.sin(a)
     for(let i=0;i<(paired?2:1);i++){
       const open=paired&&color.walkThrough==='both',leaf=width-.012

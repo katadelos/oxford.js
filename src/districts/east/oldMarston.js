@@ -1,5 +1,5 @@
 import {oldLanesAndYards,wall,gate} from './oldMarstonLanes.js'
-import {range,entry,light,eavesLights,cottage,barn,wagonBay,taproom} from './oldMarstonRanges.js'
+import {range,entry,yardEntry,light,eavesLights,cottage,barn,wagonBay,taproom} from './oldMarstonRanges.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {planting} from './marstonFieldsGrowth.js'
@@ -39,7 +39,7 @@ function inns(s){
   }
   for(const k of sides){
     stack(shoes,k*7.42,6.57)
-    entry(shoes.front,k*3.06,2.06,green)
+    yardEntry(shoes.front,k*3.06,2.06,green)
   }
   taproom(shoes,.28,5.02,-1)
   const end=shoes.ends[-1]
@@ -168,7 +168,7 @@ function crossFarm(s){
     light(f.rear,-x,1.43,1.36,1.29,3)
   }
   eavesLights(f,[[-2.27,1.87,3,1.17,.99],[4.29,1.64,3,1.14,.91],[8.56,1.37,2,1.09,.81]])
-  entry(f.front,1,2.14,'#615444',.99)
+  yardEntry(f.front,1,2.14,'#615444',.99)
   entry(f.rear,-1,2.05,oak,1.11)
   for(const k of sides){
     const post=1+k*1.1

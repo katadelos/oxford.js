@@ -1,6 +1,6 @@
 import {queries} from '../core/inspection.js'
 import * as T from 'three'
-import {doorLeaf,doorPlate} from '../architecture/doorLeaf.js'
+import {doorLeaf,doorPlate,openLeaf} from '../architecture/doorLeaf.js'
 
 let doorMaterial
 export function leafMaterial(){
@@ -33,8 +33,8 @@ export function doorLayout(group){
   return layout
 }
 
-// The compiler writes world-space poses. Rendering only needs the closed
-// leaves and plates. The simulation reads approach IDs from the same rows.
+// The compiler writes world-space poses at the threshold. Only the leaf
+// and its glass turn inward. The simulation uses the original approach.
 export const doorStride=9
 export function pageDoors(poses,styles,add){
   const groups=new Map(),types=new Map(),material=leafMaterial()
@@ -84,9 +84,11 @@ export function pageDoors(poses,styles,add){
       radius=Math.max(radius,.5*Math.hypot(door.w,door.h,.2))
       reach=Math.max(reach,door.w)
       leaves.setColorAt(i,colour.set(door.color.door))
-      const {x:sn,z:c}=normal,width=door.w-.012
-      matrix.set(c*width,0,sn,origin.x-c*width/2, 0,door.h-.009,0,origin.y+.005,
-        -sn*width,0,c,origin.z+sn*width/2, 0,0,0,1)
+      const width=door.w-.012
+      let {x,z}=origin,{x:s,z:c}=normal
+      if(door.color.walkThrough)({x,z,s,c}=openLeaf(x,z,s,c,door.w,style.right))
+      matrix.set(c*width,0,s,x-c*width/2, 0,door.h-.009,0,origin.y+.005,
+        -s*width,0,c,z+s*width/2, 0,0,0,1)
       leaves.setMatrixAt(i,matrix)
       leaves.getMatrixAt(i,matrix)
       row.sphere.union(leaf.copy(leaves.geometry.boundingSphere).applyMatrix4(matrix))

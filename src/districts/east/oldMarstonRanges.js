@@ -74,6 +74,19 @@ export function entry(f,x,height,paint,width=1.07,kind='boarded'){
   f.box(x,sill-.136,.124,width+.24,.26,.45,'#ad9e83')
 }
 
+// At Cross Farm and the Three Horseshoes the ground changes substantially
+// along the front. Bed the doorstep at its own jambs and carry the masonry
+// on a local timber lintel. Otherwise a continuous course at the head
+// borrows the low clearance of the uphill gable across the entire opening.
+export function yardEntry(f,x,height,paint,width=1.07){
+  const sill=gradedSill(f,x,width,.056),head=sill+height,back=f.cut.leaf+.252
+  f.door({id:'door-'+x,x,width,height,sill,kind:'boarded',paint,trim:oak,walkThrough:'left'})
+  f.cut(x,sill-.13,width+.24,.26)
+  f.box(x,sill-.13,(.349-back)/2,width+.24,.26,back+.349,'#ad9e83')
+  f.cut(x,head+.135,width+.38,.27)
+  f.box(x,head+.135,-back/2,width+.38,.27,back,oak)
+}
+
 // Flush gables on Cross Farm (POX0013394) and half dormers at the Green.
 // A vertical cheek dies on the parent slope, the little ridge runs back
 // to that same slope. Clip the two pitches together at their true valley.

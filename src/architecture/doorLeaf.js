@@ -6,6 +6,16 @@ import * as T from 'three'
 // Negative red bypasses the instance paint. Negative green marks glass.
 const H=2.15,front=.03,back=-.03
 export const strapInset=.32/H
+export const knobStation=kind=>kind==='boarded' ? .91 : .936
+
+// Centre and outward normal of a single leaf held back against its
+// reveal. Keep the 30 mm half-thickness and 6 mm running gap inside
+// the jamb. The hinge line itself stays at the surveyed threshold.
+export function openLeaf(x,z,s,c,width,right){
+  const side=right?1:-1
+  const u=side*(width/2-.036),v=-(width-.012)/2
+  return {x:x+c*u+s*v,z:z-s*u+c*v,s:-side*c,c:side*s}
+}
 const paint=t=>[t,t,t]
 const brass=[-.56,.315,.086],polish=[-.91,.637,.23],bronze=[-.226,.099,.025]
 const iron=[-.04,.036,.03],steel=[-.118,.102,.078],black=[-.008,.006,.005]
@@ -203,7 +213,7 @@ export function doorLeaf(kind,reverse=false){
     turn(x,y,[[.004,z,brass],[.003,z+.0015,polish],[0,z+.0017,brass]],10)
     face(x-.0026,y-.0006,x+.0026,y+.0006,black,z+.0018)
   }
-  const x=boarded?.91:.936,y=1.006
+  const x=knobStation(kind),y=1.006
   const metal=boarded?iron:brass,shine=boarded?steel:polish
   const plate=rect(x-.03,y-.133,x+.03,y+.043,.034)
   band(rect(x-.034,y-.137,x+.034,y+.047,front),plate,metal,shine)

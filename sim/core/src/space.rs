@@ -18,6 +18,8 @@ struct Cell {
 #[derive(Debug, Default)]
 pub(crate) struct Space {
     streets: HashMap<(i32, i32), Cell>,
+    ground: HashMap<(i32, i32), Vec<usize>>,
+    coarse: Vec<usize>,
     solids: Surfaces,
     roofs: Surfaces,
 }
@@ -89,6 +91,7 @@ impl Space {
             t.cols < 2
                 || t.cols > 100000
                 || t.data.len() < t.cols as usize * 2
+                || t.data.len() / t.cols as usize > 100000
                 || t.data.len() % t.cols as usize != 0
                 || !(100..=100_000).contains(&t.step)
                 || t.x.unsigned_abs() > 100_000_000
@@ -98,9 +101,28 @@ impl Space {
         }
         let mut index = Self {
             streets: HashMap::new(),
+            ground: HashMap::new(),
+            coarse: Vec::new(),
             solids: Surfaces::new(&c.obstacles)?,
             roofs: Surfaces::new(&c.roofs)?,
         };
+        // Fine sheets are local to a room or street. Preserve survey
+        // precedence where sheets overlap, without scanning every room
+        // for every wheel and footstep. Large valley sheets are sparse.
+        for (i, t) in c.terrain.iter().enumerate() {
+            if t.step > 500 {
+                index.coarse.push(i);
+                continue;
+            }
+            let rows = t.data.len() / t.cols as usize;
+            let east = t.x + (t.cols as i32 - 1) * t.step;
+            let south = t.z + (rows as i32 - 1) * t.step;
+            for a in t.x.div_euclid(SIDE)..=(east - 1).div_euclid(SIDE) {
+                for b in t.z.div_euclid(SIDE)..=(south - 1).div_euclid(SIDE) {
+                    index.ground.entry((a, b)).or_default().push(i);
+                }
+            }
+        }
         for (i, bank) in c.banks.iter().enumerate() {
             let [left, top, right, bottom] = bank.bounds;
             for a in left.div_euclid(SIDE)..=right.div_euclid(SIDE) {
@@ -339,7 +361,10 @@ impl City {
             .map(|p| p.1)
     }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
-        for t in &self.terrain {
+        let key = (x.div_euclid(SIDE), z.div_euclid(SIDE));
+        let local = self.space.ground.get(&key).into_iter().flatten();
+        for &i in local.chain(&self.space.coarse) {
+            let t = &self.terrain[i];
             if t.step > max_pitch {
                 continue;
             }

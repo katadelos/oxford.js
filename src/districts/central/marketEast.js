@@ -7,7 +7,7 @@ import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {turlShops,turlBend,bendDepths} from './turlShops.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
-import {marketGrid} from '../../survey/marketSurvey.js'
+import {marketGrid,edge as hallEdge} from '../../survey/marketSurvey.js'
 
 // West side of the Turl, 1908. Plot tails and the kink at the Mitre entry
 // follow the OS 25-inch city plate. Earth at 441,216 (plan and both obliques)
@@ -130,7 +130,9 @@ function northCourt(){
   wall(431.7,175.4,435.4,177.1,1.81)
   wall(435.4,177.1,438.04,185.44,1.81)
   wall(439.15,189.05,440.7,193.92,1.81)
-  wall(417.9,190.63,426.34,188.09,1.63)
+  // Stop the court wall on the outside face of the hall. Its brickwork
+  // and coping lap 50 and 80 mm into the 180 mm wall behind the sash.
+  wall(...marketGrid(hallEdge,-47.492),426.34,188.09,1.63)
   wall(426.34,188.09,430,189.85,1.63)
   wall(430,189.85,432.55,197.1,1.63)
   for(const [a,b] of [[431.7,175.4],[435.4,177.1],[438.04,185.44],[439.15,189.05]]){

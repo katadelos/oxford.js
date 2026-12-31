@@ -1,4 +1,5 @@
 import {wallBox} from '../../architecture/letterBoxes.js'
+import {boundary} from './hardwickWalls.js'
 import {range,store,light,door,chimney,oak,slabs,tiles,rubble,yard} from './hardwickRanges.js'
 import {face,sides,slate} from '../../architecture/range.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
@@ -214,8 +215,11 @@ function orchardEnd(prefix){
   light(p.rear,'kitchen',4.03,1.46)
   light(p.rear,'wash',-3.87,1.42)
   // Narrow through route between this yard (42) and field 34.
-  house(prefix+'farm-lane',[-12884,526.97,-12901.76,516.41],4.69,4.31,2.42,
+  const lane=house(prefix+'farm-lane',[-12884,526.97,-12901.76,516.41],4.69,4.31,2.42,
     [2.18,7.91,13.22,18.26],[2.23,7.6,13.45,18.64],[4.61,15.56],[.67,10.32,19.96])
+  // The cottage itself closes this side of the fold. Start the yard
+  // wall at the back arris of the gable, clear of the through lobby.
+  boundary([lane.rear.survey(lane.w/2,0),[-12887.53,533.94]],1.17)
   store(prefix+'lane-fold',[-12912.55,536.6,-12903.71,520.96],4.39,2.66,1.56,
     [[2.91,1.29],[7.12,1.12],[13.35,2.43],[16.71,1.13]])
   store(prefix+'lane-return',[-12891.27,538.49,-12897.61,534.97],5.47,2.76,1.7,[[3.2,1.15]])

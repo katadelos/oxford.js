@@ -92,7 +92,8 @@ export function shopEntry(bay){
     const t=z+d*u-start
     return Math.abs(t-Math.round(t/pitch)*pitch)
   }
-  const side=corner?-corner:gap(offset)>=gap(-offset)?1:-1
+  // The north end of the sash case backs against the open gate leaf.
+  const side=id==='sash'?1:corner?-corner:gap(offset)>=gap(-offset)?1:-1
   const inset=gap(side*offset)<.56?.48:0
   return {side,inset,x:side*(offset-inset),width:1.04}
 }

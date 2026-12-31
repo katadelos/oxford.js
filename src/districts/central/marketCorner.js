@@ -10,11 +10,13 @@ import {ranges,trades,stairEntry,splay as cut} from './marketPlan.js'
 // Council Heritage Statement (2015), pp.21,24, figs 18,22. Use the
 // surviving splay and turn the suspended bars with it. The infill below
 // the fascia, the length of each cut and the paint are reconstructed.
-const front=2.4
+// Keep the cut on the shopfront. A longer leg on the cross avenue
+// gives a straight approach past the square feet of the Wyatt piers.
+const front=2.4,across=1.42
 function end(model,s,r,v,id){
   const {x,d,a,plan,splayed,back}=r
   const sign=v===a?-1:1,k=plan[v===a?0:plan.length-1],paint=trades[k][1]
-  const start=front+(splayed?cut:0),width=back-start
+  const start=front+(splayed?across:0),width=back-start
   const turn=face(s,x+d*(start+width/2),v,sign>0?0:pi)
   const wall=model.elevation(id==='front'?'side':id+'-side',turn,{width,top:4.53,skin:true,wall:paint})
   wall.obstacle(0,-.08,width,.16)
@@ -25,34 +27,37 @@ function end(model,s,r,v,id){
       lights:Math.max(1,Math.round(width/.53)),rows:2,trim:cream})
   }
   const cornice=[[3.14,.01],[3.17,.066],[3.23,.08],[3.29,.156],[3.36,.163],[3.36,0]]
-  const path=[[-width/2,0],[width/2,0]]
-  caseMoulding(wall)(paint,path,cornice)
-  if(!splayed)return
+  if(!splayed){
+    caseMoulding(wall)(paint,[[-width/2,0],[width/2,0]],cornice)
+    return
+  }
 
-  const w=cut*Math.SQRT2
-  const plane=face(s,x+d*(front+cut/2),v-sign*cut/2,Math.atan2(-d,sign))
+  const w=Math.hypot(across,cut),c=across/w,t=cut/w
+  const plane=face(s,x+d*(front+across/2),v-sign*cut/2,Math.atan2(-d*cut,sign*across))
   const f=model.elevation(id,plane,{width:w,top:4.53,wall:paint,skin:true})
   const clear=1.06
   for(const side of sides)f.obstacle(side*(w+clear)/4,-.08,(w-clear)/2,.16)
   f.door({id:'door',walkThrough:sign*d>0?'right':'left',kind:'clear',width:clear,height:2.28,sill:.064,paint,trim:paint,fanlight:'square',fanHeight:.29})
   f.opening({id:'overlight',kind:'fixed',x:0,y:4.02,width:w-.19,height:.77,lights:2,rows:2,trim:cream})
   const hand=sign*d,half=w/2
-  // Both runs meet on the bisector. The offset intersection of two
-  // lines turning through 45 degrees advances by depth*tan(pi/8).
-  const reach=.42,mitre=half+reach*Math.tan(pi/8)
+  // Offset each run by the same reach. The two mitres advance
+  // by reach * tan(half the turn), different now at each arris.
+  const reach=.42,left=-half-reach*c/(1+t),right=half+reach*t/(1+c)
   const rail=(u,y,z)=>[hand*u,y,z]
   if(k===2){
-    const leg=Math.min(width-.12,1.33)/Math.SQRT2
+    const leg=Math.min(width-.12,1.33)
     for(const y of [3.64,4.18]){
-      ironBar(f,[rail(-mitre-.59,y,reach-.59),rail(-mitre,y,reach),
-        rail(mitre,y,reach),rail(mitre+leg,y,reach-leg)],{width:.033,depth:.035,up:[0,1,0]})
+      ironBar(f,[rail(left-.835*t,y,reach-.835*c),rail(left,y,reach),
+        rail(right,y,reach),rail(right+leg*c,y,reach-leg*t)],{width:.033,depth:.035,up:[0,1,0]})
     }
-    for(const side of sides){
-      const u=side*mitre
+    for(const [side,u] of [[-1,left],[1,right]]){
       ironBar(f,[rail(side*half,3.47,0),rail(u,3.64,reach),rail(u,4.18,reach),rail(side*half,4.18,0)])
     }
   }
-  caseMoulding(f)(paint,[[-half,0],[half,0]],cornice)
+  const path=[[-half,0],[half,0]],end=[hand*(half+width*c),-width*t]
+  if(hand>0)path.push(end)
+  else path.unshift(end)
+  caseMoulding(f)(paint,path,cornice)
 }
 
 function corners(single){

@@ -1,4 +1,4 @@
-import {physicalSurvey,walkingGraph,entrances,mm,survey} from './sim-survey.js'
+import {physicalSurvey,walkingGraph,mm,survey} from './sim-survey.js'
 import {motorRoads} from '../src/activity/cabRoads.js'
 import {services,gateRoute} from './sim-services.js'
 import {gatekeeper} from '../src/rail/gatekeeper.js'
@@ -60,7 +60,7 @@ function crossingPlan(){
 }
 
 const ground=await physicalSurvey()
-const {doors,thresholds}=await entrances()
+const {doors,thresholds}=ground
 const walk=walkingGraph(ground),road=roadGraph(ground),gates=crossingPlan()
 const {routes,...service}=services(ground)
 const raw=await bakeRoofs()

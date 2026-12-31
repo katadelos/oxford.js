@@ -423,6 +423,24 @@ function cornice(f,paint){
       .fillet(.029).cymaRecta(.048,.072).projection(.026).fillet(.044).weather(.125,.038).points})
 }
 
+// The two shallow eastern shops have just 1.4 m behind the cases.
+// Bring the door lining forward to the column line, leaving the counter
+// against the shopfront. Projecting timber cheeks and cap conjectural.
+function projectedLining(f,{x,width},paint){
+  const z=.30,half=width/2+.12
+  for(const k of sides){
+    const u=x+k*(half-.042)
+    f.box(u,1.333,-.01,.084,2.616,.30,paint)
+    f.box(x+k*(half-.02),1.333,.25,.04,2.616,.225,paint)
+    f.obstacle(u,.101,.084,.523)
+  }
+  f.box(x,2.674,.185,2*half+.024,.068,.491,paint)
+  const a=half+.012
+  caseMoulding(f)(paint,[[x-a,.022],[x-a,.43],[x+a,.43],[x+a,.022]],
+    [[2.647,0],[2.672,.024],[2.689,.024],[2.695,.044],[2.724,.044],[2.733,0]])
+  return z
+}
+
 function stall(model,market,bay){
   const {x,z,d,len,k,id}=bay,back=shopDepth(x,d)
   const frame=face(market,x+2.5*d,z,-d*pi/2)
@@ -445,7 +463,8 @@ function stall(model,market,bay){
   if(turn)cheek(bay.corner,turn)
   if(entry?.inset)cheek(entry.side,entry.inset)
   if(entry){
-    f.door({id:'door',walkThrough:entry.side>0?'right':'left',x:entry.x,z:-.056,width:entry.width,height:2.24,
+    const z=back<1.8?projectedLining(f,entry,paint):-.056
+    f.door({id:'door',walkThrough:entry.side>0?'right':'left',x:entry.x,z,width:entry.width,height:2.24,
       fanlight:'square',fanHeight:.29,sill:.061,kind:northern?'panelled':'clear',paint:paint.tint,trim:paint.tint})
     if(hasRoom(bay)){
       // Return the case into the deep show window. Keep its inner
