@@ -43,13 +43,19 @@ export const eaglePull=standListen+1,roebuckPull=eaglePull+1,barWait=roebuckPull
 export const serve=barWait+1,receive=serve+1,barWalk=receive+1,barTurn=barWalk+1
 export const sway=Gait.SWAY,stagger=Gait.STAGGER,catchLeft=Gait.CATCH_LEFT,recoverLeft=Gait.RECOVER_LEFT,
   catchRight=Gait.CATCH_RIGHT,recoverRight=Gait.RECOVER_RIGHT
-export const poseClips=recoverRight+1
-// Town task and hand-prop order in services/town.rs.
+export const stirPan=recoverRight+1,cutFruit=stirPan+1,tiePot=cutFruit+1
+export const pushBarrow=tiePot+1,holdBarrow=pushBarrow+1
+export const packPot=holdBarrow+1,scoopSugar=packPot+1,passCrate=scoopSugar+1,carryCrate=passCrate+1
+export const ledger=carryCrate+1,punchClock=ledger+1,poseClips=punchClock+1
+// Town task and hand-prop order in services/town.rs. The empty cart
+// and clock-out play the original clip backwards in both viewers.
 export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read,
-  seatSip,seatTalk,seatListen,standSip,lambPull,wipeGlass,standTalk,standListen,eaglePull,roebuckPull,barWait,serve,receive]
-export const townPieces=18
+  seatSip,seatTalk,seatListen,standSip,lambPull,wipeGlass,standTalk,standListen,eaglePull,roebuckPull,barWait,serve,receive,
+  stirPan,cutFruit,tiePot,pushBarrow,holdBarrow,pushBarrow,packPot,scoopSugar,passCrate,carryCrate,ledger,passCrate,punchClock]
+export const townPieces=32
 export const stepLength=Array.from({length:poseClips},(_,i)=>
-  i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:i===barWalk?steps[dress]:steps[i]??0)
+  i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:i===barWalk?steps[dress]:
+  i===pushBarrow||i===carryCrate?steps[pushPram]:steps[i]??0)
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
 export const complexions=['#c38a6a','#deb095'],locks=['#ffffff','#ffffff']
 export const paints=['fixed','skin','hair','top','suit','trousers','band','whiskers','beard',

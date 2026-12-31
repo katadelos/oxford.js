@@ -1,5 +1,6 @@
 import {world,angle} from '../survey/southRoads.js'
 import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
+import {cooperFloors,cooperPoint} from '../survey/cooper.js'
 import {garageView} from '../survey/morris.js'
 import {mooring} from './airship.js'
 import {townViews} from './registration.js'
@@ -31,6 +32,20 @@ function standing(views,level){
 }
 standing([garageView,...schoolsWalkViews])
 standing(millViews,(h,street)=>street+h-1.65)
+const factoryViews=[
+  ['cartway',-.47,1.17,178,3,0],
+  ['time clock',.03,4.88,131,-10,0],
+  ['orders counter',3.39,2.34,228,-7,0],
+  ['packing room',5.74,8.47,221,-12,0],
+  ['boiling room',-.34,15.97,220,-9,0],
+  ['boiler house',6.58,19.25,157,-5,0],
+  ['wrapping room',-7.97,4.39,275,-11,1],
+  ['jar loft',6.67,15.17,178,-4,1],
+  ['cutting room',-8.08,3.79,274,-8,2],
+  ['dining room',-3.66,6.12,55,-11,3]
+].flatMap(([room,x,d,h,p,n])=>standing([
+  ['Cooper’s marmalade factory '+room,...world(...cooperPoint(x,d)),h+angle/rad,1.65,p,3]
+],()=>heightAt(...world(...cooperPoint(0,0)))+cooperFloors[n]))
 const absolute=h=>h
 export const places=[
   ...[bodleianView,mooring,garageView,...townViews,...northOxfordViews,...radcliffeViews,
@@ -42,7 +57,7 @@ export const places=[
     ['Randolph Hotel bedroom',...world(...randolphPoint(-5.61,-7.423)),330.73+angle/rad,1.65,-8,3],
     ['Randolph Hotel single room',...world(...randolphPoint(-7.407,-3.906)),135.66+angle/rad,1.65,-13,2.53]
   ],()=>heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst),
-  ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
+  ...factoryViews,...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
   ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
   ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))

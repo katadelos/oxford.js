@@ -13,6 +13,7 @@ pub(super) const ERRAND: u32 = 2;
 pub(super) const HOME: u32 = 3;
 pub(super) const PATROL: u32 = 4;
 pub(super) const PUBLIC_HOUSE: u32 = 5;
+pub(super) const COLLECT: u32 = 6;
 const MINUTE: u64 = 60 * HZ;
 
 // Each draw belongs to an individual and a decision, independent of the order
@@ -48,7 +49,9 @@ pub(super) struct Resident {
     pub role: Role,
     pub profile: Profile,
     pub patrol: Option<Box<Patrol>>,
+    pub shift: Option<Box<super::cooper::Shift>>,
     pub visit: Option<Box<Visit>>,
+    pub order: Option<Box<super::cooper::orders::Collection>>,
     pub pace: u16,
     pub pattern: u32,
     pub place: u32,
@@ -77,6 +80,23 @@ impl Resident {
     // These times and roles are illustrative. The schedule supplies intentions.
     // Only a completed passage through an entrance changes the current place.
     fn leg(&self, stage: u8) -> Leg {
+        if let Some(shift) = &self.shift {
+            return if stage == 0 {
+                Leg {
+                    action: WORK,
+                    destination: self.work,
+                    departure: shift.set_off,
+                    minimum_stay: 60 * HZ,
+                }
+            } else {
+                Leg {
+                    action: HOME,
+                    destination: self.home,
+                    departure: shift.leave,
+                    minimum_stay: shift.travel + 10 * MINUTE,
+                }
+            };
+        }
         let r = self.pattern as u64;
         if let Some(beat) = &self.patrol {
             return Leg {
@@ -193,10 +213,18 @@ impl Resident {
     }
 
     pub fn leg_count(&self) -> u8 {
-        self.base_count() + if self.visit.is_some() { 2 } else { 0 }
+        self.base_count()
+            + if self.visit.is_some() || self.order.is_some() {
+                2
+            } else {
+                0
+            }
     }
 
     fn base_count(&self) -> u8 {
+        if self.shift.is_some() {
+            return 2;
+        }
         if let Some(beat) = &self.patrol {
             return beat.rounds;
         }
@@ -231,25 +259,50 @@ impl Resident {
         }
     }
 
+    // Leave time to come home from the previous outing, change and go
+    // out again. No one misses a shift for an appointment.
+    pub(super) fn free_interval(&self, from: u64, to: u64) -> Option<u8> {
+        let n = self.leg_count();
+        (0..n).find_map(|i| {
+            let prev = self.at(i);
+            let next = self.at((i + 1) % n);
+            let gap = (DAY + next.departure - prev.departure) % DAY;
+            let wait = (DAY + from - prev.departure) % DAY;
+            (prev.action == HOME
+                && wait >= prev.minimum_stay.max(25 * MINUTE)
+                && wait + (to - from) + 12 * MINUTE < gap)
+                .then_some(i + 1)
+        })
+    }
+
     pub fn at(&self, mut cursor: u8) -> Leg {
-        if let Some(v) = &self.visit {
-            if cursor == v.stage {
+        // Both kinds of appointment fit into a free interval at home.
+        // The outward and return walks use the ordinary street solver.
+        let stop = if let Some(v) = &self.visit {
+            Some((PUBLIC_HOUSE, v.stage, v.node, v.set_off, v.leave))
+        } else {
+            self.order
+                .as_ref()
+                .map(|v| (COLLECT, v.stage, v.node, v.set_off(), v.leave()))
+        };
+        if let Some((action, stage, node, set_off, leave)) = stop {
+            if cursor == stage {
                 return Leg {
-                    action: PUBLIC_HOUSE,
-                    destination: v.node,
-                    departure: v.set_off,
+                    action,
+                    destination: node,
+                    departure: set_off,
                     minimum_stay: 1,
                 };
             }
-            if cursor == v.stage + 1 {
+            if cursor == stage + 1 {
                 return Leg {
                     action: HOME,
                     destination: self.home,
-                    departure: v.leave,
+                    departure: leave,
                     minimum_stay: 5 * MINUTE,
                 };
             }
-            if cursor > v.stage {
+            if cursor > stage {
                 cursor -= 2;
             }
         }
@@ -291,7 +344,7 @@ impl Resident {
         };
         let mut scheduled = following(next);
         // A missed appointment frees the seat. Never replay an expired order.
-        if next.action == PUBLIC_HOUSE && earliest > scheduled + MINUTE {
+        if matches!(next.action, PUBLIC_HOUSE | COLLECT) && earliest > scheduled + MINUTE {
             self.stage = (self.stage + 2) % self.leg_count();
             next = self.next();
             scheduled = following(next);
@@ -335,8 +388,27 @@ impl Resident {
             .destination;
         let next = self.next();
         let distance = point(city, self.place).distance(point(city, next.destination)) as u64;
+        // A jump to a point after the works closed must also retain the
+        // day's two stamps, including on the resident's walk home.
+        if let Some(shift) = &mut self.shift {
+            let entry = tick / DAY * DAY + shift.set_off + shift.travel;
+            if entry <= tick {
+                shift.arrive(entry, 0);
+            }
+        }
+        if let Some(order) = &mut self.order {
+            order.start_day(tick);
+        }
         let estimate = if next.action == PUBLIC_HOUSE {
             self.visit.as_ref().unwrap().travel
+        } else if let Some(order) = &self.order
+            && (stage == order.stage || stage == order.stage + 1)
+        {
+            order.travel
+        } else if let Some(shift) = &self.shift
+            && stage < 2
+        {
+            shift.travel
         } else if let Some(beat) = &self.patrol {
             beat.duration
         } else {
@@ -689,7 +761,9 @@ pub(super) fn assign(
             role: Role::Unassigned,
             profile: Profile::new(area, slot, seed, id),
             patrol: None,
+            shift: None,
             visit: None,
+            order: None,
             place: NONE,
             stage: 0,
             trips: 0,
@@ -728,9 +802,11 @@ pub(super) fn assign(
         }
         residents.push(person);
     }
+    super::cooper::assign(city, network, seed, &mut residents);
     if !rush {
         super::pubs::assign(city, network, seed, &mut residents);
     }
+    super::cooper::orders::assign(city, network, seed, &mut residents);
     for person in &mut residents {
         if !matches!(person.role, Role::Dependent | Role::Unassigned) {
             person.start(city, start);

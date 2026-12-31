@@ -10,6 +10,7 @@ import {marketLevel,nearMarketRooms} from '../districts/central/marketWalk.js'
 import {upperShops} from '../districts/central/marketPlan.js'
 import {marketGrid} from './marketSurvey.js'
 import {nearGarden,gardenFloor} from '../colleges/worcesterLevels.js'
+import {cooperPoint,worksInside,cooperLevel,cooperFloors} from './cooper.js'
 import {millRooms} from './witneyMill.js'
 import {millLevel} from './millLevels.js'
 import {millStorey} from './millLayout.js'
@@ -27,6 +28,12 @@ export function floorSites(streetClear){
   function add(owner,centre,w,d,near,query,low,high,step,gate){
     sites.push({owner,centre,w,d,near,query,low,high,step,gate})
   }
+  const factory=heightAt(...world(...cooperPoint(0,0)))
+  add('parkEndSouth',cooperPoint(0,14.21),10.3,15,(x,z,a,b)=>worksInside(a,b),
+    (x,z,y,snap,a,b)=>{
+      const h=cooperLevel(a,b,y-factory)
+      return h===null?null:factory+h
+    },factory+cooperFloors[0],factory+cooperFloors[3]+.18,.35,288)
   const gallery=heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst
   add('randolph',randolphPoint(-4,-7),8,6,(x,z,e,n)=>e>194&&e<209&&n> -26&&n< -11,
     (x,z,y,snap,e,n)=>randolphUpper(e,n,y,gallery),gallery,gallery,1,260)

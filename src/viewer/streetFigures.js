@@ -87,10 +87,12 @@ export function streetFigures(air,elevation,sample){
         p.lastBeat=beat
       }
       bounds.center.set(p.x,p.y+.94,p.z)
-      bounds.radius=p.companion===1?2.05:p.umbrella&&air.wetness.value?1.65:1.35
+      const handcart=p.townItem===22||p.townItem===23
+      bounds.radius=p.companion===1||handcart?2.05:p.umbrella&&air.wetness.value?1.65:1.35
       const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
       else if(!visible(bounds))continue
+      if(handcart&&p.distance<35)shade(p.x+1.06*p.sin,p.y,p.z+1.06*p.cos,.82,1.08,p.heading)
       if(casting)litWalkers.push(p)
       else pedestrians.pose(p)
     }

@@ -1,5 +1,6 @@
 //! The two mixers receive the same sound onsets, at the same displayed
 //! contacts. No listener state is part of a save or the physical simulation.
+mod cooper;
 mod horses;
 mod water;
 use crate::{
@@ -50,6 +51,13 @@ fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
     let p = [e, s, y];
+    if let Some(room) = cooper::room(p) {
+        return match room {
+            cooper::Room::Vault => 3,
+            cooper::Room::Stair | cooper::Room::Upper(..) => 4,
+            _ => 1,
+        };
+    }
     if let Some((x, z)) = market(p) {
         for (mid, start) in [(-4.25, 2.), (9.4, -1.), (21.4, -1.)] {
             let dx = x - mid;
@@ -79,6 +87,9 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
 // Reduce direct energy across the line of stalls and through masonry.
 // Along an open passage the street stays audible, even under the vault.
 fn path(a: Point, b: Point) -> f32 {
+    if let Some(transmission) = cooper::path(a, b) {
+        return transmission;
+    }
     match (market(a), market(b)) {
         (Some((x, z)), Some((u, v))) => {
             if (x - u).abs() > 6.
@@ -431,16 +442,20 @@ impl Street {
         // Let the strongest occupied table carry the room tone. A low
         // radius keeps it behind the door even on a busy St Giles evening.
         let mut at = position(p);
-        if (16..=28).contains(&(p.action & 255)) {
+        let task = p.action & 255;
+        let tavern = (16..=28).contains(&task) && cooper::room(at).is_none();
+        if tavern {
             // The Eagle is west of St Giles. Its room keeps the same
             // pitch as the closest drinker changes, even mid-conversation.
             let pitch = if p.x < 164_000 { 0.94 } else { 1.02 };
             self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], 0.102, 2.85, pitch);
         }
+        if matches!(task, 29 | 32 | 34) {
+            self.works_loops(p, task);
+        }
         let Some(q) = old else { return };
         // services/town.rs packs the activity, load and a normalised
         // stroke. Count the impact once even when a pose spans many paints.
-        let task = p.action & 255;
         let phase = p.action >> 16;
         let before = q.action >> 16;
         let hit = |beat: u32| {
@@ -468,7 +483,7 @@ impl Street {
             12 if hit(21000) => (c"sweep", 0.135, 5., 0.1),
             13 if hit(46000) => (c"cup", 0.085, 3., 1.1),
             15 if hit(26000) => (c"paper", 0.08, 3., 1.1),
-            17 | 22 if hit(8500) && p.id % 3 != 0 => (
+            17 | 22 if hit(8500) && (!tavern || p.id % 3 != 0) => (
                 if p.id % 2 == 0 { c"talk" } else { c"reply" },
                 0.055,
                 2.5,
@@ -492,6 +507,7 @@ impl Street {
             }
             27 if hit(35000) => (c"tankard", 0.102, 3., 1.),
             16 | 19 if (p.action >> 8) & 255 == 17 && hit(58500) => (c"cup", 0.058, 2., 0.94),
+            29..=41 => return self.works_contact(p, task, hit),
             _ => return,
         };
         at[2] += height;

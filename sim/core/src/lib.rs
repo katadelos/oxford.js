@@ -344,13 +344,15 @@ impl Simulation {
         self.obstacles.clear();
         s.crossings.obstacles(city, &mut self.obstacles);
         s.services.obstacles(city, &mut self.obstacles);
+        s.population
+            .works_step(city, now, &mut self.obstacles, events);
         s.traffic
             .tick(city, now, &s.population, &self.obstacles, events);
         s.traffic.obstacles(city, &mut self.obstacles);
         // Set passengers down before routing so the walk from the kerb
         // can begin on the very tick they leave their cab.
         s.population.cab_fares(city, now, &mut s.traffic);
-        s.population.tick(city, now, &self.obstacles);
+        s.population.tick(city, now, &self.obstacles, events);
         let arrivals = events.len();
         s.services.tick(city, now, &s.crossings.clocks, events);
         s.traffic.station_arrivals(city, now, &events[arrivals..]);
@@ -372,60 +374,63 @@ impl Simulation {
                 "input"
             });
         }
-        let present =
-            match stop.kind.as_str() {
-                "" => return None,
-                event::CAB_READY | event::CAB_ARRIVED | event::MOTOR_ARRIVED => {
-                    return self
-                        .state
-                        .traffic
-                        .cab_wait(stop, &self.commands[self.state.cursor..]);
-                }
-                event::CART_CLEAR | event::WALKER_CLEAR => {
-                    self.config.scenario == "crossing"
-                        && c.gates.iter().enumerate().any(|(i, g)| {
-                            g.name == "eynsham" && (id == 0 || id == crossing::GATE + i as u32)
-                        })
-                }
-                event::GATE_WARNING
-                | event::GATE_CLOSED
-                | event::GATE_OPEN
-                | event::TRAIN_HELD
-                | event::TRAIN_ENTER
-                | event::TRAIN_CLEAR => c.gates.iter().enumerate().any(|(i, g)| {
-                    !g.events.is_empty() && (id == 0 || id == crossing::GATE + i as u32)
-                }),
-                event::TRAIN_ARRIVED | event::TRAIN_DEPARTED => {
-                    c.routes.iter().enumerate().any(|(i, r)| {
-                        r.kind == "train" && (id == 0 || id == entity::TRAIN + i as u32)
-                    })
-                }
-                event::LOCK_FINISHED
-                | event::LOCK_STARTED
-                | event::LOCK_RESERVED
-                | event::LOCK_AUTO
-                | event::LOCK_MANUAL
-                | event::BOAT_CLEARED
-                | event::BOAT_ENTERED
-                | event::INPUT_REQUIRED => {
-                    !c.locks.is_empty()
-                        && (id == 0
-                            || (entity::LOCK..entity::LOCK + c.locks.len() as u32).contains(&id))
-                }
-                event::TAKEOFF | event::LANDED => self
+        let present = match stop.kind.as_str() {
+            "" => return None,
+            event::ORDER_COLLECTED | event::ORDER_HOME => self.state.population.collecting(c, id),
+            event::CLOCK_IN | event::CLOCK_OUT => self.state.population.employed(c, id),
+            event::CAB_READY | event::CAB_ARRIVED | event::MOTOR_ARRIVED => {
+                return self
                     .state
                     .traffic
-                    .flight_available(id, &self.commands[self.state.cursor..]),
-                event::BOAT_TURNED
-                | event::HELD
-                | event::DEADLOCK
-                | event::BLOCKED
-                | event::ACCEPTED
-                | event::RELOCATE
-                | event::BOARDED
-                | event::ALIGHTED => true,
-                _ => return Some("invalid"),
-            };
+                    .cab_wait(stop, &self.commands[self.state.cursor..]);
+            }
+            event::CART_CLEAR | event::WALKER_CLEAR => {
+                self.config.scenario == "crossing"
+                    && c.gates.iter().enumerate().any(|(i, g)| {
+                        g.name == "eynsham" && (id == 0 || id == crossing::GATE + i as u32)
+                    })
+            }
+            event::GATE_WARNING
+            | event::GATE_CLOSED
+            | event::GATE_OPEN
+            | event::TRAIN_HELD
+            | event::TRAIN_ENTER
+            | event::TRAIN_CLEAR => {
+                c.gates.iter().enumerate().any(|(i, g)| {
+                    !g.events.is_empty() && (id == 0 || id == crossing::GATE + i as u32)
+                })
+            }
+            event::TRAIN_ARRIVED | event::TRAIN_DEPARTED => c
+                .routes
+                .iter()
+                .enumerate()
+                .any(|(i, r)| r.kind == "train" && (id == 0 || id == entity::TRAIN + i as u32)),
+            event::LOCK_FINISHED
+            | event::LOCK_STARTED
+            | event::LOCK_RESERVED
+            | event::LOCK_AUTO
+            | event::LOCK_MANUAL
+            | event::BOAT_CLEARED
+            | event::BOAT_ENTERED
+            | event::INPUT_REQUIRED => {
+                !c.locks.is_empty()
+                    && (id == 0
+                        || (entity::LOCK..entity::LOCK + c.locks.len() as u32).contains(&id))
+            }
+            event::TAKEOFF | event::LANDED => self
+                .state
+                .traffic
+                .flight_available(id, &self.commands[self.state.cursor..]),
+            event::BOAT_TURNED
+            | event::HELD
+            | event::DEADLOCK
+            | event::BLOCKED
+            | event::ACCEPTED
+            | event::RELOCATE
+            | event::BOARDED
+            | event::ALIGHTED => true,
+            _ => return Some("invalid"),
+        };
         (!present).then_some("lost")
     }
     pub fn advance(&mut self, through: u64, stop: &Stop, max_work: u32) -> Progress {

@@ -1,5 +1,6 @@
 import {sculpt,tint} from './figure.js'
 import {bag,parasol,caseHand,rainHand,townPieces} from './rig.js'
+import {cooperKit} from './cooperKit.js'
 
 const willow=0xb98548,leather=0x673d25,brass=0xd2a759,paper=0xeadfc9,twine=0xe2c699
 
@@ -101,7 +102,8 @@ function goods(item){
   function bow(c,r,drop,width){
     line(c,r,[[0,-drop,-width],[0,-.009,-.073],[0,0,0],[0,-.009,.073],[0,-drop,width]],0,5,28)
   }
-  if(item>=13)measure(model,item)
+  if(item>=19)cooperKit(model,block,item)
+  else if(item>=13)measure(model,item)
   else if(item===1||item===7){
     loft([[-.358,0,0],[-.352,.103,.153],[-.196,.143,.207],[-.195,.135,.199],
       [-.339,.095,.143],[-.34,0,0]],willow,28,null,true)

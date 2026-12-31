@@ -77,11 +77,12 @@
     "boat_turned", "boat_entered", "boat_cleared", "lock_started", "lock_finished",
     "lock_reserved", "input_required", "lock_auto", "lock_manual", "stable_unhitched",
     "stable_return", "stable_hitched", "stable_water", "station_queue", "station_boarding",
-    "station_fare", "station_alighting", "station_home"
+    "station_fare", "station_alighting", "station_home", "clock_in", "clock_out", "order_collected", "order_home"
   ],
   "bits": {
     "resident.flags": {
-      "held": [0,1], "outfit": [1,12], "companion": [13,2], "prop": [15,2], "pace": [17,11], "unsteady": [28,2]
+      "held": [0,1], "outfit": [1,12], "companion": [13,2], "prop": [15,2], "pace": [17,11], "unsteady": [28,2],
+      "fitted": [30,1]
     },
     "vehicle.flags": {"model":[0,16],"steering":[16,-16]},
     "motor.parent": {"bank":[0,-16],"pitch":[16,-16]},

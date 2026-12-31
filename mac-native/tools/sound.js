@@ -1,6 +1,7 @@
 import {footsteps} from '../../src/data/footsteps.js'
 import {strikes} from '../../src/data/hoofbeats.js'
 import {impacts,rate,sampler} from '../../src/activity/samples.js'
+import {cooperTakes} from '../../src/activity/cooperSound.js'
 import {voices as railway} from '../../src/rail/voices.js'
 
 const tau=2*Math.PI
@@ -27,9 +28,11 @@ export async function sound(write){
   for(const [name,bank] of Object.entries({...footsteps,hooves:strikes})){
     for(const [near,far] of impacts(context,bank)){
       store(name,near)
-      if(['hooves','shoes','boots','grass','snow'].includes(name))store(name+'Far',far)
+      if(['hooves','shoes','boots','grass','snow','boards'].includes(name))store(name+'Far',far)
     }
   }
+  for(const [name,takes] of Object.entries(cooperTakes))
+    for(const sample of takes(make))store(name,sample)
   // Keep the railmotor's communication bell distinct from the tower.
   // The first heavy cylinder take already contains the standard beat.
   const {bell,heavy,light,beat,scrape,...stock}=railway(context)

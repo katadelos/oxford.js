@@ -1,4 +1,4 @@
-import {run,face,gradedSill,passage,wall,arch,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
+import {run,face,gradedSill,passageVault,wall,arch,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {Shape,ExtrudeGeometry} from 'three'
 import {retain} from '../../core/placement.js'
@@ -13,6 +13,8 @@ import {inscription} from '../../architecture/ornament/sculpture.js'
 import {industrialRange,industrialFlue} from '../../architecture/industrial.js'
 import {archer} from './parkEndArcher.js'
 import {eagle,cartTrack,towerBrewery} from './parkEndEagle.js'
+import {cooperFront,worksDepth} from '../../survey/cooper.js'
+import {workLight,lineWorks,worksInterior} from './cooperInterior.js'
 import {facingDepth} from '../../core/facade.js'
 
 // OS plots and 1910–12 valuation plan POX0081074. Quinton's Victoria
@@ -20,7 +22,7 @@ import {facingDepth} from '../../core/facade.js'
 // replacement lights in 1906. Minn POX0106420 (1914) confirms the latter
 // and the low garden wall before the works extended to Hollybush Row.
 const period=1907
-const ironwork=material('iron','#4a4640')
+
 // Quinton, CEDBP 206 NS in Woolley fig.20. Scale the floor plans by
 // the 18.56 m frontage. The boiling floor fills the lower third of
 // the L, the loft turns back beside it. Keep out the 1912 extensions.
@@ -28,21 +30,43 @@ function boilingRoom(f,depth,red){
   const source='Quinton 1902, CEDBP 206 NS (Woolley fig.20). POX0081074.'
   const inferred='Single-storey centre with roof lantern, loft eaves, flue height and external openings estimated.'
   const along=9.37,leg=5.12,end=5.31
+  const workroom={openRoof:true,level:f.datum+.16,ceiling:3.4}
   const house=face(f,0,-depth-along)
   house.w=f.w
-  const back=hippedRange({id:'park-end/cooper-loft',period,depth:end,eaves:7.38,wall:red,
+  const back=hippedRange({id:'park-end/cooper-loft',period,workroom,depth:end,eaves:7.38,wall:red,
     roof:{kind:'hipped',rise:1.67,cover:slate},source,inferred},house)
   const west=face(f,f.w/2-leg,-depth-along/2,-pi/2)
   west.w=along
-  const side=streetRange({id:'park-end/cooper-return',period,depth:leg,eaves:7.38,wall:red,
+  const side=streetRange({id:'park-end/cooper-return',period,workroom,gableEnds:sides,depth:leg,eaves:7.38,wall:red,
     roof:{kind:'pitched',rise:1.67,cover:slate},source,inferred},west)
   const room=face(f,-leg/2,-depth)
   room.w=f.w-leg
-  const vat=hippedRange({id:'park-end/cooper-boiling',period,depth:along,eaves:4.27,wall:red,
-    roof:{kind:'flat',rise:0,cover:slate},source,inferred},room)
-  vat.front.door({id:'boiling-doors',x:leg/2,width:3.02,height:3.02,sill:gradedSill(vat.front,leg/2,3.02),
-    paint:'#523c32',kind:'boarded',paired:true})
-  ridgeLight(room,{x:0,z:-along/2,y:4.31,width:8.81,depth:3.5,rise:1.01,upstand:.1,bars:11})
+  const vat=streetRange({id:'park-end/cooper-boiling',period,depth:along,eaves:4.27,wall:red,
+    workroom,gableEnds:sides,endIds:{'-1':'left',1:'right'},endDepth:{1:.13},eavesTrim:false,
+    roof:{kind:'flat',rise:0,cover:slate},source,inferred},room,()=>{
+      const light=ridgeLight(room,{x:0,z:-along/2,y:4.31,width:8.81,depth:3.5,rise:1.01,upstand:.1,bars:11})
+      const r=room.w/2
+      leadRoof(room,{y:4.31,support:[[-r,0],[r,0],[r,-along],[-r,-along]],openings:[light],
+        lining:'#e4dcc5',deckThickness:.16})
+    })
+  function cut(plane,part,x,width,base=.16,h=2.46){
+    plane.aperture({x,width,base,top:base+h,part,through:true})
+    plane.part(part,{kind:'passage',x,y:base+h/2,width,height:h})
+  }
+  cut(vat.front,'boiling-doors',leg/2,3.02,.16,3.02)
+  cut(vat.right,'stokehold',15.57-depth-along/2,1.62)
+  cut(side.front,'pan-room',depth+along/2-15.57,1.62)
+  cut(vat.rear,'store',-leg/2,2.2)
+  cut(back.front,'boiling',0,2.2)
+  // The two loft arms meet beyond the boiler. Carry the opening
+  // through both wall leaves to the store for small jars.
+  cut(side.right,'jar-store',6.63-(f.w/2-leg)-leg/2,2.32,3.79)
+  cut(side.left,'loft',f.w/2-leg/2-6.63,2.32,3.79)
+  cut(back.front,'return',6.63,2.32,3.79)
+  for(const g of [back,side,vat])for(const plane of [g.front,g.rear,g.left,g.right]){
+    if(plane===vat.right)lineWorks(plane,.16,4.15,.018)
+    else lineWorks(plane,.16,g===vat?4.15:7.35)
+  }
   // Linked glazed ridge over the jar loft, running south then east.
   const lantern=face(house,0,-end/2)
   ridgeLight(lantern,{x:1.95,z:0,y:8.92,width:6.44,depth:1.26,rise:.49,bars:9,upstand:.11})
@@ -53,7 +77,7 @@ function boilingRoom(f,depth,red){
       const span=plane===back.front?room.w:plane.w
       const x=(i+.5-n/2)*span/n-(plane===back.front?leg/2:0)
       if(plane===back.rear&&i===4)continue
-      plane.opening({id:'bay-'+i+'-'+y,x,y,width:1.592,height:1.86,kind:'segmental',lights:3,rows:4,trim:ironwork})
+      workLight(plane,{id:'bay-'+i+'-'+y,x,y,width:1.592,height:1.86,kind:'segmental',lights:3,rows:4})
     }
   }
   const x=-f.w/2+.74,z=-depth-along-end+.771
@@ -81,29 +105,32 @@ function oranges(f){
 }
 
 function cooper(){
-  const f=run(-353.26,259.86,-371.78,261.06),{w}=f
-  const red=material('brick','#963e2d'),depth=13.74,eaves=14.79
+  const f=run(...cooperFront),{w}=f
+  const red=material('brick','#963e2d'),depth=worksDepth,eaves=14.79
   const model=building(f,{id:'park-end/cooper',period,width:w,depth,eaves,wall:red,
     roof:{kind:'flat',cover:slate},source:'Taunt POX0106012 (1906), Minn POX0106420 (1914), Woolley figs.19–21',
-    inferred:'Storey heights from the arch and facade proportions. Returns and yard schedule estimated.'})
+    workroom:{openRoof:true,level:f.datum+.16,ceiling:3.39},
+    inferred:'1907. Quinton 1902 CEDBP 206 NS, Taunt POX0146861, POX0106035, POX0146854, POX0106015. Storey heights, fittings, positions of stock and staff estimated.'})
   // Recess the shell by a facing on both sides of the entrance. The same
   // vault carries the centre lights and leaves the cart way open behind.
   const radius=1.84,spring=2.86,rise=.65,base=spring+rise+.04
   const vault=face(f,0,-facingDepth)
-  vault.w=w-2*facingDepth
-  passage(vault,depth-facingDepth,base,radius,spring,rise,red.tint)
-  cartTrack(f,0,-.65,depth,3.59)
+  passageVault(vault,depth-facingDepth,base,radius,spring,rise,red)
+  f.footprint(0,-depth/2,w,depth)
   model.part('cart-way',{kind:'passage',x:0,y:(spring+rise)/2,width:2*radius,height:spring+rise,spring,rise})
-  f.box(0,(base+eaves)/2,-depth/2,w-2*facingDepth,eaves-base,depth-2*facingDepth,red)
   const front=model.elevation('front',f,{base,skin:true})
   const rear=model.elevation('rear',face(f,0,-depth,pi),{base,skin:true})
+  rear.aperture({x:-6.63,width:2.32,base:3.79,top:6.25,part:'jar-loft',through:true})
+  lineWorks(front,base,eaves)
+  lineWorks(rear,base,eaves)
   const wing=(w/2-radius)/2
   for(const k of sides){
     const x=k*5.79
     const ground=model.elevation(k<0?'east':'west',face(f,k*(radius+wing),0),
       {width:wing*2,base:-1.24,top:base,skin:true})
-    for(let j=-1;j<=1;j++)ground.opening({id:'light-'+(j+1),x:x-k*(radius+wing)+j*1.8,
-      y:2.17,width:1.47,height:1.72,kind:'fixed',lights:4,rows:4,trim:ironwork})
+    lineWorks(ground,.16,base)
+    for(let j=-1;j<=1;j++)workLight(ground,{id:'light-'+(j+1),x:x-k*(radius+wing)+j*1.8,
+      y:2.17,width:1.47,height:1.72,kind:'fixed',lights:4,rows:4})
     f.box(x,3.4,.071,5.61,.64,.207,cream)
     f.box(x,1.21,.056,5.61,.17,.219,cream)
     f.box(x,.24,.043,6.33,.36,.192,stone)
@@ -139,8 +166,9 @@ function cooper(){
     vertices.push(...segment.attributes.position.array)
     const side=model.elevation(k<0?'garden':'party',face(f,k*w/2,-depth/2,k*pi/2),
       {width:depth,base:-1.24,top:eaves,skin:true})
+    lineWorks(side,.16,eaves)
     if(k<0)for(let i=-2;i<=2;i++)for(const y of [2.09,5.43,8.74,12.81])
-      side.opening({id:'works-'+i+'-'+y,x:2.58*i,y,width:1.44,height:2.21,kind:'segmental',lights:3,rows:5,trim:ironwork})
+      workLight(side,{id:'works-'+i+'-'+y,x:2.58*i,y,width:1.44,height:2.21,kind:'segmental',lights:3,rows:5})
   }
   for(const y of [3.79,11.24,14.42,14.81])f.box(0,y,.14,w+.36,.19,.46,cream)
   for(let j=-1;j<=1;j++){
@@ -150,8 +178,8 @@ function cooper(){
       for(let i=0;i<count;i++){
         const u=i-(count-1)/2
         const h=level===1?2.83-.26*Math.abs(u):2.24
-        front.opening({id:'bay-'+(j+1)+'-'+level+'-'+i,kind:'fixed',x:x+u*step,y:y+(h-2.24)/2,
-          width:step-.29,height:h,lights:!j&&level!==2?1:2,rows:3,trim:ironwork})
+        workLight(front,{id:'bay-'+(j+1)+'-'+level+'-'+i,kind:'fixed',x:x+u*step,y:y+(h-2.24)/2,
+          width:step-.29,height:h,lights:!j&&level!==2?1:2,rows:3})
       }
       for(let i=0;i<=count;i++)f.box(x+(i-count/2)*step,y+(level===1?.18:0),.07,.26,level===1?2.76:2.43,.213,cream)
     }
@@ -163,6 +191,7 @@ function cooper(){
   }
   oranges(f)
   const openings=[-2.65,2.62].map(x=>ridgeLight(f,{x,z:-7.41,y:14.91,width:1.79,depth:1.81,rise:.53,bars:3}))
+  openings.push(ridgeLight(f,{x:-6.99,z:-9.13,y:14.91,width:1.67,depth:1.48,rise:.46,bars:3}))
   leadRoof(f,{y:14.91,support:[[-w/2,0],[w/2,0],[w/2,-depth],[-w/2,-depth]],openings,deckThickness:.157})
   for(const [r,c,z] of [[1.17,red,.03],[.61,cream,.12],[.44,iron,.19]])
     f.cyl(0,15.06,z,r,r,.22,c,32,0,pi/2)
@@ -174,9 +203,10 @@ function cooper(){
   }
   for(let i=-3;i<=3;i++)for(const [level,y] of [5.692,8.76,12.92].entries()){
     if(!level&&i<=-2)continue
-    rear.opening({id:'light-'+level+'-'+(i+3),x:i*2.45,y,width:1.56,height:level?2.19:1.536,kind:'segmental',lights:3,rows:4,trim:ironwork})
+    workLight(rear,{id:'light-'+level+'-'+(i+3),x:i*2.45,y,width:1.56,height:level?2.19:1.536,kind:'segmental',lights:3,rows:4})
   }
   boilingRoom(f,depth,red)
+  worksInterior(f)
   wall(-353.26,259.86,-342.44,259.37,1.32,brick)
   wall(-342.44,259.37,-339.6,284.41,1.98,brick)
   // Behind the boundary, short gable to Hollybush Row. The 25-inch

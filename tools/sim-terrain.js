@@ -26,7 +26,10 @@ export function drivingTerrain(sample,openings){
     sheet(313,240,327,258,.25),
     // Randolph. Take two or more samples per 315 mm tread round all
     // three turns. The writing desk is beyond the entrance tile.
-    sheet(190,-27,209,-11,.125)]
+    sheet(190,-27,209,-11,.125),
+    // Cooper's cartway runs well beyond the last Park End footway node.
+    // Carry its level from the pavement to the receiving bench and stores.
+    sheet(-373,256,-350,291,.25)]
   // A walkable room may have no pavement graph at all. Carry the
   // surveyed floor, yard and approach over the same quarter-metre grid.
   // Share tile boundaries, including between adjacent market stalls.

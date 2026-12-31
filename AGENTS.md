@@ -48,6 +48,10 @@ If something looks bare on touch, compare the desktop view and use `--detail-los
 
 When performance is the task, reproduce the slowdown on a named device and route at matched settings. Look first for duplicate work, share genuinely identical parts and keep local exceptions. Check the gain in the viewer. Protect silhouettes, depth, shadows and the view through openings with the same close, oblique and distant views on affected profiles.
 
+### Connect every new interior to Oxford
+
+Give each room a place in the [city's daily life](MODELLING.md#connect-an-interior-to-the-city). Staff are Oxford residents. Follow the same person from home along the street, through the door to their post, through breaks and back out into Oxford after work. Show them clocking in and out where the trade calls for it. Visitors, goods and sounds should follow the life of the place too. Keep the simulation running when the camera goes elsewhere.
+
 ### When it fights you
 
 | Resistance | Next move |
@@ -73,6 +77,7 @@ Name observable fault + nearest case to preserve. Start small. Expand when conte
 | Elevation, refit | `work open`, sourced opening schedule, matched sheet | Whole building + neighbour view |
 | Party wall, terrace, corner | `--context` or `street` with both approaches, measure joins before dressing | Joined plan + both approaches, audit changed bounds/collision |
 | Gate, passage, paving, crossing | Actual opening + approach | Integrated route, collision, shoulders, levels |
+| New interior | Trace one person's route from the street to their activity | Same resident arriving, at work or visiting, leaving and continuing through the city in the compiled simulation |
 | Plots, grading, route decisions | Registered map, `fit`, `iterate` fixed bounds | Area audit, routes, street view from both approaches |
 | Rendering, shared engine | Smallest scene exercising pass | Real city, representative device frame times |
 

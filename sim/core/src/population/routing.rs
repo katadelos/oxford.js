@@ -3,6 +3,16 @@ use crate::{City, Graph};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
+pub(super) fn entrance(city: &City, (x, z): (i32, i32)) -> Option<u32> {
+    city.walk
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.kind == "street" && n.x.abs_diff(x) < 7000 && n.z.abs_diff(z) < 7000)
+        .min_by_key(|(_, n)| (n.x - x).pow(2) + (n.z - z).pow(2))
+        .map(|(i, _)| i as u32)
+}
+
 pub(super) fn access(city: &City, place: u32) -> u32 {
     if place & DOOR == 0 {
         place

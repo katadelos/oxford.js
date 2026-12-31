@@ -563,6 +563,10 @@ final class SimulationDisplay {
             let heading = motion.heading - surveyNorth, root = yAxis(heading)
             let metres = Float(row.travel) / Float(OX_UNIT_MM)
             switch row.kind {
+            case OX_KIND_TOWNSPERSON:
+                if row.action & 255 == 29 && simd_distance_squared(at,position) < 32*32 {
+                    exhaust.stir(at+root.act(SIMD3(0,0.90,1.02)),time:presentationTime)
+                }
             case OX_KIND_BEER_ENGINE:
                 let pump = fleet.pumps[Int(row.flags)]
                 activity.place("handpull " + String(row.flags), at: at + root.act(pump.pivot),

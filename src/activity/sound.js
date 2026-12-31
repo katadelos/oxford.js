@@ -1,6 +1,7 @@
 import {samples as trainSamples} from '../rail/voices.js'
 import {panelLength} from '../rail/trackPanel.js'
 import {millSound} from './millSound.js'
+import {cooperTakes} from './cooperSound.js'
 import {gearAt,engineRPM} from './transmission.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,C,S} from '../survey/southRoads.js'
@@ -147,20 +148,21 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
   })
-  const beds={}
-  for(const name of ['tramRoll','cycleChain','tavern','bridgeLap','lockRush','streamFlow','motorPull','motorTyres'])
-    beds[name]=loop(fx[name][0])
+  // Keep the works' buffers out of startup. A shift's first audible
+  // stroke prepares its takes, which are reused on subsequent visits.
+  const bankFor=name=>fx[name]??=cooperTakes[name](make)
+  const beds={handcart:loop(wheels)}
   const lastTake={}
   function cue(name,level,pan,pitch,delay,kind){
     if(kind===3)return reset()
     if(kind===2){
-      const bed=beds[name]
+      const bed=beds[name]??=loop(bankFor(name)[0])
       bed.active=true
       if(name==='motorTyres')level*=(1+.48*wet)*(1-.52*snow)
       return bed(level,pitch,pan)
     }
     const hoof=name==='hooves'
-    const clips=hoof?hooves:fx[name]
+    const clips=hoof?hooves:bankFor(name)
     let i=Math.floor(Math.random()*clips.length)
     if(i===lastTake[name])i=(i+1)%clips.length
     lastTake[name]=i
@@ -195,7 +197,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const surface=self?floor:scene.soundFloor(...grid(x,z),y)
     const exposed=!boards&&!surface&&(wet||snow)&&roof(x,z,0)<y+(self?.12:1.77)
     let bank
-    if(boards)bank=takes.boards
+    if(boards||surface===4)bank=takes.boards
     else if(!surface&&!pavement(x,z)&&!landUse(x,z,...grid(x,z)))bank=takes.grass
     else bank=p.lady||(p.seed&12)===4?takes.shoes:takes.boots
     // Give each walker a consistent shoe and avoid repeating its last take.

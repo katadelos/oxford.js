@@ -187,7 +187,8 @@ export async function people(write){
   const heads=Array.from({length:dyes.length/(rig.paints.length*4)-1},(_,i)=>portraitIndex(i))
   const match=cricket(store)
   const town={clips:rig.townClips,piece:match.piece+rig.cricketPieces,count:rig.townPieces,
-    carry:rig.barWait,walk:rig.barWalk,turn:rig.barTurn,seated:rig.seated,seatHeight:rig.seatHeight}
+    carry:rig.barWait,walk:rig.barWalk,turn:rig.barTurn,seated:rig.seated,seatHeight:rig.seatHeight,
+    crateStride:2*rig.stepLength[rig.carryCrate]}
   await write('wardrobe.bin',new Blob(chunks))
   const camera={style:photographer,clip:rig.fieldCamera,period:rig.exposure,stride:2*rig.stepLength[rig.fieldCamera],
     pitches:rig.cameraPitches.map(r=>Math.round(1000*r)),piece:32+rig.companionPieces}

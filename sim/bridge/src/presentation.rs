@@ -53,7 +53,11 @@ fn walk(row: &mut OxfordMotion) {
     };
     let seed = (style + 1).wrapping_mul(0x9e3779b1);
     let height = (id * 7 % 11) as f32;
+    // A worker keeps the same stature on the pavement as at a fitted
+    // chair, time recorder or bench. This also keeps stride length in step.
+    let fitted = matches!(p.kind, RESIDENT | TOWNSPERSON) && bits::fitted(p.flags) != 0;
     let scale = match age {
+        _ if fitted => 1.,
         0 => 0.625 + height * 0.022,
         3 => (if dress { 0.83 } else { 0.89 }) + height * 0.013,
         _ => (if dress { 0.855 } else { 0.915 }) + height * 0.014,
@@ -89,7 +93,7 @@ fn walk(row: &mut OxfordMotion) {
     row.style = style;
     row.dress = u32::from(dress);
     row.scale = scale;
-    row.build = 0.89 + ((seed >> 20) & 7) as f32 * 0.034;
+    row.build = if fitted { 1. } else { 0.89 + ((seed >> 20) & 7) as f32 * 0.034 };
 }
 
 // One wider, bracing footfall occupies two consecutive stride clips.

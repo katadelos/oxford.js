@@ -160,6 +160,10 @@ export function passage(s,d,h,r,spring,rise,c=ash){
     s.box(x,h/2-.62,-d/2,side,h+1.24,d,body)
     s.block(x,-d/2,side,d)
   }
+  passageVault(s,d,h,r,spring,rise,body)
+}
+// A passage between occupied rooms has individual doorways in its piers.
+export function passageVault(s,d,h,r,spring,rise,body){
   const section=new T.Shape()
   section.moveTo(-r,h)
   const n=2*arcSteps(Math.max(r,rise),pi/2,.0015)

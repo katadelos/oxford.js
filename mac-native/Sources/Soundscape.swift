@@ -141,6 +141,7 @@ final class Soundscape {
                 }
             }
         }
+        samples["handcart"] = samples["wheels"]
         for name in Self.beds + Self.rolling where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
         guard let engine = samples["drive"] else { throw CocoaError(.fileReadCorruptFile) }
         for key in exhaust { samples[key] = engine }
@@ -150,7 +151,7 @@ final class Soundscape {
     private static let beds = ["wind","rainStreet","rainRoof","rainSquall","snowDrift",
                                "engine","wheels","crowd","hiss","rolling"]
     private static let rolling = ["tramRoll","cycleChain","tavern","bridgeLap","lockRush","streamFlow",
-                                  "motorPull","motorTyres"]
+                                  "motorPull","motorTyres","copperBoil","boilerFire","handcart"]
 
     // The worker owns the whole unpublished effects graph. It never opens
     // the output device or activates a session while a menu is on screen.
@@ -563,7 +564,8 @@ final class Soundscape {
         let depth = exposed ? ease(snow,0,0.72) : 0
         if depth > 0 { play(distant ? "snowFar" : "snow",volume*depth*1.16,pan) }
         let damp = exposed && rain > 0
-        play(distant || damp ? shoe+"Far" : shoe,volume*(1-0.91*depth),pan)
+        let contact = floor == 4 ? "boards" : shoe
+        play(distant || damp ? contact+"Far" : contact,volume*(1-0.91*depth),pan)
         if damp && !distant { play("wet",Float.random(in:0.38...0.62)*volume*rain,pan) }
     }
 

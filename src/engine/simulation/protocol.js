@@ -284,6 +284,10 @@ export const Event=Object.freeze({
   STATION_FARE:"station_fare",
   STATION_ALIGHTING:"station_alighting",
   STATION_HOME:"station_home",
+  CLOCK_IN:"clock_in",
+  CLOCK_OUT:"clock_out",
+  ORDER_COLLECTED:"order_collected",
+  ORDER_HOME:"order_home",
 })
 export const Bits=Object.freeze({
   held:word=>word&1,
@@ -292,6 +296,7 @@ export const Bits=Object.freeze({
   prop:word=>(word>>>15)&3,
   pace:word=>(word>>>17)&2047,
   unsteady:word=>(word>>>28)&3,
+  fitted:word=>(word>>>30)&1,
   model:word=>word&65535,
   steering:word=>word>>16,
   bank:word=>(word<<16)>>16,

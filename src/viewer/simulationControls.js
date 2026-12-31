@@ -78,6 +78,10 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       <option value="${SimEvent.LANDED}">Aircraft landing</option>
       <option value="${SimEvent.BOARDED}">Boarding</option>
       <option value="${SimEvent.CART_CLEAR}">Cart clears crossing</option>
+      <option value="${SimEvent.CLOCK_IN}">Cooper’s clock-in</option>
+      <option value="${SimEvent.CLOCK_OUT}">Cooper’s clock-out</option>
+      <option value="${SimEvent.ORDER_COLLECTED}">Cooper’s order collected</option>
+      <option value="${SimEvent.ORDER_HOME}">Cooper’s order reaches home</option>
     </select></label>
     <div><button id="wait">Wait</button><button id="stopWaiting" disabled>Stop waiting</button></div>
     <details><summary>Travel</summary>

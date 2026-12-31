@@ -17,7 +17,7 @@ private struct Patterns: Decodable {
     }
     struct Town: Decodable {
         let piece, count, carry, walk, turn, seated: Int
-        let seatHeight: Float
+        let seatHeight, crateStride: Float
         let clips: [Int]
     }
     struct Cricket: Decodable {
@@ -199,6 +199,7 @@ final class Wardrobe {
               match.ball+2 <= atlas.clips,
               match.piece == atlas.camera.piece+2, atlas.town.piece == match.piece+3,
               atlas.pieces.count == atlas.town.piece+atlas.town.count,
+              atlas.town.count >= 28, atlas.town.clips.indices.contains(38), atlas.town.crateStride > 0,
               atlas.town.clips.allSatisfy((0..<atlas.clips).contains),
               [atlas.town.carry,atlas.town.walk,atlas.town.turn].allSatisfy((0..<atlas.clips).contains),
               match.ball == atlas.camera.clip+2+atlas.camera.pitches.count+3, match.ticks == 20*Int(OX_UNIT_HZ), match.teams.count == 20,
@@ -497,14 +498,25 @@ extension Wardrobe {
                            travel:travel, lady:false, scale:1, build:1, stride:camera.stride, gaze:0,
                            point:row.position, heading:motion.heading-surveyNorth, cycle:cycle,
                            weight:moving ? 1 : 0, speed:Float(row.speed)/Float(OX_UNIT_MM))
+            } else if row.kind == OX_KIND_RESIDENT && row.parent == 0 && ox_prop(row.flags) == 3 {
+                // The wrapped order keeps both hands occupied while the
+                // buyer waits. Only travelled distance advances the pose.
+                let travel = Float(row.travel)/Float(OX_UNIT_MM)
+                let stride = patterns.town.crateStride*motion.scale
+                p = Walker(id:id, style:Int(motion.style), motion:patterns.town.clips[38], companion:0, prop:0,
+                           travel:travel, lady:motion.dress != 0, scale:motion.scale, build:motion.build,
+                           stride:stride, gaze:motion.gaze, point:row.position, heading:motion.heading-surveyNorth,
+                           cycle:travel/stride, weight:1, speed:Float(row.speed)/Float(OX_UNIT_MM))
+                p.townItem = 28-1
             } else if row.kind == OX_KIND_RESIDENT || row.kind == OX_KIND_TOWNSPERSON {
                 let task = row.kind == OX_KIND_TOWNSPERSON ? Int(row.action & 255) : 0
-                let seated = (16...18).contains(task)
+                let seated = (16...18).contains(task) || task == 30 || task == 39
                 let sipping = task == 16 || task == 19
                 let fixed = task >= 16 && task != 26
-                // Keep the fitted actors at their seat and counter heights
-                // while approaching, collecting a drink or leaving.
-                let fitted = (200..<289).contains(id - Int(OX_ENTITY_TOWNSPERSON))
+                // The simulation fits residents on the street and indoors.
+                // Only seated visitors use fixed IDs.
+                let guest = id - Int(OX_ENTITY_TOWNSPERSON)
+                let fitted = row.kind == OX_KIND_TOWNSPERSON && (200..<289).contains(guest)
                 let scale: Float = fitted ? 1 : motion.scale
                 var point = row.position, heading = motion.heading-surveyNorth
                 let riding = row.parent != 0
@@ -532,7 +544,10 @@ extension Wardrobe {
                     p.task = patterns.town.clips[task]
                     p.seated = seated
                     p.speaking = task == 1 || task == 2 || task == 5 || task == 7 || task == 8 || task == 17 || task == 22
-                    p.gesture = Float(row.action >> 16)/65536
+                    var gesture = Float(row.action >> 16)/65536
+                    if task == 34 { gesture = 1-gesture }
+                    if task == 41 && item == 32 { gesture = 65535.0/65536.0-gesture }
+                    p.gesture = gesture
                     if item > 0 { p.townItem = item-1 }
                 }
             } else { continue }

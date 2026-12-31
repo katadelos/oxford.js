@@ -55,6 +55,19 @@ final class Exhaust {
         stride = 0
     }
 
+    // Steam over the tended copper at Cooper's. Release across the
+    // mouth of the pan and disperse below the lantern (cooperSteam.js).
+    func stir(_ lip: SIMD3<Float>, time: Float) {
+        for i in 0..<12 {
+            let phase = Float(i)*2.39996
+            let age = (time*0.34+Float(i)/12).truncatingRemainder(dividingBy: 1)
+            let point = lip + SIMD3(0.27*sin(phase+2*age),0.09+1.93*age,0.27*cos(phase-3*age))
+            let radius = (0.31+0.79*age)/2
+            let density = min(1,age*12)*0.26
+            plumes.append(Plume(site: SIMD4(point,radius),mist: SIMD4(age,phase,0,density)))
+        }
+    }
+
     func emit(_ name: String, at p: SIMD3<Float>, rotation: simd_quatf, turns: Float,
               time: Float, sound: RailSound?, eye: SIMD3<Float>, forward: SIMD3<Float>) {
         guard let engine = engines[name] else { return }

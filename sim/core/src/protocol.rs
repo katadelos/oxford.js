@@ -276,6 +276,10 @@ pub mod event {
     pub const STATION_FARE: &str = "station_fare";
     pub const STATION_ALIGHTING: &str = "station_alighting";
     pub const STATION_HOME: &str = "station_home";
+    pub const CLOCK_IN: &str = "clock_in";
+    pub const CLOCK_OUT: &str = "clock_out";
+    pub const ORDER_COLLECTED: &str = "order_collected";
+    pub const ORDER_HOME: &str = "order_home";
     pub const ALL: &[&str] = &[
         ACCEPTED,
         REFUSED,
@@ -318,6 +322,10 @@ pub mod event {
         STATION_FARE,
         STATION_ALIGHTING,
         STATION_HOME,
+        CLOCK_IN,
+        CLOCK_OUT,
+        ORDER_COLLECTED,
+        ORDER_HOME,
     ];
 }
 
@@ -357,6 +365,12 @@ pub mod bits {
     }
     pub const fn pack_unsteady(value: u32) -> u32 {
         (value & 3) << 28
+    }
+    pub const fn fitted(word: u32) -> u32 {
+        (word >> 30) & 1
+    }
+    pub const fn pack_fitted(value: u32) -> u32 {
+        (value & 1) << 30
     }
     pub const fn model(word: u32) -> u32 {
         word & 65535

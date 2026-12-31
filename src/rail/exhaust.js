@@ -39,18 +39,25 @@ function cloud(seed){
   return map
 }
 
+// Condensate in the boiler works and on the railway uses the same
+// translucent sheet and two-sided daylight response in the GPU pass.
+export function steamPuff(i){
+  const index=i%4
+  const map=maps[index]??=cloud(index+1)
+  const puff=new T.Mesh(plane,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+  puff.railSteam={roll:0}
+  return puff
+}
+
 // Exhaust events use the same quarter-turn spacing as the sound. Let
 // spent steam rise through the slipstream and break up in a crosswind.
 // The light draught at rest is independent of crank position.
 export function exhaust(group,chimneyZ=2.97,chimneyY=3.76,radius=.70485,count=32){
-  if(!maps.length)for(let i=0;i<4;i++)maps.push(cloud(i+1))
   const steam=new T.Color('#f4f1ed'),smoke=new T.Color('#696565')
   const stride=radius*Math.PI/2
   let time=0,previous,previousSpeed=0,effort=0
   const puffs=Array.from({length:count},(_,i)=>{
-    const material=new T.MeshBasicMaterial({map:maps[i%maps.length],transparent:true,depthWrite:false})
-    const puff=new T.Mesh(plane,material)
-    puff.railSteam={roll:0}
+    const puff=steamPuff(i)
     group.add(puff)
     return {puff,age:i/count,offset:0,phase:i*2.4}
   })

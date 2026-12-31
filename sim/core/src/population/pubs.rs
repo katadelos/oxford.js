@@ -1,6 +1,6 @@
 //! Give each place at the bar or a table to one local adult with a free
 //! interval at home. Their own street journey joins the fitted room path.
-use super::plans::{HOME, draw};
+use super::plans::draw;
 use super::routing::access;
 use super::*;
 use crate::services::town::bookings;
@@ -28,32 +28,6 @@ impl Resident {
         let elapsed = tick.saturating_sub(self.scheduled);
         v.unsteady.saturating_sub((elapsed / (8 * MIN)) as u32)
     }
-
-    // Leave time to come home from the previous outing, change and go
-    // out again. No one misses a shift for a scheduled drink.
-    fn free_interval(&self, from: u64, to: u64) -> Option<u8> {
-        let n = self.leg_count();
-        (0..n).find_map(|i| {
-            let prev = self.at(i);
-            let next = self.at((i + 1) % n);
-            let gap = (DAY + next.departure - prev.departure) % DAY;
-            let wait = (DAY + from - prev.departure) % DAY;
-            (prev.action == HOME
-                && wait >= prev.minimum_stay.max(25 * MIN)
-                && wait + (to - from) + 12 * MIN < gap)
-                .then_some(i + 1)
-        })
-    }
-}
-
-fn entrance(city: &City, (x, z): (i32, i32)) -> Option<u32> {
-    city.walk
-        .nodes
-        .iter()
-        .enumerate()
-        .filter(|(_, n)| n.kind == "street" && n.x.abs_diff(x) < 7000 && n.z.abs_diff(z) < 7000)
-        .min_by_key(|(_, n)| (n.x - x).pow(2) + (n.z - z).pow(2))
-        .map(|(i, _)| i as u32)
 }
 
 pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Resident]) {
@@ -66,7 +40,7 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
             .push((i, b));
     }
     for (door, mut slots) in houses {
-        let Some(node) = entrance(city, door) else {
+        let Some(node) = routing::entrance(city, door) else {
             continue;
         };
         // One walk-distance survey per house. A neighbour across an

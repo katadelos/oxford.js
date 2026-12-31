@@ -316,12 +316,17 @@ typedef struct OxfordLeadRig {
 #define OX_EVENT_STATION_FARE "station_fare"
 #define OX_EVENT_STATION_ALIGHTING "station_alighting"
 #define OX_EVENT_STATION_HOME "station_home"
+#define OX_EVENT_CLOCK_IN "clock_in"
+#define OX_EVENT_CLOCK_OUT "clock_out"
+#define OX_EVENT_ORDER_COLLECTED "order_collected"
+#define OX_EVENT_ORDER_HOME "order_home"
 static inline uint32_t ox_held(uint32_t word) { return (word >> 0) & 1u; }
 static inline uint32_t ox_outfit(uint32_t word) { return (word >> 1) & 4095u; }
 static inline uint32_t ox_companion(uint32_t word) { return (word >> 13) & 3u; }
 static inline uint32_t ox_prop(uint32_t word) { return (word >> 15) & 3u; }
 static inline uint32_t ox_pace(uint32_t word) { return (word >> 17) & 2047u; }
 static inline uint32_t ox_unsteady(uint32_t word) { return (word >> 28) & 3u; }
+static inline uint32_t ox_fitted(uint32_t word) { return (word >> 30) & 1u; }
 static inline uint32_t ox_model(uint32_t word) { return (word >> 0) & 65535u; }
 static inline int32_t ox_steering(uint32_t word) { return (int32_t)(word << 0) >> 16; }
 static inline int32_t ox_bank(uint32_t word) { return (int32_t)(word << 16) >> 16; }

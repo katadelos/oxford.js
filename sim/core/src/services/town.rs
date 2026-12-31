@@ -3,6 +3,7 @@
 //! are staged. Everything, including who has the parcel, follows city time.
 use super::*;
 use crate::protocol::{entity::TOWNSPERSON as FIRST, garb::*};
+pub(crate) mod cooper;
 mod pubs;
 mod randolph;
 mod roebuck;
@@ -73,6 +74,7 @@ struct Street<'a> {
 
 fn gesture(id: u32, task: u32, item: u32, age: u64) -> u32 {
     let span = match task {
+        cooper::STIR..=cooper::PUNCH => cooper::period(id, task),
         SET_DOWN | TAKE => HZ,
         SEATED_SIP | STAND_SIP => 4 * HZ,
         PULL | EAGLE_PULL | ROEBUCK_PULL => DRAW,
@@ -191,7 +193,8 @@ impl Street<'_> {
                 let p = (a.0 + step(x), a.1 + step(z));
                 let toward = (p.0 + x, p.1 + z);
                 if let Some(y) = floor {
-                    self.pose_at(actor, p, toward, IDLE, age, pace, y, 0);
+                    let task = cooper::carrying(actor.item);
+                    self.pose_at(actor, p, toward, task, age, pace, y, 0);
                 } else {
                     self.show(actor, p, toward, IDLE, age, pace);
                 }

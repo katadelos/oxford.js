@@ -4,6 +4,7 @@ import {cricketPose,wicketPose} from './cricketPose.js'
 import {cyclingPose} from './cyclingPose.js'
 import {townPose} from './townPose.js'
 import {pubPose} from './pubPose.js'
+import {cooperPose} from './cooperPose.js'
 import {cameraPose} from './cameraPose.js'
 import {stableGrip,stepUp} from './stablePose.js'
 
@@ -309,15 +310,18 @@ export function motoristPose(phase,grip){
 
 function pose(clip,phase,grip=morrisGrip){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
-  const pram=clip===rig.pushPram||clip===rig.pramWait||clip===rig.pramTurn
+  const barrow=clip===rig.pushBarrow||clip===rig.holdBarrow
+  const factory=clip>=rig.stirPan&&clip<=rig.punchClock
+  const pram=clip===rig.pushPram||clip===rig.pramWait||clip===rig.pramTurn||barrow
   const dog=clip===rig.walkDog||clip===rig.dogWait||clip===rig.dogTurn
   const keys=gestures[clip],child=clip===rig.hurry||clip===rig.childDress
   const steering=clip===rig.tiller
-  const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
+  const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe||
+    factory&&!barrow&&clip!==rig.cutFruit&&clip!==rig.carryCrate&&clip!==rig.ledger
   const stable=clip>=rig.leadHorse&&clip<=rig.offerPail
   const hitching=clip>=rig.rubDown&&clip<=rig.offerPail
   const climbing=clip===rig.boardCab||clip===rig.climbBox,ducking=clip===rig.stoop
-  const carrying=clip===rig.carry||clip===rig.hold
+  const carrying=clip===rig.carry||clip===rig.hold||clip===rig.carryCrate
   const cab=clip===rig.rank||clip===rig.cab
   const coach=cab||clip===rig.boxDrive||clip===rig.boxWait
   const motoring=clip===rig.motorist
@@ -325,7 +329,8 @@ function pose(clip,phase,grip=morrisGrip){
   const driving=clip===rig.driving||coach||waiting||motoring
   const platform=clip===rig.tramDrive||clip===rig.collectFare,boarding=clip===rig.tramStep
   const tram=clip===rig.tramSeat||clip===rig.tramWatch
-  const pub=clip>=rig.seatSip&&clip<=rig.barTurn,bench=pub&&clip<=rig.seatListen
+  const pub=clip>=rig.seatSip&&clip<=rig.barTurn
+  const bench=pub&&clip<=rig.seatListen||clip===rig.cutFruit||clip===rig.ledger
   const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||tram||driving||afloat||bench
   const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn||clip===rig.barTurn
   const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
@@ -403,6 +408,19 @@ function pose(clip,phase,grip=morrisGrip){
     }else scan=-.66+.27*cos(cycle)
   }else if(climbing||ducking){
     lean=ducking?.937+.04*cos(cycle):.36+.065*sin(cycle)
+  }else if(clip===rig.punchClock){
+    // Shift the weight over the pressing hand only once the card is in.
+    const press=smoothstep(phase,.375,.5)-smoothstep(phase,.531,.72)
+    lean=.083+.056*(1-cos(cycle))+.038*press
+    roll=-.037*press
+    twist=.066*sin(cycle)
+  }else if(factory&&!barrow&&!carrying){
+    const reach=.5-.5*cos(cycle)
+    lean=clip===rig.stirPan?.265+.086*cos(cycle):
+      clip===rig.passCrate?.18+.279*reach:.257+.089*reach
+    twist=.087*sin(cycle)
+    roll=-.045*sin(cycle)
+    scan=.239*sin(cycle-.32)
   }else if(working){
     lean=watch?.085:clip===rig.tend?.342+.052*cos(cycle):.224-.108*sin(cycle)
     twist=clip===rig.liftCloth?.021*sin(cycle):.126*cos(cycle)
@@ -498,7 +516,7 @@ function pose(clip,phase,grip=morrisGrip){
       length||turning?shoe((phase+i*.5)%1,length,turning,side,rig.extraTrack(clip,phase,side)):
       station(side,working||steering||hitching,driving,sitting,coach,cab))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
-    if(pub)continue
+    if(pub||factory&&!barrow)continue
     if(platform||boarding){
       platformHand(out,i,spine,cycle,clip===rig.tramDrive,boarding)
       continue
@@ -598,6 +616,7 @@ function pose(clip,phase,grip=morrisGrip){
   if(clip>=rig.batting&&clip<=rig.bowlRun)wicketPose(out,clip,phase,leg,reachHand,pivot)
   if(clip>=rig.knock&&clip<=rig.tea)townPose(out,clip,phase,reachHand,pivot)
   if(pub)pubPose(out,clip,phase,reachHand,pivot)
+  if(factory)cooperPose(out,clip,phase,reachHand,pivot)
   if(clip===rig.cycling||clip===rig.balancing)cyclingPose(out,clip,phase,leg,reachHand,pivot)
   if(clip===rig.punt)riverPose(out,phase)
   // The apron clears the knees in front, a gown streams behind.

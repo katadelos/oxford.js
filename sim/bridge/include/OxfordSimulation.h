@@ -93,7 +93,7 @@ void ox_sound_team(OxfordPresentation *, uint32_t model, uint32_t count,
 uint32_t ox_present_sounds(OxfordPresentation *, float e, float s, float y,
                            float right_e, float right_s);
 const OxfordSound *ox_sound_rows(const OxfordPresentation *);
-uint32_t ox_sound_floor(float e, float s, float y); // 1 market, 2 sawdust, 3 vault
+uint32_t ox_sound_floor(float e, float s, float y); // 1 hard indoor floor, 2 sawdust, 3 vault, 4 boards
 float ox_sound_path(float e, float s, float y, float source_e, float source_s, float source_y);
 
 // Rig outputs are local to the authored mesh, in metres and radians.

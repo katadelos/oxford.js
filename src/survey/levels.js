@@ -6,6 +6,7 @@ import {terraceFloor} from '../colleges/worcesterLevels.js'
 import {eagleFloor} from '../districts/north/eagleLevels.js'
 import {roebuckFloor} from '../districts/central/roebuckLevels.js'
 import {museumFloor} from '../university/ashmoleanLevels.js'
+import {cooperPoint,cooperFloors,worksInside} from './cooper.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill} from './millLevels.js'
 import {kebleHeight} from '../colleges/kebleLawnLevels.js'
@@ -68,6 +69,10 @@ deck(goodsLevel,[-109,163,-82,181],true)
 deck(storeFloor,[-132,151,-71,217])
 deck(storeFloor,[3,248,54,288])
 deck(museumFloor,[143,-68,211,-30])
+const works=world(...cooperPoint(0,0))
+deck((a,b)=>{
+  if(worksInside(a,b))return heightAt(...works)+cooperFloors[0]
+},[-372,259,-351,290])
 const porch=world(randolphPorch.east,randolphPorch.south)
 export const randolphThreshold={...randolphEntrance,level:()=>heightAt(...porch)+randolphFloor}
 deck((a,b)=>{

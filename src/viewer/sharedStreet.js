@@ -1,7 +1,8 @@
 import {Bits,Entity,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {Vector3} from 'three'
-import {seated,seatHeight,townClips} from '../activity/people/rig.js'
+import {carryCrate,seated,seatHeight,stepLength,townClips} from '../activity/people/rig.js'
 import {beerLever,beerPivots} from '../activity/beerEngine.js'
+import {cooperSteam} from '../activity/cooperSteam.js'
 import {pullAngle} from '../activity/people/pumpStroke.js'
 import {streetFigures} from './streetFigures.js'
 import {cabTypes,isPair,rearAxle} from '../activity/cabSeats.js'
@@ -61,6 +62,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig)
   const {patron}=figures.pedestrians,eye=new Vector3()
   const screw=screwDisplay(scene,elevation,patron)
+  const pans=cooperSteam(scene)
   const motors=motorTraffic(figures.pedestrians,elevation,rig)
   const yard=stableDisplay(elevation,rig)
   const service={fleet:[],yard,seconds:0,rig}
@@ -127,6 +129,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     }
     active.length=0
     for(const lever of levers)if(lever)lever.visible=false
+    pans.mist.visible=false
     const ride=poses.find(p=>p.kind===Kind.PLAYER)?.parent
     for(const p of poses){
       if(p.kind===Kind.BEER_ENGINE){
@@ -164,41 +167,52 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           }
           continue
         }
+        const prop=p.kind===Kind.PLAYER?0:Bits.prop(p.flags)
+        const parcel=p.kind===Kind.RESIDENT&&!p.parent&&prop===3
         let actor=actors.get(p.id)
-        // A resident keeps their ID through a pub visit. Leave the seated
-        // pose, hand prop and idle cycle behind on returning to the street.
-        if(!actor||actor.kind!==p.kind||actor.style!==p.style||actor.parent!==p.parent){
-          actor={id:p.id,kind:p.kind,parent:p.parent,style:p.style,lady:p.lady,scale:p.scale,build:p.build,
+        // Residents keep their IDs at work and in the pub. Put down
+        // tools and drinks when they rejoin the street.
+        if(!actor||actor.kind!==p.kind||actor.style!==p.style||actor.parent!==p.parent||actor.parcel!==parcel){
+          actor={id:p.id,kind:p.kind,parent:p.parent,parcel,style:p.style,lady:p.lady,scale:p.scale,build:p.build,
             seed:Math.imul(p.style+1,0x9e3779b1)>>>0,phase:p.id%997*2.39}
           actors.set(p.id,actor)
         }
         actor.seen=frame
-        const prop=p.kind===Kind.PLAYER?0:Bits.prop(p.flags)
+        actor.travel=p.travel*.001
         actor.clip=p.clip;actor.cycle=p.phase;actor.weight=p.weight;actor.gaze=p.gaze
-        if(p.kind===Kind.TOWNSPERSON){
+        if(parcel){
+          // Keep both hands under the order even in a queue. Only the
+          // distance covered advances the gait, including round corners.
+          actor.clip=carryCrate
+          actor.cycle=actor.travel/(2*stepLength[carryCrate]*actor.scale)
+          actor.weight=1
+          actor.townItem=28
+        }else if(p.kind===Kind.TOWNSPERSON){
           const task=p.action&255
+          if(task===29)pans.stir(camera,seconds,x,y,z,u,v)
           const id=p.id-Entity.TOWNSPERSON,fitted=id>=200&&id<289
-          actor.sit=+(task>=16&&task<=18)
-          // Fitted seats and counters in the pubs and hotels. Keep the
+          actor.sit=+(task>=16&&task<=18||task===30||task===39)
+          // Fitted seats, counters and works equipment. Keep the
           // same stature on the way in and through the handover.
           actor.scale=fitted?1:p.scale
           actor.build=fitted?1:p.build
           actor.rest=townClips[task]
           actor.restCycle=(p.action>>>16)/65536
           actor.townItem=(p.action>>>8)&255
+          if(task===34)actor.restCycle=1-actor.restCycle
+          if(task===41&&actor.townItem===32)actor.restCycle=65535/65536-actor.restCycle
           actor.talking=task===1||task===2||task===5||task===7||task===8||task===17||task===22
           // Residual turning weight must not move the glass away from the
           // pump. Only the carrying action blends in a walking cycle.
           if(task>=16&&task!==26)actor.weight=0
           if(task===16||task===19)actor.gaze=0
         }
-        actor.companion=p.kind===Kind.RESIDENT?Bits.companion(p.flags):0
-        actor.travel=p.travel*.001
+        actor.companion=p.kind===Kind.RESIDENT&&!parcel?Bits.companion(p.flags):0
         actor.casework=prop===1
         actor.umbrella=prop===2
         actor.x=x;actor.z=z;actor.y=y
         actor.pace=p.speed*.001
-        actor.turning=p.stride===0;actor.continuous=p.continuous
+        actor.turning=!parcel&&p.stride===0;actor.continuous=p.continuous
         actor.facing=actor.heading=p.heading-angle
         actor.sin=u;actor.cos=v
         if(p.parent){
