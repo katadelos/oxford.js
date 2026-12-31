@@ -36,6 +36,7 @@ export function* radcliffeCamera(s,x=cameraCentre[0],z=cameraCentre[1],angle=cam
       for(const k of sides)f.obstacle(k*(w+1.37)/2,(13.1+v)/2,w-1.37,v-13.1)
       northEntry(f)
     }else f.obstacle(0,(13.1+v)/2,2*w,v-13.1)
+    if(i%2)f.obstacle(0,(v+15.20)/2,2.16,15.20-v)
     if(i%2===0){
       if(i!==8)pane(f,14.479,1.37,.32,4,true)
       glazeSashes(f,8.97,10.37)

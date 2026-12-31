@@ -1,4 +1,5 @@
 import {pi,sides} from '../../architecture/range.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
 import {course} from '../../architecture/geometry/moulding.js'
 import {ash,stone,soffit,colour,stonework,pediment,drumCourses} from './cameraExteriorStone.js'
 
@@ -177,10 +178,22 @@ export function seat(f,spiral){
   s.block(ash,-1.03,1.03,.65,1.74,13.1,14.44)
   s.block(stone,-.807,.807,1.15,1.8,13.38,14.6)
   s.block(stone,-.89,.89,1.69,1.828,13.35,14.7)
-  s.block(soffit,-1.08,1.08,.238,.382,14.48,15.20)
+  // Rubbed edge and a throating beneath it. Return the profile at
+  // the ends, with a slight outward fall across the seat. The joint
+  // with the two console stones and their sections are inferred.
+  const slab=[[.238,-.032],[.246,-.029],[.246,-.021],[.238,-.018],[.238,-.007],
+    [.245,0],[.358,0],[.369,-.003],[.377,-.01],[.38,-.018]]
+  loft(f,colour(ash),slab.map(([y,d])=>{
+    const w=1.08+d
+    return [[-w,y+.011,14.8],[-w,y,15.2+d],[w,y,15.2+d],[w,y+.011,14.8]]
+  }),{smooth:false,caps:true})
   for(const k of sides){
     s.block(ash,k*.71,k*1.03,1.74,4,13.44,14.43)
-    s.block(soffit,k*.75,k*.813,.032,.24,14.58,15.12)
+    const x=k*.7815
+    course(f,colour(soffit),[[x-.052,0,v],[x+.052,0,v]],
+      [[0,.027],[.098,.027],[.111,.037],[.111,.061],[.135,.067],
+        [.158,.099],[.197,.13],[.265,.154],[.287,.17],[.297,.19],
+        [.297,.202],[.312,.209],[.312,.246],[0,.253]])
   }
   s.arch(ash,4,[[.71,14.43],[1.03,14.43],[1.03,14.8]])
   niche(s,4,1.828,.71,14.43,.58,spiral?.23:0,[2.225,2.61875,3.0125,3.40625,3.8])

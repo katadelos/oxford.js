@@ -1,3 +1,4 @@
+import {churchCorner,collegeCorner} from './radcliffeSquare.js'
 import {profiledStreet,frontagePavement} from './streetProfile.js'
 import {bridge} from './botanicSurvey.js'
 import {garagePoint,northEnd} from './morris.js'
@@ -33,6 +34,24 @@ export const upperHigh=profiledStreet([
 // POX0098507 and POX0099081). Keep Queen's own flags opposite.
 ],'centre-setts',x=>x===790?{left:'profile',right:'frontage'}:
   x>=641.8?{left:'profile'}:x<590?{right:'frontage'}:undefined)
+// The High, north side. Run up to both jambs of St Mary's Passage
+// and the canted rail across the churchyard. Catte Street opens
+// at the opposite end of the same run. Kerb breaks inferred.
+frontagePavement(upperHigh,'left',[565,266.4],[641.8,246.39],[
+  null,[[579.25,254.17],[579.97,256.65]],[[585.67,252.41],[586.34,254.91]],
+  [[595.7,249.68],[596.45,252.1]],[[611.79,245.31],[612.49,248.13]],
+  [[626.7,241.19],[627.45,243.76]],churchCorner
+])
+// All Souls. The kerb follows the tramway while the back of the
+// pavement follows the two bends at the Warden's Lodgings. Return
+// into the hand-laid apron in front of the first shop.
+frontagePavement(upperHigh,'left',[641.8,246.39],[729.6,234.03],[
+  collegeCorner,[[643.06,236.42],[642.52,239.61]],[[643.75,236.27],[643.51,239.96]],
+  [[660.48,232.58],[661.18,236.24]],[[681.33,227.99],[682.02,232.57]],
+  [[690.54,225.93],[691.28,231.4]],[[705,224.75],[705.55,229.64]],
+  [[715.5,223.91],[715.89,228.99]],[[727.45,222.47],[727.4,228.25]],
+  [[727.48,226.06],[727.79,228.22]],null
+])
 // OS east plate. The south walk pinches against the Eastgate shops
 // and opens again opposite Magdalen. The gateway label hides part of
 // the kerb, interpolated between the visible dashes.

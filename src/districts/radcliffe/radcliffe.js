@@ -9,9 +9,12 @@ import {radcliffeBroad} from './radcliffeBroad.js'
 import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
-import {tree} from '../../landscape/trees.js'
-import {catteWalk,schoolsPoint} from '../../survey/radcliffeSurvey.js'
-import {cameraEnclosure,cameraWalk} from './cameraExteriorFence.js'
+import {tree,standard,shrub} from '../../landscape/trees.js'
+import {mitres} from '../../survey/streetProfile.js'
+import {gardenWall} from '../west/newRoadEdges.js'
+import {schoolsPoint} from '../../survey/radcliffeSurvey.js'
+import {squareGround} from './squareGround.js'
+import {cameraEnclosure} from './cameraExteriorFence.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
 import {oldSchools} from '../../university/oldSchools.js'
@@ -55,7 +58,13 @@ export function enclosure(){
   cameraEnclosure()
   // Exeter Fellows' Garden raised walk and the wall to Brasenose Lane.
   const edge=[[481.5,123.46],[489.18,147.17],[515.3,142.8],[540.1,139.5],[557.42,136.37],[552.4,117.8],schoolsPoint(-6.14,-.19)]
-  for(let i=1;i<edge.length;i++)fence(edge[i-1],edge[i],i===5?3.6:2.79,0)
+  // Carry the outer arris through the changes of bearing. The taller
+  // stretch facing the square stops at the corner pier. Weathering
+  // and the breaks in the covering stones are inferred.
+  const outer=mitres(edge).map(([a,b],i)=>[edge[i][0]+.29*a,edge[i][1]+.29*b])
+  gardenWall(outer.slice(0,5),2.68,{width:.58})
+  gardenWall(outer.slice(4,6),3.49,{width:.58})
+  gardenWall(outer.slice(5),2.68,{width:.58})
   for(const p of [edge[4],edge[5],edge[6]])pier(p,3.67,.58)
 }
 export function schoolsCourt(s){
@@ -71,21 +80,14 @@ export function walks(s){
   for(const [p,q,w] of [
     [[587.8,35.5],[612.5,36.1],1.88],[[612.5,36.1],[629.5,37.36],1.88],
     [[602.05,45.51],[611.78,43.88],1.88],[[611.78,43.88],[631.61,44.76],1.88],
-    [[599.86,49.13],[604.1,75.22],1.89],
-    [[442.9,162.94],[477,152.44],.84],[[477,152.44],[560.21,141.31],.84],
-    [[557.5,143.4],[571,191.38],1.15],[[571,191.38],[573.93,208.5],1.01],
-    [[552.95,118.72],[596.02,107.84],1.6],
-    [[578.2,207.3],[621.8,199.37],1.65],[catteWalk[0],catteWalk[1],1.03],
-    [catteWalk[1],catteWalk[2],1.03],[[584.49,254.3],[638.27,239.89],1.71],
-    [[584.08,58.47],[596.63,106.84],1.56],
-    [[602.85,202.9],[604.94,212.45],2.83],cameraWalk
+    [[599.86,49.13],[604.1,75.22],1.89]
   ])flags(s,p,q,w)
-  // Full-width staggered flags between the Brasenose walls and the
-  // church, running up to the west porch at the south end.
-  for(let j=0;j<7;j++){
-    const a=j*.77
-    flags(s,[572.8+a,208.76+(j%2)*.4],[579.49+a,253.84-a*.22],.749)
-  }
+  squareGround()
+  // Keep the standards at the outside of the flags, clear of the
+  // gate swings and the carriageway. Exact stations inferred.
+  lamp([613,43.12])
+  for(const p of [[558.78,145.54],[596.63,107.87],[616.04,154.28],[568.68,180.27]])lamp(p,.085)
+  planting(s)
   // Return the pavement around the rounded corner of Hertford.
   const [x,z]=world(602.72,48.46)
   s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
@@ -106,10 +108,24 @@ export function* radcliffe(s){
   enclosure();yield
   schoolsCourt(s);yield
   walks(s);yield
-  for(const p of [[613,43.12],[555.8,135.72],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
-  // Planting inferred from the Fellows' Garden and early views of the High.
-  for(const [x,z,h] of [[503,135,12],[511,130,14],[524,126,10],[540,123,8],
-    [588.8,249.2,4.9],[601.63,246.29,5.78],[610.25,244.4,5.16],[631,237,4.3],[585.14,218.6,5]]){
-    tree(s,...world(x,z),h)
+}
+
+// Taunt POX0110237 (1901), looking back across the north rail of
+// St Mary's. Separate low crowns, a young tree and open stretches
+// of grass. Species, heights and the planting behind the rail along
+// the High are estimates. Leave the sightline to the tower open.
+function planting(s){
+  for(const [x,z,h] of [[503,135,12],[511,130,14],[524,126,10],[540,123,8]])tree(s,...world(x,z),h)
+  for(const [x,z,h] of [[588.8,249.2,4.9],[601.63,246.29,5.78],[610.25,244.4,5.16],
+    [631,237,4.3],[585.14,218.6,5],[592.72,207.18,4.35]]){
+    standard(s,...world(x,z),h,'maple',{spread:.76,diameter:.032})
   }
+  for(const [x,z,h] of [
+    [578.79,209.41,1.32],[579.61,210.55,1.57],[580.4,209.03,.96],
+    [583.31,208.45,.88],[584.09,208.41,1.13],[585.17,208.23,1.26],[586.06,207.83,.76],
+    [590.94,207.09,1.12],[591.86,206.9,1.42],[593.23,206.58,.95],[594.11,206.38,1.16],
+    [598.5,205.72,.83],[599.21,205.66,1.04],[606.19,204.33,.96],[606.98,204.14,.86],
+    [619.39,201.99,1.16],[620.42,201.84,1.37],[621.17,202.56,1.04],
+    [581.11,216.87,1.32],[581.36,217.93,1.19],[581.45,219.12,1.49],[581.91,220.57,1.25]
+  ])shrub(s,...world(x,z),h)
 }

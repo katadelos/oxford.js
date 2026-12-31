@@ -179,7 +179,10 @@ function ranges(chapel){
     period:1901,outline:plan.map(v=>f.survey(...v)),inferred:'Hall and concealed rear lights, buttress sections, tracery, crockets, roof slopes and sundial detail.'})
   f.footprintPolygon(plan)
   f.obstacle(extension/2,-depth/2,f.w+extension,depth)
-  const w=Math.abs((p[0]+q[0])/2)-r,x=(chapel?1:-1)*(r+w/2)
+  // The two gables skew in opposite directions. A rectangular
+  // extension to the mean line blocks the pavement at the north
+  // corner of the chapel. Bed the outer strip on the gable itself.
+  const w=Math.min(Math.abs(p[0]),Math.abs(q[0]))-r,x=(chapel?1:-1)*(r+w/2)
   f.obstacle(x,(p[1]+q[1])/2,w,Math.abs(p[1]-q[1]))
   cap(mouldings(f,1500),new Color(lead),plan.map(([u,v])=>[u,top-.01,v]))
   const order=gothicOrder(f,{stone:wall,trim:dress,edge,style:'perpendicular'})
@@ -193,6 +196,8 @@ function ranges(chapel){
     return e
   })
   const faces=Object.fromEntries(ids.map((id,i)=>[id,panels[i]]))
+  const taper=Math.abs(q[0]-p[0])
+  faces.west.obstacle(0,-taper/2,faces.west.w,taper)
   const around=courtyard(order,faces.quad,chapel)
   const rear=faces.rear
   const start=chapel?(rear.survey(0,0)[0]-639.75)/c:-rear.w/2,end=chapel?start-19.4/c:rear.w/2,n=chapel?5:13

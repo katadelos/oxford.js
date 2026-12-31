@@ -221,7 +221,7 @@ plots("colleges/rhodes", "rhodes", "high-street/95-101",
 plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchools")
 plots("districts/radcliffe/radcliffeMary", "radcliffeMary", "st-mary",
       "nave chancel south-aisle north-aisle adam-de-brome congregation-house court-west vestry south-porch tower "
-      "square-west square-east catte west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
+      "square-west square-east catte catte-south west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
 plots("districts/north/beaumont", "beaumont", "beaumont",
       " ".join(f"{side}-{n}" for side in ("nw", "sw") for n in range(1, 11)), "beaumontNorthEast beaumontEast")
 plots("districts/north/beaumont", "beaumontNorthEast", "beaumont",

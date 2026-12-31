@@ -5,6 +5,7 @@ import {buttress,standard,pinnacles,parapet,parapetDepth,footing,leanEnd,portal 
 import {maryTower} from './maryTower.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
+import {perimeter} from '../../architecture/geometry/perimeter.js'
 import {datums} from '../../architecture/geometry/datums.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {facingDepth} from '../../core/facade.js'
@@ -106,7 +107,6 @@ export function radcliffeMary(){
     })
     parapet(choir,levels.choir,0)
     pinnacles(choir,caps,2.86)
-    if(k>0)footing(choir)
     for(let i=0;i<5;i++)light(choir,(i-2)*step,k>0?3.38:6.63,2.79,k>0?9.02:5.77,3,1.53,
       {id:'bay-'+i,panel:'choir',bar:true,triplet:i===1?0:i===3?4:undefined})
   }
@@ -116,7 +116,16 @@ export function radcliffeMary(){
 
   parapet(nave.west,levels.clerestory,8)
   footing(nave.west)
-  footing(chancel.east)
+  // Share the weathering, projecting bead and drip at the Catte
+  // Street arris. Both beds die against the corner buttresses.
+  const base=perimeter([chancel.street,chancel.east],{closed:false})
+  for(const [y,profile] of [
+    [-.12,[[-.021,0],[.195,0],[.195,.914],[.18,.94],[-.021,.94]]],
+    [.8,[[-.021,0],[.285,0],[.295,.012],[.295,.098],[.126,.16],[-.021,.16]]],
+    [.96,[[-.021,0],[.095,0],[.095,.223],[-.021,.223]]],
+    [1.175,[[-.021,0],[.175,0],[.175,.052],[.088,.084],[-.021,.084]]],
+    [1.737,[[-.021,0],[.124,0],[.145,.021],[.145,.069],[.075,.106],[-.021,.106]]]
+  ])base.moulding({y,profile,colour:y<0?tone.foot:tone.bed})
   for(const k of sides){
     buttress(chancel.east,k*4.13,14.32,.86)
     chancel.east.beam(0,14.88,.04,k*4.46,13.75,.04,.26,trim)

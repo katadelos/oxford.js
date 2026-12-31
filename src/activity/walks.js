@@ -9,7 +9,8 @@ import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {bridge,bridgeLength} from '../survey/botanicSurvey.js'
-import {catteWalk,radcliffeRoads} from '../survey/radcliffeSurvey.js'
+import {cameraPaths} from '../survey/radcliffeSquare.js'
+import {radcliffeRoads} from '../survey/radcliffeSurvey.js'
 import {banburyNorth} from '../survey/manorRoads.js'
 import {banburyExtension,lonsdale,portland,woodstockNorth,centreRoads} from '../survey/summertown.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
@@ -53,15 +54,14 @@ function survey(footways,add,across){
   for(const road of eastStreets)streetWalkers(road,road[1]>9?4:2)
   walkers([bridge(0,0),bridge(bridgeLength,0)],6.14,3)
   for(const road of plainStreets)streetWalkers(road,2)
-  // Catte Street, Brasenose Lane and the two ways through Old Schools.
-  const catte=radcliffeRoads[0][0]
-  const west=lane(catte,-4.14).slice(0,catte.findIndex(([,b])=>b>=117))
-  populate([lane(catte,4.14),[...west,...lane(catteWalk,0)]],3,true,true)
-  walkers(radcliffeRoads[3][0],1.29,2)
-  walkers(radcliffeRoads[12][0],.53,2)
-  walkers(radcliffeRoads[13][0],.66,2)
-  walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)
-  walkers(catte.slice(-5),1.69,1)
+  // The Catte Street and square kerbs share their survey with the
+  // public walking lines. Inside the ironwork use the gravel walk.
+  const [catte,catteSouth,,brasenose,west,north,south,,schools,court]=radcliffeRoads
+  for(const road of [catte,catteSouth,west,north,south])streetWalkers(road,road===catte?3:1)
+  walkers(brasenose[0],1.29,2)
+  walkers(schools[0],.53,2)
+  walkers(court[0],.66,2)
+  for(const [line] of cameraPaths)populate([lane(line,0)],.58,false,false,'college')
   // The forecourt, Osney pavements, gravel walks and village lanes.
   populate([lane(stationDrive,3.9),lane(stationDrive,-3.9)],2,false,true,'station')
   streetWalkers(thomasRoads[4],2)
