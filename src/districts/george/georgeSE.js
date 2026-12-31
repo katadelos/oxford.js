@@ -1,5 +1,11 @@
+import {shopCourts,workshopMargin} from './georgeShopCourts.js'
+import {georgeShops} from './georgeShops.js'
+import {pavedApron} from '../../survey/pavedApron.js'
+import {crate} from '../west/wharfHoist.js'
+import {recessedShop} from '../../architecture/shopfront.js'
 import {historicDoor} from '../../architecture/craft/historicDoor.js'
-import {house,light,ledge} from '../../union/streetFabric.js'
+import {retain} from '../../core/placement.js'
+import {house,light,ledge,fillet,lobby,gutter,architrave} from '../../union/streetFabric.js'
 import {michaelsNorth} from '../../union/michaelsNorth.js'
 import {cornmarketHead} from '../central/cornmarketHead.js'
 import {entrance} from '../../architecture/door.js'
@@ -9,7 +15,7 @@ import {goods as stock} from '../../architecture/shopStock.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {spray} from '../../architecture/beddingPlants.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
-import {face,stack} from '../../architecture/range.js'
+import {face,stack,groundLevel} from '../../architecture/range.js'
 import {material,masonry} from '../../architecture/materials.js'
 
 // George Street, south side. OS frontage breaks in the printed 25-inch sheet,
@@ -156,42 +162,6 @@ export function frontage(p,[x,z],[X,Z]){
   return {w,yaw,point,box,wall:shell,arch,triangle,label,sash,bow,shop,cyl}
 }
 
-// Drinkwater's 1894 Grapes, the red gable and triple-arched bar front
-// in Oxford History's photograph, with the door on the right.
-function grapes(f){
-  const {w,box,triangle,cyl,arch,label}=f
-  box(0,5.29,.099,w*.49+.39,2.37,.31,stone)
-  for(let i=-1;i<=1;i++){
-    box(i*w*.155,5.32,.28,w*.14,2.09,.098,glass)
-    box(i*w*.155,5.74,.34,w*.14,.089,.144,stone)
-    box(i*w*.255,1.634,.154,w*.251,2.688,.319,wine)
-    box(i*w*.255,2.04,.336,w*.219,1.52,.103,glass)
-    arch(i*w*.255,2.176,.456,w*.123,.46,wine)
-    for(let j=-2;j<=2;j++)box(i*w*.255+j*w*.043,2.352,.417,.022,.364,.022,iron)
-  }
-  box(w*.255,1.239,.414,w*.217,2.123,.121,wine)
-  box(w*.255+.34,1.133,.49,.057,.207,.079,gold)
-  for(let i=0;i<8;i++){
-    const u=-w*.357+i*w*.064
-    box(u,.62,.337,w*.061,.809,.066,gold)
-    box(u,.62,.389,w*.054,.746,.062,wine)
-  }
-  triangle(0,6.61,.187,w*.56,.889,.373,stone)
-  box(0,6.53,.249,w*.58,.157,.478,cream)
-  for(const k of sides){
-    box(k*w*.424,1.678,.229,.46,3.556,.541,stone)
-    box(k*w*.43,5.292,.15,.104,3.03,.172,iron)
-    box(k*w*.424,2.8,.62,.103,.151,.648,iron)
-    cyl(k*w*.424,2.827,.939,.169,.112,.379,{gas:cream},4)
-    cyl(k*w*.424,3.108,.939,.039,.234,.187,iron,4)
-  }
-  box(0,3.264,.263,w*.914,.778,.625,stone)
-  arch(0,2.356,.546,w*.382,.54,stone)
-  label('THE GRAPES',0,3.335,.589,w*.692,.424,stone,dark)
-  box(0,3.772,.331,w*.969,.173,.851,stone)
-  cyl(0,9.93,0,.024,.118,.485,stone,8)
-}
-
 // Bellamy, POX0102983 (1899), looking out of Gloucester Street. A deep
 // fascia on the left and a much smaller case on the right flank a plain
 // door. The uninterrupted eaves and two wide attic sashes matter more here
@@ -203,7 +173,10 @@ export function southEastShops(){
   const cover=material('slate',slate),clay=material('brick',brick)
   const post=[148.56,136.62],inn=[137.12,139.07],corner=[129.4,140.83]
   const {front:f,rear}=mitredRange({
-    id:'george/south-east/31-33',period:1897,from:post,to:inn,next:corner,depth:12.6,eaves:9.39,
+    id:'george/south-east/31-33',period:1900,from:post,to:inn,next:corner,
+    // No.29's dormers sit on a square-ended pitch. Follow that return
+    // to its far corner rather than bisecting the turn in the frontage.
+    leftBoundary:[151.52092,149.98084],frontDepth:.848,rearDepth:.39,depth:12.6,eaves:9.39,
     wall:material('render','#d5c6ad'),roof:{rise:2.56,cover},
     source:source+' F.A. Bellamy POX0102983, paired shops, eaves and upper sashes.',
     inferred:'Attribution to 31–33, shared depth, concealed east window, lettering, colours and yard joinery.'
@@ -213,46 +186,87 @@ export function southEastShops(){
   for(const k of sides){
     const x=k*f.w*.238
     for(const [j,y,width,height] of [[1,5.42,1.57,1.79],[2,7.97,1.62,1.46]]){
-      f.opening({id:'sash-'+k+'-'+j,x,y,width,height,kind:'sash',lights:2,rows:2})
+      light(f,'sash-'+k+'-'+j,x,y,width,height,2,'sash',2,undefined,{blind:k<0&&j===1?.42:0})
       f.box(x,y+height/2+.073,.036,width+.21,.135,.19,j===1?stone:'#b9a98e')
-      rear.opening({id:'back-'+k+'-'+j,x:k*rear.w*.252,y,width:1.16,height:height-.13,kind:'sash'})
+      light(rear,'back-'+k+'-'+j,k*rear.w*.252,y,1.16,height-.13,2)
     }
-    rear.door({id:'yard-'+k,x:k*1.23,width:.97,height:2.18,paint:brown,kind:'boarded'})
+    historicDoor(rear,{id:'yard-'+k,x:k*1.23,width:.97,height:2.18,
+      paint:brown,kind:'boarded',head:'square',trim:stone,z:-.196})
     rear.opening({id:'scullery-'+k,x:k*3.96,y:1.63,width:1.25,height:1.39,kind:'casement',lights:2})
   }
+  // POX0102887, August 1910, for the character of the service
+  // ranges closer to Cornmarket. The loading hood and positions of
+  // packing cases in Curtis's yard are an interpretation.
+  pavedApron(rear,-rear.w/2+.134,0,rear.w-.268,.936,12,1,.064,.034)
+  const hood=retain(face(rear,1.23,0),'loading-hood')
+  for(const k of sides){
+    const u=k*.793
+    hood.box(u,2.429,.038,.086,.561,.093,brown)
+    hood.box(u,2.671,.576,.083,.106,1.197,brown)
+    hood.beam(u,2.201,.057,u,2.641,.967,.076,brown)
+    for(const y of [2.261,2.588])hood.cyl(u,y,.095,.021,.021,.033,iron,8,0,Math.PI/2)
+  }
+  hood.box(0,2.683,1.154,1.916,.147,.079,brown)
+  hood.box(0,2.852,.603,1.985,.056,1.269,material('lead','#777978'),0,0,.152)
+  for(let i=-2;i<=2;i++)hood.box(i*.452,2.884,.603,.032,.044,1.269,iron,0,0,.152)
+  crate(rear,-2.936,groundLevel(rear,-2.936,4.243),4.243)
   const width=f.w/2-.68
-  f.shop({id:'post-office',x:-(width/2+.68),width,name:'C. CURTIS',tint:green,trade:'jars',entry:-1})
+  recessedShop(f,{id:'post-office',x:-(width/2+.68),width,setback:.397,
+    shop:{name:'C. CURTIS',number:31,tint:green,trade:'post',entry:-1,return:'square',lights:2}})
   f.sign('POST OFFICE',-(width/2+.68),4.001,.108,width,.52,green,cream)
-  f.door({id:'rooms',x:0,width:.99,height:2.38,paint:brown,fanHeight:.42,fanlight:'square'})
-  f.shop({id:'watchmaker',x:width/2+.68,width:width-.5,name:'A. JOYNER',tint:blue,trade:'clock',lights:1,entry:1})
-  f.box(0,9.33,.154,f.w,.112,.24,iron)
-  f.cyl(f.w/2-.127,4.72,.148,.056,.056,9.44,iron,10)
+  lobby(f,0,.913,2.28,{paint:brown,fan:.41,setback:.564})
+  recessedShop(f,{id:'watchmaker',x:width/2+.68,width:width-.5,setback:.534,
+    shop:{name:'A. JOYNER',number:33,tint:blue,trade:'clock',lights:1,entry:1,return:'splay'}})
+  ledge(f,0,9.058,f.w,fillet)
+  gutter(f,9.39)
+  gutter(rear,9.39)
   stack(f,f.w/2-1.02,11.84,-6.3,3,clay)
   // East of New Inn Hall Street. Retain the surveyed corner and the
   // inferred four-by-five grid, turning the bands round the cut return.
   const end=[116.6,143.71]
   const {front:bar,rear:yard}=mitredRange({
-    id:'george/south-east/35',period:1897,from:inn,to:corner,previous:post,next:end,
-    depth:11.74,eaves:10.34,wall:material('brick',buff),roof:{rise:2.71,cover},source,
+    id:'george/south-east/35',period:1900,from:inn,to:corner,previous:post,next:end,
+    depth:11.74,eaves:10.34,frontDepth:.879,rearDepth:.39,wall:material('brick',buff),roof:{rise:2.71,cover},source,
     inferred:'Bow, pub joinery, upper openings and rear entrance. The inn closed in 1934.'
   })
-  bar.shop({name:'DRUID’S HEAD',trade:'pub',tint:wine,entry:0,arched:true})
+  recessedShop(bar,{id:'bar',setback:.483,shop:{name:'DRUID’S HEAD',trade:'pub',number:35,
+    tint:wine,style:'oak',entry:0,arched:true,return:'bow'}})
+  ledge(bar,0,6.81,bar.w,fillet)
+  gutter(bar,10.34)
+  gutter(yard,10.34)
   bar.bay({id:'bow',width:5.14,frontWidth:3.74,projection:.81,lights:3,columns:2,
     y:5.43,height:2.06,surround:stone,trim:cream,brackets:true})
   for(const i of [-1,0,1]){
-    bar.opening({id:'upper-'+i,x:i*2.46,y:8.68,width:1.32,height:1.59,kind:'sash'})
+    light(bar,'upper-'+i,i*2.46,8.68,1.32,1.59,3)
+    architrave(bar,i*2.46,8.68,1.32,1.59,true)
     for(const j of [0,1])yard.opening({id:'yard-'+j+'-'+i,x:i*2.44,y:5.43+j*3.25,width:1.13,height:1.61,kind:'sash'})
   }
-  yard.door({id:'cellar-yard',x:-1.86,width:1.32,height:2.24,paint:brown,kind:'boarded'})
+  historicDoor(yard,{id:'cellar-yard',x:-1.86,width:1.32,height:2.24,
+    paint:brown,kind:'boarded',head:'segmental',paired:true,rise:.212,z:-.152})
+  pavedApron(yard,-3.3,0,5.727,1.042,6,1,.054,.032)
+  for(const x of [.631,2.215])light(yard,'kitchen-'+x,x,1.698,1.061,1.226,2,'casement',3)
   stack(bar,-2.78,12.78,-5.87,3,clay)
 
   const {front:shop,rear:store,ends}=mitredRange({
-    id:'george/south-east/37',period:1897,from:corner,to:end,previous:inn,
-    depth:15.82,eaves:12.12,wall:clay,roof:{rise:3.64,cover},source,
+    id:'george/south-east/37',period:1900,from:corner,to:end,previous:inn,
+    depth:15.82,eaves:12.12,frontDepth:.875,endDepth:{1:.864},rearDepth:.38,wall:clay,roof:{rise:3.64,cover},source,
     inferred:'Height guided by later Earth oblique and EA DSM at E451121. Bays, bands, signage and return towards Liberal Hall conjectural.'
   })
   const side=ends[1]
-  shop.shop({name:'ROBERT TWINING  •  GROCER',trade:'tea',tint:green,entry:0,return:'bow',style:'iron'})
+  recessedShop(shop,{id:'grocer',setback:.578,shop:{name:'ROBERT TWINING  •  GROCER',number:37,
+    trade:'grocer',displayTrades:['grocer','jars'],tint:green,entry:0,return:'bow',style:'iron'}})
+  recessedShop(side,{id:'provisions',x:.24,width:side.w-1.51,setback:.473,
+    shop:{name:'R. TWINING   •   TEA & PROVISIONS',trade:'tea',displayTrades:['tea','grocer'],
+      tint:green,entry:'both',return:'splay',style:'iron',lights:6}})
+  // The front glass turns as far as the return jamb. Close the side
+  // of the case against the brick pier with a matching recessed panel.
+  const postCase=retain(side,'corner-panel'),cheek=-side.w/2+.449
+  postCase.box(cheek,1.786,.036,1.107,3.818,.112,green)
+  for(const [y,h] of [[.286,.395],[1.658,2.197],[3.238,.483]]){
+    postCase.box(cheek,y,.098,.926,h,.039,'#172e29')
+    postCase.box(cheek,y,.123,.826,h-.086,.034,material('paint',green))
+  }
+  for(const y of [.448,2.792,3.496])ledge(postCase,cheek,y,1.136,fillet,.092,green,.117)
   for(const [plane,n] of [[shop,4],[side,5]]){
     for(const y of [3.78,6.48,9.24,12.07])plane.box(plane===shop?.137:0,y,.079,plane.w+(plane===shop?.274:0),.16,.39,stone)
     for(const k of sides)for(let j=0;j<17;j++){
@@ -264,13 +278,9 @@ export function southEastShops(){
       const x=(i-(n-1)/2)*(plane.w-1.11)/n
       for(let j=0;j<3;j++)plane.opening({id:'room-'+j+'-'+i,x,y:5.16+2.74*j,width:1.32,height:1.84,
         kind:'segmental',rise:.25,lights:2,rows:4})
-      if(plane===side)plane.opening({id:'display-'+i,x,y:1.69,width:2.06,height:2.11,
-        kind:'fixed',lights:3,rows:2,trim:material('paint',green)})
     }
   }
   side.opening({id:'attic',x:0,y:13.22,width:1.07,height:1.34,kind:'sash'})
-  side.box(0,3.18,.108,side.w,.76,.36,green)
-  side.sign('R. TWINING   •   TEA & PROVISIONS',0,3.18,.32,10.82,.61,green,gold)
   side.sign('NEW INN HALL STREET',-5.26,4.16,.29,3.28,.398,iron,cream)
   shop.sign('GEORGE STREET',4.72,4.16,.29,2.66,.398,iron,cream)
   shop.box(0,12.49,0,shop.w,.79,.43,clay)
@@ -279,6 +289,9 @@ export function southEastShops(){
   for(const x of [-4.36,-1.46,1.46,4.36])for(const j of [0,1,2])
     store.opening({id:'store-'+x+'-'+j,x,y:5.16+j*2.74,width:1.18,height:1.62,kind:'sash'})
   store.door({id:'goods',x:0,width:1.56,height:2.45,paint:green,kind:'boarded'})
+  pavedApron(store,-2.117,0,4.234,1.328,5,2,.052,.029)
+  for(const x of [-4.384,-2.612,2.612,4.384])light(store,'pantry-'+x,x,1.633,1.154,1.397,2,'casement',3)
+  gutter(store,12.12)
   stack(shop,-4.96,15.26,-7.91,4,clay)
 }
 
@@ -286,78 +299,30 @@ export function georgeSE(s){
   // NLS 25-inch city plate. Run from Cornmarket to Curtis's shop.
   // Names are period occupiers; displays and lost elevations are interpreted.
   // Each row gives west end, depth, eaves, roof rise, finish and joinery.
+  // Use the Grapes party-wall normal for Cooper's square-ended roof.
   const plots=[
-    [[231.4,113.48],9.4,9.32,2.59,stone,'HEWLETT  •  PASTRY COOK','baker',green,'blind'],
-    [[224.1,116.31],12.8,9.15,3.01,brick,'HOPE & ANCHOR','ale',wine,'bay'],
-    [[213,120.45],9.7,7.04,2.66,cream,'G. W. COOPER  •  BAKER','baker',brown,'dormer'],
-    [[207.4,122.55],16.6,6.95,2.79,brick,'THE GRAPES','ale',wine,'grapes'],
-    [[201.91,124.58],16.3,9.68,2.7,buff,'W. ROGERS  •  TAILOR','cloth',blue,'parapet'],
+    [[231.4,113.48],9.4,4.135,1.682,stone,'HEWLETT  •  PASTRY COOK','confectioner',green,'blind'],
+    [[224.1,116.2875],10.25,9.15,3.01,brick,'HOPE & ANCHOR','pub',wine,'crest'],
+    [[213,120.45],8.882,7.04,2.66,cream,'G. W. COOPER  •  BAKER','bread',brown,'dormer'],
+    [[207.4,122.55],16.6,8.113,3.412,brick,'THE GRAPES','ale',wine,'grapes'],
+    [[201.91,124.58],16.3,9.68,2.7,buff,'W. ROGERS  •  TAILOR','tailor',blue,'parapet'],
     [[197.04,126.04],11.1,9.29,2.32,stone,'O. HARVEY  •  CORN','corn',brown,'flat'],
-    [[191.93,127.25],13.3,9.81,2.46,brick,'BAXTER & CO.','boots',blue,'gable'],
-    [[187.19,128.25],12.2,7.28,2.55,buff,'K. A. PRATT','flowers',green,'blind'],
-    [[182.53,129.26],13.5,9.6,2.68,stone,'S. WHITCOMB','cloth',wine,'bay'],
-    [[176.6,130.49],18.3,10.72,3.46,brick,'WILLIAM BAKER & CO.','frames',brown,'factory'],
-    [[171.2,131.64],13.65,10.353,2.685,stone,'CHARITY ORGANIZATION SOCIETY','books',green,'parapet'],
-    [[164.19,133.19],19.2,9.149,3.11,buff,'T. A. HUGGINS  •  COACH MAKER','coach',blue,'factory'],
-    [[157.4,134.63],16.5,10.86,3.53,brick,'HILLS & ROWNEY','frames',brown,'gable'],
-    [[154.02,135.41],10.3,8.82,2.35,cream,'BLAGROVE','barber',wine,'flat'],
-    [[148.56,136.62],15.7,10.92,3.16,brick,'HILLS & ROWNEY','frames',brown,'dormer'],
+    [[191.93,127.25],11.627,9.81,2.46,brick,'BAXTER & CO.','boots',blue,'gable'],
+    [[187.19,128.25],10.661,7.28,2.55,buff,'K. A. PRATT','flowers',green,'blind'],
+    [[182.53,129.26],11.981,9.6,2.68,stone,'S. WHITCOMB','hats',wine,'bay'],
+    [[176.6,130.49],17.045,10.72,3.46,brick,'WILLIAM BAKER & CO.','chair',brown,'factory'],
+    [[171.2,131.64],13.65,10.353,2.685,stone,'CHARITY ORGANIZATION SOCIETY','office',green,'parapet'],
+    [[164.19,133.19],17.126,9.149,3.11,buff,'T. A. HUGGINS  •  COACH MAKER','coach',blue,'factory'],
+    [[157.4,134.63],14.162,10.86,3.53,brick,'HILLS & ROWNEY','prints',brown,'gable'],
+    [[154.02,135.41],8.81,8.82,2.35,cream,'BLAGROVE','barber',wine,'flat'],
+    [[148.56,136.62],13.685,10.92,3.16,brick,'HILLS & ROWNEY','prints',brown,'dormer'],
   ]
-  let start=[237.2,111.22]
-  for(const [stop,depth,h,rise,col,name,trade,tint,style] of plots){
-    const w=Math.hypot(stop[0]-start[0],stop[1]-start[1])
-    const door=w>6.6||style==='factory'?0:w/2-.926
-    const t=.5+door/w,p=s.level(start[0]+t*(stop[0]-start[0]),start[1]+t*(stop[1]-start[1]))
-    const f=frontage(p,start,stop),{box,sash,arch,triangle,bow,label,cyl}=f
-    f.wall(depth,h,rise,col,style==='grapes'||style==='gable')
-    start=stop
-    if(style==='grapes'){grapes(f);continue}
-    const rows=Math.round((h-3.34)/3.14),n=Math.max(2,Math.round(w/2.43))
-    for(let j=0;j<rows;j++){
-      const y=3.52+(h-3.52)*(j+.52)/rows
-      if(j===0&&style==='bay'){bow(0,y,w*.651,2.657);continue}
-      for(let i=0;i<n;i++){
-        const u=w*((i+.5)/n-.5),W=Math.min(w/n-.645,1.41),H=j===0?1.93:1.48
-        sash(u,y,W,H,style==='factory'?4:2)
-        if(style==='factory'){
-          arch(u,y+H/2+.097,.19,W/2+.146,.397,stone)
-          box(u,y+H/2+.49,.235,.194,.24,.28,cream)
-        }else box(u,y+H/2+.217,.093,W+.43,.166,.365,stone)
-      }
-    }
-    if(style==='factory'){
-      box(0,1.52,.12,w-.37,3.07,.29,tint)
-      for(let j=-8;j<=8;j++)box(j*(w-.4)/17,1.48,.311,(w-.4)/17-.021,2.89,.095,brown)
-      for(const k of sides){
-        for(const y of [.56,2.36])box(k*w*.282,y,.392,w*.365,.114,.086,iron)
-        box(k*w*.467,1.541,.21,.382,3.12,.649,stone)
-      }
-      label(name,0,3.192,.413,w-.17,.526,tint)
-      if(trade==='coach'){
-        cyl(0,1.646,.527,.811,.811,.098,iron,24,Math.PI/2)
-        cyl(0,1.646,.591,.721,.721,.044,brown,24,Math.PI/2)
-        for(let i=0;i<8;i++)box(0,1.646,.633,1.49,.054,.056,stone,i*Math.PI/8)
-        cyl(0,1.646,.678,.123,.123,.149,iron,10,Math.PI/2)
-      }
-    }else f.shop(name,trade,tint,door,style==='blind')
-    if(style==='parapet'){
-      box(0,h+.387,0,w,.79,.43,col)
-      box(0,h+.824,.087,w+.19,.157,.681,stone)
-      for(let j=.24;j<w;j+=.45)box(j-w/2,h-.24,.174,.19,.301,.361,stone)
-    }
-    if(style==='dormer')for(const k of sides){
-      const u=k*w*.224
-      box(u,h+.914,-1.75,1.61,1.955,3.52,col)
-      sash(u,h+.915,1.079,1.184)
-      triangle(u,h+1.902,-.085,1.84,.865,.53,col)
-    }
-    if(style==='gable')sash(0,h+.95,1.12,1.27)
-  }
-
+  georgeShops(s,plots)
   southEastShops()
   cornmarketHead()
   michaelsNorth(s)
   michaelsYards(s)
+  shopCourts(s)
 }
 
 // North side of St Michael's Street. The narrow courts link the two
@@ -396,7 +361,12 @@ export function michaelsYards(s){
       eaves:h,rise:depth*.235,wall,cover:material(h>5?'slate':'tile',h>5?slate:'#825244'),
       source:'OS city plate SP 512 062. Rear workshops between George and St Michael’s.',
       inferred:'Uses, roof profiles, door and loft arrangements, party walls.'})
+    workshopMargin(s,rear,a)
     const n=Math.max(1,Math.round(f.w/2.89)),paint=finish===brick?green:brown
+    if([221,228.44,233.67,196.44,145.78].includes(a)){
+      stack(f,-f.w/2+.762,h+depth*.235-.096,-depth/2,a===221?3:2,material('brick',brick))
+      gutter(f,h)
+    }
     for(let j=0;j<n;j++){
       const u=f.w*((j+.5)/n-.5)
       if(!j){

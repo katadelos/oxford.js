@@ -2,7 +2,9 @@ import {wharfRange,windowLight,bay,gallery,counter,pigeonholes} from './wharfRoo
 import {gasPendant} from '../../architecture/sittingRoom.js'
 import {boardedGate} from '../../colleges/parksBoundary.js'
 import {frontage} from '../../union/streetFabric.js'
-import {stack} from '../../architecture/range.js'
+import {stack,brickHead,groundLevel} from '../../architecture/range.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {perimeter} from '../../architecture/geometry/perimeter.js'
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -156,8 +158,8 @@ export function dispensary(){
     f.opening({id:kind+'-'+x+'-'+y,x,y,width,height,kind,lights,rows:4})
   }
   function drain(f,x,h){
-    f.box(0,h-.08,.145,f.w,.13,.16,iron)
-    face(f).pipe(x,h)
+    eavesGutter(f,f.w,h-.044,.182)
+    fallPipe(f,x,h-.044,groundLevel(f,x,.183)+.106,.182)
   }
   const {front:f,rear,ends}=range('dispensary',base,base.w,12.48,8.61,3.53,brick,both)
   for(const x of [-7.42,-4.37,4.37,7.42]){
@@ -171,8 +173,18 @@ export function dispensary(){
     light(west,u,2.46,1.45,2.6,'segmental')
     light(west,u,6.21,1.37,2.33)
   }
-  for(const plane of [f,west,market]){
-    for(const y of [.63,3.98,4.24,7.92])plane.course({y,z:.05,height:.15,depth:.32,material:material('ashlar',dress)})
+  const belt=perimeter([west,f,market],{closed:false})
+  for(const y of [.63,3.98,4.24,7.92])belt.moulding({y,colour:material('ashlar',dress),profile:[
+    [0,-.079],[.147,-.079],[.147,-.062],[.164,-.061],[.174,-.079],[.197,-.079],
+    [.21,-.066],[.21,.031],[.196,.039],[.193,.047],[.098,.076],[0,.076]]})
+  // The fanned rubbing bricks stop against the outer quoins. A shallow
+  // splay on the stone bed below them throws water clear of the boxes.
+  for(const [wall,cols,head,w] of [[f,[-7.42,-4.37,4.37,7.42],7.375,1.58],
+    [west,[-4.46,-1.5,1.5,4.46],7.375,1.37],[market,[-4.73,-2.27,1.26],7.23,1.28]]){
+    for(const x of cols){
+      brickHead(wall,x,head+.015,w,yellow)
+      wall.box(x,4.88,.057,w+.256,.086,.219,dress,0,0,.072)
+    }
   }
   for(const x of [-4.73,-2.27,1.26]){
     light(market,x,2.58,1.38,2.32,'segmental')
@@ -186,7 +198,9 @@ export function dispensary(){
   drain(rear,-8.81,8.61)
   drain(f,8.32,8.61)
   for(const k of both){
-    f.box(k*2.37,4.39,.19,.45,8.83,.55,brick)
+    f.box(k*2.37,4.39,.19,.45,8.83,.55,material('brick',brick))
+    f.obstacle(k*2.37,.235,.488,.494)
+    f.obstacle(k*8.92,.149,.629,.298)
     for(const y of [1.01,3.83,7.91,8.76])f.box(k*2.37,y,.27,.61,.21,.66,dress)
     for(let i=0;i<17;i++)f.box(k*8.92,.53+i*.457,.16,i%2?.52:.76,.35,.31,yellow)
   }
@@ -198,6 +212,11 @@ export function dispensary(){
   f.cyl(0,9.87,.4,.78,.78,.21,dress,24,0,Math.PI/2)
   f.cyl(0,9.87,.54,.58,.58,.19,iron,24,0,Math.PI/2)
   for(let j=-2;j<=2;j++)f.box(0,9.87+j*.19,.66,1.12-.1*Math.abs(j),.064,.07,yellow)
+  for(let j=0;j<25;j++){
+    const a=(j+.5)*2*Math.PI/25
+    f.box(.706*Math.cos(a),9.87+.706*Math.sin(a),.52,.164,.225,.161,
+      j%5?dress:stone,0,a-Math.PI/2)
+  }
   f.sign('CUTLER BOULTER PROVIDENT DISPENSARY',0,4.37,.38,8.86,.71,'#464536','#f2deaa')
   f.sign('1887',0,8.33,.43,1.37,.54,dress,'#66513b')
   for(const k of both)face(f).stack(k*6.11,-6.1,12.35)

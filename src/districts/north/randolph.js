@@ -1,11 +1,12 @@
-import {districtPlan} from '../../architecture/districtPlan.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
+import {ivy} from '../../landscape/shoots.js'
 import {building} from '../../architecture/building.js'
-import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry,material} from '../../architecture/materials.js'
+import {material} from '../../architecture/materials.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {recessedShop} from '../../architecture/shopfront.js'
-import {face,pi,sides as K} from '../../architecture/range.js'
+import {face,groundLevel,pi,sides as K} from '../../architecture/range.js'
 import {half,centre,wing,recess,east,west,back,porch,tower,cornice,lower,first,second,third,wall,
   stone as dress,base,courses,eaves,drain,bay,roundel} from './randolphFabric.js'
 import {randolphLight as light,randolphDoor,randolphDetail} from './randolphLights.js'
@@ -200,33 +201,13 @@ function yard(p,model){
 }
 
 const buff='#b99b6d',stone='#d7c5a3',pale='#e5d6b6'
-const red='#925039',lead='#635e57',glass='#35444b',iron='#293632',oak='#503b2d'
-function body(p,x,z,w,d,h,col=buff){
-  masonry(p,x,(h-.92)/2,z,w,h+.92,d,col,0,'brick')
-  p.block(x,z,w,d)
-}
-function roof(p,w,d,h,r,col){
-  p.gable(0,h,0,w,r,d,buff)
-  for(const k of K)p.box(0,h+r/2,k*d/4,w+.23,.18,Math.hypot(r,d/2)+.43,col,0,0,k*Math.atan2(r,d/2))
-  p.box(0,h+r,0,w+.28,.19,.26,lead)
-}
+const red='#925039',lead='#635e57',iron='#293632',oak='#503b2d'
 function stack(p,x,z,y,n=3){
   const cap=2.41
   p.box(x,y,z,.92,2*(cap-.08),n*.49+.29,buff)
   for(const h of [1.74,2.18,cap])p.box(x,y+h,z,1.25,.16,n*.49+.54,stone)
   for(let j=0;j<n;j++)p.cyl(x,y+cap+.37,z+(j-(n-1)/2)*.49,.155,.19,.63,red,9)
 }
-function sash(p,x,y,w,h,lights=2){
-  framedSash(p.box,x,y,0,w,h,glass,pale,stone,lights,4)
-}
-function yardFace(p,w,n,h){
-  for(let j=0;j<n;j++){
-    const x=((j+.5)/n-.5)*w
-    for(let y=2.2;y<h-.75;y+=3.95)sash(p,x,y,1.44,1.91)
-  }
-  p.box(0,h,.09,w,.23,.29,lead)
-}
-
 // The two plots against the south gable share a skew party wall.
 // POX0131849 and POX0146874 show the shallow setback at the end of
 // the dining room, before the cinema on Friars Entry.
@@ -256,64 +237,109 @@ function adjoining(s){
   }
 }
 
-function shop(f,w,h,paint){
-  for(const k of K){
-    f.box(k*w*.48,1.67,.08,.24,3.46,.46,stone)
-    const W=w/2-1
-    f.box(k*(W/2+.72),1.81,.13,W,2.12,.21,glass)
-    f.box(k*(W/2+.72),1.81,.27,.068,2.12,.09,paint)
-    f.box(k*(W/2+.72),.41,.15,W,.72,.29,paint)
-  }
-  f.box(0,1.47,.08,1.41,3,.31,paint)
-  f.box(0,1.96,.27,1.09,1.56,.11,glass)
-  for(const y of [.75,2.93,3.67,h-.29])f.box(0,y,.13,w,.17,.46,stone)
-  f.box(0,3.29,.18,w,.56,.41,paint)
+// Carry the skew party joint at the dining room into the two smaller
+// shops. Neither name can be read. The turn into Friars Entry has a
+// separate service door and the high stair lights are set off the bays.
+const source='POX0102990 (Minn, west and rear); OS 25-inch north inset checked against OA Worcester Street fig. 10, 1900.'
+const inferred='Shop fittings, tenants, coach-house doors, lofts and yard elevations conjectural.'
+
+function lightSash(f,x,y,w=1.329,h=1.82,kind='sash'){
+  f.opening({id:'light-'+x+'-'+y,x,y,width:w,height:h,kind,lights:2,rows:kind==='sash'?4:3})
+  f.box(x,y+h/2+.084,.061,w+.261,.162,.183,stone)
+}
+function water(f,h){
+  eavesGutter(f,f.w,h-.047)
+  fallPipe(f,-f.w/2+.159,h-.047,groundLevel(f,-f.w/2+.159,.156))
 }
 
-// The remaining frontage and the yard ranges follow plot divisions.
-function returns(s){
-  function plot(a,b,A,B,d,h,col){
-    const w=Math.hypot(A-a,B-b),x=(a+A)/2,z=(b+B)/2
-    const f=placed(s.level(x,z),x,z,Math.atan2(b-B,A-a),0)
-    body(f,0,-d/2,w,d,h,col)
-    roof(placed(f,0,-d/2,0,0),w,d,h,d*.29,lead)
-    return {f,w}
-  }
-  for(const [x,z,X,Z,d,h,col,paint] of [
-    [222.42,17.12,221.89,9.71,10.97,11.31,buff,'#314648'],
-    [222.91,21.27,222.42,17.12,11.03,9.54,red,'#5a4030']
+function returns(){
+  const party=[222.42,17.12],join=[221.89,9.71],corner=[222.91,21.27]
+  for(const [i,from,to,depth,h,col,paint] of [
+    [3,party,join,10.97,11.31,buff,'#314648'],
+    [4,corner,party,11.03,9.54,red,'#5a4030']
   ]){
-    const {f,w}=plot(x,z,X,Z,d,h,col)
-    for(const k of K)for(const y of [5.07,h-1.53])sash(f,k*w*.235,y,Math.min(1.39,w*.32),1.78)
-    shop(f,w,h,paint)
-    stack(f,w/2-.52,-d/2,h+d*.28-.72,2)
-    yardFace(placed(f,0,-d,pi,0),w,2,h)
-    if(z>20)yardFace(placed(f,-w/2,-d/2,-pi/2,0),d,4,h)
-  }
-  const {f,w}=plot(161.11,21.74,185.78,9.17,10.34,9.16,red)
-  for(let j=0;j<6;j++){
-    const x=w*((j+.5)/6-.5)
-    sash(f,x,6.74,1.62,2.03)
-    f.box(x,1.77,.08,3.47,3.52,.16,oak)
-    for(let i=-4;i<=4;i++)f.box(x+i*.37,1.76,.19,.048,3.43,.061,'#6c523b')
-    for(const k of K){
-      f.box(x+1.79*k,1.79,.13,.24,3.58,.42,buff)
-      for(const y of [.71,2.92])f.box(x+.98*k,y,.24,1.47,.11,.067,iron)
+    const {front:f,rear,ends}=mitredRange({id:'north/randolph/shops-'+i,from,to,depth,
+      ...(i===3?{previous:corner,rightBoundary:[join[0]-7.41,join[1]+.53]}:{next:join}),
+      period:1907,eaves:h,wall:material('brick',col),source,inferred,frontDepth:.691,
+      roof:{rise:depth*.29,cover:lead}})
+    recessedShop(f,{id:'case',setback:.504,shop:{entry:i===3?0:-1,lights:2,tint:paint}})
+    for(const k of K)for(const y of [5.07,h-1.53]){
+      lightSash(f,k*f.w*.235,y,Math.min(1.39,f.w*.32),1.78)
+      lightSash(rear,k*rear.w*.235,y,1.177,1.564)
     }
-    f.box(x,3.71,.14,3.89,.27,.38,stone)
+    rear.door({id:'back',x:-.844,width:.983,height:2.216,kind:'boarded',paint})
+    f.box(0,h-.289,.083,f.w,.161,.331,stone)
+    stack(f,f.w/2-.601,-depth/2,h+depth*.28-.72,2)
+    water(rear,h)
+    if(i===4){
+      const g=ends[-1]
+      for(const x of [-3.912,-1.486,.97,3.468]){
+        if(x===.97)g.door({id:'lane',x,width:1.242,height:2.463,paint,fanlight:'square',fanHeight:.359})
+        else lightSash(g,x,1.954,1.419,1.817)
+        for(const y of [4.83,7.97])lightSash(g,x,y)
+      }
+      lightSash(g,0,10.489,.994,1.162,'casement')
+    }
   }
-  yardFace(placed(f,0,-10.34,pi,0),w,7,9.16)
-  for(const k of K)stack(f,k*9.81,-5.13,11.77)
-  const rear=plot(191.45,32.64,207.74,26.39,6.06,6.33,'#a97752')
-  yardFace(rear.f,rear.w,5,6.33)
+
+  // The six pairs of boarded leaves hang between stone jambs with
+  // stout boots below the straps. The sheltered side of the building
+  // faces Farmer's drive. Access to it lies through the west entrance.
+  const {front:f,rear:r,ends}=streetRange({id:'north/randolph/coach',
+    from:[161.11,21.74],to:[185.78,9.17],depth:10.34,eaves:9.16,period:1907,
+    wall:material('brick',red),roof:{rise:3.008,cover:lead},source,inferred,gableEnds:K})
+  for(let j=0;j<6;j++){
+    const x=f.w*((j+.5)/6-.5)
+    lightSash(f,x,6.734,1.627,2.02)
+    f.door({id:'carriage-'+j,x,width:3.486,height:3.471,sill:.084,kind:'boarded',paired:true,paint:oak,trim:oak})
+    for(const k of K){
+      const u=x+k*1.872
+      f.box(u,1.84,.069,.263,3.63,.371,buff)
+      f.box(u,.247,.115,.369,.638,.492,stone)
+      f.box(u,3.496,.074,.367,.173,.449,stone)
+      for(const y of [.642,2.87]){
+        f.box(x+.981*k,y,.019,1.479,.073,.057,iron)
+        for(let i=0;i<5;i++)f.ball(x+(.309+.317*i)*k,y,.054,.016,.016,.014,iron)
+        f.cyl(x+k*1.742,y,.02,.044,.044,.187,iron,8)
+      }
+      f.cyl(x+k*.19,1.23,.104,.019,.019,.213,iron,9)
+      for(const y of [1.132,1.327])f.box(x+k*.19,y,.039,.035,.039,.166,iron)
+    }
+    f.box(x,3.727,.062,4.122,.265,.339,stone)
+  }
+  for(let j=-3;j<=3;j++){
+    const u=j*r.w/7
+    if(j===1)r.door({id:'drive',x:u,width:1.48,height:2.491,paired:true,paint:oak,fanlight:'square',fanHeight:.438})
+    else lightSash(r,u,2.24,1.429,1.917)
+    lightSash(r,u,6.153,1.429,1.917)
+  }
+  for(const k of K){
+    stack(f,k*9.81,-5.13,11.77)
+    const g=ends[k]
+    for(const x of [-3.023,0,3.023])lightSash(g,x,6.037)
+    lightSash(g,0,9.706,.915,1.169,'casement')
+    if(k<0)ivy(g,[[-.86,2.056,.063,2.486,1.947],[.411,3.52,.024,1.205,1.186]])
+  }
+  water(f,9.16)
+  water(r,9.16)
+  const service=streetRange({id:'north/randolph/service',period:1907,from:[191.45,32.64],
+    to:[207.74,26.39],depth:6.06,eaves:6.33,wall:material('brick','#a97752'),
+    gableEnds:K,roof:{rise:1.756,cover:lead},source,inferred})
+  for(const g of [service.front,service.rear]){
+    for(let j=-2;j<=2;j++){
+      const u=j*g.w/5
+      if(j===1)g.door({id:'entry',x:u,width:1.933,height:2.832,paint:oak,kind:'boarded',paired:true})
+      else lightSash(g,u,1.88)
+      lightSash(g,u,4.873,1.344,1.579)
+    }
+    water(g,6.33)
+  }
+  for(const k of K)lightSash(service.ends[k],0,4.773,1.238,1.641)
+  stack(service.front,7.373,-3.03,7.361,2)
 }
 
 export function randolph(s){
   hotel(s)
   adjoining(s)
-  districtPlan(s,'north/randolph',drawDistrict)
-}
-
-export function drawDistrict(s){
-  returns(s)
+  returns()
 }

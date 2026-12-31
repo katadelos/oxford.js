@@ -28,7 +28,7 @@ function entry(f,x,paint=green,width=1.02){
     paired,paint,trim:paint,fanlight:paired?undefined:'square',fanHeight:paired?0:.32})
 }
 function range(id,i,depth,eaves,rise,wall,colour=slate){
-  const spec={id:'red-lion/'+id,period:1911,source,inferred,depth,eaves,wall,
+  const spec={id:'red-lion/'+id,period:1907,source,inferred,depth,eaves,wall,
     roof:{kind:'pitched',rise,cover:material('slate',colour)}}
   const {front:f,rear:r,ends,ridge}=typeof i==='number'?
     mitredRange({...spec,from:edge[i],to:edge[i+1],previous:edge[i-1],next:edge[i+2]}):
@@ -100,12 +100,12 @@ export function redLionSouth(){
   brickSashes(yard.f,5.34,[-1.24,1.52],1.24,1.73)
   lights(yard.r,5.34,[-1.42,1.42],1.08,1.41)
   yard.flue(-1,3)
-  const south=range('gloucester-end',6,5.46,6.3,2.04,wash,tile)
+  const south=range('gloucester-end',6,4.23,6.3,2.04,wash,tile)
   entry(south.f,-2.27,oak)
   lights(south.f,1.68,[.12,2.21],1.17,1.48)
   lights(south.f,4.74,[-2.27,.12,2.21],1.04,1.43)
   lights(south.r,4.71,[-1.3,1.3],.91,1.16,'casement')
-  lights(south.ends[1],4.71,[-1.77,1.77])
+  lights(south.ends[1],4.71,[-1.008,1.008],1.046)
   south.flue(1)
 
   const west=range('west-return',[[113.67,106.35],[107.43,96.85],[-1,1]],8.08,7.32,2.79,brick)

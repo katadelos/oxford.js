@@ -1,7 +1,9 @@
+import {flowers} from './redLionCourt.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {lamp} from '../central/pavement.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {material} from '../../architecture/materials.js'
-import {stack,oak,slate} from '../../architecture/range.js'
+import {stack,oak,slate,groundLevel} from '../../architecture/range.js'
 import {crossGable} from '../../architecture/gable.js'
 
 const line=[[101.72,63.67],[102.77,70.1],[104.67,79.28],[111.91,82.97],
@@ -28,7 +30,10 @@ function plot(i,name,depth,eaves,wall,rise,cover=grey,source=plan+yard){
     from:line[i],to:line[i+1],previous:line[i-1],next:line[i+2],depth,eaves,wall,roof:{rise,cover,frontFascia:name!=='inn'}})
   f.course({y:.18,height:.4,depth:.095,material:stone})
   const pipe=f.w/2-.19
-  if(name!=='bend')f.cyl(pipe,eaves/2,.094,.057,.057,eaves,iron,8)
+  if(name!=='inn')eavesGutter(f,f.w,eaves-.04)
+  if(name!=='bend')fallPipe(f,pipe,eaves-.04,groundLevel(f,pipe,.12))
+  eavesGutter(r,r.w,eaves-.05)
+  fallPipe(r,-r.w/2+.21,eaves-.05,groundLevel(r,-r.w/2+.21,.12))
   function chimney(side,n=2){
     const x=side<0?ridge[0]+n*.2+.29:side>0?ridge[1]-n*.2-.29:0
     stack(f,x,eaves+rise-.36,-depth/2,n,brown)
@@ -56,6 +61,7 @@ function inn(){
   for(const [a,b] of [[-f.w/2,-4.33],[-1.75,1.38],[3.96,f.w/2]]){
     f.box((a+b)/2,6.07,.045,b-a,.18,.09,grey)
   }
+  fallPipe(f,1.37,6.119,groundLevel(f,1.37,.11))
   for(const x of [-3.04,2.67]){
     // Sink the two cheeks to the slate plane, meeting it 1.38 m uphill.
     for(const k of [-1,1])f.box(x+k*1.21,6.76,-.78,.16,1.2,1.3,lime)
@@ -64,12 +70,12 @@ function inn(){
       rise:1.52,depth:3.15,wall:lime,cover:grey,coping:iron})
     lights(attic,6.99,[0],1.05,1.31)
   }
-  for(const y of [3.55,6.34]){
-    f.box(-3.04,y-.07,.19,1.12,.16,.36,oak)
-    for(const [x,h] of [[-.37,.21],[-.13,.31],[.11,.18],[.34,.28]]){
-      f.box(-3.04+x,y+h/2,.22,.28,h,.25,'#485335',x)
-      f.box(-3.04+x,y+h,.29,.095,.085,.096,'#c48167',x)
-    }
+  flowers(f,-3.04,3.522,.205,0)
+  flowers(f,-3.04,6.321,.191,1)
+  for(const k of [-1,1]){
+    f.box(bar-.56+k*.94,4.34,.097,.044,1.347,.046,oak)
+    f.box(bar-.56,4.34+k*.65,.102,1.917,.051,.063,oak)
+    for(const j of [-1,1])f.ball(bar-.56+k*.899,4.34+j*.609,.139,.013,.013,.011,iron)
   }
   for(const [id,x,width] of [['private',-.51,1.24],['pair',2.67,1.68]]){
     f.door({id,x,width,height:2.29,paired:true,kind:'glazed',paint:oak,trim:oak})

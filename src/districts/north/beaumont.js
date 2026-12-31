@@ -6,6 +6,8 @@ import {patch} from '../../architecture/nearby.js'
 import {perimeter} from '../../architecture/geometry/perimeter.js'
 import {facingDepth} from '../../core/facade.js'
 import {beaumontReturn} from './beaumontReturn.js'
+import {westernGardens} from './beaumontGardens.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 
 const bath=material('ashlar','#d8c6a5'),brick=material('brick','#985e49')
 const stone='#cfbc99',light='#e3d4b6',iron='#343732',slate='#57575b'
@@ -185,6 +187,23 @@ function attic(model,s,depth,eaves,mansard,end,bays){
   for(const i of [-1,0,1])s.cyl(x,y+1.058,-depth/2+.49*i,.15,.194,.564,'#ac6847',9)
 }
 
+// POX0101219. Against the tall west corner the street name and the
+// end of the string stand out from the uninterrupted pale wall. Keep
+// the first flight above the neighbouring service roofs on the east.
+function gloucester(model,frame,end,depth,eaves){
+  const f=model.elevation('gloucester',face(frame,end*frame.w/2,-depth/2,end*pi/2),
+    {width:depth,base:-1.06,top:eaves,wall:bath,skin:true})
+  const u=-end*(depth/2-1.372)
+  f.sign('GLOUCESTER ST.',u,4.633,.028,1.946,.294,'#e2ddcf','#41423b')
+  for(const y of [.583,4.291,10.913,11.423])
+    f.moulding({y,colour:stone,profile:[[0,-.077],[.107,-.077],[.107,-.022],[.141,-.022],[.141,.036],[0,.071]]})
+  if(end===1){
+    for(const [x,y] of [[-2.016,5.842],[1.342,4.381],[-2.016,9.124],[1.342,7.613]])
+      f.opening({id:'landing-'+y,x,y,kind:'sash',width:1.126,height:1.826,lights:3,rows:4})
+    f.door({id:'side',x:2.876,width:1.105,height:2.178,fanlight:'square',fanHeight:.353,paint:'#454438'})
+  }
+}
+
 export function terrace(s,corners,depths,side){
   const row=(side===1?'n':'s')+(corners[0][0]<80?'w':'e')
   const fronts=[]
@@ -196,13 +215,19 @@ export function terrace(s,corners,depths,side){
     const id='beaumont/'+row+'-'+(i+1)
     const model=building(frame,{id,period,source,inferred,width,depth,eaves,base,wall:bath,
       roof:{kind:mansard?'mansard':'hipped',cover:slate,rise:mansard?2.94:2.58}})
-    const inset=end*facingDepth
+    const returnHand=row==='sw'&&i===9?-1:row==='se'&&!i?1:0
+    const inset=(end||returnHand)*facingDepth
     frame.box(-inset/2,(eaves+base)/2,-depth/2,width-Math.abs(inset),eaves-base,depth-2*facingDepth,brick)
     frame.block(0,-depth/2,width,depth)
     const f=model.elevation('front',frame,{skin:true})
     const rear=model.elevation('rear',face(frame,-inset/2,-depth,pi),
       {width:width-Math.abs(inset),skin:true,wall:brick})
     fronts.push(f)
+    if(returnHand)gloucester(model,frame,returnHand,depth,eaves)
+    if(side<0){
+      eavesGutter(rear,rear.w,eaves-.029)
+      fallPipe(rear,rear.w/2-.16,eaves-.029,groundLevel(rear,rear.w/2-.16,.2))
+    }
     if(end){
       const sideFace=beaumontReturn(model,frame,end,depth,eaves)
       if(end===1)fronts.push(sideFace)
@@ -219,8 +244,17 @@ export function terrace(s,corners,depths,side){
       }
       f.opening({kind:'sash',id:'first-'+j,x,y:5.965,width:1.23,height:2.504,rows:6})
       f.opening({kind:'sash',id:'second-'+j,x,y:9.237,width:1.17,height:1.592,rows:4})
-      for(const [floor,y] of [2.38,5.95,9.23].entries())
-        rear.opening({kind:'sash',id:'room-'+floor+'-'+j,x:-x-inset/2,y,width:.99,height:1.61})
+      const u=-x-inset/2
+      const service=side<0&&!(row==='se'&&[0,2].includes(i))&&
+        (row==='se'&&[7,10].includes(i)?j===0:j===entry)
+      for(const [floor,y] of [2.38,5.95,9.23].entries()){
+        if(service&&!floor){
+          rear.door({id:'garden',x:u,width:1.074,height:2.199,fanlight:'square',fanHeight:.381,
+            paint:'#394437',trim:light,sill:groundLevel(rear,u,.321)+.188})
+          rear.box(u,groundLevel(rear,u,.321)+.027,.217,1.451,.254,.551,bath)
+          rear.box(u,2.952,.111,1.498,.169,.416,bath)
+        }else rear.opening({kind:'sash',id:'room-'+floor+'-'+j,x:u,y,width:.99,height:1.61})
+      }
       if(rail==='guards')balcony(f,x,1.526,false)
     }
     if(rail==='rail')balcony(f,0,width-spacing+1.674,false)
@@ -236,6 +270,7 @@ export function beaumontNorthEast(s){
 }
 
 export function beaumont(s){
+  westernGardens(s)
   terrace(s,[[4,-16.9],[10.3,-17],[15.9,-17.15],[21.6,-17.38],[29.8,-17.68],[37.6,-18],[44.2,-18.23],[50.9,-18.52],[57.6,-18.92],[66.35,-19.55],[73.65,-20.16]],
     [10.1,10.3,12.22,13.29,11.8,10.41,11.1,11.03,10.4,9.84],1)
   terrace(s,[[13.8,.9],[21.5,.73],[28.4,.52],[34.6,.38],[40.45,.25],[46.7,.13],[53.1,-.19],[59.7,-.68],[65.8,-1.15],[72.3,-1.73],[79.05,-2.15]],

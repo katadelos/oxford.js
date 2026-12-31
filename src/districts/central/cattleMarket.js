@@ -2,10 +2,17 @@ import * as T from 'three'
 import {cow} from '../../activity/cattle.js'
 import {penCircuit,cattleStep} from '../../activity/herd.js'
 import {material} from '../../architecture/materials.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {placed} from '../../core/placement.js'
 import {pens,cartways,edge,stockPlot,stockRelief,stockRise} from '../../survey/stockYard.js'
 
 const timber=['#766657','#806e59','#8c7861','#786551'].map(tint=>material('wood',tint))
 const iron=material('iron','#413d37')
+const bright=material('iron','#68635b')
+const bar=stockSection('market-round-bar',Array.from({length:10},(_,i)=>
+  [.5*Math.cos(i*Math.PI/5),.5*Math.sin(i*Math.PI/5)]))(iron)
+const post=stockSection('market-post',[
+  [-.5,-.46],[-.46,-.5],[.46,-.5],[.5,-.46],[.5,.46],[.46,.5],[-.46,.5],[-.5,.46]])
 const {left,top,width,depth,density}=stockPlot
 function* yard(s,rand){
   // A thin ground-following surface keeps the gravel and wheel tracks on
@@ -200,22 +207,42 @@ export function* cattleMarket(s){
     // The May 1908 fair views POX0116262/64 retain the open pen grid.
     function stake(u,v){
       const [X,Z]=at(u,v),wood=timber[Math.floor(rand()*4)]
-      s.box(X,.695,Z,.174,1.53,.174,wood,-a)
-      s.cyl(X,1.513,Z,.032,.124,.106,wood,4,0,0,Math.PI/4-a)
+      s.box(X,.695,Z,1.53,.174,.174,post(wood),-a,Math.PI/2)
+      s.cyl(X,1.515,Z,.026,.123,.11,wood,4,0,0,Math.PI/4-a)
+      // Thin hoops below the weathering and the swelling at the foot.
+      s.box(X,1.433,Z,.182,.039,.182,iron,-a)
+      s.box(X,.13,Z,.184,.116,.184,iron,-a)
     }
     // Through bars let into the posts. The middle third of each cross
     // fence is treated as a removable panel with a keeper at either end.
     function hurdle(u,v,L,along,gate=false){
-      const [X,Z]=at(u,v),yaw=along?-a:Math.PI/2-a
+      const f=placed(s,...at(u,v),along?-a:Math.PI/2-a,0)
       const col=timber[Math.floor(rand()*4)]
       const offset=along?.066:0
       for(const y of [.286,.624,.962,1.3])
-        s.box(X,y+offset,Z,L-(gate?.24:.15),.046,.046,iron,yaw)
+        f.box(0,y+offset,0,L-(gate?.24:.15),.046,.046,bar)
       if(!gate)return
+      // The top and bottom flats fold round the loose stile. The hinge
+      // pin sits outside the post, the sliding bolt on the opposite hand.
       for(const k of [-1,1]){
-        const [A,B]=at(u+k*(L/2-.13),v)
-        s.box(A,.859,B,.072,1.139,.076,col,yaw)
-        for(const y of [.352,1.366])s.box(A,y,B,.112,.074,.096,iron,yaw)
+        const x=k*(L/2-.13)
+        f.box(x,.859,0,.072,1.139,.076,col)
+        for(const y of [.352,1.366]){
+          f.box(x,y,0,.081,.074,.086,iron)
+          f.box(x+k*.074,y,.065,.217,.059,.051,iron)
+          f.cyl(x,y,.097,.016,.019,.016,bright,6,0,Math.PI/2)
+          f.cyl(x+.135*k,y,.096,.018,.022,.018,bright,6,0,Math.PI/2)
+          if(k<0){
+            f.cyl(x-.046,y,.105,.022,.022,.127,iron,9)
+            f.cyl(x-.046,y+.065,.105,.028,.031,.014,bright,9)
+          }
+        }
+        if(k>0){
+          f.box(x,1.19,.059,.069,.082,.063,iron)
+          f.box(x+.135,1.19,.099,.061,.086,.029,iron)
+          f.box(x-.031,1.19,.068,.396,.024,.024,bar)
+          f.cyl(x-.198,1.153,.068,.013,.013,.097,iron,8)
+        }
       }
     }
     // The short fourth run shares its west rail with the adjacent pens.

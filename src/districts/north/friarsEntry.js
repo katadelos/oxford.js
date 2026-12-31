@@ -1,6 +1,8 @@
+import {stableGate} from './redLionCourt.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import * as T from 'three'
 import {material} from '../../architecture/materials.js'
-import {stack,wall,slate,oak,run} from '../../architecture/range.js'
+import {stack,wall,slate,oak,run,groundLevel} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {streetHouse,sash} from '../../architecture/streetHouse.js'
@@ -24,9 +26,12 @@ function door(f,x,paint=oak,paired=false){
 // Only cut the exposed gable. The opposed end often disappears into a
 // taller party wall. Positions on a return run from left to right outside.
 function range(id,from,to,depth,eaves,finish,rise,end,source=lane){
-  const {front,rear,ends}=streetRange({id:'friars-entry/'+id,period:1911,source,inferred,
+  const {front,rear,ends}=streetRange({id:'friars-entry/'+id,period:1907,source,inferred,
     from,to,depth,eaves,wall:finish,roof:roof(rise),gableEnds:end?[end]:undefined})
-  front.cyl(0,eaves-.11,.16,.084,.084,front.w,iron,8,Math.PI/2)
+  for(const f of [front,rear]){
+    eavesGutter(f,f.w,eaves-.068)
+    fallPipe(f,-f.w/2+.184,eaves-.068,groundLevel(f,-f.w/2+.184,.181))
+  }
   return {front,rear,side:ends?.[end],chimney:(x,n=2)=>stack(front,x,eaves+rise-.28,-depth/2,n,red)}
 }
 
@@ -36,7 +41,7 @@ function shops(){
   const corner=[98.87,51.12],first=[105.75,50.22],second=[111.44,50.14]
   const third=[117.13,50.08],fourth=[124.66,49.62],last=[130.75,49.25]
   const west=range('gloucester-corner',corner,first,9.45,8.45,soot,2.29,-1)
-  west.front.shop({tint:green,entry:1,lights:3})
+  west.front.shop({tint:green,entry:1,lights:3,trade:'parcels',shelves:2})
   for(const y of [4.96,7.26]){
     lights(west.front,y,[-2.28,.1,2.43])
     lights(west.side,y,[-3,0,3])
@@ -45,7 +50,7 @@ function shops(){
   lights(west.side,1.69,[0,3],1.53,1.78)
   lights(west.rear,5,[-1.9,1.9])
   west.chimney(2.72,4)
-  const common={period:1911,source:lane,inferred,bays:2}
+  const common={period:1907,source:lane,inferred,bays:2}
   streetHouse({...common,id:'friars-entry/narrow-shop',from:first,to:second,
     depth:8.3,eaves:7.99,wall:red,roof:roof(2.08),storeys:[sash,{...sash,width:.98}],
     shop:{entry:-1,tint:'#4e342a',lights:2}})
@@ -119,7 +124,7 @@ function north(){
   lights(gate.rear,4.57,[-3.6,.31,3.46])
   door(gate.rear,.31)
   gate.chimney(-4.56)
-  wall(179.7,40.02,182.25,39.25,2.43,soot)
+  stableGate()
   // Plain east fire wall faces the narrow seam against the Randolph rear.
   const end=range('randolph-yard',[184.3,38.31],[191.45,35.42],5.89,4.36,red,1.58,-1)
   door(end.front,-1.94,green,true)
@@ -135,7 +140,11 @@ function yardWall(){
   const quad=mouldings(wallLine),brick=new T.Color(soot.tint),shade=new T.Color('#594035')
   const half=wallLine.w/2,d=.207,spring=2.11,rise=.17,head=spring+rise+.18
   wallLine.box(0,(3.12+head)/2,0,wallLine.w,3.12-head,2*d,soot)
-  wallLine.box(0,3.12,0,wallLine.w,.142,.486,red)
+  const pitch=wallLine.w/17
+  for(let j=-8;j<=8;j++){
+    wallLine.box(j*pitch,3.147,0,pitch-.007,.121,.51,red)
+    wallLine.box(j*pitch,3.208,0,pitch-.008,.038,.479,'#935944')
+  }
   let left=-half
   function pier(right){
     const centre=(left+right)/2
@@ -145,6 +154,21 @@ function yardWall(){
   for(const [centre,r] of [[2.75-half,.635],[6.45-half,.643]]){
     pier(centre-r)
     const radius=(r*r+rise*rise)/(2*rise),sweep=Math.asin(r/radius)
+    // Turn each header through the arc. Separate the soffit from the
+    // reveal with a narrow radial mortar bed on both faces.
+    for(let j=-6;j<=6;j++){
+      const a=2*sweep*j/13,rr=radius+.091
+      for(const k of [-1,1])wallLine.box(centre+rr*Math.sin(a),spring+rise-radius+rr*Math.cos(a),
+        k*.205,2*radius*sweep/13-.005,.177,.048,red,0,-a)
+    }
+    for(const k of [-1,1]){
+      const u=centre+k*(r+.068)
+      wallLine.box(u,.203,0,.161,.497,.464,'#938069')
+      for(const y of [.543,1.731]){
+        wallLine.cyl(u,y,.251,.018,.018,.087,iron,9)
+        wallLine.box(u,y,.226,.033,.161,.041,iron)
+      }
+    }
     let x=centre-r,y=spring
     for(let i=1;i<=12;i++){
       const t=sweep*(i/6-1),u=centre+radius*Math.sin(t),v=spring+rise+radius*(Math.cos(t)-1)

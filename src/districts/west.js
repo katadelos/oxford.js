@@ -315,7 +315,7 @@ export function* westSteps(s){
   georgeSW(lots);yield
   worcester(lots);yield
   magdalen(lots);yield
-  greenRanges();yield
+  greenRanges(lots);yield
   greenFront();yield
   yield* cattleMarket(lots)
   redLion(lots);yield

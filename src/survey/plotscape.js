@@ -119,6 +119,9 @@ function* exclusionMask(){
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // Worcester Street fig.10 (1900). The triangular garden north of
+    // Gloucester Lane is still open, before the later infill on Beaumont.
+    [[-37,5],[-11,1],[4,.4],[6,8],[-32,32],[-36,28]],
     // OS 1900 and St Peter's HIA p5. Leave the schoolyards and
     // parish gardens open, before the interwar college ranges and
     // the later halls beside Wesley. Keep the wharf cart yards clear.

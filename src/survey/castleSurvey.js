@@ -257,6 +257,29 @@ export const northRoads=[
   [[[611.8,-190],[617.8,-171.6],[623.7,-152.3],[628.2,-145.3],[645.3,-150.7],[657.9,-151.6],[675,-149.4]],2.48,false],
  ]
 
+// OS city and north sheets, POX0102983 and POX0102886/7. The bend
+// opens out opposite the theatre. Carry the flags back to the door
+// lines on both chords, leaving the two cross streets open.
+const george=northRoads[3]
+frontagePavement(george,'left',[109,137.7],[255,96],[
+  null,[[125,128.5],[125.46,130.23]],[[138,123.4],[138.68,127.41]],
+  [[160,119.6],[160.48,121.68]],[[176.32,115.95],[176.78,118.91]],
+  [[186.19,113.73],[186.76,116.43]],[[196,109.5],[196.76,113.09]],
+  [[211,104.7],[211.99,106.71]],[[230,97.6],[230.78,99.91]],
+  [[245,91.6],[245.91,94.36]],null
+],[northRoads[6],northRoads[7],northRoads[14]])
+const twining=[[116.6,143.71],[114.165,140.89]]
+frontagePavement(northRoads[4],'left',[109,137.7],[115.95,159],[
+  twining,[[117.382,147.183],[115.291,146.51]],[[118.971,154.242],[117.114,153.28]],null
+])
+frontagePavement(george,'right',[109,137.7],[240,101],[
+  twining,[[129.4,140.83],[128.87,138.54]],
+  [[148.56,136.62],[147.91,134.51]],[[164.19,133.19],[163.69,130.15]],
+  [[182.53,129.26],[181.89,126.25]],[[191.93,127.25],[191.21,123.85]],
+  [[197.04,126.04],[196.31,122.39]],[[207.4,122.55],[206.15,119.64]],
+  [[224.1,116.31],[222.81,112.39]],[[237.33502,111.22],[235.49,107.24]],null
+])
+
 // Taunt POX0137316, 1912. The kerb sweeps across Martyr's corner.
 // The oblique shop door lies several flags behind the turning point.
 // Keep the common joint clear of both carriageways, OS city plate.
@@ -273,6 +296,21 @@ frontagePavement(northRoads[15],'right',[251,83.9],[280,75.7],[
 // in POX0146872. The kerb rounds the hotel in front of the projecting
 // dining-room bay. The two runs share the joint on the corner bisector.
 const beaumont=northRoads[13],magdalen=northRoads[14],balliol=northRoads[16]
+// West side. The display windows take a shallower line than the
+// carriageway. Keep the opening to Friars Entry north of the big shop.
+frontagePavement(magdalen,'left',[251,83.9],[231.1,13.3],[
+  null,[[239.51,78.63],[243.75,77.34]],[[235.54,65.75],[240.2,64.34]],
+  [[232.37,55.25],[237.11,53.82]],[[232.729,54.726],[236.994,53.45]],
+  [[224.281,27.811],[229.151,26.365]],[[223.69,27.59],[229.04,26.01]],null
+],[northRoads[33]])
+// Follow the shallow south terrace bends. Carry the back of the
+// flags past the cellar guards and break both edges at Gloucester St.
+frontagePavement(beaumont,'right',[-9,-7.8],[159,-23.3],[
+  null,[[13.8,.9],[13.78,-2.759]],[[40.45,.25],[40.32,-3.581]],
+  [[53.1,-.19],[52.88,-4.038]],[[65.8,-1.15],[65.39,-5.798]],
+  [[79.05,-2.15],[78.63,-6.811]],[[92.8,-4],[92.486,-7.873]],
+  [[125.51,-7.32],[124.99,-11.675]],[[136.1,-8.95],[135.6,-13.06]],null
+],[northRoads[28]])
 const corner=randolphPoint(-19.22,0),mitre=[217.19,-31.97]
 frontagePavement(beaumont,'right',[159,-23.3],[221.7,-38.1],[
   null,[[163.86,-15.16],[163.1,-18.48]],

@@ -40,6 +40,11 @@ export function streetLamps(){
     const [a,b]=foot(j-1),[A,B]=foot(j),t=(z-b)/(B-b)
     lamp(a+t*(A-a),z)
   }
+  // The centre line and the two traced kerbs part company alongside
+  // the theatre. Set the inferred standards in the outer course of
+  // flags. The pair either side of the theatre door belongs to its bay.
+  for(const [x,z] of [[118.31,140.674],[149.03,134.654],[168.78,119.372],
+    [185.76,125.658],[201.61,110.898],[216.59,115.345],[227.92,100.521]])lamp(x,z)
   // Assign the documented 1893 scheme to the closest available posts.
   // Carfax and the High (including the Mitre), Cornmarket, Magdalen
   // Street and St Aldate's. Three more standards are in queen.js.
@@ -54,6 +59,7 @@ export function streetLamps(){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
       if(length<14)continue
+      if(line===northRoads[3][0]&&a>=109&&a<240)continue
       // Only the two carriage-canopy lanterns beside the Randolph door
       // (Taunt POX0146872). The churchyard arc follows the traced kerb.
       if(line===northRoads[13][0]&&a===185)continue

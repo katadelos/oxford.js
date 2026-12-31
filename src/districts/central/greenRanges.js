@@ -1,5 +1,10 @@
 import {material} from '../../architecture/materials.js'
-import {face,run,stack,slate,iron,trim} from '../../architecture/range.js'
+import {face,run,stack,slate,iron,trim,brickHead,groundLevel,sides} from '../../architecture/range.js'
+import {perimeter} from '../../architecture/geometry/perimeter.js'
+import {fallPipe,eavesGutter} from '../../architecture/roofs/eavesIron.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {ivy} from '../../landscape/shoots.js'
+import {marketEdges} from './marketEdges.js'
 import {streetRange,projection} from '../../architecture/stoneRange.js'
 
 // OS 1:2500, 1900 (Asset Heritage AHC/10169, fig.3). The north inset
@@ -12,6 +17,44 @@ const red=material('brick','#995b45'),stock=material('brick','#ac7756'),
   lime=material('render','#d6c6aa'),stone=material('rubble','#bfae91'),
   tile='#834b38',green='#35483a',blue='#374757',wood='#584331'
 
+const coping=stockSection('green-step',[
+  [-.5,-.5],[.335,-.5],[.335,-.447],[.379,-.447],[.379,-.5],
+  [.482,-.5],[.5,-.438],[.5,.347],[.489,.391],[-.5,.5]
+])(material('ashlar','#baab93'))
+
+function plinth(faces){
+  perimeter(faces,{closed:false}).moulding({y:.127,colour:stone,
+    profile:[[-.012,-.556],[.078,-.556],[.078,.168],[.066,.18],[.066,.213],
+      [.084,.219],[.084,.241],[.078,.247],[.024,.271],[-.012,.271]]})
+}
+
+function drain(f,x,h,level=.04){
+  fallPipe(f,x,h-.034,groundLevel(f,x,.21)+level,.182,.119)
+}
+
+// Taunt's brick row starts with two dark, close-set entries sharing
+// a flat hood. Each end has its own back plate and a shaped timber knee.
+function hood(f,x,width,y,paint){
+  f.box(x,y,.173,width,.141,.379,paint)
+  f.box(x,y+.076,.172,width+.064,.031,.418,iron)
+  f.box(x,y-.056,.35,width+.021,.046,.052,paint)
+  f.box(x,y-.026,.38,width+.034,.018,.026,trim)
+  for(const k of sides){
+    const u=x+k*(width/2-.111)
+    f.box(u,y-.197,.06,.121,.334,.137,paint)
+    f.beam(u,y-.338,.105,u,y-.083,.311,.071,paint)
+    f.cyl(u,y-.267,.132,.012,.015,.015,iron,6,0,Math.PI/2)
+  }
+}
+
+function doorstep(f,x,w){
+  f.box(x,.002,.187,w+.166,.222,.402,coping)
+  // Half-round scraper clears the opening side of the threshold.
+  const u=x+(x>0?1:-1)*(w/2+.143),g=groundLevel(f,u,.277)+.103
+  for(const z of [.16,.371])f.cyl(u,g+.059,z,.012,.012,.184,iron,9)
+  f.box(u,g+.151,.266,.011,.033,.231,iron)
+}
+
 function range(id,from,to,depth,eaves,wall,cover,end){
   const rise=Math.min(cover===tile?3.1:2.54,depth*(cover===tile?.409:.305))
   const s=run(...from,...to)
@@ -22,7 +65,8 @@ function range(id,from,to,depth,eaves,wall,cover,end){
     inferred:'Plot divisions approximate. Heights, uses, openings and finishes conjectural.',
     gableEnds:id==='mews-6'?[-1,1]:end?[end]:undefined
   },s)
-  front.box(0,eaves-.095,.134,s.w,.112,.114,iron)
+  eavesGutter(front,s.w,eaves-.034,.182)
+  eavesGutter(rear,s.w,eaves-.034,.182)
   // Only the north end of this deep Beaumont plot clears both neighbours.
   if(id==='mews-6'){
     for(const k of [-1,1]){
@@ -47,9 +91,9 @@ function range(id,from,to,depth,eaves,wall,cover,end){
         }
       }
     }
-    side.course({y:.12,height:.53,z:.013,depth:.098,material:stone})
     for(const k of [-1,1])side.beam(k*(depth/2+.04),eaves-.12,.055,0,eaves+rise-.12,.055,.135,trim)
   }
+  plinth([ends[-1],front,ends[1]].filter(Boolean))
   return {front,rear,rise}
 }
 
@@ -78,12 +122,13 @@ function cottage(id,from,to,d,h,wall,cover,paint,door,bays,upper,end){
   const head=low?2.12:2.49
   f.door({id:'entry',x:door,width:1.02,height:head-.12-(low?0:.32),paint,
     kind:low?'boarded':'panelled',fanlight:low?null:'square',fanHeight:low?0:.32})
-  f.box(door,head+.112,.036,1.42,.164,.286,low?wood:trim)
-  f.course({y:.12,height:.53,z:.013,depth:.098,material:stone})
+  hood(f,door,1.427,head+.159,low?wood:trim)
+  doorstep(f,door,1.02)
   for(const [i,x] of bays.entries()){
     const height=low?1.09:1.51,width=low?1.54:1.28
     light(f,'ground-'+i,x,head-height/2,width,height,kind,low?3:2,low?3:4)
-    f.box(x,head+.095,.012,width+.27,.166,.151,low?wood:stock)
+    if(low)f.box(x,head+.095,.012,width+.27,.166,.151,wood)
+    else brickHead(f,x,head+.018,width,wall===lime?lime:stock)
   }
   for(const [i,x] of upper.entries()){
     light(f,'chamber-'+i,x,tall?4.22:h-1.44,low?1.28:1.09,low?.98:1.39,kind,low?2:3,low?3:4)
@@ -105,7 +150,8 @@ function cottage(id,from,to,d,h,wall,cover,paint,door,bays,upper,end){
     rear.door({id:'service',x:-hand*1.11,width:.93,height:1.98,paint:wood,kind:'boarded'})
     if(id.startsWith('west-')&&d>6.4)light(rear,'stair',hand*1.32,h-1.85,.83,1.01,'casement',2,3)
   }
-  f.cyl(hand*(f.w/2-.178),h/2-.06,.135,.049,.065,h-.12,iron,7)
+  drain(f,hand*(f.w/2-.178),h,.105)
+  drain(rear,-hand*(f.w/2-.18),h)
   stack(f,-hand*(f.w/2-.59),h+rise-.14,-d/2,2,red)
 }
 
@@ -121,12 +167,14 @@ function terrace(id,from,to,d,wings,end){
     const x=(i+.5)*bay-f.w/2,k=i%2?-1:1
     const door=x-k*bay*.27,room=x+k*.77
     f.door({id:'entry-'+i,x:door,width:1.01,height:2.1,paint:k>0?green:wood,fanlight:'square',fanHeight:.34})
-    f.box(door,2.7,.065,1.43,.16,.31,trim)
+    doorstep(f,door,1.01)
+    if(i===0||i===count-1)hood(f,door,1.472,2.767,trim)
+    else if(k<0)hood(f,x+bay/2,bay*.46+1.481,2.767,trim)
     for(const [floor,u,y,w,l] of [
       ['ground',room,1.72,1.32,1.68],['first',room,4.52,1.21,1.62],['second',room,7.13,1.12,1.29]
     ]){
       light(f,floor+'-'+i,u,y,w,l)
-      f.box(u,y+l/2+.107,.015,w+.23,.185,.103,stock)
+      brickHead(f,u,y+l/2+.016,w,stock)
     }
     const depth=wings[i]
     if(depth){
@@ -140,11 +188,16 @@ function terrace(id,from,to,d,wings,end){
     if(k===1)light(rear,'landing-'+i,-door,5.42,.83,1.27,'casement',2,3)
     if(k===1){
       stack(f,x+bay/2,h+rise-.15,-d/2,4,red)
-      rear.cyl(-x-bay/2,h/2-.06,.135,.055,.067,h-.12,iron,7)
-      f.cyl(x+bay/2,h/2-.06,.135,.055,.067,h-.12,iron,7)
+      drain(rear,-x-bay/2,h)
+      drain(f,x+bay/2,h,.105)
     }
   }
-  f.course({y:.18,height:.65,z:.013,depth:.104,material:stone})
+  // Three courses of oversailing brick. Stretch the closer under each
+  // stack without changing the projection of the individual headers.
+  const n=Math.round(f.w/.236),step=f.w/n
+  f.box(0,h-.269,.036,f.w,.076,.106,red)
+  for(let i=0;i<n;i++)f.box((i+.5-n/2)*step,h-.194,.068,.106,.075,.151,i%5?red:stock)
+  f.box(0,h-.122,.087,f.w,.071,.194,red)
 }
 
 function store(id,from,to,d,h,wall,x,width,loft,end,wing){
@@ -391,7 +444,8 @@ function pointedCottage(id,from,to,d,h,rise,wall,hand,wide){
   const f=ends[1],rear=ends[-1]
   const door=hand*(w/2-.91)
   f.door({id:'entry',x:door,width:1.04,height:2.09,paint:hand>0?wood:green,kind:'boarded'})
-  f.box(door,2.32,.047,1.46,.17,.24,wood)
+  hood(f,door,1.419,2.371,wood)
+  doorstep(f,door,1.04)
   const shop=-hand*.82
   light(f,'ground',shop,1.54,wide?3.12:2.12,1.49,'fixed',wide?5:3,4)
   f.course({y:.22,height:.61,z:.016,depth:.11,material:stone})
@@ -407,12 +461,17 @@ function pointedCottage(id,from,to,d,h,rise,wall,hand,wide){
     for(const k of [-1,1])light(f,'chamber-'+k,k*w*.22,4.04,id===5?1.52:1.19,1.39,'casement',id===5?3:2,3)
   }
   light(f,'loft',hand*.19,h+.88,wide?1.04:1.32,wide?1.05:1.26,'casement',2,3)
-  for(const k of [-1,1])f.beam(k*(w/2+.04),h-.06,.072,0,h+rise-.02,.072,.15,wood)
+  for(const k of sides){
+    f.beam(k*(w/2+.04),h-.06,.072,0,h+rise-.02,.072,.15,wood)
+    f.beam(k*(w/2+.04),h-.074,.151,0,h+rise-.034,.151,.041,trim)
+    f.beam(k*(w/2-.089),h-.099,.116,0,h+rise-.209,.116,.034,wood)
+  }
   // Each valley drains to one hopper shared at the party line.
   if(id!==5){
     const x=w/2-.09
-    f.box(x,h-.25,.204,.263,.27,.239,iron)
-    f.cyl(x,h/2-.169,.182,.053,.053,h-.34,iron,8)
+    f.cyl(x,h-.231,.184,.193,.089,.249,iron,4,0,0,Math.PI/4)
+    f.box(x,h-.103,.182,.299,.044,.287,iron)
+    drain(f,x,h-.209,.105)
   }
   rear.door({id:'yard',x:-door,width:.94,height:2,kind:'boarded',paint:wood})
   light(rear,'kitchen',hand*.91,1.61,1.37,1.18,'casement',2,3)
@@ -479,7 +538,61 @@ function dispensaryRoad(){
   }
 }
 
-export function greenRanges(){
+// POX0143907, 1900, looking east. Match the near-blank gable,
+// unequal boarded lights and the low slate pitch to the fork of
+// Gloucester Lane. The identification of this particular plot is
+// tentative. The lane-side door is out of view.
+function fork(){
+  const {front:f,rear,ends}=streetRange({id:'gloucester-green/fork',period:1900,
+    from:[-18.46,27.64],to:[-18.46,34.204],depth:5.91,eaves:4.514,
+    wall:material('render','#b7ac92'),roof:{rise:1.776,cover:slate},gableEnds:sides,
+    source:source+' POX0143907, Gloucester Green, 1900, looking east.',
+    inferred:'Position at the fork, rear and flank openings, colours and measurements.'})
+  perimeter([ends[-1],f,ends[1]],{closed:false}).moulding({y:2.775,colour:stone,
+    profile:[[0,-.069],[.099,-.069],[.132,-.034],[.132,.02],[.018,.063],[0,.063]]})
+  plinth([ends[-1],f,ends[1]])
+  for(const [x,w,h,head] of [[-1.456,1.282,1.424,2.147],[1.836,.941,1.096,1.977]]){
+    light(f,'upper-'+x,x,3.581,1.116,1.284,'sash',2,3)
+    f.aperture({part:'shutter-'+x,x,width:w,base:head-h,top:head})
+    f.box(x,head-h/2,-.144,w,h,.117,wood)
+    const n=x<0?4:5
+    for(let i=0;i<n;i++){
+      const t=head-h*(i+.5)/n
+      f.box(x,t,-.064,w-.009,h/n-.008,.044,material('wood',i%2?'#726251':'#67594c'))
+      for(const k of sides)f.cyl(x+k*(w/2-.074),t,-.04,.009,.011,.009,iron,6,0,Math.PI/2)
+    }
+    f.box(x,head+.097,.028,w+.262,.192,.207,stone)
+    f.box(x,head-h-.049,.059,w+.159,.094,.24,coping)
+  }
+  for(const k of sides){
+    light(rear,'kitchen-'+k,k*1.95,1.457,1.132,1.147,'casement',2,3)
+    light(rear,'room-'+k,k*1.95,3.514,1.06,1.237)
+  }
+  rear.door({id:'yard',width:1.016,height:2.06,kind:'boarded',paint:wood})
+  ends[1].door({id:'lane',x:1.76,width:1.02,height:2.041,kind:'boarded',paint:green})
+  light(ends[1],'landing',-.94,3.378,.896,.966,'casement',2,2)
+  eavesGutter(f,f.w,4.465,.182)
+  drain(f,3.597,4.499)
+  stack(f,.012,6.225,-2.956,3,red)
+
+  const lodge=range('garden-lodge',[-35.32,18.67],[-35.32,26.99],4.98,3.19,stone,tile,1)
+  lodge.front.door({id:'cart',x:-1.91,width:2.89,height:2.54,kind:'boarded',paired:true,paint:wood})
+  light(lodge.front,'stall',1.687,1.97,1.431,.813,'fixed',3,2)
+  lodge.rear.door({id:'yard',x:-2.21,width:1.148,height:2.04,kind:'boarded',paint:green})
+  light(lodge.rear,'stable',.687,1.81,1.371,.909,'fixed',3,2)
+  ivy(lodge.front,[[3.67,1.74,.039,.882,1.681],[3.167,2.628,.039,1.68,.524]])
+  const workshop=range('lane-shop',[-2.68,32.86],[9.16,31.17],6.314,3.73,stock,tile,-1)
+  for(const [i,x] of [-4.33,-1.63,4.05].entries())
+    light(workshop.front,'work-'+i,x,1.936,1.85,1.491,'fixed',4,3)
+  workshop.front.door({id:'doors',x:1.194,width:2.307,height:2.649,kind:'boarded',paint:wood,paired:true})
+  workshop.rear.door({id:'garden',x:-3.64,width:1.181,height:2.177,kind:'boarded',paint:green})
+  for(const x of [-.94,2.641])light(workshop.rear,'garden-'+x,x,1.78,1.488,1.374,'casement',3,3)
+  drain(workshop.front,-5.72,3.73)
+}
+
+export function greenRanges(s){
+  marketEdges(s)
+  fork()
   dispensaryRoad()
   westYard()
   eastRange()

@@ -9,7 +9,7 @@ const inferred='Provisional court elevations. Small paired lights, limewashed re
 
 function yard(id,from,to,depth,eaves,wall,rise,cover,gableEnds){
   const {front,rear,ends}=streetRange({id:'red-lion/'+id,from,to,depth,eaves,wall,
-    period:1911,source,inferred,roof:{kind:'pitched',rise,cover:material('slate',cover)},
+    period:1907,source,inferred,roof:{kind:'pitched',rise,cover:material('slate',cover)},
     gableEnds})
   front.cyl(0,eaves-.13,.16,.075,.075,front.w,'#343430',8,Math.PI/2)
   return {front,rear,left:ends?.[-1],right:ends?.[1],flue:(x,n=2)=>stack(front,x,eaves+rise-.19,-depth/2,n,russet)}
@@ -27,7 +27,7 @@ function entry(face,x,paired=false){
 
 export function redLionYards(){
   // Preserve the unbuilt court west of the Friars Entry wing. The two
-  // July plates show walling under construction, excluded from 1911.
+  // July plates show walling under construction, excluded from 1907.
   const west=yard('west-store',[109.85,66.49],[110.31,75.44],4.61,4.48,russet,1.72,tile,[-1,1])
   entry(west.front,-2.55,true)
   lights(west.front,1.58,[.39,2.93],1.22,.84)
@@ -67,7 +67,7 @@ export function redLionYards(){
 
   // The street houses turn sharply here. Keep the long ranges on the
   // theatre-yard side of their party line and step down to the outshot.
-  const hall=yard('theatre-west',[163.11,77.79],[171.98,73.82],7.16,6.25,dark,2.25,slate,[-1])
+  const hall=yard('theatre-west',[163.11,77.79],[171.98,73.82],6.36,6.25,dark,2.25,slate,[-1])
   entry(hall.front,-.36,true)
   lights(hall.front,1.71,[-3.31,2.96],1.44,1.48)
   lights(hall.front,4.62,[-3.31,-.36,2.96],1.19,1.56,'sash')
@@ -83,7 +83,7 @@ export function redLionYards(){
   hall.rear.cyl(4.38,3.05,.12,.065,.065,6.1,tar,8)
   hall.flue(3.79,3)
 
-  const east=yard('theatre-east',[171.98,73.82],[181.43,71.38],8.43,6.97,russet,2.47,slate,[-1,1])
+  const east=yard('theatre-east',[171.98,73.82],[181.43,71.38],7.16,6.97,russet,2.47,slate,[-1,1])
   entry(east.right,-2.38)
   lights(east.right,1.65,[.28,2.78],1.22,1.5,'sash')
   lights(east.right,4.97,[-2.38,.28,2.78],1.22,1.5,'sash')

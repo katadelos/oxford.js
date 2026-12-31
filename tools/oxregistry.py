@@ -228,7 +228,8 @@ plots("districts/north/beaumont", "beaumontNorthEast", "beaumont",
       "ne-1 ne-2 ne-3 ne-4", "beaumont beaumontEast stJohn")
 plots("districts/north/beaumontEast", "beaumontEast", "beaumont",
       " ".join(f"se-{n}" for n in range(1, 12)), "beaumont beaumontNorthEast randolph")
-plots("districts/north/randolph", "randolph", "north", "randolph randolph/shops-1 randolph/shops-2",
+plots("districts/north/randolph", "randolph", "north",
+      "randolph randolph/shops-1 randolph/shops-2 randolph/shops-3 randolph/shops-4 randolph/coach randolph/service",
       "beaumontEast martyrsMemorial")
 plots("districts/north/martyrsMemorial", "martyrsMemorial", "north", "martyrs-memorial", "randolph")
 plots("districts/north/stJohnStreet", "stJohn", "st-john-street",
@@ -262,6 +263,10 @@ plots("colleges/allSoulsScreen", "allSoulsScreen", "all-souls", "screen",
 plots("colleges/allSoulsEast", "allSoulsEast", "all-souls", "hall-return kitchen garden-east garden-north garden-south garden-lodge garden-return",
       "allSoulsTowers allSoulsChapel allSoulsFront allSoulsScreen wardensLodgings", ground=True)
 NORTH = "districts/north"
+plots(NORTH+"/beaumontEast", "beaumontEast", "beaumont-wing", "1 2 3 4 5 6",
+      "beaumont beaumontNorthEast randolph")
+plots(NORTH+"/magdalenShops", "magdalenShops", "magdalen-shops",
+      "elliston bazaar emberlin taphouse high-yard middle-yard lime-yard east-yard", "friarsEntry")
 plots(NORTH+"/clarendonEnds", "woodstockCorner", "woodstock-road", "1 3", "gilesWest")
 plots(NORTH+"/clarendonEnds", "waltonReturn", "walton-street", "123-126")
 plots(NORTH+"/clarendonEnds", "instrumentShop", "little-clarendon", "acutt")
@@ -395,6 +400,7 @@ GROUPS = [
         HIGH_ROW,
     ]),
     (r"^st-michaels/yards/", builders("districts/george/georgeSE", "michaelsYards")),
+    (r"^george/south-east/([13579]|[12][13579])$", builders("districts/george/georgeSE", "georgeSE")),
     (r"^george/south-east/", builders("districts/george/georgeSE", "southEastShops")),
     (r"^george/south-west/49-57$", builders("districts/george/georgeSW", "southWestShops")),
     (r"^george/south-west/", builders("districts/george/georgeSW", "georgeSW")),
