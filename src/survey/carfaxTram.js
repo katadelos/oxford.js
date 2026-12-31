@@ -4,6 +4,14 @@ import {beaumontTrack,easements} from './tramCurves.js'
 import {detailRanges} from '../core/placement.js'
 import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesLine,world} from './southRoads.js'
+import {stationDrive} from './canalSurvey.js'
+import {castleRoads} from './castleSurvey.js'
+import {thomasRoads} from './thomasSurvey.js'
+import {upperHigh,lowerHigh} from './eastSurvey.js'
+import {cowley} from './plainSurvey.js'
+import {cowleyRoads} from './eastStreetSurvey.js'
+import {gilesAvenue,banbury} from './gilesSurvey.js'
+import {abingdonRoads} from './southStreetSurvey.js'
 import {marketRoads} from './marketSurvey.js'
 import {deckLevel,onRoad,roadTop} from './folly.js'
 import {mitres} from './streetProfile.js'
@@ -107,18 +115,67 @@ export function carfaxTram(paving,near){
       }
     }
   }
+  // Culham Ticket Office, Oxford Tramways, identifies the High loop
+  // between Catte Street and Queen's Lane. Other passing stations and
+  // the length of each turnout are inferred. Keep a full car length
+  // between the converging roads. Measured along the track as in
+  // services/transport.rs, with a tangent at each end of the blades.
+  function passing(path,axis,stations,other=[]){
+    const run=[0]
+    for(let i=1;i<path.length;i++)run.push(run[i-1]+Math.hypot(
+      path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]))
+    function at(s){
+      const i=run.findIndex(d=>d>=s)
+      return towards(path[i-1],path[i],(s-run[i-1])/(run[i]-run[i-1]))
+    }
+    let start=0
+    function section(end,ties=[]){
+      const marks=[start,...run.filter(d=>d>start+.01&&d<end-.01),...ties,end]
+      start=end
+      return marks.sort((a,b)=>a-b).filter((s,i)=>!i||s-marks[i-1]>.001)
+        .map(d=>d===0?path[0]:at(d))
+    }
+    for(const station of stations){
+      const i=path.findIndex(p=>p[axis]>=station)
+      const t=(station-path[i-1][axis])/(path[i][axis]-path[i-1][axis])
+      const centre=run[i-1]+(run[i]-run[i-1])*t
+      track(pair(section(centre-31)))
+      const bed=section(centre+31,Array.from({length:30},(_,j)=>centre-29+2*j))
+      const normals=mitres(bed)
+      const roads=[-1,1].map(side=>{
+        let d=-31
+        return pair(bed.map(([x,z],j)=>{
+          if(j)d+=Math.hypot(x-bed[j-1][0],z-bed[j-1][1])
+          const t=Math.min(1,Math.max(0,(31-Math.abs(d))/21.5))
+          const gap=side*1.56*t*t*(3-2*t)
+          return [x+normals[j][0]*gap,z+normals[j][1]*gap]
+        }))
+      })
+      track(roads[0],roads[1])
+      track(roads[1],roads[0],.0008)
+    }
+    track(pair(section(run.at(-1))),other)
+  }
   // The tram rounds the western fork (Taunt POX0105706). Carry the
   // curve into New Road. At the east end join the surviving High run.
   const queen=marketRoads[8][0]
-  const cross=pair(easements([[153,363.4],...queen.slice(1).reverse(),[333,323],[352,317]]))
+  const cross=easements([[153,363.4],...queen.slice(1).reverse(),[333,323],[352,317]])
   const north=pair(easements([[327,305],[333,323],[338.59,335.51],[343.04,345]]))
-  track(cross,north)
-  track(north,cross,.0008)
+  passing([...stationDrive.slice(1,7).reverse(),...thomasRoads[4][0].slice().reverse(),
+    ...castleRoads[0][0].slice(1),...castleRoads[1][0].slice(1,-1)],0,[-139])
+  passing(cross,0,[221],north)
+  passing([...upperHigh[0],...lowerHigh[0].slice(1)],0,[706,1057])
+  passing([...cowley[0],...cowleyRoads[0][0].slice(1)],0,[1507,1852])
+  passing(abingdonRoads[0][0],1,[1320])
+  track(north,pair(cross),.0008)
   // POX0107777 (1900), looking north from Speedwell Street. The
   // single line is closer to the east flags along the old narrow plots.
   const south=aldatesLine.filter(([,b])=>b>=345&&b<=906)
-  track(pair(easements(south.map(([x,z])=>[x+Math.max(0,Math.min(1,(z-591)/84,(803-z)/85)),z]))))
-  track(pair(beaumontTrack()))
+  passing(easements(south.map(([x,z])=>[x+Math.max(0,Math.min(1,(z-591)/84,(803-z)/85)),z])),1,[515])
+  const street=beaumontTrack(),fork=street.findIndex(([x,z])=>x===224.1&&z===-29)
+  track(pair(street.slice(0,fork+1)))
+  passing([...banbury[0].slice().reverse(),...gilesAvenue[0].slice(5,-1).reverse(),
+    [222,-90],[223,-60],[221.7,-38.1],...street.slice(fork),...marketRoads[0][0].slice(1,-1)],1,[-411,96])
   const west=loop(-1),east=loop(1)
   track(west,east)
   track(east,west,.0008)

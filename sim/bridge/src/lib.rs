@@ -1,5 +1,6 @@
 //! One owner per handle. Only this translation layer knows about host time,
 //! pointer lifetimes and the two transports. See include/OxfordSimulation.h.
+mod acoustics;
 mod camera;
 mod landscape;
 mod presentation;

@@ -8,7 +8,7 @@ const height=rig.poseClips*rows
 // Restore the packed byte planes once in the loader's buffer. Only the
 // largest channel needs a scratch copy. Meshes share the decoded data.
 function unpack(){
-  const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3+rig.companionPieces+rig.cameraPieces+rig.cricketPieces
+  const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3+rig.companionPieces+rig.cameraPieces+rig.cricketPieces+rig.townPieces
   const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
   let n=0,offset=bytes.byteOffset+header.byteLength
   for(let i=1;i<header.length;i+=2)n+=header[i]
@@ -66,7 +66,8 @@ export function wardrobe(){
   const bag=mesh(),umbrella=mesh(),companions=Array.from({length:rig.companionPieces},mesh)
   const camera=Array.from({length:rig.cameraPieces},mesh)
   const cricket=Array.from({length:rig.cricketPieces},mesh)
-  return {poses,bodies,heads,bag,umbrella,companions,camera,cricket,bodyCount:header[0],patron:mesh()}
+  const town=Array.from({length:rig.townPieces},mesh)
+  return {poses,bodies,heads,bag,umbrella,companions,camera,cricket,town,bodyCount:header[0],patron:mesh()}
 }
 
 const declarations=`
@@ -118,7 +119,8 @@ const skin=`
       float width=1.+.061*shape.x*(1.-smoothstep(1.59,1.65,point.y))+.074*jaw*shape.y+.042*child;
       float t=actorClock+5.*shape.x;
       float blink=1.-smoothstep(.012,.106,abs(fract((t+.14*sin(t))*(.243+.065*shape.z))-.5)*4.);
-      bool speaking=(action.y>=264.&&action.y<297.)||(action.y>=858.&&action.y<957.);
+      bool speaking=(action.y>=264.&&action.y<297.)||(action.y>=858.&&action.y<957.)
+        ||(action.y>=${rig.hawk*rows}.&&action.y<${(rig.hawk+1)*rows}.);
       float beat=mod(action.y,33.)*.19635;
       float emphasis=speaking?1.-cycle.z*(1.-action.z):0.;
       float speech=(.49+.32*sin(13.*beat)+.19*sin(7.*beat))*emphasis;

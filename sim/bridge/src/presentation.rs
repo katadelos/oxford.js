@@ -36,7 +36,7 @@ fn point(p: &mut Pose, angle: f32) {
 fn walk(row: &mut OxfordMotion) {
     let p = row.pose;
     let id = u64::from(p.id);
-    let (style, dress, age, pace, companion) = if p.kind == RESIDENT {
+    let (style, dress, age, pace, companion) = if matches!(p.kind, RESIDENT | TOWNSPERSON) {
         let style = bits::outfit(p.flags);
         let cut = style.saturating_sub(garb::BASE) / garb::VARIANTS;
         (
@@ -99,7 +99,7 @@ impl OxfordMotion {
                 .asin();
         }
         match p.kind {
-            RESIDENT | PLAYER | GROOM => walk(&mut row),
+            RESIDENT | TOWNSPERSON | PLAYER | GROOM => walk(&mut row),
             CARRIAGE | MOTOR | HORSE | TOW_HORSE | DRAY => {
                 let back = p.speed < 0 || p.kind == HORSE && bits::backing(p.flags) != 0;
                 row.stride =
@@ -130,7 +130,7 @@ impl OxfordMotion {
         let dy = b.y.abs_diff(a.y) as f32;
         // Exclude relocations even if the host published them in the
         // same generation. Long train and aircraft steps have more room.
-        if b.kind == RESIDENT {
+        if matches!(b.kind, RESIDENT | TOWNSPERSON) {
             return dy < 500. && dx * dx + dz * dz < (3500. * dt + 35.).powi(2);
         }
         let bound = 1200. + dt * 60_000.;
@@ -143,7 +143,7 @@ impl OxfordMotion {
         self.continuous = 1;
         let p = self.pose;
         let old = last.pose;
-        if p.kind == RESIDENT && directed(p) && directed(old) {
+        if matches!(p.kind, RESIDENT | TOWNSPERSON) && directed(p) && directed(old) {
             if dt == 0. {
                 *self = last;
                 return;
@@ -211,7 +211,9 @@ struct Interval {
 impl Interval {
     fn sample(&self, f: f32) -> OxfordMotion {
         let Self { from: a, to: b } = *self;
-        if b.continuous == 0 || f >= 1. {
+        // Bell pitch, tick and strike age are discrete, not a velocity
+        // and odometer. Keep the three values from the same instant.
+        if b.continuous == 0 || f >= 1. || b.pose.kind == BELL {
             return b;
         }
         let mut m = b;
@@ -239,7 +241,14 @@ impl Interval {
         m.turn = mix(a.turn, b.turn);
         m.front = mix(a.front, b.front);
         m.weight = mix(a.weight, b.weight);
-        if q.kind == RESIDENT {
+        // The high half of a town action is a wrapping stroke, e.g. the
+        // cleaver over its block. Keep item and task switches discrete.
+        if q.kind == TOWNSPERSON && p.action as u16 == q.action as u16 {
+            let advance = q.action.wrapping_sub(p.action) >> 16;
+            let phase = (p.action >> 16) + (advance as f32 * f).round() as u32;
+            m.pose.action = (phase << 16) | (q.action & 0xffff);
+        }
+        if matches!(q.kind, RESIDENT | TOWNSPERSON) {
             m.phase = (a.phase + (b.phase - a.phase).rem_euclid(1.) * f).fract();
         } else if m.stride != 0. {
             m.phase = (m.pose.travel as f64 / (1000. * m.stride as f64)).rem_euclid(1.) as f32;
@@ -250,6 +259,7 @@ impl Interval {
 
 #[derive(Default)]
 pub struct OxfordPresentation {
+    sounds: crate::acoustics::Street,
     generation: Option<u32>,
     tick: u64,
     begin: f64,
@@ -317,7 +327,7 @@ impl OxfordPresentation {
         let seconds = (self.shown / HZ as f64).rem_euclid(86_400.) as f32;
         for (row, interval) in self.rows.iter_mut().zip(&self.intervals) {
             *row = interval.sample(f);
-            if matches!(row.pose.kind, RESIDENT | PLAYER) {
+            if matches!(row.pose.kind, RESIDENT | TOWNSPERSON | PLAYER) {
                 let id = row.pose.id;
                 let scan = seconds * (0.88 + 0.036 * (id % 9) as f32) + (id % 997) as f32 * 2.39;
                 row.gaze = 0.35 * smooth(0.22, 0.91, scan.sin()) * (0.53 * scan).sin()
@@ -387,4 +397,39 @@ pub extern "C" fn ox_present_tick(h: &OxfordPresentation) -> f64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_present_fraction(h: &OxfordPresentation) -> f64 {
     h.fraction()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_sound_team(
+    h: &mut OxfordPresentation,
+    model: u32,
+    count: u32,
+    front_axle: u32,
+    dray: u32,
+) {
+    h.sounds.team(model, count, front_axle != 0, dray != 0);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_present_sounds(
+    h: &mut OxfordPresentation,
+    e: f32,
+    s: f32,
+    y: f32,
+    right_e: f32,
+    right_s: f32,
+) -> u32 {
+    h.sounds.listen(
+        &h.rows,
+        h.shown,
+        h.generation,
+        [e, s, y],
+        [right_e, right_s],
+    );
+    h.sounds.notes.len() as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_sound_rows(h: &OxfordPresentation) -> *const crate::acoustics::OxfordSound {
+    h.sounds.notes.as_ptr()
 }

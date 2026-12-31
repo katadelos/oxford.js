@@ -1,7 +1,6 @@
 import {footsteps} from '../../src/data/footsteps.js'
 import {strikes} from '../../src/data/hoofbeats.js'
-import {impacts,rate,sampler} from '../../src/activity/samples.js'
-import {world} from '../../src/survey/southRoads.js'
+import {impacts,rate,sampler,roofDrops} from '../../src/activity/samples.js'
 import {voices as railway} from '../../src/rail/voices.js'
 
 const tau=2*Math.PI
@@ -28,7 +27,7 @@ export async function sound(write){
   for(const [name,bank] of Object.entries({...footsteps,hooves:strikes})){
     for(const [near,far] of impacts(context,bank)){
       store(name,near)
-      if(name==='hooves'||name==='shoes')store(name+'Far',far)
+      if(['hooves','shoes','boots','grass'].includes(name))store(name+'Far',far)
     }
   }
   // Keep the railmotor's communication bell distinct from the tower.
@@ -40,9 +39,7 @@ export async function sound(write){
   for(const buffer of light)store('light',buffer)
 
   const {sin,exp}=Math
-  store('bell',make(5.1,t=>.24*sin(1010*t)*exp(-t)+
-    (.29*sin(2043*t)+.22*sin(2039*t))*exp(-t*.82)
-    +(.22*sin(2451*t)+.13*sin(3084*t)+.22*sin(4216*t))*exp(-1.74*t)))
+  store('patter',roofDrops(make))
   store('bird',make(.86,t=>{
     const u=t%.215
     return sin(Math.PI*u/.215)**3*sin(tau*((2360-320*t)*u+560*u*u)+3*sin(138*t))
@@ -63,28 +60,6 @@ export async function sound(write){
     const rattle=(.39*h+.14*a+.12*sin(tau*1290*after))*Math.min(1,after*800)*exp(-95*after)
     return (1.6*l+.25*m+.053*h)*(.77+.15*sin(7*t)+.08*sin(33*t))+bump*(wood+rattle)
   }))
-  // Slightly different overlapping phrases at each side of the street.
-  for(const side of ['left','right']){
-    const voices=context.createBuffer(1,7*rate,rate),data=voices.getChannelData(0)
-    for(let i=0;i<78;i++){
-      const fundamental=random(88,194)
-      let start=Math.floor(Math.random()*data.length)
-      for(let j=0;j<5;j++){
-        const hz=fundamental*random(.82,1.2),length=Math.floor(rate*random(.05,.19))
-        const a=Math.round(random(320,760)/hz),b=Math.round(random(900,2000)/hz)
-        const slope=random(-.068,.064)
-        let breath=0
-        for(let k=0;k<length;k++){
-          const t=k/length,w=tau*hz*k/rate*(1+slope*t)
-          breath+=.28*(random(-1,1)-breath)
-          data[(start+k)%data.length]+=.029*sin(Math.PI*t)*
-            (.84*sin(w)+.51*sin(w*a)+.39*sin(w*(a+1))+.24*sin(w*b)+1.86*breath)
-        }
-        start+=length+Math.floor(rate*random(0,.075))
-      }
-    }
-    store(side,voices)
-  }
   await write('sound.bin',new Blob(chunks))
-  await write('sound.json',JSON.stringify({rate,samples,tower:world(306.25,322.05)}))
+  await write('sound.json',JSON.stringify({rate,samples}))
 }

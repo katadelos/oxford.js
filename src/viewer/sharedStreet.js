@@ -1,7 +1,9 @@
 import {Bits,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {Vector3} from 'three'
+import {townClips} from '../activity/people/rig.js'
 import {streetFigures} from './streetFigures.js'
-import {cabTypes} from '../activity/cabSeats.js'
+import {cabTypes,isPair,rearAxle} from '../activity/cabSeats.js'
+import {stationHorse} from '../activity/cabs.js'
 import {animalDisplay} from './animalDisplay.js'
 import {aerialScrew,deckHeight} from '../activity/aerialScrew.js'
 import {vehicleDisplay} from '../activity/traffic.js'
@@ -60,6 +62,12 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   const service={fleet:[],yard,seconds:0,rig}
   const makes=new Map(journeys.map(j=>[j.spec.make,j]))
   makes.set(morris.make,{spec:morris,passengers:[]})
+  // Only permanent teams. Each station horse brings its own pose through
+  // the yard, changeover and journey, even when attached to a hired cab.
+  metadata.vehicles.forEach((make,model)=>{
+    const kind=teams.find(t=>t.make===make)?.kind??make
+    if(!stationHorse(model)&&!makes.has(make))rig.horses(model,isPair(kind)?2:1,!!rearAxle(kind),kind==='dray')
+  })
   const firstPrivate=metadata.garage[0]
   function vehicle(model,id){
     const name=metadata.vehicles[model]
@@ -112,11 +120,11 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     active.length=0
     const ride=poses.find(p=>p.kind===Kind.PLAYER)?.parent
     for(const p of poses){
-      if(p.kind!==Kind.RESIDENT&&p.kind!==Kind.CARRIAGE&&p.kind!==Kind.MOTOR&&p.kind!==Kind.PLAYER)continue
+      if(p.kind!==Kind.RESIDENT&&p.kind!==Kind.TOWNSPERSON&&p.kind!==Kind.CARRIAGE&&p.kind!==Kind.MOTOR&&p.kind!==Kind.PLAYER)continue
       const [x,z]=world(p.x*.001,p.z*.001),y=p.y*.001
       const u=(C*p.dx-S*p.dz)*1e-6,v=(S*p.dx+C*p.dz)*1e-6
       if(firstPerson&&p.kind===Kind.PLAYER)continue
-      if(p.kind===Kind.RESIDENT||p.kind===Kind.PLAYER){
+      if(p.kind===Kind.RESIDENT||p.kind===Kind.TOWNSPERSON||p.kind===Kind.PLAYER){
         if(p.parent){
           // The shared row follows the rider through boarding. A carriage
           // supplies the passenger's eye, a train supplies the aisle floor.
@@ -136,7 +144,14 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           actors.set(p.id,actor)
         }
         actor.seen=frame
-        const prop=p.kind===Kind.RESIDENT?Bits.prop(p.flags):0
+        const prop=p.kind===Kind.PLAYER?0:Bits.prop(p.flags)
+        if(p.kind===Kind.TOWNSPERSON){
+          const task=p.action&255
+          actor.rest=townClips[task]
+          actor.restCycle=(p.action>>>16)/65536
+          actor.townItem=(p.action>>>8)&255
+          actor.talking=task===1||task===2||task===5||task===7||task===8
+        }
         actor.companion=p.kind===Kind.RESIDENT?Bits.companion(p.flags):0
         actor.travel=p.travel*.001
         actor.casework=prop===1

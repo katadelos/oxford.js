@@ -19,7 +19,10 @@ const livery=[coats[0],coats[1],coats[3],coats[7]]
 export const civilian=0,vendor=1,carrier=2,coachman=3,millHand=4,punter=5,cricketer=6,umpire=7,young=8,boatman=9,aviator=10
 const styles=Garb.BASE/aviator
 export const photographer=Garb.BASE+(Garb.CONSTABLE+1)*8*Garb.VARIANTS
-const pilot=photographer+1
+const tramDriver=photographer+1,conductor=tramDriver+1,pilot=conductor+1
+export function tramCrew(id,collecting=false){
+  return {...character(id,coachman),style:collecting?conductor:tramDriver}
+}
 
 // Service actors have individually fitted seats, reins and tools. Residents
 // arrive from the simulation with their cut, age group and fitting already set.
@@ -56,6 +59,8 @@ function appearance(style,{seed,age}){
 
 const portraits=Uint8Array.from({length:pilot},(_,style)=>{
   if(style===photographer)return 2
+  if(style===tramDriver)return 4
+  if(style===conductor)return 1
   const p=pattern(style)
   return +p.lady*headTypes+appearance(style,p).cut
 })
@@ -99,6 +104,7 @@ function outfit(style,p,row){
   const bag=!apron&&!shawl&&((child&&(seed&2))||!uniform&&!affluent&&!don&&
     (student||garb===Garb.CLERK||garb===Garb.MANUAL)&&!(seed>>15&3))
   const colour=seed>>3&7,band=bands[seed>>22&7]
+  const ribbon=role===coachman?(colour&1?'#4a494f':'#53483c'):'#36302a'
   const suit=uniform?'#242c3c':role===coachman?livery[colour%4]:shop?'#60707b':
     service?worsted[colour]:(work?goods:lady?gowns:office?worsted:coats)[colour]
   const shirt=workshirts[seed>>10&3]
@@ -151,7 +157,7 @@ function outfit(style,p,row){
     whiskers:!lady&&!child&&(beard||seed>>10&1)&&locks,beard:beard&&locks,
     spectacles:glasses&&white,sideburns:!lady&&!youngAdult&&!child&&!beard&&(seed>>25&1)&&locks,
     braces:braces&&band,satchel:bag&&white,shawl:shawl&&band,
-    [hat]:uniform?white:hatColour,hatband:hat==='hat'&&(lady?band:'#36302a'),strawBand:hat==='straw'&&band,
+    [hat]:uniform?white:hatColour,hatband:hat==='hat'&&(lady?band:ribbon),strawBand:hat==='straw'&&band,
     commoner:commoner&&black,academic:academic&&black,
     apron:apron&&(work||mill)&&!lady?(seed&2?'#bba88b':'#6a6256'):apron&&linen,
     flowers:lady&&hat==='hat'&&!child&&(affluent||office&&h>4)&&white,
@@ -195,6 +201,18 @@ export function palette(){
     top:dark,sleeve:dark,suit:dark,facing:dark,trousers:'#423d3b',band:'#4a3637',
     waistcoat:'#403a38',leather:white,linen:white,metal:white,distantHat:silver},
   0x6a91ad93,.86,{top:2,sleeve:2,suit:2,waistcoat:3})
+  // Oxford No 18, Sept 1906, and the late company crews in Tramway
+  // Systems of the British Isles, City of Oxford and District Tramways.
+  // Civilian jackets, conductor's badged peak, driver's leather apron.
+  // Dye, bag cut and the driver's flat cap are choices within that period.
+  for(const collecting of [false,true]){
+    const suit=collecting?'#2d343c':'#53493b',hair=collecting?'#422d21':'#736354'
+    row({fixed:white,skin:white,eye:white,hair,whiskers:hair,linen:white,leather:white,metal:white,
+      top:suit,sleeve:suit,suit,facing:suit,waistcoat:'#564b3c',trousers:'#373638',
+      band:collecting?'#833a2e':'#383532',peaked:collecting&&white,satchel:collecting&&white,
+      cap:!collecting&&'#453e37',apron:!collecting&&'#653f2b',distantHat:suit},
+    collecting?0xb3e5ad29:0xaba94256,collecting?.24:.53,{top:2,suit:2,sleeve:2,waistcoat:3,trousers:2,cap:1})
+  }
   row({fixed:white,skin:white,hair:'#442e23',whiskers:'#442e23',eye:white,top:'#74412a',trousers:'#494a43',leather:white,metal:white,linen:white})
   const texture=new T.DataTexture(data,paints.length,rows,T.RGBAFormat,T.FloatType)
   texture.needsUpdate=true

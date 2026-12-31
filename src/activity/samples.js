@@ -57,3 +57,19 @@ export function doppler(){
     return ratio
   }
 }
+
+export function roofDrops(make){
+  const random=(a,b)=>a+(b-a)*Math.random()
+  // A second, resonant layer for individual drops hitting a roof.
+  // Vary the pitch and spacing so the impacts do not form a beat.
+  let strike=0,tone=0,force=0,nextDrop=0
+  return make(5.2,(t,l,m,h)=>{
+    if(t>=nextDrop){
+      strike=t
+      nextDrop=t+random(.006,.057)
+      tone=2*Math.PI*random(390,1230)
+      force=random(.12,.66)
+    }
+    return 1.15*l+.33*m+force*Math.exp(-94*(t-strike))*(.68*Math.sin(tone*(t-strike))+.56*h)
+  })
+}

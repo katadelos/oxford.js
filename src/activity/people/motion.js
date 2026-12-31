@@ -1,6 +1,8 @@
 import * as T from '../../../lib/three.core.min.js'
 import * as rig from './rig.js'
 import {cricketPose,wicketPose} from './cricketPose.js'
+import {cyclingPose} from './cyclingPose.js'
+import {townPose} from './townPose.js'
 import {cameraPose} from './cameraPose.js'
 import {stableGrip,stepUp} from './stablePose.js'
 
@@ -123,23 +125,24 @@ function barGrip(out,i,spine,bar){
   out[rig.fingers+i]=grip
 }
 
-// Reins take up alternately. While waiting, let them fall lower and
-// periodically collect the slack in one hand.
-function holdReins(out,i,spine,cycle,waiting,cab){
+// C. Morley Knight, Hints on Driving (1902), figs 2–3. Use the taught
+// hold on the cabs: both reins through the left fist, whip in the right.
+// The carriers keep a rein in each hand, another common street hold.
+function holdReins(out,i,spine,cycle,waiting,coach,cab){
   const side=2*i-1
+  if(coach){
+    const take=smoothstep(sin(cycle-.41),.25,.97)
+    const lift=(cab?.112:0)+(waiting?-.027:.012*sin(4*cycle-.27))
+    const hand=i?new T.Vector3(.065+.013*sin(cycle),.793+lift+.036*take,.364-.057*take):
+      new T.Vector3(-.119+.029*take,.823+lift+.014*cos(cycle),.389-.019*take)
+    reachHand(out,i,spine,hand,{curl:1.15,palm:new T.Vector3(...rig.reinGrip(side))})
+    return
+  }
   const pull=waiting?smoothstep(side*sin(cycle+.6),.57,1):smoothstep(side*cos(cycle-.41),.2,1)
   const bounce=waiting?0:.013*sin(4*cycle-.27)
   const hand=new T.Vector3(side*(.13-.031*pull)+.016*sin(cycle),
     (waiting?.727:.808)+(waiting?.113:.046)*pull+bounce,
     (waiting?.375:.42)-(waiting?.081:.052)*pull+.012*sin(2*cycle+side))
-  // The cabman keeps the reins higher to clear the roof. Let one hand
-  // feed a loop through while the other maintains contact.
-  if(cab){
-    const take=smoothstep(side*sin(cycle-.41),.25,.97)
-    hand.y+=.11+.052*take
-    hand.z-=.016+.071*take
-    hand.x-=side*.034*(1-take)
-  }
   reachHand(out,i,spine,hand,{curl:1.09})
 }
 
@@ -217,10 +220,12 @@ function workHand(out,i,spine,cycle,clip){
 
 // Keep a small separation between heel and toe lines even while
 // standing. Workers brace one foot further back to take the pull.
-function station(side,working,driving,sitting){
+function station(side,working,driving,sitting,coach,cab){
   const spread=driving?.033:sitting?.014:working?.034:.009
-  const along=driving?.402+.007*side:sitting?.389+.042*side:side*(working?-.082:.032)
-  return shift(side*spread,driving?rig.driverTread:0,along)
+  // Plant both heels on the raised ribs. The curved dashboard takes a
+  // little more room at the outside boot than the flat hansom tread.
+  const along=driving?(coach&&!cab?.38:.402)+.007*side:sitting?.389+.042*side:side*(working?-.082:.032)
+  return shift(side*spread,driving?rig.driverTread+(coach?.006:0):0,along)
     .multiply(pivot(side*rig.hipOffset,0,0,0,side*(sitting?.086:.139)+.021))
 }
 
@@ -264,6 +269,38 @@ function riverPose(out,t){
   }
 }
 
+// The tread stands outside the platform. Keep the loaded foot planted
+// until the other sole is clear of the lip. The root uses the same rise.
+function tramFoot(i,t){
+  const {y,z}=rig.tramRise(t)
+  const swing=(a,b)=>smoothstep(t,a,b)
+  const h=i?.438*swing(0,.205)+.306*swing(.62,.842):.744*swing(.26,.56)
+  const step=i?.28*swing(.11,.26)+.447*swing(.733,.977):.727*swing(.373,.685)
+  const approach=1-swing(0,.197)
+  const trailing=i?rig.travel(rig.tramArrival+.5,rig.stepLength[rig.walk])*approach:0
+  const lift=i?sin(PI*swing(0,.27))+sin(PI*swing(.62,.977)):sin(PI*swing(.26,.685))
+  const across=(2*i-1)*(rig.trackOffset-rig.hipOffset)*(1-swing(i?0:.26,i?.205:.56))
+  return shift(across,h+.074*lift-y,step+trailing-1.414-z)
+}
+
+function platformHand(out,i,spine,cycle,driver,boarding){
+  const side=2*i-1
+  if(driver){
+    // Both leathers and the cane terminate here in the platform frame.
+    const hand=i?new T.Vector3(.076,1.043,.388):new T.Vector3(-.11,1.081,.406)
+    reachHand(out,i,spine,hand,{curl:1.15,palm:new T.Vector3(...rig.reinGrip(side))})
+  }else if(boarding){
+    const arm=sin(cycle*.5)
+    reachHand(out,i,spine,new T.Vector3(side*(.222+.084*arm),.733+.426*arm,.146+.162*arm),{curl:.4})
+  }else{
+    // One hand follows the satchel strap while the other offers a fare.
+    const give=smoothstep(sin(cycle-.6),-.24,.98)
+    const hand=i?new T.Vector3(.061,1.222+.057*cos(cycle),.189):
+      new T.Vector3(-.086,.941+.104*give,.221+.147*give)
+    reachHand(out,i,spine,hand,{lap:!i,curl:i?.87:.66-.42*give})
+  }
+}
+
 const morrisGrip={radius:.178,reach:.444,tilt:-Math.atan2(.62,.785)}
 export function motoristPose(phase,grip){
   return pose(rig.motorist,phase,grip)
@@ -281,9 +318,13 @@ function pose(clip,phase,grip=morrisGrip){
   const climbing=clip===rig.boardCab||clip===rig.climbBox,ducking=clip===rig.stoop
   const carrying=clip===rig.carry||clip===rig.hold
   const cab=clip===rig.rank||clip===rig.cab
+  const coach=cab||clip===rig.boxDrive||clip===rig.boxWait
   const motoring=clip===rig.motorist
-  const waiting=clip===rig.waiting||clip===rig.rank,driving=clip===rig.driving||cab||waiting||motoring
-  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||driving||afloat
+  const waiting=clip===rig.waiting||clip===rig.rank||clip===rig.boxWait
+  const driving=clip===rig.driving||coach||waiting||motoring
+  const platform=clip===rig.tramDrive||clip===rig.collectFare,boarding=clip===rig.tramStep
+  const tram=clip===rig.tramSeat||clip===rig.tramWatch
+  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||clip===rig.sitWatch||tram||driving||afloat
   const turning=clip===rig.turn||clip===rig.pramTurn||clip===rig.dogTurn
   const effort=turning?.42:length/.68,slow=clip===rig.elder||clip===rig.slowDress
   const ease=clip===rig.amble?.78:carrying?.58:slow?.83:child?1.28:clip===rig.cautious?.71:1
@@ -299,7 +340,8 @@ function pose(clip,phase,grip=morrisGrip){
   const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:
     clip===rig.hookTrace?.144:clip===rig.bellyBand?.063:clip===rig.liftShaft?.171*max(0,1-6*phase):
     climbing?.109+.045*cos(2*cycle):ducking?.226:0
-  const lift=sitting?(driving?rig.seatHeight+.09:.548)-.86:
+  const lift=sitting?(driving?rig.seatHeight+.09:tram?.523:.548)-.86:
+    boarding?-.115*sin(phase*PI)**2:platform?-.014:
     effort?-.01-drop*cos(cycle+.13)**2:
     working||hitching||climbing||ducking?-.021-load-.006*cos(2*cycle):steering?-.049-.011*cos(cycle):-.011+.003*cos(cycle)
   const retreat=working&&!watch||hitching||ducking?-.041-load*.61:carrying?-.017:steering?-.031:0
@@ -354,6 +396,16 @@ function pose(clip,phase,grip=morrisGrip){
   }else if(carrying){
     lean=.173+.016*cos(2*cycle)
     scan=.24*sin(cycle-.35)
+  }else if(platform){
+    const driver=clip===rig.tramDrive
+    lean=(driver?.076:.042)+.026*sin(2*cycle)
+    roll=.017*cos(cycle)
+    scan=(driver?.71:1.34)*sin(cycle-.43)
+    twist=(driver?.058:.128)*cos(cycle+.24)
+    bounce=.005*cos(3*cycle)
+  }else if(boarding){
+    lean=.084+.252*sin(PI*phase)
+    roll=.045*sin(2*cycle)
   }else if(waiting){
     // Shift weight, watch the rank, then bend to gather a rein.
     scan=smoothstep(sin(cycle-.4),.16,.93)-.64*smoothstep(-sin(cycle+.38),.53,.97)
@@ -378,7 +430,7 @@ function pose(clip,phase,grip=morrisGrip){
     roll=.041*cos(cycle)
     scan=.71*smoothstep(sin(cycle+.96),-.11,.87)-.21
     bounce=.004*sin(cycle*2)
-    if(clip===rig.sitWatch){
+    if(clip===rig.sitWatch||clip===rig.tramWatch){
       const turn=smoothstep(sin(cycle-.6),-.34,.83)
       scan=-1.67*turn
       lean+=.07*turn
@@ -398,7 +450,7 @@ function pose(clip,phase,grip=morrisGrip){
     roll=.023*cos(cycle)
   }
   if(cab){
-    lean+=.044+.057*sin(cycle-.4)
+    lean+=.027+.026*sin(cycle-.4)
     twist+=.098*sin(cycle+.43)
   }
   const spine=out[rig.chest]=shift(balance,lift+bounce,retreat-.005)
@@ -414,10 +466,15 @@ function pose(clip,phase,grip=morrisGrip){
     pitch+nod+glance*(pram?.4:.64),.081*cos(cycle-.22)*effort*ease+.31*scan+(dog?.56*glance:0),-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
-    leg(out,i,hip,climbing?stepUp(i,phase,clip):
+    leg(out,i,hip,boarding?tramFoot(i,phase):platform?shift(side*.051,0,side*.059):
+      climbing?stepUp(i,phase,clip):
       motoring?shift(.004*side,.281,.485):afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):
-      length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting))
+      length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working||steering||hitching,driving,sitting,coach,cab))
     out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting,sway)
+    if(platform||boarding){
+      platformHand(out,i,spine,cycle,clip===rig.tramDrive,boarding)
+      continue
+    }
     if(pram){
       barGrip(out,i,spine,rig.pramGrip)
       continue
@@ -460,7 +517,7 @@ function pose(clip,phase,grip=morrisGrip){
         const h=side*grip.radius*sin(angle)
         const hand=new T.Vector3(side*grip.radius*cos(angle),.881+cos(grip.tilt)*h,grip.reach-sin(grip.tilt)*h)
         reachHand(out,i,spine,hand,{curl:1.1})
-      }else if(driving)holdReins(out,i,spine,cycle,waiting,cab)
+      }else if(driving)holdReins(out,i,spine,cycle,waiting,coach,cab)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else barGrip(out,i,spine,rig.controls)
       continue
@@ -509,6 +566,8 @@ function pose(clip,phase,grip=morrisGrip){
     adjust?.319:.35+.016*reach),true)
   if(clip===rig.fielding)cricketPose(out,phase,leg,reachHand,pivot)
   if(clip>=rig.batting&&clip<=rig.bowlRun)wicketPose(out,clip,phase,leg,reachHand,pivot)
+  if(clip>=rig.knock&&clip<=rig.tea)townPose(out,clip,phase,reachHand,pivot)
+  if(clip===rig.cycling||clip===rig.balancing)cyclingPose(out,clip,phase,leg,reachHand,pivot)
   if(clip===rig.punt)riverPose(out,phase)
   // The apron clears the knees in front, a gown streams behind.
   // Coat skirts pick up opposing motion from the legs at each vent.

@@ -88,6 +88,34 @@ impl Services {
         Some(p)
     }
     pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
+        town::poses(city, self.tick + 1, self.wet, |p| {
+            out.push(Obstacle {
+                body: None,
+                id: p.id,
+                x: p.x,
+                z: p.z,
+                radius: 245,
+            });
+        });
+        // Keep pedestrians clear of the full car, the pole and the pair.
+        // Body centres are measured along the same axis as the visible rig.
+        transport::poses(city, self.tick + 1, self.wet, |p| {
+            let (centres, radius): (&[i32], _) = if p.kind == kind::TRAM {
+                (&[-2100, -700, 700, 2100, 3500, 4800], 1030)
+            } else {
+                (&[-410, 410], 430)
+            };
+            for &d in centres {
+                let offset = |v: i32| (i64::from(v) * i64::from(d) / i64::from(UNIT)) as i32;
+                out.push(Obstacle {
+                    body: None,
+                    id: p.id,
+                    x: p.x + offset(p.dx),
+                    z: p.z + offset(p.dz),
+                    radius,
+                });
+            }
+        });
         if let Some(p) = self.photographer(city, self.tick + 1) {
             out.push(Obstacle {
                 body: None,
@@ -108,6 +136,9 @@ impl Services {
         }
     }
     pub(super) fn activities(&self, city: &City, mut emit: impl FnMut(Pose)) {
+        bells::poses(self.tick, &mut emit);
+        transport::poses(city, self.tick, self.wet, &mut emit);
+        town::poses(city, self.tick, self.wet, &mut emit);
         if let Some(p) = self.photographer(city, self.tick) {
             emit(p)
         }
@@ -141,13 +172,23 @@ impl Services {
     }
     pub(super) fn activity(&self, city: &City, id: u32) -> Option<Value> {
         let index = id.checked_sub(FIRST)? as usize;
-        let a = city.activities.get(index)?;
+        let a = city.activities.get(index);
         let mut pose = None;
         self.activities(city, |p| {
             if p.id == id {
                 pose = Some(p)
             }
         });
-        Some(json!({"id":id,"kind":a.kind,"name":a.name,"pose":pose}))
+        if let Some(a) = a {
+            return Some(json!({"id":id,"kind":a.kind,"name":a.name,"pose":pose}));
+        }
+        let category = match pose?.kind {
+            kind::BELL => "bell",
+            kind::TOWNSPERSON => "townsperson",
+            kind::TRAM => "tram",
+            kind::CYCLE => "cycle",
+            _ => return None,
+        };
+        Some(json!({"id":id,"kind":category,"pose":pose}))
     }
 }

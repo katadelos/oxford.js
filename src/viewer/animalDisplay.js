@@ -1,6 +1,7 @@
 import {Kind,Bits,Unit} from '../engine/simulation/protocol.js'
 import * as T from 'three'
 import {world,C,S} from '../survey/southRoads.js'
+import {transportDisplay} from './transportDisplay.js'
 import {catRig} from '../activity/catRig.js'
 import {coats} from '../activity/cats.js'
 import {birdRig,pigeon,flyingKinds} from '../activity/birds.js'
@@ -92,6 +93,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
   const group=new T.Group()
   group.userData.surveyed=true
   scene.add(group)
+  const traffic=transportDisplay(group,elevation,shadeActor)
   const cats=catRig(group,shadeActor)
   const birds=birdRig(group,[[pigeon,88],...flyingKinds.map(k=>[k,128])])
   const boats=puntRig(group,figures.batches),hands=boatCrew(group,elevation,shadeActor)
@@ -106,6 +108,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     production=millProduction(group,nearby,air.photometric)
   }
   figures.occupations.push((crowd,shade)=>{
+    traffic.people(crowd,shade)
     for(const s of stages){
       if(s.kind===Kind.CRICKET)play(s,s.phase,!!Bits.delivery(s.flags),Bits.reverseEnd(s.flags)?-1:1,eye,birds.view,crowd)
       if(s.kind===Kind.PHOTOGRAPHER)photo(s,eye,birds.view,shade,crowd)
@@ -132,11 +135,12 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     camera.updateMatrixWorld()
     birds.begin(seconds,camera,pixels)
     cats.reset()
+    traffic.begin()
     punts.length=0
     for(const d of drays.values())d.visible=false
     for(const c of herd.values())c.mesh.visible=false
     for(const p of rows){
-      if(p.kind!==Kind.DRAY&&(p.kind<Kind.CATTLE||p.kind>Kind.BIRD||p.kind===Kind.AIRCRAFT))continue
+      if(p.kind!==Kind.TRAM&&p.kind!==Kind.CYCLE&&p.kind!==Kind.DRAY&&(p.kind<Kind.CATTLE||p.kind>Kind.BIRD||p.kind===Kind.AIRCRAFT))continue
       const [x,z]=world(p.x/Unit.MM,p.z/Unit.MM)
       center.set(x,p.y/Unit.MM,z)
       const d=camera.position.distanceTo(center)
@@ -155,9 +159,13 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
         continue
       }
       if(p.kind===Kind.MILL){works=p;continue}
-      bounds.radius=p.kind===Kind.DRAY?7:p.kind===Kind.PUNT?5:2
+      bounds.radius=p.kind===Kind.DRAY||p.kind===Kind.TRAM?7:p.kind===Kind.PUNT?5:2
       if(p.kind!==Kind.DRAY&&!birds.view.intersectsSphere(bounds))continue
       switch(p.kind){
+        case Kind.TRAM:
+        case Kind.CYCLE:
+          traffic.draw(p,center,u,v,seconds,d)
+          break
         case Kind.DRAY:{
           if(d>165)continue
           if(!drays.has(p.id))drays.set(p.id,freight(group,shadeActor,p.id))
@@ -222,6 +230,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     production?.update(works?works.action/Unit.HZ:seconds,camera)
     birds.finish()
     cats.finish()
+    traffic.finish()
   }
   return {frame,setNearby}
 }

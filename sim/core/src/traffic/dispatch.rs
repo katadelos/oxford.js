@@ -124,14 +124,16 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
         return None;
     }
     let (dx, dz) = direction(b.x - a.x, b.z - a.z);
-    // Broad Street's rank stands on the centre line. Leave a lane on
-    // each side wherever the surveyed width allows a team to pass.
+    // Centre the normal line in the left half of the available strip.
+    // In a narrow street tuck closer to the kerb to clear an opposing
+    // team. Broad Street's central cab rank also needs room on each side.
     let offset = |node: &crate::Node, width: i32| {
         let rank = c
             .ranks
             .iter()
             .any(|&[x, z]| distance(x - node.x, z - node.z) < 11_000);
-        (width / 2 - RADIUS - 145).clamp(0, if rank { 4000 } else { 1710 })
+        let line = (width / 4).max(if rank { 4000 } else { 1710 });
+        (width / 2 - RADIUS - 145).clamp(0, line)
     };
     let (left, right) = (offset(a, w), offset(b, h));
     let shift = |r: i32, scale: i32| {
@@ -153,7 +155,8 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
             // Two teams need at least their full width each, plus room by
             // the kerb. A pinched approach is useful for local calls but
             // carries a wait for oncoming traffic on a through journey.
-            let single = w.min(h) < 4 * RADIUS + 2 * 210 || scale < 3;
+            let single =
+                w.min(h) < 4 * RADIUS + 2 * 210 || left.min(right) * scale / 4 < RADIUS + 105;
             let cost = d as i64 * (100 + narrow + if single { 150 } else { 0 }) as i64 / 100;
             return Some(Lane {
                 to: j,
@@ -433,7 +436,8 @@ impl Network {
             prev = parent[prev];
         }
         order.reverse();
-        let path = self.path(city, from, &order);
+        let mut path = self.path(city, from, &order);
+        stop(city, &mut path, target.x, target.z, None);
         let streets = order
             .into_iter()
             .filter(|&i| self.lanes[i].single)
@@ -463,18 +467,20 @@ impl Network {
             entry = between(lane.finish, self.lanes[next].start, 1, 2);
             connect(city, &mut path, entry);
         }
+        running_line(city, &mut path, from.id);
         path
     }
 
     // A booking prices all available teams with one search towards the
     // caller. Follow incoming lanes in reverse, retaining the forward turn
     // at each junction. Only dispatched errands price demand and diversions.
-    pub fn request(
+    fn booking(
         &self,
         city: &City,
         x: i32,
         z: i32,
         drivers: impl Iterator<Item = (usize, Pose)>,
+        kerb: bool,
     ) -> Option<(usize, Path)> {
         let end = self.origin(
             city,
@@ -489,7 +495,19 @@ impl Network {
         let mut heap = BinaryHeap::new();
         for &out in &self.exits[end] {
             let incoming = out ^ 1;
-            cost[incoming] = self.lanes[incoming].cost;
+            let lane = &self.lanes[incoming];
+            // A passenger on the far pavement is a poor match, even
+            // when that approach saves some of the driver's mileage.
+            let [a, b, _] = lane.finish;
+            let across = (i64::from(x - a) * i64::from(lane.dz)
+                - i64::from(z - b) * i64::from(lane.dx))
+                / i64::from(UNIT);
+            let walk = if kerb {
+                (-across).clamp(0, 24000) * 12
+            } else {
+                0
+            };
+            cost[incoming] = lane.cost + walk;
             heap.push(Reverse((cost[incoming], incoming)));
         }
         while let Some(Reverse((spent, i))) = heap.pop() {
@@ -535,8 +553,263 @@ impl Network {
         }
         Some((driver, self.path(city, pose, &order)))
     }
+    pub(super) fn request(
+        &self,
+        city: &City,
+        x: i32,
+        z: i32,
+        available: impl Iterator<Item = (usize, Pose)>,
+        drivers: &[super::Driver],
+    ) -> Option<(usize, Path)> {
+        let (j, mut path) = self.booking(city, x, z, available, true)?;
+        stop(city, &mut path, x, z, Some((j, drivers)));
+        Some((j, path))
+    }
     pub fn trip(&self, city: &City, from: Pose, x: i32, z: i32) -> Option<Path> {
-        self.request(city, x, z, std::iter::once((0, from)))
+        self.booking(city, x, z, std::iter::once((0, from)), false)
             .map(|(_, path)| path)
+    }
+}
+
+// A directed link describes the route, not a groove in the road. A
+// driver favours the same part of the usable left half all the way
+// down a street. Ease back to the surveyed line for a corner, a
+// narrow stretch or the approach to a stop. Passing remains live.
+fn running_line(city: &City, path: &mut Path, driver: u32) {
+    let n = path.points.len();
+    if n < 3 {
+        return;
+    }
+    let preference = (driver.wrapping_mul(2654435761) >> 22) as i32 - 512;
+    let mut offsets = vec![[0i32; 2]; n];
+    let end = path.lengths[n - 1];
+    for i in 1..n - 1 {
+        if path.lengths[i] < 3000 || end - path.lengths[i] < 10500 {
+            continue;
+        }
+        let [x, z, _] = path.points[i];
+        let [a, b, _] = path.points[i - 1];
+        let [u, v, _] = path.points[i + 1];
+        let incoming = direction(x - a, z - b);
+        let outgoing = direction(u - x, v - z);
+        let (dx, dz) = direction(incoming.0 + outgoing.0, incoming.1 + outgoing.1);
+        if distance(incoming.0 - outgoing.0, incoming.1 - outgoing.1) > 350000 {
+            continue;
+        }
+        let Some([left, right]) = city.road_span(x, z, dx, dz) else {
+            continue;
+        };
+        let margin = if preference > 0 {
+            left - RADIUS - 195
+        } else {
+            (right - left) / 2 - 1550
+        };
+        if margin <= 0 {
+            continue;
+        }
+        let r = margin.min(5100) * preference / 560;
+        let shift = |u: i32| (i64::from(u) * i64::from(r) / i64::from(UNIT)) as i32;
+        let d = [shift(dz), shift(-dx)];
+        if city.clear(x + d[0], z + d[1], RADIUS + 85)
+            && city.road_level(x + d[0], z + d[1], RADIUS).is_some()
+        {
+            offsets[i] = d;
+        }
+    }
+    // Limit lateral travel in both directions so that a pinch affects
+    // the approach to it as well as the recovery beyond it.
+    let limit = |a: usize, b: usize, off: &mut [[i32; 2]]| {
+        let step = (path.lengths[a] - path.lengths[b]).abs() / 6;
+        let [x, z] = off[a];
+        let [u, v] = off[b];
+        let gap = distance(u - x, v - z);
+        if gap > step && distance(x, z) < distance(u, v) {
+            off[b] = [x + (u - x) * step / gap, z + (v - z) * step / gap];
+        }
+    };
+    for i in 1..n {
+        limit(i - 1, i, &mut offsets);
+    }
+    for i in (1..n).rev() {
+        limit(i, i - 1, &mut offsets);
+    }
+    let mut line = Path::default();
+    for (i, (&p, &[dx, dz])) in path.points.iter().zip(&offsets).enumerate() {
+        let mut q = [p[0] + dx, p[1] + dz, p[2]];
+        if let Some(&last) = line.points.last()
+            && ([dx, dz] != [0, 0] || offsets[i - 1] != [0, 0])
+        {
+            let Some(y) = city.road_level(q[0], q[1], RADIUS) else {
+                return;
+            };
+            if !clear(city, last, q) {
+                return;
+            }
+            q[2] = y;
+        }
+        line.add(q);
+    }
+    *path = line;
+}
+
+// The terminal curve belongs to this job only. Keep the through lane
+// available for the next team, including on the same directed link.
+fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[super::Driver])>) {
+    let Some(&end) = path.lengths.last() else {
+        return;
+    };
+    if end < 5600 {
+        return;
+    }
+    let at = |s: i32| {
+        let k = path
+            .lengths
+            .partition_point(|&a| a < s)
+            .clamp(1, path.points.len() - 1);
+        between(
+            path.points[k - 1],
+            path.points[k],
+            s - path.lengths[k - 1],
+            path.lengths[k] - path.lengths[k - 1],
+        )
+    };
+    let [a, b, _] = at(end);
+    let [u, v, _] = at((end - 5800).max(0));
+    if distance(a - u, b - v) < 3700 {
+        return;
+    }
+    let (dx, dz) = direction(a - u, b - v);
+    let scaled = |n: i32, r: i32| (i64::from(n) * i64::from(r) / i64::from(UNIT)) as i32;
+    let along = scaled(dx, x - a) + scaled(dz, z - b);
+    let shift = |[u, v, y]: Point, r: i32| [u + scaled(dz, r), v - scaled(dx, r), y];
+    // A stopped axle must leave space for both the shafts and horse,
+    // with a walkable approach to the step. Check adjacent parked rigs
+    // as well as permanent obstructions at a rank or station.
+    let open = |[u, v, y]: Point| {
+        let gate = city.gates.iter().any(|g| super::inside(g, u, v, 5300));
+        if gate {
+            return false;
+        }
+        let Some((j, drivers)) = hire else {
+            return true;
+        };
+        let q = Pose {
+            x: u,
+            z: v,
+            y,
+            dx,
+            dz,
+            ..drivers[j].pose
+        };
+        let model = &city.vehicles[drivers[j].model as usize];
+        let gap = distance(x - u, z - v);
+        if gap <= 14500 {
+            let steps = gap / 220 + 1;
+            if (1..steps)
+                .any(|k| !city.clear(u + (x - u) * k / steps, v + (z - v) * k / steps, 235))
+            {
+                return false;
+            }
+        }
+        drivers.iter().enumerate().all(|(i, d)| {
+            let other = d.pose;
+            if i == j
+                || !matches!(d.track, super::Track::Standing)
+                || (other.y - y).abs() > 2500
+                || (u - other.x).abs().max((v - other.z).abs()) > 12_000
+            {
+                return true;
+            }
+            city.vehicles[d.model as usize]
+                .footprint(other)
+                .iter()
+                .all(|&[along, r]| {
+                    let (a, b) = super::ahead(other, along);
+                    model.footprint(q).iter().all(|&[s, w]| {
+                        let (c, d) = super::ahead(q, s);
+                        distance(a - c, b - d) > r + w + 250
+                    })
+                })
+        })
+    };
+    // Do not drag a rigid offset through a bend. Ease into the outer
+    // strip, then hold it for a team length so the horse is parallel.
+    let mut best = None;
+    let stations: &[i32] = if hire.is_some() {
+        &[0, -3600, 3600, -7200, 7200]
+    } else {
+        &[0, -3600, -7200]
+    };
+    for &delta in stations {
+        let finish = end + along.clamp(-5500, 5500) + delta;
+        if finish < 5500 {
+            continue;
+        }
+        let [u, v, _] = at(finish);
+        let Some([left, _]) = city.road_span(u, v, dx, dz) else {
+            continue;
+        };
+        let max_pull = (left - RADIUS - 155).max(0).min((finish - 3000) / 3);
+        for pull in [max_pull, (max_pull - 420).max(0), max_pull * 2 / 3, 0] {
+            if hire.is_none() && pull < 230 {
+                continue;
+            }
+            let target = shift(at(finish), pull);
+            let gap = distance(x - target[0], z - target[1]);
+            if hire.is_some() && gap > 14000 {
+                continue;
+            }
+            let score = gap + 3 * (left - RADIUS - 155 - pull).max(0);
+            if best.as_ref().is_some_and(|(value, _, _)| score >= *value) || !open(target) {
+                continue;
+            }
+            let join = (finish - 3400 - 4 * pull.max(1250)).min(end - 500).max(0);
+            let start = at(join);
+            let delta = finish - join;
+            let mut curve = Vec::new();
+            let n = delta / 800 + 1;
+            let mut previous = start;
+            let mut clear = true;
+            for k in 1..=n {
+                let s = join + delta * k / n;
+                let t = (((s - join) as i64 * 1000) / (delta - 3000).max(1) as i64).min(1000);
+                let r = (i64::from(pull) * t * t * (3000 - 2 * t) / 1_000_000_000) as i32;
+                let mut p = shift(at(s), r);
+                let Some(y) = city.road_level(p[0], p[1], RADIUS) else {
+                    clear = false;
+                    break;
+                };
+                if !city.clear(p[0], p[1], RADIUS + 80)
+                    || distance(p[0] - previous[0], p[1] - previous[1]) > 1150
+                {
+                    clear = false;
+                    break;
+                }
+                p[2] = y;
+                curve.push(p);
+                previous = p;
+            }
+            if clear
+                && [850, 1700, 2550, 3400, 4250].iter().all(|&s| {
+                    let (x, z) = (target[0] + scaled(dx, s), target[1] + scaled(dz, s));
+                    city.road_level(x, z, 850).is_some() && city.clear(x, z, 910)
+                })
+            {
+                best = Some((score, join, curve));
+                if hire.is_none() {
+                    break;
+                }
+            }
+        }
+    }
+    if let Some((_, join, curve)) = best {
+        let point = at(join);
+        let keep = path.lengths.partition_point(|&s| s < join);
+        path.lengths.truncate(keep);
+        path.points.truncate(keep);
+        path.add(point);
+        for p in curve {
+            path.add(p);
+        }
     }
 }

@@ -15,6 +15,10 @@ private struct Patterns: Decodable {
         let period, stride: Float
         let pitches: [Int32]
     }
+    struct Town: Decodable {
+        let piece, count: Int
+        let clips: [Int]
+    }
     struct Cricket: Decodable {
         let ticks, frames, piece, ball: Int
         let teams: [[Int]]
@@ -30,6 +34,7 @@ private struct Patterns: Decodable {
     }
     let camera: Camera
     let match: Cricket
+    let town: Town
     let crews: Crews
     let pieces: [Garment]
     let poses, palette, paints, clips: Int
@@ -107,6 +112,8 @@ private struct Walker {
     var grade: Float = 0, lift: Float = 0
     var matchKeys: SIMD2<Float>?
     var kit: Int?
+    var task: Int?, gesture: Float?, townItem: Int?
+    var speaking = false
 
     mutating func support(_ roads: RoadSurface, _ atlas: Patterns) {
         let pram = companion == 1, c = cos(heading), s = sin(heading)
@@ -174,9 +181,11 @@ final class Wardrobe {
         guard !atlas.dogs.isEmpty, atlas.camera.clip == 61+2*atlas.dogs.count,
               atlas.camera.piece == 34+2*atlas.dogs.count, atlas.heads.indices.contains(atlas.camera.style),
               atlas.camera.period > 0, atlas.camera.stride > 0, !atlas.camera.pitches.isEmpty,
-              atlas.clips == atlas.camera.clip+2+atlas.camera.pitches.count+5,
-              match.piece == atlas.camera.piece+2, atlas.pieces.count == match.piece+3,
-              match.ball == atlas.clips-2, match.ticks == 20*Int(OX_UNIT_HZ), match.teams.count == 20,
+              match.ball+2 <= atlas.clips,
+              match.piece == atlas.camera.piece+2, atlas.town.piece == match.piece+3,
+              atlas.pieces.count == atlas.town.piece+atlas.town.count,
+              atlas.town.clips.allSatisfy((0..<atlas.clips).contains),
+              match.ball == atlas.camera.clip+2+atlas.camera.pitches.count+3, match.ticks == 20*Int(OX_UNIT_HZ), match.teams.count == 20,
               match.teams.allSatisfy({ $0.count == 15 && $0.allSatisfy(atlas.heads.indices.contains) }),
               match.frames >= 0, match.frames+4*match.ticks*16*7*4 <= data.count,
               crews.moving.allSatisfy({ $0.count == 2 && $0.allSatisfy(atlas.heads.indices.contains) }),
@@ -184,7 +193,7 @@ final class Wardrobe {
               (0..<atlas.clips).contains(crews.clip), (50...64).contains(atlas.paints),
               atlas.axles.count == 2, atlas.pramRun > 0, atlas.dogs.allSatisfy({ $0.run > 0 }),
               atlas.heads.allSatisfy({ (0..<10).contains($0) }),
-              atlas.poses+atlas.clips*33*35*24 <= atlas.palette,
+              atlas.poses+atlas.clips*33*35*24 == atlas.palette,
               atlas.palette+atlas.heads.count*atlas.paints*16 <= atlas.pieces[0].vertices,
               atlas.pieces.allSatisfy({ $0.vertices >= 0 && $0.faces >= $0.vertices && $0.faces+$0.count*2 <= data.count })
         else { throw CocoaError(.fileReadCorruptFile) }
@@ -207,8 +216,8 @@ final class Wardrobe {
         let moving = p.turning ? turn : p.motion
         let idle = p.id%4 == 0 ? OX_GAIT_RESTLESS : OX_GAIT_IDLE
         let camera = p.style == patterns.camera.style
-        let rest = camera ? p.motion : p.companion == 0 ? Int(idle) : 56+p.companion
-        let breathe = camera && p.prop == 0 ? p.cycle : (time + Float(p.id%997)*2.39)*0.295
+        let rest = p.task ?? (camera ? p.motion : p.companion == 0 ? Int(idle) : 56+p.companion)
+        let breathe = p.gesture ?? (camera && p.prop == 0 ? p.cycle : (time + Float(p.id%997)*2.39)*0.295)
         let gaze = p.matchKeys == nil ? (1-simd_smoothstep(9,16,distance))*p.gaze : p.gaze
         let left = p.left.shift, right = p.right.shift
         let motion = p.matchKeys?.x ?? (Float(moving*33)+(phase-floor(phase))*32)
@@ -224,6 +233,11 @@ final class Wardrobe {
             blink = 1-simd_smoothstep(0.012,0.106,abs(lid-floor(lid)-0.5)*4)
             let turn = simd_clamp(gaze,-0.56,0.56)
             face = SIMD4(sin(turn),cos(turn),0.003*gaze+0.00067*sin(t*2.8),0)
+            if p.speaking {
+                let beat = breathe*2*Float.pi
+                let speech: Float = 0.49+0.32*sin(13*beat)+0.19*sin(7*beat)
+                face.w = (1-p.weight)*speech
+            }
         }
         return Person(position:SIMD4(p.point,p.scale),basis:SIMD4(sin(angle),cos(angle),p.build,Float(p.style*patterns.paints)),
                       cycle:SIMD4(motion,quiet,p.weight,Float(prop)),action:SIMD4(gaze,Float(rest),blink,0),
@@ -255,7 +269,7 @@ final class Wardrobe {
             let delta = at+SIMD3(0,1,0)-eye
             let squared = simd_length_squared(delta)
             if squared < 43*43 {
-                audio.pedestrian(at:at,speed:p.turning ? 0 : p.speed,cycles:p.cycle,stride:p.stride)
+                audio.pedestrian(at:at,speed:p.turning ? 0 : p.speed,cycles:p.cycle,stride:p.stride,speaking:p.speaking)
             }
             let depth = simd_dot(delta,forward)
             let shown = depth > -1.8 && abs(simd_dot(delta,right)) < depth*horizontal+2.6 &&
@@ -288,7 +302,12 @@ final class Wardrobe {
                 if shadow { casting[part].append(person) }
                 if inMirror { reflected[part].append(person) }
             }
-            if p.companion != 0 || prop != 0 {
+            if let item = p.townItem {
+                let part = cut(patterns.town.piece+item)
+                if shown && pixels >= 15 { visible[part].append(person) }
+                if shadow { casting[part].append(person) }
+                if inMirror { reflected[part].append(person) }
+            } else if p.companion != 0 || prop != 0 {
                 var part = 29+prop, detail = person
                 if p.companion != 0 {
                     let pram = p.companion == 1
@@ -461,13 +480,21 @@ extension Wardrobe {
                            travel:travel, lady:false, scale:1, build:1, stride:camera.stride, gaze:0,
                            point:row.position, heading:motion.heading-surveyNorth, cycle:cycle,
                            weight:moving ? 1 : 0, speed:Float(row.speed)/Float(OX_UNIT_MM))
-            } else if row.kind == OX_KIND_RESIDENT {
+            } else if row.kind == OX_KIND_RESIDENT || row.kind == OX_KIND_TOWNSPERSON {
                 p = Walker(id:id, style:Int(motion.style), motion:Int(motion.clip),
                            companion:Int(ox_companion(row.flags)), prop:Int(ox_prop(row.flags)),
                            travel:Float(row.travel)/Float(OX_UNIT_MM), lady:motion.dress != 0,
                            scale:motion.scale, build:motion.build, stride:motion.stride, gaze:motion.gaze,
                            point:row.position, heading:motion.heading-surveyNorth, cycle:motion.phase,
                            weight:motion.weight, speed:Float(row.speed)/Float(OX_UNIT_MM))
+                if row.kind == OX_KIND_TOWNSPERSON {
+                    let task = Int(row.action & 255), item = Int((row.action >> 8) & 255)
+                    guard patterns.town.clips.indices.contains(task), item <= patterns.town.count else { continue }
+                    p.task = patterns.town.clips[task]
+                    p.speaking = task == 1 || task == 2 || task == 5 || task == 7 || task == 8
+                    p.gesture = Float(row.action >> 16)/65536
+                    if item > 0 { p.townItem = item-1 }
+                }
             } else { continue }
             if p.companion != 0 && simd_distance_squared(eye,p.point) < 55*55 {
                 p.support(roads,patterns)

@@ -28,6 +28,8 @@ sheets.bin
 signs.bin
 sound.bin
 sound.json
+street-fx.bin
+street-fx.json
 streets.bin
 terrain.bin
 traffic.json

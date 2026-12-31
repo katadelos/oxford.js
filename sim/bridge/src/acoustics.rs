@@ -1,0 +1,380 @@
+//! The two mixers receive the same sound onsets, at the same displayed
+//! contacts. No listener state is part of a save or the physical simulation.
+mod horses;
+use crate::{OxfordMotion, presentation::smooth};
+use oxford_sim::{
+    HZ, Pose,
+    protocol::{HORSE_STEP_MM, gait, kind::*},
+};
+use std::{
+    collections::HashMap,
+    ffi::{CStr, c_char},
+};
+
+type Point = [f32; 3]; // survey east, south, altitude (metres)
+
+// Market Survey: local x across the four aisles and z along them.
+// Absorption is an estimate. Preserve the hard clear way and both drains
+// through the actual swept strips (marketTiling.js, Taunt HT11025).
+fn market([e, s, y]: Point) -> Option<(f32, f32)> {
+    if y > 8. || !(364. ..446.).contains(&e) || !(174. ..304.).contains(&s) {
+        return None;
+    }
+    let (a, b) = (e - 411.35, s - 276.5);
+    let x = 0.97655 * a - 0.2153 * b;
+    let z = 35. + 0.2153 * a + 0.97655 * b;
+    if x.abs() > 25.5 || z < -48. - 0.35 * x || z > 51.6 {
+        return None;
+    }
+    if z > 35. && ![-19.9, -5.6, 9.3, 21.6].iter().any(|u| (x - u).abs() < 1.8) {
+        return None;
+    }
+    Some((x, z))
+}
+
+// Entrance centre, axis towards court, half-width, half-depth.
+// Tom Tower, Exeter on the Turl and Merton Street, after the model cuts.
+const GATES: [[f32; 6]; 3] = [
+    [417.45, 515.06, 0.99577, -0.09187, 2.65, 6.25],
+    [435.43, 133.68, 0.965, -0.261, 2., 4.44],
+    [718.605, 395.73, 0.26, 0.966, 1.33, 3.63],
+];
+fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
+    let (a, b) = (e - x, s - z);
+    (a * u + b * v, b * u - a * v)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
+    let p = [e, s, y];
+    if let Some((x, z)) = market(p) {
+        for (mid, start) in [(-4.25, 2.), (9.4, -1.), (21.4, -1.)] {
+            let dx = x - mid;
+            let d = dx.abs();
+            let end = start + 0.83 * dx.signum();
+            if (end..end + 18.).contains(&z)
+                && (0.49..2.34).contains(&d)
+                && (d - 1.78).abs() > 0.104
+            {
+                return 2;
+            }
+        }
+        return 1;
+    }
+    if y < 7.
+        && GATES.iter().any(|&g| {
+            let (along, across) = gate(p, g);
+            along.abs() < g[5] && across.abs() < g[4]
+        })
+    {
+        3
+    } else {
+        0
+    }
+}
+
+// Reduce direct energy across the line of stalls and through masonry.
+// Along an open passage the street stays audible, even under the vault.
+fn path(a: Point, b: Point) -> f32 {
+    match (market(a), market(b)) {
+        (Some((x, z)), Some((u, v))) => {
+            if (x - u).abs() > 6.
+                && ![-34., -10., -4., 30.]
+                    .iter()
+                    .any(|cross| (z - cross).abs() < 3. && (v - cross).abs() < 3.)
+            {
+                return 0.42;
+            }
+            return 1.;
+        }
+        (Some(local), None) | (None, Some(local)) => {
+            let (x, z) = local;
+            let depth = (z + 48. + 0.35 * x).min(51.6 - z);
+            let along = (b[0] - a[0]) * 0.2153 + (b[1] - a[1]) * 0.97655;
+            let across = (b[0] - a[0]) * 0.97655 - (b[1] - a[1]) * 0.2153;
+            let off_axis = across.abs() / (along.abs() + 0.5);
+            return 1.
+                - smooth(0., 3., depth)
+                    * (0.26 + 0.48 * smooth(0.06, 0.6, off_axis) + 0.15 * smooth(0., 22., depth));
+        }
+        _ => {}
+    }
+    if a[2] < 7. && b[2] < 7. {
+        for g in GATES {
+            let (x, w) = gate(a, g);
+            if x.abs() > 50. || w.abs() > 32. {
+                continue;
+            }
+            let (u, t) = gate(b, g);
+            if x * u < 0. && u.abs() < 50. && t.abs() < 32. {
+                let across = w + (t - w) * x / (x - u);
+                if across.abs() > g[4] {
+                    return 0.22;
+                }
+            }
+        }
+    }
+    1.
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_sound_path(e: f32, s: f32, y: f32, a: f32, b: f32, h: f32) -> f32 {
+    path([e, s, y], [a, b, h])
+}
+
+#[repr(C)]
+pub struct OxfordSound {
+    name: *const c_char,
+    level: f32,
+    pan: f32,
+    pitch: f32,
+    delay: f32,
+    kind: u32,
+}
+#[derive(Default)]
+pub struct Street {
+    pub notes: Vec<OxfordSound>,
+    tick: f64,
+    generation: Option<u32>,
+    eye: Point,
+    right: [f32; 2],
+    horses: horses::Stable,
+    prior: HashMap<u32, Pose>,
+    current: HashMap<u32, Pose>,
+}
+fn position(p: Pose) -> Point {
+    [p.x as f32 * 0.001, p.z as f32 * 0.001, p.y as f32 * 0.001]
+}
+
+impl Street {
+    pub fn listen(
+        &mut self,
+        rows: &[OxfordMotion],
+        tick: f64,
+        generation: Option<u32>,
+        eye: Point,
+        right: [f32; 2],
+    ) {
+        self.notes.clear();
+        let dt = (tick - self.tick) / HZ as f64;
+        let jump = self.generation != generation
+            || !(0. ..=0.6).contains(&dt)
+            || (eye[0] - self.eye[0]).abs() + (eye[1] - self.eye[1]).abs() > 15.;
+        if jump {
+            self.prior.clear();
+            self.notes.push(OxfordSound {
+                name: c"".as_ptr(),
+                level: 0.,
+                pan: 0.,
+                pitch: 1.,
+                delay: 0.,
+                kind: 3,
+            });
+        }
+        self.generation = generation;
+        self.eye = eye;
+        self.right = right;
+        self.current.clear();
+        self.horses(rows, tick, if jump { 0. } else { dt }, jump);
+        for row in rows {
+            let p = row.pose;
+            let at = position(p);
+            if p.kind != BELL && ((eye[0] - at[0]).abs() > 80. || (eye[1] - at[1]).abs() > 80.) {
+                continue;
+            }
+            let old = self.prior.get(&p.id).copied();
+            match p.kind {
+                BELL => {
+                    // travel is civil tick, action the age of the strike.
+                    // Rejoining mid-peal starts in the decay of one blow.
+                    if p.flags == 0
+                        || old.is_some_and(|q| {
+                            q.flags == p.flags
+                                && q.travel.wrapping_sub(q.action as i32)
+                                    == p.travel.wrapping_sub(p.action as i32)
+                        })
+                    {
+                        self.current.insert(p.id, p);
+                        continue;
+                    }
+                    let (name, level, radius) = match p.flags {
+                        1 => (c"jackSmall", 0.18, 60.),
+                        2 => (c"jackLarge", 0.21, 76.),
+                        3 => (c"chime", 0.21, 105.),
+                        4 => (c"hour", 0.27, 168.),
+                        5 => (c"tom", 0.35, 285.),
+                        _ => (c"college", 0.19, 95.),
+                    };
+                    self.play(
+                        name,
+                        at,
+                        level,
+                        radius,
+                        p.speed as f32 * 0.001,
+                        1,
+                        -(p.action as f32) / HZ as f32,
+                    );
+                }
+                TRAM | CYCLE => {
+                    self.transport(p, old);
+                }
+                TOWNSPERSON => self.town(p, old),
+                CATTLE | PIGEON | RESIDENT => {
+                    if p.kind == RESIDENT {
+                        let threshold = p.action >> 24;
+                        if threshold != 0 && old.is_some_and(|q| q.action >> 24 == 0) {
+                            let door = [at[0], at[1], at[2] + 1.];
+                            if threshold == 2 {
+                                self.effect(c"door", door, 0.16, 6.);
+                            } else {
+                                self.effect(c"latch", door, 0.12, 4.);
+                            }
+                        }
+                        if row.clip != gait::WALK_DOG {
+                            self.current.insert(p.id, p);
+                            continue;
+                        }
+                    }
+                    if old.is_some() && dt > 0. {
+                        let (name, period, vol, radius) = match p.kind {
+                            CATTLE => (c"moo", 176., 0.16, 11.),
+                            PIGEON => (c"pigeon", 62., 0.10, 4.),
+                            _ => (c"dog", 91., 0.12, 8.),
+                        };
+                        let offset = f64::from(p.id.wrapping_mul(2654435761)) / 4294967296.;
+                        let span = HZ as f64 * period * (0.74 + 0.5 * offset);
+                        if (tick / span + offset).floor() != (self.tick / span + offset).floor() {
+                            self.effect(name, at, vol, radius);
+                        }
+                    }
+                }
+                _ => continue,
+            }
+            self.current.insert(p.id, p);
+        }
+        std::mem::swap(&mut self.current, &mut self.prior);
+        self.tick = tick;
+    }
+
+    fn play(
+        &mut self,
+        name: &'static CStr,
+        p: Point,
+        level: f32,
+        radius: f32,
+        pitch: f32,
+        kind: u32,
+        after: f32,
+    ) {
+        let x = p[0] - self.eye[0];
+        let z = p[1] - self.eye[1];
+        let d = (x * x + z * z + (p[2] - self.eye[2]).powi(2)).sqrt();
+        let level = level * path(self.eye, p) / (1. + (d / radius).powi(2));
+        if level < 0.003 {
+            return;
+        }
+        let pan = ((self.right[0] * x + self.right[1] * z) / d.max(1.5)).clamp(-0.9, 0.9);
+        let delay = d / 343. + after;
+        // Preserve an attack a few frames late, seek into older tails.
+        let delay = if delay < -0.14 { delay } else { delay.max(0.) };
+        self.notes.push(OxfordSound {
+            name: name.as_ptr(),
+            level,
+            pan,
+            pitch,
+            delay,
+            kind,
+        });
+    }
+    fn effect(&mut self, name: &'static CStr, p: Point, level: f32, radius: f32) {
+        self.play(name, p, level, radius, 1., 0, 0.);
+    }
+
+    // A single bed per rolling mechanism. Pan towards the loudest
+    // carriage when two pass; their joint impacts remain independent.
+    fn rolling(&mut self, name: &'static CStr, p: Point, level: f32, radius: f32, pitch: f32) {
+        let n = self.notes.len();
+        self.play(name, p, level, radius, pitch, 2, 0.);
+        if self.notes.len() == n {
+            return;
+        }
+        if let Some(i) = self.notes[..n]
+            .iter()
+            .position(|q| q.kind == 2 && q.name == name.as_ptr())
+        {
+            let mut q = self.notes.pop().unwrap();
+            if self.notes[i].level < q.level {
+                std::mem::swap(&mut self.notes[i], &mut q)
+            }
+            let a = &mut self.notes[i];
+            let t = q.level / (q.level + a.level);
+            a.pan += (q.pan - a.pan) * t;
+            a.level = a.level.hypot(q.level).min(0.20);
+        }
+    }
+    fn transport(&mut self, p: Pose, old: Option<Pose>) {
+        let at = position(p);
+        let speed = p.speed as f32 * 0.001;
+        let weight = smooth(0.1, 2., speed);
+        let u = p.dx as f32 * 0.000001;
+        let v = p.dz as f32 * 0.000001;
+        if p.kind == CYCLE {
+            self.rolling(c"cycleChain", at, 0.085 * weight, 4., 0.6 + speed * 0.09);
+            // A warning while slowing to put a foot down. Not all riders ring.
+            if old.is_some_and(|q| q.action < 180 && p.action >= 180) && p.id % 3 != 0 {
+                self.effect(c"cycleBell", [at[0], at[1], at[2] + 1.], 0.15, 7.);
+            }
+            return;
+        }
+        self.rolling(c"tramRoll", at, 0.15 * weight, 13., 0.44 + speed * 0.22);
+        let Some(q) = old else { return };
+        if (1..=12000).contains(&p.action) && !(1..=12000).contains(&q.action) {
+            self.effect(c"tramBrake", at, 0.15, 10.);
+        }
+        if !(1..=12000).contains(&p.action) && (1..=12000).contains(&q.action) {
+            self.effect(
+                c"tramBell",
+                [at[0] + u * 2., at[1] + v * 2., at[2] + 2.],
+                0.20,
+                14.,
+            );
+        }
+    }
+
+    fn town(&mut self, p: Pose, old: Option<Pose>) {
+        let Some(q) = old else { return };
+        // services/town.rs packs the activity, load and a normalised
+        // stroke. Count the impact once even when a pose spans many paints.
+        let task = p.action & 255;
+        let phase = p.action >> 16;
+        let before = q.action >> 16;
+        let hit = |beat: u32| {
+            if task != (q.action & 255) {
+                phase >= beat
+            } else if before > phase {
+                before < beat || phase >= beat
+            } else {
+                before < beat && phase >= beat
+            }
+        };
+        let (name, vol, reach, height) = match task {
+            1 | 2 | 7 if hit(6000) => (
+                if p.id % 2 == 0 { c"talk" } else { c"reply" },
+                0.118,
+                4.,
+                1.55,
+            ),
+            4 if hit(18000) => (c"wrap", 0.12, 3., 1.),
+            5 if hit(42000) => (c"coins", 0.13, 3., 1.),
+            8 if hit(32000) => (c"paper", 0.12, 4., 1.),
+            9 if hit(32768) => (c"knock", 0.235, 9., 1.4),
+            10 if hit(23000) => (c"latch", 0.155, 5., 1.),
+            11 if hit(32768) => (c"cleaver", 0.19, 7., 0.95),
+            12 if hit(21000) => (c"sweep", 0.135, 5., 0.1),
+            13 if hit(46000) => (c"cup", 0.085, 3., 1.1),
+            15 if hit(26000) => (c"paper", 0.08, 3., 1.1),
+            _ => return,
+        };
+        let mut at = position(p);
+        at[2] += height;
+        self.effect(name, at, vol, reach);
+    }
+}

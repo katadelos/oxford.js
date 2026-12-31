@@ -3,12 +3,13 @@ import {Command,Entity,Event as SimEvent,Kind,VehicleAction,WalkSpeed} from '../
 import {cabTypes} from '../activity/cabSeats.js'
 import {touchControls} from './touch.js'
 import {world,angle} from '../survey/southRoads.js'
+import {mertonAircraft} from '../survey/southPlaces.js'
 
 const places=[
   ['Carfax',333,323],['Broad Street',356,57.8],['Cornmarket',285.25,176.99],
   ['Oxford station',-559.906,101.095],['High Street',745,238],
   ['Magdalen Bridge',1090,341],['Radcliffe Square',545,177],
-  ['Bodleian aircraft',593.526,65.883]
+  ['Merton aircraft',mertonAircraft[0],mertonAircraft[1]+3.4]
 ]
 const clock=n=>String(n).padStart(2,'0')
 const hhmm=minute=>clock(Math.floor(minute/60))+':'+clock(minute%60)

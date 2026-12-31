@@ -169,7 +169,7 @@ impl Traffic {
                 driver,
                 destination: None,
             };
-            let d = &mut self.drivers[driver];
+            let d = &self.drivers[driver];
             let player = self.player.unwrap();
             let gap = distance(player.x - d.pose.x, player.z - d.pose.z);
             let steps = (gap / 200).max(1);
@@ -185,11 +185,10 @@ impl Traffic {
                 events.push(Event::new(now, event::BLOCKED, d.pose.id, PLAYER));
                 return;
             }
-            let Some(trip) = self
-                .fleet
-                .as_ref()
-                .and_then(|f| f.network.trip(city, d.pose, x, z))
-            else {
+            let Some((_, trip)) = self.fleet.as_ref().and_then(|f| {
+                f.network
+                    .request(city, x, z, std::iter::once((driver, d.pose)), &self.drivers)
+            }) else {
                 events.push(Event::new(now, event::BLOCKED, d.pose.id, 0));
                 return;
             };
@@ -199,6 +198,7 @@ impl Traffic {
                 driver,
                 phase: Transfer::Boarding(until),
             };
+            let d = &mut self.drivers[driver];
             d.pose.action = vehicle_action::BOARDING;
             d.route(Track::Trip(trip));
         }

@@ -33,7 +33,7 @@ export function figurePoint(joint,point,clip,phase){
 
 // The GPU wardrobe hides layers with zero dye alpha. Drop those triangles
 // before skinning so the same compact vertex order survives every frame.
-function garment(source,style,bones,length=source.index.count,start=0){
+function garment(source,style,bones,length=source.index.count,start=0,seated=false){
   const {position,normal,color,binding}=source.attributes
   const keep=new Int32Array(position.count).fill(-1)
   const faces=source.index.array
@@ -71,12 +71,23 @@ function garment(source,style,bones,length=source.index.count,start=0){
       p.x*=1+.108*dyes[build]*waist+.082*dyes[build+1]*chest-.09*dyes[build+3]*chest
       p.z*=1+.23*dyes[build]*waist+.126*dyes[build+1]*chest
     }
-    if(w)tmp.copy(p).applyMatrix4(b)
-    p.applyMatrix4(a)
-    if(w)p.lerp(tmp,w)
-    if(w)tmp.copy(n).transformDirection(b)
-    n.transformDirection(a)
-    if(w)n.lerp(tmp,w).normalize()
+    if(seated&&binding.getX(i)===rig.skirt){
+      // Match the seated cloth in skin.js. The skirt spans both knees,
+      // then hangs from them, clear of the bench and the seat below.
+      const fall=1-smoothstep(p.y,.38,.588),waist=smoothstep(p.y,.54,.945)
+      const seat=smoothstep(p.z,-.17,.145)
+      const lapY=.46+.084*seat+.094*waist**2,lapZ=.337+.76*p.z-.35*waist
+      p.set(p.x*lerp(.91,1,waist),lerp(lapY,p.y+.018,fall),lerp(lapZ,.424+.6*p.z,fall))
+      const angle=1.35*(1-fall)*(1-waist),c=Math.cos(angle),s=Math.sin(angle)
+      n.set(n.x,c*n.y+s*n.z,c*n.z-s*n.y)
+    }else{
+      if(w)tmp.copy(p).applyMatrix4(b)
+      p.applyMatrix4(a)
+      if(w)p.lerp(tmp,w)
+      if(w)tmp.copy(n).transformDirection(b)
+      n.transformDirection(a)
+      if(w)n.lerp(tmp,w).normalize()
+    }
     positions.push(p.x,p.y,p.z)
     normals.push(n.x,n.y,n.z)
     colours.push(color.getX(i)*dyes[dye]*255/128,color.getY(i)*dyes[dye+1]*255/128,color.getZ(i)*dyes[dye+2]*255/128)
@@ -111,7 +122,7 @@ export function figurePose(actor,clip,phase=0,grip){
     bones[rig.tips+1]=bones[rig.caseTips]
     parts.push(outfit.bag)
   }
-  for(const part of parts)group.add(garment(part,style,bones))
+  for(const part of parts)group.add(garment(part,style,bones,part.index.count,0,actor.sit))
   group.scale.set(scale*build,scale,scale)
   return group
 }
@@ -163,7 +174,7 @@ export async function people(write){
   }
   const poses=store(keys),palette=store(dyes)
   const pieces=[...outfit.bodies.flat(),...outfit.heads.flat(),outfit.bag,outfit.umbrella,
-    ...outfit.companions,...outfit.camera,...outfit.cricket].map(g=>{
+    ...outfit.companions,...outfit.camera,...outfit.cricket,...outfit.town].map(g=>{
     const {position,normal,color,binding}=g.attributes
     const bytes=new Uint8Array(position.count*24),points=new Float32Array(bytes.buffer)
     for(let i=0;i<position.count;i++){
@@ -175,9 +186,10 @@ export async function people(write){
   })
   const heads=Array.from({length:dyes.length/(rig.paints.length*4)-1},(_,i)=>portraitIndex(i))
   const match=cricket(store)
+  const town={clips:rig.townClips,piece:match.piece+rig.cricketPieces,count:rig.townPieces}
   await write('wardrobe.bin',new Blob(chunks))
   const camera={style:photographer,clip:rig.fieldCamera,period:rig.exposure,stride:2*rig.stepLength[rig.fieldCamera],
     pitches:rig.cameraPitches.map(r=>Math.round(1000*r)),piece:32+rig.companionPieces}
   await write('wardrobe.json',JSON.stringify({poses,palette,pieces,heads,camera,paints:rig.paints.length,clips:rig.poseClips,
-    match,crews:crews(),pramRun:Math.PI*2*rig.tyre,dogs:rig.dogs,axles:rig.axles}))
+    match,town,crews:crews(),pramRun:Math.PI*2*rig.tyre,dogs:rig.dogs,axles:rig.axles}))
 }

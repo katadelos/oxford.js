@@ -15,6 +15,7 @@ export async function presentation(compiled,layout){
     return data
   }
   const rig={
+    horses(model,count,front,dray){api.ox_sound_team(h,model,count,+front,+dray)},
     motor(out,p,radius,model,fl,fr,rl,rr){
       api.ox_motor_rig(view,p.travel*.001,p.steer,p.turn,p.front,radius,model.track,model.wheelbase,model.pin,fl,fr,rl,rr)
       return readMotorRig(out,floats())
@@ -63,7 +64,7 @@ export async function presentation(compiled,layout){
       p.speed=i[r+o.speed];p.travel=i[r+o.travel]
       p.heading=f[k+m.heading];p.steer=f[k+m.steer];p.pitch=f[k+m.pitch];p.bank=f[k+m.bank]
       p.turn=f[k+m.turn];p.front=f[k+m.front];p.stride=f[k+m.stride]
-      if(p.kind===Kind.RESIDENT||p.kind===Kind.PLAYER){
+      if(p.kind===Kind.RESIDENT||p.kind===Kind.TOWNSPERSON||p.kind===Kind.PLAYER){
         p.style=u[k+m.style];p.lady=!!u[k+m.dress]
         p.scale=f[k+m.scale];p.build=f[k+m.build];p.gaze=f[k+m.gaze]
       }
@@ -77,10 +78,27 @@ export async function presentation(compiled,layout){
       mount?.centre??0,mount?.length??0,sign*(seat?.[0]??0),seat?.[1]??0,sign*(seat?.[2]??0))
     return new Float32Array(api.memory.buffer,view,7)
   }
+  // OxfordSound is six words in wasm32. Cue names are static C strings.
+  const names=new Map(),decoder=new TextDecoder()
+  function sounds(e,s,y,u,v,emit){
+    const count=api.ox_present_sounds(h,e,s,y,u,v)
+    if(!count)return
+    const base=api.ox_sound_rows(h)>>>0,buffer=api.memory.buffer
+    const words=new Uint32Array(buffer,base,count*6),values=new Float32Array(buffer,base,count*6)
+    for(let i=0;i<words.length;i+=6){
+      const ptr=words[i]
+      if(!names.has(ptr)){
+        const bytes=new Uint8Array(buffer,ptr)
+        names.set(ptr,decoder.decode(bytes.subarray(0,bytes.indexOf(0))))
+      }
+      emit(names.get(ptr),values[i+1],values[i+2],values[i+3],values[i+4],words[i+5])
+    }
+  }
   function dispose(){
     api.ox_present_destroy(h)
     if(input)api.ox_free(input,capacity)
     api.ox_free(view,rigSize*4)
   }
-  return {compiled,accept,present,camera,visible,rig,dispose,get time(){return api.ox_present_tick(h)}}
+  return {compiled,accept,present,camera,visible,rig,dispose,sounds,soundFloor:api.ox_sound_floor,soundPath:api.ox_sound_path,
+    get time(){return api.ox_present_tick(h)}}
 }

@@ -53,7 +53,7 @@ export function millSound(camera,make,voice,pan,cart){
       if(!d.visible)continue
       const distance=Math.hypot(d.x-eye.x,d.y+1-eye.y,d.z-eye.z)
       if(distance>48)continue
-      if(d.pace>0)cart(d,d.horse,d.rear,d.h,d.y)
+      if(d.pace>0)cart(d,d.rear,d.y)
       if(d.loading||d.unloading){
         const gain=.27/(1+(distance/8)**2),side=pan(d.x,d.z,distance)
         const speed=Math.abs(d.hook.speed)

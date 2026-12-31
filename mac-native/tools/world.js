@@ -5,6 +5,7 @@ import {navigation} from './navigation.js'
 import {packer,streetDraws} from './pack.js'
 import {surfaces} from './surfaces.js'
 import {prepareMinerals} from '../../src/lighting/grain.js'
+import {clockParts} from '../../src/activity/carfaxMovement.js'
 import {actors} from './actors.js'
 import {people} from './people.js'
 import {motors} from './motors.js'
@@ -42,6 +43,10 @@ const source=document.getElementById('terrain')
 const {asset,packet}=source
 const ground=await navigation(write)
 const activity=actors()
+for(const part of clockParts()){
+  part.position.set(0,0,0)
+  activity.pose(part.name,part)
+}
 await motors(activity,write)
 await people(write)
 await vehicles(activity,ground,write)

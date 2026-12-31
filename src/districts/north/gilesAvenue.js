@@ -1,3 +1,4 @@
+import {westTrees,eastTrees} from '../../survey/gilesTrees.js'
 import {face,pi} from '../../architecture/range.js'
 import {retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
@@ -105,23 +106,8 @@ function guard(s,x,z){
   }
 }
 
-// 1911. POX0108672, 108692–94 and 108709: an outer line well out
-// from the west pavement with larger crowns opposite the college.
-// Leave space for the cab rank and for the view down Pusey Street.
-// Stations between photographs and species away from the planes inferred.
 export function gilesAvenueTrees(s){
-  for(const [x,z,h] of [
-    [224.2,-53.4,4.63],[220.5,-65.7,6.27],[217.35,-77.9,11.24],
-    [214.1,-89.8,12.65],[210.86,-101.3,14.1],[207.45,-113.5,13.67],
-    [203.36,-125.8,14.64],[198.7,-138.5,13.73],[193.73,-150.7,15.31],
-    [188.98,-163.7,14.29],[184.1,-177.1,8.54],[179.49,-189.4,5.26],
-    [173.18,-212.9,11.9],[170.04,-226.65,12.7],[167.45,-239.85,13.24],
-    [165.32,-252.2,14.34],[162.58,-267.81,12.48],[157.64,-292,13.83],
-    [154.75,-305.7,15.38],[151.7,-319.57,13.57],[148.11,-332.8,12.49],
-    [143.68,-346.38,14.36],[136.49,-361.45,12.1],[130.27,-374,14.13],
-    [124.19,-387,12.17],[118.72,-400.28,11.87],[114.2,-414.72,10.36],
-    [110.4,-429.09,9.68]
-  ]){
+  for(const [x,z,h] of westTrees){
     const young=h<7
     standard(s,x,z,h,'plane',{spread:young?.84:1.04,diameter:young?0:.055})
     if(z> -192){
@@ -131,19 +117,7 @@ export function gilesAvenueTrees(s){
     if(young)guard(s,x,z)
   }
 
-  // POX0104924 at the Memorial, POX0092948 looking along Balliol's
-  // wall, POX0119039 at the corner of St John's. Keep the tall isolated
-  // trunk in the road south of the enclosure. The other row is inside.
-  for(const [x,z,h,kind,spread] of [
-    [239.34,-50.96,13.7,'plane',1.09],[236.61,-66.51,16.23,'elm',1.22],
-    [233.58,-81.4,17.6,'elm',1.13],[231.36,-97.17,17.46,'lime',1.24],
-    [211.63,-177.43,16.73,'lime',1.21],[208.46,-190.29,17.47,'elm',1.15],
-    [205.34,-203.59,16.28,'lime',1.04],[201.31,-217.63,15.33,'lime',1.16],
-    [198.81,-231.37,15.8,'elm',1.14],[196.35,-244.81,14.1,'lime',1.19],
-    [193.82,-258.38,14.43,'lime',1.16],[185.65,-302.66,12.04,'plane',1.02],
-    [181.29,-317.65,13.68,'lime',1.08],[176.38,-333.77,14.15,'elm',1.17],
-    [171.46,-348.12,13.41,'lime',1.11]
-  ]){
+  for(const [x,z,h,kind,spread] of eastTrees){
     standard(s,x,z,h,kind,{spread})
     treePit(s,x,z,.429+.039*h)
   }

@@ -44,6 +44,7 @@ impl Fleet {
         &mut self,
         city: &City,
         seed: u64,
+        tick: u64,
         pose: &mut Pose,
         model: u32,
         used: &HashSet<(i32, i32)>,
@@ -86,7 +87,16 @@ impl Fleet {
                 continue;
             }
             let n = key.wrapping_mul(0x9e3779b97f4a7c15).rotate_left(11);
-            let at = (n % (end as u64 - 15000)) as i32;
+            // Include the call itself in the opening distribution. A
+            // long unloading job is more likely to be seen at the kerb.
+            let running = end as u64 * HZ / job.pace as u64;
+            let phase = n % (running + job.dwell);
+            let stopped = phase >= running;
+            let at = if stopped {
+                end
+            } else {
+                (phase * job.pace as u64 / HZ) as i32
+            };
             place(pose, &path.points, &path.lengths, at);
             let (a, b) = (pose.x.div_euclid(6400), pose.z.div_euclid(6400));
             if (a - 1..=a + 1).any(|i| (b - 1..=b + 1).any(|j| used.contains(&(i, j)))) {
@@ -99,15 +109,23 @@ impl Fleet {
             }
             self.booked.insert(berth(city, job.node));
             self.network.book(&single);
-            pose.speed = job.pace;
+            pose.speed = if stopped { 0 } else { job.pace };
             return Some((
-                Track::Trip(path),
-                at,
+                if stopped {
+                    Track::Standing
+                } else {
+                    Track::Trip(path)
+                },
+                if stopped { 0 } else { at },
                 Work {
                     job,
                     single,
                     completed: 0,
-                    departure: 0,
+                    departure: if stopped {
+                        tick + running + job.dwell - phase
+                    } else {
+                        0
+                    },
                     reconsider: 0,
                     tries: 0,
                 },

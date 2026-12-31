@@ -99,6 +99,10 @@ pub mod kind {
     pub const GROOM: u32 = 21;
     pub const FARE: u32 = 22;
     pub const TOW_HORSE: u32 = 23;
+    pub const TRAM: u32 = 24;
+    pub const CYCLE: u32 = 25;
+    pub const TOWNSPERSON: u32 = 26;
+    pub const BELL: u32 = 27;
 }
 
 pub mod entity {
@@ -114,6 +118,10 @@ pub mod entity {
     pub const GROOM: u32 = 2600000010;
     pub const FARE: u32 = 2600000020;
     pub const ACTIVITY: u32 = 2700000000;
+    pub const TRAM: u32 = 2800000000;
+    pub const CYCLE: u32 = 2810000000;
+    pub const TOWNSPERSON: u32 = 2820000000;
+    pub const BELL: u32 = 2830000000;
     pub const PLAYER: u32 = 3000000000;
     pub const CROSSING_WALKER: u32 = 3999999998;
     pub const CROSSING_CART: u32 = 3999999999;

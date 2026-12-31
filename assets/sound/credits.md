@@ -1,0 +1,1 @@
+The street effects in street-fx.bin were generated for Oxford with OpenAI Sound. They include bells, street voices, vehicles, animals, doors and market work. The recordings are edited, pitched and mixed for the simulation. They are reconstructions of period sounds.

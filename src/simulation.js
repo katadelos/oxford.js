@@ -22,7 +22,9 @@ import {disposeInstanceShape} from './core/instanceGeometry.js'
 import {skyline} from './viewer/flight.js'
 import {plotIndex} from './survey/plotIndex.js'
 import {walkingLevel} from './survey/levels.js'
-import {grid} from './survey/southRoads.js'
+import {clockParts,setHands,towerSite,towerRadius,towerYaw} from './activity/carfaxMovement.js'
+import {heightAt} from './landscape/terrain.js'
+import {angle,world,grid} from './survey/southRoads.js'
 import {orbit} from './viewer/orbit.js'
 import {river} from './water/waterways.js'
 import {streamSurfaces} from './landscape/surfaceEngine.js'
@@ -82,6 +84,19 @@ const metadata=await simulation.inspect(Entity.META)
 const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uniforms,renderer,false,lighting)
 air.uniforms.mineral.onError=failed
 const {flow,material:canalSurface}=river(scene,air.uniforms,streamSurfaces(snapshots.compiled,failed))
+const clockFace=new T.Group(),movement=clockParts()
+const [towerX,towerZ]=world(...towerSite)
+clockFace.position.set(towerX,heightAt(towerX,towerZ),towerZ)
+clockFace.rotation.y=towerYaw+Math.PI/2-angle
+clockFace.translateZ(towerRadius)
+clockFace.add(...movement)
+clockFace.traverse(o=>{
+  if(o.isMesh){
+    o.userData.level=true
+    shadeActor(o)
+  }
+})
+scene.add(clockFace)
 const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)
@@ -171,12 +186,14 @@ function draw(t){
   backend.terrain?.()
   watch()?.catch(failed)
   const seconds=snapshots.time/Unit.HZ
+  setHands(movement,seconds)
+  clockFace.updateMatrixWorld(true)
   ui.time(tick)
   flow(seconds,camera.position)
   const flight=street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
   let sounds
   if(splash.open||$('atlas').open||!Number($('rate').value))audio.map()
-  else sounds=audio.frame(flight,pavement,roofs)
+  else sounds=audio.frame(flight,pavement,roofs,snapshots,seconds,ui.firstPerson)
   const far=air.update(dt,x,ground,z,distance,camera,sounds,drop?.committed&&height<235?camera.position:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   gravel(camera)

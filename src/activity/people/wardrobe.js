@@ -41,20 +41,25 @@ function flyingCap({joint,loft,oval,line,surface}){
 }
 
 function hats({joint,loft,oval,line,surface},type,fine){
- const lady=type===1,boater=type===2
+ const tall=type===0,lady=type===1,boater=type===2
  joint(3,boater?'straw':'hat')
  const felt='#ffffff'
- const width=type===0?.147:lady?.204:.16
+ const width=tall?.145:lady?.204:.16
  const bend=(p,t,j)=>{
-   p[1]+=((lady?-.022:.003)*sin(t)+(type===0?-.009:.003)*cos(2*t))*saturate(Math.hypot(p[0],p[2])/.125)
+   // Turn up the silk edge at the ears. Keep the crown level above
+   // the band, with a shallow waist and a picked-out upper roll.
+   const roll=tall?-.016*cos(2*t)*saturate((1.704-p[1])/.038):
+     (lady?-.022:.003)*sin(t)+.003*cos(2*t)
+   p[1]+=roll*saturate(Math.hypot(p[0],p[2])/.125)
+   if(tall)p[3].multiplyScalar(.88+.18*cos(2*t)+.47*gauss(p[1]-1.799,.008))
    if(boater)p[3].multiplyScalar(1+.08*cos(17*t)+.05*cos(31*t))
  }
  loft([[1.659,.067,.068,0,0,.63],[1.661,width,width*1.024,0,0,.6],[1.664,width+.001,width*1.024+.001],[1.669,width,width*1.024],[1.667,.078,.082]],felt,fine?28:16,bend,true)
- const w=lady?.121:.097,h=type===0?1.805:1.753,r=type===0?.093:w
- loft([[1.662,w,.012+w],[1.689,r,r+.014],[(1.69+h)/2,r,r+.012],[h-.008,w,w+.013],[h,w-.003,w+.011],[h,.0001,.0001]],felt,fine?24:14,bend,true)
+ const w=lady?.121:.097,h=tall?1.805:1.753,r=tall?.093:w
+ loft([[1.662,w,.012+w],[1.689,r,r+.014],[(1.69+h)/2,tall?.089:r,tall?.104:r+.012],[h-.008,w,w+.013],[h,w-.003,w+.011],[h,.0001,.0001]],felt,fine?24:16,bend,true)
  joint(3,boater?'strawBand':'hatband')
- loft([[1.668,w+.002,.015+w],[1.672,w+.002,.015+w],[1.697,r+.003,r+.018],[1.7,r+.002,r+.017]],'#ffffff',fine?24:14,bend,true)
- if(fine){
+ loft([[1.668,w+.002,.015+w],[1.672,w+.002,.015+w],[1.697,r+.003,r+.018],[1.7,r+.002,r+.017]],'#ffffff',fine?24:16,bend,true)
+ if(fine||tall){
    // A turned edge round the brim, with the ribbon folded back at the
    // wearer's left temple and caught under a narrow keeper.
    const points=Array.from({length:53},(_,i)=>{
@@ -62,15 +67,15 @@ function hats({joint,loft,oval,line,surface},type,fine){
      bend(p,a)
      return p.slice(0,3)
    })
-   if(!boater)line('#dfdfdf',.0028,points,0,4,96)
+   if(!boater)line('#dfdfdf',tall?.0035:.0028,points,0,4,96)
    for(const d of sides)surface(8,3,(u,v)=>{
-     const a=-1.52+.44*u*d,fold=sin(PI*u),height=.024*(.68+.49*u)
+     const a=(tall?1.52:-1.52)+.44*u*d,fold=sin(PI*u),height=.024*(.68+.49*u)
      const p=[(r+.006+.008*fold)*sin(a),1.684+height*(v-.5),
        (r+.018+.006*fold)*cos(a),tint(felt,.65+.36*fold+.18*v)]
      bend(p,a)
      return p
    },false,d<0)
-   oval(tint(felt,1.14),-r-.009,1.684+(lady?.025:0),.006,.005,.014,.008,12,8)
+   oval(tint(felt,1.14),tall?r+.009:-r-.009,1.684+(tall?.006:lady?.025:0),.006,.005,tall?.016:.014,.008,12,8)
  }
  if(lady){
   joint(3,'flowers')

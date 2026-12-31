@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {coachbuilder,glass} from './bullnoseMetal.js'
 import {row,axis,coachTools} from './coachMetal.js'
 import {sides,iron,gold,oak,trim,silver,ivory,black,red} from './coachGear.js'
 import {underframe,seat,squab,panel,lamps,leather,cloth,tan} from './coachTrim.js'
 import {foldingHead} from './foldingHead.js'
+import {quarter,sideLight,frontLight,roofRack} from './cabinet.js'
 import {rearAxle} from './cabSeats.js'
 import {indexedSurface} from '../core/indexedSurface.js'
 import {vehicleColours} from '../core/paletteAttribute.js'
@@ -17,6 +19,10 @@ const satin='#923538',wine='#5b1f24'
 // One material code per original surface, before lights or coat colours
 // are applied. Share the pedestrian slots for hair, leather and brass.
 const finishes=new Map([
+  ['#77222b',30],['#f4e7cd',30],['#787974',32],['#942d33',30],
+  ['#193051',30],['#263853',31],['#23486b',30],['#182725',30],['#31577b',30],
+  ['#314b40',30],['#772d2e',30],['#713721',37],
+  ['#b98638',30],['#3a2920',24],['#564131',31],['#485568',31],
   [silver,25],[gold,25],[trim,25],['#c49042',25],['#cc9e53',25],
   [black,24],[iron,32],['#242824',32],['#292a26',32],
   [leather,24],['#493127',24],['#39251d',24],['#39271d',24],['#44332d',24],
@@ -33,6 +39,10 @@ export function finish(tint,horse){
 const oval=new T.SphereGeometry(1,10,7),block=new T.BoxGeometry()
 export function coachParts(build){
   const pieces=[],surfaces=new Map()
+  // Thin glass travels with the body. Keep it in the same transparent
+  // pass as the motor windscreens, independent of the opaque metal.
+  let lights,panes
+  const glazier=()=>lights??=coachbuilder(panes=new T.Group())
   let joint=0
   const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
   function shape(type,x,y,z,w,h,d,tint){
@@ -64,6 +74,8 @@ export function coachParts(build){
   }
   build({
     ...coachTools(batch),surface,
+    pane:rings=>glazier().sheet(glass,rings),
+    lens:(c,dir,section,n)=>glazier().turn(c,dir,glass,section,n),
     placed(x,y,z,ry,fn){
       const {vertices}=part(),from=vertices.length,c=Math.cos(ry),s=Math.sin(ry)
       fn()
@@ -98,6 +110,11 @@ export function coachParts(build){
     geometry.setIndex(indices)
     indexedSurface(geometry)
     pieces.push({geometry,joint})
+  }
+  if(lights){
+    lights.finish()
+    const {geometry,material}=panes.children[0]
+    pieces.push({geometry,material,joint:0})
   }
   return pieces
 }
@@ -173,6 +190,7 @@ function roof(s,hansom){
       s.pipe([[-.046,0],[-.038,.035],[.038,.035],[.046,0]]
         .map(([u,h])=>[x+u,p[1]+h,p[2]]),.006,iron)
     }
+    roofRack(s,skin)
   }
 }
 
@@ -331,10 +349,9 @@ function broughamBoot(s,body){
 function cabinSide(s,body,k,hansom){
   const start=hansom?-.518:-.815
   const width=y=>.681-.31*(y-1.195)**2
-  const edge=(x,y)=>[x,y,k*(width(y)+.002)]
   for(const [a,b] of hansom?[[start,.708]]:[[start,.15],[.157,.686]]){
     panel(s,(a+b)/2,1.18,0,b-a,.726,.053,body,(x,y,z)=>[x,y,z+k*(width(y+1.18)-.026)])
-    border(s,edge,a+.044,b-.044,.91,1.461,hansom?ivory:red)
+    quarter(s,k,body,hansom,a,b,width)
     const face=(x,y)=>[x,y,k*(width(y)-.059)]
     panel(s,(a+b)/2,1.194,0,b-a-.064,.566,.02,hansom?tan:cloth,
       (x,y,z)=>[x,y,z+k*(width(y+1.194)-.061)])
@@ -353,6 +370,7 @@ function cabinSide(s,body,k,hansom){
     s.box(-.341,1.823,z,.26,.64,.068,body)
     s.box(-.34,1.843,k*.571,.247,.579,.018,tan)
     border(s,(x,y)=>[x,y,.646*k],-.448,-.238,1.588,2.102,black,.01)
+    sideLight(s,k,true,-.178,.665,0)
     return
   }
   // Fixed rear quarter, raised sash, inside hand hold and brass T pull.
@@ -362,8 +380,7 @@ function cabinSide(s,body,k,hansom){
   for(const [a,b] of [[-.495,.099],[.162,.661]]){
     s.box((a+b)/2,2.109,k*.577,b-a,.05,.054,cloth)
     s.box((a+b)/2,1.573,z,b-a,.029,.048,body)
-    const point=(x,y)=>[x,y,k*.628]
-    border(s,point,a+.007,b-.007,1.584,2.127,oak,.01)
+    sideLight(s,k,false,a,b,a<0?.112:.058)
   }
   s.pipe([[.138,2.086,k*.572],[.111,1.899,k*.518],[.132,1.798,k*.521],
     [.162,1.893,k*.518],[.139,2.089,k*.573]],.011,cloth)
@@ -382,12 +399,61 @@ function covered(s,body,hansom,joint){
   rearPanel(s,body,hansom)
   roof(s,hansom)
   for(const k of sides)cabinSide(s,body,k,hansom)
+  frontLight(s,hansom)
   s.box(.696,2.163,0,.062,.108,1.221,body)
   s.cyl(.654,2.112,0,.036,.036,1.145,hansom?leather:cloth,16,0,Math.PI/2)
   s.box(.627,2.085,0,.018,.014,1.115,trim)
   if(hansom)hansomBox(s,body,joint)
   else broughamBoot(s,body)
   lamps(s,.716,1.751)
+}
+
+// The raised back of the quarter dies down behind the passenger's
+// arm. Bind the edge where the padded roll turns over the painted
+// side, taking the same welt into the hollow beside the tread.
+function victoriaQuarter(s,k){
+  const path=new T.CatmullRomCurve3([
+    [-.767,1.55],[-.54,1.558],[-.271,1.536],[-.056,1.481],
+    [.084,1.39],[.15,1.279],[.211,1.093],[.278,.948],[.363,.899]
+  ].map(([x,y])=>new T.Vector3(x,y,0)))
+  const section=row(32,t=>{
+    const {x,y}=path.getPointAt(t)
+    const f=1-T.MathUtils.smoothstep(t,.42,1)*.91
+    return [[x,y-.004,k*.663],[x,y+.022*f,k*.657],[x,y+.032*f,k*.618],
+      [x,y+.026*f,k*(.601-.022*f)],[x,y-.021*f,k*(.602-.026*f)],
+      [x,y-.123*f,k*(.594-.023*f)],[x,y-.165*f,k*.589],[x,y-.164*f,k*.604]]
+  })
+  s.sheet(satin,k>0?section.map(r=>r.slice().reverse()):section)
+  for(const [j,c,r] of [[1,wine,.007],[3,satin,.006],[5,wine,.005]])
+    s.pipe(section.map(line=>line[j]),r,c,7,38)
+  for(let i=2;i<25;i+=2){
+    const [x,y,z]=section[i][5]
+    s.ball(x,y,z-k*.004,.007,.007,.004,trim)
+  }
+}
+
+function brakeBlock(s,k){
+  // The shoe follows a short arc of the rear tyre, with a finger's
+  // clearance when released. A curved iron back carries the two bolts.
+  const centre=rearAxle('victoria')
+  const toe=(t,r,z)=>[centre+Math.cos(t)*r,.73+Math.sin(t)*r,k*.85+z]
+  for(const [r,R,w,c] of [[.751,.803,.051,oak],[.801,.82,.055,iron]]){
+    const ring=t=>[toe(t,r,-w),toe(t,r,w),toe(t,R,w),toe(t,R,-w)]
+    s.sheet(c,row(10,u=>ring(.291*u-.152)),true)
+    for(const t of [-.152,.139]){
+      const corners=ring(t),mid=toe(t,(r+R)/2,0)
+      s.sheet(c,[t<0?corners.reverse():corners,corners.map(()=>mid)],true)
+    }
+  }
+  for(const a of [-.114,.109]){
+    const p=toe(a,.819,0)
+    s.turn(p,[Math.cos(a),Math.sin(a),0],silver,[[0,.012],[.008,.012],[.01,.009],[.01,0]],6)
+  }
+  s.bar([.344,.69,k*.729],[.344,.69,k*.901],.024,iron)
+  s.beam(.344,.689,k*.814,.307,.746,k*.814,.032,iron)
+  s.beam(.344,.689,k*.814,.286,.685,k*.719,.037,iron)
+  s.turn([.285,.685,.617*k],[0,0,k],iron,[[0,.043],[.059,.044],[.075,.035]],14)
+  s.beam(.286,.687,k*.647,.182,.779,k*.576,.038,iron)
 }
 
 function victoria(s,body){
@@ -421,6 +487,7 @@ function victoria(s,body){
       s.pipe(rim.map(([x,y])=>[x,y+d,k*.664]),r,c,6,44)
     s.pipe([[-.743,.97],[-.667,.845],[-.519,.806],[.431,.806],[.791,.8]]
       .map(([x,y])=>[x,y,k*.664]),.006,red)
+    victoriaQuarter(s,k)
     stirrup(s,.482,k)
   }
   foldingHead(s,-1,-.129,-.797)
@@ -435,11 +502,8 @@ function victoria(s,body){
     s.box(.677,1.21,z,.009,.042,.042,gold)
     s.box(.676,1.21,z,.013,.026,.03,tan)
   }
-  s.bar([.286,.685,-.855],[.286,.685,.855],.027,iron)
-  for(const k of sides){
-    s.box(.281,.709,k*.851,.065,.186,.102,oak)
-    s.box(.306,.709,k*.851,.033,.147,.117,iron)
-  }
+  s.bar([.286,.685,-.72],[.286,.685,.72],.027,iron)
+  for(const k of sides)brakeBlock(s,k)
   s.pipe([[.284,.683,.634],[.716,.648,.632],[1.118,.794,.614],
     [1.172,1.314,.627],[1.202,1.498,.62]],.015,iron)
   s.turn([1.178,1.358,.62],[.148,1,0],leather,[[0,.019],[.012,.023],[.14,.024],[.156,.026],[.16,0]],14)
@@ -449,8 +513,9 @@ function victoria(s,body){
 
 export function coachwork(s,joint,kind){
   const hansom=kind==='hansom',open=kind==='victoria'
-  const body=hansom?'#223830':open?wine:'#1c3046'
-  underframe(s,joint,body,body,hansom,rearAxle(kind))
+  const body=hansom?'#182725':open?wine:'#23486b'
+  const wheels=hansom?'#314b40':open?'#772d2e':'#31577b'
+  underframe(s,joint,body,wheels,hansom,rearAxle(kind))
   if(!hansom)s.box(-.694,.792,0,.206,.107,1.253,body)
   s.placed(hansom?0:-.143,0,0,0,()=>seat(s,open?satin:hansom?tan:cloth))
   if(open)victoria(s,body)

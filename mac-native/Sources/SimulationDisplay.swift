@@ -103,10 +103,10 @@ final class SimulationDisplay {
     let canal: LockDisplay
     let samples = SimulationFrames()
     private var frame: SimulationFrame?
-    private let presentation: OpaquePointer
+    let presentation: OpaquePointer
     private var stamp = 0.0, count = 0
     // Borrowed only on the display thread, between calls to the sampler.
-    private var motions: UnsafeBufferPointer<OxfordMotion> {
+    var motions: UnsafeBufferPointer<OxfordMotion> {
         UnsafeBufferPointer(start: ox_present_rows(presentation), count: count)
     }
     var playbackRate = 1.0
@@ -167,6 +167,13 @@ final class SimulationDisplay {
             throw CocoaError(.fileReadCorruptFile)
         }
         presentation = sampler
+        for (index,team) in teams.enumerated() {
+            if let team, !team.duty {
+                ox_sound_team(sampler,UInt32(index),UInt32(team.horses.count),team.front ? 1 : 0,0)
+            } else if let i = motorIndex[index], cars.vehicles[i].kind == "dray" {
+                ox_sound_team(sampler,UInt32(index),1,1,1)
+            }
+        }
         visit(places.firstIndex { $0.anchor == "carfax" } ?? 0)
     }
 
@@ -336,7 +343,7 @@ final class SimulationDisplay {
         let body = yAxis(heading - .pi/2)*zAxis(tilt.x)*xAxis(-tilt.y)
         let horse = at + body.act(SIMD3(1.26,0,0) + yAxis(steer).act(SIMD3(2.91,0,0)))
         let gait = fleet.gait(metres+extra,speed)
-        sound.horse(at:horse,gait:gait)
+        sound.cart(at:at,gait:gait)
         Freight.team(base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-tilt.y,
                      pitch:tilt.x,travel:metres,frontTravel:metres+extra,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
             if showCarter || !$0.hasPrefix("carter") { activity.place($0,at:$1,rotation:$2,scale:1,cycles:$3) }
@@ -346,14 +353,13 @@ final class SimulationDisplay {
     // The roster survives every change. A harnessed horse on the road
     // uses the same coat and odometer as the one backing into the shafts.
     private func mount(_ p: OxfordPose, at: SIMD3<Float>, root: simd_quatf, travel: Float,
-                       _ activity: Activity, _ sound: Soundscape) {
+                       _ activity: Activity) {
         let index = Int(p.id)-Int(OX_ENTITY_HORSE)
         guard fleet.boxes.indices.contains(index) else { return }
         let box = fleet.boxes[index]
         let speed = Float(p.speed) / (ox_backing(p.flags) == 0 ? 1000 : -1000)
         let gait = fleet.gait(travel,speed)
         let clock = gait.motion(presentationTime,box.phase)
-        sound.horse(at:at,gait:gait,phase:box.phase)
         contacts.horse(at,root,gait,box.phase)
         if p.parent != 0 {
             let axle = at - root.act(SIMD3(0,0,2.91))
@@ -518,6 +524,15 @@ final class SimulationDisplay {
             let heading = motion.heading - surveyNorth, root = yAxis(heading)
             let metres = Float(row.travel) / Float(OX_UNIT_MM)
             switch row.kind {
+            case OX_KIND_BELL:
+                if row.id == OX_ENTITY_BELL && simd_distance_squared(at,position) < 380*380 {
+                    activity.carfax(at: SIMD3(at.x,height(at.x,at.z),at.z), seconds:presentationTime)
+                }
+            case OX_KIND_TRAM, OX_KIND_CYCLE:
+                guard activity.streetVisible(at) else { continue }
+                let gait = fleet.gait(metres,Float(row.speed)/1000)
+                StreetTransport.place(row,at:at,bearing:heading,gait:gait,time:presentationTime,
+                                      activity:activity,contacts:contacts,height:height)
             case OX_KIND_PLAYER:
                 guard let mount, mount.kind == OX_KIND_CARRIAGE, !follow || outside,
                       let team = teams[Int(ox_model(mount.flags))] else { continue }
@@ -554,13 +569,13 @@ final class SimulationDisplay {
                     let gait = fleet.gait(metres,speed)
                     let seed = Float(model) * 0.618034
                     contacts.team(name, at, root*yAxis(.pi), steer: -rig.angle, front: team.front, pair: team.horses.first?.offset ?? 0)
+                    sound.cart(at:at,gait:gait)
                     for horse in team.horses {
                         let offset = front.act(SIMD3(-horse.offset, 0, 0))
                         let origin = axle + offset, saddle = middle + offset
                         let step = fleet.gait(rig.distance - horse.offset*rig.sweep,speed)
                         activity.place(horse.clip + step.teamClip, at: origin, rotation: front, scale: 1,
                                        cycles:step.motion(presentationTime,seed)+horse.phase)
-                        sound.horse(at:saddle,gait:step,phase:horse.phase)
                         contacts.horse(saddle,front,step,horse.phase)
                     }
                     if (!team.duty || ox_seated(row.action) != 0) && (!mounted || outside) && !parked {
@@ -701,7 +716,7 @@ final class SimulationDisplay {
             case OX_KIND_TOW_HORSE:
                 tow(motion, at:at, root:root, activity)
             case OX_KIND_HORSE:
-                mount(row, at: at, root: root, travel: metres, activity, sound)
+                mount(row, at: at, root: root, travel: metres, activity)
             case OX_KIND_GROOM:
                 worker(row, at: at, root: root, travel: metres, activity)
             case OX_KIND_FARE:

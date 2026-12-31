@@ -32,7 +32,7 @@ function update(buffer,count){
 export function crowd(group,elevation,shade,air){
   const elapsed={value:0},all=[]
   const matrix=new T.Matrix4(),scale=new T.Vector3(),values=new Float32Array(stride)
-  const {poses,bodies,heads,bag,umbrella,companions,camera:tripods,cricket,patron:outfit,bodyCount}=wardrobe()
+  const {poses,bodies,heads,bag,umbrella,companions,camera:tripods,cricket,town,patron:outfit,bodyCount}=wardrobe()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={CROWD:1}
   const colours=palette()
@@ -76,6 +76,7 @@ export function crowd(group,elevation,shade,air){
   const bags=batch(bag),umbrellas=batch(umbrella)
   const escorts=companions.map((g,i)=>batch(g,companions[i|1],4))
   const cameras=tripods.map(g=>batch(g,g,1))
+  const goods=town.map(g=>batch(g,g,4))
   const kit=cricket.map(g=>batch(g,g,2))
   const patron=traveller(outfit,bodyCount),player=batch(outfit,null,1)
   let frame,time,focal,camera,view
@@ -229,7 +230,7 @@ export function crowd(group,elevation,shade,air){
       const scan=now*(.88+.036*(p.id%9))+p.phase
       const gaze=p.gaze??(.35*smoothstep(sin(scan),.22,.91)*sin(.53*scan)+.048*sin(1.63*scan))
       look+=near*((p.lead??0)+gaze*(1-abs(look)))
-      const nod=(p.talking)?.078*pause*sin(5.6*scan):0
+      const nod=(p.talking)?.078*(1-(p.weight??0))*sin(5.6*scan):0
       values[18]=near*(.036+.033*sin(1.27*scan)+.083*smoothstep(cos(.81*scan),.47,.98)+nod)
       values[19]=near*(.028*sin(.72*scan)-.078*look)
     }
@@ -272,6 +273,7 @@ export function crowd(group,elevation,shade,air){
     if(p.kit!==undefined&&level<4)kit[p.kit](p)
     if(p.companion&&level<4)companion(p,level,s,c,beat)
     else if(rain)umbrellas(p)
+    else if(p.townItem&&level<4)goods[p.townItem-1](p)
     else if(p.casework&&level<4)bags(p)
   }
 

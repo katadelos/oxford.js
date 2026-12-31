@@ -61,7 +61,8 @@ export function trafficPlan(free,paved){
   // and carriage types are illustrative. Leave room to pull out between cabs.
   const {a,b}=broadShelter
   const broad=path(lane([[a-33,b+4.2],[a-15,b+2.1],[a,b]],0))
-  const giles=path(lane([[216,-110],[208.8,-144],[203.7,-167.2]],7.6))
+  // Inside the west line of tree guards, keeping the outer drive open.
+  const giles=path(lane([[212,-109],[208,-122],[200,-144]],0))
   const station=fleet.filter(c=>c.duty)
   rank(broad,fleet.slice(0,broadCabs.length),11)
   rank(giles,fleet.slice(broadCabs.length,broadCabs.length+gilesCabs.length))

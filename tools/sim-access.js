@@ -1,5 +1,6 @@
 import {stream} from '../src/core/stream.js'
 import {grid,world} from '../src/survey/southRoads.js'
+import {mertonAircraft} from '../src/survey/southPlaces.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../src/world/obstacles.js'
 import {plotGrid} from '../src/survey/plotIndex.js'
 import {walkingSpace} from '../src/activity/walkingSpace.js'
@@ -106,6 +107,10 @@ export async function access(ground,roof,road){
   function offer(x,z){
     if(clear(x,z))landings.push([...survey(x,z),mm(elevation(x,z))])
   }
+  // Aircraft::new takes the first landing. Keep the skid survey and
+  // the protected opening in the skyline identical to a return flight.
+  offer(...world(...mertonAircraft))
+  if(!landings.length)throw Error('No clear landing in Merton Front Quad')
   const [v]=plots.index.walks
   for(let i=0;i<v.length;i+=6)if(v[i+2]>=2.9)offer(v[i],v[i+1])
   for(const p of road.nodes)if(p.width>=2900)offer(...world(p.x/1000,p.z/1000))

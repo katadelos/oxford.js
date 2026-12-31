@@ -14,6 +14,7 @@ import {openingContour,wallOpening} from '../../architecture/masonry/deepOpening
 import {loft,revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {inscription,gargoyle,beastHead} from '../../architecture/ornament/sculpture.js'
+import {towerSite,towerYaw,towerRadius as r} from '../../activity/carfaxMovement.js'
 import {carfaxClock} from './carfaxClock.js'
 import {carfaxGateway} from './carfaxGate.js'
 import {carfaxLamp} from './carfaxLamp.js'
@@ -21,7 +22,7 @@ import {carfaxLamp} from './carfaxLamp.js'
 const wall=material('rubble','#cfbea2'),ashlar=material('ashlar','#d5c5a9')
 const pale='#deceb0',stone='#cbb998',weather='#a5947c',soot='#413933',dark='#252328'
 const dress=new Color(stone),shadow=new Color(weather),edge=new Color(pale)
-const r=3.19,leaf=.71,base=-.81,top=21.16
+const leaf=.71,base=-.81,top=21.16
 
 // Jackson's diagonal lines of alternating ashlar and rubble continue
 // along all three projecting faces. The south-west corner has no spur.
@@ -359,7 +360,7 @@ function vice(t,model){
 // the lead, 24.5 at the stair. Earth L21 at (317,315) W and NNW.
 // The later plan and modern survey differ by about a metre here.
 export function carfax(){
-  const t=site(0,0,306.25,322.05,-.316)
+  const t=site(0,0,...towerSite,-towerYaw)
   const model=building(face(t,r,0,pi/2),{id:'carfax/tower',period:1908,width:2*r,depth:2*r,
     eaves:top,base,wall,source:'OS City, POX0101496, POX0066163, POX0103509, POX0106136. Oxford History, St Martin’s. Street View Aug 2024.',
     inferred:'Rear, roof deck, woodwork, figure colours and moulding sections.'})

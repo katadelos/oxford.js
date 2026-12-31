@@ -1,4 +1,5 @@
 import AVFoundation
+import OxfordSimulation
 import simd
 #if os(tvOS)
 import os
@@ -10,7 +11,6 @@ import UIKit
 private struct SoundBank: Decodable {
     let rate: Double
     let samples: [String: [[Int]]]
-    let tower: [Float]
 }
 
 // Effects are decoded once, with a bounded set of voices. The motion clock
@@ -51,7 +51,10 @@ final class Soundscape {
                       Int(hardware?.channelCount ?? 0),session.outputVolume,gain,level,clock)
     }
     #endif
-    private let tower: SIMD3<Float>
+    private var grid = SIMD2<Float>.zero
+    private var surface: UInt32 = 0
+    private var clockVoice = 0, horseVoice = 0
+    private var pending = [(at:Float, note:OxfordSound)]()
     private var samples: [String: [AVAudioPCMBuffer]] = [:]
     private final class Loop {
         let node: AVAudioPlayerNode
@@ -77,7 +80,7 @@ final class Soundscape {
     private var wheels: Float = 0, side: Float = 0
     private var phase: Float = 0.72, foot: Float = 1, lastMove: Float = -1
     private var dt: Float = 0, previous: Float = -1, blend: Float = 0
-    private var bird: Float = 0, bell: Float = 0, bolt: Float = -10
+    private var bird: Float = 0, bolt: Float = -10
     private var boom: Float = .infinity
     private var previousTrain: RailSound?
     private var signalUntil: Float = 0
@@ -114,41 +117,48 @@ final class Soundscape {
     }
 
     init(directory: URL) throws {
-        let data = try Data(contentsOf: directory.appendingPathComponent("sound.json"))
-        let info = try JSONDecoder().decode(SoundBank.self, from: data)
-        let pcm = try Data(contentsOf: directory.appendingPathComponent("sound.bin"))
-        guard info.tower.count == 2, info.rate == 24000,
-              let format = AVAudioFormat(standardFormatWithSampleRate: info.rate, channels: 1)
-        else { throw CocoaError(.fileReadCorruptFile) }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate:24000,channels:1) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         self.format = format
-        tower = SIMD3(info.tower[0], 19, info.tower[1])
-        try pcm.withUnsafeBytes { raw in
-            let values = raw.bindMemory(to: Int16.self)
-            samples = try info.samples.mapValues { clips in
-                try clips.map { clip in
-                    guard clip.count == 2, clip[0] >= 0, clip[1] > 0, clip[0] <= values.count - clip[1],
-                          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(clip[1])),
-                          let destination = buffer.floatChannelData?[0]
-                    else { throw CocoaError(.fileReadCorruptFile) }
-                    buffer.frameLength = buffer.frameCapacity
-                    for i in 0..<clip[1] { destination[i] = Float(values[clip[0]+i]) / 32768 }
-                    return buffer
+        for name in ["sound","street-fx"] {
+            let data = try Data(contentsOf: directory.appendingPathComponent(name+".json"))
+            let info = try JSONDecoder().decode(SoundBank.self, from: data)
+            let pcm = try Data(contentsOf: directory.appendingPathComponent(name+".bin"))
+            guard info.rate == format.sampleRate else { throw CocoaError(.fileReadCorruptFile) }
+            try pcm.withUnsafeBytes { raw in
+                let values = raw.bindMemory(to: Int16.self)
+                for (key, clips) in info.samples {
+                    samples[key] = try clips.map { clip in
+                        guard clip.count == 2, clip[0] >= 0, clip[1] > 0, clip[0] <= values.count - clip[1],
+                              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(clip[1])),
+                              let destination = buffer.floatChannelData?[0]
+                        else { throw CocoaError(.fileReadCorruptFile) }
+                        buffer.frameLength = buffer.frameCapacity
+                        for i in 0..<clip[1] { destination[i] = Float(values[clip[0]+i]) / 32768 }
+                        return buffer
+                    }
                 }
             }
         }
-        for name in Self.beds where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
+        for name in Self.beds + Self.rolling where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
         let pulses = Self.exhaustPulses(format)
         for key in exhaust { samples[key] = [pulses] }
         watchOutput()
     }
 
-    private static let beds = ["wind", "rain", "water", "engine", "wheels", "left", "right", "hiss", "rolling"]
+    private static let beds = ["wind", "rain", "patter", "water", "engine", "wheels", "crowd", "hiss", "rolling"]
+    private static let rolling = ["tramRoll","cycleChain"]
 
     // The worker owns the whole unpublished effects graph. It never opens
     // the output device or activates a session while a menu is on screen.
     private final class Graph {
         let engine = AVAudioEngine()
         let mixer = AVAudioMixerNode()
+        let room = AVAudioMixerNode()
+        let echo = AVAudioUnitDelay()
+        static let bells = 6, horses = 4
+        var pitches: [AVAudioUnitVarispeed] = []
         var loops: [String:Loop] = [:]
         var rates: [AVAudioUnitVarispeed] = []
         var voices: [AVAudioPlayerNode] = []
@@ -157,25 +167,43 @@ final class Soundscape {
         init(format: AVAudioFormat, exhaust: [String]) {
             engine.attach(mixer)
             mixer.outputVolume = 0.89
-            func makeVoice() -> AVAudioPlayerNode {
-                let node = AVAudioPlayerNode()
-                engine.attach(node)
-                engine.connect(node,to:mixer,format:format)
-                node.volume = 0
-                return node
-            }
-            for name in Soundscape.beds { loops[name] = Loop(makeVoice()) }
-            for key in exhaust {
-                let player = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed()
+            // A short return on contacts and voices heard inside a gate
+            // or between stalls. Keep weather and rail beds outside it.
+            let stereo = AVAudioFormat(standardFormatWithSampleRate:format.sampleRate,channels:2)!
+            engine.attach(room)
+            engine.attach(echo)
+            engine.connect(room,to:echo,format:stereo)
+            engine.connect(echo,to:mixer,format:stereo)
+            echo.delayTime = 0.033
+            echo.lowPassCutoff = 5900
+            echo.feedback = 22
+            echo.wetDryMix = 0
+            func makeVoice(_ bus: AVAudioMixerNode, pitch: AVAudioUnitVarispeed? = nil) -> AVAudioPlayerNode {
+                let player = AVAudioPlayerNode()
                 engine.attach(player)
-                engine.attach(pitch)
-                engine.connect(player,to:pitch,format:format)
-                engine.connect(pitch,to:mixer,format:format)
+                if let pitch {
+                    engine.attach(pitch)
+                    engine.connect(player,to:pitch,format:format)
+                    engine.connect(pitch,to:bus,format:format)
+                } else {
+                    engine.connect(player,to:bus,format:format)
+                }
                 player.volume = 0
-                rates.append(pitch)
-                loops[key] = Loop(player)
+                return player
             }
-            voices = (0..<19).map { _ in makeVoice() }
+            for name in Soundscape.beds { loops[name] = Loop(makeVoice(mixer)) }
+            for key in exhaust + Soundscape.rolling {
+                let pitch = AVAudioUnitVarispeed()
+                rates.append(pitch)
+                loops[key] = Loop(makeVoice(mixer,pitch:pitch))
+            }
+            // Protect the decaying tail of a tower bell from new impacts.
+            for _ in 0..<(Self.bells+Self.horses) {
+                let pitch = AVAudioUnitVarispeed()
+                pitches.append(pitch)
+                voices.append(makeVoice(room,pitch:pitch))
+            }
+            voices += (0..<22).map { _ in makeVoice(room) }
         }
     }
 
@@ -229,6 +257,11 @@ final class Soundscape {
     }
 
     func pause() {
+        pauseEffects()
+        score?.pause()
+    }
+
+    private func pauseEffects() {
         active = false
         if let graph, graph.engine.isRunning {
             // The map freezes the scene, including the loop timelines.
@@ -241,8 +274,8 @@ final class Soundscape {
                 loop.volume = 0
             }
         }
-        score?.pause()
         previous = -1
+        pending.removeAll(keepingCapacity:true)
         previousTrain = nil
         signalUntil = 0
         railTails.removeAll(keepingCapacity:true)
@@ -415,20 +448,120 @@ final class Soundscape {
         }
     }
 
-    private func play(_ name: String, _ volume: Float, _ pan: Float) {
+    private func play(_ name: String, _ volume: Float, _ pan: Float, pitch: Float? = nil, horse: Bool = false, offset: Float = 0) {
         guard active, volume > 0.001, let bank = samples[name], !bank.isEmpty, let graph, graph.engine.isRunning else { return }
         var index = Int.random(in: bank.indices)
         if lastTake[name] == index { index = (index+1) % bank.count }
         lastTake[name] = index
-        let slot = name == "bell" ? 0 : name == "thunder" ? 1 : name == "whistle" ? 2 : 3+voice
-        if slot >= 3 { voice = (voice+1) % (graph.voices.count-3) }
+        var sound = bank[index]
+        // On a jump into a peal, omit the portion that reached this ear
+        // before the new clock time. Normal playback reuses the full clip.
+        if offset > 0 {
+            let skip = Int(offset*Float(format.sampleRate))
+            let frames = Int(sound.frameLength)-skip
+            guard frames > 0, let tail = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:AVAudioFrameCount(frames))
+            else { return }
+            tail.frameLength = tail.frameCapacity
+            let data = tail.floatChannelData![0]
+            data.update(from:sound.floatChannelData![0]+skip,count:frames)
+            for i in 0..<min(192,frames) { data[i] *= Float(i)/192 }
+            sound = tail
+        }
+        let slot: Int
+        let n = graph.pitches.count
+        if let pitch {
+            if horse {
+                // Leave a long neigh free to decay through other breaths.
+                if name == "whinny" { slot = Graph.bells }
+                else {
+                    slot = Graph.bells+1+horseVoice
+                    horseVoice = (horseVoice+1) % (Graph.horses-1)
+                }
+            } else {
+                slot = clockVoice
+                clockVoice = (clockVoice+1) % Graph.bells
+            }
+            graph.pitches[slot].rate = pitch
+        } else if name == "thunder" { slot = n }
+        else if name == "whistle" { slot = n+1 }
+        else {
+            slot = n+2+voice
+            voice = (voice+1) % (graph.voices.count-n-2)
+        }
         let node = graph.voices[slot]
-        node.volume = volume * Float.random(in: 0.88...1)
+        node.volume = pitch == nil ? volume * Float.random(in: 0.88...1) : volume
         node.pan = pan
-        node.scheduleBuffer(bank[index], at: nil, options: .interrupts)
+        node.scheduleBuffer(sound, at: nil, options: .interrupts)
     }
 
-    func begin(_ nav: SceneNavigation, time: Float, eye observer: SIMD3<Float>? = nil, riding: Bool = false) {
+    private func transmission(_ point: SIMD3<Float>) -> Float {
+        let p = SIMD2<Float>(StreetGround.grid(Double(point.x),Double(point.z)))
+        return ox_sound_path(grid.x,grid.y,eye.y,p.x,p.y,point.y)
+    }
+
+    private func street(_ nav: SceneNavigation) {
+        guard let graph else { return }
+        let theta = surveyNorth
+        grid = SIMD2<Float>(StreetGround.grid(Double(eye.x),Double(eye.z)))
+        surface = ox_sound_floor(grid.x,grid.y,eye.y)
+        let wet: Float = surface == 3 ? 23 : surface == 0 ? 0 : 16
+        let echo = graph.echo
+        if abs(wet-echo.wetDryMix) > 0.05 { echo.wetDryMix += (wet-echo.wetDryMix)*blend }
+        let count = ox_present_sounds(nav.presentation,grid.x,grid.y,eye.y,
+            east.x*cos(theta)+east.z*sin(theta),east.z*cos(theta)-east.x*sin(theta))
+        var audible = 0
+        for note in UnsafeBufferPointer(start:ox_sound_rows(nav.presentation),count:Int(count)) {
+            switch note.kind {
+            case 3:
+                pending.removeAll(keepingCapacity:true)
+                for node in graph.voices { node.volume = 0 }
+            case 2:
+                let key = String(cString:note.name)
+                guard let index = Self.rolling.firstIndex(of:key) else { continue }
+                let rate = graph.rates[exhaust.count+index]
+                rate.rate += (note.pitch-rate.rate)*blend
+                mix(key,note.level,note.pan)
+                audible |= 1 << index
+            default:
+                // Only the static sample name pointer is borrowed by value.
+                pending.append((previous+note.delay,note))
+            }
+        }
+        for (i,name) in Self.rolling.enumerated() where audible & (1 << i) == 0 { mix(name,0) }
+        for i in pending.indices.reversed() where pending[i].at <= previous + dt*0.5 {
+            let note = pending.remove(at:i).note
+            let name = String(cString:note.name)
+            if name == "hooves" || name == "hoofShift" {
+                let soft = name == "hooves" && (snow > 0 || note.level < 0.04)
+                play(soft ? "hoovesFar" : name,snow > 0 ? note.level*0.38 : note.level,note.pan)
+                if snow > 0 { play("snow",note.level*0.41,note.pan) }
+            } else {
+                let pitched = note.kind == 1 || note.kind == 4
+                play(name,note.level,note.pan,pitch:pitched ? note.pitch : nil,horse:note.kind == 4,
+                     offset:-note.delay*note.pitch)
+            }
+        }
+    }
+
+    private func step(_ shoe: String, at floor: UInt32, volume: Float, pan: Float, distant: Bool = false) {
+        if floor == 2 {
+            play(shoe+"Far",volume*0.42,pan)
+            play("grassFar",volume*0.37,pan)
+        } else if floor == 0 && snow > 0 {
+            play("snow",volume,pan)
+        } else {
+            play(distant ? shoe+"Far" : shoe,volume,pan)
+            if floor == 0 && rain > 0 && !distant { play("wet",0.4*volume*rain,pan) }
+        }
+    }
+
+    func begin(_ nav: SceneNavigation, time: Float, eye observer: SIMD3<Float>, right: SIMD3<Float>, riding: Bool) {
+        // Paused and maximum-speed views have no real-time street clock.
+        // Leave the score running and the first strike after a seek unread.
+        guard nav.playbackRate > 0 else {
+            if active { pauseEffects() }
+            return
+        }
         guard enabled, start() else { return }
         dt = previous >= 0 ? max(0, min(time-previous, 0.1)) : 0
         previous = time
@@ -437,16 +570,17 @@ final class Soundscape {
         nearRight = 0
         wheels = 0
         side = 0
-        let delta = (observer ?? nav.position)-eye
-        eye = observer ?? nav.position
-        east = SIMD3(cos(nav.yaw), 0, sin(nav.yaw))
+        let delta = observer-eye
+        eye = observer
+        east = right
+        street(nav)
         ground = nav.surroundings()
         actorInterval = max(0,min(0.1, nav.presentationTime-streetTime))
         streetTime = nav.presentationTime
         // Integrate accepted movement only. A jump to another place, a wall
         // or a flight should never generate a burst of footsteps.
         let speed = dt > 0 ? hypot(delta.x,delta.z)/dt : 0
-        if !nav.flying && !airship && !riding && speed > 0 && speed < 10 {
+        if nav.follow && !nav.flying && !airship && !riding && speed > 0 && speed < 10 {
             if time-lastMove > 0.24 { phase = 0.72 }
             lastMove = time
             let run = ease(speed, 2.6, 6.5)
@@ -454,8 +588,7 @@ final class Soundscape {
             if phase >= 1 {
                 phase -= 1
                 foot = -foot
-                play(snow > 0 ? "snow" : ground.grass ? "grass" : "boots", 0.20+0.055*run, foot*0.095)
-                if rain > 0 { play("wet", 0.08*rain, foot*0.095) }
+                step(surface == 0 && ground.grass ? "grass" : "boots",at:surface,volume:0.20+0.055*run,pan:foot*0.095)
             }
         }
         let altitude = ease(eye.y, 12, 76)
@@ -463,19 +596,15 @@ final class Soundscape {
         // Panning an outside camera can move the eye metres in a frame.
         // Only an exposed flight or a storm should raise the wind.
         let exposed = (nav.flying || airship) && !riding
-        mix("wind", 0.055*wind+(exposed ? 0.036*altitude : 0))
+        mix("wind", (0.055*wind+(exposed ? 0.036*altitude : 0))*(surface == 0 ? 1 : 0.25))
         mix("water", ground.shore*0.024, -0.21)
-        mix("rain", 0.115*rain*(1+0.46*wind))
+        mix("rain", (surface == 0 ? 0.115 : 0.021)*rain*(1+0.46*wind))
+        mix("patter",surface == 0 ? 0 : 0.135*rain)
         if time >= bird {
             bird = time + Float.random(in: 6...19)
-            if rain == 0 && snow == 0 && night == 0 && altitude < 0.3 {
+            if surface == 0 && rain == 0 && snow == 0 && night == 0 && altitude < 0.3 {
                 play("bird", Float.random(in: 0.009...0.023), Float.random(in: -0.85...0.85))
             }
-        }
-        let d = simd_distance(tower,eye)
-        if d < 340 && time >= bell {
-            bell = time + Float.random(in: 64...116)
-            play("bell", 0.17/(1+pow(d/88,1.7)), pan(tower-eye,d))
         }
         if thunder > 0 && time-bolt > 3 {
             bolt = time
@@ -487,36 +616,31 @@ final class Soundscape {
         }
     }
 
-    func pedestrian(at point: SIMD3<Float>, speed: Float, cycles: Float, stride: Float) {
+    func pedestrian(at point: SIMD3<Float>, speed: Float, cycles: Float, stride: Float, speaking: Bool) {
         guard active, previous >= 0 else { return }
         let delta = point-eye, d = simd_length(delta)
         guard d < 42 else { return }
         let stereo = pan(delta,d)
         let prior = cycles - actorInterval*speed/max(0.01,stride)
-        let weight = (speed == 0 ? Float(2.2) : 0.46)*(1-ease(d,4,31))
+        let through = transmission(point)
+        let weight = through*(speaking ? Float(2.2) : 0.46)*(1-ease(d,4,31))
         nearLeft += weight*(1-stereo)
         nearRight += weight*(1+stereo)
         if d < 13 && floor(2*prior) < floor(2*cycles) {
             let volume = 0.115*(1-ease(d,7,13))/(1+pow(d/2.55,1.85))
-            play(snow > 0 ? "snow" : d > 5 ? "shoesFar" : "shoes", volume, stereo)
+            let p = SIMD2<Float>(StreetGround.grid(Double(point.x),Double(point.z)))
+            step("shoes",at:ox_sound_floor(p.x,p.y,point.y),volume:through*volume,pan:stereo,distant:d > 5)
         }
     }
 
-    func horse(at point: SIMD3<Float>, gait: HorseGait, phase: Float = 0) {
+    func cart(at point: SIMD3<Float>, gait: HorseGait) {
         guard active, previous >= 0, !gait.standing else { return }
         let delta = point-eye, d = simd_length(delta)
         guard d < 42 else { return }
-        let stereo = pan(delta,d), strength = min(1,abs(gait.pace)/1.7)
+        let stereo = pan(delta,d), strength = transmission(point)*min(1,abs(gait.pace)/1.7)
         let rumble = (snow > 0 ? Float(0.032) : 0.087)*strength/(1+pow(d/8,1.8))
         wheels += rumble
         side += rumble*stereo
-        let cycles = gait.cycle+phase, prior = cycles-actorInterval*gait.pace/gait.stride
-        let gain = strength/(1+pow(d/8,1.85))
-        for lag in [0,gait.foreContact] where floor(2*(prior-lag)) < floor(2*(cycles-lag)) {
-            let level: Float = snow > 0 ? 0.071 : lag == 0 ? 0.186 : 0.24
-            play(snow > 0 || d > 13 ? "hoovesFar" : "hooves", level*gain, stereo)
-            if snow > 0 { play("snow", 0.088*gain, stereo) }
-        }
     }
 
     // Four-stroke exhaust from activity/sound.js. Each cylinder has a
@@ -560,7 +684,7 @@ final class Soundscape {
             if id == 0 { own = (0,0,gain,0,pitch); continue }
             let delta = point-eye, d = simd_length(delta)
             guard d < second.distance else { continue }
-            let volume = gain*(1-ease(d,32,56))/(1+pow(d/8,1.85))
+            let volume = transmission(point)*gain*(1-ease(d,32,56))/(1+pow(d/8,1.85))
             second = (id,d,volume,pan(delta,d),pitch)
             if d < first.distance { swap(&first,&second) }
         }
@@ -660,8 +784,8 @@ final class Soundscape {
 
     func finish() {
         guard active else { return }
-        mix("left", 0.16*nearLeft/(nearLeft+4), -0.58)
-        mix("right", 0.16*nearRight/(nearRight+4), 0.58)
+        let density = nearLeft+nearRight
+        mix("crowd",0.114*density/(density+12),0.72*(nearRight-nearLeft)/(density+0.1))
         mix("wheels", min(0.22,wheels), side/max(0.001,wheels))
     }
 }

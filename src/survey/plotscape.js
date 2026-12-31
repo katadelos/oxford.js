@@ -22,14 +22,14 @@ import {osneyDeck} from '../districts/west/osneyLevels.js'
 import {cowley,iffley,clements,cowleyPlace,plainKerbs,plainStreets,plainRoads} from './plainSurvey.js'
 import {botanicRoads} from './botanicSurvey.js'
 import {walton} from './canalSurvey.js'
-import {banbury,gilesAvenue,gilesRoads} from './gilesSurvey.js'
+import {gilesAvenue,gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
-import {upperHigh,lowerHigh,eastStreets,garageEntrance} from './eastSurvey.js'
+import {lowerHigh,eastStreets,garageEntrance} from './eastSurvey.js'
 import {marketRoads,cartEntrance} from './marketSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
 import {broadCarriageway,broadEnd,castleRoads,northRoads} from './castleSurvey.js'
@@ -282,7 +282,6 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
     paving.boxMatrix(transform,color)
   }
   // Tramways Order 1886, route 11.
-  const rails=[banbury,banburyNorth,cowleyRoads[0],abingdonRoads[0],upperHigh,lowerHigh,cowley]
   if(paving&&!western)carfaxTram(paving,preview?scene.userData.near:null)
   // Outside return on the North Street / East Street bend. The two
   // square street ends leave the outer quadrant between them unpaved.
@@ -364,8 +363,8 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
         }
         // Leave the approaches to the diamond and both sides of the
         // Folly Bridge loop to the continuous grooved rails.
-        if(rails.includes(street)||street===walton&&b> -865||
-          street===marketRoads[0]&&i<line.length-1||street===marketRoads[2]&&i>1||
+        if(street===banburyNorth||street===walton&&b> -865||
+          street===marketRoads[2]&&i>1||
           street===aldatesStreet&&b>=1033)track(0,0)
         if(street===banburyExtension&&b> -2649){
           if(b> -2591)track(0,0)

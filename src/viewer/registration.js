@@ -29,6 +29,7 @@ export const townViews=[
   ['St Martin’s Gateway',314.12,325.47,342,1.7,12],
   ['Carfax from above',357,349,299,44,-31],
   ['Cornmarket',300,229,136],
+  ['Cornmarket tram',309.8,233.25,246,1.68,1],
   ['Northgate Tavern',272,136,289,1.7,18],
   ['The Plough',277,150,246,1.7,15],
   ['Morton and Cadena',285.1,175,252,4.14,15],

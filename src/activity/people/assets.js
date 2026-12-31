@@ -5,6 +5,7 @@ import {head} from './heads.js'
 import {motionAtlas} from './motion.js'
 import {companions,companionPose} from './companions.js'
 import {cameraParts} from './camera.js'
+import {townKit} from './townKit.js'
 import {cricketKit} from './cricketKit.js'
 import * as rig from './rig.js'
 
@@ -126,6 +127,7 @@ function pack(){
   for(const parts of companions())meshes.push(mesh(parts,true))
   for(const parts of cameraParts())meshes.push(mesh(parts,true))
   for(const parts of cricketKit())meshes.push(mesh(parts,true))
+  for(const parts of townKit())meshes.push(mesh(parts,true))
   // Keep the whole head at the end of the index buffer so a first-person
   // view can omit it without a second model or a second draw.
   const patron=model(false,0,true).filter(part=>part.dye!=='beard')

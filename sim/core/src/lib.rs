@@ -333,10 +333,10 @@ impl Simulation {
         });
         self.obstacles.clear();
         s.crossings.obstacles(city, &mut self.obstacles);
+        s.services.obstacles(city, &mut self.obstacles);
         s.traffic
             .tick(city, now, &s.population, &self.obstacles, events);
         s.traffic.obstacles(city, &mut self.obstacles);
-        s.services.obstacles(city, &mut self.obstacles);
         s.population.tick(city, now, &self.obstacles);
         let arrivals = events.len();
         s.services.tick(city, now, &s.crossings.clocks, events);

@@ -32,8 +32,8 @@ export function streetFigures(air,elevation,sample){
       b.mesh.visible=false
       b.mesh.frustumCulled=false
       b.mesh.userData.level=true
-      b.mesh.userData.walkers=true
-      b.mesh.receiveShadow=true
+      b.mesh.userData.walkers=!material.transparent
+      b.mesh.receiveShadow=!material.transparent
       b.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(count*3),3)
       b.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
       b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -99,7 +99,7 @@ export function streetFigures(air,elevation,sample){
     for(const p of litWalkers)pedestrians.pose(p)
     carts.select(eye,visible,street,lamps,casters)
     carts.render(true,shade)
-    for(const {mesh} of batches)mesh.userData.shadowEnd=mesh.count
+    for(const {mesh} of batches)mesh.userData.shadowEnd=mesh.material.transparent?0:mesh.count
     pedestrians.casters(false)
     carts.render(false,shade)
     for(const show of occupations)show(pedestrians,shade)

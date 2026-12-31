@@ -33,7 +33,14 @@ export const fieldCamera=rolling+2*dogs.length,cameraWait=fieldCamera+1,photogra
 export const cameraPitches=[.19,.24,.15],exposure=29
 export const batting=photograph+cameraPitches.length,batRun=batting+1,keeping=batting+2,
   bowling=batting+3,bowlRun=batting+4,cricketPieces=3
-export const poseClips=bowlRun+1
+export const knock=bowlRun+1,chop=knock+1,sweep=chop+1,read=sweep+1,hawk=read+1,tea=hawk+1
+// Town task and hand-prop order in services/town.rs.
+export const townClips=[idle,talk,explain,listen,sorting,offer,inspect,enquire,hawk,knock,sorting,chop,sweep,tea,salute,read]
+export const townPieces=12
+export const cycling=tea+1,balancing=cycling+1
+export const boxDrive=balancing+1,boxWait=boxDrive+1
+export const tramDrive=boxWait+1,collectFare=tramDrive+1,tramSeat=collectFare+1,tramWatch=tramSeat+1,tramStep=tramWatch+1
+export const poseClips=tramStep+1
 export const stepLength=Array.from({length:poseClips},(_,i)=>
   i===batRun||i===bowlRun?.86:i===fieldCamera?steps[walk]:steps[i]??0)
 export const samples=32,headTypes=5,portraits=2*headTypes,headLevels=2
@@ -66,6 +73,17 @@ export function travel(t,length){
 // Seat contact and palm anchors in the undeformed character mesh.
 export const seatHeight=.42,driverTread=-.032
 export const palm=side=>[side*.22,.718,.103]
+export const reinGrip=side=>[side*.204,.694,.103]
+// At the tram step the supporting boot is directly below the hip.
+export const tramArrival=.445/2
+export function tramRise(t){
+  const rise=(a,b)=>{
+    const x=Math.max(0,Math.min(1,(t-a)/(b-a)))
+    return x*x*(3-2*x)
+  }
+  const step=rise(.185,.46),deck=rise(.55,.89)
+  return {y:.438*step+.306*deck,z:-1.414+.334*step+.393*deck}
+}
 // Transfer the weight to the outside step before clearing the shaft.
 // Both the baked shoes and the passenger root follow this same transfer.
 export function cabStep(t){

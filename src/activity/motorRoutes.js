@@ -18,6 +18,9 @@ const high=[745,238],stAldates=[410,650],cornmarket=[299,226],
 
 // Distance from the first station, in metres, fixes the initial spread.
 // Approach Witney from Botley and return through the Hanboroughs.
+// A call on the west side of St Giles. Stay outside the trees from
+// Woodstock Road to the Taylorian, past the narrow gap at the rank.
+const gilesWest=[[154,-295],[187.25,-161.5],[211.5,-82]]
 const west=[george,[-2920,520],[-8800,-3420],[-13440,-4560],[-6900,-7840],woodstockRoad]
 const east=[high,cowley,[3070,1950],[4080,1330],headington,[1540,477]]
 // Stable wardrobe choices keep the driver's reach and hat clearance
@@ -30,8 +33,8 @@ export const journeys=[
   {spec:rollsRoyce,name:'Oxford to Woodstock',speed:6.3,start:5470,
     via:[woodstockRoad,[-6381,-10208],woodstock,[-6450,-10418],[-6340,-10330],woodstockRoad,george,[-48,251],queen,cornmarket],
     driver:500,role:carrier,passengers:[523]},
-  {spec:daimler,name:'St Giles to the High',speed:4.5,start:2498,
-    via:[banburyRoad,[34,-1560],[-120,-1530],woodstockRoad,cornmarket,high,longwall,[693,-24],[431,-310]],
+  {spec:daimler,name:'St Giles to the High',speed:4.5,start:1880,
+    via:[banburyRoad,[34,-1560],[-120,-1530],woodstockRoad,...gilesWest,cornmarket,high,longwall,[693,-24],[431,-310]],
     driver:503,role:carrier,passengers:[511]},
   {spec:renault,name:'Queen Street to George Street',speed:4.1,start:98,
     via:[queen,[-334,240],[-310,200],george,cornmarket],

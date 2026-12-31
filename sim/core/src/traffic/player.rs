@@ -61,7 +61,7 @@ impl Traffic {
         city: &City,
         tick: u64,
         people: &Population,
-        gates: &[Obstacle],
+        obstacles: &[Obstacle],
     ) {
         let Some(p) = self.player.as_mut().filter(|p| p.parent == 0) else {
             return;
@@ -87,7 +87,11 @@ impl Traffic {
             };
             if deck.is_none() && !city.clear(x, z, 230)
                 || deck.is_none() && people.occupied(city, tick - 1, x, z, 510)
-                || gates.iter().any(|o| {
+                || obstacles.iter().any(|o| {
+                    if o.id < GATE {
+                        let next = distance(x - o.x, z - o.z);
+                        return next < o.radius + 230 && next < distance(p.x - o.x, p.z - o.z);
+                    }
                     let g = &city.gates[(o.id - GATE) as usize];
                     !inside(g, p.x, p.z, 300) && inside(g, x, z, 300)
                 })

@@ -67,6 +67,23 @@ double ox_present_tick(const OxfordPresentation *);
 double ox_present_fraction(const OxfordPresentation *);
 const OxfordMotion *ox_present_rows(const OxfordPresentation *);
 
+// Survey metres, including the camera's right vector in the same axes.
+// Cue names are static. Rows last until the next listen or destruction.
+typedef struct {
+    const char *name;
+    float level, pan, pitch, delay; // seconds, negative to enter a bell's decay
+    uint32_t kind; // 0 impact, 1 clock, 2 moving loop, 3 reset, 4 horse voice
+} OxfordSound;
+// Register the same team as the drawing rig. Detachable horses arrive
+// as independent HORSE rows, so their empty cabs have no permanent team.
+void ox_sound_team(OxfordPresentation *, uint32_t model, uint32_t count,
+                   uint32_t front_axle, uint32_t dray);
+uint32_t ox_present_sounds(OxfordPresentation *, float e, float s, float y,
+                           float right_e, float right_s);
+const OxfordSound *ox_sound_rows(const OxfordPresentation *);
+uint32_t ox_sound_floor(float e, float s, float y); // 1 market, 2 sawdust, 3 vault
+float ox_sound_path(float e, float s, float y, float source_e, float source_s, float source_y);
+
 // Rig outputs are local to the authored mesh, in metres and radians.
 // Pass steering, turn and extra travel directly from the sampled motion.
 // Pin is the distance from the centre line to either front kingpin.

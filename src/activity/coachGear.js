@@ -34,7 +34,10 @@ export function wheelPair(s,x,r,paint,offset,count,line){
     rim(paint,[[-w+.004,r-.077],[-w,r-.073],[-w,r-.023],[w,r-.023],
       [w,r-.073],[w-.004,r-.077],[-w+.004,r-.077]])
     if(line){
-      for(const [mid,width] of [[.042,.0035],[.051,.0014]])
+      // Chevening's medium line flanked by two fine ones. Keep
+      // Forder's restrained white line off the wheel's inner face.
+      const bands=line===red?[[.035,.0016],[.046,.0046],[.057,.0016]]:[[.045,.0024]]
+      for(const [mid,width] of bands)
         rim(line,[[w+.0006,r-mid+width],[w+.0006,r-mid-width]])
     }
     for(const [a,i] of arc(count,(t,i)=>[t,i])){
@@ -45,7 +48,7 @@ export function wheelPair(s,x,r,paint,offset,count,line){
       s.sheet(paint,spoke.map(([rho,u,v])=>arc(10,t=>point(rho,u*Math.cos(t),v*Math.sin(t)))),true)
       if(line){
         s.sheet(line,spoke.slice(1,-1).map(([rho,u,v])=>
-          sides.map(j=>point(rho,-k*j*u*.107,k*(v+.0004)))))
+          sides.map(j=>point(rho,-k*j*u*(line===red?.166:.092),k*(v+.0004)))))
       }
       s.turn([x+c*(r-.061),r+d*(r-.061),z+k*w],[0,0,k],iron,[[0,.005],[.003,.004],[.004,0]],7)
       const mid=a+Math.PI/count
@@ -64,7 +67,15 @@ export function wheelPair(s,x,r,paint,offset,count,line){
     rim(line?gold:iron,[[.13,.068],[.139,.079],[.147,.079],[.152,.072],[.152,.059],
       [.158,.057],[.162,.046],[.162,0]],24)
     rim(iron,[[.161,.035],[.17,.036],[.177,.031],[.177,0]],8)
-    if(line)rim(trim,[[.176,.019],[.179,.018],[.179,0]],16)
+    if(line){
+      rim(trim,[[.176,.019],[.179,.018],[.179,0]],16)
+      rim(gold,[[.159,.049],[.163,.053],[.166,.051],[.166,.048],[.162,.046]],32)
+      rim(line,[[.061,.113],[.066,.111]],28)
+      for(const a of arc(6,t=>t)){
+        const c=[x+.065*Math.cos(a),r+.065*Math.sin(a),z+k*.152]
+        s.turn(c,[0,0,k],trim,[[-.001,.005],[.002,.005],[.004,.003],[.004,0]],6)
+      }
+    }
   }
 }
 
@@ -74,13 +85,28 @@ function springs(s,x,y,z,front,hansom,paint){
   const l=front?.388:.53,depth=front?.103:.083,bed=y+.097
   const side=Math.sign(z)
   for(const k of hansom?[1]:sides){
+    const height=(u,i)=>bed+depth+k*(depth*((u/l)**2-1)-i*.011)
     for(let i=0;i<5;i++){
       const half=l-i*l*.157
       s.sheet(i===0?paint:iron,row(14,t=>{
         const u=half*(2*t-1)
-        const h=bed+depth+k*(depth*((u/l)**2-1)-i*.011)
+        const h=height(u,i)
         return [[x+u,h,z-.033],[x+u,h,z+.033],[x+u,h-.009,z+.033,.52],[x+u,h-.009,z-.033,.52]]
       }),true)
+    }
+    // The clips straddle the first three leaves. Leave the outer
+    // ends free to slide as the sprung body settles on the axle.
+    const line=hansom?ivory:red
+    s.sheet(line,row(14,t=>{
+      const u=l*(2*t-1),y=height(u,0)-.004
+      return sides.map(j=>[x+u,y-.0026*j*side,z+.034*side])
+    }))
+    for(const end of sides){
+      const u=end*l*.566,y=height(u,1)-.004
+      const angle=Math.atan(2*depth*u*k/(l*l))
+      s.box(x+u,y,z,.032,.044,.078,paint,0,angle)
+      s.box(x+u,y,z+.04*side,.007,.044,.003,line,0,angle)
+      s.turn([x+u,y,z+.041*side],[0,0,side],silver,[[0,.007],[.004,.007],[.006,0]],6)
     }
   }
   for(const end of sides){

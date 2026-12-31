@@ -1,44 +1,81 @@
 import {row} from './coachMetal.js'
+import {black,iron,gold,trim,sides} from './coachGear.js'
+import {leather} from './coachTrim.js'
 
-const sides=[-1,1],iron='#202125',hide='#16181a',cord='#44332d',brass='#d8a651'
-
-// Each hoop folds about a pair of fixed irons. The cloth between two
-// hoops doubles back into a valley, shallow at the pivot and deep at the
-// crown. Stitching runs continuously round the two radiused corners.
-export function foldingHead(s,sign,pivot,end){
+// The Carriage Foundation, canoe-landau-maidstone. The lift lies
+// between the head cloth and leather. Victoria NT 272903 has exposed
+// joints instead. Stowed bow spacing and the retaining straps inferred.
+export function foldingHead(s,sign,pivot,end,lining=leather){
+  const landau=lining!==leather
   const hoop=(i,t,d)=>{
-    const reach=Math.min(1,t/.52)
-    const arc=Math.max(0,(t-.52)/.48)
-    const round=1-Math.cos(arc*Math.PI/2)
+    const reach=Math.min(1,t/.53),a=Math.max(0,(t-.53)/.47)*Math.PI/2
+    const corner=Math.sin(a),across=Math.cos(a)
     const fold=.5-.5*Math.cos(i*Math.PI*2)
-    const length=(.99-.019*i+.038*fold)*reach
-    const x=pivot+(end-pivot)*length+sign*.082*Math.sin(arc*Math.PI/2)
-    const z=d*(.626+.018*Math.sin(reach*Math.PI)-.626*round)
-    const y=1.496+reach*(.053+i*.056-.044*fold)+.043*round
-    return [x,y,z,1-.61*fold]
+    const x=pivot+(end-pivot)*reach+sign*(.085*corner-(.012*i+.047*fold)*reach*corner)
+    const z=d*(.626-.005*i*reach+.014*Math.sin(reach*Math.PI)-.043*fold*reach)*across
+    const y=1.496+reach*(.051+i*.054-.022*fold+.008*Math.sin(i*Math.PI*2))
+      +.032*corner+.018*(1-across)
+    return [x,y,z,1-.66*fold]
   }
-  // The two side runs meet on the centreline at the end, with both
-  // tails finishing at the waist. Start at the nearside hinge.
-  const path=i=>row(36,t=>hoop(i,1-Math.abs(2*t-1),t<=.5?1:-1))
-  const folds=row(32,t=>path(t*4))
-  if(sign<0)folds.reverse()
-  s.sheet(hide,folds)
-  s.sheet(cord,folds.map(line=>line.map(([x,y,z,k])=>[x,y-.015,z,k])).reverse())
+  // The same skin turns from side to crown above each squab. Close
+  // the rolled top around the tucked-away window frame. The lining
+  // hangs a little lower between the two rounded quarters.
+  const path=i=>row(56,t=>hoop(i,1-Math.abs(2*t-1),t<=.5?1:-1))
+  const folds=row(40,t=>path(t*4))
+  const inside=folds.map(r=>r.map(([x,y,z,k])=>{
+    const reach=Math.min(1,Math.abs(x-pivot)*2)
+    return [x-sign*.017*reach,y-.019*reach,z*.979,k*.86]
+  }))
+  const sheet=(colour,rings)=>s.sheet(colour,sign<0?rings.slice().reverse():rings)
+  sheet(black,folds)
+  sheet(lining,inside.slice().reverse())
+  sheet(black,[inside[0],folds[0]])
+  const cap=folds.at(-1)
+  const lip=cap.map(([x,y,z])=>[x-sign*.029,y+.008,z*.967])
+  const fall=cap.map(([x,y,z],j)=>{
+    const drop=.039+.016*Math.cos(j*Math.PI/7)
+    const w=Math.min(1,Math.abs(x-pivot)*3)
+    return [x-sign*.036*w,y-drop*w,z*(1-.045*w),.87]
+  })
+  sheet(black,[cap,lip,fall])
+  sheet(lining,[fall,inside.at(-1)])
+  s.pipe(fall,.006,'#664432',6,82)
   for(let i=0;i<=4;i++){
     const seam=path(i)
-    s.pipe(seam,.014,i===4?cord:hide,8,56)
+    s.pipe(seam,i===4?.013:.008,i===4?leather:black,8,84)
+    s.pipe(seam.map(([x,y,z])=>[x+sign*.004,y-.007,z*1.006]),.0025,'#664432',5,76)
   }
+  // The cloth doubled around each bow produces a deep shadow between
+  // the rolls. Lay the strap over the crests, keeping it clear of that
+  // shadow, then turn it back through a pierced buckle on the outside.
   for(const d of sides){
-    const hinge=[pivot,1.489,d*.641]
-    for(const i of [0,4]){
-      const [x,y]=hoop(i,.446,d)
-      s.bar(hinge,[x,y,d*.642],.013,iron)
+    const hinge=[pivot,1.49,d*.648]
+    if(!landau){
+      const elbow=[pivot+sign*.334,1.596,d*.658]
+      const [x,y]=hoop(4,.443,d)
+      for(const [a,b] of [[hinge,elbow],[elbow,[x,y,d*.645]]]){
+        s.bar(a,b,.015,iron,10)
+        s.bar(a.map((v,i)=>i===2?v+d*.013:v),b.map((v,i)=>i===2?v+d*.013:v),.003,trim,6)
+      }
+      s.turn(elbow,[0,0,d],gold,[[-.014,.026],[.015,.026],[.019,.021],[.023,0]],14)
     }
-    s.turn([pivot,1.489,d*.628],[0,0,d],brass,
-      [[0,.039],[.04,.048],[.052,.046],[.053,.028],[.065,.023],[.069,0]],16)
-    const x=pivot+sign*.211
-    s.pipe([[x,1.439,d*.655],[x,1.542,d*.664],[x,1.603,d*.627],[x,1.56,d*.565],
-      [x,1.456,d*.581],[x,1.44,d*.637]],.015,cord)
-    s.box(x,1.496,d*.676,.045,.037,.01,brass)
+    s.box(pivot,1.448,d*.655,.058,.121,.015,iron)
+    s.turn([pivot,1.489,d*.628],[0,0,d],iron,
+      [[0,.039],[.04,.047],[.052,.046],[.053,.028],[.065,.023]],20)
+    s.turn(hinge,[0,0,d],gold,[[.03,.033],[.036,.034],[.041,.026],[.048,.019],[.051,0]],18)
+    s.ring(hinge.map((v,i)=>i===2?v+d*.033:v),[0,0,d],.042,.004,trim,20,6)
+    const x=pivot+sign*.247
+    const t=.53*.247/Math.abs(end-pivot)
+    const h=hoop(4,t,d)[1]+.027
+    const centre=[[1.429,.662],[1.47,.678],[h-.031,.665],[h-.008,.649],
+      [h,.627],[h-.004,.597],[h-.023,.568],[1.479,.577],[1.428,.604]]
+    const strap=centre.map(([y,z])=>[[-.021,0],[-.018,.004],[.018,.004],[.021,0],[.018,-.004],[-.018,-.004]]
+      .map(([a,b])=>[x+a,y+b*(z<.655?1:0),d*(z+b)]))
+    s.sheet('#3a2920',d>0?strap:strap.reverse(),true)
+    for(const k of sides)s.pipe(centre.map(([y,z])=>[x+k*.016,y+.002,d*(z+.004)]),.0016,'#bd874e',5,22)
+    const buckle=[[-.028,1.467],[.028,1.467],[.028,1.519],[-.028,1.519]]
+    s.pipe(buckle.map(([a,b])=>[x+a,b,d*.684]),.004,gold,7,24,true)
+    s.bar([x,1.466,d*.686],[x,1.522,d*.69],.003,gold)
+    for(const y of [1.441,1.456])s.ball(x,y,d*.673,.003,.003,.004,iron)
   }
 }

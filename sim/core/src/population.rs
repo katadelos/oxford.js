@@ -584,11 +584,22 @@ impl Population {
         self.footprints(city, tick, g.x, g.z, radius).any(inside)
     }
 
-    fn pose(&self, _city: &City, tick: u64, trip: &Journey) -> Pose {
+    fn pose(&self, city: &City, tick: u64, trip: &Journey) -> Pose {
         let m = trip.motion;
         let at = m.at(tick);
         let p = &self.state.people[trip.id as usize - 1];
         let (dx, dz) = trip.bearing(tick);
+        // Only the final approach to a recorded entrance can sound a door.
+        // The low bits of action retain the resident's purpose.
+        let mut action = p.next().action;
+        if let Some(&place) = trip.path.last()
+            && place & DOOR != 0
+        {
+            let door = &city.doors[(place ^ DOOR) as usize];
+            if !door.through && at.within(door.x, door.z, 620) {
+                action |= if door.kind == "glazed" { 2 << 24 } else { 1 << 24 };
+            }
+        }
         Pose {
             id: trip.id,
             kind: kind::RESIDENT,
@@ -601,7 +612,7 @@ impl Population {
             travel: m.travel(tick).min(i32::MAX as u64) as i32,
             flags: bits::pack_held(u32::from(trip.hold != Hold::Clear))
                 | p.profile.flags(p.pace, self.state.wet, p.pattern),
-            action: p.next().action,
+            action,
             parent: 0,
         }
     }

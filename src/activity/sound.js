@@ -3,50 +3,49 @@ import {panelLength} from '../rail/trackPanel.js'
 import {millSound} from './millSound.js'
 import {gearAt,engineRPM} from './transmission.js'
 import {Vector3,MathUtils} from 'three'
-import {grid,world} from '../survey/southRoads.js'
+import {grid,C,S} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
 import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/valley.js'
 import {signedDistance,level as riverLevel} from '../water/channelLevels.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
-import {legs,stride,trot,hoofPhase,landing,single} from './horse.js'
-import {sampler,rate,doppler,impacts} from './samples.js'
+import {sampler,doppler,impacts,roofDrops} from './samples.js'
+import {Kind} from '../engine/simulation/protocol.js'
 
 const {smoothstep,clamp}=MathUtils
 const tau=2*Math.PI
-const [towerX,towerZ]=world(306.25,322.05) // central/carfax.js
 const random=(a,b)=>a+(b-a)*Math.random()
 
-// Overlapping groups of voiced syllables. Vary pitch and the two strongest
-// vowel resonances together within each phrase. No intelligible dialogue.
-function murmur(context){
-  const buffer=context.createBuffer(1,7*rate,rate),data=buffer.getChannelData(0)
-  for(let i=0;i<78;i++){
-    const fundamental=random(88,194)
-    let start=Math.floor(Math.random()*data.length)
-    for(let j=0;j<5;j++){
-      const hz=fundamental*random(.82,1.2),length=Math.floor(rate*random(.05,.19))
-      const vowel=random(320,760),second=random(900,2000)
-      const a=Math.round(vowel/hz),b=Math.round(second/hz)
-      const slope=random(-.068,.064)
-      let breath=0
-      for(let k=0;k<length;k++){
-        const t=k/length,w=tau*hz*k/rate*(1+slope*t)
-        breath+=.28*(random(-1,1)-breath)
-        data[(start+k)%data.length]+=.029*Math.sin(Math.PI*t)*
-          (.84*Math.sin(w)+.51*Math.sin(w*a)+.39*Math.sin(w*(a+1))+.24*Math.sin(w*b)+1.86*breath)
-      }
-      start+=length+Math.floor(rate*random(0,.075))
-    }
-  }
-  return buffer
-}
-
-function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
+function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   const context=output.context,make=sampler(context)
+  const fx={}
+  for(const [key,clips] of Object.entries(info.samples)){
+    fx[key]=clips.map(([start,length])=>{
+      const buffer=context.createBuffer(1,length,info.rate)
+      const samples=buffer.getChannelData(0)
+      for(let i=0;i<length;i++)samples[i]=pcm[i+start]/32768
+      return buffer
+    })
+  }
   const street=context.createBiquadFilter()
   street.type='lowpass'
   street.connect(output)
+  // Short reflected paths under the market roof and gatehouse vaults.
+  const reflections=context.createGain()
+  reflections.gain.value=0
+  street.connect(reflections)
+  for(const [seconds,level,pan] of [[.024,.67,-.53],[.037,.47,.6],[.065,.25,.12]]){
+    const delay=context.createDelay(.1),gain=context.createGain(),side=context.createStereoPanner()
+    delay.delayTime.value=seconds
+    gain.gain.value=level
+    side.pan.value=pan
+    reflections.connect(delay).connect(gain).connect(side).connect(output)
+  }
+  const playing=new Set()
+  function reset(){
+    for(const source of playing)source.stop()
+    playing.clear()
+  }
   // A scheduled exponential ramp keeps running on the audio clock.
   // Do not enqueue the same target again on every animation frame.
   const targets=new WeakMap()
@@ -55,16 +54,21 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     targets.set(param,value)
     param.setTargetAtTime(value,context.currentTime,.09)
   }
-  function voice(buffer,level,pan,pitch,loop=false,when=0,bus=street){
+  function voice(buffer,level,pan,pitch,loop=false,when=0,bus=street,offset=0){
     const source=context.createBufferSource(),gain=context.createGain(),stereo=context.createStereoPanner()
     source.buffer=buffer
     source.loop=loop
     source.playbackRate.value=pitch
-    gain.gain.value=level
+    gain.gain.value=offset?0:level
+    if(offset)gain.gain.linearRampToValueAtTime(level,when+.008)
     stereo.pan.value=pan
     source.connect(gain).connect(stereo).connect(bus)
-    source.start(when,loop?Math.random()*buffer.duration:0)
-    if(!loop)return
+    source.start(when,loop?Math.random()*buffer.duration:offset)
+    if(!loop){
+      playing.add(source)
+      source.onended=()=>playing.delete(source)
+      return
+    }
     const play=(level,pitch=1,pan=0)=>{
       ease(gain.gain,level)
       ease(source.playbackRate,pitch)
@@ -98,18 +102,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
   const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
   const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
-  // A second, resonant layer for individual drops hitting a roof.
-  // Vary the pitch and spacing so the impacts do not form a beat.
-  let strike=0,tone=0,force=0,nextDrop=0
-  const patter=loop(make(5.2,(t,l,m,h)=>{
-    if(t>=nextDrop){
-      strike=t
-      nextDrop=t+random(.006,.057)
-      tone=tau*random(390,1230)
-      force=random(.12,.66)
-    }
-    return 1.15*l+.33*m+force*Math.exp(-94*(t-strike))*(.68*Math.sin(tone*(t-strike))+.56*h)
-  }))
+  const patter=loop(roofDrops(make))
   // Independent washes of filtered noise. Let the brighter eddies rise
   // and subside at irregular intervals while the low current continues.
   function wash(seconds,body,edge){
@@ -129,7 +122,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     return Math.min(1,u*9)*(1-u)**2*(1.5*l+.74*m+.33*h*(1-u))
   }))
   let nextLap=0
-  const voices=murmur(context),left=loop(voices),right=loop(voices)
+  const crowd=loop(fx.crowd[0])
   const hooves=impacts(context,strikes)
   const takes={}
   for(const [name,clips] of Object.entries(footsteps))takes[name]=impacts(context,clips)
@@ -151,34 +144,68 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
   })
-  const bell=make(5.1,t=>.24*Math.sin(1010*t)*Math.exp(-t)+
-    (.29*Math.sin(2043*t)+.22*Math.sin(2039*t))*Math.exp(-t*.82)
-    +(.22*Math.sin(2451*t)+.13*Math.sin(3084*t)+.22*Math.sin(4216*t))*Math.exp(-1.74*t))
+  const beds={tramRoll:loop(fx.tramRoll[0]),cycleChain:loop(fx.cycleChain[0])}
+  const lastTake={}
+  function cue(name,level,pan,pitch,delay,kind){
+    if(kind===3)return reset()
+    if(kind===2){
+      const bed=beds[name]
+      bed.active=true
+      return bed(level,pitch,pan)
+    }
+    const hoof=name==='hooves'
+    const clips=hoof?hooves:fx[name]
+    let i=Math.floor(Math.random()*clips.length)
+    if(i===lastTake[name])i=(i+1)%clips.length
+    lastTake[name]=i
+    const sample=hoof?clips[i][snow||level<.04?1:0]:clips[i]
+    if((hoof||name==='hoofShift')&&snow){
+      const crunch=takes.snow[i%takes.snow.length]
+      voice(crunch[1],level*.41,pan,pitch*.84,false,context.currentTime+delay)
+      level*=.38
+    }
+    if(kind!==1)pitch*=random(.965,1.035)
+    const offset=Math.max(0,-delay*pitch)
+    if(offset<sample.duration)
+      voice(sample,level,pan,pitch,false,context.currentTime+Math.max(0,delay),street,offset)
+  }
+  let scene,listenerE,listenerS,floor
+  function transmission(x,y,z){
+    const [e,s]=grid(x,z)
+    return scene.soundPath(listenerE,listenerS,camera.position.y,e,s,y)
+  }
   const east=new Vector3()
   const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
   let nearLeft,nearRight,snow,wet
   const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
   const flyerShift=doppler()
   let lastSpoke=0
-  let nextBird=0,nextBell=0
+  let nextBird=0
   const player={seed:0}
   let phase=.72,side=1,lastMove=-1
   function foot(p,d,pan,level,pitch,boards,when){
     const self=p===player
     const {x,y,z}=self?camera.position:p
-    const exposed=!boards&&!p.market&&(wet||snow)&&roof(x,z,0)<y+(self?.12:1.77)
+    const surface=self?floor:scene.soundFloor(...grid(x,z),y)
+    const exposed=!boards&&!surface&&(wet||snow)&&roof(x,z,0)<y+(self?.12:1.77)
     let bank
     if(boards)bank=takes.boards
     else if(exposed&&snow)bank=takes.snow
-    else if(!p.market&&!pavement(x,z)&&!landUse(x,z,...grid(x,z)))bank=takes.grass
+    else if(!surface&&!pavement(x,z)&&!landUse(x,z,...grid(x,z)))bank=takes.grass
     else bank=p.lady||(p.seed&12)===4?takes.shoes:takes.boots
     // Give each walker a consistent shoe and avoid repeating its last take.
     let i=Math.floor(Math.random()*bank.length)
     if(bank[i]===p.lastFoot)i=(i+1+Math.floor(Math.random()*(bank.length-1)))%bank.length
     p.lastFoot=bank[i]
-    const bus=self?output:street
+    const bus=self&&!surface?output:street
+    // Dull the heel and add a little dry scuff on the swept strips.
+    if(surface===2){
+      const scuff=takes.grass[Math.floor(Math.random()*takes.grass.length)]
+      voice(scuff[1],level*.37,pan,pitch*.85,false,when+.014,bus)
+      level*=.42
+    }
     const damp=exposed&&wet&&!snow
-    voice(bank[i][d>5||damp?1:0],level,pan,pitch,false,when,bus)
+    voice(bank[i][d>5||damp||surface===2?1:0],level,pan,pitch,false,when,bus)
     if(damp&&d<5){
       const splash=takes.wet[Math.floor(Math.random()*takes.wet.length)]
       voice(splash[0],level*random(.27,.48),pan,pitch,false,when+.009,bus)
@@ -203,61 +230,31 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   }
   function person(p,d,stepped,boards=false){
     const side=pan(p.x,p.z,d)
-    const weight=(p.talking?2.2:.46)*(1-smoothstep(d,4,31))
+    const through=transmission(p.x,p.y,p.z)
+    const weight=through*(p.talking?2.2:.46)*(1-smoothstep(d,4,31))
     nearLeft+=weight*(1-side)
     nearRight+=weight*(1+side)
     if(!stepped||d>=13)return
-    const level=.115*(1-smoothstep(d,7,13))/(1+(d/2.55)**1.85)
+    const level=through*.115*(1-smoothstep(d,7,13))/(1+(d/2.55)**1.85)
     const pitch=(.94+.016*(p.id%8))/p.scale
     foot(p,d,side,level*random(.82,1),pitch*random(.97,1.03),boards,context.currentTime+d/343)
   }
   const rolling=new Map()
-  function cart(vehicle,horse,rear,h,y,horses=single){
+  // A wheel set belongs to the vehicle. The acoustic sampler follows
+  // each horse separately, including bare shafts and off-screen teams.
+  function cart(vehicle,rear,y){
     const {pace}=vehicle,now=context.currentTime,eye=camera.position
-    const travel=vehicle.odometer+(vehicle.source?.strideOffset??0)
-    const led=vehicle.away===false,backing=vehicle.backing,turn=led&&vehicle.turn
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:led?null:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,turn,backing,run:trot(pace),time:now,
-        pitch:random(.87,1.02),take:Math.floor(random(0,hooves.length))}
+      track={wheel:loop(wheels),axleShift:doppler()}
       rolling.set(vehicle,track)
     }
     track.active=true
-    const strength=Math.min(1,pace/1.7)
-    if(track.wheel){
-      const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
-      const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
-      const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
-      track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
-    }
-
-    const shift=track.horseShift(now,eye,horse.x,h,horse.z)
-    const run=trot(pace),elapsed=now-track.time,delta=travel-track.travel
-    if(elapsed<.35&&Math.abs(delta)<1.5&&track.backing===backing&&!!turn===!!track.turn){
-      const {u,v}=vehicle.body
-      for(const {offset,phase:beat} of horses)for(const leg of legs){
-        const last=hoofPhase(leg,track.travel+beat*stride,track.run,backing,track.turn)
-        const phase=hoofPhase(leg,travel+beat*stride,run,backing,turn)
-        if(Math.floor(last)>=Math.floor(phase))continue
-        const late=(phase-Math.floor(phase))/(phase-last)
-        const along=turn?leg.ankle:landing(leg,run,smoothstep(pace,0,backing?.46:.76),backing)-late*delta
-        const x=rear.x+u*along-v*(leg.z+offset),z=rear.z+v*along+u*(leg.z+offset)
-        const range=Math.hypot(x-eye.x,h-eye.y,z-eye.z)
-        const level=strength/(1+(range/8)**1.85),side=pan(x,z,range)
-        // Place frame-crossing impacts on the audio clock in contact order.
-        const when=now+range/343+Math.min(.06,elapsed)*(1-late)
-        const pitch=track.pitch*shift*(leg.hind?1.043:.965)*random(.967,1.035)
-        track.take=(track.take+1+Math.floor(random(0,hooves.length-1)))%hooves.length
-        const sample=hooves[track.take][snow||range>13?1:0]
-        voice(sample,level*(snow?.071:leg.hind?.186:.24)*random(.86,1),side,pitch,false,when)
-        if(snow)voice(takes.snow[track.take%takes.snow.length][1],level*.088,side,pitch*.84,false,when)
-      }
-    }
-    track.run=run
-    track.backing=backing
-    track.turn=turn
-    track.travel=travel
-    track.time=now
+    const strength=transmission(rear.x,y,rear.z)*Math.min(1,pace/1.7)
+    const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
+    const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
+    const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
+    track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
   }
   // Passenger and yard engines use the same committed distance and speed.
   // Emit joint impacts only across continuous samples, never across a seek.
@@ -289,8 +286,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
       t.steam.stop()
       trains.delete(id)
     }
-    left(.16*nearLeft/(nearLeft+4),.93,-.58)
-    right(.16*nearRight/(nearRight+4),1.04,.58)
+    const density=nearLeft+nearRight
+    crowd(.114*density/(density+12),1,.72*(nearRight-nearLeft)/(density+.1))
     for(const [vehicle,track] of rolling){
       if(track.active){track.active=false;continue}
       track.wheel?.stop()
@@ -360,7 +357,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const {x,y,z}=point
     const ratio=driversEye?1:track.shift(now,camera.position,x,y,z)
     const side=driversEye?0:pan(x,z,d)
-    const gain=driversEye?1:(1-smoothstep(d,45,80))/(1+(d/10)**1.7)
+    const gain=driversEye?1:transmission(x,y,z)*(1-smoothstep(d,45,80))/(1+(d/10)**1.7)
     if(driversEye){
       motor(rpm,spec.drive)
       track.wheel(0)
@@ -372,11 +369,17 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     track.tyres(roll*gain*(snow?.5:1),(.48+.08*pace)*ratio,side)
   }
   const listeners={rail,walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
-  return flight=>{
+  let priorTravel=0,priorTime=-1
+  function frame(flight,snapshots,seconds,firstPerson){
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=0
     snow=air.snow.value
+    const [a,b]=grid(eye.x,eye.z)
+    scene=snapshots
+    listenerE=a;listenerS=b
+    floor=scene.soundFloor(a,b,eye.y)
+    ease(reflections.gain,floor===3?.34:floor?.21:0)
     const ground=1-smoothstep(eye.y,12,76)
     wet=air.wetness.value
     if(!air.storm.value)pending=null
@@ -385,7 +388,19 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
       if(now-at<.5)voice(rumble,.84/(1+distance/820),pan(x,z,distance),random(.76,1.03))
       pending=null
     }
-    ease(street.frequency,snow?4300:15500)
+    ease(street.frequency,snow?4300:floor?10000:15500)
+    scene.sounds(a,b,eye.y,C*east.x+S*east.z,C*east.z-S*east.x,cue)
+    for(const bed of Object.values(beds)){
+      if(!bed.active)bed(0)
+      bed.active=false
+    }
+    const walker=firstPerson&&scene.visible.find(p=>p.kind===Kind.PLAYER&&!p.parent)
+    if(walker){
+      const delta=(walker.travel-priorTravel)*.001,dt=seconds-priorTime
+      if(priorTime>=0&&walker.continuous&&dt>0&&dt<.25&&delta>0&&delta<1.5)walk(delta,dt,false)
+      priorTravel=walker.travel
+    }
+    priorTime=walker?seconds:-1
     // A single linen helix with twelve radial battens per turn. Follow
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
@@ -400,11 +415,10 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     const spoke=Math.floor(phase*6/tau)
     if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,shift*random(.82,1.05))
     lastSpoke=spoke
-    wind(.031+.084*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32),.81+Math.min(.5,travel/62))
-    const sheltered=wet&&roof(eye.x,eye.z,0)>eye.y+.12
+    wind((floor?.25:1)*(.031+.084*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
+    const sheltered=wet&&(floor||roof(eye.x,eye.z,0)>eye.y+.12)
     rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))
-    patter(sheltered?.135:0)
-    const [a,b]=grid(eye.x,eye.z)
+    patter(sheltered?.135*wet:0)
     // Include the managed quays omitted by the pedestrian collision query.
     const bank=ground?nearestBank(a,b,true):null
     const south=ground?signedDistance(a,b):100
@@ -422,17 +436,13 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
     }
     if(now>=nextBird){
       nextBird=now+random(6,19)
-      if(!air.dusk.value&&!snow&&!wet&&ground>.7)
+      if(!floor&&!air.dusk.value&&!snow&&!wet&&ground>.7)
         voice(bird,random(.009,.023),random(-.85,.85),random(.79,1.22))
-    }
-    // Occasional strokes from the modelled Carfax tower, on an illustrative clock.
-    const d=Math.hypot(towerX-eye.x,towerZ-eye.z,19-eye.y)
-    if(d<340&&now>=nextBell){
-      voice(bell,.17/(1+(d/88)**1.7),pan(towerX,towerZ,d),1)
-      nextBell=now+random(64,116)
     }
     return listeners
   }
+  frame.reset=reset
+  return frame
 }
 
 // One gesture-unlocked mix for street, flyer, train and music. The atlas
@@ -441,16 +451,23 @@ export function soundscape(camera,air){
   const enabled=document.getElementById('sound')
   const music=document.getElementById('music'),score=document.getElementById('score')
   let master,effects,mix,standby,active=false,inMap=false
-  let samples=import.meta.prebuilt?null:{footsteps,strikes},loading=false
-  function recordings(){
+  let samples,loading=false
+  async function recordings(){
     if(samples||loading)return
     loading=true
-    document.getElementById('terrain').payload('steps.bin').then(bytes=>{
-      samples=JSON.parse(new TextDecoder().decode(bytes))
-    }).catch(error=>{
+    try{
+      const [steps,info,bytes]=await Promise.all([
+        import.meta.prebuilt?document.getElementById('terrain').payload('steps.bin')
+          .then(data=>JSON.parse(new TextDecoder().decode(data))):{footsteps,strikes},
+        fetch('assets/sound/street-fx.json').then(response=>response.json()),
+        fetch('assets/sound/street-fx.bin').then(response=>response.arrayBuffer())
+      ])
+      samples={...steps,info,pcm:new Int16Array(bytes)}
+    }catch(error){
       console.warn('Street recordings unavailable',error)
+    }finally{
       loading=false
-    })
+    }
   }
   // Stream only the selected piece. Decoding five full stereo buffers
   // would cost hundreds of megabytes on a phone.
@@ -479,10 +496,10 @@ export function soundscape(camera,air){
   }
   function unlock(event){
     if(!enabled.checked||document.hidden||event&&!event.isTrusted)return
+    recordings()
     if(!master){
       // Use the media volume on iOS. Ambient Web Audio follows the ringer.
       if(navigator.audioSession)navigator.audioSession.type='playback'
-      recordings()
       const context=new AudioContext()
       master=context.createGain()
       master.gain.value=0
@@ -518,6 +535,7 @@ export function soundscape(camera,air){
   function quiet(){
     if(!active)return
     active=false
+    mix?.reset()
     score.pause()
     master.gain.setTargetAtTime(0,master.context.currentTime,.028)
     standby=setTimeout(()=>master.context.suspend(),2200)
@@ -542,15 +560,16 @@ export function soundscape(camera,air){
     if(!active)activate()
     if(map!==inMap){
       inMap=map
+      if(map)mix?.reset()
       effects.gain.setTargetAtTime(map?0:1,master.context.currentTime,.028)
     }
     return master.context.state==='running'
   }
-  function frame(flight,pavement,roof){
+  function frame(flight,pavement,roof,snapshots,seconds,firstPerson){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(!update(false))return
     if(!mix)prepare(pavement,roof)
-    return mix?.(flight)
+    return mix?.(flight,snapshots,seconds,firstPerson)
   }
   return {start,prepare,frame,map:()=>update(true)}
 }

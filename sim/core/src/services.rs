@@ -1,7 +1,10 @@
 //! Scheduled services own their physical state independently of renderer residency.
 mod activities;
+mod bells;
 mod canal;
 pub(crate) mod routines;
+mod town;
+mod transport;
 use crate::city::direction;
 use crate::{City, Command, DAY, Event, HZ, MAX_TICK, Pose, Route, UNIT};
 use canal::Canal;
@@ -357,7 +360,7 @@ impl Services {
         out: &mut Vec<Pose>,
     ) {
         let mut emit = |p: Pose| {
-            if p.id == parent || visible(&p, x, z, radius) {
+            if p.kind == kind::BELL || p.id == parent || visible(&p, x, z, radius) {
                 out.push(p)
             }
         };

@@ -716,7 +716,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         sound.thunder = atmosphere.flash(time)
         sound.wind = atmosphere.weather == 5 ? atmosphere.rain : 0
         sound.airship = navigation.aboard == 14
-        sound.begin(navigation,time:time,eye:position,riding:navigation.aboard != nil)
+        sound.begin(navigation,time:time,eye:position,right:right,riding:navigation.aboard != nil)
         prepareTargets(travelling)
         #if os(macOS)
         let renderHeight = Float(outputHeight)

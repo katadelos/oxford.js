@@ -408,12 +408,14 @@ impl Traffic {
                     (Track::Standing, 0, 0)
                 }
                 RoadService::Work(_) => {
-                    let Some((track, at, assignment)) =
-                        fleet
-                            .as_mut()
-                            .unwrap()
-                            .start(city, config.seed, &mut pose, v.id, &used)
-                    else {
+                    let Some((track, at, assignment)) = fleet.as_mut().unwrap().start(
+                        city,
+                        config.seed,
+                        config.start,
+                        &mut pose,
+                        v.id,
+                        &used,
+                    ) else {
                         continue;
                     };
                     let pace = assignment.job.pace;
@@ -636,7 +638,7 @@ impl Traffic {
             }
             Some((j, d.pose))
         });
-        let Some((j, trip)) = fleet.network.request(c, p.x, p.z, available) else {
+        let Some((j, trip)) = fleet.network.request(c, p.x, p.z, available, &self.drivers) else {
             return false;
         };
         let driver = &mut self.drivers[j];
@@ -805,62 +807,6 @@ impl Traffic {
             _ => None,
         }
     }
-    // Look for a free lane beside a persistent obstruction. Traffic can
-    // queue behind a pedestrian outside the swept area of the new lane.
-    fn passing_space(
-        &self,
-        city: &City,
-        tick: u64,
-        people: &Population,
-        j: usize,
-    ) -> Option<[i32; 2]> {
-        let d = &self.drivers[j];
-        let p = d.pose;
-        for offset in [-2300, 2300, -3350, 3350] {
-            let shift = |n: i32| (n as i64 * offset / UNIT as i64) as i32;
-            let side = [shift(p.dz), shift(-p.dx)];
-            let free = [-300, 1500, 3300, 5000, 6700, 8400, 10100]
-                .iter()
-                .all(|&along| {
-                    let (x, z) = ahead(p, along);
-                    let (x, z) = (x + side[0] - d.shift[0], z + side[1] - d.shift[1]);
-                    if city.road_level(x, z, 950).is_none()
-                        || !city.clear(x, z, 950)
-                        || people.occupied(city, tick - 1, x, z, 1250)
-                        || self
-                            .player
-                            .is_some_and(|q| q.parent == 0 && distance(x - q.x, z - q.z) < 1300)
-                        || self
-                            .flight_obstacle()
-                            .is_some_and(|o| distance(x - o.x, z - o.z) < o.radius + 1050)
-                    {
-                        return false;
-                    }
-                    let (a, b) = (x.div_euclid(CELL), z.div_euclid(CELL));
-                    for i in a - 1..=a + 1 {
-                        for k in b - 1..=b + 1 {
-                            for &other in &self.grid[bucket(i, k)] {
-                                let q = self.drivers[other].pose;
-                                if other == j || (q.x - x).abs().max((q.z - z).abs()) > 9500 {
-                                    continue;
-                                }
-                                if [0, 1800, 3600, 3600 + q.speed.max(0)].iter().any(|&t| {
-                                    let (u, v) = ahead(q, t);
-                                    distance(x - u, z - v) < 2200
-                                }) {
-                                    return false;
-                                }
-                            }
-                        }
-                    }
-                    true
-                });
-            if free {
-                return Some(side);
-            }
-        }
-        None
-    }
     fn index_traffic(&mut self) {
         if self.grid.is_empty() {
             self.grid.resize_with(BINS, Vec::new)
@@ -877,7 +823,7 @@ impl Traffic {
         }
     }
 
-    fn decisions(&mut self, city: &City, tick: u64, people: &Population, gates: &[Obstacle]) {
+    fn decisions(&mut self, city: &City, tick: u64, people: &Population, obstacles: &[Obstacle]) {
         self.index_traffic();
         for j in 0..self.drivers.len() {
             let d = &self.drivers[j];
@@ -918,7 +864,8 @@ impl Traffic {
                         let gap = ((a * p.dx as i64 + b * p.dz as i64) / UNIT as i64) as i32;
                         let align =
                             (p.dx as i64 * q.dx as i64 + p.dz as i64 * q.dz as i64) / UNIT as i64;
-                        let parked = matches!(self.drivers[other].track, Track::Standing);
+                        let parked = matches!(self.drivers[other].track, Track::Standing)
+                            || self.journey.boarding(other);
                         if self.motor.index == Some(other) && parked {
                             let body = motor::Parked {
                                 pose: q,
@@ -932,22 +879,30 @@ impl Traffic {
                         }
                         // On a narrow street two approaching teams both draw to their
                         // near side. Pass parked teams on the unobstructed side.
-                        if (align < -740000 || parked)
+                        if parked
+                            && side.abs() < 3200
+                            && gap > -11500
+                            && gap < 11900
+                            && gap.abs() < closest
+                            && tick >= d.back_until
+                            && d.passing_until <= tick + 2 * HZ
+                            && let Some(goal) = self.pass_parked(city, tick, people, j, other)
+                        {
+                            pull = Some(goal);
+                            closest = gap.abs();
+                        } else if !parked
+                            && align < -740000
                             && side.abs() < 2780
                             && gap > -4400
                             && gap < 11400
                             && gap.abs() < closest
                             && tick >= d.back_until
-                            && d.passing_until <= tick + 2 * HZ
+                            && d.passing_until <= tick
                         {
                             // Measure separation on a common axis. On a curve,
                             // two different tangents can otherwise make both teams
                             // choose the same strip of roadway.
-                            let (u, v) = if parked {
-                                (p.dx, p.dz)
-                            } else {
-                                crate::direction(p.dx - q.dx, p.dz - q.dz)
-                            };
+                            let (u, v) = crate::direction(p.dx - q.dx, p.dz - q.dz);
                             let [sx, sz] = self.drivers[other].shift;
                             let cross = (q.x - sx - p.x + d.shift[0]) as i64 * v as i64
                                 - (q.z - sz - p.z + d.shift[1]) as i64 * u as i64;
@@ -955,13 +910,14 @@ impl Traffic {
                             // Use the existing lane separation. A team already
                             // near the kerb may need only a few more inches.
                             let separation = (cross.unsigned_abs() / UNIT as u64) as i32;
-                            let offset = (if parked { 2440 } else { 2870 } - separation).max(0)
-                                / if parked { 1 } else { 2 };
+                            let offset = (2870 - separation).max(0) / 2;
                             let shift =
                                 |n: i32| (n as i64 * sign * offset as i64 / UNIT as i64) as i32;
                             let vector = [shift(v), shift(-u)];
                             let (u, v) = (x + vector[0] - d.shift[0], z + vector[1] - d.shift[1]);
-                            if city.clear(u, v, 1040)
+                            if offset > 0
+                                && city.road_level(u, v, 990).is_some()
+                                && city.clear(u, v, 1040)
                                 && !people.occupied(city, tick - 1, u, v, 1200)
                             {
                                 pull = Some(vector);
@@ -1017,7 +973,22 @@ impl Traffic {
                     }
                 }
             }
-            for o in gates {
+            let body = crate::population::Body::new(&city.vehicles[d.model as usize], p, false);
+            for o in obstacles {
+                if o.id < GATE {
+                    // Give the scheduled car and its horses priority. The
+                    // distances below are measured from this team's nose.
+                    let (a, b) = (o.x - x, o.z - z);
+                    if a.abs().max(b.abs()) <= CELL {
+                        let (along, across) = body.local(a, b);
+                        let gap = along - o.radius - 450;
+                        if along > 0 && across.abs() < body.width + o.radius && gap < room {
+                            room = gap;
+                            hold = o.id;
+                        }
+                    }
+                    continue;
+                }
                 let gate = &city.gates[(o.id - GATE) as usize];
                 let (u, v) = ahead(p, if p.kind == kind::MOTOR { 3500 } else { 5600 });
                 if !inside(gate, x, z, 560) && inside(gate, u, v, 560) {
@@ -1025,7 +996,6 @@ impl Traffic {
                     hold = o.id
                 }
             }
-            let body = crate::population::Body::new(&city.vehicles[d.model as usize], p, false);
             let (u, v) = ahead(p, body.centre + body.half + 500);
             if room > 0 {
                 let gap = people.pedestrian_room(city, tick - 1, p, body);
@@ -1060,6 +1030,8 @@ impl Traffic {
             let request_pass = room <= 0
                 && d.held >= 6 * HZ
                 && (hold == PLAYER
+                    || hold == entity::AIRCRAFT
+                    || (entity::TOWNSPERSON..entity::BELL).contains(&hold)
                     || hold
                         .checked_sub(BASE)
                         .and_then(|v| self.drivers.get(v as usize))
@@ -1071,7 +1043,13 @@ impl Traffic {
             if request_pass && let Some(offset) = self.passing_space(city, tick, people, j) {
                 pull = Some(offset)
             }
-            let pace = d.pace.min(p.speed.max(0) + 145);
+            let mut pace = d.pace.min(p.speed.max(0) + 145);
+            if let Track::Trip(path) = &d.track {
+                // Leave enough road to come to rest at the step. Do not
+                // brake for intermediate waypoints or through services.
+                let left = path.lengths.last().copied().unwrap_or(0) - d.at;
+                pace = pace.min((i64::from(left.max(0)) * 2000).isqrt() as i32 + 80);
+            }
             let speed = if self.motor.index == Some(j)
                 && room == CELL
                 && d.pose.action == vehicle_action::CHAUFFEUR
@@ -1082,9 +1060,10 @@ impl Traffic {
                     .min(room.max(0) * 10)
             };
             let driver = &mut self.drivers[j];
-            if let Some(offset) =
-                pull.filter(|offset| tick >= driver.back_until && *offset != driver.pull)
-            {
+            if let Some(offset) = pull.filter(|offset| {
+                tick >= driver.back_until
+                    && (*offset != driver.pull || tick + HZ >= driver.passing_until)
+            }) {
                 driver.pull = offset;
                 driver.passing_until = tick + (if request_pass { 10 } else { 4 }) * HZ;
             } else if tick >= driver.passing_until {
@@ -1100,17 +1079,17 @@ impl Traffic {
         city: &City,
         now: u64,
         people: &Population,
-        gates: &[Obstacle],
+        obstacles: &[Obstacle],
         events: &mut Vec<Event>,
     ) {
-        self.walk_step(city, now, people, gates);
+        self.walk_step(city, now, people, obstacles);
         self.flight_step(city, now, people, events);
-        self.motor_step(city, now, people, gates, events);
+        self.motor_step(city, now, people, obstacles, events);
         if now % PERIOD == 1 {
             if !self.drivers.is_empty() {
                 self.work(city, now)
             }
-            self.decisions(city, now, people, gates)
+            self.decisions(city, now, people, obstacles)
         }
         // Review the settled blockers, including contacts detected between
         // decisions. A fresh speed choice can mask the previous refusal.

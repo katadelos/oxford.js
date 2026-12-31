@@ -150,6 +150,18 @@ impl Space {
         Ok(index)
     }
 }
+// Projection onto one surveyed carriageway. Junctions, including tree
+// islands, can have several sections under the same point.
+struct RoadSection {
+    gap: i32,
+    level: i32,
+    width: i32,
+    dx: i64,
+    dz: i64,
+    x: i64,
+    z: i64,
+}
+
 impl City {
     /// A point may be on a gallery, its stair or the ground floor. Use
     /// the level under the player's feet to choose the adjacent surface.
@@ -231,15 +243,14 @@ impl City {
             })
             .max()
     }
-    fn carriageway(&self, x: i32, z: i32, r: i32) -> Option<(i32, i32, i32)> {
-        let cell = self
-            .space
-            .streets
-            .get(&(x.div_euclid(SIDE), z.div_euclid(SIDE)))?;
+    fn sections(&self, x: i32, z: i32, r: i32) -> impl Iterator<Item = RoadSection> {
         let road = &self.road;
-        cell.edges
-            .iter()
-            .filter_map(|&id| {
+        self.space
+            .streets
+            .get(&(x.div_euclid(SIDE), z.div_euclid(SIDE)))
+            .into_iter()
+            .flat_map(|c| &c.edges)
+            .filter_map(move |&id| {
                 let [i, j, _] = road.edges[id as usize];
                 let a = &road.nodes[i as usize];
                 let b = &road.nodes[j as usize];
@@ -250,18 +261,50 @@ impl City {
                 }
                 let u = ((x - a.x) as i64 * dx + (z - a.z) as i64 * dz).clamp(0, d);
                 let lerp = |a: i32, b: i32| a + ((b - a) as i128 * u as i128 / d as i128) as i32;
-                let gap = distance(lerp(a.x, b.x) - x, lerp(a.z, b.z) - z);
+                let x = x - lerp(a.x, b.x);
+                let z = z - lerp(a.z, b.z);
+                let gap = distance(x, z);
                 let [w, h] = road
                     .widths
                     .get(id as usize)
                     .copied()
                     .unwrap_or([a.width, b.width]);
                 let width = lerp(w, h);
-                let edge = gap - width / 2;
-                (edge + r <= 0).then(|| (gap, lerp(a.y, b.y), edge, width))
+                (gap + r <= width / 2).then(|| RoadSection {
+                    gap,
+                    level: lerp(a.y, b.y),
+                    width,
+                    dx,
+                    dz,
+                    x: x as i64,
+                    z: z as i64,
+                })
             })
+    }
+    fn carriageway(&self, x: i32, z: i32, r: i32) -> Option<(i32, i32, i32)> {
+        self.sections(x, z, r)
+            .map(|s| (s.gap, s.level, s.gap - s.width / 2, s.width))
             .min()
             .map(|(_, y, edge, width)| (edge, y, width))
+    }
+    /// Distances to the left and right edges, from this point, before
+    /// allowing for the width of a team. A road crossing underneath
+    /// cannot supply the stopping space for a team on another bearing.
+    pub(crate) fn road_span(&self, x: i32, z: i32, dx: i32, dz: i32) -> Option<[i32; 2]> {
+        self.sections(x, z, 0)
+            .filter_map(|s| {
+                let length = (s.dx * s.dx + s.dz * s.dz).isqrt();
+                let dot = (s.dx * dx as i64 + s.dz * dz as i64) / length;
+                if dot.abs() < i64::from(UNIT) * 7 / 10 {
+                    return None;
+                }
+                let offset = ((s.x * s.dz - s.z * s.dx) * dot.signum() / length) as i32;
+                let half = s.width / 2;
+                let score = i64::from(s.gap) + (i64::from(UNIT) - dot.abs()) / 50;
+                Some((score, [half - offset, half + offset]))
+            })
+            .min_by_key(|p| p.0)
+            .map(|p| p.1)
     }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
         for t in &self.terrain {

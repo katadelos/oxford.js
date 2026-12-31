@@ -129,6 +129,32 @@ impl Resident {
                 minimum_stay: if outward { stay * MINUTE } else { 10 * MINUTE },
             };
         }
+        if !self.rush && self.role == Role::Student {
+            // A term weekday after Higgins, "A Day in the Life of an
+            // Undergraduate" (1914). Vary attendance, college and travel
+            // time. A hall resident returns to her society for dinner.
+            // The fractions and the particular venues are illustrative.
+            let early = r % 5 == 0 && !self.profile.female;
+            let lecture = 60 * (10 + (r >> 6) % 3);
+            let dinner = 19 * 60 + 30 * ((r >> 10) % 2);
+            let (action, destination, minute, stay) = match stage {
+                0 if early => (WORK, self.work, 7 * 60 + 40 + (r >> 4) % 15, 20),
+                0 => (WORK, self.work, lecture - 19 + (r >> 7) % 16, 25),
+                1 if early => (WORK, self.calls[0], lecture - 16 + (r >> 9) % 13, 34),
+                1 => (ERRAND, self.shop, 12 * 60 + 53 + (r >> 15) % 28, 8),
+                2 => (HOME, self.home, 13 * 60 + 25 + (r >> 12) % 46, 15),
+                3 => (ERRAND, self.calls[1], 15 * 60 + 43 + (r >> 15) % 96, 18),
+                4 if self.leg_count() == 5 => (HOME, self.home, dinner - 23 + (r >> 5) % 20, 35),
+                4 => (WORK, self.work, dinner - 23 + (r >> 5) % 20, 35),
+                _ => (HOME, self.home, dinner + 44 + (r >> 13) % 139, 30),
+            };
+            return Leg {
+                action,
+                destination,
+                departure: minute * MINUTE + (r >> 11) % MINUTE,
+                minimum_stay: stay * MINUTE,
+            };
+        }
         let start = match self.role {
             Role::Worker if r % 5 == 0 => 5 * 60 + (r >> 6) % 155,
             Role::Worker if r % 5 == 1 => 8 * 60 + (r >> 6) % 220,
@@ -136,7 +162,7 @@ impl Resident {
             Role::Worker if self.rush => 7 * 60 + 16 + (r >> 6) % 24,
             Role::Student if self.rush => 7 * 60 + 18 + r % 32,
             Role::Worker => 7 * 60 + 20 + r % 84,
-            Role::Student | Role::Don => 8 * 60 + r % 97,
+            Role::Don => 8 * 60 + r % 97,
             Role::NightShift => 19 * 60 + r % 75,
             _ => 6 * 60 + (r % 800),
         };
@@ -171,6 +197,13 @@ impl Resident {
             return if self.pattern % 4 == 0 { 4 } else { 2 };
         }
         if !self.rush {
+            if self.role == Role::Student {
+                return if self.profile.female || self.pattern % 3 == 0 {
+                    5
+                } else {
+                    6
+                };
+            }
             if self.profile.companion == Companion::Pram {
                 return 4;
             }
@@ -399,6 +432,10 @@ impl District {
         let shops = connected(away, |v| &v.shops).unwrap_or(&local.shops);
         person.shop = nearest(city, work, shops, seed, id, 30);
         person.calls = [person.shop; 2];
+        if !person.rush && person.role == Role::Student {
+            person.calls[0] = nearest(city, work, &self.colleges, seed, id, 50);
+            person.calls[1] = close(&local.shops, 70);
+        }
         if !person.rush && matches!(person.role, Role::HomeWorker | Role::Resident) {
             person.calls[0] = close(trades, 50);
             person.calls[1] = close(&local.shops, 70);

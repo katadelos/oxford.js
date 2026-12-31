@@ -58,6 +58,9 @@ async function convert(){
     if(!created.has(name))created.set(name,new Packet(path.join(output,name)))
     return created.get(name)
   }
+  for(const name of ['street-fx.bin','street-fx.json']){
+    packet(name).write(fs.readFileSync(track(path.join(root,'assets/sound',name))))
+  }
   let origin,streets,sheetKeys
   async function map(data){
     const atlas=JSON.parse(data),sheets=packet('sheets.bin')

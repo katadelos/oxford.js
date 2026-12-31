@@ -56,15 +56,8 @@ fn ease(a: i32, b: i32, elapsed: u64, duration: u64) -> i32 {
 
 impl Aircraft {
     pub(super) fn new(city: &City) -> Option<Self> {
-        // The footway north-east of the Schools. Do not put skids on
-        // the approach road when the adjacent walking area is open.
-        let [x, z, y] = *city
-            .landings
-            .iter()
-            .filter(|&&[x, z, y]| {
-                distance(x - 593526, z - 65883) < 80_000 && suitable(city, [x, z, y])
-            })
-            .min_by_key(|&&[x, z, _]| distance(x - 593526, z - 65883))?;
+        // The survey sets aside the first landing for the aerial screw.
+        let [x, z, y] = *city.landings.first().filter(|&&site| suitable(city, site))?;
         let pose = Pose {
             id: SCREW,
             kind: kind::AIRCRAFT,

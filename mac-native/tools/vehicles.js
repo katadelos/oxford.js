@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {vehicleDisplay} from '../../src/activity/traffic.js'
+import {vehicleDisplay,driverTempo} from '../../src/activity/traffic.js'
 import {packages,packagePosition,handPosition,wharfHand} from '../../src/activity/wharfCart.js'
 import {cabTypes,rearAxle} from '../../src/activity/cabSeats.js'
 import {Tack} from '../../src/engine/simulation/protocol.js'
@@ -11,6 +11,7 @@ import {coatAtlas} from '../../src/activity/equineCoat.js'
 import {aviator,character,coachman,carrier} from '../../src/activity/people/palette.js'
 import {seated} from '../../src/activity/people/rig.js'
 import {figurePose,figurePoint} from './people.js'
+import {transport} from './transport.js'
 import {freight} from './freight.js'
 
 const white=new T.MeshLambertMaterial({vertexColors:true})
@@ -97,9 +98,9 @@ function studio(){
   const fleet=roadFleet().filter(c=>!c.motor)
   for(const c of fleet)c.driver=character(c.id,c.kind?coachman:carrier)
   const service=vehicleDisplay(batches,()=>0,crowd,null,{fleet})
-  const [reins]=batches
+  const [reins,whips]=batches
   for(const batch of batches){
-    batch.mesh=new T.InstancedMesh(batch.geometry,white,batch===reins?32:1)
+    batch.mesh=new T.InstancedMesh(batch.geometry,white,batch===reins?64:batch===whips?32:1)
     batch.mesh.count=0
   }
   const eye=new T.Vector3(0,1,0)
@@ -120,7 +121,7 @@ function studio(){
     cart.group=group
     cart.backing=backing
   }
-  return {teams:fleet,costumes:service.costumes,sample,driver:()=>[pose(),reins.mesh]}
+  return {teams:fleet,costumes:service.costumes,sample,driver:()=>[pose(),reins.mesh,whips.mesh]}
 }
 
 export async function vehicles(actors,ground,write){
@@ -174,7 +175,9 @@ export async function vehicles(actors,ground,write){
       const box='driver-'+kind+suffix
       if(!clips.has(box)){
         for(let i=0;i<24;i++){
-          sample(cart,standing?0:4*stride*i/24,pace,false,standing?8.4*i/24:0)
+          // Bake one complete rank gesture. The playback clock sets its
+          // duration separately from the individual web driver's tempo.
+          sample(cart,standing?0:4*stride*i/24,pace,false,standing?i/(24*driverTempo(cart.driver.id)):0)
           pose(box,...driver())
         }
         clips.add(box)
@@ -186,8 +189,9 @@ export async function vehicles(actors,ground,write){
         for(let j=0;j<24;j++)actors.pose(kind+'-porter-'+k,figurePose(p,p.clip,j/24))
       }
     }
+    const glass=parts.find(p=>p.batch.material?.userData.transmit)?.batch
     for(const {joint,batch,slot} of parts){
-      if(batch.horsePose)continue
+      if(batch.horsePose||batch===glass)continue
       const name=kind+'-'+(slot===undefined?joint:'load')
       if(clips.has(name))continue
       // A rigid axle needs one mesh at its hub. The sampler turns it
@@ -195,7 +199,8 @@ export async function vehicles(actors,ground,write){
       const mesh=new T.Mesh(batch.geometry,white)
       if(joint===1)mesh.position.set(-rearAxle(kind),-.73,0)
       if(joint===11)mesh.position.set(-1.38,-.47,0)
-      pose(name,mesh)
+      if(joint===0&&glass)pose(name,mesh,new T.Mesh(glass.geometry,glass.material))
+      else pose(name,mesh)
       clips.add(name)
     }
   }
@@ -204,6 +209,7 @@ export async function vehicles(actors,ground,write){
   const passenger={...character(0,aviator),patron:true}
   for(let i=0;i<16;i++)actors.pose('fare',figurePose(passenger,seated,i/16))
   freight(actors,paint,horseFrame,driverRig())
+  transport(actors)
   // The same lift as the browser, sampled into the native clip's +Z axes.
   const transfers=Array.from({length:packages},(_,i)=>Array.from({length:33},(_,j)=>{
     const t=j/32,[x,y,z]=packagePosition(i,t)

@@ -547,9 +547,9 @@ function silhouette({joint,loft,surface},lady,level,living){
  }
  // Preserve the crown and brim at street distance. The cap peak
  // projects forwards, the boater and felt brim go all the way round.
- const brim=lady?.195:.15,h=lady?1.741:1.79
  joint(3,'hat')
- loft([[1.639,brim,brim,.034],[1.649,brim,brim,.034],[1.65,.106,.116,.034],[h,.102,.116,.034],[h,0,0,.034]],white,n)
+ loft(lady?[[1.639,.195,.195,.034],[1.649,.195,.195,.034],[1.65,.106,.116,.034],[1.741,.102,.116,.034],[1.741,0,0,.034]]:
+   [[1.66,.145,.149],[1.67,.145,.149],[1.67,.097,.109],[1.732,.09,.104],[1.805,.097,.11],[1.805,0,0]],white,n)
  joint(3,'baker')
  loft([[1.617,.094,.102,.035],[1.681,.115,.131,.024],[1.737,.023,.024,.024]],white,tiny?4:8)
  if(!lady){

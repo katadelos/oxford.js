@@ -4,6 +4,8 @@ import {angle,world} from './southRoads.js'
 function view(name,x,z,heading,tilt=0,height=1.65){
   return [name,...world(x,z),heading+angle*180/Math.PI,51.75192024-(z-326)*.0000089905-(x-336)*.0000000915,-1.25771675+(x-336)*.0000144852-(z-326)*.0000001473,height,tilt]
 }
+// Gravel in Front Quad, south of the line from the street gate to the hall porch.
+export const mertonAircraft=[738,409]
 export const southPlaces=[
   view('St Aldate’s',346,357,156,7),
   view('Town Hall',350,374,70,19),
@@ -42,6 +44,7 @@ export const southPlaces=[
   view('Oriel from above',553,449,40,-35,77),
   view('Merton Chapel',739.7,405.2,256,16),
   view('Merton Gate',706.8,390.12,104,20),
+  view('Merton Front Quad',mertonAircraft[0]-3,mertonAircraft[1]+1.9,58,6),
   view('Merton Street',708,389.65,245,23),
   view('Merton Library',699,435,166,13),
   view('Mob Quad',708.3,450.1,317,28),

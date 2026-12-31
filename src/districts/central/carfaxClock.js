@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clockParts,setHands,dialHeight as centre} from '../../activity/carfaxMovement.js'
 import {retain} from '../../core/placement.js'
 import {pi,sides,iron} from '../../architecture/range.js'
 import {mouldings,profiledSupport} from '../../architecture/nearby.js'
@@ -12,11 +13,11 @@ import {carvedFace,inscription} from '../../architecture/ornament/sculpture.js'
 // Mayors / St Martin's / clock.jpg and quarter-boys.jpg. The clock
 // movement was replaced in 1938 and the wooden jacks in the 1960s.
 const stone='#cfbe9f',edge='#e2d4bc',shade='#aa957a',black='#23252a',gold='#efc263'
-const centre=11.82,bronze='#bd8f48'
+const bronze='#bd8f48'
 
 function dial(f){
   // Payne's illuminated dial, Oxford Journal, 13 Oct 1900. The deep
-  // drum projects from an intact wall. Time chosen from POX0066163.
+  // drum projects from an intact wall.
   const y=centre
   f.cyl(0,y,.455,.695,.695,.436,black,72,0,pi/2)
   for(const d of [.265,.604,.667])f.cyl(0,y,d,.71,.71,.028,iron,72,0,pi/2)
@@ -47,12 +48,12 @@ function dial(f){
   const glass=new T.Mesh(new T.CircleGeometry(.675,72),new T.MeshBasicMaterial({map}))
   glass.position.set(0,y,.684)
   f.add(glass)
-  const rim=carving(f,{y,z:.681,colour:black,range:380})
-  for(const [a,L,d] of [[8.83*pi/6,.444,.012],[50*pi/30,.636,.047]]){
-    const hand=rim.child(0,0,d,1,-a)
-    hand.slab([[-.034,-.112],[-.018,L-.132],[-.058,L-.14],[0,L],[.058,L-.14],[.018,L-.132],[.034,-.112]],0,.027,.004)
-    hand.oval(0,-.106,.011,.043,.049,.016)
-    hand.tint(gold).tube([[0,0,.027],[0,L-.027,.027]],.004)
+  // The workshop still shows the time on POX0066163. Both live
+  // viewers draw these four parts separately from the masonry.
+  if(!import.meta.worldCompiler||import.meta.surveyCompiler){
+    const parts=clockParts()
+    setHands(parts,8*3600+50*60)
+    for(const part of parts)f.add(part)
   }
   f.cyl(0,y,.733,.05,.05,.12,black,20,0,pi/2)
   f.ball(0,y,.801,.022,.022,.015,gold)
@@ -131,10 +132,7 @@ function jack(f,k){
     g.oval(...hand,.038,.037,.041)
     for(let i=-1;i<=1;i++)g.oval(hand[0]+i*.015,hand[1],hand[2]+.025,.008,.023,.011,6)
   }
-  const end=k<0?[-.407,.827,.218]:[-.49,.786,.289]
-  hammer.tube([[.154,.411,.145],[-.151,.534,.174],[-.28,.543,.192],
-    [end[0]+.059,.617,end[2]],end],.012)
-  hammer.tube([end,[end[0]-.04,end[1]-.054,end[2]]],.022,{caps:true})
+  hammer.tube([[.154,.411,.145],[-.151,.534,.174]],.012)
   hammer.tube([[0,.811,0],[0,1.043,0],[-.098,1.215,.021]],.006)
 }
 

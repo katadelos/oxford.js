@@ -1,4 +1,6 @@
 import {streets,roadSurfaces} from '../survey/plan.js'
+import {gilesAvenue} from '../survey/gilesSurvey.js'
+import {gilesDrives} from './gilesDrives.js'
 import {stationMouth} from '../survey/canalSurvey.js'
 import {broad,newWalk,bankWalk,world} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
@@ -20,7 +22,7 @@ function project({x,z},{a,b}){
 // crossroads (particularly the long straight streets off Cowley Road).
 function network(local){
   const index=spatialIndex(8),segments=[]
-  const minimum=local?3.3:4.8
+  const drives=gilesDrives()
   function node(x,z){
     const match=index.at(x,z)?.find(p=>(x-p.x)**2+(z-p.z)**2<1.5**2)
     if(match)return match
@@ -32,9 +34,12 @@ function network(local){
   // retaining wall. A westbound cab turns across it before the two
   // surveyed centrelines meet at the acute, city-facing end.
   const stationTurn=[[stationMouth,[stationMouth[0],247.1]],6]
-  const lines=local?streets.slice(0,roadSurfaces.length):streets
+  const lines=streets.slice(0,local?roadSurfaces.length:streets.length)
+  lines.splice(lines.indexOf(gilesAvenue),1,...drives)
   if(local)lines.push(witneyBridge)
-  for(const [line,maxWidth,,sections] of [...lines,stationTurn]){
+  for(const road of [...lines,stationTurn]){
+    const [line,maxWidth,,sections]=road
+    const minimum=drives.includes(road)?2.9:local?3.3:4.8
     if(maxWidth<minimum||walks.has(line))continue
     let a=node(...world(...line[0]))
     for(let i=1;i<line.length;i++){

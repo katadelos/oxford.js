@@ -8,12 +8,13 @@ import {bit,terret,padRing} from './harness.js'
 import {coachParts,hansomDoors} from './coachwork.js'
 import {stableHorses,shoeShadows} from './stableHorses.js'
 import {stableHands} from './stableHands.js'
-import {driving,waiting,cab,rank as rankSeat,palm,forearm} from './people/rig.js'
+import {driving,waiting,cab,rank as rankSeat,boxDrive,boxWait,palm,reinGrip,forearm} from './people/rig.js'
 import {stepHorse,stride,backStride,jointCount,carriage,witherJoint,brushJoint,
   single,pair} from './horse.js'
 import {nextInstance} from './figures.js'
 
 const tau=Math.PI*2
+export const driverTempo=id=>.095+.005*(id%7)
 const rigs=pair.map(()=>Array.from({length:jointCount},()=>new T.Matrix4()))
 const root=new T.Matrix4(),matrix=new T.Matrix4()
 const frames={0:root,1:new T.Matrix4(),11:new T.Matrix4(),12:new T.Matrix4()}
@@ -23,24 +24,68 @@ function pivot(m,x,y,r){
 }
 // Both hands follow the skinned forearms. Connect them to the nodding
 // bridle, passing over the roof on the high rear seat of a hansom.
-function drivers(crowd,rails){
+function drivers(crowd,rails,whips){
   const hands=[-1,1].map((side,i)=>crowd.attachment(forearm+i,palm(side)))
+  const grips=[-1,1].map((side,i)=>crowd.attachment(forearm+i,reinGrip(side)))
   const bridle=new T.Vector3(),guide=new T.Vector3(),roof=new T.Vector3(),up=new T.Vector3(0,1,0)
   const bend=new T.Vector3(),last=new T.Vector3(),coupling=new T.Vector3()
-  const span=new T.Vector3(),centre=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3()
-  const leather=new T.Color('#39251d'),brass=new T.Color('#c49042')
+  const span=new T.Vector3(),centre=new T.Vector3(),scale=new T.Vector3()
+  const across=new T.Vector3(),face=new T.Vector3(),fist=new T.Vector3(),loop=new T.Vector3()
+  const frame=new T.Matrix3(),stock=new T.Vector3(),keeper=new T.Vector3()
+  const leather=new T.Color('#4c3020'),brass=new T.Color('#c49042')
+  const cane=new T.Color('#af7c43'),hide=new T.Color('#2f211a'),silver=new T.Color('#c9c0a2')
   let links,index
-  function strap(a,b,width=.017,depth=.006,colour=leather){
+  function strap(a,b,width=.02,depth=.006,colour=leather,batch=rails){
     span.subVectors(b,a)
     scale.set(depth,span.length()+.001,width)
     centre.lerpVectors(a,b,.5)
-    rotation.setFromUnitVectors(up,span.normalize())
-    const mesh=rails.mesh,i=nextInstance(mesh)
-    mesh.setMatrixAt(i,matrix.compose(centre,rotation,scale))
+    // Keep the broad face upright through a bend in the road.
+    span.normalize()
+    if(batch===whips)across.setFromMatrix3Column(frame,2).cross(span)
+    else across.crossVectors(span,up)
+    if(across.lengthSq()<1e-6)across.set(1,0,0)
+    across.normalize()
+    face.crossVectors(across,span)
+    const mesh=batch.mesh,i=nextInstance(mesh)
+    mesh.setMatrixAt(i,matrix.makeBasis(across,span,face).scale(scale).setPosition(centre))
     mesh.setColorAt(i,colour)
     mesh.motionActors??=[]
     mesh.motionActors[i]=links[index]??={}
     index++
+  }
+  function whip(p,weight){
+    const grip=grips[0].point
+    const sway=(1-weight)*Math.sin(tau*p.restCycle)+weight*.35*Math.sin(tau*p.cycle)
+    const angle=.77+.054*sway
+    stock.set(.955*Math.cos(angle),Math.sin(angle),-.296*Math.cos(angle)).applyMatrix3(frame)
+    last.copy(grip).addScaledVector(stock,-.108)
+    function section(at,diameter,colour){
+      bend.copy(grip).addScaledVector(stock,at)
+      bend.y-=.028*at*at
+      strap(last,bend,diameter,diameter,colour,whips)
+      last.copy(bend)
+    }
+    // Button, leather grip and two narrow ferrules before the cane.
+    section(-.096,.034,silver)
+    section(.096,.027,hide)
+    section(.109,.029,silver)
+    section(.126,.024,hide)
+    section(.135,.025,silver)
+    for(let i=1;i<=9;i++)section(.135+i*.145,.019-i*.0012,cane)
+    section(1.469,.012,hide)
+    keeper.copy(last)
+    // A loose half-length thong. Carry the loop forward and let the
+    // tip fall under its own weight, clear of roof and quarters.
+    for(let i=1;i<=10;i++){
+      const t=i/10
+      bend.copy(keeper).addScaledVector(stock,.09*(1-(1-t)**8))
+      bend.x+=frame.elements[0]*t*t*(.041*sway-.099*weight)
+      bend.z+=frame.elements[2]*t*t*(.041*sway-.099*weight)
+      bend.y-=.735*t**1.28
+      const diameter=.009-.003*t
+      strap(last,bend,diameter,diameter,leather,whips)
+      last.copy(bend)
+    }
   }
   function rein(a,b,sag,n=5){
     last.copy(a)
@@ -75,25 +120,36 @@ function drivers(crowd,rails){
     }else p.lead=0
     p.lastTime=time;p.lastYaw=yaw
     p.cycle=cart.odometer/(4*stride)+p.phase
-    p.restCycle=time*(.095+.005*(p.id%7))+p.phase
+    p.restCycle=time*driverTempo(p.id)+p.phase
     p.weight=weight
-    crowd.seated(p,root,driverSeat(cart.kind),d<48?hands:null)
+    crowd.seated(p,root,driverSeat(cart.kind),d<48?(cart.kind?grips:hands):null)
     if(d>=48)return
     links=p.reinLinks??=[]
     index=0
+    if(cart.kind){
+      frame.setFromMatrix4(root)
+      whip(p,weight)
+      loop.set(-.127,-.185,-.036).applyMatrix3(frame).add(grips[1].point)
+    }
     const paired=cart.horses.length===2
     for(let i=0;i<2;i++){
       const side=i? -1:1
+      if(cart.kind){
+        // Near rein above the forefinger, off rein below the middle
+        // finger, with the connecting bight falling over the left knee.
+        fist.set(0,-side*.017,side*.012).applyMatrix3(frame).add(grips[1].point)
+        rein(fist,loop,.024+.02*side,4)
+      }else fist.copy(hands[i].point)
       const slack=.014+(1-weight)*(.032+.013*Math.sin(tau*p.restCycle+side))
       toPad(rigs[paired?1-i:0],side,slack,paired)
       if(paired){
-        // Each hand works the same side of both mouths. The short
+        // Each rein works the same side of both mouths. The short
         // inside reins cross between the pads and the two buckles.
-        coupling.lerpVectors(guide,hands[i].point,.57)
+        coupling.lerpVectors(guide,fist,.57)
         rein(guide,coupling,slack*.12,3)
-        rein(coupling,hands[i].point,slack*.08,3)
+        rein(coupling,fist,slack*.08,3)
         // Doubled leather and the two ends of the buckle frame.
-        strap(last.lerpVectors(coupling,guide,.048),bend.lerpVectors(coupling,hands[i].point,.126),.026,.011)
+        strap(last.lerpVectors(coupling,guide,.048),bend.lerpVectors(coupling,fist,.126),.026,.011)
         for(const t of [-.014,.014]){
           last.lerpVectors(coupling,guide,t)
           bend.lerpVectors(coupling,guide,t+.005)
@@ -104,11 +160,11 @@ function drivers(crowd,rails){
       }else if(cart.kind==='hansom'){
         roof.set(.791,2.335,side*.347).applyMatrix4(root)
         rein(guide,roof,slack*1.5)
-        rein(roof,hands[i].point,.012)
+        rein(roof,fist,.012)
       }else{
         // On a low box the leathers just clear the quarters. Leave the
         // slack between bit and hame when the team is standing.
-        rein(guide,hands[i].point,slack*.28)
+        rein(guide,fist,slack*.28)
       }
     }
   }
@@ -165,18 +221,20 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
 }
 
 export function vehicleDisplay(batches,elevation,crowd,motors,service){
-  const geometry=new T.BoxGeometry()
-  const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
-  for(let i=0;i<binding.count;i++)binding.setW(i,24)
-  geometry.setAttribute('binding',binding)
-  const reins={geometry}
-  batches.push(reins)
-  const seatDriver=drivers(crowd,reins)
+  function fitting(geometry){
+    const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
+    for(let i=0;i<binding.count;i++)binding.setW(i,24)
+    geometry.setAttribute('binding',binding)
+    return {geometry}
+  }
+  const reins=fitting(new T.BoxGeometry()),whips=fitting(new T.CylinderGeometry(.5,.5,1,8))
+  batches.push(reins,whips)
+  const seatDriver=drivers(crowd,reins,whips)
   const white=new T.Color()
   function vehicle(kind,empty){
     const parts=coachParts((s,joint)=>tradeCart(s,joint,kind,empty))
-    return parts.map(({geometry,joint})=>{
-      const batch={geometry}
+    return parts.map(({geometry,joint,material})=>{
+      const batch={geometry,material}
       batches.push(batch)
       return {batch,colour:white,joint}
     })
@@ -220,8 +278,8 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       pieces.push({...horse(coat,paired),...(paired?pair:single)[i],bones:rigs[i]})
     })
     costumes.set(driver,pieces)
-    driver.clip=kind==='hansom'?cab:driving
-    driver.rest=kind==='hansom'?rankSeat:waiting
+    driver.clip=kind==='hansom'?cab:kind?boxDrive:driving
+    driver.rest=kind==='hansom'?rankSeat:kind?boxWait:waiting
   }
   for(const cart of carts)if(!cart.motor)outfit(cart)
   // The player steers on the display clock. Share the street's coachwork,
@@ -271,12 +329,6 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
           const y=elevation(h.x,h.z)
           h.distance=eye.distanceTo(bounds.center.set(h.x,y+1,h.z))
           if(yardLight&&lamps.length)casters.push(bounds.center.clone())
-          if(h.distance<50&&h.pace>.1&&street){
-            const b=h.body??={}
-            b.u=Math.cos(h.yaw);b.v=-Math.sin(h.yaw)
-            b.x=h.x-2.91*b.u;b.z=h.z-2.91*b.v
-            street.cart(h,h,b,y,y,h.beats??=[{offset:0,phase:h.phase}])
-          }
         }
       }
       bounds.radius=3.8
@@ -305,7 +357,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       }else{
         bounds.center.set(horse.x,h+1,horse.z)
         d=eye.distanceTo(bounds.center)
-        if(d<50&&picture.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y,picture.horses)
+        if(d<50&&picture.pace>.1)street?.cart(picture,picture.body.rear,y)
         // The horse leads the vehicle. Include the rear wheel and the
         // elevated driver's seat in the wall, frustum and lamplight tests.
         bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)

@@ -137,7 +137,9 @@ def compile_viewer(site, last, changed, packets):
         html = html.replace('<style>', f'<script type="application/json" id="assetCredits">{text}</script>\n<style>', 1)
     # Only the source viewer decodes the survey photograph at runtime.
     cover = re.search(r' data-cover="[^"]+"', html)[0]
-    for path in dict.fromkeys([*IMAGE.findall(html.replace(cover, '')), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']):
+    for path in dict.fromkeys([*IMAGE.findall(html.replace(cover, '')), *MUSIC.findall(html),
+                               'assets/sound/street-fx.bin', 'assets/sound/street-fx.json',
+                               'assets/preview.jpg', 'lib/LICENSE']):
         dest = site / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         source = ROOT / path

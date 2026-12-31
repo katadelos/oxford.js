@@ -315,7 +315,7 @@ impl Traffic {
         city: &City,
         now: u64,
         people: &Population,
-        gates: &[Obstacle],
+        obstacles: &[Obstacle],
         events: &mut Vec<Event>,
     ) {
         let Some(i) = self.motor.index.filter(|_| self.motor.manual) else {
@@ -383,7 +383,10 @@ impl Traffic {
                 && !self
                     .flight_obstacle()
                     .is_some_and(|o| distance(x - o.x, z - o.z) < r + o.radius)
-                && !gates.iter().any(|o| {
+                && !obstacles.iter().any(|o| {
+                    if o.id < GATE {
+                        return distance(x - o.x, z - o.z) < r + o.radius;
+                    }
                     let g = &city.gates[(o.id - GATE) as usize];
                     inside(g, x, z, r)
                         && !inside(g, self.drivers[i].pose.x, self.drivers[i].pose.z, 4200)

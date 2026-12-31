@@ -363,3 +363,206 @@ impl Traffic {
         self.escape_clear(city, people, tick, j, [x - p.x, z - p.z])
     }
 }
+
+// The driver may already be turning the horse to pass. Measure the
+// obstruction against the route underneath the axle, not against that
+// temporary bearing, or the driver steers back into the stopped team.
+fn lane_at(d: &Driver, city: &City, distance: i32) -> Option<Pose> {
+    let (points, lengths) = d.track.line(city);
+    let end = *lengths.last()?;
+    if end == 0 {
+        return None;
+    }
+    let mut q = d.pose;
+    let at = d.at + distance;
+    if at > end && points.first() != points.last() {
+        place(&mut q, points, lengths, end);
+        (q.x, q.z) = ahead(q, at - end);
+    } else {
+        place(
+            &mut q,
+            points,
+            lengths,
+            if at > end { at % end } else { at },
+        );
+    }
+    Some(q)
+}
+
+fn lateral(p: Pose, left: i32) -> [i32; 2] {
+    let scale = |v: i32| (v as i64 * left as i64 / UNIT as i64) as i32;
+    [scale(p.dz), scale(-p.dx)]
+}
+
+impl Traffic {
+    // Check a whole passing strip, including the horses on parked cabs
+    // and an approaching team's next two seconds. Driver::advance still
+    // tests each actual movement including the swing out and back.
+    fn strip_clear(
+        &self,
+        city: &City,
+        tick: u64,
+        people: &Population,
+        j: usize,
+        offset: [i32; 2],
+        until: i32,
+    ) -> bool {
+        let d = &self.drivers[j];
+        let model = &city.vehicles[d.model as usize];
+        let width = crate::population::Body::new(model, d.pose, false).width + 80;
+        let steps = until / 1350 + 1;
+        for step in 0..=steps {
+            let Some(p) = lane_at(d, city, until * step / steps) else {
+                return false;
+            };
+            let (x, z) = (p.x + offset[0], p.z + offset[1]);
+            if city.road_level(x, z, width).is_none()
+                || !city.clear(x, z, width)
+                || people.occupied(city, tick - 1, x, z, width + 240)
+                || self
+                    .player
+                    .is_some_and(|q| q.parent == 0 && distance(x - q.x, z - q.z) < width + 270)
+                || self
+                    .flight_obstacle()
+                    .is_some_and(|o| distance(x - o.x, z - o.z) < o.radius + width)
+                || city.gates.iter().any(|g| inside(g, x, z, width))
+            {
+                return false;
+            }
+            let (cx, cz) = (x.div_euclid(CELL), z.div_euclid(CELL));
+            for col in cx - 1..=cx + 1 {
+                for row in cz - 1..=cz + 1 {
+                    for &i in &self.grid[bucket(col, row)] {
+                        let other = &self.drivers[i];
+                        let q = other.pose;
+                        if i == j
+                            || (q.y - p.y).abs() > 2500
+                            || (q.x - x).abs().max((q.z - z).abs()) > CELL
+                        {
+                            continue;
+                        }
+                        let model = &city.vehicles[other.model as usize];
+                        let approach = (i64::from(x - q.x) * i64::from(q.dx)
+                            + i64::from(z - q.z) * i64::from(q.dz))
+                            / i64::from(UNIT);
+                        for &[along, r] in model.footprint(q) {
+                            let travel =
+                                (approach as i32 - along).clamp(0, 2 * q.speed.clamp(0, 6000));
+                            let (u, v) = ahead(q, along + travel);
+                            if distance(u - x, v - z) < width + r + 65 {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    pub(super) fn pass_parked(
+        &self,
+        city: &City,
+        tick: u64,
+        people: &Population,
+        j: usize,
+        other: usize,
+    ) -> Option<[i32; 2]> {
+        let d = &self.drivers[j];
+        let p = lane_at(d, city, 0)?;
+        let obstruction = &self.drivers[other];
+        let q = obstruction.pose;
+        let body = crate::population::Body::new(&city.vehicles[d.model as usize], p, false);
+        let mut lo = i32::MAX;
+        let mut hi = i32::MIN;
+        let mut first = i32::MAX;
+        let mut last = i32::MIN;
+        for &[at, r] in city.vehicles[obstruction.model as usize].footprint(q) {
+            let (x, z) = ahead(q, at);
+            let (along, right) = body.local(x - p.x, z - p.z);
+            first = first.min(along - r);
+            last = last.max(along + r);
+            lo = lo.min(-right - r);
+            hi = hi.max(-right + r);
+        }
+        // Include the tail clearance of the overtaking carriage before
+        // releasing a pull. A stationary passenger may still be boarding.
+        if last < body.centre - body.half - 450 || lo > body.width + 200 || hi < -body.width - 200 {
+            return None;
+        }
+        let [left, right] = city.road_span(p.x, p.z, p.dx, p.dz)?;
+        let available = [
+            (left - body.width - 100).max(0),
+            (right - body.width - 100).max(0),
+        ];
+        let mut choices = [
+            (1, hi + body.width, available[0]),
+            (-1, body.width - lo, available[1]),
+        ];
+        let current = -body.local(d.shift[0], d.shift[1]).1;
+        let alongside = first <= body.centre + body.half + 500 && current.abs() > 250;
+        choices.sort_by_key(|&(side, space, _)| (space - current * side).max(0));
+        for (side, space, limit) in choices {
+            // Once abreast, brake for an occupied strip rather than
+            // steering across the parked rig to try its opposite side.
+            if alongside && current * side < 0 {
+                continue;
+            }
+            if space + 180 > limit {
+                continue;
+            }
+            // Start outside the bare touching point. The axle approaches
+            // this target progressively as the team makes forward travel.
+            let offset = lateral(p, side * (space + 430).min(limit));
+            if self.strip_clear(
+                city,
+                tick,
+                people,
+                j,
+                offset,
+                (last + 1500).clamp(5000, 23000),
+            ) {
+                return Some(offset);
+            }
+        }
+        alongside.then_some(d.shift)
+    }
+
+    pub(super) fn passing_space(
+        &self,
+        city: &City,
+        tick: u64,
+        people: &Population,
+        j: usize,
+    ) -> Option<[i32; 2]> {
+        let d = &self.drivers[j];
+        if let Some(i) = d.blocking.checked_sub(BASE).map(|v| v as usize)
+            && self
+                .drivers
+                .get(i)
+                .is_some_and(|q| matches!(q.track, Track::Standing) || self.journey.boarding(i))
+        {
+            return self.pass_parked(city, tick, people, j, i);
+        }
+        let p = lane_at(d, city, 0)?;
+        let [left, right] = city.road_span(p.x, p.z, p.dx, p.dz)?;
+        let width =
+            crate::population::Body::new(&city.vehicles[d.model as usize], p, false).width + 100;
+        // At a persistent pedestrian obstruction, work outwards only
+        // within the measured carriageway. Keep the nearer strip first.
+        let limit = (left.max(right) - width).clamp(0, 12000);
+        for step in (1450..=limit + 450).step_by(500) {
+            for (sign, edge) in [(-1, right), (1, left)] {
+                let shift = sign * step.min(edge - width);
+                if edge - width < 1350 {
+                    continue;
+                }
+                let offset = lateral(p, shift);
+                if self.strip_clear(city, tick, people, j, offset, 10800) {
+                    return Some(offset);
+                }
+            }
+        }
+        None
+    }
+}
