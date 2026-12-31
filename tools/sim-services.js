@@ -82,7 +82,7 @@ function streetServices(routes,{elevation,streetClear,plots}){
   // single driver slot and never enter the list of working street services.
   const motors=[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make,'en'))]
   for(const spec of [...motors,...teams]){
-    const {make,width,length,kind}=spec
+    const {make,width,length,kind,drive}=spec
     let wheelbase,track,centre,eye
     if(kind){
       const rig=teamDimensions(kind)
@@ -99,9 +99,12 @@ function streetServices(routes,{elevation,streetClear,plots}){
     }
     const span=length-width,count=Math.ceil(span/(width*.4))
     const discs=Array.from({length:count+1},(_,i)=>[mm(centre+span*(i/count-.5)),mm(width/2)])
+    // Road speeds at the same engine speed in every gear, including reverse.
+    const speed=ratio=>mm(drive.top*drive.gears.at(-1)/ratio)
     vehicles.push({id:vehicles.length,vehicle:make,discs,
       service:{drive:{team:!!kind,centre:mm(centre),eye:eye.map(mm),width:mm(width),length:mm(length),
-        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?.48:spec.radius),top:mm(kind?5.35:spec.drive.top)}}})
+        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?.48:spec.radius),top:mm(kind?5.35:drive.top),
+        gears:kind?[]:drive.gears.map(speed),reverse:kind?850:speed(drive.reverse)}}})
   }
   return {ranks,vehicles,seats}
 }

@@ -14,12 +14,14 @@ extension OxfordPose {
 final class SimulationDisplay {
     private struct Atlas: Decodable { let places: [Place], grids: [[Int]], tileSize: Int }
     private struct Mount: Decodable {
-        let centre, length: Int32
+        let centre, length, top, reverse: Int32
         let eye: SIMD3<Int32>
     }
     private struct Models: Decodable {
         let vehicles, gates, locks, seats: [String], trains: [Int]
         let mounts: [Mount?]
+        let cabEyes: [String:SIMD3<Int32>]
+        let aisles: [SIMD3<Int32>?]
     }
     private struct Motors: Decodable {
         let vehicles: [Vehicle], neck: SIMD3<Float>
@@ -41,6 +43,10 @@ final class SimulationDisplay {
         return vehicles[i]
     }
     var driver: OxfordPose? { aboard == OX_KIND_MOTOR ? mount : nil }
+    func requestedSpeed(_ pedal: Float) -> Int32 {
+        guard let driver, let spec = catalog.mounts[Int(ox_model(driver.flags))] else { return 0 }
+        return Int32((simd_clamp(pedal,-1,1) * Float(pedal < 0 ? spec.reverse : spec.top)).rounded())
+    }
     var seats: [String] { catalog.seats }
     private(set) var player: OxfordPose?
     private var mount: OxfordPose?
@@ -210,6 +216,7 @@ final class SimulationDisplay {
         sky.cityMinute = liveSky ? Int(tick / (UInt64(OX_UNIT_HZ)*60) % 1440) : nil
         let rows = motions
         if next != nil || shown != before { wardrobe.publish(rows, roads:roads, time:presentationTime, height:height) }
+        let priorPlayer = player
         player = rows.first { $0.pose.kind == OX_KIND_PLAYER }?.pose
         let vehicle = player.flatMap { rider in
             rider.parent == 0 ? nil : rows.first { $0.pose.id == rider.parent }
@@ -224,27 +231,35 @@ final class SimulationDisplay {
         aboard = mount?.kind
         let bearing = vehicle.map { Float.pi - $0.heading + surveyNorth } ?? 0
         if let vehicle {
-            if let prior = rideBearing, vehicle.continuous != 0 {
-                yaw += (bearing - prior).remainder(dividingBy: 2 * .pi)
-            } else if rideBearing == nil {
+            let boarding = rider.action == OX_VEHICLE_ACTION_BOARDING
+            if rideBearing == nil || priorPlayer?.parent != rider.parent || (boarding && priorPlayer?.action != rider.action) {
+                outside = true
                 yaw = bearing
                 pitch = 0
+            } else if let prior = rideBearing, vehicle.continuous != 0 {
+                yaw += (bearing - prior).remainder(dividingBy: 2 * .pi)
             }
             rideBearing = bearing
-        } else { rideBearing = nil }
-        var kind = aboard ?? 0
-        var origin = rider.position, spec: Mount?
-        if kind == OX_KIND_MOTOR, let motor = mount {
-            if outside || motor.action != OX_VEHICLE_ACTION_BOARDING {
-                origin = motor.position
-                spec = catalog.mounts[Int(ox_model(motor.flags))]
-            } else { kind = OX_KIND_CARRIAGE }
+        } else { rideBearing = nil; outside = false }
+        var spec: Mount?
+        var eye = SIMD3<Int32>.zero
+        if let mount {
+            switch mount.kind {
+            case OX_KIND_MOTOR:
+                spec = catalog.mounts[Int(ox_model(mount.flags))]
+                eye = spec!.eye
+            case OX_KIND_CARRIAGE:
+                eye = catalog.cabEyes[catalog.vehicles[Int(ox_model(mount.flags))]]!
+            case OX_KIND_TRAIN:
+                eye = catalog.aisles[Int(mount.id - OX_ENTITY_TRAIN)]!
+                if ox_train_reverse(mount.flags) != 0 { eye.x = -eye.x; eye.z = -eye.z }
+            default: break
+            }
         }
         var view = OxfordCamera()
-        let eye = spec?.eye ?? .zero
-        ox_camera(&view,kind,outside ? 1 : 0,yaw,pitch,bearing,vehicle?.pitch ?? 0,vehicle?.bank ?? 0,
+        ox_camera(&view,aboard ?? 0,outside ? 1 : 0,yaw,pitch,bearing,vehicle?.pitch ?? 0,vehicle?.bank ?? 0,
                   spec?.centre ?? 0,spec?.length ?? 0,eye.x,eye.y,eye.z)
-        position = origin + SIMD3(view.x,view.y,view.z)
+        position = (mount ?? rider).position + SIMD3(view.x,view.y,view.z)
         riderRotation = simd_quatf(ix:view.qx,iy:view.qy,iz:view.qz,r:view.qw)
     }
 

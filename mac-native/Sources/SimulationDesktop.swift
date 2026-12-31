@@ -648,14 +648,14 @@ struct Preferences {
             let brake = k(" ")>0 || pad?.buttonA.isPressed == true
             let drive = left+move+arrows+SIMD2(helm.x,gas)
             if (brake || drive != .zero) && chauffeur { takeOver() }
-            engine.move(brake ? .zero : drive)
+            engine.drive(drive, brake:brake)
             look(h.x*dt*1.5,h.y*dt*1.3)
         } else {
             let drive = l+move+SIMD2(0,arrows.y)
             let direction = drive/max(1,simd_length(drive))
             look((h.x+arrows.x)*dt*1.6,h.y*dt*1.6)
             if r.cellar.below { r.cellar.move(forward:direction.y*dt*2.6,right:direction.x*dt*2.6,yaw:0,pitch:0) }
-            else { engine.move(direction*(hurry ? 3.125 : 1.625)) }
+            else { engine.walk(drive,fast:hurry) }
         }
     }
     private func stopPilot(force:Bool = false) {

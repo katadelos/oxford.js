@@ -1,5 +1,5 @@
 import {downloadSession} from '../engine/simulation/bridge.js'
-import {Command,Entity,Event as SimEvent,Kind,VehicleAction} from '../engine/simulation/protocol.js'
+import {Command,Entity,Event as SimEvent,Kind,VehicleAction,WalkSpeed} from '../engine/simulation/protocol.js'
 import {cabTypes} from '../activity/cabSeats.js'
 import {touchControls} from './touch.js'
 import {world,angle} from '../survey/southRoads.js'
@@ -293,7 +293,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   const touch=touchControls(),keys=new Set()
   const scales=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
   let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,mode
-  let yaw=0,pitch=0,heading=0,lastMotion='',drag
+  let yaw=0,pitch=0,heading=0,lastMotion='',drag,mount,aboard,boarding=false
   const clamp=value=>Math.max(-1,Math.min(1,value))
   function follow(poses,t){
     const p=poses.find(p=>p.kind===Kind.PLAYER)
@@ -302,6 +302,13 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     driving=watching&&vehicle?.kind===Kind.MOTOR
     flying=watching&&vehicle?.kind===Kind.AIRCRAFT
     automatic=driving&&vehicle.action===VehicleAction.CHAUFFEUR
+    const next=!watching?'orbit':flying?'flight':driving?'drive':vehicle?'ride':'walk'
+    const entering=watching&&p.action===VehicleAction.BOARDING
+    const changed=mode!==next||aboard!==vehicle?.id||entering&&!boarding
+    mount=driving?metadata.mounts[vehicle.flags]:null
+    if(changed)outside=!!(watching&&vehicle)
+    aboard=vehicle?.id
+    boarding=entering
     const nearby=watching&&!vehicle&&poses.find(q=>q.kind===Kind.MOTOR&&!q.speed&&metadata.garage.includes(q.flags)
       &&Math.hypot(p.x-q.x,p.z-q.z)<5500)
     if($('motor').hidden!==(!driving&&!nearby))$('motor').hidden=!driving&&!nearby
@@ -322,10 +329,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       const view=outside?'Driver’s seat':'Outside'
       if($('motorView').textContent!==view)$('motorView').textContent=view
     }
-    const next=!watching?'orbit':flying?'flight':driving?'drive':vehicle?'ride':'walk'
     const eye=camera.position,target=nav.controls.target
-    if(mode!==next){
-      outside=flying
+    if(changed){
       heading=Math.atan2(target.x-eye.x,eye.z-target.z)
       yaw=vehicle?0:heading
       pitch=0
@@ -358,11 +363,12 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     const bearing=vehicle?Math.PI-vehicle.heading+angle:0
     heading=bearing+yaw
     if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
-    const mounted=driving&&(outside||vehicle.action!==VehicleAction.BOARDING)
-    const origin=mounted?vehicle:p
+    const origin=vehicle??p
     const [x,z]=world(origin.x*.001,origin.z*.001),y=origin.y*.001
-    const kind=driving&&!mounted?Kind.CARRIAGE:vehicle?.kind??0
-    const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mounted?metadata.mounts[vehicle.flags]:null)
+    const kind=vehicle?.kind??0
+    const seat=kind===Kind.CARRIAGE?metadata.cabEyes[metadata.vehicles[vehicle.flags]]:
+      kind===Kind.TRAIN?metadata.aisles[vehicle.id-Entity.TRAIN]:mount?.eye
+    const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mount,seat)
     eye.set(x+view[0],y+view[1],z+view[2])
     camera.quaternion.fromArray(view,3)
     target.set(0,0,-10).applyQuaternion(camera.quaternion).add(eye)
@@ -395,11 +401,11 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     const dz=clamp(Number(keys.has('KeyS'))-Number(keys.has('KeyW'))-(flying?touch.right.y:touch.left.y))
     const lift=clamp(Number(keys.has('KeyE'))-Number(keys.has('KeyQ'))+(flying?touch.left.y:0))
     const fast=touch.fast||keys.has('ShiftLeft')||keys.has('ShiftRight')
-    const speed=(flying?16000:fast?3650:1550)/Math.max(1,Math.hypot(dx,dz))
+    const speed=(flying?16000:fast?WalkSpeed.FAST:WalkSpeed.NORMAL)/Math.max(1,Math.hypot(dx,dz))
     const a=heading-angle,c=Math.cos(a),s=Math.sin(a)
     const x=Math.round((dx*c-dz*s)*speed),z=Math.round((dx*s+dz*c)*speed)
     const braking=driving&&(touch.braking||keys.has('Space'))
-    const motion=braking?[Command.BRAKE,{}]:driving?[Command.STEER,{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?(fast?12000:7500):2400))}]:
+    const motion=braking?[Command.BRAKE,{value:Math.round(dx*1000)}]:driving?[Command.STEER,{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?mount.top:mount.reverse))}]:
       flying?[Command.PILOT,{x,z,value:Math.round(lift*9000)}]:[Command.WALK,{x,z}]
     const token=motion[0]+':'+motion[1].x+':'+(motion[1].z??0)+':'+(motion[1].value??0)
     if(token===lastMotion||!lastMotion&&!dx&&!dz&&!lift&&!braking)return

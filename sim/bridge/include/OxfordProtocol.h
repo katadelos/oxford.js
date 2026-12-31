@@ -116,6 +116,9 @@ typedef struct OxfordLeadRig {
 #define OX_UNIT_GATE_SWING 240u
 #define OX_UNIT_ROUTINE_SLOTS 32u
 
+#define OX_WALK_SPEED_NORMAL 2600u
+#define OX_WALK_SPEED_FAST 6500u
+
 #define OX_GARB_TOWN 0u
 #define OX_GARB_MANUAL 1u
 #define OX_GARB_RURAL 2u

@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-// Offset from the sampled traveller (or the motor datum while driving)
+// Offset from the sampled vehicle (or the traveller on foot)
 // in scene metres, followed by a unit quaternion for a camera facing -Z.
 typedef struct OxfordCamera {
     float x, y, z, qx, qy, qz, qw;

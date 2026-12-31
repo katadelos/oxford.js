@@ -118,11 +118,11 @@ EOF
 | Command | Input |
 | --- | --- |
 | `relocate` | Move the player to a valid position near `x,z`. Any vehicle stays in the world. |
-| `walk` | Set velocity in mm/s along east and south. Send zeroes to stop. |
+| `walk` | Set velocity in mm/s along east and south. Walking uses 2600 mm/s, or 6500 mm/s with Shift. Send zeroes to stop. |
 | `hail`, `book`, `cancel` | Request the nearest available team by road cost, give the destination, or cancel before boarding. The optional hail `value` selects a Hansom (1), Victoria (2), Brougham (3), Landau (4) or Wagonette (5). |
 | `board`, `alight` | Use the train ID as `target` at an open platform doorway. Alight from a stopped vehicle. |
 | `drive` | Use `value` 1–13 for a motor car or 14–20 for a horse team in the atlas order. Give a map pin in `x,z` to start beside a clear lane. A new selection replaces the player's previous vehicle. Zero boards the existing vehicle on foot within 5.5 m, initially the Renault on High Street. |
-| `chauffeur`, `steer`, `brake` | After boarding, supply a destination in `x,z` or steer with `value` from −1000 to 1000 and requested speed `x` in mm/s. Positive steering turns right. Manual speed is limited to 12 m/s for cars and 5.35 m/s for teams. Brake takes over from the chauffeur. |
+| `chauffeur`, `steer`, `brake` | After boarding, supply a destination in `x,z` or steer with `value` from −1000 to 1000 and requested speed `x` in mm/s. Positive steering turns right. Each vehicle has its own forward and reverse limits. Zero speed on `steer` lets the car coast. Use `brake` to stop or take over from the chauffeur, with optional steering in `value`. |
 | `fly`, `land` | From the aerial screw near the Bodleian, fly towards `x,z` and request landing. |
 | `lock_manual`, `lock`, `lock_auto` | Set `target` to the lock ID. The four `lock` values 0–3 toggle the head gate, toggle the tail gate, fill and empty. |
 

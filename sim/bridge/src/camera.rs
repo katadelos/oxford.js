@@ -74,17 +74,17 @@ pub extern "C" fn ox_camera(
         pitch
     };
     let mut rotation = Rotation::axis(1, -yaw) * Rotation::axis(0, tilt);
-    let mut offset = [
-        0.,
-        if mount == 0 || mount == kind::TRAIN {
-            1.65
-        } else {
-            0.
-        },
-        0.,
-    ];
+    // Stay on the vehicle even as the passenger climbs in or steps down.
+    let flat = Rotation::axis(1, -bearing);
+    let mut offset = flat.act([
+        right as f32 * 0.001,
+        height as f32 * 0.001,
+        -0.001 * forward as f32,
+    ]);
+    if mount == 0 || mount == kind::TRAIN {
+        offset[1] += 1.65;
+    }
     if mount == kind::MOTOR {
-        let flat = Rotation::axis(1, -bearing);
         offset = flat.act([0., 0., -0.001 * centre as f32]);
         if chase {
             offset[1] = 0.001 * height as f32 - 0.485;

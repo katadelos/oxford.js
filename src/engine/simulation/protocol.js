@@ -74,6 +74,10 @@ export const Unit=Object.freeze({
   GATE_SWING:240,
   ROUTINE_SLOTS:32,
 })
+export const WalkSpeed=Object.freeze({
+  NORMAL:2600,
+  FAST:6500,
+})
 export const Garb=Object.freeze({
   TOWN:0,
   MANUAL:1,

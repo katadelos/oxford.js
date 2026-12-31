@@ -80,6 +80,7 @@ final class SimulationSession: ObservableObject {
     private var movement = SIMD2<Float>.zero
     private var lastWalk = SIMD2<Int32>.zero
     private var wheel = SIMD2<Int32>.zero
+    private var braking = false
     #if os(tvOS)
     // tvOS can reclaim this directory. The simulator exposes the same file
     // through its data container for offline transfer to another host.
@@ -100,17 +101,17 @@ final class SimulationSession: ObservableObject {
             let steer = gamepad.leftThumbstick.xAxis.value
             if nav.aboard == OX_KIND_MOTOR {
                 let throttle = gamepad.rightTrigger.value - gamepad.leftTrigger.value
-                move(gamepad.buttonA.isPressed ? .zero : SIMD2(steer, throttle))
+                drive(SIMD2(steer, throttle), brake: gamepad.buttonA.isPressed)
             } else {
-                move(SIMD2(steer,gamepad.leftThumbstick.yAxis.value) * (gamepad.rightShoulder.isPressed ? 3.125 : 1.625))
+                walk(SIMD2(steer,gamepad.leftThumbstick.yAxis.value), fast:gamepad.rightShoulder.isPressed)
             }
         } else if let remote = pad.microGamepad {
             let horizontal = remote.dpad.xAxis.value
             let vertical = remote.dpad.yAxis.value
-            if nav.aboard == OX_KIND_MOTOR { move(SIMD2(horizontal,vertical)) }
+            if nav.aboard == OX_KIND_MOTOR { drive(SIMD2(horizontal,vertical), brake:false) }
             else {
                 nav.yaw += horizontal * seconds * 1.7
-                move(SIMD2(0,vertical * 1.625))
+                walk(SIMD2(0,vertical), fast:false)
             }
         }
     }
@@ -255,16 +256,34 @@ final class SimulationSession: ObservableObject {
         Task { do { try await watch() } catch { status = error.localizedDescription } }
     }
 
+    func walk(_ direction: SIMD2<Float>, fast: Bool) {
+        let speed: Float = observer?.follow == true
+            ? Float(fast ? OX_WALK_SPEED_FAST : OX_WALK_SPEED_NORMAL) / 1000
+            : (fast ? 18.75 : 9.75)
+        move(direction * speed / max(1,simd_length(direction)))
+    }
+
     func move(_ v: SIMD2<Float>) {
         movement = v
-        if v == .zero && wheel != .zero {
+        if v == .zero && (wheel != .zero || braking) {
             wheel = .zero
+            braking = false
             send(.init(verb: OX_COMMAND_BRAKE))
         }
         if v == .zero && lastWalk != .zero {
             lastWalk = .zero
             send(.init(verb: OX_COMMAND_WALK))
         }
+    }
+
+    func drive(_ input: SIMD2<Float>, brake: Bool) {
+        guard let observer, observer.driver != nil else { return }
+        movement = .zero
+        let next = SIMD2<Int32>(brake ? 0 : observer.requestedSpeed(input.y), Int32(1000*input.x))
+        guard next != wheel || braking != brake else { return }
+        wheel = next
+        braking = brake
+        send(.init(verb: brake ? OX_COMMAND_BRAKE : OX_COMMAND_STEER, x: next.x, value: next.y))
     }
 
     private func step(_ seconds: Float) {
@@ -278,21 +297,15 @@ final class SimulationSession: ObservableObject {
             let a = observer.yaw
             let dx = cos(a)*movement.x + sin(a)*movement.y
             let dz = sin(a)*movement.x - cos(a)*movement.y
-            if observer.follow && observer.aboard == OX_KIND_MOTOR {
-                let drive = SIMD2<Int32>(Int32(9000*movement.y), Int32(1000*movement.x))
-                if drive != wheel {
-                    wheel = drive
-                    send(.init(verb: OX_COMMAND_STEER, x: drive.x, value: drive.y))
-                }
-            } else if observer.follow && observer.aboard == nil {
-                let velocity = SIMD2<Int32>(Int32(1600*(dx*cos(surveyNorth)+dz*sin(surveyNorth))),
-                                            Int32(1600*(dz*cos(surveyNorth)-dx*sin(surveyNorth))))
+            if observer.follow && observer.aboard == nil {
+                let velocity = SIMD2<Int32>(Int32((1000*(dx*cos(surveyNorth)+dz*sin(surveyNorth))).rounded()),
+                                            Int32((1000*(dz*cos(surveyNorth)-dx*sin(surveyNorth))).rounded()))
                 if velocity != lastWalk {
                     lastWalk = velocity
                     send(.init(verb: OX_COMMAND_WALK, x: velocity.x, z: velocity.y))
                 }
             } else if !observer.follow {
-                observer.position += SIMD3(dx, 0, dz) * seconds * 6
+                observer.position += SIMD3(dx, 0, dz) * seconds
             }
         }
         let p = observer.location
@@ -380,6 +393,7 @@ final class SimulationSession: ObservableObject {
         movement = .zero
         lastWalk = .zero
         wheel = .zero
+        braking = false
         speed = .paused
         observer?.follow = true
         status = url.lastPathComponent

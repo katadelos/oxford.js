@@ -65,6 +65,9 @@ pub(super) struct Motor {
     pub index: Option<usize>,
     pub throttle: i32,
     wheel: i32,
+    brake: bool,
+    gear: usize,
+    clutch: u32,
     pub manual: bool,
     blocked_at: Option<i32>,
 }
@@ -110,15 +113,71 @@ impl Motor {
         })
     }
     pub fn stop(&mut self) {
-        self.manual = false;
-        self.throttle = 0;
-        self.blocked_at = None;
-        self.wheel = 0
+        *self = Self {
+            index: self.index,
+            ..Self::default()
+        };
     }
-    pub fn valid(&self, len: usize) -> bool {
-        self.index.is_none_or(|i| i < len)
-            && self.wheel.unsigned_abs() <= 1000
-            && (-3000..=12000).contains(&self.throttle)
+    pub fn valid(&self, city: &City, drivers: &[Driver]) -> bool {
+        let Some(i) = self.index else { return true };
+        drivers
+            .get(i)
+            .and_then(|d| city.vehicles.get(d.model as usize))
+            .and_then(|v| v.driving())
+            .is_some_and(|car| {
+                self.wheel.unsigned_abs() <= 1000
+                    && (-car.reverse..=car.top).contains(&self.throttle)
+                    && self.gear < car.gears.len().max(1)
+                    && self.clutch <= Self::SHIFT
+            })
+    }
+
+    const SHIFT: u32 = (26 * HZ).div_ceil(100) as u32;
+
+    fn speed(&mut self, car: &crate::DrivingSpec, speed: i32) -> i32 {
+        let stopping = self.brake || speed.signum() * self.throttle.signum() < 0;
+        let target = if stopping { 0 } else { self.throttle };
+        let rate = if car.team {
+            if stopping { 2.6 } else { 1.16 }
+        } else {
+            // The original gearbox holds a low gear longer under load.
+            // Each baked gear speed is top * final reduction / gear reduction.
+            let load = f64::from(target.max(0)) / f64::from(car.top);
+            let old = self.gear;
+            while self.gear > 0 && speed * 100 < 51 * car.gears[self.gear - 1] {
+                self.gear -= 1;
+            }
+            while self.gear + 1 < car.gears.len()
+                && f64::from(speed) > (0.68 + 0.21 * load) * f64::from(car.gears[self.gear])
+            {
+                self.gear += 1;
+            }
+            if speed == 0 {
+                self.clutch = 0;
+            } else if old != self.gear {
+                self.clutch = Self::SHIFT;
+            }
+            let v = f64::from(speed) * 0.001;
+            let top = f64::from(car.top) * 0.001;
+            if stopping {
+                5.73
+            } else if target.abs() <= speed.abs() {
+                0.48 + 0.002 * v * v
+            } else if self.clutch > 0 {
+                0.
+            } else {
+                let limit = if target < 0 {
+                    car.reverse
+                } else {
+                    car.gears[self.gear]
+                };
+                let pull = (0.47 + 0.00094 * top * top) * f64::from(car.top) / f64::from(limit);
+                pull.min(2.6) * (1. - 0.8 * (v / top).powi(2))
+            }
+        };
+        self.clutch = self.clutch.saturating_sub(1);
+        let step = (rate * 1000. / HZ as f64).round() as i32;
+        speed + (target - speed).clamp(-step, step)
     }
 }
 impl Traffic {
@@ -151,10 +210,14 @@ impl Traffic {
                 if self.motor.throttle.signum() != c.x.signum() {
                     self.motor.blocked_at = None;
                 }
-                self.motor.throttle = c.x.clamp(-3000, 12000)
+                let car = city.vehicles[d.model as usize].driving().unwrap();
+                self.motor.throttle = c.x.clamp(-car.reverse, car.top);
+                self.motor.brake = false;
             }
             command::BRAKE if self.journey.driver() == Some(i) => {
                 self.motor.throttle = 0;
+                self.motor.brake = true;
+                self.motor.wheel = c.value.clamp(-1000, 1000);
                 if !self.motor.manual {
                     self.motor.manual = true;
                     d.pose.action = vehicle_action::RIDING;
@@ -179,15 +242,73 @@ impl Traffic {
                 d.pose.parent = 0;
                 d.pose.action = vehicle_action::CHAUFFEUR;
                 d.route(Track::Trip(path));
-                d.pace = city.vehicles[d.model as usize]
-                    .driving()
-                    .unwrap()
-                    .top
-                    .min(7850);
+                d.pace = city.vehicles[d.model as usize].driving().unwrap().top;
             }
             _ => return false,
         }
         true
+    }
+    // Look along the booked lane to braking distance. The ordinary traffic
+    // probe covers only 12 m, too short for an open-road touring car.
+    pub(super) fn chauffeur_speed(&self, city: &City, driver: &Driver, mut speed: i32) -> i32 {
+        let Track::Trip(path) = &driver.track else {
+            return 0;
+        };
+        let end = *path.lengths.last().unwrap();
+        let car = city.vehicles[driver.model as usize].driving().unwrap();
+        let town = if car.team {
+            car.top
+        } else {
+            8047.min(car.top * 85 / 100)
+        }; // 18 mph
+        let point = |s: i32| {
+            let mut p = driver.pose;
+            place(&mut p, &path.points, &path.lengths, s.clamp(0, end));
+            p
+        };
+        // At 2.5 m/s² every metre adds 5 m²/s² to the approach speed squared.
+        let approach =
+            |v: i32, gap: i32| (i64::from(v).pow(2) + 5000 * i64::from(gap.max(0))).isqrt() as i32;
+        speed = speed.min(approach(0, end - driver.at));
+        for s in (driver.at..end).step_by(4000) {
+            let gap = (s - driver.at - 4000).max(0);
+            if approach(0, gap) >= speed {
+                break;
+            }
+            let p = point(s);
+            let mut limit = town;
+            if speed > town
+                && distance(p.x - 336000, p.z - 326000) >= 2_400_000
+                && city.roof(p.x, p.z, 40000).is_none()
+                && !city.gates.iter().any(|gate| inside(gate, p.x, p.z, 12000))
+            {
+                let width = city.road_width(p.x, p.z).unwrap_or(0);
+                limit += (driver.pace - town) * (width - 4800).clamp(0, 1200) / 1200;
+            }
+            // Compare the two 24 m chords, ignoring short survey facets.
+            let a = point(s - 24000);
+            let b = point(s + 24000);
+            if a.x != p.x || a.z != p.z {
+                let (x, z) = direction(p.x - a.x, p.z - a.z);
+                let (u, v) = direction(b.x - p.x, b.z - p.z);
+                let bend = f64::from(distance(x - u, z - v)) / f64::from(UNIT);
+                let corner = (4. * 24. / bend).sqrt().min(4.5 / bend);
+                limit = limit.min((1000. * corner) as i32);
+            }
+            if gap > CELL
+                && self.drivers.iter().any(|other| {
+                    let q = other.pose;
+                    q.id != driver.pose.id
+                        && (q.y - p.y).abs() < 2500
+                        && distance(q.x - p.x, q.z - p.z) < 5500
+                })
+            {
+                speed = speed.min(approach(0, gap - 6000));
+                break;
+            }
+            speed = speed.min(approach(limit, gap));
+        }
+        speed
     }
     pub(super) fn motor_step(
         &mut self,
@@ -210,7 +331,8 @@ impl Traffic {
             return;
         };
         let v = q.speed as i64;
-        let lock = 60_100_000_000i64 / (100_000_000 + 9 * v * v);
+        // 0.601 / (1 + 0.009 * speed²) radians, speed in metres/sec.
+        let lock = 601_000_000_000i64 / (1_000_000_000 + 9 * v * v);
         let rate = if self.motor.wheel == 0 { 38 } else { 23 };
         d.steering += (self.motor.wheel * lock as i32 / 1000 - d.steering).clamp(-rate, rate);
         let before = car.contacts(city, q);
@@ -219,28 +341,7 @@ impl Traffic {
         }
         q.action = vehicle_action::RIDING;
         d.pose = q;
-        let climb = before.map_or(0, |[fl, fr, rl, rr]| fl + fr - rl - rr);
-        let grade = (4905 * climb.clamp(-3000, 3000) / car.wheelbase).clamp(-1600, 1600);
-        let target = self
-            .motor
-            .throttle
-            .clamp(if car.team { -850 } else { -3000 }, car.top);
-        let reversing = target.signum() != q.speed.signum() && q.speed != 0;
-        let delta = if reversing {
-            -q.speed
-        } else {
-            target - q.speed
-        };
-        let limit = if reversing || target == 0 {
-            96
-        } else if target.abs() < q.speed.abs() {
-            30
-        } else if car.team {
-            19
-        } else {
-            ((2300 - grade * target.signum()) / HZ as i32).clamp(10, 48)
-        };
-        q.speed += delta.clamp(-limit, limit);
+        q.speed = self.motor.speed(car, q.speed);
         if q.speed == 0 {
             d.pose = q;
             d.held = 0;
@@ -261,11 +362,19 @@ impl Traffic {
             d.pose = q;
             return;
         }
-        q = car.roll(q, step, d.steering);
-        let contact = before.zip(car.contacts(city, q)).filter(|(a, b)| {
-            a.iter()
-                .zip(b)
-                .all(|(&old, &new)| old.abs_diff(new) <= STEP)
+        // At full speed a tick can cover more than half a metre. Keep the
+        // original 125 mm wheel probes without rounding the axle each time.
+        let probes = step.unsigned_abs().div_ceil(125) as i32;
+        let start = q;
+        let contact = before.and_then(|levels| {
+            (1..=probes).try_fold(levels, |a, k| {
+                q = car.roll(start, step * k / probes, d.steering);
+                let b = car.contacts(city, q)?;
+                a.iter()
+                    .zip(b)
+                    .all(|(&old, new)| old.abs_diff(new) <= STEP)
+                    .then_some(b)
+            })
         });
         let free = model.discs.iter().all(|&[along, r]| {
             let (x, z) = ahead(q, along);
@@ -333,7 +442,7 @@ impl Traffic {
             });
         if safe
             && !pedestrian
-            && let Some((_, levels)) = contact
+            && let Some(levels) = contact
         {
             car.settle(&mut q, levels);
             q.travel = q.travel.wrapping_add(step);

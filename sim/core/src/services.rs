@@ -281,20 +281,19 @@ impl Services {
         }
         // The locomotive can run round, but the coaches do not turn.
         // Measure both aisle and platform in the original train frame.
-        let forward = i64::from(r.entry * station.direction);
+        let [along, floor, right] = r.aisle();
+        let forward = i64::from(along * station.direction);
         let lateral = i64::from(
             station.direction
                 * if platform {
                     2420 * station.side
-                } else if r.vehicle == "motor" {
-                    0
                 } else {
-                    -810
+                    -right
                 },
         );
         p.x += ((forward * p.dx as i64 + lateral * p.dz as i64) / UNIT as i64) as i32;
         p.z += ((forward * p.dz as i64 - lateral * p.dx as i64) / UNIT as i64) as i32;
-        p.y += if platform { 710 } else { r.floor };
+        p.y += if platform { 710 } else { floor };
         p.kind = kind::PLAYER;
         p.id = crate::PLAYER;
         p.parent = if platform { 0 } else { train };

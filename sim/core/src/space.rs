@@ -203,7 +203,10 @@ impl City {
             .max()
     }
     pub(crate) fn road_level(&self, x: i32, z: i32, r: i32) -> Option<i32> {
-        self.carriageway(x, z, r).map(|(_, y)| y)
+        self.carriageway(x, z, r).map(|(_, y, _)| y)
+    }
+    pub(crate) fn road_width(&self, x: i32, z: i32) -> Option<i32> {
+        self.carriageway(x, z, 0).map(|(_, _, width)| width)
     }
     // Several strips can share a bend or a confluence. A bank's upper
     // contact wins over adjacent returns and the coarse terrain sheet.
@@ -228,7 +231,7 @@ impl City {
             })
             .max()
     }
-    fn carriageway(&self, x: i32, z: i32, r: i32) -> Option<(i32, i32)> {
+    fn carriageway(&self, x: i32, z: i32, r: i32) -> Option<(i32, i32, i32)> {
         let cell = self
             .space
             .streets
@@ -253,11 +256,12 @@ impl City {
                     .get(id as usize)
                     .copied()
                     .unwrap_or([a.width, b.width]);
-                let edge = gap - lerp(w, h) / 2;
-                (edge + r <= 0).then(|| (gap, lerp(a.y, b.y), edge))
+                let width = lerp(w, h);
+                let edge = gap - width / 2;
+                (edge + r <= 0).then(|| (gap, lerp(a.y, b.y), edge, width))
             })
             .min()
-            .map(|(_, y, edge)| (edge, y))
+            .map(|(_, y, edge, width)| (edge, y, width))
     }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
         for t in &self.terrain {
@@ -302,7 +306,7 @@ impl City {
             return Some(h);
         }
         let road = self.carriageway(x, z, -3200);
-        if let Some((..=0, h)) = road {
+        if let Some((..=0, h, _)) = road {
             return Some(h);
         }
         if let Some(h) = self.bank_level(x, z) {
@@ -334,7 +338,7 @@ impl City {
             terrain
         };
         match (road, surface) {
-            (Some((gap, h)), Some(y)) => {
+            (Some((gap, h, _)), Some(y)) => {
                 // Resolve a true step at the edge, then the crossfall.
                 // Keep steeper grades continuous beyond the lip.
                 let lip = if weight > 0 {

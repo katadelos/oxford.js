@@ -35,6 +35,11 @@ pub mod unit {
     pub const ROUTINE_SLOTS: u32 = 32;
 }
 
+pub mod walk_speed {
+    pub const NORMAL: u32 = 2600;
+    pub const FAST: u32 = 6500;
+}
+
 pub mod garb {
     pub const TOWN: u32 = 0;
     pub const MANUAL: u32 = 1;

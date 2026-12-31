@@ -158,6 +158,9 @@ pub struct DrivingSpec {
     pub length: i32,
     pub radius: i32,
     pub top: i32,
+    /// Road speed at rated revs in each gear, in mm/s.
+    pub gears: Vec<i32>,
+    pub reverse: i32,
     pub centre: i32,
     pub team: bool,
     /// Forward, height, right from the traffic datum.
@@ -212,6 +215,15 @@ pub struct Route {
     pub floor: i32,
     pub entry: i32,
     pub ends: Vec<[i32; 2]>,
+}
+impl Route {
+    pub(crate) fn aisle(&self) -> [i32; 3] {
+        [
+            self.entry,
+            self.floor,
+            if self.vehicle == "motor" { 0 } else { 810 },
+        ]
+    }
 }
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -326,7 +338,7 @@ pub(crate) fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|e| e.to_string())?;
     Ok((key, value))
 }
-const WORLD: &[u8; 8] = b"OXWORLD5";
+const WORLD: &[u8; 8] = b"OXWORLD6";
 fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }
@@ -433,6 +445,11 @@ impl City {
                             || !(0..=4000).contains(&m.centre)
                             || !(100..=1500).contains(&m.radius)
                             || !(1000..=100_000).contains(&m.top)
+                            || !(1..=m.top).contains(&m.reverse)
+                            || m.gears.is_empty() != m.team
+                            || m.gears.last().is_some_and(|&v| v != m.top)
+                            || m.gears.iter().any(|&v| v <= 0)
+                            || m.gears.windows(2).any(|g| g[0] >= g[1])
                             || m.eye.iter().any(|v| v.unsigned_abs() > 6000)
                     }
                 }

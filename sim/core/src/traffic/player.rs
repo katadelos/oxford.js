@@ -51,7 +51,8 @@ impl Traffic {
             return false;
         }
         let speed = distance(cmd.x, cmd.z);
-        let v = |n: i32| (n as i64 * 5000 / speed.max(5000) as i64) as i32;
+        let limit = crate::protocol::walk_speed::FAST as i32;
+        let v = |n: i32| (n as i64 * limit as i64 / speed.max(limit) as i64) as i32;
         self.movement = [v(cmd.x), v(cmd.z), 0, 0];
         true
     }

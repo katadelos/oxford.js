@@ -512,8 +512,10 @@ impl Simulation {
                 "vehicles":c.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
                 "garage":c.vehicles.iter().filter(|v|v.driving().is_some()).map(|v|v.id).collect::<Vec<_>>(),
                 "mounts":c.vehicles.iter().map(|v|v.driving().map(|d|json!({
-                    "centre":d.centre,"length":d.length,"eye":d.eye
+                    "centre":d.centre,"length":d.length,"eye":d.eye,"top":d.top,"reverse":d.reverse
                 }))).collect::<Vec<_>>(),
+                "cabEyes":c.seats.iter().map(|s|(&s.kind, s.seat)).collect::<std::collections::BTreeMap<_,_>>(),
+                "aisles":c.routes.iter().map(|r|(r.kind=="train").then(||r.aisle())).collect::<Vec<_>>(),
                 "seats":c.seats.iter().map(|s|&s.kind).collect::<Vec<_>>(),
                 "gates":c.gates.iter().map(|g|&g.name).collect::<Vec<_>>(),
                 "locks":c.locks.iter().map(|l|&l.name).collect::<Vec<_>>(),

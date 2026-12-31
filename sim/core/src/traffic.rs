@@ -248,11 +248,11 @@ impl Driver {
             let cross =
                 previous.dx as i64 * self.pose.dz as i64 - previous.dz as i64 * self.pose.dx as i64;
             let base = if self.pose.kind == kind::MOTOR {
-                2600
+                model.driving().map_or(2600, |car| car.wheelbase)
             } else {
                 2100
             };
-            let slope = (cross * base / (ds * 1_000_000_000)).clamp(-720, 720);
+            let slope = (cross * i64::from(base) / (ds * 1_000_000_000)).clamp(-720, 720);
             // atan(slope) in milliradians, positive to the driver's right.
             let wheel = (slope * 1_000_000 / (1_000_000 + slope * slope * 3 / 10)) as i32;
             self.steering += (wheel - self.steering).clamp(-84, 84)
@@ -513,15 +513,15 @@ impl Traffic {
         if let Some(yard) = &self.yard {
             yard.validate(c, &self.drivers)?;
         }
-        if !self.valid_passenger(c, tick) || self.movement.iter().any(|v| v.unsigned_abs() > 5000) {
+        if !self.valid_passenger(c, tick)
+            || self
+                .movement
+                .iter()
+                .any(|v| v.unsigned_abs() > crate::protocol::walk_speed::FAST)
+        {
             return Err("Invalid attachment or player motion".into());
         }
-        if !self.motor.valid(self.drivers.len())
-            || self.motor.index.is_some_and(|i| {
-                c.vehicles
-                    .get(self.drivers[i].model as usize)
-                    .is_none_or(|v| v.driving().is_none())
-            })
+        if !self.motor.valid(c, &self.drivers)
             || self.drivers.iter().any(|d| {
                 d.model as usize >= c.vehicles.len()
                     || d.work.as_ref().is_some_and(|w| {
@@ -896,7 +896,7 @@ impl Traffic {
             }
             let (x, z) = ahead(p, queues::nose(p));
             let mut hold = 0;
-            let mut room = 12_000;
+            let mut room = CELL;
             let mut pull = None;
             let mut closest = i32::MAX;
             for i in x.div_euclid(CELL) - 1..=x.div_euclid(CELL) + 1 {
@@ -1071,6 +1071,16 @@ impl Traffic {
             if request_pass && let Some(offset) = self.passing_space(city, tick, people, j) {
                 pull = Some(offset)
             }
+            let pace = d.pace.min(p.speed.max(0) + 145);
+            let speed = if self.motor.index == Some(j)
+                && room == CELL
+                && d.pose.action == vehicle_action::CHAUFFEUR
+            {
+                self.chauffeur_speed(city, d, pace)
+            } else {
+                pace.min((room.max(0) as i64 * 2800).isqrt() as i32)
+                    .min(room.max(0) * 10)
+            };
             let driver = &mut self.drivers[j];
             if let Some(offset) =
                 pull.filter(|offset| tick >= driver.back_until && *offset != driver.pull)
@@ -1080,11 +1090,6 @@ impl Traffic {
             } else if tick >= driver.passing_until {
                 driver.pull = [0; 2]
             }
-            let speed = driver
-                .pace
-                .min(p.speed.max(0) + 145)
-                .min((room.max(0) as i64 * 2800).isqrt() as i32)
-                .min(room.max(0) * 10);
             driver.desired = speed;
             driver.blocking = if speed == 0 { hold } else { 0 };
         }

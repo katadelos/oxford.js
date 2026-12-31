@@ -71,9 +71,10 @@ export async function presentation(compiled,layout){
     }
     visible.length=count
   }
-  function camera(kind,outside,yaw,pitch,bearing,vehicle,mount){
+  function camera(kind,outside,yaw,pitch,bearing,vehicle,mount,seat){
+    const sign=kind===Kind.TRAIN&&Bits.trainReverse(vehicle.flags)?-1:1
     api.ox_camera(view,kind,+outside,yaw,pitch,bearing,vehicle?.pitch??0,vehicle?.bank??0,
-      mount?.centre??0,mount?.length??0,mount?.eye[0]??0,mount?.eye[1]??0,mount?.eye[2]??0)
+      mount?.centre??0,mount?.length??0,sign*(seat?.[0]??0),seat?.[1]??0,sign*(seat?.[2]??0))
     return new Float32Array(api.memory.buffer,view,7)
   }
   function dispose(){
