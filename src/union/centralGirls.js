@@ -8,9 +8,8 @@ import {revolve,samples,sweep} from '../architecture/geometry/surfaces.js'
 import {stoneBed} from '../architecture/masonry/jointedStone.js'
 import {sill} from '../architecture/classical/portico.js'
 import {inscription} from '../architecture/ornament/sculpture.js'
-import {downpipe} from '../architecture/roofs/rainwater.js'
+import {downpipe,gutter} from '../architecture/roofs/rainwater.js'
 import {clearPane} from '../architecture/plateGlass.js'
-import {gasPendant} from '../architecture/sittingRoom.js'
 import {doorcase} from './streetJoinery.js'
 import {lobby,light,iron} from './streetFabric.js'
 import {cupola,schoolGate} from './schoolIron.js'
@@ -267,6 +266,22 @@ function classroomWall(f){
   }
 }
 
+// Oxford History, Central Girls’ School, on the building committee's
+// choice of electric light. The drop, lampholder and opal shade are
+// inferred. The globe sits below the rim, visible from the pavement.
+function schoolLamp(f,x,z,ceiling,y){
+  const porcelain=material('paint','#eae3ce')
+  const brass=material('brass','#9b7a4e')
+  const turn=(mat,points)=>revolve(f,mat,points,{x,z,steps:18,range:120,caps:true})
+  turn(porcelain,[[ceiling-.072,.026],[ceiling-.057,.046],[ceiling-.047,.061],[ceiling-.034,.063],
+    [ceiling-.022,.086],[ceiling,.087]])
+  const h=ceiling-.072-y-.096
+  f.cyl(x,y+.096+h/2,z,.006,.006,h,iron,8)
+  turn(brass,[[y+.029,.036],[y+.047,.041],[y+.058,.036],[y+.062,.032],[y+.091,.03],[y+.115,.016]])
+  turn(porcelain,[[y-.039,.177],[y-.032,.184],[y-.022,.178],[y+.014,.112],[y+.042,.053]])
+  f.ball(x,y-.031,z,.056,.084,.056,{gas:'#fff1cc',burner:0})
+}
+
 function hall(model,p){
   const z=14.82,d=14.91,w=13.68,h=9.83
   const centre=z+d/2
@@ -292,13 +307,23 @@ function hall(model,p){
   for(const x of [-4.4,0,4.4])cross(west,'upper-'+x,x,7.491,2.83,1.658,4,{hood:true})
   run(west,4.733)
   run(west,9.389)
+  const rain=retain(west,'hall-rainwater')
+  gutter(rain,{path:[[-w/2-.021,h-.116,.092],[w/2+.021,h-.116,.092]]})
+  for(const k of sides){
+    const x=k*(w/2-.353)
+    downpipe(rain,{path:[[x,h-.431,.274],[x,9.059,.274],[x,8.907,.121],
+      [x,5.146,.121],[x,5.008,.257],[x,4.601,.257],[x,4.424,.121],[x,.164,.121],[x,.058,.263]]})
+    const f=face(west,x,.322)
+    f.box(0,.041,0,.331,.074,.309,old)
+    for(let i=-4;i<=4;i++)f.box(i*.029,.084,0,.014,.014,.236,iron)
+  }
   const g=retain(room,'teaching-rooms')
   g.box(0,5.011,0,w-.683,.247,d-.612,wood)
   g.box(0,.134,0,w-.694,.213,d-.678,wood)
   g.box(0,9.634,0,w-.734,.244,d-.701,plaster)
   g.box(0,2.579,3.562,.161,4.891,7.098,plaster)
   g.box(0,2.584,-.192,w-.72,4.891,.184,plaster)
-  for(const k of sides)for(const x of [-3.423,3.423])gasPendant(g,x,k*3.533,4.891,3.744)
+  for(const k of sides)for(const x of [-3.423,3.423])schoolLamp(g,x,k*3.533,4.891,3.744)
 }
 
 function classrooms(p){
@@ -312,8 +337,8 @@ function classrooms(p){
     g.box(k*8.071,3.621,10.687,.186,7.46,7.584,plaster)
   }
   for(const room of [-5.407,0,5.407]){
-    gasPendant(g,room,10.714,4.123,3.214)
-    gasPendant(g,room,10.714,7.176,6.218)
+    schoolLamp(g,room,10.714,4.123,3.214)
+    schoolLamp(g,room,10.714,7.176,6.218)
     g.box(room,2.104,14.401,3.517,1.247,.094,wood)
     g.box(room,2.11,14.334,3.413,1.139,.051,frame)
     for(let i=0;i<4;i++)for(const j of [-1,0,1]){

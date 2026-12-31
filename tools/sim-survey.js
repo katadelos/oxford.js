@@ -14,6 +14,8 @@ import {surveyed} from '../src/survey/coverage.js'
 import {crossesWater} from '../src/survey/levels.js'
 import {inValleyWater} from '../src/water/valley.js'
 import {drivingTerrain} from './sim-terrain.js'
+import {goodsLevel} from '../src/districts/west/goodsLevels.js'
+import {canalLevel} from '../src/survey/lockSites.js'
 
 const source=document.getElementById('terrain')
 async function read(key,options){
@@ -55,6 +57,7 @@ export async function physicalSurvey(){
   const terrain=drivingTerrain((a,b)=>{
     const [x,z]=world(a,b)
     if(!surveyed(a,b,x,z)||inValleyWater(a,b)&&!crossesWater(a,b))return null
+    if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
     return ground.elevation(x,z)
   })
   return {...ground,terrain}

@@ -1,7 +1,7 @@
 import {Color} from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {face,pi,run,sides,groundLevel} from '../../architecture/range.js'
+import {face,pi,run,sides,groundLevel,gradedSill} from '../../architecture/range.js'
 import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {gothicOrder} from '../../architecture/gothic/orders.js'
@@ -11,12 +11,16 @@ import {mouldings} from '../../architecture/nearby.js'
 import {glassFaces} from '../../architecture/masonry/deepOpening.js'
 import {portals} from '../../architecture/portal.js'
 import {retain} from '../../core/placement.js'
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {downpipe} from '../../architecture/roofs/rainwater.js'
+import {gardenWall,rail,gatePier} from './newRoadEdges.js'
+import {parcel,gravel} from '../../landscape/cover.js'
 import {facingDepth} from '../../core/facade.js'
 
 const stone='#c7b599',trim='#decdaa',edge='#a18e70',iron='#34312b',cover='#744b3c'
 const rubble=material('rubble','#b8a689')
-const source='HE 1121996. Oxfordshire Buildings Index, New Rd, JOJ 18 Oct 1862. OS 25-inch city. Street View gYKZaIvx2i9j8Q84cjibNQ, Sept 2024, three gables and opening patterns.'
-const inferred='Rear and return fenestration, railings, glazing, roof junctions and colour inferred. Original registry before college use.'
+const source='HE 1121996. Oxfordshire Buildings Index, New Rd, JOJ 18 Oct 1862. OS 25-inch city. Street View gYKZaIvx2i9j8Q84cjibNQ, Sept 2024, three gables and opening patterns. Aug 2024 Street View from 115.73 335.66, paired gables facing Bulwarks Lane.'
+const inferred='Rear openings, railings, door and side light dates, roof junctions, east wing depth and colour inferred. Original registry before college use.'
 
 // Six lobes, each with a short neck where it opens onto the centre.
 // Cut the spandrel back to the same rebate as the paired lights below.
@@ -59,19 +63,13 @@ function windows(order,f,foils){
 }
 
 function enclosure(f,gate){
-  const railing=retain(f,'probate-rail'),a=gate-1.08,b=gate+1.08
+  const a=gate-1.08,b=gate+1.08
   for(const [l,r] of [[-f.w/2,a],[b,f.w/2]]){
     const x=(r+l)/2,w=r-l,z=1.52
     f.box(x,-.148,z,w,1.57,.344,rubble)
     f.box(x,.66,z,w,.115,.428,stone)
     f.obstacle(x,z,w,.35)
-    for(const y of [.829,1.364])railing.box(x,y,z,w,.034,.05,iron)
-    const n=Math.ceil(w/.152)
-    for(let i=0;i<n;i++){
-      const u=l+w*(i+.5)/n
-      railing.box(u,1.107,z,.024,.83,.024,iron)
-      railing.cyl(u,1.566,z,.006,.041,.106,iron,4)
-    }
+    rail(f,l+.074,r-.074,.717,z,.796,'probate-front')
   }
   for(const x of [a,b]){
     f.box(x,.27,1.52,.49,2.45,.49,rubble)
@@ -100,7 +98,7 @@ export function probateRegistry(){
   const widths=[w-shift,shift],depths=[d,shallow]
   for(const i of [0,1]){
     const width=widths[i],depth=depths[i],centre=i?joint+shift/2:-shift/2,peak=rise*depth/d
-    wings.push({x:centre,width:width+.057,depth,y:h,rise:peak,z:-depth/2})
+    if(!i)wings.push({x:centre,width:width+.057,depth,y:h,rise:peak,z:-depth/2})
     s.box(centre,(base+h)/2,-depth/2,width-2*facingDepth,h-base,depth-2*facingDepth,rubble)
     s.block(centre,-depth/2,width,depth)
     const rear=model.elevation(i?'recess':'rear',face(s,centre,-depth,pi),{width,skin:true})
@@ -108,19 +106,59 @@ export function probateRegistry(){
       for(const y of [2.18,5.04])rear.opening({id:'records-'+x+'-'+y,x,y,width:1.36,
         height:1.96,lights:2,kind:'square',rows:5,bars:1})
     }
+    if(i){
+      // The rainhead sits in the valley between the two pitches.
+      // The two pairs of cusped lights are not centred alike and
+      // only the inner one has a common hood.
+      const span=shallow/2,rake=2.214
+      for(const j of [0,1]){
+        const z=-(j+.5)*span
+        wings.push({x:centre,width:width+.049,depth:span+.013,y:h,rise:rake,z})
+        for(const k of sides){
+          const side=face(s,centre+k*width/2,z,k*pi/2)
+          gableFace(side,{width:span,base:k<0?h:base,eaves:h,rise:rake,wall:rubble})
+          if(k<0)continue
+          const f=model.elevation(j?'lane-back':'lane',side,{width:span,top:h+rake})
+          f.opening({id:'slit',x:0,y:7.813,width:.141,height:.661,kind:'fixed',lights:1,rows:1})
+          for(const t of sides){
+            f.beam(t*span/2,h+.023,.016,0,h+rake+.025,.016,.095,stone)
+            f.beam(t*span/2,h+.085,-.061,0,h+rake+.089,-.061,.073,edge)
+          }
+          const x=j?-.127:.448,light={tiers:[{head:1.197},{rise:.339,cusps:3}]}
+          const pair={id:'upper',x,sill:3.921,width:1.323,height:2.157,pitch:.168,
+            jamb:.107,design:{lights:[light,light]}}
+          if(j){
+            order.window(f,{...pair,rise:.645,design:{tiers:[{head:1.904,arch:.172,lights:[light,light]}]}})
+            order.label(f,{x,width:1.492,spring:5.433,rise:.741,stops:false})
+            for(const n of [-1,0,1])order.window(f,{id:'clerk-'+n,x:n*.668,sill:1.138,
+              width:.614,height:1.874,rise:.409,jamb:.068,pitch:.158,design:{tiers:[{head:.995},{rise:.316,cusps:3}]}})
+          }else{
+            order.window(f,{...pair,rise:.243})
+            const sill=gradedSill(f,.074,1.056,.097)
+            historicDoor(f,{id:'clerk',x:.074,sill,width:1.056,height:2.657,rise:.664,
+              kind:'boarded',boards:7,paint:'#65432d',trim:stone,projection:.09})
+            order.label(f,{x:.074,width:1.429,spring:sill+1.993,rise:.857,stops:false})
+            f.box(.074,sill-.088,.096,1.411,.176,.383,stone)
+          }
+        }
+      }
+      const flank=face(s,w/2,-span,pi/2)
+      downpipe(flank,{path:[[0,h-.381,.121],[0,3.423,.121],[0,.24,.121],[0,.17,.242]]})
+      downpipe(flank,{radius:.036,path:[[-2.805,3.936,.139],[-2.805,3.776,.139],[-2.641,3.626,.139],
+        [2.107,3.382,.139],[2.241,3.048,.139],[2.241,.47,.139],[2.241,.349,.24]]})
+      continue
+    }
     for(const k of sides){
-      if(i&&k<0)continue
       const side=face(s,centre+k*width/2,-depth/2,k*pi/2)
       gableFace(side,{width:depth,base,eaves:h,rise:peak,wall:rubble})
-      const end=model.elevation(i?'lane':k<0?'garden':'return',side,{width:depth,top:h+peak})
-      if(!i&&k===1){
+      const end=model.elevation(k<0?'garden':'return',side,{width:depth,top:h+peak})
+      if(k===1){
         for(const y of [2.22,5.02])end.opening({id:'back-'+y,x:3.192,y,width:1.34,height:1.96,
           lights:2,kind:'square',rows:4,bars:1})
         continue
       }
-      for(const x of i?[-1.423,1.423]:[-3.4,0,3.4])for(const y of [2.22,5.02]){
-        if(x>0&&y<3&&i)end.door({id:'clerk',x,width:1.29,height:2.42,paint:'#67442c'})
-        else end.opening({id:'side-'+x+'-'+y,x,y,width:1.34,height:1.96,lights:2,kind:'square',rows:4,bars:1})
+      for(const x of [-3.4,0,3.4])for(const y of [2.22,5.02]){
+        end.opening({id:'side-'+x+'-'+y,x,y,width:1.34,height:1.96,lights:2,kind:'square',rows:4,bars:1})
       }
       end.opening({id:'vent',x:0,y:7.28,width:.66,height:1.34,kind:'pointed',lights:1,bars:0})
       for(const t of sides)end.beam(t*depth/2,h+.065,.052,0,h+peak+.07,.052,.164,trim)
@@ -165,6 +203,16 @@ export function probateRegistry(){
   front.opening({id:'right-upper',x:6.991,y:5.185,width:.728,height:1.638,kind:'square',lights:1,bars:1})
   order.finish()
   enclosure(front,gate)
+  // Set back the rail for the clerk’s gate. Its sweep leaves the
+  // entire width of the stair outside the Registry wall.
+  const street=front.survey(w/2,1.52),a=[107.221,331.646],b=[108.683,331.728]
+  gardenWall([street,a],.609,{rails:.812})
+  gardenWall([b,[109.44,331.43],[110.343,330.998],[110.963,330.392],
+    [111.326,329.746],[111.49,329.05]],.883,{rails:.633})
+  const entryGate=run(...a,...b)
+  for(const k of sides)gatePier(entryGate,k*entryGate.w/2,1.16,.334)
+  parcel([street,[109.44,331.43],[111.413,329.01],[110.94,324.15],[109.98,321.1],
+    [107.31,322.796],[107.25,330.08]],gravel)
   for(const x of [left+2.37,w/2-.15])front.cyl(x,h/2,.093,.056,.056,h,iron,8)
   roofPlanes(s,{wings,thickness:.088,colour:cover})
   for(const [x,n] of [[-6.12,1],[-.91,2]]){

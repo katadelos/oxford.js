@@ -12,32 +12,39 @@ import {carving} from '../../architecture/ornament/relief.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {retain} from '../../core/placement.js'
 import {plot,sash,entry} from './newRoadShops.js'
-import {boundary} from './newRoadCanal.js'
+import {worklight,workshopEnd,laneHouse,yardGate,yardDrain} from './newRoadLane.js'
+import {border,gardenWall,gatePier,rail} from './newRoadEdges.js'
+import {standard,shrub} from '../../landscape/trees.js'
+import {ivy} from '../../landscape/shoots.js'
+import {flatArch} from '../../architecture/masonry/brickwork.js'
 
 const brick=material('brick','#955845'),pale=material('render','#c4b497'),stone='#c4b291'
 const trim='#e1d0b1',ash=material('ashlar',stone),iron='#283233',slate='#515054'
-const record='OS city. OA Worcester Street Car Park fig 10. Kelly’s, Oxford p.246 (Leicester p16445coll4/51951), Bulwarks Lane to no.14. Anchor Hotel, Pubwiki 1911.'
+const record='OS city. OA Worcester Street Car Park fig 10. Kelly’s, Oxford p.246 (Leicester p16445coll4/51951), Bulwarks Lane to no.14. Kelly’s p.297, Leicester p16445coll4/49354. Anchor Hotel, Pubwiki 1911.'
 const guess='Street numbers apportioned to map divisions. Trades guide fittings. Elevations, glazing, pitches, materials and yard uses conjectural.'
 const anchor=record+' Taunt POX0105694 locates the fork and iron enclosure, Minn POX0149519 looks across to the north frontage.'
 
-function printingOffice(){
+function printingOffice(lots){
   // No. 11 before the steel and concrete replacement (Oxfordshire
   // Buildings Index, O Monthly, Sept 1932, p.14). Bind the turn along
   // Bulwarks Lane to the same flank that cuts off the corner yard.
   const times=plot('11',[[115.8,334.41],[124.1,338.59],[127.42,332.71],[114.71,324.1]],
     9.636,brick,{record,guess,pitch:.651})
   const f=times.front
-  f.shop({id:'paper',trade:'paper',x:1.01,width:f.w-2.165,entry:-1,tint:'#2d433c',style:'iron',lights:3})
+  f.shop({id:'paper',trade:'paper',name:'OXFORD  TIMES',number:'11',x:1.01,width:f.w-2.165,entry:-1,tint:'#2d433c',style:'iron',lights:3})
   entry(f,'offices',-3.486,1.236)
   for(const x of [-3.138,0,3.138]){
     for(const y of [5.217,8.023]){
       sash(f,'office-'+x+'-'+y,x,y,1.419,1.816,2)
       f.box(x,y+1.04,.041,1.738,.224,.199,ash)
     }
-    times.left.opening({id:'lane-'+x,x,y:2.614,kind:'segmental',width:1.838,height:2.704,lights:3,bars:1})
+    worklight(times.left,'lane-'+x,x,2.614,1.838,2.704)
     for(const y of [5.319,8.028])sash(times.left,'return-'+x+'-'+y,x,y)
   }
   times.belt.moulding({y:4.013,colour:trim,profile:[[0,-.083],[.141,-.083],[.165,.067],[0,.106]]})
+  workshopEnd(times.left,9.636,3.138)
+  flatArch(times.left,{width:1.116,field:brick,brick:'#a54831',joint:.006,
+    positions:[5.319,8.028].flatMap(y=>[-3.138,0,3.138].map(x=>({x,y:y+.8665})))})
   stack(f,1.835,11.305,-3.678,4,brick)
   const parts=[
     ['back',[[112.43,303.808],[112.815,307.62],[118.031,306.95],[117.68,302.91]],5.24,brick],
@@ -50,15 +57,15 @@ function printingOffice(){
     const g=p.front
     if(id==='press'){
       for(const x of [-2.552,0,2.552]){
-        for(const y of [2.003,4.981])g.opening({id:'case-'+x+'-'+y,x,y,width:1.786,
-          height:2.252,kind:'segmental',lights:3,bars:1,rows:5})
+        for(const y of [2.003,4.981])worklight(g,'case-'+x+'-'+y,x,y,1.786,2.252)
       }
-      p.rear.door({id:'yard',width:2.195,height:2.673,paint:iron,kind:'boarded',paired:true})
+      workshopEnd(g,h,2.552)
+      yardGate(p.rear,-1.917,2.195)
+      for(const x of [-2.923,0,2.923])worklight(p.rear,'loft-'+x,x,4.908,1.768,2.115)
+      for(const x of [-4.541,2.923])worklight(p.rear,'room-'+x,x,1.75,1.768,1.837)
+      yardDrain(p.rear,h)
     }else{
-      const door=id==='case'?-1:1
-      entry(g,'entry',door*.968,.899)
-      sash(g,'desk',-door*.831,1.672,1.078,1.515)
-      sash(g,'above',id==='case'?-.862:0,h-1.296,id==='stores'?.939:1.267,1.398,3)
+      laneHouse(p,id,h)
       sash(p.rear,'back',0,h-1.398)
       if(id!=='stores')stack(g,g.w/2-.591,h+1.321,-2.61,2,brick)
     }
@@ -76,6 +83,8 @@ function printingOffice(){
     if(j%2)sash(shop.rear,'court-'+j,x,4.117,1.456,1.674)
   }
   entry(shop.rear,'store',0,1.426)
+  for(const side of [shop.front,shop.rear])yardDrain(side,5.602)
+  ivy(shop.rear,[[-4.55,1.746,.023,.733,1.538],[-5.048,3.725,.017,.347,1.139]])
   stack(shop.s,-2.977,6.836,-2.399,3,brick)
   const prints=plot('11-print',[[124.1,338.59],[132.233,342.684],[134.24,338.536],[126.372,334.57]],
     6.84,pale,{gables:[1,3],record,guess})
@@ -85,15 +94,34 @@ function printingOffice(){
     else prints.front.opening({id:'notices-'+x,x,y:1.924,kind:'fixed',width:2.315,height:2.087,lights:2,rows:2})
     sash(prints.rear,'court-'+x,x,4.914)
   }
+  for(const side of [prints.front,prints.rear])yardDrain(side,6.84)
   stack(prints.front,-2.27,7.844,-2.021,2,brick)
   const butcher=plot('12',[[132.233,342.684],[137.602,345.409],[139.587,341.244],[134.24,338.536]],
     6.296,brick,{gables:[1],record,guess})
   butcher.front.shop({id:'counter',width:butcher.front.w-.133,entry:1,style:'oak',tint:'#6c3029',lights:3})
   for(const k of sides)sash(butcher.front,'rooms-'+k,1.322*k,4.964,1.067,1.434)
   entry(butcher.rear,'service',-.93)
+  for(const side of [butcher.front,butcher.rear])yardDrain(side,6.296)
   sash(butcher.right,'end',0,4.761,1.138,1.694,3)
   parcel([[119.7,326],[139,318],[148,340],[138,344],[127,334]],gravel)
-  path([[112.177,336.53],[112.135,325.61],[110.7,309.1],[109.332,300.97],[95.75,280.81],[80.49,264.33]],2.75,gravel)
+  // The public lane has its own paving. Let the chapel passage, the
+  // far narrower service passage and the hotel yard drain separately.
+  parcel([[117.68,302.91],[122.821,310.287],[125.596,316.118],[121.02,323.21],
+    [123.612,326.442],[121.24,328.137],[119.037,315.308]],gravel)
+  // Join both ends to the school wall and annexe. The gate opens
+  // onto the strip of clinker outside the school playground.
+  const play=run(119.611,303.427,121.882,304.035)
+  gardenWall([[117.68,302.91],[119.611,303.427]],1.834,{wall:brick})
+  for(const k of sides)gatePier(play,k*play.w/2,1.936,.38)
+  gardenWall([[121.882,304.035],[132.706,306.932]],1.856,{wall:brick,green:true})
+  gardenWall([[123.596,310.606],[122.301,307.38],[121.882,304.035]],1.856,{wall:brick,green:true})
+  gardenWall([[138.318,326.262],[138.728,326.744]],1.914,{wall:brick})
+  gardenWall([[128.863,332.383],[129.877,336.337]],1.631,{wall:brick,green:true})
+  path([[138.88,345.956],[140.15,340.883],[138.048,335.154],[135.471,330.023]],2.446,gravel)
+  border(lots,[[121.512,305.153],[122.013,307.829],[123.913,311.605]],.956,.487)
+  for(const [x,z,h] of [[121.116,306.033,1.445],[122.163,309.337,.919],[125.143,314.866,1.433],
+    [131.269,333.075,1.647],[131.072,334.754,.816],[139.536,339.249,.957]])shrub(lots,x,z,h)
+  standard(lots,133.034,332.539,5.827,'ash',{spread:.826})
 }
 
 function anchorHotel(){
@@ -120,6 +148,7 @@ function anchorHotel(){
   for(const x of [-2.28,.061,2.39]){
     for(const y of [2.122,5.543,8.802])sash(hotel.left,'return-'+x+'-'+y,x,y,1.17,1.766,2)
   }
+  yardDrain(hotel.left,10.628,hotel.left.w/2-.31)
   stack(f,-1.251,12.827,-2.907,4,brick)
   const offices=plot('14',[[151.279,352.33],[157.52,355.412],[154.396,349.019],[148.981,347.541]],
     8.416,brick,{record,guess,pitch:.724})
@@ -129,6 +158,9 @@ function anchorHotel(){
     if(y>3)sash(offices.front,'east-'+y,1.772,y,1.018,1.644)
   }
   sash(offices.right,'court',0,5.126,.832,1.447)
+  ivy(offices.right,[[-2.246,1.956,.06,.928,1.71],[-1.531,3.291,.078,1.866,.813],
+    [.312,2.013,.071,1.807,1.36],[1.738,3.753,.015,1.189,.754],[2.428,5.358,.016,.482,1.825]])
+  yardDrain(offices.front,8.416)
   stack(offices.front,.21,9.372,-1.993,2,brick)
   // The thin rear buildings in OA fig.10 close the hotel court
   // against the chapel. South end attached to No.13 on the city plate.
@@ -139,7 +171,12 @@ function anchorHotel(){
     else mews.front.opening({id:'yard-'+x,x,y:1.843,width:1.654,height:1.813,kind:'fixed',rows:3,lights:3})
     sash(mews.front,'loft-'+x,x,4.092,1.018,1.256)
   }
-  boundary([[146.39,342.14],[149.101,342.042],[150.06,341.41]],1.736,brick)
+  yardDrain(mews.front,5.292)
+  gardenWall([[146.389,342.14],[149.101,342.042],[150.06,341.41]],1.736,{wall:brick,green:true})
+  // The mews and chapel walls are nearly parallel, with a hand's
+  // breadth between them. Close the slit at each end of the party line.
+  gardenWall([[143.934,327.437],[144.293,327.437]],2.026,{wall:brick})
+  gardenWall([[149.239,339.016],[148.794,339.016]],2.026,{wall:brick})
 }
 
 function niche(f,x){
@@ -218,6 +255,8 @@ function chapel(){
     else hall.front.opening({id:'school-'+i,kind:'fan',x:i*2.939,y:3.071,width:1.549,height:2.916,lights:3,rows:5})
     if(Math.abs(i)>1)sash(hall.rear,'back-'+i,i*2.939,3.052,1.241,2.652,3,6)
   }
+  yardDrain(hall.front,5.85)
+  gardenWall([[138.96,311.47],[139.46,311.47]],1.996,{wall:brick})
   const annexe=plot('schoolroom',[[126.72,315.811],[135.911,312.553],[132.706,306.932],[123.596,310.606]],
     5.464,brick,{record,guess,gables:[1,3]})
   for(const g of [annexe.left,annexe.right]){
@@ -246,19 +285,15 @@ function memorial(){
   s.block(0,0,2.44,2.44)
 }
 
-function court(){
+function court(lots){
   const f=run(157.52,355.412,167.661,358.883),g=retain(f,'chapel-rail')
   for(const k of sides){
-    const n=25,w=f.w/2-1.32,x=(1.32+f.w/2)*k/2
+    const w=f.w/2-1.32,x=(1.32+f.w/2)*k/2
     f.box(x,-.095,0,w,1.158,.362,ash)
     f.box(x,.472,0,w,.115,.443,trim)
     f.obstacle(x,0,w,.381)
-    for(const y of [.633,1.71])g.box(x,y,0,w,.039,.039,iron)
-    for(let j=0;j<n;j++){
-      const u=x+((j+.5)/n-.5)*w
-      g.cyl(u,1.195,0,.014,.023,1.359,iron,5)
-      g.cyl(u,1.928,0,.003,.046,.156,iron,4)
-    }
+    rail(f,x-w/2+.046,x+w/2-.046,.523,0,1.338,'chapel-heads')
+    for(let j=1;j<6;j++)g.box(x+w*(j/6-.5),.461,0,.006,.101,.451,'#9d896b')
     const u=1.324*k
     const post=face(g,u,0)
     post.box(0,.863,0,.286,2.303,.286,iron)
@@ -284,14 +319,34 @@ function court(){
     for(let j=0;j<=8;j++)leaf.cyl(0,.948,-.033-j*.154,.016,.021,1.698,iron,5)
     leaf.obstacle(0,-.646,.045,1.262)
   }
-  parcel([[157.52,355.412],[149.94,341.33],[160.92,336.96],[167.66,358.88]],lawn)
+  // Taunt CC54/00413 (POX0087657). A clipped hedge against the
+  // rail, high dark crown on the right, ivy on the left. The centre
+  // stays open all the way from the lamp standards to the fanlight.
+  gatePier(f,f.w/2,2.083,.491)
+  gardenWall([[167.661,358.883],[168.293,349.557]],.48,{rails:1.246})
+  gardenWall([[163.978,339.316],[163.64,335.72]],1.858,{green:true})
+  parcel([[157.52,355.412],[149.94,341.33],[163.64,335.72],
+    [163.978,339.316],[168.293,349.557],[167.661,358.883]],lawn)
   path([[162.58,357.15],[160.68,349.52],[157.63,340.761]],2.04,gravel)
+  path([[154.979,343.175],[151.658,344.031],[150.014,341.59]],1.177,gravel)
+  border(lots,[[164.484,356.758],[166.982,357.405],[167.539,349.819],[164.057,341.343]],1.41,.698,'ivy')
+  border(lots,[[158.306,354.611],[155.531,348.784],[154.762,347.349]],1.617,.845,'privet')
+  border(lots,[[162.858,353.489],[160.873,346.526],[159.893,343.894]],.601,.469,'box')
+  standard(lots,163.967,347.589,12.643,'chestnut',{spread:.814})
+  standard(lots,166.572,352.704,10.267,'ash',{spread:.836})
+  standard(lots,153.743,345.781,4.217,'holly',{spread:.755})
+  for(const [x,z,h] of [[151.488,342.386,1.307],[153.15,345.734,1.877],[154.598,346.796,1.436],
+    [156.476,349.085,1.612],[157.375,351.422,1.049],[157.995,353.17,1.821],
+    [161.703,345.98,1.844],[162.903,348.023,1.567],[163.839,347.263,1.274],
+    [163.697,352.426,1.625],[164.705,352.934,1.219],[165.107,354.729,1.373],
+    [165.724,349.293,2.141],[165.733,351.305,1.641],[163.172,341.926,2.05],
+    [162.506,343.534,1.891],[161.371,341.329,1.391]])shrub(lots,x,z,h)
 }
 
-export function chapelCorner(){
-  printingOffice()
+export function chapelCorner(lots){
+  printingOffice(lots)
   anchorHotel()
   chapel()
-  court()
+  court(lots)
   memorial()
 }

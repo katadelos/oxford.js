@@ -4,6 +4,7 @@ import {material,reliefColour} from '../../architecture/materials.js'
 import {canalWharfLevel} from './canalWharfLevels.js'
 import {sides,groundLevel} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
+import {craneHook} from './wharfHoist.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 import {narrowboat,moor,alongside,unloadingBoat} from '../../water/narrowboat.js'
 
@@ -36,8 +37,7 @@ function derrick(a,b,angle,reach){
   f.beam(-.18,5.37,0,reach,4.75,0,.035,rope)
   f.beam(reach+.15,4.58,0,reach+.15,2.65,0,.04,rope)
   f.cyl(reach+.15,2.63,0,.123,.123,.119,iron,9,0,Math.PI/2)
-  for(const [x,y,X,Y] of [[.15,2.56,.15,2.35],[.15,2.35,.28,2.31],[.28,2.31,.34,2.44]])
-    f.beam(reach+x,y,0,reach+X,Y,0,.053,iron)
+  craneHook(f,reach+.15,2.561,0,.141)
 }
 
 // OXWOCPBA figs 21–23, c.1900. Individual tipped heaps, low and
@@ -159,8 +159,8 @@ export function trade(s){
   ])heap(...p)
   deals(35.7,249,10.4,7,.44)
   deals(37.8,253.4,8.64,4,.44)
-  deals(18.85,266.47,8.8,5,.46)
-  deals(-98.9,181.7,6.84,4,-.22)
+  deals(27.5,263.83,8.8,5,.46)
+  deals(-103.64,179.611,5.42,4,-.22)
   // Two legs and the long empty board in the near left of fig 21.
   const board=site(0,0,-62.7,211.6,.42)
   for(const k of sides){

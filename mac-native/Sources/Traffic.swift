@@ -20,7 +20,33 @@ struct Fleet: Decodable {
     let drivers: [Team?]
     let boxes: [Box]
     let anchors: [String:[SIMD3<Float>]]
+    let transfers: [[[SIMD3<Float>]]]
     let tack: [String]
+
+    func transfer(_ name: String, _ load: UInt32, _ hub: SIMD3<Float>, _ bed: simd_quatf, _ activity: Activity) {
+        if load == 0 { return }
+        let progress = Float(load) * Float(transfers.count) / 1000
+        for (i, samples) in transfers.enumerated() {
+            let t = progress - Float(i)
+            if t < 0 { break }
+            let frame = min(1,t) * Float(samples.count - 1)
+            let j = min(Int(frame), samples.count-2)
+            func point(_ k: Int) -> SIMD3<Float> {
+                let a = samples[j][k], b = samples[j+1][k]
+                return a + (b-a) * (frame - Float(j))
+            }
+            if t > 0 {
+                activity.place(name+"-load", at: hub+bed.act(point(0)), rotation: bed, scale: 1)
+            }
+            if t < 1 {
+                for k in 0...1 {
+                    let p = point(k+1)
+                    activity.place(name+"-porter-"+String(k), at: hub+bed.act(SIMD3(-p.y,0,p.x)),
+                                   rotation: bed*yAxis(k == 0 ? .pi/2 : -.pi/2), scale: 1, cycles: p.z)
+                }
+            }
+        }
+    }
 
     func anchor(_ key: String, _ cycles: Float) -> SIMD3<Float>? {
         guard let samples = anchors[key], !samples.isEmpty else { return nil }

@@ -7,6 +7,10 @@ import {jointedArch} from '../../architecture/masonry/jointedStone.js'
 import {runMoulding} from '../../architecture/geometry/moulding.js'
 import {samples} from '../../architecture/geometry/surfaces.js'
 import {picket,scroll} from '../../architecture/craft/wrought.js'
+import {parcel,gravel,lawn,path} from '../../landscape/cover.js'
+import {shrub,standard} from '../../landscape/trees.js'
+import {ivy} from '../../landscape/shoots.js'
+import {pavedApron} from '../../survey/pavedApron.js'
 import {historicDoor} from '../../architecture/craft/historicDoor.js'
 
 const source='OS SP 511 063, Kelly’s Oxfordshire 1895 clubs and 1899 New Inn Hall Street.'
@@ -63,7 +67,7 @@ function club(s){
 // belong to the 1930s. Leave the walk between school and church open.
 function school(s){
   const {front:f,rear,returns}=range(s,'school',[89.47,199.03],[116.86,187.51],
-    8.17,7.43,2.91,red,{ends:[1],setback:.442,pots:[[-13.762,2],[13.762,2]]})
+    8.17,7.43,2.91,red,{ends:sides,setback:.442,pots:[[-13.762,2],[13.762,2]]})
   for(const g of [f,rear]){
     for(const [j,x] of samples(9,t=>(t-.5)*(g.w-.44)).entries()){
       g.box(x,3.366,.037,.379,7.519,.243,buff)
@@ -85,12 +89,27 @@ function school(s){
       jointedArch(face(g,x,.077),{width:1.613,base:3.924,spring:6.222,rise:.23,depth:.136,
         palette:[red,buff,red],count:11,rows:6,key:false,band:.151,arris:.008})
     }
-    for(const y of [.598,3.606,6.716])ledge(g,0,y,g.w,fillet,.066,stone,.155)
+    if(g===f){
+      pavedApron(g,-1.48,.043,2.96,1.691,4,3,.109,.051)
+      for(const k of sides){
+        const w=g.w/2-1.094
+        ledge(g,k*(1.094+w/2),.598,w,fillet,.066,stone,.155)
+      }
+    }else ledge(g,0,.598,g.w,fillet,.066,stone,.155)
+    for(const y of [3.606,6.716])ledge(g,0,y,g.w,fillet,.066,stone,.155)
   }
-  const side=returns[1]
-  for(const x of [-1.641,1.641])for(const y of [1.831,5.283])
-    light(side,'stair-'+x+'-'+y,x,y,1.341,1.853,3,'segmental',4)
-  light(side,'loft',0,8.041,1.091,1.069,2,'casement',3)
+  for(const k of sides){
+    const side=returns[k]
+    for(const x of [-1.641,1.641])for(const y of [1.831,5.283]){
+      light(side,'stair-'+x+'-'+y,x,y,1.341,1.853,3,'segmental',4)
+      jointedArch(face(side,x,.081),{width:1.368,base:y-.926,spring:y+.696,rise:.234,
+        band:.156,count:9,rows:5,key:false,palette:[red,buff],joint:.008,arris:.007})
+    }
+    light(side,'loft',0,8.041,1.091,1.069,2,'casement',3)
+    for(const y of [.598,3.606,6.716])ledge(side,0,y,side.w,fillet,.066,stone,.164)
+    if(k<0)ivy(side,[[-3.236,1.607,.131,.401,1.477],[-3.278,3.153,.113,.452,.786],
+      [-2.728,3.704,.173,.963,.28],[-3.193,4.286,.152,.504,.695]])
+  }
   const {front:entry,rear:yard,returns:flanks}=range(s,'school-door',[122.91,185.08],[120.64,179.79],
     6.32,5.91,2.19,buff,{setback:.592,hip:true,ends:[-1,1]})
   const spring=lobby(entry,0,1.447,2.362,{paint:oak,step:.252,paired:true,fan:.723,round:true,setback:.55})
@@ -131,7 +150,7 @@ function yards(s){
   for(const [id,a,b,d,h,r,wall,bays,door] of [
     ['shed',[92.88,172.69],[96.94,171.74],7.89,3.39,1.66,buff,2,1],
     ['mews',[101.91,175.51],[96.24,157.54],1.57,3.22,.69,red,5,2],
-    ['mews-end',[105.15,157.94],[110.24,155.86],1.71,4.58,1.31,buff,2,0],
+    ['mews-end',[96.489,158.318],[101.805,157.93],1.71,4.58,1.31,buff,2,0],
     ['side',[129.26,178.04],[130.96,181.87],4.27,4.79,1.32,buff,2,1],
     ['court',[140.39,163.18],[146.83,160.92],2.44,4.27,.87,red,3,0]
   ]){
@@ -144,9 +163,11 @@ function yards(s){
     }
     if(d>2)back(rear,bays,[],door)
   }
-  for(const [x,z,X,Z,h] of [[122.49,161.88,124.91,167.05,1.81],[122.91,185.08,126.79,193.49,1.18],
-      [118.46,174.33,120.64,179.79,1.84],[95.89,157.68,90.48,159.72,1.96],
-      [98.21,158.61,103.41,157.22,1.87],[110.48,155.7,111.65,158.15,1.71]]){
+  // Close the south walk onto the shoulder of Wesley's tower.
+  // Leave the east end of the school facing its own little court.
+  for(const [x,z,X,Z,h] of [[122.49,161.88,124.91,167.05,1.81],[122.91,185.08,125.021,194.82,1.18],
+      [118.266,174.041,120.64,179.79,1.84],[96.187,157.615,90.48,159.72,1.96],
+      [90.48,159.72,87.788,163.43,1.96]]){
     const f=frontage(s,[x,z],[X,Z]),w=f.w
     if(z===185.08){
       f.box(0,.036,0,w,.643,.373,red)
@@ -156,11 +177,56 @@ function yards(s){
     }else f.box(0,h/2-.26,0,w,h+.52,.31,red)
     ledge(f,0,(z===185.08?.32:h)-.025,w+.076,fillet,.095,stone,.311)
     f.block(0,0,w,.31,false)
+    for(const k of sides){
+      const u=k*w/2
+      if(x===90.48&&k<0)continue
+      const d=z===185.08?.351:.407
+      f.box(u,h/2-.238,0,d,h+.603,d,red)
+      f.box(u,h-.097,0,d+.065,.049,d+.066,buff)
+      f.box(u,h+.114,0,d+.123,.135,d+.112,old)
+      f.box(u,h+.208,0,d+.047,.054,d+.054,dress)
+      if(x===122.49&&k<0){
+        f.box(u,h+.267,0,.372,.091,.372,stone)
+        f.ball(u,h+.427,0,.163,.172,.163,dress)
+        for(const v of [.265,1.553]){
+          f.cyl(u-.238,v,0,.025,.025,.171,iron,10)
+          f.box(u-.201,v-.086,0,.149,.023,.038,iron)
+        }
+      }
+    }
   }
+}
+
+// In 1909 this is still an open strip between the two buildings.
+// Use the three entrances to set the service walk, keeping a railed
+// planted edge only at the street. Planting and surfaces conjectural.
+function schoolWalk(s){
+  const dust={...gravel,priority:14,colour:'#b7a98a'}
+  parcel([[87.788,163.43],[90.48,159.72],[96.372,157.651],[101.809,157.908],
+    [110.214,177.789],[101.601,177.385],[88.822,176.854]],dust)
+  path([[102.47,176.03],[100.33,167.81],[98.461,159.791]],1.817)
+  parcel([[89.47,199.03],[116.86,187.51],[122.91,185.08],[125.021,194.82],
+    [95.756,207.811],[87.11,201.474]],dust)
+  parcel([[89.96,200.114],[102.056,195.181],[104.287,199.978],[93.417,204.692]],{...lawn,priority:15})
+  parcel([[105.127,194.207],[122.641,186.734],[124.88,194.721],[107.257,198.274]],{...lawn,priority:15})
+  path([[87.04,201.46],[89.31,199.953],[101.633,194.859],[117.635,188.254],
+    [120.169,187.31],[120.351,186.074]],1.372)
+  path([[89.963,201.253],[95.456,205.573],[104.883,201.659],[119.19,195.863],[122.577,194.316]],1.583)
+  path([[104.883,201.659],[105.232,198.597],[103.438,193.963]],2.147)
+  path([[120.169,187.31],[117.941,192.817],[119.19,195.863]],1.322)
+  for(const [x,z,h,species] of [[93.921,201.446,6.884,'birch'],[108.893,194.779,5.242,'holly'],
+    [120.984,191.782,6.211,'lime'],[91.273,161.225,4.847,'holly']])
+    standard(s,x,z,h,species,{spread:.779})
+  for(const [x,z,h] of [[123.31,190.438,.971],[123.118,189.659,.891],[122.778,188.954,.843],
+    [123.548,191.35,1.386],[123.634,192.177,1.133],[123.955,192.837,.934],[122.713,190.437,.741],
+    [108.353,195.416,.979],[109.036,195.846,.756],[110.19,195.374,1.036],
+    [91.813,160.101,.611],[92.453,159.79,.917],[93.278,159.522,1.142],[94.267,159.209,1.234],
+    [94.793,159.946,.664],[95.131,158.813,.971]])shrub(s,x,z,h)
 }
 
 export function innNorth(s){
   school(s)
   club(s)
   yards(s)
+  schoolWalk(s)
 }

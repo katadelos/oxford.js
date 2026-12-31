@@ -34,9 +34,9 @@ function forecourt(a,b,width,rows=2,offset=0,rise=.061){
 // New Road, c.1907. Survey metres east and south from SP 51000 06500.
 export function newRoad(lots){
   bathCourt()
-  canalFront()
+  canalFront(lots)
   probateRegistry()
-  chapelCorner()
+  chapelCorner(lots)
   forecourt([115.8,334.41],[117.624,335.329],2.543,3)
   forecourt([117.624,335.329],[124.1,338.59],1.802,2,.741)
   forecourt([124.1,338.59],[132.233,342.684],2.543,3)

@@ -1,4 +1,5 @@
 import {recorder} from '../core/inspection.js'
+import {bulwarks,schoolLane} from './bulwarks.js'
 import {wallingfordRoads} from './wallingford.js'
 import {canalBanksRoads} from './canalBanks.js'
 import {northCanalRoads} from './northCanal.js'
@@ -148,13 +149,11 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,...leafieldRoads,
   ...fulbrookUplandsRoads,
   ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...wallingfordRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
-  // Bulwarks Lane between the high school and the coal wharf (OS 1900).
-  [[[41,227],[42.09,245.12],[59,252.02],[66,254.94],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
-  [[[140.8,218],[133,220],[115.46,224.57],[96,233.04],[78,243],[66.5,247.1],[59,252.02]],2.1,false],
+  bulwarks,schoolLane,
   [[[146.9,234],[140.08,234.21],[133.1,234.9],[131.93,234.95]],2.1,true],
   // St Peter's perimeter walk turns square into the open east gate.
   [[[151.7,246],[145.06,245.33],[139.2,245.56],[132,248.09],[125.6,251.34],[116.68,256],[112.83,258.23],[111.86,262.09],
-    [105.99,266],[115.37,284.16],[124.5,276.24],[130.53,273.46],[138.19,270.54],[147.12,266.52],[147.38,262.4],[147.52,259.32],[149.45,258.69],[156.7,258.69]],1.65,false],
+    [105.99,266],[114.653,282.646],[124.5,276.24],[130.53,273.46],[138.19,270.54],[147.12,266.52],[147.38,262.4],[147.52,259.32],[149.45,258.69],[156.7,258.69]],1.65,false],
   // The Builder, 18 May 1901. The southern playground enters Corridor
   // No. 1 from the rear. The street entrance faces the forecourt.
   [[[154.06,311.72],[150.45,312.8],[147.11,314.18],[142,317.4],[126,323]],2.7,true],

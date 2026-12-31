@@ -79,6 +79,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     const kind=cabTypes[name]?name:undefined
     const cart={model,kind,motor,steer:0,driver:character(id,journey?.role??(kind?coachman:carrier)),body:null,
       frame:{rear:{},horse:{}}}
+    if(name==='coal-cart'||name==='goods-cart')cart.consignment=name
     yard.outfit(cart)
     const detach=display.hitch(cart)
     cart.release=()=>{
@@ -168,6 +169,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
         cart.backing=p.speed<0
         cart.pace=Math.abs(p.speed)*.001
         cart.odometer=p.travel*.001
+        if(cart.consignment)cart.load=p.action
         if(cart.duty)yard.team(cart,p)
         if(!cart.motor){
           alignTeam(cart,x,z,u,v,p,rig)

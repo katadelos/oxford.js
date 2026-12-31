@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {vehicleDisplay} from '../../src/activity/traffic.js'
+import {packages,packagePosition,handPosition,wharfHand} from '../../src/activity/wharfCart.js'
 import {cabTypes,rearAxle} from '../../src/activity/cabSeats.js'
 import {Tack} from '../../src/engine/simulation/protocol.js'
 import {roadFleet} from '../../tools/sim-traffic.js'
@@ -137,7 +138,7 @@ export async function vehicles(actors,ground,write){
   // integer multiple of the stride, nor of the other axle's travel.
   const drivers=[],singles=new Map()
   for(const cart of teams){
-    const kind=cart.kind??'carrier'
+    const kind=cart.consignment??cart.kind??'carrier'
     const parts=costumes.get(cart.driver)
     const team=parts.filter(piece=>piece.batch.horsePose)
     const horses=team.map(({batch,offset,phase})=>{
@@ -179,9 +180,15 @@ export async function vehicles(actors,ground,write){
         clips.add(box)
       }
     }
-    for(const {joint,batch} of parts){
+    if(cart.consignment){
+      for(const k of [0,1]){
+        const p=wharfHand(kind,k)
+        for(let j=0;j<24;j++)actors.pose(kind+'-porter-'+k,figurePose(p,p.clip,j/24))
+      }
+    }
+    for(const {joint,batch,slot} of parts){
       if(batch.horsePose)continue
-      const name=kind+'-'+joint
+      const name=kind+'-'+(slot===undefined?joint:'load')
       if(clips.has(name))continue
       // A rigid axle needs one mesh at its hub. The sampler turns it
       // about that point and steers the shafts independently of the bed.
@@ -197,6 +204,11 @@ export async function vehicles(actors,ground,write){
   const passenger={...character(0,aviator),patron:true}
   for(let i=0;i<16;i++)actors.pose('fare',figurePose(passenger,seated,i/16))
   freight(actors,paint,horseFrame,driverRig())
-  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,stride,backStride,tack:Object.keys(Tack)}))
+  // The same lift as the browser, sampled into the native clip's +Z axes.
+  const transfers=Array.from({length:packages},(_,i)=>Array.from({length:33},(_,j)=>{
+    const t=j/32,[x,y,z]=packagePosition(i,t)
+    return [[-z,y,x],handPosition(i,t,0),handPosition(i,t,1)]
+  }))
+  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,transfers,stride,backStride,tack:Object.keys(Tack)}))
   console.log(teams.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
 }

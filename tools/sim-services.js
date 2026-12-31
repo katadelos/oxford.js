@@ -1,4 +1,5 @@
 import {mm,survey,axis} from './sim-survey.js'
+import {wharfRoute} from './sim-wharf.js'
 import {trafficPlan} from './sim-traffic.js'
 import {morris} from '../src/activity/bullnose.js'
 import {motorCentre,motorEye} from '../src/activity/motorSeats.js'
@@ -46,7 +47,12 @@ function streetServices(routes,{elevation,streetClear,plots}){
     kind,seat:spec.seat.map(mm),driver:driverSeat(kind).elements.slice(12,15).map(mm),
     axle:mm(rearAxle(kind)),pair:!!spec.pair
   }))
-  function service({route,stand,motor,speed,start,clearOfGate,front,destination}){
+  function service({route,stand,motor,speed,start,clearOfGate,front,destination,wharf}){
+    if(wharf){
+      const index=routes.length
+      routes.push(wharfRoute(wharf,(a,b)=>elevation(...world(a,b))))
+      return {wharf:index}
+    }
     if(!route){
       if(!stand)return {work:mm(speed)}
       const {x,z,heading}=stand
@@ -69,7 +75,7 @@ function streetServices(routes,{elevation,streetClear,plots}){
   }
   const vehicles=fleet.map(cart=>{
     const {offsets,radii}=envelope(cart)
-    return {id:cart.id,vehicle:cart.motor?.spec.make??cart.kind??'carrier',service:service(cart),
+    return {id:cart.id,vehicle:cart.motor?.spec.make??cart.kind??cart.consignment??'carrier',service:service(cart),
       discs:offsets.map((at,i)=>[mm(at),mm(radii[i])])}
   })
   // Use the atlas order for portable drive commands. Selectable rigs share a

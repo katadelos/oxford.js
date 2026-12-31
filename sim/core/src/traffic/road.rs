@@ -45,14 +45,23 @@ impl Path {
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Track {
     Duty(u32),
-    Freight { route: u32, slot: u32, clock: u64 },
+    Freight {
+        route: u32,
+        slot: u32,
+        clock: u64,
+    },
     Trip(Path),
     Standing,
+    Wharf {
+        route: u32,
+        stop: usize,
+        elapsed: u64,
+    },
 }
 impl Track {
     pub fn line<'a>(&'a self, c: &'a City) -> (&'a [Point], &'a [i32]) {
         match self {
-            Self::Duty(i) => {
+            Self::Duty(i) | Self::Wharf { route: i, .. } => {
                 let Route {
                     points, lengths, ..
                 } = &c.routes[*i as usize];

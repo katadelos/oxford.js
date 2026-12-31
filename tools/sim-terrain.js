@@ -4,8 +4,9 @@ import {tileSize} from '../src/landscape/terrainTiles.js'
 export {tileSize,tiledSamples} from '../src/landscape/terrainTiles.js'
 
 // Away from a measured carriageway or kerb, use a compact sample of the
-// same graded surface under the wheels. Oxford keeps the original 4 m
-// sample spacing. The valley has a coarser sheet and Wallingford its own.
+// same graded surface under the wheels. The wharf has a closer survey
+// for footsteps across open yards, where the nearest walking graph node
+// may be up on a bridge. The stacked warehouse floors have their own decks.
 export function drivingTerrain(sample){
   function sheet(a,b,e,s,pitch){
     const cols=1+Math.ceil((e-a)/pitch),rows=1+Math.ceil((s-b)/pitch)
@@ -16,7 +17,7 @@ export function drivingTerrain(sample){
     }
     return {x:a*1000,z:b*1000,cols,step:pitch*1000,data}
   }
-  return [sheet(-1500,-1500,1750,1250,4),sheet(9000,16500,10500,18000,8),
+  return [sheet(-144,142,68,306,.25),sheet(-1500,-1500,1750,1250,4),sheet(9000,16500,10500,18000,8),
     sheet(-27000,-12500,9500,10600,24)]
 }
 

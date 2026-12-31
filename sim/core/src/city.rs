@@ -134,6 +134,7 @@ pub enum RoadService {
     Yard(StationDuty),
     Motor(u32),
     Drive(DrivingSpec),
+    Wharf(u32),
 }
 impl Vehicle {
     pub fn driving(&self) -> Option<&DrivingSpec> {
@@ -405,6 +406,19 @@ impl City {
                     }
                     RoadService::Work(pace) => !(1..=9000).contains(pace),
                     RoadService::Motor(route) => scheduled(*route, "motor").is_none(),
+                    RoadService::Wharf(route) => scheduled(*route, "wharf").is_none_or(|r| {
+                        r.speed <= 0
+                            || r.start != 0
+                            || r.points.first() != r.points.last()
+                            || r.stops.is_empty()
+                            || r.stops[0].at != 0
+                            || r.stops.windows(2).any(|s| s[0].at >= s[1].at)
+                            || r.stops.iter().any(|s| {
+                                !(1..=3600 * HZ).contains(&s.wait)
+                                    || !(-1..=1).contains(&s.direction)
+                                    || s.at >= *r.lengths.last().unwrap()
+                            })
+                    }),
                     RoadService::Yard(d) => scheduled(d.route, "yard").is_none_or(|r| {
                         d.clear <= 0
                             || d.clear >= d.front

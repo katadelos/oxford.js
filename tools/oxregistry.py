@@ -303,9 +303,9 @@ plots(CENTRAL+"innNorth", "innNorth", "new-inn-hall",
       "school school-door reform-club mews shed mews-end side court", "wesleyMemorial michaelsNorth")
 plots(CENTRAL+"innEast", "innEast", "new-inn-hall",
       "frewin-yard tool-shed workroom stone-store east-row 20 shoe-corner shoe-yard shoe-wing", "hallStreet unionWest")
-plots("union/unionWest", "unionWest", "new-inn-hall", "central-girls", "innEast")
+plots("union/unionWest", "unionWest", "new-inn-hall", "central-girls linton-school", "innEast")
 plots(CENTRAL+"innBacks", "innBacks", "bulwarks",
-      "hall school return-wing wing annex shed store shop", "stPeterBailey hanningtonHall")
+      "school return-wing classroom wing shed store", "stPeterBailey hanningtonHall")
 plots("union/stPeterBailey", "stPeterBailey", "new-inn-hall-street", "st-peter-le-bailey", "wyaston hallStreet")
 plots("union/wyaston", "wyaston", "new-inn-hall-street", "wyaston", "stPeterBailey hallStreet wesleyMemorial")
 plots("colleges/frewinSouth", "frewinSouth", "clarendon",
@@ -358,6 +358,7 @@ GROUPS = [
     (r"^county-hall/", builders("districts/west/countyHall", "millQuarter")),
     (r"^castle-street/", entries("districts/west", "castleStreet")),
     (r"^new-road/", entries("districts/west", "newRoad")),
+    (r"^canal-wharf/office$", builders("districts/west/worcester", "worcester")),
     (r"^canal-wharf/", builders("districts/west/canalWharf", "wharf")),
     (r"^tidmarsh/", entries("districts/west", "tidmarsh")),
     (r"^hythe/", entries("districts/west", "hythe")),
@@ -395,7 +396,10 @@ GROUPS = [
     ]),
     (r"^st-michaels/yards/", builders("districts/george/georgeSE", "michaelsYards")),
     (r"^george/south-east/", builders("districts/george/georgeSE", "southEastShops")),
-    (r"^george/south-west/", builders("districts/george/georgeSW", "southWestShops")),
+    (r"^george/south-west/49-57$", builders("districts/george/georgeSW", "southWestShops")),
+    (r"^george/south-west/", builders("districts/george/georgeSW", "georgeSW")),
+    (r"^george/high-school/", builders("districts/george/georgeHighSchool", "georgeHighSchool")),
+    (r"^george/mews/", builders("districts/george/georgeMews", "georgeMews")),
     (r"^(gloucester-green/|friars-entry/|red-lion/|george/|george-corn-exchange$|worcester-)", [
         *entries("districts/central", "greenFront greenRanges"),
         *entries(NORTH, "friarsEntry redLionFront redLionYards redLionSouth"),

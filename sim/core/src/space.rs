@@ -259,8 +259,11 @@ impl City {
             .min()
             .map(|(_, y, edge)| (edge, y))
     }
-    fn terrain_level(&self, x: i32, z: i32) -> Option<i32> {
+    fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
         for t in &self.terrain {
+            if t.step > max_pitch {
+                continue;
+            }
             let (u, v) = (x - t.x, z - t.z);
             if u < 0 || v < 0 {
                 continue;
@@ -305,7 +308,7 @@ impl City {
         if let Some(h) = self.bank_level(x, z) {
             return Some(h);
         }
-        let terrain = self.terrain_level(x, z);
+        let terrain = self.terrain_level(x, z, i32::MAX);
         // A compact weight dies away at the search radius. Merely crossing
         // the bisector of two survey points cannot create another kerb.
         let mut sum = 0i64;
@@ -346,7 +349,13 @@ impl City {
         }
     }
     pub fn ground(&self, x: i32, z: i32, range: i32, road: bool) -> Option<[i32; 3]> {
-        if !road && let Some(y) = self.bank_level(x, z) {
+        // Only use terrain sampled at footstep spacing for a pedestrian.
+        // A coarse valley sheet would blend across walls and landings.
+        if !road
+            && let Some(y) = self
+                .bank_level(x, z)
+                .or_else(|| self.terrain_level(x, z, 500))
+        {
             return Some([x, z, self.road_level(x, z, 0).unwrap_or(y)]);
         }
         let graph = if road { &self.road } else { &self.walk };

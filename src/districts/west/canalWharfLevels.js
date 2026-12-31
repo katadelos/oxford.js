@@ -1,6 +1,92 @@
 import {millBridges,castleMillLanding} from './castleMillBridgeLevels.js'
 import {canalLevel} from '../../survey/lockSites.js'
 
+// Local x along the front, z out into the yard. The doors, the timber
+// deck and the grading of the apron all take their levels from here.
+function store(a,b,A,B,d,level){
+  const w=Math.hypot(A-a,B-b),c=(A-a)/w,t=(B-b)/w,x=(A+a)/2,z=(B+b)/2
+  return {a,b,A,B,w,d,level,c,t,x,z}
+}
+export const wharfBays={
+  coal:store(-92.79,206.77,-73.39,215.19,8.21,canalLevel+.689),
+  office:store(-72.57,179.53,-72.72,153.99,5.41,-4.988),
+  stables:store(-129.77,161.58,-99.76,157.9,5.64,canalLevel+.987),
+  landing:store(-120.93,173.54,-108.26,171.14,3.34,canalLevel+.683),
+  'end-store':store(13.83,252.06,6.49,249.69,7.15,canalLevel+.974),
+  'weigh-house':store(46.83,283.38,48.79,279.65,3.54,-3.348)
+}
+const rooms=Object.values(wharfBays)
+// Infer a single flight behind the east bin. Trim it on two board
+// joints. Leave both through aisles clear under the loading doors.
+const pitch=(wharfBays.coal.d-.64)/37
+export const coalStair={x:6.953,z:-.32-30*pitch,w:1.108,h:3.32,n:18,tread:24*pitch/18}
+export function coalWalk(a,b,feet,snap,clear){
+  const p=wharfBays.coal,s=coalStair
+  const u=a-p.x,v=b-p.z,x=u*p.c+v*p.t,z=v*p.c-u*p.t
+  const run=z-s.z,dx=Math.abs(x-s.x)
+  if(run>=0&&run<s.n*s.tread&&dx<s.w/2+.194){
+    if(dx>s.w/2-.197)return null
+    const step=p.level+s.h*(1+Math.floor(run/s.tread))/s.n
+    return snap||Math.abs(step-feet)<.28?step:null
+  }
+  if(feet<p.level+s.h/2)return clear?p.level:null
+  if(z>-.612||z<.612-p.d||Math.abs(x)>p.w/2-.612)return null
+  if(run<0&&run>-.24&&dx<s.w/2+.194)return null
+  // The upper cases stand along the back wall and in the blank bay
+  // between the hoists. The column bases below do not cross this floor.
+  for(const [X,Z] of loftCases)if(Math.abs(x-X)<.82&&Math.abs(z-Z)<.802)return null
+  return p.level+s.h
+}
+export const loftCases=[[-7.914,-6.843,2],[-6.702,-6.843,1],[-5.49,-6.843,1],
+  [-.667,-1.354,2],[.563,-1.354,1],[4.891,-6.814,2],[3.664,-6.814,1]]
+
+// New Road WM. A level timber bed on bearers, with short paved
+// runs up to the two irons. Leave the narrow pit joint open.
+export const scaleDeck={x:50.09,z:282.67,bearing:.482,level:-3.283,width:3.14,half:3.52,run:1.187,drop:.121}
+const along=Math.sin(scaleDeck.bearing),across=Math.cos(scaleDeck.bearing)
+function scaleLevel(a,b){
+  const {x,z,level,width,half,run,drop}=scaleDeck,u=a-x,v=b-z
+  if(Math.abs(u*across+v*along)>width/2)return
+  const d=Math.abs(v*across-u*along)-half
+  if(d<=run)return level-drop*Math.max(0,d)/run
+}
+// At the basin head the short slope between the sill and quay
+// follows the handcart. At the office it takes out the lower yard
+// grade. Positive distance runs away from either door.
+export const yardRamps=[
+  {bay:wharfBays['end-store'],x:0,back:false,width:1.942,run:2.58,drop:.483},
+  {bay:wharfBays.office,x:8.72,back:true,width:1.582,run:1.986,drop:.152},
+  {bay:wharfBays.office,x:-8.72,back:true,width:1.582,run:1.86,step:.124,drop:.549}
+]
+export function storeBed(a,b,h){
+  for(const p of rooms){
+    const x=a-p.x,z=b-p.z
+    const r=Math.max(Math.abs(x*p.c+z*p.t)-p.w/2,Math.abs(z*p.c-x*p.t+p.d/2)-p.d/2)
+    if(r>5.5)continue
+    const weight=Math.max(0,Math.min(1,(5.5-r)/3.5))
+    h+=(p.level-.119-h)*weight*weight*(3-2*weight)
+  }
+  return h
+}
+export function storeFloor(a,b){
+  if(a>46&&b>277){
+    const top=scaleLevel(a,b)
+    if(top!==undefined)return top
+  }
+  for(const {bay:p,x,back,width,run,drop,step=0} of yardRamps){
+    const u=a-p.x,v=b-p.z
+    if(Math.abs(u*p.c+v*p.t-x)>width/2)continue
+    const z=v*p.c-u*p.t,d=back?-z-p.d:z
+    if(d>=0&&d<=run)return p.level-step-drop*d/run
+  }
+  for(const p of rooms){
+    const u=a-p.x,v=b-p.z
+    if(Math.abs(u*p.c+v*p.t)>p.w/2)continue
+    const z=v*p.c-u*p.t
+    if(z<=.042&&z>=-p.d-.042)return p.level
+  }
+}
+
 // OXWOCPBA figs 8–10. Left bank looking out from Bridge 244. Follow
 // the turn into the shorter arm on both sides of the tongue. Widths
 // include a small bedding allowance behind the face of the coping.
@@ -13,6 +99,14 @@ const terminal=[tongue.at(-1),[7.37,242.75],[6.04,246.64],south[0]]
 const dock=[northern.at(-1),tongue[0]]
 
 export const landings=[northern,tongue,south,terminal,dock]
+// Keep the bed and all five rows of flags going round the four
+// outer corners. The timber fender ends with the south face.
+export const quayCorners=[[northern,dock],[dock,tongue],[tongue,terminal],[terminal,south]]
+const returns=quayCorners.map(([first,second])=>{
+  const [x,z]=second[0],[a,b]=first.at(-2),[A,B]=second[1]
+  const u=Math.hypot(x-a,z-b),v=Math.hypot(A-x,B-z)
+  return {x,z,c:(x-a)/u,t:(z-b)/u,C:(A-x)/v,T:(B-z)/v}
+})
 const strips=landings.flatMap(line=>line.slice(1).map(([X,Z],i)=>{
   const [x,z]=line[i],length=Math.hypot(X-x,Z-z)
   return {x,z,length,c:(X-x)/length,t:(Z-z)/length}
@@ -22,11 +116,20 @@ const strips=landings.flatMap(line=>line.slice(1).map(([X,Z],i)=>{
 // square at the island store and beside the warehouse wicket.
 export const aprons=[
   [-142.93,181.81,-.34,1.28,2.36,4.85,.88],
+  [-84.78,165.721,.976,-.217,2.09,3.07,.56],
   [-83.38,173.86,.97,.243,2.19,2.63,.57]
 ].map(([x,z,u,v,width,run,drop])=>{
   const length=Math.hypot(u,v)
   return {x,z,c:u/length,t:v/length,width,run,drop}
 })
+
+// Fall away from the last course of flags at the two blind ends.
+// Wheels cross these joints obliquely on the turn into the stores.
+for(const [line,station,width,run,drop] of [[dock,3.22,6.42,1.76,.258],[terminal,.368,5.84,2.34,.302]]){
+  const [[a,b],[A,B]]=line,length=Math.hypot(A-a,B-b)
+  const c=(B-b)/length,t=(a-A)/length
+  aprons.push({x:a+3.34*c-station*t,z:b+3.34*t+station*c,c,t,width,run,drop,head:.51})
+}
 
 // Pacey's south kerb to the Tidmarsh coal merchant's gate.
 const paceys=millBridges[1],station=17.95
@@ -74,6 +177,12 @@ export function canalWharfLevel(x,z,ground){
     if(v<-.16||v>3.34)continue
     const u=a*s.c+b*s.t
     if(u>-.39&&u<s.length+.39)return Math.max(ground,canalLevel+(v<.59?.54:.51))
+  }
+  for(const s of returns){
+    const a=x-s.x,b=z-s.z
+    if(a*s.c+b*s.t<0||a*s.C+b*s.T>0)continue
+    const v=Math.max(a*s.t-b*s.c,a*s.T-b*s.C)
+    if(v>=0&&v<=3.34)return Math.max(ground,canalLevel+(v<.59?.54:.51))
   }
   for(const s of aprons){
     const a=x-s.x,b=z-s.z,u=a*s.c+b*s.t

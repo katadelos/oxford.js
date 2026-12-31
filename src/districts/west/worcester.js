@@ -1,3 +1,8 @@
+import {wharfRange,windowLight,bay,gallery,counter,pigeonholes} from './wharfRooms.js'
+import {gasPendant} from '../../architecture/sittingRoom.js'
+import {boardedGate} from '../../colleges/parksBoundary.js'
+import {frontage} from '../../union/streetFabric.js'
+import {stack} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -249,28 +254,55 @@ export function dispensary(){
 }
 
 function wharfOffice(s){
-  // Wharfinger's house and office on the Worcester Street edge of the
-  // goods yard. The rear and the low hipped roof appear in fig 28.
-  const f=plot(s,-72.57,179.53,-72.72,153.99,5.41,6.42,2.04,stone,2.72)
+  // Wharfinger’s house and office on the Worcester Street edge of
+  // the goods yard. OA OXWOCPBA fig 28: low hip behind the yard.
+  // Leave the dispatch room open between the street and the gate.
+  const range=wharfRange('office',6.42,2.04,material('ashlar',stone),true)
+  const {front:f,rear}=range
   for(const u of [-11.7,-8.72,-5.79,-2.93,0,2.93,5.79,8.72,11.7]){
-    f.sash(u,4.74,1.24,1.63)
-    if(Math.abs(u)===8.72)f.entry(u,1.23,'#39473d')
-    else f.sash(u,1.83,1.29,1.79)
+    windowLight(f,'upper-'+u,u,4.74,1.24,1.63)
+    windowLight(rear,'loft-'+u,-u,4.76,1.2,1.67)
+    if(Math.abs(u)===8.72){
+      bay(f,'street-'+u,u,1.23,2.351)
+      bay(rear,'yard-'+u,-u,1.345,2.351)
+    }else{
+      windowLight(f,'lower-'+u,u,1.83,1.29,1.79)
+      windowLight(rear,'office-'+u,-u,1.82,1.2,1.67)
+    }
   }
-  const rear=f.side(1)
-  for(const k of both)for(const h of [1.78,4.74])rear.sash(k*1.24,h,1.03,1.63)
-  for(const k of both)f.stack(k*6.92,-2.7,8.57)
-  f.sign('OXFORD CANAL COMPANY',8.72,3.56,.3,5.49,.53,'#40473b','#eed8ad')
-  const back=face(placed(f,0,-5.41,Math.PI,0))
-  for(let j=-4;j<=4;j++)for(const y of [1.82,4.76])back.sash(j*2.84,y,1.2,1.67)
-  const gate=face(placed(s.level(-77,152),-77,152,0,0))
   for(const k of both){
-    gate.wall(k*3.82,0,.82,2.29,.82,brick)
-    gate.box(k*3.82,2.29,0,1.04,.23,1.04,stone)
-    for(let j=0;j<14;j++)gate.box(k*(.13+j*.26),.9,0,.23,1.8,.13,timber)
-    for(const y of [.34,1.51])gate.box(k*1.87,y,0,3.57,.13,.19,iron)
+    for(const h of [1.78,4.74])windowLight(range.right,'return-'+k+'-'+h,k*1.24,h,1.03,1.63,2)
+    stack(f,k*6.92,8.57,-2.7,3,material('brick',brick))
+    counter(f,k*5.67,-1.711,2.624,k>0)
+    pigeonholes(f,k*5.62,-4.777,8)
+    pigeonholes(f,k*10.96,-.633,6)
+    // Braced screens stop short of the central way.
+    for(const z of [-1.124,-4.286]){
+      f.obstacle(k*3.58,z,.147,1.759)
+      for(let j=0;j<10;j++)f.box(k*3.58,1.113,z+(j-4.5)*.166,.086,2.226,.163,timber)
+      for(const y of [.173,1.042,2.204])f.box(k*3.58,y,z,.129,.106,1.691,'#745439')
+    }
   }
-  gate.obstacle(0,0,7.23,.2)
+  gallery(f,5.41,3.334)
+  for(const x of [-8.72,-5.67,0,5.67,8.72])gasPendant(f,x,-2.662,3.201,2.42)
+  counter(f,0,-4.337,3.695)
+  f.sign('OXFORD CANAL COMPANY',8.72,3.411,.187,5.49,.529,'#40473b','#eed8ad')
+
+  // Turn the gate into the yard. The east leaf lies against the
+  // office, clear of the street and of the dray turning off Worcester.
+  const gate=frontage(s,[-78.15,152],[-84.2,152])
+  for(const k of both){
+    const x=k*gate.w/2
+    gate.box(x,.754,0,.793,3.043,.804,brick)
+    gate.box(x,2.29,0,.982,.23,1.013,stone)
+    gate.box(x,2.459,0,.786,.112,.825,stone)
+    gate.obstacle(x,0,.793,.804)
+    boardedGate(gate,x-k*.391,-k,gate.w/2-.397,1.933,true)
+  }
+  const link=frontage(s,[-78.15,152],[-78.13,154.02])
+  link.box(0,.596,0,link.w,2.749,.474,brick)
+  link.box(0,1.972,0,link.w,.143,.571,stone)
+  link.obstacle(0,0,link.w,.474)
 }
 
 export function worcester(s){

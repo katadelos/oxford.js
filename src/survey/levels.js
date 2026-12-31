@@ -1,4 +1,5 @@
 import {surfaces} from '../world/surfaces.js'
+import {stepRise} from './bulwarks.js'
 import {registerCrossings} from './crossings.js'
 import {lambFloor} from '../districts/north/lambLevels.js'
 import {terraceFloor} from '../colleges/worcesterLevels.js'
@@ -9,7 +10,9 @@ import {nearMill} from './millLevels.js'
 import {kebleHeight} from '../colleges/kebleLawnLevels.js'
 import {headingtonDeck} from '../districts/east/headingtonLevels.js'
 import {motteLevel} from '../districts/west/motteLevels.js'
-import {canalWharfLevel} from '../districts/west/canalWharfLevels.js'
+import {canalWharfLevel,storeFloor} from '../districts/west/canalWharfLevels.js'
+import {newRoadWharfFloor} from '../districts/west/newRoadWharfLevels.js'
+import {goodsLevel} from '../districts/west/goodsLevels.js'
 import {railHeight} from '../districts/west/railStationLevels.js'
 import {crossingHeight} from '../rail/crossingLevels.js'
 import {crossings} from '../rail/crossings.js'
@@ -54,7 +57,15 @@ deck((a,b,h,x,z)=>{
   const rise=churchDeck(x,z)
   if(rise!==undefined)return heightAt(...churchBase)+rise
 },[828,122,882,161])
+landing((a,b,h)=>{
+  const rise=stepRise(a,b)
+  if(rise)return h+rise
+},[110,320,116,330])
 deck(motteLevel,[-68,266,4,338])
+deck(newRoadWharfFloor,[19,273,68,306])
+deck(goodsLevel,[-109,163,-82,181],true)
+deck(storeFloor,[-132,151,-71,217])
+deck(storeFloor,[3,248,54,288])
 deck(museumFloor,[143,-68,211,-30])
 const porch=world(randolphPorch.east,randolphPorch.south)
 deck((a,b)=>{
@@ -93,7 +104,7 @@ landing((a,b,h)=>{
   const rise=stockRise(a,b)
   if(rise)return h+rise
 },[-23,50,79,112])
-landing.inside(canalWharfLevel,[-162,128,12,254])
+landing.inside(canalWharfLevel,[-162,128,14,254])
 landing.inside(canalWharfLevel,[-230,110,-225,115])
 landing((a,b,h)=>{
   if(Math.abs(.906*(a+548)-.423*(b+80))>=2.25)return

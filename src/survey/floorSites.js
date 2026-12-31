@@ -14,6 +14,9 @@ import {millLevel} from './millLevels.js'
 import {millStorey} from './millLayout.js'
 import {broadHeight,X,Z,c,s} from '../districts/radcliffe/broadLevels.js'
 import {clearSites} from '../world/obstacles.js'
+import {wharfBays,coalWalk,coalStair} from '../districts/west/canalWharfLevels.js'
+import {goodsLevel} from '../districts/west/goodsLevels.js'
+import {stepRise} from './bulwarks.js'
 
 // Each site owns its surveyed footprint, floor query and vertical sampling range.
 // A query can return a floor height, null for a blocked move or undefined for street level.
@@ -31,6 +34,16 @@ export function floorSites(streetClear){
   add('marketStalls',marketGrid(upperShops[0].x,12),15,18,nearMarketRooms,
     (x,z,y,snap)=>marketLevel(x,z,y,heightAt(x,z),snap),-4,6,.44,249)
   add('worcesterCollege',[-122,26],11,10,nearGarden,gardenFloor,-6,5,.4,250)
+  const coal=wharfBays.coal
+  add('wharf',[coal.x,coal.z-4],14,10,(x,z,a,b)=>{
+    const u=a-coal.x,v=b-coal.z,d=v*coal.c-u*coal.t
+    return Math.abs(u*coal.c+v*coal.t)<coal.w/2&&d<=0&&d>=-coal.d
+  },(x,z,y,snap,a,b)=>coalWalk(a,b,y,snap,streetClear(x,z)),
+  coal.level,coal.level+coalStair.h+.19,.36,263)
+  add('wharf',[-95,172],15,10,(x,z,a,b)=>goodsLevel(a,b)!==undefined,
+    (x,z,y,snap,a,b)=>streetClear(x,z)?goodsLevel(a,b):null,0,0,1,258)
+  add('innBacks',[113,325],3,5,(x,z,a,b)=>stepRise(a,b)>0,
+    (x,z,y,snap,a,b)=>streetClear(x,z)?heightAt(x,z)+stepRise(a,b):null,0,0,1,240)
   for(const room of Object.values(millRooms)){
     const m=room.point(0,-room.depth/2)
     const [u,v]=room.point(room.width/2,0),[p,q]=room.point(-room.width/2,0)

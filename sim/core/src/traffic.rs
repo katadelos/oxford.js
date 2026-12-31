@@ -8,6 +8,7 @@ mod passenger;
 mod player;
 mod queues;
 mod road;
+mod wharf;
 mod work;
 mod yard;
 use crate::{
@@ -69,6 +70,10 @@ impl Driver {
     ) -> bool {
         let model = &city.vehicles[self.model as usize];
         let before = self.pose;
+        let limit = self.wharf_limit(city);
+        if limit == 0 {
+            return false;
+        }
         let conflict = |next| {
             if let Some(id) = blocked(before, next, model) {
                 Some(id)
@@ -96,10 +101,14 @@ impl Driver {
         }
         let (p, len) = self.track.line(city);
         let Some(&end) = len.last() else { return false };
-        let v = self.desired;
+        let v = if limit == i32::MAX {
+            self.desired
+        } else {
+            self.desired.min((limit as i64 * 1820).isqrt() as i32)
+        };
         self.pose.speed = v;
         self.remainder += v;
-        let dist = (self.remainder / HZ as i32).clamp(-self.at, end - self.at);
+        let dist = (self.remainder / HZ as i32).clamp(-self.at, (end - self.at).min(limit));
         self.remainder %= HZ as i32;
         self.at += dist;
         if dist == 0 && self.at < end && (self.shift == self.pull || self.pose.kind == kind::MOTOR)
@@ -255,6 +264,12 @@ impl Driver {
             self.at = 0;
             return false;
         }
+        if let Track::Wharf { stop, elapsed, .. } = &mut self.track {
+            *stop = 0;
+            *elapsed = 0;
+            self.at = 0;
+            return false;
+        }
         self.pose.speed = 0;
         self.desired = 0;
         self.route(Track::Standing);
@@ -367,7 +382,12 @@ impl Traffic {
             }
             // The stress population can repeat through routes, never
             // reserved berths or their single-track approaches.
-            if j >= count && matches!(v.service, RoadService::Yard(_) | RoadService::Hire(_)) {
+            if j >= count
+                && matches!(
+                    v.service,
+                    RoadService::Yard(_) | RoadService::Hire(_) | RoadService::Wharf(_)
+                )
+            {
                 continue;
             }
             let mut pose = Pose {
@@ -406,6 +426,20 @@ impl Traffic {
                     place(&mut pose, &path.points, &path.lengths, path.start);
                     used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
                     (Track::Duty(duty.route), path.start, 0)
+                }
+                RoadService::Wharf(route) => {
+                    let line = &city.routes[route as usize];
+                    place(&mut pose, &line.points, &line.lengths, 0);
+                    used.insert((pose.x.div_euclid(6400), pose.z.div_euclid(6400)));
+                    (
+                        Track::Wharf {
+                            route,
+                            stop: 0,
+                            elapsed: 0,
+                        },
+                        0,
+                        line.speed,
+                    )
                 }
                 RoadService::Motor(r) => {
                     let path = &city.routes[r as usize];
@@ -509,6 +543,14 @@ impl Traffic {
                                     .lengths
                                     .last()
                                     .is_none_or(|&l| d.at > l)
+                        }
+                        Track::Wharf { route, stop, elapsed } => {
+                            c.routes.get(*route as usize).is_none_or(|r| {
+                                !matches!(c.vehicles[d.model as usize].service, RoadService::Wharf(i) if i == *route)
+                                    || *stop > r.stops.len()
+                                    || *elapsed > r.stops.get(*stop).map_or(0, |s| s.wait)
+                                    || d.at > *r.lengths.last().unwrap()
+                            })
                         }
                         Track::Freight { route, slot, clock } => {
                             *clock > crate::MAX_TICK

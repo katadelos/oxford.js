@@ -47,7 +47,7 @@ function tub(s,x,z,fruit){
 
 // A working two-wheeler, cf. MERL market cart 55/300. Deck, tailboard
 // irons, painted rails and the carrier's particular load are inferred.
-function marketCart(s,joint){
+function marketCart(s,joint,empty){
   axle(s,joint,0,.73,oak)
   for(let i=0;i<8;i++)s.box(0,.935,(i-3.5)*.178,2.36,.08,.173,planks[i%4])
   for(const d of sides){
@@ -86,8 +86,10 @@ function marketCart(s,joint){
     for(const y of [1.05,1.193,1.311])s.ball(-1.197,y,z,.008,.013,.013,steel)
     s.pipe([[-1.077,1.368,d*.731],[-1.186,1.368,d*.726],[-1.211,1.368,d*.625]],.011,iron)
     s.ring([-1.211,1.347,d*.625],axis.x,.028,.006,steel,14,5)
-    tub(s,-.757,d*.325,d>0?russets:cookers)
-    tub(s,-.041,d*.325,d>0?cookers:russets)
+    if(!empty){
+      tub(s,-.757,d*.325,d>0?russets:cookers)
+      tub(s,-.041,d*.325,d>0?cookers:russets)
+    }
   }
   s.box(.84,1.48,0,.49,.091,1.53,oak)
   s.bar([1.078,1.495,-.765],[1.078,1.495,.765],.026,ash)
@@ -102,8 +104,8 @@ function marketCart(s,joint){
 
 // Local +X points towards the horse. The shafts of a two-wheeler are
 // fixed to the bed. On four wheels they follow the turning forecarriage.
-export function tradeCart(s,joint,kind){
-  if(!kind)marketCart(s,joint)
+export function tradeCart(s,joint,kind,empty=false){
+  if(!kind)marketCart(s,joint,empty)
   else if(kind==='landau')landau(s,joint)
   else if(kind==='wagonette')wagonette(s,joint)
   else coachwork(s,joint,kind)

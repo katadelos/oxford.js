@@ -219,12 +219,12 @@ function railing(s,A,B,{entry=false,church=false,plain=false}={}){
 function gates(s){
   const north=[136.01,223.44],left=[139.44,232.19],right=[140.77,235.95],south=[144.05,244.5]
   const rail=(a,b,settings)=>railing(s,a,b,settings)
-  rail([126,225],[134,221])
+  rail([125.891,223.442],[134,221])
   rail([134,221],north)
   rail(north,left)
   rail(left,right,{entry:true})
   rail(right,south)
-  rail([134.58,244.13],south,{plain:true})
+  rail([134.354,244.092],south,{plain:true})
   rail([145,246],[149.1,257.4],{church:true})
   rail([149.1,257.4],[149.8,260],{entry:true})
   rail([149.8,260],[151.7,265.6],{church:true})

@@ -2,7 +2,8 @@ import {placed,retain} from '../core/placement.js'
 import {streetRange} from '../architecture/stoneRange.js'
 import {material} from '../architecture/materials.js'
 import {building} from '../architecture/building.js'
-import {face,pitch,sides,pi,brickHead} from '../architecture/range.js'
+import {face,pitch,sides,pi,brickHead,gradedSill} from '../architecture/range.js'
+import {historicDoor} from '../architecture/craft/historicDoor.js'
 import {jointedPassage} from '../architecture/masonry/jointedPassage.js'
 import {jointedArch,stoneBed} from '../architecture/masonry/jointedStone.js'
 import {brickPanel} from '../architecture/masonry/brickwork.js'
@@ -327,6 +328,48 @@ function twinGables(s){
   ridge(g,0,9.961,-3.604,3)
 }
 
+// The two pinched plots carry the ridge back from the road. The
+// shallow lean workshop stops short of the Baptist east wall, leaving
+// its little passage open. Rear openings are an interpretation.
+function schoolReturn(s,id,from,to,depth,eaves,rise,wall){
+  const f=frontage(s,from,to),w=f.w
+  const plane=face(f,-w/2,-depth/2,-pi/2)
+  plane.w=depth
+  const {front,rear,ends}=streetRange({id:'new-inn-hall/'+id,period:1909,
+    source:'OS city plate and EA heights. Baptist Chapel surveyed east flank.',
+    inferred:'Gable, classroom side, front hatch and stair lights.',
+    depth:w,eaves,wall,roof:{rise,cover:grey},gableEnds:sides,endDepth:{1:.577,'-1':.42}},plane)
+  for(const side of [front,rear])gutter(side,eaves)
+  const street=ends[1],yard=ends[-1]
+  if(id==='workshop-end'){
+    for(const [k,g] of [yard,street].entries()){
+      historicDoor(g,{id:'yard-door',x:0,head:'square',sill:gradedSill(g,0,.923),height:2.148,width:.923,
+        kind:'boarded',paint:k?green:oak,hardware:'strap'})
+      ledge(g,0,2.318,1.302,fillet,.046,dress,.127)
+      light(g,'vent',0,3.054,.729,.796,2,'casement',3)
+    }
+    for(const side of [front,rear])for(const x of [-5.879,-4.433]){
+      // Only the last four metres show in the narrow yard.
+      const u=side===front?x:-x
+      light(side,'side-'+x,u,2.194,1.041,1.203,3,'casement',3)
+      brickHead(side,u,2.812,1.041,red)
+    }
+    return
+  }
+  for(const g of [street,yard]){
+    light(g,'loft',0,eaves+.443,.852,1.138,2,'casement',3)
+    brickHead(g,0,eaves+1.012,.873,chocolate)
+    for(const k of sides)g.beam(0,eaves+rise+.035,.086,k*w*.518,eaves-.063,.086,.137,old)
+  }
+  // Upper room looks over the court at the back of Hannington.
+  for(const u of [-6.958,-4.667,-2.358])for(const y of [1.85,4.827]){
+    const x=-u
+    light(rear,'court-'+u+'-'+y,x,y,1.062,1.738,3,'sash',4,putty)
+    brickHead(rear,x,y+.87,1.064,chocolate)
+  }
+  return {front:street,rear:yard}
+}
+
 // Further south on the west side of the street. The school has two
 // pavilion doors of its own. Leave the alley and the narrow blind flank
 // beside the last pair clear of doorsteps.
@@ -336,14 +379,16 @@ export function schoolNeighbours(s){
     ['school-north',[161.44,286.74],[160.11,283.05],17.92,6.68,2.91,red,[-.94,.94],-.94],
     ['school-south',bend,south,5.78,8.81,2.97,red,[-1.24,1.24],1.24],
     ['school-lodgings',end,bend,8.22,9.32,2.83,lime,[-6.24,-3.12,0,3.12,6.24],0],
-    ['workshop-end',gap,end,19.26,4.13,1.57,stone,[],0],
+    ['workshop-end',gap,end,14.12,4.13,.868,stone,[],0],
     ['yard-pair',[180.88,332.91],gap,9.62,7.01,2.76,red,[-1.24,1.24],-1.24]
   ]){
     const w=Math.hypot(to[0]-from[0],to[1]-from[1])
-    const {front:f,rear}=house(s,{id:'new-inn-hall/'+id,source:'OS city plate and EA roof heights.',
+    const gabled=id==='school-north'||id==='workshop-end'
+    const range=gabled?schoolReturn(s,id,from,to,depth,eaves,rise,wall):house(s,{id:'new-inn-hall/'+id,source:'OS city plate and EA roof heights.',
       inferred:'Eaves, lost upper storeys, joinery, paint and door positions.',from,to,depth,eaves,rise,wall,
       pots:stations.length?[[w*.5-.754,3]]:[],setback:.451})
     if(!stations.length)continue
+    const {front:f,rear}=range
     for(const x of stations){
       if(x===door){
         const y=lobby(f,x,1.13,2.328,{step:.159,paint:wall===lime?green:oak,round:wall===lime,
@@ -359,7 +404,10 @@ export function schoolNeighbours(s){
         else architrave(f,x,y,width,h,y<7)
       }
     }
-    f.course({y:.42,height:.527,z:.018,depth:.137,material:old})
+    for(const k of sides){
+      const u=door+k*.622,end=k*f.w/2
+      if(k*(end-u)>.02)f.box((u+end)/2,.42,.018,Math.abs(end-u),.527,.137,old)
+    }
     ledge(f,0,3.278,f.w)
     ledge(f,0,eaves-.299,f.w,fillet)
     back(rear,stations.length,eaves>8?[4.851,7.657]:[4.933])

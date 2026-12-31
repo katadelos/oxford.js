@@ -6,6 +6,7 @@ import {journeys,motorRoute} from '../src/activity/motorRoutes.js'
 import {lane,path} from '../src/activity/routes.js'
 import {spatialIndex} from '../src/core/spatial.js'
 import {broadCabs,gilesCabs,stationCabs} from '../src/activity/cabs.js'
+import {wharfRounds} from './sim-wharf.js'
 
 // The model index fixes the horse coat, driver and clip in both viewers.
 // Only the rank cabs and scheduled services have a specific street here.
@@ -37,7 +38,8 @@ export function roadFleet(){
   }
   for(const [seed,motor] of journeys.entries())add({motor,seed})
   // The last standing at Oxford station is available for hire.
-  add({kind:'brougham'})
+  add({kind:'brougham',stationHire:true})
+  for(const wharf of wharfRounds)add({wharf,consignment:wharf.vehicle,speed:wharf.speed})
   return fleet
 }
 
@@ -63,7 +65,7 @@ export function trafficPlan(free,paved){
   const station=fleet.filter(c=>c.duty)
   rank(broad,fleet.slice(0,broadCabs.length),11)
   rank(giles,fleet.slice(broadCabs.length,broadCabs.length+gilesCabs.length))
-  rank(stationStand,[...station,fleet.at(-1)])
+  rank(stationStand,[...station,fleet.find(c=>c.stationHire)])
   const drivable=(x,z)=>!paved(x,z)&&free(x,z)&&
     !ranks.at(x,z)?.some(p=>(p.x-x)**2+(p.z-z)**2<1.48**2)
   const roads=cabRoads()

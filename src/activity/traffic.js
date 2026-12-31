@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {stable,pairs} from './coats.js'
 import {tradeCart} from './cart.js'
+import {consignments,packages,packagePosition,wharfHands} from './wharfCart.js'
 import {cabTypes,driverSeat,isPair,rearAxle,carriagePose} from './cabSeats.js'
 import {horseBatches} from './horseSkin.js'
 import {bit,terret,padRing} from './harness.js'
@@ -145,11 +146,17 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   else if(source.coachman?.action==='climb')hands.groom(source.coachman,null,time,shade,root)
   if(source.passenger)hands.fare(source.passenger,root,time,shade)
   for(const piece of pieces){
-    const {batch,colour,joint,bones}=piece
+    const {batch,colour,joint,bones,slot}=piece
+    let pose=bones?bones[0]:frames[joint]
+    if(slot!==undefined){
+      const transfer=(source.load??0)*packages*.001-slot
+      if(transfer<=0)continue
+      pose=matrix.makeTranslation(...packagePosition(slot,transfer)).premultiply(root)
+    }
     const part=piece.far&&d>46?piece.far:batch,mesh=part.mesh
     const i=nextInstance(mesh)
     part.pose?.(i,bones)
-    mesh.setMatrixAt(i,bones?bones[0]:frames[joint])
+    mesh.setMatrixAt(i,pose)
     mesh.setColorAt(i,colour)
     // Track this team through changes in the visible draw order.
     mesh.motionActors??=[]
@@ -166,8 +173,8 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
   batches.push(reins)
   const seatDriver=drivers(crowd,reins)
   const white=new T.Color()
-  function vehicle(kind){
-    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind))
+  function vehicle(kind,empty){
+    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind,empty))
     return parts.map(({geometry,joint})=>{
       const batch={geometry}
       batches.push(batch)
@@ -175,6 +182,13 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
     })
   }
   const freight=vehicle()
+  const wagon=vehicle(undefined,true)
+  const cargo=new Map()
+  for(const [name,build] of Object.entries(consignments)){
+    const [batch]=coachParts(build)
+    batches.push(batch)
+    cargo.set(name,Array.from({length:packages},(_,slot)=>({batch,slot,colour:white})))
+  }
   const models=Object.fromEntries(Object.keys(cabTypes).map(kind=>[kind,vehicle(kind)]))
   const singles=new Map(),teams=new Map()
   function horse(coat,paired){
@@ -198,7 +212,8 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
   const costumes=new Map()
   function outfit(cart){
     const {driver,kind}=cart
-    const pieces=(kind?models[kind]:freight).map(piece=>({...piece}))
+    const parts=cart.consignment?wagon.concat(cargo.get(cart.consignment)):kind?models[kind]:freight
+    const pieces=parts.map(piece=>({...piece}))
     const paired=isPair(kind)
     const coats=cart.duty?[]:paired?pairs[driver.id%pairs.length]:[stable[driver.id%stable.length]]
     coats.forEach((coat,i)=>{
@@ -332,6 +347,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
       draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation,hands,shade)
+      if(cart.source.consignment)wharfHands(cart.source,root,crowd,yaw,elevation,shade,cart.distance)
       if(cart.distance<70){
         const axle=rearAxle(cart.kind)
         shade(rear.x+axle*u,cart.rearY,rear.z+axle*v,1.87,1.46,yaw)

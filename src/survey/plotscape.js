@@ -119,6 +119,11 @@ function* exclusionMask(){
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // OS 1900 and St Peter's HIA p5. Leave the schoolyards and
+    // parish gardens open, before the interwar college ranges and
+    // the later halls beside Wesley. Keep the wharf cart yards clear.
+    [[-71,142],[44,154],[107,142],[130,184],[183,327],[195,364],
+      [136,353],[47,301],[-78,240],[-147,213],[-151,155]],
     // Frewin and the shop courts between Cornmarket and New Inn Hall Street.
     [[132,195],[194,170],[245,152],[270,148],[301,231],[333,323],[278,348],[194,368]],
     // The Market block, including the open yards off the Golden Cross and Turl.

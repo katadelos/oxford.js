@@ -23,8 +23,13 @@ module.exports=async function districtJobs(root,ids,local=false){
     define:{'import.meta.worldCompiler':'false'},
     plugins:[{name:'survey-drawing',setup(ctx){
       ctx.onResolve({filter:/\/landscape\/trees\.js$/},()=>({path:path.join(root,'tools/district-plans.js')}))
-      ctx.onResolve({filter:/\/(landscape\/terrain|core\/site)\.js$/},
-        args=>({path:args.path,external:true,sideEffects:false}))
+      // A live garden may also reach terrain via ../terrain.js. Exclude
+      // the same module from the drawing regardless of the importer's path.
+      const live=new Set(['src/landscape/terrain.js','src/core/site.js'].map(file=>path.join(root,file)))
+      ctx.onResolve({filter:/\/(terrain|site)\.js$/},args=>{
+        if(live.has(path.resolve(args.resolveDir,args.path)))
+          return {path:args.path,external:true,sideEffects:false}
+      })
     }}]
   })
   for(const info of Object.values(result.metafile.outputs))

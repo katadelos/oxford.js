@@ -11,7 +11,7 @@ import {grid} from '../../survey/southRoads.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 
 import {millBridges} from './castleMillBridgeLevels.js'
-import {landings,aprons,canalRamps,rampRun,rampHeight} from './canalWharfLevels.js'
+import {landings,quayCorners,aprons,canalRamps,rampRun,rampHeight,storeBed} from './canalWharfLevels.js'
 
 const [northern,tongue,south,terminal,dock]=landings
 const granite=material('weatheredAshlar','#a39785'),silt=material('brick','#70564b')
@@ -33,9 +33,9 @@ function landingBeds(){
     const [x,z,w]=line[i],u=X-x,v=Z-z
     return {x,z,u,v,r:w/2,dr:(W-w)/2,len:u*u+v*v}
   }))
-  gradeTerrain(-150,157,55,285,(X,Z,h)=>{
+  gradeTerrain(-150,148,56,290,(X,Z,h)=>{
     const [a,b]=grid(X,Z)
-    if(b<158||a< -150||a>55||b>285)return h
+    if(b<158||a< -150||a>55||b>285)return storeBed(a,b,h)
     let bank=60
     for(const {x,z,u,v,r,dr,len} of arms){
       const t=Math.min(1,Math.max(0,((a-x)*u+(b-z)*v)/len))
@@ -49,6 +49,16 @@ function landingBeds(){
     const inside=Math.max(0,Math.min(1,Math.max(yard/7,goods/5)))
     const apron=canalLevel+.54+.037*Math.max(0,bank-3)
     h+=(apron-h)*inside
+    // The last cart turn crosses the edge of the modern podium twice.
+    // Carry the fall from the scales down to the terminal doors in a
+    // single grade. Keep the high side against the New Road wall.
+    const x=a-16.21,z=b-256.58,along=.928*x+.372*z,side=.928*z-.372*x
+    const weight=Math.min(1,(a-8)/5,(58-a)/5,(b-252)/5,(279-b)/6,(side+13)/10,(16-side)/4)
+    if(weight>0){
+      const bed=Math.min(-3.46,-5.767+.066*Math.max(0,along)+.046*Math.max(0,side))
+      h+=(bed-h)*weight
+    }
+    h=storeBed(a,b,h)
     if(bank>=7)return h
     const grade=canalLevel+Math.max(-1.1,Math.min(.54,bank*.29-.22))
     const t=Math.max(0,(bank-3)/4)
@@ -58,6 +68,8 @@ function landingBeds(){
 
 function channel(s,line){
   for(let i=1;i<line.length;i++){
+    // At the covered dock the internal landing rails close the water.
+    if(line===berth&&i===3)continue
     const p=line[i-1],q=line[i],f=stretch(s,p,q)
     const n=Math.ceil(f.w/1.6)
     for(let j=0;j<n;j++){
@@ -123,6 +135,10 @@ function pointFlags(s,joints){
 // the north, a lower timber rubbing piece against the southern yard.
 function edge(s,points,timber=false){
   const joints=mitres(points)
+  for(const [first,second] of quayCorners){
+    if(first!==points&&second!==points)continue
+    joints[points===first?points.length-1:0]=mitres([first.at(-2),second[0],second[1]])[1]
+  }
   if(points===tongue){
     joints[3]=[-2.13,-.797]
     pointFlags(s,joints)
@@ -245,6 +261,7 @@ export function wharfQuays(s){
   parcel([[-150,162],[-138,211],[-121,221],[-108.3,209.7],...south.slice(6)],grit)
   parcel([[-95.2,207.6],[-67,191],[-43,201],[14,213],[44,230],[54,250],[70,284],[62,294],
     [45,295],[20,279],[-38,249],[-100,224],[-100,215],...south.slice(0,5).reverse(),...terminal.slice(0,-1).reverse(),...tongue.slice(6,-1).reverse()],grit)
+  path([[-81.13,144],[-81.13,152],[-81.4,160]],4.4,track)
   for(const route of [
     [[-75,189],[-78.7,183.8],[-89,186],[-104,184],[-113,181.8],[-119,182.3]],
     [[-80,185],[-80.3,170],[-83,159],[-108,165],[-125,168.5]],

@@ -559,6 +559,9 @@ final class SimulationDisplay {
                     let hub = at + root.act(SIMD3(0,rig.tip_y,rig.tip_x))
                     let bed = root*xAxis(-rig.tip)
                     activity.place(name+"-0", at: hub, rotation: bed, scale: 1)
+                    if name == "coal-cart" || name == "goods-cart" {
+                        fleet.transfer(name,row.action,hub,bed,activity)
+                    }
                     let rearHub = at + root.act(SIMD3(0,0.73,team.rear))
                     activity.place(name+"-1",at:rearHub,rotation:root*xAxis(-rig.rear_roll),scale:1)
                     if team.front {
