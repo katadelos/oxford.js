@@ -441,7 +441,7 @@ function advance(road,deadline){
 export function prepareRoad(city,eye){
   if(!upcoming||upcoming.large||upcoming.uploaded)return
   if(!upcoming.ready)advance(upcoming,performance.now()+3)
-  else if(upcoming.within(eye.x,eye.z,156))upcoming.uploaded=!upcoming.geometry||city.prepareGround(upcoming.geometry)
+  else if(city&&upcoming.within(eye.x,eye.z,156))upcoming.uploaded=!upcoming.geometry||city.prepareGround(upcoming.geometry)
 }
 
 export function groundDetail(mesh,levels,index,view,walls,eye){

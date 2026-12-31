@@ -163,7 +163,9 @@ function draw(t){
   const {x,y,z}=camera.position
   const ground=elevation(x,z),height=y-ground
   const drop=nav.controls.enabled?nav.predict(t,height):null
-  towns.update(x,z,height,display.range,false,camera,nav.controls.target,drop)
+  // Follow mode writes a new look target every frame. Only an orbit
+  // needs a second centre for loading streets as the gesture settles.
+  towns.update(x,z,height,display.range,false,camera,nav.controls.enabled?nav.controls.target:null,drop)
   backend.terrain?.()
   watch()?.catch(failed)
   const seconds=snapshots.time/Unit.HZ

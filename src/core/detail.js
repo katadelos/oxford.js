@@ -659,7 +659,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     skylineArrivals.clear()
   }
   update.prepareSkyline=(camera,renderer,deadline,city)=>{
-    if(import.meta.webgpu&&profile.compact)prepareRoad(city,camera.position)
+    if(!profile.compact||import.meta.webgpu)prepareRoad(city,camera.position)
     if(performance.now()>=deadline)return
     if(!import.meta.webgpu)boxes.preparePage(renderer)
     const now=performance.now()
@@ -957,7 +957,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
     // A sun refresh renders from the same eye immediately before
     // colour. Keep the previous colour pose for motion prediction.
     if(!shadowView){
-      if(import.meta.webgpu&&profile.compact)followRoad(eye,road?prior:null)
+      // Full-size road cuts are built from the survey as we approach.
+      // Start the next cut on foot too, before it enters the near view.
+      if(!profile.compact||import.meta.webgpu)
+        followRoad(eye,(profile.compact?driving:!orbiting)?prior:null)
       prior.copy(eye)
       attitude.copy(camera.quaternion)
     }

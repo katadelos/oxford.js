@@ -496,9 +496,12 @@ export function districts(source,install,retire,failed){
     // After a larger turn admit the newly visible skyline even mid-drag.
     const sweeping=covered&&now<sweepingUntil&&(!profile.compact||Math.abs(bearing.dot(camera.quaternion))>.94)
     const settle=pivot&&travel>.01&&idle&&!sweeping
+    // Keep a moving street plan inside the existing 32 m retention
+    // margin. Re-ranking every few steps also retires shadow casters.
+    const stride=idle?(pivot?4:8):64
     const rotated=lastAspect!==camera.aspect||tight&&!covered||!sweeping&&(
       Math.abs(bearing.dot(camera.quaternion))<(!profile.compact&&idle?.99995:.992)||
-      !profile.compact&&camera.position.distanceToSquared(origin)>(idle?16:64*64))
+      !profile.compact&&camera.position.distanceToSquared(origin)>stride*stride)
     if(now>=nextRetry||rotated||settle||committed!==!!drop?.committed||shifted||lastLens!==lens||lastRange!==range||travel>=(profile.compact?14:48)||Math.abs(lastRadius-radius)>=250){
       // Give walking, carriage and flight approaches a runway before
       // crossing the mandatory ring. Never extrapolate a map jump.

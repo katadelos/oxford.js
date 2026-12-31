@@ -507,11 +507,13 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     return shadow.needsUpdate||!!city?.repairVolume(shadow)
   }
   function shadowVolume(){
-    // Two projections may share the caster list. Only crop a repair
-    // when the street is the sole projection using this pass.
-    if(!wide.visible&&!sun.shadow.needsUpdate&&city)
-      return city.repairVolume(sun.shadow)??sun.shadow.getFrustum()
-    return (wide.visible&&needsDepth(wide)?wide:sun).shadow.getFrustum()
+    // Both maps share one caster list. A lone repair needs only the
+    // retired district's texels, even with both projections visible.
+    const town=wide.visible&&needsDepth(wide)
+    const {shadow}=town?wide:sun
+    if(city&&!shadow.needsUpdate&&(!town||!needsDepth(sun)))
+      return city.repairVolume(shadow)
+    return shadow.getFrustum()
   }
   return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}
 }
