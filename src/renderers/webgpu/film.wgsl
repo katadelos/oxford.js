@@ -5,11 +5,11 @@
 @group(0) @binding(7) var<storage,read> exposure:vec4f;
 @group(0) @binding(8) var highlights:texture_2d<f32>;
 @group(0) @binding(9) var bloom:texture_2d<f32>;
-var<workgroup> readings:array<vec3f,128>;
+var<workgroup> readings:array<vec4f,128>;
 
 @compute @workgroup_size(16,8)
 fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id:vec3u){
-  var reading=vec3f(0.);
+  var reading=vec4f(0.);
   for(var k=0u;k<4u;k++){
     let grid=id.xy*2u+vec2u(k&1u,k>>1u);
     let uv=(vec2f(grid)+.5)/vec2f(32.,16.);
@@ -20,7 +20,8 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     // Track bright surfaces independently of the geometric mean. A single
     // glint has little influence, a broad sunlit wall has considerable area.
     let limits=mix(vec3f(.008,.56,1.3),vec3f(.00016,.17,.65),u.camera.y);
-    reading+=weight*vec3f(log2(clamp(luminance,limits.x,1.8)),1.,smoothstep(limits.y,limits.z,luminance));
+    let sampleLight=clamp(luminance,limits.x,1.8);
+    reading+=weight*vec4f(log2(sampleLight),1.,smoothstep(limits.y,limits.z,luminance),sqrt(sampleLight));
   }
   readings[i]=reading;
   for(var n=64u;n>0u;n>>=1u){
@@ -36,8 +37,9 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     // gateway keeps its modelling as the dark surround fills the frame.
     let shade=(1.-smoothstep(-5.6,-3.4,level))*(1.-smoothstep(.015,.11,bright));
     let daylight=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9)+.64*shade;
-    let glare=smoothstep(.002,.12,bright);
-    let dark=clamp(.36*(log2(.0055)-level)-.60*glare,-1.5,1.8);
+    // A square-root mean responds to lit facades and discounts bare flames.
+    let field=2.*log2(readings[0].w/readings[0].y);
+    let dark=clamp(.62*(log2(.006)-field),-3.5,2.8);
     let stops=mix(daylight,dark,u.camera.y);
     // Interpolate in stops so equal changes in either direction subtend
     // the same ratio. Compress the much slower dark recovery for play.
@@ -94,15 +96,11 @@ fn eyeResponse(sceneColour:vec3f)->vec3f{
   // beyond the shaded stock. Like the meter, this is outside history.
   let local=max(0.,dot(sceneColour,vec3f(.2126,.7152,.0722)));
   let shade=smoothstep(.13,1.12,log2(max(.0001,exposure.w)));
-  let c=sceneColour*(1.+.77*(1.-u.camera.y)*shade*(.072/(.072+local)));
+  let c=sceneColour*(1.+.77*shade*(.072/(.072+local)));
   if(u.camera.y<=0.){return c;}
   let light=dot(c,vec3f(.2126,.7152,.0722));
-  let rods=u.camera.y*(1.-smoothstep(.001,.045,light));
-  let grey=dot(c,vec3f(.085,.694,.221));
-  let blueGrey=grey*vec3f(.84,.98,1.18);
-  // Saturating rod response after adaptation. Local hue and contrast
-  // follow the incident light even where the cones give little signal.
-  return mix(c,blueGrey,.74*rods)+blueGrey*(u.camera.y*.030/((.0027+grey)*(1.+5.*light)));
+  // Lose colour discrimination in dim light without raising luminance.
+  return mix(c,vec3f(light),.34*u.camera.y*(1.-smoothstep(0.,.025,light)));
 }
 // Hold the linear scale through middle grey and pale masonry. Above
 // half scale, join with unit slope and retain colour in sunlit edges.

@@ -90,7 +90,7 @@ kernel void traceStreet(constant View& v [[buffer(0)]],
                 if(d<.15f || d>lampRadius[kind] || nl<=0) continue;
                 ray lampRay(at+.026f*normal,to/d,.02f,d-.12f);
                 if(query.intersect(lampRay,scene).type==intersection_type::none)
-                    light+=candlepower[kind]*(nl/d*lampExposure(v.lightRight.w)/(.46f+d*d));
+                    light+=candlepower[kind]*(nl/d*lampBeam(kind,to.y/d)*lampGain(v)/(.46f+d*d));
             }
         }
         fraction=1-smoothstep(4.f,8.f,travel);

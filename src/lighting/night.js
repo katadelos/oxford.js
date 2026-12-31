@@ -74,9 +74,10 @@ function scalePoints(renderer,scene,camera){
 const step=8
 const headers=cells*cells+townCells*townCells
 const lampsBase=headers+1025
-// Order is shared with the street-light shaders. Bound the outer fringe
-// of the 35, 60, 1200 and 15 candlepower pools at compile time.
-export const lampReach=[11,14,30,9]
+// Cull gaslight where even a face turned directly towards it receives
+// less than about .08 lux (I / r²). The arc reaches the full 30 m
+// visibility survey. Keep the order in sync with tools/lanterns.rs.
+export const lampReach=[21,28,30,14]
 const lampFixture=[-1.125,-1,-1.25,-1.375]
 // Positive fixture values carry sqrt(cd/m² / 36). Quantise before
 // writing either the glass or the list so both paths agree on dim rooms.

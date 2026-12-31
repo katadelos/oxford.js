@@ -63,7 +63,10 @@ fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f
   let filmNormal=normalize(waterNormal);
   let nv=clamp(dot(filmNormal,eye),.001,1.);
   let grazing=schlickWeight(nv);
-  let dry=f0+(max(vec3f(1.-rough),f0)-f0)*grazing;
+  // The diffuse pigment includes light scattered between grains.
+  // Only the smooth part of a dry face can return a street image.
+  let coat=select(1.-smoothstep(.38,.83,sqrt(a)),1.,conductor>0.||enamel);
+  let dry=coat*(f0+(max(vec3f(1.-rough),f0)-f0)*grazing);
   let fresnel=mix(dry,vec3f(.021+.979*grazing),wet*(1.-conductor));
   let cone=mix(a,mix(.115,.016,continuous)+.075*sqrt(variance),continuous);
   let ray=reflect(-eye,filmNormal);
@@ -97,7 +100,7 @@ fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f
     let distribution=a2/(denom*denom);
     // Height-correlated Smith masking with a linear fit to each root.
     let masking=.5/max(.0001,mix(2.*nv*incidence,nv+incidence,a));
-    let f=f0+(1.-f0)*schlickWeight(dot(eye,halfway));
+    let f=mix(coat,1.,wet)*(f0+(1.-f0)*schlickWeight(dot(eye,halfway)));
     light+=direct*(diffuse*(1.-f)+f*(distribution*masking));
   }
   return light;

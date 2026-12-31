@@ -165,7 +165,7 @@ vertex Drop weatherParticle(uint i [[vertex_id]],uint id [[instance_id]],
                 // return a narrow warm flash over the blue of the street.
                 float alignment = saturate(dot(delta,ray)*rsqrt(max(.01f,rr)));
                 float glint = snow ? .39f+.27f*alignment : .47f+2.12f*pow(alignment,4.f);
-                float power = visible*glint*lampExposure(v.lightRight.w)*(1.-rr/(range*range))/(2.+rr);
+                float power = visible*glint*lampGain(v)*(1.-rr/(range*range))/(2.+rr);
                 float3 intensity=lamp.w<0 ? float3(.14,.92,.9)*candlepower[kind].r : candlepower[kind];
                 light += intensity*power;
             }

@@ -4,9 +4,15 @@ import simd
 // Linear radiance shared by the sky, surfaces, glass and water. Keep the
 // aligned triples and the final four parameters in sync with Lighting.h.
 struct SkyLight {
-    let rim, glow, top, direct, zenith, ground, beam: SIMD3<Float>
+    let rim, glow, top: SIMD3<Float>
+    let direct: SIMD4<Float> // Disc tint and pre-exposure per cd/m².
+    let zenith, ground, beam: SIMD3<Float>
     let side, forward, diagonal, cross: SIMD3<Float>
     let sky: SIMD4<Float>
+
+    // Blend the two metering ranges over eight stops of incident light.
+    // A closed cloud deck changes the adaptation even at a fixed hour.
+    var darkAdaptation: Float { smooth(-9,-1,log2(direct.w)) }
 
     // The sky is symmetric about the solar meridian. Each point stands
     // for the pair at +/- azimuth. Equal steps in sin(elevation) and
@@ -28,7 +34,7 @@ struct SkyLight {
     // band 2 (Ramamoorthi & Hanrahan, 2001). In the sun's frame the
     // azimuthally odd terms vanish. The remaining polynomial interpolates
     // the measured horizontal illuminance and zero at the nadir exactly.
-    init(rim: SIMD3<Float>, glow: SIMD3<Float>, top: SIMD3<Float>, direct: SIMD3<Float>,
+    init(rim: SIMD3<Float>, glow: SIMD3<Float>, top: SIMD3<Float>, direct: SIMD4<Float>,
          beam: SIMD3<Float>, sun: SIMD4<Float>, diffuse: Float, albedo: SIMD3<Float>, clear: Float) {
         typealias RGB = SIMD3<Float>
         let slope = SIMD2(sun.x,sun.z)
@@ -266,7 +272,7 @@ struct Atmosphere: Equatable {
         [61,81500,26400,0.000042]
     ]
 
-    private func photometry(_ air: SIMD4<Float>) -> (beam: Float, sky: Float) {
+    private func photometry(_ air: SIMD4<Float>) -> (beam: Float, sky: Float, gain: Float) {
         let height = solarAltitude
         let data = Self.daylight
         var i = 1
@@ -279,15 +285,15 @@ struct Atmosphere: Equatable {
         let moon = 0.2*pow(up,0.6)*smooth(5,12,-height)
         let transmission = 0.73*air.x+0.27*air.y
         // Use the same weather compensation under a fully risen moon.
-        // The camera keeps a separate exposure for gaslight.
+        // The lamp table already includes the Lambertian 1/pi.
         let adaptation = min(1,max(0,height/16))+smooth(5,12,-height)
-        let gain = a.w*pow(b.w/a.w,t)*pow(transmission,-0.61*adaptation)/Float.pi
+        let gain = a.w*pow(b.w/a.w,t)*pow(transmission,-0.61*adaptation)
         let curtains: Float = sky.w>0 && weather != 5 ? 0.002*smooth(5,12,-height) : 0
         let source = (direct+moon)*air.x
         let beam = source*discAccess
         let scattered = (source-beam)*max(0,sun.y)
         let diffuseSky = (diffuse+0.14*moon*up)*air.y+curtains+scattered
-        return (beam*gain,diffuseSky*gain)
+        return (beam*gain/Float.pi,diffuseSky*gain/Float.pi,gain)
     }
 
     var light: SkyLight {
@@ -327,7 +333,7 @@ struct Atmosphere: Equatable {
         // Mixed pavement, soil and vegetation under the lower hemisphere.
         // Snow lies between the traffic lanes, rain darkens the substrate.
         let ground = mix(RGB(0.185,0.159,0.132)*(1-0.32*rain),[0.51,0.54,0.58],snow)
-        return SkyLight(rim:rim,glow:glow,top:top,direct:direct,beam:beam,
+        return SkyLight(rim:rim,glow:glow,top:top,direct:SIMD4(direct,energy.gain),beam:beam,
                         sun:sun,diffuse:energy.sky,albedo:ground,clear:clear)
     }
     // Colour stop, precipitation intensity, mist and custom-weather flag.

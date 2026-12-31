@@ -475,6 +475,7 @@ fn poseVertex(v:Vertex,m:Motion,elapsed:f32)->Surface{
     }
     local=vec4f(local,1.)*pose;
     normal=vec4f(normal,0.)*pose;
+    if(m.action.w<0.){local.y+=(m.feet.x+m.feet.y*local.z)*(1.-v.uv.x/127.);}
     if(v.joints.x>=7u&&v.joints.x<=12u){
       let left=v.joints.x%2u==1u;
       var plant=select(vec3f(m.feet.w,m.incline.xy),m.feet.xyz,left);
@@ -908,7 +909,6 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   // starts at the same tangential offset when looking into the room.
   let shift=(cosine*glassNormal-eye)*(path/1.52);
   let ray=reflect(-eye,glassNormal);
-  let night=view.weather.y;
   let ambient=view.skyLight.rgb*openSky;
   let mask=skylineMask(probe,ray,.09+.15*(1.-clarity));
   let vault=smoothstep(-.08,.06,ray.y)*(1.-mask)*openSky;
@@ -933,13 +933,15 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
     let opacityGlass=1.-dot(transmission,vec3f(.2126,.7152,.0722));
     return vec4f(reflected*returned/opacityGlass,opacityGlass);
   }
-  var inside=vec3f(.022,.021,.018)*(1.-.92*night);
+  var inside=vec3f(.022,.021,.018);
   if(clarity>0.&&angle>.015&&abs(n.y)<.15){
     let dir=vec3f(-dot(eye.xz,along),-eye.y,max(.04,angle));
     let decor=interior(room+vec2f(dot(shift.xz,along),shift.y),dir,seed,footprint);
-    inside=mix(inside,decor*(.08+.24*ambient)*(1.-.92*night),clarity);
+    inside=mix(inside,decor*(.08+.24*ambient),clarity);
     *power=mix(1.,.09+2.85*decor.r,clarity*(1.-came));
   }
+  // Unlit rooms borrow skylight. Lamp and reflection stay separate.
+  inside*=min(vec3f(1.),4.*ambient);
   *power*=dot(transmission,vec3f(.2126,.7152,.0722));
   var result=(inside+.14*lit)*transmission+reflected*returned;
   if(pane){
@@ -947,7 +949,7 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
     result*=mix(vec3f(.88,1.,.97),vec3f(1.04,1.01,.94),cut);
     result*=1.-.31*clarity*(1.-smoothstep(0.,.084,min(edge.x,edge.y)));
   }
-  return vec4f(mix(result,vec3f(.027,.024,.02)*(.12*(1.-night)+ambient),came),opacity);
+  return vec4f(mix(result,vec3f(.027,.024,.02)*ambient,came),opacity);
 }
 fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,seed:f32,room:vec2f,code:f32,terrain:bool)->vec4f{
   // Masonry weathering and the light field share the same local datum.
@@ -1520,7 +1522,12 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   }else if(code<0.||kind==17.){
     if(d<55.){
       let swatch=i32(round(-1.-code));
-      let slot=swatch%64;
+      var slot=swatch%64;
+      // Enamel, dog hair, spectacle rims, sideburns and satchel leather.
+      if(slot==48){slot=30;}
+      if(slot==49||slot==51){slot=2;}
+      if(slot==50){slot=25;}
+      if(slot==60){slot=24;}
       let draft=swatch/64;
       let coat=slot==33||(kind==17.&&code>=0.);
       let hair=coat||slot==2||slot==7||slot==8;

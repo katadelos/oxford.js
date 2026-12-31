@@ -34,12 +34,12 @@ kernel void adapt(texture2d<half,access::read> scene [[texture(0)]],
                   device uint4& rainDraw [[buffer(2)]],
 #endif
                   uint i [[thread_index_in_threadgroup]]) {
-    threadgroup float3 readings[128];
+    threadgroup float4 readings[128];
     float night = eye.y;
     float3 limits = mix(float3(.008,.56,1.3),float3(.00016,.17,.65),night);
     float2 extent=float2(scene.get_width(),scene.get_height());
     float3 response=float3(.2126,.7152,.0722)*balance;
-    float3 reading=0;
+    float4 reading=0;
     for(uint j=i;j<512;j+=128) {
         float2 uv=(float2(j%32,j/32)+.5f)/float2(32,16);
         uint2 p=uint2(extent*uv);
@@ -49,7 +49,10 @@ kernel void adapt(texture2d<half,access::read> scene [[texture(0)]],
             level=eye.z;
             weight*=.18;
         }
-        reading+=weight*float3(log2(clamp(level,limits.x,1.8)),1.,smoothstep(limits.y,limits.z,level));
+        // A square-root mean gives illuminated walls a say in the
+        // exposure without letting the flame itself dominate it.
+        float sample=clamp(level,limits.x,1.8f);
+        reading+=weight*float4(log2(sample),1.,smoothstep(limits.y,limits.z,level),sqrt(sample));
     }
     readings[i]=reading;
     for (uint delta=64; delta>0; delta>>=1) {
@@ -64,8 +67,8 @@ kernel void adapt(texture2d<half,access::read> scene [[texture(0)]],
         float bright = readings[0].z / readings[0].y;
         float shade = (1.-smoothstep(-5.6,-3.4,logMean))*(1.-smoothstep(.015,.11,bright));
         float day = clamp((log2(.18)-logMean)*.32-.17*smoothstep(.03,.34,bright),-.50,.85)+.52*shade;
-        float glare = smoothstep(.002,.12,bright);
-        float dark = clamp(.36*(log2(.0055)-logMean)-.60*glare,-1.5,1.8);
+        float field = 2*log2(readings[0].w/readings[0].y);
+        float dark = clamp(.62*(log2(.006)-field),-3.5,2.8);
         float target = mix(day,dark,night);
         float stops=target;
         if(eye.x>0) {
@@ -76,27 +79,23 @@ kernel void adapt(texture2d<half,access::read> scene [[texture(0)]],
         }
         float3 curve=mix(float3(4.,.60,.83),float3(2.45,.93,1.12),night);
         exposure.curve=float4(curve,stops);
-        exposure.gain=float4(balance*exp2(stops),.72*(1.-night)*smoothstep(.13,1.12,stops));
+        exposure.gain=float4(balance*exp2(stops),.72*smoothstep(.13,1.12,stops));
     }
 }
 
 inline float3 film(float3 colour,constant EyeResponse& eye,float night) {
     colour=max(colour*eye.gain.rgb,0.);
     float grey=dot(colour,float3(.2126,.7152,.0722));
-    // Lift only the toe in a dark room, retaining the full light on the
-    // far side of an open door. Keep the white point on the neutral axis.
+    // Open the shadows when the whole field is dim. Keep a black
+    // surface black and retain the highlight beyond an opening.
     if(eye.gain.w>0) {
-        float lift=1.+eye.gain.w*(.072/(.072+grey));
+        float lift=1.+eye.gain.w*(.072f/(.072f+grey));
         colour*=lift;
         grey*=lift;
     }
-    if (night>0) {
-        float blue = dot(colour,float3(.085,.694,.221));
-        float3 rod = blue*float3(.88,.99,1.13);
-        colour = mix(colour,rod,.74*night*(1.-smoothstep(.001,.045,grey)))
-               + rod*(night*.024/((.0027+blue)*(1.+5.*grey)));
-        grey=dot(colour,float3(.2126,.7152,.0722));
-    }
+    // At low luminance colour discrimination fades. Preserve the
+    // luminance and let each illuminant supply its own colour.
+    colour=mix(colour,float3(grey),.34f*night*(1-smoothstep(0.f,.025f,grey)));
     // A single luminance response holds middle grey and black in place.
     // Its positive toe keeps dark wood legible. Equal leading terms let
     // the shoulder approach display white without clipping the channels.
@@ -261,7 +260,7 @@ kernel void inscatter(constant View& v [[buffer(0)]],
     // at night. Only its directional projection can eclipse the sun.
     bool solar=v.weather.z<4 && v.lantern.w==0;
     uint steps=v.weather.x>=.97f ? 2 : planes>8 ? 4 : 3;
-    float extinction=v.air.w*(1+.44f*v.lightRight.w);
+    float extinction=v.air.w;
     // The broad cloud columns vary slowly across this 112 m volume.
     float nearCloud=cloudTransmission(v.eye.xyz,v);
     float farCloud=cloudTransmission(v.eye.xyz+airRange*ray,v);

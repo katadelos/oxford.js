@@ -18,6 +18,11 @@ struct View {
     float4 bounce;
 #endif
 };
+// Switch-on controls output. The same pre-exposure as the sky then
+// applies to the burner, its lit surfaces and scattering in the air.
+inline float lampGain(constant View& v) {
+    return v.lightRight.w*v.skyLight.direct.w;
+}
 struct Vertex {
     packed_float3 position;
     char4 normal;
@@ -1140,7 +1145,7 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
                 if(!dryDay && v.lightRight.w>0) {
                     float3 face=blade && dot(axis,eye)<0 ? -axis : axis;
                     colour+=eveningLight(s.world,face,eye,float3(leafTerms.pigment),0,0,v.lightRight.w,
-                                         lamps,v.roofOrigin.xyz,overhead,v.lantern.w,lamplight,source);
+                                         lampGain(v),lamps,v.roofOrigin.xyz,overhead,v.lantern.w,lamplight,source);
                 }
                 return sceneLight(half4(half3(aerialLight(colour,-eye,d,s.world.y,v)),
                                   ambientShare(float3(leafTerms.indirect),colour)),source*airTransmission(d,s.world.y,v));
@@ -1462,7 +1467,7 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
     }
     // The ordinary pane stores signed room offsets in tint.xy.
     if(night>0) colour += eveningLight(s.world,n,-ray/d,clearPane ? float3(.34,.37,.39) : rgb,lampGloss,
-                                      s.kind==0 ? s.bake>>24 : 0,night,lamps,v.roofOrigin.xyz,overhead,
+                                      s.kind==0 ? s.bake>>24 : 0,night,lampGain(v),lamps,v.roofOrigin.xyz,overhead,
                                       v.lantern.w,lamplight,source);
     if(s.kind==9) return sceneLight(half4(half3(colour),1),0);
     return sceneLight(half4(half3(aerialLight(colour,ray/d,d,s.world.y,v)),ambientShare(indirect,colour)),
@@ -1679,7 +1684,7 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
         colour=throughAir(colour,ray,metres,uv,v,sunlight,clearDay);
         if(!clearDay && v.lantern.w!=0)
             colour+=lampMist(v.lantern.xyz-v.eye.xyz,project(v.lantern.xyz,v),ray,
-                             metres,v.lantern.w,v.air.w,v.lightRight.w,depth);
+                             metres,v.lantern.w,v.air.w,lampGain(v),depth);
         if(!clearDay && v.lightUp.w>0.) colour+=lightning(ray,metres,v);
     }
     // The gas lamp halo above is depth tested. Keep sunlit signs,

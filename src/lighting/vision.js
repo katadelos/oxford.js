@@ -18,7 +18,7 @@ export const filmShader=`
 export const vision=`
   uniform sampler2D pupil;
   uniform float night;
-  float eyeStops(vec2 encoded){return 4.*(encoded.x+encoded.y/255.)-2.;}
+  float eyeStops(vec2 encoded){return 8.*(encoded.x+encoded.y/255.)-4.;}
   float scenePeak(float peak){return peak>.5?.25/max(.001,1.-peak):peak;}
   vec3 eyeResponse(vec3 c){
     vec3 state=texelFetch(pupil,ivec2(0),0).rgb;
@@ -27,7 +27,7 @@ export const vision=`
     // Under a roof the bright opening and the display both remain in
     // view. Extend the toe as the pupil opens, leaving highlights alone.
     float local=dot(c,vec3(.2126,.7152,.0722))*gain;
-    gain*=1.+.77*(1.-night)*smoothstep(.13,1.12,stops)*(.072/(.072+local));
+    gain*=1.+.77*smoothstep(.13,1.12,stops)*(.072/(.072+local));
     float peak=max(c.r,max(c.g,c.b));
     if(max(peak,peak*gain)>.5){
       float exposed=scenePeak(peak)*gain;
@@ -35,18 +35,13 @@ export const vision=`
     }
     c*=gain;
     if(night<=0.)return c;
-    // A saturating rod response adds contrast below the cone range.
-    // Evaluate after adaptation. No signal stays black, even beside a
-    // bright window. Preserve the gas mantle's own colour above it.
+    // Lose colour discrimination in dim light without raising luminance.
     float light=dot(c,vec3(.2126,.7152,.0722));
-    float grey=dot(c,vec3(.085,.694,.221));
-    vec3 blueGrey=grey*vec3(.84,.98,1.18);
-    float rods=night*(1.-smoothstep(.001,.045,light));
-    return mix(c,blueGrey,.74*rods)+blueGrey*(night*.030/((.0027+grey)*(1.+5.*light)));
+    return mix(c,vec3(light),.34*night*(1.-smoothstep(0.,.025,light)));
   }
 `
 
-export function adaptation({night,flash,daypart,cycling},direct){
+export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
   let next=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   let last=next.clone(),time=0,lastDay
   const pupil={value:null},image={value:null},elapsed={value:0}
@@ -68,7 +63,7 @@ export function adaptation({night,flash,daypart,cycling},direct){
     uniform vec4 flash;
     uniform sampler2D depth;
     void main(){
-      vec3 sum=vec3(0.);
+      vec4 sum=vec4(0.);
       vec3 limits=mix(vec3(.008,.56,1.3),vec3(.00016,.17,.65),night);
       for(int y=0;y<8;y++)for(int x=0;x<16;x++){
         vec2 uv=(vec2(x,y)+.5)/vec2(16.,8.);
@@ -78,7 +73,8 @@ export function adaptation({night,flash,daypart,cycling},direct){
         if(peak>.5)light*=scenePeak(peak)/peak;
         float w=1.-dot(uv-.5,uv-.5);
         if(texture2D(depth,uv).r==1.)w*=.18;
-        sum+=w*vec3(log2(clamp(light,limits.x,1.8)),1.,smoothstep(limits.y,limits.z,light));
+        float sampleLight=clamp(light,limits.x,1.8);
+        sum+=w*vec4(log2(sampleLight),1.,smoothstep(limits.y,limits.z,light),sqrt(sampleLight));
       }
       float level=sum.x/sum.y;
       float bright=sum.z/sum.y;
@@ -86,15 +82,16 @@ export function adaptation({night,flash,daypart,cycling},direct){
       // when a significant part of the frame is the sunlit street.
       float shade=(1.-smoothstep(-5.6,-3.4,level))*(1.-smoothstep(.015,.11,bright));
       float day=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9)+.64*shade;
-      float glare=smoothstep(.002,.12,bright);
-      float dark=clamp(.36*(log2(.0055)-level)-.60*glare,-1.5,1.8);
+      // A square-root mean responds to lit facades and discounts bare flames.
+      float field=2.*log2(sum.w/sum.y);
+      float dark=clamp(.62*(log2(.006)-field),-3.5,2.8);
       float desired=mix(day,dark,night);
       vec3 old=elapsed<0.?vec3(.5,0.,0.):texelFetch(pupil,ivec2(0),0).rgb;
       float stops=eyeStops(old.xy);
       float rate=desired<stops?3.8:mix(1.55,.38,night);
       float t=elapsed<0.?1.:(1.-exp(-rate*elapsed))*(1.-clamp(flash.w,0.,1.));
       // Two bytes let slow dark adaptation cross each stop smoothly.
-      float encoded=(mix(stops,desired,t)+2.)*63.75;
+      float encoded=(mix(stops,desired,t)+4.)*31.875;
       gl_FragColor=vec4(floor(encoded)/255.,fract(encoded),0.,1.);
     }`)
   const finish=direct?pass(`

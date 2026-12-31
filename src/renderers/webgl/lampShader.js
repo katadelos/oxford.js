@@ -66,6 +66,11 @@ export const lightingShader=`
     }
     return indirect;
   }
+  // The cap over the suspended arc directs most of its light downwards.
+  float lampBeam(int kind,float up){
+    if(kind==2)return .045+.59*smoothstep(-.38,.88,up);
+    return mix(.16,1.,smoothstep(-.55,.06,up));
+  }
   vec3 streetLight(vec3 p,vec3 n,vec3 albedo,float gloss){
     if(gloss==1.)albedo*=.08;
     vec2 local=p.xz/${step}.;
@@ -96,7 +101,7 @@ export const lightingShader=`
       vec3 delta=source.xyz-p;
       float rr=dot(delta,delta);
       int code=int(abs(source.w)),kind=code&3;
-      float radius=kind==2?30.:kind==1?14.:kind==0?11.:9.;
+      float radius=kind==2?30.:kind==1?28.:kind==0?21.:14.;
       if(rr>=radius*radius)continue;
       float d=sqrt(max(.001,rr));
       vec3 l=delta/d;
@@ -118,13 +123,13 @@ export const lightingShader=`
       else if(visibility>0.)visibility*=lampOcclusion(p,n,l,d);
       float flame=kind==2?1.:1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
       float cutoff=1.-smoothstep(.58*radius,radius,d);
-      float beam=visibility*mix(.16,1.,smoothstep(-.55,.06,l.y))/max(.09,rr);
+      float beam=visibility*lampBeam(kind,l.y)/max(.09,rr);
       vec3 bounce=vec3(0.);
       if(open>0.){
-        bounce=lampReturn(lamp,delta,n)*open*(.55+.45*visibility);
+        bounce=lampReturn(lamp,delta,n)*lampBeam(kind,0.)*open*(.55+.45*visibility);
         // A broad return from the illuminated pavement below the burner.
         float ground=max(0.,.25-.55*n.y)*visibility/(10.+rr);
-        bounce+=vec3(.19,.17,.14)*ground*(1.-.4*surfaceWater);
+        bounce+=vec3(.19,.17,.14)*lampBeam(kind,.8)*ground*(1.-.4*surfaceWater);
       }
       float specular=0.;
       if(gloss>0.&&incidence>0.&&visibility>0.){

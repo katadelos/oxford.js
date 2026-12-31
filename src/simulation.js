@@ -83,7 +83,6 @@ const {shadows,surfaces,deposits,extend,shadeActor}=await daylight(scene,air.uni
 air.uniforms.mineral.onError=failed
 const {flow,material:canalSurface}=river(scene,air.uniforms,streamSurfaces(snapshots.compiled,failed))
 const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
-const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)
 const maps=simulationMaps({scene,sun:air.sun,renderer,camera,footways:plots.footways,nav,towns,elevation,simulation})
@@ -105,6 +104,9 @@ const detail=sceneDetail(scene,surfaces,deposits,air)
 street.setNearby(detail.nearby)
 const roofs=skyline(detail.nearby)
 const smoke=import.meta.webgpu?null:chimneys(scene,air.uniforms,detail.nearby)
+// Moving signals and points have their own visibility and lighting.
+// Keep them out of the fixed street cells and their masonry pass.
+const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
 const moored=mayfly(scene,shadeActor)
 audio.prepare(pavement,roofs)
 function install(group,steps){

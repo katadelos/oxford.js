@@ -294,6 +294,11 @@ fn lampReturn(patches:vec4f,delta:vec3f,n:vec3f)->vec3f{
   }
   return indirect;
 }
+// The cap over the suspended arc directs most of its light downwards.
+fn lampBeam(kind:u32,up:f32)->f32{
+  if(kind==2u){return .045+.59*smoothstep(-.38,.88,up);}
+  return mix(.16,1.,smoothstep(-.55,.06,up));
+}
 fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixture:f32,interiorLight:f32)->vec3f{
   let dusk=view.skyLight.w;
   if(dusk<=0.){return lit;}
@@ -321,7 +326,7 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixtur
       let rr=dot(delta,delta);
       let code=u32(abs(source.w));
       let k=code&3u;
-      let radius=select(select(9.,11.,k==0u),select(14.,30.,k==2u),k==1u||k==2u);
+      let radius=array<f32,4>(21.,28.,30.,14.)[k];
       if(rr>=radius*radius){continue;}
       let d=sqrt(max(.001,rr));
       let l=delta/d;
@@ -343,12 +348,12 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixtur
       }
       let flame=select(1.+.024*sin(6.*time+source.x)*sin(8.3*time+source.z),1.,k==2u);
       let cutoff=1.-smoothstep(.58*radius,radius,d);
-      let beam=visibility*mix(.16,1.,smoothstep(-.55,.06,l.y))/max(.09,rr);
+      let beam=visibility*lampBeam(k,l.y)/max(.09,rr);
       var bounce=vec3f(0.);
       if(open>0.){
-        bounce=lampReturn(lamp,delta,n)*open*(.55+.45*visibility);
+        bounce=lampReturn(lamp,delta,n)*lampBeam(k,0.)*open*(.55+.45*visibility);
         let ground=max(0.,.25-.55*n.y)*visibility/(10.+rr);
-        bounce+=vec3f(.19,.17,.14)*ground*(1.-.4*view.sun.w);
+        bounce+=vec3f(.19,.17,.14)*lampBeam(k,.8)*ground*(1.-.4*view.sun.w);
       }
       var specular=0.;
       if(incidence>0.&&gloss>0.&&visibility>0.){

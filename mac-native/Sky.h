@@ -15,7 +15,7 @@ inline float3 horizonRadiance(float3 ray, constant View& v) {
 }
 
 inline float3 skyTop(constant View& v) { return v.skyLight.top; }
-inline float3 sunColour(constant View& v) { return v.skyLight.direct; }
+inline float3 sunColour(constant View& v) { return v.skyLight.direct.rgb; }
 
 // An observer above Oxford sees a belt of air below the horizontal.
 // Look through it into shaded country, then up into the luminous sky.
@@ -42,7 +42,7 @@ inline float3 valleyAir(float3 ray,float3 rim,constant View& v) {
 inline float airTransmission(float d,float height,constant View& v) {
     float above=max(0.f,.5f*(height+v.eye.y)-10.f);
     float density=.44f+.56f/(1.f+.0075f*above);
-    float tau=d*v.air.w*density*(1+.44f*v.lightRight.w);
+    float tau=d*v.air.w*density;
     // Keep fine ironwork in the immediate foreground clear. The final
     // blend hides the moving survey boundary independently of the air.
     tau*=smoothstep(.001f,.012f,tau);

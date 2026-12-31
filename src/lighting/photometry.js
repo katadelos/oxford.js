@@ -34,7 +34,7 @@ export function lampTable(gpu){
   return type+'('+entries.join(',')+');\n'
 }
 
-export function illuminance(out,altitude,sky){
+export function illuminance(out,altitude,sky,night){
   let i=1
   while(i<daylight.length-1&&altitude>daylight[i][0])i++
   const [low,a,b,c]=daylight[i-1],[high,x,y,z]=daylight[i]
@@ -46,13 +46,13 @@ export function illuminance(out,altitude,sky){
   // doi:10.1093/astrogeo/atx025). The last twilight knot includes the
   // natural night sky. A single shadow map changes direction at dusk.
   const up=Math.max(0,Math.sin(-altitude*Math.PI/180))
-  const rise=Math.max(0,Math.min(1,(-altitude-5)/5))
-  const moon=.20*up**.6*rise
+  const moon=.20*up**.6*night
   out.direct=(direct+moon)*sky.beam
   out.diffuse=(diffuse+.14*moon*up)*sky.fill
-  // Overcast days lose most of the direct beam. Compensate for the
-  // reduced dynamic range smoothly before the display's local meter.
+  // Compensate for a closed cloud deck under sun or moon. In the
+  // eight-bit scene a shaded road can otherwise round down to black
+  // before it reaches the display meter.
   const day=Math.max(0,Math.min(1,altitude/16))
   const transmission=.73*sky.beam+.27*sky.fill
-  out.gain=c*(z/c)**t*transmission**(-.61*day)
+  out.gain=c*(z/c)**t*transmission**(-.61*(day+night))
 }

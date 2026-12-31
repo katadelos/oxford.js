@@ -276,7 +276,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     skyDirection:{value:new T.Vector3()},sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},surfaceWater:{value:0},snow:{value:0,deciduous:new Set()},dusk:{value:0},windTime:{value:0},
-    fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
+    fast:{value:false},detail:{value:0},night:{value:0},darkAdaptation:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
   const rain=rainfall(sun,uniforms)
@@ -331,7 +331,10 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     waiting=null
     const {grey}=sky
     const solar=light.solar??(night?-light.altitude:light.altitude)
-    illuminance(lux,solar,sky)
+    illuminance(lux,solar,sky,night)
+    // The sky and local sources share one pre-exposure. The eye meters
+    // their combined radiance, including window and pavement returns.
+    uniforms.darkAdaptation.value=T.MathUtils.smoothstep(Math.log2(lux.gain),-9,-1)
     uniforms.photometric.value=lux.gain
     uniforms.hour.value=light.hour
     uniforms.cycling.value=playing
@@ -339,7 +342,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     if(!!uniforms.storm.value!==!!electric)storm?.reset()
     uniforms.storm.value=electric
     rain.geometry.instanceCount=Math.round(wet*9000+electric*5500)
-    density=sky.density*(1+.55*night)
+    density=sky.density
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.copy(light.tint).lerp(clouds,grey)
     // Both renderers apply the Lambertian 1/pi factor after this step.

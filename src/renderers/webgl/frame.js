@@ -176,7 +176,7 @@ function forwardPrograms(renderer,colour,primeDepth=true){
 // holds linear-light colour (sRGB storage) and contact shade in alpha.
 // Neither the scene nor its depth buffer needs multisample storage.
 function temporal(renderer,samples,air,eye){
-  const {horizon,haze,dusk,cloud,snow,wetness,night,riverDepth,riverScene}=air
+  const {horizon,haze,dusk,cloud,snow,wetness,darkAdaptation,riverDepth,riverScene}=air
   // Fresh colour is only ever read at pixel centres. Only reprojected
   // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
@@ -192,7 +192,7 @@ function temporal(renderer,samples,air,eye){
   const lastView=new T.Matrix4()
   let frame=0,lastCloud,lastDusk
   const uniforms={
-    horizon,haze,dusk,cloud,snow,wetness,night,pupil:eye.pupil,image:{value:colour.texture},depth:{value:colour.depthTexture},
+    horizon,haze,dusk,cloud,snow,wetness,night:darkAdaptation,pupil:eye.pupil,image:{value:colour.texture},depth:{value:colour.depthTexture},
     history:{value:null},resolved:{value:null},reproject:{value:new T.Matrix4()},phase:{value:0},weight:{value:0},
     pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
     priorDepth:{value:null},priorOffset:{value:new T.Vector2()}

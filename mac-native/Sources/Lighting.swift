@@ -94,7 +94,7 @@ final class Lighting {
     }
 
     static func reach(_ code: Float) -> Float {
-        [11,14,30,9][Int(abs(code))&3]
+        [21,28,30,14][Int(abs(code))&3]
     }
 
     func bind(_ encoder: MTLRenderCommandEncoder) {

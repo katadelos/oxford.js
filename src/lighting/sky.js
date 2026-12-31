@@ -243,9 +243,11 @@ const fragmentShader=`
   void main() {
     gl_FragColor=vec4(film(daylight(normalize(ray))),1.);
     #include <colorspace_fragment>
-    // Sub-code-value dither for smooth gradients on eight-bit displays.
+    // One linear 8-bit step can exceed the sky itself. Dither
+    // in local sRGB increments before the meter opens up the shadows.
     float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-    gl_FragColor.rgb+=(grain-.5)/255.;
+    vec3 stepSize=.0003+.007*sqrt(max(gl_FragColor.rgb,vec3(0.)));
+    gl_FragColor.rgb+=(grain-.5)*stepSize;
   }`;
 
 export function addSky(scene,{skyDirection,horizon,zenith,sunColor,sunlight,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {

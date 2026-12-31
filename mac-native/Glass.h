@@ -161,9 +161,9 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
         c+=clearSky(back,v)*(.088*smoothstep(.04,.68,back.y));
     }
     if(night>0) {
-        if(s.kind==6) c+=roomRadiance(float(s.bake>>18)/1024.,((s.bake>>7)&2047)==0,night,lamps)*.65;
-        else if(glass) c+=rgb*float3(.68,.5,.33)*night;
-        else c+=eveningLight(p,n,-normalize(delta),rgb,gloss,s.kind==0 ? s.bake>>24 : 0,night,lamps,v.roofOrigin.xyz,roof,
+        if(s.kind==6) c+=roomRadiance(float(s.bake>>18)/1024.,((s.bake>>7)&2047)==0,night,lampGain(v),lamps)*.65;
+        else if(glass) c+=rgb*float3(.68,.5,.33)*lampGain(v);
+        else c+=eveningLight(p,n,-normalize(delta),rgb,gloss,s.kind==0 ? s.bake>>24 : 0,night,lampGain(v),lamps,v.roofOrigin.xyz,roof,
                              v.lantern.w,lamplight,indirect);
     }
     if(lead>0) c=mix(c,float3(.042,.045,.048)*(ambient+beam*lit),lead);
@@ -171,8 +171,7 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
 }
 
 inline float3 reflectionSky(float3 ray,float roughness,float sky,constant View& v) {
-    float3 ground=mix(float3(.093,.078,.063),float3(.34,.39,.46),v.weather.z==6 ? v.climate.y : 0.f);
-    ground*=1-.97*v.lightRight.w;
+    float3 ground=v.skyLight.ground;
     if(sky<=0) return ground;
     float3 environment=mix(ground,clearSky(ray,v),sky*smoothstep(-.18,.09,ray.y));
     if(v.weather.w>0 && v.sun.w==5 && v.weather.z!=5 && ray.y>0)
@@ -410,17 +409,20 @@ inline float3 glazing(Surface s,float3 n,float3 side,float3 ray,float d,float wi
         float sky=1-skylineMask(skyline,mirror,h,.11,lightField);
         reflection=mix(reflectionSky(mirror,blur,sky,v),hit.rgb,hit.a);
     }
-    float3 lamp=night>0 && power>0 ? roomRadiance(power,key==0,night,lamps) : float3(0);
-    float3 room=float3(.021,.023,.026)*(1-.92*night);
+    float3 lamp=night>0 && power>0 ? roomRadiance(power,key==0,night,lampGain(v),lamps) : float3(0);
+    float3 room=float3(.021,.023,.026);
     float cosine=saturate(-dot(ray,n));
     if(clarity>0 && cosine>.015 && abs(n.y)<.15) {
         float2 start=float2(s.tint.xy)+float2(dot(sheet.shift,side),sheet.shift.y);
         if(dot(n,s.normal)<0) start.x=-start.x;
         float3 direction(dot(ray,side),ray.y,max(.04,cosine));
         float3 decor=interior(start,direction,key,width,night,lamp.r>0 ? night : 0.,materials);
-        room=mix(room,decor*(.081+.24*ambient)*(1-.94*night),clarity);
+        room=mix(room,decor*(.081+.24*ambient),clarity);
         lamp*=mix(float3(1),.07+2.45*decor,clarity);
     }
+    // An unlit room borrows light through its window. Keep the lamp
+    // and the reflection independent of the light reaching the room.
+    room*=min(1.f,4.f*ambient);
     float3 result=(room+lamp)*sheet.transmission*(1-dust)+reflection*sheet.reflection*(1-4*dust);
     result+=dust*float3(.12,.104,.083)*ambient;
     result*=mix(float3(.88,1.,.97),float3(1.04,1.01,.94),cut);
@@ -441,7 +443,7 @@ inline float3 paintedLights(Surface s,float3 n,float3 ray,float3 ambient,float3 
     float3 colour=mix(tint*(.23*ambient+.14*direct),light,sheen);
     float3 enamel=s.kind==26 ? float3(1,.83,.58)*dot(tint,float3(.28,.56,.16)) : tint;
     float3 lamp=enamel*float3(1.84,1.31,.93)*(.48+.52*cosine)*.52;
-    return mix(colour,lamp+light*sheen,v.lightRight.w);
+    return mix(colour,light*sheen,v.lightRight.w)+lamp*lampGain(v);
 }
 
 // Transparent plate over the modelled stock. Blend using the transmitted

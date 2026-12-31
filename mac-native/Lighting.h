@@ -5,7 +5,9 @@ using namespace metal;
 constexpr sampler probeFilter(coord::normalized, address::clamp_to_edge, filter::linear);
 
 struct SkyLight {
-    float3 rim, glow, top, direct, zenith, ground, beam;
+    float3 rim, glow, top;
+    float4 direct; // Disc tint and pre-exposure per cd/m².
+    float3 zenith, ground, beam;
     float3 side, forward, diagonal, cross;
     float4 sky;
 };
@@ -177,7 +179,7 @@ constant float3 candlepower[] = {
     lampIntensity(smallMantle,35),lampIntensity(largeMantle,60),
     lampIntensity(carbonArc,1200),lampIntensity(openFlame,15)
 };
-constant float lampRadius[] = {11,14,30,9};
+constant float lampRadius[] = {21,28,30,14};
 // Centres of the baker's eight azimuth bins per quadrant.
 constant float2 patchAxis[] = {
     {.995185,.098017},{.956940,.290285},{.881921,.471397},{.773010,.634393},
@@ -219,17 +221,19 @@ inline float lampVisibility(device const float4 *azimuth, float angle, float dis
     return mix(clear.x,clear.y,fract(angle));
 }
 
-// Exposure per cd/m². At twilight there is still about eight lux of
-// diffuse skylight, while at night the eye adapts to the gas lights.
-inline float lampExposure(float dusk) {
-    return dusk*.074f+.406f*smoothstep(.58f,1.f,dusk);
+// The suspended arc has a cap above the globe. Approximate its downward
+// distribution separately from the much smaller, side-glazed lanterns.
+// The argument is the elevation sine from the receiver to the source.
+inline float lampBeam(uint kind,float up) {
+    if(kind==2) return .045f+.59f*smoothstep(-.38f,.88f,up);
+    return mix(.16f,1.f,smoothstep(-.55f,.06f,up));
 }
 
-inline float3 roomRadiance(float code,bool chapel,float dusk,device const float4* lamps) {
+inline float3 roomRadiance(float code,bool chapel,float dusk,float gain,device const float4* lamps) {
     float4 room=lamps[roomBase+uint(code*1024+.5f)];
     float until=chapel ? 21.5f : room.w;
     float hour=20.f+smoothstep(.58f,1.f,dusk);
-    return room.rgb*((1-smoothstep(until,until+.15f,hour))*lampExposure(dusk));
+    return room.rgb*((1-smoothstep(until,until+.15f,hour))*gain);
 }
 
 inline float2 planCentre(float3 origin,depth2d<float> roof) {
@@ -288,14 +292,15 @@ inline float lanternShade(float3 delta,depth2d<float> depth,float indirect,float
 // Integrate the inverse-square light along just the visible length of
 // damp air. The globe's finite radius keeps the centre of the halo soft.
 inline float3 lampMist(float3 source,float4 clip,float3 ray,float metres,float code,
-                       float density,float dusk,depth2d<float> depth) {
+                       float density,float gain,depth2d<float> depth) {
     if(clip.w<=.48f) return 0;
     float2 uv=clip.xy/clip.w;
     float edge=max(abs(uv.x),abs(uv.y));
     if(edge>=1.04f) return 0;
     float along=dot(source,ray);
     uint kind=uint(abs(code))&3u;
-    float radius=.185f*lampRadius[kind];
+    // The visible halo belongs to the globe, independently of the light list.
+    float radius=kind==2 ? 5.55f : kind==1 ? 2.59f : kind==0 ? 2.04f : 1.67f;
     float3 normal=source-along*ray;
     float r2=dot(normal,normal);
     if(r2>=radius*radius || along<=0) return 0;
@@ -309,11 +314,11 @@ inline float3 lampMist(float3 source,float4 clip,float3 ray,float metres,float c
     float integral=atan2((b-a)*transverse,transverse*transverse+a*b)/transverse;
     float fade=(1-smoothstep(.92f,1.04f,edge))*(1-smoothstep(.04f,1.f,r2/(radius*radius)));
     float3 tint=code<0 ? float3(.14,.92,.9)*candlepower[kind].r : candlepower[kind];
-    return tint*(.049f*density*lampExposure(dusk)*seen*fade*integral);
+    return tint*(.049f*density*gain*seen*fade*integral);
 }
 
 inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,uint fixture,
-                           float dusk,device const float4* lamps,float3 origin,depth2d<float> roof,
+                           float dusk,float gain,device const float4* lamps,float3 origin,depth2d<float> roof,
                            float lantern,depth2d<float> lamplight,thread float3& activeBeam) {
     float3 light=0, spill=0;
     if(lantern!=0) activeBeam=0;
@@ -356,9 +361,11 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
                 if(!covered) shade=canopyShade(base,delta,roof);
                 if(active) shade=lanternShade(local,lamplight,shade,kind==2 ? .147f : .094f);
             }
-            float beam=(1-.84f*shade)*mix(.16f,1.f,smoothstep(-.55f,.06f,l.y))/max(.09f,rr);
-            float3 bounce=lampBounce(field[0],delta,n);
-            bounce+=float3(.19,.17,.14)*max(0.f,.25f-.55f*n.y)/(10.f+rr);
+            float beam=(1-.84f*shade)*lampBeam(kind,l.y)/max(.09f,rr);
+            // The baked wall patches face the globe near its own height.
+            // The pavement receives the steeper part of the beam.
+            float3 bounce=lampBounce(field[0],delta,n)*lampBeam(kind,0.f);
+            bounce+=float3(.19,.17,.14)*lampBeam(kind,.8f)*max(0.f,.25f-.55f*n.y)/(10.f+rr);
             float3 intensity=lamp.w<0 ? float3(.14,.92,.9)*candlepower[kind].r : candlepower[kind];
             float glint=0;
             if(gloss==1 && incidence>0) {
@@ -380,7 +387,7 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
                 glint=.024f*gloss*(power+2)*pow(cosine,power);
             }
             float3 cast=intensity*cutoff*beam*(dye*incidence+glint);
-            if(lantern==lamp.w) activeBeam=cast*lampExposure(dusk);
+            if(lantern==lamp.w) activeBeam=cast*gain;
             light+=cast+intensity*cutoff*dye*bounce;
         }
 
@@ -396,7 +403,7 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
             float2 outside=float2(max(across-pane.z,0.f),depth);
             float r2=dot(outside,outside);
             if(r2>=5.9f*5.9f) continue;
-            float3 room=roomRadiance(source.w,pane.w<0,dusk,lamps);
+            float3 room=roomRadiance(source.w,pane.w<0,dusk,gain,lamps);
             if(room.r<=0) continue;
             float blur=.32f+.29f*delta.y+.48f*depth;
             float2 edges=across+float2(pane.z,-pane.z);
@@ -409,5 +416,5 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
             spill+=room*flux*(dye*(.035f+.76f*incidence)+sheen);
         }
     }
-    return light*lampExposure(dusk)+spill;
+    return light*gain+spill;
 }

@@ -155,6 +155,10 @@ inline FinishLight lightFinish(float3 rgb,float3 n,float3 eye,float3 p,float3 am
     float r=clamp(mix(roughness*(1-.28f*wet),.9f,snow),.17f,1.f);
     float a2=min(1.f,r*r*r*r+variance);
     float a=sqrt(a2), rough=sqrt(a);
+    // On an open, granular surface most of the broad return is already
+    // in the diffuse pigment. Only the smooth fraction carries an image
+    // of the street. Water, enamel and metal retain their own interface.
+    float coat=metal>0 || tag==21 ? 1.f : 1-(1-wet)*smoothstep(.38f,.83f,rough);
     float nv=clamp(dot(n,eye),.005f,1.f);
     float3 energy=1;
     float3 ray=reflect(-eye,n);
@@ -184,13 +188,14 @@ inline FinishLight lightFinish(float3 rgb,float3 n,float3 eye,float3 p,float3 am
         float sky=open*smoothstep(-.15f,.16f+a,ray.y)*(1-skylineMask(skyline,ray,h,.09f+.48f*a,lightField));
         incident+=sky*(1-local)*(1-smoothstep(.08f,.62f,a))*(clearSky(ray,v)-ambient);
     }
+    reflectance*=coat;
     float3 dye=rgb*(1-metal);
     float3 direct=0;
     if(nl>0 && sunLight.r>0) {
         float3 halfRay=eye+v.sun.xyz;
         float3 halfway=halfRay*rsqrt(max(1.e-7f,dot(halfRay,halfRay)));
         float nh=saturate(dot(n,halfway)),vh=saturate(dot(eye,halfway));
-        float3 f=mix(f0,float3(1),schlickWeight(vh));
+        float3 f=coat*mix(f0,float3(1),schlickWeight(vh));
         // As in the archive's lamp table, sunLight includes the
         // Lambertian 1/pi, cancelling the pi in the GGX NDF.
         float denom=(1-nh*nh)+a2*nh*nh;
@@ -199,5 +204,5 @@ inline FinishLight lightFinish(float3 rgb,float3 n,float3 eye,float3 p,float3 am
         direct=sunLight*(nl*dye*(1-f)+min(float3(16),nl*specular));
     }
     float gloss=(brass ? .83f : tag==3 ? .44f : tag==21 ? .57f : tag==6 || tag==15 ? .32f : .27f*(1-rough));
-    return {ambient*dye*(1-reflectance),direct,incident*reflectance,gloss*(1-snow)};
+    return {ambient*dye*(1-reflectance),direct,incident*reflectance,gloss*coat*(1-snow)};
 }

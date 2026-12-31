@@ -93,7 +93,7 @@ final class Eye {
         // return, between vertical masonry and horizontal paving. Use
         // the illuminant rather than letting grass, red brick or a shop
         // window decide the white point as the viewer turns.
-        let light = view.skyLight, night = view.lightRight.w
+        let light = view.skyLight, night = view.skyLight.darkAdaptation
         let luma = SIMD3<Float>(0.2126,0.7152,0.0722)
         let height = max(0, view.sun.y)
         let diffuse = (light.zenith * 2 + light.ground) / 3

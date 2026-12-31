@@ -722,7 +722,7 @@ export async function nativeCity(canvas,device,context,format){
         vectors.end()
       }
       const now=performance.now()
-      resolve.set([Math.min(.1,(now-lastDraw)*.001),u.night.value,u.flash.value.w,Number(change)],32)
+      resolve.set([Math.min(.1,(now-lastDraw)*.001),u.darkAdaptation.value,u.flash.value.w,Number(change)],32)
       lastDraw=now
       u.horizon.value.toArray(resolve,24)
       resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)

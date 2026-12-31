@@ -14,7 +14,7 @@ fn cell(x: f32) -> i32 {
 
 fn bake(source: &[f32], walls: &[&Wall]) -> [f32; 12] {
     let (x, z) = (source[0], source[2]);
-    let reach = [11., 14., 30., 9.][source[3] as usize];
+    let reach = [21., 28., 30., 14.][source[3] as usize];
     let mut ranges = [reach; 32];
     let mut colour = [[0.; 3]; 32];
     let mut height = [0.; 32];

@@ -394,14 +394,14 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       float spread=min(.85,.32*(dot(dxNormal,dxNormal)+dot(dyNormal,dyNormal)));
       polish*=1.-spread;
     #endif
-    if(polish>0.&&night<1.){
+    if(polish>0.){
       // A narrow sky reflection catches the edges of varnished rails,
       // worn flagstones and the cleavage planes on slate.
       vec3 eye=normalize(vViewPosition);
       float glint=1.-clamp(dot(normal,eye),0.,1.);
       vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
       float sky=smoothstep(-.26,.7,ray.y)*(1.-vaultBlock);
-      float sheen=(.004+.092*glint*glint*glint)*polish*(1.-night);
+      float sheen=(.004+.092*glint*glint*glint)*polish;
       if(materialTag==20||materialTag==21){
         // Polished radiator and curved coach panels retain the moving
         // street reflection. Only the brass colours the reflected ray.
@@ -410,14 +410,14 @@ export function materials(scene,air,renderer,atlas,cover,initial){
         vec3 fresnel=mix(f0,vec3(1.),pow(glint,5.));
         vec3 env=mix(.12*skyLight,reflectedSky(site,ray,polish),smoothstep(-.13,.22,ray.y)*(1.-vaultBlock));
         env=streetImage(env,site,axis,ray,polish,materialTag==20?.044:.078,cloudLight);
-        outgoingLight=mix(outgoingLight,env,fresnel*polish*(1.-night));
+        outgoingLight=mix(outgoingLight,env,fresnel*polish);
       }else if(materialTag==3||materialTag==5||materialTag==6||materialTag==15){
         bool brass=materialTag==5;
         vec3 metal=brass?vec3(.78,.53,.22):vec3(.19,.18,.17);
         vec3 environment=mix(.18*skyLight,reflectedSky(site,ray,polish),sky);
         environment=streetImage(environment,site,outward,ray,polish,brass?.11:.23,cloudLight);
         outgoingLight=mix(outgoingLight,environment,metal*(.48*polish+sheen));
-      }else outgoingLight+=skyLight*sheen*sky;
+      }else outgoingLight+=skyLight*sheen*sky*smoothstep(.17,.62,polish);
     }
     float roomPower=1.;
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
@@ -552,7 +552,8 @@ export function materials(scene,air,renderer,atlas,cover,initial){
             inside=mix(inside,decor*(.08+.24*skyLight),clarity);
             roomPower=mix(1.,.09+2.85*decor.r,clarity*(1.-came));
           }
-          inside*=1.-.92*night;
+          // Unlit rooms borrow skylight. Lamp and reflection stay separate.
+          inside*=min(vec3(1.),4.*skyLight);
           roomPower*=dot(transmission,vec3(.2126,.7152,.0722));
           vec3 interiorLight=inside*(1.-.55*vaultBlock)+.14*outgoingLight;
           outgoingLight=mix(interiorLight,interiorLight*transmission+reflected*reflectance,glassStrength);
@@ -659,7 +660,7 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       #endif
     }
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
-      outgoingLight=mix(outgoingLight,vec3(.027,.024,.02)*(.12*(1.-night)+skyLight),came);
+      outgoingLight=mix(outgoingLight,vec3(.027,.024,.02)*skyLight,came);
     #endif
     #ifdef FIXTURES
       if(vFixture< -2.5){
@@ -1025,6 +1026,12 @@ export function materials(scene,air,renderer,atlas,cover,initial){
         shader.fragmentShader=fibres+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           int swatch=int(tailoring.z+.5),dye=swatch%64,draft=swatch/64;
+          // Extra wardrobe layers share the existing paint, hair, metal
+          // and leather finishes. Keep their visibility masks independent.
+          if(dye==48)dye=30;
+          if(dye==49||dye==51)dye=2;
+          if(dye==50)dye=25;
+          if(dye==60)dye=24;
           bool plantFibre=dye==15||dye==16||dye==26;
           bool wool=dye==3||dye==4||dye==5||dye==14||dye==21||dye==23||dye==28||dye==31||dye>=38;
           bool hair=dye==2||dye==7||dye==8||dye==33;
