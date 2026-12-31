@@ -1,3 +1,5 @@
+import {wheatsheaf,workshopYard} from './wheatsheaf.js'
+import {sheafFront} from '../../survey/wheatsheaf.js'
 import {facingDepth} from '../../core/facade.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -252,18 +254,13 @@ export function blueBoarYards(){
   stack(f,-3.01,12.97,-5.77,3,red)
   spout(f,10.45,f.w/2-.24)
 
-  const inn=yard('blue-boar/wheatsheaf',[436.39,350.87],[440.68,373.7],5.27,8.19,2.07,red)
-  const pub=inn.front
-  for(const [i,x] of [-9.31,-5.65,-2,1.67,5.35,9.15].entries()){
-    light(pub,'chamber-'+i,x,5.67,1.41,1.97)
-    brickHead(pub,x,6.66,1.41)
-    if(i===2||i===5)entry(pub,'door-'+i,x,1.18,2.26,oak,.46)
-    else light(pub,'bar-'+i,x,1.84,2.07,1.88,4,4,oak,'fixed')
-    if(i===0||i===4)stack(pub,x,10.38,-2.84,3,red)
-  }
-  pub.box(0,3.26,.071,pub.w,.244,.31,dress)
-  pub.sign('WHEATSHEAF',-2,3.63,.199,4.44,.55,oak,cream)
-  spout(pub,8.12,-10.98)
+  const inn=yard('blue-boar/wheatsheaf',...sheafFront,5.27,8.19,2.07,red,{
+    source:source+' Oxford History, 127–129 High Street. Taunt POX0137284, 1912, lodge interior.',
+    inferred:'Bar plan, stair, assignment of bays to lodge, yard surfaces and fittings.',
+    frontDepth:.3,rearDepth:.3,gableEnds:sides,endDepth:{'-1':.25,1:.25},workroom:{openRoof:true}})
+  wheatsheaf(inn)
+  spout(inn.front,8.12,-10.98)
+  for(const x of [-8.53,2.59])stack(inn.front,x,9.37,-4.72,3,red)
   for(const [id,a,b,d,h,r,wall,axes,door] of [
     ['blue-boar/inn-wing',[431.26,326.26],[436.39,350.87],4.82,7.92,2.28,red,[-10,-6.6,-2.8,1.3,5.9,10],4],
     ['blue-boar/back-shop',[443.36,338.94],[440.19,323.736],3.66,6.52,1.73,red,[-6.37,-2.89,1.99,6],1],
@@ -282,6 +279,7 @@ export function blueBoarYards(){
       light(front,'store-'+i,x,h-1.63,i===door?1.56:1.17,1.44,2,3,cream,'casement')
     }
     spout(front,h-.07,front.w/2-.21)
+    if(id==='blue-boar/inn-wing')workshopYard(front)
   }
   const ovens=yard('blue-boar/ovens',[446.85,369.445],[463.61,364.19],9.83,6.18,2.16,red)
   for(const [i,x] of [-7.29,-4.57,-1.87,.875,4.03,7.338].entries()){

@@ -15,7 +15,14 @@ import {paths as walks} from '../survey/botanicLandscape.js'
 // open metalling at the head of St Giles on either side of the island.
 const gilesMouth=[[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
   [229,-2],[226.8,-19]]
+// Oxford History, High 127–129, cobbled Wheatsheaf Yard. Keep the
+// original walking line through the arch. The sett bed opens out at
+// its rear and reaches the workshop flags and the splayed garden wall.
+const sheafYard=[[424.47,326.93],[431.26,326.26],[436.39,350.87],[440.68,373.7],
+  [443.06,373.25],[444.73,382.25],[442.18,386.83],[435.5,387.3],
+  [433.25,375.86],[430.48,353.53],[428.67,346.8]]
 export const junctions=[
+  [sheafYard,'cobbles'],
   [squareApron,'macadam'],[squareRim,null],
   [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
   [broadMouth,'macadam'],[plainApron,true],[churchyard,null]

@@ -1,5 +1,6 @@
 export const highSouthViews=[
   ['Blue Boar Street',418.1,393.64,77,1.7,6],
+  ['Wheatsheaf passage',426.63,330.18,158,1.65,3],
   ['Wheatsheaf Yard',437.46,383.44,349,1.7,8],
   ['The Bear Inn',487.62,364.1,271,1.7,8],
   ['University Gymnasium',472.31,373.1,42,1.7,15],

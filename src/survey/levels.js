@@ -6,6 +6,7 @@ import {terraceFloor} from '../colleges/worcesterLevels.js'
 import {eagleFloor} from '../districts/north/eagleLevels.js'
 import {roebuckFloor} from '../districts/central/roebuckLevels.js'
 import {museumFloor} from '../university/ashmoleanLevels.js'
+import {sheafPoint,barFloor,inSheaf,doorstep} from './wheatsheaf.js'
 import {cooperPoint,cooperFloors,worksInside} from './cooper.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill} from './millLevels.js'
@@ -69,6 +70,11 @@ deck(goodsLevel,[-109,163,-82,181],true)
 deck(storeFloor,[-132,151,-71,217])
 deck(storeFloor,[3,248,54,288])
 deck(museumFloor,[143,-68,211,-30])
+const sheaf=world(...sheafPoint(0,0))
+deck((a,b)=>{
+  if(inSheaf(a,b))return heightAt(...sheaf)+barFloor
+  if(doorstep(a,b))return heightAt(...sheaf)+barFloor-.108
+},[435,349,447,375])
 const works=world(...cooperPoint(0,0))
 deck((a,b)=>{
   if(worksInside(a,b))return heightAt(...works)+cooperFloors[0]

@@ -10,6 +10,7 @@ import {marketLevel,nearMarketRooms} from '../districts/central/marketWalk.js'
 import {upperShops} from '../districts/central/marketPlan.js'
 import {marketGrid} from './marketSurvey.js'
 import {nearGarden,gardenFloor} from '../colleges/worcesterLevels.js'
+import {sheafPoint,barFloor,lodgeFloor,inSheaf,sheafLevel} from './wheatsheaf.js'
 import {cooperPoint,worksInside,cooperLevel,cooperFloors} from './cooper.js'
 import {millRooms} from './witneyMill.js'
 import {millLevel} from './millLevels.js'
@@ -28,6 +29,12 @@ export function floorSites(streetClear){
   function add(owner,centre,w,d,near,query,low,high,step,gate){
     sites.push({owner,centre,w,d,near,query,low,high,step,gate})
   }
+  const sheaf=heightAt(...world(...sheafPoint(0,0)))
+  add('highSouth',sheafPoint(0,2.64),5.1,12.4,(x,z,a,b)=>inSheaf(a,b),
+    (x,z,y,snap,a,b)=>{
+      const h=sheafLevel(a,b,y,sheaf)
+      return h===undefined?(streetClear(x,z)?sheaf+barFloor:null):h
+    },sheaf+barFloor,sheaf+lodgeFloor+.1,.27,284)
   const factory=heightAt(...world(...cooperPoint(0,0)))
   add('parkEndSouth',cooperPoint(0,14.21),10.3,15,(x,z,a,b)=>worksInside(a,b),
     (x,z,y,snap,a,b)=>{
