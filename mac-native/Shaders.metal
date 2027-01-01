@@ -530,6 +530,14 @@ float shadowAt(float3 p,float3 n,constant View& v,depth2d<float> depth) {
 }
 
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+// A cubic B-spline has the same width at a texel centre and halfway
+// between texels. Broaden into the existing tent for detached shadows.
+inline float4 shadowWeights(float4 x,float spread) {
+    float4 outer=2-abs(x),inner=max(outer-1,0.f);
+    float4 cubic=(outer*outer*outer-4*inner*inner*inner)*(1.f/6);
+    return mix(cubic,.25f*outer,spread);
+}
+
 // The close projection spans 82 m across and 160 m along the sun.
 // Gather four blocks around the receiver. Compare against the receiver
 // plane at each texel, including on pitched roofs and oblique paving.
@@ -563,11 +571,11 @@ inline float penumbra(float3 sun,float3 n,constant View& v,depth2d<float> depth)
     // Thin cloud scatters the residual beam into a broader source.
     float gap=160*separation/max(.25f,block);
     float radius=gap*(.00465f+.007f*v.air.z)*size/82;
-    float support=clamp(1.04f+.64f*radius,1.04f,2.f);
-    float4 wx=max(0.f,support-abs(x)),wy=max(0.f,support-abs(y));
+    float spread=smoothstep(0.f,1.5f,radius);
+    float4 wx=shadowWeights(x,spread),wy=shadowWeights(y,spread);
     float4 sum=0;
     for(uint i=0;i<4;i++) sum+=wy[i]*step(0.f,gaps[i]);
-    float visibility=1-dot(wx,sum)/(dot(wx,float4(1))*dot(wy,float4(1)));
+    float visibility=saturate(1-dot(wx,sum));
     if(radius<=1.3f) return visibility;
     // Reuse hardware PCF across a wider disc only on detached edges.
     // Limit the filter to the neighbourhood covered by the blocker
@@ -928,12 +936,13 @@ struct SceneLight {
     half4 scene [[color(0)]];
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
     half4 direct [[color(1)]];
+    half4 coverage [[color(2)]];
 #endif
 };
 
 inline SceneLight sceneLight(half4 scene,float3 source) {
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
-    return {scene,half4(half3(max(0.f,source)),scene.a)};
+    return {scene,half4(half3(max(0.f,source)),scene.a),half4(1,0,0,scene.a)};
 #else
     return {scene};
 #endif
@@ -1503,6 +1512,7 @@ fragment half4 probeSky(Sky s [[stage_in]],constant View& v [[buffer(0)]],
 fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], constant float2& pixelSize [[buffer(1)]],
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
                        texture2d<half> litSource [[texture(16)]],
+                       texture2d<half> coverage [[texture(17)]],
 #endif
                        texture2d<half> scene [[texture(0)]],depth2d<float> depth [[texture(1)]],
                        depth2d<float> moving [[texture(2)]], depth2d<float> sun [[texture(3)]],
@@ -1525,11 +1535,24 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
     float2 scale = 1./size;
     float2 uv = s.clip.xy*pixelSize;
     float2 pixel = uv*size;
-    bool native=all(abs(size*pixelSize-1.)<.00001);
     float air,z;
     half3 base;
     half ambientFraction [[maybe_unused]];
     bool border;
+#if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+    // Light is already averaged over all four samples, including black
+    // for open sky. Fill only the uncovered area with the live sky.
+    uint2 at=uint2(s.clip.xy);
+    half4 texel=scene.read(at);
+    base=texel.rgb;
+    float covered=float(coverage.read(at).r);
+    air=1-covered;
+    border=air>0;
+    ambientFraction=texel.a/half(max(.0625f,covered));
+    z=.04f/max(1.e-6f,depth.read(at));
+    pixel=s.clip.xy;
+#else
+    bool native=all(abs(size*pixelSize-1.)<.00001);
     if(native) {
         // At rest the cache and display share texel centres. Look on
         // both sides of a diagonal contour. Filter the foreground and
@@ -1576,6 +1599,7 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
         base=texel.rgb;
         ambientFraction=texel.a;
     }
+#endif
     float3 colour = float3(base);
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
     // The same interleaved gradient across the entire display leaves
@@ -1584,10 +1608,7 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
 #else
     float grain = fract(52.982*fract(dot(s.clip.xy,float2(.06711,.00584))));
 #endif
-    // The static cache has no sky. Reconstruct its bilinear coverage
-    // from the same four texels as the colour sample so narrow finials
-    // survive upsampling. Sky and clouds stay live at a fixed viewpoint.
-    float3 luma = float3(.22,.67,.11);
+    float3 luma [[maybe_unused]] = float3(.22,.67,.11);
 #if defined(__ENVIRONMENT_TV_OS_VERSION_MIN_REQUIRED__)
     // A pair of hardware gradients identifies the local tangent without
     // reading all four diagonals. Keep thin, axis-aligned bars sharp.
@@ -1616,7 +1637,7 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
         half3 b=scene.sample(tap,uv-span,level(0)).rgb;
         colour=float3(mix(base,a*.5h+b*.5h,.48h*smoothstep(.019h,.205h,change)));
     }
-#else
+#elif !defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
     else {
         // Estimate the edge tangent in scene light. Limit coverage to
         // oblique contrasts so lead lines and straight reveals stay crisp.

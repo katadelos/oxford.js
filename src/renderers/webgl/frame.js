@@ -1,5 +1,5 @@
 import {contactShade} from '../../lighting/contact.js'
-import {adaptation,vision} from '../../lighting/vision.js'
+import {adaptation,vision,edgeFilter} from '../../lighting/vision.js'
 import {visibilityBuffer,visibilityTarget} from '../../core/visibilityBuffer.js'
 import * as T from 'three'
 import {profile} from '../../engine/profile.js'
@@ -222,6 +222,7 @@ function temporal(renderer,samples,air,eye){
     uniform mat4 reproject;
     uniform float phase,weight,snow,wetness;
     float metresPerPixel(vec3 p){return -2.*lens.y*pixel.y*p.z;}
+    ${edgeFilter}
     ${contactShade(samples)}
     void main(){
       vec3 p=point(coord);
@@ -253,10 +254,18 @@ function temporal(renderer,samples,air,eye){
       float excess=max(outside.r,max(outside.g,outside.b));
       old=vec4(centre+delta/max(1.,excess),clamp(old.a,fresh.a-.25,fresh.a+.25));
       float motion=length((uv-coord)/pixel);
-      float keep=weight*(1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion));
-      float pivot=length(reproject[3].xyw);
-      float edge=smoothstep(.02,.10,length(hi-lo));
-      float coverage=edge*(1.-smoothstep(.0001,.008,pivot));
+      // Parallax in pixels between the current surface and the old
+      // depth sample. A foreground crossing must reject the old colour,
+      // but a window bar and its reveal can travel together for many steps.
+      vec4 translation=reproject[3];
+      float shift=length((translation.xy-clip.xy/clip.w*translation.w)/pixel);
+      float separation=shift*max(abs(previous-z),.04*(1.-z))/abs(lens.w);
+      float span=dot(hi-lo,vec3(.2126,.7152,.0722));
+      float coverage=smoothstep(.02,.10,span)*(1.-smoothstep(.15,1.,separation));
+      vec3 filtered=filterEdge(fresh.rgb,a,b,c,d,span);
+      fresh.rgb=mix(filtered,fresh.rgb,max(coverage,.75*weight*(1.-mismatch)));
+      float moving=1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion);
+      float keep=weight*mix(moving,.94,coverage);
       keep*=1.-mismatch*(1.-.75*coverage);
       // A stale sample on a newly revealed surface can be in range
       // for one channel. Discard its weight before reusing contact shade.

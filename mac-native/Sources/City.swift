@@ -902,6 +902,8 @@ final class City {
     private var districtWalls: [Batch] = []
     private var districtLeaves: [Batch] = []
     private var trees: [Specimen] = []
+    private var detailed = Set<SIMD4<Float>>()
+    private var middleCrowns = Set<SIMD4<Float>>()
     private let forms: [TreeForm]
     private let treeIndex: [UInt8]
     private let crowns: MTLBuffer
@@ -1107,25 +1109,37 @@ final class City {
     }
 
     // Swap complete crowns. Keep the district tree until every part is resident.
-    private func closeTrees(_ eye: SIMD3<Float>, _ forward: SIMD3<Float>) -> Set<SIMD4<Float>> {
-        var close: [(Float, Int)] = []
+    private func closeTrees(_ eye: SIMD3<Float>, _ forward: SIMD3<Float>) {
+        var close: [(score: Float, index: Int, show: Bool)] = []
         for (i, tree) in trees.enumerated() {
             let b = tree.bounds
             let delta = SIMD3(b.x,b.y,b.z) - eye
             let d = simd_length(delta)
-            if d < tree.range+4 {
-                close.append((d + max(0,-simd_dot(delta,forward)),i))
+            // The shared sphere starts at the root and reaches the crown.
+            // Defer the change to sprays on tall trees and narrow lenses.
+            let reach = simd_clamp(b.w*pixelsPerMetre/(compact ? 240 : 140),tree.range,1.5*tree.range)
+            if d < reach*1.12+8 {
+                // Give a resident crown some overlap in both distance and
+                // rank. Two stems at the same range should not trade places
+                // on each small turn of the head.
+                let kept = detailed.contains(b)
+                let range = reach*(kept ? 1.12 : 1)
+                let rank = d + max(0,-simd_dot(delta,forward))
+                close.append((rank*(kept ? 0.85 : 1),i,d < range))
             }
         }
         var ready = Set<SIMD4<Float>>()
-        close.sort { $0.0 < $1.0 }
-        for (_, i) in close.prefix(compact ? 3 : 7) {
-            let tree = trees[i], b = tree.bounds
+        let limit = compact ? 3 : 7
+        close.sort { $0.score < $1.score }
+        for (rank, candidate) in close.enumerated() {
+            let tree = trees[candidate.index], b = tree.bounds
+            if rank >= limit && !detailed.contains(b) { continue }
             var loaded = true
             for part in tree.parts where request(pages[part]) == nil { loaded = false }
-            if loaded && simd_distance(SIMD3(b.x,b.y,b.z),eye) < tree.range { ready.insert(b) }
+            if loaded && candidate.show { ready.insert(b) }
+            if ready.count == limit { break }
         }
-        return ready
+        detailed = ready
     }
 
 
@@ -1167,7 +1181,8 @@ final class City {
         changed = false
         // Match the altitude scale of the haze in Shaders.metal. Preserve
         // the original far cutoffs inside the skyline and structure batches.
-        let detailed = closeTrees(eye,forward)
+        closeTrees(eye,forward)
+        var middle = Set<SIMD4<Float>>()
         let horizon = 1 + max(0, eye.y - 85) * 0.007
         let target = eye + forward * (max(0, eye.y - 100) / max(0.35, -forward.y))
         // Carry a conservative apron while walking or flying. An 80 m move
@@ -1283,12 +1298,20 @@ final class City {
                 let variant = field ? treeIndex[index] : 0
                 if distance > meadow && variant == 0 { continue }
                 if draw.specimen {
-                    // All wood and leaf tiers compare the eye to the same
-                    // planted stem. The sphere is only for visibility tests.
-                    let metres = distance + radius
-                    if distance > reach || metres >= draw.far || metres < draw.near { continue }
-                    if (draw.near == -1 || draw.near == -3) && !detailed.contains(b) { continue }
-                    if draw.near == -2 && detailed.contains(b) { continue }
+                    // Compare every part of the tree to the same planted
+                    // stem, with one transition for both wood and leaves.
+                    if distance > reach { continue }
+                    if draw.near == -1 || draw.near == -3 {
+                        if !detailed.contains(b) { continue }
+                    } else {
+                        let far = draw.near > 0
+                        let range = far ? draw.near : draw.far
+                        let limit = simd_clamp(radius*pixelsPerMetre/42,range,1.5*range)
+                        let useMiddle = distance+radius < limit*(middleCrowns.contains(b) ? 1.12 : 1)
+                        if useMiddle { middle.insert(b) }
+                        if useMiddle == far { continue }
+                        if draw.near == -2 && detailed.contains(b) { continue }
+                    }
                 } else if distance > min(draw.far, reach) || (draw.near > 0 && distance < draw.near) { continue }
                 let depth = simd_dot(forward, delta)
                 let inFrame = depth + radius > 0 && abs(simd_dot(right, delta)) <= depth*horizontal + radius*xs &&
@@ -1462,6 +1485,7 @@ final class City {
             prune(&districtWalls, viewer:false, accepting:districtCoverage, intersects:onMap)
             prune(&districtLeaves, viewer:false, accepting:districtCoverage, intersects:onMap)
         }
+        middleCrowns = middle
         for slot in artwork.dropFirst() where slot.lastSeen+120 < frame { slot.texture = nil }
         evict()
     }

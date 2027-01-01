@@ -872,7 +872,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   }
   function update(camera,modelVisible,pixels,range,shadowView,indoors=false,driving=false,orbiting=false){
     let eye=camera.position
-    specimens.update(camera,modelVisible)
+    specimens.update(camera,modelVisible,pixels)
     boxes.travel(eye)
     if(!modelVisible){
       valley.clear()

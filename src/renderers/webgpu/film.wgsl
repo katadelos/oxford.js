@@ -117,5 +117,15 @@ fn film(c:vec3f)->vec4f{
   return film(eyeResponse(illuminate(vec2i(pos.xy))*exposure.rgb)+(.072+.04*u.camera.y)*light);
 }
 @fragment fn direct(@builtin(position) pos:vec4f)->@location(0) vec4f{
-  return film(eyeResponse(sceneLight(vec2i(pos.xy))*exposure.rgb));
+  let p=vec2i(pos.xy);
+  let last=vec2i(textureDimensions(scene))-1;
+  let fresh=sceneLight(p);
+  let a=sceneLight(min(last,p+vec2i(1,0)));
+  let b=sceneLight(max(vec2i(0),p-vec2i(1,0)));
+  let c=sceneLight(min(last,p+vec2i(0,1)));
+  let d=sceneLight(max(vec2i(0),p-vec2i(0,1)));
+  let lo=min(fresh,min(min(a,b),min(c,d)));
+  let hi=max(fresh,max(max(a,b),max(c,d)));
+  let colour=filterEdge(fresh,a,b,c,d,dot(hi-lo,vec3f(.2126,.7152,.0722)));
+  return film(eyeResponse(colour*exposure.rgb));
 }

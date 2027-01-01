@@ -50,8 +50,7 @@ inline Surface tailor(ClothVertex a, Person person, device const half4 *keys,
     float3 point=float3(a.point),normal=float3(a.normal.xyz);
     float3 tint=float3(a.colour.xyz)*cloth.rgb/128;
     float4 build=style[30];
-    bool distant=person.action.z<0;
-    if(a.joint.x==2 && !distant) {
+    if(a.joint.x==2) {
         float4 face=style[29],shape=style[27];
         float child=max(0.f,-face.w),age=max(0.f,face.w);
         if(a.joint.w<9 || a.joint.w==34) {
@@ -134,19 +133,14 @@ inline Surface tailor(ClothVertex a, Person person, device const half4 *keys,
     if(gesture>0 && person.action.y==20 && a.joint.x==13)
         local.y+=.105*gesture*(1-smoothstep(0.f,.22,point.x))*(1-smoothstep(.2,.72,point.y));
     local.x*=person.basis.z;
-    if(distant) {
-        // Turn the small cut about its centre. Keep the stance and stride
-        // on the street as the camera rises over the roofs.
-        local=v.right.xyz*local.x+v.up.xyz*(local.y-.88)-v.forward.xyz*local.z+float3(0,.88,0);
-    }else local.xz=swivel(local.xz,person.basis.x,person.basis.y);
+    local.xz=swivel(local.xz,person.basis.x,person.basis.y);
     float3 world=person.position.xyz+local*person.position.w;
     if(shadow) {
         result.clip=v.lantern.w!=0 && v.weather.z<4 ? lanternProjection(world,v.lantern.xyz) : float4(lightSpace(world,v),1);
         return result;
     }
     n.x/=person.basis.z;
-    if(distant)n=v.right.xyz*n.x+v.up.xyz*n.y-v.forward.xyz*n.z;
-    else n.xz=swivel(n.xz,person.basis.x,person.basis.y);
+    n.xz=swivel(n.xz,person.basis.x,person.basis.y);
     uint pattern=uint(max(0.f,cloth.a-1));
     float2 tex=float2(a.point.x+.63*a.point.z,a.point.y);
     if(pattern) tex.x=(float(a.normal.w)*256+float(as_type<char>(a.colour.w)))/32768;

@@ -30,7 +30,12 @@ const cascade=`
         unpackRGBAToDepth(texelFetch(directionalShadowMap[0],i+ivec2(2,0),0)),
         unpackRGBAToDepth(texelFetch(directionalShadowMap[0],i+ivec2(3,0),0)));
     }
-    // Match the native tent filter. Reuse the comparisons for blocker
+    vec4 shadowWeights(vec4 x,float spread){
+      vec4 outer=2.-abs(x),inner=max(outer-1.,0.);
+      vec4 cubic=(outer*outer*outer-4.*inner*inner*inner)/6.;
+      return mix(cubic,.25*outer,spread);
+    }
+    // Match the native cubic filter. Reuse the comparisons for blocker
     // separation, fading out the outer texels as the footprint moves.
     float penumbra(vec3 p,vec3 n,DirectionalLightShadow s){
       vec2 pixel=p.xy*s.shadowMapSize-.5;
@@ -46,11 +51,11 @@ const cascade=`
       vec4 outer=2.-abs(dy);
       vec4 gaps=max(a,0.)*outer.x+max(b,0.)*outer.y+max(c,0.)*outer.z+max(d,0.)*outer.w;
       float gap=dot(gaps,2.-abs(dx))*(.0625*s.shadowMapSize.x/slope.z);
-      float radius=min(2.,1.10+.00465*gap*(s.shadowRadius/1.65));
-      vec4 wx=max(vec4(0.),radius-abs(dx)),wy=max(vec4(0.),radius-abs(dy));
+      float spread=smoothstep(0.,.90,.00465*gap*(s.shadowRadius/1.65));
+      vec4 wx=shadowWeights(dx,spread),wy=shadowWeights(dy,spread);
       vec4 visibility=step(a,vec4(0.))*wy.x+step(b,vec4(0.))*wy.y+
         step(c,vec4(0.))*wy.z+step(d,vec4(0.))*wy.w;
-      return dot(visibility,wx)/(dot(wx,vec4(1.))*dot(wy,vec4(1.)));
+      return clamp(dot(visibility,wx),0.,1.);
     }
     float sunlightAt(vec3 n){
       vec4 nearCoord=vDirectionalShadowCoord[0];

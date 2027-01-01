@@ -3,6 +3,7 @@
 struct RestoredStreet {
     half4 scene [[color(0)]];
     half4 light [[color(1)]];
+    half coverage [[color(2)]];
     float z [[depth(any)]];
 };
 
@@ -13,6 +14,7 @@ struct RestoredStreet {
 fragment RestoredStreet restoreStreet(Sky s [[stage_in]],
                                       constant View& v [[buffer(0)]],
                                       constant View& old [[buffer(18)]],
+                                      texture2d<half> coverage [[texture(31)]],
                                       texture2d<half> raw [[texture(26)]],
                                       texture2d<half> beam [[texture(27)]],
                                       depth2d<float> depth [[texture(28)]],
@@ -21,8 +23,8 @@ fragment RestoredStreet restoreStreet(Sky s [[stage_in]],
     uint2 p=uint2(s.clip.xy);
     float z=depth.read(p);
     half4 now=raw.read(p);
-    RestoredStreet result={now,beam.read(p),z};
-    if(z==0 || old.forward.w==0) return result;
+    RestoredStreet result={now,beam.read(p),coverage.read(p).r,z};
+    if(z==0 || old.forward.w==0 || result.coverage<1.h) return result;
     float3 q=s.ray+(v.eye.xyz-old.eye.xyz)*(z/.04f);
     float forward=dot(q,old.forward.xyz);
     if(forward<=.04f) return result;

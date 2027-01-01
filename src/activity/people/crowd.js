@@ -70,7 +70,9 @@ export function crowd(group,elevation,shade,air){
     all.push({mesh,finish})
     return append
   }
-  const figures=bodies.map(levels=>levels.map(g=>batch(g,levels[3])))
+  // Keep the articulated silhouette to the edge of the crowd. The last
+  // distance band only removes props, never the walker's heading or gait.
+  const figures=bodies.map(levels=>levels.slice(0,4).map(g=>batch(g,levels[3])))
   // The body proxy already includes the head in the lamp shadow.
   const portraits=heads.map(level=>level.map(g=>batch(g,null,8)))
   const bags=batch(bag),umbrellas=batch(umbrella)
@@ -212,10 +214,9 @@ export function crowd(group,elevation,shade,air){
     while(height<rig.levels[level]*(p.detail===undefined?1:.92))level++
     p.detail=level
     if(level===4&&(mounted||p.passenger||sit))level=3
-    const flat=level===4,width=p.scale*p.build
+    const width=p.scale*p.build
     if(!mounted){
-      if(flat)matrix.makeRotationFromQuaternion(camera.quaternion)
-      else matrix.makeRotationY(heading)
+      matrix.makeRotationY(heading)
       matrix.scale(scale.set(width,p.scale,p.scale)).setPosition(x,y,z)
     }
 
@@ -266,7 +267,7 @@ export function crowd(group,elevation,shade,air){
       values.fill(0,20,24)
     }
 
-    const draw=append??figures[+p.lady][level]
+    const draw=append??figures[+p.lady][Math.min(level,3)]
     draw(p)
     if(!append&&level<rig.headLevels)portraits[level][portraitIndex(p.style)](p)
     if(p.camera!==undefined&&level<4)cameras[p.camera](p)

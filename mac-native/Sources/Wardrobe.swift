@@ -171,7 +171,7 @@ private struct Foot {
 
 private struct Person {
     let position, basis, cycle: SIMD4<Float>
-    var action: SIMD4<Float>
+    let action: SIMD4<Float>
     let support, plant: SIMD4<Float>
     let face: SIMD4<Float>
 }
@@ -280,7 +280,7 @@ final class Wardrobe {
         let across = direction == .zero ? .zero : simd_normalize(simd_cross(axis,direction))
         let upright = simd_cross(direction,across)
         let styles = patterns.heads.count
-        let thresholds: [Float] = [205,82,39]
+        let thresholds: [Float] = [205,72,27]
         let projection = 0.895*height/slope
         for p in current {
             let id = p.id, at = p.point
@@ -357,19 +357,14 @@ final class Wardrobe {
             }
             #endif
             if shown {
-                // The web wardrobe's final cut still has joint weights on
-                // both boots. Keep a wide dead band across motion rescaling.
+                // Keep the last three-dimensional cut through the full
+                // draw distance. Even a tiny walker has a profile and stride.
                 let prior = levels[id]
-                var level = min(3,prior ?? (pixels >= 205 ? 0 : pixels >= 82 ? 1 : pixels >= 39 ? 2 : 3))
+                var level = prior ?? 0
                 while level > 0 && pixels > thresholds[level-1]*1.08 { level -= 1 }
-                while level < 3 && pixels < thresholds[level]*0.92 { level += 1 }
-                var figure = person
-                if !p.seated && p.motion != patterns.crews.clip && pixels < (prior == 4 ? 16.5 : 10.5) {
-                    level = 4
-                    figure.action.z = -1
-                }
+                while level < thresholds.count && pixels < thresholds[level]*(prior == nil ? 1 : 0.92) { level += 1 }
                 if prior != level { levels[id] = level }
-                visible[cut(body+level)].append(figure)
+                visible[cut(body+level)].append(person)
                 if level<2 { visible[cut(10+level*10+patterns.heads[p.style])].append(person) }
             }
             if shadow {

@@ -48,6 +48,14 @@ fn shadowRow(i:vec2i,reference:vec4f)->vec4f{
   return reference-vec4f(textureLoad(street,i,0),textureLoad(street,i+vec2i(1,0),0),
     textureLoad(street,i+vec2i(2,0),0),textureLoad(street,i+vec2i(3,0),0));
 }
+// Unit-sum cubic B-spline at contact, widening into a four-texel tent.
+// The contact shadow keeps its width between successive texel centres.
+fn shadowWeights(x:vec4f,spread:f32)->vec4f{
+  let outer=2.-abs(x);
+  let inner=max(outer-1.,vec4f(0.));
+  let cubic=(outer*outer*outer-4.*inner*inner*inner)/6.;
+  return mix(cubic,.25*outer,spread);
+}
 fn penumbra(near:vec3f,n:vec3f)->f32{
   let size=f32(textureDimensions(street).x);
   let pixel=(near.xy*vec2f(.5,-.5)+.5)*size-.5;
@@ -72,13 +80,13 @@ fn penumbra(near:vec3f,n:vec3f)->f32{
   let gaps=max(a,vec4f(0.))*outer.x+max(b,vec4f(0.))*outer.y+
     max(c,vec4f(0.))*outer.z+max(d,vec4f(0.))*outer.w;
   let gap=dot(gaps,2.-abs(dx))*(.0625*size/span);
-  let radius=min(2.,1.10+.00465*gap*(exposure[1].x/1.65));
-  let wx=max(vec4f(0.),radius-abs(dx));
-  let wy=max(vec4f(0.),radius-abs(dy));
+  let spread=smoothstep(0.,.90,.00465*gap*(exposure[1].x/1.65));
+  let wx=shadowWeights(dx,spread);
+  let wy=shadowWeights(dy,spread);
   let zero=vec4f(0.);
   let visibility=select(zero,vec4f(wy.x),a<=zero)+select(zero,vec4f(wy.y),b<=zero)+
     select(zero,vec4f(wy.z),c<=zero)+select(zero,vec4f(wy.w),d<=zero);
-  return dot(visibility,wx)/(dot(wx,vec4f(1.))*dot(wy,vec4f(1.)));
+  return saturate(dot(visibility,wx));
 }
 fn movingShade(p:vec3f,n:vec3f)->f32{
   let radius=view.moving[3].w;

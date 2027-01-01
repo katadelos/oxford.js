@@ -70,7 +70,7 @@ export const paints=['fixed','skin','hair','top','suit','trousers','band','whisk
 // Matches Motion in native.wgsl. One interleaved stream for both renderers.
 export const fields={cycle:4,velocity:4,action:4,leftFoot:3,rightFoot:3,incline:2,soleGrade:4}
 export const stride=Object.values(fields).reduce((a,b)=>a+b)
-export const levels=[205,82,39,15,0]
+export const levels=[205,72,27,15,0]
 
 // Distances measured from the centre line. Boots sit under the hips at
 // rest and follow two closer tracks while walking.

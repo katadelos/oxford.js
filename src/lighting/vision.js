@@ -41,6 +41,24 @@ export const vision=`
   }
 `
 
+// Match filterEdge in the WebGPU viewer. Opposite neighbours must
+// agree before we share coverage across a thin, axis-aligned bar.
+export const edgeFilter=`
+  vec3 filterEdge(vec3 fresh,vec3 a,vec3 b,vec3 c,vec3 d,float span){
+    const vec3 luma=vec3(.2126,.7152,.0722);
+    float edge=smoothstep(.02,.10,span);
+    vec2 slope=abs(vec2(dot(a-b,luma),dot(c-d,luma)));
+    float diagonal=min(slope.x,slope.y)/max(max(slope.x,slope.y),.0001);
+    vec3 along=slope.x>slope.y?a+b:c+d;
+    vec2 pair=abs(vec2(dot(.5*(a+b)-fresh,luma),dot(.5*(c+d)-fresh,luma)));
+    vec2 isolation=pair-.5*slope;
+    float thin=smoothstep(.18,.85,max(isolation.x,isolation.y)/max(span,.0001));
+    vec3 across=isolation.y>isolation.x?c+d:a+b;
+    vec3 line=mix(fresh,.5*along,.48*edge*diagonal);
+    return mix(line,.5*across,.34*edge*thin);
+  }
+`
+
 export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
   let next=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   let last=next.clone(),time=0,lastDay
@@ -95,9 +113,18 @@ export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
       gl_FragColor=vec4(floor(encoded)/255.,fract(encoded),0.,1.);
     }`)
   const finish=direct?pass(`
+    ${edgeFilter}
     void main(){
       vec2 uv=gl_FragCoord.xy/vec2(textureSize(image,0));
-      gl_FragColor=vec4(eyeResponse(readScene(uv)),1.);
+      vec3 fresh=readScene(uv);
+      vec3 a=textureOffset(image,uv,ivec2(1,0)).rgb;
+      vec3 b=textureOffset(image,uv,ivec2(-1,0)).rgb;
+      vec3 c=textureOffset(image,uv,ivec2(0,1)).rgb;
+      vec3 d=textureOffset(image,uv,ivec2(0,-1)).rgb;
+      vec3 lo=min(fresh,min(min(a,b),min(c,d)));
+      vec3 hi=max(fresh,max(max(a,b),max(c,d)));
+      vec3 colour=filterEdge(fresh,a,b,c,d,dot(hi-lo,vec3(.2126,.7152,.0722)));
+      gl_FragColor=vec4(eyeResponse(colour),1.);
       #include <colorspace_fragment>
     }`):null
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),meter)

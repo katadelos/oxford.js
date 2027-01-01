@@ -230,13 +230,17 @@ export function specimenView(){
     leafSources.delete(a+','+b)
     sites.delete(lod)
   }
-  function update(camera,visible){
+  function update(camera,visible,pixels){
     if(!sites.size)return
     const close=[]
     let next,lead=12
     camera.getWorldDirection(direction)
     const halfHeight=camera.isPerspectiveCamera?Math.tan(camera.getEffectiveFOV()*Math.PI/360):0
     const edge=halfHeight?1/Math.hypot(1,halfHeight,halfHeight*camera.aspect):0
+    // Distance below already includes camera.zoom. Keep the authored
+    // ranges as minima. Large trees can otherwise change to sprays while
+    // still several hundred pixels tall, particularly on a narrow lens.
+    const focal=halfHeight?pixels/(2*halfHeight*camera.zoom):0
     for(const item of sites.values()){
       const {lod}=item
       const d=camera.position.distanceTo(position.setFromMatrixPosition(lod.matrixWorld))/camera.zoom
@@ -245,15 +249,21 @@ export function specimenView(){
       const [fine,mid,far]=lod.levels
       // Allow for overhanging branches. The garden uses the full
       // study distance even on compact screens.
-      const range=profile.compact&&!lod.userData.specimen.garden?12+.8*lod.scale.y:mid.distance
-      const high=d<range*(fine.object.visible?1.08:1)
+      const compact=profile.compact&&!lod.userData.specimen.garden
+      const near=compact?12+.8*lod.scale.y:mid.distance
+      const size=lod.scale.y*focal
+      const range=T.MathUtils.clamp(size/(compact?240:140),near,1.5*near)
+      const kept=fine.object.visible&&fine.object.children.length>0
+      const high=d<range*(kept?1.12:1)
       if(high){
         // Score at crown height. Keep overhanging branches at the edge of
         // the frame, but give the limited close slots to trees in view.
         delta.subVectors(position,camera.position)
         delta.y+=lod.scale.y*.62
         const outside=edge*delta.length()-direction.dot(delta)
-        item.range=d+1.5*Math.max(0,outside-.31*lod.scale.y)
+        // A slight change in bearing must not swap two equally prominent
+        // trees in and out of the last slot, or switch the closest shoots.
+        item.range=(d+1.5*Math.max(0,outside-.31*lod.scale.y))*(kept?.85:1)*(item.individual?.85:1)
         // A trunk at the edge of the ride can be prominent while its
         // crown is overhead. Keep a little overlap when looking away.
         item.inFrame=outside<=(item.inFrame?.07*lod.scale.y:0)
@@ -263,8 +273,10 @@ export function specimenView(){
         next=item
         lead=d-range
       }
+      item.individual=false
       fine.object.visible=false
-      far.object.visible=d>far.distance*(far.object.visible?.92:1)
+      const distant=T.MathUtils.clamp(size/42,far.distance,1.5*far.distance)
+      far.object.visible=d>distant*(far.object.visible?1:1.12)
       mid.object.visible=!far.object.visible
       mid.object.children[0].visible=true
     }
@@ -275,14 +287,17 @@ export function specimenView(){
     if(next&&close.length<limit)close.push(next)
     // A jump into a grove can bring several costly growth solves into
     // range together. Keep the matching reduced crown until its turn.
-    let grew=false,attached=false
-    for(const item of close.slice(0,limit)){
+    let grew=false,attached=false,shown=0
+    for(const [rank,item] of close.entries()){
       const {lod,key,leaves,distance}=item
       const {species,garden}=lod.userData.specimen
       const thinLeaves=profile.compact&&!garden
       const [fine,mid]=lod.levels
       let model=fine.object.children[0]
       if(!model){
+        // An incoming crown may still be in the nursery. Fill its place
+        // with an already seated tree until the new one is ready.
+        if(rank>=limit)continue
         if(!library.has(key)){
           if(grew)continue
           request(item)
@@ -338,7 +353,8 @@ export function specimenView(){
       // On a ride, several trunks can frame the same view and the tips
       // of all their crowns can overlap. Keep their individual bark but
       // only resolve separate blades on the nearest foreground tree.
-      const individual=!thinLeaves||item===close[0]&&(item.inFrame||distance<4.5)
+      const individual=!thinLeaves||shown===0&&(item.inFrame||distance<4.5)
+      item.individual=thinLeaves&&individual
       for(const mesh of model.children)if(mesh.isInstancedMesh||mesh.userData.deciduous){
         mesh.visible=individual&&leaves.material.visible&&phenology(species).leaf>0
         const shoot=blades.get(mesh)
@@ -350,6 +366,7 @@ export function specimenView(){
       fine.object.visible=true
       mid.object.visible=!individual
       mid.object.children[0].visible=false
+      if(++shown===limit)break
     }
   }
   return {add,remove,update}

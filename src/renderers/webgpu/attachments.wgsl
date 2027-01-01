@@ -22,7 +22,7 @@ fn resolvePoint(pos:vec4f,p:vec2i,q:vec3f)->vec4f{
   if(any(velocity!=vec2f(0.))){
     let previous=(pos.xy+velocity-u.jitter.xy)*u.pixel;
     if(any(abs(previous-.5)>=vec2f(.5))){return fresh;}
-    return blendHistory(pos.xy,fresh,previous,u.weight,true,0.,true);
+    return blendHistory(pos.xy,fresh,previous,u.weight,true,0.,0.);
   }
   let clip=u.reproject*vec4f(q,1.);
   if(clip.w<=0.||any(abs(clip.xy)>=clip.ww)){return fresh;}
@@ -33,9 +33,16 @@ fn resolvePoint(pos:vec4f,p:vec2i,q:vec3f)->vec4f{
   let expected=clip.z/clip.w;
   let tolerance=max(1e-9,max(.012,3.*u.pixel.y)*expected);
   let mismatch=smoothstep(tolerance,tolerance*4.,abs(previous-expected));
+  // How far apart would the two depths move on the display? A small
+  // step can uncover a doorway but barely separate a bar from its glass.
+  // Rotation cancels. The last projection column holds translation.
+  let translation=u.reproject[3];
+  let shift=.5*length((translation.xy-clip.xy/clip.w*translation.w)/u.pixel);
+  let separation=shift*max(abs(previous-expected),.04*expected)/u.lens.w;
+  let agreement=1.-smoothstep(.15,1.,separation);
   // Depth rejection alone cannot catch moving highlights or rain on glass.
   // Reuse the history tap in blendHistory for those radiance changes.
-  return blendHistory(pos.xy,fresh,uv,u.weight,true,mismatch,false);
+  return blendHistory(pos.xy,fresh,uv,u.weight,true,mismatch,agreement);
 }
 
 // One paired sample per 2 x 2 block. Keep the depth from the very same

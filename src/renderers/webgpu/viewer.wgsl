@@ -86,9 +86,25 @@ fn contactLight(p:vec2i,q:vec3f)->vec4f{
   let clip=u.reproject*vec4f(q,1.);
   if(u.weight==0.||clip.w<=0.||any(abs(clip.xy)>clip.ww)){return fresh;}
   let uv=.5+vec2f(.5,-.5)*clip.xy/clip.w;
-  return blendHistory(pos.xy,fresh,uv,u.weight,false,0.,false);
+  return blendHistory(pos.xy,fresh,uv,u.weight,false,0.,0.);
 }
-fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f32,tracked:bool)->vec4f{
+// Share the spatial resolve with Performance, where there is no history.
+// Sample along a diagonal step, across a narrow bar with similar colours
+// on both sides, and leave a straight boundary or even gradient alone.
+fn filterEdge(fresh:vec3f,a:vec3f,b:vec3f,c:vec3f,d:vec3f,span:f32)->vec3f{
+  let luma=vec3f(.2126,.7152,.0722);
+  let edge=smoothstep(.02,.10,span);
+  let slope=abs(vec2f(dot(a-b,luma),dot(c-d,luma)));
+  let diagonal=min(slope.x,slope.y)/max(max(slope.x,slope.y),.0001);
+  let along=select(a+b,c+d,slope.x>slope.y);
+  let pair=abs(vec2f(dot(.5*(a+b)-fresh,luma),dot(.5*(c+d)-fresh,luma)));
+  let isolation=pair-.5*slope;
+  let thin=smoothstep(.18,.85,max(isolation.x,isolation.y)/max(span,.0001));
+  let across=select(a+b,c+d,isolation.y>isolation.x);
+  let line=mix(fresh,.5*along,.48*edge*diagonal);
+  return mix(line,.5*across,.34*edge*thin);
+}
+fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f32,agreement:f32)->vec4f{
   let p=vec2i(pos);
   let a=rgb(p+vec2i(1,0));
   let b=rgb(p-vec2i(1,0));
@@ -116,27 +132,10 @@ fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f
   var current=fresh;
   if(spatial){
     let luma=vec3f(.2126,.7152,.0722);
-    let slope=abs(vec2f(dot(a-b,luma),dot(c-d,luma)));
-    let peak=max(slope.x,slope.y);
-    let diagonal=min(slope.x,slope.y)/max(peak,.0001);
-    let along=select(a+b,c+d,slope.x>slope.y);
     let span=dot(hi-lo,luma);
-    let edge=smoothstep(.02,.10,span);
-    let neighbours=.25*(a+b+c+d);
-    let coverage=saturate(abs(dot(neighbours-fresh.rgb,luma))/max(span,.0001));
-    let line=mix(fresh.rgb,.5*along,.48*edge*diagonal);
-    // A thin bar has the same background on both sides. Preserve its
-    // integrated coverage even if the centre sample crosses the edge.
-    let pair=abs(vec2f(dot(.5*(a+b)-fresh.rgb,luma),dot(.5*(c+d)-fresh.rgb,luma)));
-    let thin=smoothstep(.28,.85,max(pair.x,pair.y)/max(span,.0001));
-    let across=select(a+b,c+d,pair.y>pair.x);
-    let smoothLine=mix(line,neighbours,edge*.40*coverage);
-    current=vec4f(mix(smoothLine,.5*across,.27*edge*thin),fresh.a);
-    // Alternating coverage of a wire or railing is signal. With a
-    // stationary eye, average the actual samples instead of widening it.
-    let pivot=abs(u.reproject[3].w)+length(u.reproject[3].xy);
-    stable=select(edge*(1.-smoothstep(.0001,.008,pivot)),0.,tracked);
-    current=mix(current,fresh,max(stable,.75*trust*(1.-mismatch)));
+    stable=smoothstep(.02,.10,span)*agreement;
+    let filtered=filterEdge(fresh.rgb,a,b,c,d,span);
+    current=vec4f(mix(filtered,fresh.rgb,max(stable,.75*trust*(1.-mismatch))),fresh.a);
   }
   let reactive=smoothstep(.24,.88,contrast)*.68;
   let moving=1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion);

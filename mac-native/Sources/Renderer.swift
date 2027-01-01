@@ -57,6 +57,46 @@ struct ViewState {
 #if os(macOS)
 // RGB is linear scene light. Alpha is its diffuse ambient fraction.
 private let sceneFormat = MTLPixelFormat.rgba16Float
+
+// Only the resolved street survives the pass. Reuse the same tile storage
+// for static geometry and the live pass with people, leaves and glass.
+private let streetSamples = 4
+private struct StreetTiles {
+    let colours: [MTLTexture], depth: MTLTexture
+
+    init(_ device: MTLDevice, _ width: Int, _ height: Int) {
+        func tile(_ format: MTLPixelFormat) -> MTLTexture {
+            let spec = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:width,height:height,mipmapped:false)
+            spec.textureType = .type2DMultisample
+            spec.sampleCount = streetSamples
+            spec.storageMode = .memoryless
+            spec.usage = .renderTarget
+            return device.makeTexture(descriptor:spec)!
+        }
+        colours = [tile(sceneFormat),tile(.rg11b10Float),tile(.r8Unorm)]
+        depth = tile(.depth32Float)
+    }
+
+    func resolving(_ target: MTLRenderPassDescriptor) -> MTLRenderPassDescriptor {
+        let pass = MTLRenderPassDescriptor()
+        for (i, texture) in colours.enumerated() {
+            let attachment = pass.colorAttachments[i]!
+            attachment.texture = texture
+            attachment.resolveTexture = target.colorAttachments[i].texture
+            attachment.loadAction = .clear
+            attachment.clearColor = MTLClearColorMake(0,0,0,0)
+            attachment.storeAction = .multisampleResolve
+        }
+        pass.depthAttachment.texture = depth
+        pass.depthAttachment.resolveTexture = target.depthAttachment.texture
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 0
+        pass.depthAttachment.storeAction = .multisampleResolve
+        // Reversed Z. A single covered sample still occludes the sky.
+        pass.depthAttachment.depthResolveFilter = .max
+        return pass
+    }
+}
 #else
 private let sceneFormat = MTLPixelFormat.rg11b10Float
 #endif
@@ -87,6 +127,8 @@ private func renderTarget(_ device: MTLDevice, _ width: Int, _ height: Int, colo
         pass.colorAttachments[1].loadAction = .clear
         pass.colorAttachments[1].clearColor = MTLClearColorMake(0,0,0,0)
         pass.colorAttachments[1].storeAction = .store
+        // Fraction of the pixel occupied by the city. The sky stays live.
+        pass.colorAttachments[2].texture = texture(.r8Unorm)
         #endif
     }
     return pass
@@ -213,6 +255,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private let reflectedWalker: MTLRenderPipelineState
     private let skylight: Skylight
     private let skyCaster, restore: MTLRenderPipelineState
+    private var tiles: StreetTiles?
     private var history: ViewState?
     private var resolvedFrames = 0
     private let bounce: StreetBounce?
@@ -397,8 +440,13 @@ final class Renderer: NSObject, MTKViewDelegate {
                 }
                 #if os(macOS)
                 if fragment == "surface" || fragment == "shopPlate" || fragment == "restoreStreet" {
+                    pass.rasterSampleCount = streetSamples
                     pass.colorAttachments[1].pixelFormat = .rg11b10Float
+                    pass.colorAttachments[2].pixelFormat = .r8Unorm
                     if fragment == "shopPlate" {
+                        pass.colorAttachments[2].isBlendingEnabled = true
+                        pass.colorAttachments[2].sourceRGBBlendFactor = .sourceAlpha
+                        pass.colorAttachments[2].destinationRGBBlendFactor = .oneMinusSourceAlpha
                         pass.colorAttachments[1].isBlendingEnabled = true
                         pass.colorAttachments[1].sourceRGBBlendFactor = .zero
                         pass.colorAttachments[1].destinationRGBBlendFactor = .oneMinusSourceAlpha
@@ -577,6 +625,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         // A pair of opaque buffers alternate while moving. The latest
         // becomes the still cache. Glass and people only ever enter live.
         if fixed == nil {
+            tiles = StreetTiles(queue.device,outputWidth,outputHeight)
             fixed = renderTarget(queue.device,outputWidth,outputHeight,colour:true)
             live = renderTarget(queue.device,outputWidth,outputHeight,colour:true)
             history = nil
@@ -587,9 +636,6 @@ final class Renderer: NSObject, MTKViewDelegate {
         if moving && travel == nil {
             travel = renderTarget(queue.device,outputWidth,outputHeight,colour:true)
         }
-        live.colorAttachments[0].loadAction = moving ? .dontCare : .load
-        live.colorAttachments[1].loadAction = moving ? .dontCare : .load
-        live.depthAttachment.loadAction = moving ? .clear : .load
         #else
         if moving {
             if travel == nil {
@@ -822,9 +868,9 @@ final class Renderer: NSObject, MTKViewDelegate {
             a.startOfFragmentSampleIndex = offset+2
             a.endOfFragmentSampleIndex = offset+3
         }
-        func start(_ pass: MTLRenderPassDescriptor) -> MTLRenderCommandEncoder {
+        func start(_ pass: MTLRenderPassDescriptor, street: Bool = false) -> MTLRenderCommandEncoder {
             if pass === movement { profile(pass,0) }
-            if pass === (travelling ? travel : live) { profile(pass,4) }
+            if street { profile(pass,4) }
             let encoder = command.makeRenderCommandEncoder(descriptor: pass)!
             if counters != nil { pass.sampleBufferAttachments[0] = nil }
             encoder.setDepthStencilState(depth)
@@ -995,7 +1041,14 @@ final class Renderer: NSObject, MTKViewDelegate {
             encoder.endEncoding()
         } else if flightMap != nil { flightMap = nil }
         func surfacePass(_ pass: MTLRenderPassDescriptor) -> MTLRenderCommandEncoder {
-            let encoder = start(pass)
+            #if os(macOS)
+            let size = pass.depthAttachment.texture!
+            let storage = pass === live || pass === fixed || pass === travel
+                ? tiles! : StreetTiles(command.device,size.width,size.height)
+            let encoder = start(storage.resolving(pass),street:pass === (travelling ? travel : live))
+            #else
+            let encoder = start(pass,street:pass === (travelling ? travel : live))
+            #endif
             encoder.setFragmentBytes(&state, length: MemoryLayout<ViewState>.stride, index: 0)
             encoder.setFragmentTexture(sun.depthAttachment.texture, index: 0)
             encoder.setFragmentTexture(districtMap.depthAttachment.texture, index: 11)
@@ -1067,13 +1120,12 @@ final class Renderer: NSObject, MTKViewDelegate {
                 scenery(encoder)
                 encoder.endEncoding()
             }
+            #if !os(macOS)
             let copy = command.makeBlitCommandEncoder()!
             copy.copy(from: fixed.colorAttachments[0].texture!, to: live.colorAttachments[0].texture!)
-            #if os(macOS)
-            copy.copy(from:fixed.colorAttachments[1].texture!,to:live.colorAttachments[1].texture!)
-            #endif
             copy.copy(from: fixed.depthAttachment.texture!, to: live.depthAttachment.texture!)
             copy.endEncoding()
+            #endif
         }
         cached = !travelling
         func travellers(_ encoder: MTLRenderCommandEncoder, moving: Bool = false) {
@@ -1108,28 +1160,28 @@ final class Renderer: NSObject, MTKViewDelegate {
             let street = surfacePass(travel)
             scenery(street)
             street.endEncoding()
-            var old = history ?? state
-            let prior = SIMD3(old.eye.x,old.eye.y,old.eye.z)
-            let direction = SIMD3(old.forward.x,old.forward.y,old.forward.z)
-            if !resolved || simd_distance_squared(position,prior)>9 || simd_dot(direction,forward)<0.88 ||
-                abs(old.up.w-state.up.w)>0.12 { old.forward.w = 0 }
-            let moving = surfacePass(target)
-            moving.setRenderPipelineState(restore)
-            moving.setFragmentBytes(&old,length:MemoryLayout<ViewState>.stride,index:18)
-            moving.setFragmentTexture(travel.colorAttachments[0].texture,index:26)
-            moving.setFragmentTexture(travel.colorAttachments[1].texture,index:27)
-            moving.setFragmentTexture(travel.depthAttachment.texture,index:28)
-            moving.setFragmentTexture(fixed.colorAttachments[0].texture,index:29)
-            moving.setFragmentTexture(fixed.depthAttachment.texture,index:30)
-            moving.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
-            travellers(moving)
-            moving.endEncoding()
-            swap(&travel,&fixed)
-        } else {
-            let moving = surfacePass(target)
-            travellers(moving)
-            moving.endEncoding()
         }
+        // Seed all live samples from the opaque cache. At rest this is
+        // just a copy, with no feedback from moving figures or glazing.
+        let street = travelling ? travel! : fixed!
+        var old = history ?? state
+        let prior = SIMD3(old.eye.x,old.eye.y,old.eye.z)
+        let direction = SIMD3(old.forward.x,old.forward.y,old.forward.z)
+        if !resolved || simd_distance_squared(position,prior)>9 || simd_dot(direction,forward)<0.88 ||
+            abs(old.up.w-state.up.w)>0.12 { old.forward.w = 0 }
+        let moving = surfacePass(target)
+        moving.setRenderPipelineState(restore)
+        moving.setFragmentBytes(&old,length:MemoryLayout<ViewState>.stride,index:18)
+        moving.setFragmentTexture(street.colorAttachments[2].texture,index:31)
+        moving.setFragmentTexture(street.colorAttachments[0].texture,index:26)
+        moving.setFragmentTexture(street.colorAttachments[1].texture,index:27)
+        moving.setFragmentTexture(street.depthAttachment.texture,index:28)
+        moving.setFragmentTexture(fixed.colorAttachments[0].texture,index:29)
+        moving.setFragmentTexture(fixed.depthAttachment.texture,index:30)
+        moving.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        travellers(moving)
+        moving.endEncoding()
+        if travelling { swap(&travel,&fixed) }
         history = state
         #else
         let moving = surfacePass(target)
@@ -1189,6 +1241,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             finish.setFragmentTexture(source.colorAttachments[0].texture, index: 0)
             #if os(macOS)
             finish.setFragmentTexture(source.colorAttachments[1].texture,index:16)
+            finish.setFragmentTexture(source.colorAttachments[2].texture,index:17)
             #endif
             finish.setFragmentTexture(source.depthAttachment.texture, index: 1)
             finish.setFragmentTexture(movement.depthAttachment.texture, index: 2)
