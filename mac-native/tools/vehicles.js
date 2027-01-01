@@ -28,9 +28,7 @@ export function livery(){
   return coat??=loadLivery()
 }
 async function loadLivery(){
-  const image=new Image()
-  image.src=coatAtlas
-  await image.decode()
+  const image=await globalThis.appleProjection.loadImage(coatAtlas)
   const canvas=document.createElement('canvas')
   canvas.width=image.width
   canvas.height=image.height

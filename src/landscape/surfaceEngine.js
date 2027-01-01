@@ -1,6 +1,7 @@
 // The workshop and native exporter have no simulation worker. The
 // published viewer lends its already compiled module to a mesh worker.
 export async function loadLandscape(){
+  if(import.meta.nodeCompiler)return globalThis.loadLandscape()
   const res=await fetch('/landscape.wasm')
   if(!res.ok)throw Error('Could not load the landscape engine')
   return WebAssembly.compile(await res.arrayBuffer())

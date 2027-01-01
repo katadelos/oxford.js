@@ -70,17 +70,8 @@ const roof=roofQuery(raw)
 const space=await access(ground,roof,road)
 flocks(ground,routes,roof)
 const roofs=compactRoofs(raw,walk,road,space.landings)
-const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),
+export const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),
   banks:physicalBanks(),pavement:pavement()}
-// Chromium can echo the entire POST body in a single DevTools message.
-// Bound each transfer and slice bytes so a name can span two requests.
-const surveyBytes=new Blob([JSON.stringify(world)]),chunk=32*1024*1024
-for(let offset=0;offset<surveyBytes.size;offset+=chunk){
-  const body=surveyBytes.slice(offset,offset+chunk)
-  const result=await fetch('/world',{method:'POST',body,
-    headers:{'X-Survey-Offset':String(offset),'X-Survey-Size':String(surveyBytes.size)}})
-  if(!result.ok)throw Error('Could not save simulation world at byte '+offset)
-}
 export const stats={walk:walk.nodes.length,road:road.nodes.length,doors:doors.length,decks:world.decks.length,
   banks:world.banks.length,
   activities:space.activities.length,roofs:roofs.length,landings:space.landings.length,obstacles:space.obstacles.length,lamps:space.lamps.length,

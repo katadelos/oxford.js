@@ -190,7 +190,7 @@ export async function people(write){
     carry:rig.barWait,walk:rig.barWalk,turn:rig.barTurn,seated:rig.seated,seatHeight:rig.seatHeight,
     driving:rig.driving,waiting:rig.waiting,cartHold:rig.cartHold,
     crateStride:2*rig.stepLength[rig.carryCrate]}
-  await write('wardrobe.bin',new Blob(chunks))
+  for(const chunk of chunks)await write('wardrobe.bin',chunk)
   const camera={style:photographer,clip:rig.fieldCamera,period:rig.exposure,stride:2*rig.stepLength[rig.fieldCamera],
     pitches:rig.cameraPitches.map(r=>Math.round(1000*r)),piece:32+rig.companionPieces}
   await write('wardrobe.json',JSON.stringify({poses,palette,pieces,heads,camera,paints:rig.paints.length,clips:rig.poseClips,

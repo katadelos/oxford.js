@@ -5,7 +5,7 @@ import {bucket} from './spatial.js'
 import {profile} from '../engine/profile.js'
 
 // Compile the decoder with the viewer so both use the same packet layout.
-function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,native){
+function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,native,local){
   // Whole runs of masonry repeat the same paint and face normals. Retain
   // the exact three IEEE words once per distinct triple. The native upload
   // expands the byte indices while interleaving the vertex stream.
@@ -122,7 +122,15 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
   // Keep decompression only a few packets ahead of mesh installation,
   // even over loopback or while a menu has paused animation.
   const readers=new Map()
-  async function city(response,ticket){
+  function consume(ticket){
+    const reader=readers.get(ticket)
+    if(reader){
+      reader.credits++
+      reader.resume?.()
+      reader.resume=null
+    }
+  }
+  async function city(response,ticket,onPage){
     const reader={credits:lowMemory?3:10}
     readers.set(ticket,reader)
     const source=response.body.pipeThrough(new DecompressionStream('gzip')).getReader()
@@ -161,13 +169,16 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
       if(record.panels||record.walks)restorePhysical(bytes,record)
       if(record.rectangles){
         const grid=rectangles(bytes,record.rectangles)
-        self.postMessage({ticket,page:{record,grid}},[grid.values.buffer,grid.starts.buffer,grid.items.buffer])
-      }else self.postMessage({ticket,page:{bytes,record}},[bytes])
+        if(onPage)onPage({record,grid,consumed:()=>consume(ticket)})
+        else self.postMessage({ticket,page:{record,grid}},[grid.values.buffer,grid.starts.buffer,grid.items.buffer])
+      }else if(onPage)onPage({bytes,record,consumed:()=>consume(ticket)})
+      else self.postMessage({ticket,page:{bytes,record}},[bytes])
     }
   }
   // A brief loss of connectivity should not strand a walk. Retry once
   // before publishing any pages, never replay an already consumed stream.
   async function download(url,immutable){
+    if(local&&!url.startsWith('data:'))return new Response(await local(url))
     for(let attempt=0;;attempt++){
       try{
         const response=await fetch(url,{cache:attempt?'reload':immutable?'force-cache':'default'})
@@ -182,7 +193,7 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
       }
     }
   }
-  async function run({op,url,id,bytes,ticket,immutable,grids}){
+  async function run({op,url,id,bytes,ticket,immutable,grids},onPage){
     if(op==='pack'){
       const blob=new Blob([bytes])
       const packed=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()
@@ -198,7 +209,7 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
       for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
     }
     const response=bytes?new Response(bytes):await download(url,immutable)
-    if(op==='city')return city(response,ticket)
+    if(op==='city')return city(response,ticket,onPage)
     if(op==='image'){
       const image=await createImageBitmap(await response.blob())
       const {width,height}=image
@@ -275,17 +286,16 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
     }
     return buffer
   }
+  // Offline compilers already own their thread and read pinned objects
+  // directly. Keep the page credit limit and the same binary decoder.
+  if(local)return async (request,onPage)=>{
+    const ticket=Symbol()
+    try{return await run({...request,ticket},onPage)}
+    finally{readers.delete(ticket)}
+  }
   self.onmessage=async({data})=>{
     const {ticket}=data
-    if(data.consumed){
-      const reader=readers.get(ticket)
-      if(reader){
-        reader.credits++
-        reader.resume?.()
-        reader.resume=null
-      }
-      return
-    }
+    if(data.consumed)return consume(ticket)
     try{
       const bytes=await run(data)
       self.postMessage({ticket,bytes},bytes?[bytes.buffer??bytes]:[])
@@ -297,6 +307,7 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
   }
 }
 function decoder(){
+  if(import.meta.nodeCompiler)return background(bucket,unpackPhysical,expandMeshPage,normalField,profile.compact,false,globalThis.readPacket)
   const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',
     expandMeshPage.toString(),',',normalField.toString(),',',String(profile.compact),',',String(!!import.meta.webgpu),')'],{type:'text/javascript'}))
   const worker=new Worker(url)

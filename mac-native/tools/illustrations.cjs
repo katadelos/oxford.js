@@ -1,37 +1,38 @@
 // Draw the viewer's own engravings at export time. Keep the captions as
 // text so selection, keyboard navigation and VoiceOver are native.
-module.exports=async function illustrations(page,html){
-  const fragment=html.slice(html.indexOf('<dialog id="hire"'),html.indexOf('<div id="find">'))
-  return page.evaluate(async fragment=>{
-    const source=new DOMParser().parseFromString(fragment,'text/html')
-    const defs=source.querySelector('#hire defs').outerHTML
-    const entries=[]
-    for(const row of source.querySelectorAll('.coaches label')){
-      const name=row.querySelector('input').value
-      entries.push({key:name||'first',svg:row.querySelector('svg'),stroke:'#29241c',weight:1.4,
-        title:row.querySelector('span').firstChild.textContent,caption:row.querySelector('em').textContent})
-    }
-    if(entries.length!==6)throw Error('Missing illustrated cab choices')
-    for(const [key,stroke,weight] of [['cartouche','#654526',1],['rose','#60452e',1],['balloon','#64452e',1.35]]){
-      entries.push({key,svg:source.getElementById(key),stroke,weight})
-    }
-    const canvas=document.createElement('canvas'),scale=3
-    canvas.width=260*scale
-    canvas.height=entries.reduce((h,{svg})=>h+svg.viewBox.baseVal.height,0)*scale
-    const g=canvas.getContext('2d'),art={}
-    let y=0
-    for(const {key,svg,stroke,weight,title,caption} of entries){
-      const w=svg.viewBox.baseVal.width*scale,h=svg.viewBox.baseVal.height*scale
-      const image=new Image()
-      const style=key==='cartouche'?'<style>text{font:italic bold 41px Georgia;fill:#291f17;stroke:none}</style>':''
-      const markup='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+svg.getAttribute('viewBox')+
-        '" stroke="'+stroke+'" stroke-width="'+weight+'">'+style+(title?defs:'')+svg.innerHTML+'</svg>'
-      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(markup)
-      await image.decode()
-      g.drawImage(image,0,y)
-      art[key]={y,w,h,title,caption}
-      y+=h
-    }
-    return {art,png:canvas.toDataURL().split(',')[1]}
-  },fragment)
+const {createCanvas,loadImage}=require('../../tools/node-runtime.cjs')
+
+module.exports=async function illustrations(html){
+  const source=html.slice(html.indexOf('<dialog id="hire"'),html.indexOf('<div id="find">'))
+  const defs=source.match(/<defs>[\s\S]*?<\/defs>/)[0]
+  const entries=[],scale=3
+  function add(svg,key,stroke,weight,title,caption){
+    const [,viewBox,drawing]=svg.match(/viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/svg>/)
+    const [,,width,height]=viewBox.split(' ').map(Number)
+    entries.push({key,viewBox,drawing,stroke,weight,title,caption,w:width*scale,h:height*scale})
+  }
+  for(const [row] of source.matchAll(/<label>[\s\S]*?<\/label>/g)){
+    const name=row.match(/name="kind" value="([^"]*)"/)
+    if(!name)continue
+    const [,title,caption]=row.match(/<span>([^<]*)<em>([^<]*)<\/em>/)
+    add(row,name[1]||'first','#29241c',1.4,title,caption)
+  }
+  if(entries.length!==6)throw Error('Missing illustrated cab choices')
+  for(const [key,stroke,weight] of [['cartouche','#654526',1],['rose','#60452e',1],['balloon','#64452e',1.35]]){
+    const svg=source.match(new RegExp('<svg [^>]*id="'+key+'"[^>]*>[\\s\\S]*?</svg>'))[0]
+    add(svg,key,stroke,weight)
+  }
+  const canvas=createCanvas(260*scale,entries.reduce((sum,{h})=>sum+h,0))
+  const g=canvas.getContext('2d'),art={}
+  let y=0
+  for(const {key,viewBox,drawing,stroke,weight,title,caption,w,h} of entries){
+    const body=key==='cartouche'?drawing.replace('<text ','<text font-family="Georgia" font-style="italic" font-weight="bold" font-size="41" fill="#291f17" stroke="none" '):drawing
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+'" height="'+h+'" viewBox="'+viewBox+
+      '" stroke="'+stroke+'" stroke-width="'+weight+'">'+(title?defs:'')+body+'</svg>'
+    const image=await loadImage(Buffer.from(svg.replaceAll(' href=',' xlink:href=')))
+    g.drawImage(image,0,y)
+    art[key]={y,w,h,title,caption}
+    y+=h
+  }
+  return {art,png:canvas.toBuffer('image/png')}
 }

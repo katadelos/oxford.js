@@ -1,5 +1,6 @@
 // Transcode street records into directly addressable Metal
 // buffers. One street can retire without taking its shared window shapes away.
+import {deflateRawSync} from 'node:zlib'
 import * as T from 'three'
 import {surfaceCodes} from '../../src/core/archivePaint.js'
 import {heightAt} from '../../src/landscape/terrain.js'
@@ -157,13 +158,7 @@ function lettering() {
     const key=recipe ? JSON.stringify(recipe) : map.id
     if (artwork.has(key)) return artwork.get(key)
     if (recipe?.[0]==='painting') {
-      const url=new URL(recipe[1],document.baseURI)
-      if (url.origin!==location.origin || !url.pathname.startsWith('/assets/sheldonian/'))
-        throw Error('Unexpected painting '+url)
-      const image=new Image()
-      image.src=url.href
-      map.image=image
-      map.ready=image.decode()
+      map.ready=globalThis.appleProjection.artwork(recipe[1]).then(image=>{map.image=image})
     } else if (recipe && recipe[0]!=='trade-print') mesh.onBeforeRender()
     const image=map.image
     if (!map.ready && !(image?.getContext || image?.naturalWidth ||
@@ -209,10 +204,9 @@ function lettering() {
       flush()
     }
     for (const sheet of sheets) {
-      const compressed = new Blob([sheet]).stream().pipeThrough(new CompressionStream('deflate-raw'))
-      const bytes = await new Response(compressed).arrayBuffer()
+      const bytes=deflateRawSync(sheet)
       await write('signs.bin', new Uint32Array([bytes.byteLength]))
-      await write('signs.bin', new Uint8Array(bytes))
+      await write('signs.bin',bytes)
     }
     return {labels:labels.size,width,height:canvas.height,cell,rows:16,layers:sheets.length}
   }
@@ -279,11 +273,10 @@ export async function packer(write) {
     return lanes
   }
   async function store(id,source,size,layout) {
-    const compressed = new Blob([source]).stream().pipeThrough(new CompressionStream('deflate-raw'))
-    const data = new Uint8Array(await new Response(compressed).arrayBuffer())
+    const data=deflateRawSync(source)
     pages[id]=[0,data.length,size,...layout]
     // The projector can keep the original address of any matching page.
-    await write('streets.bin',new Blob([new Uint32Array([id,data.length,size]),data]))
+    globalThis.appleProjection.street(id,data,size)
     bytes += data.length
   }
   async function save(page,vertices=0) {

@@ -5,7 +5,10 @@ import {axis,deckStart,deckEnd,kerbLine,walkWidth} from './folly.js'
 
 // British National Grid metres from E451000 N206500, positive z south.
 // Rotate into the High Street frame about the Carfax junction.
-export const angle=Math.atan2(.235,.972), C=Math.cos(angle), S=Math.sin(angle)
+// atan2(.235,.972) and its cosine and sine in the original survey.
+// A one-ulp difference between JS engines can put an exact grid sample
+// on the other side of a stair or bridge edge after the round trip.
+export const angle=.23721748013377716, C=.9719956260295243, S=.23499894250713807
 export function world(a,b){
   return [-83+C*(a-336)-S*(b-326),58+S*(a-336)+C*(b-326)]
 }

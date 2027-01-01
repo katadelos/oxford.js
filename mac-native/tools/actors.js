@@ -1,3 +1,5 @@
+import {deflateRaw} from 'node:zlib'
+import {promisify} from 'node:util'
 // Pose each rig once per gait phase at build time. Clips reference shared
 // frames, colours and topology independently, including across different rigs.
 import * as T from 'three'
@@ -237,7 +239,8 @@ export function actors(){
   // Columns of wrapping differences preserve every packed Metal byte.
   // A pose is relative to the same key at every phase, including after
   // reversing direction or jumping the clock.
-  async function pack(id){
+  const compress=promisify(deflateRaw)
+  function pack(id){
     const {size,stride,anchor}=blocks[id]
     const bytes=words=>new Uint8Array(words.buffer,words.byteOffset,words.byteLength)
     const source=bytes(samples[id]),base=anchor===undefined?null:bytes(samples[anchor])
@@ -251,16 +254,14 @@ export function actors(){
         previous=v
       }
     }
-    const stream=new Blob([lanes]).stream().pipeThrough(new CompressionStream('deflate-raw'))
-    return new Response(stream).blob()
+    return compress(lanes)
   }
   async function finish(write){
-    const chunks=[]
     let size=0
     function append(data){
       const start=size
-      chunks.push(data)
-      size+=data.size??data.byteLength
+      write('actors.bin',data)
+      size+=data.byteLength
       return start
     }
     const anchors=new Set(blocks.map(block=>block.anchor))
@@ -269,7 +270,7 @@ export function actors(){
       for(const [k,page] of pages.entries()){
         const id=i+k
         blocks[id].offset=append(page)
-        blocks[id].length=page.size
+        blocks[id].length=page.byteLength
         if(!anchors.has(id))samples[id]=null
       }
     }
@@ -277,7 +278,6 @@ export function actors(){
     append(new Uint8Array((-size)&15))
     const fabrics=await cloth.finish(write,append)
     const lamps=append(new Float32Array(lights))
-    await write('actors.bin',new Blob(chunks))
     await write('actors.json',JSON.stringify({clips:[...clips.values()],blocks,fabrics,lamps}))
     console.log(clips.size,'motion clips,',blocks.length,'unique buffers,',size,'bytes')
   }

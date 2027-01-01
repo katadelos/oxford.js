@@ -22,12 +22,10 @@ async function miniatures(write){
   const g=canvas.getContext('2d')
   for(const [i,kind] of designs.entries()){
     const svg=illustration(kind).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="192" height="148" stroke="#443629" stroke-linejoin="round" stroke-linecap="round" ')
-    const image=new Image()
-    image.src='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg)
-    await image.decode()
+    const image=await globalThis.appleProjection.loadImage(Buffer.from(svg))
     g.drawImage(image,0,i*148)
   }
-  await write('miniatures.bin',await new Promise(resolve=>canvas.toBlob(resolve)))
+  await write('miniatures.bin',canvas.toBuffer('image/png'))
   return Object.fromEntries(landmarks.map(([name,type])=>[name,designs.indexOf(type)]))
 }
 

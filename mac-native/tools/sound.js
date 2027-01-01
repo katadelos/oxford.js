@@ -12,7 +12,12 @@ const random=(a,b)=>a+Math.random()*(b-a)
 // The street effects use the same noise bands, impact recordings and
 // resonances as activity/sound.js. Store mono PCM at the mixer's rate.
 export async function sound(write){
-  const context=new OfflineAudioContext(1,1,rate),make=sampler(context)
+  const context={createBuffer(channels,length,sampleRate){
+    if(channels!==1)throw Error('Expected mono effect')
+    const data=new Float32Array(length)
+    return {sampleRate,getChannelData:()=>data}
+  }}
+  const make=sampler(context)
   const samples={},chunks=[]
   let cursor=0
   function store(name,buffer){
@@ -59,6 +64,6 @@ export async function sound(write){
     const rattle=(.39*h+.14*a+.12*sin(tau*1290*after))*Math.min(1,after*800)*exp(-95*after)
     return (1.6*l+.25*m+.053*h)*(.77+.15*sin(7*t)+.08*sin(33*t))+bump*(wood+rattle)
   }))
-  await write('sound.bin',new Blob(chunks))
+  for(const chunk of chunks)await write('sound.bin',chunk)
   await write('sound.json',JSON.stringify({rate,samples}))
 }

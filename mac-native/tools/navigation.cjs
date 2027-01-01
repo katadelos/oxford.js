@@ -24,9 +24,9 @@ exports.terrain=async (world,{grids,tileSize})=>{
 
 exports.converter=async (esbuild,modules)=>esbuild.build({
   absWorkingDir:path.resolve(__dirname,'../..'),
-  bundle:true,
+  bundle:true,platform:'node',target:'node22',
   define:{'import.meta.profile':JSON.stringify({capacity:'full',crowdRadius:240,interactionRange:90}),'import.meta.prebuilt':'true',
-    'import.meta.worldCompiler':'false','import.meta.surveyCompiler':'false','import.meta.webgpu':'false'},
+    'import.meta.nodeCompiler':'true','import.meta.worldCompiler':'false','import.meta.surveyCompiler':'false','import.meta.webgpu':'false'},
   entryPoints:[path.join(__dirname,'world.js')],nodePaths:[modules],
   alias:{three:'./lib/three.module.min.js'},format:'esm',write:false,
   plugins:[{name:'apple-terrain',setup(build){

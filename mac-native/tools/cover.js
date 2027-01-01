@@ -1,3 +1,4 @@
+import {deflateRawSync} from 'node:zlib'
 import {rasterPath} from '../../src/engine/profile.js'
 import {groundRuns,atlasView} from '../../src/landscape/groundRuns.js'
 import {columns,directoryRows,offsetX,offsetZ,coverStack,overviewBands} from '../../src/landscape/coverGrid.js'
@@ -35,7 +36,8 @@ export async function overview(write){
       groundRuns(cover,atlasView(view,cover)).copy(pixels,(i+j)*band,0,band)
     }))
   }
-  await write('overview.bin',new Blob([directory,pixels]))
+  await write('overview.bin',directory)
+  await write('overview.bin',pixels)
 }
 
 // Store each 128 m page independently, preserving its four-pixel gutter.
@@ -60,12 +62,11 @@ export async function cover(write){
       // Archive colours are the web viewer's day 180 palette.
       const runs=groundRuns(cover,view)
       const pixels=new Uint32Array(area)
-      return Promise.all(ids.map(async (id,i)=>{
+      return ids.map((id,i)=>{
         runs.copy(pixels,0,i*area,area)
         if(!pixels.some(Boolean))return
-        const raw=new Blob([pixels]).stream().pipeThrough(new CompressionStream('deflate-raw'))
-        return [lookup.get(id),await new Response(raw).arrayBuffer()]
-      }))
+        return [lookup.get(id),deflateRawSync(pixels)]
+      })
     }))
     for(const group of groups)for(const part of group)if(part){
       const [key,chunk]=part
@@ -76,7 +77,7 @@ export async function cover(write){
       parts.push(chunk)
     }
   }
-  await write('cover.bin',new Blob(parts))
+  for(const part of parts)await write('cover.bin',part)
 
   // Use the touch viewer's field tiles, town mask and crop palette, with
   // the same worked plots overlaid. Street surfaces are meshes on tvOS.

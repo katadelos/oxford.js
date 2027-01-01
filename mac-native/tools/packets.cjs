@@ -82,20 +82,14 @@ class StreetPages {
       this.candidates.get(key).push(offset)
     }
   }
-  receive(bytes){
-    for(let at=0;at<bytes.length;){
-      const id=bytes.readUInt32LE(at),length=bytes.readUInt32LE(at+4),size=bytes.readUInt32LE(at+8)
-      at+=12
-      if(!length||at+length>bytes.length)throw Error('Incomplete street page '+id)
-      const data=bytes.subarray(at,at+length)
-      const list=this.candidates.get(length+':'+size)
-      const i=list?.findIndex(offset=>data.equals(this.packet.read(offset,length)))??-1
-      if(i>=0)this.same.push({id,length,offset:list.splice(i,1)[0]})
-      else{
-        this.changed.push({id,data:Buffer.from(data)})
-        this.buffered+=length
-      }
-      at+=length
+  receive(id,data,size){
+    const {length}=data
+    const list=this.candidates.get(length+':'+size)
+    const i=list?.findIndex(offset=>data.equals(this.packet.read(offset,length)))??-1
+    if(i>=0)this.same.push({id,length,offset:list.splice(i,1)[0]})
+    else{
+      this.changed.push({id,data})
+      this.buffered+=length
     }
     if(this.buffered>=32*1024*1024)this.flush()
   }

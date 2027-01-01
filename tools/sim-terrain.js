@@ -14,17 +14,23 @@ export function physicalTerrain(sample,openings,surfaces){
   const empty=-32768
   function sheet(a,b,e,s,pitch,bridge=false){
     const cols=1+Math.ceil((e-a)/pitch),rows=1+Math.ceil((s-b)/pitch)
-    const data=new Array(cols*rows)
+    const data=new Int16Array(cols*rows)
     let datum
     for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++){
       const h=sample(a+i*pitch,b+j*pitch)
-      if(h===null)data[k++]=empty
-      else if(bridge){
-        // A 50 mm contour is a substantial change in roll across a
-        // metre-wide axle. Store millimetres relative to this tile.
-        datum??=Math.round(h*1000)
-        data[k++]=Math.round(h*1000)-datum
-      }else data[k++]=Math.round(h*20)
+      if(h===null){data[k++]=empty;continue}
+      // A 50 mm contour is a substantial change in roll across a
+      // metre-wide axle. Store bridge millimetres relative to this tile.
+      const level=Math.round(h*(bridge?1000:20))
+      if(bridge)datum??=level
+      const offset=level-(datum??0)
+      // Check before narrowing. The minimum i16 is reserved for a void.
+      if(!Number.isFinite(h)||offset<=empty||offset>32767||
+          (bridge&&(datum< -2147483648||datum>2147483647))){
+        throw Error(`Invalid ${bridge?'bridge':'ground'} sample at (${a+i*pitch}, ${b+j*pitch}) m: ${h} m, `+
+          `tile (${a}, ${b}) pitch ${pitch} m, datum ${datum??0} mm, encoded ${offset} (expected -32767..32767)`)
+      }
+      data[k++]=offset
     }
     return {x:a*1000,z:b*1000,cols,step:pitch*1000,data,datum}
   }

@@ -4,10 +4,9 @@ import {specimen} from '../../src/landscape/v2/specimen.js'
 // The web nursery fills each street tree's empty first tier on approach.
 // Solve and share the folded blades, petioles and wood by growth seed.
 export async function specimens(shared,emit){
-  const image=await createImageBitmap(await (await fetch('/assets/landscape/oak.jpg')).blob())
+  const image=await globalThis.appleProjection.artwork('assets/landscape/oak.jpg')
   const canvas=new OffscreenCanvas(image.width,image.height)
   canvas.getContext('2d').drawImage(image,0,0)
-  image.close()
   const oak=new T.CanvasTexture(canvas)
   oak.wrapS=oak.wrapT=T.RepeatWrapping
   oak.colorSpace=T.SRGBColorSpace
