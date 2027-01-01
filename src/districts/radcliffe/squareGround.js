@@ -20,7 +20,7 @@ function flags(f,stations,columns,channel=0){
   const data=[]
   let row=0
   for(let j=1;j<stations.length;j++){
-    const [a,b,h]=stations[j-1],[c,d,H]=stations[j]
+    const [a,b,h,east=channel]=stations[j-1],[c,d,H,endEast=channel]=stations[j]
     const n=Math.round((length(a,c)+length(b,d))/1.56)
     const line=[f.survey(...mix(a,b,.5)),f.survey(...mix(c,d,.5))]
     function point(u,v){
@@ -36,7 +36,8 @@ function flags(f,stations,columns,channel=0){
         const cobble=(i,r)=>{
           const t=i/m
           const span=length(mix(a,c,t),mix(b,d,t))
-          const [x,y,z]=point(k+(2*k-1)*channel*r/(4*span),t)
+          const width=k?east+(endEast-east)*t:channel
+          const [x,y,z]=point(k+(2*k-1)*width*r/(4*span),t)
           return [x,y-[.009,.027,.041,.036,.024][r],z]
         }
         for(let i=0;i<m;i++)for(let r=0;r<4;r++){
@@ -119,13 +120,17 @@ function churchPaths(){
 // the recess below the jetty and the opening onto the High.
 function passage(){
   const f=site(578,230,578,230)
-  // The narrow pitched side channels are inferred from the local
-  // paving practice. Leave room for the lamp by the church rail.
+  // Pitch four courses on either side. Against the straight churchyard
+  // plinth the outer joint follows the rail while the flags draw back
+  // around the foot of the lamp. Widths and bond inferred.
+  const channel=.68
+  const chapel=[575.38,220.26],stamford=[575.5,222.94]
+  const north=[578.4,219.84],lamp=[578.56,222.48]
   flags(f,[
-    [[573.62,208.42],[576.41,208.32],.087],
-    [[575.38,220.26],[578.58,219.81],.081],
-    [[575.5,222.94],[578.56,222.48],.081],
-    [[576.42,229.96],[580.39,229.3],.087],
+    [[573.62,208.42],[576.3,208.32],.087],
+    [chapel,north,.081],
+    [stamford,lamp,.081,.99],
+    [[576.42,229.96],[580.15,229.34],.087],
     [[576.88,232.96],[581.07,232.21],.089],
     [[577.32,235.78],[581.57,235.16],.089],
     [[577.71,238.3],[582.06,237.55],.089],
@@ -133,7 +138,20 @@ function passage(){
     [[578.84,245.99],[583.91,245.24],.089],
     [[578.66,246.63],[584.12,245.7],.089],
     [[579.91,253.99],[584.97,252.63],.103]
-  ],5,.68)
+  ],5,channel)
+
+  // Turn the flags into the narrow return between the chapel and
+  // Stamford. Keep the chapel buttresses in the pitched margin.
+  const joint=(p,q)=>mix(p,q,-channel/length(p,q))
+  const margin=.38
+  function across(a,b,h){
+    const t=margin/length(a,b)
+    return [mix(a,b,t),mix(a,b,1-t),h]
+  }
+  flags(f,[
+    across(joint(chapel,north),joint(stamford,lamp),.057),
+    across([564.17,221.91],[564.17,224.42],.047)
+  ],3,margin)
 }
 
 // Infer two pitched courses to carry water away from the long bare
