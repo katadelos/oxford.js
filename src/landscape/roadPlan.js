@@ -192,6 +192,7 @@ function compile(){
 
 function resolveRoads(tile){
   const masks=[],faces=[]
+  tile.parts.forEach((part,i)=>part.slot=i)
   tile.parts.sort((a,b)=>b.owner.priority-a.owner.priority||b.owner.width-a.owner.width)
   for(const part of tile.parts){
     const {owner,l,t,r,b}=part
@@ -218,7 +219,7 @@ function resolveRoads(tile){
         if(!separate(poly,p.poly,2)&&!separate(p.poly,poly,2))
           throw Error(`Overlapping road faces ${owner.id} and ${p.owner.id} in tile ${tile.x},${tile.z}`)
       }
-      faces.push({poly,owner,...box})
+      faces.push({poly,owner,slot:part.slot,...box})
     }
   }
   return faces
@@ -260,23 +261,32 @@ export function courseAt(owner,x,z){
 
 // Store each tile once, independent of display resolution. Coordinates
 // are local to the tile so kerbs remain precise out in the Windrush.
-export function compileRoadPlan(){
+export function compileRoadPlan(cached){
   if(plan)return plan
   const words=[]
   for(const [key,tile] of compile()){
-    const faces=resolveRoads(tile)
-    words.push(key,faces.length)
-    for(const {owner,poly} of faces){
-      words.push(owner.id,poly.length)
-      for(const [x,z] of poly)words.push(x,z)
+    function draw(){
+      const faces=resolveRoads(tile),out=[faces.length]
+      for(const {slot,poly} of faces){
+        out.push(slot,poly.length)
+        for(const [x,z] of poly)out.push(x,z)
+      }
+      return new Int32Array(out)
+    }
+    const {result,owners}=cached?cached(tile,draw):{owners:tile.parts.map(p=>p.owner.id),result:draw()}
+    words.push(key,result[0])
+    for(let p=1;p<result.length;){
+      const owner=owners[result[p++]],n=result[p++]
+      words.push(owner,n)
+      for(let i=0;i<n*2;i++)words.push(result[p++])
     }
   }
-  install(new Int32Array(words))
+  installRoadPlan(new Int32Array(words))
   return plan
 }
 
 let tiles,owners,plan
-function install(words){
+export function installRoadPlan(words){
   plan=words
   recent.clear()
   owners=Array.from(surveyOwners())
@@ -290,7 +300,7 @@ function install(words){
 }
 export async function loadRoadPlan(capacity){
   const bytes=await document.getElementById('terrain').payload(capacity+'/road-plan.bin')
-  install(new Int32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4))
+  installRoadPlan(new Int32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4))
 }
 export function roadTiles(){
   if(!import.meta.prebuilt&&!tiles)compileRoadPlan()

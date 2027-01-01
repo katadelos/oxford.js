@@ -116,7 +116,7 @@ function buildingLine(plots,from,to,project,facing,search){
 
 // Work in the model's rigid world frame, the same frame as the footprints.
 // A terminating road owns only the area between its two end cross-sections.
-export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
+export function pavementPlan(outlines,roads,paved,worldBlocks,districts,previous){
   const cell=12,features=spatialIndex(cell),area=spatialIndex(cell)
   for(const [line,w,,sections] of paved){
     const pad=w/2+(sections?Math.max(...sections.map(p=>Math.max(p.left,p.right))):1.92)+5
@@ -296,6 +296,12 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
       const fitting=shape(points,bounds(points),undefined,undefined,undefined,Math.max(W,D)<.42)
       fitting.raised=v[i+6]
       near.push(fitting)
+    }
+    // Crossings and continuations have already been selected by identity.
+    // A bridge callback can still affect any subdivision of the interval.
+    if(previous&&!onDeck){
+      const saved=previous(from,to,trim,search,near)
+      if(saved)return saved
     }
     function project([x,z]){
       const X=x-a[0],Z=z-a[1]

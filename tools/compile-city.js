@@ -1,3 +1,4 @@
+import {streetCuts} from './street-cuts.js'
 import {roofSurvey} from './roof-survey.js'
 import {paintSlots} from './district-paint.js'
 import {surveyUnits} from './unit-survey.js'
@@ -68,7 +69,8 @@ drawings.catch(()=>{}) // Joined before the first Oxford building.
 const [saveTrees,saveForms,saveHouses]=await Promise.all([
   treeArchive(post,surveying),
   constructionArchive(post),
-  houseArchive(post,surveying)
+  houseArchive(post,surveying),
+  streetCuts(surveying)
 ])
 // Only pause at compiler dependencies. The interactive scheduler also
 // yields between groups of masonry to keep the source viewer responsive.

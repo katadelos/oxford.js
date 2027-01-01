@@ -99,6 +99,10 @@ After `make apple-world`, use `./oxford world --apple` for the files in `dist/ap
 
 Keep `dist/world`, `dist/pages` and `.cache/oxford/builds` between edits. The compiler reuses compressed plan pages and shares immutable packets across generations. The physical survey streams directly into the baker. Identical city bytes keep the previous file and its compressed web bundle.
 
+Within a changed packet the compiler looks up relief assemblies by their ordered input columns and building boundaries. It recovers matching welded geometry, detail cuts and shadow indices from the previous packet. The assembly index stays in the compiler cache. The viewer receives construction-order columns and uses the aerial indices to group skyline vertices during decoding.
+
+Junction tiles use local owner slots. The survey resolves each cut and shares it with the drawing pass. When a pavement plan changes, the cutter can still reuse sections with the same kerb, nearby plots, crossings and fittings. Sections that query bridge decks are cut again on a plan miss.
+
 Keep `dist/apple/World` and `dist/apple/projection.json` together. On a projection change, the exporter compares existing Metal pages and preserves matching ranges. The `Apple packets` line counts bytes sent to the output files, excluding filesystem metadata and build tools. An export to an empty directory writes the whole projection.
 
 `make build`, `make world` and `make apple-project` prune local app copies in `dist/apple/releases/<build>/`. They keep the highest build number separately for Apple TV (`Oxford.app`) and Mac (`Mac/Oxford.app`). Run `make prune-releases` after copying apps there to free space immediately. Store any releases you want to archive outside `dist`.

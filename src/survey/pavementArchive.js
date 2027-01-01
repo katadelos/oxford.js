@@ -71,9 +71,11 @@ function replay(paved,data,drawingOnly=false){
     }
     return rows
   }
+  function between(line,from,to){return {bed:panels(from,to),walk:panels(from,to,drawingOnly)}}
   return {
     section:pavementSections(paved),
-    between(line,from,to){return {bed:panels(from,to),walk:panels(from,to,drawingOnly)}},
+    between,
+    at(offset,from,to){i=offset;return between(null,from,to)},
     finish(){if(i!==data.length)throw Error('Unused pavement panels')}
   }
 }
@@ -87,8 +89,30 @@ export async function pavementArchive(path,readPlan,outlines,roads,paved,blocks,
   const response=await globalThis.cityRequest(path,body)
   if(response.status===200)return replay(paved,new Float64Array(await response.arrayBuffer()))
 
-  const {section,between}=pavementPlan(outlines,roads,paved,blocks,districts)
-  const data=[]
+  // Only consult the station index after a whole-plan miss. Reuse the
+  // existing five-word panels, including independent walking clearances.
+  const old=await globalThis.cityRequest(path+'/sections')
+  let saved,offsets,reused=0
+  if(old.status===200){
+    const buffer=await old.arrayBuffer(),length=new DataView(buffer).getUint32(0,true)
+    offsets=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length))))
+    saved=replay(paved,new Float64Array(buffer.slice(4+length)))
+  }
+  const data=[],index=[]
+  function previous(from,to,trim,search,near){
+    const inputs=[...from.edge,...from.front,...to.edge,...to.front,from.span,to.span,trim,search]
+    for(const f of near){
+      inputs.push(f.winding,+f.boundary,+f.narrow,+!!f.post,+!!f.raised,f.edges.length)
+      for(const edge of f.edges)inputs.push(edge.x,edge.z,edge.width??0,+!!edge.road)
+    }
+    const key=globalThis.packetDigest().update(new Float64Array(inputs)).digest('hex')
+    index.push([key,data.length])
+    const offset=offsets?.get(key)
+    if(offset===undefined)return
+    reused++
+    return saved.at(offset,from,to)
+  }
+  const {section,between}=pavementPlan(outlines,roads,paved,blocks,districts,previous)
   function record(panels){
     data.push(panels.length)
     for(const {start,end,left,right,drop} of panels)data.push(start,end,+drop,left.width,right.width)
@@ -102,6 +126,8 @@ export async function pavementArchive(path,readPlan,outlines,roads,paved,blocks,
       return plan
     },
     async finish(){
+      console.log(path,'sections',reused,'reused of',index.length)
+      await globalThis.cityRequest(path+'/index',JSON.stringify(index))
       await globalThis.cityRequest(path+'/save',new Float64Array(data))
     }
   }

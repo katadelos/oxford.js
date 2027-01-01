@@ -50,6 +50,7 @@ async function prepareNative(runtime,deflateVersion){
   fs.writeFileSync(stamp,signature)
 }
 const packets={},products={}
+let junctionRecipe,panelRecipe
 let previousProducts={},groundRecipe,coverRecipe,fieldRecipe,walkRecipe,plotRecipe,pavementRecipe,fittingRecipe,surveyRecipe,formsRecipe,graph
 let previous={},priorTiles={},hits=0
 const compiled={}
@@ -373,6 +374,7 @@ const plans=new Map(['plots','pavement','west-pavement','fields','west-fields']
 function servePlan(name,id){
   return store.load(id,products[name+'-end'])
 }
+const junctionPlan=Promise.withResolvers()
 async function compile(stage,openings){
   const surveying=stage==='survey'
   const output=path.join(folder,surveying?'compact':'full')
@@ -419,6 +421,15 @@ async function compile(stage,openings){
       openings.save(stage,req)
       return null
     }
+    if(surveying&&url==='/junctions/plan'){
+      junctionPlan.resolve(req)
+      return null
+    }
+    if(!surveying&&url==='/plan/junctions'){
+      const words=await junctionPlan.promise
+      if(!words)throw Error('Missing junction plan')
+      return words
+    }
     if(!surveying&&url.startsWith('/plan/')){
       const name=url.slice(6),id=await plans.get(name)?.promise
       if(!id)throw Error('Missing physical plan '+name)
@@ -454,12 +465,25 @@ async function compile(stage,openings){
       const found=restoreSurvey(req)
       return found?undefined:null
     }
-    const product=url.match(/^\/(west-)?(roads|cover-match|fields|walks|plots|forms|pavement|fittings)(\/save|\/accept)?$/)
+    const pavement=url.match(/^\/(west-)?pavement\/(sections|index)$/)
+    if(surveying&&pavement){
+      const name=(pavement[1]??'')+'pavement',index=name+'-sections'
+      if(pavement[2]==='index'){
+        bakes[index]=await store.plan(req)
+        return null
+      }
+      if(previousProducts[index]!==panelRecipe||!valid(bakes[index])||!valid(bakes[name]))return null
+      const entries=await store.load(bakes[index]),header=Buffer.alloc(4)
+      header.writeUInt32LE(entries.length)
+      return Buffer.concat([header,entries,await store.load(bakes[name])])
+    }
+    const product=url.match(/^\/(west-)?(roads|cover-match|fields|walks|plots|forms|junctions|pavement|fittings)(\/save|\/accept)?$/)
     if(product){
       const [,region='',kind,action]=product
       const plan=plans.get(region+kind)
       if(plan&&!surveying)throw Error('Only the survey can resolve '+url)
       const name=region+kind+(plan?'':'-'+stage)
+      if(kind==='pavement')products[name+'-sections']=panelRecipe
       if(action==='/accept'){
         if(kind!=='fields'||!products[name+'-end'])throw Error('Unexpected plan acceptance '+url)
         plan.resolve(bakes[name])
@@ -475,7 +499,7 @@ async function compile(stage,openings){
         return null
       }
       const source={roads:groundRecipe,'cover-match':coverRecipe,fields:fieldRecipe,
-        fittings:fittingRecipe,walks:walkRecipe,plots:plotRecipe,forms:formsRecipe,pavement:pavementRecipe}[kind]
+        fittings:fittingRecipe,walks:walkRecipe,plots:plotRecipe,forms:formsRecipe,junctions:junctionRecipe,pavement:pavementRecipe}[kind]
       let input=req
       if(kind==='fields'){
         const end=4+input.readUInt32LE()
@@ -597,7 +621,7 @@ async function compile(stage,openings){
     else console.log(elapsed(),'Shared streets',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
   }finally{
     // A failed survey must release the other stage's outstanding reads.
-    if(surveying)for(const plan of [...plans.values(),...drawings.values()])plan.resolve(null)
+    if(surveying)for(const plan of [junctionPlan,...plans.values(),...drawings.values()])plan.resolve(null)
     openings.close(stage)
   }
 }
@@ -710,6 +734,8 @@ async function city(){
   plotRecipe=recipeFor(runtime,['src/data/plots.js','src/survey/streetProfile.js','src/survey/southRoads.js'],[...streets,'src/survey/plotIndex.js'])
   // The panel cutter samples Osney decks between the supplied kerbs.
   pavementRecipe=recipeFor(runtime,['src/survey/pavementArchive.js','src/districts/west/osneyLevels.js'],streets)
+  junctionRecipe=recipeFor(runtime,[],['src/landscape/roadPlan.js','tools/street-cuts.js','tools/form-columns.js'])
+  panelRecipe=recipeFor(runtime,[],['src/survey/pavementPlan.js','src/survey/pavementArchive.js'])
   fittingRecipe=recipeFor(runtime,['src/world/fittings.js'],['tools/world.rs','tools/fitting-archive.js'])
   products.openings=recipeFor(runtime,['tools/opening-archive.js'],['src/core/reveals.js','tools/opening-jobs.cjs'])
   // The route job reads the resolved plot mask, paving and obstacles.

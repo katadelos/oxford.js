@@ -68,6 +68,7 @@ def inputs(root):
     # unknown modules until their use has been checked.
     for path in (root / "tools").glob("*.js"):
         if path.stem not in {"aerial", "compile-city", "pack-city", "city-packets", "finishes", "instance-packing", "loader",
+                             "compile-jobs", "compiled-forms", "street-cuts", "street-layout",
                              "cover-pages", "door-pages", "field-plan", "ground-archive", "habitat-pages",
                              "physical-pages", "pack-physical", "geometry-packing", "tree-archive", "construction-forms", "form-columns", "walk-archive",
                              "relief", "relief-worker", "surfaces", "transport", "visibility",
