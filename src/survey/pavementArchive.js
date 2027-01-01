@@ -84,8 +84,7 @@ export async function pavementArchive(path,readPlan,outlines,roads,paved,blocks,
   // into a second city-sized array and no rounding of tilted footprints.
   const inputs=[streets(roads,paved,special),boundaries(outlines,blocks,districts),blocks.fittings]
   const body=new Blob(await Promise.all(inputs.map(data=>crypto.subtle.digest('SHA-256',data))))
-  const response=await fetch(path,{method:'POST',body})
-  if(!response.ok)throw Error('Pavement lookup failed: '+response.status)
+  const response=await globalThis.cityRequest(path,body)
   if(response.status===200)return replay(paved,new Float64Array(await response.arrayBuffer()))
 
   const {section,between}=pavementPlan(outlines,roads,paved,blocks,districts)
@@ -103,8 +102,7 @@ export async function pavementArchive(path,readPlan,outlines,roads,paved,blocks,
       return plan
     },
     async finish(){
-      const response=await fetch(path+'/save',{method:'POST',body:new Float64Array(data)})
-      if(!response.ok)throw Error('Pavement save failed: '+response.status)
+      await globalThis.cityRequest(path+'/save',new Float64Array(data))
     }
   }
 }

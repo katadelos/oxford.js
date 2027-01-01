@@ -1,10 +1,9 @@
-// Compile the survey and shared streets from the same module snapshot. A loopback
-// server keeps the terrain and scene bytes off the browser debug protocol.
+// Compile the survey and shared streets from the same module snapshot.
 const {spawn,execFile,execFileSync}=require('node:child_process')
 const {once}=require('node:events')
 const path=require('node:path')
 const fs=require('node:fs')
-const http=require('node:http')
+const runStage=require('./node-stage.cjs')
 const {availableParallelism,totalmem}=require('node:os')
 const {buffer}=require('node:stream/consumers')
 const {pipeline}=require('node:stream/promises')
@@ -129,7 +128,7 @@ async function survey(name,bytes){
 }
 
 // Record the actual dependency graph for local viewer-only edits.
-const compilerTools=['tools/city-store.cjs','tools/district-modules.cjs','tools/district-colours.cjs','tools/district-edit.cjs',
+const compilerTools=['tools/node-stage.cjs','tools/node-runtime.cjs','tools/city-store.cjs','tools/district-modules.cjs','tools/district-colours.cjs','tools/district-edit.cjs',
   'tools/unit-workers.cjs','tools/repaint.cjs']
 const colours={}
 const link=require('./district-edit.cjs').link(colours)
@@ -140,12 +139,11 @@ let html
 // Budget both unculled compiler stages before allocating private worker heaps.
 // A container may see the entire host's CPUs and physical RAM.
 const memory=Math.min(totalmem(),process.constrainedMemory()||Infinity)/1024**3
-const parallel=memory>=14&&availableParallelism()>=4
-const workers=parallel&&memory>=20?Math.min(6,Math.floor((availableParallelism()-2)/2)):0
-const tileThreads=parallel?Math.max(2,Math.min(8,availableParallelism()-workers-2)):1
+const parallel=memory>=20&&process.env.GITHUB_ACTIONS!=='true'&&availableParallelism()>=4
+const workers=parallel?Math.min(6,Math.floor((availableParallelism()-2)/2)):0
+const tileThreads=parallel?Math.max(2,Math.min(8,availableParallelism()-workers-2)):Math.min(2,availableParallelism())
 const packer=tileWorkers(native,tileThreads)
 const districts=new Map(),drawings=new Map()
-let districtWorker
 const houseRecipes={},formRecipes={},treeRecipes={}
 let compiler,terrain,worker,nativeReady,treeSource,houseSource
 
@@ -220,10 +218,10 @@ async function bundle(entry,name,gpu=false){
     bundle:true,format:'esm',write:false,metafile:true,minify:!!trees||entry===nursery,minifyWhitespace:true,
     loader:{'.wgsl':'text'},
     // Both stages execute exactly this module. The URL selects the job
-    // before any profile-dependent raster module is evaluated, in Node or Chromium.
+    // before any profile-dependent raster module is evaluated, in Node.
     banner:compiling?{js:"const __surveyCompiler=import.meta.url.endsWith('?survey');"}:{},
     define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
-      'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
+      'import.meta.nodeCompiler':String(city),'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
       'import.meta.prebuilt':String(viewer)}
   })
@@ -341,48 +339,45 @@ async function runNative(input,args){
 
 // Rust's per-page bakes still handle a locally changed wall. Identical
 // measurements can skip rebuilding its spatial index and tracing pages.
-async function bake(req,res,kind,name,lookup){
+async function bake(req,kind,name,lookup){
   const reply=kind==='transport'?null:name+'-reply'
   const source=bakes[name]&&valid(bakes[name])?path.join(objects,bakes[name]):null
   if(lookup){
-    const columns=await buffer(req)
+    const columns=req
     const key=products[name]=createHash('sha256').update(nativeRecipes[kind]).update(columns).digest('hex')
-    if(!source||key!==previousProducts[name])return res.writeHead(204).end()
+    if(!source||key!==previousProducts[name])return null
     if(reply){
-      if(previousProducts[reply]!==key||!bakes[reply]||!valid(bakes[reply]))return res.writeHead(204).end()
+      if(previousProducts[reply]!==key||!bakes[reply]||!valid(bakes[reply]))return null
       products[reply]=key
-    }else if(!restoreTransport())return res.writeHead(204).end()
+    }else if(!restoreTransport())return null
     console.log('Reused',name)
-    if(!reply)return res.end()
-    return fs.createReadStream(path.join(objects,bakes[reply])).on('error',error=>res.destroy(error)).pipe(res)
+    if(!reply)return
+    return store.load(bakes[reply])
   }
   if(!products[name])throw Error('Missing measurements for '+name)
-  const data=await runNative(req,[kind,source||path.join(temp,'empty'),path.join(temp,name)])
+  const data=await runNative([req],[kind,source||path.join(temp,'empty'),path.join(temp,name)])
   bakes[name]=store.adopt(path.join(temp,name))
   if(!reply){
     await archiveTransport(data)
-    return res.writeHead(204).end()
+    return null
   }
   products[reply]=products[name]
   bakes[reply]=await store.put(data)
-  return res.end(data)
+  return data
 }
 
 // Resolve each plan once per build. Both stages can read the same pages
 // once the survey accepts the measurements or publishes a replacement.
 const plans=new Map(['plots','pavement','west-pavement','fields','west-fields']
   .map(name=>[name,Promise.withResolvers()]))
-function servePlan(res,name,id){
-  return store.send(res,id,products[name+'-end'])
+function servePlan(name,id){
+  return store.load(id,products[name+'-end'])
 }
-async function compile(browser,stage,openings){
+async function compile(stage,openings){
   const surveying=stage==='survey'
   const output=path.join(folder,surveying?'compact':'full')
-  const script='/tools/compile-city.js?'+stage
   fs.mkdirSync(output,{recursive:true})
-  const page=await browser.newPage()
-  page.on('console',msg=>console.log(msg.text()))
-  let origin,total=0,reused=0
+  let total=0,reused=0
   const keys=new Map(),adjustments=new Map()
   async function unpackFiles(bytes){
     let offset=4+bytes.readUInt32LE()
@@ -411,203 +406,173 @@ async function compile(browser,stage,openings){
     if(offset!==bytes.length)throw Error('Unexpected compiler payload length')
     await Promise.all(writes)
   }
-  async function handle(req,res){
-    const url=req.url
-    if('http://'+req.headers.host!==origin)return res.writeHead(403).end()
-    if(req.method==='GET'){
-      if(url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html)
-      if(url==='/tools/district-worker.js'&&surveying&&districtWorker)
-        return res.writeHead(200,{'Content-Type':'text/javascript'}).end(districtWorker)
-      if(url==='/tools/relief-worker.js')
-        return res.writeHead(200,{'Content-Type':'text/javascript'}).end(worker)
-      if(url===script)
-        return res.writeHead(200,{'Content-Type':'text/javascript'}).end(compiler)
-      if(url==='/src/data/terrain.bin'||/^\/assets\/[\w-]+\/[\w.-]+\.(webp|jpg)$/.test(url)){
-        dependencies.add(url.slice(1))
-        if(url==='/src/data/terrain.bin')return res.end(terrain)
-        return res.end(await fs.promises.readFile(path.join(root,url)))
-      }
-    }else if(req.method==='POST'&&req.headers.origin===origin){
-      if(url==='/openings')return res.end(await openings.lookup(stage,await buffer(req)))
-      if(url==='/openings/save'){
-        openings.save(stage,await buffer(req))
-        return res.writeHead(204).end()
-      }
-      if(!surveying&&url.startsWith('/plan/')){
-        const name=url.slice(6),id=await plans.get(name)?.promise
-        if(!id)throw Error('Missing physical plan '+name)
-        return servePlan(res,name,id)
-      }
-      if(surveying&&url.startsWith('/drawing/')){
-        const id=url.slice(9),job=drawings.get(id)
-        if(!job)throw Error('Unexpected district drawing '+id)
-        const name=districts.get(id)
-        bakes[name]=await store.plan(await buffer(req))
-        job.resolve(bakes[name])
-        return res.writeHead(204).end()
-      }
-      if(url.startsWith('/district/')){
-        const id=url.slice(10),job=drawings.get(id)
-        const plan=job?await job.promise:bakes[districts.get(id)]
-        if(!plan)throw Error('Unknown district plan '+url)
-        return store.send(res,plan)
-      }
-      if(url==='/trees'||url==='/houses'){
-        const source=url==='/trees'?treeSource:houseSource
-        if(!source)return res.writeHead(204).end()
-        return store.send(res,source)
-      }
-      if(surveying&&(url==='/trees/save'||url==='/houses/save')){
-        const name=url.split('/')[1]
-        bakes[name]=await store.plan(await buffer(req))
-        return res.writeHead(204).end()
-      }
-      if(!url.startsWith('/city/')&&!url.startsWith('/survey/'))await nativeReady
-      if(url==='/cover')return res.end(await runNative(req,['cover']))
-      if(surveying&&url==='/terrain-match'){
-        const found=restoreSurvey(await buffer(req))
-        return res.writeHead(found?200:204).end()
-      }
-      const product=url.match(/^\/(west-)?(roads|cover-match|fields|walks|plots|forms|pavement|fittings)(\/save|\/accept)?$/)
-      if(product){
-        const [,region='',kind,action]=product
-        const plan=plans.get(region+kind)
-        if(plan&&!surveying)throw Error('Only the survey can resolve '+url)
-        const name=region+kind+(plan?'':'-'+stage)
-        if(action==='/accept'){
-          if(kind!=='fields'||!products[name+'-end'])throw Error('Unexpected plan acceptance '+url)
-          plan.resolve(bakes[name])
-          console.log('Reused planting plan after site checks',name)
-          return res.writeHead(204).end()
-        }
-        if(action==='/save'){
-          const bytes=kind==='fittings'?await runNative(req,['fittings']):await buffer(req)
-          if(kind==='fields')products[name+'-end']=bytes.readUInt32LE()
-          bakes[name]=await store.plan(bytes)
-          plan?.resolve(bakes[name])
-          if(kind==='fittings')return res.end(bytes)
-          return res.writeHead(204).end()
-        }
-        const source={roads:groundRecipe,'cover-match':coverRecipe,fields:fieldRecipe,
-          fittings:fittingRecipe,walks:walkRecipe,plots:plotRecipe,forms:formsRecipe,pavement:pavementRecipe}[kind]
-        let input=await buffer(req)
-        if(kind==='fields'){
-          const end=4+input.readUInt32LE()
-          products[name+'-site']=digest(input.subarray(4,end))
-          input=input.subarray(end)
-        }
-        const key=products[name]=createHash('sha256').update(source).update(input).digest('hex')
-        if(previousProducts[name]!==key||!bakes[name]||!valid(bakes[name]))return res.writeHead(204).end()
-        if(plan){
-          if(kind==='fields'){
-            products[name+'-end']=previousProducts[name+'-end']
-            if(products[name+'-site']!==previousProducts[name+'-site'])
-              return store.send(res,bakes[name])
-          }
-          plan.resolve(bakes[name])
-          console.log('Reused shared plan',name)
-          return servePlan(res,name,bakes[name])
-        }
-        if(kind==='cover-match'||kind==='roads'){
-          const prefix=path.relative(temp,output)+'/'+(kind==='roads'?'road-':'cover-')
-          if(!restoreSet(file=>file.startsWith(prefix)))return res.writeHead(204).end()
-        }
-        console.log('Reused',name)
-        return store.send(res,bakes[name])
-      }
-      if(!surveying&&url==='/courses')return res.end(execFileSync(native,['courses'],{input:await buffer(req),maxBuffer:2*1024*1024}))
-      const job=url.match(/^\/(transport|surfaces|lanterns)(\/match)?$/)
-      if(job){
-        const [,id,lookup]=job
-        if(id==='transport'&&!surveying)throw Error('Only the survey can bake daylight')
-        const name=id==='transport'?id:id+'-'+stage
-        return bake(req,res,id,name,lookup)
-      }
-      if(url==='/layout'||!surveying&&url==='/visibility')
-        return res.end(await runNative(req,[url.slice(1)]))
-      if(url==='/tiles'||url==='/libraries'){
-        // Resolve a batch before the browser builds runs, LODs or packed columns.
-        const library=url==='/libraries'
-        const batch=JSON.parse(await buffer(req))
-        const matches=batch.map(([id,digest])=>{
-          if(!Number.isSafeInteger(id)||id<0||!/^[0-9a-f]{64}$/.test(digest))throw Error('Invalid tile')
-          const name=(library?'shapes-':'')+id
-          const key=(library?'library':'street')+'/'+digest,old=priorTiles[key]
-          keys.set(name,key)
-          if(!old)return null
-          const file=path.join(folder,name+'.bin')
-          if(!restore(old.path,file))return null
-          compiled[key]={...old,path:path.relative(temp,file)}
-          if(!library)reused++
-          total+=old.size
-          return old.info
-        })
-        return res.end(JSON.stringify(matches))
-      }
-      if(surveying&&/^\/survey\/((?:horizon|wallingford)\/\d+|\d+\/\d+\/\d+)$/.test(url)){
-        await survey(url.slice(8),await buffer(req))
-        return res.writeHead(204).end()
-      }
-      if(url==='/city/packets'){
-        await unpackFiles(await buffer(req))
-        return res.writeHead(204).end()
-      }
-      if(url==='/city/fields.bin'||url==='/city/lamps.bin'||url==='/city/skyline.bin'){
-        const directory=url==='/city/skyline.bin'?folder:output
-        total+=await archive(path.join(directory,path.basename(url)),await buffer(req))
-        return res.writeHead(204).end()
-      }
-      if(url==='/unit-context'||url==='/unit-light'||url==='/paint-slots'){
-        const name=url.slice(1)+'-'+stage
-        bakes[name]=await store.put(await buffer(req))
-        products[name]=true
-        return res.writeHead(204).end()
-      }
-      if(url==='/city/units.json'||url==='/city/tiles.json'||url==='/city/doors.json'){
-        let raw=await buffer(req)
-        // The native writer supplies the actual decimal offset lengths.
-        // Cached pages already include these in their decoded budgets.
-        if(adjustments.size&&url!=='/city/doors.json'){
-          const tiles=JSON.parse(raw),prefix=url==='/city/units.json'?'unit-':''
-          for(let i=0;i<tiles.length;i++)tiles[i].bytes+=adjustments.get(prefix+i)??0
-          raw=Buffer.from(JSON.stringify(tiles))
-        }
-        await write(path.join(folder,path.basename(url)),raw)
-        total+=raw.length
-        return res.writeHead(204).end()
-      }
+  async function handle(url,req){
+    if(url==='/openings')return await openings.lookup(stage,req)
+    if(url==='/openings/save'){
+      openings.save(stage,req)
+      return null
     }
-    res.writeHead(404).end()
+    if(!surveying&&url.startsWith('/plan/')){
+      const name=url.slice(6),id=await plans.get(name)?.promise
+      if(!id)throw Error('Missing physical plan '+name)
+      return servePlan(name,id)
+    }
+    if(surveying&&url.startsWith('/drawing/')){
+      const id=url.slice(9),job=drawings.get(id)
+      if(!job)throw Error('Unexpected district drawing '+id)
+      const name=districts.get(id)
+      bakes[name]=await store.plan(req)
+      job.resolve(bakes[name])
+      return null
+    }
+    if(url.startsWith('/district/')){
+      const id=url.slice(10),job=drawings.get(id)
+      const plan=job?await job.promise:bakes[districts.get(id)]
+      if(!plan)throw Error('Unknown district plan '+url)
+      return store.load(plan)
+    }
+    if(url==='/trees'||url==='/houses'){
+      const source=url==='/trees'?treeSource:houseSource
+      if(!source)return null
+      return store.load(source)
+    }
+    if(surveying&&(url==='/trees/save'||url==='/houses/save')){
+      const name=url.split('/')[1]
+      bakes[name]=await store.plan(req)
+      return null
+    }
+    if(!url.startsWith('/city/')&&!url.startsWith('/survey/'))await nativeReady
+    if(url==='/cover')return await runNative([req],['cover'])
+    if(surveying&&url==='/terrain-match'){
+      const found=restoreSurvey(req)
+      return found?undefined:null
+    }
+    const product=url.match(/^\/(west-)?(roads|cover-match|fields|walks|plots|forms|pavement|fittings)(\/save|\/accept)?$/)
+    if(product){
+      const [,region='',kind,action]=product
+      const plan=plans.get(region+kind)
+      if(plan&&!surveying)throw Error('Only the survey can resolve '+url)
+      const name=region+kind+(plan?'':'-'+stage)
+      if(action==='/accept'){
+        if(kind!=='fields'||!products[name+'-end'])throw Error('Unexpected plan acceptance '+url)
+        plan.resolve(bakes[name])
+        console.log('Reused planting plan after site checks',name)
+        return null
+      }
+      if(action==='/save'){
+        const bytes=kind==='fittings'?await runNative([req],['fittings']):req
+        if(kind==='fields')products[name+'-end']=bytes.readUInt32LE()
+        bakes[name]=await store.plan(bytes)
+        plan?.resolve(bakes[name])
+        if(kind==='fittings')return bytes
+        return null
+      }
+      const source={roads:groundRecipe,'cover-match':coverRecipe,fields:fieldRecipe,
+        fittings:fittingRecipe,walks:walkRecipe,plots:plotRecipe,forms:formsRecipe,pavement:pavementRecipe}[kind]
+      let input=req
+      if(kind==='fields'){
+        const end=4+input.readUInt32LE()
+        products[name+'-site']=digest(input.subarray(4,end))
+        input=input.subarray(end)
+      }
+      const key=products[name]=createHash('sha256').update(source).update(input).digest('hex')
+      if(previousProducts[name]!==key||!bakes[name]||!valid(bakes[name]))return null
+      if(plan){
+        if(kind==='fields'){
+          products[name+'-end']=previousProducts[name+'-end']
+          if(products[name+'-site']!==previousProducts[name+'-site'])
+            return store.load(bakes[name])
+        }
+        plan.resolve(bakes[name])
+        console.log('Reused shared plan',name)
+        return servePlan(name,bakes[name])
+      }
+      if(kind==='cover-match'||kind==='roads'){
+        const prefix=path.relative(temp,output)+'/'+(kind==='roads'?'road-':'cover-')
+        if(!restoreSet(file=>file.startsWith(prefix)))return null
+      }
+      console.log('Reused',name)
+      return store.load(bakes[name])
+    }
+    if(!surveying&&url==='/courses')return execFileSync(native,['courses'],{input:req,maxBuffer:2*1024*1024})
+    const job=url.match(/^\/(transport|surfaces|lanterns)(\/match)?$/)
+    if(job){
+      const [,id,lookup]=job
+      if(id==='transport'&&!surveying)throw Error('Only the survey can bake daylight')
+      const name=id==='transport'?id:id+'-'+stage
+      return bake(req,id,name,lookup)
+    }
+    if(url==='/layout'||!surveying&&url==='/visibility')
+      return await runNative([req],[url.slice(1)])
+    if(url==='/tiles'||url==='/libraries'){
+      // Resolve a batch before drawing runs, LODs or packed columns.
+      const library=url==='/libraries'
+      const batch=JSON.parse(req)
+      const matches=batch.map(([id,digest])=>{
+        if(!Number.isSafeInteger(id)||id<0||!/^[0-9a-f]{64}$/.test(digest))throw Error('Invalid tile')
+        const name=(library?'shapes-':'')+id
+        const key=(library?'library':'street')+'/'+digest,old=priorTiles[key]
+        keys.set(name,key)
+        if(!old)return null
+        const file=path.join(folder,name+'.bin')
+        if(!restore(old.path,file))return null
+        compiled[key]={...old,path:path.relative(temp,file)}
+        if(!library)reused++
+        total+=old.size
+        return old.info
+      })
+      return JSON.stringify(matches)
+    }
+    if(surveying&&/^\/survey\/((?:horizon|wallingford)\/\d+|\d+\/\d+\/\d+)$/.test(url)){
+      await survey(url.slice(8),req)
+      return null
+    }
+    if(url==='/city/packets'){
+      await unpackFiles(req)
+      return null
+    }
+    if(url==='/city/fields.bin'||url==='/city/lamps.bin'||url==='/city/skyline.bin'){
+      const directory=url==='/city/skyline.bin'?folder:output
+      total+=await archive(path.join(directory,path.basename(url)),req)
+      return null
+    }
+    if(url==='/unit-context'||url==='/unit-light'||url==='/paint-slots'){
+      const name=url.slice(1)+'-'+stage
+      bakes[name]=await store.put(req)
+      products[name]=true
+      return null
+    }
+    if(url==='/city/units.json'||url==='/city/tiles.json'||url==='/city/doors.json'){
+      let raw=req
+      // The native writer supplies the actual decimal offset lengths.
+      // Cached pages already include these in their decoded budgets.
+      if(adjustments.size&&url!=='/city/doors.json'){
+        const tiles=JSON.parse(raw),prefix=url==='/city/units.json'?'unit-':''
+        for(let i=0;i<tiles.length;i++)tiles[i].bytes+=adjustments.get(prefix+i)??0
+        raw=Buffer.from(JSON.stringify(tiles))
+      }
+      await write(path.join(folder,path.basename(url)),raw)
+      total+=raw.length
+      return null
+    }
+    throw Error('Unknown compiler request '+url)
   }
-  const server=http.createServer((req,res)=>handle(req,res).catch(error=>{
-    console.error(error)
-    res.writeHead(500).end()
-  }))
   try{
-    await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve))
-    origin='http://127.0.0.1:'+server.address().port
     const file=path.join(output,'fields.bin'),slot=path.relative(temp,file)
     const fieldsReady=previousProducts.fieldGrid===products.fieldGrid&&restore(slot,file)
     if(fieldsReady){
       total+=fs.statSync(path.join(objects,cached[slot])).size
       console.log('Reused field grid',stage)
     }
-    await page.addInitScript(options=>Object.assign(globalThis,options),{reliefWorkers:workers,fieldsReady,
-      districtIds:[...districts.keys()],drawIds:surveying?[...drawings.keys()]:[],houseRecipes,formRecipes,treeRecipes})
-    await page.goto(origin)
-    const {tiles,instances,phases}=await page.evaluate(async script=>{
-      const {stats}=await import(script)
-      return stats
-    },script)
+    const {tiles,instances,phases}=await runStage({stage,temp,html,options:{reliefWorkers:workers,fieldsReady,
+      districtIds:[...districts.keys()],drawIds:surveying?[...drawings.keys()]:[],houseRecipes,formRecipes,treeRecipes}},handle)
     console.log(stage,'elapsed ms',phases)
     if(surveying)console.log(elapsed(),'Survey and compact atlas',Math.round(total/1024),'KiB compressed')
     else console.log(elapsed(),'Shared streets',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
   }finally{
-    // A failed survey must release the other page's outstanding reads.
+    // A failed survey must release the other stage's outstanding reads.
     if(surveying)for(const plan of [...plans.values(),...drawings.values()])plan.resolve(null)
     openings.close(stage)
-    server.close()
-    await page.close()
   }
 }
 // The garden and valley have different sample pitches. Keep the planted
@@ -687,10 +652,8 @@ async function city(){
   worker=scripts[1]
   terrain=fs.readFileSync(path.join(root,'src/data/terrain.bin'))
   const manifest=path.join(cache,'city.json')
-  const chrome=process.env.CHROME
-  const browserFile=chrome&&fs.statSync(chrome,{bigint:true})
-  const runtime=[process.version,process.versions.zlib,process.platform,process.arch,require('playwright/package.json').version,
-    chrome,browserFile?.size,browserFile?.mtimeNs,require('esbuild').version,execFileSync('rustc',['--version']).toString().trim()].join('/')
+  const runtime=[process.version,process.versions.zlib,process.platform,process.arch,require('@napi-rs/canvas/package.json').version,
+    require('esbuild').version,execFileSync('rustc',['--version']).toString().trim()].join('/')
   // Invalidate derived tiles for changes to the format or processing code.
   const deflateVersion=execFileSync('pkg-config',['--modversion','libdeflate'])
   const format=createHash('sha256').update(archive.toString()).update(tileWorkers.toString()).update(deflateVersion)
@@ -754,14 +717,14 @@ async function city(){
   }
   recipeSources.clear()
   // Sample the original sheet only when the sheet, sampling code or
-  // browser changes. Seasonal colours and worked parcels live downstream.
+  // rasteriser changes. Seasonal colours and worked parcels live downstream.
   const sheet=html.match(/data-cover="(assets\/maps\/[\w.-]+\.webp)"/)[1]
   const grid=createHash('sha256').update(runtime)
   for(const file of [sheet,'src/landscape/v2/fieldMap.js','src/landscape/v2/fieldSurface.js',
     'src/core/raster.js','src/engine/profile.js'])grid.update(fs.readFileSync(path.join(root,file)))
   products.fieldGrid=grid.digest('hex')
   const inputs=createHash('sha256').update(recipe).update(surveyRecipe).update(coverRecipe).update(fieldRecipe).update(walkRecipe).update(pavementRecipe).update(fittingRecipe)
-  // Compiler images are inputs even on a complete hit, when no browser
+  // Compiler images are inputs even on a complete hit, when no stage
   // requests them to populate the dependency list for the next build.
   for(const file of [scans,...Object.values(habitats)]){
     dependencies.add(file)
@@ -773,7 +736,7 @@ async function city(){
   }
   for(const file of [...compilerTools,'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/terrain.rs','tools/cover.rs'])
     inputs.update(fs.readFileSync(path.join(root,file)))
-  // A new drawing may be entirely absent from the browser bundle.
+  // A new drawing may be entirely absent from the compiler bundle.
   for(const name of districts.values())inputs.update(products[name])
   inputs.update(scripts[2])
   const key=inputs.update(groundRecipe).update(html).update(compiler).update(terrain).digest('hex')
@@ -859,26 +822,25 @@ async function city(){
   const openings=openingJobs(previousProducts.openings===products.openings&&openingHash&&valid(openingHash)
     ?fs.readFileSync(path.join(objects,openingHash)):null)
   fs.mkdirSync(path.join(folder,'terrain'),{recursive:true})
-  const {chromium}=require('playwright')
   for(const [id,name] of districts){
     const hash=bakes[name]
     if(previousProducts[name]!==products[name]||!hash||!valid(hash))
       drawings.set(id,Promise.withResolvers())
   }
-  const browser=await chromium.launch({executablePath:chrome})
   try{
     // Compile Rust in parallel with parsing, grading and the western survey.
     nativeReady=prepareNative(runtime,deflateVersion)
     const [relief,script]=await Promise.all([gradedRelief(initial,terrainRecipe),
       drawings.size&&districtJobs(root,[...drawings.keys()])])
     terrain=relief
-    districtWorker=script
+    await Promise.all([['city',compiler],['relief-worker',worker],['district-worker',script]]
+      .filter(([,bytes])=>bytes).map(([name,bytes])=>fs.promises.writeFile(path.join(temp,name+'.mjs'),bytes)))
     if(districts.size)console.log('District plans',districts.size-drawings.size,'reused of',districts.size)
     console.log('Compiling survey and shared streets:',parallel?'parallel':'sequential',workers,'relief workers,',tileThreads,'Rust tile workers')
-    await Promise.all([nativeReady,artwork(),parallel?Promise.all([compile(browser,'survey',openings),compile(browser,'drawing',openings)]):
-      compile(browser,'survey',openings).then(()=>compile(browser,'drawing',openings))])
+    await Promise.all([nativeReady,artwork(),parallel?Promise.all([compile('survey',openings),compile('drawing',openings)]):
+      compile('survey',openings).then(()=>compile('drawing',openings))])
   }finally{
-    await Promise.all([browser.close(),packer.close()])
+    await packer.close()
   }
   const files=[...dependencies].sort()
   saveDependencies(files)

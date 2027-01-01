@@ -125,12 +125,12 @@ def context():
     from build import compiler_inputs
     return dict(compiler=compiler_inputs(STAGE), options=options(),
                 packages={p: snap.signature(CACHE / p) for p in (
-                    "node_modules/esbuild/package.json", "node_modules/playwright/package.json",
+                    "node_modules/esbuild/package.json", "node_modules/@napi-rs/canvas/package.json",
                     "node_modules/meshoptimizer/package.json") if (CACHE / p).is_file()})
 
 
 def options():
-    return {k: os.environ[k] for k in ("APPLE_ALL", "RUSTFLAGS", "CHROME", "RUSTUP_TOOLCHAIN",
+    return {k: os.environ[k] for k in ("APPLE_ALL", "RUSTFLAGS", "RUSTUP_TOOLCHAIN",
                                       "CARGO_ENCODED_RUSTFLAGS", "DEVELOPER_DIR") if k in os.environ}
 
 
@@ -261,7 +261,7 @@ def check_private_imports(products, files):
             (STAGE / key).read_bytes() for key in files if key.endswith(".js")
             and key.startswith(("src/", "mac-native/tools/")))):
         return
-    from oxsession import browser_env
+    from oxsession import node_env
     from build import BUNDLES
     with tempfile.TemporaryDirectory(dir=POOL) as tmp:
         if "dist/pages" in products:
@@ -272,7 +272,7 @@ def check_private_imports(products, files):
         else:
             cmd = ["node", "-e", "require('./mac-native/tools/navigation.cjs').converter("
                    "require('esbuild'),require('node:path').resolve('.cache/oxford/node_modules'))"]
-        proc = subprocess.run(cmd, cwd=STAGE, env=browser_env(), capture_output=True, text=True)
+        proc = subprocess.run(cmd, cwd=STAGE, env=node_env(), capture_output=True, text=True)
         if proc.returncode:
             owners = [f"{k} ({', '.join(v)})" for k, v in pending.items()
                       if os.path.basename(k) in proc.stderr]

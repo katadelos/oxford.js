@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 from paths import ROOT
-from oxsession import browser_env
+from oxsession import node_env
 
 SITE = ROOT / 'dist/pages'
 TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-target').resolve()
@@ -65,7 +65,7 @@ def compact_maps(site, changed, last):
 
 def compile_simulation(directory, manifest, previous, changed, before):
     """Bake from the physical layers alone. No renderer or web package is required."""
-    env = browser_env()
+    env = node_env()
     env['CARGO_TARGET_DIR'] = str(TARGET)
     cargo = ROOT / 'tools/sim-cargo'
     subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
@@ -91,8 +91,7 @@ def compile_simulation(directory, manifest, previous, changed, before):
                 source.stdout.close()
             if source.wait():
                 raise subprocess.CalledProcessError(source.returncode, command)
-        inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'tools/compiled-world.cjs',
-                                                    'assets/props/trade.webp']
+        inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'tools/compiled-world.cjs']
     return dict(inputs=inputs, baker=stamp(baker))
 
 
@@ -164,7 +163,7 @@ def compile_viewer(site, last, changed, packets):
         options = []
         options.extend(f'--skip={name}' for name in bundle_inputs)
         subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, *options],
-                       env=browser_env(), check=True)
+                       env=node_env(), check=True)
     if bundle_inputs:
         print('Reusing', ', '.join(bundle_inputs))
         for name in bundle_inputs:
@@ -234,13 +233,14 @@ def tree(path, published_as=None):
 
 def sources(survey):
     tools = ROOT / 'tools'
-    names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxhook.cjs',
+    names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxroute.js',
+              'node-runtime.cjs', 'node-stage.cjs',
               'oxindex.js', 'oxowners.js', 'oxviewer.js',
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
              ['world.rs', 'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
-              'build-city.cjs', 'city-store.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
+              'build-city.cjs', 'node-stage.cjs', 'node-runtime.cjs', 'city-store.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
               'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
               'build_assets.py', 'loader.js', 'compiled-world.cjs', 'sim-world.cjs', 'sim-cargo'])
     result = stamps([ROOT / 'index.html', *(tools / name for name in names),
@@ -256,9 +256,9 @@ def sources(survey):
                               tools / 'sim-protocol.py',
                               *rust.glob('*.toml'), *rust.glob('*/Cargo.toml'),
                               *rust.glob('*/build.rs'), *rust.glob('*/include/*.h'), *rust.glob('*/src/**/*.rs')]))
-        packages = ROOT / '.cache/oxford/node_modules'
-        for module in ('esbuild', 'playwright', 'meshoptimizer'):
-            result.update(stamps([packages / module / 'package.json']))
+    packages = ROOT / '.cache/oxford/node_modules'
+    for module in ('esbuild', '@napi-rs/canvas', 'meshoptimizer'):
+        result.update(stamps([packages / module / 'package.json']))
     return result
 
 
@@ -292,7 +292,7 @@ def build_inputs(files, manifest, kind):
 
 def compiler_inputs(root=ROOT):
     executables = {}
-    for command in ('node', 'rustc', os.getenv('CHROME')):
+    for command in ('node', 'rustc'):
         if command and (exe := shutil.which(command)):
             executables[exe] = stamp(Path(exe))
     return dict(layout=VERSION, markup=compiler_markup((root / 'index.html').read_text()), executables=executables)
@@ -339,7 +339,7 @@ def compile_units(temp, last, changed):
     units = last['units']
     previous = dict(data=units['data'], state=units['state'], changed=sorted(changed))
     (temp / 'previous.json').write_text(compact(previous))
-    result = subprocess.run(['node', ROOT / 'tools/build-units.cjs', temp], cwd=ROOT, env=browser_env())
+    result = subprocess.run(['node', ROOT / 'tools/build-units.cjs', temp], cwd=ROOT, env=node_env())
     if result.returncode == 2:
         # A changed physical contract requires a new survey.
         return None
@@ -372,7 +372,7 @@ def compile_world(temp, last, changed, compiler, changes):
         (temp / 'compiler.html').write_text(compiler['markup'])
         packets = temp / 'packets'
         subprocess.run(['node', ROOT / 'tools/build-city.cjs', packets, '--world'],
-                       cwd=ROOT, env=browser_env(), check=True)
+                       cwd=ROOT, env=node_env(), check=True)
         dependencies = json.loads((temp / 'dependencies.json').read_bytes())
         units = json.loads((temp / 'units.json').read_bytes())
         manifest, objects = compile_directory(packets)

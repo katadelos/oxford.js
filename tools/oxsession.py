@@ -19,9 +19,14 @@ CACHE = ROOT / ".cache/oxford"
 TOOLS = ROOT / "tools"
 
 
-def browser_env():
+def node_env():
     env = os.environ.copy()
     env["NODE_PATH"] = os.pathsep.join(filter(None, [env.get("NODE_PATH"), str(CACHE / "node_modules")]))
+    return env
+
+
+def browser_env():
+    env = node_env()
     if (CACHE / "browsers").exists():
         env.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(CACHE / "browsers"))
     return env

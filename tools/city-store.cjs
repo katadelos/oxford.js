@@ -3,7 +3,6 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const {createHash}=require('node:crypto')
-const {Readable}=require('node:stream')
 const {promisify}=require('node:util')
 const {gzip,gunzip}=require('node:zlib')
 const compress=promisify(gzip),expand=promisify(gunzip)
@@ -95,10 +94,11 @@ module.exports=function cityStore(objects,temp){
       if(end<=0)break
     }
   }
-  function send(res,id,end){
-    const stream=Array.isArray(id)?Readable.from(read(id,end)):
-      fs.createReadStream(path.join(objects,id),end===undefined?{}:{end:end-1})
-    return stream.on('error',error=>res.destroy(error)).pipe(res)
+  async function load(id,end){
+    if(!Array.isArray(id))return (await fs.promises.readFile(path.join(objects,id))).subarray(0,end)
+    const chunks=[]
+    for await(const chunk of read(id,end))chunks.push(chunk)
+    return Buffer.concat(chunks)
   }
   function retain(checksums,bakes){
     const keep=new Set(Object.values(checksums))
@@ -109,5 +109,5 @@ module.exports=function cityStore(objects,temp){
     for(const hash in stamps)if(!keep.has(hash))delete stamps[hash]
     return keep
   }
-  return {remember,valid,put,adopt,plan,send,stamps,retain}
+  return {remember,valid,put,adopt,plan,load,stamps,retain}
 }

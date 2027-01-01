@@ -31,10 +31,8 @@ export function emit(record,unbudgeted=0,commands,columns){
 }
 // Compress archives on the host while the next districts are assembled.
 // Bound outstanding uploads so a slow disk cannot retain the entire city.
-export async function post(path,body){
-  const response=await fetch(path,{method:'POST',body})
-  if(!response.ok)throw Error(path+' failed: '+response.status)
-  return response
+export function post(path,body){
+  return globalThis.cityRequest(path,body)
 }
 // Carry many small door, planting and collision pages in one request.
 // Each file keeps its own identity and compression stream on the host.

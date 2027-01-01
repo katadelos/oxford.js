@@ -43,10 +43,11 @@ def inputs(root=ROOT):
     return paths
 
 
-def dependencies(root):
+def dependencies(root, *, workshop=False):
     cache = root / ".cache/oxford"
     cache.mkdir(parents=True, exist_ok=True)
-    for item in ("rust", "node_modules", "browsers", "recipes"):
+    items = ("rust", "node_modules", "recipes")
+    for item in (*items, "browsers") if workshop else items:
         source = CACHE / item
         if source.is_dir() and not (cache / item).is_symlink():
             (cache / item).symlink_to(source, target_is_directory=True)
@@ -112,7 +113,7 @@ def seed(stage, products):
 
 def archive(stage, root, files, products):
     """Share only read-only sources. Generated landscape files get private inodes."""
-    dependencies(root)
+    dependencies(root, workshop=True)
     for key in files:
         src, dst = stage / key, root / key
         dst.parent.mkdir(parents=True, exist_ok=True)

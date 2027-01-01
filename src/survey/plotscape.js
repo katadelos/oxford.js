@@ -82,8 +82,7 @@ function readPlots(buffer){
 async function plotPlan(readPlan){
   if(readPlan)return readPlots(await readPlan('/plots'))
   const key=await crypto.subtle.digest('SHA-256',plotInputs())
-  const response=await fetch('/plots',{method:'POST',body:key})
-  if(!response.ok)throw Error('Plot plan lookup failed: '+response.status)
+  const response=await globalThis.cityRequest('/plots',key)
   if(response.status===200)return readPlots(await response.arrayBuffer())
   return {decisions:new Uint8Array(plots.length)}
 }
@@ -94,8 +93,7 @@ function* centralPlots(s,readPlan){
   const mask=yield* exclusionMask()
   const cells=yield* buildPlots(s,mask,null,plan)
   if(plan){
-    const response=yield fetch('/plots/save',{method:'POST',body:new Blob([cells,plan.decisions])})
-    if(!response.ok)throw Error('Plot plan save failed: '+response.status)
+    yield globalThis.cityRequest('/plots/save',new Blob([cells,plan.decisions]))
   }
   return cells
 }

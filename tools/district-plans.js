@@ -9,14 +9,13 @@ export const tree=(s,...args)=>s.tree(...args)
 export const shrub=(s,...args)=>s.shrub(...args)
 export const standard=(s,...args)=>s.standard(...args)
 
-// Publish from the worker while the survey thread is building the valley.
-// Each completed district releases its own waiting drawing request. Transfer
-// the same bytes to the survey without a second trip through the host.
+// Transfer each district as it finishes. The survey installs it locally
+// and publishes the same plan for the drawing pass.
 export async function drawPlans(ids,drawings){
   for(const id of ids){
     try{
       const blob=districtBytes(id,drawings.get(id))
-      const [bytes]=await Promise.all([blob.arrayBuffer(),post('/drawing/'+id,blob)])
+      const bytes=await blob.arrayBuffer()
       self.postMessage({id,bytes},[bytes])
     }catch(error){
       self.postMessage({id,error:String(error)})
@@ -41,17 +40,19 @@ async function drawMissing(pending,plans){
   const workers=[]
   try{
     await Promise.all(lanes.map(ids=>new Promise((resolve,reject)=>{
-      const worker=new Worker('/tools/district-worker.js',{type:'module'})
+      const worker=globalThis.compilerWorker('district-worker')
       workers.push(worker)
       let next=0
-      worker.onmessage=({data:{id,bytes,error}})=>{
+      const writes=[]
+      worker.on('message',({id,bytes,error})=>{
         if(error)return reject(Error(id+': '+error))
         if(id!==ids[next])return reject(Error('Unexpected district '+id))
         try{install(plans,id,bytes)}catch(e){return reject(e)}
-        if(++next===ids.length)resolve()
-      }
-      worker.onerror=e=>reject(Error(e.message||'District worker failed'))
-      worker.onmessageerror=()=>reject(Error('Unreadable district '+ids[next]))
+        writes.push(post('/drawing/'+id,bytes))
+        if(++next===ids.length)resolve(Promise.all(writes))
+      })
+      worker.on('error',reject)
+      worker.on('messageerror',reject)
       worker.postMessage(ids)
     })))
   }finally{for(const worker of workers)worker.terminate()}
