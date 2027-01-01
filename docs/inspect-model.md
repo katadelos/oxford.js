@@ -22,7 +22,7 @@
 | A stack of glass boxes with pale floating shelves between floors | [Use one continuous bay](openings.md#bays-doors-and-shopfronts) with measured returns, a base, apron between tiers and a cap. | From the foot of the bay and down the pavement. |
 | A shop that reads as a sign glued to a wall | Recess the entrance, turn the display into it, support the fascia and put goods behind the plate. | Both oblique entrance views. |
 | Pristine flat plaster, wallpaper brick, a dark stripe repeating on every house | Assign [material roles](../src/architecture/materials.js), carry the bond across cuts and check the shared finish. Use physical relief for projecting courses and dressings. | Across a party wall, in shade and in grazing light. |
-| A passage painted black or an open arch with an invisible wall | Build the occupied cheeks, soffit and floor. Use [`passage`](../src/architecture/range.js) or [`gateTower`](../src/architecture/stoneRange.js) where the section fits. Split obstacles around the route. | Plan and a path probe through both thresholds. |
+| A passage painted black or an open arch with an invisible wall | Build the occupied cheeks, soffit and floor. Use [`passage`](../src/architecture/range.js) or [`gateTower`](../src/architecture/stoneRange.js) where the section fits. Split obstacles around the route. | Plan, vertical section and [pedestrian links](workshop.md#check-pedestrian-links) covering both thresholds. |
 
 **Check the silhouette.** Imagine the model in a single colour. Can you still tell a carved arch from a pitched roof, see where a sash slides, and follow the shop window back to its door? Boxes are useful for solid cores, straight rails and hidden backing. Spend geometry where it changes the silhouette, casts a shadow, reveals thickness or exposes a gap between parts. A plain wall in the photograph can stay plain.
 
@@ -65,7 +65,7 @@ Read the compact result first. Substitute the returned run ID in `./oxford expla
 
 For a floating chimney, locate the lowest course, the cut through the slope and the adjacent uncut roof plane. Check the correct frame, yaw, depth and ridge height. Derive the foot and flashing from that roof section. Keep the surveyed chimney axis and pot height unless the evidence changes them. At a shared wall, include the adjoining roof before lowering the breast. For a projecting fitting, find the bracket or fixing. A rail touching its own end caps can still lack a bearing at either end.
 
-Contact in this check means geometric contact. A collision, a light bracket touching glazing or a single touching corner can connect the whole assembly. Custom surfaces outside tagged stacks can act as hosts without a check of their own support. Detached ornaments, intentionally separate stock and unloaded neighbours need interpretation. Use [declared clearances](#declare-solid-clearances) for interference, [junction findings](#read-junction-findings) for required bearings and a route check for pedestrian space.
+Contact in this check means geometric contact. A collision, a light bracket touching glazing or a single touching corner can connect the whole assembly. Custom surfaces outside tagged stacks can act as hosts without a check of their own support. Detached ornaments, intentionally separate stock and unloaded neighbours need interpretation. Use [declared clearances](#declare-solid-clearances) for interference, [junction findings](#read-junction-findings) for required bearings and the [simulation’s pedestrian network](workshop.md#check-pedestrian-links) for walking space.
 
 **Read the fan from the glass outwards.** The workshop projects the actual triangles of a declared door fanlight or `kind:'fan'` opening onto a 41 × 29 grid aligned with its face. It masks the aperture's own frame, spokes and opaque spandrels. It reports other geometry covering at least 4% of the remaining samples, looking straight out up to 1.05 m in front of the aperture plane. `covered / total` describes the clear samples and `percent` gives their blocked fraction. Fine wires, unregistered glazing, transparent finishes and oblique occlusion need visual inspection.
 
@@ -179,7 +179,7 @@ For new sites, start with [survey and inspection](../AGENTS.md#survey-and-iterat
 | Left, right and directly underneath | Can you see wall thickness and returns? Are there bright seams, missing soffits, floating signs or trim crossing glass? |
 | Entrance and night | Does the step meet the paving? Does the door clear its case? Does lit glass leak beyond the frame or through the wall? |
 | Roof and context | Is a chimney buried, a roof cut off, a neighbour covered, or a side wall exposed without a finish? |
-| Near and far views along the street | Does the silhouette survive changes of detail? Look for holes, missing glazing and isolated ornaments. Check displays and passages with a route probe. |
+| Near and far views along the street | Does the silhouette survive changes of detail? Look for holes, missing glazing and isolated ornaments. Include projecting displays and passage mouths in the bounds of the pedestrian check. |
 
 Use the [scene checks](../AGENTS.md#check-and-package-scene-changes) for the finished change. Lint catches invalid dimensions, missing cuts and overlapping declared apertures. Use a close view for bespoke geometry such as mouldings and tracery.
 
@@ -188,7 +188,7 @@ Use the [scene checks](../AGENTS.md#check-and-package-scene-changes) for the fin
 | Early sign | Check before adding more geometry |
 | --- | --- |
 | The same edge of several buildings misses the map | Recheck the plate date, scale, rotation and a third control point. Look for a whole street or plot boundary that moved. |
-| A road, pen, gateway or adjoining plot occupies the proposed shell | Share the two conflicting lines in metres with the area owner. Resolve where the road and the boundary belong together. Check the route through the gap. |
+| A road, pen, gateway or adjoining plot occupies the proposed shell | Share the two conflicting lines in metres with the area owner. Resolve where the road and the boundary belong together. Confirm that a resident link crosses the gap and inspect `walking.pedestrians.blocked`. |
 | A single rectangle fits the outer perimeter | Trace each court, light well and passage. Split the footprint and obstacles around open ground. For a covered walk, trace the surveyed cover and block only the room and posts. |
 | Similar houses differ only in tint or signage | Compare bay counts, storeys, door handing, party stacks and rear outriggers. Preserve an evidenced common rhythm. Leave unsupported distinctions conjectural. |
 | The street looks complete but the back is blank | Identify what faces a yard, another wall or a public view. Check the whole rear elevation and the upper wall above a lower neighbour. Give service doors a destination. Keep blind walls where justified. |

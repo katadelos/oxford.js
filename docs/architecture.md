@@ -55,7 +55,7 @@ The [workshop](../src/app.js) runs [district builders](../src/city.js) and `reso
 
 The compiled [district loader](../src/core/districts.js) prioritises a destination and then nearby streets. [`cityArchive`](../src/core/cityArchive.js) coordinates downloads and [`stream`](../src/core/stream.js) decodes packets in a worker. Installing and retiring districts changes visual resources. Physical routes, doors and collision surfaces belong to the compiled city and remain available wherever the camera goes.
 
-[Rendering](rendering.md) explains how the WebGPU and WebGL backends use that scene. Device capacity controls memory budgets, graphics settings control image quality, and [touch controls](../src/viewer/touch.js) adapt input to the screen. These decisions are independent.
+[Rendering](rendering.md) explains how the WebGPU and WebGL backends use that scene. The [capacity profile](../src/engine/profile.js) sets memory budgets, pixel and shadow limits, and the initial graphics preset. Compact starts on Performance and full starts on High. You can change the preset while playing. [Touch controls](../src/viewer/touch.js) adapt input to the screen independently.
 
 ## Movement and street life
 

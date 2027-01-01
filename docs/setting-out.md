@@ -43,7 +43,7 @@ Draw one cut through the difficult part first. In a covered lane follow the weig
 
 | Observed construction | Starting point in production | Check before repeating |
 | --- | --- | --- |
-| A room bridges a lane | `throughPassage` at [Alma Place](../src/districts/east/plainCourts.js), [Holywell](../src/districts/central/holywellStreet.js) and [St Ebbe’s](../src/districts/west/churchSouthFabric.js) | Look back from the yard. Inspect both bearings, the head and the darkest reveal. Follow both shoulders through the bends. |
+| A room bridges a lane | `throughPassage` at [Alma Place](../src/districts/east/plainCourts.js), [Holywell](../src/districts/central/holywellStreet.js) and [St Ebbe’s](../src/districts/west/churchSouthFabric.js) | Look back from the yard. Inspect both bearings, the head and the darkest reveal. Include the bends in the pedestrian check. |
 | A doorway sits behind the street wall | `recessedEntrance` on [Southfield Road](../src/districts/east/cowleyEastAvenue.js) | Locate the back plane, hinge side, fanlight, threshold and first paving joint in one section. |
 | A thick front turns into a thinner flank | `streetRange` and `recessedShop` on [Walton Street](../src/districts/west/jerichoWaltonShops.js), [North Oxford houses](../src/districts/north/summertownSouthVillas.js) | View a shop corner through the glass from both streets. Stop the second case at the back of the first. |
 | A skew party wall runs through a deep entrance | `mitredRange` on [Western Road](../src/districts/west/grandpontWestern.js) | Retain the measured site frame. Check the return from the opposite pavement and the roof from behind. |
@@ -57,7 +57,7 @@ Draw one cut through the difficult part first. In a covered lane follow the weig
 | Iron, stone and transmitting panes repeat together | `repeatRelief` on the [Camera drum](../src/districts/radcliffe/cameraExteriorDome.js) | Check a lit opening at close range and the silhouette on both sides of the distance switch. |
 | Radial boards terminate at a spiral stair | `roundAperture` on the [Camera gallery](../src/districts/radcliffe/cameraRoomGallery.js) | Match board and nosing stations, look up from the stair and traverse both directions at the correct floor level. |
 
-Use `./oxford guide NAME` for the relevant construction guidance and `./oxford recipe NAME --limit 2` for the current implementation. A workshop cut establishes how two members meet. The [area audit](survey.md#area-checks) checks whether a person can reach them.
+Use `./oxford guide NAME` for the relevant construction guidance and `./oxford recipe NAME --limit 2` for the current implementation. A workshop cut establishes how two members meet. The [simulation checks pedestrian links](workshop.md#check-pedestrian-links) for obstacles, changes of level and missing ground.
 
 ### Set out the building
 
@@ -169,7 +169,7 @@ All distances are local metres. Set `start` to the first centre and `step` to th
 
 For an irregular row, `except:{2:null,5:{width:1.12,sill:3.86}}` leaves station 2 empty and changes station 5 only. Indices begin at zero. Later IDs and centres stay fixed. An explicit `x` overrides the centre. The whole row is checked for indices, dimensions, pier widths, end margins and conflicts with the supplied rectangular clearances before the first call to the emitter. Order adjacent stations from left to right. Use separate rows for staggered levels.
 
-Keep the actual wall cut, arch and collision tied to the same dimensions. A clearance rectangle checks the proposed apertures against a reserved area. It cannot detect an independent corbel, iron gate or paving step. Look under the arch, check the assembled path and trace the shoulders through its narrowest point. Use the [private schedule](../research_material/README.md#private-references) to compare against a count made from the photograph. Counting the output of the same loop would miss a wrong count in the design.
+Keep the actual wall cut, arch and collision tied to the same dimensions. A clearance rectangle checks the proposed apertures against a reserved area. It cannot detect an independent corbel, iron gate or paving step. Inspect the narrowest section under the arch. Include both thresholds and the approaches in the [pedestrian check](street-details.md#inspect-the-openings-and-the-route). Use the [private schedule](../research_material/README.md#private-references) to compare against a count made from the photograph. Counting the output of the same loop would miss a wrong count in the design.
 
 ### Measure a return in the workshop
 
@@ -179,11 +179,13 @@ A measured range can declare `joins:[{to:'merton/mob-east',axis:true}]` in its `
 
 ```sh
 ./oxford check merton/mob --context
-./oxford check merton/mob --path 706.41 451.8 709.64 464.04
+./oxford street mob --generation N --numeric --bounds 692 425 723 472
 ./oxford render --at 700 444 --court --heading 345 --pitch 9 --touch --save-camera mob
 ```
 
-Read the detailed `joins` array through `explain`. The signed gap runs along the first façade. The offset runs along its outward normal. A matching centreline leaves the wall thickness, corner bond, roof intersection and sill returns to inspect. At a skewed corner the outer rectangular shells may intersect even where the inside wall reads correctly. Inspect the plan before moving either surveyed axis.
+Read the first command’s detailed `joins` array through `explain`. The signed gap runs along the first façade. The offset runs along its outward normal. A matching centreline leaves the wall thickness, corner bond, roof intersection and sill returns to inspect. At a skewed corner the outer rectangular shells may intersect even where the inside wall reads correctly. Inspect the plan before moving either surveyed axis.
+
+Run the last two commands outside the worker. Replace `N` with the integrated city generation and read `walking.pedestrians` for the links around the return. The last command saves four views in the checkout. For a visual comparison in the same generation, add `--generation N` if it includes the viewer.
 
 ### Inspect an opening in its host
 

@@ -8,10 +8,16 @@ A person can cross Broad Street, stand against the wall and look straight up. Gi
 2. **Read in both directions.** Trace party walls, skyline, floors and passages. Then count panes, follow joints, find which way the door opens. If the last bay cannot fit, use that observation to revisit the plan. Keep a separate count from the photograph.
 3. **Build a hard section.** Use [a measured frame](docs/setting-out.md#choose-the-builder). Carry one bay from the pavement through the roof and round a corner. Cut the wall, fit its lining, seat the joinery, close the returns. Look under the projecting parts. Solve the awkward meeting before multiplying it.
 4. **Walk towards it.** Run `./oxford check ID`. Open the board. Find the same small feature in the original and the model. Look across its depth. If the closest frame misses it, [aim a part, street eye or cut](docs/workshop.md#building-workshop). Inspect each side of the opening where the materials meet.
-5. **Finish the range.** Follow the exceptions in the sources, including the shop next door, the back of the parapet, party walls exposed by a lower roof and yards seen through gates. Check one ordinary bay and the most different one in context. For changed access, [audit the route](docs/survey.md#area-checks).
+5. **Finish the range.** Follow the exceptions in the sources, including the shop next door, the back of the parapet, party walls exposed by a lower roof and yards seen through gates. Check one ordinary bay and the most different one in context. Give each yard its finish on the survey plan. Share edges with the adjoining walls and [check the resulting ground textures](docs/survey.md#ground-finishes). For changed access, [check the pedestrian network across the affected area](docs/survey.md#area-checks).
 6. **[Connect every new interior to the city](#connect-an-interior-to-the-city).** Follow someone in from a street you know and back out at the end of their day.
 
 A narrow repair can stay narrow. Keep the original view for comparison. Ask what a change to this part reveals behind it.
+
+## Shopfronts
+
+Model the actual shopfront for the address and date. Never substitute a stock shopfront. Start with a dated view and trace the whole frontage between the party walls. Locate the entrance, measure the stallboard and fascia, count the panes and follow the glazing around the lobby and corner returns. Check the lettering, blind fittings and display depth against the source. Compare surviving work in Street View with the period evidence before carrying it back in time.
+
+Reuse the construction of individual parts where it fits. Set out their sizes, sections and positions for this shop. Record missing evidence beside the model and keep uncertain details provisional. A directory entry identifies a trader, but cannot tell you how the window was built.
 
 ## What should resolve as you approach?
 
@@ -33,7 +39,7 @@ Plan the journeys while setting out the rooms. Where does a worker live? Which g
 - Give staff real homes and jobs in the Oxford population. Route residents and visitors on the city's walking network. Carry the same identity and appearance through the entrance, across landings and up the stairs to the right desk, bench or seat. Keep one body per person, including while they wait at the threshold.
 - Let arrival govern attendance. Show the start and end of work, including clocking in and out where appropriate, reliefs and journeys to meals. Follow departures home or on to other commitments. Use the city clock and keep identity, location and duties consistent across camera changes, saved sessions and time jumps.
 - Trace supplies and finished goods through actual openings. Give a parcel to one pair of hands at a time. Fit each reach, load and tool to the work and let the contact make the sound. Listen through the door and from the floor above. Keep inferred staffing, hours and equipment distinct from the evidence.
-- Check a real approach in both directions, including shoulders, waiting space, furniture and changes of level. In the [compiled simulation](docs/survey.md#simulate-street-movement), follow one resident ID on the street, at the activity and on the return trip. Inspect the same room outside its busy hours.
+- Use the [automatic pedestrian check](docs/survey.md#area-checks) on the approach and doorway lint at registered thresholds. Check coverage around furniture, waiting space and changes of level. In the [compiled simulation](docs/survey.md#simulate-street-movement), follow one resident ID on the street, at the activity and on the return trip. Inspect the same room outside its busy hours.
 
 At Cooper’s, follow [the resident’s shift](sim/core/src/population/cooper.rs) through [the passage and stairs](sim/core/src/services/town/cooper/routes.rs) to [the work itself](sim/core/src/services/town/cooper.rs). In **City & time**, select the factory time clock and wait for a clock-in or clock-out. For a particular worker, take an ID from `summary.population.cooper.roster` in `./oxford simulate --inspect` and use `--person ID`. The post stays with the works. The resident ID travels home.
 

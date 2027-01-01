@@ -39,8 +39,8 @@ Both facings have a cut and a named `passage` part. The helper reverses the rear
 
 - `spec.base` defaults to −1.42 m. `frontDepth` and `rearDepth` default to 0.16 m each. Their sum must leave a positive core depth. The roof specification records the roof. Call its builder separately.
 - `way.x` defaults to zero. `width` is between masonry faces. `height` is the underside of the soffit above the building datum. An optional `soffit` lining extends upwards to `section.head`. Without a lining the underside of the chamber is exposed. Both jambs need positive bearing.
-- `clearance` gives the lowest applied head level in the same datum and defaults to `height`. Use the underside of the lowest lintel or joist. Check the actual route for grade, braces, wheel guards and other local projections.
-- The result contains `model`, `front`, `rear` and `section`. Use `frontName:'street',rearName:'court'` to name both workshop elevations. The defaults are `front` and `rear`. `section.from` and `section.to` are the two lane centres in survey metres. Extend the route beyond them. `section.cheeks` gives each `side` (−1 left, +1 right), centre `x`, inner `edge` and `width` in the street frame.
+- `clearance` gives the lowest applied head level in the same datum and defaults to `height`. Use the underside of the lowest lintel or joist. Inspect the grade, braces, wheel guards and other projections in section.
+- The result contains `model`, `front`, `rear` and `section`. Use `frontName:'street',rearName:'court'` to name both workshop elevations. The defaults are `front` and `rear`. `section.from` and `section.to` are the two lane centres in survey metres. Extend the inspection bounds beyond them. `section.cheeks` gives each `side` (−1 left, +1 right), centre `x`, inner `edge` and `width` in the street frame.
 - For a divided frontage, `throughRange(s,spec,{id,x,width,height,lintel})` returns `{model,ends,section}`. Read `ends` in street, court order. `flanks[-1]` belongs to the street-left room at **both** ends. Each flank has a local origin. See [No. 82 St Aldate’s](../src/districts/central/aldatesApproach.js) for an applied portal under the shared upper wall.
 
 The paired parts describe the same volume. Each elevation measures `z:-depth/2` from its own mouth. With the reversed rear station the two centres must coincide in survey metres, halfway between `section.from` and `section.to`. A section through the part shows the full run. For an oblique looking in, place a `street` eye outside the mouth. An oblique centred halfway down the lane can look straight at the cheek.
@@ -66,7 +66,9 @@ const way={
 }
 ```
 
-Give each cut cheek one named elevation and its list of doors. `side` is read looking in from the street, even on a reversed survey bearing. `at` is positive inwards from the front plane on **either** cheek. The reveal stops at both outer skins. Leave room for a 160 mm cut facing, solid backing, the stock step ends and the fanlight. `step` is the rise above the highest ground sample at the door. Use `sill` for a known absolute level relative to the building datum. The cheek remains a collision boundary. The passage itself stays open.
+Give each cut cheek one named elevation and its list of doors. `side` is read looking in from the street, even on a reversed survey bearing. `at` is positive inwards from the front plane on **either** cheek. The reveal stops at both outer skins. Leave room for a 160 mm cut facing, solid backing, the stock step ends and the fanlight. `step` is the rise above the highest ground sample at the door. Use `sill` for a known absolute level relative to the building datum.
+
+At Park Passage the cheek remains solid behind the door. In [`throughPassage`](../src/architecture/passage.js), a reveal with a `room` and at least one `walkThrough` door keeps the full footprint and splits the obstacle at those doors. Include [registered entrance checks](survey.md#registered-entrances) for these thresholds.
 
 ### Reserve the backing of a porch
 
@@ -102,33 +104,29 @@ recessedEntrance(f,{
   --views front,oblique,vertical --size 350 395 --physical --touch --session ent-porch
 ```
 
-At Park Passage the opposite cheek fills a close front view of the inner door. Read the oblique and section together. Check the view from the yard, then probe the centre and each side. `--path` checks ground collision. `--floor-path` takes starting feet in **world metres**, then survey easting and southing pairs. Read `paths` in the full response for sampled headroom and contacts.
+At Park Passage the opposite cheek fills a close front view of the inner door. Read the oblique and section together. Check the view from the yard. Extend the bounds out to the [kerb lamp](../src/survey/streetLamps.js) beside the shops west of the passage. An inspection confined to the arch misses the turn from the pavement.
+
+Use the [simulation’s pedestrian links](workshop.md#check-pedestrian-links) for walking checks. For a private edit, replace `NAME` with your worker and choose the example covering your builders. Save the eyes with the numeric check, then draw the same selection.
 
 ```sh
-./oxford street ent-lane --session ent-lane --bounds 782 -29 802 -8 \
+./oxford --worker NAME street ent-lane --numeric --bounds 782 -29 802 -8 \
   --eye 790.80 -10.08 9.38 7 1.68 --eye 789.08 -11.91 26 5 1.63 \
-  --eye 793.49 -26.36 189.38 7 1.65 --size 402 314 \
-  --path 791.04 -11.61 793.57 -26.86 \
-  --floor-path -2.21 791.04 -11.61 793.57 -26.86 \
-  --floor-path -2.21 789.83 -11.81 792.36 -27.06 \
-  --floor-path -2.21 792.25 -11.41 794.78 -26.66 --full
-./oxford street alma --builder districts/east/plainCourts:williamAndAlma \
+  --eye 793.49 -26.36 189.38 7 1.65 --size 402 314
+./oxford --worker NAME street ent-lane
+./oxford --worker NAME street alma --numeric --builder districts/east/plainCourts:williamAndAlma \
   --bounds 1517 545 1540 560 --eye 1522.75 552.79 84.67 8 1.6 \
   --eye 1524.62 548.34 125 8 1.6 --eye 1538.37 551.33 264.67 6 1.6 \
-  --path 1524.22 552.65 1537.73 551.39 \
-  --floor-path -2.28 1524.22 552.65 1537.73 551.39 --size 380 270 --full
+  --size 380 270
+./oxford --worker NAME street alma
 ```
 
-At [Alma Place](../src/districts/east/plainCourts.js) in St Clement’s the four joists sit above the bottoms of the two lintels. The 2.610 m soffit and 2.3915 m lintel underside are local levels. The yard rises, leaving about 2.38 m at the tightest sampled point. Inspect coverage before trusting any route. An isolated builder includes only its own geometry. A stale neighbourhood survey can omit an adjoining range. Use the integrated audit for the final approach from street to yard.
+At [Alma Place](../src/districts/east/plainCourts.js) in St Clement’s the four joists sit above the bottoms of the two lintels. The 2.610 m soffit and 2.3915 m lintel underside are local levels. Subtract the finished paving level beneath each lintel to find headroom on the rising approach. The simulation checks ground and obstacle clearance. Inspect the overhead structure separately.
 
-At Park Passage the [kerb lamp](../src/activity/cart.js) belongs to the street. Stand in the carriageway to see the post against the shop just west of the mouth. Include the kerb in the probe. A test starting at the timber lintel misses the lamp entirely.
+For the joined Park Passage check, unset `OXFORD_WORKER` and replace `N` with the integrated generation number. Inspect `walking.pedestrians.links`, `blocked` and `issues`. Confirm that the network actually covers the passage. A clear link along the kerb alone says nothing about the turn into the yard. Use a generation with the viewer for the street image.
 
 ```sh
-./oxford --queue audit --replay park --bounds 782 -29 802 -8 --streets \
-  --path 791.04 -11.61 793.57 -26.86 \
-  --path 789.83 -11.81 792.36 -27.06 \
-  --path 792.25 -11.41 794.78 -26.66
-./oxford --queue render --at 790.68 -9.4 --heading 9.38 --pitch 4 --above 1.63 --touch --size 640 470
+./oxford street ent-lane --generation N --numeric --bounds 782 -29 802 -8
+./oxford render --generation N --at 790.68 -9.4 --heading 9.38 --pitch 4 --above 1.63 --touch --size 640 470
 ```
 
 For a narrow foot passage and a longer line through **both** Bath Square rows, use the following local views. Look back from the last eye to check where the second opening falls within the first.
@@ -137,16 +135,14 @@ For a narrow foot passage and a longer line through **both** Bath Square rows, u
 ./oxford street erev-west2 --builder districts/west/ebbesCourts:ebbesCourts \
   --bounds 74 667 98 694 --eye 80.9 670.6 156.46 8 1.65 \
   --eye 83.58 671.3 192 8 1.65 --eye 86.92 684.44 336.46 8 1.65 \
-  --path 81.42 671.8 89.43 690.19 --floor-path -6.95 81.42 671.8 89.43 690.19 \
   --session ent-review --size 270 243 --full
 ./oxford street erev-bath --builder districts/east/stClementsJeuneBath:bathHouses \
   --bounds 1471 330 1498 353 --eye 1475.15 347.59 56.04 8 1.65 \
   --eye 1474.95 345.25 77 8 1.65 --eye 1494.13 334.81 236.04 8 1.65 \
-  --path 1476 347.02 1493.58 335.18 --floor-path -7.355 1476 347.02 1493.58 335.18 \
   --session ent-review --size 270 243 --full
 ```
 
-The centre lines give about 2.18 m and 2.43 m minimum headroom respectively. Repeat parallel to each line, 0.25 m either side at Trinity Buildings and 0.80 m either side at Bath Square. The lower Bath Square reading is about 2.40 m. A level joist over sloping ground leaves different room at each edge.
+For the integrated pedestrian check, use the same bounds with `./oxford street erev-bath --generation N --numeric --bounds 1471 330 1498 353` for Bath Square. Look at both ends of each joist in section. A level joist over sloping ground leaves different headroom at each edge.
 
 ## Give each wall its own depth
 
@@ -356,7 +352,7 @@ for(const p of plots){
 - **Plan.** The wings follow street plot order. Use `-p.window` and `-p.door` on the rear elevation. Width is per house. All wings in one call share a width and pitch. Depth runs into the garden from the back wall and accepts a number or a function of the plot. A pair shares one high edge. A lone wing retains its half pitch and a closed cheek. Each wing supplies its own footprint and obstacle.
 - **Section.** Measure `groundInset` towards the house from the shorter wing's garden end on the party line. This one terrain height sets both wings' local zero. Set foundation `base` and low wall `eaves` against that zero. Give the wall a `material(role,tint)`. Roof `rise` spans one wing, thickness is normal to the slope and `out` projects beyond the side and garden end. Keep width plus projection inside the plot. The example retains the same mid-slope height on narrower plots.
 - **Openings.** `w.rearOpening` cuts the **main rear wall**. Give `level` as the lowest allowed aperture bottom in the main range's datum. Keep `sill` for the material. Supply `clearance` to raise the opening above the highest terrain sample at the jambs and centre, taken `at` metres out from the wall (default 0.11). The opening keeps its full height and fails if it crosses the plot edge, main eaves or chosen `headLimit`. Reserve masonry under the bedroom sill explicitly.
-- **Sill clearance.** The roof check automatically includes the 73.5 mm of [standard sill](../src/core/scene.js) beyond the uphill jamb. Even where the jamb misses the roof, the stone can reach over the eaves. The check stops at the party ridge. With `sill:false` it uses the jamb itself. The vertical `roofGap` (default 0.14 m) runs from the slate at that station to the bottom of the aperture. Allow for the stone’s 70 mm drop when choosing this gap.
+- **Sill clearance.** The roof check and the [standard window](../src/core/scene.js) use the same [`sillHorn(kind,width)`](../src/core/sash.js) beyond the uphill jamb. The bearing is 4.6% of the aperture width, capped at 26 mm for casements and fixed lights, 37 mm for sashes and fanlights, and 53 mm otherwise. The check stops at the party ridge. With `sill:false` it uses the jamb itself. The vertical `roofGap` (default 0.14 m) runs from the slate at that station to the bottom of the aperture. Allow for the actual bed below the cut.
 - **Returns.** Cut the wash-house window on `w.end` and its yard door on `w.flank`. Both use the wing's own zero. Sample the doorway on that face with `gradedSill(flank,x,1,.12)` from [range.js](../src/architecture/range.js). The end facing occupies the last 0.16 m of the depth. The flank spans the remainder. Use `w.frame` for gutters, paths and walls on the rear plan with the same shifted datum. Check foundation cover at the garden corners, particularly on a cross slope.
 
 ```sh
@@ -366,4 +362,4 @@ for(const p of plots){
 ./oxford stop --session byif
 ```
 
-Look along the rear slope at Argyle. A front view can hide a sill cutting the slates. At houses 3 and 4 on `argyle-east-upper`, the slate rises 10.5 mm between the jamb and the uphill corner of the sill. Measuring the 140 mm gap at the corner leaves 70 mm clear under the stone. Inspect the gap in the oblique view. At Warwick follow the third wing's high wall from garden end to house and check the gap beyond it.
+Look along the rear slope at Argyle. The 720 mm stair sash has a 33.12 mm bearing at each jamb. On the 0.142 radian slope the slate rises about 4.7 mm across that bearing. The brick-wall sash bed is 56 mm deep and starts 3 mm above the cut. A 140 mm gap at the uphill corner therefore leaves 87 mm under the stone before flashing. Inspect the gap in the oblique view. At Warwick follow the third wing's high wall from garden end to house and check the gap beyond it.

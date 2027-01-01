@@ -29,7 +29,7 @@ Search `recipe` by symbol, caller, module, building or construction detail. For 
 
 ## Building workshop
 
-`./oxford check ID` opens a touch sheet for a building. Add `--desktop` to compare geometry at the same scale. The default building sheet follows the elevation from the street down to a single joint. Each caption names the target. A terrace keeps the same close distances as one house.
+`./oxford check ID` opens a touch sheet for a building. Repeat with `--desktop` for the desktop profile. A component ID opens its isolated recipe. The default building sheet follows the elevation from the street down to a single joint. Each caption names the target. A terrace keeps the same close distances as one house.
 
 | View | What to inspect |
 | --- | --- |
@@ -57,15 +57,35 @@ For a section through a projecting window, try `./oxford sheet manchester/gate -
 
 ## Persistent street workshop
 
-`street` stores a local scene, camera positions and routes under a name. Bounds use west, north, east and south in [survey metres](architecture.md#coordinates-and-ground). Each eye takes easting, southing, heading clockwise from north, pitch above horizontal and eye height above the surface.
+`street` stores the bounds, builder selection and cameras under a name. Bounds use west, north, east and south in [survey metres](architecture.md#coordinates-and-ground), up to 500 m per side. Each eye takes easting, southing, heading clockwise from north, pitch above horizontal and eye height above the surface.
+
+For a private model edit, substitute your [open worker](../AGENTS.md#default-agent-workflow) for `NAME`. Include the approaches on both sides of the change. The first call checks the simulation’s pedestrian network. The second draws the saved views. Repeat the numeric call after edits that affect walking.
 
 ```sh
-./oxford street railway --bounds -410 195 -294 278 \
-  --eye -340 250 59 8 1.7 --eye -314 247 295 7 1.65 \
-  --path -340 250 -336 248 --size 540 330
+./oxford --worker NAME street railway --numeric --bounds -410 195 -294 278 \
+  --eye -340 250 59 8 1.7 --eye -314 247 295 7 1.65 --size 540 330
+./oxford --worker NAME street railway
+./oxford --worker NAME street railway --compare previous
 ```
 
-After an edit, `./oxford street railway --compare previous` reuses the same views. `--physical` inspects contacts and `--detail-loss` compares the detail retained across profiles. A cropped view includes only the selected builders. [Area checks](survey.md#area-checks) can follow a path into the wider city.
+Use `--builder MODULE:EXPORT` with `--bounds` to isolate a production builder. Repeat it for each affected neighbour or add `--context` for nearby builders. Inspect `coverage` before interpreting a cropped view. Repeat the bounds when redefining the cameras. On a rendered call, `--physical` inspects contacts, `--detail-loss` compares retained detail and `--paired` draws both profiles. Keep those options and `--compare previous` separate from `--numeric`.
+
+### Check pedestrian links
+
+`street --numeric` requires a worker or a build generation. The [simulation](../sim/core/src/population/routing.rs) samples the portions of resident links inside the bounds, including bends and crossings. Read **`walking.pedestrians`**. Check `links` and `samples` for coverage before interpreting `blocked`. Zero links means no coverage. Each reported failure gives `at` in survey metres and `feetMm` and `groundMm` in millimetres. See [pedestrian clearance](survey.md#pedestrian-clearance) for the failure reasons and step limits.
+
+A bounds-only worker render skips the native check. Its top-level `paths` and `contacts` describe local geometry probes. To replay the simulation check after an edit, run `./oxford --worker NAME street railway --numeric`.
+
+A worker applies the selected geometry changes to the frozen city. Check `walking.delta` for the expected changes. `walking.culledFittings` counts removed fittings the reader could not match to compiled obstacles. Include all affected builders together. The latest numeric selection for this revision also supplies the worker’s `simulate` and `lint --kind doorway` checks.
+
+For the joined check, unset `OXFORD_WORKER` and substitute the [generation number](build.md#shared-builds) for `N`. Supply the bounds again on first use in that generation. This checks the compiled city, including changes to the network itself. A rendered generation check also returns `walking` when the generation supports drawing.
+
+```sh
+./oxford street railway --generation N --numeric --bounds -410 195 -294 278
+./oxford simulate --generation N --inspect --at -340 250 --span 32
+```
+
+The second command inspects a 32 m square without advancing time. Read the top-level `pedestrians` there. For movement and queues over time, use [simulation measurements](survey.md#simulate-street-movement). Use sections for overhead clearance and [area checks](survey.md#plot-and-paving-contacts) for plot and pavement overlaps.
 
 ## Measured frontages
 
@@ -84,7 +104,7 @@ For a photographic comparison, `--match` takes a [saved camera registration](ref
 
 ## Results and costs
 
-The JSON response identifies a run. `completed` points to the image board when present. A view can be cached. `changedViews` and `pixels` help distinguish a changed image from a repeated request. Substitute the returned run and finding IDs below.
+Compact inspection results identify a run. `completed` points to the image board when present. A view can be cached. `changedViews` and `pixels` help distinguish a changed image from a repeated request. Substitute the returned run and finding IDs below. For a generation’s run, pass the same `--generation N` to `explain`. Numeric street checks return their data directly without a run ID.
 
 ```sh
 ./oxford explain RUN list --new --limit 3

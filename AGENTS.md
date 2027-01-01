@@ -4,6 +4,8 @@
 
 Oxford, 1897–1914 inclusive. Whole interval valid, no preference for 1897. Site changed within it → pick one coherent date, note beside model. Connected + walkable establishes coverage. Recognisable frontage needs its own evidence.
 
+Model the [actual shopfront at each address](MODELLING.md#shopfronts). Never substitute a stock shopfront. Reuse individual parts where the evidence supports them.
+
 ## What you are making
 
 Someone will come round a corner of your choosing, stop for a reason of their own, turn round and see something nobody on this team thought to frame. Make a place that rewards that freedom.
@@ -63,6 +65,53 @@ Give each room a place in the [city's daily life](MODELLING.md#connect-an-interi
 
 Enjoy making a good instrument. Another agent should get to spend their attention on what makes *their* building strange and beautiful. Generalise only as far as the examples warrant. Follow promising observations within scope. Outside it, pass on one precise lead. No automatic framework, report or expanded job.
 
+## Default agent workflow
+
+Use one checkout. Before editing, check `./oxford work owners FILE...` and `./oxford work status` for active claims and workers across threads. Agree on one owner per shared interface. Give independently editable parts their own modules where the division is clear. Preserve existing changes, including untracked files.
+
+For engine, compiler, simulation, shader, Apple and CLI edits, claim the actual paths in the checkout. Use `./oxford work claim driving --files sim/core/src/traffic/motor.rs --note "motor acceleration"`. Include new files. `--update --files` replaces the file list. Release your claim with `./oxford work release driving` after handoff. The thread defaults to `CODEX_THREAD_ID`. Claims guard cooperating commands. They cannot stop an editor writing directly.
+
+For model edits start with `./oxford worker open NAME FILE...` from the checkout. Choose a unique short name per author. The worker reserves the files. Edit only under its returned `edit` directory, including new imports. Read the rest of the scene under `base`. Repeat open with more files to extend a job. Resolve a conflicting claim with its owner before proceeding.
+
+```sh
+./oxford worker open passage src/districts/radcliffe/marysPassage.js
+export OXFORD_WORKER=passage
+./oxford street lamp --numeric --bounds 570 210 585 238 --builder districts/radcliffe/marysPassage:passageLamp --eye 577.1 221.55 165 -33 1.66
+./oxford street lamp
+./oxford worker submit passage
+unset OXFORD_WORKER
+```
+
+- Set `OXFORD_WORKER` in your own shell or put `--worker NAME` before each command. Use `packet`, `workshop`, `check`, `component`, `sheet` and `street` in the worker. Reuse the street name for fixed eyes and bounds.
+- Use the [pedestrian simulation](docs/survey.md#area-checks) for walking checks. Run `street --numeric` with all affected builders and bounds covering both approaches and bends. Let the simulator select resident links automatically. Leave out manual paths. Read `walking.pedestrians` for links, samples, blocked count and issues. Zero links means no coverage. Check [selection and applied changes](docs/workshop.md#check-pedestrian-links) in `coverage`, `walking.delta` and `walking.culledFittings`.
+- In a worker, `simulate --inspect --at EAST SOUTH` and `lint --kind doorway` need the latest successful numeric selection for the exact private revision. Repeat `street NAME --numeric` after editing. It projects local barriers, nearby fittings, hand-laid paving, registered decks and walk-through thresholds over the frozen city. Changes to routes, population, roads, generated infill, grading or shared physical rules need integrated verification.
+- The first open checks the world. Workers share one frozen base, one native reader and up to two warm workshop slots. The pool handles waiting, pressure and idle release. Avoid per-author builds, city surveys, browser servers, scene forks and checkout copies. Use `worker status` to see outstanding edits. The integrator can use `worker stop` to release RAM between batches while retaining edits.
+- Submit after the smallest useful checks. Resubmit after further edits. One agreed integrator runs `./oxford worker integrate --target physical` for numeric work or `./oxford worker integrate` for the web build. It takes **all ready jobs**. Agree the batch first. Use `--apply-only` to land the files and leave a receipt for later compilation.
+- Keep an importer and its new dependencies together. If checkout code needs a file still in a worker, arrange to apply that dependency first. A viewer request can flag missing private imports before compiling the city. Coordinate with the named owner. Never copy a neighbour's private edits into the checkout to get a build through.
+- `./oxford worker status` distinguishes submitted, applied, scheduled, blocked, built and verified work. A compiler failure leaves applied files in place. Fix the reported cause, then use `./oxford build request --worker passage --target physical` to build that receipt without taking any new submissions. If a receipted file changed, resolve ownership and reconcile the edits first.
+- Check joined pedestrian links and sightlines against the returned generation with `OXFORD_WORKER` unset. After examining the results, each author records their own check with `./oxford worker verify passage --generation N`. The batch is verified once all authors sign off. `./oxford worker close NAME` removes your private directory and view history. Save required comparisons outside it first. The last close releases the base and pool. Use `--discard` only for your own disposable experiments.
+
+## Shared builds and verification
+
+Use `./oxford build status` to see active and queued work, the retained generations, subsequent edits and the last failure. Ask for the smallest [build product](docs/build.md#shared-builds) you need. Wait on your request once. The coordinator combines compatible requests and compiles frozen inputs while teams continue editing. Later edits go into the next requested build. Leave its compiler directory, published products and other teams' processes alone.
+
+| Need | Request target |
+| --- | --- |
+| Rust runner and baker only | `simulation` |
+| Bridge WebAssembly only | `presentation` |
+| Compiled city and matching runner for routes, doors and simulation | `physical` |
+| Web package and rendered city checks | `build` |
+| Native Mac app with matching world | `mac` |
+
+Use `./oxford build request --team driving --target physical` for checkout work. Existing Make targets share this queue. Use the returned number in place of `N`. A generation has its own sessions. Supply bounds and any camera eyes on first use. Retain a generation across a longer comparison with `./oxford build keep N` and `./oxford build release N`. An individual check holds it automatically.
+
+```sh
+./oxford street lamp --generation N --numeric --bounds 570 210 585 238
+./oxford simulate --generation N --inspect --at 577.5 224 --span 32
+```
+
+Share the generation, command and finding. Use a generation containing the product under test. Keep `--scene`, `--worker` and `--generation` separate. Use either command for the compiled pedestrian check. `street` takes a rectangle. `simulate --inspect --at` takes a square and reports `pedestrians` at the top level. Use a timed `simulate --at EAST SOUTH --measure` run to observe actual movement and delays.
+
 ## Choose the smallest useful check
 
 New build / refit → [modelling guide](MODELLING.md) → [choose the builder](docs/setting-out.md#choose-the-builder). Read the matching section. Follow a single bay from across the street to arm’s length before repeating it. Close the gap between the 150 mm member and its 5–20 mm edges, joints and fixings wherever the construction calls for them. A clean whole-building sheet can hide a blank reveal. Look along it from the pavement and under it, then check the exceptional bay in place.
@@ -76,9 +125,9 @@ Name observable fault + nearest case to preserve. Start small. Expand when conte
 | Dormer, shop, bay | Registered assembly else focused `sheet` | Floor above, returns, roof, shadow, relevant night view |
 | Elevation, refit | `work open`, sourced opening schedule, matched sheet | Whole building + neighbour view |
 | Party wall, terrace, corner | `--context` or `street` with both approaches, measure joins before dressing | Joined plan + both approaches, audit changed bounds/collision |
-| Gate, passage, paving, crossing | Actual opening + approach | Integrated route, collision, shoulders, levels |
+| Gate, passage, paving, crossing | Actual opening + approach | Compiled pedestrian links, doorway lint for registered entrances, untested areas identified |
 | New interior | Trace one person's route from the street to their activity | Same resident arriving, at work or visiting, leaving and continuing through the city in the compiled simulation |
-| Plots, grading, route decisions | Registered map, `fit`, `iterate` fixed bounds | Area audit, routes, street view from both approaches |
+| Plots, grading, route decisions | Registered map, `fit`, `iterate` fixed bounds | Area audit, compiled pedestrian links, street view from both approaches |
 | Rendering, shared engine | Smallest scene exercising pass | Real city, representative device frame times |
 
 Upper window edit → skip road survey, repeat pavement lint, city rebuild, package. Workshop can't prove clearance. Scores can't prove history.
@@ -88,7 +137,7 @@ Upper window edit → skip road survey, repeat pavement lint, city rebuild, pack
 - Read the relevant section once. `./oxford guide roofPlanes --limit 2` → `./oxford guide --section FILE:LINE` from `at`. Use the current field checklist before modelling.
 - Start with `./oxford packet ID`. Read the owner, measured faces, neighbours, schedule, claims and registration names. Missing bounds → claims unknown. Use `work open ID` for individual cuts and the complete evidence list. A current survey supplies the city record. A filtered workshop lookup can measure new builders in the selected scene. A changed host needs a fresh measurement before replaying stock parts.
 - Find the construction once. `./oxford recipe gothicOrder --limit 2` → signatures, production calls, importers. Narrow by caller or module. `./oxford recipe --example FILE:LINE:COLUMN` with a returned address → exact source. Check the receiver. Similar method names can belong to different orders.
-- `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. `--path E S E S` → numeric city audit. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](docs/workshop.md#start-a-modelling-task).
+- `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](docs/workshop.md#start-a-modelling-task).
 - Open the returned board once. Read warnings even on a cache hit. Compact result → `./oxford explain RUN list` then `./oxford explain RUN FINDING` for a disputed contact or issue. Read one value with `./oxford explain RUN --field /views/0/file`. Compare findings with `list --new`, `--updated` or `--removed`. Full saved result → `./oxford explain RUN`. Machine consumers request `--full` up front. Preserve IDs in handoffs. An absent finding may simply have moved.
 - For repetition, test the awkward bay and reserve the passage before cutting. [Opening rows and measured joins](docs/setting-out.md#set-out-a-row-before-cutting-the-wall) allow a named omission, altered station, minimum pier or shared core axis. Keep source observations independent of generated counts.
 
@@ -97,22 +146,22 @@ Upper window edit → skip road survey, repeat pavement lint, city rebuild, pack
 Use the [persistent street workshop](docs/workshop.md#persistent-street-workshop) when one edit can change several views. Keep a tight rectangle around the decision, both footways and the neighbours. Pick one close test and one view back across the join.
 
 ```sh
-./oxford street railway --bounds -410 195 -294 278 --eye -340 250 59 8 1.7 --path -340 250 -336 248
+./oxford street railway --bounds -410 195 -294 278 --eye -340 250 59 8 1.7
 ./oxford street railway --compare previous
 ./oxford explain RUN list --new --limit 3
 ./oxford explain RUN list --owner parkEnd --kind blocked
 ```
 
-- Make the edit between street calls. Repeat the name for the same eyes and paths. Name doubles as session unless you set `--session`. A pinned team uses the same `--scene NAME` on each call, with `scene sync NAME FILE...` before replay. Sync complete imports in one batch. Keep each author's pin independent.
+- Make the edit between street calls. Repeat the name for the same eyes and bounds. Name doubles as session unless you set `--session`. Worker commands read private edits automatically.
 - One identified range → `street shop --building high-street/22`. Multiple photos → repeat `--match PHOTO` on the first call. Saved city approaches → `--camera NAME`. Unregistered assembly → `street NAME --builder MODULE:EXPORT` with fixed bounds and eyes. Add `--context` for neighbours, `--paired` for touch and desktop. Verify the final city sightline. Resolve an unfamiliar address with `packet` or a filtered workshop list before paying for a full survey.
-- Inspect `pixels` after an edit. A changed camera input can yield the same picture. Confirm the part occupies the changed region. A clean unchanged replay measures cache reuse. Time a real revision separately, including sync. Check `discoveryMs`, `checkMs` and `viewMs` before attributing delay to the renderer.
+- Use `--compare previous` to inspect pixel differences after an edit. A changed camera input can yield the same picture. Confirm the part occupies the changed region. A clean unchanged replay measures cache reuse. Time a real revision separately, including sync. Check `discoveryMs`, `checkMs` and `viewMs` before attributing delay to the renderer.
 - `street railway --physical --detail-loss` → trace an unsupported member, fanlight obstruction or a difference in touch detail. Repeat expensive checks at the affected scale. A near building name is a lead. Use the reported owner and inspect the actual meeting in section.
-- A local probe covers the selected obstacles and paving. Keep the final integrated route across bends, special decks and both ends of a passage. Integrator checks the joined city once. Send the exact bounds, camera, path, scene generation, finding and any missing context.
+- Integrator checks the joined pedestrian network once per area. Send the exact bounds, camera, generation, blocked links and coverage gaps. Verify which approaches, decks and passages the network actually reaches.
 
 ## Find the existing work
 
 - `./oxford work open exeter/broad/west` → substitute actual ID. Latest local survey, owner, evidence, opening IDs, neighbours, claims, suggested session, workshop coverage. Read only, no claim. Add `--baseline --session west-detail` for touch sheet. Detail → component baseline. Short stable session per agent.
-- Resolve IDs via `./oxford workshop list exeter`, `./oxford workshop list --components`, `./oxford workshop coverage --district turl`. Check owner across street/module boundaries. Missing → spelling, scene sync, imported builder and emitted IDs. Refresh the numeric survey for changed stock dimensions or integrated checks. Edit against live builder + current worktree. Preserve unrelated edits. Skip blind retries.
+- Resolve IDs via `./oxford workshop list exeter`, `./oxford workshop list --components`, `./oxford workshop coverage --district turl`. Check owner across street/module boundaries. Missing → spelling, worker selection, imported builder and emitted IDs. Refresh the numeric survey for changed stock dimensions or integrated checks. Edit against the selected worker base. Preserve unrelated edits. Skip blind retries.
 - Read existing notes, measures, selections, controls. Narrow repair → reuse verified evidence. New / uncertain site → evidence + survey below. Shared → `work list`, agree endpoints before split.
 
 ## Inspect components and assemblies
@@ -153,11 +202,7 @@ Use the [persistent street workshop](docs/workshop.md#persistent-street-workshop
 
 ## Plan shared work
 
-For concurrent changes to the city, [share a scene](docs/workshop.md#share-a-frozen-scene). One owner runs `./oxford scene create base` with a unique name. If every author needs a measured host, run one scoped `./oxford --scene base inspect --building ID` before splitting. Each author takes `./oxford scene create wing --from base`. Check `inheritedSurvey`. Use `./oxford --scene wing check ID`. After an edit, `./oxford scene sync wing src/colleges/mertonMob.js` with the actual files and any new imports. Keep edits in the checkout. Sync copies whole files, so agree on shared modules first.
-
-`scene status wing` lists divergence from the checkout. Share scene name, generation, target, disputed ID and the smallest evidence needed. Use separate sessions for unrelated views. Stop your own workshop with `./oxford --scene wing stop --session NAME`. Integration owner syncs related files together and checks the live checkout before handoff. Never stop a shared server to clear your own history.
-
-For expensive city checks across pins, agree on [`--queue`](docs/workshop.md#renderer-diagnostics-and-queues) before the command. It checks permissions before waiting. Keep local workshops independent.
+Use the [default worker workflow](#default-agent-workflow) for concurrent edits. Share the worker name, bounds, builder calls, disputed ID, coverage gaps and smallest reproducer. Reserve [named scenes](docs/workshop.md#share-a-frozen-scene) for deliberate frozen comparisons. For expensive integrated checks across pins, use [`--queue`](docs/workshop.md#renderer-diagnostics-and-queues). Never stop another author's session.
 
 One shared evidence owner, one owner per common component, owners by place, one integrator. Combine roles as needed. Same dirty baseline, date, coordinates, apertures, references, unknowns. Separate workshop sessions. Integrator alone schedules shared city checks, packaging, preview refresh.
 
@@ -203,7 +248,7 @@ Use the [build dependencies](docs/build.md#compile-the-viewer), `python3 -m pip 
 - Footprint → `./oxford iterate --district new-botley` fixed bounds, optional `--fit --limit 3`. Single measured range → `./oxford sheet high-street/22 --touch --session bassett`. Inspect issues, exposed walls and coverage before extending.
 - Keep the on-demand headless browser warm. A helper edit can replace several independent owners if all import paths end in replaceable builders. Central footprint changes, shared inputs and changed routing decisions force a replay. `update` = `full` / `cached` / rebuilt files. `./oxford status` → `parts`.
 - Delta vs last successful pass same window/session. Separate session for independent history. Changed polygons → removed + added with source + OS coverage. IDs tied to survey. Road `scope: collection` → declaring array.
-- Keep the same window and surveyed bends with `audit --replay NAME`. Check contacts, shoulders and steps after each change. Add `--integrated` for the final fresh city comparison.
+- Keep the same survey window with `audit --replay NAME`. Check plot and paving contacts. Add `--integrated` for a fresh source survey. Use a compiled generation for the final pedestrian check.
 - `iterate` footprint only. `audit` assembled intersections + clearance after each group. Route decision change → full rebuild. Render views load separately.
 - `./oxford reload west/botleySouth` force builder + physical checks. `./oxford reload` clean survey. `./oxford stop` after other agents finish. Numeric snapshots `.cache/oxford`. Compare trusted local revisions only, browser executes scene code.
 
@@ -218,13 +263,14 @@ Project root. See [Earth references](docs/references.md#earth-references) for an
 - Straight range → surveyed origin, bearing, level. `site` / `placed` in `src/core/`, single rigid transform shell + ornaments + signs + footprints + collisions + shadows. Split bends, grade foundations + paths at contact. Never warp masonry to displacement field.
 - `run` in `src/architecture/range.js` endpoints left → right seen from outside. Front local z = 0, rear negative z. Pitched planes, triangular gable ends. Omit buried box stacks.
 - Recover silhouette, intervals, materials, windows, inscriptions, shop use. Generic rows, repeated trades, distant massing provisional. Mark conjecture. No invented tenants. Save the small difference that lets someone recognise their own door.
-- Roads `src/survey/plan.js`. Trace footprints for `src/survey/plotscape.js` infill exclusion. Walking, bridge decks, boundaries → `free` + `elevation` in `src/app.js`. Keep gates passable. New view → follow nearest list + conversion in `places`.
+- Roads `src/survey/plan.js`. Trace footprints for `src/survey/plotscape.js` infill exclusion. Survey walking network → `compileWalks` in `src/app.js`. Compiled walking levels → `sim/core/src/space.rs`, resident strides → `sim/core/src/population/routing.rs`. Keep gates passable. New view → `src/viewer/places.js`.
 
 ## Pavements and pedestrian clearance
 
 - New/altered work → trace both dotted OS kerbs independently of fronts through bends + junctions. Broad Street widens in carriageway, pavements follow fronts. Distinguish forecourt / private setback / carriageway. Mark inferred edges under text or later revisions.
-- Variable width → `profiledStreet` in `src/survey/streetProfile.js`. Row = easting, southing, carriageway between kerbs, left then right footway incl. 0.19 m kerb looking along line. Share junction coords. Same profile drives paving + routes. Hand-laid flags → `recordFlag`, align walking lines.
-- `./oxford audit --district gloucester-green --streets --path 19 90.6 32 91.6` substitute area + route. Open ground to open ground through each changed gate/passage/threshold/district join. Include bends + both edges of tight approach. Centre, 23 cm shoulder margin, level changes. `./oxford lint --district gloucester-green --kind pavement --limit 50`. Inspect contacts even with better score.
+- Variable width → `profiledStreet` in `src/survey/streetProfile.js`. Row = easting, southing, carriageway between kerbs, left then right footway incl. 0.19 m kerb looking along line. Share junction coords. Same profile drives paving + routes. Hand-laid flags → `layFlag` registers the paving with the survey.
+- Check [resident links and registered thresholds](docs/survey.md#area-checks) across each changed join. Inspect paving contacts separately with `./oxford lint --district gloucester-green --kind pavement --limit 50`. Substitute the affected district.
+- Check [ground finishes](docs/survey.md#ground-finishes) with `./oxford lint --kind finish --bounds W N E S`. Omit bounds for the whole survey. Use the survey geometry to define the finish once. Resolve texture mismatches and check suspected gaps against the evidence before extending paving.
 - Both crossing ends → road gaps, water drops, bridge clearance, grade. Check static route against evidence before moving kerb/front. Clear centre doesn't establish group or vehicle passage.
 
 ## Check and package scene changes
@@ -234,6 +280,6 @@ For a court, choose one clear eye and a bearing along the first range. `./oxford
 - Integrator after relevant part/building/join checks. Numeric + plan overlay default. Skip in-game walkthroughs. Central infill / route edits require integrated survey.
 - Open visual question → focused `./oxford sheet`, unregistered → `./oxford render`. Original source alongside. Materials, joinery, sightlines, silhouette. Look again for the thing you fell in love with. Did it survive assembly? Does the quiet work around it give it room?
 - Same device for related captures. `./oxford render --at 444.55 61 --heading 135 --pitch 9 --above 2.25 --touch`. Compare the view with the source and name any unresolved differences. Distinguish numeric survey, device page, production build.
-- Delivery / LAN preview / packaging edit → `make build`. Verify matching assets in requested output. Keep `dist/`, temporary output, private references out of VCS. Survey data only on input change per [survey preparation](docs/survey.md#optional-survey-preparation).
+- Delivery / LAN preview / packaging edit → request `build` once, included in default worker integration. Verify matching assets in the returned generation. Keep `dist/`, temporary output, private references out of VCS. Survey data only on input change per [survey preparation](docs/survey.md#optional-survey-preparation).
 
 Take pride in the join nobody will notice. Someone else can spend their whole attention on the view through it.

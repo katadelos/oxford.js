@@ -29,6 +29,27 @@ For a phone on the same trusted Wi-Fi network, run `make lan` with Python 3.14+ 
 
 Leave the LAN server running. After an edit, run `make build` in another terminal and reload the same URL. The browser revalidates the entry page and can reuse cached packets and bundles whose contents match. The Pages size printed by the build includes all districts, including those the phone never requests.
 
+## Shared builds
+
+The Make targets for the city, simulation and viewers use the same local compiler as `./oxford build request`. It captures dirty and untracked sources, bindings and build scripts. A request waits for its products and returns a generation number and a frozen root. Compatible requests can share the result. Later edits stay in the checkout for the next request. A compile failure leaves the published products in place.
+
+| Target | Make command | Products |
+| --- | --- | --- |
+| `physical` or `world` | `make world` | Geometry, physical city, native runner and baker |
+| `simulation` | `make sim-native` | Runner and baker only |
+| `presentation` | `make sim-wasm` | Browser bridge WebAssembly only |
+| `build` | `make build` | City, native tools, WebAssembly and website |
+| `survey` | `make survey` | Modelling atlas and city analysis |
+| `apple-world` | `make apple-world` | City, native tools, WebAssembly and Metal projection |
+| `apple-sim` or `apple-project` | `make apple-sim` or `make apple-project` | Native framework, plus the generated project for `apple-project` |
+| `tvos` or `mac` | `make tvos` or `make macos` | Apple world and project, plus the Mac app for `mac` |
+
+Use `./oxford build request --team bridges --target physical` for a named request. `./oxford build status` shows requests, retained roots, changes since `comparedTo` and direct input changes by product since publication. The compiler checks the resulting geometry and physical layers before deciding whether to rebake. Standalone library builds have no compiled city.
+
+Use the returned city generation for [automatic pedestrian checks](survey.md#area-checks). Run `./oxford street span --generation N --numeric --bounds 570 210 585 238` for a rectangle or `./oxford simulate --generation N --inspect --at 577.5 224 --span 32` for a square. Supply bounds and any cameras on first use of a street session in that generation. Rendered checks require a city with matching WebAssembly. Commands lease the generation while running.
+
+The compiler keeps the last three city builds and three other builds, the latest publication of each product and retained generations. Use `./oxford build keep N` and `./oxford build release N` across a longer inspection. Each thread releases its own hold. Outside Codex, supply a distinct `--team NAME` on both commands when teams share a shell account.
+
 ## Build the shared simulation
 
 The [Rust workspace](../sim/Cargo.toml) pins its compiler in [rust-toolchain.toml](../sim/rust-toolchain.toml). `make build` compiles the native runner, the browser worker and its WebAssembly module. It bakes the physical survey for all three hosts. To run without a renderer, use the same checkout and city.
@@ -41,7 +62,7 @@ The [Rust workspace](../sim/Cargo.toml) pins its compiler in [rust-toolchain.tom
 
 The [simulation protocol](../sim/protocol.json) defines pose and motion layouts, entity ranges, commands, events, flag fields and step lengths. After editing it, run `make sim-protocol` to regenerate Rust, C/Swift and browser bindings. Cargo checks the bindings when it builds the simulation. Rebuild both viewers before exchanging sessions after a rules change.
 
-For a [pinned scene](workshop.md#share-a-frozen-scene), use `make sim-world SCENE=NAME` followed by `./oxford --scene NAME simulate --inspect`. This compiles the pin in isolation with the local toolchain. Each scene generation has its own `world.oxcity`. Bake the new generation after a sync.
+For a [pinned scene](workshop.md#share-a-frozen-scene), use `make sim-world SCENE=NAME` followed by `./oxford --scene NAME simulate --inspect`. The shared compiler captures the Rust sources, bindings and compiler scripts at the first bake of each scene generation. The pin retains its own `world.oxcity` and matching runner. Bake the new generation after a sync.
 
 The browser simulation needs the WebAssembly target for the same compiler. If using an isolated rustup installation at `.cache/oxford/rust`, set `CARGO_HOME="$PWD/.cache/oxford/rust/cargo"` and `RUSTUP_HOME="$PWD/.cache/oxford/rust/rustup"` in the environment and put `$CARGO_HOME/bin` first on `PATH`. [The Cargo wrapper](../tools/sim-cargo) selects this installation when present. Both browser renderers use the same simulation assets. For a module-only compile, run `make sim-wasm`. Run `make build` to update the browser package.
 
@@ -61,7 +82,7 @@ For Apple devices, install the [native build dependencies](../mac-native/README.
 | `dist/pages/` | Website built by `make build`, with compressed simulation, viewer bundles and a linked subset of world objects |
 | `dist/apple/World/` | Metal buffers, animation clips and other resources projected by `make apple-world` |
 | `dist/.world.json`, `dist/.viewer.json` | Local inputs, dependencies and outputs for the world and site respectively |
-| `.cache/oxford/city/` | Intermediate plans and packets reused across builds |
+| `.cache/oxford/builds/compiler/.cache/oxford/city/` | Intermediate plans and packets reused across builds |
 
 Use `./oxford world` to see stored bytes by layer and the largest packets. Select a survey location to see the streets whose bounds intersect a radius in metres. Local totals exclude shared libraries and the simulation. The coordinates in `boundsXZ` use [world axes](architecture.md#coordinates-and-ground).
 
@@ -77,7 +98,7 @@ After `make apple-world`, use `./oxford world --apple` for the files in `dist/ap
 
 ## Incremental builds
 
-Keep `dist/world`, `dist/pages` and `.cache/oxford/city` between edits. The compiler reuses compressed plan pages and keeps unchanged object links in place when it swaps catalogues. The physical survey streams directly into the baker. Identical city bytes keep the previous file and its compressed web bundle.
+Keep `dist/world`, `dist/pages` and `.cache/oxford/builds` between edits. The compiler reuses compressed plan pages and shares immutable packets across generations. The physical survey streams directly into the baker. Identical city bytes keep the previous file and its compressed web bundle.
 
 Keep `dist/apple/World` and `dist/apple/projection.json` together. On a projection change, the exporter compares existing Metal pages and preserves matching ranges. The `Apple packets` line counts bytes sent to the output files, excluding filesystem metadata and build tools. An export to an empty directory writes the whole projection.
 

@@ -18,21 +18,61 @@ For a private, north-up OS crop, `audit` accepts `--scan FILE --scan-bounds W N 
 
 ## Area checks
 
-[The paving plan](../src/survey/pavementPlan.js) fills the interval between kerbs and built plots. An audit can check that interval and specific walking lines at the same time.
+### Pedestrian clearance
+
+Use the pedestrian simulation to select walking links automatically. Include both approaches, crossings and bends in the bounds. In a [worker](../AGENTS.md#default-agent-workflow) run `street --numeric` with all affected builders together. Repeat it after editing, before running `simulate` or doorway lint on the same private revision.
+
+```sh
+./oxford --worker passage street lamp --numeric --bounds 570 210 585 238 --builder districts/radcliffe/marysPassage:passageLamp
+```
+
+A worker overlays local physical changes on its frozen network. Check [the selection and applied changes](workshop.md#check-pedestrian-links) for omissions. For the joined city, use either command with the [compiled generation](build.md#shared-builds) and `OXFORD_WORKER` unset.
+
+```sh
+./oxford street lamp --generation N --numeric --bounds 570 210 585 238
+./oxford simulate --generation N --inspect --at 577.5 224 --span 32
+```
+
+Read `walking.pedestrians` for the rectangle or `pedestrians` for the square. `--span` is the full width in metres. Supply `--at` to include pedestrian clearance in an inspection.
+
+- `links` counts resident links sampled inside the window. `samples` counts positions tested. Zero links means no coverage. Even a clear result leaves areas off the network untested, including some gates, deck edges and approaches.
+- The [resident stride check](../sim/core/src/population/routing.rs) samples at intervals up to about 21 cm with a 23 cm clearance radius and a 31 cm step limit. `maxStepMm` covers successive successful samples.
+- `blocked` counts failed links. Each entry in `issues` identifies a link and its first failure by `at` in survey metres and `reason` (`obstacle`, `level` or `no-ground`). `street` lists up to 20 failures. Use `simulate --inspect --at` with `--limit` to change the list length.
+
+These checks leave the clock stopped. For actual journeys, waits and crowding, [advance the simulation](#simulate-street-movement) with `--measure`. Use `--plot` to see observed movement over the surveyed network.
+
+### Registered entrances
+
+Run `./oxford lint --generation N --kind doorway --bounds 570 210 585 238` for registered walk-through entrances. Check `tested` for coverage. Each probe walks 1.3 m either side of the sill, in and out along the centre and four parallel lines, with the player's shoulder clearance and step limits. `blocked` means no straight crossing worked both ways. `offsetOnly` means the centre failed but a line to one side worked. `missingGround` means no line worked and both centre probes reported missing ground. Check turns and nearby furniture at the reported point. These probes ignore passing people and vehicles.
+
+Use `./oxford lint --generation N --kind doorway --building st-giles/49 --full` to include successful crossings at the Eagle and Child. For unnamed hinges, use `--at EAST SOUTH --radius METRES` or `--bounds WEST NORTH EAST SOUTH`.
+
+### Ground finishes
+
+Run the road painter directly, without opening the viewer or advancing the simulation. The surveyed lines, paved polygons and their order at crossings supply the expected finishes across the whole city. There is no separate list of sites to maintain.
+
+```sh
+./oxford lint --kind finish
+./oxford lint --kind finish --bounds -325 244 -235 307
+./oxford lint --kind finish --at -300 264 --radius 12
+```
+
+- `lines` and `planSamples` cover road and path centre lines at intervals of up to 2 m, including paths narrower than a pixel. `patchSamples` checks the interiors of aprons and cutouts even where no street line crosses them. `faces` and `samples` cover the resolved road polygons and the 0.5 m and 2 m texture grids. At a boundary, compare the exact `point.roadFinish` with the two pixel centres in `point.texture`.
+- `count` totals the `issues`. Missing surfaces on surveyed lines and mismatched road texture channels stop the ground build. Gravel uses a separate land-cover atlas. When painting that atlas the compiler checks for missing paint along bare path strokes. At crossings another layer can supply the paint.
+- `gapCount` totals the `gaps`. These are leads for review. The check looks 4 cm outside a wall for a continuous strip about 2 m long beside a paved apron within 2.25 m. It excludes traced pavements and occupied outlines. Check for an intentional setback, hand-laid flags or a planting bed before extending the apron. A completely unmapped yard can escape this check.
+
+Use `--limit` to shorten each list or `--full` to see every finding. The checkout uses the latest compiled building outlines. Zero `outlines` means no wall comparison. Use `--generation N` for a matched build. In a worker, finish lint uses private survey edits with frozen outlines. To include changed walls, run the worker's `street --numeric` with all adjoining builders and read `walking.finishes`.
+
+### Plot and paving contacts
+
+[The paving plan](../src/survey/pavementPlan.js) fills the interval between kerbs and built plots. Use the source survey to inspect overlaps and registered street lines separately from resident clearance.
 
 ```sh
 ./oxford audit --district gloucester-green --streets --limit 3 -o /tmp/green.png
-./oxford audit --path 19 90.6 32 91.6 --path 19 81.4 33 82.5
 ./oxford audit --bounds 315 270 407 363 --compare HEAD --limit 3
 ```
 
-A path is a sequence of east/south pairs. A centre contact puts the walking line inside a solid. A shoulder contact leaves less than 23 cm. A paving overlap can lie outside both. The sample position `at` locates the contact more precisely than the nearest named view.
-
-After `make world`, run `./oxford lint --kind doorway` to check the baked walk-through entrances. Each probe walks 1.3 m either side of the sill, in and out along the centre and four parallel lines, with the player's shoulder clearance and step limits. `blocked` means no straight crossing worked both ways. `offsetOnly` means the centre failed but a line to one side worked. `missingGround` means the player has no usable floor sample on the approach. Check turns and nearby furniture at the reported point. These probes ignore passing people and vehicles.
-
-Use `./oxford lint --kind doorway --building st-giles/49 --full` to see the Eagle and Child, including successful crossings. For unnamed hinges, use `--at EAST SOUTH --radius METRES` or `--bounds WEST NORTH EAST SOUTH`.
-
-`--replay NAME` saves the bounds and paths for repeated audits. Repeating the name reuses the setup. Add `--integrated` to rebuild the city for that comparison. Use `./oxford explain RUN list --updated` to inspect changed findings.
+`--replay NAME` saves the audit setup for reuse. Add `--integrated` to refresh the source survey for that comparison. Use `./oxford explain RUN list --updated` to inspect changed findings.
 
 For a citywide view, `make dev` serves [pavement review](http://127.0.0.1:8000/?lint=pavements#carfax). [Kerb alignment](http://127.0.0.1:8000/?alignment#carfax) accepts the output of `python3 tools/lint_alignment.py -o /tmp/alignment.json` and compares road centres against dashed lines on the map.
 
@@ -54,7 +94,7 @@ The clock advances at 60 ticks per city second. `--start` takes an absolute tick
 
 `--span` is the full width of a north-up square in survey metres, centred on `--at EAST SOUTH`. The default width is 32 m. `--trace FILE.jsonl` writes a new file with sampled poses for the area or person. Positions and travel are in millimetres, speed in millimetres per second. `--sample-every` changes the sampling interval from six ticks. Observation spacing leaves the simulation clock unchanged.
 
-`--measure` summarises the samples. A measured hold is 15 seconds without a metre of net progress in the observation window. This includes deliberate waits. `closePairSamples` counts pairs of walkers within 56 cm horizontally and less than 60 cm apart in height at a sample. The motion figures use the bodies' headings and displacement. `--plot FILE.png` includes measurements and draws the paths, doors, lamps and holds with [Pillow](../tools/requirements.txt). Walkers use teal and road traffic uses brown. The background shows surveyed route widths.
+`--measure` summarises the samples. Read `measurements.pedestrians` for the numbers seen, moving and held. A measured hold is 15 seconds without a metre of net progress in the observation window. This includes deliberate waits. `closePairSamples` counts pairs of walkers within 56 cm horizontally and less than 60 cm apart in height at a sample. The motion figures use the bodies' headings and displacement. `--plot FILE.png` includes measurements and draws the paths, doors, lamps and holds with [Pillow](../tools/requirements.txt). Walkers use teal and road traffic uses brown. The background shows surveyed route widths.
 
 ### Residents and patrols
 
