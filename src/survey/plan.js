@@ -199,6 +199,9 @@ const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFrin
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]
+// Archive readers install the atlas lines alongside the plot outlines.
+// They must not import the construction pass that produced the fields.
+export const mapFields=[]
 
 // The compiled survey already holds all plot corners as pairs of doubles.
 // Lend each map or inspection one reusable polygon while it walks the table.

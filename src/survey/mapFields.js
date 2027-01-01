@@ -1,8 +1,8 @@
 import {fieldSurvey} from '../world/construction.js'
+import {mapFields} from './plan.js'
 
 // Map-only geography travels alongside the roof outlines. The compiled
 // viewer can open a street before the first atlas request.
-export const mapFields=[]
 export function fieldLines(){
   // The western pass reserves hand-traced approaches at the join.
   // Draw them once on the sheet which actually plants them.
