@@ -66,12 +66,17 @@ On foot, press **H** to hail a cab. Choose a carriage and press **Hail**, then c
 | Walk and look | WASD, Shift to hurry, drag to look |
 | Orbit | Drag to rotate, right drag to pan, scroll to zoom, double-click to approach |
 | Map, survey, photograph | G, M, P |
-| Drive | W accelerates, S brakes then reverses, A and D steer, Space brakes |
+| Drive | W accelerates, A and D steer, Space brakes. S brakes and, in assisted driving, reverses |
+| Signal | [ and ] signal left and right, L toggles lamps, H sounds a motor horn |
+| Manual start | V while stopped, K to crank in neutral. J disengages the clutch, 1 selects first, hold W and press J to engage. V returns to assisted driving |
+| Change gear | Disengage with J, select R, N or a numbered gear and engage with J. The Ford's low, high and reverse pedals work directly |
 | Change view, interact or exit | C, E |
 | Railway | T for Oxford station, E to board, H to whistle, N for the next stop, B to alight |
 | Horse tram | B or E beside a stopped car to board upstairs, C to change view, B to alight or request the next stop. Press B again to cancel a pending request. |
 | Flying machine | F to fly, E to climb, Q to descend, WASD to move and turn, L to land |
 | Work a canal lock | L switches between manual and automatic, 1 and 2 operate gates, ↑ and ↓ fill and empty, N waits for a boat |
+
+Open **Controls** while driving to adjust ride motion, check the team's effort and fatigue, or see engine temperature and wear. Stop before servicing a motor.
 
 ### Xbox controller
 

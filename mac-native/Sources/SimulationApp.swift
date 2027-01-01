@@ -571,6 +571,7 @@ private struct SimulationView: View {
                                 }
                             }
                             Button("Drive parked vehicle") { session.send(.init(verb: OX_COMMAND_DRIVE)) }
+                            DrivingControls(session:session)
                             Button("Brake") { session.send(.init(verb: OX_COMMAND_BRAKE)) }
                             Menu("Chauffeur") {
                                 ForEach(stops, id: \.anchor) { place in Button(place.name) { session.travel(place, by: OX_COMMAND_CHAUFFEUR) } }
@@ -615,3 +616,89 @@ private struct SimulationView: View {
     }
 }
 #endif
+
+// Drive the instruments and pedals from the sampled vehicle. The same
+// controls work after stepping out and returning to the parked car.
+extension SimulationSession {
+    var drivingLine: String {
+        guard let nav = observer, let p = nav.driver, let model = nav.vehicle(p) else { return "" }
+        let mph = String(format:"%.1f mph", Double(p.speed) * 0.00223694)
+        let controls = p.controls
+        if model.drive == nil {
+            let gait = p.speed < 0 ? "Rein-back" : p.speed == 0 ? "Standing" : p.speed < 2200 ? "Walk" : "Trot"
+            let state = ox_alert(controls) > 40 ? " · Alert" : ox_exhausted(controls) != 0 ? " · Tired" : ""
+            return "\(model.make) · \(mph) · \(gait)\(state)"
+        }
+        let gear = ox_gear(p.power)
+        let ratio = gear == 0 ? "N" : gear < 0 ? "R" : String(gear)
+        let rpm = ox_rpm(p.power)
+        let motor = ox_crank(controls) != 0 ? "Cranking" : rpm == 0 ? "Stopped" : "\(ratio) · \((rpm+5)/10*10) rpm"
+        let state = ox_heat(controls) > 100 ? " · Hot" : ox_clutch(controls) != 0 ? " · Clutch in" : ""
+        return "\(model.make) · \(mph) · \(motor)\(state)"
+    }
+
+    @discardableResult
+    func driveKey(_ key: String) -> Bool {
+        guard let nav = observer, let p = nav.driver, let model = nav.vehicle(p) else { return false }
+        let manual = ox_manual_gears(p.controls) != 0
+        switch key {
+        case "l": send(.init(verb:OX_COMMAND_LAMPS))
+        case "[","]":
+            let signal: Int32 = key == "[" ? -1 : 1
+            send(.init(verb:OX_COMMAND_SIGNAL,value:ox_signal(p.controls) == signal ? 0 : signal))
+        case "h" where model.drive != nil: send(.init(verb:OX_COMMAND_HORN))
+        case "v" where model.drive != nil: send(.init(verb:OX_COMMAND_GEAR,value:manual ? -2 : -3))
+        case "j" where manual: send(.init(verb:OX_COMMAND_CLUTCH,value:ox_clutch(p.controls) == 0 ? 1 : 0))
+        case "k" where manual: send(.init(verb:OX_COMMAND_CRANK))
+        default:
+            guard manual, let count = model.drive?.gears.count,
+                  let gear = ["r","n","1","2","3","4"].firstIndex(of:key), gear <= count+1 else { return false }
+            send(.init(verb:OX_COMMAND_GEAR,value:Int32(gear-1)))
+        }
+        return true
+    }
+}
+
+struct DrivingControls: View {
+    @ObservedObject var session: SimulationSession
+    var body: some View {
+        Menu("Controls") {
+            if let nav = session.observer, let p = nav.driver, let model = nav.vehicle(p) {
+                let manual = ox_manual_gears(p.controls) != 0
+                let closed = ox_clutch(p.controls) == 0
+                let ford = ox_ford(p.controls) != 0
+                Button(ox_lamp(p.controls) == 0 ? "Light lamps" : "Extinguish lamps") { session.driveKey("l") }
+                Button("Signal left") { session.driveKey("[") }
+                Button("Signal right") { session.driveKey("]") }
+                if let drive = model.drive {
+                    Button("Horn") { session.driveKey("h") }
+                    if p.action != OX_VEHICLE_ACTION_CHAUFFEUR {
+                        Button(manual ? "Assisted" : "Manual start") { session.driveKey("v") }
+                            .disabled(!manual && p.speed != 0)
+                        if manual {
+                            Button("Crank in neutral") { session.driveKey("k") }
+                                .disabled(p.speed != 0 || ox_rpm(p.power) != 0 || ox_crank(p.controls) != 0)
+                            Button(closed ? "Disengage clutch" : "Engage clutch") { session.driveKey("j") }
+                            let names = ford ? ["Reverse","Neutral","Low","High"] : ["Reverse","Neutral","1","2","3","4"]
+                            ForEach(0..<(drive.gears.count+2),id:\.self) { i in
+                                Button(names[i]) { session.send(.init(verb:OX_COMMAND_GEAR,value:Int32(i-1))) }
+                                    .disabled(!ford && closed)
+                            }
+                        }
+                        Button("Service · \(ox_heat(p.controls)) °C · \(ox_wear(p.controls))% wear") {
+                            session.send(.init(verb:OX_COMMAND_SERVICE))
+                        }.disabled(p.speed != 0)
+                    }
+                } else {
+                    let effort = ox_effort(p.power)*100/127
+                    Text("\(effort)% effort · \(ox_wear(p.controls))% fatigue")
+                }
+                Menu("Ride motion") {
+                    Button("Full") { nav.rideMotion = 1 }
+                    Button("Reduced") { nav.rideMotion = 0.4 }
+                    Button("Off") { nav.rideMotion = 0 }
+                }
+            }
+        }
+    }
+}

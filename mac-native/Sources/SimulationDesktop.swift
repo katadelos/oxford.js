@@ -263,6 +263,7 @@ struct Preferences {
         if button === pad.buttonY || button === pad.buttonOptions { panel = .front; return }
         guard !settings else { return }
         if button === pad.buttonX { changeView() }
+        if button === pad.rightShoulder && driving { engine.driveKey("h") }
         if button === pad.rightShoulder && railRiding { _ = press("n") }
         if button === pad.leftShoulder { if driving { atlas() } else { changeView() } }
         if button === pad.buttonA && !driving {
@@ -560,6 +561,7 @@ struct Preferences {
             if key == "m" { survey.toggle(); map?.opacity(survey ? opacity : 0); return true }
         }
         guard panel == .world else { return false }
+        if driving && engine.driveKey(key) { return true }
         if let lock {
             if key == "l" { engine.near(OX_KIND_LOCK,lock.manual ? OX_COMMAND_LOCK_AUTO:OX_COMMAND_LOCK_MANUAL); return true }
             if key == "n" { engine.wait(OX_EVENT_BOAT_ENTERED,id:lock.pose.id); return true }
@@ -628,7 +630,7 @@ struct Preferences {
         if let lock {
             line = nav.lockName(lock.pose.id) + (lock.manual ? " · Manual" : " · Automatic")
         } else if let door = r.door { line = door }
-        else if driving { line = nav.vehicle(driver)?.make ?? "Driving" }
+        else if driving { line = engine.drivingLine }
         else if flying { line = "Aerial screw" }
         else if cabRiding || hiring { line = cabRiding ? "Carriage" : "Cab requested" }
         else if line.isEmpty, let p = train, let service = nav.service(p.id) { line = "Train " + service.number }
@@ -741,6 +743,7 @@ struct SimulationTravel: View {
                 } else if !s.tramAction.isEmpty {
                     Button(s.tramAction) { s.engine.boardTram() }
                 } else if s.driving {
+                    DrivingControls(session:s.engine)
                     Button(s.chauffeur ? "Take over" : "Chauffeur") {
                         if s.chauffeur { s.takeOver() } else { s.atlas() }
                     }
