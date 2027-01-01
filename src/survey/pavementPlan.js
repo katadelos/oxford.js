@@ -1,3 +1,4 @@
+import {streetCourse} from './roadCurves.js'
 import {queries} from '../core/inspection.js'
 import {spatialIndex} from '../core/spatial.js'
 import {world} from './southRoads.js'
@@ -40,8 +41,8 @@ export function pavementSections(paved){
   return function section(road){
     let entry=sectionsByRoad.get(road)
     if(!entry){
-      const offsets=mitres(road[0])
-      entry={offsets,sides:banks(road,offsets)}
+      const course=streetCourse(road),offsets=mitres(course[0])
+      entry={offsets,sides:banks(course,offsets)}
       if(paved.has(road))sectionsByRoad.set(road,entry)
     }
     return entry
@@ -191,14 +192,31 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
   // and rail pass. Only the paved roads need these after indexing.
   const section=pavementSections(paved)
   for(const road of roads){
-    const [line,w,,sections]=road
+    const [line,w,,sections]=streetCourse(road)
     if(!w||line.length<2)continue
     const [left,right]=section(road).sides
     for(let i=1;i<line.length;i++){
       const radius=sections?Math.max(sections[i-1].width,sections[i].width)/2:w/2
       const span=side=>(side[i-1].span+side[i].span)/2
-      insert([left[i-1].edge,left[i].edge,right[i].edge,right[i-1].edge],line,radius,
-        paved.has(road)?[span(left),0,span(right),0]:undefined)
+      const traces=sections?.[i-1].pavements
+      if(!traces){
+        insert([left[i-1].edge,left[i].edge,right[i].edge,right[i-1].edge],road[0],radius,
+          paved.has(road)?[span(left),0,span(right),0]:undefined)
+        continue
+      }
+      // Use the same kerb as the road surface, including the short
+      // return where a surveyed shop line diverges from the centreline.
+      for(const [key,side] of [['left',left],['right',right]]){
+        const run=traces[key]
+        if(run&&run.first!==i-1)continue
+        const kerb=run?run.points.map(([,p])=>world(...p)):[side[i-1].edge,side[i].edge]
+        const middle=line.slice(i-1,(run?.last??i)+1).map(p=>world(...p))
+        const widths=kerb.slice(1).map((_,j)=>run?
+          (distance(...run.points[j])+distance(...run.points[j+1]))/2:span(side))
+        if(key==='right'){kerb.reverse();widths.reverse()}
+        else middle.reverse()
+        insert([...kerb,...middle],road[0],radius,[...widths,0,...middle.map(()=>0)])
+      }
     }
   }
   // Return one ordered panel per change of wall, road or kerb level.
@@ -232,12 +250,26 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
         cuts.push((lo+hi)/2);before=here
       }
     }
+    // Traces may cross a private cart entry without a break. At the
+    // mouth of a public side street the through carriageway wins.
+    function crosses(f){
+      if(!traced||from.crossings?.includes(f.road))return true
+      if(f.narrow)return false
+      for(const i of [0,line.length-1]){
+        const [x,z]=line[i],j=f.road.findIndex(([u,v])=>x===u&&z===v)
+        if(j<0)continue
+        const [u,v]=f.road[j+1]??f.road[j-1]
+        const [X,Z]=line[i?i-1:1]
+        if(Math.abs(cross(u-x,v-z,X-x,Z-z))>.5*Math.hypot(X-x,Z-z)*Math.hypot(u-x,v-z))return true
+      }
+      return false
+    }
     visit++
     for(let j=Math.floor(n/cell);j<=Math.floor(s/cell);j++)
       for(let i=Math.floor(w/cell);i<=Math.floor(e/cell);i++){
         queries?.panel(i,j,cell)
         for(const f of features.at(i*cell,j*cell)??[]){
-          if(f.road&&(f.road===line||f.road===ignore||traced&&!from.crossings?.includes(f.road)))continue
+          if(f.road&&(f.road===line||f.road===ignore||!crosses(f)))continue
           if(f.east>=w&&f.south>=n&&f.west<=e&&f.north<=s)matched.add(f)
         }
         for(const k of fitted.at(i*cell,j*cell)??[])if(seen[k/7]!==visit){

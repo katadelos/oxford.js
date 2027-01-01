@@ -1,3 +1,4 @@
+import {streetCourse} from './roadCurves.js'
 import {preview,queries,recorder} from '../core/inspection.js'
 import {pavingStones} from './frontagePaving.js'
 import {carfaxTram} from './carfaxTram.js'
@@ -45,14 +46,15 @@ const {cols,rows,cellBytes,west,north,east,south,scale}=plotGrid
 // plot list and rasterizer. Keep the varying inputs in drawing order,
 // including every profile width and every boundary between polygons.
 function plotInputs(){
+  const courses=streets.map(streetCourse)
   let size=2
-  for(const [line,,,sections] of streets)size+=3+line.length*(sections?3:2)
+  for(const [line,,,sections] of courses)size+=3+line.length*(sections?3:2)
   for(const points of outlines)size+=1+2*points.length
   const data=new Float64Array(size)
   let i=0
   data[i++]=streets.length
   data[i++]=outlines.length
-  for(const [line,width,,sections] of streets){
+  for(const [line,width,,sections] of courses){
     data[i++]=line.length
     data[i++]=width
     data[i++]=sections?1:0
@@ -106,7 +108,7 @@ function* exclusionMask(){
   let n=0
   for(const street of streets){
     if(++n%64===0)yield
-    drawStreet(g,street,1,.9)
+    drawStreet(g,streetCourse(street),1,.9)
   }
   for(const poly of outlines){
     if(++n%256===0)yield
@@ -320,7 +322,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(western&&!windrush||previous&&windrush)continue
-    const [line,width,,sections]=street
+    const [line,width,,sections]=streetCourse(street),survey=street[0]
     // Hand-laid bridge flags replace both the generated bed and its
     // walking panels. Test only streets that actually cross the span.
     const crossing=osneyRoads.includes(street)?osneyDeck:street===northRoads[2]?canalDeck:
@@ -336,7 +338,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
     const paths=width&&!readPlan?[[[]],[[]]]:null
     // These are anchors for the navigation graph. The polygons above
     // determine which parts of the pavement can actually be traversed.
-    if(paths)footways.set(line,paths)
+    if(paths)footways.set(survey,paths)
     for(let i=1;i<line.length;i++){
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
@@ -383,7 +385,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
           street===clements&&i<=4
         let anchor
         if(run){
-          if(traced[h]?.run!==run)traced[h]={run,point:tracedWalk(run,line,k,stones,between)}
+          if(traced[h]?.run!==run)traced[h]={run,point:tracedWalk(run,survey,k,stones,between)}
           anchor=t=>traced[h].point((i-1-run.first+t)/(run.last-run.first))
         }else{
           // The Plain and the outside Osney return have separately
@@ -392,13 +394,13 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
           let walk=[]
           if(!width){
             const strip=[{left:from,right:to}]
-            stones.run({bed:strip,walk:strip},line,k)
+            stones.run({bed:strip,walk:strip},survey,k)
           }else if(!deck&&!plain){
             // A continuation with its own trace must not cut a second
             // corner out of the approach at the common station.
             const continuation=street===lowerHigh?botanicRoads[1]:street===broadCarriageway&&k<0?broadEnd:null
-            const plan=between(line,from,to,continuation?.[0],onDeck)
-            stones.run(plan,line,k)
+            const plan=between(survey,from,to,continuation?.[0],onDeck)
+            stones.run(plan,survey,k)
             walk=plan.walk
           }
           // Anchors advance along the panels. At a shared end prefer

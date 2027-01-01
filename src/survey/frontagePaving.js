@@ -35,8 +35,10 @@ function crossing(panels,start,end){
 // workshop's compact profile even on a slope or with a skewed joint.
 export function pavingStones(paving,index){
   const matrix=new Matrix4(),tiles=new Map()
-  const channels=[],ends=new Map()
+  const channels=[],ends=new Map(),corners=new Map()
   function* finish(){
+    for(const {draw} of corners.values())draw()
+    corners.clear()
     for(let i=0;i<channels.length;i++){
       if(i%128===0)yield
       layChannel(channels[i])
@@ -203,6 +205,52 @@ export function pavingStones(paving,index){
     }
   }
 
+  // Two adjacent triangular beds describe the same street corner.
+  // Lay it in a single bond, with a square return stone common to both
+  // kerbs. Keep each triangular walking panel on its own street.
+  function corner(p,q,draw){
+    const first=p.width<.012,tip=first?p:q,end=first?q:p
+    if(tip.width>=.012||end.width<.55)return draw()
+    const key=tip.edge.map(x=>Math.round(500*x)).join(',')
+    const other=corners.get(key)
+    if(!other){
+      corners.set(key,{first,end,draw})
+      return
+    }
+    if(first===other.first||distance(end.front,other.end.front)>.24)return draw()
+    const a=tip.edge,{edge:b,front:c}=first?end:other.end,{edge:d,front:e}=first?other.end:end
+    const u=distance(a,b),v=distance(a,d)
+    if(Math.min(u,v)<.54||Math.abs((b[0]-a[0])*(d[0]-a[0])+(b[1]-a[1])*(d[1]-a[1]))>.48*u*v)return draw()
+    corners.delete(key)
+    gutter(a,b,u)
+    gutter(d,a,v)
+    // Retain both measured ends of the back, including small steps in
+    // the frontage. The last flag on each side takes up the discrepancy.
+    const level={at:([x,z])=>{
+      const depth=([X,Z],span)=>Math.abs((X-a[0])*(z-a[1])-(Z-a[1])*(x-a[0]))/span
+      return .09+.012*Math.min(3,depth(b,u),depth(d,v))
+    }}
+    const l=mix(a,b,.19/u),r=mix(a,d,.19/v)
+    const m=mix(b,c,.19/distance(b,c)),n=mix(d,e,.19/distance(d,e))
+    const side=([x,z])=>(x-r[0])*(m[1]-r[1])-(z-r[1])*(m[0]-r[0])
+    const h=mix(l,n,side(l)/(side(l)-side(n)))
+    stone(a,l,h,r,0,0,kerb,'kerb',level)
+    row(l,b,m,h,0,.19,-1,level)
+    row(d,r,h,n,0,.19,-1,level)
+    const count=Math.max(1,Math.round((v-.19)/.86))
+    for(let j=0;j<count;j++){
+      const t=j/count,T=(j+1)/count
+      const left=mix(h,n,t),right=mix(m,c,t)
+      if(T===1&&distance(c,e)>.003){
+        // A skew return leaves a fifth vertex. Let a short closing
+        // piece run from the last joint to the step in the frontage.
+        const joint=mix(left,right,1-.32/distance(left,right))
+        row(left,joint,e,n,.19,v,j,level)
+        stone(joint,right,c,e,0,0,flags[2],'flag',level)
+      }else row(left,right,mix(m,c,T),mix(h,n,T),.19,v,j,level)
+    }
+  }
+
   // Keep the kerb and whole courses running past a jamb. Only the last
   // course is cut back to the case or carried into the shop entrance.
   // Levels, course widths and joint positions are construction estimates.
@@ -211,6 +259,12 @@ export function pavingStones(paving,index){
     const q=side>0?panels[end-1].right:panels[start].left
     const a=p.edge,b=q.edge,span=distance(a,b)
     if(span<.001)return
+    if(!ramp&&end===start+1&&(p.width<.012||q.width<.012)){
+      return corner(p,q,()=>lay(p,q,a,b,span,panels,start,end,side,ramp))
+    }
+    lay(p,q,a,b,span,panels,start,end,side,ramp)
+  }
+  function lay(p,q,a,b,span,panels,start,end,side,ramp){
     const extent=p=>distance(p.edge,p.front)
     const across=({edge,front},w)=>mix(edge,front,Math.min(1,w/Math.max(.0001,distance(edge,front))))
     gutter(a,b,span)

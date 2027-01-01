@@ -1,3 +1,4 @@
+import {streetCourse} from './roadCurves.js'
 import {panelEnd,pavementPlan,pavementProjection,pavementSections} from './pavementPlan.js'
 
 // A road can share its line with another road. The cutter excludes the
@@ -15,10 +16,13 @@ function streets(roads,paved,special){
     return traces.get(run)
   }
   const order=[roads.map(id),Array.from(paved,id),special.map(id)]
-  const profiles=Array.from(new Set([...roads,...paved,...special]),([line,width,,sections])=>[
-    id(line),line,width,sections?.map(p=>[p.width,p.left,p.right,p.boundary?.left,p.boundary?.right,
-      trace(p.pavements?.left),trace(p.pavements?.right)])
-  ])
+  const profiles=Array.from(new Set([...roads,...paved,...special]),road=>{
+    const [line,width,,sections]=streetCourse(road)
+    return [
+      id(road[0]),line,width,sections?.map(p=>[p.width,p.left,p.right,p.boundary?.left,p.boundary?.right,
+        trace(p.pavements?.left),trace(p.pavements?.right)])
+    ]
+  })
   const runs=Array.from(traces.keys(),r=>[r.points,r.crossings?.map(id)])
   return new TextEncoder().encode(JSON.stringify([order,profiles,runs]))
 }
