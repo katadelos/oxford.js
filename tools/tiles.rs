@@ -31,15 +31,27 @@ fn encode(prefix: &mut [u8], commands: &[u8], json: &mut [u8]) -> io::Result<()>
                 }
             }
             2 | 4 if bytes % kind as usize == 0 => {
-                // Subtract in the original index width, including borrow.
+                // Neighbouring triangles tend to step just a few vertices
+                // either way. Fold the sign in the original index width
+                // and group corresponding bytes so the high planes are
+                // mostly zero. Preserve winding, draw ranges and LOD order.
+                let stride = kind as usize;
+                let count = bytes / stride;
+                let mut planes = vec![0; bytes];
                 let mut previous = 0u32;
-                for chunk in data.chunks_exact_mut(kind as usize) {
+                for (i, chunk) in data.chunks_exact(stride).enumerate() {
                     let mut v = [0; 4];
-                    v[..chunk.len()].copy_from_slice(chunk);
+                    v[..stride].copy_from_slice(chunk);
                     let x = u32::from_le_bytes(v);
-                    chunk.copy_from_slice(&x.wrapping_sub(previous).to_le_bytes()[..kind as usize]);
+                    let delta = x.wrapping_sub(previous);
+                    let sign = (delta >> (stride * 8 - 1)) & 1;
+                    let code = (delta << 1) ^ sign.wrapping_neg();
+                    for byte in 0..stride {
+                        planes[byte * count + i] = (code >> (8 * byte)) as u8;
+                    }
                     previous = x;
                 }
+                data.copy_from_slice(&planes);
             }
             5 if bytes % 12 == 0 => {
                 if !attributes::positions(data) {

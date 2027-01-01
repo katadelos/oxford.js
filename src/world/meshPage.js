@@ -33,9 +33,25 @@ export function expandMeshPage(bytes,{shapes,packed,normals},lowMemory,normalFie
     const Index=type==='Uint16Array'?Uint16Array:type==='Uint8Array'?Uint8Array:Uint32Array
     return new Index(bytes,offset,n)
   }
+  let scratch
   function restore(column){
     const indices=triangles(column)
-    for(let i=1;i<indices.length;i++)indices[i]+=indices[i-1]
+    const n=indices.length,stride=indices.BYTES_PER_ELEMENT
+    if(stride===1){
+      for(let i=1;i<n;i++)indices[i]+=indices[i-1]
+      return
+    }
+    // Invert the signed delta byte planes in tools/tiles.rs. Use one
+    // scratch allocation per page, shared by the mesh and all its LODs.
+    if(!scratch||scratch.length<indices.byteLength)scratch=new Uint8Array(indices.byteLength)
+    scratch.set(new Uint8Array(bytes,indices.byteOffset,indices.byteLength))
+    let previous=0
+    for(let i=0;i<n;i++){
+      let code=scratch[i]|scratch[n+i]<<8
+      if(stride===4)code|=scratch[2*n+i]<<16|scratch[3*n+i]<<24
+      previous=(previous+((code>>>1)^-(code&1)))>>>0
+      indices[i]=previous
+    }
   }
   for(const shape of shapes){
     const xyz=shape.attributes?.position?.[0]

@@ -5,7 +5,10 @@ use std::{panic, process, thread};
 // Reading a complete frame takes the stdin lock. Packing and compression
 // run outside both locks, so there is at most one live request per worker.
 fn worker() -> io::Result<()> {
-    let mut compressor = Compressor::new(12)?;
+    // Street pages spend most of their cold build time in the deepest
+    // match search. Keep level 12 for the separate survey archive recipe.
+    let mut street = Compressor::new(10)?;
+    let mut survey = Compressor::new(12)?;
     let mut request = Vec::new();
     let mut packed = Vec::new();
     let mut header = [0; 12];
@@ -34,11 +37,11 @@ fn worker() -> io::Result<()> {
         // Survey rasters and lighting strips already have their wire
         // layout. Share the same pool without applying geometry packing.
         let (data, adjustment) = if header[8] == 1 {
-            (compressor.gzip(&request)?, 0)
+            (survey.gzip(&request)?, 0)
         } else {
             packed.clear();
             let adjustment = tiles::pack(&request, &mut packed)?;
-            (compressor.gzip(&packed)?, adjustment)
+            (street.gzip(&packed)?, adjustment)
         };
         let size = u32::try_from(data.len()).map_err(|_| io::Error::other("Oversized street"))?;
         // Retain the request ID in the first four bytes. Replies may finish
