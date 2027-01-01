@@ -94,6 +94,7 @@ struct State {
 struct Index {
     graph: Network,
     bookings: &'static [crate::services::town::Booking],
+    rounds: pubs::Rounds,
     works: cooper::Roster,
     router: Search,
     bypass: Search,
@@ -137,6 +138,7 @@ impl Index {
         Self {
             graph,
             bookings: crate::services::town::bookings(),
+            rounds: pubs::Rounds::new(city, state),
             works: cooper::Roster::new(city, state),
             router,
             bypass: Search::new(&city.walk),

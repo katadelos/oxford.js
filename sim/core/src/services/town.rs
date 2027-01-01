@@ -3,14 +3,28 @@
 //! are staged. Everything, including who has the parcel, follows city time.
 use super::*;
 use crate::protocol::{entity::TOWNSPERSON as FIRST, garb::*};
+mod bear;
+mod bookbinders;
+mod castle_hotel;
+mod coach_horses;
 pub(crate) mod cooper;
+mod crown_inn;
+mod farmers;
+mod kings_arms;
+mod maidenhead;
+mod market_vaults;
+mod plough;
+mod plumbers;
 mod pubs;
 mod randolph;
 mod roebuck;
+mod royal_blenheim;
+mod star_garter;
+mod turf;
 mod wheatsheaf;
+mod white_horse;
 use pubs::*;
-pub(crate) use pubs::{Booking, bookings, cape_engine};
-pub(crate) use wheatsheaf::wheatsheaf_engine;
+pub(crate) use pubs::{Booking, Handles, bookings};
 
 const MIN: u64 = 60 * HZ;
 const HOUR: u64 = 60 * MIN;

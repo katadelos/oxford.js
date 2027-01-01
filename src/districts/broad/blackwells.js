@@ -6,7 +6,8 @@ import {shopBlind} from '../../architecture/shopBlind.js'
 import {ivy} from '../../landscape/shoots.js'
 import {material} from '../../architecture/materials.js'
 import {hippedRange} from '../../architecture/hipped.js'
-import {streetRange} from '../../architecture/stoneRange.js'
+import {books} from '../../survey/whiteHorse.js'
+import {whiteHorse} from './whiteHorse.js'
 import {crossGable} from '../../architecture/gable.js'
 import {face,stack,slate,iron,sides,brick,arch,brickHead,groundLevel} from '../../architecture/range.js'
 import {shopOverPassage} from './broadPassage.js'
@@ -20,7 +21,7 @@ import {shopOverPassage} from './broadPassage.js'
 const chalk='#e8e1ce',plaster=material('render','#dfd4b9')
 const blue='#1d3240',sash={kind:'sash',lights:3,rows:4,trim:material('paint',chalk)}
 // Shared bearing through the shops keeps the two sides of Bliss Court parallel.
-const pub=[465.16,31.82],books=[469.35,30.96],court=[479.21,28.38],end=[490.24,25.49]
+const court=[479.21,28.38],end=[490.24,25.49]
 function premises(no,from,to,wall,depth,eaves,rise,source,inferred){
   return {id:'broad-street/'+no,period:1905,from,to,depth,eaves,wall,
     roof:{kind:no==='50-51'?'hipped':'pitched',rise,cover:slate},
@@ -127,40 +128,6 @@ function bookseller(){
   }
   for(const [y,d] of [[9.91,.328],[10.068,.487],[10.21,.649]])f.box(0,y,.11,f.w+.22,.13,d,weather(chalk))
   stack(f,.48,13.15,-4.71,3,brick)
-}
-
-// The front was rebuilt in 1951. Keep the low public bar, decreasing
-// lights and plain parapet as a reconstruction, without later signage.
-function whiteHorse(){
-  const wall=material('render','#dec39e'),oak='#432e24'
-  const {front:f,rear}=streetRange(premises('52',pub,books,wall,9,9.19,1.47,
-    'Jessie Harper, 1901–08. Oxford History 52_whitehorse_2022.jpg, pre-1936 aerial at 48–51.',
-    'Oriel, public bar joinery and upper divisions extrapolated from the rebuilt front.'))
-  const {box,w}=f
-  f.door({id:'bar',x:-1.313,width:.928,sill:.05,height:2.11,kind:'glazed',paint:oak,trim:oak})
-  const bar=material('paint',oak)
-  for(const [x,width,lights] of [[-.484,.532,2],[.463,1.175,4],[1.412,.532,2]])
-    f.opening({id:'bar-'+x,kind:'fixed',x,y:1.507,width,height:1.305,rows:4,lights,trim:bar,sill:false})
-  box(.453,.37,.025,2.521,.827,.134,material('ashlar','#b9a486'))
-  for(const x of [-.812,-.166,1.094,1.739])box(x,1.499,.048,.097,1.519,.149,oak)
-  for(const k of sides)box(k*(w/2-.2),1.152,.056,.228,2.49,.219,oak)
-  box(.453,.796,.072,2.63,.11,.21,oak)
-  box(0,2.274,.05,w,.176,.38,oak)
-  box(0,2.395,.09,w+.09,.086,.522,'#605749')
-  f.sign('WHITE HORSE',0,2.724,.087,3.345,.539,'#6e312b',chalk)
-  f.bay({id:'oriel',width:2.19,frontWidth:1.084,projection:.4,lights:1,columns:3,returnColumns:2,
-    rows:4,y:3.954,height:1.543,base:3.024,top:4.887,surround:chalk,trim:chalk})
-  arch(f,0,4.164,.457,.47,.432,.044,chalk)
-  for(const k of sides)f.beam(0,4.17,.432,k*.28,4.52,.432,.022,chalk)
-  for(const k of [-1,0,1])f.opening({...sash,id:'second-'+k,x:k*.77,y:6.25,width:k?.436:.943,height:1.546,lights:k?1:3})
-  f.opening({...sash,id:'attic',x:0,y:8.408,width:.942,height:1.094,rows:3})
-  for(const [i,y] of [3.95,6.25,8.4].entries())
-    rear.opening({...sash,id:'yard-'+i,x:0,y,width:1.17,height:i===2?1.06:1.56})
-  box(0,9.34,0,w,.557,.38,wall)
-  box(0,9.624,0,w,.092,.431,'#84735f')
-  box(0,9.081,.101,w,.126,.346,'#b9a88c')
-  f.cyl(-1.93,5.743,.163,.049,.049,6.621,'#887760',8)
-  stack(f,1.33,10.567,-4.53,2,brick)
 }
 
 // The recessed tympana are elliptical in 1910 (POX0136238). A pale

@@ -1,4 +1,6 @@
+import {turfTavern,turfPassage} from './turf.js'
 import {brooksGarden,bathGarden} from './holywellYards.js'
+import {kingsArmsHotel,kingsArmsRanges} from './kingsArms.js'
 import {throughPassage} from '../../architecture/passage.js'
 import {entranceDepth,recessedEntrance} from '../../architecture/entrance.js'
 import {crossGable} from '../../architecture/gable.js'
@@ -583,34 +585,25 @@ export function northEast(){
 
 const west='POX0106810 (1900) and POX0591097 (before 1909). Oxford History, 35–40 Holywell Street.'
 export function kingsArms(){
-  const pub=plot('40/west',west,[561.71,-18.998,571.161,-21.234],10.929,9.221,2.801,wash,{gableEnds:[-1],parapet:true})
-  const a=pub.front,f=pub.ends[-1]
-  row(a,'ground',[-3.154,0,3.154],1.727,1.992,1.421)
-  row(a,'first',[-3.154,0,3.154],4.894,2.074,1.407)
-  row(a,'second',[-3.154,0,3.154],7.738,1.719,1.407)
-  row(f,'ground',[-3.183,3.183],1.745,1.777,1.503)
-  row(f,'first',[-3.183,0,3.183],4.682,1.841,1.471)
-  row(f,'second',[-3.183,0,3.183],7.74,1.777,1.471)
-  entrance(f,0,{paired:true,width:1.839,height:2.118,fan:.417,paint:umber})
-  f.box(0,3.114,.061,f.w,.602,.177,green)
-  f.sign('KING’S ARMS HOTEL',0,3.114,.159,7.836,.579,green,'#d6b36f')
-  a.box(0,3.114,.061,a.w,.602,.177,green)
-  a.sign('KING’S  ARMS',0,3.114,.159,8.387,.461,green,'#d6b36f')
-  a.box(-3.971,4.991,1.101,.084,.102,2.172,iron)
-  a.box(-3.971,4.094,1.443,.152,1.449,1.129,green)
-  for(const k of sides){
-    a.cyl(-3.971+k*.084,4.192,1.443,.41,.41,.077,'#d6b36f',10,0,0,pi/2)
-    a.cyl(-3.971+k*.133,4.192,1.443,.31,.31,.077,'#854535',8,0,0,pi/2)
+  const {front:a,left:f,rear}=kingsArmsHotel(wash,grey)
+  stack(a,a.w/2-.695,11.684,-5.4645,3,brick)
+  row(a,'second',[-2.41,.523,3.154],7.738,1.719,1.407)
+  const parks=[-4.197,-2.19,0,2.19,4.197]
+  row(f,'first',parks,4.682,1.841,1.262)
+  row(f,'second',parks,7.74,1.777,1.262)
+  for(let i=0;i<3;i++){
+    const x=rear.w*(i-1)/3
+    for(let j=1;j<=2;j++)light(rear,'room-'+j+'-'+i,x,3+(j-.5)*3.1105,1.016,1.52,2)
   }
-  backRooms(pub,3)
   const eastWing=lodging('40/east',west,[571.161,-21.234,580.146,-23.392],10.31,8.833,2.748,straw,
     [-3.324,-1.109,1.109,3.324],-1.109,[4.628,7.319],{hood:true})
   eastWing.front.box(0,3.082,.061,eastWing.s.w,.113,.184,stone)
-  lodging('40/parks',west,[556.231,-48.366,561.499,-33.476],7.421,7.712,2.716,buff,
+  const parksWing=lodging('40/parks',west,[556.231,-48.366,561.499,-33.476],7.421,7.712,2.716,buff,
     [-5.696,-1.968,1.968,5.696],1.968,[4.202,6.46],{firstHeight:1.603})
-  kitchen('40/stables',[565.75,-43.65,581.727,-46.929],4.705,5.997,2.352,rubble,5,2)
+  const stables=kitchen('40/stables',[565.75,-43.65,581.727,-46.929],4.705,5.997,2.352,rubble,5,2)
   // The inn and Bailey's Yard open off opposite courts, meeting back to back.
-  kitchen('40/east-yard',[579.44,-46.734,581.029,-34.48],4.654,6.831,2.184,rubble,4,2)
+  const yard=kitchen('40/east-yard',[579.44,-46.734,581.029,-34.48],4.654,6.831,2.184,rubble,4,2)
+  kingsArmsRanges(eastWing,parksWing,stables,yard)
   kitchen('38/yard',[588.797,-35.111,587.279,-46.813],3.216,5.163,2.139,red,4,2)
   // The boot maker has a double shop window below four tall sashes.
   // The adjacent low office was gone by 1970. Its narrow yard entrance
@@ -854,25 +847,14 @@ function bathPlace(){
     }
   }
   backRooms(cottages,3)
-  const turf=plot('turf',ref,[642.411,19.087,649.142,19.316],11.66,5.172,2.457,lime,{cover:tiles,gableEnds:[1],period:1913})
-  const tavern=turf.front
-  entrance(tavern,0,{fan:0,width:1.018,height:2.071})
-  row(tavern,'bar',[-2.051,2.051],1.454,1.337,1.629,3,'casement',3)
+  const {front:tavern,right:flank}=turfTavern(lime,grey)
   for(const k of sides)bay(tavern,'jetty-'+k,k*1.684,2.262,.43,[[3.948,1.418]],{joinery:'casement',splay:.107,
     lights:3,rows:3,brackets:true,surround:lime})
-  tavern.box(0,2.686,.119,5.382,.482,.271,green)
-  tavern.sign('TURF TAVERN',0,2.686,.261,5.241,.403,green,'#d6b36f')
-  const flank=turf.ends[1]
-  entrance(flank,-2.327,{fan:0,width:.893,height:2.012,paint:umber})
-  row(flank,'bar',[1.071,4.089],1.411,1.26,1.313,2,'casement',3,umber)
-  row(flank,'chambers',[-.91,2.423],3.857,1.387,1.344,2,'casement',3)
-  drain(flank,turf.h,-.237,false)
   // Minn's projecting room crosses the way from garden to inn.
   const bridge=coach('turf/passage',ref,[652.56,15.773,649.276,15.521],3.347,5.188,1.902,lime,
     {head:2.636,pier:.717,cover:tiles,period:1913})
-  for(const a of [bridge.front,bridge.rear])light(a,'pair',0,4.305,1.741,1.266,4,'casement',2,umber)
-  bridge.front.box(0,3.158,.144,1.913,.787,.146,green)
-  bridge.front.sign('TURF TAVERN',0,3.276,.223,1.756,.348,green,'#d6b36f')
+  for(const a of [bridge.front,bridge.rear])light(a,'pair',0,4.305,1.741,1.266,4,'casement',3,umber)
+  turfPassage(bridge)
   // The high return beyond the pickets is visible between the roofs
   // in Taunt's view. OS north shows a short cross-passage behind the
   // last jetty and a gable facing back up it. The yard side is inferred.

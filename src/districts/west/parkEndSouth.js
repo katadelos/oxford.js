@@ -15,6 +15,9 @@ import {archer} from './parkEndArcher.js'
 import {eagle,cartTrack,towerBrewery} from './parkEndEagle.js'
 import {cooperFront,worksDepth} from '../../survey/cooper.js'
 import {workLight,lineWorks,worksInterior} from './cooperInterior.js'
+import {plot,width as hotelWidth,depth as hotelDepth,rise as hotelRise} from '../../survey/castleHotel.js'
+import {castleFront} from './castleHotelFront.js'
+import {castleRoom} from './castleHotelRoom.js'
 import {facingDepth} from '../../core/facade.js'
 
 // OS plots and 1910–12 valuation plan POX0081074. Quinton's Victoria
@@ -324,28 +327,18 @@ function moore(f,n,west){
   }
 }
 function hotel(){
-  const f=run(-389.63,262.13,-401.64,262.87)
-  const {model,front,rear}=streetRange({id:'park-end/castle-hotel',period,depth:10.31,eaves:10.08,
-    wall:material('brick','#995039'),roof:{kind:'pitched',rise:3.24,cover:'#754538'},
-    source:'Oxford Heritage Walks IV p 32. Surviving turret and rear wing.',
-    inferred:'Bar frontage, glazing and colours estimated.'},f)
-  const turret=face(f,3.88,-.27)
-  turret.cyl(0,6.92,0,1.84,1.84,7.32,brick,8,0,0,pi/8)
-  for(const y of [3.56,6.83,10.47])turret.cyl(0,y,0,2.19,2.19,.28,cream,8,0,0,pi/8)
-  turret.cyl(0,11.47,0,1.58,2.47,1.83,slate,8,0,0,pi/8)
-  turret.cyl(0,13.72,0,.43,1.63,2.79,slate,8,0,0,pi/8)
-  turret.cyl(0,15.18,0,.74,.74,.24,iron,8)
-  turret.cyl(0,15.91,0,.039,.093,1.68,iron)
-  const facets=[-2,-1,0,1,2].map(k=>model.elevation('turret-'+(k+2),
-    face(face(turret,0,0,k*pi/4),0,1.86),{width:2*1.86*Math.tan(pi/8),base:3.56,top:10.47,skin:true}))
-  for(const [level,y] of [5.32,8.57].entries()){
-    for(const [i,x] of [-4.18,-1.31,1.05].entries())
-      front.opening({id:'room-'+level+'-'+i,kind:'sash',x,y,width:i?1.58:2.32,height:2.12,lights:2,rows:2})
-    for(const b of facets.slice(1,4))b.opening({id:'room-'+level,kind:'sash',x:0,y,width:1.21,height:2.07,lights:2,rows:2})
-  }
-  front.shop({name:'THE   CASTLE   HOTEL',trade:'pub',entry:0,tint:'#42332a',style:'oak',width:f.w-.14})
-  stack(f,-4.97,13.43,-5.19,5,brick)
-  const lodging=face(f,f.w/2-6.98,-10.31-9.56,-pi/2)
+  const f=run(...plot),lot=f.w
+  f.w=hotelWidth
+  const range=streetRange({id:'park-end/castle-hotel',period,depth:hotelDepth,eaves:9.33,
+    wall:material('brick','#995039'),frontDepth:.25,gableEnds:sides,roof:{kind:'pitched',rise:2.83,cover:'#754538'},
+    workroom:{level:f.datum+hotelRise,ceiling:3.31},eavesTrim:false,
+    source:'Oxford Heritage Walks IV p 31, Cobb 1888, no. 23. POX0081074 and Minn POX0106396 (1919). Oxford City Council, Heritage Impact Assessments p 34, former temperance hotel.',
+    inferred:'Surviving bay joinery, gated strips and cresting projected back to 1907. Colours, floor levels, fittings and temperance service conjectural.'},f)
+  const {rear}=range
+  castleFront(f,range,lot)
+  castleRoom(f,range)
+  stack(f,-4.31,12.28,-5.19,5,brick)
+  const lodging=face(f,lot/2-6.98,-10.31-9.56,-pi/2)
   lodging.w=19.12
   const wing=streetRange({id:'park-end/castle-lodging',period,depth:6.98,eaves:6.82,wall:material('brick','#914934'),
     roof:{kind:'pitched',rise:2.11,cover:slate},gableEnds:[-1],source:'OS 25-inch, Castle Hotel rear wing.',
@@ -359,9 +352,9 @@ function hotel(){
   for(const k of sides){
     stack(wing.front,k*5.557,8.71,-3.49,3,brick)
     for(const y of [1.99,5.173])wing.ends[-1].opening({id:'back-'+y+'-'+k,x:1.68*k,y,width:1.331,height:1.733,kind:'sash',lights:2,rows:4})
-    for(const y of [5.276,8.548])rear.opening({id:'room-'+y+'-'+k,x:3.51+k*1.126,y,width:1.134,height:1.795,kind:'sash',lights:2,rows:4})
+    for(const y of [4.876,7.738])rear.opening({id:'room-'+y+'-'+k,x:3.01+k*1.126,y,width:1.134,height:1.795,kind:'sash',lights:2,rows:4})
   }
-  rear.door({id:'service',x:2.64,sill:gradedSill(rear,2.64,1.22),width:1.22,height:2.27,paint:'#482f1f'})
+  rear.door({id:'service',x:3.91,sill:hotelRise,width:1.02,height:2.22,paint:'#482f1f'})
 }
 
 // The east corner of Hollybush Row. Minn POX0106397 and POX0106420

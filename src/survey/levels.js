@@ -7,6 +7,7 @@ import {eagleFloor} from '../districts/north/eagleLevels.js'
 import {roebuckFloor} from '../districts/central/roebuckLevels.js'
 import {museumFloor} from '../university/ashmoleanLevels.js'
 import {sheafPoint,barFloor,inSheaf,doorstep} from './wheatsheaf.js'
+import {publicHouses} from './publicHouses.js'
 import {cooperPoint,cooperFloors,worksInside} from './cooper.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill} from './millLevels.js'
@@ -72,6 +73,14 @@ deck(goodsLevel,[-109,163,-82,181],true)
 deck(storeFloor,[-132,151,-71,217])
 deck(storeFloor,[3,248,54,288])
 deck(museumFloor,[143,-68,211,-30])
+for(const {origin,rise,bounds,inside,stepHeight} of publicHouses){
+  const base=world(...origin)
+  deck((a,b)=>{
+    if(inside(a,b))return heightAt(...base)+rise
+    const step=stepHeight?.(a,b)
+    if(step!==undefined)return heightAt(...base)+step
+  },bounds)
+}
 const sheaf=world(...sheafPoint(0,0))
 deck((a,b)=>{
   if(inSheaf(a,b))return heightAt(...sheaf)+barFloor

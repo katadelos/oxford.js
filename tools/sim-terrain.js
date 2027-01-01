@@ -1,6 +1,7 @@
 import {stream} from '../src/core/stream.js'
 import {extent} from '../src/data/heights.js'
 import {tileSize} from '../src/landscape/terrainTiles.js'
+import {publicHouses} from '../src/survey/publicHouses.js'
 export {tileSize,tiledSamples} from '../src/landscape/terrainTiles.js'
 
 // Away from a measured carriageway or kerb, use a compact sample of the
@@ -24,6 +25,8 @@ export function drivingTerrain(sample,openings){
   const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
     sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
     sheet(432,348,448,376,.25),sheet(313,240,327,258,.25),sheet(1286,555,1312,579,.25),
+    ...publicHouses.map(({bounds:[a,b,e,s]})=>
+      sheet(Math.floor(a)-1,Math.floor(b)-1,Math.ceil(e)+1,Math.ceil(s)+1,.25)),
     // Randolph. Take two or more samples per 315 mm tread round all
     // three turns. The writing desk is beyond the entrance tile.
     sheet(190,-27,209,-11,.125),

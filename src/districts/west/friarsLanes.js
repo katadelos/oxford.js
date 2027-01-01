@@ -10,6 +10,8 @@ import {material} from '../../architecture/materials.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {face,groundLevel,gradedSill,iron,oak,pi,pitch,slate,stack,stone} from '../../architecture/range.js'
 import {placed} from '../../core/placement.js'
+import {plumbers} from './plumbers.js'
+import {width as plumbersWidth} from '../../survey/plumbers.js'
 
 const pale='#dbcaa9',dress='#cbb696',fire=material('brick','#854e3f')
 const survey='OS Oxford 25-inch, Oxfordshire XXXIX.3 revised 1898'
@@ -185,8 +187,8 @@ export function friarsLanes(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
     courtStrip(face(lane,0,0,pi/2),0,-lane.w/2,lane.w/2,2.92)
   }
   if(name==='speedwell-cambridge'){
-    const width=5.29
-    plumbers(part(row,0,width),d)
+    const width=plumbersWidth
+    plumbers(part(row,0,width))
     f=part(row,width,row.w-width)
     n--
   }
@@ -287,52 +289,6 @@ export function friarsLanes(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
   rain(front,h,drains)
   if(!union)rain(rear,h,drains.map(v=>-v*scale))
   else if(name==='union-west')rear.box(0,h-.027,.042,f.w,.109,.279,slate)
-}
-
-// The double-gabled end in POX0109197 is the Albert Street face of
-// the Plumbers Arms. The two upper sashes face Speedwell. The corner
-// is cut back only below the first floor. Its lettering is later.
-function plumbers(f,d){
-  const w=f.w,h=5.84,cut=1.185,base=-1.1,deck=3.145
-  const wall=material('render','#d5c5ac'),brick=material('brick','#875140')
-  const model=building(f,{id:'blackfriars/plumbers',period:1907,width:w,depth:d,base,eaves:h,
-    wall,roof:{kind:'pitched',rise:1.08,cover:slate},source:survey+'; '+north+'; Kelly 1911 p.256',
-    inferred:'Corner depth, internal valley and earlier frame divisions'})
-  const a=w/2,b=d/2
-  f.footprintPolygon([[-a+cut,0],[a,0],[a,-d],[-a,-d],[-a,-cut]])
-  f.obstacle(cut/2,-b,w-cut,d)
-  f.obstacle(-a+cut/2,-b-cut/2,cut,d-cut)
-  const diagonal=face(f,-a+cut/2,-cut/2,-pi/4)
-  diagonal.obstacle(0,-.255,cut*1.414,.51)
-  const bar=model.elevation('bar',face(f,cut/2,0),{width:w-cut,top:deck,skin:true})
-  const side=model.elevation('bar-return',face(f,-a,-b-cut/2,-pi/2),{width:d-cut,top:deck,skin:true})
-  const door=model.elevation('splay',diagonal,{width:cut*Math.SQRT2,top:deck,skin:true})
-  const front=model.elevation('front',f,{base:deck,skin:true})
-  const end=model.elevation('gables',face(f,-a,-b,-pi/2),{base:deck,width:d,wall:brick,skin:true})
-  const rear=model.elevation('rear',face(f,0,-d,pi),{skin:true})
-  const height=deck-base,y=(deck+base)/2
-  f.box(.08,(h+deck)/2,-b,w-.16,h-deck,d-.32,brick)
-  f.box((cut+.16)/2,y,-b,w-cut-.16,height,d-.32,wall)
-  f.box(-a+cut/2+.16,y,-b-cut/2,cut,height,d-cut-.32,wall)
-  diagonal.box(0,y,-.55,cut*Math.SQRT2,height,.78,wall)
-  f.box(0,deck,-b,w,.135,d,dress)
-  const paint=material('paint','#423d35')
-  const pane=(f,id,x,width)=>f.opening({id,x,y:1.79,width,height:1.998,kind:'segmental',
-    lights:3,bars:1,rise:.23,trim:paint})
-  pane(bar,'tap',0,1.91)
-  for(const k of [-1,1]){
-    pane(side,'bar-'+k,k*side.w*.307,1.33)
-    light(front,'room-'+k,k*w*.207,4.54,1,1.42,3)
-    light(end,'window-'+k,k*d/4,4.54,.93,1.42)
-    light(rear,'chamber-'+k,k*w*.218,4.42,1.03,1.32)
-    pitch(f,0,h,-b+k*d/4,w,d/2,1.08,slate,brick)
-  }
-  threshold(side,'public',0,.968,paint,.44)
-  threshold(door,'entry',0,1.166,paint,.48)
-  for(const side of [front,end])side.box(0,deck+.142,.037,side.w,.146,.139,stone)
-  rain(front,h,[a-.13])
-  rain(rear,h,[a-.13])
-  end.cyl(0,h/2,.08,.056,.056,h,iron,8)
 }
 
 // The plan shows narrow wings abutting the party walls and smaller

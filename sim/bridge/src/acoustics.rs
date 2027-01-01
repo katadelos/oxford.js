@@ -2,6 +2,7 @@
 //! contacts. No listener state is part of a save or the physical simulation.
 mod cooper;
 mod horses;
+mod pubs;
 mod water;
 use crate::{
     OxfordMotion,
@@ -69,6 +70,9 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
     if sheaf(p).is_some() {
         return 4;
     }
+    if let Some(surface) = pubs::floor(p) {
+        return surface;
+    }
     if let Some(room) = cooper::room(p) {
         return match room {
             cooper::Room::Vault => 3,
@@ -106,6 +110,9 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
 // Along an open passage the street stays audible, even under the vault.
 fn path(a: Point, b: Point) -> f32 {
     if let Some(transmission) = cooper::path(a, b) {
+        return transmission;
+    }
+    if let Some(transmission) = pubs::path(a, b) {
         return transmission;
     }
     match (sheaf(a), sheaf(b)) {
@@ -484,8 +491,15 @@ impl Street {
         if tavern {
             // The Eagle is west of St Giles. Its room keeps the same
             // pitch as the closest drinker changes, even mid-conversation.
-            let pitch = if p.x < 164_000 { 0.94 } else { 1.02 };
-            self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], 0.102, 2.85, pitch);
+            let voices = match pubs::voices(at) {
+                // A keeper laying out an empty room makes their own
+                // sounds. Bring up conversation with the first company.
+                Some(tone) => matches!(task, 16..=19 | 22 | 23 | 28).then_some(tone),
+                None => Some([0.102, 2.85, if p.x < 164_000 { 0.94 } else { 1.02 }]),
+            };
+            if let Some([level, radius, pitch]) = voices {
+                self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], level, radius, pitch);
+            }
         }
         if matches!(task, 29 | 32 | 34) {
             self.works_loops(p, task);

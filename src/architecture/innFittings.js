@@ -28,26 +28,29 @@ export function motionBearing(f,x,y,z){
   }
 }
 
-export function beerEngine(f,x,y,z,count,working){
+export function beerEngine(f,x,y,z,count,working,trough=.19){
   const p=placed(f,x,z,0,y),pitch=.249,w=pitch*count+.112
   p.box(0,.131,.035,w,.262,.212,mahogany)
   p.box(0,.126,.143,w-.085,.183,.015,show(material('wood','#824830')))
   for(const h of [.027,.229])p.box(0,h,.157,w-.053,.019,.018,show(brass))
   p.box(0,.258,.035,w+.049,.037,.261,mahogany)
   p.box(0,.284,.035,w+.026,.016,.239,show(brass))
-  p.box(0,.012,-.166,w,.024,.19,show(material('iron','#8b867c')))
+  // Size the grille from the back of the case. A narrow serving way
+  // still needs a lip beyond the spout, 96 mm out from that face.
+  const centre=-.071-trough/2
+  p.box(0,.012,centre,w,.024,trough,show(material('iron','#8b867c')))
   // A polished nosing returns round the two ends of the case. On the
   // other side a deep dished lip catches drips off the trough grille.
   const a=w/2+.016
   sweep(p,lacquer,[[-a,.26,-.092],[-a,.26,.156],[a,.26,.156],[a,.26,-.092]],
     [[-.007,-.016],[.004,-.013],[.01,-.006],[.01,0],[.005,.007],[0,.01],[-.007,.012]],
     {closed:true,range,caps:true})
-  p.box(0,.024,-.26,w,.021,.007,show(brass))
-  for(const side of [-1,1])p.box(side*(w/2-.004),.024,-.166,.008,.021,.19,show(brass))
+  p.box(0,.024,-.07-trough,w,.021,.007,show(brass))
+  for(const side of [-1,1])p.box(side*(w/2-.004),.024,centre,.008,.021,trough,show(brass))
   for(let i=0;i<count;i++){
     const x=(i-(count-1)/2)*pitch
-    for(let j=-2;j<=2;j++)p.box(x+j*.046,.026,-.166,.027,.006,.154,show(material('iron','#433f35')))
-    for(const z of [-.134,-.196])p.box(x,.031,z,pitch,.004,.006,show(material('iron','#a59780')))
+    for(let j=-2;j<=2;j++)p.box(x+j*.046,.026,centre,.027,.006,trough-.036,show(material('iron','#433f35')))
+    for(const k of [-1,1])p.box(x,.031,centre+k*trough/6,pitch,.004,.006,show(material('iron','#a59780')))
     // Brass socket plate with a slotted fixing at each corner.
     for(const u of [-.078,.078])for(const z of [-.044,.115]){
       p.cyl(x+u,.295,z,.009,.01,.006,show(brass),10)

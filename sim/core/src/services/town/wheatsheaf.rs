@@ -71,20 +71,6 @@ pub(super) fn bar() -> Bar {
     }
 }
 
-pub(crate) fn wheatsheaf_engine(city: &City, keeper: Option<Pose>) -> Option<Pose> {
-    let bar = bar();
-    let phase = keeper
-        .filter(|p| p.action & 255 == ROEBUCK_PULL)
-        .map_or(0, |p| p.action >> 16);
-    Some(lever(
-        bar.engine,
-        bar.at_pump,
-        bar.facing,
-        ground(city)?,
-        phase,
-    ))
-}
-
 // A quieter house before the dinner trade and between dinner and tea.
 pub(super) fn round(start: u64) -> bool {
     (11 * HOUR + 30 * MIN..14 * HOUR + 30 * MIN).contains(&start)

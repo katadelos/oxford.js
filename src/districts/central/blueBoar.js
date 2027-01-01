@@ -1,11 +1,11 @@
 import {alfredStreet,blueBoarYards} from './blueBoarAlfred.js'
-import {casements} from '../../core/sash.js'
+import {bear} from './bear.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,wall,surface,stack,opening,sash,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
+import {run,face,shell,pitch,wall,surface,opening,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
-const plaster='#e4ddcb',soot='#51483d',yard='#a6977d'
+const soot='#51483d',yard='#a6977d'
 
 // Alfred Street from the High, not its namesake off St Giles. Kelly's
 // Oxfordshire, Oxford p.202 (Leicester 307768), Oxford Heritage Walks 6
@@ -30,45 +30,6 @@ export function blueBoar(g,row){
   court(g,439.06,379.1,7.21,12.1,-.23)
   wall(443.06,373.25,444.73,382.25,2.18)
   collegeYards(g,row)
-}
-
-// Front and corner from Oxford History's Bear pub photograph.
-// The Bear Inn wording is transcribed there from Taunt CC72/02272 (1901).
-// EA profiles along the eaves give ~7–8 m at ridge, below its neighbours.
-function bear(){
-  const f=run(477.94,363.95,474.94,356.54)
-  shell(f,9.62,6.75,1.59,plaster)
-  const end=face(f,-f.w/2,-4.81,-pi/2)
-  function casement(s,x,y,w,h,n){
-    casements(s.box,x,y,0,w,h,pane,cream,iron,n,2)
-  }
-  for(const u of [-1.93,1.67]){
-    casement(f,u,3.78,1.8,1.49,4)
-    casement(f,u,5.92,1.76,1.1,4)
-  }
-  for(const x of [-3.22,.18,3.39])casement(end,x,3.71,1.15,1.51,2)
-  sash(end,0,6.69,1.27,1.21)
-  for(const x of [-3.11,.24])casement(end,x,1.37,1.52,1.55,3)
-  end.box(0,.18,.06,9.59,.45,.19,iron)
-  end.box(0,4.98,.072,9.62,.121,.16,soot)
-  f.box(0,.12,.082,f.w,.46,.22,iron)
-  casement(f,-1.96,1.34,2.08,1.66,4)
-  f.box(1.18,1.12,.116,2.27,2.53,.26,iron)
-  for(const e of sides){
-    const x=1.18+e*.51
-    f.box(x,1.2,.255,.984,2.27,.122,'#29221d')
-    f.box(x,1.68,.322,.78,.993,.054,pane)
-    f.box(x,.65,.322,.73,.71,.061,iron)
-    f.box(x,1.68,.358,.049,1,.035,soot)
-    f.ball(1.18+e*.134,1.13,.39,.055,.056,.05,gilt)
-  }
-  f.box(0,2.61,.14,f.w-.15,.56,.27,iron)
-  f.sign('BEAR  INN',0,2.61,.321,3.34,.5,iron,gilt)
-  stack(f,1.79,7.97,-6.8,3,brick)
-  const bracket=face(f,-3.27,.83,pi/2)
-  bracket.box(0,4.7,0,1.76,.092,.1,iron)
-  bracket.beam(.69,4.24,0,-.29,4.7,0,.066,iron)
-  for(const e of sides)bracket.sign('BEAR INN',-.23,4.04,.081*e,1.16,.69,iron,gilt,e<0?pi:0)
 }
 
 // Wilkinson's University Gymnasium. Jackson's Oxford Journal 29 Jan

@@ -8,6 +8,7 @@ import {turlShops,turlBend,bendDepths} from './turlShops.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {marketGrid,edge as hallEdge} from '../../survey/marketSurvey.js'
+import {front as innFront,depth as innDepth} from '../../survey/maidenhead.js'
 
 // West side of the Turl, 1908. Plot tails and the kink at the Mitre entry
 // follow the OS 25-inch city plate. Earth at 441,216 (plan and both obliques)
@@ -40,20 +41,20 @@ function stack(s,x,y,z){
 }
 // Service buildings face the lanes, not the street. Keep the narrow cuts
 // between successive shop tails and grade the sills individually.
-function wing(a,b,A,B,d,h,r,wall=brick){
+function wing(a,b,A,B,d,h,r,wall=brick,blind=0){
   const s=range(a,b,A,B),w=s.w
   s.box(0,h/2-.4,-d/2,w,h+.8,d,wall)
   s.block(0,-d/2,w,d)
   roof(s,d,h,r,wall)
-  wingFront(s,d,h,r,w)
+  wingFront(s,d,h,r,w,blind)
 }
-function wingFront(s,d,h,r,backWidth){
+function wingFront(s,d,h,r,backWidth,blind=0){
   const w=s.w
   if(h>5)stack(s,w/2-.61,h+r*.55,-d*.55)
   const count=Math.max(1,Math.floor(w/2.65))
-  for(let i=0;i<count;i++){
+  for(let i=blind;i<count;i++){
     const u=w*((i+.5)/count-.5)
-    if(i===0){
+    if(i===blind){
       s.box(u,1.06,.055,1.42,2.41,.13,oak)
       for(const y of [.48,1.83])s.box(u,y,.14,1.38,.12,.09,lead)
       s.box(u,2.35,.08,1.65,.2,.28,ash)
@@ -65,6 +66,26 @@ function wingFront(s,d,h,r,backWidth){
   }
   s.box(0,h,.11,w,.16,.19,lead)
   s.cyl(w/2-.19,h/2,.17,.074,.074,h,lead,7)
+}
+
+// The last market aisle runs into the taller southern service wing at
+// a slight skew. Cut the wall and both slopes back to the same line.
+function marketBack(party){
+  const start=marketGrid(29.65,25),front=line(start,marketGrid(29.65,-10))
+  const d=4.15,h=5.16,r=1.48,end=intersect(front,party)
+  const s=range(...start,...end),w=s.w
+  const back=intersect(offset(front,-d),party),[u,v]=front.direction
+  const delta=(back[0]-end[0])*u+(back[1]-end[1])*v
+  const plan=[[-w/2,0],[w/2,0],[w/2+delta,-d],[-w/2,-d]]
+  masonryAssembly(s).add('market-back',s,prism(plan,-.8,h),material('ashlar',ash)).finish()
+  s.footprintPolygon(plan)
+  s.obstacle(delta/2,-d/2,w+delta,d)
+  const [a,b,c,e]=plan.map(([x,z])=>[x,h+.055,z])
+  const p=[-w/2,h+r+.055,-d/2],q=[(b[0]+c[0])/2,p[1],p[2]]
+  roofPlanes(s,{faces:[[a,b,q,p],[p,q,c,e]],colour:slate,thickness:.121})
+  s.gable(-w/2+.09,h,-d/2,.18,r,d,ash)
+  s.beam(...p,...q,.152,lead)
+  wingFront(s,d,h,r,w+delta)
 }
 // The low return runs up to 13 Turl. Its back eaves stop much
 // sooner at 14. Continue the front slope under both tall walls;
@@ -173,11 +194,14 @@ export function marketEast(){
   // Northern outhouses and the cross ranges behind the inn.
   wing(421.65,204.95,431.29,202.43,3.94,3.36,1.04)
   marketReturn()
-  wing(426,221.35,443.23,216.49,5.01,5.65,1.71,ash)
-  wing(428,227.82,445.75,222.41,6.62,7.93,2.13)
-  // Long back range against the market wall, parallel to its last aisle.
-  const edge=v=>marketGrid(29.65,v)
-  wing(...edge(25),...edge(-10),4.15,5.16,1.48,ash)
+  // The two service ranges meet the back of the Maidenhead at slightly
+  // different angles. Bed both gable ends within its outer 160 mm leaf.
+  const party=offset(line(...innFront),-innDepth+.078)
+  const tail=(a,b,...section)=>wing(...a,...intersect(line(a,b),party),...section)
+  tail([426,221.35],[443.23,216.49],5.01,5.65,1.71,ash)
+  const south=[428,227.82],turn=[445.75,222.41]
+  tail(south,turn,6.42,7.93,2.13,brick,1)
+  marketBack(line(south,turn))
   wing(438.77,239.3,447.33,236.76,4.28,3.16,1.12)
   wing(440,248.92,448.09,247.13,3.95,4.12,1.24)
   wing(440.25,261.96,450.1,260.74,6.2,7.29,2.02)

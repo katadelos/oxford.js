@@ -7,12 +7,13 @@ import {walkingGround} from '../src/survey/walkingGround.js'
 import {doorStride} from '../src/activity/doors.js'
 import {openLeaf,knobStation} from '../src/architecture/doorLeaf.js'
 import {uses} from '../src/activity/walks.js'
-import {reserveTerrain} from '../src/landscape/terrain.js'
+import {heightAt,reserveTerrain} from '../src/landscape/terrain.js'
 import {mm,survey,axis} from './survey-units.js'
 export {mm,survey,axis}
 import {world} from '../src/survey/southRoads.js'
 import {surveyed} from '../src/survey/coverage.js'
 import {crossesWater,randolphThreshold} from '../src/survey/levels.js'
+import {publicHouses} from '../src/survey/publicHouses.js'
 import {inValleyWater} from '../src/water/valley.js'
 import {drivingTerrain} from './sim-terrain.js'
 import {goodsLevel} from '../src/districts/west/goodsLevels.js'
@@ -120,7 +121,9 @@ async function entrances(){
     box((d.right?-1:1)*span*(knobStation(d.kind)-.5),69,36,39)
   }
   // Bespoke and paired leaves already contribute their own obstacles.
-  for(const t of [eagleThreshold,...lambThresholds,receptionThreshold,randolphThreshold]){
+  const paired=publicHouses.flatMap(({origin,rise,thresholds=[]})=>
+    thresholds.map(t=>({...t,level:()=>heightAt(...world(...origin))+rise})))
+  for(const t of [eagleThreshold,...lambThresholds,receptionThreshold,randolphThreshold,...paired]){
     const [x,z]=t.at.map(mm),[dx,dz]=t.normal.map(n=>Math.round(n*1e6))
     thresholds.push({x,z,y:mm(t.level()),dx,dz,width:mm(t.width),height:mm(t.height),
       node:-1,kind:t.kind,through:true})

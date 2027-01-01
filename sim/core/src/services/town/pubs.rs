@@ -1,4 +1,4 @@
-//! Public rooms on St Giles (1911), the Plain (1900) and Wheatsheaf Yard (1913).
+//! The public rooms. Dates and reconstruction notes accompany each house.
 //! Company, shifts, stock and orders staged.
 use super::*;
 
@@ -34,7 +34,7 @@ pub(super) fn measure(round: u64) -> (u32, u32) {
     }
 }
 
-// Flags select the corresponding grip in beerEngine.js.
+// Each engine has its own handle. Several houses share a pattern of brasswork.
 #[derive(Clone, Copy)]
 pub(super) enum Engine {
     Lamb = 0,
@@ -42,6 +42,21 @@ pub(super) enum Engine {
     Roebuck = 2,
     Cape = 3,
     Wheatsheaf = 4,
+    Bear,
+    Turf,
+    WhiteHorse,
+    Farmers,
+    KingsArms,
+    Plough,
+    Crown,
+    Coach,
+    StarGarter,
+    Maidenhead,
+    MarketVaults,
+    Plumbers,
+    Bookbinders,
+    CastleHotel,
+    Blenheim,
 }
 
 impl Engine {
@@ -50,29 +65,99 @@ impl Engine {
             Self::Eagle => 9 * HOUR + 25 * MIN,
             Self::Cape => 6 * HOUR + 45 * MIN,
             Self::Wheatsheaf => wheatsheaf::OPEN,
+            Self::Bear => bear::OPEN,
+            Self::Turf => turf::OPEN,
+            Self::WhiteHorse => white_horse::OPEN,
+            Self::Farmers => farmers::OPEN,
+            Self::KingsArms => kings_arms::OPEN,
+            Self::Plough => plough::OPEN,
+            Self::Crown => crown_inn::OPEN,
+            Self::Coach => coach_horses::OPEN,
+            Self::StarGarter => star_garter::OPEN,
+            Self::Maidenhead => maidenhead::OPEN,
+            Self::MarketVaults => market_vaults::OPEN,
+            Self::Plumbers => plumbers::OPEN,
+            Self::Bookbinders => bookbinders::OPEN,
+            Self::CastleHotel => castle_hotel::OPEN,
+            Self::Blenheim => royal_blenheim::OPEN,
             _ => 9 * HOUR,
+        }
+    }
+    fn pull(self) -> u32 {
+        match self {
+            Self::Lamb => PULL,
+            Self::Eagle => EAGLE_PULL,
+            Self::Cape => CAPE_PULL,
+            _ => ROEBUCK_PULL,
+        }
+    }
+
+    fn id(self) -> u32 {
+        // Preserve the five original handle identities. Allocate further
+        // fittings downwards from the end of the town range, away from
+        // the player-facing cast (including the Randolph at 280).
+        match self {
+            Self::Lamb | Self::Eagle | Self::Roebuck | Self::Cape | Self::Wheatsheaf => {
+                FIRST + 273 + self as u32
+            }
+            _ => crate::protocol::entity::BELL - 1 - (self as u32 - Self::Bear as u32),
         }
     }
 }
 
-// The Cape handle remains visible at rest. Drive the pull from the
-// actual keeper's gesture, so an empty house cannot operate the engine.
-pub(crate) fn cape_engine(city: &City, keeper: Option<Pose>) -> Option<Pose> {
-    let bar = cape_bar();
-    let (x, z) = bar.at_pump;
-    let base = city.ground(x, z, 5000, false)?[2];
-    let floor = city.deck(x, z, base, true).ok()?.unwrap_or(base);
-    let phase = keeper
-        .filter(|p| p.action & 255 == CAPE_PULL)
-        .map_or(0, |p| p.action >> 16);
-    Some(lever(bar.engine, bar.at_pump, bar.facing, floor, phase))
+const CAPE: &str = "Cape of Good Hope";
+const HOUSES: [(&str, fn() -> Bar); 17] = [
+    (CAPE, cape_bar),
+    (wheatsheaf::HOUSE, wheatsheaf::bar),
+    (bear::HOUSE, bear::bar),
+    (turf::HOUSE, turf::bar),
+    (white_horse::HOUSE, white_horse::bar),
+    (farmers::HOUSE, farmers::bar),
+    (kings_arms::HOUSE, kings_arms::bar),
+    (plough::HOUSE, plough::bar),
+    (crown_inn::HOUSE, crown_inn::bar),
+    (coach_horses::HOUSE, coach_horses::bar),
+    (star_garter::HOUSE, star_garter::bar),
+    (maidenhead::HOUSE, maidenhead::bar),
+    (market_vaults::HOUSE, market_vaults::bar),
+    (plumbers::HOUSE, plumbers::bar),
+    (bookbinders::HOUSE, bookbinders::bar),
+    (castle_hotel::HOUSE, castle_hotel::bar),
+    (royal_blenheim::HOUSE, royal_blenheim::bar),
+];
+
+// A handle stays in its house after closing. Only a keeper at that
+// particular spindle can move it, even when the same fit occurs nearby.
+#[derive(Default)]
+pub(crate) struct Handles([u32; HOUSES.len()]);
+
+impl Handles {
+    pub(crate) fn observe(&mut self, booking: &Booking, p: Pose) {
+        if let Some(i) = booking.house() {
+            let bar = HOUSES[i].1();
+            if p.action & 255 == bar.engine.pull() && (p.x, p.z) == bar.at_pump {
+                self.0[i] = p.action >> 16;
+            }
+        }
+    }
+
+    pub(crate) fn poses(self, city: &City) -> impl Iterator<Item = Pose> + '_ {
+        HOUSES
+            .into_iter()
+            .zip(self.0)
+            .filter_map(move |((_, build), phase)| {
+                let bar = build();
+                let floor = bar.floor(city)?;
+                Some(lever(bar.engine, bar.at_pump, bar.facing, floor, phase))
+            })
+    }
 }
 
-pub(super) fn lever(engine: Engine, at: Point, facing: Point, y: i32, action: u32) -> Pose {
+fn lever(engine: Engine, at: Point, facing: Point, y: i32, action: u32) -> Pose {
     let (x, z) = at;
     let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
     Pose {
-        id: FIRST + 273 + engine as u32,
+        id: engine.id(),
         kind: kind::BEER_ENGINE,
         x,
         y,
@@ -80,11 +165,9 @@ pub(super) fn lever(engine: Engine, at: Point, facing: Point, y: i32, action: u3
         dx,
         dz,
         action,
-        // The Wheatsheaf has its own handle, mounted at the same
-        // height and throw as the four-way engine at the Roebuck.
         flags: match engine {
-            Engine::Wheatsheaf => Engine::Roebuck as u32,
-            _ => engine as u32,
+            Engine::Lamb | Engine::Eagle | Engine::Cape => engine as u32,
+            _ => Engine::Roebuck as u32,
         },
         ..Pose::default()
     }
@@ -138,12 +221,41 @@ fn distance(a: Point, b: Point) -> u64 {
 }
 
 impl Booking {
+    fn house(&self) -> Option<usize> {
+        HOUSES.iter().position(|(name, _)| self.name == *name)
+    }
+
+    pub(crate) fn resident_bar(&self) -> bool {
+        self.at_counter() && self.house().is_some()
+    }
+
+    // Keep households' established appointments when more houses open
+    // on the same streets. Within a group, visit entrances in survey order.
+    pub(crate) fn allocation_group(&self) -> u8 {
+        match self.name {
+            CAPE | wheatsheaf::HOUSE => 0,
+            bear::HOUSE
+            | turf::HOUSE
+            | white_horse::HOUSE
+            | farmers::HOUSE
+            | kings_arms::HOUSE
+            | plough::HOUSE => 1,
+            _ if self.house().is_some() => 2,
+            _ => 0,
+        }
+    }
+
     pub(crate) fn in_yard(&self) -> bool {
         matches!(self.name, wheatsheaf::HOUSE | wheatsheaf::LODGE)
     }
 
     pub(crate) fn lodge(&self) -> bool {
         self.name == wheatsheaf::LODGE
+    }
+
+    pub(crate) fn drinking(&self) -> bool {
+        // The Castle was a temperance hotel. Its pump serves soft drinks.
+        !self.keeper && !matches!(self.name, wheatsheaf::LODGE | castle_hotel::HOUSE)
     }
 
     fn floor(&self, city: &City, at: Point, leg: usize) -> Option<i32> {
@@ -255,6 +367,7 @@ impl Booking {
         tick: u64,
         elapsed: u64,
         left: u64,
+        served: bool,
     ) -> Option<Pose> {
         let speed = u64::from(pace.min(1180));
         let mut d = elapsed.min(left) * speed / HZ;
@@ -279,12 +392,8 @@ impl Booking {
         }
         let walking = leg < self.route.len();
         if self.keeper && !walking {
-            let bar = if self.in_yard() {
-                wheatsheaf::bar()
-            } else {
-                cape_bar()
-            };
-            let job = duty(&bar, tick % DAY, id);
+            let bar = HOUSES[self.house()?].1();
+            let job = duty(&bar, tick % DAY, id, served);
             let (x, z) = job.at;
             let (dx, dz) = direction((job.toward.0 - x) * 100, (job.toward.1 - z) * 100);
             return Some(Pose {
@@ -294,7 +403,7 @@ impl Booking {
                 z,
                 dx,
                 dz,
-                y: self.floor(city, job.at, leg)?,
+                y: bar.floor(city)?,
                 speed: job.pace as i32,
                 travel: (job.age * u64::from(job.pace) / HZ) as i32,
                 flags: bits::pack_pace(job.pace.max(950)),
@@ -307,6 +416,8 @@ impl Booking {
         let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
         let (task, item, age) = if walking {
             (IDLE, 0, elapsed)
+        } else if self.order.is_some() && !served {
+            (LISTEN, 0, elapsed)
         } else {
             self.company(tick % DAY)
         };
@@ -357,6 +468,15 @@ struct Duty {
 }
 
 impl Bar {
+    fn floor(&self, city: &City) -> Option<i32> {
+        if matches!(self.engine, Engine::Wheatsheaf) {
+            return wheatsheaf::height(city, self.at_pump, 2, false);
+        }
+        let (x, z) = self.at_pump;
+        let base = city.ground(x, z, 5000, false)?[2];
+        Some(city.deck(x, z, base, true).ok()?.unwrap_or(base))
+    }
+
     fn takes_order(&self, start: u64, drinking: u64) -> bool {
         start >= self.engine.opening()
             && start + drinking + 15 * HZ < 23 * HOUR
@@ -366,7 +486,7 @@ impl Bar {
 
 // Each resident keeper and the two St Giles servers use the same sequence.
 // Only the employer decides when a particular keeper is here.
-fn duty(bar: &Bar, time: u64, id: u32) -> Duty {
+fn duty(bar: &Bar, time: u64, id: u32, served: bool) -> Duty {
     let order = *bar.approach.last().unwrap();
     // Independent rounds with a common service at 19:15.
     let cycle = bar.interval * MIN;
@@ -375,7 +495,7 @@ fn duty(bar: &Bar, time: u64, id: u32) -> Duty {
     let serial = (start / cycle) as u32;
     let drinking = 5 * MIN + (serial as u64 * 41 % 149) * HZ;
     let (filling, full) = measure(serial.into());
-    let t = if bar.takes_order(start, drinking) {
+    let t = if served && bar.takes_order(start, drinking) {
         round
     } else {
         cycle
@@ -418,12 +538,7 @@ fn duty(bar: &Bar, time: u64, id: u32) -> Duty {
             item: filling,
             age: t - arrive,
             pace: 0,
-            task: match bar.engine {
-                Engine::Lamb => PULL,
-                Engine::Cape => CAPE_PULL,
-                Engine::Eagle => EAGLE_PULL,
-                Engine::Roebuck | Engine::Wheatsheaf => ROEBUCK_PULL,
-            },
+            task: bar.engine.pull(),
         }
     } else {
         let wiping = (time + id as u64 * HZ) % (53 * HZ);
@@ -452,7 +567,7 @@ fn serve(s: &mut Street, bar: Bar, keeper: Person) {
     let Some(floor) = s.floor(bar.at_pump) else {
         return;
     };
-    let d = duty(&bar, s.t, keeper.id);
+    let d = duty(&bar, s.t, keeper.id, true);
     let draw = matches!(d.task, PULL | EAGLE_PULL).then_some(d.age);
     s.engine(bar.engine, bar.at_pump, bar.facing, floor, draw);
     if s.t >= bar.engine.opening() && s.t < 23 * HOUR {
@@ -767,7 +882,7 @@ fn appointments() -> Vec<Booking> {
         &[(1243, 1345), (1552, 1701), (1917, 2117)],
     );
     super::roebuck::customers(&mut out);
-    let name = "Cape of Good Hope";
+    let name = CAPE;
     let bar = cape_bar();
     // An inferred weekday rota. Keep the window tables in use on the
     // morning walk to work. Both changes of keeper fall between rounds.
@@ -895,5 +1010,20 @@ fn appointments() -> Vec<Booking> {
         &[(1312, 1433), (1742, 1921), (1956, 2132)],
     );
     wheatsheaf::appointments(&mut out);
+    bear::appointments(&mut out);
+    turf::appointments(&mut out);
+    white_horse::appointments(&mut out);
+    farmers::appointments(&mut out);
+    kings_arms::appointments(&mut out);
+    plough::appointments(&mut out);
+    crown_inn::appointments(&mut out);
+    coach_horses::appointments(&mut out);
+    star_garter::appointments(&mut out);
+    maidenhead::appointments(&mut out);
+    market_vaults::appointments(&mut out);
+    plumbers::appointments(&mut out);
+    bookbinders::appointments(&mut out);
+    castle_hotel::appointments(&mut out);
+    royal_blenheim::appointments(&mut out);
     out
 }

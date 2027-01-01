@@ -1,4 +1,7 @@
 import {paradiseCourts} from './paradiseStreetCourts.js'
+import {frontage,depth as farmersDepth} from '../../survey/farmers.js'
+import {farmersRooms,farmersCasement,jettyFront,verge,eaves,spout,rainPipe,flueHead,serviceHead,yardCoping,tapHood} from './farmersRooms.js'
+import {farmersBill,farmersLantern} from './farmersFurniture.js'
 import {oldMalthouse} from './paradiseStreetMalt.js'
 import {paving,divide} from './churchSouthFabric.js'
 import {Color} from 'three'
@@ -8,10 +11,10 @@ import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
-import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
+import {downpipe} from '../../architecture/roofs/rainwater.js'
 import {sweep} from '../../architecture/geometry/surfaces.js'
 import {facingDepth as leaf} from '../../core/facade.js'
-import {run,face,gradedSill,stack,wall,iron,slate,oak,stone,cream,pi,sides} from '../../architecture/range.js'
+import {run,face,gradedSill,stack,wall,iron,slate,oak,stone,pi,sides} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
 const wash=material('render','#dbc6a2'),tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'
@@ -44,104 +47,101 @@ function range(id,from,to,depth,eaves,rise,wall,source,inferred,cover=tile,ends=
 // stacks. Image 1, 2025, shows the left gable beyond the middle.
 // NHLE 1111745 locates the jetty on the north. Omit modern hanging sign.
 export function jollyFarmers(){
-  const p=run(2.08,461.13,-6.62,460.93),w=p.w,d=5.18,h=5.34
+  const p=run(...frontage),w=p.w,d=farmersDepth,h=5.34
   const base=-1.22,soffit=2.36,jetty=.41,breast=2.58
   const source='OS 25-inch PH, POX0077887 (1901), MOX City Stories 920.2, NHLE 1111745, EA DSM ridge ~8 m'
   const model=building(p,{id:'paradise/jolly-farmers',width:w,depth:d,eaves:h,
-    roof:{rise:2.53,cover:tile},period,source,wall:wash,
-    inferred:'Jetty depths, tile colours, rear openings, sign lettering and poster design'})
+    roof:{rise:2.53,cover:tile},period,source:source+', CAMRA Oxford guide (2015), two surviving low-beamed rooms',wall:wash,
+    inferred:'Jetty depths, tile colours, joinery profiles, leadwork, drainage, rear openings, lettering, poster, room division and fittings'})
   const dado=material('render','#874330')
-  p.block(0,-d/2,w,d)
-  p.box(0,(base+soffit)/2,-d/2,w,soffit-base,d-2*leaf,dado)
+  p.footprint(0,-d/2,w,d)
   const bar=model.elevation('front',p,{base,top:soffit,wall:dado,skin:true})
   const back=model.elevation('rear',face(p,0,-d,pi),{base,wall:wash,skin:true})
-  for(const [id,x] of [['tap',-1.52],['parlour',.91]]){
-    entry(bar,id,x,.934,2.04,oak)
-    for(const k of sides)bar.box(x+k*.513,1.14,.03,.093,2.18,.152,tar)
-    bar.box(x,2.23,.042,1.22,.094,.224,tar)
-  }
-  light(bar,'tap-light',-3.21,1.35,1.94,1.21,4,4,'casement',tar)
-  light(bar,'snug',-.33,1.45,.87,1.14,2,4,'casement',tar)
-  light(bar,'parlour-light',2.65,1.4,1.39,1.27,3,4,'casement',tar)
+  farmersRooms(bar,back,base,soffit,dado)
   bar.course({y:.19,height:.33,depth:.084,material:'#5e3025'})
-  p.box(-3.17,2.08,.11,2.35,.081,.32,oak)
+  tapHood(p,-3.17,2.08,2.35)
   p.box(0,(soffit+breast)/2,(jetty+leaf-d)/2,w+.035,breast-soffit,d+jetty-leaf,tar)
-  for(let x=-4.1;x<4.21;x+=.64)p.box(x,soffit-.057,.211,.153,.118,.475,oak)
-  p.box(-2.62,2.41,.464,3.44,.37,.128,oak)
-  p.sign('JOLLY  FARMERS',-2.62,2.41,.535,3.39,.344,tar,'#ffe9b6')
+  const fronts=[{id:'east',span:3.15,rise:2.39,z:.59},{id:'west',span:2.86,rise:2.51,z:.49}]
+    .map((g,i)=>({...g,x:sides[i]*(w-g.span)/2}))
+  jettyFront(p,fronts)
   p.box(0,(h+breast)/2,(jetty-d)/2,w,h-breast,d+jetty-2*leaf,wash)
   const ridge=(jetty-d)/2
   const wings=[{width:w+.14,y:h,z:ridge,depth:d+jetty+.16,rise:2.53}]
   for(const k of sides)p.gable(k*(w/2-.088),h,ridge,.176,2.53,d+jetty,wash)
-  for(const [id,k,span,rise,z] of [['east',-1,3.15,2.39,.59],['west',1,2.86,2.51,.49]]){
-    const x=k*(w-span)/2,depth=z-ridge
+  for(const {id,x,span,rise,z} of fronts){
+    const depth=z-ridge
     const f=gable(model,id+'-gable',face(p,x,z),span,breast,h,rise,wash)
     p.box(x,(h+breast)/2,(z+jetty)/2-leaf,span,h-breast,z-jetty,wash)
     p.box(x,breast-.079,(z+jetty)/2,span,.166,z-jetty,tar)
     wings.push({x,y:h,z:(z+ridge+.12)/2,width:depth+.12,depth:span+.102,rise,yaw:pi/2})
-    for(const side of sides)f.beam(side*(span/2+.03),h-.07,.111,0,h+rise+.056,.111,.104,tar)
-    light(f,'chamber',0,4.02,1.34,1.23,3,4,'casement',tar)
-    f.box(0,3.29,.052,1.56,.101,.253,oak)
-    light(f,'loft',0,6.12,1.02,.81,3,3,'casement',tar)
-    f.box(0,6.64,.09,1.33,.117,.23,oak)
+    verge(f,span/2+.051,h,rise,.118)
+    farmersCasement(f,'chamber',0,4.02,1.34,1.23,3,4)
+    farmersCasement(f,'loft',0,6.12,1.02,.81,3,3)
   }
   const centre=model.elevation('landing',face(p,.145,jetty),{width:w-6.01,base:breast,skin:true})
-  light(centre,'stair',-.725,4.47,.91,1.28,2,4,'casement',tar)
-  gutter(centre,{path:[[-1.35,h-.02,0],[1.35,h-.04,0]]})
-  const chimneys=[[-3.88,8.22,2],[3.91,7.79,2]]
-  roofPlanes(p,{wings,colour:tile,thickness:.096,openings:chimneys.map(([x,,n])=>({
-    plan:roofFootprint({x,z:ridge,width:n*.388+.17,depth:.736}),apron:.12,upstand:.133}))})
-  for(const [x,y,n] of chimneys)stack(p,x,y,ridge,n,red)
-  // Bracket lamp above the return, visible in the early photograph.
-  const lantern=retain(p,'farmers-lamp')
-  lantern.box(3.99,3.4,.811,.062,.068,.86,iron)
-  lantern.beam(3.99,3.04,.48,3.99,3.4,1.12,.048,iron)
-  p.cyl(3.99,3.09,1.16,.193,.131,.4,{gas:'#f8d593'},4)
-  lantern.cyl(3.99,3.37,1.16,.045,.25,.177,iron,4)
-  for(const k of sides)lantern.beam(3.99+k*.136,2.88,1.16,3.99+k*.192,3.29,1.16,.03,iron)
-  for(const x of [-4.24,4.23])downpipe(p,{head:false,path:[[x,5.32,.646],[x,2.31,.646],
-    [x,2.08,.107],[x,.17,.107],[x,.073,.216]]})
-  // MOX 920.2 has a standing man holding a tilted board on the poster.
-  const flank=face(p,w/2,-2.59,pi/2)
-  const side=retain(face(flank,-.589,0),'farmers-poster')
-  side.box(-.63,1.35,.029,1.64,1.99,.064,'#49362b')
-  side.box(-.63,1.35,.076,1.52,1.87,.045,'#49342d')
-  for(const k of sides){
-    side.box(-.63+k*.742,1.35,.1,.036,1.87,.039,cream)
-    side.beam(-.32,1.18,.11,-.32+k*.145,.716,.11,.079,cream)
+  farmersCasement(centre,'stair',-.725,4.47,.91,1.28,2,4)
+  // The lower end disappears into the deeper cheek, clear of the
+  // head of the stair light. Concealed runs within the jets are inferred.
+  eaves(centre,-1.351,1.351,h-.068,.037,.025)
+  spout(centre,[[-1.207,h-.141,.131],[-1.207,h-.183,.131],[-1.237,h-.21,.131],
+    [-1.374,h-.219,.131]])
+  eaves(back,-w/2+.038,1.565,h-.066,.048,.037)
+  rainPipe(back,-w/2+.155,h-.263,.136,0)
+  for(const {x,z} of fronts){
+    const k=Math.sign(x),u=k*(w/2-.131)
+    rainPipe(p,u,h-.202,z+.103,z,{jog:true})
+    spout(p,[[u,h-.047,z-.023],[u,h-.047,z+.079],[u,h-.065,z+.103],[u,h-.093,z+.103]])
   }
-  side.box(-.32,1.397,.107,.216,.48,.043,cream)
-  side.beam(-.342,1.54,.139,-.612,1.644,.139,.067,cream)
-  side.beam(-.269,1.473,.139,-.468,1.327,.139,.067,cream)
-  side.ball(-.32,1.741,.128,.1,.108,.046,cream)
-  side.box(-.816,1.53,.129,.9,.269,.034,cream,0,-.414)
-  side.box(-.63,.54,.125,1.45,.16,.034,cream)
-  downpipe(flank,{head:false,path:[[-.2,7.67,.09],[-.2,.15,.09],[-.2,.058,.21]]})
-  light(back,'service',3.24,1.45,.98,1.14,2,3,'casement',tar)
-  light(back,'attendant',3.24,3.96,.94,.95,2,3,'casement',tar)
+  for(const k of sides)verge(face(p,k*w/2,ridge,k*pi/2),wings[0].depth/2,h,2.53,.069)
+
+  const chimneys=[[-3.88,8.22],[3.91,7.79]]
+  roofPlanes(p,{wings,colour:tile,thickness:.096,openings:chimneys.map(([x])=>({
+    plan:roofFootprint({x,z:ridge,width:.946,depth:.736}),apron:.12,upstand:.133}))})
+  for(const [x,y] of chimneys)flueHead(p,x,y,ridge,red)
+  farmersLantern(p)
+  const flank=face(p,w/2,-2.59,pi/2)
+  farmersBill(face(flank,-1.219,0))
+  // Phipson's dark vertical goes all the way up the verge to the
+  // shoulder of the chimney. Read it as an open vent, not an eaves outlet.
+  rainPipe(flank,-.2,8.734,.157,0,{vent:true})
+  farmersCasement(back,'attendant',3.24,3.96,.94,.95,2,3)
   // Two successive gables in Phipson. The rear roof runs east, lower,
   // towards the small still-house and turns with the splay of the yard.
   const tail=4.247
   const rear=range('jolly-farmers/return',p.survey(w/2+1.501,-d-tail),
     p.survey(w/2-5.959,-d-tail),tail,4.92,1.83,wash,
     source,'Rear windows, rubble height and roof pitch')
-  const west=rear.ends[-1]
-  west.course({y:.745,height:3.17,depth:.066,material:dado})
-  light(west,'landing',.14,3.42,.68,.87,2,3,'casement',tar)
-  downpipe(west,{head:false,path:[[-2.01,4.89,.09],[-2.01,.13,.09],[-2.01,.067,.18]]})
-  light(rear.front,'yard',-.41,3.51,1.05,1.07,2,3,'casement',tar)
+  const west=rear.ends[-1],band={y:.745,height:3.17+2*(bar.datum-west.datum),depth:.066,material:dado}
+  west.course(band)
+  west.box(-tail/2,band.y,0,.066,band.height,.066,dado)
+  // Carry the band round the exposed shoulder, to the return of the
+  // main range. Its top follows a single level across the two datums.
+  rear.rear.course({...band,from:rear.rear.w/2-1.501,to:rear.rear.w/2})
+  farmersCasement(west,'landing',.14,3.42,.68,.87,2,3)
+  rainPipe(west,-2.01,4.715,.122,.033,{sideFeed:true})
+  eaves(rear.rear,rear.rear.w/2-1.504,rear.rear.w/2,4.872,.081,-.024)
+  spout(west,[[-2.299,4.781,-.12],[-2.299,4.773,.077],[-2.254,4.771,.122],
+    [-2.07,4.765,.122],[-2.021,4.736,.122]])
+  eaves(rear.front,-3.76,3.76,4.852,.084,.044)
+  rainPipe(rear.front,-3.529,4.634,.163,0)
+  farmersCasement(rear.front,'yard',-.41,3.51,1.05,1.07,2,3)
   entry(rear.front,'cellar',-1.76,.92,1.96,oak)
+  serviceHead(rear.front,-1.76,.92,1.96,gradedSill(rear.front,-1.76,.92,.12))
   const outhouse=range('jolly-farmers/still',[-2.94,471.88],[-3.28,473.89],2.13,2.43,.94,red,
     source,'Yard door, eaves and roof pitch')
   entry(outhouse.front,'door',0,.82,1.94,oak)
+  serviceHead(outhouse.front,0,.82,1.94,gradedSill(outhouse.front,0,.82,.12))
+  eaves(outhouse.front,-.99,.99,2.353,.086,.029)
+  rainPipe(outhouse.front,-.849,2.155,.172,0)
   const yard=run(-8.33,470.3,-10.62,481.3),t=.35
   const screen=building(yard,{id:'paradise/jolly-farmers/yard',period,source,width:yard.w,
     eaves:2.54,depth:t,wall:red,inferred:'Door detail, coping height and bond'})
   const door=screen.elevation('front',yard,{base:-1.2,skin:true})
   yard.box(0,.67,-(t+leaf)/2,yard.w,3.74,t-leaf,red)
   yard.block(0,-t/2,yard.w,t)
-  yard.box(0,2.56,-t/2,yard.w+.1,.15,.45,tile)
+  yardCoping(yard,t)
   entry(door,'yard',-2.8,1.05,2.13,paint,{kind:'boarded'})
+  serviceHead(door,-2.8,1.05,2.13,gradedSill(door,-2.8,1.05,.12))
   for(const edge of [[-10.62,481.3,-9.98,485.1],[-9.98,485.1,-7.74,488.03],[-7.74,488.03,-3.06,489.98]])
     wall(...edge,2.18,red)
 }

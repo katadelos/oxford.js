@@ -804,9 +804,14 @@ pub(super) fn assign(
     }
     super::cooper::assign(city, network, seed, &mut residents);
     if !rush {
-        super::pubs::assign(city, network, seed, &mut residents);
+        super::pubs::assign(city, network, seed, &mut residents, &zones, false);
     }
     super::cooper::orders::assign(city, network, seed, &mut residents);
+    // The central bars draw on the same households as the works.
+    // Honour their existing shifts, visits and parcel collections.
+    if !rush {
+        super::pubs::assign(city, network, seed, &mut residents, &zones, true);
+    }
     for person in &mut residents {
         if !matches!(person.role, Role::Dependent | Role::Unassigned) {
             person.start(city, start);

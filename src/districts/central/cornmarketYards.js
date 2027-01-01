@@ -1,5 +1,6 @@
 import {facade,facingDepth} from '../../core/facade.js'
 import {retain} from '../../core/placement.js'
+import {crownInn} from './crownInn.js'
 import {crownGrid} from '../../survey/marketSurvey.js'
 import {masonry} from '../../architecture/materials.js'
 import {run,face,pitch,stack,opening,door,sash,arch,pi,sides,cream,oak,iron,slate,pane,brick,gilt} from '../../architecture/range.js'
@@ -55,38 +56,8 @@ function workshop(x,z,X,Z,d,h,r,c,roof){
   return f
 }
 
-// Oxford History, 58/59 Cornmarket, 1876 plan extract and Feb 2009
-// courtyard photograph. John Taylor, 1911 census. The converted stables
-// run down the south side, with a much lower projecting bar at the entry.
 function crownYard(){
-  const pub=shed(-16.45,3.53,-39.11,1.37,5.73,5.72,1.41,lime)
-  for(const x of [-9.46,-6.62,-3.17,.29,3.64,7.24,9.64]){
-    sash(pub,x,4.38,x===.29?.86:1.22,1.71,2)
-    if(x===-3.17||x===3.64)door(pub,x,1.29,2.39,ink)
-    else opening(pub,x,1.62,1.59,1.59,3,2,cream)
-  }
-  for(const x of [-10.87,-.69,10.75])pub.cyl(x,2.81,.22,.074,.074,5.7,iron,7)
-  for(const x of [-8.16,6.21])stack(pub,x,6.67,-2.94,3,brick)
-  const bar=face(pub,-6.87,1.22)
-  bar.box(0,1.21,-.64,6.66,3.75,1.28,ink)
-  bar.block(0,-.64,6.66,1.28)
-  for(const x of [-2.21,0,2.21]){
-    opening(bar,x,1.65,1.67,1.8,3,2,cream)
-    bar.box(x,.37,.135,1.83,.44,.14,oak)
-    bar.box(x,.37,.22,1.67,.31,.05,ink)
-  }
-  for(const x of [-3.24,-1.11,1.11,3.24]){
-    bar.box(x,1.49,.29,.14,3.03,.18,ink)
-    bar.box(x,2.73,.32,.27,.19,.27,gilt)
-  }
-  bar.box(0,3.09,-.55,6.94,.19,1.89,cream)
-  pub.sign('THE  CROWN  INN',.31,3.06,.23,6.76,.66,ink,gilt)
-  pub.sign('JOHN  TAYLOR',3.65,2.63,.32,1.81,.25,ink,cream)
-  for(const x of [-2.28,2.77,9.51]){
-    pub.box(x,2.94,.53,.07,.08,.94,iron)
-    pub.cyl(x,2.69,.91,.21,.13,.44,{gas:'#f6c57e'},4)
-    pub.cyl(x,2.98,.91,.04,.29,.17,iron,4)
-  }
+  crownInn()
   // The yard continues past the public rooms almost to Hyde’s works.
   workshop(-39.11,1.37,-67.2,-1.48,6.65,5.86,1.91,stock,clay)
   workshop(-67.2,1.19,-67.1,-4.677,3.6,4.36,1.54,brick)

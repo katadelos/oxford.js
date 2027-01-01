@@ -16,6 +16,8 @@ import {shopBlind} from '../../architecture/shopBlind.js'
 import {recessedShop} from '../../architecture/shopfront.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {aclandGarden,chambers,cottage,freebornWing,prichardWing} from './theatreCourts.js'
+import {coachHorses} from './coachHorses.js'
+import {depth as coachDepth} from '../../survey/coachHorses.js'
 import {retain} from '../../core/placement.js'
 
 // 1905. W.A. Pantin, Oxoniensia II (1937), fig.29, pls XIV–XVI.
@@ -92,64 +94,11 @@ function rail(f,x,y,w,projection){
     p.ball(x+u,y+.193,projection,.023,.033,.022,iron)
   }
 }
-// POX0110766 (F.A. Bellamy, 1900): three superposed triples, the
-// hoods framed as little triangles. Only the lowest light has an apron.
-// The pub projects in front of No.36. Pantin p.197 places the stair at
-// the NE corner and gives it a single room and a transverse pair of gables.
+// 1905. F.A. Bellamy POX0110766 (1900) and Pantin, fig.29, pl.XV B,
+// p.197. Keep the single cell and the corner at No. 2 Parks Road.
 function coach(){
-  const house=plot(11,35,7.18,8.116,2.885,lime,'POX0110766. Pantin p.197. Coach & Horses.',tile)
-  const w=run(...house.from,...house.to).w,h=house.eaves
-  const gable=joinedGable(house,{id:'south-gable',x:0,width:3.912,z:.118,rise:2.748,coping:oak})
-  house.roof.crossings=[gable.wing]
-  house.gableEnds=[1]
-  const {front:f,ends}=streetRange(house),side=ends[1],attic=gable.build(f)
-  for(const [i,[b,y,ht]] of [[f,4.128,1.307],[f,6.452,1.292],[attic,8.665,.915]].entries()){
-    const width=i===2?1.32:1.523
-    light(b,'triple-'+i,0,y,width,ht,3,4,oak,'casement')
-    for(const k of sides){
-      b.box(k*width*.167,y,.005,.064,ht,.133,oak)
-      b.box(k*(width/2+.039),y,.032,.079,ht+.064,.165,oak)
-      b.beam(k*.397,y+ht/2+.128,.086,0,y+ht/2+.52,.086,.081,oak)
-    }
-    head(b,0,y+ht/2,width,ovolo(oak))
-    b.box(0,y-ht/2-.072,.051,width+.199,.096,.236,oak)
-  }
-  for(const k of sides){
-    f.box(k*.703,3.198,.078,.112,.418,.172,oak)
-    f.beam(k*.709,3.295,.089,k*.821,3.044,.089,.074,oak)
-  }
-  f.box(0,3.16,.068,1.38,.364,.134,umber)
-  f.sign('COACH & HORSES',0,3.158,.139,1.294,.217,umber,'#e3c38b')
-  for(const a of [f,side]){
-    const centre=a===f?0:-.943
-    for(const [l,r] of [[-a.w/2,centre-.558],[centre+.558,a.w/2]]){
-      const n=Math.round((r-l)/.55),dx=(r-l)/n
-      for(let i=0;i<n;i++){
-        const x=l+(i+.5)*dx
-        a.box(x,.409,.013,dx-.012,.552,.076,material('wood',umber))
-        a.box(x,.412,.053,dx-.086,.452,.018,ovolo(oak))
-      }
-      for(const y of [.109,.757])a.box((l+r)/2,y,.036,r-l,.126,.178,y<.2?stone:ovolo(oak))
-    }
-    for(const y of [2.776,2.916])a.box(0,y,.036,a.w,.126,.178,ovolo(oak))
-  }
-  for(const k of sides){
-    const x=k*1.308
-    light(f,'bar-'+k,x,1.721,1.482,1.743,3,3,oak,'fixed')
-    f.box(x,2.263,.027,1.537,.069,.132,oak)
-    for(const j of sides)f.box(x+j*.791,1.721,.044,.1,1.785,.194,oak)
-  }
-  door(f,'public-bar',0,oak,.956,.401,.116,2.086,oak)
-  const d=side.w
-  door(side,'parks-entry',-.943,oak,.982,.423,.131,2.075,oak)
-  for(const x of [-2.374,.646,2.275]){
-    light(side,'return-'+x,x,1.697,1.278,1.704,2,3,oak,'fixed')
-    for(const [i,y] of [4.147,6.426].entries())light(side,'chamber-'+x+'-'+i,x,y,1.113,1.389,2,3,umber)
-  }
-  light(side,'stair',.082,h+1.041,1.276,1.126,2,3,oak,'casement')
-  // Pantin fig.29. The stair wall is shared with 2 Parks Road.
-  stack(f,.611,10.549,-d/2,4,brick)
-  pipe(f,w/2-.14,8.217)
+  coachHorses(plot(11,35,coachDepth,8.116,2.748,lime,
+    'Bellamy POX0110766. Pantin p.197. Coach & Horses.',tile))
 }
 
 // At No.36 the attic is tucked behind a high false eaves. The 1900

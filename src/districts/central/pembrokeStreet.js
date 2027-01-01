@@ -1,3 +1,4 @@
+import {royalBlenheim} from './royalBlenheim.js'
 import {pembrokeRepository,pembrokeJetties,pembrokeYards,
   ebbesNorthShops,ebbesBreweryApproach,ebbesGateShops,ebbesBacks} from './pembrokeStreetShops.js'
 
@@ -38,32 +39,7 @@ export function pembrokeStreet({range,face,court}){
   }
   gate.sign('CITY BREWERY',0,3.8,.05,5.19,.66,green,white)
 
-  // Quinton's Royal Blenheim (1898), tile hanging below a jettied,
-  // half-timbered pair of gables. The side wing turns north with the road.
-  const pub=range(222.1,459.4,235.45,460.1,1,8.13,8.84,red,3.59,clay)
-  const wing=range(216.8,446.1,221.89,459.39,1,7.67,8.81,red,3.42,clay,0,pub.model)
-  function bar(f){
-    f.b(0,6.33,.16,f.w,4.89,.46,white)
-    for(const y of [3.94,5.34,8.65])f.b(0,y,.42,f.w,.2,.26,oak)
-    for(let i=-6;i<=6;i++)f.b(i*f.w/12,6.29,.416,.125,4.73,.16,oak)
-    for(let i=-2;i<=2;i++){
-      const u=i*f.w/5
-      if(i===-1)f.b(u,1.5,.13,1.64,3.03,.38,oak)
-      f.sash(u,1.94,i===-1?1.08:2.16,1.87,3,oak,.21)
-      f.sash(u,6.87,1.89,2.06,3,white,.43)
-      for(const k of [-1,1])f.line(u,4,k*1.02+u,5.3,.51,.12,oak)
-    }
-    for(const k of [-1,1]){
-      const u=k*f.w*.29
-      f.peak(u,8.7,4.63,2.31,white)
-      for(const j of [-1,1])f.line(u+j*2.49,8.66,u,11.24,.47,.28,oak)
-      f.sash(u,9.47,1.29,1,3,oak,.35)
-      f.b(k*4.57,11.35,-4,.94,3.91,1.47,red)
-    }
-    f.b(0,3.47,.3,f.w,.73,.49,'#511e1a')
-    f.sign('THE ROYAL BLENHEIM',0,3.46,.562,9.3,.63,'#511e1a','#f0d28e')
-  }
-  bar(pub);bar(wing)
+  royalBlenheim(district)
 
   // Hanley's City Brewery. Woolley, Oxoniensia 75 (2010) figs 11–13:
   // Kinder's 1882 west elevation (CEDBP 754), Barnard's yard engraving

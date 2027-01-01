@@ -1,6 +1,7 @@
 import {world,angle} from '../survey/southRoads.js'
 import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
 import {sheafPoint,barFloor,lodgeFloor} from '../survey/wheatsheaf.js'
+import {publicHouses} from '../survey/publicHouses.js'
 import {cooperFloors,cooperPoint} from '../survey/cooper.js'
 import {garageView} from '../survey/morris.js'
 import {mooring} from './airship.js'
@@ -33,6 +34,8 @@ function standing(views,level){
 }
 standing([garageView,...schoolsWalkViews])
 standing(millViews,(h,street)=>street+h-1.65)
+const pubViews=standing(publicHouses.flatMap(({views})=>views.map(([name,a,b,h,...view])=>
+  [name,...world(a,b),h+angle/rad,...view])))
 const sheafViews=[
   ['public bar',-1.83,1.16,72,-6,barFloor],
   ['lodge room',5.15,3.18,347,-5,lodgeFloor]
@@ -64,7 +67,8 @@ export const places=[
     ['Randolph Hotel bedroom',...world(...randolphPoint(-5.61,-7.423)),330.73+angle/rad,1.65,-8,3],
     ['Randolph Hotel single room',...world(...randolphPoint(-7.407,-3.906)),135.66+angle/rad,1.65,-13,2.53]
   ],()=>heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst),
-  ...sheafViews,...factoryViews,...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
+  ...pubViews,...sheafViews,...factoryViews,
+  ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
   ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
   ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))

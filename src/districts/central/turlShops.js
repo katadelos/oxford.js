@@ -1,3 +1,4 @@
+import {maidenheadHotel} from './maidenhead.js'
 import {yardMouth} from './mitreYard.js'
 import {turlPlot} from './turlPlots.js'
 import {retain} from '../../core/placement.js'
@@ -13,7 +14,7 @@ import {facingDepth} from '../../core/facade.js'
 // and POX0081749 (Shuffrey 1912) gives a later colour comparison.
 // June 2022 Street View qjnqQ9ZMCcdw3Gvjy8T-TA northwards to
 // F_0I_X9BvUk8tqSW-7Mpvw for sash patterns, returns and changes of plane.
-const light='#ebe2cf',green='#243b32',wine='#5e312a',oak='#513225'
+const light='#ebe2cf',green='#243b32',oak='#513225'
 const painted=material('paint',light),sash={kind:'sash',lights:2,rows:2,trim:painted}
 // The service wing at the market backs against both ranges.
 export const turlBend=[[446.73,207.32],[445.4,202.66],[440.7,193.92]]
@@ -174,23 +175,7 @@ export function maidenhead(){
     row.opening({...sash,id:'first-'+k,x,y:4.968,width:k<0?1.744:1.173,height:2.006,lights:k<0?3:2})
     row.opening({...sash,id:'second-'+k,x,y:7.465,width:1.457,height:1.321,lights:3,rows:3})
   }
-  const f=house([450.61,220.5,446.73,207.32],10,7.24,8.743,2.218,'#dfd5bf',
-    'POX0109270, POX0070116. Oxford History The Turl, Nos. 11–12 closed 1911. Hotel division inferred.',4)
-  const {w}=f
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*w/4
-    f.opening({...sash,id:'lower-'+i,x,y:5.026,width:i<2?1.312:2.252,height:2.015,lights:i<2?2:4,rows:4})
-    f.upper.opening({...sash,id:'upper-'+i,x,y:7.561,width:1.958,height:1.602,lights:4,rows:4})
-  }
-  f.shop({id:'south',x:-w*.375,width:w*.25,tint:oak,entry:-1})
-  f.shop({id:'inn',x:w*.125,width:w*.75,tint:wine,trade:'pub',name:'MAIDENHEAD HOTEL',entry:0,lights:4})
-  for(const k of sides){
-    const x=w*.125+k*2.26
-    f.beam(x,4.09,0,x,4.09,.89,.066,iron)
-    f.cyl(x,3.742,.856,.201,.152,.534,{gas:'#f8dba1'},6)
-    f.cyl(x,4.06,.856,.08,.253,.158,iron,6)
-    f.cyl(x,3.436,.856,.13,.17,.112,iron,6)
-  }
+  maidenheadHotel()
 }
 
 export function hedderly(){

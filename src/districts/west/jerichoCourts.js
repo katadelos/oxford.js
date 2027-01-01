@@ -1,4 +1,6 @@
 import {jerichoPoint,jerichoAngle as angle} from '../../survey/westStreetSurvey.js'
+import {bookbinders} from './bookbinders.js'
+import {victor} from '../../survey/bookbinders.js'
 import {houses} from './jerichoCardigan.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {throughRange} from '../../architecture/passage.js'
@@ -336,12 +338,11 @@ function school(s){
 
 function shop(s,u,v,U,V,k,label,col){
   const p=range(s,u,v,U,V),d=8.08,h=6.19,w=p.w
-  const book=label==='BOOKBINDERS ARMS',baker=label==='BAKER’S ARMS'
-  const wood=book?'#334239':baker?'#394453':'#5e332d'
-  const {front,rear,ends}=streetRange({id:'jericho/'+(book?'victor/bookbinders':baker?'albert/bakers':'cranham/harcourt-arms'),
+  const baker=label==='BAKER’S ARMS'
+  const wood=baker?'#394453':'#5e332d'
+  const {front,rear,ends}=streetRange({id:'jericho/'+(baker?'albert/bakers':'cranham/harcourt-arms'),
     period:1901,depth:d,eaves:h,storeys:2,gableEnds:[k],wall:material(col===lime?'render':'brick',col),
-    source:'OS 25-inch Jericho. '+(book?'POX0105523 (1968), Canal Street return.':
-      baker?'Jericho Echo 47, July 2000, No.23 Albert Street.':'Jericho Online, A fresh perspective on Jericho.'),
+    source:'OS 25-inch Jericho. '+(baker?'Jericho Echo 47, July 2000, No.23 Albert Street.':'Jericho Online, A fresh perspective on Jericho.'),
     inferred:'Pre-rebuilding fenestration, bar joinery and colours.',
     roof:{type:'pitched',cover:material('slate',slate),rise:2.37}},p)
   chimney(p,w*.28*k,h+2,-d/2,clay,red)
@@ -351,8 +352,8 @@ function shop(s,u,v,U,V,k,label,col){
     f.opening({...sash,id:'upper-'+x,x,y:4.64})
     f.box(x,5.523,.042,1.531,.231,.162,ash)
   }
-  const bay=w/(book?2:3)
-  for(const j of book?[-.5,.5]:[-1,0,1])upper(front,j*bay)
+  const bay=w/3
+  for(const j of [-1,0,1])upper(front,j*bay)
   front.door({id:'bar',x:0,width:1.092,sill:.125,height:2.055,paint:wood,trim,fanlight:'square',fanHeight:.328})
   front.box(0,.012,.143,1.361,.226,.537,ash)
   for(const j of sides){
@@ -369,14 +370,13 @@ function shop(s,u,v,U,V,k,label,col){
   front.sign(label,0,2.914,.36,w*.72,.425,wood,'#efda9a')
   gutter(front,h,-w/2,w/2,[k*(w/2-.15)])
   gutter(rear,h,-w/2,w/2,[k*(w/2-.15)])
-  // Jericho Echo 47. The Albert Street side was blind beside the
-  // cellar. POX0105523 shows a much plainer end on Canal than Victor.
+  // Jericho Echo 47. The Albert Street side was blind beside the cellar.
   const end=ends[k]
-  for(const x of book?[0]:baker?[2.29]:[-2.297,2.297])upper(end,x)
+  for(const x of baker?[2.29]:[-2.297,2.297])upper(end,x)
   if(!baker){
     end.door({id:'side',x:k*2.717,width:1.017,height:2.078,sill:.109,paint:wood,fanlight:'square',fanHeight:.265})
     end.opening({...sash,id:'room',x:k*.73,y:1.623})
-    if(!book)end.opening({...sash,id:'tap',x:2.32,y:1.623})
+    end.opening({...sash,id:'tap',x:2.32,y:1.623})
   }
   const bracket=face(p,k*(w/2-.68),0)
   bracket.box(0,3.85,.82,.102,.099,1.73,iron)
@@ -454,7 +454,7 @@ function canal(s){
   terrace(s,'victor/upper',47.77,-57.14,91.55,-57.48,9,7.92,5.67,brick,'six',[11,11,11,11,11,11,11,10,8],{wings:[2.98,3.26,3.26,3.2,3.2,3.06,3.06,0,0],steps:[4,5]})
   terrace(s,'victor/albert',92,-47.6,60.37,-47.38,7,7.2,5.4,clay,'six',12.92,{wings:[0,2.76,2.76,3.14,3.14,3.31,3.31]})
   terrace(s,'victor/lower',60.37,-47.38,14.11,-47.13,10,7.12,5.33,brick,'six',13.13,{first:-1,steps:[4,6]})
-  shop(s,14.11,-47.13,4.28,-47.12,1,'BOOKBINDERS ARMS',lime)
+  bookbinders(range(s,...victor))
   terrace(s,'canal/victor',4.33,-38.81,4.7,-3.03,8,7.92,5.45,brick,'band',6.34)
   terrace(s,'canal/clarendon',-4.64,65.8,-5.67,10.62,12,7.72,5.26,ochre,'',11.41)
   // Cardigan Street to the north of the schools, with the deep

@@ -5,7 +5,7 @@ use super::plans::draw;
 use super::routing::access;
 use super::*;
 use crate::protocol::garb;
-use crate::services::town::{bookings, cape_engine, wheatsheaf_engine};
+use crate::services::town::{Handles, bookings};
 
 const MIN: u64 = HZ * 60;
 
@@ -32,26 +32,119 @@ impl Resident {
     }
 }
 
-pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Resident]) {
+// A resident behind a bar pours only for a counter customer. Index
+// both bookings by the same round, so inspection and rendering make
+// the same decision independently of order, visibility and camera.
+#[derive(Clone, Copy)]
+struct Arrival {
+    id: u32,
+    inside: u64,
+}
+#[derive(Clone, Copy)]
+struct Round {
+    start: u64,
+    end: u64,
+    pair: [Arrival; 2],
+}
+pub(super) struct Rounds(Vec<Vec<Round>>);
+
+impl Rounds {
+    pub(super) fn new(city: &City, state: &State) -> Self {
+        let rooms = bookings();
+        let mut rounds = vec![Vec::new(); rooms.len()];
+        let mut shifts = Vec::new();
+        let mut customers = Vec::new();
+        for &id in &state.regulars {
+            let p = &state.people[id as usize - 1];
+            let v = p.visit.as_ref().unwrap();
+            let b = &rooms[v.booking];
+            if !b.resident_bar() {
+                continue;
+            }
+            let street = point(city, v.node);
+            let arrival = Arrival {
+                id,
+                inside: b.duration((street.x, street.z), p.pace),
+            };
+            if b.keeper {
+                shifts.push((v.booking, arrival));
+            } else {
+                customers.push((v.booking, arrival));
+            }
+        }
+        for (index, customer) in customers {
+            let order = &rooms[index];
+            let (take, _) = order.order.unwrap();
+            let Some(&(keeper, server)) = shifts.iter().find(|(i, _)| {
+                let shift = &rooms[*i];
+                shift.name == order.name && shift.start <= order.start && shift.end > take
+            }) else {
+                continue;
+            };
+            let round = Round {
+                start: order.start,
+                end: order.end,
+                pair: [customer, server],
+            };
+            rounds[index].push(round);
+            rounds[keeper].push(round);
+        }
+        Self(rounds)
+    }
+
+    fn served(&self, state: &State, index: usize, tick: u64) -> bool {
+        let time = tick % DAY;
+        let day = tick - time;
+        self.0[index].iter().any(|round| {
+            if !(round.start..round.end).contains(&time) {
+                return false;
+            }
+            // Allow the couple of seconds between asking and the turn
+            // towards the engine. No replay for a missed appointment.
+            round.pair.iter().all(|a| {
+                let visit = state.people[a.id as usize - 1].visit.as_ref().unwrap();
+                visit.arrived > 0
+                    && visit.arrived >= day
+                    && visit.arrived + a.inside <= day + round.start + 2 * HZ
+            })
+        })
+    }
+}
+
+pub(super) fn assign(
+    city: &City,
+    network: &Network,
+    seed: u64,
+    people: &mut [Resident],
+    zones: &[u32],
+    central: bool,
+) {
     let appointments = bookings();
     let mut houses = BTreeMap::new();
     for (i, b) in appointments.iter().enumerate() {
+        let group = b.allocation_group();
+        if central != (group > 0) {
+            continue;
+        }
         houses
-            .entry((b.in_yard(), b.route[0]))
+            .entry((group, b.in_yard(), b.route[0]))
             .or_insert_with(Vec::new)
             .push((i, b));
     }
-    for ((yard, door), mut slots) in houses {
-        // The through passage from the High to Blue Boar Street is a
-        // footway. Join that graph, not a street outside the passage.
-        let node = if yard {
+    for ((_, yard, door), mut slots) in houses {
+        // The passages to the Turf and Wheatsheaf and the short
+        // approach in Alfred Street belong to the footpath graph.
+        let node = if yard || central {
             let (x, z) = door;
             city.walk
                 .nodes
                 .iter()
                 .enumerate()
-                .filter(|(_, n)| {
-                    n.kind == "walk" && n.x.abs_diff(x) < 5000 && n.z.abs_diff(z) < 5000
+                .filter(|(i, n)| {
+                    (n.kind == "walk" || (central && n.kind == "street"))
+                        && zones[*i] != NONE
+                        && n.x.abs_diff(x) < 7000
+                        && n.z.abs_diff(z) < 7000
                 })
                 .min_by_key(|(_, n)| (n.x - x).pow(2) + (n.z - z).pow(2))
                 .map(|(i, _)| i as u32)
@@ -68,7 +161,8 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
         for (i, p) in people.iter().enumerate() {
             if p.visit.is_some()
                 || p.accompanied()
-                || (yard
+                || p.order.is_some()
+                || ((yard || central)
                     && (p.shift.is_some() || !matches!(p.profile.age, Age::Mature | Age::Older)))
                 || !matches!(
                     p.role,
@@ -95,7 +189,7 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
             for offset in 0..neighbours.len() {
                 let (j, distance) = neighbours[(first + offset) % neighbours.len()];
                 let p = &mut people[j];
-                if p.visit.is_some() || (b.lodge() && p.profile.female) {
+                if p.visit.is_some() || p.shift.is_some() || (b.lodge() && p.profile.female) {
                     continue;
                 }
                 // Fit the shift between the resident's household calls.
@@ -128,7 +222,7 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
                 p.visit = Some(Box::new(Visit {
                     node,
                     booking: i,
-                    unsteady: if b.keeper || b.lodge() { 0 } else { unsteady },
+                    unsteady: if b.drinking() { unsteady } else { 0 },
                     stage,
                     set_off,
                     travel,
@@ -151,8 +245,7 @@ impl Population {
         radius: i32,
         out: &mut Vec<Pose>,
     ) {
-        let mut keeper = None;
-        let mut yard_keeper = None;
+        let mut handles = Handles::default();
         let near = |p: Pose| {
             Point {
                 x: p.x,
@@ -168,23 +261,13 @@ impl Population {
             let v = self.state.people[id as usize - 1].visit.as_ref().unwrap();
             let b = &self.index(city).bookings[v.booking];
             if b.keeper {
-                if b.in_yard() {
-                    yard_keeper = Some(p);
-                } else {
-                    keeper = Some(p);
-                }
+                handles.observe(b, p);
             }
             if near(p) {
                 out.push(p)
             }
         }
-        for p in [
-            cape_engine(city, keeper),
-            wheatsheaf_engine(city, yard_keeper),
-        ]
-        .into_iter()
-        .flatten()
-        {
+        for p in handles.poses(city) {
             if near(p) {
                 out.push(p);
             }
@@ -220,6 +303,7 @@ impl Population {
             tick,
             tick.saturating_sub(v.arrived),
             left,
+            !b.resident_bar() || self.index(city).rounds.served(&self.state, v.booking, tick),
         )?;
         pose.flags |=
             bits::pack_outfit(p.profile.outfit()) | bits::pack_fitted(u32::from(b.at_counter()));

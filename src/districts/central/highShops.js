@@ -81,9 +81,10 @@ export const westOfWheatsheaf=[
     {id:'high-street/135',weight:6.07,depth:15,eaves:10.43,bays:3,levels:2,wall:render('#dcd2c2'),
       dormers:true,
       shop:{name:'LOMMAN & PRESTON',tint:'#443a30',trade:'tailor',entry:-1,awning:true}},
-    {id:'high-street/134',weight:5.89,depth:16,eaves:10.49,bays:3,levels:2,wall:render('#d6c8b1'),
-      hangingSign:'MARKET VAULTS',firstPediment:true,
-      shop:{name:'MARKET VAULTS HOTEL',tint:'#2a493c',trade:'pub',entry:1}}
+    // Before the photographic dealer shared the address. Keep the party
+    // lines of this run. The east return follows 133's change of bearing.
+    {id:'high-street/134',weight:5.89,depth:16,eaves:10.49,bays:3,levels:2,wall:ashlar('#d9cbb2'),
+      period:1901,shop:{name:'MARKET VAULTS HOTEL',tint:'#214339',trade:'pub',entry:1}}
   ]},
   {from:[392,317],to:[422,312],plots:[
     {id:'high-street/133',weight:2.69,depth:14,eaves:9.69,bays:1,levels:2,wall:render('#c6a181'),

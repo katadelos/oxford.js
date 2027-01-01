@@ -10,6 +10,7 @@ import {carving} from '../../architecture/ornament/relief.js'
 import {archPath} from '../../architecture/profiles.js'
 import {buolCorner,block,elevation} from './cornmarket.js'
 import {band,archivolt,crown,gallery,flowerBox,eaves} from './cornmarketEastJoinery.js'
+import {starGarter} from './starGarter.js'
 import {roebuck} from './cornmarketEastHotel.js'
 import {marlborough} from './cornmarketEastChambers.js'
 import {corner,chambers,margetts,agent} from './cornmarketEastMarket.js'
@@ -23,9 +24,7 @@ const plaster=tint=>material('render',tint)
 const small={...doubleHung,lights:2},short={...small,height:1.29,rows:3}
 
 const narrow=[
-  {id:'cornmarket/20',width:5.16,depth:15.35,eaves:12.183,bays:2,wall:plaster('#d5c4a6'),
-    storeys:[{kind:'fan',width:1.312,height:2.487},{...small,height:1.974},{kind:'fan',width:1.253,height:1.648}],
-    shop:{name:'STAR & GARTER',trade:'pub',tint:wine,entry:'both',arched:true,style:'oak',return:'square'}},
+  {id:'cornmarket/20',width:5.16},
   {id:'cornmarket/19',width:4.14,depth:13.91,eaves:12.181,bays:1,wall:plaster('#cabb9e'),
     storeys:[{...doubleHung,width:1.914,height:1.798},{...doubleHung,width:1.687,height:1.875},
       {kind:'casement',width:1.71,height:1.24,lights:3,rows:2}],
@@ -104,7 +103,8 @@ function goldsmith(s,p,details){
 
 function upper(plot,from,to){
   const {id,width,shop,eaves:h,...house}=plot
-  const gold=id==='cornmarket/17',pub=id==='cornmarket/20',saddle=id==='cornmarket/19'
+  if(id==='cornmarket/20')return starGarter(run(...from,...to))
+  const gold=id==='cornmarket/17',saddle=id==='cornmarket/19'
   const details={period:1911,frontDepth:.851,
     source:'Oxford History, Cornmarket east 13–20, 1876 plan, 1772 widths and directory entries. Taunt POX0103736, 1901. 13_20_old.',
     inferred:'Earlier widths apportioned from the Buol party wall. Rear ranges, lost window divisions, colours and stock.'}
@@ -113,8 +113,8 @@ function upper(plot,from,to){
   recessedShop(f,{id:'case',base:gold?-1.04:-1.42,setback:.608,shop})
   if(gold)return
   const w=f.w,step=(h-3.61)/house.storeys.length
-  if(pub||saddle){
-    eaves(f,h,pub?-1:1)
+  if(saddle){
+    eaves(f,h)
     for(const y of [6.437,9.367])band(f,y,w)
     const count=Math.round(w/.369)
     for(let i=0;i<count;i++){
@@ -122,24 +122,8 @@ function upper(plot,from,to){
       f.box(x,h-.429,.112,.167,.282,.257,trim)
       f.box(x,h-.361,.186,.186,.12,.185,trim)
     }
-    if(pub){
-      for(const k of sides){
-        const x=k*w/4
-        for(const j of [0,2]){
-          const {width,height}=house.storeys[j]
-          archivolt(f,x,3.61+step*(j+.5)+(height-width)/2,width,width/2)
-        }
-        band(f,3.61+step*1.5+1.087,1.717,x)
-        for(const j of [-1,0,1])f.box(x+j*.322,6.32,.127,.129,.218,.202,trim)
-        const blind=face(f,x,0)
-        blind.box(0,4.798,.339,1.411,1.319,.068,'#cebc98',0,0,-.417)
-        blind.box(0,5.396,.059,1.511,.077,.139,oak)
-        for(const side of sides)blind.beam(side*.66,4.038,.045,side*.66,4.207,.592,.023,iron)
-      }
-    }else{
-      band(f,9.079,2.114,0,trim,crown)
-      for(const y of [5.96,8.864])f.box(0,y,.053,2.042,.083,.139,trim)
-    }
+    band(f,9.079,2.114,0,trim,crown)
+    for(const y of [5.96,8.864])f.box(0,y,.053,2.042,.083,.139,trim)
   }else if(id==='cornmarket/18'){
     // Stepped shoulders with the inn name between the two windows.
     f.box(0,h+.292,0,w,.684,.29,plot.wall)

@@ -1,6 +1,10 @@
 import {cornmarketYards} from './cornmarketYards.js'
-import {boxSash,fittedDoor} from '../../union/michaelJoinery.js'
-import {light as barLight} from '../../union/streetJoinery.js'
+import {ploughShell,publicRoom,barWindow,entrance} from './plough.js'
+import {sashCase,flankLight,foot,stile,streetPlate,plinth} from './ploughJoinery.js'
+import {fascia} from './ploughSign.js'
+import {ploughJetty} from './ploughJetty.js'
+import {ploughRoof} from './ploughRoof.js'
+import {frontDoor,sideDoor,depth as ploughDepth} from '../../survey/plough.js'
 import * as T from 'three'
 import {string,cornice,casework,trimPath,hood,canopy,hopper,rosette} from './cornmarketWestDetail.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
@@ -69,95 +73,41 @@ function hanging(f,x,y,text,c){
   f.box(x,y-.641,1.026,.142,.796,1.25,oak)
 }
 
-// Vernon's Plough Inn from Ship Street and Oxford History 38_plough_2019:
-// the two pediments and seven-light window survived the 1925 rebuilding.
-// Retain the narrow 1772 frontage and the high gable rising behind them.
-// Ground-floor subdivision follows the left door in Vernon. The older
-// St Michael's Street flank and its bar joinery are conjectural.
+// Vernon, The Plough Inn from Ship Street, and Taunt POX0104053
+// (1907). Left-hand door, deep lettered fascia and seven-light jetty
+// under the small pediments. Keep the high gable behind both.
 function plough(s){
-  const f=block(s,'cornmarket/38',6.37,12.6,pale,'38, Plough Inn from Ship Street, before 1925',
-    {role:'render',ends:[1],endDepth:{1:.573},roof:{rise:2.96}})
-  gables(f,6.37,12.6,1,2.96,pale)
-  const a=f.w/4,timber='#3b3028',b=retain(f,'plough-pediments')
-  trimPath(f,[[-2*a,6.361],[0,9.32],[2*a,6.361]],timber,.661,.124)
-  const high=cased(f.model,'attic',face(f,0,.032),{base:6.38,top:9.31},timber)
-  high.opening({id:'light',x:0,y:7.171,width:1.271,height:.911,kind:'casement',lights:3,rows:3,trim:oak})
-  const width=f.w-.861,step=width/7
-  // One central opening light crosses the junction of the gables.
-  // Keep a continuous frame behind the two separate raking cornices.
-  const bay=elevation(f.model,'jetty',face(f,0,.638),{width:width+.197,base:3.35,top:5.332,skin:true,wall:timber})
-  b.box(0,4.34,.186,width+.197,1.974,.594,timber)
-  for(let i=-3;i<=3;i++){
-    bay.opening({id:'light-'+(i+4),x:i*step,y:4.338,width:step-.066,height:1.558,kind:'casement',
-      lights:3,rows:6,trim:timber,sill:false})
-    if(!i)bay.box(0,4.052,.014,step,.094,.094,timber)
-  }
-  bay.moulding({y:3.462,profile:string,colour:iron})
-  for(const k of sides){
-    const x=k*a
-    pitch(face(f,x,-.346,pi/2),0,5.46,0,2.378,2*a,1.411,slate,timber)
-    const rake=[[x-a,5.439],[x,6.865],[x+a,5.439]]
-    trimPath(f,rake,iron,.982,.838)
-    trimPath(f,[[x-a+.344,5.522],[x,6.564],[x+a-.344,5.522]],timber,.491,.824)
-    for(const j of sides)for(let i=1;i<5;i++){
-      const t=i/5
-      b.box(x+j*(a-.284)*t,6.607-t*1.123,.823,.068,.105,.158,oak,0,-j*.785)
-    }
-    for(let i=-4;i<=4;i++)b.box(x+i*.274,5.22,.714,.076,.176,.261,timber)
-    b.box(x,5.353,.397,2*a,.213,.998,iron)
-    b.box(x,5.481,.429,2*a,.068,1.032,timber)
-    b.beam(k*(2*a-.231),4.883,.015,k*(2*a-.231),5.277,.687,.122,oak)
-  }
+  const f=ploughShell(s,pale)
+  ploughRoof(f)
+  ploughJetty(f)
+  const timber='#3b3028'
   const front=retain(f,'bar-lining')
-  f.door({id:'bar-door',x:-1.877,width:1.094,height:2.191,sill:.088,kind:'glazed',paint:oak,
-    trim:timber,fanlight:'square',fanHeight:.343})
+  entrance(f,'bar-door',frontDoor,1.094,2.191,oak,'square',.287)
   for(const x of [-.325,1.511]){
-    f.opening({id:f.key('bar'),x,y:1.718,width:1.641,height:1.792,kind:'fixed',
-      lights:3,rows:3,trim:timber})
+    barWindow(f,x,false)
     front.box(x,2.239,.024,1.808,.087,.168,oak)
     front.box(x,.36,.043,1.827,.928,.142,timber)
-    for(const j of sides){
-      front.box(x+j*.434,.419,.112,.741,.473,.055,oak)
-      front.box(x+j*.434,.419,.144,.652,.382,.022,timber)
-    }
+    foot(f,x)
   }
-  for(const x of [-2.588,-1.238,.583,2.489]){
-    front.box(x,1.343,.085,.162,2.926,.27,timber)
-    front.box(x,.32,.131,.23,.875,.339,oak)
-    front.box(x,2.573,.151,.244,.138,.382,oak)
-    front.beam(x,2.388,.138,x,2.768,.614,.144,timber)
-  }
-  b.box(0,3.067,.306,f.w,.676,.759,iron)
-  b.box(0,2.739,.334,f.w,.083,.824,timber)
-  f.sign('THE  PLOUGH',0,3.066,.697,f.w-.813,.521,iron,gilt)
-  hanging(f,f.w/2-.217,4.631,'PLOUGH',green)
+  for(const x of [-2.588,-1.238,.583,2.489])stile(f,x)
+  fascia(f)
   const side=f.right
   for(const x of [-4.52,-1.82,1.62,4.74]){
-    boxSash(side,x,4.71,1.46,1.682,3,4,{id:side.key('sash'),lift:x===1.62?.213:0})
+    sashCase(side,x,4.71,1.46,1.682,3,x===1.62?.213:0)
     if(x===4.74)continue
     // The three-light bar casements sit behind an oak frame. Run the
     // quarry bars through the upper and lower fields, stopping at the sill.
-    barLight(side,side.key('window'),x,1.623,1.61,1.51,3,'fixed',4,oak,
-      {leaded:true,glass:'#3b3026'})
+    barWindow(side,x,true)
     trimPath(side,[[x-.805,.868],[x-.805,2.378],[x+.805,2.378],[x+.805,.868]],timber,.683)
-    const bars=retain(side,'plough-bar')
-    for(const k of sides){
-      bars.box(x+k*.261,1.623,-.033,.068,1.51,.186,oak)
-      bars.box(x+k*.261,1.623,.061,.026,1.51,.039,timber)
-    }
-    bars.box(x,1.623,.016,1.61,.073,.131,oak)
-    trimPath(side,[[x-.914,2.465],[x+.914,2.465]],oak,.642,.021)
+    flankLight(side,x)
   }
   const entry=side.key('door')
-  const top=fittedDoor(side,{id:entry,x:4.74,width:1.23,height:2.15,sill:.1,setback:.386,
-    trim:timber,paint:green,rows:3,fanlight:'festoon',fanHeight:.39})
+  const top=entrance(side,entry,sideDoor-ploughDepth/2,1.23,2.15,green,'festoon',.39)
   trimPath(side,[[4.021,.099],[4.021,top],[5.459,top],[5.459,.099]],timber,.813)
   trimPath(side,[[3.772,top+.131],[5.708,top+.131]],oak,.986,.049)
-  side.sign('ST MICHAEL’S STREET',3.72,3.267,.088,3.58,.398,iron,cream)
-  side.moulding({y:.589,profile:string,colour:buff,stopAt:[entry],clearance:.168})
-  side.moulding({y:6.262,profile:string,colour:oak})
-  hopper(side,-5.926,.166,5.87)
-  stack(f,-1.34,7.61,-8.26,3,brick)
+  streetPlate(side)
+  plinth(f,sideDoor-ploughDepth/2)
+  publicRoom(f)
 }
 
 function narrowHouses(next){
