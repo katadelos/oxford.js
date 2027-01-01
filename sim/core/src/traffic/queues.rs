@@ -6,12 +6,32 @@ pub(super) fn nose(p: Pose) -> i32 {
     if p.kind == kind::MOTOR { 2400 } else { 4500 }
 }
 
-// Two team lengths, measured along the actual lane. A tangent taken before
+// Stop within the free distance, including the next decision interval.
+// A slipping clutch or a fractional dray profile can leave the wheels
+// motionless at a tiny positive demand. Keep the blocker in the queue.
+pub(super) fn safe_speed(p: Pose, room: i32, rules: rules::Rules) -> i32 {
+    let minimum = match p.kind {
+        kind::MOTOR => 12,
+        // Below a tenth of a metre per second the timed freight
+        // profile can round a request to zero for the entire interval.
+        kind::DRAY => (rules.reaction_ms / 10).max(12),
+        _ => 1,
+    };
+    if room < minimum {
+        0
+    } else {
+        let room = room.min(CELL);
+        ((i64::from(room) * i64::from(2 * rules.braking)).isqrt() as i32)
+            .min(room * 1000 / rules.reaction_ms)
+    }
+}
+
+// Three team lengths, measured along the actual lane. A tangent taken before
 // the turn would miss a driver about to cross the opposite stream.
 const LENGTH: i32 = 6000;
-type Approach = [[i32; 2]; 3];
+type Approach = [[i32; 2]; 4];
 
-fn approach(city: &City, d: &Driver) -> Option<Approach> {
+fn road_line<'a>(city: &'a City, d: &'a Driver) -> Option<(&'a [road::Point], &'a [i32])> {
     // Brewery teams follow their timed profile rather than a cab lane.
     // They still need to reserve the crossing ahead while on the move.
     let (points, lengths) = if let Track::Freight { route, .. } = d.track {
@@ -26,16 +46,18 @@ fn approach(city: &City, d: &Driver) -> Option<Approach> {
     } else {
         d.track.line(city)
     };
+    (*lengths.last()? > 0).then_some((points, lengths))
+}
+
+fn approach(city: &City, d: &Driver) -> Option<Approach> {
+    let (points, lengths) = road_line(city, d)?;
     let end = *lengths.last()?;
-    if end == 0 {
-        return None;
-    }
-    let mut path = [[d.pose.x, d.pose.z]; 3];
-    for k in 1..=2 {
+    let mut path = [[d.pose.x, d.pose.z]; 4];
+    for (k, pos) in path.iter_mut().enumerate().skip(1) {
         let mut at = d.at + LENGTH * k as i32;
         if at >= end {
             if points.first() == points.last() {
-                at %= end;
+                at %= end
             } else {
                 at = end;
             }
@@ -44,7 +66,7 @@ fn approach(city: &City, d: &Driver) -> Option<Approach> {
         let span = i64::from(lengths[i] - lengths[i - 1]);
         for axis in 0..2 {
             let (a, b) = (points[i - 1][axis], points[i][axis]);
-            path[k][axis] = a
+            pos[axis] = a
                 + d.shift[axis]
                 + (i64::from(b - a) * i64::from(at - lengths[i - 1]) / span) as i32;
         }
@@ -52,9 +74,64 @@ fn approach(city: &City, d: &Driver) -> Option<Approach> {
     Some(path)
 }
 
+#[derive(Clone, Copy)]
+struct Entry {
+    node: usize,
+    inside: bool,
+    distance: i32,
+    sweep: i32,
+    arrival: i32,
+    leave: i32,
+    blocked: u32,
+}
+
+// Project the intersection onto the route: a crossing behind a vehicle
+// or on the other side of a bend must not reserve the road in front.
+fn crossing(path: &Approach, x: i32, z: i32, radius: i32) -> Option<i32> {
+    let mut nearest = None;
+    for (k, pair) in path.windows(2).enumerate() {
+        let (a, b) = (pair[0], pair[1]);
+        let (u, v) = (i64::from(b[0] - a[0]), i64::from(b[1] - a[1]));
+        let (dx, dz) = (i64::from(x - a[0]), i64::from(z - a[1]));
+        let span = u * u + v * v;
+        if span == 0 {
+            continue;
+        }
+        let dot = dx * u + dz * v;
+        if dot > span && k == 2 {
+            continue;
+        }
+        let t = dot.clamp(0, span);
+        let gap = (dx - u * t / span).pow(2) + (dz - v * t / span).pow(2);
+        let at = LENGTH * k as i32 + (t * i64::from(LENGTH) / span) as i32;
+        if gap <= i64::from(radius).pow(2) && nearest.is_none_or(|p| (gap, at) < p) {
+            nearest = Some((gap, at))
+        }
+    }
+    nearest.map(|(_, at)| at)
+}
+
+fn bend(path: &Approach) -> i32 {
+    let mut radius = i32::MAX;
+    for turn in path.windows(3) {
+        let heading = |a: [i32; 2], b: [i32; 2]| {
+            let (dx, dz) = crate::direction(b[0] - a[0], b[1] - a[1]);
+            [dx, dz]
+        };
+        if turn[0] != turn[1] && turn[1] != turn[2] {
+            radius = radius.min(capacity::turn_radius(
+                heading(turn[0], turn[1]),
+                heading(turn[1], turn[2]),
+                LENGTH,
+            ));
+        }
+    }
+    radius
+}
+
 // Find a crossing of the swept centrelines. Parallel queues and ordinary
 // head-on passing use their own following distances and side clearances.
-fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose) -> Option<i32> {
+fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose, rules: rules::Rules) -> Option<i32> {
     // The brewery horse is on a long pole. Its leading collision disc
     // is 5.3 m from the bed centre, before the half-metre nose radius.
     let reach = |d: Pose| if d.kind == kind::DRAY { 5300 } else { nose(d) };
@@ -85,7 +162,11 @@ fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose) -> Option<i32> {
                 let turning = |path: Approach| {
                     cross(diff(path[1], path[0]), diff(path[2], path[1])).abs() >= 15_000_000
                 };
-                let clearance = if turning(a) || turning(b) { 3500 } else { 2150 };
+                let clearance = if turning(a) || turning(b) {
+                    rules.following_gap
+                } else {
+                    rules.passing_separation * 3 / 4
+                };
                 return Some((mine - clearance).max(0));
             }
         }
@@ -97,17 +178,17 @@ fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose) -> Option<i32> {
 // crossing it. Keep the approach to that turn clear of the other horse
 // while it is still running out straight ahead of its axle.
 fn tangent(p: Pose) -> Approach {
-    [0, LENGTH, 2 * LENGTH].map(|at| {
+    [0, LENGTH, 2 * LENGTH, 3 * LENGTH].map(|at| {
         let (x, z) = ahead(p, at);
         [x, z]
     })
 }
 
 impl Driver {
-    // Give the crossing traffic time to take the opening behind a
-    // dray's horse before the driver asks for forward travel again.
-    pub(super) fn yielding_dray(&self, tick: u64) -> bool {
-        self.pose.kind == kind::DRAY && self.back_until != 0 && tick < self.back_until + 6 * HZ
+    // Once a driver has offered the crossing, hold the opening long
+    // enough for the other horse to start and the axle to clear it.
+    pub(super) fn yielding(&self, tick: u64) -> bool {
+        self.back_until != 0 && tick < self.back_until + 6 * HZ
     }
 
     pub(super) fn can_back(&self, city: &City) -> bool {
@@ -141,12 +222,192 @@ impl Traffic {
         }
     }
 
+    // Before committing, look beyond the crossing to the position where
+    // the last wheel will clear it. A stationary leader can leave room for
+    // a horse while stranding the carriage across the other stream.
+    fn exit_blocker(
+        &self,
+        city: &City,
+        j: usize,
+        at: i32,
+        rig: capacity::Profile,
+        eta: i32,
+    ) -> Option<u32> {
+        let d = &self.drivers[j];
+        let (points, lengths) = road_line(city, d)?;
+        let end = *lengths.last()?;
+        let s = d.at + at;
+        if s > end && points.first() != points.last() {
+            return None;
+        }
+        let mut exit = d.pose;
+        place(
+            &mut exit,
+            points,
+            lengths,
+            if s > end { s % end } else { s },
+        );
+        exit.x += d.shift[0];
+        exit.z += d.shift[1];
+        let (cx, cz) = (exit.x.div_euclid(CELL), exit.z.div_euclid(CELL));
+        let project = |x: i32, z: i32| {
+            (i64::from(x) * i64::from(exit.dx) + i64::from(z) * i64::from(exit.dz))
+                / i64::from(UNIT)
+        };
+        let capacity = &self.fleet.as_ref()?.network.capacity;
+        let mut blocked = None;
+        for col in cx - 1..=cx + 1 {
+            for row in cz - 1..=cz + 1 {
+                for &k in &self.grid[bucket(col, row)] {
+                    let other = &self.drivers[k];
+                    let q = other.pose;
+                    let (x, z) = (q.x - exit.x, q.z - exit.z);
+                    let parked = matches!(other.track, Track::Standing);
+                    if k == j
+                        || q.y.abs_diff(exit.y) > 2500
+                        || x.abs().max(z.abs()) > CELL
+                        || !parked && project(q.dx, q.dz) < 700000
+                        || other.blocking == d.pose.id
+                    {
+                        continue;
+                    }
+                    let lead = capacity.vehicle(other.model);
+                    let side = project(z, -x).abs() as i32;
+                    let along = project(x, z) as i32;
+                    if side > (rig.width + lead.width) / 2 + capacity::BETWEEN || along < -rig.rear
+                    {
+                        continue;
+                    }
+                    // A rank beside the exit is harmless when the carriage
+                    // can pass on the remaining strip of road.
+                    if parked
+                        && let Some([a, b]) = city.road_span(q.x, q.z, exit.dx, exit.dz)
+                        && a.max(b)
+                            >= lead.width / 2 + rig.width + capacity::KERB + capacity::BETWEEN
+                    {
+                        continue;
+                    }
+                    // Only count progress the leader can actually make in
+                    // the forecast window. A headway must fit there too.
+                    let travel = other.desired.min(q.speed).clamp(0, 14000)
+                        * eta.min(self.rules.forecast_ms)
+                        / 1000;
+                    let gap = along + travel - lead.rear - rig.front;
+                    if gap < self.rules.following_gap {
+                        let key = (gap, q.id);
+                        if blocked.is_none_or(|v| key < v) {
+                            blocked = Some(key)
+                        }
+                    }
+                }
+            }
+        }
+        blocked.map(|(_, id)| id)
+    }
+
+    fn junction(&self, city: &City, j: usize, path: &Approach) -> Option<Entry> {
+        let d = &self.drivers[j];
+        let p = d.pose;
+        let network = &self.fleet.as_ref()?.network;
+        let cap = &network.capacity;
+        let profile = cap.vehicle(d.model);
+        let mut next = None;
+        for i in cap.conflicts(p.x, p.z) {
+            let site = &cap.sites[i];
+            if site.radius == 0 {
+                continue;
+            }
+            let n = &city.road.nodes[i];
+            if (n.y - p.y).abs() > 2500 || (n.x - p.x).abs().max((n.z - p.z).abs()) > 22000 {
+                continue;
+            }
+            let Some(along) = crossing(path, n.x, n.z, site.radius + profile.width / 2) else {
+                continue;
+            };
+            if next.is_none_or(|v| (along, i) < v) {
+                next = Some((along, i))
+            }
+        }
+        let (along, node) = next?;
+        let site = cap.sites[node];
+        let sweep = profile.sweep(bend(path).min(site.bend));
+        let radius = site.radius + (sweep - profile.width) / 2;
+        let front = along - profile.front;
+        let inside = front < radius;
+        let pace = p.speed.max(d.desired).max(850);
+        let arrival = (front - radius).max(0) * 1000 / pace;
+        let clear = along + radius + profile.rear + 350;
+        let leave = clear * 1000 / pace;
+        let distance = (front - self.rules.junction_clearance.max(radius + 250)).max(0);
+        let blocked = if inside || d.desired <= 0 {
+            0
+        } else {
+            self.exit_blocker(city, j, clear, profile, leave)
+                .unwrap_or(0)
+        };
+        Some(Entry {
+            node,
+            inside,
+            distance,
+            sweep,
+            arrival,
+            leave,
+            blocked,
+        })
+    }
+
     pub(super) fn reserve_junctions(&mut self, city: &City, tick: u64) {
         let mut paths = vec![None; self.drivers.len()];
+        let mut entries = vec![None; self.drivers.len()];
+        let mut first = std::collections::HashMap::new();
+        // Treat an already committed turn as occupied until its tail is
+        // through. Otherwise offer entry by arrival time, allowing for
+        // waits on the minor road. Resolve simultaneous claims by id.
+        for (j, d) in self.drivers.iter().enumerate() {
+            if d.yielding(tick) {
+                continue;
+            }
+            let manual = self.motor.manual && self.motor.index == Some(j);
+            let Some(path) = (if manual && d.pose.speed > 0 {
+                Some(tangent(d.pose))
+            } else {
+                approach(city, d)
+            }) else {
+                continue;
+            };
+            paths[j] = Some(path);
+            let Some(entry) = self.junction(city, j, &path) else {
+                continue;
+            };
+            entries[j] = Some(entry);
+            if !entry.inside && (entry.blocked != 0 || d.desired <= 0 && !manual) {
+                continue;
+            }
+            // A team just starting must keep its turn. A bonus on every
+            // stopped tick swaps the lead at 10 Hz when two horses arrive
+            // together, so neither gets through its first stride. Honour
+            // a moving approach within half a second of a close tie and
+            // only award waiting time for whole seconds at rest.
+            let waited = (d.held / HZ).min(2) as i32 * 250;
+            let commitment = if d.pose.speed > 0 { 500 } else { waited };
+            let key = (
+                !entry.inside,
+                !manual,
+                // A loaded team on a fixed line cannot bend round the
+                // tail of a carriage. Reserve its whole turn before a
+                // flexible cab starts, unless the cab is already inside.
+                !matches!(d.track, Track::Freight { .. }),
+                entry.arrival - commitment,
+                d.pose.id,
+                j,
+            );
+            let winner = first.entry(entry.node).or_insert(key);
+            *winner = (*winner).min(key);
+        }
         for j in 0..self.drivers.len() {
             let d = &self.drivers[j];
             if d.desired <= 0
-                || tick < d.back_until
+                || d.yielding(tick)
                 || self.motor.manual && self.motor.index == Some(j)
             {
                 continue;
@@ -155,32 +416,56 @@ impl Traffic {
             let (x, z) = ahead(p, 7500);
             let (col, row) = (x.div_euclid(CELL), z.div_euclid(CELL));
             let mut priority = (i32::MAX, 0);
+            if let Some(entry) = entries[j]
+                && !entry.inside
+            {
+                if entry.blocked != 0 {
+                    priority = (entry.distance, entry.blocked);
+                } else if let Some(&(_, _, _, _, leader, k)) = first.get(&entry.node)
+                    && k != j
+                {
+                    let other = entries[k].unwrap();
+                    let q = self.drivers[k].pose;
+                    let site = self.fleet.as_ref().unwrap().network.capacity.sites[entry.node];
+                    // Opposite through movements can share a wide junction.
+                    // Allow for shafts sweeping across the lane on a bend.
+                    let opposed = i64::from(p.dx) * i64::from(q.dx)
+                        + i64::from(p.dz) * i64::from(q.dz)
+                        < -930_000_000_000;
+                    let need = entry.sweep + other.sweep + 2 * capacity::KERB + capacity::BETWEEN;
+                    let share = opposed
+                        && site.width >= need
+                        && yield_at(paths[j].unwrap(), p, paths[k].unwrap(), q, self.rules)
+                            .is_none()
+                        && yield_at(paths[k].unwrap(), q, paths[j].unwrap(), p, self.rules)
+                            .is_none();
+                    if !share
+                        && (other.inside || entry.arrival < other.leave + self.rules.reaction_ms)
+                    {
+                        priority = (entry.distance, leader);
+                    }
+                }
+            }
             for cx in col - 1..=col + 1 {
                 for cz in row - 1..=row + 1 {
                     for &i in &self.grid[bucket(cx, cz)] {
                         let other = &self.drivers[i];
                         let q = other.pose;
                         if i == j
-                            || other.blocking == p.id
-                            || other.held >= 2 * HZ
-                            || other.yielding_dray(tick)
+                            || entries[j]
+                                .zip(entries[i])
+                                .is_some_and(|(a, b)| a.node == b.node && !(a.inside && b.inside))
+                            || other.yielding(tick)
                             || (p.y - q.y).abs() > 2500
                             || (x - q.x).abs().max((z - q.z).abs()) > CELL
                         {
                             continue;
                         }
-                        let Some(a) = paths[j].or_else(|| approach(city, d)) else {
+                        let (Some(a), Some(b)) = (paths[j], paths[i]) else {
                             continue;
                         };
-                        paths[j] = Some(a);
-                        let Some(b) = paths[i].or_else(|| approach(city, other)) else {
-                            continue;
-                        };
-                        paths[i] = Some(b);
-                        let mut room = yield_at(a, p, b, q);
-                        if (p.kind == kind::DRAY || q.kind == kind::DRAY)
-                            && let Some(gap) = yield_at(tangent(p), p, tangent(q), q)
-                        {
+                        let mut room = yield_at(a, p, b, q, self.rules);
+                        if let Some(gap) = yield_at(tangent(p), p, tangent(q), q, self.rules) {
                             room = Some(room.map_or(gap, |r| r.min(gap)));
                         }
                         if let Some(room) = room {
@@ -192,15 +477,7 @@ impl Traffic {
             let (room, leader) = priority;
             if room != i32::MAX {
                 let d = &mut self.drivers[j];
-                d.desired = d
-                    .desired
-                    .min((i64::from(room) * 2800).isqrt() as i32)
-                    .min(room * 10);
-                // Below half the fastest profile fraction a dray cannot
-                // advance a millimetre. Mark the stop so it can yield.
-                if p.kind == kind::DRAY && d.desired < 20 {
-                    d.desired = 0;
-                }
+                d.desired = d.desired.min(safe_speed(p, room, self.rules));
                 if d.desired == 0 {
                     d.blocking = leader;
                 }
@@ -230,8 +507,18 @@ impl Traffic {
             for &[t, radius] in model.footprint(p) {
                 let (u, v) = model.disc(p, t);
                 let (x, z) = (u + dx, v + dz);
+                // A turning horse can already be over the kerb. Let
+                // it step back onto the road without requiring every
+                // inch of its existing reach to be in the carriageway.
+                let backing = i64::from(dx) * i64::from(p.dx) + i64::from(dz) * i64::from(p.dz) < 0;
+                let margin =
+                    if backing && (t > 1500 || city.road_level(u, v, radius - 140).is_none()) {
+                        -400
+                    } else {
+                        radius - 140
+                    };
                 if !city.clear(x, z, radius)
-                    || city.road_level(x, z, radius - 140).is_none()
+                    || city.road_level(x, z, margin).is_none()
                     || people.approaching(city, tick - 1, (u, v), (x, z), radius + 285)
                     || self
                         .player
@@ -270,6 +557,35 @@ impl Traffic {
         true
     }
 
+    // A full retreat is useful only if the widening is on the track
+    // just travelled. A passing place on a side road is no help here.
+    fn bay_behind(&self, city: &City, d: &Driver) -> Option<i32> {
+        let net = &self.fleet.as_ref()?.network;
+        let (points, stations) = road_line(city, d)?;
+        let mut p = d.pose;
+        for back in [2500, 5000, 7500, 10000] {
+            if d.at < back + 100 {
+                break;
+            }
+            place(&mut p, points, stations, d.at - back);
+            if net
+                .nearest(city, p.x, p.z, 4200, |i| {
+                    let n = &city.road.nodes[i];
+                    if !net.capacity.sites[i].passing || (p.y - n.y).abs() > 1800 {
+                        return false;
+                    }
+                    let along = i64::from(n.x - d.pose.x) * i64::from(d.pose.dx)
+                        + i64::from(n.z - d.pose.z) * i64::from(d.pose.dz);
+                    along < -i64::from(UNIT) * 1500
+                })
+                .is_some()
+            {
+                return Some(back);
+            }
+        }
+        None
+    }
+
     // Retreat along the committed approach. Only one team backs at a
     // time, and a follower can prevent even that team moving.
     fn give_ground(
@@ -279,30 +595,51 @@ impl Traffic {
         tick: u64,
         cycle: &[usize],
     ) -> bool {
-        // Prefer a full retreat by either team. If a bend denies both
-        // teams room for half a minute, try just one decision interval
-        // (75 mm at 750 mm/s) under the same wheel and stride checks.
-        for step in [420, 75] {
-            if step == 75
-                && (cycle.len() < 2 || cycle.iter().any(|&j| self.drivers[j].held < 30 * HZ))
+        // A refused reverse step can briefly re-establish the cycle.
+        // Let the first offer expire before asking the other team.
+        if cycle.iter().any(|&i| self.drivers[i].yielding(tick)) {
+            return true;
+        }
+        // Prefer a reachable passing strip, then a flexible carriage
+        // over a fixed freight route. Keep the same tie-break on replay.
+        let mut bids = Vec::with_capacity(cycle.len());
+        for &j in cycle {
+            let d = &self.drivers[j];
+            if d.at < 175 || d.back_until != 0 && tick < d.back_until + 10 * HZ || !d.can_back(city)
             {
-                break;
+                continue;
             }
-            for &j in cycle.iter().rev() {
+            let rigid = matches!(d.track, Track::Freight { .. });
+            let bay = if rigid || cycle.len() == 1 {
+                None
+            } else {
+                self.bay_behind(city, d)
+            };
+            bids.push((rigid, bay.unwrap_or(i32::MAX), std::cmp::Reverse(j)));
+        }
+        bids.sort_unstable();
+        // Prefer the driver with room for a whole horse, then try a
+        // shorter retreat down to one decision interval (75 mm).
+        for step in [2200, 420, 75] {
+            for &(_, bay, std::cmp::Reverse(j)) in &bids {
                 let d = &self.drivers[j];
-                if d.at < 1000
-                    || d.back_until != 0 && tick < d.back_until + 20 * HZ
-                    || !d.can_back(city)
-                {
+                if d.at < step + 100 {
                     continue;
                 }
                 let p = d.pose;
                 let (x, z) = ahead(p, -step);
                 if self.escape_clear(city, people, tick, j, [x - p.x, z - p.z]) {
                     let d = &mut self.drivers[j];
-                    d.back_until = tick + if p.kind == kind::DRAY { 6 * HZ } else { 4 * HZ };
+                    let duration = if p.kind == kind::DRAY {
+                        6 * HZ
+                    } else if bay != i32::MAX && step == 2200 {
+                        (HZ * bay as u64 / 750 + HZ).max(4 * HZ)
+                    } else {
+                        4 * HZ
+                    };
+                    d.back_until = tick + duration;
                     d.pull = d.shift;
-                    d.passing_until = d.back_until;
+                    d.passing_until = d.back_until + 6 * HZ;
                     return true;
                 }
             }
@@ -311,8 +648,8 @@ impl Traffic {
     }
 
     fn yield_cycle(&mut self, city: &City, people: &Population, tick: u64, cycle: &[usize]) {
-        // A stationary team can turn its horse but cannot shift the axle.
-        // If that first turn failed, make room before offering another.
+        // Try drawing to the side at a walk. When the wheels have no
+        // room to roll, make space behind the blocked turn first.
         if (cycle
             .iter()
             .any(|&j| self.drivers[j].pose.kind == kind::DRAY)
@@ -347,8 +684,21 @@ impl Traffic {
                 break;
             }
         }
-        if !yielding {
-            self.give_ground(city, people, tick, cycle);
+        if (!yielding || cycle.iter().all(|&j| self.drivers[j].held >= 8 * HZ))
+            && !self.give_ground(city, people, tick, cycle)
+        {
+            // If another cart has closed the gap behind the turn,
+            // first move that follower, while its leader stays put.
+            for i in 0..self.drivers.len() {
+                let d = &self.drivers[i];
+                if d.held >= 2 * HZ
+                    && !cycle.contains(&i)
+                    && cycle.iter().any(|&j| self.drivers[j].pose.id == d.blocking)
+                    && self.give_ground(city, people, tick, &[i])
+                {
+                    break;
+                }
+            }
         }
     }
 
@@ -365,17 +715,15 @@ impl Traffic {
         marks.resize(self.drivers.len(), 0);
         let mut chain = std::mem::take(&mut self.chain);
         for start in 0..self.drivers.len() {
-            // A pedestrian may have no room to step away from a cart
-            // against the wall. Reopen the crossing from behind instead.
+            // A pedestrian or cyclist may have no room to step away
+            // from a cart against the wall. Reopen the crossing behind.
             let d = &self.drivers[start];
-            if d.blocking == PLAYER
-                && d.held >= 5 * HZ
-                && self.give_ground(city, people, tick, &[start])
-            {
+            let vulnerable = d.blocking == PLAYER || kerb_contact(d.blocking);
+            if vulnerable && d.held >= 5 * HZ && self.give_ground(city, people, tick, &[start]) {
                 continue;
             }
             let d = &self.drivers[start];
-            if d.blocking == PLAYER && d.held >= HZ && tick >= d.passing_until {
+            if vulnerable && d.held >= HZ && tick >= d.passing_until {
                 // A trapped pedestrian cannot always move farther onto
                 // the pavement. Try turning the horse away from that
                 // shoulder before asking the whole queue to back up.
@@ -440,8 +788,8 @@ impl Traffic {
             return false;
         }
         let p = d.pose;
-        // The first successful step clears held and restores the usual lookahead.
-        let (x, z) = ahead(p, if d.held >= 30 * HZ { -75 } else { -160 });
+        // One decision interval at the maximum retreat speed.
+        let (x, z) = ahead(p, -75);
         self.escape_clear(city, people, tick, j, [x - p.x, z - p.z])
     }
 }
@@ -528,8 +876,8 @@ impl Traffic {
                             + i64::from(z - q.z) * i64::from(q.dz))
                             / i64::from(UNIT);
                         for &[along, r] in model.footprint(q) {
-                            let travel =
-                                (approach as i32 - along).clamp(0, 2 * q.speed.clamp(0, 6000));
+                            let travel = (approach as i32 - along)
+                                .clamp(0, self.rules.forecast_ms * q.speed.clamp(0, 12000) / 1000);
                             let (u, v) = model.disc(q, along);
                             let (u, v) = ahead(Pose { x: u, z: v, ..q }, travel);
                             if distance(u - x, v - z) < width + r + 65 {
@@ -597,16 +945,23 @@ impl Traffic {
             }
             // Start outside the bare touching point. The axle approaches
             // this target progressively as the team makes forward travel.
-            let offset = lateral(p, side * (space + 430).min(limit));
-            if self.strip_clear(
-                city,
-                tick,
-                people,
-                j,
-                offset,
-                (last + 1500).clamp(5000, 23000),
-            ) {
-                return Some(offset);
+            // A route pulling up just beyond the parked car bends
+            // towards the kerb. Check the extra sweep on the open side.
+            for margin in [430, 1100, 1900] {
+                let offset = lateral(p, side * (space + margin).min(limit));
+                if self.strip_clear(
+                    city,
+                    tick,
+                    people,
+                    j,
+                    offset,
+                    (last + 1500).clamp(5000, 23000),
+                ) {
+                    return Some(offset);
+                }
+                if space + margin >= limit {
+                    break;
+                }
             }
         }
         alongside.then_some(d.shift)

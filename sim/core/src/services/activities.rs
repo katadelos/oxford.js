@@ -70,10 +70,14 @@ impl Services {
         p.speed = if t >= s.depart { r.speed } else { 0 };
         Some(p)
     }
-    pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
+    pub fn obstacles(&mut self, city: &City, out: &mut Vec<Obstacle>) {
+        self.cycles.walkers.clear();
         town::poses(city, self.tick + 1, self.wet, |p| {
             if p.kind == kind::BEER_ENGINE {
                 return;
+            }
+            if p.speed > 0 {
+                self.cycles.walkers.push(p);
             }
             out.push(Obstacle {
                 body: None,
@@ -86,13 +90,10 @@ impl Services {
         });
         // Keep pedestrians clear of the full car, the pole and the pair.
         // Body centres are measured along the same axis as the visible rig.
-        transport::poses(city, self.tick + 1, self.wet, |p| {
-            let (centres, radius): (&[i32], _) = if p.kind == kind::TRAM {
-                (&[-2100, -700, 700, 2100, 3500, 4800], 1030)
-            } else {
-                (&[-410, 410], 430)
-            };
-            for &d in centres {
+        self.cycles.trams.clear();
+        transport::poses(city, self.tick + 1, |p| {
+            self.cycles.trams.push(p);
+            for d in [-2100, -700, 700, 2100, 3500, 4800] {
                 let offset = |v: i32| (i64::from(v) * i64::from(d) / i64::from(UNIT)) as i32;
                 out.push(Obstacle {
                     body: None,
@@ -100,11 +101,14 @@ impl Services {
                     id: p.id,
                     x: p.x + offset(p.dx),
                     z: p.z + offset(p.dz),
-                    radius,
+                    radius: 1030,
                 });
             }
         });
         if let Some(p) = self.photographer(city, self.tick + 1) {
+            if p.speed > 0 {
+                self.cycles.walkers.push(p);
+            }
             out.push(Obstacle {
                 body: None,
                 floor: Some(p.y),
@@ -127,7 +131,8 @@ impl Services {
     }
     pub(super) fn activities(&self, city: &City, mut emit: impl FnMut(Pose)) {
         bells::poses(self.tick, &mut emit);
-        transport::poses(city, self.tick, self.wet, &mut emit);
+        transport::poses(city, self.tick, &mut emit);
+        self.cycles.sample(&mut emit);
         town::poses(city, self.tick, self.wet, &mut emit);
         if let Some(p) = self.photographer(city, self.tick) {
             emit(p)
@@ -177,7 +182,6 @@ impl Services {
             kind::TOWNSPERSON => "townsperson",
             kind::BEER_ENGINE => "beer_engine",
             kind::TRAM => "tram",
-            kind::CYCLE => "cycle",
             _ => return None,
         };
         Some(json!({"id":id,"kind":category,"pose":pose}))

@@ -1,0 +1,9 @@
+{
+  "junctionClearance": 8050,
+  "followingGap": 3500,
+  "forecastMs": 2000,
+  "passingSeparation": 2870,
+  "pullAway": 145,
+  "braking": 1400,
+  "reactionMs": 100
+}

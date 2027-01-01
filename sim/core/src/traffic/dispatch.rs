@@ -1,8 +1,15 @@
 //! Directed, left-hand lanes on the surveyed carriageway. All drivers share
 //! lane clearances. A trip owns its path after it leaves the search queue.
-use super::road::{Path, Point};
+use super::{
+    bits,
+    capacity::{BETWEEN, Capacity, KERB, Profile, turn_radius},
+    road::{Path, Point},
+};
 use crate::{City, Pose, UNIT, direction, distance};
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
+};
 
 const NONE: usize = usize::MAX;
 const RADIUS: i32 = 1020;
@@ -14,6 +21,9 @@ struct Lane {
     dz: i32,
     cost: i64,
     single: bool,
+    width: i32,
+    run: i32,
+    moves: std::ops::Range<usize>,
 }
 
 impl Lane {
@@ -43,10 +53,17 @@ impl Lane {
 
     fn entry(&self, city: &City, pose: Pose, continuing: bool) -> Option<i64> {
         let origin = [pose.x, pose.z, pose.y];
-        if (pose.dx, pose.dz) != (0, 0)
-            && origin != self.start
-            && !clear(city, origin, self.inset(Some(origin)))
-        {
+        let first = self.inset(Some(origin));
+        if continuing && (pose.dx, pose.dz) != (0, 0) {
+            // Even a forward link can start behind a cab already halfway
+            // through it. Test the actual pull-out from the kerb.
+            let along = i64::from(first[0] - pose.x) * i64::from(pose.dx)
+                + i64::from(first[1] - pose.z) * i64::from(pose.dz);
+            if along <= 0 {
+                return None;
+            }
+        }
+        if (pose.dx, pose.dz) != (0, 0) && origin != self.start && !clear(city, origin, first) {
             return None;
         }
         // A stopped hire may pull out in either direction from the rank.
@@ -117,7 +134,7 @@ fn connect(c: &City, path: &mut Path, end: Point) {
     path.add(end);
 }
 
-fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
+fn lane(c: &City, i: usize, j: usize, w: i32, h: i32, normal: i32) -> Option<Lane> {
     let (a, b) = (&c.road.nodes[i], &c.road.nodes[j]);
     let d = distance(b.x - a.x, b.z - a.z);
     if d < 100 || w.min(h) < RADIUS * 2 + 200 {
@@ -133,7 +150,7 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
             .iter()
             .any(|&[x, z]| distance(x - node.x, z - node.z) < 11_000);
         let line = (width / 4).max(if rank { 4000 } else { 1710 });
-        (width / 2 - RADIUS - 145).clamp(0, line)
+        (width / 2 - RADIUS - KERB).clamp(0, line)
     };
     let (left, right) = (offset(a, w), offset(b, h));
     let shift = |r: i32, scale: i32| {
@@ -155,8 +172,8 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
             // Two teams need at least their full width each, plus room by
             // the kerb. A pinched approach is useful for local calls but
             // carries a wait for oncoming traffic on a through journey.
-            let single =
-                w.min(h) < 4 * RADIUS + 2 * 210 || left.min(right) * scale / 4 < RADIUS + 105;
+            let single = w.min(h) < 2 * normal + 2 * KERB + BETWEEN
+                || left.min(right) * scale / 2 < normal + BETWEEN;
             let cost = d as i64 * (100 + narrow + if single { 150 } else { 0 }) as i64 / 100;
             return Some(Lane {
                 to: j,
@@ -166,10 +183,24 @@ fn lane(c: &City, i: usize, j: usize, w: i32, h: i32) -> Option<Lane> {
                 dz,
                 cost,
                 single,
+                width: if scale == 4 {
+                    w.min(h)
+                } else {
+                    (left.min(right) * scale / 2 + 2 * (RADIUS + KERB)).min(w.min(h))
+                },
+                run: d.min(6500),
+                moves: 0..0,
             });
         }
     }
     None
+}
+
+struct Movement {
+    exit: usize,
+    radius: i32,
+    width: i32,
+    bend: i64,
 }
 
 fn turn(lanes: &[Lane], blocked: &[(usize, usize)], i: usize, j: usize) -> Option<i64> {
@@ -189,15 +220,20 @@ struct Search {
 pub struct Network {
     lanes: Vec<Lane>,
     demand: Vec<u32>,
-    blocked_turns: Vec<(usize, usize)>,
+    arrivals: Vec<u32>,
+    nearby: HashMap<(i32, i32), Vec<usize>>,
+    moves: Vec<Movement>,
     exits: Vec<Vec<usize>>,
     root: Vec<usize>,
     through: Vec<bool>,
     work: Search,
+    pub(super) capacity: Capacity,
 }
+const CELL: i32 = 64_000;
 impl Network {
     pub fn new(city: &City) -> Self {
         let road = &city.road;
+        let capacity = Capacity::profiles(city);
         let mut lanes = Vec::with_capacity(road.edges.len() * 2);
         let mut exits = vec![Vec::new(); road.nodes.len()];
         for (k, &[a, b, _]) in road.edges.iter().enumerate() {
@@ -207,10 +243,10 @@ impl Network {
                 .get(k)
                 .copied()
                 .unwrap_or([road.nodes[a].width, road.nodes[b].width]);
-            let Some(f) = lane(city, a, b, w, h) else {
+            let Some(f) = lane(city, a, b, w, h, capacity.normal) else {
                 continue;
             };
-            let Some(r) = lane(city, b, a, h, w) else {
+            let Some(r) = lane(city, b, a, h, w, capacity.normal) else {
                 continue;
             };
             exits[a].push(lanes.len());
@@ -289,16 +325,86 @@ impl Network {
             parent: vec![NONE; lanes.len()],
             ..Search::default()
         };
-        Self {
+        let mut nearby = HashMap::<_, Vec<_>>::new();
+        for (i, p) in road.nodes.iter().enumerate() {
+            if root[i] != NONE {
+                nearby
+                    .entry((p.x.div_euclid(CELL), p.z.div_euclid(CELL)))
+                    .or_default()
+                    .push(i);
+            }
+        }
+        let mut network = Self {
+            capacity: Default::default(),
             demand: vec![0; lanes.len()],
+            arrivals: vec![0; exits.len()],
+            nearby,
             lanes,
-            blocked_turns,
+            moves: Vec::new(),
             exits,
             root,
             through,
             work,
+        };
+        network.capacity = capacity.survey(city, &network);
+        // Both searches and the street inspector use these same permitted
+        // movements and measured corners. Store each approach contiguously.
+        for i in 0..network.lanes.len() {
+            let start = network.moves.len();
+            let a = &network.lanes[i];
+            let site = network.capacity.sites[a.to];
+            for &exit in &network.exits[a.to] {
+                let Some(bend) = turn(&network.lanes, &blocked_turns, i, exit) else {
+                    continue;
+                };
+                let b = &network.lanes[exit];
+                let radius = turn_radius([a.dx, a.dz], [b.dx, b.dz], a.run.min(b.run));
+                let width = site.width.min(a.width).min(b.width);
+                network.moves.push(Movement {
+                    exit,
+                    radius,
+                    width,
+                    bend,
+                });
+            }
+            network.lanes[i].moves = start..network.moves.len();
         }
+        network
     }
+
+    pub(super) fn links(&self, node: usize) -> impl Iterator<Item = (usize, [i32; 2], i32)> + '_ {
+        self.exits[node].iter().map(|&i| {
+            let lane = &self.lanes[i];
+            (
+                lane.to,
+                [lane.dx, lane.dz],
+                lane.width.min(self.lanes[i ^ 1].width),
+            )
+        })
+    }
+
+    pub(super) fn turn_info(&self, node: usize) -> Vec<serde_json::Value> {
+        let mut moves = Vec::new();
+        for &a in &self.exits[node] {
+            for &Movement {
+                exit: b,
+                radius,
+                width,
+                ..
+            } in &self.moves[self.lanes[a ^ 1].moves.clone()]
+            {
+                let sweep = self
+                    .capacity
+                    .profiles
+                    .iter()
+                    .map(|class| class.sweep(radius))
+                    .max();
+                moves.push(serde_json::json!({"from":self.lanes[a].to,"to":self.lanes[b].to,"radiusMm":(radius!=i32::MAX).then_some(radius),"availableMm":width,"widestSweepMm":sweep}));
+            }
+        }
+        moves
+    }
+
     pub fn component(&self, node: usize) -> usize {
         self.root[node]
     }
@@ -308,7 +414,22 @@ impl Network {
     pub fn through(&self, node: usize) -> bool {
         self.through[node]
     }
+    // A clear step is of little use if the team must then back out
+    // across the junction. Leave a forward path for the next call.
+    fn pull_out(&self, city: &City, node: usize, p: Pose) -> bool {
+        self.exits[node].iter().any(|&i| {
+            let lane = &self.lanes[i];
+            let q = &city.road.nodes[lane.to];
+            if self.degree(lane.to) > 2 && distance(p.x - q.x, p.z - q.z) < 8_000 {
+                return false;
+            }
+            lane.entry(city, p, true).is_some()
+        })
+    }
     pub fn origin(&self, city: &City, pose: Pose) -> Option<usize> {
+        if let Some(i) = self.nearest(city, pose.x, pose.z, CELL, |_| true) {
+            return Some(i);
+        }
         city.road
             .nodes
             .iter()
@@ -318,12 +439,66 @@ impl Network {
             .map(|(i, _)| i)
     }
 
-    // Price competing calls on single-file streets. The counts are
-    // derived from booked legs, including when a session is reopened.
+    pub(super) fn nearest(
+        &self,
+        city: &City,
+        x: i32,
+        z: i32,
+        radius: i32,
+        eligible: impl Fn(usize) -> bool,
+    ) -> Option<usize> {
+        let (u, v) = (x.div_euclid(CELL), z.div_euclid(CELL));
+        let mut best = None;
+        for a in u - 1..=u + 1 {
+            for b in v - 1..=v + 1 {
+                let Some(nodes) = self.nearby.get(&(a, b)) else {
+                    continue;
+                };
+                for &i in nodes {
+                    let p = &city.road.nodes[i];
+                    let d = i64::from(p.x - x).pow(2) + i64::from(p.z - z).pow(2);
+                    if d <= i64::from(radius).pow(2)
+                        && best.is_none_or(|v| (d, i) < v)
+                        && eligible(i)
+                    {
+                        best = Some((d, i));
+                    }
+                }
+            }
+        }
+        best.map(|(_, i)| i)
+    }
+
+    // A lane and its reverse are consecutive. In single file a meeting
+    // may need hundreds of metres of backing to the last passing place.
+    // Reserve one direction before departure, including on a cab call.
+    fn opposed(lanes: &[Lane], demand: &[u32], i: usize) -> bool {
+        (lanes[i].single || lanes[i ^ 1].single) && demand[i ^ 1] != 0
+    }
+
+    // Match the rear of the team to the next booked junction. The
+    // driving line is offset from the graph, particularly on a turn.
+    // Keep enough approach in hand for a short retreat into the link.
+    pub(super) fn passed(&mut self, streets: &mut Vec<u32>, x: i32, z: i32) {
+        let Some(k) = streets.iter().position(|&i| {
+            self.lanes.get(i as usize).is_some_and(|lane| {
+                let [u, v, _] = lane.finish;
+                (u - x).abs().max((v - z).abs()) < 4500 && distance(u - x, v - z) < 4500
+            })
+        }) else {
+            return;
+        };
+        self.release(&streets[..=k]);
+        streets.drain(..=k);
+    }
+
+    // The counts are derived from the remaining bookings, including
+    // when a session is reopened.
     pub fn book(&mut self, streets: &[u32]) {
         for &i in streets {
             if let Some(n) = self.demand.get_mut(i as usize) {
                 *n += 1;
+                self.arrivals[self.lanes[i as usize].to] += 1;
             }
         }
     }
@@ -331,8 +506,35 @@ impl Network {
         for &i in streets {
             if let Some(n) = self.demand.get_mut(i as usize) {
                 *n -= 1;
+                self.arrivals[self.lanes[i as usize].to] -= 1;
             }
         }
+    }
+    pub(super) fn pressure(&self, node: usize) -> u32 {
+        self.arrivals[node]
+    }
+    fn congestion(
+        lane: &Lane,
+        i: usize,
+        demand: &[u32],
+        exits: &[Vec<usize>],
+        arrivals: &[u32],
+    ) -> i64 {
+        let following = i64::from(demand[i].min(8));
+        let opposing = i64::from(demand[i ^ 1].min(3));
+        // Count all approaches to a busy crossing. On a through road the
+        // cost follows distance so densely sampled curves cost no extra.
+        let crossing = if exits[lane.to].len() > 2 {
+            i64::from(arrivals[lane.to].min(12)) * 6500
+        } else {
+            0
+        };
+        crossing
+            + if lane.single {
+                following.min(5) * 12_000
+            } else {
+                lane.cost * (10 * following + 2 * opposing) / 100
+            }
     }
     pub fn route(
         &mut self,
@@ -347,6 +549,7 @@ impl Network {
             return None;
         }
         let target = &city.road.nodes[end];
+        let profile = self.capacity.vehicle(bits::model(from.flags));
         let Search {
             heap,
             cost,
@@ -363,13 +566,22 @@ impl Network {
         loop {
             for &i in &self.exits[at] {
                 let lane = &self.lanes[i];
-                let movement = if prev == NONE {
-                    lane.entry(city, from, true)
-                } else {
-                    turn(&self.lanes, &self.blocked_turns, prev, i)
-                };
-                let Some(turn) = movement else {
+                if Self::opposed(&self.lanes, &self.demand, i) {
                     continue;
+                }
+                let (turn, sweep) = if prev == NONE {
+                    let Some(entry) = lane.entry(city, from, true) else {
+                        continue;
+                    };
+                    (entry, 0)
+                } else {
+                    let Some(m) = self.moves[self.lanes[prev].moves.clone()]
+                        .iter()
+                        .find(|m| m.exit == i)
+                    else {
+                        continue;
+                    };
+                    (m.bend, profile.delay(m.radius, m.width))
                 };
                 let mut hash = (seed ^ (i as u64)).wrapping_mul(0x9e3779b97f4a7c15);
                 hash = (hash ^ (hash >> 31)).wrapping_mul(0xbf58476d1ce4e5b9);
@@ -389,14 +601,15 @@ impl Network {
                 } else {
                     0
                 };
-                let opposing = if lane.single {
-                    i64::from(self.demand[i ^ 1].min(3)) * 95_000
-                        + i64::from(self.demand[i].min(5)) * 12_000
-                } else {
-                    0
-                };
                 let next = spent
-                    + opposing
+                    + sweep
+                    + Self::congestion(
+                        &self.lanes[i],
+                        i,
+                        &self.demand,
+                        &self.exits,
+                        &self.arrivals,
+                    )
                     + junction
                     + lane.cost
                     + turn
@@ -437,12 +650,10 @@ impl Network {
         }
         order.reverse();
         let mut path = self.path(city, from, &order);
-        stop(city, &mut path, target.x, target.z, None);
-        let streets = order
-            .into_iter()
-            .filter(|&i| self.lanes[i].single)
-            .map(|i| i as u32)
-            .collect();
+        stop(city, &mut path, target.x, target.z, None, |q| {
+            self.pull_out(city, end, q)
+        })?;
+        let streets = order.into_iter().map(|i| i as u32).collect();
         Some((path, streets))
     }
 
@@ -473,7 +684,7 @@ impl Network {
 
     // A booking prices all available teams with one search towards the
     // caller. Follow incoming lanes in reverse, retaining the forward turn
-    // at each junction. Only dispatched errands price demand and diversions.
+    // at each junction. Finish when no unvisited lane can beat the bid.
     fn booking(
         &self,
         city: &City,
@@ -481,20 +692,83 @@ impl Network {
         z: i32,
         drivers: impl Iterator<Item = (usize, Pose)>,
         kerb: bool,
-    ) -> Option<(usize, Path)> {
-        let end = self.origin(
-            city,
-            Pose {
-                x,
-                z,
-                ..Pose::default()
-            },
-        )?;
-        let mut cost = vec![i64::MAX; self.lanes.len()];
-        let mut via = vec![NONE; self.lanes.len()];
+        working: Option<usize>,
+    ) -> Option<(usize, Path, Vec<u32>)> {
+        let end = match working {
+            Some(i) => i,
+            None => self.origin(
+                city,
+                Pose {
+                    x,
+                    z,
+                    ..Pose::default()
+                },
+            )?,
+        };
+        let mut bids = HashMap::new();
+        // Keep one frontier per distinct swept envelope, not per driver.
+        // A two-wheeler and a team with a forecarriage can then approach
+        // the same kerb by different streets.
+        let mut classes: Vec<Profile> = Vec::new();
+        let mut best = None;
+        for (j, pose) in drivers {
+            let Some(start) = self.origin(city, pose) else {
+                continue;
+            };
+            if self.root[start] != self.root[end] {
+                continue;
+            }
+            let a = &city.road.nodes[start];
+            let gap = i64::from(distance(a.x - pose.x, a.z - pose.z));
+            if start == end {
+                if working.is_none() && best.is_none_or(|(d, _, _, _)| gap < d) {
+                    best = Some((gap, j, NONE, pose));
+                }
+                continue;
+            }
+            let profile = self.capacity.vehicle(bits::model(pose.flags));
+            let class = classes
+                .iter()
+                .position(|&p| p == profile)
+                .unwrap_or_else(|| {
+                    classes.push(profile);
+                    classes.len() - 1
+                });
+            for &i in &self.exits[start] {
+                let Some(entry) =
+                    self.lanes[i].entry(city, pose, working.is_some() || pose.speed != 0)
+                else {
+                    continue;
+                };
+                let price = entry + gap;
+                if bids
+                    .get(&(class, i))
+                    .is_none_or(|&(d, k, _)| (price, j) < (d, k))
+                {
+                    bids.insert((class, i), (price, j, pose));
+                }
+            }
+        }
+        if bids.is_empty() && best.is_none() {
+            return None;
+        }
+        let price = |i: usize| {
+            self.lanes[i].cost
+                + if working.is_some() {
+                    Self::congestion(&self.lanes[i], i, &self.demand, &self.exits, &self.arrivals)
+                } else {
+                    0
+                }
+        };
+        let count = classes.len();
+        let mut cost = vec![i64::MAX; self.lanes.len() * count];
+        let mut via = vec![NONE; cost.len()];
         let mut heap = BinaryHeap::new();
         for &out in &self.exits[end] {
             let incoming = out ^ 1;
+            if Self::opposed(&self.lanes, &self.demand, incoming) {
+                continue;
+            }
             let lane = &self.lanes[incoming];
             // A passenger on the far pavement is a poor match, even
             // when that approach saves some of the driver's mileage.
@@ -507,51 +781,72 @@ impl Network {
             } else {
                 0
             };
-            cost[incoming] = lane.cost + walk;
-            heap.push(Reverse((cost[incoming], incoming)));
+            for class in 0..count {
+                let key = incoming * count + class;
+                cost[key] = price(incoming) + walk;
+                heap.push(Reverse((cost[key], key)));
+            }
         }
-        while let Some(Reverse((spent, i))) = heap.pop() {
-            if cost[i] != spent {
+        while let Some(Reverse((spent, key))) = heap.pop() {
+            let (i, class) = (key / count, key % count);
+            if cost[key] != spent {
                 continue;
+            }
+            if best.is_some_and(|(d, _, _, _)| spent > d) {
+                break;
+            }
+            if let Some(&(extra, j, pose)) = bids.get(&(class, i)) {
+                if best.is_none_or(|(d, k, l, _)| (spent + extra, j, key) < (d, k, l)) {
+                    best = Some((spent + extra, j, key, pose));
+                }
             }
             let at = self.lanes[i ^ 1].to;
             for &out in &self.exits[at] {
                 let j = out ^ 1;
-                let Some(bend) = turn(&self.lanes, &self.blocked_turns, j, i) else {
+                if Self::opposed(&self.lanes, &self.demand, j) {
+                    continue;
+                }
+                let Some(m) = self.moves[self.lanes[j].moves.clone()]
+                    .iter()
+                    .find(|m| m.exit == i)
+                else {
                     continue;
                 };
-                let next = spent + self.lanes[j].cost + bend;
-                if next < cost[j] {
-                    cost[j] = next;
-                    via[j] = i;
-                    heap.push(Reverse((next, j)));
+                let next = spent + price(j) + m.bend + classes[class].delay(m.radius, m.width);
+                let candidate = j * count + class;
+                if next < cost[candidate] {
+                    cost[candidate] = next;
+                    via[candidate] = key;
+                    heap.push(Reverse((next, candidate)));
                 }
             }
         }
-        let (_, driver, mut first, pose) = drivers
-            .filter_map(|(driver, pose)| {
-                let start = self.origin(city, pose)?;
-                let a = &city.road.nodes[start];
-                let gap = i64::from(distance(a.x - pose.x, a.z - pose.z));
-                if start == end {
-                    return Some((gap, driver, NONE, pose));
-                }
-                let (price, i) = self.exits[start]
-                    .iter()
-                    .filter_map(|&i| {
-                        let entry = self.lanes[i].entry(city, pose, pose.speed != 0)?;
-                        Some((cost[i].checked_add(entry).filter(|&d| d < i64::MAX)?, i))
-                    })
-                    .min()?;
-                Some((price + gap, driver, i, pose))
-            })
-            .min_by_key(|&(d, j, ..)| (d, j))?;
+        let (_, driver, mut first, pose) = best?;
         let mut order = Vec::new();
         while first != NONE {
-            order.push(first);
+            order.push(first / count);
             first = via[first];
         }
-        Some((driver, self.path(city, pose, &order)))
+        Some((
+            driver,
+            self.path(city, pose, &order),
+            order.into_iter().map(|i| i as u32).collect(),
+        ))
+    }
+    pub(super) fn call(
+        &self,
+        city: &City,
+        x: i32,
+        z: i32,
+        node: usize,
+        available: impl Iterator<Item = (usize, Pose)>,
+        drivers: &[super::Driver],
+    ) -> Option<(usize, Path, Vec<u32>)> {
+        let (j, mut path, lanes) = self.booking(city, x, z, available, true, Some(node))?;
+        stop(city, &mut path, x, z, Some((j, drivers)), |q| {
+            self.pull_out(city, node, q)
+        })?;
+        Some((j, path, lanes))
     }
     pub(super) fn request(
         &self,
@@ -561,13 +856,13 @@ impl Network {
         available: impl Iterator<Item = (usize, Pose)>,
         drivers: &[super::Driver],
     ) -> Option<(usize, Path)> {
-        let (j, mut path) = self.booking(city, x, z, available, true)?;
-        stop(city, &mut path, x, z, Some((j, drivers)));
+        let (j, mut path, _) = self.booking(city, x, z, available, true, None)?;
+        let _ = stop(city, &mut path, x, z, Some((j, drivers)), |_| true);
         Some((j, path))
     }
     pub fn trip(&self, city: &City, from: Pose, x: i32, z: i32) -> Option<Path> {
-        self.booking(city, x, z, std::iter::once((0, from)), false)
-            .map(|(_, path)| path)
+        self.booking(city, x, z, std::iter::once((0, from)), false, None)
+            .map(|(_, path, _)| path)
     }
 }
 
@@ -654,12 +949,19 @@ fn running_line(city: &City, path: &mut Path, driver: u32) {
 
 // The terminal curve belongs to this job only. Keep the through lane
 // available for the next team, including on the same directed link.
-fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[super::Driver])>) {
+fn stop(
+    city: &City,
+    path: &mut Path,
+    x: i32,
+    z: i32,
+    hire: Option<(usize, &[super::Driver])>,
+    depart: impl Fn(Pose) -> bool,
+) -> Option<()> {
     let Some(&end) = path.lengths.last() else {
-        return;
+        return None;
     };
     if end < 5600 {
-        return;
+        return None;
     }
     let at = |s: i32| {
         let k = path
@@ -676,7 +978,7 @@ fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[sup
     let [a, b, _] = at(end);
     let [u, v, _] = at((end - 5800).max(0));
     if distance(a - u, b - v) < 3700 {
-        return;
+        return None;
     }
     let (dx, dz) = direction(a - u, b - v);
     let scaled = |n: i32, r: i32| (i64::from(n) * i64::from(r) / i64::from(UNIT)) as i32;
@@ -690,16 +992,19 @@ fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[sup
         if gate {
             return false;
         }
-        let Some((j, drivers)) = hire else {
-            return true;
-        };
         let q = Pose {
             x: u,
             z: v,
             y,
             dx,
             dz,
-            ..drivers[j].pose
+            ..Pose::default()
+        };
+        if !depart(q) {
+            return false;
+        }
+        let Some((j, drivers)) = hire else {
+            return true;
         };
         let model = &city.vehicles[drivers[j].model as usize];
         let gap = distance(x - u, z - v);
@@ -749,7 +1054,7 @@ fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[sup
         };
         let max_pull = (left - RADIUS - 155).max(0).min((finish - 3000) / 3);
         for pull in [max_pull, (max_pull - 420).max(0), max_pull * 2 / 3, 0] {
-            if hire.is_none() && pull < 230 {
+            if hire.is_none() && pull < 230 && max_pull > 230 {
                 continue;
             }
             let target = shift(at(finish), pull);
@@ -800,14 +1105,14 @@ fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[sup
             }
         }
     }
-    if let Some((_, join, curve)) = best {
-        let point = at(join);
-        let keep = path.lengths.partition_point(|&s| s < join);
-        path.lengths.truncate(keep);
-        path.points.truncate(keep);
-        path.add(point);
-        for p in curve {
-            path.add(p);
-        }
+    let (_, join, curve) = best?;
+    let point = at(join);
+    let keep = path.lengths.partition_point(|&s| s < join);
+    path.lengths.truncate(keep);
+    path.points.truncate(keep);
+    path.add(point);
+    for p in curve {
+        path.add(p);
     }
+    Some(())
 }

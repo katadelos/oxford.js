@@ -10,7 +10,9 @@ fn sources(dir: &Path, key: &mut u64) {
     for path in paths {
         if path.is_dir() {
             sources(&path, key)
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
+        } else if path.extension().is_some_and(|ext| ext == "rs")
+            || path.ends_with("traffic/rules.json")
+        {
             for byte in fs::read(path).unwrap() {
                 *key = (*key ^ byte as u64).wrapping_mul(0x100000001b3);
             }

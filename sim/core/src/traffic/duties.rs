@@ -36,7 +36,10 @@ pub struct Duties {
     origins: [Vec<usize>; 3],
     components: Vec<usize>,
     stops: BTreeMap<usize, Vec<Stop>>,
+    districts: BTreeMap<(usize, i32, i32), Vec<usize>>,
 }
+
+const DISTRICT: i32 = 1_000_000;
 
 // A team's next choice is independent of when other teams arrive or
 // replan. Narrow only after taking the remainder, including on wasm32.
@@ -59,7 +62,7 @@ impl Duties {
                 components[i] != usize::MAX
                     && network.degree(i) == 2
                     && network.through(i)
-                    && p.width >= 4900
+                    && network.capacity.sites[i].loading > 0
                     && city.clear(p.x, p.z, 1400)
                     && !city.gates.iter().any(|gate| inside(gate, p.x, p.z, 10_000))
             })
@@ -126,6 +129,20 @@ impl Duties {
                 rank,
             });
         }
+        let mut districts = BTreeMap::<_, Vec<_>>::new();
+        for (&component, pool) in &stops {
+            for (i, stop) in pool.iter().enumerate() {
+                let p = &g.nodes[stop.node];
+                districts
+                    .entry((
+                        component,
+                        p.x.div_euclid(DISTRICT),
+                        p.z.div_euclid(DISTRICT),
+                    ))
+                    .or_default()
+                    .push(i);
+            }
+        }
         let mut origins: [Vec<usize>; 3] = Default::default();
         // Exclude isolated fragments where one pair of teams would occupy
         // every available call. Preserve the survey order inside each band.
@@ -144,6 +161,7 @@ impl Duties {
             origins,
             components,
             stops,
+            districts,
         }
     }
 
@@ -174,19 +192,24 @@ impl Duties {
         from: usize,
         leg: u64,
         trial: u32,
+        price: impl Fn(usize) -> Option<u64>,
     ) -> Option<Job> {
         use Purpose::*;
-        let pool = self.stops.get(self.components.get(from)?)?;
+        let component = *self.components.get(from)?;
+        let pool = self.stops.get(&component)?;
         let a = &city.road.nodes[from];
         let vehicle = city.vehicles.get(model as usize)?;
-        let carrier = vehicle.vehicle == "carrier";
+        let carrier = !city.seats.iter().any(|s| s.kind == vehicle.vehicle);
         let driver = draw(seed ^ u64::from(id));
         let round = draw(driver ^ leg);
         // A short call differs from a through journey. Keep a small
         // proportion of longer bookings, particularly for goods traffic.
         let through = round % 10 < if carrier { 3 } else { 1 };
+        let local = !through && (round >> 16) % 3 != 0;
         let range = if through {
             2_500_000 + round % 4_500_000
+        } else if local {
+            260_000 + (round >> 8) % 820_000
         } else {
             450_000 + round % 1_450_000
         };
@@ -194,19 +217,33 @@ impl Duties {
         let mut best = None;
         // Sample a bounded choice of connected street stops. Vary both
         // caller and range so the fleet does not converge on a single depot.
-        for _ in 0..96 {
+        let (u, v) = (a.x.div_euclid(DISTRICT), a.z.div_euclid(DISTRICT));
+        for sample in 0..96 {
             state = draw(state);
-            let stop = &pool[(state % pool.len() as u64) as usize];
+            // A local round samples nearby streets in each direction, including
+            // quiet suburbs with few door records. Keep through calls possible.
+            let index = if local && sample < 72 {
+                let Some(area) =
+                    self.districts
+                        .get(&(component, u + sample % 3 - 1, v + sample / 3 % 3 - 1))
+                else {
+                    continue;
+                };
+                area[(state % area.len() as u64) as usize]
+            } else {
+                (state % pool.len() as u64) as usize
+            };
+            let stop = &pool[index];
             if stop.node == from {
                 continue;
             }
             let b = &city.road.nodes[stop.node];
             let d = distance(b.x - a.x, b.z - a.z) as u64;
-            if d < 250_000 {
+            if d < 185_000 {
                 continue;
             }
             let score = d.abs_diff(range)
-                + (state >> 32) % 550_000
+                + (state >> 32) % 410_000
                 + if stop.station && round % 7 == 0 {
                     0
                 } else if stop.shop && (carrier || round % 4 == 0) || stop.rank && !carrier {
@@ -214,8 +251,15 @@ impl Duties {
                 } else if stop.frontage {
                     450_000
                 } else {
-                    950_000
+                    if local { 620_000 } else { 850_000 }
                 };
+            if best.is_some_and(|(cost, _)| score >= cost) {
+                continue;
+            }
+            let Some(traffic) = price(stop.node) else {
+                continue;
+            };
+            let score = score + traffic;
             if best.is_none_or(|(cost, _)| score < cost) {
                 best = Some((score, stop))
             }

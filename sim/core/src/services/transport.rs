@@ -61,14 +61,7 @@ impl Line {
         let (a, b) = self.at(s - 1300 * sign);
         let (u, v) = self.at(s + 1300 * sign);
         (p.dx, p.dz) = direction(u - a, v - b);
-        // Left-hand running. Carry each bicycle on the inside of the
-        // kerb, away from the grooves, even on the narrow Queen Street.
-        let gap = if p.kind == kind::CYCLE {
-            (city.road_width(x, z)? / 2 - 680).clamp(1400, 3510)
-        } else {
-            offset
-        };
-        let lateral = |a| (a as i64 * gap as i64 / UNIT as i64) as i32;
+        let lateral = |a| (a as i64 * offset as i64 / UNIT as i64) as i32;
         p.x = x + lateral(p.dz);
         p.z = z - lateral(p.dx);
         p.y = city.road_level(p.x, p.z, -440)?;
@@ -154,59 +147,27 @@ fn trams(city: &City, line: &Line, route: u32, tick: u64, emit: &mut impl FnMut(
     }
 }
 
-fn cycles(city: &City, line: &Line, route: u32, tick: u64, wet: bool, emit: &mut impl FnMut(Pose)) {
-    // Higgins, A Day in the Life of an Undergraduate (1914): the rush to roll-call, then changes
-    // of lecture. Stagger the two roads and opposing streams at Carfax.
-    let (a, b) = if route == 0 { (1, 5) } else { (1, 4) };
-    let (from, to) = (line.loops[a], line.loops[b]);
-    let duration = 360 * HZ;
-    for reverse in [false, true] {
-        // Stagger the four streams at the diamond, allowing for the
-        // different approaches and the stops before Carfax.
-        let phase = [[0, 21], [12, 14]][route as usize][reverse as usize];
-        let now = tick + phase * HZ;
-        let headway = 40 * HZ;
-        for n in 0..duration / headway {
-            let trip = now / headway - n;
-            let departure = trip * headway;
-            let minute = departure / HZ / 60;
-            let rush =
-                (465..495).contains(&minute) || (535..795).contains(&minute) && minute % 60 >= 48;
-            if !(330..1285).contains(&minute)
-                || (!rush || wet) && trip % 2 != 0
-                || wet && trip % 3 != 0
-            {
-                continue;
-            }
-            let t = (now - departure) as f64 / HZ as f64;
-            let (run, pace, _) = motion(t, 105. + (trip % 13) as f64, 2., 4.);
-            let speed = (to - from) as f64 / 354.;
-            let d = (speed * run).round() as i32;
-            let (s, sign) = if reverse { (to - d, -1) } else { (from + d, 1) };
-            let p = Pose {
-                id: entity::CYCLE + (route * 2 + reverse as u32) * 10000 + trip as u32,
-                kind: kind::CYCLE,
-                speed: (speed * pace) as i32,
-                travel: d,
-                flags: ((trip + route as u64) % 4) as u32,
-                action: (1000. * (1. - pace * 2.).max(0.)) as u32,
-                ..Pose::default()
-            };
-            if let Some(row) = line.place(city, s, sign, 0, p) {
-                emit(row);
-            }
-        }
-    }
+// The street and footway journeys share the original four approaches
+// to Carfax. Use the rail alignment only as the street's survey axis.
+pub(super) fn cycle_axes() -> [Vec<(i32, i32)>; 2] {
+    std::array::from_fn(|i| {
+        let line = &lines()[i];
+        let end = line.loops[if i == 0 { 5 } else { 4 }];
+        (line.loops[1]..end)
+            .step_by(4000)
+            .chain(std::iter::once(end))
+            .map(|s| line.at(s))
+            .collect()
+    })
 }
 
-pub(super) fn poses(city: &City, tick: u64, wet: bool, mut emit: impl FnMut(Pose)) {
+pub(super) fn poses(city: &City, tick: u64, mut emit: impl FnMut(Pose)) {
     let clock = tick % DAY;
     if !(4 * 3600 * HZ..23 * 3600 * HZ).contains(&clock) {
         return;
     }
     for (i, line) in lines().iter().enumerate() {
         trams(city, line, i as u32, clock, &mut emit);
-        cycles(city, line, i as u32, clock, wet, &mut emit);
     }
 }
 

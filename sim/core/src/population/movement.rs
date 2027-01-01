@@ -1,5 +1,7 @@
-use super::{DOOR, NONE, Point, demography::Companion, routing::point};
-use crate::{City, Gate, HZ, Obstacle, direction};
+use super::{
+    DOOR, NONE, Point, Progress, Resident, demography::Companion, routing::point, street::Approach,
+};
+use crate::{City, Gate, HZ, Obstacle, Pose, direction, protocol::entity};
 use serde::{Deserialize, Serialize};
 
 pub(super) use crate::protocol::entity::GATE;
@@ -143,10 +145,50 @@ pub(super) struct Journey {
     // forth in a queue does not mean that the queue has cleared.
     pub anchor: Point,
     pub progress: u64,
+    pub local: Progress,
+    pub refuge: Option<Refuge>,
     pub reconsider: u64,
     pub indoor: bool,
     /// Only the fraction of a millimetre is carried through a bend.
     pub credit: u32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(super) struct Refuge {
+    pub goal: Point,
+    pub vehicle: u32,
+    pub until: u64,
+}
+
+// The same resident makes the same trade-offs throughout the trip.
+// Encumbrance and footing change how quickly they can actually act.
+#[derive(Serialize)]
+pub(super) struct Judgement {
+    reaction: u32,
+    patience: u64,
+    caution: u32,
+    hurry: u32,
+}
+
+impl Judgement {
+    fn patience(p: &Resident) -> u64 {
+        82 + u64::from((p.pattern >> 8) % 79) + 24 * u64::from(p.accompanied())
+    }
+
+    pub fn of(p: &Resident, tick: u64, wet: bool) -> Self {
+        let load = match p.profile.companion {
+            Companion::Alone => 0,
+            Companion::Dog => 1,
+            Companion::Pram => 2,
+        };
+        let slow = load + p.unsteady(tick) + u32::from(wet);
+        Self {
+            reaction: 5 + (p.pattern & 7) + slow * 2,
+            patience: Self::patience(p),
+            caution: ((p.pattern >> 16) % 13) + load * 4,
+            hurry: (119 + (p.pattern >> 24) % 14 - slow * 6).max(100),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -274,6 +316,8 @@ pub(super) struct Neighbours<'a> {
     pub walkers: &'a Grid,
     pub vehicles: &'a Grid,
     pub obstacles: &'a [Obstacle],
+    pub passing: &'a [Pose],
+    pub wet: bool,
     pub radius: i32,
     pub approach: i32,
     pub closed: &'a [bool],
@@ -517,6 +561,139 @@ impl Neighbours<'_> {
 }
 
 impl Journey {
+    // Check the whole walk to a standing place in strides so the same
+    // neighbour and gate tests apply all the way to the kerb.
+    fn refuge(
+        &self,
+        near: &Neighbours<'_>,
+        tick: u64,
+        body: Approach,
+        vehicle: u32,
+        along: i32,
+        preferred: i32,
+        opposite: i32,
+        pace: u32,
+    ) -> Refuge {
+        let a = self.motion.b;
+        if let Some(r) = self.refuge
+            && r.vehicle == vehicle
+            && tick < r.until
+            && self.hold == Hold::Clear
+            && !a.within(r.goal.x, r.goal.z, 90)
+        {
+            return r;
+        }
+        let aim = |forward, across| {
+            let (dx, dz) = body.world(forward, across);
+            Point {
+                x: a.x + dx,
+                z: a.z + dz,
+                ..a
+            }
+        };
+        let sign = if along < 0 { -1 } else { 1 };
+        let mut best = i32::MAX;
+        let mut goal = aim(0, preferred);
+        let companion = near.people[self.id as usize - 1].profile.companion;
+        for across in [preferred, opposite] {
+            for forward in [0, 800 * sign, -800 * sign, 1500 * sign, -1500 * sign] {
+                let mut b = aim(forward, across);
+                let distance = a.distance(b);
+                let mut score = distance as i32
+                    + 1350 * i32::from(across == opposite)
+                    + 200 * i32::from(forward * sign < 0);
+                if score >= best || distance > 7000 || distance == 0 {
+                    continue;
+                }
+                let mut level = a.y;
+                let n = distance.div_ceil(210);
+                if (1..=n).any(|i| {
+                    let q = a.lerp(b, i, n);
+                    let Ok(y) = q.stride(near.city, level) else {
+                        return true;
+                    };
+                    level = y;
+                    false
+                }) {
+                    continue;
+                }
+                b.y = level;
+                let n = distance.div_ceil(540);
+                let ticks = (u64::from(distance) * HZ).div_ceil(u64::from(pace));
+                let mut origin = a;
+                if (1..=n).any(|i| {
+                    let next = a.lerp(b, i, n);
+                    let probe = Motion {
+                        a: origin,
+                        b: next,
+                        step: origin.distance(next),
+                        start: tick + ticks * u64::from(i - 1) / u64::from(n),
+                        end: tick + ticks * u64::from(i) / u64::from(n),
+                        mileage: 0,
+                    };
+                    origin = next;
+                    near.conflict(self.id, probe, false, SIDE_ON, false) != Hold::Clear
+                }) {
+                    continue;
+                }
+                if companion != Companion::Alone {
+                    let bearing = direction(b.x - a.x, b.z - a.z);
+                    let stop = Motion {
+                        a: b,
+                        b,
+                        step: 0,
+                        start: tick + ticks,
+                        end: tick + ticks + 1,
+                        mileage: 0,
+                    };
+                    if stop.parts(companion, bearing).any(|part| {
+                        !near.city.clear(part.a.x, part.a.z, 230)
+                            || near.clearance(self.id, part, true, GAP, false) != Hold::Clear
+                    }) {
+                        continue;
+                    }
+                }
+                // Avoid a second team reaching the gap as we arrive, or
+                // shortly afterwards. Prefer room to stand off the road.
+                if near.vehicles.nearby(b.x, b.z, near.radius + 9500).any(|i| {
+                    let o = &near.obstacles[i as usize];
+                    if o.id == vehicle || !o.at_level(b.y) {
+                        return false;
+                    }
+                    let Some(other) = Approach::of(o, near.passing) else {
+                        return false;
+                    };
+                    let (s, t) = other.local(b);
+                    if t < -other.left - 430 || t > other.right + 430 {
+                        return false;
+                    }
+                    let travel = |dt: u64| {
+                        (i64::from(other.speed) * dt.min(3 * HZ) as i64 / HZ as i64) as i32
+                    };
+                    let first = s - travel(ticks.saturating_sub(HZ / 2));
+                    let last = s - travel(ticks + HZ);
+                    first.min(last) < other.half + 450 && first.max(last) > -other.half - 450
+                }) {
+                    score += 5500;
+                }
+                if near.city.road_level(b.x, b.z, 0).is_some() {
+                    score += 950
+                }
+                if score < best {
+                    best = score;
+                    goal = b;
+                }
+            }
+        }
+        // If every full route is occupied we can still edge sideways.
+        // The actual next stride is checked even with a remembered goal.
+        Refuge {
+            goal,
+            vehicle,
+            until: tick + if best == i32::MAX { 6 } else { HZ / 2 },
+        }
+    }
+
     pub fn bearing(&self, tick: u64) -> (i32, i32) {
         let m = self.motion;
         let (x, z) = (m.b.x - m.a.x, m.b.z - m.a.z);
@@ -562,7 +739,9 @@ impl Journey {
         let a = motion.a;
         let aim = escape.unwrap_or(end);
         let (u, v) = (i64::from(aim.x - a.x), i64::from(aim.z - a.z));
-        let delayed = motion.start - self.progress >= 2 * HZ;
+        let patience = Judgement::patience(&near.people[self.id as usize - 1]);
+        let delayed =
+            motion.start - self.progress >= patience || motion.start - self.local.since >= 12 * HZ;
         let mut side = 1;
         let facing = self.bearing(motion.start);
         if let Hold::Person(id) = blocker {
@@ -604,7 +783,7 @@ impl Journey {
         };
         let (dx, dz) = (i64::from(to.x - from.x), i64::from(to.z - from.z));
         let len = (dx * dx + dz * dz).max(1);
-        let clearance = if motion.start - self.progress >= 5 * HZ && !early {
+        let clearance = if motion.start - self.progress >= patience + 3 * HZ && !early {
             SQUEEZE
         } else if delayed || escape.is_some() {
             SIDE_ON
@@ -709,6 +888,8 @@ impl Journey {
             since: tick,
             anchor: a,
             progress: tick,
+            local: Progress::new((a.x, a.z), tick),
+            refuge: None,
             reconsider: tick + u64::from(id) % (15 * HZ),
             credit: 0,
             facing: (0, 0),
@@ -767,12 +948,16 @@ impl Journey {
         near: &Neighbours<'_>,
         tick: u64,
         pace: u32,
+        refuge_choice: &mut Option<Refuge>,
     ) -> Option<(Motion, u32, u32, Hold)> {
+        *refuge_choice = None;
         let a = self.motion.b;
         let facing = self.bearing(tick);
         let mileage = self.motion.travel(tick);
         let mut cursor = self.cursor;
-        let delayed = !self.indoor && tick - self.progress >= 2 * HZ;
+        let judgement = Judgement::of(&near.people[self.id as usize - 1], tick, near.wet);
+        let delayed = !self.indoor
+            && (tick - self.progress >= judgement.patience || tick - self.local.since >= 12 * HZ);
         let (end, length) = loop {
             if cursor as usize >= self.path.len() {
                 return None;
@@ -802,6 +987,7 @@ impl Journey {
         // Commit only to the next potential interaction. Crossings admit a
         // walker on an exact tick and vehicles shorten the free-motion span.
         let mut escape = None;
+        let mut refuge = None;
         let mut nearest = (i32::MAX, NONE);
         let mut hurry = false;
         let mut wait = (i32::MAX, NONE);
@@ -816,12 +1002,12 @@ impl Journey {
             if range > 10000 || !v.at_level(a.y) {
                 continue;
             }
-            let Some(body) = v.body else {
+            let Some(body) = Approach::of(v, near.passing) else {
                 window = window.min(((range - 285) / near.approach).max(1) as u64);
                 continue;
             };
-            let (s, t) = body.local(a.x - v.x, a.z - v.z);
-            let (u, w) = body.local(end.x - v.x, end.z - v.z);
+            let (s, t) = body.local(a);
+            let (u, w) = body.local(end);
             let free = (s.abs() - body.half).max(t.abs() - body.width) - 285;
             let rate = if body.speed.abs() > 6500 {
                 near.approach
@@ -839,14 +1025,37 @@ impl Journey {
             };
             let ahead = sign * s - body.half;
             // Leave room to pass the first walker on a crowded kerb.
-            let edge = body.width + if ahead < -750 { 440 } else { 540 };
-            let crossing = if t < 0 { w > t } else { w < t };
-            let priority = body.approach();
-            if priority > 0
-                && sign * s >= -body.half
-                && ahead < priority + 500
-                && t.abs() < edge + REACH
-            {
+            let tram = (entity::TRAM..entity::CYCLE).contains(&v.id);
+            let margin = if tram {
+                620
+            } else if ahead < -750 {
+                440
+            } else {
+                540
+            };
+            let (left, right) = if sign < 0 || s < 0 {
+                (body.width, body.width)
+            } else {
+                (body.left, body.right)
+            };
+            let edge = if t < 0 { left } else { right } + margin;
+            let crossing = if t < 0 {
+                w > t && w > -edge
+            } else {
+                w < t && w < edge
+            };
+            let delay = judgement.reaction
+                + if delayed && !tram {
+                    judgement.caution / 2
+                } else {
+                    judgement.caution
+                };
+            let priority = if sign * s >= -body.half && t.abs() < edge + REACH {
+                body.priority(pace, delay, w.abs_diff(t), length)
+            } else {
+                0
+            };
+            if priority > 0 && ahead < priority + 500 {
                 // Yield at the edge. Never send a committed pedestrian
                 // backwards across the lane to wait for an approaching team.
                 if t.abs() >= edge && ahead < -750 && !self.indoor && crossing {
@@ -854,8 +1063,11 @@ impl Journey {
                     // up a whole file at a waypoint under the carriage.
                     let along = if u >= s { 1 } else { -1 };
                     let (dx, dz) = body.world(along * 1600, 0);
-                    if (ahead, v.id) < nearest {
-                        nearest = (ahead, v.id);
+                    // Following a flank is optional. Clearing the path
+                    // of a second team coming round the corner is urgent.
+                    let rank = (20_000 + ahead, v.id);
+                    if rank < nearest {
+                        nearest = rank;
                         escape = Some(Point {
                             x: a.x + dx,
                             z: a.z + dz,
@@ -870,30 +1082,32 @@ impl Journey {
                         window = window.min(step as u64)
                     }
                 } else if !self.indoor && t.abs() < edge && (ahead, v.id) < nearest {
-                    // Commit to one exit. A waypoint inside the lane must
-                    // not reverse the choice halfway through a crossing.
-                    let across = if w.abs() > edge && t.abs() < body.width && ahead > 350 {
-                        w
-                    } else if t.abs() >= 220 {
-                        t
+                    let l = -left - margin - 100 - t;
+                    let r = right + margin + 100 - t;
+                    // Finish a crossing if the far side is within reach.
+                    // Otherwise step clear on the nearer side, including
+                    // when the horse is turned across the walking line.
+                    let moving_right = w > t;
+                    let far = if moving_right { r } else { -l };
+                    let reaction = i64::from(body.speed.abs()) * i64::from(delay) / HZ as i64;
+                    let time = (i64::from(ahead - 350) - reaction) * i64::from(pace);
+                    let finish = (w - t).abs() >= far
+                        && time > i64::from(far) * i64::from(body.speed.abs().max(1000));
+                    let go_right = if finish || (l + r).abs() < 300 {
+                        moving_right
                     } else {
-                        w
+                        r < -l
                     };
-                    let side = if across < 0 { -1 } else { 1 };
-                    hurry = body.speed.abs() > 1000 || body.asking;
-                    let (dx, dz) = body.world(0, side * 1600);
+                    let (first, other) = if go_right { (r, l) } else { (l, r) };
                     nearest = (ahead, v.id);
-                    escape = Some(Point {
-                        x: a.x + dx,
-                        z: a.z + dz,
-                        y: a.y,
-                    });
+                    refuge = Some((body, u - s, first, other));
+                    hurry = true;
                 }
             } else if !self.indoor
                 && body.speed == 0
                 && !body.asking
                 && free < 450
-                && (free, v.id) < nearest
+                && (15_000 + free, v.id) < nearest
             {
                 // Pass a stopped body along its near side, or cross around
                 // one end. Never aim at the inner edge of a wheel.
@@ -923,22 +1137,26 @@ impl Journey {
                 };
                 if let Some((along, across)) = target {
                     let (dx, dz) = body.world(along, across);
-                    nearest = (free, v.id);
+                    nearest = (15_000 + free, v.id);
                     escape = Some(Point {
-                        x: v.x + dx,
-                        z: v.z + dz,
+                        x: body.x + dx,
+                        z: body.z + dz,
                         y: a.y,
                     });
                 }
             }
         }
-        if escape.is_none() && wait.1 != NONE {
+        if let Some((body, along, preferred, other)) = refuge {
+            let chosen = self.refuge(near, tick, body, nearest.1, along, preferred, other, pace);
+            *refuge_choice = Some(chosen);
+            escape = Some(chosen.goal);
+        } else if wait.1 != NONE {
             return Some((
                 Motion {
                     a,
                     b: a,
                     start: tick,
-                    end: tick + 6,
+                    end: tick + u64::from(judgement.reaction.min(HORIZON as u32)),
                     mileage,
                     step: 0,
                 },
@@ -952,7 +1170,7 @@ impl Journey {
             // Quicken only the already committed crossing. Recheck the
             // longer step against every reservation just as at a walk.
             let pace = if hurry {
-                (pace * 5 / 4).min(1900)
+                (pace * judgement.hurry / 100).min(1900)
             } else {
                 pace
             };
@@ -1030,7 +1248,7 @@ impl Journey {
             // same clearance on the final straight step as on the arc.
             // Requiring a full queue gap here can trap an opposing pair
             // at the join between an offset footway and a narrow link.
-            let clearance = if delayed && tick - self.progress >= 5 * HZ {
+            let clearance = if delayed && tick - self.progress >= judgement.patience + 3 * HZ {
                 SQUEEZE
             } else if delayed {
                 SIDE_ON
@@ -1080,9 +1298,9 @@ impl Journey {
             let retry = if matches!(reason, Hold::Crossing(_)) {
                 1
             } else if tick - self.since > HZ {
-                16
+                u64::from(judgement.reaction + 7).min(HORIZON)
             } else {
-                7
+                u64::from(judgement.reaction).min(HORIZON)
             };
             return Some((
                 Motion {

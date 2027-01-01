@@ -149,7 +149,7 @@ pub fn place(p: &mut Pose, points: &[Point], lengths: &[i32], s: i32) {
 // Some surveyed turns double back at a single node. Bound angular speed
 // there and when a standing driver first takes a new route. Integer cross
 // products choose the short arc on both sides of north, including on Wasm.
-pub fn steer(p: &mut Pose, dx: i32, dz: i32) {
+pub fn steer(p: &mut Pose, dx: i32, dz: i32, step: i32) {
     if dx == 0 && dz == 0 {
         return;
     }
@@ -160,6 +160,9 @@ pub fn steer(p: &mut Pose, dx: i32, dz: i32) {
     } else {
         16_000
     };
+    // Bound the curvature as well as the turn rate. A stalled axle
+    // cannot pivot the whole carriage when the driver changes course.
+    let limit = limit.min(i64::from(step.abs()) * 400);
     if dot > 0 && cross.abs() <= limit * UNIT as i64 {
         return;
     }

@@ -1,20 +1,26 @@
+mod capacity;
 mod dispatch;
 mod duties;
 pub(crate) mod engine;
 mod flight;
 mod freight;
 mod garage;
+pub(crate) mod incidents;
 pub(crate) mod jump;
 mod motor;
 mod passenger;
 mod player;
 mod queues;
 mod road;
+pub mod rules;
 mod running;
 pub(crate) mod team;
 mod tram;
 mod wharf;
 mod work;
+#[cfg(feature = "workshop")]
+#[path = "workshop.rs"]
+pub mod workshop;
 mod yard;
 use crate::{
     City, Command, Config, Event, Gate, HZ, Obstacle, PLAYER, Pose, RoadService, Stop, UNIT,
@@ -182,8 +188,7 @@ impl Driver {
         let dist = (self.remainder / HZ as i32).clamp(-self.at, (end - self.at).min(limit));
         self.remainder %= HZ as i32;
         self.at += dist;
-        if dist == 0 && self.at < end && (self.shift == self.pull || self.pose.kind == kind::MOTOR)
-        {
+        if dist == 0 && self.at < end {
             return false;
         }
         let previous = self.pose;
@@ -243,7 +248,7 @@ impl Driver {
         } else {
             city.vehicle_level(self.pose.x, self.pose.z, self.pose.y)
         };
-        road::steer(&mut self.pose, previous.dx, previous.dz);
+        road::steer(&mut self.pose, previous.dx, previous.dz, dist);
         // Work out the turn and the actual wheel travel before testing the
         // swing of the shafts. Only the accepted pose commits either.
         let steer = |next: &mut Pose| {
@@ -268,7 +273,11 @@ impl Driver {
             let slope = (cross * i64::from(base) / (ds * 1_000_000_000)).clamp(-720, 720);
             // atan(slope) in milliradians, positive to the driver's right.
             let wheel = (slope * 1_000_000 / (1_000_000 + slope * slope * 3 / 10)) as i32;
-            let limit = if model.draft.is_some() { 16 } else { 84 };
+            let limit = if model.draft.is_some() {
+                ds.abs().min(16) as i32
+            } else {
+                84
+            };
             let angle = self.steering + (wheel - self.steering).clamp(-limit, limit);
             next.flags = bits::pack_model(self.model) | bits::pack_steering(angle);
         };
@@ -289,7 +298,12 @@ impl Driver {
                 (0, 1),
             ] {
                 let mut next = previous;
-                (next.x, next.z) = ahead(previous, dist);
+                let roll = |v: i32| {
+                    let n = i64::from(v) * i64::from(dist);
+                    ((n + n.signum() * 500_000) / i64::from(UNIT)) as i32
+                };
+                next.x += roll(next.dx);
+                next.z += roll(next.dz);
                 if side != 0 {
                     let k = side * (dist.abs() + 1) / 2;
                     let shift = |v: i32| {
@@ -300,6 +314,7 @@ impl Driver {
                     next.z += shift(next.dx);
                 }
                 if angle != 0 {
+                    let angle = angle.clamp(-400 * dist.abs(), 400 * dist.abs());
                     (next.dx, next.dz) = crate::direction(
                         previous.dx
                             - (i64::from(angle) * i64::from(previous.dz) / i64::from(UNIT)) as i32,
@@ -311,11 +326,26 @@ impl Driver {
                 if distance(offset[0], offset[1]) > 2650.max(distance(shift[0], shift[1])) {
                     continue;
                 }
-                let Some(y) = city.road_level(next.x, next.z, 780) else {
+                // A driver already close to the kerb can still roll
+                // back along that edge. Never spend any more shoulder.
+                let margin = if dist < 0 && city.road_level(previous.x, previous.z, 780).is_none() {
+                    city.road_span(previous.x, previous.z, previous.dx, previous.dz)
+                        .map_or(0, |[l, r]| l.min(r).clamp(0, 780))
+                } else {
+                    780
+                };
+                let Some(y) = city.road_level(next.x, next.z, margin) else {
                     continue;
                 };
                 next.y = y;
                 steer(&mut next);
+                // The escape check measured a straight retreat with the
+                // shafts held steady. Unwinding even one steering step at
+                // walking start can swing the horse further into contact
+                // than the millimetre the wheels have rolled back.
+                if angle == 0 && side == 0 {
+                    next.flags = previous.flags;
+                }
                 if conflict(next).is_some()
                     || !model.footprint(next).iter().all(|&[at, r]| {
                         let (x, z) = model.disc(next, at);
@@ -362,6 +392,11 @@ impl Driver {
 }
 #[derive(Serialize, Deserialize)]
 pub struct Traffic {
+    #[serde(skip)]
+    pub(crate) rules: rules::Rules,
+    #[cfg(feature = "workshop")]
+    #[serde(skip)]
+    playback: Option<workshop::Playback>,
     drivers: Vec<Driver>,
     deliveries: Vec<freight::Receipt>,
     yard: Option<yard::Yard>,
@@ -383,7 +418,17 @@ pub struct Traffic {
     marks: Vec<usize>,
     #[serde(skip)]
     chain: Vec<usize>,
+    #[serde(skip)]
+    kerb_contacts: Vec<Vec<usize>>,
 }
+// Residents in the walking grid reserve whole strides. People on a
+// service schedule, passengers at the kerb and riders have explicit discs.
+fn kerb_contact(id: u32) -> bool {
+    (entity::RESIDENT..BASE).contains(&id)
+        || (entity::ACTIVITY..entity::TRAM).contains(&id)
+        || (entity::CYCLE..entity::BELL).contains(&id)
+}
+
 fn bucket(i: i32, j: i32) -> usize {
     (((i as u32).wrapping_mul(73856093) ^ (j as u32).wrapping_mul(19349663)) as usize) & (BINS - 1)
 }
@@ -594,6 +639,9 @@ impl Traffic {
         drivers.append(&mut freight);
         let yard = yard::Yard::new(city, config.start, &mut drivers);
         Self {
+            rules: rules::Rules::default(),
+            #[cfg(feature = "workshop")]
+            playback: None,
             yard,
             drivers,
             deliveries: Vec::new(),
@@ -610,6 +658,7 @@ impl Traffic {
             cells: Vec::new(),
             marks: Vec::new(),
             chain: Vec::new(),
+            kerb_contacts: Vec::new(),
         }
     }
     pub fn validate(&self, c: &City, tick: u64) -> Result<(), String> {
@@ -949,6 +998,12 @@ impl Traffic {
     fn decisions(&mut self, city: &City, tick: u64, people: &Population, obstacles: &[Obstacle]) {
         self.index_traffic();
         for j in 0..self.drivers.len() {
+            #[cfg(feature = "workshop")]
+            if self.drivers[j].pose.action == vehicle_action::FREE
+                && self.playback.as_ref().is_some_and(|r| r.has(j))
+            {
+                continue;
+            }
             let d = &self.drivers[j];
             if matches!(d.track, Track::Standing) || self.journey.boarding(j) || d.boarding_fare() {
                 continue;
@@ -966,7 +1021,7 @@ impl Traffic {
                 driver.blocking = 0;
                 continue;
             }
-            if d.yielding_dray(tick) {
+            if d.yielding(tick) {
                 self.drivers[j].desired = 0;
                 self.drivers[j].blocking = 0;
                 continue;
@@ -1010,6 +1065,19 @@ impl Traffic {
                                 room = clearance;
                                 hold = q.id;
                             }
+                        } else if !parked && align < 740000 && gap >= -3000 {
+                            // A horse can reach a crossing well before the
+                            // axle. Leave room to turn even if the two lane
+                            // centrelines just miss one another at a merge.
+                            let rig = motor::Parked {
+                                pose: q,
+                                model: &city.vehicles[self.drivers[other].model as usize],
+                            };
+                            let clearance = rig.room(p, &city.vehicles[d.model as usize]);
+                            if clearance < room && clearance < 5500 {
+                                room = clearance;
+                                hold = q.id;
+                            }
                         }
                         // On a narrow street two approaching teams both draw to their
                         // near side. Pass parked teams on the unobstructed side.
@@ -1026,8 +1094,7 @@ impl Traffic {
                             closest = gap.abs();
                         } else if !parked
                             && align < -740000
-                            && side.abs() < 2780
-                            && gap > -4400
+                            && gap > -queues::nose(p) - 2400
                             && gap < 11400
                             && gap.abs() < closest
                             && tick >= d.back_until
@@ -1040,21 +1107,38 @@ impl Traffic {
                             let [sx, sz] = self.drivers[other].shift;
                             let cross = (q.x - sx - p.x + d.shift[0]) as i64 * v as i64
                                 - (q.z - sz - p.z + d.shift[1]) as i64 * u as i64;
+                            let actual = i64::from(q.x - p.x) * i64::from(v)
+                                - i64::from(q.z - p.z) * i64::from(u);
+                            // Once abreast, hold the side already taken until
+                            // the rear wheels clear. The route lines themselves
+                            // can cross underneath the two passing vehicles.
+                            let abreast = gap < 3500
+                                && actual.abs() > 1_300_000_000
+                                && (d.shift != [0; 2] || [sx, sz] != [0; 2]);
+                            let cross = if abreast { actual } else { cross };
                             let sign = if cross > 0 { -1 } else { 1 };
                             // Use the existing lane separation. A team already
                             // near the kerb may need only a few more inches.
                             let separation = (cross.unsigned_abs() / UNIT as u64) as i32;
-                            let offset = (2870 - separation).max(0) / 2;
+                            // A routined dray cannot leave the delivery
+                            // line. Its neighbour takes the whole offset.
+                            let offset = (self.rules.passing_separation - separation).max(0)
+                                / if q.kind == kind::DRAY { 1 } else { 2 };
                             let shift =
                                 |n: i32| (n as i64 * sign * offset as i64 / UNIT as i64) as i32;
-                            let vector = [shift(v), shift(-u)];
+                            let base = if abreast { d.shift } else { [0; 2] };
+                            let vector = [base[0] + shift(v), base[1] + shift(-u)];
                             let (u, v) = (x + vector[0] - d.shift[0], z + vector[1] - d.shift[1]);
                             if offset > 0
+                                && distance(vector[0], vector[1]) <= 2650
                                 && city.road_level(u, v, 990).is_some()
                                 && city.clear(u, v, 1040)
                                 && !people.occupied(city, tick - 1, u, v, 1200)
                             {
                                 pull = Some(vector);
+                                closest = gap.abs();
+                            } else if abreast {
+                                pull = Some(base);
                                 closest = gap.abs();
                             }
                         }
@@ -1096,7 +1180,7 @@ impl Traffic {
                         } else if !parked && align > 740000 {
                             // Leave the leading team room to back out of
                             // a blocked turn, even in a stationary queue.
-                            3500
+                            self.rules.following_gap
                         } else {
                             1850
                         };
@@ -1178,7 +1262,7 @@ impl Traffic {
                 && d.held >= 6 * HZ
                 && (hold == PLAYER
                     || hold == entity::AIRCRAFT
-                    || (entity::TOWNSPERSON..entity::BELL).contains(&hold)
+                    || kerb_contact(hold)
                     || hold
                         .checked_sub(BASE)
                         .and_then(|v| self.drivers.get(v as usize))
@@ -1190,12 +1274,29 @@ impl Traffic {
             if request_pass && let Some(offset) = self.passing_space(city, tick, people, j) {
                 pull = Some(offset)
             }
-            let mut pace = d.pace.min(p.speed.max(0) + 145);
+            // A driver's temperament is consistent from one meeting to
+            // the next. Cautious drivers leave more time to gather pace.
+            let spirit = ((p.id.wrapping_mul(2654435761) >> 24) as i32 - 128) / 8;
+            let mut pace = d.pace.min(p.speed.max(0) + self.rules.pull_away + spirit);
             if let Track::Trip(path) = &d.track {
                 // Leave enough road to come to rest at the step. Do not
                 // brake for intermediate waypoints or through services.
                 let left = path.lengths.last().copied().unwrap_or(0) - d.at;
                 pace = pace.min((i64::from(left.max(0)) * 2000).isqrt() as i32 + 80);
+            }
+            // A parked body or the edge of a turning team can sit in
+            // the braking margin even though the wheels have a clear
+            // line past it. Edge out under the per-tick swept checks.
+            if room <= 0
+                && (pull.is_some() || d.passing_until > tick)
+                && (d.held >= HZ || (1..=450).contains(&p.speed))
+                && (kerb_contact(hold)
+                    || self
+                        .queue_index(hold)
+                        .is_some_and(|i| i < self.drivers.len()))
+                && !matches!(d.track, Track::Freight { .. })
+            {
+                room = 45;
             }
             let speed = if self.motor.index == Some(j)
                 && room == CELL
@@ -1203,8 +1304,7 @@ impl Traffic {
             {
                 self.chauffeur_speed(city, d, pace)
             } else {
-                pace.min((room.max(0) as i64 * 2800).isqrt() as i32)
-                    .min(room.max(0) * 10)
+                pace.min(queues::safe_speed(p, room, self.rules))
             };
             let driver = &mut self.drivers[j];
             if let Some(offset) = pull.filter(|offset| {
@@ -1268,9 +1368,35 @@ impl Traffic {
         if self.grid.is_empty() {
             self.index_traffic();
         }
+        // A bicycle or a passenger can move between driving decisions.
+        // Test their current discs every tick, including when backing.
+        self.kerb_contacts.resize_with(self.drivers.len(), Vec::new);
+        for nearby in &mut self.kerb_contacts {
+            nearby.clear();
+        }
+        for (k, o) in obstacles.iter().enumerate() {
+            if !kerb_contact(o.id) {
+                continue;
+            }
+            let (x, z) = (o.x.div_euclid(CELL), o.z.div_euclid(CELL));
+            for col in x - 1..=x + 1 {
+                for row in z - 1..=z + 1 {
+                    for &i in &self.grid[bucket(col, row)] {
+                        let p = self.drivers[i].pose;
+                        if p.x.abs_diff(o.x).max(p.z.abs_diff(o.z)) <= 7500 && o.at_level(p.y) {
+                            self.kerb_contacts[i].push(k);
+                        }
+                    }
+                }
+            }
+        }
         for j in 0..self.drivers.len() {
             let (earlier, rest) = self.drivers.split_at_mut(j);
             let (d, later) = rest.split_first_mut().unwrap();
+            #[cfg(feature = "workshop")]
+            if self.playback.as_ref().is_some_and(|r| r.apply(j, d)) {
+                continue;
+            }
             let model = &city.vehicles[d.model as usize];
             if matches!(d.track, Track::Standing) || self.journey.boarding(j) || d.boarding_fare() {
                 if self.motor.index != Some(j) || !self.motor.manual || !self.journey.riding(j) {
@@ -1291,6 +1417,19 @@ impl Traffic {
                     && car.blocks(before, after, model)
                 {
                     return Some(car.pose.id);
+                }
+                for &k in &self.kerb_contacts[j] {
+                    let o = obstacles[k];
+                    for &[at, r] in model.footprint(after) {
+                        let (x, z) = model.disc(after, at);
+                        let gap = distance(x - o.x, z - o.z);
+                        if gap < r + o.radius {
+                            let (u, v) = model.disc(before, at);
+                            if gap < distance(u - o.x, v - o.z) {
+                                return Some(o.id);
+                            }
+                        }
+                    }
                 }
                 let (x, z) = ahead(after, 1500);
                 let (a, b) = (x.div_euclid(CELL), z.div_euclid(CELL));
@@ -1348,10 +1487,11 @@ impl Traffic {
                 if d.held == 60 * HZ && self.journey.driver() == Some(j) {
                     events.push(Event::new(now, event::BLOCKED, d.pose.id, d.blocking))
                 }
-            } else if d.pose.kind != kind::DRAY || d.pose.travel != before.travel {
-                // On the first tick of a fresh pull the team's effort
-                // may not yet add up to a millimetre. Keep a stalled
-                // crossing in the queue until the wheels actually roll.
+            } else if d.desired <= 0 || d.pose.speed >= 100 && d.pose.travel != before.travel {
+                // On a contested turn two blocked drivers can creep a
+                // millimetre each time one offers priority. Keep the wait
+                // through that first fraction of a stride. A real start
+                // or a deliberate retreat releases it.
                 d.held = 0
             }
             if !arrived {
@@ -1389,6 +1529,10 @@ impl Traffic {
                 _ => {}
             }
         }
+        #[cfg(feature = "workshop")]
+        if let Some(r) = &mut self.playback {
+            r.index += 1
+        }
         self.road_passenger(city, now, events);
     }
     pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
@@ -1408,10 +1552,17 @@ impl Traffic {
         if let Some(o) = self.flight_obstacle() {
             out.push(o)
         }
-        for d in &self.drivers {
+        for (j, d) in self.drivers.iter().enumerate() {
             let p = d.pose;
-            let asking =
-                bits::horn(p.controls) != 0 || d.blocking == PLAYER && d.held % (7 * HZ) < 5 * HZ;
+            // Keep the gap open while the horse takes up the traces.
+            // A stop-start signal sends the next walker under its nose.
+            let asking = bits::horn(p.controls) != 0
+                || d.blocking == PLAYER
+                || d.desired > 0
+                    && p.speed < 1100
+                    && !matches!(d.track, Track::Standing)
+                    && !d.boarding_fare()
+                    && !self.journey.boarding(j);
             // Let people beside the shafts step clear before a driver
             // trapped nose-to-nose tests the room behind the wheels.
             let backing = d.held >= 2 * HZ

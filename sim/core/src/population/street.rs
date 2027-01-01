@@ -2,7 +2,92 @@
 //! a side or a gap. The committed step still has to clear every wheel,
 //! shaft and horse and every other pedestrian's reserved stride.
 use super::*;
-use crate::{UNIT, Vehicle};
+use crate::{UNIT, Vehicle, protocol::entity};
+
+fn rotate((dx, dz): (i32, i32), x: i32, z: i32) -> (i32, i32) {
+    let (u, v) = (dx as i64, dz as i64);
+    (
+        ((x as i64 * u - z as i64 * v) / UNIT as i64) as i32,
+        ((x as i64 * v + z as i64 * u) / UNIT as i64) as i32,
+    )
+}
+
+/// One corridor per moving party, even for the six separate obstacles
+/// of a tram. Keep the precise discs for actual clearance tests.
+#[derive(Clone, Copy)]
+pub(super) struct Approach {
+    pub x: i32,
+    pub z: i32,
+    pub axis: (i32, i32),
+    pub speed: i32,
+    pub half: i32,
+    pub width: i32,
+    pub left: i32,
+    pub right: i32,
+    pub asking: bool,
+    pub backing: bool,
+}
+
+impl Approach {
+    pub fn of(o: &Obstacle, passing: &[Pose]) -> Option<Self> {
+        if let Some(b) = o.body {
+            return Some(Self {
+                x: o.x,
+                z: o.z,
+                axis: (b.dx, b.dz),
+                speed: b.speed,
+                half: b.half,
+                width: b.width,
+                left: b.left,
+                right: b.right,
+                asking: b.asking,
+                backing: b.backing,
+            });
+        }
+        if !(entity::TRAM..entity::TOWNSPERSON).contains(&o.id) {
+            return None;
+        }
+        let p = passing[passing.binary_search_by_key(&o.id, |p| p.id).ok()?];
+        let (centre, half, width) = if p.kind == kind::TRAM {
+            // The car extends to -3.13 m, the pair to +5.83 m.
+            (1350, 4480, 1030)
+        } else {
+            (0, 840, 430)
+        };
+        let axis = (p.dx, p.dz);
+        let (x, z) = rotate(axis, centre, 0);
+        Some(Self {
+            x: p.x + x,
+            z: p.z + z,
+            axis,
+            speed: p.speed,
+            half,
+            width,
+            left: width,
+            right: width,
+            asking: false,
+            backing: false,
+        })
+    }
+
+    pub fn local(self, p: Point) -> (i32, i32) {
+        rotate((self.axis.0, -self.axis.1), p.x - self.x, p.z - self.z)
+    }
+    pub fn world(self, along: i32, side: i32) -> (i32, i32) {
+        rotate(self.axis, along, side)
+    }
+
+    // A diagonal crossing spends longer between the wheels. Do not
+    // assume the full walking pace is available across the street.
+    pub fn priority(self, pace: u32, delay: u32, across: u32, length: u32) -> i32 {
+        let fraction = (u64::from(across) * 1000 / u64::from(length)).clamp(620, 1000);
+        let crossing = (self.left + self.right + 900) as u64;
+        let speed = u64::from(self.speed.unsigned_abs());
+        let travel = crossing * 1000 / fraction * speed / u64::from(pace);
+        let reaction = speed * u64::from(delay) / HZ;
+        (travel + reaction).clamp(if self.asking { 2400 } else { 0 }, 9500) as i32
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Body {
@@ -14,6 +99,9 @@ pub(crate) struct Body {
     pub centre: i32,
     pub half: i32,
     pub width: i32,
+    // Lateral extent of the wheels and the horse on the turned shafts.
+    pub left: i32,
+    pub right: i32,
     nose: i32,
     pub swing: crate::traffic::team::Swing,
     leading: (i32, i32),
@@ -26,13 +114,17 @@ impl Body {
         let mut lo = i32::MAX;
         let mut hi = i32::MIN;
         let mut width = 0;
+        let (mut left, mut right) = (0, 0);
+        let swing = model.swing(p);
         let discs = model.footprint(p);
         for &[at, r] in discs {
             lo = lo.min(at - r);
             hi = hi.max(at + r);
             width = width.max(r);
+            let (_, side) = swing.local(at);
+            left = left.max(r - side);
+            right = right.max(r + side);
         }
-        let swing = model.swing(p);
         let leading = swing.local(discs.last().unwrap()[0]);
         Self {
             model: model.id,
@@ -43,6 +135,8 @@ impl Body {
             centre: (hi + lo) / 2,
             half: (hi - lo + 1) / 2,
             width,
+            left,
+            right,
             nose: discs.last().unwrap()[1],
             swing,
             leading,
@@ -51,27 +145,10 @@ impl Body {
         }
     }
     pub fn local(&self, x: i32, z: i32) -> (i32, i32) {
-        let (u, v) = (self.dx as i64, self.dz as i64);
-        (
-            ((x as i64 * u + z as i64 * v) / UNIT as i64) as i32,
-            ((z as i64 * u - x as i64 * v) / UNIT as i64) as i32,
-        )
+        rotate((self.dx, -self.dz), x, z)
     }
     pub fn world(&self, along: i32, side: i32) -> (i32, i32) {
-        let (u, v) = (self.dx as i64, self.dz as i64);
-        (
-            ((along as i64 * u - side as i64 * v) / UNIT as i64) as i32,
-            ((along as i64 * v + side as i64 * u) / UNIT as i64) as i32,
-        )
-    }
-    /// A moving vehicle needs time to pass. A stopped team asks for a
-    /// short gap only after yielding to the people already in its path.
-    pub fn approach(&self) -> i32 {
-        if self.asking {
-            2400
-        } else {
-            (self.speed.abs() * 5 / 4).min(9500)
-        }
+        rotate((self.dx, self.dz), along, side)
     }
 }
 
@@ -89,13 +166,16 @@ impl Population {
             if (a.y - p.y).abs() > 1650 || !a.within(x, z, reach / 2 + b.width + 850) {
                 continue;
             }
-            let c = part.at(tick + 6);
+            let c = part.at(tick + HORIZON);
             let (first, side) = b.local(a.x - p.x, a.z - p.z);
             let (last, other) = b.local(c.x - p.x, c.z - p.z);
             let gap = first.min(last) - front;
+            // The turned pair and the trailing wheels can have different
+            // clearances. Include a pedestrian just stepping into either.
             if gap < -500
                 || gap > reach
-                || (side - b.leading.1).abs().min((other - b.leading.1).abs()) >= b.nose + 360
+                || side.min(other) >= b.right + 360
+                || side.max(other) <= -b.left - 360
             {
                 continue;
             }

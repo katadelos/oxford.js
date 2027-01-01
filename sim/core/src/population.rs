@@ -16,7 +16,8 @@ use crate::protocol::{bits, kind};
 use crate::{City, Config, DAY, Event, HZ, Obstacle, Pose};
 use movement::{EXTENSION, GATE, Grid, HORIZON, Hold, Journey, Neighbours, REACH, in_gate};
 use plans::{Resident, Role};
-use routing::{Network, Search, point};
+use routing::point;
+pub(crate) use routing::{Network, Search};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::cmp::Reverse;
@@ -31,6 +32,50 @@ const ROUTING: u32 = NONE - 1;
 const CAB: u32 = NONE - 2;
 const BUCKETS: usize = HORIZON as usize + 1;
 const SEARCH_BUDGET: u32 = 4096;
+
+// A queue can be in constant motion without going anywhere. Measure the
+// path travelled inside a small area, independently of the planning clock
+// and the current blocker. Keep this history across saves and reroutes.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Progress {
+    pub anchor: (i32, i32),
+    pub since: u64,
+    pub travelled: u32,
+    pub blocker: u32,
+}
+
+impl Progress {
+    pub fn new(anchor: (i32, i32), since: u64) -> Self {
+        Self {
+            anchor,
+            since,
+            travelled: 0,
+            blocker: 0,
+        }
+    }
+
+    pub fn observe(&mut self, at: (i32, i32), tick: u64, step: u32, blocker: u32) {
+        let dx = i64::from(self.anchor.0 - at.0);
+        let dz = i64::from(self.anchor.1 - at.1);
+        if dx * dx + dz * dz >= 2400 * 2400 {
+            *self = Self::new(at, tick);
+        } else {
+            self.travelled = self.travelled.saturating_add(step);
+        }
+        if blocker != 0 {
+            self.blocker = blocker;
+        }
+    }
+
+    pub fn valid(&self) -> bool {
+        self.anchor
+            .0
+            .unsigned_abs()
+            .max(self.anchor.1.unsigned_abs())
+            <= 101_000_000
+            && self.since <= crate::MAX_TICK
+    }
+}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
 struct Point {
@@ -71,6 +116,7 @@ struct State {
     people: Vec<Resident>,
     regulars: Vec<u32>,
     fares: Vec<cabs::Fare>,
+    cab_trips: u64,
     journeys: Vec<Journey>,
     requests: VecDeque<u32>,
     pops: u32,
@@ -103,6 +149,7 @@ struct Index {
     wheel: [Vec<u32>; BUCKETS],
     walkers: Grid,
     vehicles: Grid,
+    passing: Vec<Pose>,
     approach: i32,
     closed: Vec<bool>,
 }
@@ -147,6 +194,7 @@ impl Index {
             wheel,
             walkers,
             vehicles: Grid::new(8192, 6000),
+            passing: Vec::new(),
             // Include 4.5 m/s for the opposed walker, lateral clearance
             // manoeuvres and rounding on top of the fastest motor route.
             approach: (city
@@ -167,7 +215,7 @@ impl Index {
 }
 
 impl State {
-    fn finish(&mut self, id: u32, tick: u64, index: &mut Index, events: &mut Vec<Event>) {
+    fn leave_walk(&mut self, id: u32, index: &mut Index) {
         let resident = &mut self.people[id as usize - 1];
         let slot = resident.slot as usize;
         if slot < self.journeys.len() {
@@ -179,6 +227,10 @@ impl State {
                 self.people[other.id as usize - 1].slot = slot as u32;
             }
         }
+    }
+
+    fn finish(&mut self, id: u32, tick: u64, index: &mut Index, events: &mut Vec<Event>) {
+        self.leave_walk(id, index);
         self.enter_works(index, id, tick);
         self.order_arrival(index, id, tick, events);
         let p = &mut self.people[id as usize - 1];
@@ -200,12 +252,16 @@ impl State {
         if tick >= self.observe && self.pops == 0 {
             self.queues.fill(0);
             for j in &self.journeys {
+                // One impassable link matters as much as a line of people.
+                // Include repeated passing attempts that return to the
+                // same spot but keep resetting the short stride timer.
+                let confined = tick - j.local.since >= 18 * HZ;
                 if !j.indoor
-                    && tick - j.progress >= 4 * HZ
+                    && (confined || tick - j.progress >= 4 * HZ)
                     && let Some(&at) = j.path.get(j.cursor as usize)
                     && let Some(load) = self.queues.get_mut(at as usize)
                 {
-                    *load = load.saturating_add(1);
+                    *load = load.saturating_add(if confined { 5 } else { 1 });
                 }
             }
             self.observe = tick + 10 * HZ;
@@ -215,7 +271,7 @@ impl State {
                 break;
             }
             index.awake.pop();
-            if self.meet_cab(id) {
+            if self.meet_cab(id, tick) {
                 continue;
             }
             self.people[id as usize - 1].slot = ROUTING;
@@ -347,7 +403,8 @@ impl State {
                         .sum::<u32>()
                 };
                 if end > i + 2 && trip.path[i] & DOOR == 0 {
-                    let reverse = tick - trip.progress >= 8 * HZ
+                    let reverse = (tick - trip.progress >= 8 * HZ
+                        || tick - trip.local.since >= 18 * HZ)
                         && self.queues[trip.path[i] as usize] >= 4
                         && trip.path[i - 1] & DOOR == 0;
                     let from = i - usize::from(reverse);
@@ -389,6 +446,8 @@ impl State {
                 walkers: &index.walkers,
                 vehicles: &index.vehicles,
                 obstacles,
+                passing: &index.passing,
+                wet: self.wet,
                 radius,
                 approach: index.approach,
                 closed: &index.closed,
@@ -397,7 +456,8 @@ impl State {
             };
             let trip = &self.journeys[k];
             let pace = u32::from(p.pace);
-            let mut proposed = trip.propose(&near, tick, pace);
+            let mut refuge = None;
+            let mut proposed = trip.propose(&near, tick, pace, &mut refuge);
             if warming
                 && trip.motion.mileage > 0
                 && proposed.is_some_and(|(_, _, _, hold)| hold != Hold::Clear)
@@ -406,7 +466,7 @@ impl State {
                 // spot. Queue along the actual path before committing tick zero.
                 let mut candidate = trip.clone();
                 while candidate.back_up(city) {
-                    proposed = candidate.propose(&near, tick, pace);
+                    proposed = candidate.propose(&near, tick, pace, &mut refuge);
                     if proposed.is_none_or(|(_, _, _, hold)| hold == Hold::Clear) {
                         break;
                     }
@@ -417,6 +477,18 @@ impl State {
                 continue;
             };
             let j = &mut self.journeys[k];
+            j.refuge = refuge;
+            if warming || j.indoor && reason == Hold::Clear {
+                j.local = Progress::new((motion.a.x, motion.a.z), tick);
+            } else {
+                let blocker = match reason {
+                    Hold::Clear => refuge.map_or(0, |r| r.vehicle),
+                    Hold::Crossing(i) => GATE + i,
+                    Hold::Vehicle(id) | Hold::Person(id) | Hold::Admission(id) => id,
+                };
+                j.local
+                    .observe((motion.a.x, motion.a.z), tick, j.motion.step, blocker);
+            }
             j.facing = j.bearing(tick);
             if motion.step != 0 {
                 // Measure the accepted displacement, including truncation
@@ -481,6 +553,7 @@ impl Population {
             people,
             regulars,
             fares: Vec::new(),
+            cab_trips: 0,
             journeys: Vec::new(),
             requests: VecDeque::new(),
             pops: 0,
@@ -516,18 +589,49 @@ impl Population {
             .get_or_init(|| Index::new(city, Network::new(&city.walk), &self.state))
     }
 
+    pub(crate) fn walking_graph(&self, city: &City) -> &Network {
+        &self.index(city).graph
+    }
+
     pub fn tick(
         &mut self,
         city: &City,
         tick: u64,
         obstacles: &[Obstacle],
+        passing: impl Iterator<Item = Pose>,
         events: &mut Vec<Event>,
     ) {
         self.index(city);
         let index = self.index.get_mut().unwrap();
+        index.passing.clear();
+        index.passing.extend(passing);
+        index.passing.sort_unstable_by_key(|p| p.id);
         for t in self.state.tick + 1..=tick {
             self.state.step(city, t, index, obstacles, false, events);
         }
+    }
+
+    pub(crate) fn traffic_alerts(&self, tick: u64) -> Vec<(u32, &'static str, u32)> {
+        let mut alerts = Vec::new();
+        for j in &self.state.journeys {
+            if j.indoor || matches!(j.hold, Hold::Crossing(_)) || tick < j.local.since + 60 * HZ {
+                continue;
+            }
+            let kind = if j.local.travelled >= 5000 {
+                "pedestrian_oscillation"
+            } else {
+                "pedestrian_trapped"
+            };
+            alerts.push((j.id, kind, j.local.blocker));
+        }
+        for f in &self.state.fares {
+            if f.waiting_since()
+                .is_some_and(|since| tick >= since + 60 * HZ)
+            {
+                alerts.push((f.id, "cab_pickup_stalled", f.cab_id()));
+            }
+        }
+        alerts
     }
 
     fn footprints(
@@ -538,6 +642,17 @@ impl Population {
         z: i32,
         radius: i32,
     ) -> impl Iterator<Item = movement::Motion> + '_ {
+        self.parties(city, tick, x, z, radius).map(|(_, m)| m)
+    }
+
+    fn parties(
+        &self,
+        city: &City,
+        tick: u64,
+        x: i32,
+        z: i32,
+        radius: i32,
+    ) -> impl Iterator<Item = (u32, movement::Motion)> + '_ {
         self.index(city)
             .walkers
             .nearby(x, z, radius + REACH + EXTENSION)
@@ -549,8 +664,44 @@ impl Population {
                 } else {
                     j.bearing(tick)
                 };
-                j.motion.parts(resident.profile.companion, facing)
+                j.motion
+                    .parts(resident.profile.companion, facing)
+                    .map(move |m| (id, m))
             })
+    }
+
+    /// Expect the current stride to continue for at most three quarters
+    /// of a second. A rider also allows for the person stopping suddenly.
+    pub(crate) fn crossing_foot(
+        &self,
+        city: &City,
+        tick: u64,
+        point: (i32, i32),
+        height: i32,
+        after_ms: i32,
+        radius: i32,
+    ) -> Option<u32> {
+        let (x, z) = point;
+        let time = after_ms.min(750);
+        let reach = radius + 2 * time;
+        self.parties(city, tick, x, z, reach)
+            .filter_map(|(id, m)| {
+                let p = m.at(tick);
+                if p.y.abs_diff(height) > 1350 || !p.within(x, z, reach) {
+                    return None;
+                }
+                if p.within(x, z, radius) {
+                    return Some(id);
+                }
+                if m.step == 0 {
+                    return None;
+                }
+                let dt = (m.end - m.start).max(1) as i32;
+                let lead = |v: i32| v * time * HZ as i32 / (1000 * dt);
+                p.within(x - lead(m.b.x - m.a.x), z - lead(m.b.z - m.a.z), radius)
+                    .then_some(id)
+            })
+            .min()
     }
 
     pub fn occupied(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32) -> bool {
@@ -701,7 +852,9 @@ impl Population {
         id: u32,
     ) -> Option<Pose> {
         let resident = self.state.people.get(id.checked_sub(1)? as usize)?;
-        if resident.shift.is_some() && let Some(pose) = self.brewery_pose(city, traffic, tick, id) {
+        if resident.shift.is_some()
+            && let Some(pose) = self.brewery_pose(city, traffic, tick, id)
+        {
             return Some(pose);
         }
         if (resident.shift.is_some() || resident.order.is_some())
@@ -709,7 +862,7 @@ impl Population {
         {
             return Some(pose);
         }
-        if resident.visit.is_some()
+        if (resident.slot == CAB || resident.visit.is_some())
             && let Some(pose) = self.visiting_pose(city, tick, id)
         {
             return Some(pose);
@@ -742,6 +895,21 @@ impl Population {
             }
         });
         self.sample_pubs(city, tick, x, z, radius, out);
+        // Regulars, including their journeys by cab, were sampled above.
+        for fare in &self.state.fares {
+            let p = &self.state.people[fare.id as usize - 1];
+            if p.visit.is_none()
+                && p.slot == CAB
+                && (Point {
+                    x: fare.pose.x,
+                    z: fare.pose.z,
+                    y: fare.pose.y,
+                })
+                .within(x, z, radius)
+            {
+                out.push(fare.pose);
+            }
+        }
         for j in &self.state.journeys {
             if !j.indoor && j.motion.at(tick).within(x, z, radius) {
                 out.push(self.pose(city, tick, j));
@@ -749,7 +917,13 @@ impl Population {
         }
     }
 
-    pub(crate) fn inspect(&self, city: &City, traffic: &crate::Traffic, tick: u64, id: u32) -> Value {
+    pub(crate) fn inspect(
+        &self,
+        city: &City,
+        traffic: &crate::Traffic,
+        tick: u64,
+        id: u32,
+    ) -> Value {
         let Some(p) = id
             .checked_sub(1)
             .and_then(|i| self.state.people.get(i as usize))
@@ -781,6 +955,7 @@ impl Population {
         }
         if let Some(fare) = self.state.fares.iter().find(|f| f.id == id) {
             result["cab"] = json!(fare.cab_id());
+            result["waitingSince"] = json!(fare.waiting_since());
             if p.slot == CAB {
                 result["state"] = json!(fare.activity());
                 result["place"] = Value::Null;
@@ -835,8 +1010,11 @@ impl Population {
                 result["pose"] = json!(self.pose(city, tick, j));
             }
             result["hold"] = json!(j.hold);
+            result["judgement"] = json!(movement::Judgement::of(p, tick, self.state.wet));
             result["since"] = json!(j.since);
             result["lastProgress"] = json!(j.progress);
+            result["localProgress"] = json!(j.local);
+            result["refuge"] = json!(j.refuge);
             result["wake"] = json!(j.motion.end);
             result["waypoint"] = json!(j.cursor);
             result["waypoints"] = json!(j.path.len());
@@ -868,8 +1046,10 @@ impl Population {
                         .iter()
                         .position(|s| s.first == site.first)
                         .unwrap();
-                    if self.on_site(i as u32 + 1) && s.tick >= shift.punch + cooper::PRESS / 2
-                        && s.tick < shift.out() + cooper::PRESS / 2 {
+                    if self.on_site(i as u32 + 1)
+                        && s.tick >= shift.punch + cooper::PRESS / 2
+                        && s.tick < shift.out() + cooper::PRESS / 2
+                    {
                         clocked[k] += 1;
                     }
                     breweries[k]["roster"]
@@ -939,7 +1119,8 @@ impl Population {
                 "carrying":carrying,"delivered":delivered},
             "districts":districts,"studentReturns":student_returns,
             "indoors":s.people.len()-s.unassigned as usize-s.journeys.len()+blocked_exit-cab_riders,
-            "pubFares":s.fares.iter().map(|f| json!({"resident":f.id,"cab":f.cab_id(),"state":f.activity()})).collect::<Vec<_>>(),
+            "completedCabTrips":s.cab_trips,
+            "cabFares":s.fares.iter().map(|f| json!({"resident":f.id,"cab":f.cab_id(),"state":f.activity()})).collect::<Vec<_>>(),
             "unassigned":s.unassigned,"inferredHomes":s.inferred_homes,"inferredWorkplaces":s.inferred_jobs,
             "patrolling":patrolling,"prams":prams,"dogs":dogs,
             "journeys":s.journeys.len(),"completed":s.completed,"routing":s.requests.len(),
@@ -1060,6 +1241,13 @@ impl Population {
                 || m.end - m.start > HORIZON
                 || j.since > s.tick
                 || j.progress > s.tick
+                || !j.local.valid()
+                || j.local.since > s.tick
+                || j.refuge.is_some_and(|r| {
+                    r.until > s.tick + HZ
+                        || r.goal.y.unsigned_abs() > 101_000_000
+                        || !m.a.within(r.goal.x, r.goal.z, 12_000)
+                })
                 || m.step > REACH as u32
                 || m.mileage > u32::MAX as u64
                 || j.credit >= HZ as u32

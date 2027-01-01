@@ -16,6 +16,9 @@ use services::Services;
 use space::Space;
 use std::sync::Arc;
 use traffic::Traffic;
+pub use traffic::rules::Rules as TrafficRules;
+#[cfg(feature = "workshop")]
+pub use traffic::workshop::Boundary;
 
 const SESSION: &[u8; 8] = b"OXSESS04";
 const RULES: &str = env!("OXFORD_RULES");
@@ -137,6 +140,7 @@ struct Loaded {
 /// One mutable owner. Snapshots, presentation and the event reader have no
 /// influence on command acceptance, route ordering or the passage of time.
 pub struct Simulation {
+    monitor: traffic::incidents::Monitor,
     city: Arc<City>,
     config: Config,
     origin: Option<Origin>,
@@ -200,6 +204,14 @@ impl Simulation {
         services.obstacles(&city, &mut obstacles);
         let population = Population::new(&city, &config, &obstacles);
         traffic.crew_drays(&city, &population);
+        services.cycles.step(
+            &city,
+            tick,
+            &population,
+            &mut obstacles,
+            config.weather != "Clear",
+            true,
+        );
         let state = State {
             tick,
             cursor: 0,
@@ -210,6 +222,7 @@ impl Simulation {
             weather: config.weather.clone(),
         };
         Ok(Self {
+            monitor: Default::default(),
             city,
             config,
             origin,
@@ -305,6 +318,7 @@ impl Simulation {
         Ok(accepted)
     }
     fn step(&mut self) {
+        let event_start = self.events.len();
         let s = &mut self.state;
         let city = &self.city;
         let events = &mut self.events;
@@ -338,13 +352,18 @@ impl Simulation {
             s.cursor += 1;
         }
         s.crossings.advance(city, now, events, |index, g| {
-            s.traffic.gate_occupied(g) || s.population.gate_occupied(city, now - 1, index as u32)
+            s.traffic.gate_occupied(g)
+                || s.services.cycles.gate_occupied(g)
+                || s.population.gate_occupied(city, now - 1, index as u32)
         });
         self.obstacles.clear();
         s.crossings.obstacles(city, &mut self.obstacles);
         s.services.obstacles(city, &mut self.obstacles);
         s.population
             .works_step(city, now, &s.traffic, &mut self.obstacles, events);
+        s.population.cab_obstacles(&mut self.obstacles);
+        let fixed = self.obstacles.len();
+        s.services.cycles.obstacles(&mut self.obstacles);
         s.traffic.tick(
             city,
             now,
@@ -353,15 +372,40 @@ impl Simulation {
             &s.weather,
             events,
         );
+        // Drivers have cleared the bicycles' previous positions. Advance
+        // the bicycles against those committed vehicles before walkers.
+        self.obstacles.truncate(fixed);
         s.traffic.obstacles(city, &mut self.obstacles);
+        s.services.cycles.step(
+            city,
+            now,
+            &s.population,
+            &mut self.obstacles,
+            s.weather != "Clear",
+            false,
+        );
         // Set passengers down before routing so the walk from the kerb
         // can begin on the very tick they leave their cab.
         s.population.cab_fares(city, now, &mut s.traffic);
-        s.population.tick(city, now, &self.obstacles, events);
+        s.population.tick(
+            city,
+            now,
+            &self.obstacles,
+            s.services.cycles.approaches(),
+            events,
+        );
         let arrivals = events.len();
         s.services.tick(city, now, &s.crossings.clocks, events);
         s.traffic.station_arrivals(city, now, &events[arrivals..]);
         s.traffic.ride(city, &s.services, now, events);
+        if events.len() != event_start {
+            self.monitor.events(&events[event_start..], &s.traffic);
+        }
+        if now % HZ == 0 {
+            let mut monitor = std::mem::take(&mut self.monitor);
+            monitor.observe(self);
+            self.monitor = monitor;
+        }
     }
     fn wait_status(&self, stop: &Stop) -> Option<&'static str> {
         let c = &self.city;
@@ -528,10 +572,13 @@ impl Simulation {
             .sample(city, &self.state.traffic, tick, x, z, r, &mut out);
         out
     }
+    pub fn traffic_report(&self, id: u32) -> Value {
+        self.monitor.report(id)
+    }
     pub fn inspect(&self, id: u32) -> Value {
         if id == 0 {
-            return json!({"tick":self.tick(),"rules":RULES,"weather":self.state.weather,"world":format!("{:016x}",self.city.identity),
-                "population":self.state.population.stats(),"traffic":self.state.traffic.stats(),
+            return json!({"tick":self.tick(),"start":self.config.start,"rules":RULES,"weather":self.state.weather,"world":format!("{:016x}",self.city.identity),
+                "population":self.state.population.stats(),"traffic":self.state.traffic.stats(),"trafficIncidents":self.traffic_report(0),
                 "crossings":self.state.crossings,"commands":self.state.cursor,"pending":self.commands.len()-self.state.cursor});
         }
         if id == entity::META {
@@ -594,6 +641,14 @@ impl Simulation {
         let bytes = bytes
             .strip_suffix(RULES.as_bytes())
             .ok_or("Incompatible simulation rules or damaged session")?;
+        Self::decode_state(city, SESSION, bytes, fork)
+    }
+    fn decode_state(
+        city: Arc<City>,
+        tag: &[u8; 8],
+        bytes: &[u8],
+        fork: Option<u64>,
+    ) -> Result<Self, String> {
         let (
             _,
             Loaded {
@@ -603,7 +658,7 @@ impl Simulation {
                 mut commands,
                 mut state,
             },
-        ) = city::decode::<Loaded>(SESSION, bytes)?;
+        ) = city::decode::<Loaded>(tag, bytes)?;
         if key != city.identity {
             return Err("Session requires a different physical city".into());
         }
@@ -656,6 +711,7 @@ impl Simulation {
             .max()
             .unwrap_or_default();
         Ok(Self {
+            monitor: Default::default(),
             city,
             state,
             commands,

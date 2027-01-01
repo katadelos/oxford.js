@@ -2,20 +2,21 @@
 mod activities;
 mod bells;
 mod canal;
+mod cycles;
 pub(crate) mod routines;
 pub(crate) mod town;
 mod transport;
-pub(crate) use transport::tram_at;
 use crate::city::direction;
 use crate::{City, Command, DAY, Event, HZ, MAX_TICK, Pose, Route, UNIT};
 use canal::Canal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+pub(crate) use transport::tram_at;
 
 pub(crate) use crate::protocol::entity::LOCK;
 use crate::protocol::{
     bits,
-    entity::{BOAT, TRAIN},
+    entity::{self, BOAT, TRAIN},
     event, kind,
 };
 
@@ -30,6 +31,7 @@ struct Train {
 pub struct Services {
     trains: Vec<Train>,
     canal: Canal,
+    pub(crate) cycles: cycles::Cycles,
     wet: bool,
     #[serde(skip)]
     survey: std::sync::OnceLock<routines::Index>,
@@ -154,6 +156,7 @@ impl Services {
         Self {
             trains,
             canal: Canal::new(city, start),
+            cycles: Default::default(),
             wet: false,
             survey: Default::default(),
             tick: start,
@@ -280,6 +283,9 @@ impl Services {
                 "dwell":stop.depart.saturating_sub(t.elapsed(r)),"pose":t.pose(r)}),
             );
         }
+        if (entity::CYCLE..entity::TOWNSPERSON).contains(&id) {
+            return self.cycles.inspect(id);
+        }
         self.canal
             .inspect(city, id, self.tick)
             .or_else(|| routines::inspect(city, self.tick, id))
@@ -297,6 +303,7 @@ impl Services {
         {
             return Err("Invalid train schedule state".into());
         }
+        self.cycles.validate()?;
         self.canal.validate(city)
     }
 }

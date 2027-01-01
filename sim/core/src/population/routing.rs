@@ -124,7 +124,7 @@ struct Arc {
 /// The walking survey supplies bidirectional edges, including the intermediate
 /// stations needed to turn around fittings. Do not simplify across a turn.
 #[derive(Clone, Debug)]
-pub(super) struct Network {
+pub(crate) struct Network {
     start: Vec<u32>,
     arcs: Vec<Arc>,
 }
@@ -236,7 +236,7 @@ impl Network {
 /// The caller checkpoints the origin, goal and number of pops. Replaying
 /// those pops rebuilds the frontier without consuming simulated time.
 #[derive(Clone, Debug)]
-pub(super) struct Search {
+pub(crate) struct Search {
     distance: Vec<u64>,
     previous: Vec<u32>,
     touched: Vec<u32>,

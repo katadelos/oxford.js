@@ -273,9 +273,23 @@ impl Team {
         };
         let weight = 9.81 * team;
         let footing = (grip / 0.64).clamp(0.24, 1.);
-        let force =
-            weight * (0.288 + 0.048 * spirit) * gait * (1. - self.exertion * 0.32) * footing.sqrt()
-                / (1. + 0.042 * speed * speed);
+        // A loaded team can lean harder into the collar for a hill start
+        // than it can pull continuously. The reserve costs exertion and
+        // falls away at a walk. Keep the same limit on slippery setts.
+        let reserve = if backing || stop {
+            0.
+        } else {
+            ((grade - 0.04) * 2.)
+                .clamp(0., 0.14)
+                .min((grip - 0.34).max(0.))
+                * (1. - speed / walk).max(0.)
+        };
+        let force = weight
+            * (0.288 + 0.048 * spirit + reserve)
+            * gait
+            * (1. - self.exertion * 0.32)
+            * footing.sqrt()
+            / (1. + 0.042 * speed * speed);
         let restraint = weight * (if brake { 0.43 } else { 0.29 }) * footing.sqrt();
         let road = 9.81 * (load * drag + mass * direction * grade.clamp(-0.2, 0.2));
         let stopping = brake || target < speed;
@@ -297,7 +311,7 @@ impl Team {
         self.tension = direction * pull;
         // A fresh animal can hold a working trot for much longer than a
         // hard pull on a grade. Walk and standing allow a gradual recovery.
-        let work = pull.abs() * (0.34 + 0.16 * speed) + speed * speed * 0.021;
+        let work = pull.abs() * (0.34 + reserve + 0.16 * speed) + speed * speed * 0.021;
         self.exertion = (self.exertion + dt * (work - 0.2) / 265.).clamp(0., 1.);
         let traction = pull * if pull >= 0. { force } else { restraint };
         let acceleration = (traction - road - assistance) / mass;
