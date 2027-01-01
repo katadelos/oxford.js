@@ -2,8 +2,25 @@ name: oxford.js
 
 on:
   push:
+    branches: [main]
+    paths: &build-inputs
+      - .github/workflows/build.yml
+      - Makefile
+      - mac-native/apple.mk
+      - index.html
+      - package.json
+      - assets/**
+      - lib/**
+      - sim/**
+      - src/**
+      - tools/**
+      - '!**/*.md'
+      - assets/*/credits.md
   pull_request:
+    paths: *build-inputs
   workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * 1'
 
 permissions:
   contents: read
@@ -11,13 +28,23 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    concurrency:
+      group: build-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      # A runner already has a private checkout of one immutable revision.
+      OXFORD_FROZEN_BUILD: '1'
+      CARGO_BUILD_JOBS: '2'
+      PUBLISH: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Check generated protocol bindings
+        run: python3 tools/sim-protocol.py --check
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - name: Install the simulation toolchain
         working-directory: sim
         run: |
@@ -25,30 +52,36 @@ jobs:
           rustup toolchain install "$version" --profile minimal --target wasm32-unknown-unknown
       - name: Install street and survey image compression tools
         run: sudo apt-get update && sudo apt-get install -y libdeflate-dev pkg-config webp
+      - name: Install the city compiler
+        run: npm install --prefix .cache/oxford --no-save --no-package-lock --no-audit --no-fund --ignore-scripts @napi-rs/canvas@1.2.1 esbuild@0.25.12 meshoptimizer@1.0.1
       - uses: actions/cache@v5
-        id: compiler
+        if: github.event_name != 'schedule'
         with:
           path: |
-            .cache/oxford/node_modules
-            .cache/oxford/browsers
-          key: compiler-ubuntu-24.04-${{ runner.arch }}-playwright-1.66.1-esbuild-0.25.12-meshoptimizer-1.0.1
-      - name: Install the city compiler
-        if: steps.compiler.outputs.cache-hit != 'true'
-        run: |
-          npm install --prefix .cache/oxford --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.66.1 esbuild@0.25.12 meshoptimizer@1.0.1
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
-      - uses: actions/cache@v5
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/oxford/cargo-target
+          key: simulation-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('sim/rust-toolchain.toml', 'sim/Cargo.lock') }}-${{ hashFiles('sim/**/*.rs', 'sim/**/Cargo.toml', 'sim/protocol.json') }}
+          restore-keys: simulation-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('sim/rust-toolchain.toml', 'sim/Cargo.lock') }}-
+      - name: Restore street plans and the matching physical city
+        if: github.event_name != 'schedule'
+        uses: actions/cache@v5
         with:
-          path: .cache/oxford/builds/compiler/.cache/oxford/city
-          key: city-packets-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: city-packets-${{ runner.os }}-${{ runner.arch }}-
+          path: |
+            .cache/oxford/city
+            .cache/oxford/world-compiler
+            .cache/oxford/world-compiler.version
+            dist/world
+            dist/.world.json
+          key: city-node-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: city-node-${{ runner.os }}-${{ runner.arch }}-
       - run: make build
       # The maps and city archives are already compressed.
       - name: Package Pages
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: env.PUBLISH == 'true'
         run: tar --hard-dereference -C dist/pages -cf "$RUNNER_TEMP/artifact.tar" .
       - uses: actions/upload-artifact@v7
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: env.PUBLISH == 'true'
         with:
           name: github-pages
           path: ${{ runner.temp }}/artifact.tar
@@ -58,7 +91,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     permissions:
       pages: write

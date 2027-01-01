@@ -3,7 +3,8 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from gzip import compress
-from build_assets import (WORLD, VERSION, PacketChanges, compact, compile_directory, open_world,
+from hashlib import blake2b, file_digest
+from build_assets import (WORLD, VERSION, PacketChanges, compact, compile_directory, object_names, open_world,
                           physical_inputs, publish_asset, revise_directory, write_world)
 from pathlib import Path
 import json
@@ -18,6 +19,8 @@ from paths import ROOT
 from oxsession import node_env
 
 SITE = ROOT / 'dist/pages'
+CI = os.getenv('GITHUB_ACTIONS') == 'true'
+PAGES_LIMIT = 2**30
 TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-target').resolve()
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
@@ -66,10 +69,6 @@ def compact_maps(site, changed, last):
 def compile_simulation(directory, manifest, previous, changed, before):
     """Bake from the physical layers alone. No renderer or web package is required."""
     env = node_env()
-    env['CARGO_TARGET_DIR'] = str(TARGET)
-    cargo = ROOT / 'tools/sim-cargo'
-    subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
-                   cwd=ROOT, env=env, check=True)
     baker = TARGET / 'release/oxford-bake'
     inputs = previous.get('inputs', [])
     city = directory / 'world.oxcity'
@@ -85,21 +84,19 @@ def compile_simulation(directory, manifest, previous, changed, before):
             command.extend(['--shared', WORLD])
         with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE) as source:
             try:
-                subprocess.run([baker, city, *([WORLD / 'world.oxcity'] if before else [])],
-                               cwd=ROOT, env=env, stdin=source.stdout, check=True)
+                bake = subprocess.run([baker, city, *([WORLD / 'world.oxcity'] if before else [])],
+                                      cwd=ROOT, env=env, stdin=source.stdout)
             finally:
                 source.stdout.close()
             if source.wait():
                 raise subprocess.CalledProcessError(source.returncode, command)
+            bake.check_returncode()
         inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'tools/compiled-world.cjs']
     return dict(inputs=inputs, baker=stamp(baker))
 
 
 def simulation_bundles(site, previous):
     stage = site.parent
-    subprocess.run([ROOT / 'tools/sim-cargo', 'build', '--locked', '--release',
-                    '--target', 'wasm32-unknown-unknown', '-p', 'oxford-bridge', '--lib'],
-                   cwd=ROOT, check=True)
     # All three payloads use the same gzip transport as viewer.bin. The
     # logical key, including its original extension, pins the asset in HTML.
     resources = {
@@ -121,6 +118,28 @@ def simulation_bundles(site, previous):
     return bundles, inputs
 
 
+def viewer_assets(html):
+    # The source viewer alone uses the unprocessed cover photograph.
+    html = re.sub(r' data-cover="[^"]+"', '', html)
+    return dict.fromkeys([*IMAGE.findall(html), *MUSIC.findall(html),
+                          'assets/sound/street-fx.bin', 'assets/sound/street-fx.json',
+                          'assets/preview.jpg', 'lib/LICENSE'])
+
+
+def check_pages_minimum(manifest, objects):
+    # Count only files guaranteed to ship. A revised directory may still
+    # refer to immutable files from the previous publication.
+    files = dict(manifest['files'])
+    del files['skyline.bin']
+    names = object_names(dict(files=files, streets=manifest['streets']))
+    city = sum(objects.get(name, WORLD / 'objects' / name).stat().st_size for name in names)
+    assets = sum((ROOT / name).stat().st_size for name in viewer_assets((ROOT / 'index.html').read_text()))
+    print(f'Pages before bundles and compact maps: {(city + assets) / 2**20:.1f} MiB '
+          f'({city / 2**20:.1f} city, {assets / 2**20:.1f} assets)')
+    if city + assets > PAGES_LIMIT:
+        raise SystemExit('Required city and assets exceed 1 GiB before the physical bake.')
+
+
 def compile_viewer(site, last, changed, packets):
     target = SITE
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
@@ -138,9 +157,7 @@ def compile_viewer(site, last, changed, packets):
         html = html.replace('<style>', f'<script type="application/json" id="assetCredits">{text}</script>\n<style>', 1)
     # Only the source viewer decodes the survey photograph at runtime.
     cover = re.search(r' data-cover="[^"]+"', html)[0]
-    for path in dict.fromkeys([*IMAGE.findall(html.replace(cover, '')), *MUSIC.findall(html),
-                               'assets/sound/street-fx.bin', 'assets/sound/street-fx.json',
-                               'assets/preview.jpg', 'lib/LICENSE']):
+    for path in viewer_assets(html):
         dest = site / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         source = ROOT / path
@@ -206,6 +223,12 @@ def compile_viewer(site, last, changed, packets):
 
 
 def stamp(path):
+    # Checkout and cache extraction both assign new timestamps on CI.
+    # Compare actual contents there and keep cheap local edit detection.
+    if CI:
+        with open(path, 'rb') as source:
+            digest = file_digest(source, lambda: blake2b(digest_size=16))
+        return [digest.hexdigest(), path.stat().st_size]
     info = path.stat()
     return [info.st_mtime_ns, info.st_size]
 
@@ -294,7 +317,9 @@ def compiler_inputs(root=ROOT):
     executables = {}
     for command in ('node', 'rustc'):
         if command and (exe := shutil.which(command)):
-            executables[exe] = stamp(Path(exe))
+            executables[exe] = subprocess.check_output([exe, '--version'], text=True).strip() if CI else stamp(Path(exe))
+    if CI:
+        executables['libdeflate'] = subprocess.check_output(['pkg-config', '--modversion', 'libdeflate'], text=True).strip()
     return dict(layout=VERSION, markup=compiler_markup((root / 'index.html').read_text()), executables=executables)
 
 
@@ -347,7 +372,7 @@ def compile_units(temp, last, changed):
     return json.loads((temp / 'units.json').read_bytes())
 
 
-def compile_world(temp, last, changed, compiler, changes):
+def compile_world(temp, last, changed, compiler, changes, pages):
     folder = temp / 'world'
     before = open_world() if last else None
     previous = last.get('units')
@@ -376,6 +401,8 @@ def compile_world(temp, last, changed, compiler, changes):
         dependencies = json.loads((temp / 'dependencies.json').read_bytes())
         units = json.loads((temp / 'units.json').read_bytes())
         manifest, objects = compile_directory(packets)
+    if pages:
+        check_pages_minimum(manifest, objects)
     folder.mkdir()
     if before != manifest:
         write_world(folder, manifest, objects, changes)
@@ -383,7 +410,7 @@ def compile_world(temp, last, changed, compiler, changes):
     return dict(units=units, dependencies=dependencies, simulation=simulation)
 
 
-def build(kind):
+def build(kind, *, pages=False):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
     target = WORLD if kind == 'world' else SITE
@@ -429,7 +456,7 @@ def build(kind):
                             '--city-output', temp / 'oxford-city.json'], check=True)
             metadata = {}
         elif kind == 'world':
-            metadata = compile_world(temp, last, changed, compiler, packets)
+            metadata = compile_world(temp, last, changed, compiler, packets, pages)
         else:
             metadata = compile_viewer(temp / target.name, last, changed, packets)
 
@@ -445,7 +472,7 @@ def build(kind):
             if kind == 'world' and not (temp / 'world/manifest.json').exists():
                 published = last['outputs'] | published
             size = sum(info[1] for info in published.values())
-            if kind == 'viewer' and size > 2**30:
+            if kind == 'viewer' and size > PAGES_LIMIT:
                 raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
             print(f'{target.name.title()} {size / 2**20:.1f} MiB total')
         pending = temp / 'build.json'
@@ -478,6 +505,14 @@ if __name__ == '__main__':
     if args.survey:
         build('survey')
     else:
-        build('world')
+        # Fail on stale protocol bindings, Rust errors and missing targets
+        # before resolving a single building. Cargo owns incremental reuse.
+        cargo = ROOT / 'tools/sim-cargo'
+        subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
+                       cwd=ROOT, check=True)
+        if not args.world:
+            subprocess.run([cargo, 'build', '--locked', '--release', '--target', 'wasm32-unknown-unknown',
+                            '-p', 'oxford-bridge', '--lib'], cwd=ROOT, check=True)
+        build('world', pages=not args.world)
         if not args.world:
             build('viewer')
