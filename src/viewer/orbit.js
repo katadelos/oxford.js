@@ -167,8 +167,17 @@ export function orbit(camera,canvas,elevation,ground){
     }
     return time<validUntil?drop:null
   }
-  function frame(time){
+  function frame(time,right=0,ahead=0,dt=0){
     controls.orbitFrame(time)
+    if(right||ahead){
+      flight=null
+      // The follow camera can move between OrbitControls updates.
+      const a=Math.atan2(eye.x-target.x,eye.z-target.z),c=Math.cos(a),s=Math.sin(a)
+      const step=2.3*controls.getDistance()*Math.tan(degToRad(camera.fov/2))*dt/Math.hypot(right,ahead)
+      const x=(right*c-ahead*s)*step,z=(-right*s-ahead*c)*step
+      eye.x+=x;target.x+=x
+      eye.z+=z;target.z+=z
+    }
     if(flight){
       const {from,to,begin,end,start,ms,arc}=flight
       const t=smoothstep(time-start,0,ms)
@@ -196,5 +205,5 @@ export function orbit(camera,canvas,elevation,ground){
     camera.updateProjectionMatrix()
     return k
   }
-  return {controls,frame,predict,north,zoom,resize,visit}
+  return {controls,frame,predict,north,zoom,resize,visit,elevation}
 }

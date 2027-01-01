@@ -273,14 +273,14 @@ private struct Controls: View {
         if s.gamepad != nil && !s.flying && !s.aboard { return "Left stick to walk · Right stick to look · RB to run · Menu for map" }
         if s.driving { return "W/S to drive · A/D to steer · Space to brake · G for chauffeur · C to switch views · E to get out" }
         if s.flying {
-            if s.flight.travelling {
+            if s.onCourse {
                 return s.gamepad != nil ? "Right stick to look · A to change destination · B to take over" :
                     "Drag to look · G to change destination · Esc or WASD to take over"
             }
             return s.gamepad != nil ? "Left stick to lift and turn · Right stick to fly · A for destinations · X for view" :
-                "E/Q to lift or descend · WASD to fly · Shift for speed · G for destinations · L to land"
+                "W/S to fly · A/D to turn · E/Q for height · Shift for speed · C for view · G for destinations · L to land"
         }
-        if s.orbit != nil { return "Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach" }
+        if s.orbit != nil { return "Drag to orbit · WASD or right drag to pan · Scroll to zoom · Double-click to approach" }
         if s.railRiding { return "Drag to look around · C to switch views · N for the next stop · B to alight" }
         if s.aboard { return "Drag to look around · C to switch views · Esc to alight" }
         return "Drag to look · WASD to move · Shift to hurry"
@@ -428,7 +428,7 @@ private struct Sticks: View {
                     stick(s.driving ? "Steer and accelerate" : s.flying ? "Turn and lift" : "Walk") { s.left = $0 }
                 }
                 Spacer()
-                stick(s.flying && !s.flight.travelling ? "Fly" : "Look around") { s.right = $0 }
+                stick(s.flying && !s.onCourse ? "Fly" : "Look around") { s.right = $0 }
             }
         }.padding(.horizontal,18).padding(.bottom,10)
         .onDisappear { s.left = .zero; s.right = .zero; s.fast = false; s.keys.remove(" ") }

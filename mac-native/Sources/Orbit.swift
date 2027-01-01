@@ -65,7 +65,7 @@ final class Orbit {
     func pan(_ delta: SIMD2<Float>) {
         glide = nil
         let ahead = SIMD3(right.z,0,-right.x)
-        pose.target += (ahead*delta.y-right*delta.x)*(2.3*radius*slope)
+        pose.target += (ahead*delta.y+right*delta.x)*(2.3*radius*slope)
     }
 
     func rotate(_ angle: SIMD2<Float>) {

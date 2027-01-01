@@ -25,7 +25,7 @@ import {waterSurvey} from '../water/acoustics.js'
 // the simulation. Tail cloth and the unpowered rotor are visual effects.
 function screwDisplay(scene,elevation,patron){
   let machine,lastTime,lastY
-  return (poses,seconds)=>{
+  return (poses,seconds,firstPerson)=>{
     const screw=poses.find(p=>p.kind===Kind.AIRCRAFT)
     if(!screw){
       if(machine)machine.frame.visible=false
@@ -49,7 +49,7 @@ function screwDisplay(scene,elevation,patron){
     card.rotation.z=heading-angle
     const spin=machine.animate(dt,seconds,speed,lift,grounded,altitude)
     const aboard=poses.some(p=>p.kind===Kind.PLAYER&&p.parent===screw.id)
-    if(aboard)patron.fly(frame.matrixWorld,false)
+    if(aboard)patron.fly(frame.matrixWorld,firstPerson)
     lastTime=seconds
     lastY=y
     return {spin,phase:machine.phase,source:frame.position,travel:aboard?speed:0,pilot:aboard}
@@ -121,7 +121,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     district=poses
     patron.hide()
     breweries(seconds)
-    const flight=screw(poses,seconds)
+    const flight=screw(poses,seconds,firstPerson)
     service.seconds=seconds
     yard.sample(poses)
     walkers.length=0

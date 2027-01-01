@@ -1,6 +1,6 @@
 import {footsteps} from '../../src/data/footsteps.js'
 import {strikes} from '../../src/data/hoofbeats.js'
-import {impacts,rate,sampler} from '../../src/activity/samples.js'
+import {impacts,rate,sampler,flightSamples} from '../../src/activity/samples.js'
 import {roadTakes} from '../../src/activity/roadSound.js'
 import {breweryTakes} from '../../src/activity/brewerySound.js'
 import {cooperTakes} from '../../src/activity/cooperSound.js'
@@ -48,11 +48,9 @@ export async function sound(write){
     const u=t%.215
     return sin(Math.PI*u/.215)**3*sin(tau*((2360-320*t)*u+560*u*u)+3*sin(138*t))
   }))
-  store('wind',make(5.8,(t,l,m)=>(3.3*l+.18*m)*(.7+.18*sin(3*t)+.12*sin(7*t))))
+  for(const [name,buffer] of Object.entries(flightSamples(make)))store(name,buffer)
   store('thunder',make(5.6,(t,l,m,h)=>exp(-t*8)*(.83*m+.32*h)+
     (2.4*l+.14*m)*(.83+.21*sin(9*t)+.19*sin(15*t))*exp(-t*.84)))
-  store('engine',make(4,(t,l,m)=>(.26*sin(tau*60*t)+.22*sin(tau*60.75*t)+
-    .13*sin(tau*120*t)+2.3*l+.25*m)*(.81+.19*sin(tau*10.75*t))))
   let joint=0,next=0,bump=0
   store('wheels',make(4.3,(t,l,m,h,a)=>{
     if(t>=next){joint=t;next=t+random(.042,.151);bump=random(.12,.62)}

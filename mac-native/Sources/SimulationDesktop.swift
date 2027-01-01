@@ -34,7 +34,7 @@ struct Preferences {
     }
     @Published var choice = Entry.explore
     @Published var settings = false {
-        didSet { if settings { engine.move(.zero); keys.removeAll() } }
+        didSet { if settings { stopPilot(); engine.move(.zero); keys.removeAll() } }
     }
     @Published private(set) var gamepad: GCExtendedGamepad?
     @Published var collapsed = false
@@ -110,8 +110,7 @@ struct Preferences {
     }
     var lockID: UInt32? { lock?.pose.id }
     var train: OxfordPose? { nav?.nearestPose(OX_KIND_TRAIN,range:115,id:railRiding ? nav?.player?.parent : nil) }
-    struct FlightControls { var travelling = false }
-    var flight = FlightControls()
+    var onCourse: Bool { flying && nav?.onCourse == true }
     private var motorID: UInt32?
     @Published var hiring = false
     private var pilot = SIMD3<Int32>.zero
@@ -124,7 +123,7 @@ struct Preferences {
     private var nextReadout: Double = 0
     private var active = true
     private var startedLoading = false
-    private var releasingMapStick = false
+    private var releaseFlightSticks = false
     let instruments = Instruments()
     var keys = Set<String>()
     var fast = false
@@ -190,7 +189,9 @@ struct Preferences {
         r.sound.trainSounds = prefs.trains
         r.graphics = prefs.graphics
         r.navigation.walkMotion = prefs.walkMotion
-        r.navigation.fieldOfView = prefs.fieldOfView == 0 ? nil : Float(40+5*prefs.fieldOfView)
+        let lens = prefs.fieldOfView == 0 ? nil : Float(40+5*prefs.fieldOfView)
+        if r.navigation.fieldOfView != lens { r.navigation.flightLens = nil }
+        r.navigation.fieldOfView = lens
         r.navigation.drivingBlur = prefs.drivingBlur
         r.navigation.turnScale = [0.65,1,1.5][prefs.turnSpeed]
         r.memory = prefs.memory
@@ -307,8 +308,8 @@ struct Preferences {
         case .railway: go("oxford-station")
         case .orbit: go("radcliffe-square-from-above")
         case .fly:
-            go("bodleian")
-            fly()
+            resume()
+            if !flying { fly() }
         }
     }
 
@@ -349,7 +350,7 @@ struct Preferences {
             else if driving {
                 if chauffeur { takeOver() } else { alight() }
             }
-            else if flying { stopPilot(force:true) }
+            else if flying { keys.removeAll(); releaseFlightSticks = true; stopPilot(force:true) }
             else if orbit == nil { enableOrbit() }
             else { panel = .front }
         }
@@ -403,7 +404,7 @@ struct Preferences {
         if routing {
             engine.travel(place,by:routingFlight ? OX_COMMAND_FLY : directing ? OX_COMMAND_CHAUFFEUR : OX_COMMAND_BOOK)
             if booking { booked = true }
-            if routingFlight { flight.travelling = true }
+            if routingFlight { releaseFlightSticks = true }
         } else if vehicle >= 0 && !view {
             engine.travel(place,by:OX_COMMAND_DRIVE,value:Int32(vehicle+1))
         } else if !place.anchor.isEmpty, let i = map?.selection {
@@ -454,21 +455,42 @@ struct Preferences {
     func changeMode() {
         if insideCellar { leaveCellar(); return }
         if aboard { alight(); return }
-        if flying { engine.send(.init(verb:OX_COMMAND_LAND)); return }
+        if flying {
+            // LAND brakes the machine. A subsequent zero PILOT would cancel it.
+            pilot = .zero
+            releaseFlightSticks = true
+            controls()
+            engine.send(.init(verb:OX_COMMAND_LAND))
+            return
+        }
         if let orbit { walk(orbit.target,heading:orbit.yaw,deck:false) }
         else { enableOrbit() }
     }
     func fly() {
         if flying { enableOrbit(); return }
-        settings = false
+        controls()
+        if nav?.player?.parent == OX_ENTITY_AIRCRAFT {
+            renderer?.orbit = nil
+            nav?.follow = true
+            return
+        }
         guard let client = engine.client else { return }
         Task {
             do {
                 let info = try await client.inspect(OX_ENTITY_AIRCRAFT)
                 let data = try JSONSerialization.jsonObject(with:info) as? [String:Any]
-                guard let p = data?["pose"] as? [String:Any], let x = p["x"] as? Int32, let z = p["z"] as? Int32 else { return }
+                guard let p = data?["pose"] as? [String:Any], let x = p["x"] as? Int32, let z = p["z"] as? Int32 else {
+                    message("Flying machine unavailable")
+                    return
+                }
+                guard p["action"] as? UInt32 == OX_FLIGHT_ACTION_PARK else {
+                    message("Wait for the flying machine to land")
+                    return
+                }
+                let replies = try await client.enqueue([.init(verb:OX_COMMAND_RELOCATE,x:x,z:z),.init(verb:OX_COMMAND_FLY,x:x,z:z)])
+                if let error = replies.compactMap({ $0.error }).first { message(error); return }
                 renderer?.orbit = nil
-                _ = try await client.enqueue([.init(verb:OX_COMMAND_RELOCATE,x:x,z:z),.init(verb:OX_COMMAND_FLY,x:x,z:z)])
+                nav?.follow = true
                 engine.play(.normal)
             } catch { message(error.localizedDescription) }
         }
@@ -497,13 +519,17 @@ struct Preferences {
     func changeView() { nav?.outside.toggle(); objectWillChange.send() }
     func north() { if flying { nav?.yaw = surveyNorth } else { enableOrbit(); orbit?.north() } }
     func zoom(_ factor: Float, at point: SIMD2<Float>? = nil) {
+        if flying, let nav {
+            nav.flightLens = simd_clamp(nav.camera.fov*factor,30,100)
+            return
+        }
         if point == nil || orbit != nil { enableOrbit(); orbit?.zoom(factor,at:point) }
     }
     func drag(_ delta: CGSize, height: CGFloat, pan: Bool) {
         let x = Float(delta.width), y = Float(delta.height)
         if let orbit {
             let fraction = SIMD2(x,y)/Float(max(1,height))
-            if pan { orbit.pan(fraction) }
+            if pan { orbit.pan(SIMD2(-fraction.x,fraction.y)) }
             else { pendingTurn += fraction*1.7 }
         } else {
             pendingTurn += SIMD2(x,-y)*0.0024
@@ -568,6 +594,7 @@ struct Preferences {
             if lock.manual, let i = ["1","2","up","down"].firstIndex(of:key) { engine.near(OX_KIND_LOCK,OX_COMMAND_LOCK,value:Int32(i)); return true }
         }
         switch key {
+        case "e" where flying: keys.insert(key)
         case "e" where renderer?.door != nil: useDoor()
         case "g": atlas()
         case "m": showSurvey()
@@ -631,7 +658,20 @@ struct Preferences {
             line = nav.lockName(lock.pose.id) + (lock.manual ? " · Manual" : " · Automatic")
         } else if let door = r.door { line = door }
         else if driving { line = engine.drivingLine }
-        else if flying { line = "Aerial screw" }
+        else if flying, let craft = nav.aircraft {
+            let phase: String
+            switch craft.action {
+            case OX_FLIGHT_ACTION_BOARD: phase = "Boarding"
+            case OX_FLIGHT_ACTION_CLIMB: phase = "Climbing"
+            case OX_FLIGHT_ACTION_CRUISE: phase = "On course"
+            case OX_FLIGHT_ACTION_DESCEND, OX_FLIGHT_ACTION_ALIGHT: phase = "Landing"
+            case OX_FLIGHT_ACTION_HOVER: phase = "Hovering"
+            default: phase = "Piloting"
+            }
+            let p = craft.position
+            let height = max(0,p.y-nav.height(p.x,p.z))
+            line = String(format:"%@ · %.0f m above ground · %.0f mph",phase,height,Float(craft.speed)*0.002237)
+        }
         else if cabRiding || hiring { line = cabRiding ? "Carriage" : "Cab requested" }
         else if line.isEmpty, let p = train, let service = nav.service(p.id) { line = "Train " + service.number }
         if status != line { status = line }
@@ -662,8 +702,9 @@ struct Preferences {
             return simd_length_squared(v) < 0.025 ? .zero : v
         }
         let helm = stick(pad?.leftThumbstick)
-        if helm == .zero || !flight.travelling { releasingMapStick = false }
-        let l = left+(releasingMapStick ? .zero : helm), h = right+stick(pad?.rightThumbstick)
+        var l = left+helm, h = right+stick(pad?.rightThumbstick)
+        if !flying || (l == .zero && h == .zero) { releaseFlightSticks = false }
+        if releaseFlightSticks { l = .zero; h = .zero }
         let hurry = fast || pad?.rightShoulder.isPressed == true
         let arrows = SIMD2(k("right")-k("left"),k("up")-k("down"))
         let move = SIMD2(k("d")-k("a"),k("w")-k("s"))
@@ -687,16 +728,21 @@ struct Preferences {
             let zoom = (pad?.leftTrigger.value ?? 0)-(pad?.rightTrigger.value ?? 0)
             if abs(zoom)>0.05 { orbit.zoom(exp(zoom*dt*1.6)) }
             turn(h*1.6)
-            if l != .zero || arrows != .zero || move != .zero { orbit.pan((l+arrows+move)*dt) }
+            let pan = l+arrows+move
+            if pan != .zero { orbit.pan(pan*(dt/max(1,simd_length(pan)))) }
         } else if flying {
-            turn(SIMD2((move.x+arrows.x+l.x)*1.6,0))
+            // Keep held keys through boarding. The simulation cannot accept
+            // a pilot command until lift-off, so don't cache one yet.
+            guard r.navigation.canPilot else { pilot = .zero; return }
+            let look = onCourse ? h : .zero
+            turn((look+SIMD2(move.x+arrows.x+l.x,0))*1.6)
             let a = r.navigation.yaw - surveyNorth
-            let v = SIMD2(h.x,h.y+move.y+arrows.y)*(hurry ? Float(35000) : 14000)
-            let lift = (k("e")+k(" ")-k("q")+l.y)*9000
+            let direction = h-look+SIMD2(0,move.y+arrows.y)
+            let v = direction*((hurry ? Float(35000) : 14000)/max(1,simd_length(direction)))
+            let lift = simd_clamp(k("e")+k(" ")-k("q")+l.y,-1,1)*9000
             let next = SIMD3<Int32>(Int32(cos(a)*v.x+sin(a)*v.y),Int32(sin(a)*v.x-cos(a)*v.y),Int32(lift))
-            if next != pilot {
+            if next != pilot || (onCourse && (move.x != 0 || arrows.x != 0 || l.x != 0)) {
                 pilot = next
-                flight.travelling = false
                 engine.send(.init(verb:OX_COMMAND_PILOT,x:next.x,z:next.y,value:next.z))
             }
         } else if driving {
@@ -717,6 +763,7 @@ struct Preferences {
     private func stopPilot(force:Bool = false) {
         guard force || pilot != .zero else { return }
         pilot = .zero
+        guard nav?.canPilot == true else { return }
         engine.send(.init(verb:OX_COMMAND_PILOT))
     }
 }

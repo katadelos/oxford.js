@@ -9,7 +9,7 @@ import {grid,C,S} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
-import {sampler,doppler,impacts} from './samples.js'
+import {sampler,doppler,impacts,flightSamples} from './samples.js'
 import {Bits,Kind} from '../engine/simulation/protocol.js'
 
 const {smoothstep,clamp}=MathUtils
@@ -98,9 +98,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     }
     return play
   }
-  const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
-  const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
-  const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
+  const flyer=flightSamples(make)
+  const wind=loop(flyer.wind),canvas=loop(flyer.canvas),hub=loop(flyer.hub)
   const rain=loop(fx.rainStreet[0]),patter=loop(fx.rainRoof[0])
   const squall=loop(fx.rainSquall[0]),drift=loop(fx.snowDrift[0])
   // Look to either side of an eave in world space. Roof taps lead on
@@ -186,7 +185,6 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   const east=new Vector3()
   const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
   let nearLeft,nearRight,snow,wet
-  const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
   const flyerShift=doppler()
   let lastSpoke=0
   let nextBird=0
@@ -385,7 +383,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     canvas(.27*level*sweep,(.54+spin*.18)*shift,source?side:.29*Math.sin(phase))
     hub(.16*level*(.84+.29*Math.cos(phase*6)),(.48+spin*.22)*shift,side)
     const spoke=Math.floor(phase*6/tau)
-    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,shift*random(.82,1.05))
+    if(load>.1&&spoke!==lastSpoke)voice(flyer.bearing,.12*level,side,shift*random(.82,1.05))
     lastSpoke=spoke
     wind(open*(.031*(1-.72*snow)+.062*air.storm.value+.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
     if(now>=nextBird){

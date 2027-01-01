@@ -55,6 +55,33 @@ final class SimulationDisplay {
     var seats: [String] { catalog.seats }
     private(set) var player: OxfordPose?
     private var mount: OxfordPose?
+    var aircraft: OxfordPose? { mount?.kind == OX_KIND_AIRCRAFT ? mount : nil }
+    var onCourse: Bool {
+        aircraft?.action == OX_FLIGHT_ACTION_CLIMB || aircraft?.action == OX_FLIGHT_ACTION_CRUISE
+    }
+    var canPilot: Bool {
+        onCourse || aircraft?.action == OX_FLIGHT_ACTION_HOVER || aircraft?.action == OX_FLIGHT_ACTION_PILOT
+    }
+    // Match aerialScrew.animate. The visible sail and the sound of its
+    // battens use one angle, even when viewed from the ground.
+    struct Rotor {
+        var source: SIMD3<Float>
+        var piloted: Bool
+        var spin: Float = 0, phase: Float = 0, travel: Float = 0
+
+        mutating func advance(_ craft: OxfordPose, piloted: Bool, dt: Float) {
+            let point = craft.position
+            let lift = dt > 0 ? simd_clamp((point.y-source.y)/dt,-16,16) : 0
+            let speed = Float(craft.speed)*0.001
+            let target = ox_airborne(craft.flags) == 0 ? 0 : 2.3+speed*0.047+lift*0.065
+            spin += (target-spin)*(1-exp(-3*dt))
+            phase = (phase+dt*spin).truncatingRemainder(dividingBy:2 * .pi)
+            source = point
+            self.piloted = piloted
+            travel = piloted ? speed : 0
+        }
+    }
+    private(set) var rotor: Rotor?
     func nearestPose(_ kind: UInt32, range: Float, id: UInt32? = nil) -> OxfordPose? {
         guard let poses = frame?.poses else { return nil }
         var distance = range*range, best: OxfordPose?
@@ -135,6 +162,7 @@ final class SimulationDisplay {
     var rideMotion: Float = 1
     var walkMotion = 0
     var fieldOfView: Float?
+    var flightLens: Float?
     var drivingBlur = false
     private(set) var roadVelocity = SIMD3<Float>.zero
     var turnScale: Float = 1
@@ -156,7 +184,8 @@ final class SimulationDisplay {
         }
         let seat = follow && aboard != nil ? riderRotation : nil
         let lens: Float = aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78
-        return Airship.Camera(eye, seat ?? (yAxis(-yaw) * xAxis(pitch)), fieldOfView ?? lens)
+        let zoom = aboard == OX_KIND_AIRCRAFT ? flightLens : nil
+        return Airship.Camera(eye, seat ?? (yAxis(-yaw) * xAxis(pitch)), zoom ?? fieldOfView ?? lens)
     }
     var location: SIMD2<Int32> {
         let p = StreetGround.grid(Double(position.x), Double(position.z))
@@ -291,7 +320,7 @@ final class SimulationDisplay {
         stamp = now
         let next = samples.take()
         if let next {
-            if frame?.generation != next.generation { rideBearing = nil }
+            if frame?.generation != next.generation { rideBearing = nil; rotor = nil }
             let status = next.poses.withUnsafeBufferPointer {
                 ox_present_push(presentation,$0.baseAddress,UInt32($0.count),next.tick,next.generation)
             }
@@ -315,6 +344,11 @@ final class SimulationDisplay {
             rider.parent == 0 ? nil : rows.first { $0.pose.id == rider.parent }
         }
         mount = vehicle?.pose
+        if let craft = aircraft ?? rows.first(where: { $0.pose.kind == OX_KIND_AIRCRAFT })?.pose {
+            if rotor == nil { rotor = Rotor(source:craft.position,piloted:aircraft != nil) }
+            rotor?.advance(craft,piloted:aircraft != nil,dt:Float(min(0.2,max(0,shown-before)/hz)))
+        } else { rotor = nil }
+        if aircraft == nil { flightLens = nil }
         roadVelocity = .zero
         guard follow, let rider = player else {
             aboard = nil
@@ -343,7 +377,9 @@ final class SimulationDisplay {
                 outside = true
                 yaw = bearing + 0.58
                 pitch = -0.16
-            } else if let prior = rideBearing, vehicle.continuous != 0 {
+            } else if aircraft == nil || onCourse, let prior = rideBearing, vehicle.continuous != 0 {
+                // Aircraft heading follows velocity. Feeding it back into the
+                // pilot's steering frame reverses the controls when backing up.
                 yaw += (bearing - prior).remainder(dividingBy: 2 * .pi)
             }
             rideBearing = bearing
@@ -932,10 +968,9 @@ final class SimulationDisplay {
             case OX_KIND_AIRCRAFT:
                 let deck = root*yAxis(.pi)
                 activity.place("deck", at: at, rotation: deck, scale: 1)
-                let spin = ox_airborne(row.flags) != 0 ? presentationTime*4 : 0
-                activity.place("sail", at: at, rotation: deck*yAxis(spin), scale: 1)
-                if row.action != 0 {
-                    activity.place(aboard == OX_KIND_AIRCRAFT ? "pilot POV" : "pilot", at: at, rotation: deck, scale: 1)
+                activity.place("sail", at: at, rotation: deck*yAxis(rotor?.phase ?? 0), scale: 1)
+                if player?.parent == row.id {
+                    activity.place(follow && !outside ? "pilot POV" : "pilot", at: at, rotation: deck, scale: 1)
                 }
             case OX_KIND_TOW_HORSE:
                 tow(motion, at:at, root:root, activity)

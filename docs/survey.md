@@ -169,7 +169,8 @@ EOF
 | `chauffeur`, `steer`, `brake` | After boarding, supply a destination in `x,z` or steer with `value` from −1000 to 1000. Positive steering turns right. Set `x` to the requested team pace in mm/s or motor throttle scaled to the vehicle's speed range. Zero lets a motor coast. Negative input brakes and then reverses in assisted mode. Use `brake` to stop or take over from the chauffeur, with optional steering in `value`. |
 | `gear`, `crank`, `clutch` | At rest, `gear` value −3 selects manual mode with the engine off in neutral. Allow 48 ticks for `crank`. Disengage with `clutch` value 1, select `gear` −1 for reverse, 0 for neutral or a forward gear from 1, then engage with `clutch` value 0. The Ford can shift directly. Use positive `steer.x` for throttle in either direction. `gear` value −2 restores assistance. |
 | `lamps`, `signal`, `horn`, `service` | Toggle the lamps. Signal left (−1), right (1) or cancel (0). Sound a motor horn or service a stopped motor. Parked engines cool and teams rest between drives. |
-| `fly`, `land` | From the aerial screw in Merton Front Quad (738, 409 m), fly towards `x,z` and request landing. |
+| `fly`, `land` | Board the aerial screw (initially in Merton Front Quad at 738, 409 m) or change course towards `x,z`. Request landing at a clear site within 80 m of the hover position. |
+| `pilot` | After takeoff, supply east and south velocities in `x,z` and climb rate in `value`, all in mm/s. Demand persists until changed. Send zeroes to brake to a hover. |
 | `lock_manual`, `lock`, `lock_auto` | Set `target` to the lock ID. The four `lock` values 0–3 toggle the head gate, toggle the tail gate, fill and empty. |
 
 ## Modelling atlas

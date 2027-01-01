@@ -107,6 +107,15 @@ pub extern "C" fn ox_camera(
     if mount == 0 || mount == kind::TRAIN {
         offset[1] += 1.65;
     }
+    if mount == kind::AIRCRAFT {
+        // The pose is the deck centre. The pilot stands at the port
+        // handles (controls.centre in people/rig.js), beside the mast.
+        offset = if chase {
+            [0., 1.65, 0.]
+        } else {
+            flat.act([-0.62, 1.65, -0.08])
+        };
+    }
     let motion = strength.clamp(0., 1.);
     if mount == kind::MOTOR || mount == kind::CARRIAGE && !chase {
         offset = flat.act([0., 0., -0.001 * centre as f32]);

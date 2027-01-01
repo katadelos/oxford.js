@@ -36,6 +36,18 @@ export function sampler(context){
   }
 }
 
+// Use the same wind and aerial screw voices for Web Audio and the native
+// PCM bank. The visible helix supplies the modulation in both viewers.
+export function flightSamples(make){
+  const tau=2*Math.PI
+  return {
+    wind:make(5.8,(t,l,m)=>(3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))),
+    canvas:make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))),
+    hub:make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m),
+    bearing:make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
+  }
+}
+
 // Velocities projected along the line from listener to source. Sample over
 // several audio quanta and discard camera jumps, pauses and route resets.
 export function doppler(){

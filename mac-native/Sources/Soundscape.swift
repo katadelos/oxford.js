@@ -58,8 +58,12 @@ final class Soundscape {
     private var samples: [String: [AVAudioPCMBuffer]] = [:]
     private final class Loop {
         let node: AVAudioPlayerNode
+        let pitch: AVAudioUnitVarispeed?
         var volume: Float = 0, pan: Float = 0
-        init(_ node: AVAudioPlayerNode) { self.node = node }
+        init(_ node: AVAudioPlayerNode, pitch: AVAudioUnitVarispeed? = nil) {
+            self.node = node
+            self.pitch = pitch
+        }
     }
     private let exhaust = ["drive","passing","oncoming"]
     var motorStatus: String {
@@ -86,7 +90,9 @@ final class Soundscape {
     private var railTails = [(time:Float,name:String,level:Float,pan:Float)]()
     var roof = SoundRoof()
     var rain: Float = 0, wind: Float = 0, night: Float = 0, thunder: Float = 0, snow: Float = 0
-    var airship = false
+    private var lastSpoke = 0
+    private var flyerSample: (time:Float,eye:SIMD3<Float>,source:SIMD3<Float>)?
+    private var flyerShift: Float = 1
     var trainSounds = true
     var enabled = true {
         didSet {
@@ -142,14 +148,16 @@ final class Soundscape {
             }
         }
         samples["handcart"] = samples["wheels"]
-        for name in Self.beds + Self.rolling where samples[name]?.first == nil { throw CocoaError(.fileReadCorruptFile) }
+        for name in Self.beds + Self.rolling + Self.flightLoops + ["bearing"] where samples[name]?.first == nil {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         guard let engine = samples["drive"] else { throw CocoaError(.fileReadCorruptFile) }
         for key in exhaust { samples[key] = engine }
         watchOutput()
     }
 
-    private static let beds = ["wind","rainStreet","rainRoof","rainSquall","snowDrift",
-                               "engine","wheels","crowd","hiss","rolling"]
+    private static let flightLoops = ["wind","canvas","hub"]
+    private static let beds = ["rainStreet","rainRoof","rainSquall","snowDrift","wheels","crowd","hiss","rolling"]
     private static let rolling = ["tramRoll","cycleChain","tavern","bridgeLap","lockRush","streamFlow",
                                   "motorPull","motorTyres","gearMesh","wetWheels","roadGrit","copperBoil","boilerFire","handcart",
                                   "brewBelt","brewGrain","brewRunoff"]
@@ -203,13 +211,17 @@ final class Soundscape {
                 return player
             }
             for name in Soundscape.beds { loops[name] = Loop(makeVoice(mixer)) }
+            for name in Soundscape.flightLoops {
+                let pitch = AVAudioUnitVarispeed()
+                loops[name] = Loop(makeVoice(room,pitch:pitch),pitch:pitch)
+            }
             for key in exhaust + Soundscape.rolling {
                 let pitch = AVAudioUnitVarispeed()
                 rates.append(pitch)
                 loops[key] = Loop(makeVoice(mixer,pitch:pitch))
             }
-            // Protect the decaying tail of a tower bell from new impacts.
-            for _ in 0..<(Self.bells+Self.horses) {
+            // Keep the short bearing tick off the bell and horse voices.
+            for _ in 0..<(Self.bells+Self.horses+1) {
                 let pitch = AVAudioUnitVarispeed()
                 pitches.append(pitch)
                 voices.append(makeVoice(room,pitch:pitch))
@@ -288,6 +300,7 @@ final class Soundscape {
         previous = -1
         pending.removeAll(keepingCapacity:true)
         previousTrain = nil
+        flyerSample = nil
         signalUntil = 0
         railTails.removeAll(keepingCapacity:true)
         nextStart = 0
@@ -445,9 +458,12 @@ final class Soundscape {
         min(0.88, max(-0.88, simd_dot(delta, east) / max(2, distance)))
     }
 
-    private func mix(_ name: String, _ volume: Float, _ pan: Float = 0) {
+    private func mix(_ name: String, _ volume: Float, _ pan: Float = 0, pitch: Float = 1) {
         guard active, let loop = graph?.loops[name] else { return }
         let target = volume < 0.0001 ? 0 : volume
+        if target > 0, let unit = loop.pitch {
+            unit.rate += (pitch-unit.rate)*(loop.volume == 0 ? 1 : blend)
+        }
         if target != loop.volume {
             let delta = target-loop.volume
             loop.volume = abs(delta) < 0.0001 ? target : loop.volume+delta*blend
@@ -481,7 +497,8 @@ final class Soundscape {
         let slot: Int
         let n = graph.pitches.count
         if let pitch {
-            if horse {
+            if name == "bearing" { slot = Graph.bells+Graph.horses }
+            else if horse {
                 // Leave a long neigh free to decay through other breaths.
                 if name == "whinny" { slot = Graph.bells }
                 else {
@@ -570,6 +587,43 @@ final class Soundscape {
         if damp && !distant { play("wet",Float.random(in:0.38...0.62)*volume*rain,pan) }
     }
 
+    // As in activity/samples.js, reject camera cuts and measure listener
+    // and source motion along the same ray over several audio quanta.
+    private func flight(_ rotor: SceneNavigation.Rotor?, time: Float) {
+        guard let rotor, rotor.spin > 0.001 else {
+            mix("canvas",0)
+            mix("hub",0)
+            flyerSample = nil
+            lastSpoke = 0
+            return
+        }
+        let delta = rotor.source-eye
+        let range = simd_length(delta)
+        let side = pan(delta,range)
+        let elapsed = time-(flyerSample?.time ?? -1)
+        if elapsed >= 0.035 || elapsed < 0 {
+            flyerShift = 1
+            if let last = flyerSample, elapsed > 0, elapsed < 0.35 {
+                let ray = delta/(elapsed*max(0.5,range))
+                let listener = simd_dot(eye-last.eye,ray)
+                let source = simd_dot(rotor.source-last.source,ray)
+                if abs(listener) < 90 && abs(source) < 90 { flyerShift = (343+listener)/(343+source) }
+            }
+            flyerSample = (time,eye,rotor.source)
+        }
+        let spin = rotor.spin, phase = rotor.phase
+        let load = min(1.42,spin/2.3)*(rotor.piloted ? 1 : 0.73)
+        let level = 0.16*load/(1+range*range/256)
+        let sweep = 0.72+0.28*cos(phase)+0.23*cos(phase*12)
+        mix("canvas",0.27*level*sweep,side,pitch:(0.54+spin*0.18)*flyerShift)
+        mix("hub",0.16*level*(0.84+0.29*cos(phase*6)),side,pitch:(0.48+spin*0.22)*flyerShift)
+        let spoke = Int(phase*3 / .pi)
+        if load > 0.1 && spoke != lastSpoke {
+            play("bearing",0.12*level,side,pitch:flyerShift*Float.random(in:0.82...1.05))
+        }
+        lastSpoke = spoke
+    }
+
     // Match activity/sound.js. The open side of a doorway carries the
     // street wash. Above the opposite shoulder the roof takes the drops.
     private func weather(_ nav: SceneNavigation, time: Float, altitude: Float) {
@@ -590,7 +644,9 @@ final class Soundscape {
         mix("rainRoof",shower*cover*taps*(1+0.35*wind),edge)
         mix("rainSquall",ground*wind*open*(0.14+0.09*gust),-edge+0.16*sin(0.41*time))
         mix("snowDrift",ground*snow*open*(0.048+0.036*gust),-edge+0.21*sin(0.26*time))
-        mix("wind",open*(0.031*(1-0.72*snow)+0.062*wind+0.038*altitude))
+        let travel = nav.rotor?.travel ?? 0
+        let breeze = 0.031*(1-0.72*snow)+0.062*wind+0.038*altitude
+        mix("wind",open*(breeze+0.098*min(1,travel/32)),pitch:0.81+min(0.5,travel/62))
         if let band = graph?.snowFilter.bands.first {
             let cutoff = nav.coveredSeat ? 3600 : 11000-6900*snow*open
             if abs(band.frequency-cutoff) > 1 { band.frequency += (cutoff-band.frequency)*blend }
@@ -638,7 +694,7 @@ final class Soundscape {
             step("boots",at:surface,head:eye,volume:0.20+0.055*nav.walk.run,pan:foot*0.095)
         }
         let altitude = ease(eye.y, 12, 76)
-        mix("engine", airship ? 0.19 : 0)
+        flight(nav.rotor,time:time)
         weather(nav,time:time,altitude:altitude)
         if time >= bird {
             bird = time + Float.random(in: 6...19)

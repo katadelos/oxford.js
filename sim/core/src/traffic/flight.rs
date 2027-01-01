@@ -366,9 +366,13 @@ impl Traffic {
         let Some(y) = terrain(city, c.x, c.z) else {
             return false;
         };
-        if aboard && matches!(a.pose.action, HOVER | PILOT) {
+        if aboard && matches!(a.pose.action, BOARD | CLIMB | CRUISE | HOVER | PILOT) {
+            // Re-survey the new course from the current position. While
+            // boarding, finish the existing step before beginning the lift.
             a.plan(city, [c.x, c.z, y + DECK]);
-            a.climb();
+            if a.pose.action != BOARD {
+                a.climb();
+            }
         } else {
             if a.pose.action != PARK
                 || player.parent != 0
@@ -469,7 +473,9 @@ impl Traffic {
                     .iter()
                     .filter_map(|&s| {
                         let d = distance(s[0] - a.pose.x, s[1] - a.pose.z);
-                        (d <= 80000).then_some((d, s))
+                        // An abandoned machine cannot be steered out of a
+                        // district with no landing nearby. Let it fly home.
+                        (!aboard || d <= 80000).then_some((d, s))
                     })
                     .filter(|&(_, s)| suitable(city, s) && clear(s[0], s[1]))
                     .min_by_key(|p| p.0);
