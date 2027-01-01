@@ -138,7 +138,7 @@ def summary(args, result, generation=None):
             if hits:
                 out["hits"] = hits[:5]
     elif op in ("sheet", "component", "street"):
-        out.update(keep(result, "coverage building session completed boardChanged changedViews compared totalMs built scope surveyNs component variant"))
+        out.update(keep(result, "coverage building session completed boardChanged changedViews compared totalMs built scope surveyNs component variant formCache"))
         if args.output:
             out["output"] = result["output"]
         if "joins" in result:

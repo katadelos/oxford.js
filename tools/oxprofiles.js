@@ -1,6 +1,7 @@
 // Workshop-only contour checks before triangulation. A malformed hole can
 // otherwise disappear silently or leave glass visible through a spandrel.
 import * as T from 'three'
+export {rows,surface} from './oxformcache.js'
 import {world,angle} from '/src/survey/southRoads.js'
 import {belongsTo} from './oxbuildingcost.js'
 import {errors,mark,owner} from './oxowners.js'

@@ -130,7 +130,8 @@ exports.command=async(req,browser)=>{
   const state=changes(),generation=serial
   if(req.action==='sheet'||req.action==='street'){
     // Include rendering inputs in addition to the geometry seen by each camera.
-    const inputs=['tools/oxviews.js','tools/oxcamera.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin','assets/materials/scans.bin']
+    const inputs=['tools/oxviews.js','tools/oxcamera.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js',
+      'tools/oxdevelop.cjs','tools/oxdevelop.js','tools/oxformcache.js','src/data/terrain.bin','assets/materials/scans.bin']
     for(const dir of ['src/lighting','src/landscape','src/core','src/survey'])
       for(const file of fs.readdirSync(dir))if(file.endsWith('.js'))inputs.push(dir+'/'+file)
     if(!req.component&&req.views?.some(v=>['section','vertical','transverse'].includes(v)))inputs.push('tools/oxsection.js','tools/oxmembers.js')

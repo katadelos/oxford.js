@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {profiles} from './inspection.js'
 import {normalField} from './normalField.js'
 
 // Animated skins keep their topology. Reuse their tightly packed xyz
@@ -17,6 +18,10 @@ export function indexedNormals(g){
 
 // Give the indexed mesh its shading normals and partition bounds.
 export function indexedSurface(g){
+  if(profiles)return profiles.surface(g,finishSurface)
+  finishSurface(g)
+}
+function finishSurface(g){
   const p=g.attributes.position.array,n=new Float32Array(p.length)
   normalField(p,g.index.array,n)
   // Match the box centre used by computeBoundingSphere.

@@ -7,6 +7,7 @@ import {costs,profiles} from '../../core/inspection.js'
 import {mouldings,patch} from '../nearby.js'
 
 const tau=2*Math.PI
+const straight=()=>0,unit=()=>1,identity=r=>r
 const vector=p=>new Vector3(...p)
 const interpolate=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 export const samples=(n,fn,closed=false)=>Array.from({length:n+(closed?0:1)},(_,i)=>fn(i/n,i))
@@ -77,14 +78,16 @@ export function cap(draw,colour,points){
 // Revolve a [height,radius] trace. Split at measured fillets. A radius
 // function may cut flutes or vary the section round the circumference.
 export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolerance,
-    radius=r=>r,creases=[],range=640,faceted=false,caps=false}={}){
+    radius=identity,creases=[],range=640,faceted=false,caps=false}={}){
   profiles?.radial(f,x,z,profile)
   const wrap=Math.abs(angle-tau)<1e-7
   const n=steps??arcSteps(Math.max(...profile.map(p=>p[1])),angle,tolerance)
-  const rings=profile.map(([y,r])=>samples(n,t=>{
+  const turn=()=>profile.map(([y,r])=>samples(n,t=>{
     const a=start+angle*t,d=radius(r,a,y)
     return [x+d*Math.sin(a),y,z+d*Math.cos(a)]
   },wrap))
+  const rings=profiles&&radius===identity&&n*profile.length>=32?
+    profiles.rows(revolve,[[x,z,start,angle,n],...profile],()=>({rows:turn()})).rows:turn()
   // Record the full bearing before creases split it into separate strips.
   if(costs&&wrap)costs.joints.bed(f,rings,creases)
   let first=0
@@ -131,16 +134,22 @@ export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
   return {rows,tangents,distances,length}
 }
 
-export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
+export function sweep(f,colour,path,section,{up=[0,1,0],twist=straight,scale=unit,
     closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
   profiles?.curve(f,'rail',path,loop)
-  const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt})
+  function transport(){
+    const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt})
+    const breaks=[]
+    for(let i=loop?0:1;i<(loop?rows.length:rows.length-1);i++)
+      if(tangents.at(i-1).dot(tangents[i])<Math.cos(crease))breaks.push(i)
+    return {rows,breaks}
+  }
+  const {rows,breaks}=profiles&&twist===straight&&scale===unit&&!sectionAt&&path.length*section.length>=32?
+    profiles.rows(sweep,[[path.length,loop?1:0,mitre?1:0,crease],up,...path,...section],transport):transport()
   // Share normals along each smooth arc. At a mitre, keep the position
   // common but give both adjoining runs their own lighting normals.
   if(costs&&closed&&!loop)costs.joints.bed(f,rows)
-  const surface=patch(f,range),breaks=[]
-  for(let i=loop?0:1;i<(loop?rows.length:rows.length-1);i++)
-    if(tangents.at(i-1).dot(tangents[i])<Math.cos(crease))breaks.push(i)
+  const surface=patch(f,range)
   function strip(run,join){
     if(smooth)surface(colour,run,{wrap:closed,loop:join})
     else for(let i=0;i<(closed?section.length:section.length-1);i++)

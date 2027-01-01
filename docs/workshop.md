@@ -108,6 +108,8 @@ For a photographic comparison, `--match` takes a [saved camera registration](ref
 
 Compact inspection results identify a run. `completed` points to the image board when present. A view can be cached. `changedViews` and `pixels` help distinguish a changed image from a repeated request. Substitute the returned run and finding IDs below. For a generation’s run, pass the same `--generation N` to `explain`. Numeric street checks return their data directly without a run ID.
 
+Keep the same session when editing a moulding. Within a rebuilt unit, `formCache.reused` and `formCache.built` count eligible profile, sweep, revolution and shading operations. `formCache.vertices` counts vertices whose normals were reused. A change of control points, generator or mesh data invalidates the corresponding calculation. Custom shaping callbacks, placements, finishes and joint checks still run. A whole-unit cache hit skips the builder and omits `formCache`. Read `buildMs` separately from drawing time.
+
 ```sh
 ./oxford explain RUN list --new --limit 3
 ./oxford explain RUN FINDING

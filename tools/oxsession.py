@@ -73,7 +73,7 @@ def inputs(root):
                              "relief", "relief-worker", "surfaces", "transport", "visibility",
                              "glass", "glassChamber", "glassPaint", "walkInspector", "oxcost",
                              "oxviews", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids",
-                             "oxbuildingcost", "oxcomponents", "oxprofiles", "oxsection",
+                             "oxbuildingcost", "oxcomponents", "oxprofiles", "oxformcache", "oxsection",
                              "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath",
                              "oxproduction", "oxstreetroute", "oxstreetcost"}:
             yield path

@@ -1,3 +1,4 @@
+import {editForms,formStats} from './oxformcache.js'
 import {beginJoints,checkJoints} from './oxjoints.js'
 // A unit is the smallest author-controlled function we can replay safely.
 // A shop in a row owns its own buffers. Colleges keep their shared ranges.
@@ -159,7 +160,7 @@ async function localInfill(centres,updates){
 }
 
 async function load({id,versions,action,selection}){
-  const before=performance.now(),updates=[]
+  const before=performance.now(),updates=[],rebuilt=[]
   if(!selection?.units?.length&&!selection?.infill?.length)throw Error('No workshop unit selected for '+id)
   const modules=await Promise.all(selection.units.map(async unit=>{
     const file='src/'+unit[0]+'.js',version=versions[file]||0
@@ -175,9 +176,10 @@ async function load({id,versions,action,selection}){
       if(!unit||unit.version!==version){
         // Equal pixels can still have different part attribution. Refresh
         // the source report and leave image reuse to the camera cache.
-        unit={...build(builder,arg),version,key,file,call}
+        unit={...editForms(name,()=>build(builder,arg)),version,key,file,call}
         stages.set(name,unit)
         updates.push(key)
+        rebuilt.push(unit)
       }
       units.push(unit)
     }
@@ -202,7 +204,7 @@ async function load({id,versions,action,selection}){
     const joins=checkJoins(units,issues)
     if(hits.length>1)throw Error('Duplicate building ID '+id)
     if(!hits.length&&!selection.calls&&selection.ids.length)throw Error('No workshop building found for '+id)
-    return {unit:{issues},model:hits[0]?.model,neighbours:units,updates,joins,
+    return {unit:{issues},model:hits[0]?.model,neighbours:units,updates,joins,formCache:formStats(rebuilt),
       built:units.map(u=>u.key),buildMs:Math.round(performance.now()-before)}
   }
   if(hits.length!==1)throw Error(hits.length?'Duplicate building ID '+id:'No workshop building found for '+id)
@@ -215,7 +217,7 @@ async function load({id,versions,action,selection}){
   if(action!=='cost')for(const u of neighbours)for(const b of u.models)report(u,b.id)
   const issues=neighbours.flatMap(u=>u.issues)
   const joins=selection.context?checkJoins(neighbours,issues):undefined
-  return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),
+  return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),formCache:formStats(rebuilt),
     buildMs:Math.round(performance.now()-before)}
 }
 function elevation(model,id,part){
@@ -244,7 +246,10 @@ async function construct(req){
   }
   if(req.component){
     const {component}=await import('./oxcomponents.js')
-    return component(req,build)
+    const key=JSON.stringify([req.component,req.variant])
+    const result=await component(req,(...args)=>editForms(key,()=>build(...args)))
+    if(result.updates.length)result.formCache=formStats([result.unit])
+    return result
   }
   if(!graded){
     const {marketFloor}=await import('/src/districts/central/hall.js')
@@ -257,7 +262,7 @@ async function construct(req){
 
 export async function query(req){
   if(req.action==='register')return construct(req)
-  const {unit,model,neighbours,updates,buildMs,detail,built,joins}=await construct(req)
+  const {unit,model,neighbours,updates,buildMs,detail,built,joins,formCache}=await construct(req)
   if(req.action==='streetPhysics')return (await import('./oxphysics.js')).measure(neighbours,req)
   if(req.action==='streetInventory')return {inventory:(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)}
   if(req.action==='street'){
@@ -274,13 +279,13 @@ export async function query(req){
     for(const u of neighbours)if(u.call||!req.selection.ids.length)for(const m of u.models)ids.add(m.id)
     const result=await streetReview(studio,neighbours,req)
     if(req.detailLoss)result.inventory=(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)
-    return {...result,buildMs,built,joins,update:result.changedOwners.length?result.changedOwners:'cached',
+    return {...result,buildMs,formCache,built,joins,update:result.changedOwners.length?result.changedOwners:'cached',
       issues:[...unit.issues.filter(i=>!i.building||ids.has(i.building)||i.kind==='junction'&&
         (req.selection.calls?.[i.owner?.source+'#'+i.owner?.function]||!req.selection.ids.length)),...result.issues],
       models:neighbours.flatMap(u=>u.models).filter(m=>ids.has(m.id))}
   }
   const cost=report(unit,model.id,req)
-  const result={model,cost,coverage:req.selection?.coverage,issues:unit.issues,buildMs,update:updates.length?updates:'cached',detail,built,joins}
+  const result={model,cost,coverage:req.selection?.coverage,issues:unit.issues,buildMs,formCache,update:updates.length?updates:'cached',detail,built,joins}
   if(result.coverage&&(result.coverage.survey!=='current'||Object.keys(result.coverage.unresolved).length)){
     const {survey,unresolved}=result.coverage
     result.issues.push({kind:'context',reason:'Incomplete street coverage',survey,unresolved})
