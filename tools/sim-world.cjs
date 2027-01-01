@@ -1,6 +1,7 @@
 const path=require('node:path')
 const fs=require('node:fs')
 const http=require('node:http')
+const {once}=require('node:events')
 const {pipeline}=require('node:stream/promises')
 const {openWorld,installWorld}=require('./compiled-world.cjs')
 const {parseArgs}=require('node:util')
@@ -27,7 +28,7 @@ async function compile(directory,inputs,shared){
     }}]
   })
   if(inputs)fs.writeFileSync(inputs,JSON.stringify(Object.keys(script.metafile.inputs).sort()))
-  let origin,saved=false
+  let origin,received=0,size
   async function serve(req,res){
     if(req.url==='/'&&req.method==='GET'){
       res.setHeader('Content-Type','text/html')
@@ -40,8 +41,14 @@ async function compile(directory,inputs,shared){
     }
     if(req.url==='/world'&&req.method==='POST'&&req.headers.origin===origin){
       // stdout is the baker's input. Never stage the full survey on disk.
-      await pipeline(req,process.stdout,{end:false})
-      saved=true
+      const length=Number(req.headers['content-length'])
+      size??=Number(req.headers['x-survey-size'])
+      if(Number(req.headers['x-survey-offset'])!==received||Number(req.headers['x-survey-size'])!==size||
+          !(length>0&&received+length<=size))return res.writeHead(400).end()
+      for await(const bytes of req){
+        if(!process.stdout.write(bytes))await once(process.stdout,'drain')
+        received+=bytes.length
+      }
       return res.end()
     }
     if(req.method!=='GET')return res.writeHead(404).end()
@@ -62,7 +69,7 @@ async function compile(directory,inputs,shared){
     await page.goto(origin)
     await page.evaluate(installWorld)
     const stats=await page.evaluate(async ()=>(await import('/sim-world.js')).stats)
-    if(!saved)throw Error('Incomplete simulation world')
+    if(!received||received!==size)throw Error('Incomplete simulation world')
     console.error(JSON.stringify(stats))
   }finally{
     await browser.close()
