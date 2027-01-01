@@ -379,6 +379,13 @@ async function compile(stage,openings){
   fs.mkdirSync(output,{recursive:true})
   let total=0,reused=0
   const keys=new Map(),adjustments=new Map()
+  const assemblies=new Map(),sources=new Map()
+  let requested=0,restored=0
+  // References live only in the local catalogue. Each packet carries its
+  // own index across tile renumbering, and expires with its format recipe.
+  if(!surveying)for(const {path,forms} of Object.values(priorTiles)){
+    if(forms)for(const [ordinal,key] of forms)sources.set(key,[cached[path],ordinal])
+  }
   async function unpackFiles(bytes){
     let offset=4+bytes.readUInt32LE()
     const index=JSON.parse(bytes.subarray(4,offset))
@@ -397,7 +404,7 @@ async function compile(stage,openings){
             adjustments.set(name,adjustment)
             if(info&&info!==true)info.bytes+=adjustment
           }
-          if(key)compiled[key]={path:path.relative(temp,file),size:data.length,info}
+          if(key)compiled[key]={path:path.relative(temp,file),size:data.length,info,forms:assemblies.get(name)}
           total+=data.length
           return write(file,data)
         }))
@@ -504,6 +511,24 @@ async function compile(stage,openings){
     }
     if(url==='/layout'||!surveying&&url==='/visibility')
       return await runNative([req],[url.slice(1)])
+    if(!surveying&&url==='/assemblies'){
+      const matches={}
+      for(const [name,forms] of JSON.parse(req)){
+        assemblies.set(name,forms)
+        for(const [,key] of forms){
+          requested++
+          const source=sources.get(key)
+          if(!source||!valid(source[0]))continue
+          const [id,slot]=source
+          const slots=matches[id]??={}
+          slots[slot]=key
+          restored++
+        }
+      }
+      return JSON.stringify(matches)
+    }
+    if(!surveying&&/^\/assemblies\/[0-9a-f]{64}$/.test(url))
+      return gunzipSync(await store.load(url.slice('/assemblies/'.length)))
     if(url==='/tiles'||url==='/libraries'){
       // Resolve a batch before drawing runs, LODs or packed columns.
       const library=url==='/libraries'
@@ -566,6 +591,7 @@ async function compile(stage,openings){
     }
     const {tiles,instances,phases}=await runStage({stage,temp,html,options:{reliefWorkers:workers,fieldsReady,
       districtIds:[...districts.keys()],drawIds:surveying?[...drawings.keys()]:[],houseRecipes,formRecipes,treeRecipes}},handle)
+    if(requested)console.log('Relief assemblies in changed packets:',restored,'reused of',requested)
     console.log(stage,'elapsed ms',phases)
     if(surveying)console.log(elapsed(),'Survey and compact atlas',Math.round(total/1024),'KiB compressed')
     else console.log(elapsed(),'Shared streets',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
@@ -657,7 +683,7 @@ async function city(){
   // Invalidate derived tiles for changes to the format or processing code.
   const deflateVersion=execFileSync('pkg-config',['--modversion','libdeflate'])
   const format=createHash('sha256').update(archive.toString()).update(tileWorkers.toString()).update(deflateVersion)
-  for(const file of [...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
+  for(const file of [...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/compiled-forms.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
     'tools/placement-list.js','src/core/instanceGeometry.js','src/core/normalField.js',
     'tools/relief.js','tools/relief-worker.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','lib/three.core.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
     format.update(fs.readFileSync(path.join(root,file)))

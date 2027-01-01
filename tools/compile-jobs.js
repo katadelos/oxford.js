@@ -1,3 +1,4 @@
+import {reuseForms} from './compiled-forms.js'
 import {packets,post,resetPacket} from './city-packets.js'
 
 // Shared shapes and streets each have ordered inputs, an optional
@@ -14,11 +15,13 @@ export function compileJobs(probe,prepared){
       worker.once('message',()=>{worker.off('error',reject);resolve(worker)})
     })
   }
-  async function simplify(batch){
+  async function simplify(path,batch){
+    await reuseForms(path,batch,prepared)
     if(!globalThis.reliefWorkers)return
     const jobs=[]
     let chunk
-    for(const job of batch)for(const g of job.relief){
+    for(const job of batch)for(const [g] of job.relief){
+      if(prepared.has(g))continue
       if(!chunk||chunk.cost>=32768){
         chunk={cost:0,shapes:[]}
         jobs.push(chunk)
@@ -74,7 +77,7 @@ export function compileJobs(probe,prepared){
       const size=missing.length?cold:Math.min(192,batch.length*2)
       reused+=batch.length-missing.length
       const [,following]=await Promise.all([
-        simplify(missing),lookup(path,list,draw,first+batch.length,size),
+        simplify(path,missing),lookup(path,list,draw,first+batch.length,size),
         missing.length&&prepare?.(missing),current&&write(current)
       ])
       current=next

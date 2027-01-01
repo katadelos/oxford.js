@@ -222,10 +222,14 @@ async function packStreets(tiles,surfaces,local,mark){
     const page=pageable.get(g)
     if(page){
       page.slot=slot
+      if(probing)probing.shapeCount++
       shapes.push({deferred:true})
     }else saveShape(g)
   })
   function saveShape(g){
+    // Count every emitted shape across page boundaries so an unchanged
+    // relief can be located within the previous street or library.
+    const ordinalOfShape=probing?probing.shapeCount++:0
     // The window workshop already describes every vertex in these profiles.
     if(g.userData.joinery){
       shapes.push({joinery:g.userData.joinery})
@@ -249,7 +253,7 @@ async function packStreets(tiles,surfaces,local,mark){
     let shape
     if(relief.has(g)){
       if(!probing)shape=reliefShape(g)
-      else if(globalThis.reliefWorkers&&g.index.count>=384)probing.push(g)
+      else if(g.index.count>=384)probing.push([g,ordinalOfShape])
     }
     const {attributes:columns,index}=shape??g
     if(index&&columns.position){
@@ -559,6 +563,7 @@ async function packStreets(tiles,surfaces,local,mark){
   // supplies field extents separately from the geometry columns.
   const compiler=compileJobs((job,draw)=>{
     probing=job.relief=[]
+    probing.shapeCount=0
     used.fill(0)
     draw(job)
     frontageInputs.clear()
@@ -589,7 +594,7 @@ async function packStreets(tiles,surfaces,local,mark){
       const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange??800)):kind==='fine'?90:undefined
       manifest.push({bounds:info.bounds,western:root===local,kind,reach,bytes:info.bytes,compactSaving:info.compactSaving,nodes:info.nodes,libraries:tile.libraries})
       tile.items.length=0
-      for(const g of tile.relief)prepared.delete(g)
+      for(const [g] of tile.relief)prepared.delete(g)
       tile.relief.length=0
     }
   }
