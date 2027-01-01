@@ -47,7 +47,8 @@ final class Orbit {
 
     private func ease(_ end: Pose, _ duration: Float) {
         if reduceMotion { pose = end; glide = nil; return }
-        glide = (pose,end,duration,0)
+        let angle = hypot(end.yaw-yaw,end.pitch-pose.pitch)
+        glide = (pose,end,max(duration,1.5*angle/(1.8*nav.turnScale)),0)
     }
 
     func north(top: Bool = false) {
@@ -60,15 +61,16 @@ final class Orbit {
         ease(end,top ? 0.62 : 0.54)
     }
 
-    func drag(_ delta: SIMD2<Float>, pan: Bool) {
+    func pan(_ delta: SIMD2<Float>) {
         glide = nil
-        if pan {
-            let ahead = SIMD3(right.z,0,-right.x)
-            pose.target += (ahead*delta.y-right*delta.x)*(2.3*radius*slope)
-        } else {
-            pose.yaw = (yaw + 2 * .pi * delta.x).remainder(dividingBy: 2 * .pi)
-            pose.pitch = simd_clamp(pose.pitch + 2 * .pi * delta.y, -.pi/2+0.001, 17 * .pi/180)
-        }
+        let ahead = SIMD3(right.z,0,-right.x)
+        pose.target += (ahead*delta.y-right*delta.x)*(2.3*radius*slope)
+    }
+
+    func rotate(_ angle: SIMD2<Float>) {
+        glide = nil
+        pose.yaw = (yaw + angle.x).remainder(dividingBy: 2 * .pi)
+        pose.pitch = simd_clamp(pose.pitch + angle.y, -.pi/2+0.001, 17 * .pi/180)
     }
 
     func zoom(_ factor: Float, at cursor: SIMD2<Float>? = nil) {

@@ -1,4 +1,5 @@
 //! Display state for one observer. Never referenced by the world or a save.
+mod footing;
 pub(crate) mod tyres;
 use crate::{OX_ERROR, OX_OK, OxfordMotion};
 use oxford_sim::{
@@ -304,6 +305,7 @@ pub struct OxfordPresentation {
     city: Option<std::sync::Arc<oxford_sim::City>>,
     sounds: crate::acoustics::Street,
     tyres: tyres::Tyres,
+    footing: footing::Footing,
     generation: Option<u32>,
     tick: u64,
     begin: f64,
@@ -366,6 +368,7 @@ impl OxfordPresentation {
         }
     }
     fn sample(&mut self, elapsed: f64, rate: f64) {
+        let previous = self.shown;
         let end = self.tick as f64;
         self.rate = if rate.is_finite() { rate } else { 0. };
         self.shown = if self.rate > 0. && elapsed.is_finite() && elapsed <= 0.25 {
@@ -379,6 +382,10 @@ impl OxfordPresentation {
         for (row, interval) in self.rows.iter_mut().zip(&self.intervals) {
             let last = *row;
             *row = interval.sample(f);
+            if row.pose.kind == PLAYER {
+                let dt = (self.shown - previous) / HZ as f64;
+                self.footing.sample(last.pose, row, dt as f32, elapsed as f32, self.rate);
+            }
             if row.pose.kind == MOTOR && row.slip != last.slip && row.continuous != 0 {
                 self.tyres.mark(last, *row, self.shown);
             }
@@ -456,6 +463,11 @@ pub extern "C" fn ox_present_sample(
 ) -> u32 {
     h.sample(elapsed_seconds, rate);
     h.rows.len() as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_present_walk(h: &OxfordPresentation) -> *const footing::OxfordWalk {
+    &h.footing.view
 }
 
 #[unsafe(no_mangle)]

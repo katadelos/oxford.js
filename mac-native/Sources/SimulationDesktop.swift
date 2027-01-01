@@ -14,6 +14,8 @@ struct Preferences {
     var track = 0
     var trains = true
     var graphics = Graphics.high
+    var turnSpeed = 1
+    var walkMotion = 2
     var memory = 0
 }
 
@@ -123,6 +125,7 @@ struct Preferences {
     let instruments = Instruments()
     var keys = Set<String>()
     var fast = false
+    private var pendingTurn = SIMD2<Float>.zero
     var left = SIMD2<Float>.zero, right = SIMD2<Float>.zero
     var places: [Place] { renderer?.navigation.places ?? [] }
 
@@ -183,10 +186,13 @@ struct Preferences {
         r.sound.music = prefs.track == 0 ? nil : Preferences.music[prefs.track]
         r.sound.trainSounds = prefs.trains
         r.graphics = prefs.graphics
+        r.navigation.walkMotion = prefs.walkMotion
+        r.navigation.turnScale = [0.65,1,1.5][prefs.turnSpeed]
         r.memory = prefs.memory
     }
 
     func controls() {
+        pendingTurn = .zero
         stopPilot()
         engine.move(.zero)
         keys.removeAll()
@@ -379,6 +385,7 @@ struct Preferences {
         }
     }
     private func walk(_ p: SIMD3<Float>, heading: Float, deck: Bool = true) {
+        pendingTurn = .zero
         let q = StreetGround.grid(Double(p.x),Double(p.z))
         renderer?.orbit = nil
         nav?.yaw = heading
@@ -488,14 +495,13 @@ struct Preferences {
     }
     func drag(_ delta: CGSize, height: CGFloat, pan: Bool) {
         let x = Float(delta.width), y = Float(delta.height)
-        if let orbit { orbit.drag(SIMD2(x,y)/Float(max(1,height)),pan:pan); return }
-        look(x*0.0035,-y*0.0035)
-    }
-    func look(_ x:Float, _ y:Float) {
-        guard let r = renderer else { return }
-        if r.cellar.below { r.cellar.move(forward:0,right:0,yaw:x,pitch:y); return }
-        r.navigation.yaw += x
-        r.navigation.pitch = simd_clamp(r.navigation.pitch+y,-1.51,1.51)
+        if let orbit {
+            let fraction = SIMD2(x,y)/Float(max(1,height))
+            if pan { orbit.pan(fraction) }
+            else { pendingTurn += fraction*1.7 }
+        } else {
+            pendingTurn += SIMD2(x,-y)*0.0024
+        }
     }
     func photo() {
         guard let r = renderer else { return }
@@ -631,6 +637,8 @@ struct Preferences {
     }
 
     private func step(_ dt: Float) {
+        let drag = pendingTurn
+        pendingTurn = .zero
         guard let r = renderer, panel == .world else { return }
         if let map { instruments.update(r,map:map,visible:!collapsed && !settings && !overlay) }
         let now = CACurrentMediaTime()
@@ -653,13 +661,28 @@ struct Preferences {
         let arrows = SIMD2(k("right")-k("left"),k("up")-k("down"))
         let move = SIMD2(k("d")-k("a"),k("w")-k("s"))
 
+        // Combine stick and pointer input once per frame. Drop the excess
+        // from a flick or slow frame instead of playing it back on release.
+        func turn(_ rate: SIMD2<Float>) {
+            let delta = drag + rate*dt
+            let length = simd_length(delta)
+            guard length > 0 else { return }
+            let limit: Float = (orbit == nil ? 2.35 : 1.8)*min(dt,1/30)
+            let angle = delta * (min(1,limit/length)*r.navigation.turnScale)
+            if let orbit { orbit.rotate(angle) }
+            else if r.cellar.below { r.cellar.move(forward:0,right:0,yaw:angle.x,pitch:angle.y) }
+            else {
+                r.navigation.yaw += angle.x
+                r.navigation.pitch = simd_clamp(r.navigation.pitch+angle.y,-1.51,1.51)
+            }
+        }
         if let orbit {
             let zoom = (pad?.leftTrigger.value ?? 0)-(pad?.rightTrigger.value ?? 0)
             if abs(zoom)>0.05 { orbit.zoom(exp(zoom*dt*1.6)) }
-            if h != .zero { orbit.drag(h*dt*0.32,pan:false) }
-            if l != .zero || arrows != .zero || move != .zero { orbit.drag((l+arrows+move)*dt,pan:true) }
+            turn(h*1.6)
+            if l != .zero || arrows != .zero || move != .zero { orbit.pan((l+arrows+move)*dt) }
         } else if flying {
-            look((move.x+arrows.x+l.x)*dt*1.6,0)
+            turn(SIMD2((move.x+arrows.x+l.x)*1.6,0))
             let a = r.navigation.yaw - surveyNorth
             let v = SIMD2(h.x,h.y+move.y+arrows.y)*(hurry ? Float(35000) : 14000)
             let lift = (k("e")+k(" ")-k("q")+l.y)*9000
@@ -675,11 +698,11 @@ struct Preferences {
             let drive = left+move+arrows+SIMD2(helm.x,gas)
             if (brake || drive != .zero) && chauffeur { takeOver() }
             engine.drive(drive, brake:brake)
-            look(h.x*dt*1.5,h.y*dt*1.3)
+            turn(h*SIMD2(1.5,1.3))
         } else {
             let drive = l+move+SIMD2(0,arrows.y)
             let direction = drive/max(1,simd_length(drive))
-            look((h.x+arrows.x)*dt*1.6,h.y*dt*1.6)
+            turn(SIMD2(h.x+arrows.x,h.y)*1.6)
             if r.cellar.below { r.cellar.move(forward:direction.y*dt*2.6,right:direction.x*dt*2.6,yaw:0,pitch:0) }
             else { engine.walk(drive,fast:hurry) }
         }

@@ -7,7 +7,29 @@ const {clamp,lerp,smoothstep,degToRad}=T.MathUtils
 // Oxford measures pitch up from the horizon. The polar angle of the
 // camera behind the target grows with pitch, for mouse and finger alike.
 class OxfordOrbit extends OrbitControls {
-  _rotateUp(delta){super._rotateUp(-delta)}
+  // OrbitControls reports radians, with a full revolution per window
+  // height. Apply the drag once per displayed frame, as in first person.
+  turn=new T.Vector2()
+  speed=1
+  lastTime=0
+  _rotateLeft(delta){this.turn.x+=delta*1.7/(2*Math.PI)}
+  _rotateUp(delta){this.turn.y+=delta*1.7/(2*Math.PI)}
+  takeTurn(time){
+    const dt=clamp((time-this.lastTime)*.001,0,1/30)
+    this.lastTime=time
+    // Limit the combined angular change. Discard excess input so a
+    // flick cannot keep turning the camera after the pointer stops.
+    const delta=this.turn.clone().clampLength(0,(this.enabled?1.8:2.35)*dt)
+    this.turn.set(0,0)
+    return delta.multiplyScalar(this.speed)
+  }
+  orbitFrame(time){
+    const turn=this.takeTurn(time)
+    if(!turn.x&&!turn.y)return
+    super._rotateLeft(turn.x)
+    super._rotateUp(-turn.y)
+    this.update()
+  }
 }
 export function orbit(camera,canvas,elevation,ground){
   const controls=new OxfordOrbit(camera,canvas)
@@ -28,6 +50,7 @@ export function orbit(camera,canvas,elevation,ground){
     controls.update()
   }
   function fly(to,end,ms){
+    controls.turn.set(0,0)
     if(!ms||matchMedia('(prefers-reduced-motion: reduce)').matches){
       flight=null
       pose(to,end)
@@ -35,6 +58,8 @@ export function orbit(camera,canvas,elevation,ground){
     }
     const from=target.clone(),begin=sphere()
     end.theta=begin.theta+Math.atan2(Math.sin(end.theta-begin.theta),Math.cos(end.theta-begin.theta))
+    // Smoothstep reaches 1.5 times the mean speed halfway through.
+    ms=Math.max(ms,1500*Math.hypot(end.theta-begin.theta,end.phi-begin.phi)/(1.8*controls.speed))
     flight={from,begin,to,end,start:performance.now(),ms,arc:from.distanceTo(to)*.29}
   }
   controls.addEventListener('start',()=>flight=null)
@@ -142,6 +167,7 @@ export function orbit(camera,canvas,elevation,ground){
     return time<validUntil?drop:null
   }
   function frame(time){
+    controls.orbitFrame(time)
     if(flight){
       const {from,to,begin,end,start,ms,arc}=flight
       const t=smoothstep(time-start,0,ms)

@@ -205,6 +205,7 @@ private struct CityClock: View {
 
 private struct Options: View {
     @ObservedObject var s: Session
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var front: Bool
     private func select(_ title: String, _ choices: [String], _ binding: Binding<Int>) -> some View {
         HStack {
@@ -241,6 +242,9 @@ private struct Options: View {
             select("Music",Preferences.music.map { $0.isEmpty ? "Off" : $0.replacingOccurrences(of:"-",with:" ").capitalized },$s.prefs.track)
             Toggle("Train sounds",isOn:$s.prefs.trains)
             select("Graphics",Graphics.allCases.map(\.name),Binding(get:{ s.prefs.graphics.rawValue },set:{ s.prefs.graphics = Graphics(rawValue:$0)! }))
+            select("Turn speed",["Gentle","Standard","Fast"],$s.prefs.turnSpeed)
+            select("Walk motion",["Steady","Breathing","Breathing + steps"],reduced ? .constant(0) : $s.prefs.walkMotion)
+                .disabled(reduced)
             select("Memory",["Automatic","Compact","Full"],$s.prefs.memory)
             SkyControls(air:$s.prefs.air)
         }.toggleStyle(.switch).pickerStyle(.menu)

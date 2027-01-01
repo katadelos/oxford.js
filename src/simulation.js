@@ -202,7 +202,7 @@ function draw(t){
   const flight=street.frameRows(snapshots.visible,seconds,camera,ui.firstPerson)
   let sounds
   if(splash.open||$('atlas').open||!Number($('rate').value))audio.map()
-  else sounds=audio.frame(flight,pavement,roofs,snapshots,seconds,ui.firstPerson,ui.coveredSeat)
+  else sounds=audio.frame(flight,pavement,roofs,snapshots,ui.firstPerson,ui.coveredSeat)
   const far=air.update(dt,x,ground,z,distance,camera,sounds,drop?.committed&&height<235?camera.position:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   gravel(camera)

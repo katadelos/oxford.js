@@ -6,6 +6,7 @@ export async function presentation(compiled,layout){
   const api=(await WebAssembly.instantiate(compiled)).exports
   const h=api.ox_present_create(),view=api.ox_alloc(rigSize*4)
   const visible=[],o=layout.offset,{stride,offset:m}=layout.motion
+  const walk={ground:0,breath:0,rise:0,strikeAge:-1,run:0}
   let last=0,input=0,capacity=0
   // One aligned scratch record. Each model retains its own decoded
   // parameters. Camera and passenger transforms are consumed immediately.
@@ -67,6 +68,9 @@ export async function presentation(compiled,layout){
     if(!count){visible.length=0;return}
     // Only retain decoded values. Memory growth can detach all three views.
     const base=api.ox_present_rows(h)>>>0,n=count*stride,buffer=api.memory.buffer
+    const feet=new Float32Array(buffer,api.ox_present_walk(h),5)
+    walk.ground=feet[0];walk.breath=feet[1];walk.rise=feet[2]
+    walk.strikeAge=feet[3];walk.run=feet[4]
     const u=new Uint32Array(buffer,base,n),i=new Int32Array(buffer,base,n),f=new Float32Array(buffer,base,n)
     for(let j=0,k=0;j<count;j++,k+=stride){
       const p=visible[j]??={},r=k+m.pose
@@ -116,6 +120,6 @@ export async function presentation(compiled,layout){
     if(input)api.ox_free(input,capacity)
     api.ox_free(view,rigSize*4)
   }
-  return {compiled,accept,present,camera,visible,rig,dispose,sounds,soundFloor:api.ox_sound_floor,soundPath:api.ox_sound_path,
+  return {compiled,accept,present,camera,visible,walk,rig,dispose,sounds,soundFloor:api.ox_sound_floor,soundPath:api.ox_sound_path,
     get time(){return api.ox_present_tick(h)}}
 }

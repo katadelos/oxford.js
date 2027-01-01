@@ -312,6 +312,16 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   button('lockManual',()=>lock(Command.LOCK_MANUAL))
   for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock(Command.LOCK,i))
   const touch=touchControls(),keys=new Set()
+  const turnSpeed=$('turnSpeed'),walkMotion=$('walkMotion')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  function applyMotion(){
+    walkMotion.disabled=reduced.matches
+    if(reduced.matches)walkMotion.value='0'
+  }
+  reduced.addEventListener('change',applyMotion)
+  applyMotion()
+  turnSpeed.onchange=()=>nav.controls.speed=Number(turnSpeed.value)
+  turnSpeed.onchange()
   const scales=[.01,.02,.05,.1,.2,.25,.5,1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
   let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,coveredSeat=false,mode
   let yaw=0,pitch=0,heading=0,lastMotion='',drag,mount,aboard,boarding=false
@@ -384,6 +394,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       if($('motorView').textContent!==view)$('motorView').textContent=view
     }
     if(changed){
+      nav.controls.turn.set(0,0)
+      drag=null
       heading=Math.atan2(target.x-eye.x,eye.z-target.z)
       yaw=tram?(stairs ? .58 : .22):vehicle?0:heading
       pitch=tram ? -.16 : 0
@@ -417,6 +429,9 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       if($('needle').getAttribute('transform')!==rotation)$('needle').setAttribute('transform',rotation)
       return distance
     }
+    const turn=nav.controls.takeTurn(t)
+    yaw+=turn.x
+    pitch=Math.max(-1.51,Math.min(1.51,pitch+turn.y))
     const bearing=vehicle?Math.PI-vehicle.heading+angle:0
     heading=bearing+yaw
     if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
@@ -427,6 +442,10 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       kind===Kind.TRAIN?metadata.aisles[vehicle.id-Entity.TRAIN]:mount?.eye
     const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mount,seat)
     eye.set(x+view[0],y+view[1],z+view[2])
+    if(!p.parent){
+      const {ground,breath,rise}=sim.display.walk,motion=Number(walkMotion.value)
+      eye.y+=ground+(motion?breath:0)+(motion===2?rise:0)
+    }
     camera.quaternion.fromArray(view,3)
     target.set(0,0,-10).applyQuaternion(camera.quaternion).add(eye)
     if(camera.near!==.06||camera.fov!==68){camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()}
@@ -443,8 +462,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   })
   canvas.addEventListener('pointermove',e=>{
     if(drag?.pointerId!==e.pointerId)return
-    yaw+=(e.clientX-drag.clientX)*.0035
-    pitch=Math.max(-1.51,Math.min(1.51,pitch-(e.clientY-drag.clientY)*.0035))
+    nav.controls.turn.x+=(e.clientX-drag.clientX)*.0024
+    nav.controls.turn.y-=(e.clientY-drag.clientY)*.0024
     drag=e
   })
   canvas.addEventListener('lostpointercapture',e=>{if(drag?.pointerId===e.pointerId)drag=null})
@@ -470,6 +489,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     command(...motion).catch(error=>message(error.message))
   }
   function release(){
+    nav.controls.turn.set(0,0)
     touch.release()
     keys.clear()
     drag=null

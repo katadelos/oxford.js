@@ -133,12 +133,26 @@ final class SimulationDisplay {
     var follow = false
     private(set) var aboard: UInt32?
     private var rideBearing: Float?
+    var walkMotion = 0
+    var turnScale: Float = 1
+    private(set) var walk = OxfordWalk()
     var liveSky = true
     var position = SIMD3<Float>.zero
     var yaw: Float = 0, pitch: Float = 0
     private var riderRotation: simd_quatf?
     var camera: Airship.Camera {
-        Airship.Camera(position, (follow ? riderRotation : nil) ?? (yAxis(-yaw) * xAxis(pitch)), aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78)
+        // Input is sampled after the street. On foot, use this frame's
+        // bearing immediately and keep the eye offset out of navigation.
+        var eye = position
+        if follow && player?.parent == 0 {
+            eye.y += walk.ground
+            if walkMotion > 0 && !reduceMotion {
+                eye.y += walk.breath
+                if walkMotion == 2 { eye.y += walk.rise }
+            }
+        }
+        let seat = follow && aboard != nil ? riderRotation : nil
+        return Airship.Camera(eye, seat ?? (yAxis(-yaw) * xAxis(pitch)), aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78)
     }
     var location: SIMD2<Int32> {
         let p = StreetGround.grid(Double(position.x), Double(position.z))
@@ -282,6 +296,7 @@ final class SimulationDisplay {
         }
         let before = ox_present_tick(presentation)
         count = Int(ox_present_sample(presentation,elapsed,playbackRate))
+        walk = ox_present_walk(presentation).pointee
         let shown = ox_present_tick(presentation)
         let hz = Double(OX_UNIT_HZ)
         presentationTime = Float(shown.truncatingRemainder(dividingBy:86_400*hz)/hz)

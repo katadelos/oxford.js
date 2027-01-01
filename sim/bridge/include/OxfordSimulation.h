@@ -71,6 +71,10 @@ uint32_t ox_present_sample(OxfordPresentation *, double elapsed_seconds, double 
 double ox_present_tick(const OxfordPresentation *);
 double ox_present_fraction(const OxfordPresentation *);
 const OxfordMotion *ox_present_rows(const OxfordPresentation *);
+// Vertical camera offsets in metres. Negative strike age means no new
+// player footstep this frame, otherwise seconds since contact.
+typedef struct { float ground, breath, rise, strike_age, run; } OxfordWalk;
+const OxfordWalk *ox_present_walk(const OxfordPresentation *);
 
 // Rear axle in metres ahead of the pose and tyre centres across the car.
 // Only registered motor cars receive engine, brake and road effects.

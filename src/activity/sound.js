@@ -190,7 +190,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   let lastSpoke=0
   let nextBird=0
   const player={seed:0}
-  let phase=.72,side=1,lastMove=-1
+  let side=1
   function foot(p,d,pan,level,pitch,boards,when){
     const self=p===player
     const {x,y,z}=self?camera.position:p
@@ -226,22 +226,11 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
       voice(splash[0],level*wet*random(.38,.62),pan,pitch,false,when+.009,bus)
     }
   }
-  // Integrate only accepted horizontal travel (coach-local when aboard).
-  // Lengthen the stride as speed rises, including diagonal stick input.
-  function walk(distance,dt,boards){
-    if(!distance||!dt)return
-    const now=context.currentTime,speed=distance/dt
-    if(now-lastMove>.24)phase=.72
-    lastMove=now
-    const run=smoothstep(speed,2.6,6.5)
-    const cadence=Math.min(speed/.65,1.44+.25*speed+.24*run,3.45)
-    phase+=dt*cadence
-    if(phase<1)return
-    phase-=1
+  function walk({strikeAge,run}){
     side=-side
-    const when=now+Math.max(0,.022-phase/cadence)
+    const when=context.currentTime+Math.max(0,.022-strikeAge)
     foot(player,0,side*.095,(.20+.055*run)*random(.88,1.04),
-      (1+.106*run+side*.013)*random(.98,1.02),boards,when)
+      (1+.106*run+side*.013)*random(.98,1.02),false,when)
   }
   function person(p,d,stepped,boards=false){
     const side=pan(p.x,p.z,d)
@@ -355,8 +344,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     }
   }
   const listeners={rail,walk,person,cart,finish,thunder,motor,passingMotor,mill:millSound(camera,make,voice,pan,cart)}
-  let priorTravel=0,priorTime=-1
-  function frame(flight,snapshots,seconds,firstPerson,coveredSeat){
+  function frame(flight,snapshots,firstPerson,coveredSeat){
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=0
@@ -381,13 +369,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
       if(!bed.active)bed(0)
       bed.active=false
     }
-    const walker=firstPerson&&scene.visible.find(p=>p.kind===Kind.PLAYER&&!p.parent)
-    if(walker){
-      const delta=(walker.travel-priorTravel)*.001,dt=seconds-priorTime
-      if(priorTime>=0&&walker.continuous&&dt>0&&dt<.25&&delta>0&&delta<1.5)walk(delta,dt,false)
-      priorTravel=walker.travel
-    }
-    priorTime=walker?seconds:-1
+    if(firstPerson&&scene.walk.strikeAge>=0&&scene.visible.some(p=>p.kind===Kind.PLAYER&&!p.parent))walk(scene.walk)
     // A single linen helix with twelve radial battens per turn. Follow
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
@@ -534,11 +516,11 @@ export function soundscape(camera,air){
     }
     return master.context.state==='running'
   }
-  function frame(flight,pavement,roof,snapshots,seconds,firstPerson,coveredSeat){
+  function frame(flight,pavement,roof,snapshots,firstPerson,coveredSeat){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(!update(false))return
     if(!mix)prepare(pavement,roof)
-    return mix?.(flight,snapshots,seconds,firstPerson,coveredSeat)
+    return mix?.(flight,snapshots,firstPerson,coveredSeat)
   }
   return {start,prepare,frame,map:()=>update(true)}
 }

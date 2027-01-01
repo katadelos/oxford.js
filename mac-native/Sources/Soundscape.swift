@@ -77,7 +77,7 @@ final class Soundscape {
     private var streetTime: Float = 0, actorInterval: Float = 0
     private var nearLeft: Float = 0, nearRight: Float = 0
     private var wheels: Float = 0, side: Float = 0
-    private var phase: Float = 0.72, foot: Float = 1, lastMove: Float = -1
+    private var foot: Float = 1
     private var dt: Float = 0, previous: Float = -1, blend: Float = 0
     private var bird: Float = 0, bolt: Float = -10
     private var boom: Float = .infinity
@@ -627,25 +627,14 @@ final class Soundscape {
         nearRight = 0
         wheels = 0
         side = 0
-        let delta = observer-eye
         eye = observer
         east = right
         street(nav)
         actorInterval = max(0,min(0.1, nav.presentationTime-streetTime))
         streetTime = nav.presentationTime
-        // Integrate accepted movement only. A jump to another place, a wall
-        // or a flight should never generate a burst of footsteps.
-        let speed = dt > 0 ? hypot(delta.x,delta.z)/dt : 0
-        if nav.follow && !nav.flying && !airship && !riding && speed > 0 && speed < 10 {
-            if time-lastMove > 0.24 { phase = 0.72 }
-            lastMove = time
-            let run = ease(speed, 2.6, 6.5)
-            phase += dt*min(speed/0.65, 1.44+0.25*speed+0.24*run, 3.45)
-            if phase >= 1 {
-                phase -= 1
-                foot = -foot
-                step("boots",at:surface,head:eye,volume:0.20+0.055*run,pan:foot*0.095)
-            }
+        if nav.follow && !riding && nav.player?.parent == 0 && nav.walk.strike_age >= 0 {
+            foot = -foot
+            step("boots",at:surface,head:eye,volume:0.20+0.055*nav.walk.run,pan:foot*0.095)
         }
         let altitude = ease(eye.y, 12, 76)
         mix("engine", airship ? 0.19 : 0)

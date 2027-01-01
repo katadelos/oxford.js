@@ -526,6 +526,12 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       </select></label>
       <label>Train sounds<input id="trainSound" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
+      <label>Turn speed<select id="turnSpeed">
+        <option value=".65">Gentle</option><option value="1" selected>Standard</option><option value="1.5">Fast</option>
+      </select></label>
+      <label>Walk motion<select id="walkMotion">
+        <option value="0">Steady</option><option value="1">Breathing</option><option value="2" selected>Breathing + steps</option>
+      </select></label>
       <label>Memory (reloads)<select id="capacity"><option value="">Automatic</option><option value="compact">Compact</option><option value="full">Full</option></select></label>
       <details id="developer">
         <summary>Dev tools</summary>
