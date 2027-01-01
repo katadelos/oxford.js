@@ -78,9 +78,12 @@ export async function streetLayout(local,group){
         return
       }
       if(localMap||paint?.map?.image&&!paint.defines?.TREE&&!paint.defines?.MASONRY&&paint.map!==setts()){
-        const cell=localMap?paint.map:Math.floor(x/180)+1024*Math.floor(z/180)
-        if(!painted.has(cell))painted.set(cell,[])
-        painted.get(cell).push(entry)
+        // A glazing atlas can serve chapels a kilometre apart. Keep the
+        // panels local and let the shared dictionary own the common pixels.
+        const cell=Math.floor(x/180)+1024*Math.floor(z/180)
+        const key=localMap?paint.map.id+':'+cell:cell
+        if(!painted.has(key))painted.set(key,[])
+        painted.get(key).push(entry)
       }else if(relief&&maxRange>0){
         entry.cost+=o.geometry.attributes.position.count*36+o.geometry.index.array.byteLength
         // Share the same reach bands and spatial cuts on both devices.

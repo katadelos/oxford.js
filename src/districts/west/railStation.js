@@ -653,16 +653,18 @@ function approaches(s){
   const fixed=placed(p,0,0,0,-p.height)
   const points=pointwork(fixed)
   function trackway(line,siding=false,bank=false,run=0){
-    const vertices=[],uv=[],indices=[]
+    const vertices=[],uv=[],indices=[],ends=[]
     const section=bank?[[-2.25,-.28],[-1.85,.067],[1.85,.067],[2.25,-.28]]:
       [[-1.85,siding?.056:.067],[1.85,siding?.056:.067]]
+    const stride=section.length,step=6*(stride-1)
+    let from=run
     points.track(line,siding,run)
     for(let i=0;i<line.length;i++){
       const [x,z,y]=line[i],[a,b,h]=line[Math.max(0,i-1)],[A,B]=line[Math.min(i+1,line.length-1)]
       const norm=Math.hypot(A-a,B-b)
       if(i){
         run+=Math.hypot(x-a,z-b)
-        const stride=section.length
+        if(run-from>=180||i===line.length-1){ends.push(i);from=run}
         for(let j=0;j<stride-1;j++){
           const n=i*stride+j
           indices.push(n-stride,n,n-stride+1,n-stride+1,n,n+1)
@@ -678,9 +680,23 @@ function approaches(s){
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.setIndex(indices)
     geo.computeVertexNormals()
-    const mesh=new T.Mesh(geo,mat)
-    mesh.receiveShadow=true
-    fixed.add(mesh)
+    // Split the bed only after shading the entire alignment. Both strips
+    // retain the same section, normals and sleeper phase at the joint.
+    let first=0
+    for(const end of ends){
+      const strip=ends.length===1?geo:new T.BufferGeometry()
+      if(strip!==geo){
+        for(const [name,{array,itemSize}] of Object.entries(geo.attributes)){
+          const row=stride*itemSize
+          strip.setAttribute(name,new T.BufferAttribute(array.subarray(first*row,(end+1)*row),itemSize))
+        }
+        strip.setIndex(indices.slice(first*step,end*step).map(i=>i-first*stride))
+      }
+      const mesh=new T.Mesh(strip,mat)
+      mesh.receiveShadow=true
+      fixed.add(mesh)
+      first=end
+    }
     return run
   }
   for(const line of mainLines)trackway(line)
