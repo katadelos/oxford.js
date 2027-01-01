@@ -9,7 +9,6 @@ import subprocess
 import cv2
 import numpy as np
 
-from oxsession import browser_env
 from paths import ROOT
 from oxreference import plate_masks, native_crop
 import oxnative
@@ -98,12 +97,12 @@ if __name__ == "__main__":
     if args.geometry:
         result = build(json.loads(args.geometry.read_bytes()))
     else:
-        command = ["node", "tools/lint-pavements.cjs", "--atlas"]
+        command = ["node", "--max-old-space-size=7168", "tools/lint-pavements.cjs", "--atlas"]
         if args.city_output:
             args.city_output.parent.mkdir(parents=True, exist_ok=True)
             command.extend(["--city-output", args.city_output.resolve()])
         # The first record is available before the city checks finish.
-        with subprocess.Popen(command, stdout=subprocess.PIPE, cwd=ROOT, env=browser_env()) as export:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, cwd=ROOT) as export:
             record = export.stdout.readline()
             if not record:
                 raise SystemExit("Scene export produced no geometry")

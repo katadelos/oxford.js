@@ -86,6 +86,7 @@ function floats(columns){
       values.set(row,used)
       used+=columns
     },
-    bytes:()=>new Uint8Array(values.buffer,0,used*4).toBase64()
+    bytes:()=>import.meta.nodeCompiler?Buffer.from(values.buffer,0,used*4).toString('base64'):
+      new Uint8Array(values.buffer,0,used*4).toBase64()
   }
 }

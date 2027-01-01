@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -31,8 +31,7 @@ jobs:
             atlas-${{ runner.os }}-
       - name: Install survey dependencies
         run: |
-          npm install --no-save --no-package-lock playwright@1.66.1
-          npx playwright install --with-deps --only-shell chromium
+          npm install --prefix .cache/oxford --no-save --no-package-lock --no-audit --no-fund --ignore-scripts @napi-rs/canvas@1.2.1 esbuild@0.25.12 meshoptimizer@1.0.1
           python -m pip install -r tools/requirements.txt
       - name: Check the city and generate the standalone modelling atlas
         run: make survey
