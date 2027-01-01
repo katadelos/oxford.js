@@ -4,9 +4,11 @@ The `./oxford` CLI can run a component, a building or a group of builders in Chr
 
 ## Start a modelling task
 
-After installing [Node dependencies and Chromium](build.md#compile-the-viewer), set up the Python environment and Acorn parser from the repository root.
+Install the [build prerequisites](build.md#compile-the-viewer). For rendered views, install Playwright alongside the compiler packages and download its Chromium shell. Run these commands from the repository root.
 
 ```sh
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts @napi-rs/canvas@1.2.1 esbuild@0.25.12 meshoptimizer@1.0.1 playwright@1.66.1
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r tools/requirements.txt

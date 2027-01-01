@@ -8,14 +8,13 @@ For changes to the Botanic Garden or Crawley habitat surveys, `node tools/landsc
 
 ## Compile the viewer
 
-Use Python 3.12+, Node.js 22.12+ with npm, Rust with rustup, libdeflate, pkg-config and cwebp. On macOS run `brew install libdeflate pkgconf webp`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config webp`.
+Use Python 3.12+, Node.js 24+ with npm, Rust with rustup, libdeflate, pkg-config and cwebp. On macOS run `brew install libdeflate pkgconf webp`. On Ubuntu use `sudo apt install libdeflate-dev pkg-config webp`.
 
-Install the compiler dependencies and Chromium in the project cache. These versions match the [build workflow](../.github/workflows/build.yml).
+Install the compiler dependencies in the project cache. Node workers run the survey and drawing passes, with native Canvas for raster work. The web, simulation, Apple and city analysis builds need no browser. For rendered workshop views use the [workshop install](workshop.md#start-a-modelling-task). These versions match the [build workflow](../.github/workflows/build.yml).
 
 ```sh
 (cd sim && rustup target add wasm32-unknown-unknown)
-npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1 esbuild@0.25.12 meshoptimizer@1.0.1
-PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts @napi-rs/canvas@1.2.1 esbuild@0.25.12 meshoptimizer@1.0.1
 ```
 
 ```sh
@@ -39,7 +38,7 @@ The Make targets for the city, simulation and viewers use the same local compile
 | `simulation` | `make sim-native` | Runner and baker only |
 | `presentation` | `make sim-wasm` | Browser bridge WebAssembly only |
 | `build` | `make build` | City, native tools, WebAssembly and website |
-| `survey` | `make survey` | Modelling atlas and city analysis |
+| `survey` | `make survey` | Numeric city analysis |
 | `apple-world` | `make apple-world` | City, native tools, WebAssembly and Metal projection |
 | `apple-sim` or `apple-project` | `make apple-sim` or `make apple-project` | Native framework, plus the generated project for `apple-project` |
 | `tvos` or `mac` | `make tvos` or `make macos` | Apple world and project, plus the Mac app for `mac` |
@@ -58,7 +57,7 @@ The [Rust workspace](../sim/Cargo.toml) pins its compiler in [rust-toolchain.tom
 ./oxford simulate --seconds 30 --person 48271
 ```
 
-`make world` compiles the city and builds the native simulation tools without packaging a viewer. `make sim-world` uses the same target. The [baker](../tools/sim-world.cjs) uses Chromium during compilation. Once the city is baked, [offline runs](survey.md#simulate-street-movement) need only Python, the native executable and `dist/world/world.oxcity`. After a change confined to the simulation code, use `make sim-native` to rebuild `oxford-run` and `oxford-bake` under `.cache/oxford/cargo-target/release/`. Recompile the physical survey after a change to routes, geometry or the city format.
+`make world` compiles the city and builds the native simulation tools without packaging a viewer. `make sim-world` uses the same target. The [survey exporter](../tools/sim-world.cjs) reads local world packets and streams the physical survey to the Rust baker. Once the city is baked, [offline runs](survey.md#simulate-street-movement) need only Python, the native executable and `dist/world/world.oxcity`. After a change confined to the simulation code, use `make sim-native` to rebuild `oxford-run` and `oxford-bake` under `.cache/oxford/cargo-target/release/`. Recompile the physical survey after a change to routes, geometry or the city format.
 
 The [simulation protocol](../sim/protocol.json) defines pose and motion layouts, entity ranges, commands, events, flag fields and step lengths. After editing it, run `make sim-protocol` to regenerate Rust, C/Swift and browser bindings. Cargo checks the bindings when it builds the simulation. Rebuild both viewers before exchanging sessions after a rules change.
 
@@ -106,10 +105,12 @@ Keep `dist/apple/World` and `dist/apple/projection.json` together. On a projecti
 
 Rerun the target you need after an edit. Each viewer consumes the same compiled directory. The Apple exporter can reuse its projection when its artwork, code and the world directory match. The driver tracks files used by each bundle, so a WGSL change can rebuild the WebGPU bundle independently of the city. For individual properties with [surveyed plans](../src/districts/central/highPlans.js), the [unit compiler](../tools/unit-compiler.js) can redraw a [shop](../src/districts/central/highPremises.js) against existing measurements. Moving a party wall, entrance or lighting surface can invalidate those measurements and cause a wider survey.
 
-`make clean` removes the compiled world, website, survey outputs and their local build manifests. It leaves the dependency cache, city cache and map sheets in place. [`make survey`](survey.md#modelling-atlas) builds the analysis outputs separately.
+`make clean` removes the compiled world, website, survey outputs and their local build manifests. It leaves the dependency cache, city cache and map sheets in place. [`make survey`](survey.md#city-analysis) builds the analysis outputs separately.
 
 ## Hosting
 
 Serve the entire `dist/pages/` directory over HTTP. The viewer decompresses the stored binary packets itself. Applying `Content-Encoding: gzip` to those stored bytes can strip a layer before the worker reads them. Revalidate HTML and cache content-addressed files as immutable. An open tab keeps its original catalogue, so it can still request objects from a previous release.
 
-The [GitHub Actions workflow](../.github/workflows/build.yml) builds on pushes, pull requests and manual runs. Pushes and manual runs on the default branch deploy `dist/pages/` to Pages.
+The [GitHub Actions workflow](../.github/workflows/build.yml) checks web build inputs on pull requests and pushes to `main`. It checks generated bindings first, then builds the Rust tools and WebAssembly before the city. The survey finishes before drawing starts on CI. A weekly clean build skips both the Cargo and city caches. Only pushes and manual runs on the default branch publish `dist/pages/` to Pages.
+
+CI uses the checkout directly. The city cache keeps the physical world, its input manifest, the packet store and their matching native compiler together. Content comparisons allow the same incremental street edits after a fresh checkout. Local builds compare timestamps and sizes. The Pages build checks the minimum footprint of city objects and static assets after city compilation, then enforces the 1 GiB limit on the complete site before publication.
