@@ -367,46 +367,32 @@ export function buildingRelief(g){
   return levels
 }
 
-// Store the vertices needed for the skyline first. A distant district
-// binds only this prefix, with identical positions, colours and normals.
-// Keep the original index order at every level, including the caster.
-export function aerialVertices(g,levels){
+// Mark the levels that fit in a shared skyline prefix. Keep the mesh in
+// construction order for compression: splitting a sweep here separates
+// neighbouring vertices and introduces long jumps in every index column.
+// expandMeshPage derives the stable partition from these same triangles.
+function skylineSize(g,levels){
   const n=g.attributes.position.count
   if(n<512||!levels?.length||!g.index)return
-  const map=new Uint32Array(n)
+  const seen=new Uint8Array(n)
   let used=0,limit=0
   for(let i=levels.length-1;i>=0;i--){
     const level=levels[i]
     if(level.shadow)continue
-    for(const id of level.index.array)if(!map[id])map[id]=++used
-    if(used*2>n)break
+    for(const id of level.index.array)if(!seen[id]){
+      seen[id]=1
+      if(++used*2>n)return limit||undefined
+    }
     limit=used
     level.aerial=true
   }
-  if(!limit)return
-  // Preserve spatial and colour locality on both sides of the split.
-  // The compiler writes delta-coded indices, so sorting by the order
-  // of the simplifier's triangles would inflate the detailed levels.
-  let next=0,tail=limit
-  for(let i=0;i<n;i++)map[i]=map[i]&&map[i]<=limit?++next:++tail
-  for(const attr of Object.values(g.attributes)){
-    const a=attr.array,b=new a.constructor(a.length)
-    for(let i=0;i<n;i++){
-      const dst=(map[i]-1)*attr.itemSize
-      for(let j=0;j<attr.itemSize;j++)b[dst+j]=a[i*attr.itemSize+j]
-    }
-    attr.array=b
-  }
-  for(const {index:{array}} of [g,...levels])
-    for(let i=0;i<array.length;i++)array[i]=map[array[i]]-1
-  return limit
+  return limit||undefined
 }
 
-// The worker and inline compiler must perform the same in-place weld,
-// simplification and vertex reordering before the archive sees a column.
+// The worker and inline compiler use the same weld and simplification.
 export function compileRelief(g){
   const variants=g.userData.buildings?buildingRelief(g):prepareRelief(g)
-  const skyline=aerialVertices(g,variants)
+  const skyline=skylineSize(g,variants)
   return {attributes:g.attributes,index:g.index,variants,skyline,ranges:g.userData.ranges}
 }
 

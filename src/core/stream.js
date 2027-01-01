@@ -1,4 +1,4 @@
-import {expandMeshPage} from '../world/meshPage.js'
+import {expandMeshPage,meshPageDecoder} from '../world/meshPage.js'
 import {normalField} from './normalField.js'
 import {unpackPhysical} from './physicalColumns.js'
 import {bucket} from './spatial.js'
@@ -309,7 +309,7 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
 function decoder(){
   if(import.meta.nodeCompiler)return background(bucket,unpackPhysical,expandMeshPage,normalField,profile.compact,false,globalThis.readPacket)
   const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',
-    expandMeshPage.toString(),',',normalField.toString(),',',String(profile.compact),',',String(!!import.meta.webgpu),')'],{type:'text/javascript'}))
+    meshPageDecoder.toString(),'(),',normalField.toString(),',',String(profile.compact),',',String(!!import.meta.webgpu),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
   addEventListener('pagehide',event=>{

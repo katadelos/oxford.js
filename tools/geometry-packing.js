@@ -1,7 +1,7 @@
 import {normalField} from '../src/core/normalField.js'
 
 // The principal triangles in each mesh describe the shading of nearly all
-// of its vertices. Re-evaluate them after welding and skyline ordering so
+// of its vertices. Re-evaluate them in welded construction order so
 // any changed seams or deliberately authored normals become exact edits.
 // A page collects the edits together immediately before its instances.
 export function normalPage(){
