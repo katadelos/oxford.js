@@ -11,6 +11,8 @@ import {crossesWater,walkingLevel} from '/src/survey/levels.js'
 import {surveyed} from '/src/survey/coverage.js'
 import {southWater} from '/src/survey/southGround.js'
 import {inValleyWater} from '/src/water/valley.js'
+import {groundFinishes} from './ground-finishes.js'
+import {outlines,traceBuildings} from '/src/survey/plan.js'
 
 export function measure(units,req){
   const solids=[],doors=[],flags=pavementSurface()
@@ -53,5 +55,16 @@ export function measure(units,req){
         levels.push([mm(a),mm(b),Math.round(level(x,z)*20),Math.round(bare(x,z)*20)])
       }
   }
-  return {solids,fittings,doors,levels,decks:decks({streetClear,owners:new Set(units.map(u=>u.key))})}
+  // Use the selected builders' current walls, including private edits.
+  const finishes=groundFinishes(req.bounds,visit=>{
+    const first=outlines.length
+    try{
+      for(const unit of units)traceBuildings(unit.root,[])
+      for(let i=first;i<outlines.length;i++)visit(outlines[i])
+    }finally{
+      outlines.length=first
+    }
+  })
+  return {solids,fittings,doors,levels,finishes,
+    decks:decks({streetClear,owners:new Set(units.map(u=>u.key))})}
 }

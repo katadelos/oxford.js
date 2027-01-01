@@ -75,6 +75,36 @@ def scene_pair(name, generation):
     return folder(name) / "sim" / str(generation) / "compiled"
 
 
+def ground_finishes(args):
+    if (args.kind != ["finish"] or args.district or args.building or args.place or args.module
+            or args.changed or args.compare or args.regressions):
+        raise ValueError("Use lint --kind finish alone, optionally with --at or --bounds")
+    bounds = args.bounds
+    if args.at:
+        x, z = args.at
+        r = args.radius
+        bounds = [x-r, z-r, x+r, z+r]
+    if bounds and (not all(map(math.isfinite,bounds)) or bounds[2]<bounds[0] or bounds[3]<bounds[1]):
+        raise ValueError("Choose ordered finite bounds or a nonnegative radius")
+    pinned = os.environ.get("OXFORD_PINNED")
+    root = Path(pinned)/"root" if pinned else ROOT
+    if os.environ.get("OXFORD_WORKER_JOB"):
+        from oxworker import BASE
+        outlines = BASE / "outlines.bin"
+    else:
+        world = root / "dist/world"
+        manifest = world / "manifest.json"
+        outlines = world / json.loads(manifest.read_bytes())["files"]["outlines.bin"] if manifest.is_file() else None
+    request = json.dumps(dict(bounds=bounds, at=args.at, outlines=str(outlines) if outlines else None), allow_nan=False)
+    result = json.loads(subprocess.check_output(["node", ROOT/"tools/oxground.mjs", request], cwd=root))
+    result["count"] = len(result["issues"])
+    result["gapCount"] = len(result["gaps"])
+    if not args.full:
+        result["issues"] = result["issues"][:args.limit]
+        result["gaps"] = result["gaps"][:args.limit]
+    return result
+
+
 def walking(config):
     from oxresident import queries_for, send
     queries = queries_for(config)

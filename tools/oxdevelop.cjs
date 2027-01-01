@@ -85,7 +85,7 @@ function serve(req,res){
     return res.end(JSON.stringify(url.pathname==='/cached'?hits[0]:hits))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/plants\/bark\.jpg|assets\/materials\/scans\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity|survey-units|sim-decks)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/plants\/bark\.jpg|assets\/materials\/scans\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity|survey-units|sim-decks|ground-finishes)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])

@@ -111,6 +111,9 @@ def freeze():
             freeze_file(src, dst)
         for src in (root / "dist/world/world.oxcity", root / ".cache/oxford/cargo-target/release/oxford-run"):
             freeze_file(src, path / src.name)
+        world = root / "dist/world"
+        packet = read(world / "manifest.json")["files"]["outlines.bin"]
+        freeze_file(world / packet, path / "outlines.bin")
         routes = routing()
         # Index everything, validate the dependency graph of each edit below.
         # Unrelated work in progress can have imports awaiting integration.
@@ -265,9 +268,10 @@ def execute(args, command):
             args.worker_job = job
             result = command(args)
         else:
-            if args.command not in ("street", "sheet", "component", "check", "workshop", "work", "packet", "recipe") or (
-                    args.command == "check" and args.path):
-                raise ValueError("Use worker street --path for local routes. Run integrated commands once outside the worker.")
+            terrain = args.command == "lint" and args.kind == ["finish"]
+            supported = args.command in ("street", "sheet", "component", "check", "workshop", "work", "packet", "recipe")
+            if not (terrain or supported) or (args.command == "check" and args.path):
+                raise ValueError("Use worker street NAME --numeric with bounds for pedestrian links. Run integrated commands outside the worker.")
             with lease() as (slot, waited):
                 info.update(slot=slot.name, waitMs=waited)
                 project(slot, job, revision)

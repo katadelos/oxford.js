@@ -86,8 +86,15 @@ export function drawLanes(data,x,z,above){
   const next=above>(step===2?42:56)?2:.5
   const stride=next*64,u=Math.round(x/stride)*stride,v=Math.round(z/stride)*stride
   if(pixels===data&&u===cx&&v===cz&&next===step||Math.max(Math.abs(u),Math.abs(v))>32000)return false
-  const index=laneIndex()
   cx=u;cz=v;pixels=data;step=next
+  paintLanes(data,u,v,step)
+  return true
+}
+
+// Also used by the ground compiler. Never replace the live camera's
+// lane cut when reading the finish of a different patch of ground.
+export function paintLanes(data,u,v,step){
+  const index=laneIndex()
   const bed=new Uint16Array(data.buffer,data.byteOffset+512*512*4,512*512*2)
   data.fill(0,0,512*512*4)
   const seen=new Set()
@@ -106,7 +113,6 @@ export function drawLanes(data,x,z,above){
   // The first sample lies outside the circular 220-sample view.
   // The easting is always even, leaving its low bit for the scale.
   new Uint16Array(data.buffer,data.byteOffset,2).set([u+32768+Number(step===2),v+32768])
-  return true
 }
 
 export function laneCut(x,z){

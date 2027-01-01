@@ -6,7 +6,9 @@ import {habitatPages} from './habitat-pages.js'
 import {coverPages,atlasBatch} from './cover-pages.js'
 import {boundsFor} from '../src/landscape/ground.js'
 import {coverPlan,paintCover} from '../src/landscape/cover.js'
-import {compileRoadPlan} from '../src/landscape/roadPlan.js'
+import {columns as coverColumns,directoryRows,offsetX,offsetZ} from '../src/landscape/coverGrid.js'
+import {compileRoadPlan,junctions} from '../src/landscape/roadPlan.js'
+import {groundFinishes} from './ground-finishes.js'
 import {roadSheet} from '../src/landscape/roads.js'
 import {grounds} from '../src/landscape/pitches.js'
 import {workedParcels} from '../src/landscape/v2/husbandry.js'
@@ -152,6 +154,39 @@ function readHeader(buffer){
   return JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4+size)))
 }
 
+// Gravel paths use the land-cover atlas rather than the road texture.
+// Follow the source strokes across page boundaries after compositing.
+// Other layers may own the colour at a crossing, but a point inside
+// the path must have paint. Never sample a gutter or an adjacent page.
+function checkPaths({pages,resolution},{side,data}){
+  const seen=new Set(),span=128,border=(side-span*resolution)/2
+  const directory=new Uint16Array(data.buffer)
+  for(const {layers} of pages.values())for(const layer of layers){
+    if(layer.recipe?.[0]!=='path'||layer.material.height||layer.material.wash||seen.has(layer))continue
+    seen.add(layer)
+    const [,points,width]=layer.recipe
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
+      const steps=Math.ceil(Math.hypot(dx,dz)*resolution)
+      for(let j=0;j<steps;j++){
+        const a=x+dx*(j+.5)/steps,b=z+dz*(j+.5)/steps
+        const u=Math.floor(a/span),v=Math.floor(b/span)
+        if(u+offsetX<0||u+offsetX>=coverColumns||v+offsetZ<0||v+offsetZ>=directoryRows)continue
+        const id=u+offsetX+(v+offsetZ)*coverColumns
+        const col=Math.floor((a-u*span)*resolution+border),row=Math.floor((b-v*span)*resolution+border)
+        const index=(directory[id]*side+row)*side+col
+        if(directory[id]&&data[4*index+3])continue
+        // A narrow stroke can pass through a pixel corner without
+        // covering its centre. Test that centre against the round stroke.
+        const px=u*span+(col-border+.5)/resolution,pz=v*span+(row-border+.5)/resolution
+        const t=Math.min(1,Math.max(0,((px-x)*dx+(pz-z)*dz)/(dx*dx+dz*dz)))
+        if(!directory[id]||Math.hypot(px-x-t*dx,pz-z-t*dz)<width/2)
+          throw Error('Missing path paint '+JSON.stringify({at:[px,pz],width,colour:layer.material.colour}))
+      }
+    }
+  }
+}
+
 async function* coverArchive(habitat){
   const path='/cover-match'
   const plan=coverPlan(),drawings=new Map()
@@ -161,6 +196,7 @@ async function* coverArchive(habitat){
     return readHeader(await saved.arrayBuffer())
   }
   const painted=complete(paintCover(true,plan,drawings))
+  checkPaths(plan,painted)
   const columns=[]
   const header=array=>{
     const view=store(array)
@@ -210,7 +246,15 @@ async function roads(grade){
   const path='/roads'
   // The painted mask reads every projected outline and the full kerb
   // profile. An upstairs window cannot change it, a moved wall can.
-  const input=JSON.stringify([await grade,outlines,roadSurfaces])
+  // Survey and drawing use the same road plan. Check both lane scales
+  // once, independently of each stage's land-cover atlas.
+  if(import.meta.surveyCompiler){
+    const {issues,gaps}=groundFinishes()
+    if(issues.length)throw Error('Ground finish mismatch '+JSON.stringify(issues.slice(0,8)))
+    if(gaps.length)console.warn('Check '+gaps.length+' ground setbacks at '+
+      gaps.slice(0,8).map(({at,nearby})=>at.map(n=>n.toFixed(2)).join(' ')+' ('+nearby+')').join(', '))
+  }
+  const input=JSON.stringify([await grade,outlines,roadSurfaces,junctions])
   const saved=await post(path,input)
   if(saved.status===200){
     packets.push(new Uint8Array(await saved.arrayBuffer()))
