@@ -1,3 +1,4 @@
+import {cityBrewery} from './cityBrewery.js'
 import {royalBlenheim} from './royalBlenheim.js'
 import {pembrokeRepository,pembrokeJetties,pembrokeYards,
   ebbesNorthShops,ebbesBreweryApproach,ebbesGateShops,ebbesBacks} from './pembrokeStreetShops.js'
@@ -30,83 +31,8 @@ export function pembrokeStreet({range,face,court}){
   // a fresh level from its survey callback for every independent plot.
   const district={level:(x,z)=>face(x-.5,z,x+.5,z,1).model}
   for(const frontage of [breweryShops,pembrokeNorth])frontage(district)
-  const gate=face(206.9,419.7,208.6,424.6,1)
-  for(const k of [-1,1]){
-    gate.b(k*2.44,1.51,0,.42,3.92,.56,red)
-    gate.b(k*2.44,3.46,0,.61,.21,.75,stone)
-    gate.b(k*2.44,1.37,-1.5,.17,2.86,2.78,oak)
-    for(const y of [.49,2.31])gate.b(k*2.34,y,-1.5,.09,.11,2.68,iron)
-  }
-  gate.sign('CITY BREWERY',0,3.8,.05,5.19,.66,green,white)
-
+  cityBrewery(district)
   royalBlenheim(district)
-
-  // Hanley's City Brewery. Woolley, Oxoniensia 75 (2010) figs 11–13:
-  // Kinder's 1882 west elevation (CEDBP 754), Barnard's yard engraving
-  // and Drinkwater's square room plan and elevation (CEDBP 1373, 1888).
-  const tower=range(236.5,426.9,237.8,436.2,1,9.4,16.74,red)
-  tower.model.cyl(tower.xx(0,-4.7),19.72,tower.zz(0,-4.7),1.47,6.98,6.12,slate,4,0,0,tower.yaw+Math.PI/4)
-  const south=face(237.8,436.2,247.1,434.9,1,tower.model)
-  const north=face(236.5,426.9,245.8,425.6,-1,tower.model)
-  const east=face(245.8,425.6,247.1,434.9,-1,tower.model)
-  for(const f of [tower,south,north,east]){
-    for(const y of [10.8,12.01,16.13,16.64])f.b(0,y,.1,9.65,.24,.39,y>16?stone:clay)
-    for(const u of [-4.51,-1.87,1.87,4.51])f.b(u,13.63,.099,.32,5.02,.29,brick)
-    for(const u of [-3.21,0,3.21]){
-      const width=u?1.03:1.93
-      f.sash(u,9.11,width,1.62,2,brick)
-      f.sash(u,14.09,width,2.11,u?2:3,clay)
-      f.b(u,15.32,.18,width+.44,.21,.38,buff)
-      f.b(u,15.41,.26,.29,.48,.23,stone)
-    }
-    f.b(0,17.44,-.76,1.87,1.9,1.2,red)
-    f.peak(0,18.22,2.12,.82,clay)
-    f.sash(0,17.45,1.29,1.17,2,white,-.17)
-  }
-  const room=range(235.45,460.1,246.43,460.7,1,24.44,9.38,brick)
-  room.gable(9.38,4.58,slate)
-  for(const y of [.81,4.82,8.43,9.37])room.b(0,y,.104,11.14,.26,.27,clay)
-  for(const u of [-3.42,0,3.42]){
-    room.sash(u,6.68,1.68,2.02,3,clay)
-    if(u)room.sash(u,2.86,1.61,1.71,3,clay)
-    else room.b(0,1.94,.12,1.47,3.96,.34,oak)
-    room.b(u,.42,.13,1.36,.39,.12,iron)
-  }
-  for(const k of [-1,1]){
-    room.sash(k*1.24,10.51,1.09,1.21,2,clay)
-    room.line(k*5.57,9.49,0,14.08,.13,.15,clay)
-  }
-  const cooler=court(235.01,411.42,236.5,426.9,9.31,10.68,2.27,4,1,red,slate)
-  for(let i=0;i<5;i++)cooler.b(0,10.62-i*.115,.119,15.45,.069,.41,oak,.31)
-  cooler.column(5.3,12,-2.97,.84,1.14,24.4,brick,12)
-  for(const y of [22.74,23.54,24.14])cooler.column(5.3,y,-2.97,1,1,.24,clay,12)
-
-  // Brewery sheds and a covered loading bay.
-  // Roof profiles of lost ranges are interpretive.
-  for(const [x,z,X,Z,d,h] of [
-    [227.15,378.49,231.94,408.1,3.18,5.42],[233.29,378.98,237.5,410.83,4.26,7.17],
-    [237.62,378.4,241.82,410,4.9,6.18],[244.15,416.37,257.43,416.19,6.72,4.56],
-    [246.91,423.94,247.68,435.21,4.02,6.31],[247.43,441.16,247.92,450.11,3.75,4.81]
-  ])court(x,z,X,Z,d,h,Math.min(2.04,d*.41),Math.max(1,Math.round(Math.hypot(X-x,Z-z)/4)),1,brick,slate)
-  const dock=range(228.74,420.19,235.64,419.25,-1,6.02,4.49,brick,1.54,slate,3.64)
-  for(const k of [-1,1])for(const z of [-5.84,-.18]){
-    dock.column(k*3.28,1.64,z,.1,.16,4.11,iron)
-    dock.line(k*3.28,2.92,k*2.49,3.71,z,.14,oak)
-  }
-  for(const u of [-1.99,1.99]){
-    tower.b(u,1.77,.16,3.49,3.71,.39,oak)
-    tower.b(u,1.77,.37,.076,3.71,.07,iron)
-    for(const k of [-1,1]){
-      tower.line(u,1.89,u+k*1.57,3.48,.41,.125,'#77543e')
-      tower.line(u,1.89,u+k*1.57,.26,.41,.125,'#77543e')
-    }
-    tower.sash(u,5.58,2.48,2.27,4,stone)
-  }
-  for(const [x,z] of [[231.6,428],[232.6,428],[233.6,428],[229.3,412],[228.3,412],[232.6,430]]){
-    const c=face(x-.5,z,x+.5,z,1)
-    c.column(0,.59,0,.46,.46,1.21,'#88613f',10)
-    for(const y of [.12,.32,.93,1.09])c.column(0,y,0,.48,.48,.05,iron,10)
-  }
 
   // Electra auditorium (1911) and Victoria Place beside it. Keep the
   // lane between the auditorium and the skewed eastern ranges open.

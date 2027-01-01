@@ -6,7 +6,8 @@ import {industrialRange} from '../../architecture/industrial.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {roofField,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
-import {facingDepth} from '../../core/facade.js'
+import {stableWings,stableCourtRooms} from './lionStalls.js'
+import {stableGate} from './lionYardLevels.js'
 import {retain} from '../../core/placement.js'
 import {door,light} from './lionWorks.js'
 
@@ -85,8 +86,8 @@ function tap(){
 // survives the later surveyor's office. Preserve the way straight
 // back from the street, including the offset against the eastern stalls.
 function stableCourt(){
-  const s=run(-174.5,357.6,-158.6,357),eaves=4.773,depth=6.981
-  const width=4.826,roof={rise:2.255,cover:slate}
+  const {a,b:point,width,depth}=stableGate
+  const s=run(...a,...point),eaves=4.773,roof={rise:2.255,cover:slate}
   const b=building(s,{id:'lion-brewery/stables',width:s.w,depth,eaves,wall:rubble,period,roof,
     source:source+'Woolley p.79, stables 1889. OS town plan POX0582104 for the earlier yard.',
     inferred:'Arch curve, loft windows and covered depth interpreted within the retained roadside line.'})
@@ -104,26 +105,9 @@ function stableCourt(){
       p.box(k*1.978,.337,.151,.357,.824,.321,'#887b68')
     }
   }
-  for(const k of sides){
-    const span=(s.w-width)/2,x=k*(span+width)/2
-    s.box(x,(eaves-1.3)/2,-depth/2,span,eaves+1.3,depth-2*facingDepth,rubble)
-    s.block(x,-depth/2,span,depth)
-    for(const side of sides){
-      const g=side>0?face(s,x,0):face(s,x,-depth,pi)
-      const wing=b.elevation((k<0?'west':'east')+(side>0?'-street':'-yard'),g,{width:span,skin:true,base:-1.3})
-      door(wing,'stable-door',k*.28,2.414,2.643,true)
-      light(wing,'vent',k*.28,3.705,1.325,.712,'fixed',3,2)
-    }
-  }
+  stableWings(s,b,rubble,eaves)
   pitch(s,0,eaves,-depth/2,s.w,depth,roof.rise,slate,rubble)
-  for(const z of [.094,-depth-.094])s.box(0,eaves-.096,z,s.w+.061,.156,.197,iron)
-  const common={period,wall:brick,levels:1,graded:true,source,inferred:'The ranges follow the old plots. Stall divisions and roof heights inferred.'}
-  industrialRange({...common,id:'lion-brewery/east-stalls',from:[-167.12,328.803],to:[-165.299,349.72],
-    depth:4.263,bays:5,doors:[1,3],floor:3.474,rise:1.847,ends:[-1]})
-  industrialRange({...common,id:'lion-brewery/west-stalls',from:[-174.62,348.346],to:[-176.331,326.346],
-    depth:4.454,bays:6,doors:[1,4],floor:3.276,rise:1.567,segmental:true})
-  industrialRange({...common,id:'lion-brewery/hay-loft',from:[-176.331,326.346],to:[-166.912,327.071],
-    depth:4.143,bays:3,doors:[1],floor:3.63,rise:1.742,segmental:true})
+  stableCourtRooms(brick,source)
   wall(-158.6,355.92,-146.3,354.5,1.712,'#944a37')
   wall(-158.6,357,-158.6,355.92,1.712,'#944a37')
   wall(-176.331,326.346,-177.84,317.638,1.925)

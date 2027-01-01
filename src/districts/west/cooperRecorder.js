@@ -170,7 +170,11 @@ function printer(f){
 export function timeRecorder(ground){
   // Machine x runs back from the street, z into the passage. The
   // action in cooperPose.js faces the reverse way from 650 mm out.
-  const f=retain(placed(ground,-1.84,-6.12,half,0),'cooper-recorder')
+  cardRecorder(placed(ground,-1.84,-6.12,half,0))
+}
+
+export function cardRecorder(frame){
+  const f=retain(frame,'card-recorder')
   cardRacks(f)
   printer(f)
   movement(f)

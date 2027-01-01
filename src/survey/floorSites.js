@@ -12,6 +12,8 @@ import {marketGrid} from './marketSurvey.js'
 import {nearGarden,gardenFloor} from '../colleges/worcesterLevels.js'
 import {sheafPoint,barFloor,lodgeFloor,inSheaf,sheafLevel} from './wheatsheaf.js'
 import {cooperPoint,worksInside,cooperLevel,cooperFloors} from './cooper.js'
+import {addLionFloors} from './lionPlant.js'
+import {cityFloors} from './cityBrewery.js'
 import {millRooms} from './witneyMill.js'
 import {millLevel} from './millLevels.js'
 import {millStorey} from './millLayout.js'
@@ -41,6 +43,8 @@ export function floorSites(streetClear){
       const h=cooperLevel(a,b,y-factory)
       return h===null?null:factory+h
     },factory+cooperFloors[0],factory+cooperFloors[3]+.18,.35,288)
+  addLionFloors(add,streetClear)
+  cityFloors(add)
   const gallery=heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst
   add('randolph',randolphPoint(-4,-7),8,6,(x,z,e,n)=>e>194&&e<209&&n> -26&&n< -11,
     (x,z,y,snap,e,n)=>randolphUpper(e,n,y,gallery),gallery,gallery,1,260)

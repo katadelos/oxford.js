@@ -9,6 +9,9 @@ import {museumFloor} from '../university/ashmoleanLevels.js'
 import {sheafPoint,barFloor,inSheaf,doorstep} from './wheatsheaf.js'
 import {publicHouses} from './publicHouses.js'
 import {cooperPoint,cooperFloors,worksInside} from './cooper.js'
+import {lionPlantDeck} from './lionPlant.js'
+import {lionYardFloor} from '../districts/west/lionYardLevels.js'
+import {cityDeck} from './cityBrewery.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill} from './millLevels.js'
 import {kebleHeight} from '../colleges/kebleLawnLevels.js'
@@ -90,6 +93,9 @@ const works=world(...cooperPoint(0,0))
 deck((a,b)=>{
   if(worksInside(a,b))return heightAt(...works)+cooperFloors[0]
 },[-372,259,-351,290])
+deck(lionPlantDeck,[-183,361,-134,401])
+deck(lionYardFloor,[-218,322,-123,428])
+deck(cityDeck,[225,410,250,461])
 const porch=world(randolphPorch.east,randolphPorch.south)
 export const randolphThreshold={...randolphEntrance,level:()=>heightAt(...porch)+randolphFloor}
 deck((a,b)=>{

@@ -57,6 +57,17 @@ function post(f,k){
     for(const i of [0,1,2,3])face(p,0,0,i*pi/2).box(0,y,a/2-.025,a,.06,.053,iron)
   }
   p.box(0,3.971,0,.38,.1,.38,iron)
+  p.box(0,.034,0,.659,.143,.659,'#746c62')
+  for(const i of sides)for(const j of sides){
+    p.box(.236*i,.11,.236*j,.144,.043,.144,iron)
+    p.cyl(.249*i,.139,.249*j,.029,.029,.044,iron,6)
+  }
+  for(const sign of sides)for(const i of [0,1,2,3]){
+    const q=face(p,0,0,i*pi/2)
+    q.box(sign*.083,1.196,.25,.022,2.229,.024,iron)
+    for(const y of [.459,1.48,2.11,2.321,3.356])
+      q.cyl(sign*.225,y,.277,.017,.022,.037,'#515358',8,0,pi/2)
+  }
   finial(f,x,k)
   p.block(0,0,.565,.565,false)
   // Both leaves folded back against their returns, tips clear of
@@ -68,7 +79,26 @@ function post(f,k){
     leaf.cyl(0,2.365,z,.003,.039,.139,iron,5)
   }
   for(const y of [.14,.31,1.37,2.12])leaf.box(0,y,-1.35,.064,.066,2.76,iron)
-  for(const y of [.31,2.12])leaf.box(.061*k,y,0,.175,.111,.18,iron)
+  // The heel pin hangs on two ears of the post. The drop bolt is
+  // raised in its guides and hooked into the upper staple.
+  for(const y of [.31,2.12]){
+    leaf.box(.093*k,y,0,.215,.111,.18,iron)
+    leaf.cyl(0,y,0,.061,.061,.216,iron,12)
+    leaf.cyl(0,y+.115,0,.039,.039,.039,'#505359',12)
+    leaf.box(k*.047,y,-.281,.034,.083,.562,iron)
+    for(const z of [-.158,-.289,-.431])leaf.cyl(k*.056,y,z,.014,.018,.045,'#575953',6,pi/2)
+  }
+  for(const y of [.149,.316,.767]){
+    leaf.box(.031*k,y,-2.635,.083,.056,.226,iron)
+    leaf.cyl(.077*k,y,-2.584,.041,.041,.079,iron,10)
+  }
+  leaf.cyl(.077*k,.53,-2.584,.02,.02,.821,'#61605c',10)
+  leaf.cyl(.077*k,.911,-2.477,.022,.022,.238,iron,10,0,pi/2)
+  for(let i=0;i<19;i++){
+    const z=-(i+.5)*.143
+    leaf.box(0,.208,z,.019,.238,.02,iron)
+    for(const y of [.302,1.374,2.118])leaf.cyl(k*.032,y,z+.071,.014,.014,.017,'#515358',8,pi/2)
+  }
   leaf.block(0,-1.35,.09,2.76,false)
 }
 
@@ -101,7 +131,9 @@ function crest(f){
 }
 
 export function gates(){
-  const f=run(-150.94,363.96,-157.14,364.9)
+  // In HT181 daylight is visible through the post's outer cheek.
+  // Step the cages fully forward of the two brick corner returns.
+  const f=face(run(-150.94,363.96,-157.14,364.9),0,.351)
   const b=building(f,{id:'lion-brewery/gates',width:6.78,depth:3,eaves:4.68,period:1907,
     wall:material('iron',iron),source:'Lucy & Co, 1877. Taunt POX0116802 (1897), POX0116803 HT181. Graham POX0202407, July 1972, retained ironwork.',
     inferred:'Pier section, lion modelling and scroll profiles scaled from the frontal view.'})

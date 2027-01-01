@@ -3,6 +3,8 @@ import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
 import {sheafPoint,barFloor,lodgeFloor} from '../survey/wheatsheaf.js'
 import {publicHouses} from '../survey/publicHouses.js'
 import {cooperFloors,cooperPoint} from '../survey/cooper.js'
+import {cityViews} from '../survey/cityBrewery.js'
+import {upper as lionUpper} from '../survey/lionPlant.js'
 import {garageView} from '../survey/morris.js'
 import {mooring} from './airship.js'
 import {townViews} from './registration.js'
@@ -56,6 +58,22 @@ const factoryViews=[
 ].flatMap(([room,x,d,h,p,n])=>standing([
   ['Cooper’s marmalade factory '+room,...world(...cooperPoint(x,d)),h+angle/rad,1.65,p,3]
 ],()=>heightAt(...world(...cooperPoint(0,0)))+cooperFloors[n]))
+const breweryViews=[
+  ['Morrell’s Lion Brewery gates',-154.87,358.27,172,10],
+  ['Morrell’s time clock',-155.09,369.26,236,-8],
+  ['Morrell’s dray yard',-151.63,390.74,224,-6],
+  ['Morrell’s mash tun',-161.95,383.49,307,0],
+  ['Morrell’s wort pump',-162.22,386.59,64,-13],
+  ['Morrell’s copper',-162.36,392.42,222,5],
+  ['Morrell’s racking room',-172.61,390.24,311,-6],
+  ['Morrell’s gallery',-156.22,388.49,90,-3,lionUpper],
+  ['Morrell’s tun room',-142.45,380.12,163,-9,lionUpper],
+  ['Morrell’s maltings',-159.49,415.21,171,-8],
+  ['Morrell’s boiler house',-192.23,414.6,145,1],
+  ['Morrell’s wheel house',-137.59,404.95,118,-5],
+  ['Morrell’s stable court',-169.62,343.92,353,1],
+  ...cityViews
+].flatMap(([name,a,b,h,p,y])=>standing([[name,...world(a,b),h+angle/rad,1.65,p,3]],()=>y))
 const absolute=h=>h
 export const places=[
   ...[bodleianView,mooring,garageView,...townViews,...northOxfordViews,...radcliffeViews,
@@ -67,7 +85,7 @@ export const places=[
     ['Randolph Hotel bedroom',...world(...randolphPoint(-5.61,-7.423)),330.73+angle/rad,1.65,-8,3],
     ['Randolph Hotel single room',...world(...randolphPoint(-7.407,-3.906)),135.66+angle/rad,1.65,-13,2.53]
   ],()=>heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst),
-  ...pubViews,...sheafViews,...factoryViews,
+  ...pubViews,...sheafViews,...factoryViews,...breweryViews,
   ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
   ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
   ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces
