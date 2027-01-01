@@ -1,4 +1,5 @@
 import {profiledStreet} from './streetProfile.js'
+import {waltonPoint,waltonBridge} from './canalSurvey.js'
 import {backboneAngle} from './southStreetSurvey.js'
 
 // OS town plan, 1:500, redrawn in Hassall et al., Oxoniensia 49
@@ -169,6 +170,13 @@ export const jerichoRoads=[
   lane(5.1,[-51,6],[-55,56],[-56,76],[-7,82]),
   lane(4.2,[-7,82],[-5,130]),
   jerichoRoad(4.6,[-218,57],[-53,-48]),
-  jerichoRoad(7.1,[60,-246],[-10,-272],[-124,-318],[-209,-337],[-324,-356],[-413,-361]),
+  // Follow the two rows of garden walls. End both flags at the
+  // bridge approach instead of running a second street over the cut.
+  profiledStreet([
+    [-398,-763,7.1,1.7,1.7],[-430,-770.8,7.1,1.7,1.7],[-472,-782,7.1,1.7,1.7],
+    [-493,-789.2,7.1,1.7,1.7],
+    [-529.5,-804.5,6.55,1.61,1.61],[-539.6,-804.96,6,1.42,1.42],
+    [...waltonPoint(waltonBridge.east),5.4,1.37,1.37]
+  ],true),
   jerichoRoad(5.1,[-209,-337],[-213,-455])
 ]

@@ -1,29 +1,41 @@
+import {rampFraction} from '../../survey/bridgeGrade.js'
+import {camber} from './westCrossfall.js'
 import {osneyPool,bayHead,bayTail} from '../../water/thamesLevels.js'
 
 // The causeway crossed the mill leat, a flood relief opening and
 // Bulstake Stream. The number of small arches at Seven Arches and the
 // parapet limits follow the OS. Other spans and masonry profiles inferred.
 // See Oxford Urban Archaeological Resource Assessment, Post-medieval p 29.
-// Botley, OS plot 92. Keep a full terrain sample at each landing.
-export const seacourt=[-1943,204,.112,36,2,-5.14,3.64,4.05]
-export const seacourtKerb=4.85,seacourtRise=.098
+// Botley, OS plot 92. The flagged returns continue beyond the masonry
+// by a terrain cell. Keep the sloping bank out from under the side eyes.
+export const returnRun=4.4
+export const seacourt=[-1943,204,.112,36,2,-5.14,3.64]
+// The same kerb section continues along all three masonry crossings.
+export const causewayWalk={kerb:4.85,edge:6.24,rise:.098}
+export const osneySection={kerb:3.865,edge:5.325,rise:.12}
+// The north kerb returns 6.35 m from midspan at Botley Road. At
+// West Street the two walks meet the splay at the end of the planks.
+export const bridgeStreetWalk={kerb:1.81,edge:2.85,rise:.098,north:6.35}
+function roadLevel(u,v,y,from,to,{kerb,rise}){
+  return y+(v>=kerb?rise:camber(kerb,v,Math.min(u-from,to-u)))
+}
 export const crossings=[
-  [-1624,234,.103,44,7,-5.21],
-  // EA 1 m DTM at Bulstake gives a bed near -8.95. Hold the
-  // approach grade one terrain sample past the masonry.
-  [-1293.4,272.5,.101,27,3,-5.37,3.54,3.8]
+  [-1624,234,.103,44,7,-5.21,2.04],
+  // EA 1 m DTM at Bulstake gives a bed near -8.95.
+  [-1293.4,272.5,.101,27,3,-5.37,3.54]
 ]
 // Binsey Lane by the laundry. OS BM 189.4 ft. Infer a simple
 // timber-railed deck between masonry abutments on the narrow crossing.
-export const binsey=[-1183,101,Math.atan2(12.6,7.3),29.12,1,189.4*.3048-64,2.55,4.15,2.58]
+export const binsey=[-1183,101,Math.atan2(12.6,7.3),29.12,1,189.4*.3048-64,2.55,2.58]
 export const decks=[seacourt,...crossings,binsey]
 function botleyDeck(a,b){
   for(const span of decks){
-    const [x,z,t,w,,level,,,halfWidth=6.55]=span
+    const [x,z,t,w,,level,,halfWidth=causewayWalk.edge]=span
     const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
     const across=Math.abs(v*c-u*s)
-    if(Math.abs(u*c+v*s)<=w*.5&&across<=halfWidth)
-      return span===seacourt&&across>seacourtKerb?level+seacourtRise:level
+    const along=u*c+v*s,end=w/2+(span===binsey?0:returnRun)
+    if(Math.abs(along)<=end&&across<=halfWidth)
+      return span===binsey?level:roadLevel(along,across,level,-end,end,causewayWalk)
   }
   return null
 }
@@ -77,8 +89,10 @@ export const schoolEast=landing(1),schoolWest=landing(-1)
 // gives 8 ft 9 in headway before the 1932 pipeline. Use as a proxy
 // for 1909 at the EA 56.14 m pool. Allow for the deck and rib flange.
 export const deckLevel=osneyPool+8.75*.3048+.516,turn=.079,cos=Math.cos(turn),sin=Math.sin(turn)
-export const footYaw=-1.34,footDrop=2.71,footLength=17.5
-export function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
+// The North Street kerb runs 2.6 m north of the road axis. Land on
+// the pavement above the bank, with room to turn behind the last post.
+export const footYaw=-1.34,footDrop=2.47,footLength=14.45
+export function footLevel(u){return deckLevel+osneySection.rise-footDrop*rampFraction(u/footLength,.07)}
 // Short spans over the backwater at Bridge Street and Swan Street.
 // Deck heights and simple timber parapets are inferred from the approaches.
 export const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,schoolAngle,19,2.36,schoolDeck]]
@@ -87,7 +101,10 @@ export function osneyDeck(a,b){
   if(deck!=null)return deck
   for(const [x,z,t,length,width,h] of spans){
     const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
-    if(Math.abs(u*c-v*s)<=length/2&&Math.abs(u*s+v*c)<=width/2)return h
+    const along=u*c-v*s,across=Math.abs(u*s+v*c)
+    if(Math.abs(along)<=length/2&&across<=width/2)
+      return x===-773&&along<=bridgeStreetWalk.north?
+        roadLevel(along,across,h,-length/2,bridgeStreetWalk.north,bridgeStreetWalk):h
   }
   const x=a+688,z=b-270
   const along=(a+713)*Math.cos(footYaw)-(b-277.3)*Math.sin(footYaw)
@@ -96,5 +113,5 @@ export function osneyDeck(a,b){
   const u=x*cos-z*sin
   if(u< -29||u>17)return null
   const v=Math.abs(x*sin+z*cos)
-  return v<=5.56?deckLevel+(v>3.865?.12:0):null
+  return v<=osneySection.edge?roadLevel(u,v,deckLevel,-29,17,osneySection):null
 }

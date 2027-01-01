@@ -178,9 +178,14 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   let shafts=root
   const gear=source.gear
   if(cart.frontY!==undefined){
-    shafts=frames[12].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
-    shafts.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
-    if(gear.angle)shafts.multiply(matrix.makeRotationY(gear.angle).setPosition(gear.pivotX,0,gear.pivotZ))
+    // Pitch the shafts independently around the kingbolt. Both tyres
+    // stay on the fore axle's crossfall while the horse changes grade.
+    const {u,v}=cart.body
+    shafts=frames[12].makeRotationY(yaw+gear.angle)
+      .multiply(matrix.makeRotationZ(Math.atan2(cart.h-cart.frontY,1.53)))
+      .multiply(matrix.makeRotationX(cart.frontRoll))
+      .setPosition(x+1.38*u,cart.frontY,z+1.38*v)
+      .multiply(matrix.makeTranslation(-1.38,0,0))
     frames[11].copy(shafts).multiply(pivot(matrix,1.38,.47,gear.frontRoll))
   }
   root.multiply(matrix.makeRotationX(cart.roll))
@@ -398,7 +403,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,displayTime,seatDriver,elevation,hands,shade)
+      draw(cart,rear.x,y,rear.z,yaw,cart.pitch,cart.distance,displayTime,seatDriver,elevation,hands,shade)
       if(cart.source.consignment)wharfHands(cart.source,root,crowd,yaw,elevation,shade,cart.distance)
       if(cart.distance<70){
         const axle=rearAxle(cart.kind)
@@ -407,13 +412,14 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
         if(cart.distance<24){
           // Reuse the measured wheel tracks, including the crossfall
           // under the front axle, as the light closes beneath each tyre.
-          const grade=(h-y)/2.91
+          const grade=Math.tan(cart.pitch)
           for(let i=0;i<(cart.frontY===undefined?1:2);i++){
             const at=i?1.38:axle
             const bank=-Math.tan(i?cart.frontRoll:cart.roll)
+            const angle=i?yaw+cart.source.gear.angle:yaw
             for(const side of [-.85,.85]){
-              shade(rear.x+at*u-side*v,(i?cart.frontY:cart.rearY)+side*bank,
-                rear.z+at*v+side*u,.254,.102,yaw,grade,bank)
+              shade(rear.x+at*u+side*Math.sin(angle),(i?cart.frontY:cart.rearY)+side*bank,
+                rear.z+at*v+side*Math.cos(angle),.254,.102,angle,grade,bank)
             }
           }
           // The shade directly beneath each shoe closes up as the hoof

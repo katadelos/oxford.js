@@ -5,21 +5,26 @@ import {osneyEast} from './osneyEast.js'
 import {osneyBridgeStreet} from './osneyBridgeStreet.js'
 import {entrance} from '../../architecture/door.js'
 import {schoolDeck,schoolEast,schoolWest,spans,deckLevel,turn,cos,sin,
-  footYaw,footDrop,footLength,footLevel} from './osneyLevels.js'
+  footYaw,footLength,footLevel,osneySection,bridgeStreetWalk} from './osneyLevels.js'
 import {framedSash} from '../../core/sash.js'
 import {osneyCemetery} from './osneyCemetery.js'
 import {osneyFrontages} from './osneyFrontages.js'
 import {frideswide} from './frideswide.js'
 import {botleyWest,gradeBotley} from './botley.js'
 import {osneyMill} from './osneyMill.js'
+import {gradeMillApproaches} from './castleMillCrossings.js'
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
+import {westBridgeRoad} from './westBridgeRoad.js'
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import * as T from 'three'
-import {placed} from '../../core/placement.js'
+import {placed,retain} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 
 export function gradeOsney(){
+  gradeMillApproaches()
   gradeBotley()
   gradeBay()
   // One level across the asphalt, blending back before the stream.
@@ -59,20 +64,30 @@ export function gradeOsney(){
   // reach either junction. Keep the middle of the backwater open.
   gradeTerrain(-782,272,-764,305,(x,z,h)=>{
     const [a,b]=grid(x,z),u=Math.abs(a+773),v=Math.abs(b-289)
-    if(v<4.8)return h
-    const blend=T.MathUtils.smoothstep(Math.max(u-3,v-10),0,5)
-    return T.MathUtils.lerp(-6.88,h,blend)
+    if(v<3.88)return h
+    const blend=T.MathUtils.smoothstep(Math.max(u-4,v-10),0,5)
+    return T.MathUtils.lerp(spans[0][5]-.014,h,blend)
   })
-  gradeTerrain(-737,250,-650,296,(x,z,h)=>{
+  // Carry the turnpike out to the EA road samples, not the low point
+  // on either quay. Keep the iron span and the twin sluices clear.
+  gradeTerrain(-761,250,-634,297,(x,z,h)=>{
     const [a,b]=grid(x,z)
     const u=(a+688)*cos-(b-270)*sin,v=Math.abs((a+688)*sin+(b-270)*cos)
-    if(u< -48||u>36||v>15)return h
-    // Leave both waterways clear. The cutwaters, island pier and
-    // abutments carry the road independently of the terrain grid.
-    if(u> -26&&u<10)return v<7?Math.min(h,-8.48):h
-    if(v>7&&u< -26&&b>278)return h
-    const blend=Math.min(1,Math.max(0,(u-19)/17,(-30-u)/18,(v-6)/8))
-    return h+(deckLevel-.004-h)*(1-blend)
+    if(u> -25.15&&u<10)return v<7?Math.min(h,-8.48):h
+    if(v>7&&u< -25&&b>278)return h
+    const west=u<0,d=west?-u-29:u-17,run=west?32:26
+    const blend=T.MathUtils.smoothstep(Math.max((d-run)/7,(v-6.1)/7),0,1)
+    const top=deckLevel-.015
+    const bed=top+((west?-6.86:-6.18)-top)*rampFraction(d/run)
+    return h+(bed-h)*(1-blend)
+  })
+  // The end bearer at North Street bears on the little triangular
+  // space between the backwater and the corner of East Street.
+  gradeTerrain(-722,285,-698,303,(x,z,h)=>{
+    const [a,b]=grid(x,z),c=Math.cos(footYaw),t=Math.sin(footYaw)
+    const d=(a+713)*c-(b-277.3)*t-footLength,v=Math.abs((a+713)*t+(b-277.3)*c)
+    const weight=T.MathUtils.smoothstep(d,-4,-1.7)*(1-T.MathUtils.smoothstep(Math.max(v,d),3,10))
+    return h+(footLevel(footLength)-.044-h)*weight
   })
 }
 const brick='#a1593d',red='#8d4837',stock='#ba9162',cream='#e8d7b9',ash='#c9b596',iron='#303335',slate='#565459',glass='#394849'
@@ -465,15 +480,58 @@ export function* osney(s){
   }
   malt.box(0,12.89,.9,.25,.29,2.51,iron)
   malt.sign('CITY  MALTINGS',0,10.31,.343,9.36,.823,'#423229',cream)
+  osneyBridges(s)
+  // Keep the river walk and both ends of the footbridge open.
+  for(const [a,b] of [[-723,309],[-737,323],[-788,332],[-809,355],[-790,469],[-879,410],[-867,432],[-707,195],[-713,139],[-706,112],[-699,78],[-675,35],[-667,-4]])tree(s,a,b,8+rand()*6)
+}
+
+// Both backwater bridges use timber guards. The road carries two walks
+// and a setted middle. At the school leave the transverse deck
+// planks exposed. Bearers and bracing inferred from the spans.
+export function osneyBridges(s){
   for(const [x,z,t,length,width,h] of spans){
     const base=s.level(x,z),f=placed(base,x,z,t,h-base.height)
-    f.box(0,-.12,0,length,.24,width,'#95866e')
-    const railLength=x===-773?10.6:length
+    const walk=h===schoolDeck,railLength=walk?length:10.6
+    const rail=retain(f,'osney-timber-parapet')
+    if(walk){
+      const n=Math.ceil(length/.245),step=length/n
+      for(let i=0;i<n;i++){
+        const u=(i+.5-n/2)*step
+        f.box(u,-.051,0,step-.006,.102,width,'#958165')
+        for(const k of both)f.cyl(u,-.002,k*.93,.015,.015,.007,iron,8)
+      }
+    }else{
+      f.box(0,-.117,0,length,.202,width,'#8e7e68')
+      // Return the walks before the two junctions. A carriage can turn
+      // across the ends of the planking without mounting a kerb.
+      const {north}=bridgeStreetWalk
+      westBridgeRoad(f,{...bridgeStreetWalk,stations:[-length/2,north],level:()=>0})
+      bridgeSurface(f,{stations:[north,length/2],half:width/2,level:()=>0,stone:true})
+    }
+    const n=walk?2:6
+    for(let i=0;i<=n;i++){
+      const v=(i/n-.5)*(width-.5)
+      f.box(0,walk?-.255:-.423,v,length,.314,.201,'#524638')
+    }
     for(const k of both){
-      const v=k*width/2
-      for(let i=-4;i<=4;i++)f.box(i*railLength/8,.37,v,.145,1.19,.145,'#524638')
-      for(const y of [.45,.93])f.box(0,y,v,railLength+.13,.105,.12,'#766650')
-      f.obstacle(0,v,railLength,.16)
+      const v=k*width/2,u=k*(walk?6.42:5.24)
+      masonry(f,u,-1.68,0,1.06,2.66,width+.28,'#967f69',0,'rubble')
+      f.box(u,-.441,0,1.17,.282,width+.395,ash)
+      f.box(0,-.159,v,railLength,.317,.165,'#524638')
+      for(let i=-4;i<=4;i++){
+        const x=i*railLength/8
+        rail.box(x,.37,v,.145,1.19,.145,'#524638')
+        for(const y of [-.167,.45,.93])rail.cyl(x,y,v+k*.08,.025,.025,.021,iron,6,0,pi/2)
+      }
+      for(const y of [.45,.93])rail.box(0,y,v-k*.101,railLength+.13,.105,.087,'#766650')
+      f.obstacle(0,v-k*.035,railLength+.145,.22)
+    }
+    if(walk){
+      f.box(0,-.493,0,.246,.184,width,'#665139')
+      for(const k of both){
+        f.box(0,-1.34,k*.93,.214,1.86,.214,'#665139')
+        f.beam(0,-1.28,k*.93,0,-.578,k*.13,.123,'#665139')
+      }
     }
   }
   const base=s.level(-688,270)
@@ -522,28 +580,42 @@ export function* osney(s){
     }
     deck.box(0,-.137,z,2*half,.228,.368,metal)
   }
-  deck.box(-6,.067,0,46,.14,10.65,'#94846c')
+  deck.box(-6,.055,0,46,.127,10.65,'#94846c')
+  westBridgeRoad(deck,{...osneySection,stations:[-29,17],level:()=>.133,inset:.335})
   // Timber walk from the south parapet to North Street, kept clear
   // of the carriage road. East Street ends at the island corner.
   const walk=placed(base,-713,277.3,footYaw,footLevel(0)-base.height)
-  const slope=-Math.atan2(footDrop,footLength)
+  const fall=u=>footLevel(u)-walk.datum
   for(let i=0;i<70;i++){
-    const u=footLength*(i+.5)/70
-    walk.box(u,-.07-u*footDrop/footLength,0,.246,.14,1.76,'#896e51',0,slope)
+    const a=footLength*i/70,b=footLength*(i+1)/70,drop=fall(b)-fall(a)
+    const angle=Math.atan2(drop,b-a)
+    walk.box((a+b)/2,(fall(a)+fall(b))/2-.072,0,Math.hypot(b-a,drop)-.004,.14,1.76,'#896e51',0,angle)
   }
+  walk.box(footLength-.39,fall(footLength)-.692,0,1.02,1.08,1.91,'#978269')
   for(const k of both){
-    for(const y of [-.2,.54,1.01])walk.beam(0,y,k*.84,footLength,y-footDrop,k*.84,.106,'#634b36')
-    for(let i=0;i<=10;i++)walk.box(footLength*i/10,.43-footDrop*i/10,k*.84,.105,1.21,.105,metal)
-    walk.obstacle(footLength/2,k*.84,footLength,.1)
+    const timber=retain(walk,'osney-inclined-walk')
+    for(let i=0;i<=10;i++){
+      const u=footLength*i/10
+      timber.box(u,.43+fall(u),k*.84,.105,1.21,.105,metal)
+      if(i){
+        const a=footLength*(i-1)/10
+        for(const y of [-.2,.54,1.01])timber.beam(a,y+fall(a),k*.84,u,y+fall(u),k*.84,.106,'#634b36')
+      }
+    }
+    for(const u of [footLength*.3,footLength*.7]){
+      const base=-9.18-walk.datum,head=fall(u)-.171
+      walk.box(u,(base+head)/2,k*.741,.175,head-base,.175,'#554532')
+      walk.beam(u,head-.67,k*.741,u,head-.046,0,.121,'#665139')
+    }
+    walk.obstacle(footLength/2,k*.84,footLength+.105,.106)
     const z=5.26*k
-    deck.box(-6,.142,k*4.58,46,.23,1.43,ash)
     // Two open stone panels west and one east. Leave the landing
     // through the south wall at the far end of the western culvert.
     function parapet(left,right,panels){
       const mid=(left+right)/2,w=right-left
       deck.box(mid,.46,z,w,.48,.47,'#998b73')
       deck.box(mid,1.37,z,w,.15,.55,ash)
-      deck.obstacle(mid,z,w,.46)
+      deck.obstacle(mid,z,w,.47)
       let start=left
       for(const x of panels){
         const end=x-.56
@@ -564,6 +636,7 @@ export function* osney(s){
     for(const side of both){
       const x=side*(half+.67)
       masonry(deck,x,-.99,k*5.48,1.34,5.08,.82,'#a4967d',0,'ashlar')
+      deck.obstacle(x,k*5.48,1.49,.98)
       for(const y of [-.53,.01,.18,1.54])deck.box(x,y,k*5.48,1.49,.13,.98,ash)
       for(let j=0;j<8;j++){
         const a=side*(half-.52*j),b=a-side*.52
@@ -576,7 +649,12 @@ export function* osney(s){
         }
         deck.cyl(a,-.084,z+k*.16,.064,.064,.046,metal,8,0,pi/2)
       }
-      deck.beam(side*(half-4.16),arch(half-4.16),z,0,arch(0),z,.26,metal)
+      // Follow the six ribs all the way into the crown. A straight
+      // chord here lifts clear of the outer framing near the quarter span.
+      for(let i=0;i<10;i++){
+        const a=side*(half-4.16)*(1-i/10),b=side*(half-4.16)*(1-(i+1)/10)
+        deck.beam(a,arch(a),z,b,arch(b),z,.26,metal)
+      }
     }
     deck.box(0,.035,z,2*half,.57,.26,metal)
     for(const y of [-.235,.15,1.38])deck.box(0,y,z,2*half,.09,.34,metal)
@@ -606,6 +684,4 @@ export function* osney(s){
     plate.sign('OXFORD LOCAL BOARD',0,.798,.194,.649,.1,cream,iron)
     plate.sign('1888',0,.696,.194,.24,.081,'#927d50',iron)
   }
-  // Keep the river walk and both ends of the footbridge open.
-  for(const [a,b] of [[-723,309],[-737,323],[-788,332],[-809,355],[-790,469],[-879,410],[-867,432],[-707,195],[-713,139],[-706,112],[-699,78],[-675,35],[-667,-4]])tree(s,a,b,8+rand()*6)
 }

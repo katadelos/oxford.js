@@ -5,7 +5,6 @@ import {witneyEnds} from '../districts/north/witneyBridgeLevels.js'
 import {crawleyEnds} from '../districts/north/crawleyMillLevels.js'
 import {aristotleEnds} from '../districts/north/aristotleLevels.js'
 import {hayfieldEnds} from '../water/canalBankLevels.js'
-import {bridges as canalBridges} from '../water/canalLevels.js'
 import {arches as northCanalArches} from '../water/northCanalLevels.js'
 import {thruppEnds,sparrowgapBanks} from '../districts/north/thruppLevels.js'
 import {cherwellDecks} from '../districts/east/magdalenLevels.js'
@@ -38,7 +37,6 @@ const valley=[
 const oxford=[
   ...rows({broadLevels,parksDecks,aristotleEnds,hayfieldEnds,thruppEnds,sparrowgapBanks,
     cherwellDecks,plainCrossings,librarySteps}),
-  spanEnds('canalEnds',canalBridges),
   spanEnds('northCanalEnds',northCanalArches),
   {key:'libraryBlocks',read:()=>libraryBlocks,write:(rows,make)=>libraryAisles(make(rows))},
   {key:'theatreDecks',read:()=>theatreDecks,write:rows=>{for(const [points,y] of rows)deck(points,y)}}

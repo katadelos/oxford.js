@@ -27,17 +27,21 @@ export function driverSeat(kind){
 export function carriagePose(picture,elevation){
   const {rear,horse,u,v}=picture.body
   // The route datum stays put when a longer body puts its back wheels
-  // further aft. Pitch through the tyre contacts and the team centre.
+  // further aft. A two-wheeler takes its pitch from the team. On a
+  // four-wheeler the horse can be over the crest before either axle.
   const axle=rearAxle(picture.kind),a=rear.x+u*axle,b=rear.z+v*axle
   const l=elevation(a+v*.85,b-u*.85),r=elevation(a-v*.85,b+u*.85)
   picture.rearY=(l+r)/2
   picture.h=elevation(horse.x,horse.z)
-  picture.y=picture.rearY-axle*(picture.h-picture.rearY)/(2.91-axle)
   picture.roll=Math.atan2(l-r,1.7)
   if(axle){
     const x=rear.x+1.38*u,z=rear.z+1.38*v
-    const left=elevation(x+v*.85,z-u*.85),right=elevation(x-v*.85,z+u*.85)
+    const {angle}=picture.source.gear,c=Math.cos(angle),s=Math.sin(angle)
+    const dx=.85*(v*c-u*s),dz=.85*(u*c+v*s)
+    const left=elevation(x+dx,z-dz),right=elevation(x-dx,z+dz)
     picture.frontY=(left+right)/2
     picture.frontRoll=Math.atan2(left-right,1.7)
-  }
+    picture.pitch=Math.atan2(picture.frontY-picture.rearY,1.38-axle)
+  }else picture.pitch=Math.atan2(picture.h-picture.rearY,2.91)
+  picture.y=picture.rearY-axle*Math.sin(picture.pitch)
 }

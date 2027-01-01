@@ -1,4 +1,4 @@
-import {MathUtils} from 'three'
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 
@@ -11,8 +11,7 @@ const ends=[]
 export {ends as aristotleEnds}
 function profile(x){
   const u=Math.abs(x)
-  if(u<6)return crown-.014*u*u
-  return MathUtils.lerp(crown-.504,ends[x>0?1:0],(u-6)/14)
+  return crown+(ends[Number(x>0)]-crown)*rampFraction(u/20,.32)
 }
 export function aristotleDeck(A,B){
   if(Math.abs(A-a)>21||Math.abs(B-b)>7)return null

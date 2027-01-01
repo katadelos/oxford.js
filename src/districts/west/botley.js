@@ -1,10 +1,12 @@
-import {Mesh,MeshLambertMaterial,PlaneGeometry} from 'three'
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
+import {westBridgeRoad} from './westBridgeRoad.js'
+import {retain} from '../../core/placement.js'
 import {bulstake} from './bulstake.js'
 import {material} from '../../architecture/materials.js'
 import {stoneBridge} from '../../architecture/stoneBridge.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
 import {run,face,pitch,wall,opening,sash,stack,brick,iron,cream,stone,slate,pi,sides} from '../../architecture/range.js'
-import {crossings,binsey,decks,seacourt,seacourtKerb,seacourtRise} from './osneyLevels.js'
+import {crossings,binsey,decks,seacourt,causewayWalk,returnRun} from './osneyLevels.js'
 import {botleyVillage} from './botleyVillage.js'
 import {botleyNorth} from './botleyNorth.js'
 import {botleySouth} from './botleySouth.js'
@@ -13,10 +15,7 @@ import {range,works,loading,terrace} from './thomasFabric.js'
 import {tree,standard} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {grid,angle,world} from '../../survey/southRoads.js'
-import {recordFlag} from '../../survey/streetProfile.js'
-import {layPaving} from '../../survey/flagstones.js'
-import {setts} from '../../landscape/sett.js'
+import {grid} from '../../survey/southRoads.js'
 
 const red='#9e5139',buff='#b79362',blue='#393e44'
 
@@ -117,19 +116,19 @@ export function gradeBotley(){
     return h+Math.max(0,-7.14-h)*Math.min(1,Math.max(0,1-edge/2.7))
   })
   for(const span of decks){
-    const [x,z,t,w,,level,depth=2.04,landing=2.1]=span
-    const c=Math.cos(t),s=Math.sin(t)
-    const reach=w/2+(span===seacourt?32:24)
-    gradeTerrain(x-reach,z-28,x+reach,z+28,(X,Z,h)=>{
+    const [x,z,t,w,,level,depth]=span
+    const c=Math.cos(t),s=Math.sin(t),reach=w/2+38
+    const half=span===binsey?5.35:7.35
+    gradeTerrain(x-reach,z-reach,x+reach,z+reach,(X,Z,h)=>{
       const [a,b]=grid(X,Z),u=Math.abs((a-x)*c+(b-z)*s),v=Math.abs((b-z)*c-(a-x)*s)
-      // Keep the eastern approach above the bypass as it turns along
-      // the north verge. Let the mill yard resume just past the parapet.
-      const dist=span===seacourt?Math.max((u-w/2-3)*.64,(v-7.7)*3):Math.max(u-w/2,v-6.7)
-      if(dist>=17)return h
-      const core=Math.max(0,Math.min(1,(w/2-u-landing)/3.5))
-      const target=level-.056-depth*core
-      const k=Math.max(0,dist/17)
-      return h+(target-h)*(1-(span===seacourt?k*k*(3-2*k):k))
+      // Hold the last terrain triangle under the end course, including
+      // on the skew at Binsey. Keep the earthwork back from the lasher.
+      const d=u-w/2-(span===binsey?0:returnRun),margin=Math.max(0,(v-half)/(span===binsey?4:6))
+      if(d>=31||margin>=1)return h
+      const core=Math.max(0,Math.min(1,(-d-4.2)/(span===binsey?3.5:1.8)))
+      const target=level-.016-depth*core
+      const k=Math.max(margin,(d-2)/(span===binsey?21:29))
+      return k>=1?h:h+(target-h)*(1-k*k*(3-2*k))
     })
   }
   // Bring the park path onto the south landing without grading the channel.
@@ -139,33 +138,6 @@ export function gradeBotley(){
     const ramp=-6.99+.063*(b-102)
     return h+Math.max(0,ramp-h)*Math.min(1,Math.max(0,(12-edge)/9))
   })
-}
-
-// The streets on both banks use granite setts. Carry their transverse
-// courses over the arch fill between two courses of flags and a kerb.
-function bridgePaving(f,y,length){
-  const road=new PlaneGeometry(length,2*seacourtKerb).rotateX(-pi/2).translate(0,y,0)
-  const {position,uv}=road.attributes
-  for(let i=0;i<position.count;i++)uv.setXY(i,position.getZ(i)/4,position.getX(i)/4)
-  const deck=new Mesh(road,new MeshLambertMaterial({map:setts(),color:'#f0e8da'}))
-  deck.receiveShadow=true
-  f.add(deck)
-  f.box(0,y-.102,0,length,.176,13.39,'#897d6c')
-  const flags=[],top=y+seacourtRise,edge=6.24
-  const line=[f.survey(-length/2,0),f.survey(length/2,0)]
-  for(const k of sides){
-    const rows=[seacourtKerb,seacourtKerb+.19,5.64,edge]
-    for(let row=0;row<3;row++){
-      const z=k*rows[row],Z=k*rows[row+1],shift=row===1?.5:0
-      for(let i=0;i<length+shift;i++){
-        const left=Math.max(0,i-shift)-length/2,right=Math.min(length,i+1-shift)-length/2
-        const x=k>0?left:right,X=k>0?right:left
-        flags.push(x,top,z,X,top,z,X,top,Z,x,top,Z,row?(i+row*2+k)%8:8)
-      }
-    }
-    recordFlag?.(...world(...f.survey(0,k*(edge+seacourtKerb)/2)),f.yaw-angle,length,edge-seacourtKerb,k,line,true,seacourtRise)
-  }
-  layPaving(f,flags)
 }
 
 // Botley sheet, milestone and mill head, c.1900. The two banks give
@@ -183,25 +155,7 @@ export function botleyBridge(){
   ]
   stoneBridge(f,{length,width:13.39,base:y-4.68,bed:()=>y-.19,wall,arches,
     ringWidth:.42,dress:['#af997a','#b6a486','#c1ae8c','#b4a186']})
-  bridgePaving(f,y,length)
-  f.footprint(0,0,length,13.39)
-  for(const side of sides){
-    const z=side*6.47
-    f.box(0,y-.176,side*6.67,length,.187,.31,cap)
-    f.box(0,y+.432,z,length,1.052,.46,wall)
-    f.block(0,z,length,.46,false)
-    const count=29,step=(length-1.56)/count
-    for(let i=0;i<count;i++){
-      const x=(i+.5-count/2)*step
-      f.box(x,y+1.042,z,step-.009,.175,.606,coping(cap))
-    }
-    for(const k of sides){
-      const x=k*(length/2-.39)
-      f.box(x,y+.273,z,.78,1.64,.786,wall)
-      f.box(x,y+1.195,z,.91,.2,.929,coping(cap))
-      f.block(x,z,.78,.786,false)
-    }
-  }
+  causewayWalks(f,y,length,wall,cap)
   // The OS marks M.S. at the north edge opposite the boundary stone.
   // Set it into the parapet to leave the walk clear. Head and lettering
   // inferred from the treatment along the same road at Barnard Gate.
@@ -212,52 +166,101 @@ export function botleyBridge(){
   marker.sign('OXFORD 1',0,y+.594,.132,.658,.143,pale,ink)
   marker.obstacle(0,0,.734,.256)
 }
-function causeway(s){
-  botleyBridge()
-  const [a,b,angle,length,,height]=binsey
-  const bridge=site(0,0,a,b,angle),y=height-bridge.height
-  bridge.box(0,y-.17,0,length,.34,5.34,'#876f55')
+// A level stone course under each parapet, with drips at both edges
+// of the jointed coping. Return the flags to the projecting end piers.
+function causewayWalks(f,y,length,wall,cap){
+  const half=length/2,end=half+returnRun
+  f.box(0,y-.102,0,length,.176,13.39,'#897d6c')
   for(const k of sides){
-    bridge.box(k*11.58,y-1.81,0,1.42,3.28,5.68,stone)
-    const z=2.57*k
-    for(let i=-7;i<=7;i++)bridge.box(i*2.05,y+.41,z,.17,1.33,.17,'#534637')
-    for(const h of [.52,1.04])bridge.box(0,y+h,z,length,.124,.14,'#75604b')
-    bridge.obstacle(0,z,length,.18)
+    // The masonry return retains the bank under the last course of flags.
+    f.box(k*(half+returnRun/2),y-1.968,0,returnRun,3.908,2*causewayWalk.edge,wall)
   }
-  for(const [x,z,t,w,n,level] of crossings){
-    const p=site(0,0,x,z,t),bay=w/n
-    // Shift the bridge onto the fixed crossing datum after terrain grading.
-    const y=level-p.height
-    p.box(0,y-.193,0,w,.378,13.25,'#93816d')
-    p.footprint(0,0,w,13.25)
-    for(let i=0;i<=n;i++){
-      const u=bay*i-w/2
-      p.box(u,y-1.52,0,1.15,2.73,13.48,'#988268')
-      if(i===n)break
-      for(let j=0;j<16;j++){
-        const a=(j+.5)*pi/16,r=(bay-1.08)/2
-        const rise=1.23*Math.sin(a)
-        const width=r*(Math.cos(j*pi/16)-Math.cos((j+1)*pi/16))
-        const v=u+bay*.5+r*Math.cos(a)
-        p.box(v,y-1.04+rise/2,0,width+.04,1.82-rise,13.39,stone)
-        for(const k of sides){
-          const b=(j+1)*pi/16,A=j*pi/16
-          p.beam(u+bay*.5+r*Math.cos(A),y-1.82+1.23*Math.sin(A),6.7*k,
-            u+bay*.5+r*Math.cos(b),y-1.82+1.23*Math.sin(b),6.7*k,.282,cream)
-        }
-      }
+  westBridgeRoad(f,{...causewayWalk,stations:[-end,-half,half,end],level:()=>y})
+  f.footprint(0,0,length,13.39)
+  for(const side of sides){
+    const z=side*6.47
+    f.box(0,y-.176,side*6.67,length,.187,.31,cap)
+    f.box(0,y+.432,z,length,1.052,.46,wall)
+    f.block(0,z,length,.46,false)
+    const count=Math.round((length-1.56)/1.19),step=(length-1.56)/count
+    for(let i=0;i<count;i++){
+      const x=(i+.5-count/2)*step
+      f.box(x,y+1.042,z,step-.009,.175,.606,coping(cap))
     }
     for(const k of sides){
-      p.box(0,y-.02,k*5.66,w,.213,1.64,stone)
-      p.box(0,y+.48,k*6.47,w,.993,.45,'#aa9274')
-      p.box(0,y+1.04,k*6.47,w+.12,.155,.61,cream)
-      p.block(0,k*6.47,w,.45,false)
-      for(const j of sides){
-        p.box(j*w/2,y+.42,k*6.47,.87,1.52,.86,stone)
-        p.box(j*w/2,y+1.21,k*6.47,.984,.18,.978,cream)
-      }
+      const x=k*(half-.39)
+      f.box(x,y+.273,z,.78,1.64,.786,wall)
+      f.box(x,y+1.195,z,.91,.2,.929,coping(cap))
+      f.block(x,z,.78,.786,false)
     }
   }
+}
+
+// OS plot 45 and Seven Arches on the Botley sheet. Infer segmental
+// rings and projecting springers. Let each face follow its barrel.
+function reliefArches([x,z,t,w,n,level]){
+  const f=site(0,0,x,z,t),y=level-f.datum
+  const wall=material('rubble',n===7?'#a18a6c':'#aa9677'),cap=material('ashlar','#c3b28d')
+  const bay=w/n,span=bay-1.15,spring=y-1.82
+  const arches=Array.from({length:n},(_,i)=>({
+    x:(i+.5-n/2)*bay,span,spring,rise:1.23,stones:n===7?19:27
+  }))
+  stoneBridge(f,{length:w,width:13.39,base:y-4.12,bed:()=>y-.19,wall,arches,
+    ringWidth:.32,dress:['#ad9878','#b9a382','#c1ad89','#b6a17e']})
+  for(const k of sides)for(let i=1;i<n;i++){
+    const x=(i-n/2)*bay
+    f.box(x,spring-.75,6.74*k,1.13,1.42,.32,wall)
+    f.box(x,spring-.079,6.79*k,1.21,.156,.44,cap)
+  }
+  causewayWalks(f,y,w,wall,cap)
+}
+
+// Binsey Lane. The timber bents, rail joints and compacted covering
+// are inferred. Set each guard post above a cross bearer and keep the
+// narrow wearing course clear of its feet.
+export function binseyBridge(){
+  const [a,b,angle,length,,height]=binsey
+  const f=site(0,0,a,b,angle),y=height-f.datum
+  const rail=retain(f,'binsey-guard'),wood='#69523f',pine='#886b4d'
+  bridgeSurface(f,{stations:[-length/2,length/2],half:2.49,level:()=>y,stone:false})
+  f.box(0,y-.146,0,length,.268,5.34,'#876f55')
+  for(let i=-3;i<=3;i++)f.box(0,y-.48,.776*i,23.74,.41,.21,wood)
+  const pitch=11.58/6
+  for(let i=-7;i<=7;i++){
+    const x=i*pitch
+    f.box(x,y-.374,0,.22,.23,5.54,wood)
+    for(const k of sides){
+      // At the fork the park road cuts diagonally across the last
+      // bearer. Finish that guard at the abutment, one post earlier.
+      if(k<0&&i===7)continue
+      const z=k*2.574
+      rail.box(x,y+.31,z,.17,1.51,.17,wood)
+      for(const h of [-.35,.5,1])rail.cyl(x,y+h,z+k*.092,.031,.031,.031,iron,6,0,pi/2)
+    }
+  }
+  const abutment=material('rubble','#aa9778')
+  for(const k of sides){
+    f.box(k*11.58,y-2.39,0,1.42,3.42,5.68,abutment)
+    f.box(k*11.58,y-.591,0,1.56,.171,5.82,stone)
+    f.box(k*13.425,y-1.67,0,2.27,2.79,5.36,abutment)
+    const z=2.57*k,from=-7*pitch-.087,to=(k<0?6:7)*pitch+.087
+    const centre=(from+to)/2
+    for(const h of [.52,1.04])rail.box(centre,y+h,z-.111*k,to-from,.124,.094,pine)
+    f.obstacle(centre,z-.035*k,to-from,.248)
+  }
+  for(const x of [-3,0,3].map(i=>i*pitch)){
+    f.box(x,y-.816,0,.31,.265,5.32,pine)
+    for(const z of [-2.32,0,2.32])f.box(x,y-2.14,z,.31,2.48,.31,wood)
+    for(const k of sides)f.beam(x,y-1.81,2.32*k,x,y-.94,k*1.22,.164,pine)
+  }
+}
+export function causeway(){
+  botleyBridge()
+  binseyBridge()
+  for(const span of crossings)reliefArches(span)
+}
+
+function causewayTrees(s){
   for(const [x,z] of [[-1906,194],[-1902,222],[-1715,211],[-1632,216],[-1570,259],[-1522,257],[-1472,224],[-1313,314]])tree(s,x,z,9,1897)
 }
 
@@ -391,7 +394,7 @@ function gardens(s){
     }
   }
   yard.block(3,6,2.5,3.13,false)
-  for(const [x,z,h] of [[-1960,178,13],[-1961,254,7],[-1930,225,8],[-1977,206,10],
+  for(const [x,z,h] of [[-1960,178,13],[-1961,254,7],[-1930,225,8],[-1977,207.8,10],
     [-1994,228,11],[-2060,181,7],[-2053,165,11],[-2011,171,12],[-1979,176,8],
     [-2123,174,8],[-2149,211,8],[-2183,213,9],[-2192,254,9],
     [-2228,158,9],[-2196,193,11],[-2140,282,7],[-2093,277,10],[-2090,136,9],
@@ -424,7 +427,8 @@ function village(s){
 }
 
 export function botleyWest(s){
-  causeway(s)
+  causeway()
+  causewayTrees(s)
   botleyNorth(houses)
   botleySouth(houses,bay)
   botleyParade(houses)

@@ -230,11 +230,27 @@ function bridge(s){
       g.cyl(x,.667,.056,.152,.152,.117,buff,10,0,pi/2)
     }
   }
+  // Bolt the cross-bearers under the panel posts. The return of each
+  // iron flange can be seen from the lower path. Section inferred.
+  for(const k of sides){
+    f.box(1.77*k,-.484,0,.247,.046,len,blue)
+    f.box(1.77*k,-.086,0,.232,.042,len,blue)
+  }
+  for(let i=1;i<35;i++){
+    const z=(i/35-.5)*len
+    f.box(0,-.448,z,3.52,.105,.125,blue)
+    f.box(0,-.501,z,3.575,.025,.19,blue)
+    for(const k of sides){
+      f.box(1.863*k,-.292,z,.033,.36,.137,blue)
+      for(const y of [-.17,-.406])f.cyl(1.887*k,y,z,.026,.026,.031,trim,8,0,pi/2)
+    }
+  }
   for(const b of [16,22.9,35.7]){
     const z=(b-26)*scale
     masonry(f,0,-4.769,z,4.369,8.93,1.247,buff,0,'ashlar')
     f.block(0,z,4.369,1.247)
     for(const k of sides){
+      f.obstacle(2.23*k,z,1.151,1.558)
       f.box(2.23*k,-3.921,z,1.109,10.681,1.494,bath)
       for(let j=0;j<10;j++)f.box(2.23*k,.942-j*.686,z,1.151,.647,1.558,buff)
       f.box(2.23*k,1.408,z,1.314,.207,1.748,trim)

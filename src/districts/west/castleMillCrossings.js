@@ -1,4 +1,4 @@
-import {BufferGeometry,Float32BufferAttribute,Mesh,MeshLambertMaterial,Color,Vector3} from 'three'
+import {Color,Vector3,MathUtils} from 'three'
 import {site} from '../../core/site.js'
 import {placed,retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
@@ -11,9 +11,9 @@ import {samples,sweep} from '../../architecture/geometry/surfaces.js'
 import {solidLoft} from '../../architecture/geometry/solids.js'
 import {jointedArch,stoneBed} from '../../architecture/masonry/jointedStone.js'
 import {profile,course} from '../../architecture/geometry/moulding.js'
-import {setts} from '../../landscape/sett.js'
-import {angle,world} from '../../survey/southRoads.js'
-import {recordFlag} from '../../survey/streetProfile.js'
+import {gradeTerrain} from '../../landscape/terrain.js'
+import {grid} from '../../survey/southRoads.js'
+import {westBridgeRoad} from './westBridgeRoad.js'
 import {east,west,water} from './castleMillPlan.js'
 import {millBridges,bridgeRoad,kerbRise,bankStation} from './castleMillBridgeLevels.js'
 
@@ -23,7 +23,7 @@ const reds=['#944e37','#a05c43','#824736','#874a35'].map(c=>reliefColour(c,'bric
 const iron=material('iron','#353839'),dress='#c6b89d'
 const limestone=['#bcac92','#c5b499','#b4a488','#bfaf92'].map(c=>reliefColour(c,'weatheredAshlar'))
 const flags=['#b7ad98','#c2b6a0','#b7aa95','#bcaf99']
-const flagTints=flags.map(c=>new Color(c)),kerbTint=new Color(dress),fill=new Color('#8b806e')
+const fill=new Color('#8b806e')
 
 const bed=-.156
 
@@ -44,78 +44,51 @@ function pier(f,wall,ends,base,buriedEnd){
   stone(f,wall,ends.map(([x,X,v])=>[[x,base,v],[X,base,v],[X,bed,v],[x,bed,v]]),buriedEnd)
 }
 
-// Break the joints by half a flag between courses, including the ramps.
-// The kerb returns precisely to the street grade used by the walker.
+// Keep the hollow through the arches. Pick up the ramp under the last
+// terrain cell and carry the same fall out beyond its last flag, tapering
+// the earthwork at the sides before the lower quay and adjoining plots.
+export function gradeMillApproaches(){
+  for(const bridge of millBridges){
+    const {x,z,c,t,edge,end,west,east}=bridge
+    const r=Math.max(west,east)+edge+10
+    gradeTerrain(x-r,z-r,x+r,z+r,(X,Z,h)=>{
+      const [a,b]=grid(X,Z),u=(a-x)*c+(b-z)*t,v=Math.abs((b-z)*c-(a-x)*t)
+      const d=Math.abs(u)-end,run=Math.abs(u)-(u<0?west:east)
+      if(d< -7||run>6||v>edge+5)return h
+      const side=MathUtils.smoothstep(v,edge+.6,edge+5)
+      const weight=MathUtils.smoothstep(d,-7,-4)*(1-side)*(1-MathUtils.smoothstep(run,-2,6))
+      const bed=bridgeRoad(bridge,u)-.016-.067*(1-MathUtils.smoothstep(d,-4,0))
+      return h+(bed-h)*weight
+    })
+  }
+}
+
 function roadway(f,bridge){
-  const {flat,end,edge,kerb,top,bearing}=bridge
-  const vertices=[],uv=[],indices=[],shades=[],slab=mouldings(f,640)
-  const height=u=>bridgeRoad(bridge,u)-top
-  const widths=[-kerb,-kerb+.32,kerb-.32,kerb]
-  const breaks=[-end,-flat,flat,end]
-  for(const [j,u] of breaks.entries()){
-    for(const [i,v] of widths.entries()){
-      const n=vertices.length/3
-      vertices.push(u,height(u),v)
-      uv.push(v/4,u/4)
-      const tint=i===0||i===3?.66:.94
-      shades.push(tint,tint*.94,tint*.87)
-      if(j&&i)indices.push(n-5,n-4,n-1,n-1,n-4,n)
-    }
-    if(!j)continue
-    const a=breaks[j-1],length=u-a,mid=(u+a)/2
-    // Only Quaking exposes a flat underside. Carry the ramps down to
-    // the foundations. The vaulted sections rise to the deck bearing.
-    if(j===2){
-      for(const k of sides){
-        const v=k*edge
-        slab(fill,[a,bed,v],[u,bed,v],[u,0,v],[a,0,v])
-      }
-      if(bridge.id==='quaking')
-        slab(new Color('#675d50'),[a,bed,-edge],[u,bed,-edge],[u,bed,edge],[a,bed,edge])
-    }else{
-      const low=water-top-.56
-      const {vertices,pose}=wallInfill(f,quay)
-      for(const k of sides){
-        const x=k>0?a:u,X=k>0?u:a
-        // Retaining cheeks follow the grade, with no hidden top skin.
-        for(const [p,h] of [[x,low],[X,low],[X,height(X)],[x,low],[X,height(X)],[x,height(x)]])
-          new Vector3(p,h,k*edge).applyMatrix4(pose).toArray(vertices,vertices.length)
-      }
-    }
-    const count=Math.ceil(length/1.07)
-    for(const k of sides){
-      const v=k*(kerb+edge)/2
-      const point=(x,w,y)=>[x,height(x)+y,k*w]
-      // Continuous bedding closes the joints. Only the kerb and the
-      // outer edge need exposed risers, even at the split on the island.
-      const rise=kerbRise-.008
-      slab(fill,point(a,kerb,rise),point(a,edge,rise),point(u,edge,rise),point(u,kerb,rise))
-      for(const w of [edge,kerb])
-        slab(kerbTint,point(a,w,-.007),point(u,w,-.007),point(u,w,kerbRise),point(a,w,kerbRise))
-      const rows=Math.ceil((edge-kerb-.19)/.96)
-      for(let r=0;r<=rows;r++){
-        const left=r?kerb+.19+(r-1)*(edge-kerb-.19)/rows:kerb
-        const right=r?kerb+.19+r*(edge-kerb-.19)/rows:kerb+.19
-        const shift=r%2?.5:0
-        for(let i=0;i<count+shift;i++){
-          const p=a+Math.max(i-shift,0)*length/count,q=a+Math.min(i+1-shift,count)*length/count
-          const at=(x,z)=>point(x,z,kerbRise)
-          slab(r?flagTints[(i+2*r+j)%4]:kerbTint,at(p+.005,left+.004),at(q-.005,left+.004),
-            at(q-.005,right-.004),at(p+.005,right-.004))
-        }
-      }
-      if(recordFlag)recordFlag(...world(...f.survey(mid,v)),-angle-bearing,length,edge-kerb,k,bridge,true)
+  const {flat,end,edge,kerb,top}=bridge
+  const slab=mouldings(f,640),height=u=>bridgeRoad(bridge,u)-top
+  const stations=[-end,-flat-3,-flat,flat,flat+3,end]
+  // The broadest iron foot or brick coping limits the clear walk.
+  const inset={hythe:.401,paceys:.35,quaking:.212,swan:.241}[bridge.id]
+  westBridgeRoad(f,{stations,kerb,edge,rise:kerbRise,level:height,inset})
+  // Only Quaking exposes a flat underside. Carry the ramps down to
+  // the foundations. The vaulted sections rise to the deck bearing.
+  for(const k of sides){
+    const v=k*edge
+    slab(fill,[-flat,bed,v],[flat,bed,v],[flat,0,v],[-flat,0,v])
+  }
+  if(bridge.id==='quaking')
+    slab(new Color('#675d50'),[-flat,bed,-edge],[flat,bed,-edge],[flat,bed,edge],[-flat,bed,edge])
+  const low=water-top-.56
+  const {vertices,pose}=wallInfill(f,quay)
+  for(const k of sides)for(const sign of sides){
+    const n=Math.ceil(end-flat)
+    for(let i=0;i<n;i++){
+      const a=sign*(flat+(end-flat)*i/n),b=sign*(flat+(end-flat)*(i+1)/n)
+      const x=k===sign?a:b,X=k===sign?b:a
+      for(const [p,h] of [[x,low],[X,low],[X,height(X)],[x,low],[X,height(X)],[x,height(x)]])
+        new Vector3(p,h,k*edge).applyMatrix4(pose).toArray(vertices,vertices.length)
     }
   }
-  const g=new BufferGeometry()
-  g.setAttribute('position',new Float32BufferAttribute(vertices,3))
-  g.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  g.setAttribute('color',new Float32BufferAttribute(shades,3))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  const deck=new Mesh(g,new MeshLambertMaterial({map:setts(),vertexColors:true}))
-  deck.castShadow=deck.receiveShadow=true
-  f.add(deck)
 }
 
 // OA fig.31 shows a soldier course springing directly from the brick
@@ -164,7 +137,7 @@ function rail(f,from,to,z,{bays,bars,post=.074,foot=.16,head=1.16}){
     for(let h=1;h<=bars;h++)
       r.box(x+step*h/(bars+1),(head+foot)/2,z,.027,head-foot,.029,iron)
   }
-  f.obstacle((from+to)/2,z,width+.16,.2)
+  f.obstacle((from+to)/2,z,width+post*1.65,Math.max(.16,post*1.65))
 }
 
 function coping(f,a,b,z,inset=.094){
@@ -229,6 +202,7 @@ function paceys(f,faces,ends){
       f.box(u,.651,v,.289,1.15,.306,iron)
       f.box(u,1.228,v,.326,.083,.34,iron)
       standard.cyl(u,1.307,v,.03,.218,.103,iron,4,0,0,pi/4)
+      f.obstacle(u,v,.289,.306)
     }
   }
 }
@@ -283,6 +257,7 @@ function quaking(f,faces,ends){
     masts.box(u,.648,v+.091,.193,1.137,.215,iron)
     masts.box(u,1.212,v+.091,.258,.08,.262,iron)
     masts.box(u,1.27,v+.091,.216,.042,.217,iron)
+    f.obstacle(u,v+.091,.193,.215)
   }
   // Set the foot on the line of the railing. A square projecting
   // bearing carries the outer part of the lamp base above the quay.

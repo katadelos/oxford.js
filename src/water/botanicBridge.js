@@ -2,6 +2,8 @@ import {Color} from 'three'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
 import {stoneBridge} from '../architecture/stoneBridge.js'
+import {bridgePaving} from '../architecture/bridgePaving.js'
+import {bridgeSurface} from '../architecture/bridgeRoad.js'
 import {stoneBalustrade} from '../architecture/balustrade.js'
 import {balustrade} from '../architecture/circulation/stairs.js'
 import {material} from '../architecture/materials.js'
@@ -10,14 +12,13 @@ import {profile,runMoulding} from '../architecture/geometry/moulding.js'
 import {revolve} from '../architecture/geometry/surfaces.js'
 import {collar} from '../architecture/craft/wrought.js'
 import {face,sides as both,pi} from '../architecture/range.js'
-import {recordFlag} from '../survey/streetProfile.js'
+import {layFlag} from '../survey/streetProfile.js'
 import {world,angle} from '../survey/southRoads.js'
-import {botanicRoads,bridge,bridgeBearing,bridgeLength,deck,parapet} from '../survey/botanicSurvey.js'
+import {botanicRoads,bridge,bridgeBearing,bridgeLength,deck,parapet,kerb,metal,flagsAt} from '../survey/botanicSurvey.js'
 
 const stone=material('weatheredAshlar','#bda889'),cap=material('ashlar','#d4c29f')
 const dress=['#c9b897','#d1bd98','#bca987','#c4ae8c']
 const foot=material('ashlar','#998768'),iron='#383937'
-const paving=['#bbaa90','#c3b499','#bbaa8e','#b5a789'].map(c=>new Color(c))
 
 // c.1901. Jaine, Oxoniensia 36, p.63, gives the five eyes over each
 // branch and single island arch. POX0560741 (1904) shows the downstream
@@ -117,13 +118,14 @@ function structure(f,level){
 // strip to the actual projecting post caps and the narrowest end of each
 // diagonal slab, without indexing the riverbed as pavement.
 function register(from,to,z,half){
-  const a=Math.max(0,from),b=Math.min(bridgeLength,to)
-  const d=Math.sign(z),width=Math.abs(z)-half-5.145
-  recordFlag?.(...world(...bridge((a+b)/2,d*(5.145+width/2))),-angle-bridgeBearing,b-a,width,d,botanicRoads[1][0],true)
+  const a=Math.max(0,from),b=Math.min(bridgeLength,to),lip=kerb+.19
+  const d=Math.sign(z),width=Math.abs(z)-half-lip
+  layFlag(...world(...bridge((a+b)/2,d*(lip+width/2))),-angle-bridgeBearing,b-a,width,d,
+    botanicRoads[1][0],.09,.09+.012*Math.min(3,width+.19),true)
 }
 
 function parapets(f,d,level){
-  const bed=x=>level(x)+.124
+  const bed=x=>flagsAt(x,parapet(x))-f.datum
   for(const stations of [left,centre,right]){
     stoneBalustrade(f,{stations,z:d*parapet(stations[0]),bed,stone,cap,spacing:.385,edge:register})
   }
@@ -155,28 +157,9 @@ function parapets(f,d,level){
 // POX0066451: the horse tram rails and raised walks. Cut the flags
 // to the actual refuge lines so neither edge steps out over the river.
 function carriageway(f,level){
-  const draw=mouldings(f,640),bed=new Color('#968673')
-  for(let i=1;i<joints.length;i++){
-    const a=joints[i-1],b=joints[i],count=Math.ceil((b-a)/.997),length=(b-a)/count
-    for(let j=0;j<count;j++){
-      const u=a+j*length,v=u+length,x=(u+v)/2
-      const slope=Math.atan2(level(v)-level(u),length),h=(level(u)+level(v))/2
-      f.box(x,h-.186,0,length+.003,.372,10.2,'#99866d',0,slope)
-      for(const d of both){
-        f.box(x,h+.014,d*.61,length+.003,.028,.104,'#443b33',0,slope)
-        f.box(x,h+.031,d*.63,length+.003,.009,.037,{ornament:'#aaa9a1'},0,slope)
-        f.box(x,h+.044,d*5.04,length-.006,.172,.207,cap,0,slope)
-        const pt=(s,t,y)=>[s,level(s)+y,d*(5.125+t*(parapet(s)-5.125))]
-        draw(bed,pt(u,0,.109),pt(u,1,.109),pt(v,1,.109),pt(v,0,.109))
-        draw(bed,pt(u,0,.109),pt(v,0,.109),pt(v,0,-.216),pt(u,0,-.216))
-        const rows=Math.ceil((parapet(x)-5.125)/1.21)
-        for(let k=0;k<rows;k++){
-          const l=k/rows+.003,r=(k+1)/rows-.003
-          draw(paving[(j+k)%4],pt(u+.006,l,.124),pt(u+.006,r,.124),pt(v-.006,r,.124),pt(v-.006,l,.124))
-        }
-      }
-    }
-  }
+  const road=(x,z)=>metal(x,z)-f.datum,walk=(x,z)=>flagsAt(x,z)-f.datum
+  bridgeSurface(f,{stations:joints,half:kerb,level:road,stone:botanicRoads[1][2]})
+  bridgePaving(f,{joints:[0,55.55,59.39,73.89,77.73,bridgeLength],kerb,edge:parapet,road,walk})
   for(const d of both)parapets(f,d,level)
 }
 

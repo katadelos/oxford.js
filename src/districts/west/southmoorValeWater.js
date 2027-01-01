@@ -1,3 +1,4 @@
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
 import {Color} from 'three'
 import {site} from '../../core/site.js'
 import {placed,retain} from '../../core/placement.js'
@@ -19,7 +20,13 @@ const top=new Color('#cabca0')
 // A single road profile drives both footing and surface. Each landing
 // runs a little into the grass at the far end, as in valeBridgeLevels.
 function spans(q,draw){
-  for(const [x,X] of [[-q.west,-q.r],[-q.r,q.r],[q.r,q.east]]){
+  const n=Math.ceil(q.west-q.r),m=Math.ceil(q.east-q.r)
+  const stations=[-q.west]
+  for(let i=1;i<n;i++)stations.push(-q.west+(q.west-q.r)*i/n)
+  stations.push(-q.r,q.r)
+  for(let i=1;i<=m;i++)stations.push(q.r+(q.east-q.r)*i/m)
+  for(let j=1;j<stations.length;j++){
+    const x=stations[j-1],X=stations[j]
     const y=level(q,x)-q.y,Y=level(q,X)-q.y
     draw(x,X,y,Y,Math.hypot(X-x,Y-y),Math.atan2(Y-y,X-x))
   }
@@ -31,6 +38,7 @@ function spans(q,draw){
 // and width between the two noses are estimates.
 function tadpoleBridge(f,q){
   const half=q.w/2+.42,mid=(q.east-q.west)/2
+  bridgeSurface(f,{stations:[-q.west,-q.r,q.r,q.east],half:q.w/2,level:x=>level(q,x)-q.y})
   // Extend the same section into the wing walls. The northern one
   // ends earlier, where the towpath turns on to the road.
   stoneBridge(placed(f,mid,0,0,0),{length:q.east+q.west,width:half*2,base:-6.81,
@@ -38,11 +46,9 @@ function tadpoleBridge(f,q){
     arches:[{x:-mid,span:15.72,rise:3.86,spring:-4.86,stones:45}],ringWidth:.565})
   spans(q,(x,X,y,Y,length,slope)=>{
     const course=(h,z,d,w,colour)=>f.box((x+X)/2,(y+Y)/2+h,z,length+.016,d,w,colour,0,slope)
-    course(-.108,0,.216,half*2,path)
+    course(-.148,0,.216,half*2,path)
     for(const k of sides){
       const z=k*(half-.21)
-      course(-.023,k*.768,.054,.396,'#938169')
-      course(-.017,k*.768,.047,.26,'#8d7a62')
       course(-.19,z,.196,.625,cap)
       course(-.055,z,.094,.544,cap)
       course(.379,z,.91,.42,wall)

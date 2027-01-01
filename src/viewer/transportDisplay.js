@@ -35,10 +35,18 @@ export function transportDisplay(group,elevation,shadeActor){
     const {root,wheels,drive,horses}=m
     root.visible=true
     root.position.copy(center)
-    const axle=tram?1.22:.52
-    const grade=(elevation(center.x+axle*u,center.z+axle*v)-elevation(center.x-axle*u,center.z-axle*v))/(2*axle)
+    // The polished tables meet the two rail heads 635 mm off centre.
+    // On the passing loop both can be to one side of the road crown.
+    const axle=tram?1.22:.52,w=tram?.635:0
+    const fl=elevation(center.x+axle*u+w*v,center.z+axle*v-w*u)
+    const fr=tram?elevation(center.x+axle*u-w*v,center.z+axle*v+w*u):fl
+    const rl=elevation(center.x-axle*u+w*v,center.z-axle*v-w*u)
+    const rr=tram?elevation(center.x-axle*u-w*v,center.z-axle*v+w*u):rl
+    root.position.y=(fl+fr+rl+rr)/4
     m.yaw=Math.atan2(-v,u)
-    root.rotation.set(0,m.yaw,Math.atan(grade),'YZX')
+    const bank=tram?Math.atan2(fl+rl-fr-rr,4*w):0
+    const pitch=Math.atan2(fl+fr-rl-rr,4*axle)
+    root.rotation.set(bank,m.yaw,pitch,'YZX')
     for(const wheel of wheels)wheel.rotation.z=-metres/(tram?.32:.343)
     if(tram){
       root.updateMatrixWorld(true)
@@ -46,8 +54,12 @@ export function transportDisplay(group,elevation,shadeActor){
       m.action=p.id===ridden?0:p.action
       for(const [i,h] of horses.entries()){
         h.group.visible=true
-        h.group.position.set(4.68,0,i?.52:-.52).applyMatrix4(root.matrix)
-        h.group.rotation.copy(root.rotation)
+        // The pair can already be on the flat with the truck still
+        // climbing. Set each saddle from its own two hoof stations.
+        const saddle=h.group.position.set(4.68,0,i?.52:-.52).applyMatrix4(root.matrix)
+        const fore=elevation(saddle.x+.6*u,saddle.z+.6*v),hind=elevation(saddle.x-.6*u,saddle.z-.6*v)
+        saddle.y=(fore+hind)/2
+        h.group.rotation.set(0,m.yaw,Math.atan2(fore-hind,1.2),'YZX')
         h.pose(seconds+i*3.192,metres+i*.38*stride,speed,elevation)
         h.group.updateMatrixWorld(true)
       }

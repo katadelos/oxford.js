@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {backboneAngle} from '../../survey/southStreetSurvey.js'
-import {coalSpur} from '../../survey/grandpontSurvey.js'
+import {coalSpur,hinkseyFlight,hinkseyHeight} from '../../survey/grandpontSurvey.js'
 import {brick,iron,oak,slate,trim,stone,sides,pi,face,opening,pitch} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {industrialRange} from '../../architecture/industrial.js'
@@ -57,7 +57,7 @@ function gasworks(s,fixed){
   holder(s,-90,1064,21.4,19.6,16.9)
   const span=placed(fixed,-66,987.2,.893,-5.48)
   span.box(0,-.49,0,57,.62,7.67,iron)
-  span.box(0,-.095,0,57,.21,7.57,plank)
+  for(let i=0;i<228;i++)span.box((i-113.5)*.25,-.096,0,.244,.192,7.57,plank)
   for(let i=-27;i<=27;i+=3){
     span.box(i,-.74,0,.257,.43,8.48,iron)
     for(const k of sides){
@@ -70,6 +70,7 @@ function gasworks(s,fixed){
     for(const y of [.12,1.38,1.55])span.box(0,y,3.88*k,57,.16,.19,green)
     span.box(0,-.48,3.78*k,57,.88,.23,iron)
     span.box(0,.07,3.37*k,57,.252,.27,stone)
+    span.obstacle(0,3.88*k,57,.19)
     span.box(27.69*k,-2.73,0,1.69,4.8,8.11,brick)
     span.box(27.69*k,-.83,0,1.97,.42,8.41,stone)
     span.cyl(0,-2.81,k*2.45,.68,.84,4.51,iron,14)
@@ -135,7 +136,12 @@ function backbone(fixed){
   const f=placed(fixed,309,1907,backboneAngle,0)
   function walk(a,b,h,color){
     const n=Math.ceil((b-a)/3),step=(b-a)/n
-    f.box((a+b)/2,h-.138,0,b-a,.27,2.28,color)
+    const boards=Math.ceil((b-a)/.246),pitch=(b-a)/boards
+    for(let j=0;j<boards;j++)f.box(a+(j+.5)*pitch,h-.062,0,pitch-.005,.124,2.28,color)
+    for(const k of sides){
+      f.box((a+b)/2,h-.252,k*.79,b-a,.277,.172,h< -7?oak:iron)
+      f.obstacle((a+b)/2,k*1.12,b-a,.135)
+    }
     for(const k of sides){
       for(const y of [.49,1.08])f.box((a+b)/2,h+y,k*1.12,b-a,.088,.087,green)
       for(let i=0;i<=n;i++){
@@ -151,11 +157,14 @@ function backbone(fixed){
   walk(-9,9,-2.08,iron)
   const halt=placed(fixed,336.6,1949,.526,-7.52)
   for(const k of sides){
-    const run=k>0?12.5:11.6,rise=k>0?6.03:5.62
-    const n=Math.ceil(rise/.19)
-    for(let j=1;j<=n;j++)f.box(k*(9+(j-.5)*run/n),-2.17-j*rise/n,0,run/n+.014,.208,2.19,plank)
+    const {run,rise,n}=hinkseyFlight(k)
+    for(let j=0;j<n;j++){
+      const x=k*(9+(j+.5)*run/n)
+      f.box(x,hinkseyHeight(x)-.082,0,run/n+.014,.164,2.19,plank)
+    }
     for(const m of sides){
-      f.box(0,-2.39,m*1.06,18,.68,.22,green)
+      f.obstacle(k*(9+run/2),m*1.07,run,.147)
+      if(k>0)f.box(0,-2.39,m*1.06,18,.68,.22,green)
       f.box(k*8.53,-5.56,m*.91,.33,6.94,.33,green)
       for(const y of [-2.41,-1.05])f.beam(k*9,y,m*1.07,k*(9+run),y-rise,m*1.07,.147,green)
       for(let j=0;j<=6;j++)f.box(k*(9+j*run/6),-1.78-j*rise/6,m*1.07,.097,1.58,.1,iron)

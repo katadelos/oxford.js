@@ -3,7 +3,9 @@ import {eavesDrain} from './stationCanopy.js'
 import {placed,retain} from '../core/placement.js'
 import {samples,loft} from '../architecture/geometry/surfaces.js'
 import {reliefColour} from '../architecture/materials.js'
-import {halts,redbridge,redSteps} from './haltLevels.js'
+import {bridgeSurface} from '../architecture/bridgeRoad.js'
+import {bridgeBanks} from '../architecture/bridgeApproach.js'
+import {halts,redbridge,redLevel,redSteps} from './haltLevels.js'
 import {site} from '../core/site.js'
 import {path,gravel} from '../landscape/cover.js'
 import {gradeTerrain} from '../landscape/terrain.js'
@@ -13,6 +15,7 @@ const iron='#354143',grit='#b09c81',oak='#604635',cream='#e7d9b9',paint='#315042
 // The west bank towpath crosses under a short land span. Preserve the
 // riverbank grade beneath the rails and rise towards the platform steps.
 export function gradeTowpath(){
+  bridgeBanks(redbridge.a,redbridge.b,redbridge.angle,4.4,13,84,63,redLevel)
   gradeTerrain(1371,3694,1426,3737,(x,z,h)=>{
     const [a,b]=grid(x,z)
     const line=[[1419,3704,-9.77],[1404,3730,-9.56],[1380,3713,-6.7]]
@@ -92,17 +95,40 @@ function halt(p){
 export function haltsAndBridges(){
   for(const p of halts)halt(p)
   const f=site(0,0,redbridge.a,redbridge.b,redbridge.angle),y=redbridge.y-f.height
-  f.box(0,y-.36,0,20,.72,8.85,'#945648')
+  const brick='#945648',top=x=>redLevel(x)-f.height
+  bridgeSurface(f,{stations:[-84,-44,-10,0,10,44,63],half:4.42,level:top})
+  f.box(0,y-.32,0,20,.60,8.85,brick)
+  for(let i=-6;i<=6;i+=2)f.box(i,y-.69,0,.26,.29,8.94,iron)
   for(const k of [-1,1]){
-    // Break the south parapet at the two stair heads.
+    // Break the south parapet at the two stair heads. Return its end
+    // piers outside the handrails, with a separate cap on each pier.
     const spans=k>0?[[-10,-7.26],[-5.07,3.7],[5.9,10]]:[[-10,10]]
     for(const [a,b] of spans){
-      f.box((a+b)/2,y+.48,k*4.4,b-a,1.06,.37,'#945648')
-      f.box((a+b)/2,y+1.04,k*4.4,b-a,.13,.46,cream)
+      f.box((a+b)/2,y+.48,k*4.4,b-a,1.06,.37,brick)
+      f.obstacle((a+b)/2,k*4.4,b-a,.37)
+      const n=Math.round((b-a)/.86)
+      for(let i=0;i<n;i++)f.box(a+(i+.5)*(b-a)/n,y+1.04,k*4.4,(b-a)/n-.007,.13,.46,cream)
+      for(const x of [a+.24,b-.24]){
+        f.box(x,y+.53,4.4*k,.48,1.22,.49,brick)
+        f.box(x,y+1.21,4.4*k,.56,.14,.58,cream)
+      }
     }
-    f.box(k*8.35,y-3.78,0,3.31,6.15,9.48,'#945648')
-    f.box(k*27,y-1.86,0,34.22,.83,8.85,grit,0,-k*.085)
-    for(const s of [-1,1])f.box(k*27,y-4.83,s*4.12,34.2,7.01,.52,'#945648',0,-k*.085)
+    f.box(k*8.35,y-3.78,0,3.31,6.15,9.48,brick)
+    f.box(k*8.35,y-.66,0,3.38,.21,9.54,cream)
+    const end=k<0?84:63
+    for(let i=10;i<end;i++){
+      const a=k*i,b=a+k,H=top(a),Y=top(b),x=(a+b)/2,h=(H+Y)/2
+      const w=Math.hypot(1,Y-H),pitch=k*Math.atan(Y-H)
+      f.box(x,h-.24,0,w+.012,.44,8.85,grit,0,pitch)
+      for(const side of [-1,1]){
+        const z=side*4.4,depth=i<21?7:.72
+        f.box(x,h-depth/2-.04,z,w+.012,depth,.43,brick,0,pitch)
+        if(i>=26)continue
+        f.box(x,h+.45,z,w+.008,1,.37,brick,0,pitch)
+        f.box(x,h+1.02,z,w-.007,.14,.46,cream,0,pitch)
+      }
+    }
+    for(const side of [-1,1])f.obstacle(k*18,side*4.4,16,.37)
   }
   // The skew bridge has a separate staircase to each platform.
   const approach=site(0,0,halts[0].a,halts[0].b,halts[0].angle)
@@ -112,6 +138,7 @@ export function haltsAndBridges(){
     for(let i=0;i<30;i++)approach.box(start+(-26-start)*(i+.5)/30,y+rise*(1-i/30)-.125,k*5.35,.56,.25,1.95,oak)
     for(const j of [-1,1]){
       const z=k*5.35+j*.96
+      approach.obstacle((start-26)/2,z,-26-start,.117)
       for(const h of [-.22,1.04])approach.beam(start,y+rise+h,z,-26,y+h,z,.117,paint)
       for(let i=0;i<=6;i++)approach.box(start+(-26-start)*i/6,y+rise*(1-i/6)+.48,z,.091,1.22,.091,paint)
     }

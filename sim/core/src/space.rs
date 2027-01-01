@@ -3,6 +3,9 @@ use crate::{City, UNIT, distance};
 use std::collections::HashMap;
 
 const SIDE: i32 = 16_000;
+const BRIDGE: i32 = 8_000;
+const RUNOUT: i32 = 4;
+const STAIR: i32 = 100;
 fn cells(x: i32, z: i32, r: i32) -> impl Iterator<Item = (i32, i32)> {
     ((x - r).div_euclid(SIDE)..=(x + r).div_euclid(SIDE)).flat_map(move |a| {
         ((z - r).div_euclid(SIDE)..=(z + r).div_euclid(SIDE)).map(move |b| (a, b))
@@ -19,6 +22,8 @@ struct Cell {
 pub(crate) struct Space {
     streets: HashMap<(i32, i32), Cell>,
     ground: HashMap<(i32, i32), Vec<usize>>,
+    bridges: HashMap<(i32, i32), usize>,
+    approaches: HashMap<(i32, i32), [u8; 4]>,
     coarse: Vec<usize>,
     solids: Surfaces,
     roofs: Surfaces,
@@ -102,6 +107,8 @@ impl Space {
         let mut index = Self {
             streets: HashMap::new(),
             ground: HashMap::new(),
+            bridges: HashMap::new(),
+            approaches: HashMap::new(),
             coarse: Vec::new(),
             solids: Surfaces::new(&c.obstacles)?,
             roofs: Surfaces::new(&c.roofs)?,
@@ -110,6 +117,20 @@ impl Space {
         // precedence where sheets overlap, without scanning every room
         // for every wheel and footstep. Large valley sheets are sparse.
         for (i, t) in c.terrain.iter().enumerate() {
+            if let Some(datum) = t.datum {
+                let key = (t.x / BRIDGE, t.z / BRIDGE);
+                if t.x % BRIDGE != 0
+                    || t.z % BRIDGE != 0
+                    || datum.unsigned_abs() > 100_000_000
+                    || !matches!(t.step, STAIR | 250 | 500)
+                    || (t.cols - 1) as i32 * t.step != BRIDGE
+                    || t.data.len() != (t.cols as usize).pow(2)
+                    || index.bridges.insert(key, i).is_some()
+                {
+                    return Err("Invalid bridge tile".into());
+                }
+                continue;
+            }
             if t.step > 500 {
                 index.coarse.push(i);
                 continue;
@@ -120,6 +141,27 @@ impl Space {
             for a in t.x.div_euclid(SIDE)..=(east - 1).div_euclid(SIDE) {
                 for b in t.z.div_euclid(SIDE)..=(south - 1).div_euclid(SIDE) {
                     index.ground.entry((a, b)).or_default().push(i);
+                }
+            }
+        }
+        // Keep the surveyed ground beyond the span. The straight chord
+        // between distant road nodes can still be a metre out at the
+        // edge of the detailed sheet. Give it back the grade gradually
+        // over the next three squares, sharing weights at every corner.
+        for &(a, b) in index.bridges.keys() {
+            for x in -RUNOUT..=RUNOUT {
+                for z in -RUNOUT..=RUNOUT {
+                    let key = (a + x, b + z);
+                    if index.bridges.contains_key(&key) {
+                        continue;
+                    }
+                    let weights = index.approaches.entry(key).or_default();
+                    for (i, w) in weights.iter_mut().enumerate() {
+                        let dx = x + (i & 1) as i32;
+                        let dz = z + (i >> 1) as i32;
+                        let d = (-dx).max(dx - 1).max(-dz).max(dz - 1);
+                        *w = (*w).max((RUNOUT - d.max(1)) as u8);
+                    }
                 }
             }
         }
@@ -209,8 +251,16 @@ impl City {
             .road_level(x, z, 0)
             .or_else(|| self.ground(x, z, 12_000, false).map(|p| p[2]))
             .ok_or("no-ground")?;
+        // A fast walker crosses a 260 mm tread in under three ticks.
+        // The normal terrain filter would leave their feet metres
+        // below the landing. Follow the surveyed stairs directly.
+        let stairs = feet.abs_diff(ground) > 35
+            && self
+                .bridge_tile(x, z)
+                .is_some_and(|&i| self.terrain[i].step == STAIR);
         let h = match previous_deck {
-            Some(true) if feet.abs_diff(ground) > 350 => return Err("level"),
+            Some(deck) if (deck || stairs) && feet.abs_diff(ground) > 350 => return Err("level"),
+            Some(_) if stairs => ground,
             Some(_) => feet + (ground - feet).clamp(-35, 35),
             None => ground,
         };
@@ -269,7 +319,8 @@ impl City {
             .max()
     }
     pub(crate) fn road_level(&self, x: i32, z: i32, r: i32) -> Option<i32> {
-        self.carriageway(x, z, r).map(|(_, y, _)| y)
+        let (_, y, _) = self.carriageway(x, z, r)?;
+        self.bridge_contact(x, z).unwrap_or(Some(y))
     }
     pub(crate) fn road_width(&self, x: i32, z: i32) -> Option<i32> {
         self.carriageway(x, z, 0).map(|(_, _, width)| width)
@@ -339,7 +390,7 @@ impl City {
         self.sections(x, z, r)
             .map(|s| (s.gap, s.level, s.gap - s.width / 2, s.width))
             .min()
-            .map(|(_, y, edge, width)| (edge, y, width))
+            .map(|(_, y, edge, width)| (edge, self.approach_level(x, z, y), width))
     }
     /// Distances to the left and right edges, from this point, before
     /// allowing for the width of a team. A road crossing underneath
@@ -360,10 +411,93 @@ impl City {
             .min_by_key(|p| p.0)
             .map(|p| p.1)
     }
+    fn bridge_tile(&self, x: i32, z: i32) -> Option<&usize> {
+        let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
+        self.space.bridges.get(&key)
+    }
+    fn approach_level(&self, x: i32, z: i32, chord: i32) -> i32 {
+        let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
+        let Some(&[a, b, c, d]) = self.space.approaches.get(&key) else {
+            return chord;
+        };
+        let Some(ground) = self.terrain_level(x, z, 4000) else {
+            return chord;
+        };
+        let u = x.rem_euclid(BRIDGE);
+        let v = z.rem_euclid(BRIDGE);
+        let row = |a: u8, b: u8| (BRIDGE - u) * i32::from(a) + u * i32::from(b);
+        let w = row(a, b) * (BRIDGE - v) + row(c, d) * v;
+        let full = (RUNOUT - 1) * BRIDGE * BRIDGE;
+        chord + (i64::from(ground - chord) * i64::from(w) / i64::from(full)) as i32
+    }
+    fn bridge_surface(&self, x: i32, z: i32, i: &usize) -> Option<i32> {
+        let h = self.sheet_level(x, z, i32::MAX, std::iter::once(i))?;
+        // Match the two survey resolutions in the last metre of land
+        // outside the deck. Never interpolate across a void.
+        let t = &self.terrain[*i];
+        let outside = |s: i32| if s < BRIDGE / 2 { -s - 1 } else { BRIDGE - s };
+        let dx = outside(x - t.x);
+        let dz = outside(z - t.z);
+        let mut edge = (1000, 0, 0);
+        for (a, b) in [(dx, 0), (0, dz), (dx, dz)] {
+            let d = a.abs().max(b.abs());
+            if d < edge.0 && self.bridge_tile(x + a, z + b).is_none() {
+                edge = (d, a, b);
+            }
+        }
+        // The neighbouring bank can itself be finer than the 4 m sheet
+        // below this tile. Measure the discrepancy either side of the join.
+        let (distance, a, b) = edge;
+        if distance < 1000
+            && let Some(ground) = self.terrain_level(x + a, z + b, 4000)
+            && let Some(lip) = self.sheet_level(
+                x + a - a.signum(),
+                z + b - b.signum(),
+                i32::MAX,
+                std::iter::once(i),
+            )
+        {
+            return Some(h + (i64::from(ground - lip) * i64::from(1000 - distance) / 1000) as i32);
+        }
+        Some(h)
+    }
+    // A covered tile can contain a void. Don't extend a road chord across
+    // the water beyond the kerb or take the riverbed for a walking surface.
+    fn bridge_contact(&self, x: i32, z: i32) -> Option<Option<i32>> {
+        let i = self.bridge_tile(x, z)?;
+        Some(self.bridge_surface(x, z, i))
+    }
+    pub(crate) fn bridge_level(&self, x: i32, z: i32) -> Option<i32> {
+        self.bridge_contact(x, z).flatten()
+    }
+    /// Native axle contacts on the span and the adjoining carriageway.
+    /// A bank or canal under the approach is not a wheel contact.
+    pub fn crossing_level(&self, x: i32, z: i32) -> Option<i32> {
+        if let Some(hit) = self.bridge_contact(x, z) {
+            return hit;
+        }
+        let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
+        self.space.approaches.get(&key)?;
+        self.terrain_level(x, z, 4000)?;
+        self.carriageway(x, z, 0).map(|(_, y, _)| y)
+    }
+    pub(crate) fn vehicle_level(&self, x: i32, z: i32, y: i32) -> i32 {
+        self.bridge_level(x, z)
+            .unwrap_or_else(|| self.approach_level(x, z, y))
+    }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
         let key = (x.div_euclid(SIDE), z.div_euclid(SIDE));
         let local = self.space.ground.get(&key).into_iter().flatten();
-        for &i in local.chain(&self.space.coarse) {
+        self.sheet_level(x, z, max_pitch, local.chain(&self.space.coarse))
+    }
+    fn sheet_level<'a>(
+        &self,
+        x: i32,
+        z: i32,
+        max_pitch: i32,
+        sheets: impl Iterator<Item = &'a usize>,
+    ) -> Option<i32> {
+        for &i in sheets {
             let t = &self.terrain[i];
             if t.step > max_pitch {
                 continue;
@@ -386,16 +520,16 @@ impl City {
                 (k + cols, (d - a) * b),
                 (k + cols + 1, a * b),
             ] {
-                let sample = t.data[index];
-                if sample == i16::MIN {
+                let (h, datum) = (t.data[index], t.datum);
+                if h == i16::MIN {
                     continue;
                 }
                 weight += w;
-                sum += w * sample as i64;
+                sum += w * i64::from(datum.map_or(50 * i32::from(h), |y| y + i32::from(h)));
             }
             // A bank may adjoin a void. Do not use the sentinel as a
             // height and create a steep ramp down into the river.
-            return (weight * 2 >= d * d).then(|| (50 * sum / weight) as i32);
+            return (weight * 2 >= d * d).then(|| (sum / weight) as i32);
         }
         None
     }
@@ -404,6 +538,23 @@ impl City {
     pub(crate) fn tyre_level(&self, x: i32, z: i32, feet: i32) -> Option<i32> {
         if let Some(h) = self.deck(x, z, feet, false).ok()? {
             return Some(h);
+        }
+        if let Some(i) = self.bridge_tile(x, z) {
+            // A wheel moving a few centimetres per tick could otherwise
+            // climb every interpolated riser. Look across several treads,
+            // keeping the ordinary single kerb and the lane beside them.
+            if self.terrain[*i].step == STAIR {
+                for (a, b) in [(400, 0), (0, 400)] {
+                    if let (Some(h), Some(k)) = (
+                        self.bridge_level(x - a, z - b),
+                        self.bridge_level(x + a, z + b),
+                    ) && h.abs_diff(k) > 350
+                    {
+                        return None;
+                    }
+                }
+            }
+            return self.bridge_surface(x, z, i);
         }
         let road = self.carriageway(x, z, -3200);
         if let Some((..=0, h, _)) = road {
@@ -453,6 +604,9 @@ impl City {
         }
     }
     pub fn ground(&self, x: i32, z: i32, range: i32, road: bool) -> Option<[i32; 3]> {
+        if !road && let Some(hit) = self.bridge_contact(x, z) {
+            return hit.map(|y| [x, z, y]);
+        }
         // Only use terrain sampled at footstep spacing for a pedestrian.
         // A coarse valley sheet would blend across walls and landings.
         if !road

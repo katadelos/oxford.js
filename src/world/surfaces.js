@@ -10,9 +10,12 @@ export function surfaces(grid,heightAt){
   // that first appears in an earlier spatial bucket than its neighbour.
   let order=0
   function register(stage){
-    function add(sample,[west,north,east,south],water=false){
-      cells.add({stage,sample,west,north,east,south,water,order:order++},west,north,east,south,byStage)
+    function add(sample,[west,north,east,south],water=false,bridge=false){
+      cells.add({stage,sample,west,north,east,south,water,bridge,order:order++},west,north,east,south,byStage)
     }
+    // A bridge over a railway needs the same contact precision without
+    // opening a route across any neighbouring water.
+    add.overpass=(sample,bounds)=>add(sample,bounds,false,true)
     // At a shared edge leave the line itself to the adjoining ground.
     add.inside=(sample,bounds)=>{
       const [west,north,east,south]=bounds

@@ -19,14 +19,22 @@ export function deck(x){
 export function parapet(x){
   return 7.24+2.71*Math.max(0,Math.min(1,(x-55.55)/3.84,(77.73-x)/3.84))
 }
-export function onBridge(a,b){
-  const x=C*(a-1113.18)+S*(b-386.05),z=C*(b-386.05)-S*(a-1113.18)
-  return x>=0&&x<=bridgeLength&&Math.abs(z)<parapet(x)
+export const kerb=5.04
+// The tram heads follow the measured crown. Infer a fall of 1 in 70 to
+// the channels, easing it out over the first course at each abutment.
+export function metal(x,z){
+  return deck(x)-.014*Math.max(0,Math.abs(z)-.92)*Math.min(1,x/5,(bridgeLength-x)/5)
 }
-export function bridgeHeight(a,b,height){
-  if(!onBridge(a,b))return height
-  const x=C*(a-1113.18)+S*(b-386.05),z=C*(b-386.05)-S*(a-1113.18)
-  return deck(x)+(Math.abs(z)>5.04?.124:0)
+export function flagsAt(x,z){
+  return metal(x,kerb)+.09+.012*Math.min(3,Math.abs(z)-kerb)
+}
+export function bridgeHeight(a,b){
+  const x=C*(a-1113.18)+S*(b-386.05),z=Math.abs(C*(b-386.05)-S*(a-1113.18))
+  if(x< -1e-7||x>bridgeLength+1e-7||z>parapet(x))return null
+  return z>kerb?flagsAt(x,z):metal(x,z)
+}
+export function onBridge(a,b){
+  return bridgeHeight(a,b)!==null
 }
 
 export const cherwellNorth=[
@@ -63,7 +71,9 @@ export const cherwellHead=[
 const path=(line,w)=>[line.map(p=>garden(...p)),w,false]
 export const botanicRoads=[
   [[[1018,303.4],[1004.6,324.8],[983,362.9],[966.5,395.5],[953.1,422.6],[949.8,436.6],[950.3,445.3],[960.3,455.4],[1003.3,487.7]],4.28,true],
-  [[bridge(0,0),bridge(bridgeLength,0)],10.08,true],
+  // POX0066451. Pale metalling either side of the tram. Infer
+  // the same width of granite pitching as the turn into The Plain.
+  [[bridge(0,0),bridge(bridgeLength,0)],2*kerb,'tram-setts'],
   path([[1.08,-88],[1.4,-80],[.86,-65],[0,-55],[0,-12],[0,-5.7]],3.86),
   path([[0,5.7],[.04,48.9],[0,52.85]],3.63),
   // Stop the round end at the eastern edge of the Rose Lane carriageway.

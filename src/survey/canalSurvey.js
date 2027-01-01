@@ -1,4 +1,17 @@
 import {isis,along,mouth} from './lockSites.js'
+// Worcester Street, OS 1900 (OA OXWOCPBA fig 10). In the last six
+// metres the carriageway turns between two wharf walls. Take the
+// centre and both widths at right angles to the axis of the arch.
+export const worcesterBridge={x:-103,z:206,yaw:.84,d:11,kerb:3.65,west:18,east:18}
+export function wharfPoint(u,v=0){
+  const {x,z,yaw}=worcesterBridge,c=Math.cos(yaw),s=Math.sin(yaw)
+  return [x+c*u+s*v,z-s*u+c*v]
+}
+export function wharfSection(u){
+  const {east,kerb,d}=worcesterBridge,t=Math.max(0,(u-12)/(east-12))
+  return {centre:2.02*t,road:kerb+(2.84-kerb)*t,edge:d/2+(4.28-d/2)*t}
+}
+
 // OS 25-inch. East pound beside Worcester College and the lower stream
 // on the railway side meet at the gates of Isis Lock.
 export const pound=[[-594,-952],[-594,-827],[-593,-704],[-592,-581],[-587,-490],[-580,-402],[-574,-348],[-563,-302],[-543,-247],[-514,-195],[-482,-149],[-467,-140],[-446,-118],[-418,-88],[-345,-24],[-295,15],[-250,46],[-202,75],[-175,94],[-157,114],[-149,136],[-144.4,160]]
@@ -25,6 +38,19 @@ export const collegeWalk=[[-139,145],[-147,113],[-169,87],[-197,67],[-245,38],[-
 // and pass the west faces of St Barnabas's Wharf and Eagle Ironworks.
 // The short run to the south return of Walton Well Bridge is inferred.
 const eastHead=along(isis,-15.59,-5.61),westHead=along(isis,-15.59,5.61)
+// OS Jericho inset, Walton Bridge and the stepped path to the works.
+// Keep the dogleg at the first pair of opposing front gardens. The
+// setted street ends here and the narrower lane continues west.
+export const waltonBridge={x:-594,z:-814.9,yaw:-.264,d:6.1,west:20,east:32}
+export function waltonPoint(u,v=0){
+  const {x,z,yaw}=waltonBridge,c=Math.cos(yaw),s=Math.sin(yaw)
+  return [x+c*u+s*v,z-s*u+c*v]
+}
+const turn=v=>{
+  const {x,z,yaw}=waltonBridge
+  return [-605,z+Math.tan(yaw)*(605+x)+v/Math.cos(yaw)]
+}
+export const horseTurn=turn(0)
 // Meet the high, landward edge of each ramp. The EA samples along
 // the midline fall a further metre towards the cut.
 export const waltonFeet=[{point:[-602.6,-836],level:-3.42},{point:[-602.8,-799],level:-3.02}]
@@ -32,11 +58,11 @@ export const tow=[[-156.62,145.59],[-158.96,133.81],[-164.4,118],[-180.5,100.9],
   [-207.5,83.3],[-250,61.2],[-300,28.6],[-350,-16.8],[-424,-82.1],[-452,-112],
   [-469,-130],eastHead,westHead,[-489,-139],[-497,-150],[-509.5,-170],[-522,-193],
   [-534,-215],[-546.6,-238],[-559.9,-272],[-570.5,-300],[-581.9,-346.5],[-588.2,-401],
-  [-595.5,-489.5],[-600.2,-581],[-601.1,-704],[-602.2,-777],waltonFeet[1].point,[-605,-817.84],[-605,-821]]
+  [-595.5,-489.5],[-600.2,-581],[-601.1,-704],[-602.2,-777],waltonFeet[1].point,turn(waltonBridge.d/2),horseTurn]
 // The horse path continues from the west landing of Walton Well bridge.
 // Follow the outside of the channel. The detour around the west ramp
 // at Aristotle is inferred to keep the horse path passable.
-export const hayfieldTow=[[-605,-821],[-605,-823.87],waltonFeet[0].point,[-602.6,-950],[-602.6,-1010],
+export const hayfieldTow=[horseTurn,turn(-waltonBridge.d/2),waltonFeet[0].point,[-602.6,-950],[-602.6,-1010],
   [-598.5,-1061],[-586.3,-1098],[-569.2,-1141],[-560.2,-1202],
   [-543.4,-1259],[-530.2,-1336],[-526.3,-1378],[-529.4,-1390],[-542,-1394],
   [-545,-1399],[-545,-1409],[-538,-1415],[-530,-1421],[-532.3,-1434],[-534.4,-1507],
@@ -57,7 +83,7 @@ export const waterRoads=[walton,[tow,2.12,false],[hayfieldTow,2.08,false],[colle
   // Pass the east return of the Running Horses, keeping to the stream.
   [[[-184,159.8],[-190,145],[-192.86,139.97],[-209.24,124.09],[-235.91,101.91],
     [-264.53,85.14],[-281,73.1],[-319,45.2]],2.75,false],
-  [[[-587,-818],[-607,-821],[-624.2,-824.14],[-660.65,-830.47],[-704,-838],[-755.23,-846.9]],5.4,false]]
+  [[waltonPoint(waltonBridge.east),waltonPoint(0),waltonPoint(-waltonBridge.west),[-624.2,-824.14],[-660.65,-830.47],[-704,-838],[-755.23,-846.9]],5.4,false]]
 
 // OS SP5006, BM 189.8. The angled F.B. spans the mill stream before
 // climbing over the lock. The western end meets the Sheepwash path.

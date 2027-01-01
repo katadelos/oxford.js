@@ -1,6 +1,10 @@
 import {cherwellDecks,cherwellDeck,profile} from './magdalenLevels.js'
 import {placed} from '../../core/placement.js'
-import {heightAt} from '../../landscape/terrain.js'
+import {heightAt,carriagewayHeight} from '../../landscape/terrain.js'
+import {bankHeight} from '../../water/bankSurface.js'
+import {material} from '../../architecture/materials.js'
+import {stoneBridge} from '../../architecture/stoneBridge.js'
+import {flags,layPaving} from '../../survey/flagstones.js'
 import {parcel,path} from '../../landscape/cover.js'
 import {tree,standard} from '../../landscape/trees.js'
 import {rails,seat} from './collegeSports.js'
@@ -26,32 +30,42 @@ const crossings=[
 // Historic England 1000435, entrance from New Building lawn. Three
 // segmental spans, low stone parapets and an open iron gate with overthrow.
 function collegeBridge(p,d,w,top){
-  const stone='#bba983',cap='#d4c49e',iron='#303831'
-  const span=d/3
-  for(let i=0;i<3;i++){
-    const mid=(i+.5)*span,r=span/2-.45
-    for(let j=0;j<36;j++){
-      const u=span*(i+(j+.5)/36),y=top(u),t=(u-mid)/r
-      const soffit=Math.abs(t)<1 ? top(mid)-1.31+.96*Math.sqrt(1-t*t) : y-3
-      p.box(u,(y+soffit)/2,0,span/36+.002,y-soffit,w,stone)
-      if(j%4===0)p.box(u+span/24,y-.042,0,span/9-.01,.085,w+.11,cap)
+  const stone=material('ashlar','#bba983'),cap=material('ashlar','#d4c49e'),iron='#303831'
+  const span=d/3,arches=[-span,0,span].map(x=>({
+    x,span:span-.9,spring:top(d/2+x)-1.31,rise:.96,stones:21
+  }))
+  stoneBridge(placed(p,d/2,0,0,0),{length:d,width:w,arches,wall:stone,ringWidth:.19,
+    base:level-1,bed:x=>top(x+d/2)-.049,dress:['#c6b58c','#d1c098','#c7b68e','#bba983']})
+  // Break the joints in the walking line. Keep a projecting course
+  // below the coping at the ends where the path turns away from the gate.
+  const paving=[],count=Math.round(d/1.04)
+  for(let j=0;j<3;j++){
+    const stagger=j===1?.5:0
+    const pt=(i,row)=>{
+      const x=Math.min(d,Math.max(0,d*(i-stagger)/count))
+      return [x,top(x),w*(row/3-.5)]
     }
-    for(const k of [-1,1]){
-      for(let j=0;j<21;j++){
-        const a=Math.PI*j/21,b=Math.PI*(j+1)/21
-        p.beam(mid+r*Math.cos(a),top(mid)-1.23+.96*Math.sin(a),k*w/2,
-          mid+r*Math.cos(b),top(mid)-1.23+.96*Math.sin(b),k*w/2,.17,cap)
-      }
-    }
+    for(let i=0;i<count+stagger;i++)
+      paving.push(...pt(i,j),...pt(i+1,j),...pt(i+1,j+1),...pt(i,j+1),(i+2*j)%flags.length)
   }
+  layPaving(p,paving)
   for(const k of [-1,1]){
-    const v=k*(w/2-.12),step=(d-3.2)/30
-    for(let j=0;j<30;j++){
-      const u=1.6+(j+.5)*step,h=top(u)
-      p.box(u,h+.38,v,step+.005,.83,.27,stone)
-      p.box(u,h+.83,v,step+.008,.116,.35,cap)
+    const v=k*(w/2-.12)
+    for(let j=0;j<18;j++){
+      const a=d*j/18,b=d*(j+1)/18,dy=top(b)-top(a)
+      const l=Math.hypot(b-a,dy),pitch=Math.atan2(dy,b-a)
+      p.box((a+b)/2,(top(a)+top(b))/2-.069,k*(w/2-.09),l-.007,.096,.295,cap,0,pitch)
     }
-    p.obstacle(d/2,v,d-3.2,.29)
+    for(let j=0;j<16;j++){
+      const a=1.6+(d-3.2)*j/16,b=1.6+(d-3.2)*(j+1)/16
+      const dy=top(b)-top(a),pitch=Math.atan2(dy,b-a),l=Math.hypot(b-a,dy)
+      const u=(a+b)/2,h=(top(a)+top(b))/2
+      p.box(u,h+.38,v,l+.009,.83,.27,stone,0,pitch)
+      p.box(u,h+.83,v,l-.005,.116,.35,cap,0,pitch)
+    }
+    p.obstacle(d/2,v,d-3.2,.35)
+    p.obstacle(1.6,v,.51,.51)
+    p.obstacle(2.24,v*.89,1.24,.056)
     const h=top(1.6)
     p.box(1.6,h+1.2,v,.37,2.45,.37,stone)
     p.box(1.6,h+2.45,v,.51,.16,.51,cap)
@@ -69,12 +83,19 @@ function collegeBridge(p,d,w,top){
   }
 }
 
+// The walk can sit on the riverbank mesh, above the foundation grid.
+// Seat the plank on that finished tread, including at the paired turn.
+function landing(a,b){
+  const [x,z]=world(a,b),h=heightAt(x,z),road=carriagewayHeight(x,z,h)
+  return (road!==h?road:bankHeight(x,z,h,a,b,heightAt,carriagewayHeight))+.028
+}
 function footbridges(s){
-  const oak='#685039',rail='#998466'
+  const oak='#685039',rail='#998466',iron='#4a463c'
+  cherwellDecks.length=0
   for(const [x,z,X,Z,w,rise,style] of crossings){
     const d=Math.hypot(X-x,Z-z),c=(X-x)/d,t=(Z-z)/d
     const base=s.level(x,z),p=placed(base,x,z,Math.atan2(-t,c),-base.height)
-    const y=ground(x,z)+.095,Y=ground(X,Z)+.095
+    const y=landing(x,z),Y=landing(X,Z)
     const top=u=>profile(u,d,y,Y,rise)
     cherwellDecks.push({x,z,d,c,t,w,y,Y,rise})
     if(style){
@@ -83,26 +104,42 @@ function footbridges(s){
     }
     const spans=Math.ceil(d/2.8),n=spans*11
     for(let i=0;i<n;i++){
-      const u=(i+.5)*d/n
-      p.box(u,top(u)-.066,0,d/n-.005,.132,w,i%3?rail:'#907756')
+      const u=(i+.5)*d/n,h=top(u)
+      const dy=top((i+1)*d/n)-top(i*d/n)
+      p.box(u,h-.066,0,Math.hypot(d/n,dy)-.005,.132,w,i%3?rail:'#907756',0,Math.atan2(dy,d/n))
+      for(const side of [-1,1])p.cyl(u,h,side*(w/2-.114),.011,.014,.006,iron,6)
+    }
+    // The three longitudinal timbers run right back to the bank sill,
+    // beyond the two recessed newels. Turn the last board over a cross tie.
+    for(const u of [.18,d-.18]){
+      p.box(u,top(u)-.49,0,.32,.32,w+.18,oak)
+      p.box(u,top(u)-.23,0,.27,.23,w+.08,oak)
     }
     for(const side of [-1,1]){
       const v=side*(w/2-.085)
-      p.obstacle(d/2,v,d-3.2,.105)
+      p.obstacle(d/2,v,d-3.2+.17,.17)
+      function bearer(a,b){
+        p.beam(a,top(a)-.235,v,b,top(b)-.235,v,.24,oak)
+        if(side===1)p.beam(a,top(a)-.235,0,b,top(b)-.235,0,.24,oak)
+      }
+      bearer(0,1.6)
+      bearer(d-1.6,d)
       for(let j=0;j<=spans;j++){
-        // Set the rails back to leave room to turn on the landings.
-        const u=1.6+j*(d-3.2)/spans,U=u+(d-3.2)/spans,h=top(u),H=top(U)
+        const u=1.6+j*(d-3.2)/spans,U=u+(d-3.2)/spans,h=top(u)
         p.box(u,h+.54,v,.13,1.14,.13,oak)
         p.box(u,h+1.13,v,.17,.063,.17,rail)
+        p.box(u,h+.093,v,.136,.082,.136,iron)
         if(j%2===0||j===spans){
           p.box(u,h-1.64,v,.2,3.25,.21,oak)
-          if(side===1)p.box(u,h-.39,0,.23,.21,w+.23,oak)
+          if(side===1)p.box(u,h-.422,0,.23,.21,w+.23,oak)
         }
         if(j===spans)continue
-        p.beam(u,h-.23,v,U,H-.23,v,.24,oak)
+        const H=top(U)
+        bearer(u,U)
         for(const l of [.16,1.06])p.beam(u,h+l,v,U,H+l,v,.082,oak)
-        p.beam(u,h+.17,v,U,H+1.04,v,.061,rail)
-        p.beam(u,h+1.04,v,U,H+.17,v,.061,rail)
+        p.beam(u,h+.17,v-.031,U,H+1.04,v-.031,.061,rail)
+        p.beam(u,h+1.04,v+.031,U,H+.17,v+.031,.061,rail)
+        p.cyl((u+U)/2,(h+H)/2+.605,v,.024,.024,.145,iron,8,0,Math.PI/2)
       }
     }
   }

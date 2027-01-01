@@ -1,3 +1,7 @@
+import {bridgeSurface} from '../architecture/bridgeRoad.js'
+import {mouldings} from '../architecture/nearby.js'
+import {stoneBridge} from '../architecture/stoneBridge.js'
+import {material} from '../architecture/materials.js'
 import * as T from 'three'
 import {site} from '../core/site.js'
 import {timber} from '../districts/north/eatonWoods.js'
@@ -169,21 +173,27 @@ function archBridge(arch){
   const rim=wall===brick?'#743f2f':'#cbbb9c'
   for(const k of sides)arch.ends[Number(k>0)]=ground(...f.point(k*length,0))+.04
   const road=(x,z=0)=>(approachHeight(arch,x,z)??ground(...f.point(x,z)))-f.height
+  bridgeSurface(f,{stations:[-length,-9,0,9,length],half:width/2+.17,level:road})
+  const face=mouldings(f,1600),grass=new T.Color('#888145')
   for(let i=-length;i<length;i++){
     const x=i+.5,h=road(x),rise=road(i+1)-road(i)
     const w=Math.hypot(1,rise),tilt=Math.atan(rise)
-    f.box(x,h-.111,0,w+.022,.222,width+.34,earth,0,tilt)
-    if(Math.abs(x)>5){
+    // The last three metres take up the crossfall of the lane.
+    // Stop the solid fill before its level corners can breach the road.
+    if(Math.abs(x)<length-3)f.box(x,h-.148,0,w+.022,.222,width+.34,earth,0,tilt)
+    if(Math.abs(x)>5&&Math.abs(x)<length-3){
       const d=h-y+.79
       if(d>0)f.box(x,h-d/2-.13,0,1.02,d,width+.7,wall)
     }
     if(Math.abs(x)>9)for(const k of sides){
-      const z=k*(width/2+.17+vergeWidth/2),r=vergeWidth*.4999
-      const near=road(x,z-k*r),far=road(x,z+k*r)
-      const slope=road(i+1,z)-road(i,z)
-      f.box(x,(near+far)/2-.13,z,Math.hypot(1,slope)+.078,.24,
-        Math.hypot(vergeWidth,near-far)+.08,'#888145',0,Math.atan(slope),
-        Math.atan2(k*(near-far),vergeWidth))
+      // Each strip shares its end vertices with the next. Follow the
+      // splay of the bank down to the terrain outside the wing walls.
+      function point(u,j){
+        const z=k*(width/2+.17+vergeWidth*j/4)
+        return [u,road(u,z)-(j===4?.05:0),z]
+      }
+      const a=k>0?i:i+1,b=k>0?i+1:i
+      for(let j=0;j<4;j++)face(grass,point(a,j),point(a,j+1),point(b,j+1),point(b,j))
     }
     if(Math.abs(x)<Math.min(13,length-2))for(const k of sides){
       const z=k*(width/2+.17),end=Math.abs(x)>10
@@ -200,12 +210,11 @@ function archBridge(arch){
   }
   // Circular segment and projecting key. The crown is 2.9 m clear
   // of the pound. Close the spandrels to the curved road surface.
-  for(let i=-11;i<=11;i++){
-    const t=i*.068,x=6.56*Math.sin(t),h=y+3.136+6.56*(Math.cos(t)-1)
-    const gap=road(x)-h-.138
-    if(gap>.25)f.box(x,h+gap/2,0,.46,gap,width+.71,wall)
-    f.box(x,h,0,.458,i===0?.56:.42,width+(i===0?1.02:.91),i===0?cap:rim,0,-t)
-  }
+  stoneBridge(f,{length:10,width:width+.71,base:y-1.34,bed:x=>road(x)-.16,
+    wall:material(arch.stone?'rubble':'brick',wall),
+    arches:[{x:0,span:9,spring:y+1.11,rise:1.79,stones:33}],
+    ringWidth:.36,dress:[rim,wall,rim]})
+  for(const k of sides)f.box(0,y+3.14,k*(width/2+.43),.43,.48,.19,cap)
   // Paths to the lane emerge beyond the parapet ends, also giving
   // walkers a way round each bridge at the level of the road.
   if(number!==232)for(const k of sides){

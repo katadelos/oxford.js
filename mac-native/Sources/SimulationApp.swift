@@ -177,6 +177,7 @@ final class SimulationSession: ObservableObject {
             let nav = try await Task.detached(priority: .userInitiated) {
                 try SimulationDisplay(root.appendingPathComponent("World"), models: models)
             }.value
+            try await engine.bindSurfaces(to: nav.presentation)
             let graphics = try Renderer(view: screen, navigation: nav)
             renderer = graphics
             #if os(tvOS)

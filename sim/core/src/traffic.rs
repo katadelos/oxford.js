@@ -162,14 +162,14 @@ impl Driver {
             self.pose.x += self.shift[0];
             self.pose.z += self.shift[1];
         }
-        // A sampled motor itinerary can follow the ground beneath a raised
-        // road. Use the same carriageway as the teams sharing that lane.
-        if self.pose.kind == kind::MOTOR
-            && matches!(self.track, Track::Duty(_))
-            && let Some(y) = city.road_level(self.pose.x, self.pose.z, 0)
-        {
-            self.pose.y = y;
-        }
+        // The straight chord between route nodes can pass well below
+        // the crown. Sample again after steering into the passing strip.
+        self.pose.y = if self.pose.kind == kind::MOTOR && matches!(self.track, Track::Duty(_)) {
+            city.road_level(self.pose.x, self.pose.z, 0)
+                .unwrap_or(self.pose.y)
+        } else {
+            city.vehicle_level(self.pose.x, self.pose.z, self.pose.y)
+        };
         road::steer(&mut self.pose, previous.dx, previous.dz);
         let mut obstruction = conflict(self.pose);
         // A team tight against a neighbour cannot swing straight back onto
@@ -469,6 +469,7 @@ impl Traffic {
                     (Track::Duty(r), at, path.speed)
                 }
             };
+            pose.y = city.vehicle_level(pose.x, pose.z, pose.y);
             drivers.push(Driver {
                 pose,
                 model: v.id,

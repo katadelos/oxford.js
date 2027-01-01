@@ -173,6 +173,10 @@ pub struct Terrain {
     pub step: i32,
     pub cols: u32,
     pub data: Vec<i16>,
+    /// Bridge tiles carry millimetre offsets from a local datum. General
+    /// terrain uses 50 mm contours measured from Oxford's common zero.
+    #[serde(default)]
+    pub datum: Option<i32>,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Bank {
@@ -338,7 +342,7 @@ pub(crate) fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|e| e.to_string())?;
     Ok((key, value))
 }
-const WORLD: &[u8; 8] = b"OXWORLD6";
+const WORLD: &[u8; 8] = b"OXWORLD7";
 fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }

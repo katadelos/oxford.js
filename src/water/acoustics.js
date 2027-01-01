@@ -5,9 +5,6 @@ import {reachesV2} from '../landscape/v2/channel.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii,water} from '../districts/west/castleMillPlan.js'
 import {millPoint} from '../districts/west/castleMillRace.js'
-import {millBridges} from '../districts/west/castleMillBridgeLevels.js'
-import {onBridge} from '../survey/botanicSurvey.js'
-import {onRoad} from '../survey/folly.js'
 import {crossesWater} from '../survey/levels.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
@@ -36,14 +33,12 @@ export function waterSurvey(){
     // drops at Iffley. The moving chambers use their actual paddles.
     if(kind===stream&&Math.abs(y-h)>Math.max(.25,.07*len))
       at(drop,(x+u)/2,(z+v)/2,Math.min(y,h),(r+R)/2)
-    // Sample at most a metre apart to catch narrow footbridges once
-    // the survey is loaded. The road over Magdalen and the double
-    // crossing at Folly have separate continuous carriageway profiles.
-    const n=Math.ceil(len),central=x>300&&x<1300&&z>200&&z<1100
+    // Sample at most a metre apart to catch narrow footbridges.
+    const n=Math.ceil(len)
     let start
     for(let i=0;i<=n;i++){
       const t=i/n,a=x+t*dx,b=z+t*dz
-      const wet=crossesWater(a,b)||central&&(onBridge(a,b)||onRoad(a,b))
+      const wet=crossesWater(a,b)
       if(wet)start??=i
       if(start!==undefined&&(!wet||i===n)){
         // Broad rivers should lap at the kerb on either bank. Carry
@@ -72,9 +67,6 @@ export function waterSurvey(){
   }
   for(let i=1;i<streamLine.length;i++)
     reach(stream,...streamLine[i-1],water,radii[i-1],...streamLine[i],water,radii[i])
-  // The three southern crossings are private floor functions. Hythe
-  // Bridge is in the public deck index above.
-  for(const {x,z} of millBridges.slice(1))at(bridge,x,z,water,4)
 
   // Pools and ponds lap softly at the rim and against islands.
   function shore(line,y){

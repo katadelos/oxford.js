@@ -1,3 +1,6 @@
+import {stoneBridge} from '../../architecture/stoneBridge.js'
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
+import {placed} from '../../core/placement.js'
 import {limestone,red,grit,rail,crossings,level,lockLanding,toeX,headX,flight,roadTop,bankLevel,stairLevel,fieldSteps} from './wolvercotBridgeLevels.js'
 import {railway,wharf} from '../../survey/wolvercot.js'
 import {branch} from '../../rail/line.js'
@@ -5,7 +8,7 @@ import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {run,face,pi,sides,iron,pitch,trim} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
 import {millHead,lowerPool} from '../../survey/godstow.js'
 import {bletchleyCrossing} from '../../survey/canalBanks.js'
 
@@ -62,13 +65,15 @@ function fieldStep(p){
 function bridge(f){
   const {a,b,length,flat,width,angle,top,spans,wall}=f
   const s=site(0,0,a,b,angle),y=top-s.height
+  bridgeSurface(s,{stations:[-length,-flat,flat,length],half:width/2,
+    level:(x,z)=>Math.max(level(f,x),heightAt(...world(...s.point(x,z))))-s.height})
   for(const k of sides){
     const n=Math.ceil(length/1.6),step=length/n
     for(let i=0;i<n;i++){
       const x=k*(i+.5)*step,h=level(f,x)-s.height
       const slope=(level(f,x+step/2)-level(f,x-step/2))/step
       const tilt=Math.atan(slope),w=Math.hypot(step,slope*step)+.012
-      s.box(x,h-.21,0,w,.42,width+.72,grit,0,tilt)
+      s.box(x,h-.242,0,w,.42,width+.72,grit,0,tilt)
       if(a===railway.a&&x>step*2&&x<step*4)continue
       for(const j of sides){
         const z=j*(width/2+.17)
@@ -88,7 +93,7 @@ function bridge(f){
   if(a===railway.a)towSteps(s)
   let edge=-flat
   for(const [x,r,start,col=wall] of spans){
-    const spring=start-s.height,rise=y-.75-spring
+    const spring=start-s.height,rise=Math.min(r,y-.75-spring)
     const w=x-r-edge
     if(w>0)masonry(s,edge+w/2,y-3.95,0,w,7.1,width+.46,col)
     if(edge> -flat&&w>.8&&w<3){
@@ -102,15 +107,13 @@ function bridge(f){
       }
     }
     edge=x+r
-    // Segmental barrel and continuous extrados up to the roadway.
-    for(let j=0;j<26;j++){
-      const round=a===wharf.a,t=(j+.5)/13-1,u=x+t*r
-      const curve=round?Math.sqrt(1-t*t):1-t*t,h=spring+rise*curve
-      const slope=round?-rise*t/(r*curve):-2*rise*t/r
-      s.box(u,(h+y-.37)/2,0,2*r/26+.014,y-.37-h,width+.49,col)
-      const w=round?r/13*Math.hypot(1,slope)+.015:r/13+.055
-      for(const k of sides)s.box(u,h+.139,k*(width/2+.28),w,.34,.21,round?'#633b2f':trim,0,Math.atan(slope))
-    }
+    // The two navigation arches at Godstow change fabric at the
+    // pier. Spring each barrel independently, right up to that joint.
+    const brick=col===red
+    stoneBridge(placed(s,x,0,0,0),{length:2*r,width:width+.48,
+      base:y-7.5,bed:()=>y-.38,wall:material(brick?'brick':'rubble',col),
+      arches:[{x:0,spring,span:2*r,rise,stones:2*Math.ceil(r*4)+1}],
+      ringWidth:.34,dress:brick?['#783f30','#884936','#794634']:[trim,'#cabc9e','#b8aa8f']})
     if(a===wharf.a)for(const k of sides){
       s.cyl(0,y+.07,k*1.46,.296,.296,.08,'#242828',16,0,pi/2)
       s.sign('236',0,y+.07,k*1.51,.42,.223,'#242828','#e5dcca',k>0?0:pi)

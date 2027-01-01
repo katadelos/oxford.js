@@ -182,6 +182,12 @@ final class SimulationClient: @unchecked Sendable {
         }
     }
 
+    func bindSurfaces(to presentation: OpaquePointer) async throws {
+        try await serial { [self] in
+            try check(ox_present_surfaces(presentation,handle))
+        }
+    }
+
     func enqueue(_ commands: [SimulationCommand]) async throws -> [SimulationReceipt] {
         try await serial { [self] in
             try encoder.encode(commands).input { try check(ox_enqueue(handle, $0, $1)) }

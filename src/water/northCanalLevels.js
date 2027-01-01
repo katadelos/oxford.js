@@ -1,3 +1,4 @@
+import {rampFraction} from '../survey/bridgeGrade.js'
 import {heightAt} from '../landscape/terrain.js'
 import {world} from '../survey/southRoads.js'
 import {northLocks} from '../survey/northCanal.js'
@@ -27,7 +28,7 @@ const arches=[
 }))
 function roadHeight(arch,x){
   const t=Math.abs(x)/arch.length
-  return arch.top+(arch.ends[Number(x>0)]-arch.top)*t*t*(3-2*t)
+  return arch.top+(arch.ends[Number(x>0)]-arch.top)*rampFraction(t,.19)
 }
 
 // At Yarnton the road turns off the axis of the arch before reaching

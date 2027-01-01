@@ -1,3 +1,4 @@
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {stationBridge} from '../../survey/kidlington.js'
@@ -21,7 +22,7 @@ function surface(p,x){
   const t=Math.max(0,(Math.abs(x)-p.r*.6)/(.4*p.r))
   if(!t)return p.top
   const end=Math.sign(x)*p.r
-  return p.top+t*(heightAt(...world(p.a+end*p.c,p.b+end*p.s))+.04-p.top)
+  return p.top+rampFraction(t)*(heightAt(...world(p.a+end*p.c,p.b+end*p.s))+.04-p.top)
 }
 export function crossingDeck(a,b){
   if(a>825&&a<1310&&b< -5370&&b> -5570)return sparseyDeck(a,b)

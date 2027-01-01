@@ -176,6 +176,9 @@ export function drawDistrict(s){
   row(-149,684,-100,756,-1,8,white,5.494)
   row(-80,778,-18,735,1,8,stock,5.388)
   row(-66,792,-17,758,-1,8,clay,5.43)
-  row(30,-240,39,-271,1,3,red,7.64)
+  // Jericho OS inset, BM 204 at Kingston Road. The short range
+  // fronts the south side of the splay. Three divisions inferred
+  // across the sheet join. Keep the junction open at its east end.
+  row(-10,-242,26,-226,-1,3,red,7.64)
   row(64,-207,84,-145,-1,6,red,7.883)
 }

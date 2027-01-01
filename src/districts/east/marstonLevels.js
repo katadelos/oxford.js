@@ -20,11 +20,12 @@ export const ferryLevel=55.94-64
 // bank levels at either end rather than following the channel bottom.
 export function plankHeight(x){
   const h=heightAt(...world(800.5,-2483)),H=heightAt(...world(806.9,-2483))
-  return MathUtils.lerp(h,H,(x-800.5)/6.4)+.109
+  const t=(x-800.5)/6.4
+  return MathUtils.lerp(h,H,t)+.028+.24*t*(1-t)
 }
 
 export function landingHeight(x,z){
-  if(Math.abs(x-803.7)<3.2&&Math.abs(z+2483)<1.07)return plankHeight(x)
+  if(Math.abs(x-803.7)<=3.200001&&Math.abs(z+2483)<=1.06)return plankHeight(x)
   const u=Math.abs(x-946)-11.82
   if(Math.abs(z+2469)>1.12||u< -2.12||u>6.5)return null
   const top=ferryLevel+.455+Math.max(0,Math.min(1.91,u-2))*.051

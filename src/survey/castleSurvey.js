@@ -1,4 +1,5 @@
 import {frontagePavement,profiledStreet} from './streetProfile.js'
+import {wharfPoint,wharfSection,worcesterBridge} from './canalSurvey.js'
 import {taylorBend} from './gilesSurvey.js'
 import {randolphPoint} from './randolph.js'
 // British National Grid metres east and south of E451000 N206500.
@@ -111,16 +112,40 @@ export const lowerWalton=profiledStreet([
   [-65.09,-273.8,7.01,2.1,1.7],[-67.62,-289,7.37,2.01,1.98],[-74,-330,8.37,1.94,2.44],
   [-75,-334,8.4,1.92,1.92]
 ],'macadam')
+// At the school corner the gates are only eight metres apart. The
+// road turns along the garden wall as soon as it clears the parapet.
+// Keep the mitres at the foot of the slope square to its final flag.
+const {east:toe,west:southToe}=worcesterBridge
+const {centre,road,edge}=wharfSection(toe)
+const wharfRoad=profiledStreet([
+  [-59,75,8.8,1.82,1.82],[-66,142,8.8,1.82,1.82],[-66,184,7.1,1.42,1.42],
+  [...wharfPoint(33,7.86),5.49,1.18,1.18],[...wharfPoint(28,5.78),5.01,1.11,1.11],
+  [...wharfPoint(22,3.76),4.92,1.13,1.13],
+  [...wharfPoint(toe,centre),5.32,1.33,1.33],[...wharfPoint(12),7.3,1.85,1.85],
+  [...wharfPoint(0),7.3,1.85,1.85],[...wharfPoint(-southToe),7.3,1.85,1.85],[-113,234,8.8,1.82,1.82]
+],true)
+for(const k of [-1,1]){
+  const side=k>0?'left':'right',pair=(x,v,r,e)=>[wharfPoint(x,v+k*e),wharfPoint(x,v+k*r)]
+  frontagePavement(wharfRoad,side,wharfRoad[0][3],wharfRoad[0][6],[
+    null,pair(28,5.78,2.67,3.72),pair(22,3.76,2.62,3.8),pair(toe,centre,road,edge)
+  ])
+  frontagePavement(wharfRoad,side,wharfRoad[0].at(-2),[-113,234],[
+    pair(-southToe,0,3.65,5.5),null
+  ])
+}
 export const northRoads=[
   // Rewley Road, Hythe Bridge Street, Worcester Street and George Street
   [[[-337,246.7],[-339,206],[-349,168]],8,false],
   // OS city plate. Draw in both kerbs at Hythe Bridge.
   profiledStreet([
     [-339,206,10.5,2.18,2.18],[-285,191,10.5,2.18,2.18],[-228,175,10.5,2.18,2.18],
-    [-183,159.7,8,1.7,1.7],[-172,156,7.5,1.55,1.55],[-160,153.7,7.5,1.55,1.55],
-    [-115,146,10.5,2.18,2.18],[-66,142,10.5,2.18,2.18]
+    // Follow the abutments through the double crossing. Taper the
+    // approaches into the hand-set flags behind the narrowing kerbs.
+    [-202.5,163.8,9.65,2.2,2.2],[-193.35,160.33,7.5,3.55,3.55],
+    [-183,158.27,7.5,3.55,3.55],[-172,156,7.5,3.55,3.55],[-160,153.7,7.5,3.55,3.55],
+    [-126.65,147.08,7.5,3.55,3.55],[-115,146,10.5,2.18,2.18],[-66,142,10.5,2.18,2.18]
   ],true),
-  [[[-59,75],[-66,142],[-66,184],[-83,193],[-103,206],[-114,220],[-113,234]],8.8,true],
+  wharfRoad,
   // NLS OS 25-inch city plate, SP 511 063. Follow the dashed kerbs
   // along George Street, including the pinch beside the High School.
   // Allow for the older frontages at Gloucester Green and the fire station.
@@ -418,7 +443,10 @@ frontagePavement(balliol,'left',[265.6,1.7],[249.1,-43.6],[
 
 export const castleRoads=[
   // Pacey's Bridge, New Road and the fork into Queen Street
-  [[[-172,234],[-149,233],[-133,232],[-120,233],[-113,234],[-109,236]],11.2,true],
+  profiledStreet([
+    [-172,234,11.2,1.65,1.65],[-149,233,11.2,1.65,1.65],[-133,232,11.2,1.65,1.65],
+    [-120,233,11.2,1.91,1.91],[-113,234,11.2,2.1,2.1],[-109,236,11,2.28,2.28]
+  ],true),
   // New Road, city plate. South kerb passes the castle and the hotel.
   profiledStreet([
     [-109,236,11,2.28,2.28],[-99,234.8,11,2.28,2.28],[-81,238.7,11,2.28,2.28],
@@ -430,7 +458,10 @@ export const castleRoads=[
   ],false),
   // Lane beside the courthouse and Quaking Bridge
   [[[-113,234],[-113,247],[-109,255],[-102,270],[-95,286],[-88,304],[-82,321],[-78,332]],6,false],
-  [[[-127,353],[-115,350],[-105,345],[-92,339],[-78,332]],6,true],
+  profiledStreet([
+    [-127,353,6,1.05,1.05],[-115,350,6,1.05,1.05],[-105,345,6,1.05,1.05],
+    [-92,339,6,1.05,1.05],[-78,332,6,1.05,1.05]
+  ],true),
   // Castle Hill and County Hall approaches
   [[[42,300],[43,304],[38,314],[23,327],[18,337],[15,345],[23,360]],5,true],
   // OCC survey, 5 Oct 1910 and POX0091396. Carriages take the
@@ -442,7 +473,7 @@ export const castleRoads=[
   // the opposite bend. Keep the return outside the pub's jetty.
   profiledStreet([
     [-80,410,4.8,.93,.93],[-71.6,415,4.72,.92,.92],[-63,420.1,4.67,.97,.95],
-    [-58,423,5.14,1.04,1.06],[-43,432.3,4.73,1.17,1.14],[-31,440.8,4.92,1.08,.99],
+    [-58,423,4.72,1.74,1.74],[-50.95,427.24,4.72,1.74,1.74],[-43,432.3,4.73,1.17,1.14],[-31,440.8,4.92,1.08,.99],
     [-17,451.1,5.14,1.13,1.14],[-12.35,454.04,5.42,1.08,1.21],
     [-7,456.18,4.88,1.01,1.18],[0,457.26,3.83,1.03,1.07],
     [10,457.76,3.91,1.03,1.06],[20,457.29,4.04,1.05,1.09],

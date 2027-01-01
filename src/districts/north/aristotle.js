@@ -1,3 +1,4 @@
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
 import {a,b,yaw,ends,profile} from './aristotleLevels.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
@@ -10,10 +11,11 @@ export function aristotle(){
   const f=site(0,0,a,b,yaw)
   for(const x of [-20,20])ends[Number(x>0)]=heightAt(...world(...f.point(x,0)))+.024
   const y=x=>profile(x)-f.height
+  bridgeSurface(f,{stations:[-20,-6,0,6,20],half:2.24,level:y})
   const arch=x=>-6.53+2.53*Math.sqrt(Math.max(0,1-(x/4.65)**2))-f.height
   const wall=new T.Shape()
-  wall.moveTo(-20,y(-20))
-  for(let x=-19;x<=20;x++)wall.lineTo(x,y(x))
+  wall.moveTo(-20,y(-20)-.035)
+  for(let x=-19;x<=20;x++)wall.lineTo(x,y(x)-.035)
   wall.lineTo(20,-8.6-f.height)
   wall.lineTo(4.65,-8.6-f.height)
   for(let i=0;i<=32;i++){
@@ -41,8 +43,6 @@ export function aristotle(){
     f.add(rail)
   }
   for(let x=-20;x<20;x+=2){
-    const rise=y(x+2)-y(x),turn=Math.atan2(rise,2),mid=y(x)+rise/2
-    f.box(x+1,mid-.055,0,Math.hypot(2,rise)+.018,.164,4.72,'#aa997d',0,turn)
     for(const k of [-1,1]){
       f.beam(x,coping(x),k*2.4,x+2,coping(x+2),k*2.4,.376,blue)
       f.obstacle(x+1,k*2.4,2,.48)

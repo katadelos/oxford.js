@@ -324,6 +324,7 @@ pub(super) fn inspect(city: &City, tick: u64, id: u32) -> Option<serde_json::Val
 /// clearance. Its local clock includes any accumulated traffic delays.
 pub(crate) fn dray(city: &City, r: u32, slot: u32, tick: u64) -> Pose {
     let mut p = sample(&city.routes[r as usize], slot, tick).unwrap();
+    p.y = city.vehicle_level(p.x, p.z, p.y);
     p.id = FIRST + r * SLOTS + slot;
     p
 }

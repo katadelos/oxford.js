@@ -1,12 +1,17 @@
-import {parksRoads,west,north,winter,river,elm,middle,south,edge} from '../survey/parksSurvey.js'
-import {crossings,parksDecks,profile} from './parksLevels.js'
+import {pleasureWalk,parksRoads,west,north,winter,river,elm,middle,south,edge} from '../survey/parksSurvey.js'
+import {crossings,parksDecks,profile,station} from './parksLevels.js'
 import {tree,standard} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../architecture/materials.js'
+import {material,masonry} from '../architecture/materials.js'
 import {world} from '../survey/southRoads.js'
 import {parcel} from '../landscape/cover.js'
 import {cricket} from '../landscape/pitches.js'
-import {surveyPoint} from '../landscape/terrain.js'
+import {Color} from 'three'
+import {mouldings} from '../architecture/nearby.js'
+import {bridgeSurface} from '../architecture/bridgeRoad.js'
+import {stoneBridge} from '../architecture/stoneBridge.js'
+import {bankHeight} from '../water/bankSurface.js'
+import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
 
 const D=[-1,1],pi=Math.PI,cream='#e5dcc2',stone='#bdad8b',tile='#92452f',brick='#a6573f',
   dark='#403731',glass='#37494b',iron='#353a37',green='#385347',gold='#c79f58',slate='#555659'
@@ -298,51 +303,79 @@ export function universityParks(s){
   }
 }
 
+function parkLanding(a,b){
+  const [x,z]=world(a,b),h=heightAt(x,z),road=carriagewayHeight(x,z,h)
+  return (road!==h?road:bankHeight(x,z,h,a,b,heightAt,carriagewayHeight))+.027
+}
+
 function parsonsPleasure(s){
-  const oak='#66513c',rail='#978265'
-  const surface=(a,b)=>surveyPoint(...world(a,b))[2]+.08
-  for(const [x,z,X,Z,w,rise,y=surface(x,z),Y=surface(X,Z)] of crossings){
+  const oak='#66513c',rail='#978265',planks=[rail,'#8c775e','#957f63'].map(c=>new Color(c))
+  const endGrain=new Color(oak)
+  parksDecks.length=0
+  for(const [x,z,X,Z,w,rise,y=parkLanding(x,z),Y=parkLanding(X,Z)] of crossings){
     const d=Math.hypot(X-x,Z-z),c=(X-x)/d,t=(Z-z)/d
-    const bridge={x,z,d,w,c,t,y,Y,rise},top=u=>profile(bridge,u)
+    const bridge={x,z,d,w,c,t,y,Y,rise,entry:0,exit:0}
+    const prev=parksDecks.at(-1)
+    if(prev&&Math.hypot(x-prev.x-prev.d*prev.c,z-prev.z-prev.d*prev.t)<.001)
+      bridge.entry=prev.exit=(prev.c*t-prev.t*c)/(1+prev.c*c+prev.t*t)
     parksDecks.push(bridge)
+  }
+  for(const bridge of parksDecks){
+    const {x,z,w,d,c,t,y,Y,exit}=bridge,top=(u,v)=>profile(bridge,u,v)
     const base=s.level(x,z),p=placed(base,x,z,Math.atan2(-t,c),-base.height)
     if(w>5){
       // Oxford Road. The paired pecks continue across the brook.
-      // Infer a short masonry span with gravel and low capped parapets.
-      const stone='#ab9a7b'
-      for(let j=0;j<12;j++){
-        const a=(j+.5)*d/12,h=top(a)
-        p.box(a,h-.28,0,d/12+.024,.45,w,stone)
-        p.box(a,h-.067,0,d/12+.026,.134,w-.57,'#af9d7e')
-        for(const k of D){
-          const edge=k*(w/2-.17)
-          p.box(a,h+.34,edge,d/12+.014,.93,.36,stone)
-          p.box(a,h+.876,edge,d/12+.017,.15,.45,'#ccb896')
-        }
-      }
+      // Infer one segmental arch, with low capped parapets.
+      const stone=material('ashlar','#ab9a7b'),cap=material('ashlar','#ccb896')
+      stoneBridge(placed(p,d/2,0,0,0),{length:d,width:w,wall:stone,ringWidth:.29,
+        arches:[{x:0,span:d*.35,spring:top(d/2)-1.38,rise:.93,stones:25}],
+        bed:x=>top(x+d/2)-.06,base:Math.min(y,Y)-4,dress:['#b8ad92','#c0aa8f','#cdb896']})
+      // Match the 5.10 m of metal on the Old Marston survey. The
+      // narrow remainder forms a flush channel under each parapet.
+      bridgeSurface(p,{stations:[0,d],half:2.55,level:top,stone:false})
       for(const k of D){
-        p.obstacle(d/2,k*(w/2-.17),d,.38)
-        const u=d/2+k*d*.338
-        p.box(u,top(u)-2.19,0,d*.323,3.74,w-.11,stone)
+        const edge=k*(w/2-.17)
+        p.obstacle(d/2,edge,d,.45)
+        for(let j=0;j<24;j++){
+          const a=j*d/24,b=(j+1)*d/24,A=top(a,edge),B=top(b,edge)
+          const l=Math.hypot(b-a,B-A),pitch=Math.atan2(B-A,b-a)
+          p.box((a+b)/2,(A+B)/2-.056,k*2.67,l-.003,.128,.255,'#8a8070',0,pitch)
+          p.box((a+b)/2,(A+B)/2+.34,edge,l+.006,.93,.36,stone,0,pitch)
+          p.box((a+b)/2,(A+B)/2+.876,edge,l-.004,.15,.45,cap,0,pitch)
+        }
       }
       continue
     }
-    const spans=Math.ceil(d/2.4),n=spans*10
+    const spans=Math.ceil(d/2.4),n=spans*10,draw=mouldings(p,640)
     for(let i=0;i<n;i++){
-      const a=d*(i+.5)/n
-      p.box(a,top(a)-.064,0,d/n-.006,.128,w,i%3?rail:'#8c775e')
+      const point=(j,v,h)=>[station(bridge,j/n,v),top(d*j/n)+h,v]
+      const corners=[[i+.012,-w/2],[i+.012,w/2],[i+.988,w/2],[i+.988,-w/2]]
+      const up=corners.map(([j,v])=>point(j,v,0)),down=corners.map(([j,v])=>point(j,v,-.128))
+      draw(planks[i%3],...up)
+      for(let j=0;j<4;j++){
+        const l=(j+1)%4
+        draw(endGrain,up[j],down[j],down[l],up[l])
+      }
+      draw(endGrain,...down.reverse())
     }
     for(const k of D){
-      const v=k*(w/2-.09)
-      p.obstacle(d/2,v,d,.1)
+      const v=k*(w/2-.09),at=i=>station(bridge,i/spans,v)
+      p.obstacle((at(0)+at(spans))/2,v,at(spans)-at(0)+.155,.16)
       for(let i=0;i<=spans;i++){
-        const u=i*d/spans,h=top(u),a=(i+1)*d/spans,H=top(a)
+        if(i===spans&&exit)break
+        const u=at(i),h=top(i*d/spans)
         p.box(u,h-.48,v,.155,3.16,.155,oak)
-        if(k===1)p.box(u,h-.34,0,.22,.19,w+.22,oak)
+        p.box(u,h+1.101,v,.174,.054,.174,rail)
+        for(const l of [.51,1.03])p.cyl(u,h+l,v+k*.081,.019,.019,.019,iron,8,0,pi/2)
+        if(k===1){
+          const end=station(bridge,i/spans,-v)
+          p.beam(u,h-.34,v+.11,end,h-.34,-v-.11,.19,oak)
+        }
         if(i===spans)continue
+        const a=at(i+1),H=top((i+1)*d/spans)
         for(const l of [-.18,.51,1.03])p.beam(u,h+l,v,a,H+l,v,l<0?.21:.085,l<0?oak:rail)
         p.beam(u,h+.05,v,a,H+.98,v,.059,oak)
-        if(w<2)p.box((u+a)/2,h-1.02,v*.65,a-u,1.72,.18,'#473d32')
+        if(w<2)p.box((u+a)/2,(h+H)/2-1.02,v*.65,a-u,1.72,.18,'#473d32',0,Math.atan2(H-h,a-u))
       }
     }
   }
@@ -365,8 +398,20 @@ function parsonsPleasure(s){
   pitched(hut,5.7,3.3,2.51,.98,oak,slate)
   for(const k of D)opening(hut,k*1.65,1.49,1.68,1.12,.84,3)
   hut.box(0,1.08,1.7,1,2.16,.12,green)
-  // Boat rollers on the narrow bank beside the overflow.
-  const way=placed(s.level(1147,-607),1147,-607,-1.32,0)
-  for(const k of D)way.box(0,-.028,k*1.21,10,.44,.18,oak)
-  for(let j=-9;j<=9;j++)way.cyl(j*.52,.102,0,.139,.139,2.32,iron,12,0,pi/2)
+  // Keep the rollers open to punts on the river side of the walk.
+  // Separate sill above the overflow, timber cheeks and iron journals
+  // inferred. Set them off the same pair of piles as the bend above.
+  const [a,b,y]=pleasureWalk[1],[A,B,Y]=pleasureWalk[2]
+  const bearing=Math.atan2(b-B,A-a)
+  const base=s.level(a,b),frame=placed(base,a,b,bearing,(y+Y)/2-base.height)
+  const way=placed(frame,Math.hypot(A-a,B-b)/2,2.34,0,-.37)
+  for(const k of D){
+    way.box(0,-.028,k*1.21,10,.44,.18,oak)
+    for(const x of [-4.65,-1.55,1.55,4.65])way.box(x,-.62,k*1.21,.19,1.73,.19,oak)
+  }
+  for(let j=-9;j<=9;j++){
+    const x=j*.52,h=.102-.24*(j/9)**2
+    way.cyl(x,h,0,.139,.139,2.32,iron,12,0,pi/2)
+    for(const k of D)way.cyl(x,h,k*1.235,.049,.049,.196,iron,8,0,pi/2)
+  }
 }

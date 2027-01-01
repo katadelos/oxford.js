@@ -2,7 +2,7 @@ import {laneWall} from '../central/bulwarksWall.js'
 import {wharfQuays} from './canalWharfQuays.js'
 import {scaleDeck} from './canalWharfLevels.js'
 import {apronFlags} from '../../water/canalPaving.js'
-import {bridges} from '../../water/canalLevels.js'
+import {bridges,canalRoad} from '../../water/canalLevels.js'
 import {loft} from '../../architecture/geometry/surfaces.js'
 import {goodsWarehouse} from './canalWharfGoods.js'
 import {wharfStores} from './canalWharfStores.js'
@@ -34,9 +34,10 @@ function boundary(points,h,stone=wall){
 // The high bridge sits clear of the yard ground. Take the coping
 // directly to the end of each parapet, keeping the bed joints plumb.
 function bridgeReturn(start,along,side,h,stone=wall){
-  const {x,z,w,d,c,t,y}=bridges[1],u=along*(w/2-.093),v=side*(d/2-.23)
+  const bridge=bridges[1],{x,z,d,c,t,parapet}=bridge
+  const u=along*parapet[Number(along>0)],v=side*(d/2-.23)
   const f=run(...start,x+u*c+v*t,z-u*t+v*c)
-  const first=groundLevel(f,-f.w/2)+h,last=y+1.052-f.datum
+  const first=groundLevel(f,-f.w/2)+h,last=canalRoad(bridge,u)+1.115-f.datum
   const ends=[[-f.w/2-.073,first],[f.w/2+.032,last]]
   loft(f,reliefColour(stone),ends.map(([a,b])=>[
     [a,b-4.41,-.243],[a,b,-.243],[a,b,.243],[a,b-4.41,.243]

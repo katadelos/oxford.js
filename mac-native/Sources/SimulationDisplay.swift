@@ -220,6 +220,44 @@ final class SimulationDisplay {
         return banks.height(x,z,above:ground)
     }
 
+    private func bridgeHeight(_ x: Float, _ z: Float) -> Float? {
+        let p = StreetGround.grid(Double(x),Double(z))*1000
+        let h = ox_present_bridge(presentation,Int32(p.x.rounded()),Int32(p.y.rounded()))
+        return h.isFinite ? h : nil
+    }
+
+    private func streetHeight(_ x: Float, _ z: Float) -> Float {
+        if let h = bridgeHeight(x,z) { return h }
+        if let h = roads.height(Double(x),Double(z)) { return Float(h) }
+        return height(x,z)
+    }
+
+    // Team rigs face +Z with the off wheel on -X. Keep the axle on the
+    // span through a change of gradient, including the different rear
+    // overhangs of the four-wheelers. A two-wheeler pitches to the horse.
+    private func bridgeTeam(_ base: SIMD3<Float>, _ flat: simd_quatf, rear: Float,
+                            front: Float?, half: Float, steer: Float)
+        -> (y:Float,tilt:SIMD2<Float>,frontHeight:Float,frontBank:Float)? {
+        func sample(_ run: Float, _ side: Float, _ axis: simd_quatf) -> Float? {
+            let p = base + flat.act(SIMD3(0,0,run)) + axis.act(SIMD3(-side,0,0))
+            return bridgeHeight(p.x,p.z)
+        }
+        guard let l = sample(rear,-half,flat), let r = sample(rear,half,flat) else { return nil }
+        let a = (l+r)/2, b: Float, bank = atan2(r-l,2*half), foreBank: Float
+        if let front {
+            let axis = flat*yAxis(steer)
+            guard let left = sample(front,-half,axis), let right = sample(front,half,axis) else { return nil }
+            b = (left+right)/2
+            foreBank = atan2(right-left,2*half)
+        } else {
+            guard let h = sample(2.91,0,flat) else { return nil }
+            b = h
+            foreBank = bank
+        }
+        let grade = atan2(b-a,(front ?? 2.91)-rear)
+        return (a-rear*sin(grade),SIMD2(grade,bank),b,foreBank)
+    }
+
     func nearest(_ kind: UInt32) -> UInt32? {
         guard let poses = frame?.poses else { return nil }
         var distance = Float.infinity, id: UInt32?
@@ -313,10 +351,11 @@ final class SimulationDisplay {
     // car and its camera always take the same committed chassis angles.
     private func roadLevels(_ spec: Vehicle,_ centre: SIMD3<Float>,_ flat: simd_quatf) -> SIMD4<Float> {
         let level = SIMD4<Float>(repeating:centre.y)
-        guard simd_distance_squared(centre,position)<90*90 else { return level }
+        guard simd_distance_squared(centre,position)<90*90 || bridgeHeight(centre.x,centre.z) != nil else { return level }
         let x = spec.track/2, z = spec.wheelbase/2
         func tyre(_ a: Float,_ b: Float) -> Float? {
             let p = centre+flat.act(SIMD3(a,0,b))
+            if let y = bridgeHeight(p.x,p.z) { return y }
             guard let y = roads.height(Double(p.x),Double(p.z)), abs(Float(y)-p.y)<0.5 else { return nil }
             return Float(y)
         }
@@ -379,12 +418,25 @@ final class SimulationDisplay {
 
     private func dray(_ at: SIMD3<Float>,_ heading: Float,_ tilt: SIMD2<Float>,_ steer: Float,_ metres: Float,_ extra: Float,
                       _ speed: Float,_ bales: Int,showCarter: Bool,_ activity: Activity,_ sound: Soundscape) {
+        var at = at, tilt = tilt
+        let grade = bridgeTeam(at,yAxis(heading),rear:-1.26,front:1.26,half:0.9,steer:steer)
+        if let grade {
+            at.y = grade.y
+            tilt = grade.tilt
+        }
         let body = yAxis(heading - .pi/2)*zAxis(tilt.x)*xAxis(-tilt.y)
-        let horse = at + body.act(SIMD3(1.26,0,0) + yAxis(steer).act(SIMD3(2.91,0,0)))
+        var horse = at + body.act(SIMD3(1.26,0,0) + yAxis(steer).act(SIMD3(2.91,0,0)))
+        var pitch = tilt.x
+        let d = yAxis(heading+steer).act(SIMD3<Float>(0,0,1))
+        let hind = horse - d*0.62, fore = horse + d*0.54
+        if let a = bridgeHeight(hind.x,hind.z), let b = bridgeHeight(fore.x,fore.z) {
+            horse.y = (a+b)/2
+            pitch = atan2(b-a,1.16)
+        }
         let gait = fleet.gait(metres+extra,speed)
         sound.cart(at:at,gait:gait)
-        Freight.team(base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-tilt.y,
-                     pitch:tilt.x,travel:metres,frontTravel:metres+extra,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
+        Freight.team(base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-(grade?.frontBank ?? tilt.y),
+                     pitch:pitch,travel:metres,frontTravel:metres+extra,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
             if showCarter || !$0.hasPrefix("carter") { activity.place($0,at:$1,rotation:$2,scale:1,cycles:$3) }
         }
     }
@@ -580,7 +632,7 @@ final class SimulationDisplay {
                 let gait = fleet.gait(metres,Float(row.speed)/1000)
                 StreetTransport.place(row,at:at,bearing:heading,gait:gait,time:presentationTime,
                                       occupied:player?.parent == row.id,
-                                      activity:activity,contacts:contacts,height:height)
+                                      activity:activity,contacts:contacts,height:streetHeight)
             case OX_KIND_PLAYER:
                 guard let mount, !follow || outside else { continue }
                 let facing: Float
@@ -608,7 +660,13 @@ final class SimulationDisplay {
                 let travel = Double(row.travel) / Double(OX_UNIT_MM)
                 if let team = teams[model] {
                     let name = team.kind
-                    let tilt = SIMD2(motion.pitch,motion.bank)
+                    var at = at, tilt = SIMD2(motion.pitch,motion.bank)
+                    let flat = root
+                    let grade = bridgeTeam(at,flat,rear:team.rear,front:team.front ? 1.38 : nil,half:0.85,steer:-motion.steer)
+                    if let grade {
+                        at.y = grade.y
+                        tilt = grade.tilt
+                    }
                     let root = root*xAxis(-tilt.x)*zAxis(-tilt.y)
                     let lift = team.duty ? Float(ox_driver_lift(row.action))/1000 : 0
                     var rig = OxfordTeamRig()
@@ -619,9 +677,17 @@ final class SimulationDisplay {
                     ox_team_rig(&rig,travel,motion.steer,motion.turn,motion.front,team.front ? 1 : 0,lift,board)
                     // The exported body looks down +Z. Its right axis is
                     // -X, whereas the authored horse and shafts face +X.
-                    let front = root*yAxis(rig.angle)
-                    let axle = at + root.act(SIMD3(-rig.pivot_z,0,rig.pivot_x))
-                    let middle = at + root.act(SIMD3(-rig.saddle_z,0,rig.saddle_x))
+                    var front = root*yAxis(rig.angle)
+                    var axle = at + root.act(SIMD3(-rig.pivot_z,0,rig.pivot_x))
+                    var middle = at + root.act(SIMD3(-rig.saddle_z,0,rig.saddle_x))
+                    if team.front, let grade {
+                        var pivot = at + flat.act(SIMD3(0,0,1.38))
+                        pivot.y = grade.frontHeight
+                        let h = bridgeHeight(middle.x,middle.z) ?? middle.y
+                        front = flat*yAxis(rig.angle)*xAxis(-atan2(h-pivot.y,1.53))*zAxis(-grade.frontBank)
+                        axle = pivot - front.act(SIMD3(0,0,1.38))
+                        middle = pivot + front.act(SIMD3(0,0,1.53))
+                    }
                     let speed = Float(row.speed)/1000
                     let gait = fleet.gait(metres,speed)
                     let seed = Float(model) * 0.618034

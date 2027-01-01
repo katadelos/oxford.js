@@ -4,6 +4,8 @@ import {mitres} from './streetProfile.js'
 import {plainStreets} from './plainSurvey.js'
 import {eastStreets,holywellLine} from './eastSurvey.js'
 import {banbury,gilesRoads,woodstock} from './gilesSurvey.js'
+import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
+import {placed} from '../core/placement.js'
 import {site} from '../core/site.js'
 import {arcStandard,gasStandard} from '../architecture/lampStandards.js'
 import {northRoads,broadCarriageway} from './castleSurvey.js'
@@ -30,7 +32,9 @@ function onFlags(points,x,z){
 
 export function streetLamps(){
   function lamp(x,z,arc=false,dx=0,dz=0) {
-    const s=site(0,0,x,z)
+    // Hythe's canal bed is three metres below the flags.
+    const ground=site(0,0,x,z),level=castleMillDeck(x,z)
+    const s=level==null?ground:placed(ground,0,0,0,level-ground.datum)
     // The post stands on the flags. A building footprint here would
     // trim the entire slab back to the lamp and bend its walking line.
     s.obstacle(0,0,.38,.38)
@@ -78,6 +82,8 @@ export function streetLamps(){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
       if(length<14)continue
+      // Worcester Street's lights sit on the coping of the bridge.
+      if(line===northRoads[2][0]&&a===-103)continue
       if(line===northRoads[3][0]&&a>=109&&a<240)continue
       // Only the two carriage-canopy lanterns beside the Randolph door
       // (Taunt POX0146872). The churchyard arc follows the traced kerb.

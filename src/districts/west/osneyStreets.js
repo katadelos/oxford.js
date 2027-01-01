@@ -1,13 +1,13 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
-import {schoolEast,schoolWest} from './osneyLevels.js'
+import {schoolEast,schoolWest,crossings,seacourt,causewayWalk,returnRun} from './osneyLevels.js'
 
 // Botley OS 25-inch, plots 42, 44 and 240, c.1914. The side streets
 // have solid building lines but no separate dotted kerbs. Infer narrow
 // flags within those lines. The yard entrance stops at the weighbridge.
 const bulstakeRoads=[
-  profiledStreet([[-1405,256,4.9,1.32,1.32],[-1402.5,267,4.9,1.32,1.32],
+  profiledStreet([[-1402.5,263.85,4.9,1.32,1.32],[-1402.5,267,4.9,1.32,1.32],
     [-1404.8,296,4.8,1.96,2.02],[-1412.5,378.5,4.8,2.06,2.11]],true),
-  profiledStreet([[-1343,267,4.8,1.24,1.24],[-1338.3,277,4.8,1.24,1.24],
+  profiledStreet([[-1343,269.9,4.8,1.24,1.24],[-1338.3,277,4.8,1.24,1.24],
     [-1340.6,301,4.8,1.27,1.27],[-1348.4,385.3,4.7,1.27,1.27]],true),
   [[[-1337,267.7],[-1336.2,259],[-1333.6,253],[-1324,244],[-1320,235]],3.5,false]
 ]
@@ -41,12 +41,23 @@ const estate=[
 
 // Road from the Botley sheet at 2 px/m. The developed ribbon ends at
 // Poplar Road. Leave the low meadows between the bridges open.
+// Tie both road margins to the same bridge frames as the stonework.
+// The unmarked meadow margins are inferred, narrowing between the piers.
+const road=(x,z)=>[x,z,9.7,1.92,1.92]
+function abutments([x,z,t,length]){
+  const {kerb,edge}=causewayWalk
+  const end=length/2+returnRun
+  return [-end,0,end].map(u=>[x+u*Math.cos(t),z+u*Math.sin(t),2*kerb,edge-kerb,edge-kerb])
+}
 const botleyRoads=[
-  [[[-2654,489],[-2621,470],[-2533,412],[-2501,385],[-2430,328],
-    [-2394,300],[-2358,274],[-2320,250],[-2250,220],[-2176,193],
-    [-2134,186],[-2074,189],[-1998,197],[-1943,204],[-1901,209],
-    [-1772,218],[-1624,234],[-1457,250],[-1405,256],[-1343,267],
-    [-1309,271],[-1245,277]],9.7,true],
+  profiledStreet([road(-2654,489),road(-2621,470),road(-2533,412),road(-2501,385),road(-2430,328),
+    road(-2394,300),road(-2358,274),road(-2320,250),road(-2250,220),road(-2176,193),
+    road(-2134,186),road(-2074,189),road(-1998,197),...abutments(seacourt),road(-1901,209),
+    // Botley plate, parcel 188. The northern line runs past the pair
+    // of cottages. The cart road passes between them and the Earl Street
+    // corner, then through the gap beside the wharf wall.
+    road(-1772,218),...abutments(crossings[0]),road(-1457,257.1),road(-1402.5,263.85),road(-1343,269.9),
+    ...abutments(crossings[1]),road(-1245,277)],true),
   ...estate,
   ...bulstakeRoads,
   [[[-2176,193],[-2171,220],[-2154,243],[-2131,292],[-2097,343],[-2059,390],[-2016,466]],5.44,true],
@@ -140,6 +151,8 @@ export const westStreet=profiledStreet([
 const mill=[[-601,265.7],[-595.1,302.4],[-590.1,338],[-584,365.9],[-578,404],[-565,486.5],[-561.1,514.5]]
 const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
+// Osney Lane. Only the footbridge continues across the railway.
+const laneWest=[-500.5,471.81],laneEast=[-444.5,462.19]
 export const osneyRoads=[
   botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
   // The 1914 school footbridge connects to the rear yard. Swan Street
@@ -182,8 +195,9 @@ export const osneyRoads=[
   [mill,6.76,true],
   [[[-584,365.9],[-628.5,376.1],[-669.9,381.3]],5.44,true],
   [[[-628.5,376.1],[-621.4,420.2],[-616,462.1]],5.1,true],
-  [[[-647,498.7],[-616,494.2],[-565,486.5],[-524,477.9],[-490,470]],5.72,true],
-  [[[-455,464],[-425,459]],4.5,true],
+  [[[-647,498.7],[-616,494.2],[-565,486.5],[-524,477.9],laneWest],5.72,true],
+  [[laneWest,laneEast],1.86,false],
+  [[laneEast,[-425,459]],4.5,true],
   [[[-441.1,249.9],[-441,264],[-440.1,302],[-437.8,353],[-433.7,380],[-430,412],[-425,459],[-418,484]],6.65,true],
   // Rear access to the timber yards and the two breaks in Arthur Street.
   [[[-595.1,302.4],[-607,303.2],[-622.4,305.3],[-631.8,306.1]],2.38,false],

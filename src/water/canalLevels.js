@@ -1,5 +1,5 @@
-import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
-import {millWalk,lockBridge} from '../survey/canalSurvey.js'
+import {rampFraction} from '../survey/bridgeGrade.js'
+import {millWalk,lockBridge,waltonBridge,waltonPoint,worcesterBridge,wharfSection} from '../survey/canalSurvey.js'
 import {canalLevel} from '../survey/lockSites.js'
 import {mitres} from '../survey/streetProfile.js'
 
@@ -25,21 +25,33 @@ function millWalkDeck(a,b){
 }
 
 // OS Osney and Jericho plates. Keep the deck independent of the bed.
-// The approach slopes meet the sampled road at each end. Span depths,
-// parapets and road crowns are inferred from the adjacent EA levels.
+// Seat the two ends on the dry road, beyond the retaining walls. EA
+// samples at the canal edges are bed heights. Crown and kerbs inferred.
 export const bridges=[
-  [-594,-819,-.16,16,6.1,-2.68,12],
-  [-103,206,.84,16,11,-4.08,10],
-  [...lockBridge,.675,4.6,1.66,-4.04,2.7]
-].map(([x,z,yaw,w,d,y,ramp])=>({x,z,yaw,w,d,y,ramp,c:Math.cos(yaw),t:Math.sin(yaw),ends:[]}))
+  {...waltonBridge,w:16,y:-2.68,ends:[-2.71,-5.18]},
+  {...worcesterBridge,w:16,y:-4.08,ends:[-5.54,-5.42],parapet:[9,12]},
+  {x:lockBridge[0],z:lockBridge[1],yaw:.675,w:4.6,d:1.66,y:-4.04,ramp:2.7}
+].map(p=>({...p,c:Math.cos(p.yaw),t:Math.sin(p.yaw)}))
+export function canalRoad(p,u){
+  const seat=u<0?p.west:p.east
+  return p.y+(p.ends[Number(u>0)]-p.y)*rampFraction((Math.abs(u)-2)/(seat-2),.22)
+}
 // Steps on the OS Jericho plate from the south-east corner of Walton
 // Bridge to the works. The horse road continues on the west bank.
-export const steps={x:-583.8,z:-814.25,y:-3.23,drop:2.73,length:8.4}
+const head=canalRoad(bridges[0],10.5)
+const [x,z]=waltonPoint(10.5,waltonBridge.d/2)
+export const steps={x,z,y:head,drop:head+5.96,length:8.4}
 export function canalDeck(a,b){
-  if(a< -616||a> -86||b< -829||b>222)return null
-  if(b>139&&b<169&&a> -196&&a< -124)return castleMillDeck(a,b)
-  for(const {x,z,c,t,w,d,y,ramp,ends} of bridges){
+  if(a< -616||a> -84||b< -829||b>222)return null
+  for(const p of bridges){
+    const {x,z,c,t,w,d,y,ramp}=p
     const u=(a-x)*c-(b-z)*t,v=(a-x)*t+(b-z)*c
+    if(p.kerb){
+      if(u< -p.west||u>p.east)continue
+      const {centre,road,edge}=wharfSection(u),offset=Math.abs(v-centre)
+      if(offset<=edge)return canalRoad(p,u)+(offset>=road?.1:0)
+      continue
+    }
     if(Math.abs(v)>d/2)continue
     if(x===lockBridge[0]){
       // The route turns on the level pad beyond the bottom newel.
@@ -52,13 +64,11 @@ export function canalDeck(a,b){
       if(run>=ramp)return toe
       return y+(toe-y)*(Math.floor(11*run/ramp)+.5)/11
     }
-    if(Math.abs(u)>w/2+ramp)continue
-    const end=ends[Number(u>0)]??y
-    return y+(end-y)*Math.max(0,Math.abs(u)-w/2)/ramp
+    if(u>=-p.west&&u<=p.east)return canalRoad(p,u)
   }
   if(a> -491&&a< -478)return millWalkDeck(a,b)
-  const run=b-steps.z
-  if(run>=0&&run<=steps.length&&Math.abs(a-steps.x+run*.21)<1.16)
-    return steps.y-steps.drop*run/steps.length
+  const {c,t}=bridges[0],dx=a-steps.x,dz=b-steps.z,run=dx*t+dz*c
+  if(run>=0&&run<=steps.length&&Math.abs(dx*c-dz*t)<1.16)
+    return steps.y-steps.drop*(Math.min(15,Math.floor(16*run/steps.length))+.5)/16
   return null
 }

@@ -12,7 +12,9 @@ import {cowleyRoads} from './eastStreetSurvey.js'
 import {gilesAvenue,banbury} from './gilesSurvey.js'
 import {abingdonRoads} from './southStreetSurvey.js'
 import {marketRoads} from './marketSurvey.js'
-import {deckLevel,onRoad,roadTop} from './folly.js'
+import {follyFloor} from './folly.js'
+import {bridgeHeight} from './botanicSurvey.js'
+import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
 import {mitres} from './streetProfile.js'
 
 // Oxford Archaeology, Folly Bridge Arch 4 (OXFORB17), §4.2.1, fig. 4.
@@ -77,9 +79,12 @@ export function carfaxTram(paving,near){
     const {key,geometry,width,depth,rise,paint}=section
     const wx=-width*v/length,wz=width*u/length
     function level(t,s=0){
-      const b=p[1]+(q[1]-p[1])*t
-      if(b>918&&onRoad(p[0]+(q[0]-p[0])*t,b))return deckLevel+roadTop
-      return carriagewayHeight(x+t*u+s*wx,z+t*v+s*wz)
+      // Follow the actual rail (including each side of a passing loop)
+      // over the arch, clear of the channel floor and the raised walks.
+      const a=p[0]+(q[0]-p[0])*t-s*width*(q[1]-p[1])/length
+      const b=p[1]+(q[1]-p[1])*t+s*width*(q[0]-p[0])/length
+      const bridge=a<0?castleMillDeck(a,b):b>918?follyFloor(a,b):bridgeHeight(a,b)
+      return bridge??carriagewayHeight(x+t*u+s*wx,z+t*v+s*wz)
     }
     function place(l,r,a,b){
       const mid=(l+r)/2,y=level(mid),span=length*(r-l)
@@ -163,8 +168,10 @@ export function carfaxTram(paving,near){
   passing([...stationDrive.slice(1,7).reverse(),...thomasRoads[4][0].slice().reverse(),
     ...castleRoads[0][0].slice(1),...castleRoads[1][0].slice(1,-1)],0,[-139])
   passing(cross,0,[221],north)
-  passing([...upperHigh[0],...lowerHigh[0].slice(1)],0,[706,1057])
-  passing([...cowleyTrack,...cowleyRoads[0][0].slice(1)],0,[1507,1852])
+  // POX0066451. The last station of the High and the first of Cowley
+  // Road are the two abutments. Keep the same gauge through both mitres.
+  passing([...upperHigh[0],...lowerHigh[0].slice(1),...cowleyTrack,
+    ...cowleyRoads[0][0].slice(1)],0,[706,1057,1507,1852])
   passing(abingdonRoads[0][0],1,[1320])
   track(north,pair(cross),.0008)
   // POX0107777 (1900), looking north from Speedwell Street. The

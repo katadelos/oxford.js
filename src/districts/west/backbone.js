@@ -1,3 +1,5 @@
+import {bridgeBanks} from '../../architecture/bridgeApproach.js'
+import {backboneAngle} from '../../survey/southStreetSurvey.js'
 import {crossing,bridges} from './backboneLevels.js'
 import {placed} from '../../core/placement.js'
 import {grid} from '../../survey/southRoads.js'
@@ -10,6 +12,8 @@ import {closeStand} from './isisMeadows.js'
 // marshalling yard. Preserve the low earthen crown, opening the bed
 // below each deck. Grade out the edge of the modern railway fill.
 export function gradeBackbone(){
+  // Bring the head of Lake Street up under the last reservoir trestle.
+  bridgeBanks(309,1907,-backboneAngle,1.14,104,0,110.3,()=>-8.11)
   gradeTerrain(41,1913,291,2188,(x,z,h)=>{
     const [a,b]=grid(x,z)
     let d=8,y=h

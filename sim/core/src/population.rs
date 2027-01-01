@@ -627,7 +627,15 @@ impl Population {
 
     fn pose(&self, city: &City, tick: u64, trip: &Journey) -> Pose {
         let m = trip.motion;
-        let at = m.at(tick);
+        let mut at = m.at(tick);
+        // Lanes can run over a different crossfall from the waypoint
+        // centre. Keep a distinct path below an overpass on its own floor.
+        if !trip.indoor
+            && let Some(h) = city.bridge_level(at.x, at.z)
+            && h.abs_diff(at.y) <= 780
+        {
+            at.y = h;
+        }
         let p = &self.state.people[trip.id as usize - 1];
         let (dx, dz) = trip.bearing(tick);
         // Only the final approach to a recorded entrance can sound a door.

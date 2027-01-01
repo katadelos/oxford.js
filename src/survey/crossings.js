@@ -1,3 +1,5 @@
+import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
+import {osneyFootbridge,meadowDeck,waltonDeck} from '../districts/west/railStationLevels.js'
 import {castleMillFloor} from '../districts/west/castleMillMargins.js'
 import {landingHeight} from '../districts/east/marstonLevels.js'
 import {stationDeck as wallingfordStationDeck} from '../districts/south/wallingfordStationLevels.js'
@@ -82,7 +84,7 @@ export function registerCrossings({deck,paved}){
   deck(ferryDeck,[1588,2837,1640,2866],true)
   deck(backboneDeck,[48,2039,196,2181],true)
   // Grandpont's diagonal crossing reaches beyond the centreline at both ends.
-  deck(southDeck,[-92,961,-39,1011],true)
+  deck(southDeck,[-92,961,-39,1012],true)
   deck(southDeck,[187,1293,208,1305],true)
   deck(southDeck,[1135,1782,1161,1798],true)
   deck(southDeck,[270,1847,411,1929],true)
@@ -94,8 +96,8 @@ export function registerCrossings({deck,paved}){
   deck(standlakeDeck,[-10626,3439,-10501,3620],true)
   deck(valeDeck,[-11597,1038,-11564,1049],true) // Hardwick
   deck(valeDeck,[-10869,4620,-10609,5192],true) // Mill, bridge, inns and landing
-  deck(bamptonRail,[-18457,-755,-18399,-618]) // Lew bridge
-  deck(bamptonRail,[-20642,378,-20355,611]) // Bampton platforms and road bridge
+  deck.overpass(bamptonRail,[-18457,-755,-18399,-618]) // Lew bridge
+  deck.overpass(bamptonRail,[-20642,378,-20355,611]) // Bampton platforms and road bridge
   deck(bamptonRail,[-20884,684,-20781,745]) // Two boarded crossings
   deck(bamptonRail,[-19609,-56,-19597,-44]) // Lew level crossing
   deck(alvescotDeck,[-24300,-2048,-24205,-1998],true) // Shilton ford and boards
@@ -105,20 +107,20 @@ export function registerCrossings({deck,paved}){
   }
   for(const {a,b,west,east} of railBridges){
     const r=Math.max(west,east)+4
-    deck(alvescotDeck,[a-r,b-r,a+r,b+r])
+    deck.overpass(alvescotDeck,[a-r,b-r,a+r,b+r])
   }
   deck(alvescotDeck,[-23324,2294,-23230,2384]) // Alvescot platform
-  deck(littlemoreDeck,[2494,3885,2686,4055])
+  deck.overpass(littlemoreDeck,[2494,3885,2686,4055])
   // The halt sampler also owns the detached southern platform and Redbridge.
   deck(haltDeck,[313,1925,361,1973])
-  deck(haltDeck,[665,2692,767,2810])
+  deck.overpass(haltDeck,[635,2680,770,2810])
   deck(haltDeck,[1329,3664,1391,3726])
-  deck(radleyDeck,[1584,7497,1664,7750])
+  deck.overpass(radleyDeck,[1584,7497,1664,7750])
   deck(horspathDeck,[4424,2842,4584,3002])
   deck(horspathDeck,[6190,1736,6350,1896])
   deck(horspathDeck,[6438,1589,6482,1629]) // Butts Road
 
-  deck(landingHeight,[800,-2485,966,-2467])
+  deck.overpass(landingHeight,[800,-2485,966,-2467])
   for(const [x,z,X,Z,w] of crossings){
     const r=w/2
     deck(parksBridgeHeight,[Math.min(x,X)-r,Math.min(z,Z)-r,Math.max(x,X)+r,Math.max(z,Z)+r],true)
@@ -126,7 +128,7 @@ export function registerCrossings({deck,paved}){
 
   // Keep detached approaches in separate cells at the same priority as
   // their station. The Woodstock road bridge is well south of the terminus.
-  deck(northDeck,[-2537,-5559,-2475,-5497])
+  deck.overpass(northDeck,[-2537,-5559,-2475,-5497])
   deck(northDeck,[-6311,-10254,-6154,-10123])
   deck(westDeck,[-3577,-4899,-3446,-4820])
   deck(westDeck,[-11400,-1730,-11269,-1651])
@@ -154,11 +156,11 @@ export function registerCrossings({deck,paved}){
   // The steps to the chapel lie beyond the canted market frontage.
   deck(marketDeck,[-15578,-3082,-15574,-3078])
   deck(marketDeck,[-15430,-3230,-15419,-3130])
-  deck(duckRoadDeck,[-15948,-2433,-15886,-2285])
+  deck.overpass(duckRoadDeck,[-15948,-2433,-15886,-2285])
   // Goods yard, Curbridge crown, then both the platform and road ramps.
   deck(stationDeck,[-15224,-2536,-15177,-2490])
-  deck(stationDeck,[-17138,-1822,-16936,-1620])
-  deck(stationDeck,[-15464,-2465,-15316,-2308])
+  deck.overpass(stationDeck,[-17138,-1822,-16936,-1620])
+  deck.overpass(stationDeck,[-15464,-2465,-15316,-2308])
   deck(duckMillDeck,[-15803,-2670,-14842,-780],true)
   deck(witneyDeck,[-15300,-3750,-15170,-3620],true)
   deck(blenheimSteps,[-6934,-9637,-6848,-9518])
@@ -178,9 +180,15 @@ export function registerCrossings({deck,paved}){
   deck(kidlingtonStationDeck,[-2697,-8447,-2660,-8251])
   deck(thruppDeck,[-3100,-9600,-2600,-8800],true)
 
+  deck(castleMillDeck,[-196,139,-47,432],true)
   deck.inside(castleMillFloor,[-270,60,-45,496])
 
-  deck(canalDeck,[-616,-829,-86,222],true)
+  deck.overpass(meadowDeck,[-840,-1358,-680,-1322])
+  deck.overpass(osneyFootbridge,[-502,459,-443,475])
+  deck(waltonDeck,[-760,-853,-620,-819],true)
+  deck(canalDeck,[-616,-829,-554,-797],true)
+  deck(canalDeck,[-494,-141,-471,-89],true)
+  deck(canalDeck,[-124,186,-84,226],true)
   // Include towpath landings, turf shoulders and the long Green Lock apron.
   // The Roundham and Duke's Cut groups also contain arches 226 and 232.
   const chambers=[
@@ -200,7 +208,7 @@ export function registerCrossings({deck,paved}){
   paved(aristotleDeck,[-543,-1411,-501,-1396],true)
   // Botley causeway and Binsey Lane, Tumbling Bay, the backwaters and
   // the Thames crossing, then the mill and both sides of the lock.
-  paved(osneyDeck,[-1963,184,-1277,289],true)
+  paved(osneyDeck,[-1967,184,-1273,289],true)
   paved(osneyDeck,[-1198,86,-1168,116],true)
   paved(osneyDeck,[-860,-84,-645,-39],true)
   paved(osneyDeck,[-896,240,-658,475],true)

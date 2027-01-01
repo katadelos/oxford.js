@@ -1,6 +1,6 @@
 import {canalLevel} from '../survey/lockSites.js'
-import {waltonFeet} from '../survey/canalSurvey.js'
-import {bridges} from './canalLevels.js'
+import {waltonFeet,horseTurn} from '../survey/canalSurvey.js'
+import {bridges,canalRoad} from './canalLevels.js'
 import {heightAt} from '../landscape/terrain.js'
 import {world} from '../survey/southRoads.js'
 const ground=(x,z)=>heightAt(...world(x,z))
@@ -39,7 +39,7 @@ export function hayfieldDeck(a,b){return liftDeck(lifts[2],a,b)}
 // The gradients of the two returns are inferred. Set the heads on
 // opposite edges of the same road ramp, before the parapet begins.
 export const waltonReturns=waltonFeet.map(({point:foot,level:toe},i)=>{
-  const {x,z,c,t,w,d,y,ramp,ends}=bridges[0]
+  const {x,z,c,t,d}=bridges[0]
   const edge=(i?1:-1)*d/2
   const u=(-605-x-edge*t)/c,landing=[-605,z-u*t+edge*c]
   const dx=foot[0]-landing[0],dz=foot[1]-landing[1],length=Math.hypot(dx,dz)
@@ -47,15 +47,14 @@ export const waltonReturns=waltonFeet.map(({point:foot,level:toe},i)=>{
   // the crossfall imposed by its western ramp at both outer corners.
   const skew=(dz*t-dx*c)/(dx*t+dz*c),slide=(-dz*c-dx*t+skew*(dx*c-dz*t))/length
   function crest(v=0){
-    const k=w/2+ramp,h=ends[0]??ground(x-k*c,z+k*t)
-    return y+(h-y)*(-u-v*slide-w/2)/ramp
+    return canalRoad(bridges[0],u+v*slide)
   }
   return {landing,foot,dx,dz,length,skew,crest,toe,side:i?1:-1}
 })
 export function canalBanksDeck(a,b){
   if(b< -2539||b> -797)return null
   if(b< -2257)return liftDeck(lifts[0],a,b)??liftDeck(lifts[1],a,b)
-  const {landing,dx,dz,length,skew,crest,toe}=waltonReturns[Number(b> -821)]
+  const {landing,dx,dz,length,skew,crest,toe}=waltonReturns[Number(b>horseTurn[1])]
   const x=a-landing[0],z=b-landing[1],u=(x*dx+z*dz)/length,v=(z*dx-x*dz)/length
   if(u<v*skew||u>length||Math.abs(v)>1.19)return null
   const h=crest(v)

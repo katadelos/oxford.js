@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import {centre,railLevel} from '../../rail/line.js'
 import {rewleyHeight} from './rewleyLevels.js'
 import {bookingHeight} from './gwrApproachLevels.js'
@@ -9,18 +9,48 @@ const angle=Math.atan(.196),along=Math.cos(angle)
 const roadAngle=Math.atan(.052),co=Math.cos(roadAngle),si=Math.sin(roadAngle)
 const walkLevel=-3.41
 const waltonAngle=-.172,waltonTop=-.48
-function waltonHeight(u){
-  const d=Math.abs(u)-20
-  return waltonTop-Math.max(0,d)*(u<0?.093:.046)
-}
-// OS Jericho sheet, Walton Bridge. Continue the railway approach over
-// the next channel to the EA east bank at 61.4 m. The intermediate
-// DTM samples follow the bed. The precise deck construction is inferred.
+// Walton Well Road, OS Jericho. Keep the high railway deck and ease
+// the two falls over different lengths, past the end of the brick arches
+// on the east, where the road continues over Castle Mill Stream.
 const waltonLanding=81,waltonEast=-2.6
 function crossingHeight(u){
-  if(u<=44)return waltonHeight(u)
-  return T.MathUtils.lerp(waltonHeight(44),waltonEast,(u-44)/(waltonLanding-44))
+  const t=(Math.abs(u)-16)/(u<0?36:waltonLanding-16)
+  return waltonTop+((u<0?-3.54:waltonEast)-waltonTop)*rampFraction(t,.13)
 }
+export function waltonDeck(a,b){
+  const x=a+704,z=b+838,c=Math.cos(waltonAngle),t=Math.sin(waltonAngle)
+  const u=x*c-z*t
+  if(Math.abs(z*c+x*t)<=3&&u>=-52&&u<=waltonLanding)return crossingHeight(u)
+}
+
+// Osney 25-inch inset, F.B. across the goods lines, inline flight at
+// the end of Osney Lane. Infer the east stair on the same axis. Retain
+// the 7.835 m deck above the lane, rising from two different street beds.
+export const osneyStair={a:-472.5,b:467,angle:.17,head:17.75,pitch:.26,count:41,top:1.715}
+export function osneyHeight(x){
+  const {head,pitch,count,top}=osneyStair
+  const i=Math.max(0,Math.ceil((Math.abs(x)-head)/pitch))
+  return top+((x<0?-6.41:-6.04)-top)*i/(count+1)
+}
+export function osneyFootbridge(a,b){
+  const {angle,head,pitch,count}=osneyStair
+  const x=a-osneyStair.a,z=b-osneyStair.b,c=Math.cos(angle),t=Math.sin(angle),u=x*c-z*t
+  if(Math.abs(u)<=head+pitch*count&&Math.abs(x*t+z*c)<=1.12)return osneyHeight(u)
+}
+
+// The timber way on the Port Meadow side of Aristotle Lane. Carry the
+// two banks separately to the last board, 4 m DTM heights in scene metres.
+export const meadow={a:-759.8,b:-1339.9,angle:.19,top:-.065}
+export function meadowHeight(x){
+  const t=(Math.abs(x)-22.5)/56
+  return meadow.top+((x<0?-6.08:-5.10)-meadow.top)*rampFraction(t)
+}
+export function meadowDeck(a,b){
+  const x=a-meadow.a,z=b-meadow.b,c=Math.cos(meadow.angle),s=Math.sin(meadow.angle)
+  const u=x*c-z*s
+  if(Math.abs(u)<=78.5&&Math.abs(x*s+z*c)<=1.42)return meadowHeight(u)
+}
+
 function roadCoordinates(a,b){
   const dx=a-centre(248),dz=b-248
   return [dx*co-dz*si,dx*si+dz*co]
@@ -39,17 +69,12 @@ function pathCentre(x){
 // Invert the rigid station frames. A point on Botley Road or the raised
 // footway must stay at street level below the bridge, even on the rail axis.
 export function railHeight(a,b,h){
-  if(b> -853&&b< -819&&a> -760&&a< -620){
-    const x=a+704,z=b+838,c=Math.cos(waltonAngle),t=Math.sin(waltonAngle)
-    const u=x*c-z*t
-    if(Math.abs(z*c+x*t)<=2.96&&u>=-52&&u<=waltonLanding)return Math.max(h,crossingHeight(u))
-  }
   if(a< -610||a> -360||b< -15||b>282)return h
   if(b>229){
     const [x,z]=roadCoordinates(a,b)
     if(Math.abs(x)<=52&&Math.abs(z-pathCentre(x))<1.36){
       const t=Math.max(0,(Math.abs(x)-48)/4)
-      return T.MathUtils.lerp(railLevel+pathLevel(x),h,t)
+      return (railLevel+pathLevel(x))*(1-t)+h*t
     }
     return h
   }
@@ -67,4 +92,4 @@ export function railHeight(a,b,h){
   return rewleyHeight(a,b,h)
 }
 
-export {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,waltonEast,waltonHeight,crossingHeight,roadCoordinates,pathLevel,pathCentre}
+export {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,crossingHeight,roadCoordinates,pathLevel,pathCentre}

@@ -3,7 +3,7 @@ import {bankMeshes} from './bankMesh.js'
 import {bankMaterial} from './bankMaterial.js'
 import {reachesV2} from '../landscape/v2/channel.js'
 import {channelSurface} from '../landscape/v2/channelMesh.js'
-import {axis,deckLevel} from '../survey/folly.js'
+import {axis,deckLevel,deckStart,deckEnd,roadBed,kerbLine} from '../survey/folly.js'
 import {lockHead,lockMouth,lockWidth} from '../survey/iffley.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
@@ -75,14 +75,19 @@ export function* gradeSouth(){
         h=nearestBank(x,z,true) ? Math.min(h,graded) : graded
       }
       if(x>1136&&x<1545&&z>24&&z<385)h=waterMeadow(x,z,h,dist)
-      if(z>885&&z<1040&&x>340&&x<500){
+      if(z>875&&z<1060&&x>340&&x<500){
         const offset=Math.abs(x-axis(z))
         // The quay supplies the entire island surface. Submerge the
         // coarse grid even at the tip so grass cannot pierce the wall.
         if(z>952&&z<992&&x>=348&&x<492)h=Math.min(h,level-.82)
-        if(z<925||z>995){
-          const ramp=Math.max(offset-8,Math.abs(z-959)-42)
-          h=T.MathUtils.lerp(deckLevel,h,T.MathUtils.smoothstep(ramp,0,21))
+        const station=z+.086*(x-axis(z))/(1+.086**2)
+        const approach=Math.max(deckStart-station,station-deckEnd)
+        if(approach>=-4.3){
+          // The southern road has over twice the fall to recover. Start
+          // the climb beyond the stable, keeping the quay on its own level.
+          const run=station<deckStart?34:54
+          const ramp=Math.max((offset-8)/13,approach/run)
+          h=T.MathUtils.lerp(deckLevel+roadBed(kerbLine)-.005,h,T.MathUtils.smoothstep(ramp,0,1))
         }else if(offset<10)h=Math.min(h,level-.82)
       }
     }
@@ -106,8 +111,12 @@ export function* gradeSouth(){
         // south parapet. End the fill before the walk reaches the wall.
         const gardenSide=end===0&&across>0
         const shoulder=gardenSide?9.45:11.6
-        const dist=Math.max((Math.abs(across)-shoulder)/5,(-along-4.1)/5,(along-7)/25)
-        h=T.MathUtils.lerp(deck(end)-.004,h,T.MathUtils.smoothstep(dist,0,1))
+        // Follow the tangent to the crown past the joint. The former
+        // flat shelf left a kink under the rails in both directions.
+        const dist=Math.max((Math.abs(across)-shoulder)/5,(-along-4.1)/5,along/38)
+        const run=Math.max(0,Math.min(15,along))
+        const seat=deck(end+(end?run:-run))-.008
+        h=T.MathUtils.lerp(seat,h,T.MathUtils.smoothstep(dist,0,1))
       }
     }
     return h

@@ -60,6 +60,11 @@ uint32_t ox_count(const OxfordSim *);
 typedef struct OxfordPresentation OxfordPresentation;
 OxfordPresentation *ox_present_create(void);
 void ox_present_destroy(OxfordPresentation *);
+// Bind once on the simulation queue before the native display starts.
+// The cursor retains only immutable city data. Survey mm in, metres out.
+// Outside a surveyed bridge and its approaches the result is NaN.
+int32_t ox_present_surfaces(OxfordPresentation *, const OxfordSim *);
+float ox_present_bridge(const OxfordPresentation *, int32_t x, int32_t z);
 int32_t ox_present_push(OxfordPresentation *, const OxfordPose *poses,
                         uint32_t count, uint64_t tick, uint32_t generation);
 uint32_t ox_present_sample(OxfordPresentation *, double elapsed_seconds, double rate);

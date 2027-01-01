@@ -10,6 +10,8 @@ import {parcel,path} from '../../landscape/cover.js'
 import {grid} from '../../survey/southRoads.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 
+import {wharfSection} from '../../survey/canalSurvey.js'
+import {bridges} from '../../water/canalLevels.js'
 import {millBridges} from './castleMillBridgeLevels.js'
 import {landings,quayCorners,aprons,canalRamps,rampRun,rampHeight,storeBed} from './canalWharfLevels.js'
 
@@ -33,6 +35,7 @@ function landingBeds(){
     const [x,z,w]=line[i],u=X-x,v=Z-z
     return {x,z,u,v,r:w/2,dr:(W-w)/2,len:u*u+v*v}
   }))
+  const p=bridges[1],toe=wharfSection(p.east)
   gradeTerrain(-150,148,56,290,(X,Z,h)=>{
     const [a,b]=grid(X,Z)
     if(b<158||a< -150||a>55||b>285)return storeBed(a,b,h)
@@ -58,7 +61,12 @@ function landingBeds(){
       const bed=Math.min(-3.46,-5.767+.066*Math.max(0,along)+.046*Math.max(0,side))
       h+=(bed-h)*weight
     }
-    h=storeBed(a,b,h)
+    // The back of the coal store is below the street. Its bed extends
+    // behind the wharf wall, but must not lower the terrain triangle
+    // carrying the last flags of the north approach.
+    const u=(a-p.x)*p.c-(b-p.z)*p.t,v=(a-p.x)*p.t+(b-p.z)*p.c
+    const outside=Math.max(0,Math.abs(u-p.east)-3,Math.abs(v-toe.centre)-toe.edge)
+    h+=(storeBed(a,b,h)-h)*Math.min(1,outside/2)
     if(bank>=7)return h
     const grade=canalLevel+Math.max(-1.1,Math.min(.54,bank*.29-.22))
     const t=Math.max(0,(bank-3)/4)

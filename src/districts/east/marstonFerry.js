@@ -41,24 +41,26 @@ function river(s){
 // The hawser and anchorage are recorded. Dimensions and tackle inferred.
 function landing(s){
   const p=s.level(945,-2469)
-  const f=placed(p,946,-2469,0,level-p.height)
+  const f=placed(p,946,-2469,0,level-p.height),hawser=-1.46
   for(const k of K){
     const dock=placed(f,k*11.82,0,k<0?pi:0,0)
     for(let j=-9;j<=9;j++)dock.box(j*.223,.36,0,.211,.19,2.24,j%3?elm:'#846043')
     for(const a of K){
       dock.box(0,.18,a*.82,4.28,.21,.18,oak)
       for(const i of [-1.8,0,1.8]){
+        dock.obstacle(i,a*1.04,.244,.244)
         dock.cyl(i,.09,a*1.04,.113,.14,1.46,oak,9)
         dock.cyl(i,.74,a*1.04,.122,.122,.09,dark,9)
       }
       dock.beam(2,.37,a*.91,3.81,.48,a*.91,.14,oak)
+      dock.obstacle(1.28,a*.92,.264,.264)
       dock.cyl(1.28,.69,a*.92,.083,.119,.57,oak,8)
       dock.cyl(1.28,.92,a*.92,.132,.132,.074,dark,8)
     }
     for(let j=0;j<8;j++)dock.box(2.175+j*.23,.383+j*.0117,0,.221,.16,2.04,elm,0,.051)
     // Tall oak anchorage upright, cap and tackle. The ropes clear the
     // centre of the landing and run down the outside of the punt.
-    const post=placed(f,14.96*k,-1.3,0,0)
+    const post=placed(f,14.96*k,hawser,0,0)
     post.box(0,1.21,0,.238,3.48,.238,oak)
     post.obstacle(0,0,.25,.25)
     post.box(0,2.94,0,.32,.16,.32,dark)
@@ -74,7 +76,7 @@ function landing(s){
   for(let i=0;i<20;i++){
     const sag=t=>1.37-.37*(1-t*t)
     const u=i/10-1,v=u+.1
-    f.beam(14.81*u,sag(u),-1.3,14.81*v,sag(v),-1.3,.043,'#90734d')
+    f.beam(14.81*u,sag(u),hawser,14.81*v,sag(v),hawser,.043,'#90734d')
   }
   // A flat-bottomed wooden ferry alongside the western landing.
   const boat=placed(f,-6.61,.12,-.046,.07)
@@ -95,8 +97,8 @@ function landing(s){
   boat.beam(-2.8,.52,-.41,-3.37,.69,-1.12,.035,'#bbaa86')
   for(const x of [-1.95,1.95]){
     boat.box(x,.72,-.9,.095,.61,.11,oak)
-    boat.beam(x,.99,-.9,x,1.03,-1.31,.061,dark)
-    boat.cyl(x,1.03,-1.31,.112,.112,.051,dark,10,pi/2)
+    boat.beam(x,.99,-.9,x,1.03,hawser-.01,.061,dark)
+    boat.cyl(x,1.03,hawser-.01,.112,.112,.051,dark,10,pi/2)
   }
   for(let i=-8;i<=8;i++)boat.box(i*.214,.104,0,.192,.061,1.53,elm)
   for(const x of [-2.19,2.19]){
@@ -108,20 +110,29 @@ function landing(s){
 function footbridge(s){
   const x=803.7,z=-2483,level=s.level(x,z)
   const f=placed(level,x,z,0,plankHeight(x)-level.height)
-  const rise=(plankHeight(806.9)-plankHeight(800.5))/2
-  for(let j=-12;j<=12;j++)f.box(j*.256,j*.08*rise-.069,0,.246,.138,2.12,j%2?elm:'#876448',0,Math.atan(rise/3.2))
+  const top=u=>plankHeight(x+u)-f.datum
+  for(let j=-12;j<=12;j++){
+    const u=j*.256,slope=Math.atan2(top(u+.128)-top(u-.128),.256)
+    f.box(u,top(u)-.069,0,.25,.138,2.12,j%2?elm:'#876448',0,slope)
+  }
   for(const k of K){
-    f.beam(-3.2,-rise-.19,k*.84,3.2,rise-.19,k*.84,.216,oak)
+    const a=k*3.12
+    f.box(a,top(a)-.39,0,.16,.54,2.19,oak)
     for(const j of [-1,0,1]){
       if(j===0&&k===1)continue
-      const x=j*2.61
-      f.box(x,.119+j*rise,k*.94,.126,2.26,.151,oak)
-      f.obstacle(x,k*.94,.126,.151)
+      const u=j*2.61
+      f.box(u,top(u)+.119,k*.94,.126,2.26,.151,oak)
+      f.box(u,top(u)+1.25,k*.94,.151,.06,.171,elm)
+      f.obstacle(u,k*.94,.151,.171)
     }
-    // A single rail to leave the way south open.
-    for(const y of [.52,1.07])f.beam(0,y,-.94,k*2.86,y+rise*k,-.94,.093,elm)
+    // The south edge opens to the path.
+    for(let j=-2;j<2;j++){
+      const u=j*1.6,v=u+1.6
+      f.beam(u,top(u)-.218,k*.84,v,top(v)-.218,k*.84,.216,oak)
+    }
+    for(const y of [.52,1.07])f.beam(0,y,-.94,k*2.86,y+top(k*2.86),-.94,.093,elm)
   }
-  f.obstacle(0,-.94,5.78,.09)
+  f.obstacle(0,-.94,5.72,.093)
 }
 function fieldGate(s,x,z,angle,w){
   const f=plot(s,x,z,angle)

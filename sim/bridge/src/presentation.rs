@@ -298,6 +298,10 @@ impl Interval {
 
 #[derive(Default)]
 pub struct OxfordPresentation {
+    // The native renderer can borrow a compiled crossing even when the
+    // corresponding road or landscape page isn't resident.
+    #[cfg(not(target_arch = "wasm32"))]
+    city: Option<std::sync::Arc<oxford_sim::City>>,
     sounds: crate::acoustics::Street,
     tyres: tyres::Tyres,
     generation: Option<u32>,
@@ -394,6 +398,22 @@ impl OxfordPresentation {
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_present_create() -> *mut OxfordPresentation {
     Box::into_raw(Box::default())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_present_surfaces(h: &mut OxfordPresentation, sim: &crate::OxfordSim) -> i32 {
+    h.city = sim.city.clone();
+    if h.city.is_some() { OX_OK } else { OX_ERROR }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn ox_present_bridge(h: &OxfordPresentation, x: i32, z: i32) -> f32 {
+    h.city
+        .as_ref()
+        .and_then(|c| c.crossing_level(x, z))
+        .map_or(f32::NAN, |y| y as f32 * 0.001)
 }
 
 /// # Safety

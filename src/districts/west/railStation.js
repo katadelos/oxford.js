@@ -1,3 +1,6 @@
+import {bridgeSurface} from '../../architecture/bridgeRoad.js'
+import {bridgeBanks} from '../../architecture/bridgeApproach.js'
+import {stoneBridge} from '../../architecture/stoneBridge.js'
 import {railSurface} from '../../rail/ballast.js'
 import {panelLength} from '../../rail/trackPanel.js'
 import {pointwork} from '../../rail/pointwork.js'
@@ -7,7 +10,7 @@ import {goodsDock} from '../../rail/goodsDock.js'
 import {lineside} from '../../rail/lineside.js'
 import {platformLuggage} from '../../rail/stationFurniture.js'
 import {wagon,wagonLength} from '../../rail/goods.js'
-import {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,waltonEast,waltonHeight,crossingHeight,roadCoordinates,pathLevel,pathCentre} from './railStationLevels.js'
+import {angle,along,roadAngle,walkLevel,waltonAngle,waltonTop,waltonLanding,crossingHeight,osneyStair,osneyHeight,meadow,meadowHeight,roadCoordinates,pathLevel,pathCentre} from './railStationLevels.js'
 import {gradeRewley} from './rewleyTerminus.js'
 import {approach} from './gwrApproach.js'
 import {subway} from './gwrSubway.js'
@@ -107,6 +110,7 @@ export function gradeRail(){
   })
   gradeRewley()
   gradeYards()
+  gradeOverpasses()
 }
 
 const lead='#706863'
@@ -404,25 +408,49 @@ function sheepwashBridge(p,v,d){
   for(let j=-4;j<=4;j++)f.box(j*1.85,-.63,0,.22,.42,d,black)
 }
 
-function osneyBridge(s){
-  const p=placed(s.level(-490,470),-472.5,467,.17,0)
-  p.box(0,7.68,0,35.51,.31,2.36,wood)
+export function gradeOverpasses(){
+  bridgeBanks(meadow.a,meadow.b,-meadow.angle,1.42,24,78.5,78.5,meadowHeight)
+  // Keep both the railway and the stream below Walton. Backfill just
+  // the dry ends of the approaches and leave the arch mouths clear.
+  bridgeBanks(-704,-838,-waltonAngle,3,31,52,0,crossingHeight)
+  bridgeBanks(-704,-838,-waltonAngle,3,70,0,waltonLanding,crossingHeight)
+}
+
+export function osneyBridge(s){
+  const {a,b,angle,head,pitch,count,top}=osneyStair
+  const base=s.level(a,b),p=placed(base,a,b,angle,top-base.height)
+  const n=144,step=2*head/n
+  // Bear the floorboards on the two longitudinal girders. Keep the
+  // worn nosings and iron rail feet clear of the 1.9 m stair opening.
+  for(let i=0;i<n;i++)p.box((i+.5)*step-head,-.057,0,step-.005,.114,2.23,i%4?wood:'#785840')
   for(const k of K){
-    p.box(0,7.45,k*1.12,35.71,.65,.18,green)
-    p.box(0,8.99,k*1.12,35.71,.105,.091,iron)
+    const z=k*1.12
+    p.box(0,-.38,z,2*head,.65,.18,green)
+    for(const y of [-.7,-.09,1.15])p.box(0,y,z,2*head,.095,.21,iron)
+    p.obstacle(0,z,2*head,.18)
     for(let i=-17;i<=17;i++){
-      p.box(i,8.41,k*1.12,.077,1.21,.072,green)
-      p.beam(i-.5,7.82,k*1.12,i+.5,8.95,k*1.12,.049,iron)
+      p.box(i,.49,z,.077,1.21,.072,green)
+      p.beam(i-.5,0,z,i+.5,1.11,z,.049,iron)
     }
-    const f=placed(p,k*16.59,0,k>0?pi:0,0)
-    for(let i=0;i<40;i++)f.box(0,7.68-i*.193,i*.257,2.16,.19,.31,wood)
+    const f=placed(p,k*head,0,k<0?pi:0,0),run=count*pitch
+    const h=i=>osneyHeight(k*(head+(i+.5)*pitch))-top
+    for(let i=0;i<count;i++){
+      const x=(i+.5)*pitch
+      f.box(x,h(i)-.051,0,pitch+.013,.102,2.16,wood)
+      f.box(x-pitch/2,h(i)-.022,0,.025,.043,2.159,'#988266')
+    }
     for(const j of K){
-      f.beam(j,7.49,0,j,-.22,10.29,.19,green)
-      f.beam(j,8.99,0,j,1.28,10.29,.083,iron)
-      for(const u of [-1,1])f.box(j,3.32,u,.22,8.71,.21,green)
-      for(let i=0;i<40;i+=3)f.box(j,8.23-i*.193,i*.257,.065,1.44,.068,iron)
+      const v=j*1.044
+      for(const y of [-.18,.52,1.12])
+        f.beam(0,y,v,run,h(count-1)+y,v,y<0?.19:.078,y<0?green:iron)
+      for(let i=0;i<=count;i+=3)f.box(i*pitch,h(i)+.54,v,.084,1.28,.079,green)
+      f.obstacle(run/2,v,run,.14)
+      for(const u of [.35,run*.5]){
+        const height=h(Math.floor(u/pitch))
+        f.box(u,height/2-4,v,.203,8+height,.21,green)
+        f.beam(u,height-.24,v,u,height-1.72,-v,.114,iron)
+      }
     }
-    f.block(0,4.53,2.22,11.79)
   }
 }
 
@@ -517,42 +545,86 @@ function approachGrade(x,z,h){
 // widths and springing of the surviving arches in 1908 are conjectural.
 function waltonBridge(fixed){
   const f=placed(fixed,-704,-838,waltonAngle,waltonTop)
-  const length=waltonLanding-44,drop=waltonHeight(44)-waltonEast
-  const mid=44+length/2,span=Math.hypot(length,drop),slope=-Math.atan2(drop,length)
-  const deck=placed(f,mid,0,0,crossingHeight(mid)-waltonTop)
-  deck.box(0,-.18,0,span,.36,6.08,'#988773',0,slope)
-  for(const side of K){
-    for(const y of [.44,1.08])deck.box(0,y,side*3,span,.1,.12,iron,0,slope)
-    for(let j=-9;j<=9;j++)deck.box(2*j,.54-2*j*drop/length,side*3,.13,1.14,.13,iron)
-    deck.obstacle(0,side*3,length,.14)
-    deck.box(15*side,-3.26-15*side*drop/length,0,2.4,6.08,6.18,red)
-  }
-  f.box(0,-.174,0,40,.35,6.08,'#988773')
-  for(const x of [-19.3,2.6,19.3]){
-    f.box(x,-3.43,0,1.36,6.2,6.56,red)
-    f.box(x,-.5,0,1.61,.4,6.86,stone)
-  }
+  const level=x=>crossingHeight(x)-waltonTop
+  const stations=[-52,-20,-16,16,20,44,waltonLanding]
+  bridgeSurface(f,{stations,half:3,level})
+  const wall=material('brick',red)
   for(const k of K){
-    f.box(0,.33,k*3.07,40,1.42,.18,green)
-    for(const y of [-.4,1.04])f.box(0,y,k*3.07,40,.086,.33,iron)
-    for(let i=-20;i<=20;i+=2)f.box(i,.33,k*3.18,.099,1.41,.14,iron)
-    const end=k<0?52:44,fall=waltonTop-waltonHeight(k*end)
-    const ramp=placed(f,k*(20+end)/2,0,0,-fall/2),pitch=-k*Math.atan(fall/(end-20))
-    const length=Math.hypot(end-20,fall)
-    ramp.box(0,-.58,0,length,1.16,6.31,red,0,pitch)
-    ramp.box(0,-.064,0,length,.13,5.94,'#988773',0,pitch)
-    for(const j of K){
-      ramp.box(0,.47,j*3.02,length,1.11,.43,red,0,pitch)
-      ramp.box(0,1.07,j*3.02,length,.135,.55,stone,0,pitch)
-    }
-    const arches=k<0?4:3
-    for(let i=0;i<arches;i++){
-      const x=k*(24+i*8),h=waltonHeight(x)-waltonTop
-      f.box(x+4*k,h-4,0,2.21,7.15,6.28,red)
-      for(let j=0;j<18;j++){
-        const a=(j+.5)*pi/18
-        f.box(x+3.36*Math.cos(a),h-3.89+3.36*Math.sin(a),0,.64,1.07,6.3,red,0,a-pi/2)
+    const r=k<0?52:44,mid=k*(r+20)/2
+    // Set out the brick arches from one springing line per opening.
+    // Recess the bed under the road and return the ring into the barrel.
+    const arches=Array.from({length:(r-20)/8},(_,i)=>{
+      const x=24+8*i
+      return {x:k*x-mid,spring:level(k*x)-3.94,span:6.62,rise:2.93,stones:37}
+    }).sort((a,b)=>a.x-b.x)
+    stoneBridge(placed(f,mid,0,0,0),{length:r-20,width:6.28,base:-8.1,
+      bed:x=>level(x+mid)-.118,wall,arches,ringWidth:.39,dress:['#8a4534','#9b5840','#874432']})
+  }
+  for(let i=-52;i<waltonLanding;i++){
+    const y=level(i),Y=level(i+1),pitch=Math.atan(Y-y),w=Math.hypot(1,Y-y)
+    const x=i+.5,h=(y+Y)/2
+    f.box(x,h-.187,0,w+.012,.306,6.08,iron,0,pitch)
+    for(const side of K){
+      const z=side*3
+      if(Math.abs(x)<20){
+        f.box(x,h+.33,z,w+.01,1.42,.18,green,0,pitch)
+        for(const H of [-.4,1.04])f.box(x,h+H,z,w+.01,.086,.33,iron,0,pitch)
+        if(!(i%2))f.box(i,y+.33,side*3.11,.099,1.41,.14,iron)
+      }else if(x<44){
+        f.box(x,h+.47,z,w+.014,1.11,.43,wall,0,pitch)
+        f.box(x,h+1.07,z,w-.01,.135,.55,stone,0,pitch)
+      }else{
+        for(const H of [.44,1.08])f.beam(i,y+H,z,i+1,Y+H,z,.1,iron)
+        if(!(i%2))f.box(i,y+.54,z,.13,1.14,.13,iron)
+        f.box(x,h-.5,side*2.81,w+.01,.54,.16,green,0,pitch)
+        f.box(x,h-.77,side*2.81,w+.01,.076,.32,iron,0,pitch)
       }
+    }
+  }
+  for(const side of K)for(const [u,v,w] of [[-52,-20,.43],[-20,20,.18],[20,44,.43],[44,waltonLanding,.14]])
+    f.obstacle((u+v)/2,side*3,v-u,w)
+  for(const x of [-19.3,2.6,19.3,47.5,77.5]){
+    const w=x>44?2.4:1.36
+    f.box(x,level(x)-4,0,w,6.7,6.56,wall)
+    f.box(x,level(x)-.57,0,w+.25,.45,6.86,stone)
+  }
+}
+
+export function railwayCrossings(s){
+  const b=s.level(meadow.a,meadow.b),fixed=placed(b,0,0,0,-b.height)
+  waltonBridge(fixed)
+  const f=placed(fixed,meadow.a,meadow.b,meadow.angle,meadow.top)
+  const h=x=>meadowHeight(x)-meadow.top
+  const count=180
+  for(let i=0;i<count;i++)f.box((i+.5)*45/count-22.5,-.077,0,45/count-.006,.154,2.84,wood)
+  for(const k of K){
+    const z=k*1.41
+    f.box(0,1.08,z,45,.127,.141,green)
+    f.box(0,-.265,z,45,.47,.21,iron)
+    f.obstacle(0,z,45,.21)
+    for(let i=-22;i<=22;i++){
+      f.box(i,.45,z,.057,1.3,.057,green)
+      f.beam(i-.5,-.08,z,i+.5,1.02,z,.067,iron)
+    }
+    f.box(k*21.55,-3.36,0,2.59,6.08,3.74,red)
+    // Timber approach follows the graded embankment down to the lane.
+    for(let i=0;i<56;i++){
+      const x=k*(22.5+i),X=x+k,H=h(x),Y=h(X),tilt=k*Math.atan(Y-H)
+      for(let j=0;j<4;j++)f.box(x+k*(j+.5)/4,H+(Y-H)*(j+.5)/4-.076,0,
+        Math.hypot(1,Y-H)/4-.005,.15,2.84,wood,0,tilt)
+      const depth=i<12?6.96:.54
+      f.box((x+X)/2,(H+Y-depth)/2-.15,0,Math.hypot(1,Y-H)+.01,depth,2.97,stone,0,tilt)
+      for(const j of K){
+        const v=j*1.41
+        f.beam(x,H-.12,v,X,Y-.12,v,.22,green)
+        f.beam(x,H+1.08,v,X,Y+1.08,v,.114,green)
+        f.beam(x,H+.53,v,X,Y+.53,v,.065,iron)
+        if(!(i%2))f.box(x,H+.46,v,.102,1.25,.102,green)
+      }
+    }
+    for(const j of K){
+      f.box(k*78.5,h(k*78.5)+.46,j*1.41,.117,1.25,.117,green)
+      f.obstacle(k*50.5,j*1.41,56,.19)
     }
   }
 }
@@ -632,21 +704,7 @@ function approaches(s){
   span(-302,878,-5.24,.61073,75,12.95)
   span(-148,1139,-6.35,.525,29,8.76)
   span(42,1450,-7.25,.516,19,8.61)
-  waltonBridge(fixed)
-  // Aristotle Lane and the Port Meadow field crossings.
-  const lane=placed(fixed,-759.8,-1339.9,.19,-5.74)
-  lane.box(0,5.52,0,45,.31,2.84,wood)
-  for(const k of K){
-    lane.box(0,6.69,k*1.41,45,.127,.141,green)
-    lane.box(0,5.41,k*1.41,45,.47,.21,iron)
-    for(let i=-22;i<=22;i++){
-      lane.box(i,6.05,k*1.41,.057,1.3,.057,green)
-      lane.beam(i-.5,5.55,k*1.41,i+.5,6.65,k*1.41,.067,iron)
-    }
-    lane.box(k*21.55,2.37,0,2.59,6.08,3.74,red)
-    lane.box(k*50.52,2.83,0,56.31,.31,2.83,wood,0,-k*.095)
-    for(let j=0;j<7;j++)lane.box(k*(26.5+j*8),1.86-j*.38,0,7.96,6.08-j*.76,3.21,stone)
-  }
+  railwayCrossings(s)
   for(const [a,b,y,r,w] of [[-840,-1782,-5.6,.26,35],[-1004,-2296,-5.43,.31,37]]){
     const crossing=placed(fixed,a,b,r,y)
     crossing.box(0,.112,0,w,.12,2.16,wood)

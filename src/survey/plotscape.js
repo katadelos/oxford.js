@@ -18,6 +18,8 @@ import {banburyNorth,manorRoads} from './manorRoads.js'
 import {mansfieldRoads} from './centralStreetSurvey.js'
 import {marstonLink} from './marstonSurvey.js'
 import {osneyRoads} from '../districts/west/osneyStreets.js'
+import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
+import {canalDeck} from '../water/canalLevels.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
 import {cowley,iffley,clements,cowleyPlace,churchWalk,depotRoad,plainStreets,plainRoads} from './plainSurvey.js'
 import {botanicRoads} from './botanicSurvey.js'
@@ -308,16 +310,21 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
   // The archive follows the ordered cuts below. Include the roads singled
   // out by identity for joints, separate kerbs, continuations and decks.
   const approaches=western?streets:[...streets,cartEntrance,garageEntrance]
+  const millStreets=new Set([northRoads[1],castleRoads[0],castleRoads[3],castleRoads[7]])
   const layout=import.meta.worldCompiler
     ?yield pavementArchive(western?'/west-pavement':'/pavement',readPlan,outlines,approaches,paved,worldBlocks,districts,[
       gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,
-      lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads])
+      lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads,northRoads[2],...millStreets])
     :pavementPlan(outlines,approaches,paved,worldBlocks,districts)
   const {between,section}=layout,stones=pavingStones(paving,readPlan?null:index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(western&&!windrush||previous&&windrush)continue
-    const [line,width,,sections]=street,osney=osneyRoads.includes(street)
+    const [line,width,,sections]=street
+    // Hand-laid bridge flags replace both the generated bed and its
+    // walking panels. Test only streets that actually cross the span.
+    const crossing=osneyRoads.includes(street)?osneyDeck:street===northRoads[2]?canalDeck:
+      millStreets.has(street)?castleMillDeck:null
     const {sides,offsets}=section(street),traced=[]
     // The through route shifts west across the head of Magdalen Street
     // island. At Salvin's gate retain the eastern bank of Magdalen Street
@@ -381,7 +388,7 @@ export function* plotscapeSteps(scene,western=false,previous,worldBlocks=[],dist
         }else{
           // The Plain and the outside Osney return have separately
           // digitised kerbs. Respect the authored open carriageway.
-          const onDeck=osney?t=>osneyDeck(a+t*(A-a),b+t*(B-b))!==null:null
+          const onDeck=crossing?t=>crossing(a+t*(A-a),b+t*(B-b))!=null:null
           let walk=[]
           if(!width){
             const strip=[{left:from,right:to}]

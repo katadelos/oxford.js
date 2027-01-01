@@ -1,3 +1,4 @@
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 
@@ -12,7 +13,7 @@ export function level({a,b,c,s,r,west,east,y},x){
   const length=x<0?west:east,end=Math.sign(x)*length,t=(Math.abs(x)-r)/(length-r)
   // Bury the end of the bedding in the bank. Walking and drawing
   // both take the higher of this plane and the natural ground.
-  return y+(heightAt(...world(a+end*c,b+end*s))-.07-y)*t
+  return y+(heightAt(...world(a+end*c,b+end*s))+.025-y)*rampFraction(t)
 }
 
 export function bridgeLevel(q,u,v){

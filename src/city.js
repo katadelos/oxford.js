@@ -1,6 +1,7 @@
 import {gradeVale} from './districts/west/vale.js'
 import {gradeRail as gradeBamptonRail} from './districts/west/curbridgeValeRail.js'
 import {gradeRail as gradeAlvescotRail} from './districts/west/burfordValeRail.js'
+import {gradeCanalBridges} from './water/navigation.js'
 import {gradeLocks} from './water/canalLocks.js'
 import {gradeLittlemore} from './rail/littlemore.js'
 import {gradeExtensions} from './rail/earthworks.js'
@@ -87,6 +88,7 @@ export function* gradeOxford(){
   gradeHorspathRail()
   gradeBackbone()
   gradeLocks()
+  gradeCanalBridges()
   gradeRetained(gradeTerrain)
 }
 export function* centre(builder){

@@ -1,3 +1,4 @@
+import {longAngle,longHalf,longHeight} from '../../survey/grandpontSurvey.js'
 import {placed} from '../../core/placement.js'
 import {onRailway} from '../../rail/line.js'
 import {isisMeadows,radleyPark} from './isisMeadows.js'
@@ -83,12 +84,21 @@ function university(s){
 // and field gates are reconstructed from the plan, without a named tenant.
 function sheds(s){
   const level=s.level(1148,1790)
-  const bridge=placed(level,1148,1790,-.524,-8.07-level.height)
-  bridge.box(0,-.18,0,24,.34,2.97,board)
+  const bridge=placed(level,1148,1790,-longAngle,-level.height)
+  const n=96,d=2*longHalf/n
+  for(let i=0;i<n;i++){
+    const x=i*d-longHalf,y=longHeight(x),Y=longHeight(x+d)
+    bridge.box(x+d/2,(y+Y)/2-.066,0,Math.hypot(d,Y-y)-.006,.132,2.83,board,0,Math.atan2(Y-y,d))
+  }
   for(const k of sides){
-    bridge.box(0,1.1,k*1.39,24,.12,.12,oak)
-    bridge.box(0,.51,k*1.39,24,.1,.08,oak)
-    for(let j=-4;j<=4;j++)bridge.box(j*2.92,-.49,k*1.39,.17,3.47,.18,oak)
+    const z=k*1.33
+    bridge.obstacle(0,z,2*longHalf,.155)
+    for(let j=-4;j<=4;j++){
+      const x=j*longHalf/4,X=x+longHalf/4,y=longHeight(x)
+      bridge.box(x,y-.49,z,.17,3.47,.18,oak)
+      if(j===4)continue
+      for(const h of [-.24,.51,1.08])bridge.beam(x,y+h,z,X,longHeight(X)+h,z,h<0?.213:.11,oak)
+    }
   }
   for(const [x,z,a,w,d] of [[1098,1749,2.14,11,13],[1121,1788,1.92,9.3,17],[1124.5,1797,1.92,9,17]]){
     const p=face(s.level(x,z),x,z,a)

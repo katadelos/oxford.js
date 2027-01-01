@@ -1,7 +1,9 @@
+import {pleasureWalk} from '../survey/parksSurvey.js'
 import {nearestBank} from './valley.js'
 import {signedDistance,level} from './channelLevels.js'
 import {millRace,millPath,millRooms} from '../survey/witneyMill.js'
 import {grid} from '../survey/southRoads.js'
+import {axis,deckStart,deckEnd,rampEdge} from '../survey/folly.js'
 import {spatialIndex} from '../core/spatial.js'
 import {frames} from './lockLevels.js'
 import {canalLevel} from '../survey/lockSites.js'
@@ -9,7 +11,7 @@ import {iffleyBridges,iffleyDeck,ferryDeck,lockHead} from '../survey/iffley.js'
 import {channelFoot,channelBank} from '../landscape/v2/channel.js'
 import {retainedAt,retainedRows} from './retainedBanks.js'
 import {terrainRevision} from '../landscape/terrain.js'
-import {tow,hayfieldTow,collegeWalk,lockBridge,waltonFeet} from '../survey/canalSurvey.js'
+import {tow,hayfieldTow,collegeWalk,lockBridge,waltonFeet,horseTurn} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
 import {coggesSpans,spanHeight} from '../districts/north/coggesRiverLevels.js'
 import {osneyDeck} from '../districts/west/osneyLevels.js'
@@ -75,7 +77,7 @@ function towingBank(a,b,d,water,h,margin,fold){
   if(a> -608&&a< -598&&b> -860&&b< -775){
     // Carry the earthwork up under the ends of the stone ramps. The
     // foot meets the high shoulder, the fill tapers towards the canal.
-    const south=b> -821,{point,level}=waltonFeet[Number(south)]
+    const south=b>horseTurn[1],{point,level}=waltonFeet[Number(south)]
     const run=(b-point[1])*(south?1:-1)
     const seat=level-.021-.097*Math.max(0,run-.22)
     const fill=smooth(-3,-.5,run)*(1-smooth(17,23,run))*(1-smooth(1.19,2.55,path))
@@ -88,6 +90,18 @@ function towingBank(a,b,d,water,h,margin,fold){
 // Leave a seat beneath the end plank. The timber spans and their
 // collision surfaces share the surveyed endpoints and ramp profiles.
 function bridgeSeat(a,b,height){
+  // Parson's Pleasure. Fold the turf beneath the weir boards on
+  // the island and the long skew landing beside the boundary brook.
+  if(a>1136&&a<1183&&b> -660&&b< -594){
+    for(let i=1;i<pleasureWalk.length;i++){
+      const [x,z,y]=pleasureWalk[i-1],[X,Z,Y]=pleasureWalk[i]
+      const dx=X-x,dz=Z-z
+      const t=clamp(((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz))
+      const r=Math.hypot(a-x-t*dx,b-z-t*dz)
+      if(r<1.76)height=mix(Math.min(height,mix(y,Y,t)-.095),height,smooth(1.13,1.76,r))
+    }
+    return height
+  }
   if(a< -16822||a> -14714||b< -4546||b> -3137)return height
   for(const p of coggesSpans){
     const u=a-p.a,v=b-p.b
@@ -176,9 +190,11 @@ function protectedBank(a,b){
   if(a> -26451&&a< -26246&&b> -3849&&b< -3640){
     for(const [line,w] of fords)if(fordLevel(line,w,a,b)!=null)return true
   }
-  // The Botley abutments take the place of both banks. The turf lip
-  // on the east side of the lasher otherwise rises through the setts.
-  if(a> -1963&&a< -1923&&b>194&&b<214&&osneyDeck(a,b)!=null)return true
+  // On a separate deck the crown cut is zero. Do not mistake that
+  // for a grass bank at the level bearings. Include the last bank
+  // triangle where the tracks pass onto the street at Grandpont.
+  if(b>deckStart-1&&b<deckEnd+1&&Math.abs(a-axis(b))<rampEdge+.5)return true
+  if(a> -1967&&a< -655&&b>184&&b<302&&osneyDeck(a,b)!=null)return true
   // Vertical returns, steps, slips and the spill are supplied by
   // the dedicated island, Botanic Garden and lock assemblies.
   if(a>347&&a<494&&b>950&&b<993)return true

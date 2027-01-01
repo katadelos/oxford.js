@@ -12,7 +12,7 @@ import {mm,survey,axis} from './survey-units.js'
 export {mm,survey,axis}
 import {world} from '../src/survey/southRoads.js'
 import {surveyed} from '../src/survey/coverage.js'
-import {crossesWater,randolphThreshold} from '../src/survey/levels.js'
+import {crossesWater,randolphThreshold,survey as floors} from '../src/survey/levels.js'
 import {publicHouses} from '../src/survey/publicHouses.js'
 import {inValleyWater} from '../src/water/valley.js'
 import {drivingTerrain} from './sim-terrain.js'
@@ -65,7 +65,7 @@ export async function physicalSurvey(){
     if(!surveyed(a,b,x,z)||inValleyWater(a,b)&&!crossesWater(a,b))return null
     if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
     return ground.elevation(x,z)
-  },[...doors,...thresholds].filter(d=>d.through))
+  },[...doors,...thresholds].filter(d=>d.through),floors.bounds())
   return {...ground,terrain,doors,thresholds,leaves}
 }
 

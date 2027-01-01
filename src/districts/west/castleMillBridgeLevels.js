@@ -1,19 +1,26 @@
+import {rampFraction} from '../../survey/bridgeGrade.js'
+import {camber} from './westCrossfall.js'
+
 // OS city sheet. Along-street stations increase eastwards. Hythe's origin
-// is on the island between the two crossings. Its approaches match the
-// existing canal deck. The others rise above the graded riverbed, with
-// inferred crowns and the EA road samples at the two feet of each ramp.
+// is on the island between the two crossings. Keep the level work over
+// the girders, vaults and canal. The toes below are EA levels on the
+// streets beyond the masonry. Intervening grades and easing inferred.
+// Swan's western approach ends in the mill yard against the back stream.
 export const millBridges=[
-  ['hythe', -160,153.7,-.196,7.30,3.75,22,34,-4.21,-6.392,-5.375],
-  ['paceys',-149,233,  -.049,7.25,5.60, 8,21,-5.33,-6.425,-5.873],
-  ['quaking',-102.1,343.6,-.44,4.05,3,5.35,17,-5.72,-6.894,-6.675],
-  ['swan',-71.6,415,.535,4.10,2.36,14,24,-5.6,-7.181,-7.051]
-].map(([id,x,z,bearing,edge,kerb,flat,end,top,left,right])=>({
-  id,x,z,bearing,c:Math.cos(bearing),t:Math.sin(bearing),edge,kerb,flat,end,top,left,right
+  ['hythe', -160,153.7,-.196,7.30,3.75,22,34,-4.21,51,-6.54,49,-5.36],
+  ['paceys',-149,233,  -.049,7.25,5.60, 8,21,-5.33,28,-6.25,26,-5.74],
+  ['quaking',-102.1,343.6,-.44,4.05,3,5.35,17,-5.72,24,-6.77,23,-6.29],
+  ['swan',-71.6,415,.535,4.10,2.36,14,24,-5.6,32,-7.18,36,-6.97]
+].map(([id,x,z,bearing,edge,kerb,flat,end,top,west,left,east,right])=>({
+  id,x,z,bearing,c:Math.cos(bearing),t:Math.sin(bearing),edge,kerb,flat,end,top,west,left,east,right
 }))
 
 export const kerbRise=.10
-export function bridgeRoad({flat,end,top,left,right},u){
-  return top+((u<0?left:right)-top)*Math.max(0,Math.abs(u)-flat)/(end-flat)
+// Two short vertical curves join a constant gradient. Continue the
+// tangent through the last masonry joint onto the retained earth.
+export function bridgeRoad({flat,top,west,left,east,right},u){
+  const run=(u<0?west:east)-flat
+  return top+((u<0?left:right)-top)*rampFraction((Math.abs(u)-flat)/run,3/run)
 }
 
 export function castleMillLanding(index,u){
@@ -27,7 +34,7 @@ export function castleMillDeck(a,b){
     const {x,z,c,t,edge,kerb,end}=bridge
     if(Math.abs(b-z)>18)continue
     const u=(a-x)*c+(b-z)*t,v=Math.abs((b-z)*c-(a-x)*t)
-    if(v<=edge&&Math.abs(u)<=end)return bridgeRoad(bridge,u)+(v>=kerb?kerbRise:0)
+    if(v<=edge&&Math.abs(u)<=end)return bridgeRoad(bridge,u)+(v>=kerb?kerbRise:camber(kerb,v,end-Math.abs(u)))
   }
   return null
 }

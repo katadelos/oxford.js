@@ -9,8 +9,14 @@ enum StreetTransport {
         let yaw = yAxis(bearing - .pi/2)
         let axle: Float = tram ? 1.22 : 0.52
         let ahead = yaw.act(SIMD3(axle,0,0))
-        let rise = height(centre.x+ahead.x,centre.z+ahead.z) - height(centre.x-ahead.x,centre.z-ahead.z)
-        let body = yaw*zAxis(atan2(rise,2*axle))
+        let side = yaw.act(SIMD3<Float>(0,0,tram ? 0.635 : 0))
+        func surface(_ p: SIMD3<Float>) -> Float { height(p.x,p.z) }
+        let fl = surface(centre+ahead-side), fr = tram ? surface(centre+ahead+side) : fl
+        let rl = surface(centre-ahead-side), rr = tram ? surface(centre-ahead+side) : rl
+        let level = (fl+fr+rl+rr)/4
+        let centre = SIMD3(centre.x,level,centre.z)
+        let bank: Float = tram ? atan2(fl+rl-fr-rr,4*0.635) : 0
+        let body = yaw*zAxis(atan2(fl+fr-rl-rr,4*axle))*xAxis(bank)
         let roll = body*zAxis(-gait.travel/(tram ? 0.32 : 0.343))
         activity.place(tram ? "tram car" : "safety bicycle", at:centre,rotation:body,scale:1)
         for x in [-axle,axle] {
@@ -22,10 +28,15 @@ enum StreetTransport {
             activity.place("tram crew",at:centre,rotation:body,scale:1,
                            cycles:time/7.6+Float(row.id % 19)/19)
             for side in [-1,1] {
-                let horse = centre + body.act(SIMD3(4.68,0,Float(side)*0.52))
+                var horse = centre + body.act(SIMD3(4.68,0,Float(side)*0.52))
+                let d = yaw.act(SIMD3(0.6,0,0))
+                let fore = height(horse.x+d.x,horse.z+d.z)
+                let hind = height(horse.x-d.x,horse.z-d.z)
+                horse.y = (fore+hind)/2
+                let harness = yaw*zAxis(atan2(fore-hind,1.2))
                 let offset: Float = side > 0 ? 0.38 : 0
-                activity.place(gait.drayClip,at:horse,rotation:body,scale:1,cycles:gait.motion(time,0)+offset)
-                contacts.horse(horse,body*yAxis(.pi/2),gait,offset)
+                activity.place(gait.drayClip,at:horse,rotation:harness,scale:1,cycles:gait.motion(time,0)+offset)
+                contacts.horse(horse,harness*yAxis(.pi/2),gait,offset)
             }
             if !occupied && row.action > 0 {
                 let step = min(48,Float(row.action)/150)

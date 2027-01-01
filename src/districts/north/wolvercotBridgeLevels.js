@@ -1,3 +1,4 @@
+import {rampFraction} from '../../survey/bridgeGrade.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 
@@ -30,9 +31,7 @@ function level(bridge,x){
   const k=Math.sign(x),t=Math.max(0,(Math.abs(x)-flat)/(length-flat))
   if(!t)return top
   const end=heightAt(...world(a+k*c*length,b+k*s*length))+.047
-  // Round the crest and foot of a level-gradient approach.
-  const ramp=t<.2?2.5*t*t:t>.8?.8-2.5*(1-t)**2:t-.1
-  return top+(end-top)*ramp/.8
+  return top+(end-top)*rampFraction(t,.2)
 }
 
 // OS SP 4909: the towing bank is hemmed in between the canal and

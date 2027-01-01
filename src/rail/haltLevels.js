@@ -1,3 +1,5 @@
+import {rampFraction} from '../survey/bridgeGrade.js'
+
 // Culham Ticket Office, Oxford to Didcot / towards Thame, OS revised
 // 1910, SP5103–5202. Timber halts south of Redbridge and just west
 // of the Isis. The corrugated huts, steps and girders are inferred.
@@ -6,6 +8,11 @@ const halts=[
   {name:'IFFLEY',a:1360,b:3695,y:-5.23,angle:.537,edges:[1.75]}
 ]
 const redbridge={a:711,b:2737,angle:-.68,y:-1.66}
+// The SW bank keeps falling well beyond the original 44 m tangent.
+// Use the two dry road levels independently. Keep both stair heads level.
+export function redLevel(x){
+  return redbridge.y+((x<0?-8.81:-5.89)-redbridge.y)*rampFraction((Math.abs(x)-9)/(x<0?75:54),.13)
+}
 const redSteps=k=>-34.91+1.17*k
 function local(p,a,b){
   const c=Math.cos(p.angle),s=Math.sin(p.angle)
@@ -14,7 +21,7 @@ function local(p,a,b){
 export function haltDeck(a,b){
   if(a<300||a>1450||b<1900||b>3760)return null
   const [u,v]=local(redbridge,a,b)
-  if(Math.abs(u)<=44&&Math.abs(v)<4.4)return redbridge.y-.085*Math.max(0,Math.abs(u)-10)
+  if(u>=-84&&u<=63&&Math.abs(v)<4.4)return redLevel(u)
   for(const p of halts){
     const [x,z]=local(p,a,b)
     if(p===halts[0]&&Math.abs(Math.abs(z)-5.35)<.98){
