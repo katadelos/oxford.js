@@ -28,7 +28,11 @@ To start playback directly, put the city time before the place in a link, as in 
 
 Choose **Rain**, **Thunderstorm** or **Snow** under **Weather**, or open [the Covered Market in rain](http://127.0.0.1:8000/?weather=Rain#covered-market). Click or tap to enable sound. Walk out from under the roof to hear the rain change from overhead taps to splashes on the street. For water, listen beside **Isis Lock** as the paddles open or at **Folly Bridge** for the slap of water on masonry.
 
-To drive, choose a location in **City & time**, open **Travel**, select a car and choose **Drive here**. Hold **W** to accelerate and **Space** to brake. Hard braking at speed can leave two fading tyre marks behind the car.
+To drive, choose a location in **City & time**, open **Travel**, select one of the thirteen motor cars or seven horse teams and choose **Drive here**. Steer with **A** and **D**, move off with **W** and brake with **Space**. In assisted driving, hold **S** to stop and back up. Use **C** to change view. Adjust **Ride motion** in **Travel**.
+
+Open **Controls** to see the engine temperature and wear or the team's effort and fatigue. Use **L** for lamps, **[** and **]** for hand signals and **H** for a motor horn. A rested team pulls more readily. Allow extra stopping room in rain and snow.
+
+For a manual start, stop, press **V** and crank with **K**. Wait for the engine to catch. Press **J** to disengage the clutch, select **1**, hold **W** and press **J** again to engage. Disengage before stopping to avoid stalling. **N** selects neutral and **R** selects reverse. The Ford's low, high and reverse pedals work directly. In manual mode **S** brakes. Press **V** again for assistance.
 
 ## Find your way around the code
 

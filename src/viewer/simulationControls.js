@@ -1,5 +1,5 @@
 import {downloadSession} from '../engine/simulation/bridge.js'
-import {Command,Entity,Event as SimEvent,Kind,VehicleAction,WalkSpeed} from '../engine/simulation/protocol.js'
+import {Bits,Command,Entity,Event as SimEvent,Kind,VehicleAction,WalkSpeed} from '../engine/simulation/protocol.js'
 import {cabTypes} from '../activity/cabSeats.js'
 import {touchControls} from './touch.js'
 import {world,grid,angle} from '../survey/southRoads.js'
@@ -312,6 +312,68 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   button('tramStop',()=>command(Command.ALIGHT))
   button('drive',()=>command(Command.DRIVE))
   button('motorExit',()=>command(Command.ALIGHT))
+  let controls=0
+  const gears=[...document.querySelectorAll('#shiftControls [data-gear]')]
+  const toolKeys={KeyH:'soundHorn',KeyL:'lampSwitch',KeyV:'manualMode',KeyK:'startEngine',
+    KeyJ:'clutchPedal',BracketLeft:'signalLeft',BracketRight:'signalRight'}
+  const gear=value=>command(Command.GEAR,{value})
+  const signal=value=>command(Command.SIGNAL,{value:Bits.signal(controls)===value?0:value})
+  button('driveTools',()=>{
+    const panel=$('drivePanel')
+    panel.hidden=!panel.hidden
+    $('driveTools').setAttribute('aria-expanded',String(!panel.hidden))
+    canvas.focus()
+  })
+  button('lampSwitch',()=>command(Command.LAMPS))
+  button('soundHorn',()=>command(Command.HORN))
+  button('signalLeft',()=>signal(-1))
+  button('signalRight',()=>signal(1))
+  button('startEngine',()=>command(Command.CRANK))
+  button('serviceMotor',()=>command(Command.SERVICE))
+  button('manualMode',()=>gear(Bits.manualGears(controls)?-2:-3))
+  button('clutchPedal',()=>command(Command.CLUTCH,{value:1-Bits.clutch(controls)}))
+  for(const b of gears)b.onclick=action(()=>gear(Number(b.dataset.gear)))
+  function instruments(vehicle){
+    const {power,speed}=vehicle
+    controls=vehicle.controls
+    const motor=mount.gears>0,manual=!!Bits.manualGears(controls)
+    const gear=Bits.gear(power),rpm=Bits.rpm(power),heat=Bits.heat(controls)
+    const ford=Bits.ford(controls),clutch=!!Bits.clutch(controls)
+    const stopped=!speed,crank=Bits.crank(controls),wear=Bits.wear(controls)
+    const state=motor?(crank?'Cranking':!rpm?'Stopped':(gear<0?'R':gear||'N')+' · '+Math.round(rpm/10)*10+' rpm'):
+      (speed<0?'Rein-back':!speed?'Standing':Math.abs(speed)<2200?'Walk':'Trot')
+    const hint=motor?(heat>100?' · Hot':clutch?' · Clutch in':''):Bits.alert(controls)>40?' · Alert':wear>70?' · Tired':''
+    // Keyboard shortcuts use the same buttons, even with the panel closed.
+    $('manualMode').disabled=automatic||!manual&&!stopped
+    $('startEngine').disabled=!manual||!stopped||!!rpm||!!crank||heat>=112||!!gear&&!clutch
+    $('clutchPedal').disabled=!manual
+    if(!$('drivePanel').hidden){
+      const pressed=(el,on)=>el.setAttribute('aria-pressed',String(!!on))
+      pressed($('lampSwitch'),Bits.lamp(controls))
+      pressed($('signalLeft'),Bits.signal(controls)===-1)
+      pressed($('signalRight'),Bits.signal(controls)===1)
+      $('soundHorn').hidden=!motor
+      $('engineControls').hidden=!motor||automatic
+      $('shiftControls').hidden=!manual||automatic
+      $('manualMode').textContent=manual?'Assisted':'Manual start'
+      $('startEngine').hidden=!manual
+      $('serviceMotor').disabled=!stopped
+      pressed($('clutchPedal'),clutch)
+      $('clutchPedal').textContent=clutch?'Engage':'Disengage'
+      for(const b of gears){
+        const n=Number(b.dataset.gear)
+        b.hidden=n>mount.gears
+        b.disabled=!ford&&!clutch
+        pressed(b,n===gear)
+        if(n>0)b.textContent=ford?(n===1?'Low':'High'):String(n)
+      }
+      const advice=!manual?'':crank?' · Turning over':!rpm?' · Crank in neutral':
+        !ford&&!clutch?' · Disengage to shift':clutch?' · Select a gear, then engage':' · Select a pedal'
+      $('driveState').textContent=motor?heat+' °C · '+wear+'% wear'+advice:
+        Math.round(100*Bits.effort(power)/127)+'% '+(Bits.holding(power)?'restraint':'pull')+' · '+wear+'% fatigue'
+    }
+    return metadata.vehicles[vehicle.flags]+' · '+(speed*.00223694).toFixed(1)+' mph · '+state+hint
+  }
   button('motorView',()=>{outside=!outside;canvas.focus()})
   button('motorPilot',()=>{
     if(automatic)return command(Command.BRAKE)
@@ -405,6 +467,11 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     show('tramStop',tram&&!stairs)
     show('motorView',driving||tram&&!stairs)
     show('motorGear',driving||tram)
+    show('driveTools',driving&&!entering)
+    if(changed){
+      $('drivePanel').hidden=true
+      $('driveTools').setAttribute('aria-expanded','false')
+    }
     for(const id of ['motorBrake','motorExit','motorPilot'])show(id,driving)
     if(nearby)label('drive','Drive '+metadata.vehicles[nearby.flags])
     if(stop)label('boardTram','Board tram · '+tramDestinations[stop.flags])
@@ -416,7 +483,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       label('tramStop',requested?'Cancel stop':vehicle.speed?'Request stop':'Alight')
     }
     if(driving){
-      const label=metadata.vehicles[vehicle.flags]+' · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
+      const label=entering?'Boarding '+metadata.vehicles[vehicle.flags]:instruments(vehicle)
       if($('motorGear').textContent!==label)$('motorGear').textContent=label
       const pilot=$('motorPilot')
       const text=automatic?'Take over':'Chauffeur'
@@ -559,6 +626,19 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       else if($('followPlayer').checked)$('mode').click()
       else if($('blend').hidden)$('mainMenu').click()
       return
+    }
+    if(driving&&!boarding){
+      const key=toolKeys[e.code]
+      if(key&&(mount.gears||!['startEngine','soundHorn','manualMode','clutchPedal'].includes(key))){
+        e.preventDefault()
+        return $(key).click()
+      }
+      if(Bits.manualGears(controls)&&/^(Digit[0-4]|KeyR|KeyN)$/.test(e.code)){
+        const value=e.code==='KeyR'?-1:e.code==='KeyN'?0:Number(e.code.at(-1))
+        e.preventDefault()
+        if(value<=mount.gears)gear(value).catch(error=>message(error.message))
+        return
+      }
     }
     if(e.code==='KeyB'&&stop)return $('boardTram').click()
     const id={KeyG:'atlasButton',KeyP:'snapshot',KeyF:'fly',KeyT:'train',KeyB:mode==='walk'?'rideTrain':'leave'}[e.code]

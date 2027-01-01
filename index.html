@@ -197,6 +197,13 @@ small{font:inherit;padding:9px 15px;color:#fffae5dc}
 body:not(.mobile) #drive::after{content:' · E';white-space:pre}
 body:not(.mobile) #motorBrake{display:none}
 #motorBrake{touch-action:none}
+#drivePanel{flex:1 0 100%;width:0;border-top:1px solid #ffffff25;margin-top:3px;padding-top:3px}
+#drivePanel div{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:4px 0}
+#drivePanel output{display:block;white-space:normal;text-align:center;padding:5px 9px}
+#drivePanel button[aria-pressed=true]{background:var(--gold);color:#172622}
+#drivePanel button:disabled{opacity:.5}
+#motor:has(#drivePanel:not([hidden])){max-height:calc(100dvh - var(--top) - 150px);overflow:auto}
+#motorGear{font-variant-numeric:tabular-nums}
 #motorBrake:active{background:var(--gold);color:#172622}
 body:has(#rail:not([hidden])) #cab{top:calc(var(--top) + 118px)}
 #rail{width:max-content;max-width:calc(100% - 2 * var(--side));flex-wrap:wrap;justify-content:center}
@@ -732,10 +739,24 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   <button id="tramStop" hidden title="Request or cancel a stop (B)">Request stop</button>
   <button id="drive" title="Drive the 1913 Morris Oxford (E)">Drive Morris Oxford</button>
   <output id="motorGear" aria-live="off" hidden></output>
+  <button id="driveTools" hidden aria-controls="drivePanel" aria-expanded="false">Controls</button>
   <button id="motorPilot" hidden aria-haspopup="dialog">Chauffeur</button>
   <button id="motorView" hidden title="Change view (C)">Driver’s seat</button>
   <button id="motorBrake" hidden title="Hold to brake">Brake</button>
   <button id="motorExit" hidden title="Get out (E)">Get out</button>
+  <section id="drivePanel" hidden aria-label="Driver controls">
+    <div><button id="signalLeft" title="Signal left ([)">Left</button>
+      <button id="signalRight" title="Signal right (])">Right</button>
+      <button id="lampSwitch" title="Lamps (L)">Lamps</button>
+      <button id="soundHorn" title="Horn (H)">Horn</button></div>
+    <div id="engineControls"><button id="manualMode" title="Change transmission mode at rest (V)">Manual start</button>
+      <button id="startEngine" title="Crank in neutral (K)">Crank</button>
+      <button id="serviceMotor" title="Maintain the car while stopped">Service</button></div>
+    <div id="shiftControls"><button id="clutchPedal" title="Toggle clutch (J)">Clutch</button>
+      <button data-gear="-1">R</button><button data-gear="0">N</button><button data-gear="1">1</button>
+      <button data-gear="2">2</button><button data-gear="3">3</button><button data-gear="4">4</button></div>
+    <output id="driveState" aria-live="off"></output>
+  </section>
 </div>
 <div id="cab" hidden>
   <button id="hail" title="Hail a carriage (H)" aria-haspopup="dialog">Hail a carriage</button>
