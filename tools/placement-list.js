@@ -38,6 +38,8 @@ export class PlacementList extends Group{
   append(geometry,paint,count){
     const {positions,colours,stride}=this.columns
     const first=this.offset,end=first+count
+    if(!Number.isSafeInteger(count)||count<0||end>this.columns.count)
+      throw Error(`Invalid ${geometry.type} placement range ${first}..${end} of ${this.columns.count}`)
     this.offset=end
     const rows={count,stride,positions:positions.subarray(first*stride,end*stride),
       colours:colours.subarray(first*3,end*3)}

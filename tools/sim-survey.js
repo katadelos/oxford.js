@@ -71,13 +71,19 @@ export async function physicalSurvey(){
 export function walkingGraph({plots,elevation}){
   const [vertices,links]=plots.index.walks
   if(vertices.length%6||links.length%3)throw Error('Invalid walking survey')
+  if(!links.length)throw Error('The physical city has no pedestrian links')
   const nodes=[],edges=[]
   for(let i=0;i<vertices.length;i+=6){
     const x=vertices[i],z=vertices[i+1],[a,b]=survey(x,z)
     nodes.push({x:a,z:b,y:mm(elevation(x,z)),width:mm(vertices[i+2]),
       kind:uses[vertices[i+3]]??'',groups:!!vertices[i+4],demand:Math.round(vertices[i+5]*1000)})
   }
-  for(let i=0;i<links.length;i+=3)edges.push([links[i],links[i+1],mm(links[i+2])])
+  for(let i=0;i<links.length;i+=3){
+    const a=links[i],b=links[i+1]
+    if(!nodes[a]||!nodes[b]||a===b)
+      throw Error(`Invalid pedestrian link ${i/3}: ${a} to ${b} in ${nodes.length} nodes`)
+    edges.push([a,b,mm(links[i+2])])
+  }
   return {nodes,edges}
 }
 

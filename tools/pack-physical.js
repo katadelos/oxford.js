@@ -2,6 +2,7 @@
 // alignments survive packing. Only the worker sees the transposed data.
 export function packPhysical(rows,stride){
   const width=rows.BYTES_PER_ELEMENT,n=rows.length/stride
+  if(!Number.isInteger(n))throw Error(`Incomplete physical column: ${rows.length} values, stride ${stride}`)
   const source=new Uint32Array(rows.buffer,rows.byteOffset,rows.byteLength/4)
   const result=new rows.constructor(rows.length)
   const bytes=new Uint8Array(result.buffer),words=new Uint32Array(result.buffer)
@@ -16,6 +17,8 @@ export function packPhysical(rows,stride){
   }
   for(let j=0;j<stride;j++){
     for(let i=0,k=j;i<n;i++,k+=stride){
+      if(!Number.isFinite(rows[k]))
+        throw Error(`Non-finite physical value at row ${i}, column ${j} of ${stride}, near ${rows[i*stride]}, ${rows[i*stride+1]}`)
       const column=j*n,base=column*width
       if(stride===10&&j<8){
         // Most flags start at the preceding end. Predict the next two

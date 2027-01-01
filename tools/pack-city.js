@@ -232,6 +232,9 @@ async function packStreets(tiles,surfaces,local,mark){
       return
     }
     if(!g.boundingSphere)g.computeBoundingSphere()
+    const {center,radius}=g.boundingSphere
+    if(!Number.isFinite(center.x+center.y+center.z+radius))
+      throw Error(`Invalid bounds for ${g.name||g.type} near ${center.toArray()}`)
     if(g.userData.treeShape||g.userData.paving){
       const {form,points}=g.userData.treeShape??{points:g.userData.paving}
       if(form)shapes.push({tree:form,points:store(points),sphere:sphere(g.boundingSphere)})
@@ -249,6 +252,11 @@ async function packStreets(tiles,surfaces,local,mark){
       else if(globalThis.reliefWorkers&&g.index.count>=384)probing.push(g)
     }
     const {attributes:columns,index}=shape??g
+    if(index&&columns.position){
+      const limit=columns.position.count,ids=index.array
+      for(let i=0;i<ids.length;i++)if(ids[i]>=limit)
+        throw Error(`${g.name||g.type} index ${i} refers to vertex ${ids[i]} of ${limit} near ${center.toArray()}`)
+    }
     const attributes={}
     for(const [name,a] of Object.entries(columns)){
       const field=name==='normal'&&!probing?normals.derive(columns,index):undefined

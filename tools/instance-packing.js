@@ -8,12 +8,16 @@ export function instancePage(){
     // Static workshop geometry uses the same affine shader on both devices.
     // Tree streams still copy complete 4x4 transforms into their own batches.
     const stride=node.data.levels&&!node.data.field?12:m.itemSize
+    if(!Number.isSafeInteger(count)||count<0||count*m.itemSize>m.array.length||c&&count*3>c.array.length)
+      throw Error(`Invalid ${mesh.geometry.type} instance range: ${count} instances in ${m.count} rows`)
     const rgb=c?.array.BYTES_PER_ELEMENT??0
     if(c&&(c.itemSize!==3||!(c.array instanceof Float32Array&&!c.normalized||
       c.array instanceof Uint8Array&&c.normalized)))throw Error('Unsupported instance colour')
     const matrix=new Uint8Array(m.array.buffer,m.array.byteOffset,count*m.itemSize*4)
     const color=c&&new Uint8Array(c.array.buffer,c.array.byteOffset,count*3*rgb)
     const {center:{x,y,z},radius}=boundingSphere
+    if(!Number.isFinite(x+y+z+radius)||radius<0)
+      throw Error(`Invalid ${mesh.geometry.type} instance bounds at ${x}, ${y}, ${z}, radius ${radius}`)
     const [low,high]=node.data.vertical??[Infinity,-Infinity]
     delete node.data.vertical
     node.batch=batches.length
