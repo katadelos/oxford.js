@@ -1,6 +1,7 @@
 //! A resident occupies a place, waits at its threshold, or owns one live
 //! journey. The calendar wakes indoor residents. Only due path segments and
 //! contacts do work on street ticks, independent of the camera.
+mod brewery;
 mod cabs;
 mod cooper;
 mod demography;
@@ -670,6 +671,12 @@ impl Population {
         Pose {
             id: trip.id,
             kind: kind::RESIDENT,
+            // Look towards the driver who has the crossing, even when
+            // the body remains aligned with the pedestrian's own route.
+            controls: match trip.hold {
+                Hold::Admission(id) | Hold::Vehicle(id) => id,
+                _ => 0,
+            },
             x: at.x,
             y: at.y,
             z: at.z,
@@ -682,12 +689,21 @@ impl Population {
                 | bits::pack_unsteady(p.unsteady(tick))
                 | flags,
             action,
-            parent: 0,
+            ..Pose::default()
         }
     }
 
-    pub(crate) fn resident_pose(&self, city: &City, tick: u64, id: u32) -> Option<Pose> {
+    pub(crate) fn resident_pose(
+        &self,
+        city: &City,
+        traffic: &crate::Traffic,
+        tick: u64,
+        id: u32,
+    ) -> Option<Pose> {
         let resident = self.state.people.get(id.checked_sub(1)? as usize)?;
+        if resident.shift.is_some() && let Some(pose) = self.brewery_pose(city, traffic, tick, id) {
+            return Some(pose);
+        }
         if (resident.shift.is_some() || resident.order.is_some())
             && let Some(pose) = self.works_pose(city, tick, id)
         {
@@ -702,8 +718,29 @@ impl Population {
         (!trip.indoor).then(|| self.pose(city, tick, trip))
     }
 
-    pub fn sample(&self, city: &City, tick: u64, x: i32, z: i32, radius: i32, out: &mut Vec<Pose>) {
+    pub(crate) fn sample(
+        &self,
+        city: &City,
+        traffic: &crate::Traffic,
+        tick: u64,
+        x: i32,
+        z: i32,
+        radius: i32,
+        out: &mut Vec<Pose>,
+    ) {
         self.sample_works(city, tick, x, z, radius, out);
+        self.in_breweries(city, traffic, tick, |_, p| {
+            if p.parent == 0
+                && (Point {
+                    x: p.x,
+                    y: p.y,
+                    z: p.z,
+                })
+                .within(x, z, radius)
+            {
+                out.push(p)
+            }
+        });
         self.sample_pubs(city, tick, x, z, radius, out);
         for j in &self.state.journeys {
             if !j.indoor && j.motion.at(tick).within(x, z, radius) {
@@ -712,7 +749,7 @@ impl Population {
         }
     }
 
-    pub fn inspect(&self, city: &City, tick: u64, id: u32) -> Value {
+    pub(crate) fn inspect(&self, city: &City, traffic: &crate::Traffic, tick: u64, id: u32) -> Value {
         let Some(p) = id
             .checked_sub(1)
             .and_then(|i| self.state.people.get(i as usize))
@@ -760,8 +797,15 @@ impl Population {
         }
         if let Some(shift) = &p.shift {
             result["employment"] = shift.inspect(tick);
-            if let Some(pose) = self.works_pose(city, tick, id) {
-                result["state"] = json!(shift.activity(tick));
+            if let Some(pose) = self
+                .brewery_pose(city, traffic, tick, id)
+                .or_else(|| self.works_pose(city, tick, id))
+            {
+                result["state"] = json!(if pose.parent != 0 {
+                    "delivering_beer"
+                } else {
+                    shift.activity(tick)
+                });
                 result["pose"] = json!(pose);
                 return result;
             }
@@ -805,6 +849,8 @@ impl Population {
         let mut districts = BTreeMap::<_, demography::Counts>::new();
         let mut student_returns = BTreeMap::new();
         let mut staff = vec![];
+        let mut breweries = brewery::SITES.map(|site| json!({"name":site.name, "roster":[]}));
+        let mut clocked = [0; brewery::SITES.len()];
         let mut orders = BTreeMap::new();
         let mut origins = BTreeMap::new();
         let mut carrying = 0;
@@ -817,7 +863,22 @@ impl Population {
                 delivered += usize::from(v.home != 0 && v.home / DAY == s.tick / DAY);
             }
             if let Some(shift) = &resident.shift {
-                staff.push(json!({"id":i+1,"post":shift.slot}));
+                if let Some((site, job)) = brewery::post(shift.slot) {
+                    let k = brewery::SITES
+                        .iter()
+                        .position(|s| s.first == site.first)
+                        .unwrap();
+                    if self.on_site(i as u32 + 1) && s.tick >= shift.punch + cooper::PRESS / 2
+                        && s.tick < shift.out() + cooper::PRESS / 2 {
+                        clocked[k] += 1;
+                    }
+                    breweries[k]["roster"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(json!({"id":i+1,"post":shift.slot,"job":job.name}));
+                } else {
+                    staff.push(json!({"id":i+1,"post":shift.slot}));
+                }
             }
             if resident.role != Role::Unassigned {
                 districts
@@ -828,6 +889,9 @@ impl Population {
                     *student_returns.entry(record).or_insert(0u32) += 1;
                 }
             }
+        }
+        for (site, count) in breweries.iter_mut().zip(clocked) {
+            site["clockedIn"] = json!(count);
         }
         let mut waiting = 0;
         let mut held = 0;
@@ -869,6 +933,7 @@ impl Population {
             .filter(|f| s.people[f.id as usize - 1].slot == CAB)
             .count();
         json!({"people":s.people.len(),"active":s.journeys.len()-blocked_exit+cab_riders,
+            "breweries":breweries,
             "cooper":{"employees":staff.len(),"roster":staff,"customers":orders.len(),"origins":origins,
                 "nextOrder":orders.range(s.tick%DAY..).next().map(|(due,id)|json!({"due":due,"id":id})),
                 "carrying":carrying,"delivered":delivered},

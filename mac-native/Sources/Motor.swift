@@ -6,14 +6,6 @@ struct Vehicle: Decodable {
     struct Drive: Decodable {
         let top, reverse, cylinders: Float
         let gears: [Float]
-
-        func gearAt(_ speed: Float, _ current: Int, load: Float = 0) -> Int {
-            let limit = top*gears.last!
-            var gear = current
-            while gear > 0 && speed*gears[gear-1] < 0.51*limit { gear -= 1 }
-            while gear+1 < gears.count && speed*gears[gear] > (0.68+0.21*load)*limit { gear += 1 }
-            return gear
-        }
     }
     let make: String
     let width, length, wheelbase, track: Float

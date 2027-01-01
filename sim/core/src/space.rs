@@ -1,6 +1,8 @@
 //! Read-only spatial buckets. Order within a cell is always survey order.
 use crate::{City, UNIT, distance};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+mod road;
+pub(crate) use road::RoadWeather;
 
 const SIDE: i32 = 16_000;
 const BRIDGE: i32 = 8_000;
@@ -17,16 +19,19 @@ struct Cell {
     road: Vec<u32>,
     edges: Vec<u32>,
     banks: Vec<u32>,
+    pavement: Vec<u32>,
 }
 #[derive(Debug, Default)]
 pub(crate) struct Space {
     streets: HashMap<(i32, i32), Cell>,
     ground: HashMap<(i32, i32), Vec<usize>>,
     bridges: HashMap<(i32, i32), usize>,
-    approaches: HashMap<(i32, i32), [u8; 4]>,
+    approaches: HashSet<(i32, i32)>,
     coarse: Vec<usize>,
     solids: Surfaces,
     roofs: Surfaces,
+    #[cfg(feature = "workshop")]
+    edit: Option<Box<Edit>>,
 }
 
 // A rural tile can contain just one tree. Giving each such tile five
@@ -86,10 +91,83 @@ impl Surfaces {
 fn touches(r: &[i32], x: i32, z: i32, radius: i32) -> bool {
     let (a, b) = ((x - r[0]) as i64, (z - r[1]) as i64);
     let (u, v) = (r[2] as i64, r[3] as i64);
-    let dx = ((a * u + b * v).abs() / UNIT as i64 - r[4] as i64).max(0);
-    let dz = ((b * u - a * v).abs() / UNIT as i64 - r[5] as i64).max(0);
-    dx * dx + dz * dz <= i64::from(radius).pow(2)
+    // Keep the projection at full precision. Truncating each component
+    // to millimetres can close a gap that clears the shoulder by a fraction.
+    let scale = i64::from(UNIT);
+    let reach = i64::from(radius) * scale;
+    let dx = (a * u + b * v).abs() - i64::from(r[4]) * scale;
+    let dz = (b * u - a * v).abs() - i64::from(r[5]) * scale;
+    dx <= reach
+        && dz <= reach
+        && (dx <= 0
+            || dz <= 0
+            || i128::from(dx).pow(2) + i128::from(dz).pow(2) <= i128::from(reach).pow(2))
 }
+#[cfg(feature = "workshop")]
+#[derive(Debug)]
+struct Edit {
+    hidden: std::collections::HashSet<u32>,
+    added: Vec<[i32; 6]>,
+    solids: Surfaces,
+    levels: HashMap<(i32, i32), i16>,
+}
+
+#[cfg(feature = "workshop")]
+impl City {
+    // Resolve removals against the actual compiled rectangles. Duplicate
+    // rectangles from independent owners each consume one occurrence.
+    pub fn preview(
+        &mut self,
+        remove: &[[i32; 6]],
+        fittings: &[[i32; 6]],
+        added: Vec<[i32; 6]>,
+        levels: Vec<[i32; 3]>,
+    ) -> Result<usize, String> {
+        let mut hidden = std::collections::HashSet::new();
+        // The global exposure mask can cull a local projection hidden
+        // by a neighbouring plot. Authored barriers must always match.
+        for (n, row) in remove.iter().chain(fittings).enumerate() {
+            let id = self
+                .space
+                .solids
+                .nearby(row[0], row[1], 0)
+                .copied()
+                .find(|i| self.obstacles[*i as usize] == *row && !hidden.contains(i));
+            if let Some(id) = id {
+                hidden.insert(id);
+            } else if n < remove.len() {
+                return Err(format!(
+                    "No compiled obstacle matches {row:?}. Check the base and builder selection."
+                ));
+            }
+        }
+        let culled = remove.len() + fittings.len() - hidden.len();
+        let solids = Surfaces::new(&added)?;
+        self.space.edit = Some(Box::new(Edit {
+            hidden,
+            added,
+            solids,
+            levels: levels
+                .into_iter()
+                .map(|[x, z, h]| ((x, z), h as i16))
+                .collect(),
+        }));
+        Ok(culled)
+    }
+
+    pub fn end_preview(&mut self) {
+        self.space.edit = None;
+    }
+}
+
+impl City {
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        let mut city = Self::unpack(bytes)?;
+        city.space = Space::new(&city)?;
+        Ok(city)
+    }
+}
+
 impl Space {
     pub fn new(c: &City) -> Result<Self, String> {
         if c.terrain.iter().any(|t| {
@@ -108,14 +186,16 @@ impl Space {
             streets: HashMap::new(),
             ground: HashMap::new(),
             bridges: HashMap::new(),
-            approaches: HashMap::new(),
+            approaches: HashSet::new(),
             coarse: Vec::new(),
             solids: Surfaces::new(&c.obstacles)?,
             roofs: Surfaces::new(&c.roofs)?,
+            #[cfg(feature = "workshop")]
+            edit: None,
         };
-        // Fine sheets are local to a room or street. Preserve survey
-        // precedence where sheets overlap, without scanning every room
-        // for every wheel and footstep. Large valley sheets are sparse.
+        // Index local sheets in survey order, including small patches of
+        // the valley grid at lanes and banks. Keep the regional grids
+        // behind them without adding an entry for every 16 m square.
         for (i, t) in c.terrain.iter().enumerate() {
             if let Some(datum) = t.datum {
                 let key = (t.x / BRIDGE, t.z / BRIDGE);
@@ -131,7 +211,7 @@ impl Space {
                 }
                 continue;
             }
-            if t.step > 500 {
+            if t.step > 500 && i64::from(t.cols - 1) * i64::from(t.step) > i64::from(2 * SIDE) {
                 index.coarse.push(i);
                 continue;
             }
@@ -144,23 +224,14 @@ impl Space {
                 }
             }
         }
-        // Keep the surveyed ground beyond the span. The straight chord
-        // between distant road nodes can still be a metre out at the
-        // edge of the detailed sheet. Give it back the grade gradually
-        // over the next three squares, sharing weights at every corner.
+        // The native viewer samples both axles across the join between
+        // the detailed bridge and the adjoining street.
         for &(a, b) in index.bridges.keys() {
             for x in -RUNOUT..=RUNOUT {
                 for z in -RUNOUT..=RUNOUT {
                     let key = (a + x, b + z);
-                    if index.bridges.contains_key(&key) {
-                        continue;
-                    }
-                    let weights = index.approaches.entry(key).or_default();
-                    for (i, w) in weights.iter_mut().enumerate() {
-                        let dx = x + (i & 1) as i32;
-                        let dz = z + (i >> 1) as i32;
-                        let d = (-dx).max(dx - 1).max(-dz).max(dz - 1);
-                        *w = (*w).max((RUNOUT - d.max(1)) as u8);
+                    if !index.bridges.contains_key(&key) {
+                        index.approaches.insert(key);
                     }
                 }
             }
@@ -211,6 +282,7 @@ impl Space {
                 }
             }
         }
+        c.pavement.index(&mut index)?;
         Ok(index)
     }
 }
@@ -247,10 +319,7 @@ impl City {
         if !self.clear(x, z, Self::PLAYER_RADIUS) {
             return Err("obstacle");
         }
-        let ground = self
-            .road_level(x, z, 0)
-            .or_else(|| self.ground(x, z, 12_000, false).map(|p| p[2]))
-            .ok_or("no-ground")?;
+        let ground = self.foot_level(x, z).ok_or("no-ground")?;
         // A fast walker crosses a 260 mm tread in under three ticks.
         // The normal terrain filter would leave their feet metres
         // below the landing. Follow the surveyed stairs directly.
@@ -302,6 +371,16 @@ impl City {
         cells(x, z, r).filter_map(move |k| self.space.streets.get(&k))
     }
     pub fn clear(&self, x: i32, z: i32, r: i32) -> bool {
+        #[cfg(feature = "workshop")]
+        if let Some(edit) = &self.space.edit {
+            return !edit
+                .solids
+                .nearby(x, z, r)
+                .any(|&i| touches(&edit.added[i as usize], x, z, r))
+                && !self.space.solids.nearby(x, z, r).any(|&i| {
+                    touches(&self.obstacles[i as usize], x, z, r) && !edit.hidden.contains(&i)
+                });
+        }
         !self
             .space
             .solids
@@ -390,7 +469,7 @@ impl City {
         self.sections(x, z, r)
             .map(|s| (s.gap, s.level, s.gap - s.width / 2, s.width))
             .min()
-            .map(|(_, y, edge, width)| (edge, self.approach_level(x, z, y), width))
+            .map(|(_, y, edge, width)| (edge, self.street_level(x, z, y), width))
     }
     /// Distances to the left and right edges, from this point, before
     /// allowing for the width of a team. A road crossing underneath
@@ -411,24 +490,28 @@ impl City {
             .min_by_key(|p| p.0)
             .map(|p| p.1)
     }
+    // A route node can be across a wall or on a different landing. Only
+    // surfaces under the foot can supply a level, including in open yards
+    // and passages with no scheduled pedestrian traffic.
+    pub(crate) fn foot_level(&self, x: i32, z: i32) -> Option<i32> {
+        if let Some(hit) = self.bridge_contact(x, z) {
+            return hit;
+        }
+        self.carriageway(x, z, 0)
+            .map(|(_, y, _)| y)
+            .or_else(|| self.bank_level(x, z))
+            .or_else(|| self.terrain_level(x, z, i32::MAX))
+    }
     fn bridge_tile(&self, x: i32, z: i32) -> Option<&usize> {
         let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
         self.space.bridges.get(&key)
     }
-    fn approach_level(&self, x: i32, z: i32, chord: i32) -> i32 {
-        let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
-        let Some(&[a, b, c, d]) = self.space.approaches.get(&key) else {
-            return chord;
-        };
-        let Some(ground) = self.terrain_level(x, z, 4000) else {
-            return chord;
-        };
-        let u = x.rem_euclid(BRIDGE);
-        let v = z.rem_euclid(BRIDGE);
-        let row = |a: u8, b: u8| (BRIDGE - u) * i32::from(a) + u * i32::from(b);
-        let w = row(a, b) * (BRIDGE - v) + row(c, d) * v;
-        let full = (RUNOUT - 1) * BRIDGE * BRIDGE;
-        chord + (i64::from(ground - chord) * i64::from(w) / i64::from(full)) as i32
+    // Route nodes can be a whole block apart. On South Parks Road the
+    // chord misses a dip and the fall across the carriageway by over 1 m.
+    // The street survey covers the full width down to individual tyres.
+    // Exclude the 24 m valley grid, which cannot resolve a road.
+    fn street_level(&self, x: i32, z: i32, chord: i32) -> i32 {
+        self.terrain_level(x, z, 4000).unwrap_or(chord)
     }
     fn bridge_surface(&self, x: i32, z: i32, i: &usize) -> Option<i32> {
         let h = self.sheet_level(x, z, i32::MAX, std::iter::once(i))?;
@@ -478,12 +561,12 @@ impl City {
         }
         let key = (x.div_euclid(BRIDGE), z.div_euclid(BRIDGE));
         self.space.approaches.get(&key)?;
-        self.terrain_level(x, z, 4000)?;
-        self.carriageway(x, z, 0).map(|(_, y, _)| y)
+        self.sections(x, z, 0).next()?;
+        self.terrain_level(x, z, 4000)
     }
     pub(crate) fn vehicle_level(&self, x: i32, z: i32, y: i32) -> i32 {
         self.bridge_level(x, z)
-            .unwrap_or_else(|| self.approach_level(x, z, y))
+            .unwrap_or_else(|| self.street_level(x, z, y))
     }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
         let key = (x.div_euclid(SIDE), z.div_euclid(SIDE));
@@ -520,7 +603,24 @@ impl City {
                 (k + cols, (d - a) * b),
                 (k + cols + 1, a * b),
             ] {
-                let (h, datum) = (t.data[index], t.datum);
+                let sample = (t.data[index], t.datum);
+                #[cfg(feature = "workshop")]
+                let sample = self
+                    .space
+                    .edit
+                    .as_ref()
+                    .and_then(|e| {
+                        if e.levels.is_empty() {
+                            return None;
+                        }
+                        let p = (
+                            t.x + (index % cols) as i32 * t.step,
+                            t.z + (index / cols) as i32 * t.step,
+                        );
+                        e.levels.get(&p).map(|&h| (h, None))
+                    })
+                    .unwrap_or(sample);
+                let (h, datum) = sample;
                 if h == i16::MIN {
                     continue;
                 }
@@ -561,6 +661,11 @@ impl City {
             return Some(h);
         }
         if let Some(h) = self.bank_level(x, z) {
+            return Some(h);
+        }
+        // The fine sheet includes the kerb, pavement and verge. Keep
+        // following it outside the lane, even with one axle still on it.
+        if let Some(h) = self.terrain_level(x, z, 500) {
             return Some(h);
         }
         let terrain = self.terrain_level(x, z, i32::MAX);
@@ -604,11 +709,11 @@ impl City {
         }
     }
     pub fn ground(&self, x: i32, z: i32, range: i32, road: bool) -> Option<[i32; 3]> {
+        // For a nearby route search only a precise floor can stand in
+        // for the destination node. Walking itself uses foot_level.
         if !road && let Some(hit) = self.bridge_contact(x, z) {
             return hit.map(|y| [x, z, y]);
         }
-        // Only use terrain sampled at footstep spacing for a pedestrian.
-        // A coarse valley sheet would blend across walls and landings.
         if !road
             && let Some(y) = self
                 .bank_level(x, z)
@@ -616,6 +721,9 @@ impl City {
         {
             return Some([x, z, self.road_level(x, z, 0).unwrap_or(y)]);
         }
+        self.nearest_node(x, z, range, road)
+    }
+    pub(crate) fn nearest_node(&self, x: i32, z: i32, range: i32, road: bool) -> Option<[i32; 3]> {
         let graph = if road { &self.road } else { &self.walk };
         self.nearby(x, z, range)
             .flat_map(|c| if road { &c.road } else { &c.walk })

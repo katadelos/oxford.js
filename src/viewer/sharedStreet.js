@@ -2,6 +2,7 @@ import {Bits,Entity,Kind,VehicleAction} from '../engine/simulation/protocol.js'
 import {Vector3} from 'three'
 import {carryCrate,seated,seatHeight,stepLength,townClips} from '../activity/people/rig.js'
 import {beerLever,beerPivots} from '../activity/beerEngine.js'
+import {runBreweries} from '../activity/breweryMachinery.js'
 import {cooperSteam} from '../activity/cooperSteam.js'
 import {pullAngle} from '../activity/people/pumpStroke.js'
 import {streetFigures} from './streetFigures.js'
@@ -62,20 +63,20 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig)
   const {patron}=figures.pedestrians,eye=new Vector3()
   const screw=screwDisplay(scene,elevation,patron)
-  const pans=cooperSteam(scene)
+  const pans=cooperSteam(scene),breweries=runBreweries(scene,shadeActor)
   const motors=motorTraffic(figures.pedestrians,elevation,rig)
   const yard=stableDisplay(elevation,rig)
   const service={fleet:[],yard,seconds:0,rig}
   const makes=new Map(journeys.map(j=>[j.spec.make,j]))
   makes.set(morris.make,{spec:morris,passengers:[]})
   const origin=world(0,0)
-  // Only permanent teams. Each station horse brings its own pose through
-  // the yard, changeover and journey, even when attached to a hired cab.
+  // Every cab needs a rear axle. Station horses bring their own poses and
+  // hoof sounds through the yard, changeover and journey.
   metadata.vehicles.forEach((make,model)=>{
     const kind=teams.find(t=>t.make===make)?.kind??make
     const spec=makes.get(make)?.spec
-    if(spec)rig.axle(model,motorCentre-spec.wheelbase/2,spec.track)
-    else if(!stationHorse(model))rig.horses(model,isPair(kind)?2:1,!!rearAxle(kind),kind==='dray')
+    if(spec)rig.axle(model,motorCentre-spec.wheelbase/2,spec.track,spec.wheelbase)
+    else rig.horses(model,stationHorse(model)?0:isPair(kind)?2:1,kind==='dray'?-1.26:rearAxle(kind),kind==='dray')
   })
   const firstPrivate=metadata.garage[0]
   function vehicle(model,id){
@@ -119,6 +120,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     rig.skids(air.skids.value,camera.position,origin,C,S)
     district=poses
     patron.hide()
+    breweries(seconds)
     const flight=screw(poses,seconds)
     service.seconds=seconds
     yard.sample(poses)
@@ -168,7 +170,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
             const seated=vehicle.kind!==Kind.TRAIN&&!stairs
             const cab=cabTypes[metadata.vehicles[vehicle.flags]]
             const heading=p.heading-angle
-            patron.ride(eye.set(x,stairs?y-1.65:y,z),heading,seated?rig.passenger(heading,cab?.facing??0):null,stairs)
+            patron.ride(eye.set(x,stairs?y-1.65:y,z),heading,seated?rig.passenger(heading,cab?.facing??0,vehicle):null,stairs)
           }
           continue
         }
@@ -224,7 +226,7 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
           const vehicle=poses.find(q=>q.id===p.parent)
           if(!vehicle)continue
           const facing=cabTypes[metadata.vehicles[vehicle.flags]].facing??0
-          const offset=rig.passenger(actor.heading,facing)
+          const offset=rig.passenger(actor.heading,facing,vehicle)
           actor.heading=actor.facing=actor.heading+facing
           actor.sin=Math.sin(actor.heading);actor.cos=Math.cos(actor.heading)
           actor.x+=offset[0];actor.y+=offset[1];actor.z+=offset[2]

@@ -429,12 +429,13 @@ impl Neighbours<'_> {
                     || self.city.vehicles[body.model as usize].discs[..body.discs]
                         .iter()
                         .any(|&[along, r]| {
+                            let (station, side) = body.swing.local(along);
                             let centre = Point {
-                                x: along - body.centre,
-                                z: 0,
+                                x: station - body.centre,
+                                z: side,
                                 y: 0,
                             };
-                            entering && start.within(centre.x, 0, r + shoulder)
+                            entering && start.within(centre.x, centre.z, r + shoulder)
                                 || closes(start, finish, centre, centre, r + shoulder)
                         })
             } else {
@@ -802,6 +803,7 @@ impl Journey {
         // walker on an exact tick and vehicles shorten the free-motion span.
         let mut escape = None;
         let mut nearest = (i32::MAX, NONE);
+        let mut hurry = false;
         let mut wait = (i32::MAX, NONE);
         let mut window = HORIZON;
         let gate = near.city.gates.iter().any(|g| in_gate(g, a, 560 + REACH));
@@ -878,6 +880,7 @@ impl Journey {
                         w
                     };
                     let side = if across < 0 { -1 } else { 1 };
+                    hurry = body.speed.abs() > 1000 || body.asking;
                     let (dx, dz) = body.world(0, side * 1600);
                     nearest = (ahead, v.id);
                     escape = Some(Point {
@@ -946,6 +949,13 @@ impl Journey {
         }
         // Keep enough clearance for the turn past the end of the body.
         if let Some(away) = escape {
+            // Quicken only the already committed crossing. Recheck the
+            // longer step against every reservation just as at a walk.
+            let pace = if hurry {
+                (pace * 5 / 4).min(1900)
+            } else {
+                pace
+            };
             let dt = window.min(10);
             let earned = dt * u64::from(pace) + u64::from(self.credit);
             let step = (earned / HZ) as u32;

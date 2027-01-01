@@ -1,3 +1,4 @@
+import './sim-preload.js'
 import {physicalSurvey,walkingGraph,mm,survey} from './sim-survey.js'
 import {motorRoads} from '../src/activity/cabRoads.js'
 import {services,gateRoute} from './sim-services.js'
@@ -5,6 +6,7 @@ import {gatekeeper} from '../src/rail/gatekeeper.js'
 import {crossings} from '../src/rail/crossings.js'
 import {access} from './sim-access.js'
 import {decks} from './sim-decks.js'
+import {pavement} from './sim-pavement.js'
 import {flocks} from './sim-wildlife.js'
 import {bakeRoofs,roofQuery} from './sim-roofs.js'
 import {compactRoofs} from './sim-skyline.js'
@@ -68,7 +70,8 @@ const roof=roofQuery(raw)
 const space=await access(ground,roof,road)
 flocks(ground,routes,roof)
 const roofs=compactRoofs(raw,walk,road,space.landings)
-const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),banks:physicalBanks()}
+const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),
+  banks:physicalBanks(),pavement:pavement()}
 const result=await fetch('/world',{method:'POST',body:JSON.stringify(world)})
 if(!result.ok)throw Error('Could not save simulation world')
 export const stats={walk:walk.nodes.length,road:road.nodes.length,doors:doors.length,decks:world.decks.length,

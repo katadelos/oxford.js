@@ -47,6 +47,35 @@ export const lightingShader=`
     }
     return 1.-local*smoothstep(.045,.92,coverage);
   }
+  // Paired headlamps tilt with their vehicle. Coach lanterns cast a
+  // shorter, wider pool. Keep the street occlusion test inside the beam.
+  vec3 roadLamps(vec3 p,vec3 n,vec3 tint){
+    float energy=0.;
+    for(int i=49;i<61;i+=2){
+      vec4 a=skids[i];
+      if(a.w==0.)break;
+      vec4 b=skids[i+1];
+      vec3 delta=p-a.xyz;
+      float d=dot(delta.xz,b.xy);
+      float reach=b.w<2.?4.5:17.;
+      if(d<0.||d>reach)continue;
+      float wide=b.w<2.?.86:.26;
+      float side=dot(delta.xz,vec2(-b.y,b.x));
+      float v=(delta.y-d*(b.z-.14))/(.24+d*wide*.74);
+      vec2 u=(side+vec2(-a.w,a.w))/(.21+d*wide);
+      vec2 lobes=1.-smoothstep(.08,1.,u*u+v*v);
+      float gain=(lobes.x+lobes.y)*(1.-smoothstep(.65*reach,reach,d));
+      if(gain<=0.)continue;
+      float distanceToLight=max(.01,length(delta));
+      vec3 l=-delta/distanceToLight;
+      float cosine=max(0.,dot(n,l));
+      if(cosine>0.){
+        float visible=lampOcclusion(p,n,l,distanceToLight);
+        energy+=visible*b.w*gain*cosine/(1.+dot(delta,delta));
+      }
+    }
+    return energy*vec3(1.,.71,.39)*tint;
+  }
   // Evaluate the compiler's wall patches at the receiver. The finite
   // projected area softens the inverse-square near field. No light
   // leaves the back of a patch or falls on the back of the receiver.

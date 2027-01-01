@@ -194,7 +194,7 @@ export function materials(scene,air,renderer,atlas,cover,initial){
     #endif
     ${atlasUV}
     uniform sampler2D roadMap;
-    uniform vec4 skids[49];
+    uniform vec4 skids[61];
     // Test height as well as plan, to keep rubber on the correct bridge deck.
     float tyreInk(vec3 p){
       if(any(lessThan(p.xz,skids[0].xy))||any(greaterThan(p.xz,skids[0].zw)))return 0.;
@@ -205,8 +205,13 @@ export function materials(scene,air,renderer,atlas,cover,initial){
         vec3 d=p-a.xyz;
         if(abs(d.y)>.13)continue;
         float along=abs(dot(d.xz,b.xy))-b.z;
-        float across=abs(abs(dot(d.xz,vec2(-b.y,b.x)))-b.w);
-        float tread=(1.-smoothstep(.024,.052,across))*(1.-smoothstep(.012,.082,along));
+        float across=abs(abs(dot(d.xz,vec2(-b.y,b.x)))-abs(b.w));
+        float tread=1.-smoothstep(.024,.052,across);
+        if(b.w<0.&&across<.26){
+          float splash=fract(dot(floor(p.xz*52.),vec2(.75487,.56984)));
+          tread=max(tread,(1.-smoothstep(.055,.26,across))*(.14+.48*smoothstep(.71,.98,splash)));
+        }
+        tread*=1.-smoothstep(.012,.082,along);
         ink=max(ink,a.w*tread*(1.-smoothstep(.065,.13,abs(d.y))));
       }
       return ink;
@@ -662,6 +667,10 @@ export function materials(scene,air,renderer,atlas,cover,initial){
         wetSky=streetImage(wetSky,site,filmNormal,ray,clarity,mix(.115,.016,continuous),cloudLight);
         outgoingLight=mix(outgoingLight,wetSky,water*(.021+.979*grazing));
       }
+    }
+    if(!indoors&&skids[49].w>0.&&distanceFade>0.){
+      outgoingLight+=roadLamps(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb)
+        *photometric*(1.-smoothstep(48.,62.,length(vViewPosition)));
     }
     if(dusk>0.){
       if(survey.y<36.){

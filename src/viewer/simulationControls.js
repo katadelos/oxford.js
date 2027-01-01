@@ -89,6 +89,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     <label>Carriage <select id="carriage"><option value="0">Any cab</option></select></label>
     <div><button id="hailCab">Hail cab</button><button id="book">Ride to location</button>
     <button id="rideTrain">Board train</button><button id="leave">Alight</button></div>
+    <label>Ride motion <input type="range" id="rideMotion" min="0" max="1" step=".05" value="1"></label>
     <label>Vehicle <select id="motorModel"></select></label>
     <div><button id="motorDrive">Drive here</button><button id="chauffeur">Chauffeur</button><button id="halt">Brake</button></div>
     <div id="pilotKeys" hidden><button data-key="Q">Descend (Q)</button><button data-key="E">Climb (E)</button></div>
@@ -464,7 +465,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     const kind=vehicle?.kind??0
     const seat=kind===Kind.CARRIAGE?metadata.cabEyes[metadata.vehicles[vehicle.flags]]:
       kind===Kind.TRAIN?metadata.aisles[vehicle.id-Entity.TRAIN]:mount?.eye
-    const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mount,seat)
+    const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mount,seat,Number($('rideMotion').value))
     eye.set(x+view[0],y+view[1],z+view[2])
     if(!p.parent){
       const {ground,breath,rise}=sim.display.walk,motion=Number(walkMotion.value)

@@ -19,23 +19,6 @@ fn playing(i: usize, tick: u64) -> bool {
     }
 }
 
-pub(super) fn validate(city: &City) -> Result<(), String> {
-    for a in &city.activities {
-        if !matches!(a.kind.as_str(), "photographer" | "cricket" | "mill")
-            || [a.x, a.z, a.y]
-                .iter()
-                .any(|v| v.unsigned_abs() > 100_000_000)
-            || a.pitch.unsigned_abs() > 2000
-            || a.dx.unsigned_abs() > UNIT as u32
-            || a.dz.unsigned_abs() > UNIT as u32
-            || (crate::distance(a.dx, a.dz) - UNIT).abs() > 4
-        {
-            return Err(format!("Invalid activity at {}", a.name));
-        }
-    }
-    Ok(())
-}
-
 impl Services {
     pub fn set_weather(&mut self, wet: bool) {
         self.wet = wet

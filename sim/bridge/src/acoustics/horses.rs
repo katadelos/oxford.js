@@ -32,6 +32,8 @@ struct Horse {
     gear: u32,
     breath: f64,
     effort: f32,
+    draw: f32,
+    alert: f32,
     swish: f64,
     dip: f64,
     since: f64,
@@ -101,6 +103,7 @@ impl Street {
                     count: 2,
                     ..Team::default()
                 },
+                DRAY if bits::parked_dray(p.flags) != 0 => continue,
                 DRAY | TOW_HORSE | HORSE => Team {
                     count: 1,
                     dray: p.kind == DRAY,
@@ -183,6 +186,13 @@ impl Street {
                     dip: (clock * 0.73 / TAU - 0.21).floor(),
                     breath: variation(seed, 4) as f64,
                     effort: smooth(0.6, 3.2, (p.speed as f32).abs() * 0.001),
+                    draw: bits::effort(p.power) as f32
+                        / if bits::holding(p.power) != 0 {
+                            -127.
+                        } else {
+                            127.
+                        },
+                    alert: bits::alert(p.controls) as f32 / 127.,
                     since: seconds,
                 };
                 if let Some(old) = self.horses.last.get(&key).copied() {
@@ -242,14 +252,22 @@ impl Street {
             t
         };
         // Quicker, louder breaths under load, still audible at the halt.
-        let effort = (h.effort + if pulling && heavy { 0.22 } else { 0. }).min(1.);
+        let fatigue = bits::wear(p.controls) as f32 * 0.01;
+        let effort = (0.62 * h.effort
+            + 0.42 * h.draw.abs()
+            + 0.46 * fatigue
+            + if pulling && heavy { 0.16 } else { 0. })
+        .min(1.);
         h.effort = old.effort
             + (effort - old.effort) * (dt as f32 / if effort > old.effort { 3. } else { 16. });
         let period = 5.6 + variation(seed, 2) - 3.9 * h.effort
             + 0.68 * (variation(seed, old.breath as u32 + 53) - 0.5);
         h.breath = old.breath + dt / period as f64;
         let stopped = !pulling && old.pace >= 0.3 && t - old.since > 6.;
-        if stopped && h.effort > 0.44 && variation(seed, t as u32) > 0.42 {
+        if h.alert > old.alert + 0.33 && bridled {
+            self.play(c"snort", head, 0.086 + 0.061 * h.alert, 4., pitch, 4, 0.14);
+            h.breath = h.breath.ceil();
+        } else if stopped && h.effort > 0.44 && variation(seed, t as u32) > 0.42 {
             self.play(c"horseBlow", head, 0.15, 4.6, pitch, 4, 0.26);
             h.breath = h.breath.ceil();
         } else if h.breath.floor() > old.breath.floor() {
@@ -282,9 +300,11 @@ impl Street {
         if changed & BRIDLE != 0 {
             self.effect(c"bit", head, 0.11, 3.4);
         } else if changed & (COLLAR | SADDLE | TUGS | BELLYBAND) != 0
-            || (gear && pulling && old.pace < 0.3)
+            || (gear && h.draw > 0.32 && old.draw <= 0.32 && h.pace < 0.8)
         {
             self.effect(c"leather", collar, 0.066, 3.1);
+        } else if gear && h.draw < -0.4 && old.draw >= -0.4 {
+            self.effect(c"leather", h.point(-0.73, 0., 1.02), 0.082, 3.6);
         } else if changed & (NEARTRACE | OFFTRACE | NEARHOLD | OFFHOLD) != 0 {
             self.effect(c"tack", h.point(-0.26, 0., 0.94), 0.115, 4.);
         }
@@ -339,8 +359,24 @@ impl Street {
                 0.,
             );
             let accent = if fore { 0.195 } else { 0.152 };
+            // A damp or soft bed takes the edge off the iron shoe.
+            let damp = bits::wet(p.road) as f32 / 31.;
+            // Teams carry the hind and fore surface in the motor-only
+            // skid field. The road field remains the wheels' contact.
+            let shoe = (bits::skid(p.power) >> if fore { 3 } else { 0 }) & 7;
+            let (weight, tone) = match shoe {
+                1 => (1.15, 1.075),              // setts
+                2 => (0.79, 0.94),               // gravel
+                3 => (0.58 - 0.18 * damp, 0.84), // earth
+                4 => (1.18, 1.12),               // rail
+                5 => (1.04, 0.92),               // bridge
+                6 => (1.13, 0.97),               // joint
+                _ => (1., 1.),
+            };
             let gain = drive
                 * accent
+                * weight
+                * (1. - 0.12 * damp)
                 * if p.kind == TOW_HORSE {
                     0.55
                 } else if heavy {
@@ -354,7 +390,7 @@ impl Street {
                 hoof,
                 gain,
                 7.,
-                pitch * if fore { 0.97 } else { 1.04 },
+                pitch * tone * if fore { 0.97 } else { 1.04 },
                 0,
                 delay,
             );

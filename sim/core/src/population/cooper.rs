@@ -1,6 +1,6 @@
-//! Victoria Works. Jobs belong to residents. Street routing owns the walk
-//! to Park End Street, then the works owns the same person up to the return
-//! journey. The clock, roster and hours are a reconstruction for 1907.
+//! Factory shifts. The resident walks to the street entrance, takes a
+//! turn at the works clock and returns to the street after clocking out.
+//! Cooper's Victoria Works and the two breweries have separate queues.
 pub(super) mod orders;
 use super::*;
 use super::{
@@ -19,7 +19,7 @@ const BUYER: u32 = 299;
 const LAST: u32 = 326;
 const N: usize = (LAST - FIRST + 1) as usize;
 const APPROACH: u64 = 8 * HZ;
-const PRESS: u64 = 3 * HZ;
+pub(super) const PRESS: u64 = 3 * HZ;
 const INTERVAL: u64 = 5 * HZ;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -28,12 +28,13 @@ pub(super) struct Shift {
     pub set_off: u64,
     pub travel: u64,
     pub leave: u64,
-    arrived: u64,
-    punch: u64,
+    pub(super) arrived: u64,
+    pub(super) punch: u64,
 }
 
 pub(super) struct Roster {
     ids: [u32; N],
+    pub breweries: Vec<brewery::Staff>,
     ground: Option<i32>,
     pub counter: Vec<u32>,
     pub has_orders: bool,
@@ -44,6 +45,7 @@ impl Roster {
         let mut counter = vec![];
         let mut has_orders = false;
         let mut ids = [0; N];
+        let mut breweries = vec![];
         for (i, p) in state.people.iter().enumerate() {
             if let Some(v) = &p.order {
                 has_orders = true;
@@ -59,11 +61,17 @@ impl Roster {
                 }
             }
             if let Some(job) = &p.shift {
-                ids[(job.slot - FIRST) as usize] = i as u32 + 1;
+                let id = i as u32 + 1;
+                if let Some((site, post)) = brewery::post(job.slot) {
+                    breweries.push(brewery::Staff::new(city, id, p.work, site, post));
+                } else {
+                    ids[(job.slot - FIRST) as usize] = id;
+                }
             }
         }
         Self {
             ids,
+            breweries,
             ground: works::floor(city),
             counter,
             has_orders,
@@ -72,6 +80,9 @@ impl Roster {
 }
 
 fn female(slot: u32) -> bool {
+    if let Some((_, job)) = brewery::post(slot) {
+        return job.female;
+    }
     matches!(slot, 295 | 298 | 300..=319 | 323)
 }
 
@@ -85,6 +96,22 @@ fn eligible(p: &Resident) -> bool {
 // office, the second pan man and the sweeping gang. The loader clears
 // the arch before the barrow man follows him out.
 fn times(slot: u32) -> (u64, u64) {
+    if let Some((site, job)) = brewery::post(slot) {
+        let (start, end) = job.hours();
+        // Space the cards for a single call, independently of the size
+        // of the other crews and the order of the departments.
+        let prior = site.jobs().take((slot - site.first) as usize);
+        let (mut arrivals, mut departures) = (0, 0);
+        for other in prior {
+            let (a, b) = other.hours();
+            arrivals += u64::from(a == start);
+            departures += u64::from(b == end);
+        }
+        return (
+            start - 300 * HZ + arrivals * 7 * HZ,
+            end + (120 + departures * 7) * HZ,
+        );
+    }
     let (start, end) = works::hours(slot);
     let rank = match slot {
         291 => 0,
@@ -111,16 +138,40 @@ fn times(slot: u32) -> (u64, u64) {
 }
 
 pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Resident]) {
-    if people.is_empty() || works::floor(city).is_none() {
+    if people.is_empty() {
         return;
     }
-    let Some(door) = entrance(city, works::works(0, 0)) else {
-        return;
-    };
+    if works::floor(city).is_some()
+        && let Some(door) = entrance(city, works::works(0, 0))
+    {
+        employ(city, network, seed, people, door, FIRST..=LAST);
+    }
+    for site in brewery::SITES {
+        if let Some(door) = site.entrance(city) {
+            employ(
+                city,
+                network,
+                seed,
+                people,
+                door,
+                site.first..site.first + site.jobs().count() as u32,
+            );
+        }
+    }
+}
+
+fn employ(
+    city: &City,
+    network: &Network,
+    seed: u64,
+    people: &mut [Resident],
+    door: u32,
+    slots: impl Iterator<Item = u32>,
+) {
     let distances = network.catchment(city, door, 1_400_000);
     let mut pool = [Vec::new(), Vec::new()];
     for (i, p) in people.iter().enumerate() {
-        if !eligible(p) {
+        if !eligible(p) || p.shift.is_some() {
             continue;
         }
         let node = access(city, p.home);
@@ -139,7 +190,7 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
     for group in &mut pool {
         group.sort_unstable()
     }
-    for slot in FIRST..=LAST {
+    for slot in slots {
         if slot == BUYER {
             continue;
         }
@@ -150,19 +201,24 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
         let travel = u64::from(length) * HZ / u64::from(p.pace);
         let (into, out) = times(slot);
         p.work = door;
-        p.profile.dress = match slot {
-            297 => garb::CLERK,
-            292 | 293 | 320 | 321 | 324..=326 => garb::MANUAL,
-            _ => garb::SHOP,
+        let approach = approach(slot);
+        p.profile.dress = if let Some((_, job)) = brewery::post(slot) {
+            job.dress
+        } else {
+            match slot {
+                297 => garb::CLERK,
+                292 | 293 | 320 | 321 | 324..=326 => garb::MANUAL,
+                _ => garb::SHOP,
+            }
         };
         if p.profile.dress == garb::SHOP {
             p.profile.variant |= 1
         }
         p.shift = Some(Box::new(Shift {
             slot,
-            set_off: into - APPROACH - travel,
+            set_off: into - approach - travel,
             travel,
-            leave: out + PRESS + APPROACH,
+            leave: out + PRESS + approach,
             arrived: 0,
             punch: 0,
         }));
@@ -170,7 +226,7 @@ pub(super) fn assign(city: &City, network: &Network, seed: u64, people: &mut [Re
 }
 
 pub(super) fn validate(people: &[Resident], city: &City, tick: u64) -> Result<(), ()> {
-    let mut used = [false; N];
+    let mut used = std::collections::BTreeSet::new();
     for p in people {
         if let Some(v) = &p.order
             && !v.valid(p, city, tick)
@@ -178,11 +234,11 @@ pub(super) fn validate(people: &[Resident], city: &City, tick: u64) -> Result<()
             return Err(());
         }
         let Some(s) = &p.shift else { continue };
-        if !(FIRST..=LAST).contains(&s.slot)
+        if (!(FIRST..=LAST).contains(&s.slot) && brewery::post(s.slot).is_none())
             || s.slot == BUYER
             || !eligible(p)
             || p.profile.female != female(s.slot)
-            || std::mem::replace(&mut used[(s.slot - FIRST) as usize], true)
+            || !used.insert(s.slot)
             || s.arrived > tick
             || s.travel >= DAY
             || s.set_off >= DAY
@@ -190,10 +246,11 @@ pub(super) fn validate(people: &[Resident], city: &City, tick: u64) -> Result<()
             return Err(());
         }
         let (into, out) = times(s.slot);
-        if s.set_off + s.travel + APPROACH != into
-            || s.leave != out + PRESS + APPROACH
+        if s.set_off + s.travel + approach(s.slot) != into
+            || s.leave != out + PRESS + approach(s.slot)
             || (s.arrived == 0 && s.punch != 0)
-            || (s.arrived != 0 && (s.punch < s.arrived + APPROACH || s.punch > s.arrived + DAY))
+            || (s.arrived != 0
+                && (s.punch < s.arrived + approach(s.slot) || s.punch > s.arrived + DAY))
         {
             return Err(());
         }
@@ -209,9 +266,25 @@ impl State {
         }
         // Reserve the next free turn in actual arrival order. A delayed
         // relief may reach the arch during the previous shift's exit.
-        let mut free = tick + APPROACH;
+        let slot = p.shift.as_ref().unwrap().slot;
+        let mut free = tick + approach(slot);
         let mut departures = Vec::new();
-        for &other in &index.works.ids {
+        let queue = brewery::post(slot).map(|(site, _)| site.first);
+        let others = index
+            .works
+            .ids
+            .iter()
+            .copied()
+            .filter(|_| queue.is_none())
+            .chain(
+                index
+                    .works
+                    .breweries
+                    .iter()
+                    .filter(|s| Some(s.site.first) == queue)
+                    .map(|s| s.id),
+            );
+        for other in others {
             if other == 0 {
                 continue;
             }
@@ -236,30 +309,40 @@ impl State {
     }
 }
 
+fn approach(slot: u32) -> u64 {
+    brewery::post(slot).map_or(APPROACH, |(site, _)| site.approach_time())
+}
+
 impl Shift {
     pub fn arrive(&mut self, tick: u64, free: u64) {
         self.arrived = tick;
-        self.punch = (tick + APPROACH).max(free);
+        self.punch = (tick + approach(self.slot)).max(free);
     }
 
-    fn out(&self) -> u64 {
-        self.arrived / DAY * DAY + self.leave - PRESS - APPROACH
+    pub(super) fn out(&self) -> u64 {
+        self.arrived / DAY * DAY + self.leave - PRESS - approach(self.slot)
     }
 
-    fn can_work(&self) -> bool {
+    fn duration(&self, outbound: bool) -> u64 {
+        if let Some((site, job)) = brewery::post(self.slot) {
+            job.duration(site)
+        } else {
+            works::duration(self.slot, outbound)
+        }
+    }
+
+    pub(super) fn can_work(&self) -> bool {
         self.arrived != 0
-            && self.punch
-                + PRESS
-                + works::duration(self.slot, false)
-                + works::duration(self.slot, true)
-                <= self.out()
+            && self.punch + PRESS + self.duration(false) + self.duration(true) <= self.out()
     }
 
     pub(super) fn inspect(&self, tick: u64) -> Value {
-        let (start, end) = works::hours(self.slot);
+        let post = brewery::post(self.slot);
+        let (start, end) = post.map_or_else(|| works::hours(self.slot), |(_, job)| job.hours());
         let day = self.arrived / DAY * DAY;
         let stamped = |t: u64| (self.can_work() && tick >= t + PRESS / 2).then_some(t + PRESS / 2);
-        json!({"workplace":"Frank Cooper’s Victoria Works", "post":self.slot,
+        json!({"workplace":post.map_or("Frank Cooper’s Victoria Works",|(site,_)|site.name), "post":self.slot,
+            "job":post.map(|(_,job)|job.name),
             "start":start,"finish":end,"leaveHome":self.set_off,"leaveWorks":self.leave,
             "arrival":(self.arrived!=0).then_some(self.arrived),
             "clockIn":stamped(self.punch), "clockOut":stamped(self.out()),
@@ -275,10 +358,12 @@ impl Shift {
             "leaving_works"
         } else if tick >= self.out() {
             "clocking_out"
-        } else if tick + works::duration(self.slot, true) >= self.out() {
+        } else if tick + self.duration(true) >= self.out() {
             "leaving_post"
-        } else if tick < self.punch + PRESS + works::duration(self.slot, false) {
+        } else if tick < self.punch + PRESS + self.duration(false) {
             "going_to_post"
+        } else if let Some((_, job)) = brewery::post(self.slot) {
+            job.activity(tick)
         } else {
             "at_work"
         }
@@ -326,13 +411,13 @@ impl Shift {
         }
         let (start, end) = works::hours(self.slot);
         if tick % DAY >= end {
-            let duration = works::duration(self.slot, true);
+            let duration = self.duration(true);
             if tick + duration >= out {
                 return works::transfer(city, self.slot, ground, true, tick + duration - out);
             }
         }
         let elapsed = tick - self.punch - PRESS;
-        if tick % DAY < start || elapsed < works::duration(self.slot, false) {
+        if tick % DAY < start || elapsed < self.duration(false) {
             return works::transfer(city, self.slot, ground, false, elapsed);
         }
         post
@@ -381,7 +466,8 @@ fn passage(door: Point, ground: i32, elapsed: u64, outbound: bool) -> Pose {
 impl Population {
     pub(crate) fn employed(&self, city: &City, id: u32) -> bool {
         if id == 0 {
-            self.index(city).works.ids.iter().any(|&id| id != 0)
+            !self.index(city).works.breweries.is_empty()
+                || self.index(city).works.ids.iter().any(|&id| id != 0)
         } else {
             self.state
                 .people
@@ -401,7 +487,7 @@ impl Population {
         }
     }
 
-    fn on_site(&self, id: u32) -> bool {
+    pub(super) fn on_site(&self, id: u32) -> bool {
         if id == 0 {
             return false;
         }
@@ -465,6 +551,7 @@ impl Population {
         &mut self,
         city: &City,
         tick: u64,
+        traffic: &crate::Traffic,
         obstacles: &mut Vec<Obstacle>,
         events: &mut Vec<Event>,
     ) {
@@ -472,7 +559,7 @@ impl Population {
         let index = self.index.get_mut().unwrap();
         self.state.serve(index, tick);
         let seller = index.works.ids[(orders::SELLER - FIRST) as usize];
-        self.in_works(city, tick, |slot, p| {
+        let mut attend = |slot: u32, p: Pose| {
             if slot == BUYER {
                 let order = self.state.people[p.id as usize - 1].order.as_ref().unwrap();
                 if order.start != 0 && tick == order.start + works::HANDOFF {
@@ -516,6 +603,12 @@ impl Population {
                         radius: 388,
                     });
                 }
+            }
+        };
+        self.in_works(city, tick, &mut attend);
+        self.in_breweries(city, traffic, tick, |slot, p| {
+            if p.parent == 0 {
+                attend(slot, p);
             }
         });
     }

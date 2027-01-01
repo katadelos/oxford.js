@@ -16,7 +16,7 @@ private struct Patterns: Decodable {
         let pitches: [Int32]
     }
     struct Town: Decodable {
-        let piece, count, carry, walk, turn, seated: Int
+        let piece, count, carry, walk, turn, seated, driving, waiting, cartHold: Int
         let seatHeight, crateStride: Float
         let clips: [Int]
     }
@@ -201,7 +201,8 @@ final class Wardrobe {
               atlas.pieces.count == atlas.town.piece+atlas.town.count,
               atlas.town.count >= 28, atlas.town.clips.indices.contains(38), atlas.town.crateStride > 0,
               atlas.town.clips.allSatisfy((0..<atlas.clips).contains),
-              [atlas.town.carry,atlas.town.walk,atlas.town.turn].allSatisfy((0..<atlas.clips).contains),
+              [atlas.town.carry,atlas.town.walk,atlas.town.turn,atlas.town.driving,
+               atlas.town.waiting,atlas.town.cartHold].allSatisfy((0..<atlas.clips).contains),
               match.ball == atlas.camera.clip+2+atlas.camera.pitches.count+3, match.ticks == 20*Int(OX_UNIT_HZ), match.teams.count == 20,
               match.teams.allSatisfy({ $0.count == 15 && $0.allSatisfy(atlas.heads.indices.contains) }),
               match.frames >= 0, match.frames+4*match.ticks*16*7*4 <= data.count,
@@ -437,7 +438,7 @@ extension Wardrobe {
     // The bridge has sampled this display frame. Retain only the nearby
     // support points needed to keep each boot planted during stance.
     func publish(_ motions: UnsafeBufferPointer<OxfordMotion>, roads: RoadSurface, time: Float,
-                 teams: [Fleet.Team?], height: (Float,Float) -> Float) {
+                 teams: [Fleet.Team?], height: (Float,Float) -> Float, draySeat: (OxfordMotion,Float) -> SIMD3<Float>) {
         current.removeAll(keepingCapacity: true)
         nextAnchors.removeAll(keepingCapacity: true)
         let crews = patterns.crews
@@ -453,6 +454,31 @@ extension Wardrobe {
             var p: Walker
             if row.kind == OX_KIND_CRICKET {
                 if simd_distance_squared(eye,row.position) < 300*300 { match(motion,height:height) }
+                continue
+            } else if row.kind == OX_KIND_DRAY && ox_casks(row.flags) != 0 && row.parent != 0 {
+                let travel = Float(row.travel)/Float(OX_UNIT_MM)
+                let style = Int(ox_dray_outfit(row.power))
+                let suit = Int(ox_mate_outfit(row.controls))
+                guard patterns.heads.indices.contains(style), patterns.heads.indices.contains(suit) else { continue }
+                if ox_unloading(row.action) == 0 {
+                    var mate = Walker(id:id,style:suit,motion:patterns.town.seated,companion:0,prop:0,
+                                      travel:travel,lady:false,scale:1,build:1,stride:motion.stride,
+                                      gaze:row.action == 0 ? motion.steer*0.32 : -0.38,
+                                      point:draySeat(motion,-0.32),heading:motion.heading-surveyNorth,
+                                      cycle:time*0.13,weight:0,speed:0)
+                    mate.task = patterns.town.seated
+                    mate.seated = true
+                    current.append(mate)
+                }
+                let cycle = row.speed == 0 ? time/8.4+travel*0.23 : travel/(4*motion.stride)
+                p = Walker(id:Int(row.parent),style:style,motion:patterns.town.cartHold,companion:0,prop:0,
+                           travel:travel,lady:false,scale:1,build:1,stride:motion.stride,gaze:0,
+                           point:draySeat(motion,0.32),heading:motion.heading-surveyNorth,cycle:cycle,
+                           weight:motion.gaze,speed:0)
+                p.task = row.speed == 0 ? patterns.town.waiting : patterns.town.driving
+                p.gesture = cycle
+                p.seated = true
+                current.append(p)
                 continue
             } else if row.kind == OX_KIND_BOAT {
                 let index = id-Int(OX_ENTITY_BOAT)
@@ -519,7 +545,8 @@ extension Wardrobe {
                     guard let cab = motions.first(where: { $0.pose.id == row.parent }),
                           let team = teams[Int(ox_model(cab.pose.flags))] else { continue }
                     var seat = OxfordCamera()
-                    ox_passenger(&seat,heading,team.facing)
+                    ox_passenger(&seat,heading,team.facing,cab.heave,cab.pitch_spring,cab.roll_spring,
+                                 cab.surge,cab.sway)
                     heading += team.facing
                     point += SIMD3(seat.x,seat.y+(1-scale)*patterns.town.seatHeight,seat.z)
                 } else if seated { point.y += (1-scale)*0.467 }

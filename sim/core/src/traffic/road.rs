@@ -49,6 +49,7 @@ pub enum Track {
         route: u32,
         slot: u32,
         clock: u64,
+        mate: u32,
     },
     Trip(Path),
     Standing,

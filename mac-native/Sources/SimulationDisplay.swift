@@ -112,7 +112,6 @@ final class SimulationDisplay {
     private let stock: [[RailBody]]
     let exhaust = Exhaust()
     private var engines = [Soundscape.ExhaustNote]()
-    private var gears = [UInt32:Int]()
     private var leadRings = [UInt32:SIMD3<Float>]()
     private var whistle = false
     func signal() { whistle = true }
@@ -133,6 +132,7 @@ final class SimulationDisplay {
     var follow = false
     private(set) var aboard: UInt32?
     private var rideBearing: Float?
+    var rideMotion: Float = 1
     var walkMotion = 0
     var fieldOfView: Float?
     var drivingBlur = false
@@ -210,13 +210,13 @@ final class SimulationDisplay {
         }
         presentation = sampler
         for (index,team) in teams.enumerated() {
-            if let team, !team.duty {
-                ox_sound_team(sampler,UInt32(index),UInt32(team.horses.count),team.front ? 1 : 0,0)
+            if let team {
+                ox_sound_team(sampler,UInt32(index),team.duty ? 0 : UInt32(team.horses.count),team.rear,0)
             } else if let i = motorIndex[index], cars.vehicles[i].kind == "dray" {
-                ox_sound_team(sampler,UInt32(index),1,1,1)
+                ox_sound_team(sampler,UInt32(index),1,-1.26,1)
             } else if let i = motorIndex[index], cars.vehicles[i].drive != nil {
                 let car = cars.vehicles[i]
-                ox_motor_axle(sampler,UInt32(index),cars.centre-car.wheelbase/2,car.track)
+                ox_motor_axle(sampler,UInt32(index),cars.centre-car.wheelbase/2,car.track,car.wheelbase)
             }
         }
         visit(places.firstIndex { $0.anchor == "carfax" } ?? 0)
@@ -307,7 +307,7 @@ final class SimulationDisplay {
         sky.cityMinute = liveSky ? Int(tick / (UInt64(OX_UNIT_HZ)*60) % 1440) : nil
         let rows = motions
         if next != nil || shown != before {
-            wardrobe.publish(rows, roads:roads, time:presentationTime, teams:teams, height:height)
+            wardrobe.publish(rows, roads:roads, time:presentationTime, teams:teams, height:height, draySeat:draySeat)
         }
         let priorPlayer = player
         player = rows.first { $0.pose.kind == OX_KIND_PLAYER }?.pose
@@ -365,7 +365,9 @@ final class SimulationDisplay {
         }
         var view = OxfordCamera()
         ox_camera(&view,aboard ?? 0,outside ? 1 : 0,yaw,pitch,bearing,vehicle?.pitch ?? 0,vehicle?.bank ?? 0,
-                  spec?.centre ?? 0,spec?.length ?? 0,eye.x,eye.y,eye.z)
+                  spec?.centre ?? 0,spec?.length ?? 0,eye.x,eye.y,eye.z,
+                  vehicle?.heave ?? 0,vehicle?.pitch_spring ?? 0,vehicle?.roll_spring ?? 0,
+                  vehicle?.surge ?? 0,vehicle?.sway ?? 0,vehicle?.gaze_turn ?? 0,rideMotion)
         let origin = aboard == OX_KIND_TRAM && !outside ? rider : (mount ?? rider)
         position = origin.position + SIMD3(view.x,view.y,view.z)
         riderRotation = simd_quatf(ix:view.qx,iy:view.qy,iz:view.qz,r:view.qw)
@@ -385,6 +387,30 @@ final class SimulationDisplay {
         }
         guard let a = tyre(-x,-z), let b = tyre(x,-z), let c = tyre(-x,z), let d = tyre(x,z) else { return level }
         return SIMD4(a,b,c,d)
+    }
+
+    // Nine steering samples, then the same wheel at three positions
+    // with a hand outside the car or down at the gear lever (motors.js).
+    private func hands(_ grip: Float, _ motion: OxfordMotion, _ brace: Float) -> (Int,Int,Float) {
+        let key = grip*8
+        let sign = motion.gaze
+        let amount = sign == 0 ? (motion.weight > 0 ? motion.weight : brace) : abs(sign)
+        let first = sign > 0 ? 9 : sign < 0 ? 12 : motion.weight > 0 ? 15 : 18
+        if amount > 0 && amount < 1 {
+            return (Int(key.rounded()),first+Int((grip*2).rounded()),amount)
+        }
+        let t = amount == 1 ? grip*2 : key
+        let origin = amount == 1 ? first : 0
+        let lower = min(Int(t),amount == 1 ? 1 : 7)
+        return (origin+lower,origin+lower+1,t-Float(lower))
+    }
+
+    // The reins and whip share these keys with the driver, keeping
+    // each end on the hand as the fingers reach the brake.
+    private func reins(_ cycle: Float, _ hold: Float) -> (Int,Int,Float) {
+        let t = (cycle-floor(cycle))*24
+        if hold > 0 { return (Int(t.rounded())%24,24,hold) }
+        return (Int(t)%24,(Int(t)+1)%24,t-floor(t))
     }
 
     // Align every coach on its own two bogies. The engine supplies the
@@ -440,7 +466,18 @@ final class SimulationDisplay {
         return sound
     }
 
-    private func dray(_ at: SIMD3<Float>,_ heading: Float,_ tilt: SIMD2<Float>,_ steer: Float,_ metres: Float,_ extra: Float,
+    private func draySeat(_ motion: OxfordMotion, _ side: Float) -> SIMD3<Float> {
+        var at = motion.pose.position
+        let heading = motion.heading-surveyNorth
+        let grade = bridgeTeam(at,yAxis(heading),rear:-1.26,front:1.26,half:0.9,steer:motion.steer)
+        if let grade { at.y = grade.y }
+        let tilt = grade?.tilt ?? .zero
+        let frame = yAxis(heading - .pi/2)*zAxis(tilt.x)*xAxis(-tilt.y)
+        let seat = zAxis(motion.pitch_spring)*xAxis(-motion.roll_spring)
+        return at + frame.act(SIMD3(0,motion.heave,0) + seat.act(SIMD3(1.685,1.12,side)))
+    }
+
+    private func dray(_ motion: OxfordMotion,_ at: SIMD3<Float>,_ heading: Float,_ tilt: SIMD2<Float>,_ steer: Float,_ metres: Float,_ extra: Float,
                       _ speed: Float,_ bales: Int,showCarter: Bool,_ activity: Activity,_ sound: Soundscape) {
         var at = at, tilt = tilt
         let grade = bridgeTeam(at,yAxis(heading),rear:-1.26,front:1.26,half:0.9,steer:steer)
@@ -459,9 +496,16 @@ final class SimulationDisplay {
         }
         let gait = fleet.gait(metres+extra,speed)
         sound.cart(at:at,gait:gait)
-        Freight.team(base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-(grade?.frontBank ?? tilt.y),
+        Freight.team(motion,base:at,horse:horse,yaw:heading - .pi/2,slope:tilt.x,roll:-tilt.y,steer:steer,frontRoll:-(grade?.frontBank ?? tilt.y),
                      pitch:pitch,travel:metres,frontTravel:metres+extra,pace:speed,stride:gait.stride,bales:bales,contacts:contacts,time:presentationTime) {
-            if showCarter || !$0.hasPrefix("carter") { activity.place($0,at:$1,rotation:$2,scale:1,cycles:$3) }
+            let driver = $0.hasPrefix("carter")
+            if showCarter || !driver {
+                let harness = driver ? HorseGait.harness(motion.pose,saddle:-4.17,reins:steer) :
+                    $0.hasPrefix("dray horse") ? HorseGait.harness(motion.pose,saddle:0) : SIMD4<Float>.zero
+                activity.place($0,at:$1,rotation:$2,scale:1,cycles:$3,
+                               blend:driver ? reins($3,motion.gaze) : nil,harness:harness,
+                               firstPerson:driver && !outside && self.driver?.id == motion.pose.id)
+            }
         }
     }
 
@@ -626,6 +670,9 @@ final class SimulationDisplay {
         wakes.removeAll(keepingCapacity: true)
         wakes.append(.zero)
         guard frame != nil else { return }
+        for part in fleet.machines where activity.streetVisible(part.at) {
+            part.draw(activity, seconds:presentationTime)
+        }
         let audible = aboard == OX_KIND_TRAIN ? player?.parent : nearest(OX_KIND_TRAIN)
         let forward = camera.forward
         var trainSound: RailSound?
@@ -643,6 +690,10 @@ final class SimulationDisplay {
                 if row.action & 255 == 29 && simd_distance_squared(at,position) < 32*32 {
                     exhaust.stir(at+root.act(SIMD3(0,0.90,1.02)),time:presentationTime)
                 }
+            case OX_KIND_CASK:
+                if activity.streetVisible(at) {
+                    activity.place("kilderkin",at:at,rotation:root*zAxis(.pi/2),scale:1)
+                }
             case OX_KIND_BEER_ENGINE:
                 let pump = fleet.pumps[Int(row.flags)]
                 activity.place("handpull " + String(row.flags), at: at + root.act(pump.pivot),
@@ -654,7 +705,7 @@ final class SimulationDisplay {
             case OX_KIND_TRAM, OX_KIND_CYCLE:
                 guard activity.streetVisible(at) else { continue }
                 let gait = fleet.gait(metres,Float(row.speed)/1000)
-                StreetTransport.place(row,at:at,bearing:heading,gait:gait,time:presentationTime,
+                StreetTransport.place(motion,at:at,bearing:heading,gait:gait,time:presentationTime,
                                       occupied:player?.parent == row.id,
                                       activity:activity,contacts:contacts,height:streetHeight)
             case OX_KIND_PLAYER:
@@ -670,7 +721,9 @@ final class SimulationDisplay {
                     facing = team.facing
                 } else { continue }
                 var seat = OxfordCamera()
-                ox_passenger(&seat,heading,facing)
+                guard let vehicle = motions.first(where: { $0.pose.id == mount.id }) else { continue }
+                ox_passenger(&seat,heading,facing,vehicle.heave,vehicle.pitch_spring,vehicle.roll_spring,
+                             vehicle.surge,vehicle.sway)
                 let rotation = simd_quatf(ix:seat.qx,iy:seat.qy,iz:seat.qz,r:seat.qw)
                 activity.place("fare",at:at+SIMD3(seat.x,seat.y,seat.z),rotation:rotation,scale:1,
                                cycles:presentationTime*0.127)
@@ -722,15 +775,21 @@ final class SimulationDisplay {
                         let origin = axle + offset, saddle = middle + offset
                         let step = fleet.gait(rig.distance - horse.offset*rig.sweep,speed)
                         activity.place(horse.clip + step.teamClip, at: origin, rotation: front, scale: 1,
-                                       cycles:step.motion(presentationTime,seed)+horse.phase)
+                                       cycles:step.motion(presentationTime,seed)+horse.phase,
+                                       harness:HorseGait.harness(row,saddle:2.91))
                         contacts.horse(saddle,front,step,horse.phase)
                     }
-                    if (!team.duty || ox_seated(row.action) != 0) && (!mounted || outside) && !parked {
-                        activity.place("driver-" + name + (gait.standing ? "-rank" : ""), at: at, rotation: root, scale: 1,
-                                       cycles: gait.standing ? gait.motion(presentationTime,seed) : metres/(4*fleet.stride))
+                    let sprung = root*xAxis(-motion.pitch_spring)*zAxis(-motion.roll_spring)
+                    let seat = at + root.act(SIMD3(0,motion.heave,0))
+                    if (!team.duty || ox_seated(row.action) != 0) && !parked {
+                        let cycle = gait.standing ? gait.motion(presentationTime,seed) : metres/(4*fleet.stride)
+                        activity.place("driver-" + name + (gait.standing ? "-rank" : ""), at: seat, rotation: sprung, scale: 1,
+                                       blend:reins(cycle,motion.gaze),
+                                       harness:HorseGait.harness(row,saddle:2.91,reins:rig.angle),
+                                       firstPerson:mounted && !outside)
                     }
-                    let hub = at + root.act(SIMD3(0,rig.tip_y,rig.tip_x))
-                    let bed = root*xAxis(-rig.tip)
+                    let hub = seat + sprung.act(SIMD3(0,rig.tip_y,rig.tip_x))
+                    let bed = sprung*xAxis(-rig.tip)
                     activity.place(name+"-0", at: hub, rotation: bed, scale: 1)
                     if name == "coal-cart" || name == "goods-cart" {
                         fleet.transfer(name,row.action,hub,bed,activity)
@@ -752,8 +811,8 @@ final class SimulationDisplay {
                 }
                 guard let i = motorIndex[model] else { continue }
                 if cars.vehicles[i].kind == "dray" {
-                    dray(at,heading,SIMD2(motion.pitch,motion.bank),-motion.steer,metres,motion.front,
-                         Float(row.speed)/1000,6,showCarter:passenger && (!mounted || outside),activity,sound)
+                    dray(motion,at,heading,SIMD2(motion.pitch,motion.bank),-motion.steer,metres,motion.front,
+                         Float(row.speed)/1000,6,showCarter:passenger,activity,sound)
                     continue
                 }
                 let car = cars.vehicles[i], flat = root*yAxis(.pi)
@@ -765,19 +824,19 @@ final class SimulationDisplay {
                 ox_motor_rig(&rig,travel,motion.slip,motion.steer,motion.turn,motion.front,radius,car.track,car.wheelbase,pin,
                              level.x,level.y,level.z,level.w)
                 centre.y = rig.height + cars.clearance
-                let body = flat*xAxis(driven ? motion.pitch : rig.pitch)*zAxis(driven ? motion.bank : rig.bank)
+                let slope = driven ? motion.pitch : rig.pitch
+                let bank = driven ? motion.bank : rig.bank
+                let axles = flat*xAxis(slope)*zAxis(bank)
+                let road = centre
+                contacts.car(car,road,axles,passing:!mounted)
+                centre.y += motion.heave
+                let body = flat*xAxis(slope+motion.pitch_spring)*zAxis(bank+motion.roll_spring)
                 activity.place("motor-\(i)", at: centre, rotation: body, scale: 1)
-                contacts.car(car, centre, body, passing: !mounted)
-                if !parked, simd_distance_squared(centre,position)<56*56, let drive = car.drive {
-                    let speed = Float(row.speed)/1000, turns = 30/(Float.pi*radius)
-                    let load = min(1,max(0,motion.acceleration/2.2))
-                    let old = motion.continuous != 0 ? min(gears[row.id] ?? 0,drive.gears.count-1) : 0
-                    let gear = speed < 0 ? 0 : drive.gearAt(speed,old,load:load)
-                    gears[row.id] = gear
-                    let ratio = speed < 0 ? drive.reverse : drive.gears[gear]
-                    let idle = max(310,drive.top*drive.gears.last!*turns*0.21)
-                    let rpm = max(idle*(1+0.55*load),abs(speed)*ratio*turns)
-                    let gain = mounted ? 0.145+rpm*0.000031 : 0.13+abs(speed)*0.012+load*0.055
+                let rpm = Float(ox_rpm(row.power))
+                if rpm > 0, simd_distance_squared(centre,position)<56*56, let drive = car.drive {
+                    let speed = Float(row.speed)/1000
+                    let load = Float(ox_effort(row.power))/127
+                    let gain: Float = mounted ? 0.12+rpm*0.000031+load*0.055 : 0.13+abs(speed)*0.012+load*0.055
                     engines.append(.init(id:mounted ? 0 : Int(row.id),point:centre+SIMD3(0,1.1,0),
                                          gain:gain,pitch:rpm*drive.cylinders/3840))
                 }
@@ -785,25 +844,38 @@ final class SimulationDisplay {
                     let left = p.x < 0
                     let steer: Float = p.z < 0 ? (left ? rig.left_lock : rig.right_lock) : 0
                     let roll = xAxis(p.z < 0 ? (left ? rig.front_left : rig.front_right) : (left ? rig.rear_left : rig.rear_right))
-                    activity.place("tyre-\(i)-\(j)", at: centre + body.act(p), rotation: body*yAxis(steer)*roll, scale: 1)
+                    let rise = p.z < 0 ? ox_front_ride(row.road) : ox_rear_ride(row.road)
+                    var hub = road + axles.act(p)
+                    hub.y += (Float(rise) + Float(ox_side_ride(row.road))*(left ? -0.5 : 0.5))*0.001
+                    activity.place("tyre-\(i)-\(j)", at: hub, rotation: axles*yAxis(steer)*roll, scale: 1)
                 }
                 if let column = car.steering {
                     let orientation = body*xAxis(column.w)*zAxis(rig.wheel)
                     activity.place("handwheel-\(i)", at: centre + body.act(SIMD3(column.x,column.y,column.z)), rotation: orientation, scale: 1)
                 }
                 if parked { continue }
+                // The separate head follows the neck in motorBrace. The
+                // chauffeur's skin has its half turn baked into the clip.
+                let tuck = motion.gaze == 0 && motion.weight == 0 ? min(1,max(0,motion.surge*22)) : 0
+                let neckShift = SIMD3<Float>(0,-0.0104,0.054)*tuck
+                let arms = hands(rig.grip,motion,tuck)
+                let turn = yAxis(rig.look - motion.gaze*0.44)
                 if !passenger, let neck = car.neck {
-                    activity.place("chauffeur-\(i)",at:centre,rotation:body,scale:1,cycles:rig.grip*8/9)
-                    activity.place("chauffeur-head-\(i)",at:centre+body.act(neck),rotation:body*yAxis(rig.look),scale:1)
+                    activity.place("chauffeur-\(i)",at:centre,rotation:body,scale:1,blend:arms)
+                    let anchor = neck + SIMD3(0,neckShift.y,-neckShift.z)
+                    activity.place("chauffeur-head-\(i)",at:centre+body.act(anchor),rotation:body*turn*xAxis(-0.033*tuck),scale:1)
                     if car.occupied == true {
-                        activity.place("occupants-\(i)",at:centre,rotation:body,scale:1,cycles:presentationTime*0.13+Float(i)*2.39)
+                        let brace = body*xAxis(-motion.surge)*zAxis(-motion.sway)
+                        let hip = SIMD3<Float>(0,(car.seat?.y ?? 0)+0.42,0)
+                        let base = centre + body.act(hip) - brace.act(hip)
+                        activity.place("occupants-\(i)",at:base,rotation:brace,scale:1,cycles:presentationTime*0.13+Float(i)*2.39)
                     }
                 } else if let seat = car.seat, let grip = car.grip {
                     let origin = centre + body.act(seat)
                     let pose = body*yAxis(.pi)
-                    activity.place(grip, at: origin, rotation: pose, scale: 1, cycles: rig.grip*8/9)
+                    activity.place(grip, at: origin, rotation: pose, scale: 1, blend:arms)
                     if !mounted || outside {
-                        activity.place("motorist-head", at: origin + pose.act(cars.neck), rotation: pose, scale: 1)
+                        activity.place("motorist-head", at: origin + pose.act(cars.neck+neckShift), rotation: pose*turn*xAxis(0.033*tuck), scale: 1)
                     }
                 }
             case OX_KIND_TRAIN:
@@ -829,8 +901,8 @@ final class SimulationDisplay {
                                rotation: root*yAxis(-.pi/2), scale: 1, cycles: Float(row.action) / (2 * Float(OX_UNIT_GATE_SWING)))
             case OX_KIND_DRAY:
                 let steer = motion.steer
-                dray(at,heading,.zero,steer,metres,motion.front,Float(row.speed)/1000,
-                     Int(ox_bales(row.flags)),showCarter:true,activity,sound)
+                dray(motion,at,heading,.zero,steer,metres,motion.front,Float(row.speed)/1000,
+                     Int(ox_dray_load(row.flags)),showCarter:true,activity,sound)
             case OX_KIND_CATTLE:
                 let grazing = row.action == 1
                 let model = -1 - 3*Int(row.id % 5) - (grazing ? (row.flags == 1 ? 1 : 2) : 0)

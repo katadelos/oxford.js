@@ -10,7 +10,6 @@ import {crank,bar} from './people/cyclingPose.js'
 const iron='#262827',rubber='#353433',nickel='#aea793'
 const leather='#563a2b',steel='#696b63'
 const sides=[-1,1],half=Math.PI/2
-export const turn=crank.ratio
 function mesh(build){
   const [{geometry},pane]=coachParts(build)
   const material=new T.MeshLambertMaterial({vertexColors:true})

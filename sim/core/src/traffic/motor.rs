@@ -8,6 +8,9 @@ impl crate::DrivingSpec {
     // Pose is the traffic datum. Wheel and seat offsets are relative to
     // that datum, including the different setbacks on horse-drawn teams.
     pub(super) fn contacts(&self, city: &City, p: Pose) -> Option<[i32; 4]> {
+        if self.team {
+            return team::contacts(city, p, self);
+        }
         let mut levels = [0; 4];
         for (i, level) in levels.iter_mut().enumerate() {
             let axle = if i < 2 {
@@ -66,8 +69,6 @@ pub(super) struct Motor {
     pub throttle: i32,
     wheel: i32,
     brake: bool,
-    gear: usize,
-    clutch: u32,
     pub manual: bool,
     blocked_at: Option<i32>,
 }
@@ -108,6 +109,9 @@ impl Motor {
             passing_until: 0,
             back_until: 0,
             steering: 0,
+            team: Default::default(),
+            engine: Default::default(),
+            signals: Default::default(),
             desired: 0,
             pedestrians: true,
         })
@@ -127,57 +131,7 @@ impl Motor {
             .is_some_and(|car| {
                 self.wheel.unsigned_abs() <= 1000
                     && (-car.reverse..=car.top).contains(&self.throttle)
-                    && self.gear < car.gears.len().max(1)
-                    && self.clutch <= Self::SHIFT
             })
-    }
-
-    const SHIFT: u32 = (26 * HZ).div_ceil(100) as u32;
-
-    fn speed(&mut self, car: &crate::DrivingSpec, speed: i32) -> i32 {
-        let stopping = self.brake || speed.signum() * self.throttle.signum() < 0;
-        let target = if stopping { 0 } else { self.throttle };
-        let rate = if car.team {
-            if stopping { 2.6 } else { 1.16 }
-        } else {
-            // The original gearbox holds a low gear longer under load.
-            // Each baked gear speed is top * final reduction / gear reduction.
-            let load = f64::from(target.max(0)) / f64::from(car.top);
-            let old = self.gear;
-            while self.gear > 0 && speed * 100 < 51 * car.gears[self.gear - 1] {
-                self.gear -= 1;
-            }
-            while self.gear + 1 < car.gears.len()
-                && f64::from(speed) > (0.68 + 0.21 * load) * f64::from(car.gears[self.gear])
-            {
-                self.gear += 1;
-            }
-            if speed == 0 {
-                self.clutch = 0;
-            } else if old != self.gear {
-                self.clutch = Self::SHIFT;
-            }
-            let v = f64::from(speed) * 0.001;
-            let top = f64::from(car.top) * 0.001;
-            if stopping {
-                5.73
-            } else if target.abs() <= speed.abs() {
-                0.48 + 0.002 * v * v
-            } else if self.clutch > 0 {
-                0.
-            } else {
-                let limit = if target < 0 {
-                    car.reverse
-                } else {
-                    car.gears[self.gear]
-                };
-                let pull = (0.47 + 0.00094 * top * top) * f64::from(car.top) / f64::from(limit);
-                pull.min(2.6) * (1. - 0.8 * (v / top).powi(2))
-            }
-        };
-        self.clutch = self.clutch.saturating_sub(1);
-        let step = (rate * 1000. / HZ as f64).round() as i32;
-        speed + (target - speed).clamp(-step, step)
     }
 }
 impl Traffic {
@@ -204,6 +158,28 @@ impl Traffic {
                 d.blocking = 0;
                 d.pose.action = vehicle_action::BOARDING;
                 self.motor.manual = true;
+            }
+            command::HORN
+                if self.journey.riding(i)
+                    && city.vehicles[d.model as usize].power.is_some()
+                    && c.tick >= d.signals.horn =>
+            {
+                d.signals.horn = c.tick + 24;
+            }
+            command::LAMPS if self.journey.riding(i) => {
+                d.signals.lamps = Some(bits::lamp(d.pose.controls) == 0);
+            }
+            command::SIGNAL if self.journey.riding(i) && (-1..=1).contains(&c.value) => {
+                d.signals.signal = c.value;
+                d.signals.until = c.tick + 4 * HZ;
+            }
+            command::GEAR | command::CLUTCH | command::CRANK | command::SERVICE
+                if self.journey.riding(i) && self.motor.manual =>
+            {
+                return city.vehicles[d.model as usize]
+                    .power
+                    .as_ref()
+                    .is_some_and(|e| d.engine.control(e, d.pose.speed, c));
             }
             command::STEER if self.journey.driver() == Some(i) && self.motor.manual => {
                 self.motor.wheel = c.value.clamp(-1000, 1000);
@@ -239,6 +215,7 @@ impl Traffic {
                     return false;
                 }
                 self.motor.stop();
+                d.engine.assist();
                 d.pose.parent = 0;
                 d.pose.action = vehicle_action::CHAUFFEUR;
                 d.route(Track::Trip(path));
@@ -325,23 +302,52 @@ impl Traffic {
             return;
         }
         let d = &mut self.drivers[i];
-        let mut q = d.pose;
+        let prior = d.pose;
+        let mut q = prior;
+        let prior_steer = d.steering;
         let model = &city.vehicles[d.model as usize];
         let Some(car) = model.driving() else {
             return;
         };
-        let v = q.speed as i64;
-        // 0.601 / (1 + 0.009 * speed²) radians, speed in metres/sec.
-        let lock = 601_000_000_000i64 / (1_000_000_000 + 9 * v * v);
-        let rate = if self.motor.wheel == 0 { 38 } else { 23 };
-        d.steering += (self.motor.wheel * lock as i32 / 1000 - d.steering).clamp(-rate, rate);
         let before = car.contacts(city, q);
+        let mut road = running::Road::sample(city, q, model, self.weather);
         if let Some(levels) = before {
-            car.settle(&mut q, levels)
+            car.settle(&mut q, levels);
+            road.grade = (bits::pitch(q.parent) as f64 * 0.001).clamp(-0.25, 0.25);
         }
+        let turn = if let Some(e) = &model.power {
+            let angle = d
+                .engine
+                .steer(e, &mut d.steering, self.motor.wheel, q.speed, &road);
+            q.speed = d.engine.step(
+                e,
+                q.speed,
+                self.motor.throttle,
+                self.motor.brake,
+                false,
+                &road,
+            );
+            angle
+        } else {
+            d.steering = d.team.reins(model, q, self.motor.wheel, d.steering);
+            q.speed = d.team.speed(
+                model,
+                q,
+                d.steering,
+                self.motor.throttle,
+                self.motor.brake,
+                road.grade,
+                road.grip,
+                road.drag,
+                now,
+            );
+            d.steering
+        };
+        q.flags = bits::pack_model(d.model) | bits::pack_steering(d.steering);
         q.action = vehicle_action::RIDING;
         d.pose = q;
-        q.speed = self.motor.speed(car, q.speed);
+        d.publish(model, now, road.word);
+        q = d.pose;
         if q.speed == 0 {
             d.pose = q;
             d.held = 0;
@@ -368,7 +374,25 @@ impl Traffic {
         let start = q;
         let contact = before.and_then(|levels| {
             (1..=probes).try_fold(levels, |a, k| {
-                q = car.roll(start, step * k / probes, d.steering);
+                let delta = step * k / probes;
+                q = if car.team {
+                    team::roll(model, start, delta, turn)
+                } else {
+                    let mut moved = car.roll(start, delta, turn);
+                    d.engine.drift(&mut moved, delta);
+                    moved
+                };
+                if probes > 1 {
+                    let sample = running::Road::sample(city, q, model, self.weather);
+                    let shock = |word| {
+                        bits::front_ride(word)
+                            .abs()
+                            .max(bits::rear_ride(word).abs())
+                    };
+                    if shock(sample.word) > shock(road.word) {
+                        road.word = sample.word;
+                    }
+                }
                 let b = car.contacts(city, q)?;
                 a.iter()
                     .zip(b)
@@ -377,7 +401,7 @@ impl Traffic {
             })
         });
         let free = model.discs.iter().all(|&[along, r]| {
-            let (x, z) = ahead(q, along);
+            let (x, z) = model.disc(q, along);
             city.clear(x, z, r)
                 && city.deck(x, z, q.y, false).is_ok()
                 && !self
@@ -385,7 +409,7 @@ impl Traffic {
                     .is_some_and(|o| distance(x - o.x, z - o.z) < r + o.radius)
                 && !obstacles.iter().any(|o| {
                     if o.id < GATE {
-                        return distance(x - o.x, z - o.z) < r + o.radius;
+                        return o.at_level(q.y) && distance(x - o.x, z - o.z) < r + o.radius;
                     }
                     let g = &city.gates[(o.id - GATE) as usize];
                     inside(g, x, z, r)
@@ -404,9 +428,9 @@ impl Traffic {
                 let discs = city.vehicles[other.model as usize].footprint(p);
                 let overlaps = |pose: Pose| {
                     model.discs.iter().any(|&[along, r]| {
-                        let (x, z) = ahead(pose, along);
+                        let (x, z) = model.disc(pose, along);
                         discs.iter().any(|&[k, w]| {
-                            let (a, b) = ahead(p, k);
+                            let (a, b) = city.vehicles[other.model as usize].disc(p, k);
                             distance(x - a, z - b) < r + w
                         })
                     })
@@ -417,7 +441,7 @@ impl Traffic {
                 // A following team can encroach while the player boards.
                 // Only permit travel out of an existing overlap, measured
                 // along the line joining the two bodies, never across it.
-                let old = self.drivers[i].pose;
+                let old = prior;
                 if !overlaps(old) {
                     return false;
                 }
@@ -438,8 +462,8 @@ impl Traffic {
                 people.approaching(
                     city,
                     now - 1,
-                    ahead(d.pose, along),
-                    ahead(q, along),
+                    model.disc(prior, along),
+                    model.disc(q, along),
                     r + 270,
                 )
             });
@@ -448,11 +472,16 @@ impl Traffic {
             && let Some(levels) = contact
         {
             car.settle(&mut q, levels);
+            q.road = road.word;
             q.travel = q.travel.wrapping_add(step);
             d.pose = q;
             d.held = 0;
             d.blocking = 0;
         } else {
+            if car.team {
+                d.pose.flags = prior.flags;
+                d.steering = prior_steer;
+            }
             d.pose.speed = 0;
             d.remainder = 0;
             d.blocking = if pedestrian { PLAYER } else { 0 };
@@ -482,7 +511,7 @@ impl Parked<'_> {
     pub fn room(self, p: Pose, model: &crate::Vehicle) -> i32 {
         let mut room = i32::MAX;
         for &[along, w] in self.model.footprint(self.pose) {
-            let (x, z) = ahead(self.pose, along);
+            let (x, z) = self.model.disc(self.pose, along);
             let (a, b) = ((x - p.x) as i64, (z - p.z) as i64);
             let side = ((a * p.dz as i64 - b * p.dx as i64) / UNIT as i64).abs() as i32;
             let offset = ((a * p.dx as i64 + b * p.dz as i64) / UNIT as i64) as i32;
@@ -512,14 +541,14 @@ impl Parked<'_> {
         let squared =
             |(x, z): (i32, i32), a: i32, b: i32| i64::from(x - a).pow(2) + i64::from(z - b).pow(2);
         model.footprint(after).iter().any(|&[at, r]| {
-            let next = ahead(after, at);
+            let next = model.disc(after, at);
             self.model.footprint(p).iter().any(|&[along, w]| {
-                let (x, z) = ahead(p, along);
+                let (x, z) = self.model.disc(p, along);
                 let d = squared(next, x, z);
                 // Converging levels can put two wheels on the same road
                 // even when their horizontal distance is increasing.
                 d < i64::from(w + r + 4).pow(2)
-                    && (before.y.abs_diff(p.y) > 2500 || d < squared(ahead(before, at), x, z))
+                    && (before.y.abs_diff(p.y) > 2500 || d < squared(model.disc(before, at), x, z))
             })
         })
     }

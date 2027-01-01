@@ -15,6 +15,7 @@ struct VehicleField {
     uint bins[256];
     WheelPose bodies[32];
     float4 skids[49]; // OxfordSkids. The marks remain after the vehicle has left.
+    float4 headlamps[12];
 };
 
 inline float tyreInk(float3 p,constant VehicleField& field) {
@@ -27,11 +28,56 @@ inline float tyreInk(float3 p,constant VehicleField& field) {
         float3 d=p-a.xyz;
         if(abs(d.y)>.13f) continue;
         float along=abs(dot(d.xz,b.xy))-b.z;
-        float across=abs(abs(dot(d.xz,float2(-b.y,b.x)))-b.w);
-        float tread=(1-smoothstep(.024f,.052f,across))*(1-smoothstep(.012f,.082f,along));
+        float across=abs(abs(dot(d.xz,float2(-b.y,b.x)))-abs(b.w));
+        float tread=1-smoothstep(.024f,.052f,across);
+        if(b.w<0 && across<.26f) {
+            float splash=fract(dot(floor(p.xz*52.f),float2(.75487f,.56984f)));
+            tread=max(tread,(1-smoothstep(.055f,.26f,across))*(.14f+.48f*smoothstep(.71f,.98f,splash)));
+        }
+        tread*=1-smoothstep(.012f,.082f,along);
         ink=max(ink,a.w*tread*(1-smoothstep(.065f,.13f,abs(d.y))));
     }
     return ink;
+}
+
+// Paired road lamps are dynamic even when the street exposure is cached.
+// A local depth test between the lamp and receiver clips the beam at the
+// wheels of a vehicle in front and the kerb beside the entrance to a yard.
+inline float3 roadLamps(float3 p,float3 n,float3 colour,constant VehicleField& field,
+                        constant View& v,depth2d<float> depth) {
+    constexpr sampler point(coord::normalized,address::clamp_to_zero,filter::nearest);
+    float energy=0;
+    for(uint i=0;i<12;i+=2) {
+        float4 a=field.headlamps[i];
+        if(a.w==0) break;
+        float4 b=field.headlamps[i+1];
+        float3 delta=p-a.xyz;
+        float d=dot(delta.xz,b.xy);
+        float reach=b.w<2 ? 4.5f : 17.f;
+        if(d<0 || d>reach) continue;
+        float wide=b.w<2 ? .86f : .26f;
+        float side=dot(delta.xz,float2(-b.y,b.x));
+        float h=(delta.y-d*(b.z-.14f))/(.24f+d*wide*.74f);
+        float2 u=(side+float2(-a.w,a.w))/(.21f+d*wide);
+        float2 lobes=1-smoothstep(.08f,1.f,u*u+h*h);
+        float gain=(lobes.x+lobes.y)*(1-smoothstep(.65f*reach,reach,d));
+        if(gain<=0) continue;
+        float cosine=max(0.f,dot(n,-delta)/max(.01f,length(delta)));
+        if(cosine<=0) continue;
+        float blocked=0;
+        for(uint j=1;j<=6;j++) {
+            float4 q=project(p+.04f*n-delta*(float(j)*.128f),v);
+            if(q.w<=0 || any(abs(q.xy)>q.ww)) break;
+            float2 uv=q.xy/q.w*float2(.5f,-.5f)+.5f;
+            float gap=q.w-.04f/max(1.e-6f,depth.sample(point,uv,level(0)));
+            blocked=max(blocked,smoothstep(.05f,.16f,gap)*(1-smoothstep(.4f,.94f,gap)));
+        }
+        energy+=(1-blocked)*b.w*gain*cosine/(1+dot(delta,delta));
+    }
+    // Estimate diffuse pigment from the cached scene, preserving detail
+    // when the unlit surface has fallen below the night exposure.
+    float3 tint=.055f+min(float3(.47f),sqrt(max(colour,0.f))*.62f);
+    return energy*float3(1,.71,.39)*tint*v.skyLight.direct.w;
 }
 
 inline float ellipse2(float2 p,float2 radius) {

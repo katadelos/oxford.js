@@ -15,6 +15,8 @@ import {worksPorters} from '../activity/witneyPorters.js'
 import {transfers} from '../activity/witneyFreight.js'
 import {dockPoint,drayPose} from '../activity/witneyFreightRoute.js'
 import {carter,drayModel} from '../activity/witneyDray.js'
+import {kilderkin} from '../activity/beerDray.js'
+import {part} from '../rail/engine.js'
 
 const {sin,cos,atan2}=Math
 
@@ -59,18 +61,30 @@ function cow(scene,elevation,id,pen){
   return {draw,mesh}
 }
 
-function freight(scene,shadeActor,id){
-  return {model:drayModel(scene,shadeActor),driver:carter(id),hook:new T.Vector3(),axle:{},front:{},body:{},horse:{},rear:{}}
+function freight(scene,shadeActor,id,caskRig){
+  return {model:drayModel(scene,shadeActor,caskRig),driver:carter(id),mate:caskRig?carter(id+1):null,
+    hook:new T.Vector3(),axle:{},front:{},body:{},horse:{},rear:{}}
 }
 function dray(d,row,center,u,v,seconds,elevation,rig){
+  d.motion=row
   d.x=center.x
   d.z=center.z
   d.yaw=atan2(-v,u)
   d.axle.x=d.x-1.26*u;d.axle.z=d.z-1.26*v
   d.front.x=d.x+1.26*u;d.front.z=d.z+1.26*v
   d.steer=row.steer
-  d.bales=Bits.bales(row.flags)
-  d.handling=Bits.bale(row.action)!==0
+  d.bales=Bits.drayLoad(row.flags)
+  d.parked=!!Bits.parkedDray(row.flags)
+  d.seated=!d.parked
+  d.unloading=!!Bits.unloading(row.action)
+  if(Bits.casks(row.flags)&&!d.parked){
+    d.driver.id=row.parent
+    d.driver.phase=(row.parent%997)*2.39
+    d.driver.style=Bits.drayOutfit(row.power)
+    d.mate.style=Bits.mateOutfit(row.controls)
+    d.mate.phase=(row.id%997)*2.39
+  }
+  d.handling=!Bits.casks(row.flags)&&Bits.handlingItem(row.action)!==0
   d.clock=Bits.handling(row.action)/Unit.HZ
   d.pace=d.speed=row.speed/Unit.MM
   d.travel=row.travel/Unit.MM
@@ -97,7 +111,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
   const cats=catRig(group,shadeActor)
   const birds=birdRig(group,[[pigeon,88],...flyingKinds.map(k=>[k,128])])
   const boats=puntRig(group,figures.batches),hands=boatCrew(group,elevation,shadeActor)
-  const drays=new Map(),herd=new Map(),punts=[]
+  const drays=new Map(),herd=new Map(),punts=[],delivered=[]
   const bounds=new T.Sphere(new T.Vector3(),1),center=bounds.center
   const pitches=new Map(),stages=[],play=matchRig(elevation),photo=cameraRig()
   const mill=new T.Group(),goods=new T.Group()
@@ -117,9 +131,14 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     if(mill.visible)porters.draw(crowd,millTime,eye,shade)
     if(goods.visible)receive.draw(crowd,dockTime,eye,shade)
     for(const d of drays.values())if(d.visible){
-      d.model.driver(d,crowd,time)
       shade(d.x,d.y,d.z,2.86,1.48,d.yaw)
+      if(d.parked)continue
+      d.model.driver(d,crowd,time)
       shade(d.horse.x,d.h,d.horse.z,1.71,.79,d.yaw+d.steer)
+    }
+    for(const cask of delivered)if(cask.visible){
+      const {x,y,z}=cask.position
+      shade(x,y-.34,z,.33,.33,0)
     }
     hands.draw(crowd,time,eye)
     boats.begin()
@@ -138,9 +157,11 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
     traffic.begin(rows.find(p=>p.kind===Kind.PLAYER)?.parent)
     punts.length=0
     for(const d of drays.values())d.visible=false
+    for(const cask of delivered)cask.visible=false
+    let count=0
     for(const c of herd.values())c.mesh.visible=false
     for(const p of rows){
-      if(p.kind!==Kind.TRAM&&p.kind!==Kind.CYCLE&&p.kind!==Kind.DRAY&&(p.kind<Kind.CATTLE||p.kind>Kind.BIRD||p.kind===Kind.AIRCRAFT))continue
+      if(p.kind!==Kind.TRAM&&p.kind!==Kind.CYCLE&&p.kind!==Kind.DRAY&&p.kind!==Kind.CASK&&(p.kind<Kind.CATTLE||p.kind>Kind.BIRD||p.kind===Kind.AIRCRAFT))continue
       const [x,z]=world(p.x/Unit.MM,p.z/Unit.MM)
       center.set(x,p.y/Unit.MM,z)
       const d=camera.position.distanceTo(center)
@@ -162,13 +183,36 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
       bounds.radius=p.kind===Kind.DRAY||p.kind===Kind.TRAM?7:p.kind===Kind.PUNT?5:2
       if(p.kind!==Kind.DRAY&&!birds.view.intersectsSphere(bounds))continue
       switch(p.kind){
+        case Kind.CASK:{
+          if(d>120)continue
+          if(!delivered.length){
+            const cask=part(group,kilderkin)
+            cask.traverse(mesh=>{
+              if(!mesh.isMesh)return
+              mesh.castShadow=false
+              mesh.userData.level=true
+            })
+            delivered.push(cask)
+          }
+          if(count===delivered.length){
+            const cask=delivered[0].clone()
+            group.add(cask)
+            delivered.push(cask)
+          }
+          const cask=delivered[count++]
+          cask.visible=true
+          cask.position.copy(center)
+          cask.rotation.set(0,yaw,Math.PI/2,'YXZ')
+          cask.updateMatrixWorld(true)
+          break
+        }
         case Kind.TRAM:
         case Kind.CYCLE:
           traffic.draw(p,center,u,v,seconds,d)
           break
         case Kind.DRAY:{
           if(d>165)continue
-          if(!drays.has(p.id))drays.set(p.id,freight(group,shadeActor,p.id))
+          if(!drays.has(p.id))drays.set(p.id,freight(group,shadeActor,p.id,Bits.casks(p.flags)?rig.cask:null))
           const team=drays.get(p.id)
           dray(team,p,center,u,v,seconds,elevation,rig)
           if(team.handling){

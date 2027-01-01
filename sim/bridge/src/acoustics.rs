@@ -1,5 +1,6 @@
 //! The two mixers receive the same sound onsets, at the same displayed
 //! contacts. No listener state is part of a save or the physical simulation.
+mod brewery;
 mod cooper;
 mod horses;
 mod pubs;
@@ -10,7 +11,7 @@ use crate::{
 };
 use oxford_sim::{
     HZ, Pose,
-    protocol::{HORSE_STEP_MM, gait, kind::*},
+    protocol::{HORSE_STEP_MM, bits, gait, kind::*},
 };
 use std::{
     collections::HashMap,
@@ -73,6 +74,9 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
     if let Some(surface) = pubs::floor(p) {
         return surface;
     }
+    if let Some(surface) = brewery::floor(p) {
+        return surface;
+    }
     if let Some(room) = cooper::room(p) {
         return match room {
             cooper::Room::Vault => 3,
@@ -109,6 +113,9 @@ pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
 // Reduce direct energy across the line of stalls and through masonry.
 // Along an open passage the street stays audible, even under the vault.
 fn path(a: Point, b: Point) -> f32 {
+    if let Some(transmission) = brewery::path(a, b) {
+        return transmission;
+    }
     if let Some(transmission) = cooper::path(a, b) {
         return transmission;
     }
@@ -244,6 +251,7 @@ impl Street {
         self.right = right;
         self.current.clear();
         self.water();
+        self.breweries(tick, jump);
         self.horses(rows, tick, if jump { 0. } else { dt }, jump);
         for row in rows {
             let p = row.pose;
@@ -252,7 +260,45 @@ impl Street {
                 continue;
             }
             let old = self.prior.get(&p.id).copied().filter(|q| q.kind == p.kind);
+            if matches!(p.kind, CARRIAGE | MOTOR | CYCLE | TRAM | DRAY) {
+                self.wheels(row, old, p.kind == MOTOR && tyres.motor(p));
+            }
             match p.kind {
+                CARRIAGE | MOTOR if !tyres.motor(p) => {}
+                DRAY => {
+                    let item = bits::handling_item(p.action);
+                    if bits::casks(p.flags) != 0
+                        && item != 0
+                        && let Some(q) = old.filter(|q| bits::handling_item(q.action) == item)
+                    {
+                        // Knock of the hook, then the duller sound as the
+                        // bilge settles. Follow the cask out to the kerb.
+                        let cycle = oxford_sim::protocol::unit::CASK_SECONDS * HZ as u32;
+                        let down = bits::unloading(p.action) != 0;
+                        for (phase, name) in [
+                            (if down { 2 } else { 1 }, c"wheelJoint"),
+                            (if down { 7 } else { 9 }, c"crate"),
+                        ] {
+                            let tap = cycle * phase / 10;
+                            if bits::handling(q.action) < tap && bits::handling(p.action) >= tap {
+                                let mut cask = crate::OxfordCaskRig {
+                                    x: 0.,
+                                    y: 0.,
+                                    z: 0.,
+                                    roll: 0.,
+                                };
+                                crate::rig::ox_cask_rig(&mut cask, p.flags, p.action, item - 1);
+                                let (u, v) = (p.dx as f32 * 1e-6, p.dz as f32 * 1e-6);
+                                let source = [
+                                    at[0] + cask.x * u - cask.z * v,
+                                    at[1] + cask.x * v + cask.z * u,
+                                    at[2] + cask.y,
+                                ];
+                                self.effect(name, source, if phase <= 2 { 0.09 } else { 0.18 }, 6.);
+                            }
+                        }
+                    }
+                }
                 LOCK => {
                     self.lock(p);
                     continue;
@@ -387,6 +433,77 @@ impl Street {
             a.level = a.level.hypot(q.level).min(0.20);
         }
     }
+    fn wheels(&mut self, row: &OxfordMotion, old: Option<Pose>, motor: bool) {
+        let p = row.pose;
+        let at = position(p);
+        let v = (p.speed as f32).abs() * 0.001;
+        let weight = smooth(0.12, 3., v) * if p.kind == CYCLE { 0.34 } else { 1. };
+        let wet = bits::wet(p.road) as f32 / 31.;
+        let material = bits::surface(p.road);
+        let rate = (0.62 + v * 0.055).min(1.9);
+        if wet > 0. {
+            self.rolling(c"wetWheels", at, wet * weight * 0.097, 5.5, rate);
+        }
+        if matches!(material, 1..=3) {
+            self.rolling(
+                c"roadGrit",
+                at,
+                weight * if material == 1 { 0.056 } else { 0.105 },
+                5.1,
+                rate,
+            );
+        }
+        let Some(q) = old.filter(|_| row.continuous != 0) else {
+            return;
+        };
+        if p.travel == q.travel {
+            return;
+        }
+        let scale = if motor { 0.65 } else { 1. };
+        for (front, axis) in [
+            (true, bits::front_ride as fn(u32) -> i32),
+            (false, bits::rear_ride),
+        ] {
+            let rise = axis(p.road);
+            let change = (rise - axis(q.road)).abs();
+            if !front
+                && rise == bits::front_ride(p.road)
+                && axis(q.road) == bits::front_ride(q.road)
+            {
+                continue;
+            }
+            let rail = material == 4 && p.kind != TRAM && rise >= 5 && axis(q.road) < 5;
+            let joint = material == 6 && rise <= -3 && axis(q.road) > -3;
+            if !rail && !joint && (change < 6 || rise.abs() <= axis(q.road).abs()) {
+                continue;
+            }
+            let offset = if front {
+                if motor { 2.6 } else { 1.28 }
+            } else if motor {
+                0.3
+            } else {
+                -0.48
+            };
+            let wheel = [
+                at[0] + offset * p.dx as f32 * 1e-6,
+                at[1] + offset * p.dz as f32 * 1e-6,
+                at[2] + 0.24,
+            ];
+            let strength = (0.048 + 0.008 * change as f32).min(0.19) * weight * scale;
+            self.effect(
+                if rail { c"railClack" } else { c"wheelJoint" },
+                wheel,
+                strength,
+                6.,
+            );
+            if !motor && matches!(p.kind, CARRIAGE | MOTOR | DRAY) {
+                self.effect(c"leather", at, strength * 0.4, 3.);
+                if change >= 8 {
+                    self.effect(c"loosePane", at, strength * 0.22, 2.7);
+                }
+            }
+        }
+    }
     fn motor(&mut self, row: &OxfordMotion, old: Option<Pose>, tick: f64) {
         let p = row.pose;
         let [x, z, y] = position(p);
@@ -402,15 +519,36 @@ impl Street {
             6.5,
             (0.57 + 0.074 * speed).min(1.7),
         );
-        // Add the loaded mechanical bark near the bonnet. Each viewer
-        // also follows the individual car's gearbox for its exhaust loop.
-        let load = smooth(0.12, 1.95, row.acceleration);
+        let load = bits::effort(p.power) as f32 / 127.;
+        let rpm = bits::rpm(p.power) as f32;
+        let gear = bits::gear(p.power);
+        let bonnet = [x + 2.25 * u, z + 2.25 * v, y + 0.88];
+        if let Some(q) = old.filter(|_| row.continuous != 0) {
+            if bits::horn(p.controls) > bits::horn(q.controls) {
+                self.effect(c"bulbHorn", bonnet, 0.31, 16.);
+            }
+            if bits::crank(p.controls) > bits::crank(q.controls) {
+                self.effect(c"crankHandle", bonnet, 0.18, 4.);
+            }
+            if gear != bits::gear(q.power) && rpm > 0. {
+                self.effect(c"dogsEngage", [x + u, z + v, y + 0.45], 0.11, 3.);
+            }
+        }
+        if rpm > 0. && gear != 0 && bits::clutch(p.controls) == 0 {
+            self.rolling(
+                c"gearMesh",
+                [x + u, z + v, y + 0.45],
+                rolling * (0.026 + 0.049 * load) / (gear.abs() as f32).sqrt(),
+                3.7,
+                (rpm / 1100.).clamp(0.45, 2.4),
+            );
+        }
         self.rolling(
             c"motorPull",
             [x + 2.25 * u, z + 2.25 * v, y + 0.72],
             0.14 * load,
             10.,
-            0.72 + 0.2 * load + 0.035 * speed.min(15.),
+            (0.53 + rpm / 2100.).min(2.3),
         );
 
         let brake = self.brakes.entry(p.id).or_default();
@@ -487,7 +625,8 @@ impl Street {
         // radius keeps it behind the door even on a busy St Giles evening.
         let mut at = position(p);
         let task = p.action & 255;
-        let tavern = matches!(task, 16..=28 | 42) && cooper::room(at).is_none();
+        let tavern =
+            matches!(task, 16..=28 | 42) && cooper::room(at).is_none() && !brewery::at_work(at);
         if tavern {
             // The Eagle is west of St Giles. Its room keeps the same
             // pitch as the closest drinker changes, even mid-conversation.
@@ -501,7 +640,7 @@ impl Street {
                 self.rolling(c"tavern", [at[0], at[1], at[2] + 1.2], level, radius, pitch);
             }
         }
-        if matches!(task, 29 | 32 | 34) {
+        if matches!(task, 29 | 32 | 34) && !brewery::at_work(at) {
             self.works_loops(p, task);
         }
         let Some(q) = old else { return };
@@ -525,11 +664,14 @@ impl Street {
                 4.,
                 1.55,
             ),
+            4 | 5 if brewery::at_work(at) && hit(36000) => (c"axle", 0.068, 2.4, 1.1),
+            4 | 5 if brewery::at_work(at) => return,
             4 if hit(18000) => (c"wrap", 0.12, 3., 1.),
             5 if hit(42000) => (c"coins", 0.13, 3., 1.),
             8 if hit(32000) => (c"paper", 0.12, 4., 1.),
             9 if hit(32768) => (c"knock", 0.235, 9., 1.4),
             10 if hit(23000) => (c"latch", 0.155, 5., 1.),
+            11 if (p.action >> 8) & 255 == 33 && hit(32768) => (c"anvil", 0.19, 7., 0.93),
             11 if hit(32768) => (c"cleaver", 0.19, 7., 0.95),
             12 if hit(21000) => (c"sweep", 0.135, 5., 0.1),
             13 if hit(46000) => (c"cup", 0.085, 3., 1.1),

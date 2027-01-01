@@ -17,6 +17,9 @@ type Point = (i32, i32);
 
 impl Vehicle {
     pub(crate) fn footprint(&self, p: Pose) -> &[[i32; 2]] {
+        if p.kind == kind::DRAY && bits::parked_dray(p.flags) != 0 {
+            return &self.discs[..self.discs.partition_point(|d| d[0] <= 1500)];
+        }
         if matches!(self.service, RoadService::Yard(_))
             && p.kind == kind::CARRIAGE
             && bits::stage(p.action) == yard_stage::YARD
@@ -130,6 +133,7 @@ impl Court {
 #[derive(Serialize, Deserialize)]
 struct Mount {
     pose: Pose,
+    off_duty: team::Team,
     ring: Point,
     rest: u64,
     harness: i32,
@@ -157,6 +161,7 @@ impl Mount {
                 ..c.origin
             },
             ring: c.at(u + 650, -3390),
+            off_duty: Default::default(),
             rest: if tied { (480 + 63 * i as u64) * HZ } else { 0 },
             harness: tack,
             hitch: tack,
@@ -741,6 +746,7 @@ impl Team {
         self.trips += 1;
         d.route(d.track.clone());
         d.steering = 0;
+        h.off_duty = std::mem::take(&mut d.team);
         d.pose.speed = 0;
         (d.pose.x, d.pose.z) = c.at(b, STAND);
         (d.pose.dx, d.pose.dz) = (c.origin.dx, c.origin.dz);
@@ -933,6 +939,7 @@ impl Yard {
             || !(3000..=6000).contains(&self.court.pitch)
             || self.mounts.iter().enumerate().any(|(i, h)| {
                 h.pose.id != HORSE + i as u32
+                    || !h.off_duty.valid()
                     || h.rest > crate::MAX_TICK + crate::DAY
                     || [h.harness, h.hitch, h.feed, h.drink]
                         .into_iter()
@@ -988,6 +995,8 @@ impl Yard {
                         if job.tick(c, h, hand, Some(change), eye) {
                             h.rest = 0;
                             if job.putting {
+                                d.team = std::mem::take(&mut h.off_duty);
+                                d.team.rest(now);
                                 t.stride = h.pose.travel.wrapping_sub(d.pose.travel);
                                 t.start(Stage::Out, now);
                             } else {
@@ -1144,6 +1153,7 @@ impl Yard {
                 d.desired = d
                     .desired
                     .min(d.pace)
+                    .min((i64::from(stop - at) * 1900).isqrt() as i32 + 60)
                     .min((stop - at).saturating_mul(HZ as i32));
                 if at == 0 {
                     d.desired = d.desired.max(0)
@@ -1216,6 +1226,34 @@ impl Yard {
                 p.travel = d.travel.wrapping_add(t.stride);
             }
             push(p);
+        }
+        // Morrell’s two off-duty horses face the mangers in the east
+        // and west ranges across the street. Their boxes are physical
+        // obstacles in lionStalls.js. The dray team has separate duty.
+        for (i, x, z, y, dx, dz) in [
+            (7, -163940, 339060, -6920, 996232, -86730),
+            (8, -177800, 339370, -6979, -996989, 77539),
+        ] {
+            let age = self.now / HZ;
+            let minute = (age / 60) % 1440;
+            let feed = if matches!(minute, 450..=482 | 700..=723 | 977..=1010) {
+                let beat = ((self.now * (241 + 7 * i as u64) / HZ) % 6283) as i32;
+                ease(320 + arch(beat * 1000 / 6283) * 2 / 3)
+            } else {
+                0
+            };
+            push(Pose {
+                id: HORSE + i,
+                kind: kind::HORSE,
+                x,
+                z,
+                y,
+                dx,
+                dz,
+                flags: bits::pack_tied(1) | bits::pack_feed(feed as u32),
+                action: bits::pack_drink_or_rest(600 + (age % 3600) as u32),
+                ..Pose::default()
+            });
         }
         for (i, worker) in self.hands.iter().enumerate() {
             if self.present(i) {

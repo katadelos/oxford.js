@@ -44,6 +44,10 @@ export function stableDisplay(elevation,rig){
         h.harness=Bits.harness(p.flags)/Unit.PER_MILLE
         h.tack=rig.tack(p.flags)
         h.feed=Bits.feed(p.flags)/Unit.PER_MILLE
+        if(!h.ring){
+          const c=Math.cos(h.yaw),s=Math.sin(h.yaw)
+          h.ring={x:x+.99*c-.65*s,z:z-.99*s-.65*c,y:p.y/Unit.MM+1.04}
+        }
         h.tie=Bits.tied(p.flags)?h.ring:null
         h.backing=!!Bits.backing(p.flags)
         h.turn=Bits.turn(p.action)/Unit.MILLIRADIAN

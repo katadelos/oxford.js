@@ -5,6 +5,26 @@ use super::*;
 const RUNOUT: i32 = 4_000;
 const LOOKAHEAD: u64 = 4 * HZ; // Two seconds to board and two to move off.
 
+// Only the selected vehicle occupies a street slot. Its engine or horses
+// keep their condition while another vehicle is out.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Condition {
+    model: u32,
+    since: u64,
+    engine: engine::Engine,
+    team: team::Team,
+}
+impl Condition {
+    pub(super) fn valid(&self, city: &City, tick: u64) -> bool {
+        self.since <= tick
+            && self.team.valid()
+            && city
+                .vehicles
+                .get(self.model as usize)
+                .is_some_and(|m| m.driving().is_some() && self.engine.valid(m))
+    }
+}
+
 impl Traffic {
     // A car appears while the player is still on the kerb. Allow for traffic
     // already on its way through both spaces, including as we pull away.
@@ -24,14 +44,15 @@ impl Traffic {
             if q.id == p.id || (q.x - p.x).abs().max((q.z - p.z).abs()) > reach {
                 continue;
             }
-            let discs = city.vehicles[d.model as usize].footprint(q);
+            let model = &city.vehicles[d.model as usize];
+            let discs = model.footprint(q);
             // A moving team can change its line as it negotiates a turn.
             // Keep another shoulder's width for the sweep of the horse.
             let margin = if q.speed == 0 { 300 } else { 750 };
             let clashes = |q: Pose| {
                 (q.y - p.y).abs() < 2500
                     && discs.iter().any(|&[at, r]| {
-                        let (x, z) = ahead(q, at);
+                        let (x, z) = model.disc(q, at);
                         let along = ((i64::from(x - p.x) * i64::from(p.dx)
                             + i64::from(z - p.z) * i64::from(p.dz))
                             / i64::from(UNIT)) as i32;
@@ -48,7 +69,10 @@ impl Traffic {
             }
             let (line, stations) = d.track.line(city);
             for dt in (PERIOD..=LOOKAHEAD).step_by(PERIOD as usize) {
-                if let Track::Freight { route, slot, clock } = d.track {
+                if let Track::Freight {
+                    route, slot, clock, ..
+                } = d.track
+                {
                     q = crate::services::routines::dray(city, route, slot, clock + dt);
                 } else if let Some(&end) = stations.last() {
                     let at = d.at + d.pose.speed * dt as i32 / HZ as i32;
@@ -218,8 +242,25 @@ impl Traffic {
                 });
                 let d = &mut self.drivers[i];
                 d.route(Track::Standing);
+                d.engine.park();
+                if d.model != model.id {
+                    self.garage.push(Condition {
+                        model: d.model,
+                        since: cmd.tick,
+                        engine: std::mem::take(&mut d.engine),
+                        team: std::mem::take(&mut d.team),
+                    });
+                    if let Some(index) = self.garage.iter().position(|g| g.model == model.id) {
+                        let stored = self.garage.swap_remove(index);
+                        d.team = stored.team;
+                        d.engine = stored.engine;
+                        d.engine.cool(cmd.tick.saturating_sub(stored.since));
+                    }
+                }
+                d.team.rest(cmd.tick);
                 d.model = model.id;
                 d.pose = p;
+                d.signals = Default::default();
                 d.steering = 0;
                 d.pace = 0;
                 return true;

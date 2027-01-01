@@ -25,6 +25,7 @@ export function teamDimensions(kind){
 }
 
 export function alignTeam(cart,x,z,u,v,motion,rig){
+  cart.motion=motion
   const {body,kind}=cart
   const gear=rig.team(cart.gear??={},motion,!!rearAxle(kind),cart.lift??0,cart.passenger?.board??0)
   body.u=u;body.v=v
@@ -79,6 +80,7 @@ export function horseTeam(kind,carts,elevation,shadeActor){
     if(dray){
       group.updateMatrix()
       const d=team.dray
+      d.motion=motion
       d.frame.matrix.copy(group.matrix).invert()
       d.x=x;d.z=z;d.yaw=Math.atan2(-v,u);d.steer=-motion.steer
       d.seated=team.seated

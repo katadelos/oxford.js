@@ -1,5 +1,7 @@
 //! Display state for one observer. Never referenced by the world or a save.
+mod continuity;
 mod footing;
+mod ride;
 pub(crate) mod tyres;
 use crate::{OX_ERROR, OX_OK, OxfordMotion};
 use oxford_sim::{
@@ -94,7 +96,11 @@ fn walk(row: &mut OxfordMotion) {
     row.style = style;
     row.dress = u32::from(dress);
     row.scale = scale;
-    row.build = if fitted { 1. } else { 0.89 + ((seed >> 20) & 7) as f32 * 0.034 };
+    row.build = if fitted {
+        1.
+    } else {
+        0.89 + ((seed >> 20) & 7) as f32 * 0.034
+    };
 }
 
 // One wider, bracing footfall occupies two consecutive stride clips.
@@ -148,94 +154,6 @@ impl OxfordMotion {
         row.weight = smooth(35., 410., (p.speed as f32).abs());
         row
     }
-
-    fn follows(&self, last: &Self, dt: f32) -> bool {
-        let (a, b) = (last.pose, self.pose);
-        if a.kind != b.kind
-            || b.kind != MOTOR && a.parent != b.parent
-            || matches!(b.kind, CARRIAGE | MOTOR) && bits::model(a.flags) != bits::model(b.flags)
-            || b.kind == TRAIN
-                && (b.travel < a.travel
-                    || bits::train_reverse(a.flags) != bits::train_reverse(b.flags))
-            || b.kind == PHOTOGRAPHER && a.flags != b.flags
-        {
-            return false;
-        }
-        let dx = b.x.abs_diff(a.x) as f32;
-        let dz = b.z.abs_diff(a.z) as f32;
-        let dy = b.y.abs_diff(a.y) as f32;
-        // Exclude relocations even if the host published them in the
-        // same generation. Long train and aircraft steps have more room.
-        if matches!(b.kind, RESIDENT | TOWNSPERSON) {
-            return dy < 500. && dx * dx + dz * dz < (3500. * dt + 35.).powi(2);
-        }
-        let bound = 1200. + dt * 60_000.;
-        dy < bound
-            && dx * dx + dz * dz < bound * bound
-            && b.travel.wrapping_sub(a.travel).unsigned_abs() as f32 <= bound
-    }
-
-    fn connect(&mut self, last: Self, dt: f32) {
-        self.continuous = 1;
-        let p = self.pose;
-        let old = last.pose;
-        if matches!(p.kind, RESIDENT | TOWNSPERSON) && directed(p) && directed(old) {
-            if dt == 0. {
-                *self = last;
-                return;
-            }
-            let x = (p.x - old.x) as f32 * 0.001;
-            let z = (p.z - old.z) as f32 * 0.001;
-            let distance = (x * x + z * z).sqrt();
-            let speed = distance / dt;
-            if speed > 0.12 {
-                let u = p.dx as f32 / UNIT as f32;
-                let v = p.dz as f32 / UNIT as f32;
-                let steer = (x * v - z * u).atan2((x * u + z * v).max(0.08 * dt));
-                self.heading += steer * smooth(0.12, 0.58, speed);
-            }
-            let yaw = (arc(self.heading - last.heading) * (1. - (-10. * dt).exp()))
-                .clamp(-3.5 * dt, 3.5 * dt);
-            self.heading = arc(last.heading + yaw);
-            point(&mut self.pose, self.heading);
-            // Plant both feet before changing between a step and a pivot.
-            let turn = yaw.abs();
-            let turning = last.stride == 0.;
-            let pivot = if turning {
-                turn > dt * 0.65 && distance < turn * 0.43
-            } else {
-                turn > dt * 1.05 && distance < turn * 0.29
-            };
-            let settle = turning != pivot && last.weight > 0.11;
-            let pivot = if settle { turning } else { pivot };
-            let step = if pivot {
-                self.stride = 0.;
-                turn / PI
-            } else {
-                distance / self.stride
-            };
-            self.phase = (last.phase + step).fract();
-            let target = if settle {
-                0.
-            } else if pivot {
-                1.
-            } else {
-                smooth(0.035, 0.41, speed)
-            };
-            self.weight = target + (last.weight - target) * (-16. * dt).exp();
-            if (self.weight - target).abs() < 0.01 {
-                self.weight = target;
-            }
-        } else if matches!(p.kind, CARRIAGE | MOTOR | DRAY) {
-            // Integrate at published axles, never per display refresh.
-            // The outside tyre travels farther and the steered axle
-            // traces a longer arc than the rear wheels.
-            self.turn = last.turn + arc(last.heading - self.heading);
-            let steer = (self.steer + last.steer) * 0.5;
-            let metres = p.travel.wrapping_sub(old.travel) as f32 * 0.001;
-            self.front = last.front + metres * (1. / steer.cos().max(0.1) - 1.);
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -277,6 +195,13 @@ impl Interval {
         m.turn = mix(a.turn, b.turn);
         m.front = mix(a.front, b.front);
         m.acceleration = mix(a.acceleration, b.acceleration);
+        m.heave = mix(a.heave, b.heave);
+        m.pitch_spring = mix(a.pitch_spring, b.pitch_spring);
+        m.roll_spring = mix(a.roll_spring, b.roll_spring);
+        m.surge = mix(a.surge, b.surge);
+        m.sway = mix(a.sway, b.sway);
+        m.gaze_turn = mix(a.gaze_turn, b.gaze_turn);
+        m.gaze = mix(a.gaze, b.gaze);
         m.slip = mix(a.slip, b.slip);
         m.weight = mix(a.weight, b.weight);
         // The high half of a town action is a wrapping stroke, e.g. the
@@ -288,7 +213,7 @@ impl Interval {
             let phase = (p.action >> 16) + (advance as f32 * f).round() as u32;
             m.pose.action = (phase << 16) | (q.action & 0xffff);
         }
-        if matches!(q.kind, RESIDENT | TOWNSPERSON) {
+        if matches!(q.kind, RESIDENT | TOWNSPERSON | CYCLE) {
             m.phase = (a.phase + (b.phase - a.phase).rem_euclid(1.) * f).fract();
         } else if m.stride != 0. {
             m.phase = (m.pose.travel as f64 / (1000. * m.stride as f64)).rem_euclid(1.) as f32;
@@ -305,6 +230,7 @@ pub struct OxfordPresentation {
     city: Option<std::sync::Arc<oxford_sim::City>>,
     sounds: crate::acoustics::Street,
     tyres: tyres::Tyres,
+    ride: ride::Ride,
     footing: footing::Footing,
     generation: Option<u32>,
     tick: u64,
@@ -339,6 +265,7 @@ impl OxfordPresentation {
         self.generation = Some(generation);
         self.begin = self.shown;
         let dt = gap as f32 / HZ as f32;
+        self.ride.begin(&self.prior);
         for p in poses {
             let mut to = OxfordMotion::new(p);
             let from = if let Some(&(old, i)) = self.prior.get(&p.id)
@@ -348,10 +275,26 @@ impl OxfordPresentation {
                 if p.kind == MOTOR && self.tyres.motor(p) {
                     tyres::braking(&mut to, old, dt);
                 }
+                self.ride.place(&mut to, Some(old), dt);
                 self.rows[i]
             } else {
+                self.ride.place(&mut to, None, dt);
                 to
             };
+            if p.kind == RESIDENT {
+                let gaze = self
+                    .prior
+                    .get(&p.controls)
+                    .filter(|(driver, _)| {
+                        matches!(driver.pose.kind, MOTOR | CARRIAGE | DRAY | TRAM)
+                    })
+                    .map_or(0., |(driver, _)| {
+                        let q = driver.pose;
+                        let bearing = ((q.x - p.x) as f32).atan2((q.z - p.z) as f32);
+                        arc(bearing - to.heading).clamp(-0.98, 0.98)
+                    });
+                to.gaze_turn = from.gaze_turn + (gaze - from.gaze_turn).clamp(-dt * 3.6, dt * 3.6);
+            }
             self.intervals.push(Interval { from, to });
         }
         // More than one publication may arrive before a paint. Preserve
@@ -392,7 +335,11 @@ impl OxfordPresentation {
                 let dt = (self.shown - previous) / HZ as f64;
                 self.footing.sample(last.pose, row, dt as f32, elapsed as f32, self.rate);
             }
-            if row.pose.kind == MOTOR && row.slip != last.slip && row.continuous != 0 {
+            if matches!(row.pose.kind, MOTOR | CARRIAGE | DRAY | CYCLE)
+                && row.continuous != 0
+                && (row.slip != last.slip || bits::wet(row.pose.road) > 0)
+                && row.pose.travel != last.pose.travel
+            {
                 self.tyres.mark(last, *row, self.shown);
             }
             if matches!(row.pose.kind, RESIDENT | TOWNSPERSON | PLAYER) {
@@ -403,6 +350,9 @@ impl OxfordPresentation {
                 let scan = seconds * (0.88 + 0.036 * (id % 9) as f32) + (id % 997) as f32 * 2.39;
                 row.gaze = 0.35 * smooth(0.22, 0.91, scan.sin()) * (0.53 * scan).sin()
                     + 0.048 * (1.63 * scan).sin();
+                if row.pose.kind == RESIDENT {
+                    row.gaze = row.gaze_turn + row.gaze * (1. - row.gaze_turn.abs());
+                }
             }
         }
     }
@@ -482,8 +432,15 @@ pub extern "C" fn ox_present_rows(h: &OxfordPresentation) -> *const OxfordMotion
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ox_motor_axle(h: &mut OxfordPresentation, model: u32, rear: f32, track: f32) {
-    h.tyres.axle(model, rear, track);
+pub extern "C" fn ox_motor_axle(
+    h: &mut OxfordPresentation,
+    model: u32,
+    rear: f32,
+    track: f32,
+    wheelbase: f32,
+) {
+    h.tyres.axle(model, rear, track, wheelbase);
+    h.ride.car(model, wheelbase, track);
 }
 
 #[unsafe(no_mangle)]
@@ -496,7 +453,8 @@ pub extern "C" fn ox_present_skids(
     c: f32,
     s: f32,
 ) -> *const tyres::Field {
-    h.tyres.field(h.shown, [eye_x, eye_z], [x, z], c, s)
+    h.tyres
+        .field(h.shown, [eye_x, eye_z], [x, z], c, s, &h.rows)
 }
 
 #[unsafe(no_mangle)]
@@ -534,10 +492,15 @@ pub extern "C" fn ox_sound_team(
     h: &mut OxfordPresentation,
     model: u32,
     count: u32,
-    front_axle: u32,
+    rear: f32,
     dray: u32,
 ) {
-    h.sounds.team(model, count, front_axle != 0, dray != 0);
+    if count != 0 {
+        h.sounds.team(model, count, rear != 0., dray != 0);
+    }
+    h.tyres
+        .axle(model, rear, if dray != 0 { 1.8 } else { 1.7 }, 0.);
+    h.ride.team(model, rear, count == 2, dray != 0);
 }
 
 #[unsafe(no_mangle)]

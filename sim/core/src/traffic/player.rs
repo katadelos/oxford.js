@@ -3,34 +3,28 @@ use crate::direction;
 
 impl Traffic {
     pub(super) fn relocate(&mut self, city: &City, c: &Command, events: &mut Vec<Event>) -> bool {
-        let spot = city.ground(c.x, c.z, 20_000, false);
+        let (mut x, mut z) = (c.x, c.z);
         let feet = if c.actor == PLAYER {
             c.value
         } else {
-            spot.map_or(0, |p| p[2])
+            city.foot_level(x, z).unwrap_or(0)
         };
-        let deck = city.deck(c.x, c.z, feet, true);
-        let road = city.road_level(c.x, c.z, 230);
-        let (x, z, y, flags) = if let Ok(Some(h)) = deck {
-            (c.x, c.z, h, 1)
-        } else {
-            if c.actor == PLAYER && (deck.is_err() || feet.abs_diff(spot.map_or(0, |p| p[2])) > 780)
-            {
-                return false;
-            }
-            let Some([x, z, y]) = spot else { return false };
-            let (x, z, y) = if (distance(x - c.x, z - c.z) < 4000 || road.is_some())
-                && city.clear(c.x, c.z, 250)
-            {
-                (c.x, c.z, road.unwrap_or(y))
-            } else {
-                (x, z, y)
-            };
-            if !city.clear(x, z, 230) || city.deck(x, z, y, false).is_err() {
-                return false;
-            }
-            (x, z, y, 0)
+        let mut level = city.walking_level(x, z, feet, None);
+        // A map pin can be inside a building. Only an obstructed pin
+        // without a specified floor needs a nearby pavement instead.
+        if c.actor != PLAYER
+            && level == Err("obstacle")
+            && let Some([a, b, h]) = city.nearest_node(x, z, 20_000, false)
+        {
+            (x, z) = (a, b);
+            level = city.walking_level(x, z, h, None);
+        }
+        let Ok((y, deck)) = level else {
+            return false;
         };
+        if c.actor == PLAYER && !deck && feet.abs_diff(y) > 780 {
+            return false;
+        }
         self.detach(city);
         self.movement = [0; 4];
         self.player = Some(Pose {
@@ -39,7 +33,7 @@ impl Traffic {
             x,
             z,
             y,
-            flags,
+            flags: u32::from(deck),
             dx: UNIT,
             ..Pose::default()
         });
@@ -106,14 +100,12 @@ impl Traffic {
                     if (q.y - p.y).abs() > 2300 || (q.x - x).abs().max((q.z - z).abs()) > 6200 {
                         return false;
                     }
-                    city.vehicles[d.model as usize]
-                        .footprint(q)
-                        .iter()
-                        .any(|&[along, r]| {
-                            let (i, j) = ahead(q, along);
-                            distance(x - i, z - j) < r + 230
-                                && distance(x - i, z - j) < distance(p.x - i, p.z - j)
-                        })
+                    let vehicle = &city.vehicles[d.model as usize];
+                    vehicle.footprint(q).iter().any(|&[along, r]| {
+                        let (i, j) = vehicle.disc(q, along);
+                        distance(x - i, z - j) < r + 230
+                            && distance(x - i, z - j) < distance(p.x - i, p.z - j)
+                    })
                 })
             {
                 continue;
@@ -141,7 +133,7 @@ impl Traffic {
             let x = x - (d.pose.dz as i64 * side / UNIT as i64) as i32;
             let z = z + (d.pose.dx as i64 * side / UNIT as i64) as i32;
             if city.clear(x, z, 285)
-                && let Some([_, _, y]) = city.ground(x, z, 8500, false)
+                && let Some(y) = city.foot_level(x, z)
             {
                 let exit = Pose {
                     x,

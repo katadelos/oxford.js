@@ -2,13 +2,15 @@ import {stream} from '../src/core/stream.js'
 import {extent} from '../src/data/heights.js'
 import {tileSize} from '../src/landscape/terrainTiles.js'
 import {publicHouses} from '../src/survey/publicHouses.js'
+import {plotGrid} from '../src/survey/plotIndex.js'
+import {streets} from '../src/survey/plan.js'
+import {nearestBank} from '../src/water/valley.js'
+import {signedDistance} from '../src/water/channelLevels.js'
 export {tileSize,tiledSamples} from '../src/landscape/terrainTiles.js'
 
-// Away from a measured carriageway or kerb, use a compact sample of the
-// same graded surface under the wheels. The wharf has a closer survey
-// for footsteps across open yards, where the nearest walking graph node
-// may be up on a bridge. The stacked warehouse floors have their own decks.
-export function drivingTerrain(sample,openings,surfaces){
+// Survey the ground independently of the routes chosen for street life.
+// More detailed sheets precede the general terrain, including their voids.
+export function physicalTerrain(sample,openings,surfaces){
   const empty=-32768
   function sheet(a,b,e,s,pitch,bridge=false){
     const cols=1+Math.ceil((e-a)/pitch),rows=1+Math.ceil((s-b)/pitch)
@@ -58,10 +60,7 @@ export function drivingTerrain(sample,openings,surfaces){
     const tile=sheet(x,z,x+8,z+8,pitch,true)
     if(tile.datum!==undefined)bridges.push(tile)
   }
-  // The gravel in Merton Front Quad is one open walking surface. The
-  // street graph stops at the gate, too far away to board the aircraft.
-  // Sample the pubs to the back of the parlours.
-  // Walking graph nodes out by the kerb don't give the floor at a pump.
+  // Keep the wharf and pub floors at quarter-metre spacing.
   const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
     sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
     sheet(432,348,448,376,.25),sheet(313,240,327,258,.25),sheet(1286,555,1312,579,.25),
@@ -89,9 +88,49 @@ export function drivingTerrain(sample,openings,surfaces){
       }
     }
   }
-  return [...bridges,...fine,
-    sheet(-1500,-1500,1750,1250,4),sheet(9000,16500,10500,18000,8),
-    sheet(-27000,-12500,9500,10600,24)]
+  // Use the plot survey's resolution through the city, including open
+  // courts and the full width of the pavement between shop and kerb.
+  const {west,north,east,south,scale}=plotGrid
+  const centre=[west,north,east,south]
+  fine.push(sheet(...centre,1/scale))
+  const oxford=[-1500,-1500,1752,1252],wallingford=[9000,16500,10500,18000]
+  const valley=[-27000,-12504,9500,10600]
+  const inside=([w,n,e,s],x,z,size)=>x>=w&&x+size<=e&&z>=n&&z+size<=s
+
+  // The 24 m valley grid can miss an entire lane. Keep the original
+  // 4 m terrain spacing along surveyed roads and paths, including those
+  // too narrow for a vehicle. Split at the survey grid, not at a bend.
+  const patches=new Map()
+  function mark(x,z){
+    if(!inside(oxford,x,z,24)&&!inside(wallingford,x,z,24))patches.set(x+','+z,[x,z])
+  }
+  for(const [line,width] of streets)for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[u,v]=line[i],n=Math.ceil(Math.hypot(u-x,v-z)/8)
+    const r=width/2+4
+    for(let j=0;j<n;j++){
+      const a=x+(u-x)*(j+.5)/n,b=z+(v-z)*(j+.5)/n
+      for(let l=Math.floor((a-r)/24)*24;l<=a+r;l+=24)
+        for(let t=Math.floor((b-r)/24)*24;t<=b+r;t+=24)mark(l,t)
+    }
+  }
+  // Check each 8 m square within reach of the bank (6 m from its
+  // centre covers all four corners). Keep the finer sheet only where
+  // land meets a void. Aligned 4 m samples suffice on either side.
+  for(const [w,n,e,s] of [valley,wallingford]){
+    for(let x=w;x<e;x+=8)for(let z=Math.floor(n/8)*8;z<s;z+=8){
+      if(inside(centre,x,z,8)||spans.has(x+65536*z))continue
+      const bank=nearestBank(x+4,z+4,false,true)
+      if(!bank&&signedDistance(x+4,z+4)>8)continue
+      mark(Math.floor(x/24)*24,Math.floor(z/24)*24)
+      const tile=sheet(x,z,x+8,z+8,inside(oxford,x,z,8)?1/scale:1)
+      if(tile.data.includes(empty)&&tile.data.some(h=>h!==empty))fine.push(tile)
+    }
+  }
+  for(const [x,z] of patches.values()){
+    const tile=sheet(x,z,x+24,z+24,4)
+    if(tile.data.some(h=>h!==empty))fine.push(tile)
+  }
+  return [...bridges,...fine,sheet(...oxford,4),sheet(...wallingford,4),sheet(...valley,24)]
 }
 
 // A bake visits independent regions in survey order and needs every sample.

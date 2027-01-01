@@ -102,7 +102,14 @@ function goods(item){
   function bow(c,r,drop,width){
     line(c,r,[[0,-drop,-width],[0,-.009,-.073],[0,0,0],[0,-.009,.073],[0,-drop,width]],0,5,28)
   }
-  if(item>=19)cooperKit(model,block,item)
+  if(item===33){
+    // The smith's cross-peen, wedged through the eye of the head.
+    line(0x98613a,.016,[[0,0,-.097],[0,0,.237]])
+    block(0x473f39,0,0,.205,.059,.119,.063)
+    block(0x938f85,0,-.067,.205,.055,.018,.057)
+    block(0x5a5751,0,.069,.205,.024,.031,.057)
+    block(0x6c655a,0,.002,.241,.006,.027,.01)
+  }else if(item>=19)cooperKit(model,block,item)
   else if(item>=13)measure(model,item)
   else if(item===1||item===7){
     loft([[-.358,0,0],[-.352,.103,.153],[-.196,.143,.207],[-.195,.135,.199],

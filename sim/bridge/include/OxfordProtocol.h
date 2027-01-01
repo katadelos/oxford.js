@@ -17,6 +17,9 @@ typedef struct OxfordPose {
     uint32_t flags;
     uint32_t action;
     uint32_t parent;
+    uint32_t power;
+    uint32_t road;
+    uint32_t controls;
 } OxfordPose;
 
 typedef struct OxfordMotion {
@@ -39,10 +42,16 @@ typedef struct OxfordMotion {
     float scale;
     float build;
     float gaze;
+    float heave;
+    float pitch_spring;
+    float roll_spring;
+    float surge;
+    float sway;
+    float gaze_turn;
 } OxfordMotion;
 
 enum {
-    OX_ABI = 1,
+    OX_ABI = 2,
     OX_OK = 0,
     OX_IDLE = 1,
     OX_STOPPED = 2,
@@ -91,6 +100,13 @@ typedef struct OxfordDrayRig {
     float shaft_y;
 } OxfordDrayRig;
 
+typedef struct OxfordCaskRig {
+    float x;
+    float y;
+    float z;
+    float roll;
+} OxfordCaskRig;
+
 typedef struct OxfordLeadRig {
     float slack;
     float between;
@@ -117,6 +133,7 @@ typedef struct OxfordLeadRig {
 #define OX_UNIT_PER_MILLE 1000u
 #define OX_UNIT_GATE_SWING 240u
 #define OX_UNIT_ROUTINE_SLOTS 32u
+#define OX_UNIT_CASK_SECONDS 15u
 
 #define OX_WALK_SPEED_NORMAL 2600u
 #define OX_WALK_SPEED_FAST 6500u
@@ -186,6 +203,7 @@ typedef struct OxfordLeadRig {
 #define OX_KIND_TOWNSPERSON 26u
 #define OX_KIND_BELL 27u
 #define OX_KIND_BEER_ENGINE 28u
+#define OX_KIND_CASK 29u
 
 #define OX_ENTITY_RESIDENT 1u
 #define OX_ENTITY_VEHICLE 1000000000u
@@ -203,6 +221,7 @@ typedef struct OxfordLeadRig {
 #define OX_ENTITY_CYCLE 2810000000u
 #define OX_ENTITY_TOWNSPERSON 2820000000u
 #define OX_ENTITY_BELL 2830000000u
+#define OX_ENTITY_CASK 2840000000u
 #define OX_ENTITY_PLAYER 3000000000u
 #define OX_ENTITY_CROSSING_WALKER 3999999998u
 #define OX_ENTITY_CROSSING_CART 3999999999u
@@ -274,6 +293,13 @@ typedef struct OxfordLeadRig {
 #define OX_COMMAND_LOCK_MANUAL "lock_manual"
 #define OX_COMMAND_LOCK "lock"
 #define OX_COMMAND_WEATHER "weather"
+#define OX_COMMAND_GEAR "gear"
+#define OX_COMMAND_CLUTCH "clutch"
+#define OX_COMMAND_CRANK "crank"
+#define OX_COMMAND_HORN "horn"
+#define OX_COMMAND_LAMPS "lamps"
+#define OX_COMMAND_SIGNAL "signal"
+#define OX_COMMAND_SERVICE "service"
 
 #define OX_EVENT_ACCEPTED "accepted"
 #define OX_EVENT_REFUSED "refused"
@@ -329,6 +355,28 @@ static inline uint32_t ox_unsteady(uint32_t word) { return (word >> 28) & 3u; }
 static inline uint32_t ox_fitted(uint32_t word) { return (word >> 30) & 1u; }
 static inline uint32_t ox_model(uint32_t word) { return (word >> 0) & 65535u; }
 static inline int32_t ox_steering(uint32_t word) { return (int32_t)(word << 0) >> 16; }
+static inline uint32_t ox_rpm(uint32_t word) { return (word >> 0) & 8191u; }
+static inline int32_t ox_gear(uint32_t word) { return (int32_t)(word << 15) >> 28; }
+static inline uint32_t ox_effort(uint32_t word) { return (word >> 17) & 127u; }
+static inline uint32_t ox_skid(uint32_t word) { return (word >> 24) & 127u; }
+static inline uint32_t ox_holding(uint32_t word) { return (word >> 31) & 1u; }
+static inline int32_t ox_front_ride(uint32_t word) { return (int32_t)(word << 24) >> 24; }
+static inline int32_t ox_rear_ride(uint32_t word) { return (int32_t)(word << 16) >> 24; }
+static inline int32_t ox_side_ride(uint32_t word) { return (int32_t)(word << 8) >> 24; }
+static inline uint32_t ox_surface(uint32_t word) { return (word >> 24) & 7u; }
+static inline uint32_t ox_wet(uint32_t word) { return (word >> 27) & 31u; }
+static inline uint32_t ox_horn(uint32_t word) { return (word >> 0) & 1u; }
+static inline uint32_t ox_lamp(uint32_t word) { return (word >> 1) & 1u; }
+static inline int32_t ox_signal(uint32_t word) { return (int32_t)(word << 28) >> 30; }
+static inline uint32_t ox_manual_gears(uint32_t word) { return (word >> 4) & 1u; }
+static inline uint32_t ox_clutch(uint32_t word) { return (word >> 5) & 1u; }
+static inline uint32_t ox_heat(uint32_t word) { return (word >> 6) & 255u; }
+static inline uint32_t ox_wear(uint32_t word) { return (word >> 14) & 127u; }
+static inline uint32_t ox_crank(uint32_t word) { return (word >> 21) & 1u; }
+static inline uint32_t ox_alert(uint32_t word) { return (word >> 22) & 127u; }
+static inline uint32_t ox_braking(uint32_t word) { return (word >> 29) & 1u; }
+static inline uint32_t ox_ford(uint32_t word) { return (word >> 30) & 1u; }
+static inline uint32_t ox_exhausted(uint32_t word) { return (word >> 31) & 1u; }
 static inline int32_t ox_bank(uint32_t word) { return (int32_t)(word << 16) >> 16; }
 static inline int32_t ox_pitch(uint32_t word) { return (int32_t)(word << 0) >> 16; }
 static inline uint32_t ox_train_stopped(uint32_t word) { return (word >> 0) & 1u; }
@@ -346,10 +394,15 @@ static inline uint32_t ox_leaving(uint32_t word) { return (word >> 5) & 1u; }
 static inline uint32_t ox_stopping(uint32_t word) { return (word >> 0) & 1u; }
 static inline uint32_t ox_train_present(uint32_t word) { return (word >> 1) & 1u; }
 static inline uint32_t ox_busy(uint32_t word) { return (word >> 2) & 1u; }
-static inline uint32_t ox_bales(uint32_t word) { return (word >> 0) & 255u; }
+static inline uint32_t ox_dray_load(uint32_t word) { return (word >> 0) & 7u; }
+static inline uint32_t ox_casks(uint32_t word) { return (word >> 3) & 1u; }
+static inline uint32_t ox_parked_dray(uint32_t word) { return (word >> 4) & 1u; }
 static inline int32_t ox_dray_steering(uint32_t word) { return (int32_t)(word << 0) >> 8; }
-static inline uint32_t ox_bale(uint32_t word) { return (word >> 0) & 15u; }
-static inline uint32_t ox_handling(uint32_t word) { return (word >> 4) & 268435455u; }
+static inline uint32_t ox_handling_item(uint32_t word) { return (word >> 0) & 15u; }
+static inline uint32_t ox_handling(uint32_t word) { return (word >> 4) & 134217727u; }
+static inline uint32_t ox_unloading(uint32_t word) { return (word >> 31) & 1u; }
+static inline uint32_t ox_dray_outfit(uint32_t word) { return (word >> 0) & 4095u; }
+static inline uint32_t ox_mate_outfit(uint32_t word) { return (word >> 2) & 4095u; }
 static inline uint32_t ox_airborne(uint32_t word) { return (word >> 0) & 1u; }
 static inline uint32_t ox_delivery(uint32_t word) { return (word >> 0) & 1u; }
 static inline uint32_t ox_reverse_end(uint32_t word) { return (word >> 1) & 1u; }

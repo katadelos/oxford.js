@@ -66,7 +66,7 @@ async function load(asset){
 async function open({wasm,city,config}){
   const [compiled,bytes]=await Promise.all([load(wasm).then(bytes=>WebAssembly.compile(bytes)),load(city)])
   api=(await WebAssembly.instantiate(compiled)).exports
-  if(api.ox_abi()!==1)throw Error('Incompatible Oxford simulation module')
+  if(api.ox_abi()!==2)throw Error('Incompatible Oxford simulation module')
   handle=api.ox_create()
   check(api.ox_describe(handle))
   layout=read()

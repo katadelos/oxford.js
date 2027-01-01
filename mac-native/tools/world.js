@@ -1,3 +1,4 @@
+import '../../tools/sim-preload.js'
 import {cityArchive} from '../../src/core/cityArchive.js'
 import {streetDirectory} from '../../src/core/streetDirectory.js'
 import {setBarkSheet} from '../../src/landscape/v2/treeMaterials.js'

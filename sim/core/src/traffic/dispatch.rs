@@ -720,16 +720,14 @@ fn stop(city: &City, path: &mut Path, x: i32, z: i32, hire: Option<(usize, &[sup
             {
                 return true;
             }
-            city.vehicles[d.model as usize]
-                .footprint(other)
-                .iter()
-                .all(|&[along, r]| {
-                    let (a, b) = super::ahead(other, along);
-                    model.footprint(q).iter().all(|&[s, w]| {
-                        let (c, d) = super::ahead(q, s);
-                        distance(a - c, b - d) > r + w + 250
-                    })
+            let obstacle = &city.vehicles[d.model as usize];
+            obstacle.footprint(other).iter().all(|&[along, r]| {
+                let (a, b) = obstacle.disc(other, along);
+                model.footprint(q).iter().all(|&[s, w]| {
+                    let (c, d) = model.disc(q, s);
+                    distance(a - c, b - d) > r + w + 250
                 })
+            })
         })
     };
     // Do not drag a rigid offset through a bend. Ease into the outer

@@ -6,6 +6,7 @@ use super::*;
 pub(crate) struct Origin {
     player: Option<Pose>,
     motor: Option<Driver>,
+    garage: Vec<garage::Condition>,
     manual: bool,
     cab: Option<Driver>,
     journey: Journey,
@@ -49,6 +50,7 @@ impl Traffic {
         Origin {
             player,
             motor: self.motor.index.map(keep),
+            garage: self.garage.clone(),
             manual: self.motor.manual,
             cab: self
                 .journey
@@ -71,6 +73,7 @@ impl Traffic {
         self.aircraft.clone_from(&origin.aircraft);
         self.journey = origin.journey;
         self.motor.manual = origin.manual;
+        self.garage.clone_from(&origin.garage);
         if let Some(car) = &origin.motor {
             let i = self.motor.index.ok_or("Missing visitor vehicle")?;
             let id = self.drivers[i].pose.id;

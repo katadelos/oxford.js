@@ -16,9 +16,12 @@ typedef struct OxfordCamera {
 // in millimetres, with the same forward, up, right axes as DrivingSpec.
 void ox_camera(OxfordCamera *out, uint32_t kind, uint32_t outside,
                float yaw, float pitch, float bearing, float incline, float bank,
-               int32_t centre, int32_t length, int32_t forward, int32_t height, int32_t right);
+               int32_t centre, int32_t length, int32_t forward, int32_t height, int32_t right,
+               float heave, float pitch_spring, float roll_spring, float surge, float sway,
+               float gaze_turn, float strength);
 // Body relative to the passenger eye, facing the authored cab bench.
-void ox_passenger(OxfordCamera *out, float heading, float facing);
+void ox_passenger(OxfordCamera *out, float heading, float facing, float heave,
+                  float pitch_spring, float roll_spring, float surge, float sway);
 
 #ifdef __cplusplus
 }

@@ -12,6 +12,7 @@ import {aviator,character,coachman,carrier} from '../../src/activity/people/pale
 import {seated} from '../../src/activity/people/rig.js'
 import {figurePose,figurePoint} from './people.js'
 import {transport} from './transport.js'
+import {breweryMachines} from '../../src/activity/breweryMachinery.js'
 import {beerLever,beerPivots} from '../../src/activity/beerEngine.js'
 import {pullAngle} from '../../src/activity/people/pumpStroke.js'
 import {freight} from './freight.js'
@@ -176,12 +177,16 @@ export async function vehicles(actors,ground,write){
       const suffix=standing?'-rank':'',pace=standing?0:cart.speed||2.5
       const box='driver-'+kind+suffix
       if(!clips.has(box)){
-        for(let i=0;i<24;i++){
+        for(let i=0;i<=24;i++){
           // Bake one complete rank gesture. The playback clock sets its
           // duration separately from the individual web driver's tempo.
+          // The final key takes the reins, with the right hand on the
+          // brake on carriages where that grip has been drawn.
+          if(i===24)cart.motion={gaze:1,power:0,controls:0,heave:0,pitchSpring:0,rollSpring:0}
           sample(cart,standing?0:4*stride*i/24,pace,false,standing?i/(24*driverTempo(cart.driver.id)):0)
           pose(box,...driver())
         }
+        cart.motion=null
         clips.add(box)
       }
     }
@@ -223,6 +228,10 @@ export async function vehicles(actors,ground,write){
     const t=j/32,[x,y,z]=packagePosition(i,t)
     return [[-z,y,x],handPosition(i,t,0),handPosition(i,t,1)]
   }))
-  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,transfers,pumps,stride,backStride,tack:Object.keys(Tack)}))
+  const machines=breweryMachines().map(({mesh,...motion})=>{
+    actors.pose(motion.name,mesh)
+    return motion
+  })
+  await write('traffic.json',JSON.stringify({drivers,boxes,anchors,transfers,pumps,machines,stride,backStride,tack:Object.keys(Tack)}))
   console.log(teams.length,'horse teams,',coats.size,'coats,',clips.size,'coach and horse clips')
 }

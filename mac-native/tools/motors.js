@@ -6,10 +6,16 @@ import {journeys} from '../../src/activity/motorRoutes.js'
 import {motorCentre,motorClearance,motorSeat,passengerSeat} from '../../src/activity/motorSeats.js'
 import {teams,teamDimensions} from '../../src/viewer/horseTeam.js'
 import {character,aviator} from '../../src/activity/people/palette.js'
-import {head,motorist,seated} from '../../src/activity/people/rig.js'
+import {head,motorist,seated,signalRight,signalLeft,changeGear,motorBrace} from '../../src/activity/people/rig.js'
 import {figurePoint,figurePose} from './people.js'
 
 const models=[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make))]
+// SimulationDisplay blends from the current grip into one free arm.
+// Keep three steering keys per gesture for the hand left on the wheel.
+const hands=[motorist,signalRight,signalLeft,changeGear,motorBrace].flatMap(clip=>{
+  const steps=clip===motorist?8:2
+  return Array.from({length:steps+1},(_,i)=>[clip,i/steps])
+})
 
 export async function motors(actors,write){
   const vehicles=[]
@@ -43,7 +49,7 @@ export async function motors(actors,write){
     if(!grips.has(key)){
       const clip='motorist-'+grips.size
       grips.set(key,clip)
-      for(let i=0;i<=8;i++)actors.pose(clip,figurePose({...actor,inside:true},motorist,i/8,grip))
+      for(const [gesture,t] of hands)actors.pose(clip,figurePose({...actor,inside:true},gesture,t,grip))
     }
     const journey=journeys.find(j=>j.spec===spec)
     let pivot
@@ -51,13 +57,13 @@ export async function motors(actors,write){
       // Seat the same chauffeur and passengers as motorTraffic. Keep the
       // steering motion independent of passengers resting on the bench.
       const chauffeur=character(journey.driver,journey.role)
-      for(let i=0;i<=8;i++){
-        const person=figurePose(chauffeur,motorist,i/8,grip)
+      for(const [gesture,t] of hands){
+        const person=figurePose(chauffeur,gesture,t,grip)
         person.position.set(...seat)
         person.rotation.y=Math.PI
         person.scale.setScalar(scale)
         const face=person.children.at(-1)
-        if(i===4){
+        if(gesture===motorist&&t===.5){
           person.updateMatrix()
           pivot=neck.clone().applyMatrix4(person.matrix)
           face.applyMatrix4(person.matrix)

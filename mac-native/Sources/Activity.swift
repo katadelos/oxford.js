@@ -151,7 +151,7 @@ private final class Reels {
 }
 
 private struct Placement {
-    let position, rotation, phase: SIMD4<Float>
+    let position, rotation, phase, harness: SIMD4<Float>
 }
 
 private struct Actor {
@@ -225,7 +225,8 @@ final class Activity {
     }
 
     func place(_ name: String, at position: SIMD3<Float>, rotation: simd_quatf, scale: Float, cycles: Float = 0,
-               flight: Bool = false) {
+               flight: Bool = false, blend: (first:Int,second:Int,weight:Float)? = nil,
+               harness: SIMD4<Float> = .zero, firstPerson: Bool = false) {
         guard let clip = clips[name], !clip.frames.isEmpty, cycles.isFinite else { return }
         let delta = position-eye
         let distance = simd_length(delta)
@@ -254,8 +255,11 @@ final class Activity {
         let detail = nearest > distant ? 2 : nearest > close ? 1 : 0
         let frame = (cycles-floor(cycles))*Float(clip.frames.count)
         let i = Int(frame)%clip.frames.count
-        let pose = Placement(position: SIMD4(position,scale), rotation: rotation.vector, phase: SIMD4(frame-floor(frame),Float(clip.rail),0,0))
-        let actor = Actor(clip: clip, first: clip.frames[i], second: clip.frames[(i+1)%clip.frames.count],
+        let a = blend?.first ?? i, b = blend?.second ?? ((i+1)%clip.frames.count)
+        let weight = blend?.weight ?? (frame-floor(frame))
+        let pose = Placement(position: SIMD4(position,scale), rotation: rotation.vector,
+                             phase: SIMD4(weight,Float(clip.rail),firstPerson ? 1 : 0,0), harness: harness)
+        let actor = Actor(clip: clip, first: clip.frames[a], second: clip.frames[b],
                           detail: detail, visible: visible, casts: casts, pose: pose)
         // Start work while the rest of the street is being selected.
         // Only the active colour and shadow levels need their topology.
@@ -273,7 +277,7 @@ final class Activity {
         if detail > 0 && detail <= clip.levels.count && nearest < (detail == 2 ? distant : close) + 6 {
             blocks.request(actor.indices(detail-1),ahead:true)
         }
-        if clip.frames.count > 2 {
+        if clip.frames.count > 2 && blend == nil {
             blocks.request(clip.frames[(i+2)%clip.frames.count],ahead:true)
             blocks.request(clip.frames[(i+clip.frames.count-1)%clip.frames.count],ahead:true)
         }

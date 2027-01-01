@@ -869,12 +869,38 @@ float3 surveyedGround(float2 world, float distance, float pixel, device const ui
 
 struct Fabric { uchar4 tint; half2 uv; };
 struct Keyframe { packed_short3 position; short pad; char4 normal; };
-struct Placement { float4 position, rotation, phase; };
+struct Placement { float4 position, rotation, phase, harness; };
+constant uint coachmanView = 64;
 
 float3 turn(float3 p,float4 q) {
     return p+2*cross(q.xyz,cross(q.xyz,p)+q.w*p);
 }
 float3 actorPoint(float3 local,constant Placement& model) {
+    // Apply the collar load above the planted shoes of the gait clips.
+    // Include the far end of each rein in the same neck and kingbolt
+    // movement, leaving the coachman's hands and the trace eyes fixed.
+    float4 h=model.harness;
+    if(any(h!=float4(0))) {
+        bool cab=h.x>0;
+        float along=cab?local.z:local.x;
+        float x=along-abs(h.x);
+        float shoulder=smoothstep(-.46f,.43f,x);
+        float weight=smoothstep(.20f,1.19f,local.y)*smoothstep(-1.48f,-.82f,x);
+        float neck=smoothstep(.38f,.98f,x)*smoothstep(.96f,1.61f,local.y)*h.z;
+        along+=weight*h.y*mix(.036f,.060f,shoulder)-neck*(local.y-1.58f);
+        local.y+=neck*(x-.52f)-weight*.026f*max(0.f,h.y*(2*shoulder-1));
+        if(h.w!=0) {
+            float pivot=cab?1.38f:1.26f;
+            float angle=h.w*smoothstep(cab?1.67f:2.39f,abs(h.x),along);
+            float d=along-pivot, side=cab?local.x:-local.z;
+            float c=cos(angle),s=sin(angle);
+            along=pivot+d*c-side*s;
+            if(cab) local.x=side*c+d*s;
+            else local.z=-side*c-d*s;
+        }
+        if(cab) local.z=along;
+        else local.x=along;
+    }
     return model.position.xyz+turn(local*model.position.w,model.rotation);
 }
 vertex Surface streetActor(uint i [[vertex_id]], constant View& v [[buffer(0)]],
@@ -893,7 +919,8 @@ vertex Surface streetActor(uint i [[vertex_id]], constant View& v [[buffer(0)]],
     uint finish=uint(colours[i].tint.w)<<8;
     uint mask=(uint(model.phase.y)<<16)|finish|uint(a[i].normal.w);
     // Material coordinates are metres, including the 1:8 packed airship.
-    return {project(p,v),p,turn(n,model.rotation),dye*dye,float2(colours[i].uv),11,uint(a[i].pad),mask,local*model.position.w};
+    uint kind=model.phase.z>0 ? coachmanView : 11u;
+    return {project(p,v),p,turn(n,model.rotation),dye*dye,float2(colours[i].uv),kind,uint(a[i].pad),mask,local*model.position.w};
 }
 vertex float4 actorSun(uint i [[vertex_id]], constant View& v [[buffer(0)]],
                         device const Keyframe *a [[buffer(1)]],device const Keyframe *b [[buffer(2)]],
@@ -1101,8 +1128,15 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
         // roadVertex emits survey strips without labels or bake codes.
         s.kind=8;
         s.bake=s.label=0;
-    } else if(actorPass) s.kind=11;
-    else if(materialKind) s.kind=materialKind;
+    } else if(actorPass) {
+        // The driver, reins and whip share a clip. Hide the head around
+        // the eye, retaining the hands on the box and the full shadow.
+        if(s.kind==coachmanView) {
+            float3 offset=s.world-v.eye.xyz;
+            if(offset.y>-.22f && dot(offset.xz,offset.xz)<.25f) discard_fragment();
+        }
+        s.kind=11;
+    } else if(materialKind) s.kind=materialKind;
     bool box=!actorPass && (s.bake&boxChart) &&
              (s.kind<=4 || (s.kind>=12 && s.kind<=14) || (s.kind>=32 && s.kind<=54));
     float2 extent=float2(as_type<half2>(s.label));
@@ -1525,9 +1559,8 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
 #if defined(__ENVIRONMENT_TV_OS_VERSION_MIN_REQUIRED__)
                        texture2d<uint> contacts [[texture(6)]],
                        texture2d<half> clouds [[texture(8)]],
-#else
-                       constant VehicleField& wheels [[buffer(3)]],
 #endif
+                       constant VehicleField& wheels [[buffer(3)]],
                        texture3d<half> sunlight [[texture(13)]],
                        constant EyeResponse& exposure [[buffer(2)]]) {
     constexpr sampler tap(coord::normalized,address::clamp_to_edge,filter::linear);
@@ -1706,6 +1739,15 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
         if ((v.weather.z==4 || v.weather.z==5) && z<15. && shade.y>0. && panes.sample(nearest,uv)<=.04f/z)
             colour+=shade.y*impact(p,s.ray,z,pixel,scale,v,depth,roof);
 #endif
+    }
+    if(wheels.headlamps[0].w>0) {
+        float3 delta=z*s.ray;
+        float3 n=cross(dfdy(delta),dfdx(delta));
+        if(z<62.f) {
+            n*=rsqrt(max(1.e-18f,dot(n,n)));
+            if(dot(n,s.ray)>0) n=-n;
+            colour+=roadLamps(v.eye.xyz+delta,n,colour,wheels,v,depth)*(1-smoothstep(48.f,62.f,z));
+        }
     }
     if(inFlight && !border)
         colour*=aircraftShade(s.ray,z,pixel,scale,v,craft,aircraft,depth,sun,district);

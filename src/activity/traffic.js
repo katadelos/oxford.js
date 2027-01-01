@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Bits} from '../engine/simulation/protocol.js'
 import {stable,pairs} from './coats.js'
 import {tradeCart} from './cart.js'
 import {consignments,packages,packagePosition,wharfHands} from './wharfCart.js'
@@ -8,9 +9,9 @@ import {bit,terret,padRing} from './harness.js'
 import {coachParts,hansomDoors} from './coachwork.js'
 import {stableHorses,shoeShadows} from './stableHorses.js'
 import {stableHands} from './stableHands.js'
-import {driving,waiting,cab,rank as rankSeat,boxDrive,boxWait,palm,reinGrip,forearm} from './people/rig.js'
+import {coachHands,palm,reinGrip,forearm} from './people/rig.js'
 import {stepHorse,stride,backStride,jointCount,carriage,witherJoint,brushJoint,
-  single,pair} from './horse.js'
+  single,pair,draught} from './horse.js'
 import {nextInstance} from './figures.js'
 
 const tau=Math.PI*2
@@ -118,10 +119,12 @@ function drivers(crowd,rails,whips){
       const lead=Math.atan2(Math.sin(change),Math.cos(change))*.42/dt
       p.lead=T.MathUtils.damp(p.lead,weight*T.MathUtils.clamp(lead,-.45,.45),6,dt)
     }else p.lead=0
+    if(cart.source.motion)p.lead-=.4*Bits.signal(cart.source.motion.controls)
     p.lastTime=time;p.lastYaw=yaw
     p.cycle=cart.odometer/(4*stride)+p.phase
     p.restCycle=time*driverTempo(p.id)+p.phase
     p.weight=weight
+    coachHands(p,cart.kind,cart.source.motion?.gaze)
     crowd.seated(p,root,driverSeat(cart.kind),d<48?(cart.kind?grips:hands):null)
     if(d>=48)return
     links=p.reinLinks??=[]
@@ -140,7 +143,8 @@ function drivers(crowd,rails,whips){
         fist.set(0,-side*.017,side*.012).applyMatrix3(frame).add(grips[1].point)
         rein(fist,loop,.024+.02*side,4)
       }else fist.copy(hands[i].point)
-      const slack=.014+(1-weight)*(.032+.013*Math.sin(tau*p.restCycle+side))
+      const contact=Math.max(0,-draught(cart.source.motion),side*(cart.source.motion?.steer??0))
+      const slack=(.014+(1-weight)*(.032+.013*Math.sin(tau*p.restCycle+side)))*(1-.82*contact)
       toPad(rigs[paired?1-i:0],side,slack,paired)
       if(paired){
         // Each rein works the same side of both mouths. The short
@@ -191,18 +195,25 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   root.multiply(matrix.makeRotationX(cart.roll))
   pivot(frames[1],rearAxle(cart.kind),.73,gear.rearRoll).premultiply(root)
   if(gear.tip)root.multiply(matrix.makeRotationZ(gear.tip).setPosition(gear.tipX,gear.tipY,0))
-  if(cart.kind==='hansom')hansomDoors(frames,gear)
   for(const {bones,offset,phase} of horses){
     const run=gear.distance-offset*gear.sweep+phase*(cart.backing?-backStride:stride)+(source.strideOffset??0)
     bones[0].copy(shafts).multiply(matrix.makeTranslation(0,0,offset))
-    stepHorse(bones,run,cart.pace,0,elevation,bones[0],cart.backing?cart:null)
-    carriage(bones,time+phase*11,cart.backing?-run*stride/backStride:run,cart.pace,0,cart.driver.lead)
+    stepHorse(bones,run,cart.pace,0,elevation,bones[0],cart.backing?cart:null,source.motion)
+    carriage(bones,time+phase*11,cart.backing?-run*stride/backStride:run,cart.pace,0,cart.driver.lead,0,0,source.motion)
     // Keep the long brush out of the forward footboard on box-seat cabs.
     if(cart.frontY!==undefined&&horses.length===1){
       matrix.makeScale(1,.69,1).setPosition(.061,.31*1.066,0)
       bones[brushJoint].multiply(matrix)
     }
   }
+  // Apply the deflection above the leaf springs. The unsprung shafts,
+  // rolling axles and hoof stations keep their own attitudes.
+  const ride=source.motion
+  if(ride){
+    root.multiply(matrix.makeRotationZ(ride.pitchSpring).setPosition(0,ride.heave,0))
+      .multiply(matrix.makeRotationX(-ride.rollSpring))
+  }
+  if(cart.kind==='hansom')hansomDoors(frames,gear)
   if(source.seated!==false)seatDriver(cart,time,weight,d,yaw)
   else if(source.coachman?.action==='climb')hands.groom(source.coachman,null,time,shade,root)
   if(source.passenger)hands.fare(source.passenger,root,time,shade)
@@ -283,8 +294,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       pieces.push({...horse(coat,paired),...(paired?pair:single)[i],bones:rigs[i]})
     })
     costumes.set(driver,pieces)
-    driver.clip=kind==='hansom'?cab:kind?boxDrive:driving
-    driver.rest=kind==='hansom'?rankSeat:kind?boxWait:waiting
+    coachHands(driver,kind,0)
   }
   for(const cart of carts)if(!cart.motor)outfit(cart)
   // The player steers on the display clock. Share the street's coachwork,
@@ -330,13 +340,20 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
       bounds.radius=27
       if(visible(bounds)||lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<39**2)){
         yardLight=!lamps.length||lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<39**2)
-        for(const h of yard.horses)if(!h.away){
-          const y=elevation(h.x,h.z)
-          h.distance=eye.distanceTo(bounds.center.set(h.x,y+1,h.z))
-          if(yardLight&&lamps.length)casters.push(bounds.center.clone())
-        }
       }
       bounds.radius=3.8
+    }
+    // Resting horses also occupy the brewery stalls, a separate yard
+    // with its own sightlines and lamps.
+    if(yard)for(const h of yard.horses){
+      h.casting=undefined
+      if(h.away||(eye.x-h.x)**2+(eye.z-h.z)**2>112**2)continue
+      bounds.center.set(h.x,elevation(h.x,h.z)+1,h.z)
+      const lit=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<16**2)
+      if(!lit&&!visible(bounds))continue
+      h.distance=eye.distanceTo(bounds.center)
+      h.casting=lit||!lamps.length
+      if(lit)casters.push(bounds.center.clone())
     }
     motors?.hide()
     for(const cart of displayed){
@@ -383,8 +400,8 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
     }
   }
   function render(casting,shade,displayTime=service.seconds){
+    if(yard)for(const h of yard.horses)if(casting===h.casting)loose.draw(h,displayTime,shade,h.distance)
     if(yard&&casting===yardLight){
-      for(const h of yard.horses)if(!h.away)loose.draw(h,displayTime,shade,h.distance)
       for(const p of yard.hands){
         if(p.cart?.seated||p.action==='climb'||p.x===undefined)continue
         hands.groom(p,p.horse,displayTime,shade)

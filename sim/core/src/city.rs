@@ -1,7 +1,20 @@
 //! Physical data is immutable. All distances are survey millimetres, all times ticks.
-use crate::{HZ, UNIT};
+use crate::protocol::unit;
 use bincode::Options;
 use serde::{Deserialize, Serialize};
+
+#[path = "city/banks.rs"]
+pub(crate) mod banks;
+#[path = "city/roads.rs"]
+pub(crate) mod roads;
+#[path = "city/services.rs"]
+mod services;
+use roads::{Draft, Pavement, Power};
+
+pub const HZ: u64 = unit::HZ as u64;
+pub const DAY: u64 = 86400 * HZ;
+pub const UNIT: i32 = unit::DIRECTION as i32;
+pub(crate) const CASK_TICKS: u64 = unit::CASK_SECONDS as u64 * HZ;
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -113,6 +126,8 @@ pub struct Vehicle {
     pub vehicle: String,
     pub discs: Vec<[i32; 2]>,
     pub service: RoadService,
+    pub(crate) draft: Option<Draft>,
+    pub(crate) power: Option<Power>,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Stand {
@@ -261,13 +276,14 @@ pub struct City {
     pub roofs: Vec<[i32; 7]>,
     pub activities: Vec<Activity>,
     pub terrain: Vec<Terrain>,
+    pub pavement: Pavement,
     pub banks: Vec<Bank>,
     /// East, south, exclusive east end (10 cm grid), entry range and floor (mm).
     pub decks: Vec<[i32; 6]>,
     #[serde(skip)]
     pub identity: u64,
     #[serde(skip)]
-    pub(crate) space: crate::space::Space,
+    pub(crate) space: super::Space,
 }
 
 pub(crate) fn distance(x: i32, z: i32) -> i32 {
@@ -342,7 +358,7 @@ pub(crate) fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|e| e.to_string())?;
     Ok((key, value))
 }
-const WORLD: &[u8; 8] = b"OXWORLD7";
+const WORLD: &[u8; 8] = b"OXWORLD8";
 fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }
@@ -356,7 +372,7 @@ impl City {
                 || !(1..=2_000_000).contains(&(bottom - top))
                 || !bank.origin.iter().all(|x| x.abs() <= 100_000.)
                 || !((c * c + s * s - 1.).abs() < 1e-10)
-                || !crate::landscape::valid_sections(&bank.recipe)
+                || !banks::valid_sections(&bank.recipe)
             {
                 return Err("Invalid river bank survey".into());
             }
@@ -401,7 +417,7 @@ impl City {
         }) {
             return Err("Invalid route".into());
         }
-        crate::services::validate_city(self)?;
+        services::validate_city(self)?;
         let scheduled = |route: u32, kind: &str| {
             self.routes
                 .get(route as usize)
@@ -409,6 +425,12 @@ impl City {
         };
         for (id, v) in self.vehicles.iter().enumerate() {
             if id != v.id as usize
+                || v.draft.is_some_and(|d| !d.valid())
+                || v.power.as_ref().is_some_and(|e| !e.valid())
+                || v.draft.is_some() == v.power.is_some()
+                || v.power.is_some()
+                    != (matches!(v.service, RoadService::Motor(_))
+                        || v.driving().is_some_and(|s| !s.team))
                 || v.discs.is_empty()
                 || v.discs
                     .iter()
@@ -481,11 +503,10 @@ impl City {
         self.validate()?;
         encode(WORLD, self)
     }
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+    pub(crate) fn unpack(bytes: &[u8]) -> Result<Self, String> {
         let (key, mut city) = decode::<Self>(WORLD, bytes)?;
         city.identity = key;
         city.validate()?;
-        city.space = crate::space::Space::new(&city)?;
         Ok(city)
     }
 }

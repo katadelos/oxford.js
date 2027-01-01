@@ -130,8 +130,20 @@ function barGrip(out,i,spine,bar){
 // C. Morley Knight, Hints on Driving (1902), figs 2–3. Use the taught
 // hold on the cabs: both reins through the left fist, whip in the right.
 // The carriers keep a rein in each hand, another common street hold.
-function holdReins(out,i,spine,cycle,waiting,coach,cab){
+function holdReins(out,i,spine,cycle,waiting,coach,cab,clip){
   const side=2*i-1
+  if(clip>=rig.cartHold&&clip<=rig.wagonetteStop){
+    // Transform the leather grips to the coachman's frame at the box.
+    // Victoria uses the high bent rod (coachwork.js). The two open
+    // carriages have different lever stations along the same rack.
+    let hand
+    if(!i&&clip===rig.victoriaStop)hand=new T.Vector3(-.37,.424,.09)
+    else if(!i&&(clip===rig.landauStop||clip===rig.wagonetteStop))
+      hand=new T.Vector3(-.445,.35,clip===rig.landauStop?-.04:-.084)
+    else hand=new T.Vector3(side*(coach?.085:.127),.907+(cab?.112:0),.241+.017*side)
+    reachHand(out,i,spine,hand,{curl:1.1,palm:new T.Vector3(...(coach?rig.reinGrip:rig.palm)(side))})
+    return
+  }
   if(coach){
     const take=smoothstep(sin(cycle-.41),.25,.97)
     const lift=(cab?.112:0)+(waiting?-.027:.012*sin(4*cycle-.27))
@@ -304,8 +316,8 @@ function platformHand(out,i,spine,cycle,driver,boarding){
 }
 
 const morrisGrip={radius:.178,reach:.444,tilt:-Math.atan2(.62,.785)}
-export function motoristPose(phase,grip){
-  return pose(rig.motorist,phase,grip)
+export function motoristPose(phase,grip,clip){
+  return pose(clip,phase,grip)
 }
 
 function pose(clip,phase,grip=morrisGrip){
@@ -322,11 +334,12 @@ function pose(clip,phase,grip=morrisGrip){
   const hitching=clip>=rig.rubDown&&clip<=rig.offerPail
   const climbing=clip===rig.boardCab||clip===rig.climbBox,ducking=clip===rig.stoop
   const carrying=clip===rig.carry||clip===rig.hold||clip===rig.carryCrate
-  const cab=clip===rig.rank||clip===rig.cab
-  const coach=cab||clip===rig.boxDrive||clip===rig.boxWait
-  const motoring=clip===rig.motorist
+  const cab=clip===rig.rank||clip===rig.cab||clip===rig.cabHold
+  const coach=cab||clip===rig.boxDrive||clip===rig.boxWait||clip>=rig.boxHold&&clip<=rig.wagonetteStop
+  const signalling=clip===rig.signalRight||clip===rig.signalLeft
+  const motoring=clip===rig.motorist||signalling||clip===rig.changeGear||clip===rig.motorBrace
   const waiting=clip===rig.waiting||clip===rig.rank||clip===rig.boxWait
-  const driving=clip===rig.driving||coach||waiting||motoring
+  const driving=clip===rig.driving||clip===rig.cartHold||coach||waiting||motoring
   const platform=clip===rig.tramDrive||clip===rig.collectFare,boarding=clip===rig.tramStep
   const tram=clip===rig.tramSeat||clip===rig.tramWatch
   const pub=clip>=rig.seatSip&&clip<=rig.barTurn||clip===rig.capePull
@@ -457,9 +470,13 @@ function pose(clip,phase,grip=morrisGrip){
     roll=.051*sin(cycle-.22)
     bounce=.009*sin(2*cycle)
   }else if(motoring){
-    lean=.106
+    lean=clip===rig.motorBrace?.211:.106
     scan=-.63*(phase-.5)
     twist=scan*.17
+  }else if(clip>=rig.cartHold&&clip<=rig.wagonetteStop){
+    lean=-.034
+    roll=clip>=rig.victoriaStop?.108:0
+    twist=-.066
   }else if(driving){
     // Four strides per clip. The seat stays on the box as the torso
     // absorbs road movement and the hands respond to the horse.
@@ -557,13 +574,25 @@ function pose(clip,phase,grip=morrisGrip){
     }
     if(sitting||clip===rig.pilot){
       if(motoring){
+        // A right-hand drive signal clears the side of the car. The
+        // two gestures and the gear lever reach are illustrative.
+        if(!i&&signalling){
+          const hand=new T.Vector3(-.18,1.334,0).applyMatrix4(spine)
+          hand.add(clip===rig.signalRight?new T.Vector3(-.61,.026,.08):new T.Vector3(-.41,.26,.145))
+          reachHand(out,i,spine,hand,{curl:.08})
+          continue
+        }
+        if(i&&clip===rig.changeGear){
+          reachHand(out,i,spine,new T.Vector3(.246,.576,.342),{curl:.97})
+          continue
+        }
         // The patron faces +Z. Tilt both grips into the plane of the
         // wheel and sample the clip by steering angle, not elapsed time.
         const angle=(phase-.5)*2+side*.23
         const h=side*grip.radius*sin(angle)
         const hand=new T.Vector3(side*grip.radius*cos(angle),.881+cos(grip.tilt)*h,grip.reach-sin(grip.tilt)*h)
         reachHand(out,i,spine,hand,{curl:1.1})
-      }else if(driving)holdReins(out,i,spine,cycle,waiting,coach,cab)
+      }else if(driving)holdReins(out,i,spine,cycle,waiting,coach,cab,clip)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else barGrip(out,i,spine,rig.controls)
       continue
@@ -634,7 +663,7 @@ function pose(clip,phase,grip=morrisGrip){
       const cloth=new T.Vector3(side*rig.hipOffset,.56,.179).applyMatrix4(out[rig.coatHem+i])
       easeHem=max(easeHem,leg.z-cloth.z)
     }
-    const curl=driving||carrying||steering&&!i||stable||pram||dog&&i?.73:pub?.55:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
+    const curl=signalling&&!i?.08:driving||carrying||steering&&!i||stable||pram||dog&&i?.73:pub?.55:working?.42:keys?.26:.15+.079*cos(cycle-.15+PI*i)
     out[rig.tips+i]=out[rig.fingers+i].clone().multiply(pivot(.216*side,.671,.103,0,0,-side*curl))
   }
   // A fastening just above the knees lifts both quarters together.

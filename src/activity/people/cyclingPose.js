@@ -3,7 +3,7 @@ import * as rig from './rig.js'
 
 // In the road frame the chain runs to the rear (-X), a forward turn is
 // clockwise about Z, and the rider's outstretched hands face +X.
-export const crank={x:-.08,y:.303,r:.163,ratio:4.55}
+export const crank={x:-.08,y:.303,r:.163}
 export const bar={x:.34,y:1.057,z:.219}
 export function cyclingPose(out,clip,phase,leg,reachHand,pivot){
   const balancing=clip===rig.balancing,a=2*Math.PI*phase

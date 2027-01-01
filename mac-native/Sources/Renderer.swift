@@ -1232,8 +1232,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             let pipeline = flight == nil ? (clear ? clearSky : develop) : (clear ? clearFlight : flightDevelop)
             #else
             let pipeline = flight == nil ? develop : flightDevelop
-            finish.setFragmentBytes(wheels.bytes,length:wheels.length,index:3)
             #endif
+            finish.setFragmentBytes(wheels.bytes,length:wheels.length,index:3)
             finish.setRenderPipelineState(pipeline)
             if var flight {
                 finish.setFragmentBytes(&flight,length:MemoryLayout<Airship.Sunlight>.stride,index:5)

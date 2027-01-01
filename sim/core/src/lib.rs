@@ -13,15 +13,13 @@ use population::Population;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use services::Services;
+use space::Space;
 use std::sync::Arc;
 use traffic::Traffic;
 
-pub const HZ: u64 = unit::HZ as u64;
-pub const DAY: u64 = 86400 * HZ;
-pub const UNIT: i32 = unit::DIRECTION as i32;
-const SESSION: &[u8; 8] = b"OXSESS03";
+const SESSION: &[u8; 8] = b"OXSESS04";
 const RULES: &str = env!("OXFORD_RULES");
-use protocol::{command, entity, entity::PLAYER, event, unit};
+use protocol::{command, entity, entity::PLAYER, event};
 const MAX_TICK: u64 = DAY * 365 * 100;
 
 pub use protocol::Pose;
@@ -201,6 +199,7 @@ impl Simulation {
         traffic.obstacles(&city, &mut obstacles);
         services.obstacles(&city, &mut obstacles);
         let population = Population::new(&city, &config, &obstacles);
+        traffic.crew_drays(&city, &population);
         let state = State {
             tick,
             cursor: 0,
@@ -345,9 +344,15 @@ impl Simulation {
         s.crossings.obstacles(city, &mut self.obstacles);
         s.services.obstacles(city, &mut self.obstacles);
         s.population
-            .works_step(city, now, &mut self.obstacles, events);
-        s.traffic
-            .tick(city, now, &s.population, &self.obstacles, events);
+            .works_step(city, now, &s.traffic, &mut self.obstacles, events);
+        s.traffic.tick(
+            city,
+            now,
+            &s.population,
+            &self.obstacles,
+            &s.weather,
+            events,
+        );
         s.traffic.obstacles(city, &mut self.obstacles);
         // Set passengers down before routing so the walk from the kerb
         // can begin on the very tick they leave their cab.
@@ -490,7 +495,7 @@ impl Simulation {
     pub fn resident_pose(&self, id: u32) -> Option<Pose> {
         self.state
             .population
-            .resident_pose(&self.city, self.tick(), id)
+            .resident_pose(&self.city, &self.state.traffic, self.tick(), id)
     }
     pub fn sample(&self, x: i32, z: i32, radius: i32) -> Vec<Pose> {
         let mut out = Vec::new();
@@ -515,7 +520,12 @@ impl Simulation {
         self.state
             .services
             .sample(city, tick, x, z, r, parent, &mut out);
-        self.state.population.sample(city, tick, x, z, r, &mut out);
+        for p in &mut out {
+            self.state.traffic.surface_transport(city, p);
+        }
+        self.state
+            .population
+            .sample(city, &self.state.traffic, tick, x, z, r, &mut out);
         out
     }
     pub fn inspect(&self, id: u32) -> Value {
@@ -530,7 +540,7 @@ impl Simulation {
                 "vehicles":c.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
                 "garage":c.vehicles.iter().filter(|v|v.driving().is_some()).map(|v|v.id).collect::<Vec<_>>(),
                 "mounts":c.vehicles.iter().map(|v|v.driving().map(|d|json!({
-                    "centre":d.centre,"length":d.length,"eye":d.eye,"top":d.top,"reverse":d.reverse
+                    "centre":d.centre,"length":d.length,"eye":d.eye,"top":d.top,"reverse":d.reverse,"gears":d.gears.len()
                 }))).collect::<Vec<_>>(),
                 "cabEyes":c.seats.iter().map(|s|(&s.kind, s.seat)).collect::<std::collections::BTreeMap<_,_>>(),
                 "aisles":c.routes.iter().map(|r|(r.kind=="train").then(||r.aisle())).collect::<Vec<_>>(),
@@ -542,12 +552,15 @@ impl Simulation {
             });
         }
         if id <= self.config.count {
-            return self.state.population.inspect(&self.city, self.tick(), id);
+            return self
+                .state
+                .population
+                .inspect(&self.city, &self.state.traffic, self.tick(), id);
         }
         if let Some(data) = self.state.services.inspect(&self.city, id) {
             return data;
         }
-        if let Some(data) = self.state.traffic.inspect(id) {
+        if let Some(data) = self.state.traffic.inspect(&self.city, id) {
             return data;
         }
         let mut matched = None;

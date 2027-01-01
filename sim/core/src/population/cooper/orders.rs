@@ -313,6 +313,6 @@ pub(super) fn pavement(city: &City, id: u32, v: &Collection, tick: u64) -> Pose 
         } else {
             0
         },
-        parent: 0,
+        ..Pose::default()
     }
 }

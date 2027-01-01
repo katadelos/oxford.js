@@ -5,17 +5,18 @@ import {plotIndex} from '../src/survey/plotIndex.js'
 import {siteBlocks,yardBlocks,residentObstacles,clearSites} from '../src/world/obstacles.js'
 import {walkingGround} from '../src/survey/walkingGround.js'
 import {doorStride} from '../src/activity/doors.js'
-import {openLeaf,knobStation} from '../src/architecture/doorLeaf.js'
+import {leafBoxes} from './survey-units.js'
 import {uses} from '../src/activity/walks.js'
-import {heightAt,reserveTerrain} from '../src/landscape/terrain.js'
+import {heightAt} from '../src/landscape/terrain.js'
 import {mm,survey,axis} from './survey-units.js'
 export {mm,survey,axis}
 import {world} from '../src/survey/southRoads.js'
 import {surveyed} from '../src/survey/coverage.js'
+import {southWater} from '../src/survey/southGround.js'
 import {crossesWater,randolphThreshold,survey as floors} from '../src/survey/levels.js'
 import {publicHouses} from '../src/survey/publicHouses.js'
 import {inValleyWater} from '../src/water/valley.js'
-import {drivingTerrain} from './sim-terrain.js'
+import {physicalTerrain} from './sim-terrain.js'
 import {goodsLevel} from '../src/districts/west/goodsLevels.js'
 import {canalLevel} from '../src/survey/lockSites.js'
 import {eagleThreshold} from '../src/districts/north/eagleLevels.js'
@@ -32,7 +33,6 @@ async function read(key,options){
 // Keep the west and Oxford panel order at every overlap. A route may
 // span any number of district pages without loading a single render tile.
 export async function loadGround({withFittings=false}={}){
-  const ready=reserveTerrain(0,0,true)
   const pages=[],blocks=[],herd=[],plots=plotIndex()
   let fittings
   plots.physical={register(directory,length){
@@ -53,16 +53,15 @@ export async function loadGround({withFittings=false}={}){
   }
   residentObstacles(siteBlocks,sites)
   residentObstacles(yardBlocks,yards)
-  await ready
   return {...walkingGround(blocks,plots,clearSites),plots,herd,fittings}
 }
 
 export async function physicalSurvey(){
   const ground=await loadGround({withFittings:true})
   const {doors,thresholds,leaves}=await entrances()
-  const terrain=drivingTerrain((a,b)=>{
+  const terrain=physicalTerrain((a,b)=>{
     const [x,z]=world(a,b)
-    if(!surveyed(a,b,x,z)||inValleyWater(a,b)&&!crossesWater(a,b))return null
+    if(!surveyed(a,b,x,z)||southWater(a,b)||inValleyWater(a,b)&&!crossesWater(a,b))return null
     if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
     return ground.elevation(x,z)
   },[...doors,...thresholds].filter(d=>d.through),floors.bounds())
@@ -109,17 +108,7 @@ async function entrances(){
       for(const row of rows)(row.node>=0?doors:thresholds).push(row)
   }
   if(!doors.length)throw Error('No accessible doors in physical survey')
-  // Keep the shoulder probe clear of the door and the projecting knob.
-  // Use the same inward quarter-turn as the painted leaf and its glass.
-  const leaves=[]
-  for(const d of thresholds)if(d.through){
-    const {x,z,s,c}=openLeaf(d.x/1000,d.z/1000,d.dx/1e6,d.dz/1e6,d.width/1000,d.right)
-    const span=d.width-12
-    const box=(u,v,w,h)=>leaves.push([Math.round(1000*x+c*u+s*v),Math.round(1000*z-s*u+c*v),
-      Math.round(c*1e6),Math.round(-s*1e6),w,h])
-    box(0,0,Math.round(span/2),30)
-    box((d.right?-1:1)*span*(knobStation(d.kind)-.5),69,36,39)
-  }
+  const leaves=leafBoxes(thresholds)
   // Bespoke and paired leaves already contribute their own obstacles.
   const paired=publicHouses.flatMap(({origin,rise,thresholds=[]})=>
     thresholds.map(t=>({...t,level:()=>heightAt(...world(...origin))+rise})))

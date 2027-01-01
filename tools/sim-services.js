@@ -1,6 +1,8 @@
 import {mm,survey,axis} from './sim-survey.js'
 import {wharfRoute} from './sim-wharf.js'
+import {beerRounds} from './sim-breweries.js'
 import {trafficPlan} from './sim-traffic.js'
+import {motorData} from './sim-motors.js'
 import {morris} from '../src/activity/bullnose.js'
 import {motorCentre,motorEye} from '../src/activity/motorSeats.js'
 import {journeys} from '../src/activity/motorRoutes.js'
@@ -26,6 +28,38 @@ import {wildlife} from './sim-wildlife.js'
 
 const ticks=t=>Math.round(t*60)
 const point=({x,z,y})=>[...survey(x,z),mm(y)]
+
+// Estimates for the drawn weight including the driver, possible load,
+// weight per horse (kg), wheel brake force (N) and comfortable upper
+// trot / rein-back (m/s). The shafts, axles and pairing follow the rigs.
+const teamsAtWork={
+  hansom:  [365, 75,520,  0,5.35,.85],
+  victoria:[495, 75,560,510,4.85,.73],
+  brougham:[630, 75,585,620,4.42,.68],
+  landau:  [785, 75,555,840,5.15,.72],
+  wagonette:[720,75,580,760,4.76,.65],
+  cart:    [390,220,625,  0,3.78,.62],
+  'coal-cart': [445,820,740,570,2.62,.51],
+  'goods-cart':[410,480,680,450,3.14,.58],
+  dray:    [805,520,780,950,3.24,.49]
+}
+
+function draught(kind){
+  const [mass,cargo,horse,brake]=teamsAtWork[kind]
+  const rear=kind==='dray'?-1260:mm(rearAxle(kind))
+  const pivot=kind==='dray'?1260:rear?1380:0
+  return {mass,cargo,horse,brake,rear,pivot,count:cabTypes[kind]?.pair?2:1}
+}
+
+function teamDiscs(kind){
+  // The dray bed is centred between axles, with a single horse on
+  // long shafts. Other turntables and the rigid carts share their
+  // measured envelopes with the cab dispatcher.
+  if(kind==='dray')return [[-1260,1060],[-420,1060],[420,1060],[1260,1060],
+    [2120,790],[2980,640],[3800,690],[4550,650],[5300,550]]
+  const {offsets,radii}=envelope({kind})
+  return offsets.map((at,i)=>[mm(at),mm(radii[i])])
+}
 
 export function gateRoute({x,z},{period,enter,span,destination}){
   // The keeper clocks the leading and trailing ends of the consist.
@@ -76,6 +110,8 @@ function streetServices(routes,{elevation,streetClear,plots}){
   const vehicles=fleet.map(cart=>{
     const {offsets,radii}=envelope(cart)
     return {id:cart.id,vehicle:cart.motor?.spec.make??cart.kind??cart.consignment??'carrier',service:service(cart),
+      ...cart.motor?{power:motorData(cart.motor.spec,cart.motor.passengers.length)}:
+        {draft:draught(cart.kind??cart.consignment??'cart')},
       discs:offsets.map((at,i)=>[mm(at),mm(radii[i])])}
   })
   // Use the atlas order for portable drive commands. Selectable rigs share a
@@ -83,10 +119,11 @@ function streetServices(routes,{elevation,streetClear,plots}){
   const motors=[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make,'en'))]
   for(const spec of [...motors,...teams]){
     const {make,width,length,kind,drive}=spec
+    const draft=kind?draught(kind):null
     let wheelbase,track,centre,eye
     if(kind){
       const rig=teamDimensions(kind)
-      wheelbase=rig.wheelbase
+      wheelbase=draft.pivot?(draft.pivot-draft.rear)/1000:2.91
       track=rig.track
       centre=rig.setback
       eye=[centre-rig.view[2],rig.view[1],rig.view[0]]
@@ -98,13 +135,14 @@ function streetServices(routes,{elevation,streetClear,plots}){
       eye=motorEye(rig.driver)
     }
     const span=length-width,count=Math.ceil(span/(width*.4))
-    const discs=Array.from({length:count+1},(_,i)=>[mm(centre+span*(i/count-.5)),mm(width/2)])
+    const discs=kind?teamDiscs(kind):Array.from({length:count+1},(_,i)=>[mm(centre+span*(i/count-.5)),mm(width/2)])
     // Road speeds at the same engine speed in every gear, including reverse.
     const speed=ratio=>mm(drive.top*drive.gears.at(-1)/ratio)
-    vehicles.push({id:vehicles.length,vehicle:make,discs,
+    vehicles.push({id:vehicles.length,vehicle:make,discs,...kind?{draft}:{power:motorData(spec)},
       service:{drive:{team:!!kind,centre:mm(centre),eye:eye.map(mm),width:mm(width),length:mm(length),
-        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?.48:spec.radius),top:mm(kind?5.35:drive.top),
-        gears:kind?[]:drive.gears.map(speed),reverse:kind?850:speed(drive.reverse)}}})
+        track:mm(track),wheelbase:mm(wheelbase),radius:mm(kind?kind==='dray'?.52:.73:spec.radius),
+        top:mm(kind?teamsAtWork[kind][4]:drive.top),gears:kind?[]:drive.gears.map(speed),
+        reverse:kind?mm(teamsAtWork[kind][5]):speed(drive.reverse)}}})
   }
   return {ranks,vehicles,seats}
 }
@@ -236,7 +274,7 @@ export function services(ground){
   const routes=timetable.map(railService)
   const locks=canalServices(routes)
   const streets=streetServices(routes,ground)
-  routes.push(freight(ground),...yardOrders.map(shunt))
+  routes.push(freight(ground),...beerRounds(ground),...yardOrders.map(shunt))
   for(const {path,count,speed,first} of puntRoutes(level).routes){
     const points=path.getSpacedPoints(Math.ceil(path.getLength())).map(point)
     routes.push({kind:'punt',name:'Punts '+first,points,speed:mm(speed),stops:[],start:first,count})

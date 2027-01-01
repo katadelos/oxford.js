@@ -1,74 +1,35 @@
 //! Closed, surveyed circuits whose progress can be evaluated from the
 //! committed tick. No ticking or geometry residency is needed to query one.
 use super::{lerp, on_line, point};
+use crate::city::CASK_TICKS;
 use crate::{City, DAY, HZ, Pose, Route};
 
 use crate::protocol::{bits, entity::ROUTINE as FIRST, kind, unit::ROUTINE_SLOTS as SLOTS};
 
-pub(super) fn valid(r: &Route) -> bool {
-    if r.kind == "photographer" {
-        return (1..=DAY).contains(&r.period)
-            && !r.stops.is_empty()
-            && r.stops[0].arrive == 0
-            && r.stops
-                .iter()
-                .all(|s| s.arrive < s.depart && s.depart < r.period)
-            && r.stops
-                .windows(2)
-                .all(|w| w[0].depart < w[1].arrive && w[0].at < w[1].at);
+fn beer_load(route: &Route, t: u64) -> (u32, u32) {
+    let i = route.stops.partition_point(|s| s.arrive <= t);
+    let parked = bits::pack_casks(1) | bits::pack_parked_dray(1);
+    if i == 0 || route.ends[i - 1] == [0, 0] {
+        return (parked, 0);
     }
-    if r.kind == "shunt" {
-        return r.driver <= 1
-            && r.count == 1
-            && r.phase <= DAY
-            && (2..=DAY).contains(&r.period)
-            && r.ends.len() == r.stops.len()
-            && !r.stops.is_empty()
-            && r.stops[0].arrive == 0
-            && r.stops.iter().all(|s| {
-                s.arrive < s.depart && s.depart < r.period && matches!(s.direction, -1 | 1)
-            })
-            && r.stops.windows(2).all(|w| w[0].arrive < w[1].arrive)
-            && r.ends
-                .iter()
-                .all(|e| e[0].unsigned_abs() < 500_000_000 && matches!(e[1], 0 | 1))
-            && r.profile.first() == Some(&[0, 0])
-            && r.profile.last() == Some(&[r.period as i32, *r.lengths.last().unwrap()])
-            && r.profile
-                .windows(2)
-                .all(|w| w[0][0] < w[1][0] && w[0][1] <= w[1][1]);
+    let stop = &route.stops[i - 1];
+    let [before, after] = route.ends[i - 1];
+    if t >= stop.depart {
+        return (bits::pack_casks(1) | bits::pack_dray_load(after as u32), 0);
     }
-    if r.count > SLOTS {
-        return false;
-    }
-    if !matches!(
-        r.kind.as_str(),
-        "dray" | "punt" | "cattle" | "cat" | "pigeon" | "bird"
-    ) {
-        return true;
-    }
-    if !(1..=SLOTS).contains(&r.count) || r.speed == 0 {
-        return false;
-    }
-    if r.kind == "punt" {
-        return r.start >= 0 && r.phase <= DAY;
-    }
-    if !(2..=DAY).contains(&r.period) || r.phase > DAY || r.start < 0 {
-        return false;
-    }
-    if r.kind == "bird" {
-        return r.driver < 6;
-    }
-    if matches!(r.kind.as_str(), "dray" | "cattle") {
-        return r.profile.first() == Some(&[0, 0])
-            && r.profile
-                .last()
-                .is_some_and(|p| p[0] == r.period as i32 && p[1] > 0 && p[1] <= 500_000_000)
-            && r.profile
-                .windows(2)
-                .all(|w| w[0][0] < w[1][0] && w[0][1] <= w[1][1]);
-    }
-    true
+    let elapsed = t - stop.arrive;
+    let handled = (elapsed / CASK_TICKS) as u32;
+    let unloading = after < before;
+    // The cask on the loose skids belongs to neither the bed nor the shop.
+    let count = if unloading {
+        before as u32 - handled - 1
+    } else {
+        handled
+    };
+    let action = bits::pack_handling_item(count + 1)
+        | bits::pack_unloading(u32::from(unloading))
+        | bits::pack_handling((elapsed % CASK_TICKS) as u32);
+    (bits::pack_casks(1) | bits::pack_dray_load(count), action)
 }
 
 pub(super) fn profile(route: &Route, t: u64) -> (i32, i32) {
@@ -118,12 +79,19 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
                 elapsed as u32,
             )
         }
+        "dray" if route.vehicle == "beer" => {
+            let t = time % DAY;
+            let (at, speed) = profile(route, t);
+            let action;
+            (flags, action) = beer_load(route, t);
+            (kind::DRAY, at, speed, 1260, false, action)
+        }
         "dray" => {
             let t = (time + route.period * slot as u64 / route.count as u64) % route.period;
             let (at, speed) = profile(route, t);
             let handling = t % (route.period / 2);
             let action = if handling < 30 * HZ {
-                bits::pack_bale(1 + (handling / (5 * HZ)) as u32)
+                bits::pack_handling_item(1 + (handling / (5 * HZ)) as u32)
                     | bits::pack_handling(handling as u32)
             } else {
                 0
@@ -215,12 +183,27 @@ fn sample(route: &Route, slot: u32, tick: u64) -> Option<Pose> {
     if kind == kind::DRAY {
         // Bed and shafts take different bearings through a bend. The low
         // byte gives the load and the signed high bits carry sin(steer).
-        let [a, b, _] = point(route, at - 1260);
-        let [x, z, _] = point(route, at + 1260);
-        let [horse_x, horse_z, _] = point(route, at + 4170);
+        // A brewery round closes through the loading position. Both
+        // axles must straddle it even at the first and final ticks.
+        let axle = |s: i32| {
+            point(
+                route,
+                if route.vehicle == "beer" {
+                    s.rem_euclid(length as i32)
+                } else {
+                    s
+                },
+            )
+        };
+        let [a, b, _] = axle(at - 1260);
+        let [x, z, _] = axle(at + 1260);
+        if route.vehicle == "beer" {
+            (p.dx, p.dz) = crate::city::direction(x - a, z - b);
+        }
+        let [horse_x, horse_z, _] = axle(at + 4170);
         let (dx, dz) = crate::city::direction(horse_x - x, horse_z - z);
         let sine = (p.dz as i64 * dx as i64 - p.dx as i64 * dz as i64) / crate::UNIT as i64;
-        flags = bits::pack_bales(flags) | bits::pack_dray_steering(sine as i32);
+        flags |= bits::pack_dray_steering(sine as i32);
         p.x = (a + x) / 2;
         p.z = (b + z) / 2;
     }

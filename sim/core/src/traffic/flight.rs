@@ -410,13 +410,11 @@ impl Traffic {
                     if (p.x - x).abs().max((p.z - z).abs()) > 9000 {
                         return false;
                     }
-                    city.vehicles[d.model as usize]
-                        .discs
-                        .iter()
-                        .any(|&[along, r]| {
-                            let (u, v) = ahead(p, along);
-                            distance(u - x, v - z) < SKIDS + r
-                        })
+                    let model = &city.vehicles[d.model as usize];
+                    model.footprint(p).iter().any(|&[along, r]| {
+                        let (u, v) = model.disc(p, along);
+                        distance(u - x, v - z) < SKIDS + r
+                    })
                 })
         };
         a.elapsed = (a.elapsed + 1).min(a.duration);

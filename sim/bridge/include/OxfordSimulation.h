@@ -78,10 +78,12 @@ const OxfordWalk *ox_present_walk(const OxfordPresentation *);
 
 // Rear axle in metres ahead of the pose and tyre centres across the car.
 // Only registered motor cars receive engine, brake and road effects.
-void ox_motor_axle(OxfordPresentation *, uint32_t model, float rear, float track);
+void ox_motor_axle(OxfordPresentation *, uint32_t model, float rear, float track, float wheelbase);
 // World bounds xmin,zmin,xmax,zmax and up to 24 pairs of marks. Each is
-// (x,y,z,darkness),(u,v,half length,half track). Zero darkness ends the list.
-typedef struct { float bounds[4], marks[24][8]; } OxfordSkids;
+// (x,y,z,darkness),(u,v,half length,half track). Negative track denotes
+// displaced water. Up to six pairs of lamps follow as (x,y,z,half spacing),
+// (u,v,slope,intensity). Zero darkness or spacing ends the respective list.
+typedef struct { float bounds[4], marks[24][8], lamps[6][8]; } OxfordSkids;
 const OxfordSkids *ox_present_skids(OxfordPresentation *, float eyeX, float eyeZ,
                                     float originX, float originZ, float cosine, float sine);
 
@@ -98,7 +100,7 @@ int32_t ox_sound_water(OxfordPresentation *, const float *data, uint32_t words);
 // Register the same team as the drawing rig. Detachable horses arrive
 // as independent HORSE rows, so their empty cabs have no permanent team.
 void ox_sound_team(OxfordPresentation *, uint32_t model, uint32_t count,
-                   uint32_t front_axle, uint32_t dray);
+                   float rear, uint32_t dray);
 uint32_t ox_present_sounds(OxfordPresentation *, float e, float s, float y,
                            float right_e, float right_s);
 const OxfordSound *ox_sound_rows(const OxfordPresentation *);
@@ -115,6 +117,9 @@ void ox_team_rig(OxfordTeamRig *out, double travel, float steer, float turn,
                  float extra, uint32_t front, float lift, float boardingFraction);
 void ox_dray_rig(OxfordDrayRig *out, double travel, float extra,
                  float axleHeight, float horseHeight, float horsePitch);
+// 0 absent, 1 on the bed, 2 on the skids at the near rail.
+uint32_t ox_cask_rig(OxfordCaskRig *out, uint32_t flags, uint32_t action, uint32_t slot);
+float ox_skid_pitch(uint32_t action);
 uint32_t ox_tack(uint32_t horseFlags);
 uint32_t ox_lead_rig(OxfordLeadRig *out, float span, double seconds);
 

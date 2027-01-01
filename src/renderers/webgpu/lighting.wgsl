@@ -307,6 +307,34 @@ fn lampBeam(kind:u32,up:f32)->f32{
   if(kind==2u){return .045+.59*smoothstep(-.38,.88,up);}
   return mix(.16,1.,smoothstep(-.55,.06,up));
 }
+fn roadLamps(p:vec3f,n:vec3f,tint:vec3f)->vec3f{
+  var energy=0.;
+  for(var i=0;i<12;i+=2){
+    let a=view.headlamps[i];
+    if(a.w==0.){break;}
+    let b=view.headlamps[i+1];
+    let delta=p-a.xyz;
+    let d=dot(delta.xz,b.xy);
+    let reach=select(17.,4.5,b.w<2.);
+    if(d<0.||d>reach){continue;}
+    let wide=select(.26,.86,b.w<2.);
+    let side=dot(delta.xz,vec2f(-b.y,b.x));
+    let v=(delta.y-d*(b.z-.14))/(.24+d*wide*.74);
+    let u=(vec2f(side)+vec2f(-a.w,a.w))/(.21+d*wide);
+    let lobes=vec2f(1.)-smoothstep(vec2f(.08),vec2f(1.),u*u+vec2f(v*v));
+    let gain=(lobes.x+lobes.y)*(1.-smoothstep(.65*reach,reach,d));
+    if(gain<=0.){continue;}
+    let distanceToLight=max(.01,length(delta));
+    let l=-delta/distanceToLight;
+    let cosine=max(0.,dot(n,l));
+    if(cosine>0.){
+      let visible=lampOcclusion(p,n,l,distanceToLight);
+      energy+=visible*b.w*gain*cosine/(1.+dot(delta,delta));
+    }
+  }
+  return energy*vec3f(1.,.71,.39)*tint;
+}
+
 fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixture:f32,interiorLight:f32)->vec3f{
   let dusk=view.skyLight.w;
   if(dusk<=0.){return lit;}

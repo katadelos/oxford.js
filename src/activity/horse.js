@@ -1,6 +1,6 @@
 // +X is the line of draught. The same distance clock drives road teams,
 // canal horses and the four individual shoe impacts.
-import {horseStride as stride,horseBackStride as backStride} from '../engine/simulation/protocol.js'
+import {Bits,horseStride as stride,horseBackStride as backStride} from '../engine/simulation/protocol.js'
 export {stride,backStride}
 const {sin,cos,PI}=Math
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
@@ -16,6 +16,7 @@ export const trunkWeight=x=>ease((x-2.45)/.89)
 export const single=[{offset:0,phase:0}]
 export const pair=[{offset:-.535,phase:0},{offset:.535,phase:.203}]
 export const trot=pace=>ease((pace-1.84)/.79)
+export const draught=motion=>motion?Bits.effort(motion.power)/(Bits.holding(motion.power)?-127:127):0
 export function contact(leg,run){
   // Hind, then fore on each side at a walk. The forefoot moves towards
   // the opposite hind at a trot, leaving a slight separation of impacts.
@@ -59,7 +60,7 @@ function footLevel(floor,frame,x,z){
 // Muybridge, Animal Locomotion, plate 585 (Katydid in a sulky) and
 // Wellcome V0048729 (cart horse). Match the heel roll, folded foreleg
 // and lag of the hock. Timing and the change into road trot are inferred.
-export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0],inHand){
+export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0],inHand,motion){
   const turn=inHand?.turn,backing=!turn&&inHand?.backing
   const run=trot(pace),weight=ease(pace/(backing?.46:.76)),support=.58-.152*run
   const length=backing?-backStride:stride
@@ -71,11 +72,15 @@ export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0],inHand
     *(1-ease(inHand.harness/.15))*(1-ease(pace/.23)):0
   // Pelvis and withers rise almost alternately in walk. At trot the
   // diagonal pair loads both ends of the back together.
+  // Lean into the collar or brace against the breeching before solving
+  // the joints. The shoes and the trace eyes on the axle stay planted.
+  const pull=draught(motion)
   for(let i=0;i<2;i++){
     const phase=beat-(i?.241+.244*run:0)*2*PI
     const sink=weight*((.016+.017*run)*cos(2*phase-.27)-.005)
     const sway=weight*(.024-.018*run)*sin(phase-.11)
-    bones[croupJoint+i].makeTranslation(weight*.012*sin(2*phase),sink,sway-(i?0:.034*rest*Math.sign(shift)))
+    const lean=pull*(i?.06:.036),brace=.026*Math.max(0,i?pull:-pull)
+    bones[croupJoint+i].makeTranslation(weight*.012*sin(2*phase)+lean,sink-brace,sway-(i?0:.034*rest*Math.sign(shift)))
   }
   for(let i=0;i<4;i++){
     const leg=legs[i],{hind}=leg
@@ -135,17 +140,21 @@ function swish(m,parent,h,angle){
 
 // Lower the crest under draught, then flex the poll a fraction of a beat
 // later. Blend the root of the neck into the near shoulder at the collar.
-export function carriage(bones,time,travel,pace,centre=0,turn=0,feed=0,drink=0){
+export function carriage(bones,time,travel,pace,centre=0,turn=0,feed=0,drink=0,motion){
   const weight=ease(pace/1.24),phase=4*PI*travel/stride,t=time+.23*travel
   const rest=1-weight,dip=Math.max(0,sin(.73*t))**6
   const load=centre?.12:.07
   // Reach over the manger by lowering the neck while opening the angle
   // at the poll. The lower lip then works at about .95 m above the bed.
   const water=rest*drink,down=(rest-water)*feed
+  const pull=draught(motion),alert=motion?Bits.alert(motion.controls)/127:0
+  const tired=motion?Bits.wear(motion.controls)/100:0
   const reach=weight*((.078-.041*trot(pace))*sin(phase)-load)+(rest-down-water)*(.017*sin(1.64*t)-.246*dip)
     +down*(-.889+.019*sin(2.17*t)+.053*dip)+water*(-1.145+.005*sin(3.3*t))
+    -.115*pull+.186*alert-.064*tired
   const nod=weight*.045*sin(phase-.61)+(rest-down-water)*(.028*sin(1.95*t)-.107*dip)
     +down*(.46+.022*sin(5.62*t)-.059*dip)+water*(1+.009*sin(3.3*t-.4))
+    +.04*pull-.082*alert
   const look=rest*.173*sin(.84*t)+.23*turn
   const neck=bones[neckJoint].makeRotationZ(reach),head=bones[10]
   const x=3.43-centre,y=1.58
@@ -155,7 +164,7 @@ export function carriage(bones,time,travel,pace,centre=0,turn=0,feed=0,drink=0){
   head.set(a*c,-a*s,b,u-a*dx, s,c,0,v-u*s-v*c, -b*c,b*s,a,b*dx, 0,0,0,1).premultiply(neck)
   for(let i=0;i<2;i++){
     const side=i?1:-1
-    const swivel=Math.max(0,sin(1.72*t+side))**12
+    const swivel=Math.max(alert,Math.max(0,sin(1.72*t+side))**12)
     const earAngle=.035*sin(2*t)-.062*weight+.347*swivel
     const yaw=side*(.09+.66*swivel),r=cos(earAngle),q=sin(earAngle)
     const k=4.035-centre,h=2.21,w=.089*side

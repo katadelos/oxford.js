@@ -6,7 +6,7 @@ struct View {
   previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f,
   localOrigin:vec4f, pendants:array<vec4f,4>,
   trainFrames:array<mat4x4f,4>, railLamps:array<vec4f,3>, railFire:vec4f,
-  skids:array<vec4f,49>
+  skids:array<vec4f,49>, headlamps:array<vec4f,12>
 }
 fn tyreInk(p:vec3f)->f32{
   let box=view.skids[0];
@@ -19,8 +19,13 @@ fn tyreInk(p:vec3f)->f32{
     let d=p-a.xyz;
     if(abs(d.y)>.13){continue;}
     let along=abs(dot(d.xz,b.xy))-b.z;
-    let across=abs(abs(dot(d.xz,vec2f(-b.y,b.x)))-b.w);
-    let tread=(1.-smoothstep(.024,.052,across))*(1.-smoothstep(.012,.082,along));
+    let across=abs(abs(dot(d.xz,vec2f(-b.y,b.x)))-abs(b.w));
+    var tread=1.-smoothstep(.024,.052,across);
+    if(b.w<0.&&across<.26){
+      let splash=fract(dot(floor(p.xz*52.),vec2f(.75487,.56984)));
+      tread=max(tread,(1.-smoothstep(.055,.26,across))*(.14+.48*smoothstep(.71,.98,splash)));
+    }
+    tread*=1.-smoothstep(.012,.082,along);
     ink=max(ink,a.w*tread*(1.-smoothstep(.065,.13,abs(d.y))));
   }
   return ink;
@@ -1690,6 +1695,9 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     }
   }
   result=nightLighting(p,n,eye,tint,result,lampGloss,fixture,roomPower);
+  if(view.headlamps[0].w>0.&&d<62.){
+    result+=roadLamps(p,n,tint)*(view.eye.w*(1.-smoothstep(48.,62.,d)));
+  }
   if(faceNormal.y>.7&&(kind<=5.5||kind==8.||kind==9.||kind==22.)){result*=1.-tyreInk(p);}
   return vec4f(aerialLight(p,result),alpha);
 }

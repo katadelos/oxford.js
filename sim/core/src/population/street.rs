@@ -15,6 +15,8 @@ pub(crate) struct Body {
     pub half: i32,
     pub width: i32,
     nose: i32,
+    pub swing: crate::traffic::team::Swing,
+    leading: (i32, i32),
     pub asking: bool,
     pub backing: bool,
 }
@@ -30,6 +32,8 @@ impl Body {
             hi = hi.max(at + r);
             width = width.max(r);
         }
+        let swing = model.swing(p);
+        let leading = swing.local(discs.last().unwrap()[0]);
         Self {
             model: model.id,
             discs: discs.len(),
@@ -40,6 +44,8 @@ impl Body {
             half: (hi - lo + 1) / 2,
             width,
             nose: discs.last().unwrap()[1],
+            swing,
+            leading,
             asking,
             backing: false,
         }
@@ -74,7 +80,8 @@ impl Population {
     /// ends of any step the pedestrian has already committed to.
     pub(crate) fn pedestrian_room(&self, city: &City, tick: u64, p: Pose, b: Body) -> i32 {
         let reach = (p.speed.max(0) * 5 / 4).clamp(1400, 8600);
-        let (u, v) = b.world(b.centre + b.half + reach / 2, 0);
+        let front = b.leading.0 + b.nose;
+        let (u, v) = b.world(front + reach / 2, b.leading.1);
         let (x, z) = (p.x + u, p.z + v);
         let mut room = i32::MAX;
         for part in self.footprints(city, tick, x, z, reach / 2 + b.width + 850) {
@@ -83,10 +90,13 @@ impl Population {
                 continue;
             }
             let c = part.at(tick + 6);
-            let (front, side) = b.local(a.x - p.x, a.z - p.z);
+            let (first, side) = b.local(a.x - p.x, a.z - p.z);
             let (last, other) = b.local(c.x - p.x, c.z - p.z);
-            let gap = front.min(last) - b.centre - b.half;
-            if gap < -500 || gap > reach || side.abs().min(other.abs()) >= b.nose + 360 {
+            let gap = first.min(last) - front;
+            if gap < -500
+                || gap > reach
+                || (side - b.leading.1).abs().min((other - b.leading.1).abs()) >= b.nose + 360
+            {
                 continue;
             }
             room = room.min((gap - 490).max(0));
@@ -117,25 +127,24 @@ impl Population {
             }
             let b = part.at(tick + 1);
             let (s, t) = body.local(b.x - after.x, b.z - after.z);
-            if t.abs() > body.width + 315 {
+            if t.abs() > body.width + body.leading.1.abs() + 315 {
                 continue;
             }
             // Pedestrians keep the wider wheels' path open when choosing a
             // stride. A person already beside the shafts can be hemmed in by
             // a wall. Let the narrower horse pass as far as each disc allows.
             for &[along, r] in model.footprint(after) {
-                let ds = s - along;
+                let (station, side) = body.swing.local(along);
+                let ds = s - station;
                 if ds.abs() > r + 285 {
                     continue;
                 }
-                let gap = ds * ds + t * t;
+                let gap = ds * ds + (t - side) * (t - side);
                 if gap >= (r + 285) * (r + 285) {
                     continue;
                 }
-                let (dx, dz) = (
-                    a.x - before.x - (before.dx as i64 * along as i64 / UNIT as i64) as i32,
-                    a.z - before.z - (before.dz as i64 * along as i64 / UNIT as i64) as i32,
-                );
+                let (x, z) = model.disc(before, along);
+                let (dx, dz) = (a.x - x, a.z - z);
                 if (gap as i64) < i64::from(dx).pow(2) + i64::from(dz).pow(2) {
                     return true;
                 }

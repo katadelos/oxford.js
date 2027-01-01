@@ -32,34 +32,34 @@ const HOUR: u64 = 60 * MIN;
 // Low byte selects the shared motion atlas entry (rig.townClips), next
 // byte the tool (townKit), upper half a normalized gesture clock.
 const IDLE: u32 = 0;
-const TALK: u32 = 1;
-const EXPLAIN: u32 = 2;
-const LISTEN: u32 = 3;
-const WRAP: u32 = 4;
-const OFFER: u32 = 5;
-const INSPECT: u32 = 6;
+pub(crate) const TALK: u32 = 1;
+pub(crate) const EXPLAIN: u32 = 2;
+pub(crate) const LISTEN: u32 = 3;
+pub(crate) const WRAP: u32 = 4;
+pub(crate) const OFFER: u32 = 5;
+pub(crate) const INSPECT: u32 = 6;
 const ASK: u32 = 7;
 const HAWK: u32 = 8;
 const KNOCK: u32 = 9;
 const COLLECT: u32 = 10;
-const CHOP: u32 = 11;
-const SWEEP: u32 = 12;
-const TEA: u32 = 13;
+pub(crate) const CHOP: u32 = 11;
+pub(crate) const SWEEP: u32 = 12;
+pub(crate) const TEA: u32 = 13;
 const SALUTE: u32 = 14;
-const READ: u32 = 15;
+pub(crate) const READ: u32 = 15;
 
 const BASKET: u32 = 1;
 const PARCEL: u32 = 2;
 const BOOKS: u32 = 3;
 const NEWS: u32 = 4;
 const POST: u32 = 5;
-const BROOM: u32 = 6;
+pub(crate) const BROOM: u32 = 6;
 const FRUIT: u32 = 7;
 const CASE: u32 = 8;
 const KEYS: u32 = 9;
 const GUIDE: u32 = 10;
 const CLEAVER: u32 = 11;
-const CUP: u32 = 12;
+pub(crate) const CUP: u32 = 12;
 
 type Point = (i32, i32);
 const fn man(trade: u32) -> u32 {
@@ -88,7 +88,7 @@ struct Street<'a> {
     emit: &'a mut dyn FnMut(Pose),
 }
 
-fn gesture(id: u32, task: u32, item: u32, age: u64) -> u32 {
+pub(crate) fn gesture(id: u32, task: u32, item: u32, age: u64) -> u32 {
     let span = match task {
         cooper::STIR..=cooper::PUNCH => cooper::period(id, task),
         SET_DOWN | TAKE => HZ,
@@ -176,7 +176,7 @@ impl Street<'_> {
                 | bits::pack_pace(pace.max(950))
                 | bits::pack_prop(hand as u32),
             action: gesture(id, task, item, age),
-            parent: 0,
+            ..Pose::default()
         });
     }
 

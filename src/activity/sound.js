@@ -1,15 +1,16 @@
 import {samples as trainSamples} from '../rail/voices.js'
 import {panelLength} from '../rail/trackPanel.js'
 import {millSound} from './millSound.js'
+import {breweryTakes} from './brewerySound.js'
 import {cooperTakes} from './cooperSound.js'
-import {gearAt,engineRPM} from './transmission.js'
+import {roadTakes} from './roadSound.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,C,S} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
 import {sampler,doppler,impacts} from './samples.js'
-import {Kind} from '../engine/simulation/protocol.js'
+import {Bits,Kind} from '../engine/simulation/protocol.js'
 
 const {smoothstep,clamp}=MathUtils
 const tau=2*Math.PI
@@ -122,7 +123,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     patter(shower*cover*taps*(1+.35*storm),1,edge)
     squall(ground*storm*open*(.14+.09*gust),1,-edge+.16*Math.sin(.41*now))
     drift(ground*snow*open*(.048+.036*gust),1,-edge+.21*Math.sin(.26*now))
-    const cutoff=floor?10000:15500
+    const cutoff=coveredSeat?3600:floor?10000:15500
     ease(street.frequency,cutoff+(4100-cutoff)*snow*open)
     return open
   }
@@ -150,7 +151,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   })
   // Keep the works' buffers out of startup. A shift's first audible
   // stroke prepares its takes, which are reused on subsequent visits.
-  const bankFor=name=>fx[name]??=cooperTakes[name](make)
+  const bankFor=name=>fx[name]??=(roadTakes[name]??cooperTakes[name]??breweryTakes[name])(make)
   const beds={handcart:loop(wheels)}
   const lastTake={}
   function cue(name,level,pan,pitch,delay,kind){
@@ -320,18 +321,20 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     exhaust(rpm?.145+rpm*.000031:0,rpm?rpm*drive.cylinders/3840:1)
   }
   function passingMotor(vehicle,point,d){
-    const {pace,backing,source:{driversEye,motor:{spec},motion}}=vehicle
+    const {pace,source:{driversEye,motor:{spec},motion}}=vehicle
     const now=context.currentTime
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:loop(fx.drive[0]),shift:doppler(),gear:0}
+      track={wheel:loop(fx.drive[0]),shift:doppler()}
       rolling.set(vehicle,track)
     }
     track.active=true
-    // Engine load follows simulated seconds even when playback is accelerated.
-    const load=clamp(motion.acceleration/2.2,0,1)
-    track.gear=backing?0:gearAt(spec.drive,pace,motion.continuous?track.gear:0,load)
-    const rpm=engineRPM(spec,backing?-pace:pace,track.gear,load)
+    const load=Bits.effort(motion.power)/127,rpm=Bits.rpm(motion.power)
+    if(!rpm){
+      track.wheel(0)
+      if(driversEye)motor(0,spec.drive)
+      return
+    }
     const {x,y,z}=point
     const ratio=driversEye?1:track.shift(now,camera.position,x,y,z)
     const side=driversEye?0:pan(x,z,d)

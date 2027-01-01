@@ -1,5 +1,6 @@
 import Foundation
 import simd
+import OxfordSimulation
 
 struct Fleet: Decodable {
     struct Pump: Decodable {
@@ -13,6 +14,7 @@ struct Fleet: Decodable {
         }
     }
     let pumps: [Pump]
+    let machines: [BreweryMachine]
     struct Horse: Decodable {
         let clip: String
         let offset, phase: Float
@@ -90,6 +92,15 @@ struct HorseGait {
     private var suffix: String { pace < 0 ? "-back" : walking ? "-walk" : "" }
     var teamClip: String { standing ? "-rank" : suffix }
     var drayClip: String { standing ? "dray horse rest" : "dray horse"+suffix }
+
+    // Cab clips face +Z. The dray horse and the tram pair are centred on
+    // the saddle facing +X, the carter's reins start in the dray bed frame.
+    static func harness(_ row: OxfordPose, saddle: Float, reins: Float = 0) -> SIMD4<Float> {
+        let draw = Float(ox_effort(row.power)) / (ox_holding(row.power) != 0 ? -127 : 127)
+        let alert = Float(ox_alert(row.controls))/127, tired = Float(ox_wear(row.controls))/100
+        let neck = -0.115*draw + 0.186*alert - 0.064*tired
+        return SIMD4(saddle, draw, neck, reins)
+    }
 
     // Project the centre of the shoe, relative to the saddle. In a
     // rein-back the feet load in diagonal pairs without suspension.

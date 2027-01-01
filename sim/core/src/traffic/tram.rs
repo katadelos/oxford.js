@@ -163,18 +163,16 @@ impl Traffic {
                             if (p.x - q.x).abs().max((p.z - q.z).abs()) > 7800 {
                                 return false;
                             }
-                            city.vehicles[d.model as usize]
-                                .footprint(q)
-                                .iter()
-                                .any(|&[u, r]| {
-                                    let (a, b) = ahead(q, u);
-                                    distance(p.x - a, p.z - b) < r + 340
-                                })
+                            let vehicle = &city.vehicles[d.model as usize];
+                            vehicle.footprint(q).iter().any(|&[u, r]| {
+                                let (a, b) = vehicle.disc(q, u);
+                                distance(p.x - a, p.z - b) < r + 340
+                            })
                         })
                     {
                         continue;
                     }
-                    let Some([_, _, y]) = city.ground(p.x, p.z, 7500, false) else {
+                    let Some(y) = city.foot_level(p.x, p.z) else {
                         continue;
                     };
                     if y.abs_diff(car.y) > 780 {

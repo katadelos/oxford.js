@@ -151,7 +151,8 @@ final class Soundscape {
     private static let beds = ["wind","rainStreet","rainRoof","rainSquall","snowDrift",
                                "engine","wheels","crowd","hiss","rolling"]
     private static let rolling = ["tramRoll","cycleChain","tavern","bridgeLap","lockRush","streamFlow",
-                                  "motorPull","motorTyres","copperBoil","boilerFire","handcart"]
+                                  "motorPull","motorTyres","gearMesh","wetWheels","roadGrit","copperBoil","boilerFire","handcart",
+                                  "brewBelt","brewGrain","brewRunoff"]
 
     // The worker owns the whole unpublished effects graph. It never opens
     // the output device or activates a session while a menu is on screen.
@@ -591,7 +592,7 @@ final class Soundscape {
         mix("snowDrift",ground*snow*open*(0.048+0.036*gust),-edge+0.21*sin(0.26*time))
         mix("wind",open*(0.031*(1-0.72*snow)+0.062*wind+0.038*altitude))
         if let band = graph?.snowFilter.bands.first {
-            let cutoff = 11000-6900*snow*open
+            let cutoff = nav.coveredSeat ? 3600 : 11000-6900*snow*open
             if abs(band.frequency-cutoff) > 1 { band.frequency += (cutoff-band.frequency)*blend }
             let bypass = snow == 0 && band.frequency > 10990
             if band.bypass != bypass { band.bypass = bypass }

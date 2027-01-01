@@ -164,7 +164,7 @@ export async function nativeCity(canvas,device,context,format){
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   draws.ground=ground
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const params=new Float32Array(272+4+24*8),view=uniform(params.byteLength),effects=uniform(176),resolve=new Float32Array(44)
+  const params=new Float32Array(272+4+24*8+6*8),view=uniform(params.byteLength),effects=uniform(176),resolve=new Float32Array(44)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.

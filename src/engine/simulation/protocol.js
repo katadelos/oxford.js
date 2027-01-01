@@ -42,6 +42,13 @@ export function readDrayRig(out,f){
   out.shaftY=f[4]
   return out
 }
+export function readCaskRig(out,f){
+  out.x=f[0]
+  out.y=f[1]
+  out.z=f[2]
+  out.roll=f[3]
+  return out
+}
 export function readLeadRig(out,f){
   out.slack=f[0]
   out.between=f[1]
@@ -73,6 +80,7 @@ export const Unit=Object.freeze({
   PER_MILLE:1000,
   GATE_SWING:240,
   ROUTINE_SLOTS:32,
+  CASK_SECONDS:15,
 })
 export const WalkSpeed=Object.freeze({
   NORMAL:2600,
@@ -146,6 +154,7 @@ export const Kind=Object.freeze({
   TOWNSPERSON:26,
   BELL:27,
   BEER_ENGINE:28,
+  CASK:29,
 })
 export const Entity=Object.freeze({
   RESIDENT:1,
@@ -164,6 +173,7 @@ export const Entity=Object.freeze({
   CYCLE:2810000000,
   TOWNSPERSON:2820000000,
   BELL:2830000000,
+  CASK:2840000000,
   PLAYER:3000000000,
   CROSSING_WALKER:3999999998,
   CROSSING_CART:3999999999,
@@ -241,6 +251,13 @@ export const Command=Object.freeze({
   LOCK_MANUAL:"lock_manual",
   LOCK:"lock",
   WEATHER:"weather",
+  GEAR:"gear",
+  CLUTCH:"clutch",
+  CRANK:"crank",
+  HORN:"horn",
+  LAMPS:"lamps",
+  SIGNAL:"signal",
+  SERVICE:"service",
 })
 export const Event=Object.freeze({
   ACCEPTED:"accepted",
@@ -299,6 +316,28 @@ export const Bits=Object.freeze({
   fitted:word=>(word>>>30)&1,
   model:word=>word&65535,
   steering:word=>word>>16,
+  rpm:word=>word&8191,
+  gear:word=>(word<<15)>>28,
+  effort:word=>(word>>>17)&127,
+  skid:word=>(word>>>24)&127,
+  holding:word=>(word>>>31)&1,
+  frontRide:word=>(word<<24)>>24,
+  rearRide:word=>(word<<16)>>24,
+  sideRide:word=>(word<<8)>>24,
+  surface:word=>(word>>>24)&7,
+  wet:word=>(word>>>27)&31,
+  horn:word=>word&1,
+  lamp:word=>(word>>>1)&1,
+  signal:word=>(word<<28)>>30,
+  manualGears:word=>(word>>>4)&1,
+  clutch:word=>(word>>>5)&1,
+  heat:word=>(word>>>6)&255,
+  wear:word=>(word>>>14)&127,
+  crank:word=>(word>>>21)&1,
+  alert:word=>(word>>>22)&127,
+  braking:word=>(word>>>29)&1,
+  ford:word=>(word>>>30)&1,
+  exhausted:word=>(word>>>31)&1,
   bank:word=>(word<<16)>>16,
   pitch:word=>word>>16,
   trainStopped:word=>word&1,
@@ -316,10 +355,15 @@ export const Bits=Object.freeze({
   stopping:word=>word&1,
   trainPresent:word=>(word>>>1)&1,
   busy:word=>(word>>>2)&1,
-  bales:word=>word&255,
+  drayLoad:word=>word&7,
+  casks:word=>(word>>>3)&1,
+  parkedDray:word=>(word>>>4)&1,
   draySteering:word=>word>>8,
-  bale:word=>word&15,
-  handling:word=>(word>>>4)&268435455,
+  handlingItem:word=>word&15,
+  handling:word=>(word>>>4)&134217727,
+  unloading:word=>(word>>>31)&1,
+  drayOutfit:word=>word&4095,
+  mateOutfit:word=>(word>>>2)&4095,
   airborne:word=>word&1,
   delivery:word=>word&1,
   reverseEnd:word=>(word>>>1)&1,

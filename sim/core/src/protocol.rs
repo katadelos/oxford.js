@@ -17,6 +17,9 @@ pub struct Pose {
     pub flags: u32,
     pub action: u32,
     pub parent: u32,
+    pub power: u32,
+    pub road: u32,
+    pub controls: u32,
 }
 
 #[rustfmt::skip]
@@ -33,6 +36,7 @@ pub mod unit {
     pub const PER_MILLE: u32 = 1000;
     pub const GATE_SWING: u32 = 240;
     pub const ROUTINE_SLOTS: u32 = 32;
+    pub const CASK_SECONDS: u32 = 15;
 }
 
 pub mod walk_speed {
@@ -110,6 +114,7 @@ pub mod kind {
     pub const TOWNSPERSON: u32 = 26;
     pub const BELL: u32 = 27;
     pub const BEER_ENGINE: u32 = 28;
+    pub const CASK: u32 = 29;
 }
 
 pub mod entity {
@@ -129,6 +134,7 @@ pub mod entity {
     pub const CYCLE: u32 = 2810000000;
     pub const TOWNSPERSON: u32 = 2820000000;
     pub const BELL: u32 = 2830000000;
+    pub const CASK: u32 = 2840000000;
     pub const PLAYER: u32 = 3000000000;
     pub const CROSSING_WALKER: u32 = 3999999998;
     pub const CROSSING_CART: u32 = 3999999999;
@@ -212,6 +218,13 @@ pub mod command {
     pub const LOCK_MANUAL: &str = "lock_manual";
     pub const LOCK: &str = "lock";
     pub const WEATHER: &str = "weather";
+    pub const GEAR: &str = "gear";
+    pub const CLUTCH: &str = "clutch";
+    pub const CRANK: &str = "crank";
+    pub const HORN: &str = "horn";
+    pub const LAMPS: &str = "lamps";
+    pub const SIGNAL: &str = "signal";
+    pub const SERVICE: &str = "service";
     pub const ALL: &[&str] = &[
         RELOCATE,
         WALK,
@@ -231,6 +244,13 @@ pub mod command {
         LOCK_MANUAL,
         LOCK,
         WEATHER,
+        GEAR,
+        CLUTCH,
+        CRANK,
+        HORN,
+        LAMPS,
+        SIGNAL,
+        SERVICE,
     ];
 }
 
@@ -384,6 +404,138 @@ pub mod bits {
     pub const fn pack_steering(value: i32) -> u32 {
         (value as u32 & 65535) << 16
     }
+    pub const fn rpm(word: u32) -> u32 {
+        word & 8191
+    }
+    pub const fn pack_rpm(value: u32) -> u32 {
+        value & 8191
+    }
+    pub const fn gear(word: u32) -> i32 {
+        ((word << 15) as i32) >> 28
+    }
+    pub const fn pack_gear(value: i32) -> u32 {
+        (value as u32 & 15) << 13
+    }
+    pub const fn effort(word: u32) -> u32 {
+        (word >> 17) & 127
+    }
+    pub const fn pack_effort(value: u32) -> u32 {
+        (value & 127) << 17
+    }
+    pub const fn skid(word: u32) -> u32 {
+        (word >> 24) & 127
+    }
+    pub const fn pack_skid(value: u32) -> u32 {
+        (value & 127) << 24
+    }
+    pub const fn holding(word: u32) -> u32 {
+        (word >> 31) & 1
+    }
+    pub const fn pack_holding(value: u32) -> u32 {
+        (value & 1) << 31
+    }
+    pub const fn front_ride(word: u32) -> i32 {
+        ((word << 24) as i32) >> 24
+    }
+    pub const fn pack_front_ride(value: i32) -> u32 {
+        value as u32 & 255
+    }
+    pub const fn rear_ride(word: u32) -> i32 {
+        ((word << 16) as i32) >> 24
+    }
+    pub const fn pack_rear_ride(value: i32) -> u32 {
+        (value as u32 & 255) << 8
+    }
+    pub const fn side_ride(word: u32) -> i32 {
+        ((word << 8) as i32) >> 24
+    }
+    pub const fn pack_side_ride(value: i32) -> u32 {
+        (value as u32 & 255) << 16
+    }
+    pub const fn surface(word: u32) -> u32 {
+        (word >> 24) & 7
+    }
+    pub const fn pack_surface(value: u32) -> u32 {
+        (value & 7) << 24
+    }
+    pub const fn wet(word: u32) -> u32 {
+        (word >> 27) & 31
+    }
+    pub const fn pack_wet(value: u32) -> u32 {
+        (value & 31) << 27
+    }
+    pub const fn horn(word: u32) -> u32 {
+        word & 1
+    }
+    pub const fn pack_horn(value: u32) -> u32 {
+        value & 1
+    }
+    pub const fn lamp(word: u32) -> u32 {
+        (word >> 1) & 1
+    }
+    pub const fn pack_lamp(value: u32) -> u32 {
+        (value & 1) << 1
+    }
+    pub const fn signal(word: u32) -> i32 {
+        ((word << 28) as i32) >> 30
+    }
+    pub const fn pack_signal(value: i32) -> u32 {
+        (value as u32 & 3) << 2
+    }
+    pub const fn manual_gears(word: u32) -> u32 {
+        (word >> 4) & 1
+    }
+    pub const fn pack_manual_gears(value: u32) -> u32 {
+        (value & 1) << 4
+    }
+    pub const fn clutch(word: u32) -> u32 {
+        (word >> 5) & 1
+    }
+    pub const fn pack_clutch(value: u32) -> u32 {
+        (value & 1) << 5
+    }
+    pub const fn heat(word: u32) -> u32 {
+        (word >> 6) & 255
+    }
+    pub const fn pack_heat(value: u32) -> u32 {
+        (value & 255) << 6
+    }
+    pub const fn wear(word: u32) -> u32 {
+        (word >> 14) & 127
+    }
+    pub const fn pack_wear(value: u32) -> u32 {
+        (value & 127) << 14
+    }
+    pub const fn crank(word: u32) -> u32 {
+        (word >> 21) & 1
+    }
+    pub const fn pack_crank(value: u32) -> u32 {
+        (value & 1) << 21
+    }
+    pub const fn alert(word: u32) -> u32 {
+        (word >> 22) & 127
+    }
+    pub const fn pack_alert(value: u32) -> u32 {
+        (value & 127) << 22
+    }
+    pub const fn braking(word: u32) -> u32 {
+        (word >> 29) & 1
+    }
+    pub const fn pack_braking(value: u32) -> u32 {
+        (value & 1) << 29
+    }
+    pub const fn ford(word: u32) -> u32 {
+        (word >> 30) & 1
+    }
+    pub const fn pack_ford(value: u32) -> u32 {
+        (value & 1) << 30
+    }
+    pub const fn exhausted(word: u32) -> u32 {
+        (word >> 31) & 1
+    }
+    pub const fn pack_exhausted(value: u32) -> u32 {
+        (value & 1) << 31
+    }
     pub const fn bank(word: u32) -> i32 {
         ((word << 16) as i32) >> 16
     }
@@ -486,11 +638,23 @@ pub mod bits {
     pub const fn pack_busy(value: u32) -> u32 {
         (value & 1) << 2
     }
-    pub const fn bales(word: u32) -> u32 {
-        word & 255
+    pub const fn dray_load(word: u32) -> u32 {
+        word & 7
     }
-    pub const fn pack_bales(value: u32) -> u32 {
-        value & 255
+    pub const fn pack_dray_load(value: u32) -> u32 {
+        value & 7
+    }
+    pub const fn casks(word: u32) -> u32 {
+        (word >> 3) & 1
+    }
+    pub const fn pack_casks(value: u32) -> u32 {
+        (value & 1) << 3
+    }
+    pub const fn parked_dray(word: u32) -> u32 {
+        (word >> 4) & 1
+    }
+    pub const fn pack_parked_dray(value: u32) -> u32 {
+        (value & 1) << 4
     }
     pub const fn dray_steering(word: u32) -> i32 {
         (word as i32) >> 8
@@ -498,17 +662,35 @@ pub mod bits {
     pub const fn pack_dray_steering(value: i32) -> u32 {
         (value as u32 & 16777215) << 8
     }
-    pub const fn bale(word: u32) -> u32 {
+    pub const fn handling_item(word: u32) -> u32 {
         word & 15
     }
-    pub const fn pack_bale(value: u32) -> u32 {
+    pub const fn pack_handling_item(value: u32) -> u32 {
         value & 15
     }
     pub const fn handling(word: u32) -> u32 {
-        (word >> 4) & 268435455
+        (word >> 4) & 134217727
     }
     pub const fn pack_handling(value: u32) -> u32 {
-        (value & 268435455) << 4
+        (value & 134217727) << 4
+    }
+    pub const fn unloading(word: u32) -> u32 {
+        (word >> 31) & 1
+    }
+    pub const fn pack_unloading(value: u32) -> u32 {
+        (value & 1) << 31
+    }
+    pub const fn dray_outfit(word: u32) -> u32 {
+        word & 4095
+    }
+    pub const fn pack_dray_outfit(value: u32) -> u32 {
+        value & 4095
+    }
+    pub const fn mate_outfit(word: u32) -> u32 {
+        (word >> 2) & 4095
+    }
+    pub const fn pack_mate_outfit(value: u32) -> u32 {
+        (value & 4095) << 2
     }
     pub const fn airborne(word: u32) -> u32 {
         word & 1

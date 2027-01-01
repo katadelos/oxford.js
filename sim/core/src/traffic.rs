@@ -1,6 +1,8 @@
 mod dispatch;
 mod duties;
+pub(crate) mod engine;
 mod flight;
+mod freight;
 mod garage;
 pub(crate) mod jump;
 mod motor;
@@ -8,6 +10,8 @@ mod passenger;
 mod player;
 mod queues;
 mod road;
+mod running;
+pub(crate) mod team;
 mod tram;
 mod wharf;
 mod work;
@@ -44,6 +48,9 @@ struct Driver {
     passing_until: u64,
     back_until: u64,
     steering: i32,
+    team: team::Team,
+    engine: engine::Engine,
+    signals: running::Signals,
     /// The steering decision lasts until the next fixed street update.
     desired: i32,
     /// The next six ticks need detailed wheel-to-stride clearance.
@@ -68,11 +75,13 @@ impl Driver {
         blocked: impl Fn(Pose, Pose, &crate::Vehicle) -> Option<u32>,
         people: &Population,
         tick: u64,
+        weather: crate::space::RoadWeather,
     ) -> bool {
         let model = &city.vehicles[self.model as usize];
         let before = self.pose;
         let limit = self.wharf_limit(city);
         if limit == 0 {
+            self.team.rest(tick);
             return false;
         }
         let conflict = |next| {
@@ -84,22 +93,58 @@ impl Driver {
                 None
             }
         };
-        if let Track::Freight { route, slot, clock } = &mut self.track {
+        if let Track::Freight {
+            route,
+            slot,
+            clock,
+            mate,
+        } = &mut self.track
+        {
+            if bits::parked_dray(before.flags) != 0 {
+                self.dispatch_dray(city, people, tick + 1);
+                return false;
+            }
+            let road = running::Road::sample(city, before, model, weather);
             if self.blocking == 0 || self.pose.action != 0 {
-                let next = crate::services::routines::dray(city, *route, *slot, *clock + 1);
+                let (next, phase, elapsed) = self.team.freight(
+                    city,
+                    model,
+                    before,
+                    self.desired,
+                    *route,
+                    *slot,
+                    *clock,
+                    self.remainder,
+                    tick,
+                    &road,
+                );
                 if let Some(id) = conflict(next) {
                     self.pose.speed = 0;
                     self.desired = 0;
                     self.blocking = id;
-                    return false;
+                } else {
+                    *clock = clock.saturating_add_signed(i64::from(elapsed));
+                    self.remainder = phase;
+                    self.pose = next;
+                    if bits::casks(next.flags) != 0 {
+                        self.at = next.travel;
+                        if bits::parked_dray(next.flags) == 0 {
+                            self.pose.parent = before.parent;
+                            self.pose.power = before.power;
+                            self.pose.controls = before.controls;
+                        } else {
+                            *mate = 0;
+                        }
+                    }
                 }
-                *clock += 1;
-                self.pose = next
             } else {
-                self.pose.speed = 0
+                self.pose.speed = 0;
+                self.team.rest(tick);
             }
+            self.pose.road = road.word;
             return false;
         }
+        let mut road = running::Road::sample(city, before, model, weather);
         let (p, len) = self.track.line(city);
         let Some(&end) = len.last() else { return false };
         let v = if limit == i32::MAX {
@@ -107,6 +152,31 @@ impl Driver {
         } else {
             self.desired.min((limit as i64 * 1820).isqrt() as i32)
         };
+        // The path stations include height. Average the grade across
+        // the rig so a short survey facet cannot arrest the whole train.
+        let lo = len
+            .partition_point(|&s| s < self.at - 1300)
+            .saturating_sub(1);
+        let hi = len
+            .partition_point(|&s| s < self.at + 1300)
+            .min(len.len() - 1);
+        road.grade = (f64::from(p[hi][2] - p[lo][2]) / f64::from((len[hi] - len[lo]).max(1)))
+            .clamp(-0.22, 0.22);
+        let v = if let Some(e) = &model.power {
+            self.engine.step(e, before.speed, v, false, true, &road)
+        } else {
+            self.team.routed(
+                model,
+                before,
+                self.steering,
+                v,
+                tick,
+                road.grade,
+                road.grip,
+                road.drag,
+            )
+        };
+        self.pose.road = road.word;
         self.pose.speed = v;
         self.remainder += v;
         let dist = (self.remainder / HZ as i32).clamp(-self.at, (end - self.at).min(limit));
@@ -123,7 +193,10 @@ impl Driver {
         // already turned by the time the axle reaches the corner.
         if self.pose.kind == kind::CARRIAGE {
             let mut horse = self.pose;
-            let mut along = self.at + 2910;
+            // Rigid shafts follow the saddle. A four-wheeler follows the
+            // kingbolt and lets the forecarriage turn under the box.
+            let pivot = model.draft.unwrap().pivot;
+            let mut along = self.at + if pivot == 0 { 2910 } else { pivot };
             if along > end && p.first() == p.last() {
                 along -= end;
             }
@@ -171,6 +244,35 @@ impl Driver {
             city.vehicle_level(self.pose.x, self.pose.z, self.pose.y)
         };
         road::steer(&mut self.pose, previous.dx, previous.dz);
+        // Work out the turn and the actual wheel travel before testing the
+        // swing of the shafts. Only the accepted pose commits either.
+        let steer = |next: &mut Pose| {
+            let a = i64::from(next.x - previous.x);
+            let b = i64::from(next.z - previous.z);
+            let ds = (((a * a + b * b) * 4).isqrt() + 1) / 2 * i64::from(dist.signum());
+            if ds == 0 {
+                return;
+            }
+            next.travel = previous.travel.wrapping_add(ds as i32);
+            let cross = i64::from(previous.dx) * i64::from(next.dz)
+                - i64::from(previous.dz) * i64::from(next.dx);
+            let base = if let Some(rig) = model.draft {
+                if rig.pivot == 0 {
+                    2910
+                } else {
+                    rig.pivot - rig.rear
+                }
+            } else {
+                (model.power.as_ref().unwrap().wheelbase * 1000.).round() as i32
+            };
+            let slope = (cross * i64::from(base) / (ds * 1_000_000_000)).clamp(-720, 720);
+            // atan(slope) in milliradians, positive to the driver's right.
+            let wheel = (slope * 1_000_000 / (1_000_000 + slope * slope * 3 / 10)) as i32;
+            let limit = if model.draft.is_some() { 16 } else { 84 };
+            let angle = self.steering + (wheel - self.steering).clamp(-limit, limit);
+            next.flags = bits::pack_model(self.model) | bits::pack_steering(angle);
+        };
+        steer(&mut self.pose);
         let mut obstruction = conflict(self.pose);
         // A team tight against a neighbour cannot swing straight back onto
         // the lane's tangent. Roll on the existing bearing first, turning
@@ -213,9 +315,10 @@ impl Driver {
                     continue;
                 };
                 next.y = y;
+                steer(&mut next);
                 if conflict(next).is_some()
                     || !model.footprint(next).iter().all(|&[at, r]| {
-                        let (x, z) = ahead(next, at);
+                        let (x, z) = model.disc(next, at);
                         city.clear(x, z, r)
                     })
                 {
@@ -237,27 +340,7 @@ impl Driver {
             self.blocking = id;
             return false;
         }
-        // Wheel rotation and gait follow the ground actually covered through
-        // the bend. The nominal route station may travel farther than the axle.
-        let (a, b) = (
-            (self.pose.x - previous.x) as i64,
-            (self.pose.z - previous.z) as i64,
-        );
-        let ds = (((a * a + b * b) * 4).isqrt() + 1) / 2 * dist.signum() as i64;
-        self.pose.travel = self.pose.travel.wrapping_add(ds as i32);
-        if ds != 0 {
-            let cross =
-                previous.dx as i64 * self.pose.dz as i64 - previous.dz as i64 * self.pose.dx as i64;
-            let base = if self.pose.kind == kind::MOTOR {
-                model.driving().map_or(2600, |car| car.wheelbase)
-            } else {
-                2100
-            };
-            let slope = (cross * i64::from(base) / (ds * 1_000_000_000)).clamp(-720, 720);
-            // atan(slope) in milliradians, positive to the driver's right.
-            let wheel = (slope * 1_000_000 / (1_000_000 + slope * slope * 3 / 10)) as i32;
-            self.steering += (wheel - self.steering).clamp(-84, 84)
-        }
+        self.steering = bits::steering(self.pose.flags);
         if self.at < end {
             return false;
         }
@@ -280,6 +363,7 @@ impl Driver {
 #[derive(Serialize, Deserialize)]
 pub struct Traffic {
     drivers: Vec<Driver>,
+    deliveries: Vec<freight::Receipt>,
     yard: Option<yard::Yard>,
     seed: u64,
     #[serde(skip)]
@@ -288,6 +372,8 @@ pub struct Traffic {
     journey: Journey,
     movement: [i32; 4],
     motor: motor::Motor,
+    garage: Vec<garage::Condition>,
+    weather: crate::space::RoadWeather,
     aircraft: Option<flight::Aircraft>,
     #[serde(skip)]
     grid: Vec<Vec<usize>>,
@@ -322,7 +408,7 @@ impl Traffic {
         if let Some(carrier) = city
             .vehicles
             .iter()
-            .find(|v| v.vehicle == "carrier" && matches!(v.service, RoadService::Work(_)))
+            .find(|v| v.vehicle == "Witney blanket dray")
         {
             for (i, r) in city
                 .routes
@@ -338,7 +424,12 @@ impl Traffic {
                         pose,
                         model: carrier.id,
                         work: None,
-                        track: Track::Freight { route, slot, clock },
+                        track: Track::Freight {
+                            route,
+                            slot,
+                            clock,
+                            mate: 0,
+                        },
                         at: 0,
                         pace: r.speed,
                         remainder: 0,
@@ -349,6 +440,9 @@ impl Traffic {
                         passing_until: 0,
                         back_until: 0,
                         steering: 0,
+                        team: Default::default(),
+                        engine: Default::default(),
+                        signals: Default::default(),
                         desired: 0,
                         pedestrians: true,
                     })
@@ -485,6 +579,9 @@ impl Traffic {
                 passing_until: 0,
                 back_until: 0,
                 steering: 0,
+                team: Default::default(),
+                engine: Default::default(),
+                signals: Default::default(),
                 desired: 0,
                 pedestrians: true,
             });
@@ -499,9 +596,12 @@ impl Traffic {
         Self {
             yard,
             drivers,
+            deliveries: Vec::new(),
             fleet,
             seed: config.seed,
+            weather: crate::space::RoadWeather::new(&config.weather),
             motor,
+            garage: Vec::new(),
             aircraft: flight::Aircraft::new(city),
             movement: [0; 4],
             player: None,
@@ -514,6 +614,9 @@ impl Traffic {
     }
     pub fn validate(&self, c: &City, tick: u64) -> Result<(), String> {
         self.flight_valid(c)?;
+        if !self.deliveries.iter().all(|receipt| receipt.valid(c, tick)) {
+            return Err("Invalid brewery receipt".into());
+        }
         if let Some(yard) = &self.yard {
             yard.validate(c, &self.drivers)?;
         }
@@ -526,8 +629,10 @@ impl Traffic {
             return Err("Invalid attachment or player motion".into());
         }
         if !self.motor.valid(c, &self.drivers)
+            || self.garage.iter().any(|g| !g.valid(c, tick))
             || self.drivers.iter().any(|d| {
                 d.model as usize >= c.vehicles.len()
+                    || !d.team.valid() || !d.engine.valid(&c.vehicles[d.model as usize])
                     || d.work.as_ref().is_some_and(|w| {
                         w.job.node >= c.road.nodes.len()
                             || w.job.pace <= 0
@@ -556,8 +661,9 @@ impl Traffic {
                                     || d.at > *r.lengths.last().unwrap()
                             })
                         }
-                        Track::Freight { route, slot, clock } => {
+                        Track::Freight { route, slot, clock, mate } => {
                             *clock > crate::MAX_TICK
+                                || (*mate == 0) != (d.pose.parent == 0)
                                 || c.routes
                                     .get(*route as usize)
                                     .is_none_or(|r| r.kind != "dray" || *slot >= r.count)
@@ -605,6 +711,7 @@ impl Traffic {
                 d.held = 0;
                 d.blocking = 0;
                 d.pose.parent = 0;
+                d.engine.park();
                 self.motor.stop()
             } else if let Some(home) = vehicle.stand().map(|s| s.point)
                 && let Some(mut path) = self
@@ -677,7 +784,17 @@ impl Traffic {
                 self.flight_command(city, c, events)
             }
             _ if self.flying() => false,
-            command::DRIVE | command::CHAUFFEUR | command::BRAKE | command::STEER
+            command::DRIVE
+            | command::CHAUFFEUR
+            | command::BRAKE
+            | command::STEER
+            | command::HORN
+            | command::LAMPS
+            | command::SIGNAL
+            | command::GEAR
+            | command::CLUTCH
+            | command::CRANK
+            | command::SERVICE
                 if !matches!(self.journey, Journey::Train { .. } | Journey::Tram(_)) =>
             {
                 self.motor_command(city, c)
@@ -837,6 +954,9 @@ impl Traffic {
                 continue;
             }
             let p = d.pose;
+            if p.kind == kind::DRAY && bits::parked_dray(p.flags) != 0 {
+                continue;
+            }
             let (cx, cz) = ahead(p, 1450);
             self.drivers[j].pedestrians = people.occupied(city, tick - 1, cx, cz, 6200);
             let d = &self.drivers[j];
@@ -844,6 +964,11 @@ impl Traffic {
                 let driver = &mut self.drivers[j];
                 driver.desired = -750;
                 driver.blocking = 0;
+                continue;
+            }
+            if d.yielding_dray(tick) {
+                self.drivers[j].desired = 0;
+                self.drivers[j].blocking = 0;
                 continue;
             }
             let (x, z) = ahead(p, queues::nose(p));
@@ -871,6 +996,9 @@ impl Traffic {
                         let align =
                             (p.dx as i64 * q.dx as i64 + p.dz as i64 * q.dz as i64) / UNIT as i64;
                         let parked = matches!(self.drivers[other].track, Track::Standing)
+                            || q.kind == kind::DRAY
+                                && bits::casks(q.flags) != 0
+                                && (q.action != 0 || bits::parked_dray(q.flags) != 0)
                             || self.journey.boarding(other);
                         if self.motor.index == Some(other) && parked {
                             let body = motor::Parked {
@@ -980,13 +1108,26 @@ impl Traffic {
                 }
             }
             let body = crate::population::Body::new(&city.vehicles[d.model as usize], p, false);
+            // The horse is already round the bend before the bed turns
+            // into a loading bay. Measure clearance to the yard hands
+            // from its actual head and in the direction of the shafts.
+            let mut lead = body;
+            let (head_x, head_z) = if p.kind == kind::DRAY && bits::casks(p.flags) != 0 {
+                let rig = &city.vehicles[d.model as usize];
+                let (u, v) = rig.disc(p, queues::nose(p));
+                let (a, b) = ahead(p, rig.draft.unwrap().pivot);
+                (lead.dx, lead.dz) = crate::direction(u - a, v - b);
+                (u, v)
+            } else {
+                (x, z)
+            };
             for o in obstacles {
                 if o.id < GATE {
                     // Give the scheduled car and its horses priority. The
                     // distances below are measured from this team's nose.
-                    let (a, b) = (o.x - x, o.z - z);
+                    let (a, b) = (o.x - head_x, o.z - head_z);
                     if a.abs().max(b.abs()) <= CELL && o.at_level(p.y) {
-                        let (along, across) = body.local(a, b);
+                        let (along, across) = lead.local(a, b);
                         let gap = along - o.radius - 450;
                         if along > 0 && across.abs() < body.width + o.radius && gap < room {
                             room = gap;
@@ -1075,6 +1216,7 @@ impl Traffic {
             } else if tick >= driver.passing_until {
                 driver.pull = [0; 2]
             }
+            driver.anticipate(city, tick, room);
             driver.desired = speed;
             driver.blocking = if speed == 0 { hold } else { 0 };
         }
@@ -1086,8 +1228,11 @@ impl Traffic {
         now: u64,
         people: &Population,
         obstacles: &[Obstacle],
+        weather: &str,
         events: &mut Vec<Event>,
     ) {
+        self.stow(now);
+        self.weather.step(weather);
         self.walk_step(city, now, people, obstacles);
         self.flight_step(city, now, people, events);
         self.motor_step(city, now, people, obstacles, events);
@@ -1095,7 +1240,8 @@ impl Traffic {
             if !self.drivers.is_empty() {
                 self.work(city, now)
             }
-            self.decisions(city, now, people, obstacles)
+            self.decisions(city, now, people, obstacles);
+            self.warn_teams(city, now);
         }
         // Review the settled blockers, including contacts detected between
         // decisions. A fresh speed choice can mask the previous refusal.
@@ -1125,7 +1271,16 @@ impl Traffic {
         for j in 0..self.drivers.len() {
             let (earlier, rest) = self.drivers.split_at_mut(j);
             let (d, later) = rest.split_first_mut().unwrap();
+            let model = &city.vehicles[d.model as usize];
             if matches!(d.track, Track::Standing) || self.journey.boarding(j) || d.boarding_fare() {
+                if self.motor.index != Some(j) || !self.motor.manual || !self.journey.riding(j) {
+                    if model.draft.is_some() {
+                        d.team.rest(now);
+                    } else if model.power.is_some() && now % HZ == 0 {
+                        d.engine.cool(HZ);
+                    }
+                    d.publish(model, now, d.pose.road);
+                }
                 continue;
             }
             // The horse can swing into a neighbouring rig even after a
@@ -1176,7 +1331,15 @@ impl Traffic {
                 }
                 (hit != u32::MAX).then_some(hit)
             };
-            let arrived = d.advance(city, blocked, people, now - 1);
+            let before = d.pose;
+            let arrived = d.advance(city, blocked, people, now - 1, self.weather);
+            if before.kind == kind::DRAY
+                && bits::unloading(before.action) != 0
+                && bits::handling_item(before.action) != bits::handling_item(d.pose.action)
+            {
+                freight::receive(city, before, now, &mut self.deliveries);
+            }
+            d.publish(model, now, d.pose.road);
             if d.desired == 0 && d.blocking != 0 {
                 d.held += 1;
                 if d.held == STOP_AFTER {
@@ -1185,7 +1348,10 @@ impl Traffic {
                 if d.held == 60 * HZ && self.journey.driver() == Some(j) {
                     events.push(Event::new(now, event::BLOCKED, d.pose.id, d.blocking))
                 }
-            } else {
+            } else if d.pose.kind != kind::DRAY || d.pose.travel != before.travel {
+                // On the first tick of a fresh pull the team's effort
+                // may not yet add up to a millimetre. Keep a stalled
+                // crossing in the queue until the wheels actually roll.
                 d.held = 0
             }
             if !arrived {
@@ -1226,6 +1392,16 @@ impl Traffic {
         self.road_passenger(city, now, events);
     }
     pub fn obstacles(&self, city: &City, out: &mut Vec<Obstacle>) {
+        for cask in self.pavement_casks() {
+            out.push(Obstacle {
+                id: cask.id,
+                x: cask.x,
+                z: cask.z,
+                floor: Some(cask.y),
+                radius: 256,
+                body: None,
+            });
+        }
         if let Some(yard) = &self.yard {
             yard.obstacles(out);
         }
@@ -1234,15 +1410,16 @@ impl Traffic {
         }
         for d in &self.drivers {
             let p = d.pose;
-            let asking = d.blocking == PLAYER && d.held % (7 * HZ) < 5 * HZ;
+            let asking =
+                bits::horn(p.controls) != 0 || d.blocking == PLAYER && d.held % (7 * HZ) < 5 * HZ;
             // Let people beside the shafts step clear before a driver
             // trapped nose-to-nose tests the room behind the wheels.
             let backing = d.held >= 2 * HZ
                 && d.at >= 1000
-                && !matches!(d.track, Track::Standing | Track::Freight { .. })
-                && d.blocking
-                    .checked_sub(BASE)
-                    .and_then(|i| self.drivers.get(i as usize))
+                && d.can_back(city)
+                && self
+                    .queue_index(d.blocking)
+                    .and_then(|i| self.drivers.get(i))
                     .is_some_and(|other| other.blocking == p.id);
             let mut body = crate::population::Body::new(
                 &city.vehicles[d.model as usize],
@@ -1250,6 +1427,12 @@ impl Traffic {
                 asking || backing,
             );
             body.backing = backing;
+            if p.kind == kind::DRAY
+                && bits::casks(p.flags) != 0
+                && bits::handling_item(p.action) != 0
+            {
+                d.skids(body, out);
+            }
             let (x, z) = ahead(p, body.centre);
             out.push(Obstacle {
                 id: p.id,
@@ -1273,13 +1456,16 @@ impl Traffic {
             })
         }
     }
-    pub fn inspect(&self, id: u32) -> Option<Value> {
+    pub fn inspect(&self, city: &City, id: u32) -> Option<Value> {
         if let Some(data) = self.flight_inspect(id) {
             return Some(data);
         }
         let d = self.drivers.iter().find(|d| d.pose.id == id)?;
+        if let Some(delivery) = d.delivery(city, &self.deliveries) {
+            return Some(delivery);
+        }
         Some(
-            json!({"id":id,"pose":d.pose,"held":d.held,"blocking":d.blocking,"model":d.model,"position":d.at,"appointment":d.work.as_ref().map(|w|json!({"purpose":w.job.purpose,"roadNode":w.job.node,"completed":w.completed,"departure":w.departure,"destination":if let Track::Trip(path)=&d.track {path.points.last().copied()} else {Some([d.pose.x,d.pose.z,d.pose.y])}})),"desired":d.desired,"shift":d.shift,"pull":d.pull}),
+            json!({"id":id,"pose":d.pose,"rpm":bits::rpm(d.pose.power),"gear":bits::gear(d.pose.power),"effort":bits::effort(d.pose.power),"heat":bits::heat(d.pose.controls),"wear":bits::wear(d.pose.controls),"surface":bits::surface(d.pose.road),"wet":bits::wet(d.pose.road),"held":d.held,"blocking":d.blocking,"model":d.model,"position":d.at,"appointment":d.work.as_ref().map(|w|json!({"purpose":w.job.purpose,"roadNode":w.job.node,"completed":w.completed,"departure":w.departure,"destination":if let Track::Trip(path)=&d.track {path.points.last().copied()} else {Some([d.pose.x,d.pose.z,d.pose.y])}})),"desired":d.desired,"shift":d.shift,"pull":d.pull}),
         )
     }
     pub fn stats(&self) -> Value {
@@ -1297,6 +1483,9 @@ impl Traffic {
         self.player.map_or(0, |p| p.parent)
     }
     pub fn sample(&self, mut push: impl FnMut(Pose)) {
+        for p in self.pavement_casks() {
+            push(p)
+        }
         if let Some(yard) = &self.yard {
             yard.sample(&self.drivers, &mut push);
         }

@@ -12,7 +12,20 @@ const LENGTH: i32 = 6000;
 type Approach = [[i32; 2]; 3];
 
 fn approach(city: &City, d: &Driver) -> Option<Approach> {
-    let (points, lengths) = d.track.line(city);
+    // Brewery teams follow their timed profile rather than a cab lane.
+    // They still need to reserve the crossing ahead while on the move.
+    let (points, lengths) = if let Track::Freight { route, .. } = d.track {
+        if bits::casks(d.pose.flags) == 0
+            || bits::parked_dray(d.pose.flags) != 0
+            || d.pose.action != 0
+        {
+            return None;
+        }
+        let r = &city.routes[route as usize];
+        (r.points.as_slice(), r.lengths.as_slice())
+    } else {
+        d.track.line(city)
+    };
     let end = *lengths.last()?;
     if end == 0 {
         return None;
@@ -42,6 +55,9 @@ fn approach(city: &City, d: &Driver) -> Option<Approach> {
 // Find a crossing of the swept centrelines. Parallel queues and ordinary
 // head-on passing use their own following distances and side clearances.
 fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose) -> Option<i32> {
+    // The brewery horse is on a long pole. Its leading collision disc
+    // is 5.3 m from the bed centre, before the half-metre nose radius.
+    let reach = |d: Pose| if d.kind == kind::DRAY { 5300 } else { nose(d) };
     let diff = |u: [i32; 2], v: [i32; 2]| [i64::from(u[0] - v[0]), i64::from(u[1] - v[1])];
     let cross = |u: [i64; 2], v: [i64; 2]| u[0] * v[1] - u[1] * v[0];
     for i in 0..2 {
@@ -58,19 +74,73 @@ fn yield_at(a: Approach, p: Pose, b: Approach, q: Pose) -> Option<i32> {
             if !(0..=LENGTH).contains(&s) || !(0..=LENGTH).contains(&t) {
                 continue;
             }
-            let mine = s + i as i32 * LENGTH - nose(p);
-            let other = t + j as i32 * LENGTH - nose(q);
+            let mine = s + i as i32 * LENGTH - reach(p);
+            let other = t + j as i32 * LENGTH - reach(q);
             // A team already across the line must finish the turn. Otherwise
             // give the nearer horse first passage, breaking exact ties by id.
             if mine >= 0 && (mine, p.id) > (other, q.id) {
-                return Some((mine - 2150).max(0));
+                // The turning team sweeps its horse ahead of the
+                // chord through the corner. Leave it the same room
+                // as a team backing out of a blocked turn.
+                let turning = |path: Approach| {
+                    cross(diff(path[1], path[0]), diff(path[2], path[1])).abs() >= 15_000_000
+                };
+                let clearance = if turning(a) || turning(b) { 3500 } else { 2150 };
+                return Some((mine - clearance).max(0));
             }
         }
     }
     None
 }
 
+// The bed centreline can merge beside the through lane without ever
+// crossing it. Keep the approach to that turn clear of the other horse
+// while it is still running out straight ahead of its axle.
+fn tangent(p: Pose) -> Approach {
+    [0, LENGTH, 2 * LENGTH].map(|at| {
+        let (x, z) = ahead(p, at);
+        [x, z]
+    })
+}
+
+impl Driver {
+    // Give the crossing traffic time to take the opening behind a
+    // dray's horse before the driver asks for forward travel again.
+    pub(super) fn yielding_dray(&self, tick: u64) -> bool {
+        self.pose.kind == kind::DRAY && self.back_until != 0 && tick < self.back_until + 6 * HZ
+    }
+
+    pub(super) fn can_back(&self, city: &City) -> bool {
+        match self.track {
+            Track::Standing => false,
+            Track::Freight { route, clock, .. } => {
+                // Never reverse a transfer, or pass the previous stop.
+                // A decision interval at 750 mm/s is at most 75 mm.
+                bits::casks(self.pose.flags) != 0
+                    && bits::parked_dray(self.pose.flags) == 0
+                    && self.pose.action == 0
+                    && clock > 0
+                    && city.routes[route as usize]
+                        .stops
+                        .iter()
+                        .all(|s| self.at.abs_diff(s.at) > 250)
+            }
+            _ => true,
+        }
+    }
+}
+
 impl Traffic {
+    // Freight drivers keep their service ids when joining road traffic.
+    // Follow a queue through those ids as well as through the vehicle pool.
+    pub(super) fn queue_index(&self, id: u32) -> Option<usize> {
+        if (entity::ROUTINE..entity::AIRCRAFT).contains(&id) {
+            self.drivers.iter().rposition(|d| d.pose.id == id)
+        } else {
+            id.checked_sub(BASE).map(|i| i as usize)
+        }
+    }
+
     pub(super) fn reserve_junctions(&mut self, city: &City, tick: u64) {
         let mut paths = vec![None; self.drivers.len()];
         for j in 0..self.drivers.len() {
@@ -93,6 +163,7 @@ impl Traffic {
                         if i == j
                             || other.blocking == p.id
                             || other.held >= 2 * HZ
+                            || other.yielding_dray(tick)
                             || (p.y - q.y).abs() > 2500
                             || (x - q.x).abs().max((z - q.z).abs()) > CELL
                         {
@@ -106,7 +177,13 @@ impl Traffic {
                             continue;
                         };
                         paths[i] = Some(b);
-                        if let Some(room) = yield_at(a, p, b, q) {
+                        let mut room = yield_at(a, p, b, q);
+                        if (p.kind == kind::DRAY || q.kind == kind::DRAY)
+                            && let Some(gap) = yield_at(tangent(p), p, tangent(q), q)
+                        {
+                            room = Some(room.map_or(gap, |r| r.min(gap)));
+                        }
+                        if let Some(room) = room {
                             priority = priority.min((room, q.id));
                         }
                     }
@@ -119,6 +196,11 @@ impl Traffic {
                     .desired
                     .min((i64::from(room) * 2800).isqrt() as i32)
                     .min(room * 10);
+                // Below half the fastest profile fraction a dray cannot
+                // advance a millimetre. Mark the stop so it can yield.
+                if p.kind == kind::DRAY && d.desired < 20 {
+                    d.desired = 0;
+                }
                 if d.desired == 0 {
                     d.blocking = leader;
                 }
@@ -144,8 +226,9 @@ impl Traffic {
         for k in 1..=scale {
             let dx = offset[0] * k / scale;
             let dz = offset[1] * k / scale;
-            for &[t, radius] in city.vehicles[self.drivers[j].model as usize].footprint(p) {
-                let (u, v) = ahead(p, t);
+            let model = &city.vehicles[self.drivers[j].model as usize];
+            for &[t, radius] in model.footprint(p) {
+                let (u, v) = model.disc(p, t);
                 let (x, z) = (u + dx, v + dz);
                 if !city.clear(x, z, radius)
                     || city.road_level(x, z, radius - 140).is_none()
@@ -170,10 +253,9 @@ impl Traffic {
                             {
                                 continue;
                             }
-                            for &[along, r] in
-                                city.vehicles[self.drivers[i].model as usize].footprint(q)
-                            {
-                                let (s, h) = ahead(q, along);
+                            let other = &city.vehicles[self.drivers[i].model as usize];
+                            for &[along, r] in other.footprint(q) {
+                                let (s, h) = other.disc(q, along);
                                 let gap = distance(s - x, h - z);
                                 let clearance = radius + r + 4;
                                 if gap < clearance && gap < distance(s - u, h - v) {
@@ -210,7 +292,7 @@ impl Traffic {
                 let d = &self.drivers[j];
                 if d.at < 1000
                     || d.back_until != 0 && tick < d.back_until + 20 * HZ
-                    || matches!(d.track, Track::Freight { .. } | Track::Standing)
+                    || !d.can_back(city)
                 {
                     continue;
                 }
@@ -218,7 +300,7 @@ impl Traffic {
                 let (x, z) = ahead(p, -step);
                 if self.escape_clear(city, people, tick, j, [x - p.x, z - p.z]) {
                     let d = &mut self.drivers[j];
-                    d.back_until = tick + 4 * HZ;
+                    d.back_until = tick + if p.kind == kind::DRAY { 6 * HZ } else { 4 * HZ };
                     d.pull = d.shift;
                     d.passing_until = d.back_until;
                     return true;
@@ -231,7 +313,10 @@ impl Traffic {
     fn yield_cycle(&mut self, city: &City, people: &Population, tick: u64, cycle: &[usize]) {
         // A stationary team can turn its horse but cannot shift the axle.
         // If that first turn failed, make room before offering another.
-        if cycle.iter().all(|&j| self.drivers[j].held >= 5 * HZ)
+        if (cycle
+            .iter()
+            .any(|&j| self.drivers[j].pose.kind == kind::DRAY)
+            || cycle.iter().all(|&j| self.drivers[j].held >= 5 * HZ))
             && self.give_ground(city, people, tick, cycle)
         {
             return;
@@ -339,10 +424,10 @@ impl Traffic {
                 }
                 marks[i] = start + 1;
                 chain.push(i);
-                let Some(k) = self.drivers[i].blocking.checked_sub(BASE) else {
+                let Some(k) = self.queue_index(self.drivers[i].blocking) else {
                     break;
                 };
-                i = k as usize;
+                i = k;
             }
         }
         self.chain = chain;
@@ -351,10 +436,7 @@ impl Traffic {
 
     pub(super) fn retreat(&self, city: &City, tick: u64, people: &Population, j: usize) -> bool {
         let d = &self.drivers[j];
-        if tick >= d.back_until
-            || d.at <= 100
-            || matches!(d.track, Track::Standing | Track::Freight { .. })
-        {
+        if tick >= d.back_until || d.at <= 100 || !d.can_back(city) {
             return false;
         }
         let p = d.pose;
@@ -448,7 +530,8 @@ impl Traffic {
                         for &[along, r] in model.footprint(q) {
                             let travel =
                                 (approach as i32 - along).clamp(0, 2 * q.speed.clamp(0, 6000));
-                            let (u, v) = ahead(q, along + travel);
+                            let (u, v) = model.disc(q, along);
+                            let (u, v) = ahead(Pose { x: u, z: v, ..q }, travel);
                             if distance(u - x, v - z) < width + r + 65 {
                                 return false;
                             }
@@ -477,8 +560,9 @@ impl Traffic {
         let mut hi = i32::MIN;
         let mut first = i32::MAX;
         let mut last = i32::MIN;
-        for &[at, r] in city.vehicles[obstruction.model as usize].footprint(q) {
-            let (x, z) = ahead(q, at);
+        let rig = &city.vehicles[obstruction.model as usize];
+        for &[at, r] in rig.footprint(q) {
+            let (x, z) = rig.disc(q, at);
             let (along, right) = body.local(x - p.x, z - p.z);
             first = first.min(along - r);
             last = last.max(along + r);

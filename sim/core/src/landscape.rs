@@ -3,9 +3,8 @@
 //! and scatter gravel only when a patch comes into view.
 mod deposits;
 mod surface;
+use crate::city::banks::Recipe;
 use deposits::Stone;
-use surface::Recipe;
-pub(crate) use surface::valid_sections;
 
 #[derive(Default, Clone, Copy)]
 struct Vertex {

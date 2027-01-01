@@ -109,7 +109,7 @@ function garment(source,style,bones,length=source.index.count,start=0,seated=fal
 export function figurePose(actor,clip,phase=0,grip){
   const {style,lady,scale,build}=actor
   const group=new T.Group()
-  const bones=grip?motoristPose(phase,grip):Array.from({length:rig.joints},(_,i)=>jointMatrix(i,clip,phase))
+  const bones=grip?motoristPose(phase,grip,clip):Array.from({length:rig.joints},(_,i)=>jointMatrix(i,clip,phase))
   if(actor.patron){
     group.add(garment(outfit.patron,style,bones,actor.inside?outfit.bodyCount:undefined,actor.headOnly?outfit.bodyCount:0))
     return group
@@ -188,6 +188,7 @@ export async function people(write){
   const match=cricket(store)
   const town={clips:rig.townClips,piece:match.piece+rig.cricketPieces,count:rig.townPieces,
     carry:rig.barWait,walk:rig.barWalk,turn:rig.barTurn,seated:rig.seated,seatHeight:rig.seatHeight,
+    driving:rig.driving,waiting:rig.waiting,cartHold:rig.cartHold,
     crateStride:2*rig.stepLength[rig.carryCrate]}
   await write('wardrobe.bin',new Blob(chunks))
   const camera={style:photographer,clip:rig.fieldCamera,period:rig.exposure,stride:2*rig.stepLength[rig.fieldCamera],

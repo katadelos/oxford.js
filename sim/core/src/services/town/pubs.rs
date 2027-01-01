@@ -408,7 +408,7 @@ impl Booking {
                 travel: (job.age * u64::from(job.pace) / HZ) as i32,
                 flags: bits::pack_pace(job.pace.max(950)),
                 action: gesture(id, job.task, job.item, job.age),
-                parent: 0,
+                ..Pose::default()
             });
         }
         let (x, z) = position;
@@ -443,7 +443,7 @@ impl Booking {
             travel: if walking { travel as i32 } else { 0 },
             flags: bits::pack_pace(speed as u32),
             action: gesture(id, task, item, age),
-            parent: 0,
+            ..Pose::default()
         })
     }
 }
