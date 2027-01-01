@@ -93,6 +93,10 @@ export function physicalTerrain(sample,openings,surfaces){
   const {west,north,east,south,scale}=plotGrid
   const centre=[west,north,east,south]
   fine.push(sheet(...centre,1/scale))
+  // Becket Street crosses the west edge of the plot survey. Keep both
+  // footways distinct from the higher goods sidings all the way from
+  // the station forecourt to the Osney Lane approach.
+  fine.push(sheet(-452,240,west,488,1/scale))
   const oxford=[-1500,-1500,1752,1252],wallingford=[9000,16500,10500,18000]
   const valley=[-27000,-12504,9500,10600]
   const inside=([w,n,e,s],x,z,size)=>x>=w&&x+size<=e&&z>=n&&z+size<=s

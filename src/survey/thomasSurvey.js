@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement} from './streetProfile.js'
 // OS control grid, metres east of E451000 and south of N206500.
 // Road centrelines on the sheet. Widths exclude the footways.
 export const thomasRoads=[
@@ -16,8 +16,8 @@ export const thomasRoads=[
     [-343,351,8.1,1.72,2.14],[-360.3,351.3,7.8,1.76,1.89]
   ],true),
   // The paths divide around the chancel inside the churchyard.
-  [[[-360.3,351.3],[-365,347.7],[-371,343],[-380,340],[-395,338.7],[-418,339.3]],1.45,false],
-  [[[-360.3,351.3],[-367,353.3],[-377,355.3],[-389,356.3],[-410,357.3],[-422,355.7]],1.5,false],
+  [[[-360.3,351.3],[-365,347.7],[-371,343],[-380,340],[-395,338.7],[-418,339.3],[-422,339.9],[-425,344.2],[-425,348.6]],1.45,false],
+  [[[-360.3,351.3],[-367,353.3],[-377,355.3],[-389,356.3],[-410,357.3],[-422,355.7],[-425,353.75],[-425,348.6]],1.5,false],
   // Park End Street widens beyond the hotel. The solid edge is
   // the building line, with the dashed kerb several metres inside it.
   profiledStreet([
@@ -39,14 +39,52 @@ export const thomasRoads=[
     [-316,422,7.7,1.85,1.84],[-314.7,439.7,7.7,1.85,1.84]
   ],true),
   // Osney Lane, Woodbine Place and the Hamel.
-  [[[-425,459],[-392,453],[-353,447],[-314.7,439.7],[-285,433],
-    [-263,428.3],[-245,424.7],[-222.7,418.7]],5.9,false],
-  [[[-280.7,345.7],[-278.3,361],[-276.3,380.7],[-271.7,400.3],[-263,428.3]],4.8,false],
+  // The school side has the broad walk. Woodbine narrows opposite
+  // the crèche, opening past the garden wall (Street View, Mar 2026).
+  profiledStreet([[-425,459,5.9,1.64,1.33],[-392,453,5.76,1.58,1.23],
+    [-353,447,5.72,1.61,1.37],[-314.7,439.7,5.9,1.8,1.78],[-285,433,5.72,1.79,2.12],
+    [-263,428.3,5.47,1.74,2.01],[-245,424.7,5.14,1.47,1.94],[-222.7,418.7,4.35,1.16,1.5]],false),
+  profiledStreet([[-280.7,345.7,4.8,1.63,1.79],[-278.3,361,4.71,1.38,1.63],
+    [-276.3,380.7,4.65,1.29,1.58],[-271.7,400.3,4.72,1.34,1.54],
+    [-263,428.3,4.8,1.73,1.68]],false),
   [[[-208.3,357.3],[-217,374],[-221.7,384.3],[-222.7,394.3],[-222.7,418.7]],4.35,false],
   // Access to the convent, Hamel courts, school lane and brewery yards.
-  [[[-359,351.3],[-359,369],[-357,387]],2.3,false],
+  [[[-358.47,351.3],[-358.47,357.12],[-358.65,369],[-357.74,382],[-357,387]],2.3,false],
   [[[-217,374],[-240,368],[-265,372],[-277,374]],1.9,false],
   [[[-222.7,418.7],[-219,444],[-213,473],[-199,512]],2.7,false],
   [[[-154,360.5],[-153.6,374],[-150,401],[-146,410]],4.3,false],
-  [[[-222.7,418.7],[-205,410],[-201,385],[-200,359]],2.5,false]
+  [[[-222.7,418.7],[-205,410],[-201,385],[-200,359]],2.5,false],
+  [[[-438.05,348.9],[-430.15,348.66],[-425,348.6],[-420.8,348.53]],1.66,false]
 ]
+
+// Front and kerb separate on Woodbine Place. Carry the flagging
+// between the terrace and the crèche along the garden wall.
+const woodbine=thomasRoads[7]
+frontagePavement(woodbine,'right',woodbine[0][0],woodbine[0][3],[
+  null,[[-284.34,360.21],[-280.76,359.88]],[[-283.42,370.98],[-279.69,370.61]],
+  [[-282.4,375.5],[-279.246,374.908]],[[-281.092,381.41],[-278.62,380.961]],
+  [[-277.2,399],[-274.455,398.434]],null
+])
+// The broad stone apron below the depository windows continues to
+// the door between the piers. The delivery passage has its own setts.
+const parkEnd=thomasRoads[4]
+frontagePavement(parkEnd,'left',parkEnd[0][1],parkEnd[0][3],[
+  null,[[-204.29,246.68],[-204.576,242.6]],[[-207.45,246.914],[-207.74,242.87]],
+  [[-212.91,247.316],[-213.21,243.285]],[[-217.625,247.665],[-217.93,243.625]],
+  [[-232.46,248.76],[-232.72,244.65]],null
+])
+
+// The flagging and pedestrian survey use the same turns, particularly
+// where the upper rooms bridge the way to the back cottages.
+export const thomasPassages=[
+  [[[-300.23,341.52],[-301.34,331.08],[-302.16,323.94],[-302.5,317.9]],1.47],
+  [thomasRoads[9][0].slice(1,-1),1.78],
+  [[[-342.48,344.36],[-342.47,339.8],[-342.85,334.41],[-345.35,321.58]],1.61],
+  [[[-342.53,343.05],[-346.43,343.24],[-346.55,340.59]],1.52],
+  [[[-399.56,357.08],[-399.56,353.35]],1.71],
+  [[[-384.15,355.92],[-384.15,353.35]],1.19],
+  [[[-399.56,338.82],[-399.56,340.45]],1.24],
+  [[[-415,339.22],[-415,341]],1.16]
+]
+export const thomasWalks=[thomasRoads[2],thomasRoads[3],...thomasRoads.slice(8),
+  ...thomasPassages.filter(([line],i)=>i!==1)]

@@ -1,5 +1,6 @@
 import {Color} from 'three'
 import {archPath} from '../../architecture/profiles.js'
+import {studdedGable} from '../../architecture/craft/studdedGable.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {run,face,pitch,slate,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
 import {quadRange} from '../../architecture/masonry/quadRange.js'
@@ -27,14 +28,11 @@ const id=name=>'lion-brewery/'+name
 const brick=tint=>material('brick',tint)
 
 export function tiledEnd(f,x,w,y,h,c,board){
+  // Taunt HT13706 and HT181. Close studding above the office
+  // oriel and on the return, with the brick bays left plain.
+  if(board)return studdedGable(f,{x,y,width:w,rise:h,studs:7,
+    infill:material('brick','#8b503e'),paint:'#b9a882',verge:'#baa47f',out:.178})
   f.gable(x,y,-.08,.16,h,w,c,pi/2)
-  if(board){
-    f.box(x,y,.046,w,.136,.138,board)
-    for(let i=-3;i<=3;i++){
-      const rise=h*(1-Math.abs(i)/4)
-      f.box(x+i*w/8,y+rise/2,.04,.114,rise,.117,board)
-    }
-  }
   for(const k of sides)f.beam(x+k*w/2,y,.049,x,y+h,.049,.127,board||soot)
 }
 

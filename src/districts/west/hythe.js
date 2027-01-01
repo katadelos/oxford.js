@@ -1,3 +1,8 @@
+import {shopCase,shoulder} from '../../architecture/shopCase.js'
+import {castEaves,drip,pastedBill,billFrame,loadingStage} from '../../architecture/industrialCourt.js'
+import {brickHead} from '../../architecture/range.js'
+import {retain} from '../../core/placement.js'
+import {timber} from '../../architecture/craft/timber.js'
 import {hytheWharf} from './hytheWharf.js'
 import {fisher} from './hytheFisher.js'
 import {building} from '../../architecture/building.js'
@@ -181,25 +186,83 @@ function stNicholas(f){
 
 const northView='POX0103923, POX0103919, POX0103932–33, POX0202952; dates 1913, 1919, 1967–73'
 const southView='POX0103921 and POX0103924 (Minn 1913); POX0103920 before the ice factory, Feb 1912'
+// Two shop lights immediately east of the low house in Minn's
+// POX0103921 and POX0103924. The dark fascia steps across a narrow
+// entrance. The nameboard at 14 has a white ground, but the shop
+// number cannot be fixed against the present building line. North
+// cases are conjectural behind the foreground of POX0103919.
+function hytheCase(front,id,x,w,i){
+  const a=w/2-.196,south=id==='south-row'
+  const tint=south?i===3?'#334236':i===5?'#503325':maroon:i===1?maroon:green
+  const {f,light,pier,entry,head}=shopCase(front,'case-'+i,x,w,{tint,
+    top:south?3.447:3.362,rail:south?2.828:2.743,depth:.607,lining:'#584838'})
+  head(-w/2,w/2,'')
+  for(const k of [-1,1])pier(k*(w/2-.113),.206)
+  if(south&&i===5){
+    light(-a,.933,[-1.16,-.223],{transom:2.234,steps:2,
+      right:.148,sill:.711,trade:'grocer',shelves:[.757,1.356]})
+    entry(.933,a,{height:2.236})
+    // Suspended double-faced board, indistinct in the photograph.
+    f.beam(.531,4.053,.054,.531,4.053,1.779,.039,iron)
+    f.beam(.531,4.448,.054,.531,4.053,1.516,.032,iron)
+    f.box(.531,3.726,1.167,.057,.541,.981,'#d3be99')
+    for(const y of [3.472,3.978])f.box(.531,y,1.167,.081,.036,1.043,oak)
+    for(const z of [.682,1.652])f.box(.531,3.768,z,.08,.61,.033,oak)
+  }else if(south&&i===3){
+    entry(-a,-1.069,{height:2.219,fan:'diagonal'})
+    light(-1.069,a,[.691],{transom:2.428,left:.198,trade:'boots',shelves:[.659,1.093,1.583]})
+    shoulder(f,-.871,.691,2.681,.648,'#8f7357',.251,.852)
+    shoulder(f,.691,a,2.681,.648,'#8f7357',.251,.772)
+  }else if(south){
+    entry(-.623,.623,{height:2.22})
+    light(-a,-.623,[-1.621],{transom:2.184,steps:3,right:.16,trade:'paper',shelves:[.721,1.298]})
+    light(.623,a,[1.621],{transom:2.184,steps:3,left:.16,trade:'stationer',shelves:[.721,1.298]})
+  }else if(id==='hotel-east'){
+    light(-a,.859,[-1.089,-.177],{trade:'trunks',shelves:[.654,1.307],spacing:.648})
+    entry(.859,a,{height:2.171})
+  }else if(i===1){
+    entry(-.589,.589,{height:2.167})
+    light(-a,-.589,[-1.496],{transom:2.147,trade:'bread',shelves:[.676,1.226]})
+    light(.589,a,[1.496],{transom:2.147,trade:'grocer',shelves:[.676,1.226]})
+  }else{
+    light(-a,1.218,[-.643],{right:.149,trade:'cloth',shelves:[.713,1.376]})
+    entry(1.218,a,{height:2.171,fan:'diagonal'})
+  }
+}
+
 // The two terraces share two-light boxed sashes but neither their
 // string heights nor their shop divisions. Handing read from the street.
 // Unlettered shops at the south end are a reading of display widths.
 function terrace(f,id,widths,orders,d,h,r,wall,source,lintel=false){
   const {front,rear}=range(f,id,d,h,r,wall,source)
+  const hythe=id.startsWith('south-')
   let start=-f.w/2
   const scale=f.w/widths.reduce((sum,w)=>sum+w)
   for(const [i,size] of widths.entries()){
     const w=size*scale,x=start+w/2,b=w*.222,order=orders[i],k=order==='L'?-1:1
     const shop=order==='S'||order==='C'
-    for(const j of [-1,1]){
-      sash(front,'upper-'+i+'-'+j,x+j*b,h-1.51,1.02,1.57,2,lintel)
-      if(h>8)sash(front,'first-'+i+'-'+j,x+j*b,h-4.39,1.11,1.8,2,lintel)
+    // Minn POX0103921: close the narrower garret lights up to
+    // the plate. The tall sashes below run down to the shop fascia.
+    // Preserve paired lights on the deep row. The low houses have a
+    // single axis above a parlour, offset to allow a side entry.
+    const panes=hythe&&[0,1,4,6].includes(i)?3:2
+    for(const j of hythe&&h<8?[-k]:[-1,1]){
+      const upper=h-(hythe&&h>8?1.207:1.51),height=hythe&&h>8?1.364:1.57,u=x+j*b
+      sash(front,'upper-'+i+'-'+j,u,upper,1.02,height,panes,lintel)
+      if(hythe)brickHead(front,u,upper+height/2,1.02,'#784332')
+      if(h>8){
+        sash(front,'first-'+i+'-'+j,u,h-4.39,1.11,1.8,panes,lintel)
+        if(hythe)brickHead(front,u,h-3.49,1.11,'#884633')
+      }
     }
-    if(shop)front.shop({id:'case-'+i,x,width:w-.08,tint:order==='S'?green:maroon,
-      entry:order==='S'?1:0,return:order==='S'?'splay':'square'})
+    if(shop)hytheCase(front,id,x,w-.081,i)
     else{
       door(front,x+k*b,'door-'+i,order==='B'?oak:green)
       sash(front,'parlour-'+i,x-k*b,1.8,1.29,1.89,3,lintel)
+      if(hythe){
+        brickHead(front,x-k*b,2.745,1.29,'#814436')
+        brickHead(front,x+k*b,groundLevel(front,x+k*b)+2.581,1.03,'#814436')
+      }
     }
     const y=h>8?h-4.81:h-1.63
     sash(rear,'back-'+i,-x,y,1.16,1.51,3)
@@ -208,12 +271,20 @@ function terrace(f,id,widths,orders,d,h,r,wall,source,lintel=false){
     sash(rear,'scullery-'+i,-x+.95,1.53,1.28,1.29,3)
     if(i%2===0){
       stack(front,start+w-.23,h+r-.23,-d/2,h>8?5:3,brown)
-      pipe(front,start+.145,h)
+      if(!hythe)pipe(front,start+.145,h)
+    }
+    if(hythe){
+      castEaves(front,start+.135,h-.019,w,shop?3.441:groundLevel(front,start+.135),x)
+      castEaves(rear,-start-.135,h-.019,w,groundLevel(rear,-start-.135),-x)
+      if(h>8){
+        const a=start+w/2
+        for(let m=-2;m<=2;m++)front.box(a+w*m/5,h-.215,.063,.115,.175,.174,'#8a4b39')
+      }
     }
     start+=w
   }
   if(lintel)for(const y of [3.54,h-3])front.course({y,z:.027,height:.118,depth:.124,material:stone})
-  front.box(0,h-.108,.13,f.w,.112,.18,iron)
+  if(!hythe)front.box(0,h-.108,.13,f.w,.112,.18,iron)
 }
 
 function northSide(s){
@@ -270,7 +341,13 @@ function southSide(s){
   door(yard.front,-1.6,'cart',oak,2.88,2.87,0,'boarded')
   yard.front.opening({kind:'segmental',id:'window',x:1.69,y:2.21,width:1.69,height:2.08,lights:2,rows:4})
   door(yard.rear,1.5,'entry',oak)
-  pipe(yard.front,3.28,4.1)
+  castEaves(yard.front,3.28,4.17)
+  castEaves(yard.rear,-3.28,4.17)
+  const transom=retain(yard.front,'forge-vent')
+  transom.box(-1.6,3.444,.012,2.792,.608,.082,iron)
+  for(let i=0;i<8;i++)
+    transom.box(-1.6,3.218+i*.067,.081,2.788,.024,.137,oak,0,0,.36)
+  for(const k of [-1,0,1])transom.box(-1.6+k*1.387,3.454,.14,.059,.648,.065,oak)
   terrace(south(7.31,22.43),'south-east',[4.31,4.95,5.44],'RLB',7.16,6.06,2.42,brown,southView)
   terrace(south(22.43,57.64),'south-row',[5.56,4.93,5.04,4.8,4.83,4.85,5.37],'CLRSLSR',
     8.3,9.49,2.95,red,southView)
@@ -278,19 +355,91 @@ function southSide(s){
   const shallow=face(cut,0,-.62)
   shallow.w=cut.w
   const shop=range(shallow,'south-shop',6.53,5.91,2.44,lime,southView)
-  shop.front.shop({id:'display',tint:oak,entry:-1,return:'square'})
-  sash(shop.front,'upper',-.85,4.65,1.09,1.44,3)
+  // The small-paned projecting light at the yard mouth in
+  // POX0103921. Minn identifies Allington at 14 in POX0103924 but
+  // the nameboard and exact extent of his holding are uncertain.
+  door(shop.front,-1.309,'entry',green,.927,2.032,.247)
+  shop.front.opening({kind:'fixed',id:'display',x:.829,y:1.721,width:2.111,height:1.771,
+    lights:5,rows:3,trim:oak,sill:false})
+  shop.front.box(.829,.808,.036,2.261,.063,.285,stone)
+  for(const k of [-1,1])shop.front.box(.829+k*1.104,1.741,.102,.113,2.013,.229,oak)
+  drip(shop.front,.829,2.781,.218,2.513,oak)
+  shop.front.box(.829,2.683,.121,2.494,.171,.279,oak)
+  for(const x of [-1.249,1.071])sash(shop.front,'upper-'+x,x,4.65,1.09,1.44,3)
   door(shop.rear,1.09,'door',oak)
+  sash(shop.rear,'stair',-1.128,3.409,.832,1.721,2)
+  sash(shop.rear,'back',.864,4.479,1.142,1.54,3)
+  sash(shop.rear,'work',-1.128,1.399,1.243,1.143,3)
+  castEaves(shop.rear,2.065,5.898)
+  // Half-shutters on the service window. Close enough to pass a
+  // basket from the carriage road, out of the upper sash's travel.
+  const shutter=retain(shop.rear,'back-shutter')
+  for(const k of [-1,1]){
+    const u=-1.128+k*.871
+    for(let j=-1;j<=1;j++)shutter.box(u+j*.151,1.311,.069,.147,.784,.045,oak)
+    for(const y of [1.058,1.572]){
+      shutter.box(u,y,.109,.459,.068,.046,green)
+      shutter.box(u-k*.066,y,.142,.36,.041,.019,iron)
+      shutter.cyl(u-k*.236,y,.142,.017,.017,.104,iron,12)
+      for(const j of [-1,1])shutter.cyl(u+j*.091,y,.153,.007,.009,.013,iron,8,0,Math.PI/2)
+    }
+  }
   stack(shop.front,1.47,8.25,-3.26,2,brown)
-  terrace(south(66.8,76.73),'south-pair',[5.2,4.73],'RL',7.13,6.05,2.23,brown,southView)
-  // The low stores are behind a high wall. The lane is shared with
-  // the Railway Hotel. Their bargeboards stop against its blank return.
-  const end=south(76.73,83.6)
-  const loft=range(end,'warehouse',6.34,5.52,1.76,red,southView,[1])
-  door(loft.front,0,'wagon',oak,2.86,2.81,0,'boarded')
-  loft.front.door({id:'loft',x:0,width:2.17,height:1.94,sill:3.16,kind:'boarded',paint:oak,paired:true})
-  for(const k of [-1,1])sash(loft.rear,'yard-'+k,k*1.4,3.95,.93,1.21)
-  stack(end,-2.12,7.22,-3.17,2,brown)
+  castEaves(shop.front,-2.041,5.899)
+  const yardHead=south(62.29,66.8)
+  yardHead.box(0,3.446,-.784,yardHead.w+.195,.151,.182,oak)
+  for(const k of [-1,1]){
+    const x=k*(yardHead.w/2+.054)
+    yardHead.box(x,1.624,-.771,.14,3.893,.163,oak)
+    yardHead.beam(x,2.866,-.77,x-k*.529,3.42,-.77,.098,oak)
+  }
+  // The low double-fronted house has a single central entrance.
+  // No second upstairs pair between the two stacks in Minn's oblique.
+  const pair=south(66.8,76.73)
+  const low=range(pair,'south-pair',7.13,6.05,2.23,brown,southView)
+  door(low.front,0,'entry',oak,.984,2.07,.331)
+  for(const k of [-1,1]){
+    const u=k*2.407
+    sash(low.front,'parlour-'+k,u,1.669,1.174,1.612,3)
+    sash(low.front,'chamber-'+k,u,4.595,1.109,1.754,3)
+    brickHead(low.front,u,2.475,1.174,brown)
+    brickHead(low.front,u,5.472,1.109,brown)
+    sash(low.rear,'upper-'+k,u,4.438,1.061,1.413,3)
+    sash(low.rear,'work-'+k,u,1.486,1.348,1.238,3)
+    stack(low.front,k*4.14,8.174,-3.56,k===1?1:2,brown)
+  }
+  door(low.rear,-.13,'service',oak,.932,2.044,0,'boarded')
+  castEaves(low.front,-4.7,6.047)
+  castEaves(low.rear,4.7,6.047)
+  // The gable faces Hythe. The boarding below and loft above carry
+  // separate bills. The adjacent low pentice stops at the rubble wall
+  // (POX0103921 and POX0103924). Timber dimensions are estimates.
+  const end=south(76.73,80.64),side=face(end,-end.w/2,-3.17,-Math.PI/2)
+  side.w=6.34
+  const loft=range(side,'warehouse',end.w,5.52,1.76,red,southView,[-1,1])
+  const g=loft.ends[1]
+  door(g,0,'wagon',oak,2.533,2.71,0,'boarded')
+  g.door({id:'loft',x:0,width:1.873,height:2.086,sill:3.176,kind:'boarded',paint:oak,paired:true})
+  loadingStage(g,0,3.162,2.624,.732)
+  pastedBill(g,.211,4.142,.012,.867,1.304,0)
+  for(const k of [-1,1]){
+    pastedBill(g,.612*k,1.587,.027,1.103,k<0?2.312:1.738,k<0?0:4)
+    sash(loft.ends[-1],'yard-'+k,k*.911,3.95,.878,1.21)
+  }
+  brickHead(g,0,5.262,1.873,brown)
+  castEaves(loft.rear,2.907,5.484)
+  const pent=south(80.64,83.6),h=pent.w*.33
+  pent.box(0,.874,-3.17,pent.w,2.68,6.34,rubble)
+  pent.block(0,-3.17,pent.w,6.34)
+  // Concealed high corner of the pentice. Step back one course
+  // at a time under the rake and close the last joint with the verge.
+  const n=14
+  for(let i=0;i<n;i++)pent.box(-pent.w/2+pent.w*(i+.5)/n,2.204+h*(1-i/n)/2,-3.17,
+    pent.w/n,h*(1-i/n),6.34,rubble)
+
+  pent.box(0,2.226+h/2,-3.17,Math.hypot(pent.w,h)+.177,.113,6.561,slate,0,-Math.atan(.33))
+  for(const v of [-.094,-6.251])
+    timber(pent,[-pent.w/2,2.178+h,v],[pent.w/2,2.178,v],{width:.136,depth:.109,chamfer:.008})
   const wall=south(83.6,119.55)
   for(const [a,b] of [[-17.9,-13.5],[-9.8,3.72],[8.55,17.8]])
     fence(s,wall.survey(a,0),wall.survey(b,0),2.57,rubble)
@@ -298,8 +447,10 @@ function southSide(s){
   const stable=range(store,'railway-yard',4.63,3.37,1.49,rubble,robin,[-1])
   for(const k of [-1,1]){
     door(stable.rear,k*3.63,'stable-'+k,oak,2,2.48,0,'boarded')
+    billFrame(stable.front,k*5.486,1.372,.176,1.429,1.896,k<0?1:4)
     sash(stable.front,'vent-'+k,k*3.19,2.94,.73,.52,2)
   }
+  castEaves(stable.rear,6.317,3.348)
   for(const [i,[u,w,d,h]] of [[9.6,3.9,12.2,5.6],[21,3.02,10.36,3.8],[28,3.7,15.6,5],
     [39,3.5,10.72,3.85],[49,3.61,8.67,5.27],[55,3.4,5.36,3.11]].entries()){
     const f=south(u-w/2,u+w/2)

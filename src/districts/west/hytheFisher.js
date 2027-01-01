@@ -1,26 +1,59 @@
+import {streetRange} from '../../architecture/stoneRange.js'
+import {pitchSection} from '../../architecture/roofs/cover.js'
+import {eavesGutter} from '../../architecture/roofs/eavesIron.js'
+import {jettiedRange,cutVerge,dormerWing,boardedDormer} from '../../architecture/craft/jetty.js'
+import {timber} from '../../architecture/craft/timber.js'
+import {material} from '../../architecture/materials.js'
+import {castEaves} from '../../architecture/industrialCourt.js'
+import {fallPipe,pipeSocket} from '../../architecture/roofs/eavesIron.js'
+import {groundLevel,gradedSill,brickHead} from '../../architecture/range.js'
+import {retain} from '../../core/placement.js'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {face,stack} from '../../architecture/range.js'
-import {crossGable} from '../../architecture/gable.js'
-import {dormer} from '../../architecture/roofs/assembly.js'
+import {crossGable,gableFace} from '../../architecture/gable.js'
 import {courtSteps} from './canalWharfLevels.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path} from '../../landscape/cover.js'
-import {plot,range,sash,door,pipe,service,fence,red,brown,lime,rubble,stone,slate,iron,oak,green} from './hytheBuildings.js'
+import {record,plot,range,sash,door,pipe,service,fence,red,brown,lime,rubble,stone,slate,iron,oak,green} from './hytheBuildings.js'
 
 const upper='Oxford Heritage Walks 4 pp 18–19; POX0202402 (1972 surviving gablets), POX0112512 (1880–90), POX0102667 (1890)'
 const stein='Minn POX0102693–95, POX0135867 (23–27 April 1914), POX0112512'
-const middle='POX0102671 (15 April 1912), POX0102674 (1894), backs POX0144933–34 (1923)'
+const middle='POX0102671 (15 April 1912), POX0102674 (1894), POX0204423 (21 April 1927), backs POX0144933–34 (1923)'
 const nag='POX0103922 (31 July 1913); Oxford Heritage Walks 4 p.19'
-const brownRoof='#716055',wash='#ddd1b9'
+const brownRoof='#716055',wash='#ddd1b9',elm=material('wood','#544438')
 
-// Each gablet rises from the jambs below the eaves. Its short cheeks
-// cover the boxed ends of the fascia at either side of the opening.
-function gablet(f,id,x,wall,h,w=2.16){
-  const base=h-1.08
-  const g=crossGable(f,id,{x,z:.26,width:w,base,eaves:h,rise:1.42,depth:2.37,wall,cover:slate,coping:oak})
-  for(const k of [-1,1])f.box(x+k*(w/2-.074),h-.51,.122,.141,1.18,.248,wall)
-  g.box(0,base,-.073,w,.1,.36,stone)
-  return g
+// POX0202402, surviving 1884 Kerby cottages. The same brick face
+// goes right through the eaves. The verge and the valley, not a
+// projecting stone shelf, cast the shadow above the attic sash.
+function kerbyFront(f,step){
+  const h=7.25,d=7.33,rise=2.82,width=2.182,gableRise=1.249
+  const spec=record('upper-2-7',d,h,rise,red,upper)
+  const {fall,thickness}=pitchSection(d,rise)
+  const length=gableRise/fall+.112,out=.092
+  const axes=Array.from({length:6},(_,i)=>step*(i-2.5)+(i%2?-1:1)*.42)
+  spec.roof.crossings=axes.map(x=>({
+    x,width:length,depth:width+2*out,z:.112-length/2,y:h+thickness/2-out*gableRise*2/width,
+    rise:gableRise+out*gableRise*2/width,yaw:Math.PI/2}))
+  const house=streetRange({...spec,eavesTrim:false,gableEnds:[-1,1]},f)
+  const {front,rear}=house
+  let left=-f.w/2
+  for(const [i,x] of axes.entries()){
+    const id='gable-'+i,plane=face(f,x,0),base=h-1.066
+    front.aperture({x,width,base,top:h,part:id})
+    gableFace(plane,{width,base,eaves:h,rise:gableRise,wall:red})
+    const g=front.elevation(id,plane,{width,base,top:h+gableRise,wall:red})
+    sash(g,'sash',0,6.987,.871,1.328)
+    brickHead(g,0,7.651,.871,'#854130')
+    cutVerge(plane,{width,y:h+thickness/2,rise:gableRise,z:.069,colour:elm})
+    const right=x-width/2
+    eavesGutter(front,right-left,h-.021,.157,(left+right)/2)
+    front.box((left+right)/2,h-.062,.044,right-left,.145,.116,elm)
+    left=x+width/2
+  }
+  eavesGutter(front,f.w/2-left,h-.021,.157,(left+f.w/2)/2)
+  front.box((left+f.w/2)/2,h-.062,.044,f.w/2-left,.145,.116,elm)
+  castEaves(rear,f.w/2-.127,h-.033)
+  return house
 }
 
 function kerby(s){
@@ -33,7 +66,9 @@ function kerby(s){
     fanlight:'round',fanHeight:.57,kind:'boarded'})
   const first=plot(s,[-199.39,137.94],[-202.7,134.67])
   const cottage=range(first,'upper-1',6.32,5.72,2.33,red,upper)
-  for(const k of [-1,1])sash(cottage.front,'light-'+k,k*1.05,4.21,.93,1.34)
+  sash(cottage.front,'light',-.438,4.269,1.017,1.56)
+  brickHead(cottage.front,-.438,5.049,1.017,'#7e4839')
+  castEaves(cottage.front,-2.067,5.693)
   door(cottage.front,1.04,'door',oak)
   sash(cottage.front,'front',-1.02,1.54,.92,1.5)
   stack(cottage.front,-1.23,8.02,-3.15,2,brown)
@@ -42,25 +77,40 @@ function kerby(s){
   // Kerby's six houses (1884). A shared stack over each pair of
   // fireplaces, paired doorways alternating with the parlours.
   const f=plot(s,[-202.7,134.67],[-220.98,116.68]),w=f.w/6
-  const {front,rear,ends}=range(f,'upper-2-7',7.33,7.25,2.82,red,upper,[-1,1])
+  const {front,rear,ends}=kerbyFront(f,w)
   for(let i=0;i<6;i++){
     const x=w*(i-2.5),k=i%2?1:-1,u=x+k*.42
     sash(front,'parlour-'+i,u,1.47,.94,1.54)
     sash(front,'bed-'+i,u,4.34,.99,1.46)
-    for(const y of [2.35,5.16])front.box(u,y,.034,1.2,.17,.129,brown)
+    for(const y of [2.24,5.07])brickHead(front,u,y,.989,'#814032')
     door(front,x-k*1.01,'entrance-'+i,[green,oak,'#732f29'][Math.floor(i/2)],.91,1.99,.246)
-    const g=gablet(front,'gable-'+i,u,red,7.25)
-    sash(g,'sash',0,7,.84,1.37)
     sash(rear,'back-'+i,-x,4.36,.89,1.34)
     sash(rear,'upper-'+i,-x,6.42,.79,.98)
     door(rear,-x+.85,'yard-'+i,oak,.88,1.92,0,'boarded')
     if(i%2){
       stack(front,x-w/2,10.1,-3.66,5,brown)
-      pipe(front,x-w/2,7.15)
+      fallPipe(front,x-w/2,7.229,groundLevel(front,x-w/2),.157)
     }
     if(i===1||i===4)service(f,'upper-scullery-'+i,x+1.05,-7.33,2.06,3.26,2.53,brown,upper,-1)
   }
   for(const k of [-1,1])sash(ends[k],'attic',0,8.04,.85,1.16)
+}
+
+function fisherDormers(f,id,d,h,r,source,axes,width,lift,rise){
+  const spec=record(id,d,h,r,lime,source)
+  const {fall,thickness}=pitchSection(d,r)
+  const bays=axes.map((x,i)=>{
+    const z=-.281
+    return {x,z,width,lift,rise,id:'dormer-'+i,base:h+thickness/2-z*fall}
+  })
+  spec.roof.crossings=bays.map(p=>dormerWing(p,fall))
+  const house=streetRange(spec,f)
+  for(const p of bays){
+    const g=boardedDormer(house.model,f,p,fall,lime)
+    g.opening({kind:'casement',id:'light',x:0,y:p.base+lift*.504,
+      width:width-.486,height:lift-.36,lights:2,rows:3,trim:elm,sill:elm})
+  }
+  return house
 }
 
 function oldRow(s){
@@ -76,10 +126,9 @@ function oldRow(s){
     return f
   }
   const steep=frame(0,5.54)
-  const eight=range(steep,'upper-8',3.71,5.39,2.15,lime,upper)
+  const eight=fisherDormers(steep,'upper-8',3.71,5.39,2.15,upper,[-.21],1.718,1.159,.831)
   door(eight.front,1.22,'door',green,.87,1.93,0,'boarded')
   for(const y of [1.3,3.98])sash(eight.front,'small-'+y,-1.08,y,1.04,1.13,3)
-  dormer(eight.front,{x:-.21,y:5.59,z:-.228,pitch:4.3/3.71,opening:1.62,lift:1.08,rise:.84})
   door(eight.rear,-.79,'back',oak)
   stack(steep,1.53,7.46,-1.86,2,brown)
   path([run.survey(6.26-run.w/2,.34),run.survey(6.26-run.w/2,-5.79),[-226,118],[-228.14,122.13]],1.33)
@@ -89,7 +138,9 @@ function oldRow(s){
   flags.box(0,top-.53,p.landing/2,p.width,1.06,p.landing,rubble)
   for(let j=0;j<p.count;j++){
     const z=-(j+.5)*p.tread,y=top-(j+1)*p.rise
-    flags.box(0,y-.51,z,p.width,1.02,p.tread,rubble)
+    // The stone occupies the upper 84 mm. Bed the rubble below it
+    // so the two materials do not compete on the exposed tread.
+    flags.box(0,y-.552,z,p.width,.936,p.tread,rubble)
     flags.box(0,y-.042,z-.019,p.width,.084,p.tread+.039,stone)
   }
   const high=frame(6.99,12.36)
@@ -109,7 +160,8 @@ function oldRow(s){
   for(const [i,[a,b,h,wall]] of [[12.36,21.04,4.98,lime],[22.62,27.58,7.47,lime],
     [27.58,37.09,5.31,lime],[38.93,45.72,5.54,brown],[45.72,run.w,5.62,red]].entries()){
     const f=frame(a,b),d=i===1?6.38:6.1,r=i<3?2.68:1.94
-    const {front,rear}=range(f,'upper-old-'+i,d,h,r,wall,upper)
+    const {front,rear}=i===2?fisherDormers(f,'upper-old-2',d,h,r,upper,
+      [-f.w*.27,f.w*.27],1.927,1.217,.853):range(f,'upper-old-'+i,d,h,r,wall,upper)
     const half=f.w/2
     if(i<2){
       front.bay({id:'box-bay',x:i?0:-1.75,width:2.11,frontWidth:2.11,projection:.47,base:2.57,top:4.47,
@@ -125,7 +177,6 @@ function oldRow(s){
       door(front,x-k*.73,'entry-'+k,k<0?oak:green,.85,1.93,0,'boarded')
       sash(front,'light-'+k,x+k*.51,1.42,.94,1.28,3)
       sash(front,'room-'+k,x,3.97,.9,1.24,3)
-      if(i===2)dormer(front,{x,z:-.294,y:h+.26,pitch:2*r/d,opening:1.86,lift:1.19,rise:.71})
     }
     pipe(front,-half+.12,h)
     door(rear,.93,'back',oak,.91,1.99,0,'boarded')
@@ -153,24 +204,33 @@ function oldRow(s){
 // 1913. Retain the projecting storeys and featureless west gable.
 function nagsHead(s){
   const f=plot(s,[-181.64,167.39],[-195.06,171.37]),h=8.79,d=7.52
-  const {front,rear,ends,model}=range(f,'nags-head',d,h,3.16,lime,nag,[-1,1],
-    'Fisher Row entrance joinery, sign, stabling plan, heights and paint inferred. Rebuilt facing Hythe in 1939.')
-  const over=model.elevation('jetty',face(front,0,.31),{base:2.74,top:h,skin:true})
-  front.box(0,2.76,.153,f.w,.26,.35,oak)
-  front.box(0,h-.058,.189,f.w,.124,.41,slate)
-  for(const k of [-1,1])front.box(k*(f.w/2-.05),5.751,.08,.11,5.94,.28,lime)
+  // Minn has a single dark line below the plaster and a narrow
+  // shadow right across the ground floor. No great line of curved
+  // console brackets. Carry the boarding back into the wallplate.
+  const a=f.w/2,projection=.392
+  const spec=record('nags-head',d,h,3.16,lime,nag,
+    'Fisher Row entrance joinery, projection, timber sections, sign, stabling plan, heights and paint inferred. Rebuilt facing Hythe in 1939.')
+  const {front,rear,upper:over,ends}=jettiedRange(f,spec,{projection,soffit:2.561,
+    posts:[-a+.093,-3.426,-.833,2.897,a-.093]})
   for(const [i,x] of [-5.32,1.41,4.38].entries()){
-    sash(front,'street-'+i,x,1.49,1.08,1.5,3)
+    if(i===0)front.opening({id:'street-0',x,y:1.364,width:1.957,height:1.39,
+      kind:'fixed',lights:4,rows:4,trim:elm,sill:elm})
+    else sash(front,'street-'+i,x,1.451,1.092,1.483,3)
     sash(over,'street-'+i,x,4.37,1.16,1.71,3)
     sash(over,'attic-'+i,x,7.27,1.04,1.39,3)
     sash(rear,'court-'+i,-x,4.4,1.03,1.43,3)
     sash(rear,'roof-'+i,-x,7.32,.96,1.17,3)
   }
-  for(let j=0;j<12;j++){
-    const x=f.w*((j+.5)/12-.5)
-    front.beam(x,2.31,.012,x,2.69,.292,.117,oak)
+  for(const x of [-2.77,-1.48]){
+    const sill=gradedSill(front,x,.9,.083)
+    front.door({id:'street-door-'+x,x,width:.9,height:1.97,sill,trim:elm,paint:oak,kind:'boarded'})
+    const seat=sill+2.043
+    timber(front,[x-.567,seat,.009],[x+.567,seat,.009],{
+      width:.124,depth:.069,chamfer:.005,stop:.088,colour:elm})
   }
-  for(const x of [-2.77,-1.48])door(front,x,'street-door-'+x,oak,.9,1.97,0,'boarded')
+  // The iron drop rounds the jetty and returns to the ground wall.
+  jettyDrop(f,a-.286,h,projection,2.561)
+  fallPipe(rear,-a+.271,h-.092,groundLevel(rear,-a+.271))
   const bar=ends[-1]
   for(const x of [-2.42,2.42]){
     sash(bar,'lower-'+x,x,1.5,1.46,1.56,3)
@@ -180,7 +240,7 @@ function nagsHead(s){
   door(bar,0,'tap',green,1.16,2.18,.34)
   bar.box(0,3.02,.092,7.22,.64,.16,green)
   bar.sign('NAG’S HEAD',0,3.03,.181,6.49,.541,green,wash)
-  pipe(bar,-3.48,8.66)
+
   door(rear,-1.04,'stable-yard',oak,1.02,2.09,0,'boarded')
   stack(front,3.76,11.86,-3.76,4,brown)
   // Roadside pent roof under the tall west gable.
@@ -197,6 +257,64 @@ function nagsHead(s){
   fence(s,f.survey(-2.03,-13.4),f.survey(.98,-13.4),1.79,rubble)
 }
 
+function jettyDrop(f,x,h,projection,bottom){
+  const p=retain(f,'jetty-crank')
+  const foot=groundLevel(f,x)+.144,out=projection+.147,head=h-.173
+  p.cyl(x,(head+bottom)/2,out,.041,.041,head-bottom+.239,iron,18)
+  for(const y of [head-.168,(head+bottom)/2,bottom+.168])
+    pipeSocket(face(p,0,projection),x,y,.147,.041,iron)
+  p.beam(x,bottom-.081,out,x,bottom-.269,.113,.079,iron)
+  p.cyl(x,bottom-.08,out,.048,.048,.077,iron,18)
+  p.cyl(x,(bottom-.255+foot)/2,.113,.041,.041,bottom-.255-foot,iron,16)
+  for(const y of [bottom-.284,foot+.037])pipeSocket(p,x,y,.113,.041,iron)
+  p.beam(x,foot,.113,x,foot-.076,.223,.075,iron)
+}
+
+// There are two gables but only one chamber light over the whole
+// projecting wall. In POX0102671 the southern gable is blind. By
+// POX0204423 the roof here is unbroken, while the single upper sash,
+// three narrow lights in the northern gable and doors under the floor
+// agree. Retain Minn's earlier roof. The open joist ends, boarding,
+// peg positions and lime over the upper frame are interpretations.
+function middleJetty(f,d){
+  const a=f.w/2,projection=.529,h=4.853
+  const spec=record('middle-3',d,h,3.41,lime,middle,
+    'Blind dormer in 1912. Joist pitch, plate joints, doors, depth of projection and yard lights estimated.')
+  spec.roof.cover=brownRoof
+  const {front,rear,upper:room,attics}=jettiedRange(f,spec,{
+    projection,soffit:2.319,posts:[-a+.093,-2.386,.969,2.692,a-.093],
+    dormers:[
+      {x:-2.22,z:.428,width:2.702,lift:1.601,rise:1.384,id:'attic-0'},
+      {x:2.016,z:.447,width:2.588,lift:1.657,rise:1.392,id:'attic-1'}]})
+  attics[1].opening({id:'pair',kind:'casement',x:0,y:5.951,width:1.407,height:1.144,
+    lights:3,rows:2,trim:elm,sill:elm})
+  room.opening({id:'room-0',kind:'sash',x:.523,y:3.996,width:1.127,height:1.343,
+    lights:3,rows:4,trim:'#d3c8b0',sill:elm})
+  front.opening({id:'kitchen-0',kind:'casement',x:-.638,y:1.534,width:1.673,height:1.057,
+    lights:3,rows:3,trim:elm,sill:elm})
+  // A raised stall below the three lights. The doorway between the
+  // two outer studs has a narrow, lower neighbour at the far end.
+  front.box(-.638,.626,.017,1.695,.672,.046,material('render','#ae9b84'))
+  for(const [j,x] of [1.764,3.733].entries()){
+    const width=j?.84:.897,sill=gradedSill(front,x,width,.058)
+    front.door({id:'door-'+j,x,width,height:1.936,sill,kind:'boarded',paint:j?'#483830':'#716052',trim:elm})
+  }
+  for(const x of [-a+.093,-2.386,.969,2.692,a-.093]){
+    const bottom=groundLevel(front,x)+.138
+    front.box(x,bottom-.196,-.039,.18,.392,.137,rubble)
+    timber(front,[x,bottom,-.059],[x,2.181,-.059],{
+      width:.139,depth:.137,colour:elm,chamfer:.006,stop:.062})
+    front.cyl(x,2.263,.033,.009,.011,.012,'#896d54',9,0,Math.PI/2)
+  }
+  for(const [j,x] of [-1.809,2.673].entries()){
+    door(rear,x-.649,'back-'+j,oak,.866,1.932,0,'boarded')
+    sash(rear,'yard-'+j,x+.697,3.608,.872,1.266,3)
+  }
+  jettyDrop(f,a-.104,h,projection,2.319)
+  fallPipe(rear,-a+.157,h-.068,groundLevel(rear,-a+.157))
+  stack(f,-.784,8.147,(projection-d)/2,3,brown)
+}
+
 function middleRow(s){
   const run=plot(s,[-162.99,223.81],[-176.4,181.48])
   function frame(a,b){
@@ -206,30 +324,26 @@ function middleRow(s){
   }
   // POX0102671 looking south. Low hip against Pacey's, a lower
   // cottage row, two narrow dormers, then two deep jettied gables.
-  const groups=[[0,7.52,4.91,5.71,2.08],[7.52,22.9,6.35,5.65,2.3],
+  const groups=[[0,7.52,4.91,5.71,2.08],[7.52,22.9,5.686,5.65,2.3],
     [24.13,32.56,5.41,5.96,2.49],[32.56,41.51,5.48,6.31,2.73],[41.51,run.w,5.04,5.87,2.49]]
   for(const [i,[a,b,h,d,r]] of groups.entries()){
     const f=frame(a,b),n=[2,4,2,2,1][i],w=f.w/n
-    const {front,rear,right,left}=range(f,'middle-'+i,d,h,r,lime,middle,i?undefined:'hip')
-    const over=i===3?front.elevation('jetty',face(front,0,.38),{width:f.w,base:2.28,top:h,wall:lime,skin:true}):front
-    if(over!==front){
-      front.box(0,2.3,.182,f.w,.16,.465,oak)
-      for(const k of [-1,1])front.box(k*(f.w/2-.078),3.85,.168,.157,3.23,.361,lime)
+    if(i===3){
+      middleJetty(f,d)
+      continue
     }
+    const {front,rear,right,left}=i===2?fisherDormers(f,'middle-2',d,h,r,middle,
+      [-w/2,w/2],2.035,1.353,.928):range(f,'middle-'+i,d,h,r,lime,middle,i?undefined:'hip')
     for(let j=0;j<n;j++){
-      const k=j%2?-1:1,x=(j+.5)*w-f.w/2
+      const k=(j%2?-1:1)*(i===2?-1:1),x=(j+.5)*w-f.w/2
       door(front,x+k*.98,'door-'+j,oak,.84,1.93,0,'boarded')
-      if(i===2||i===3)front.opening({kind:'casement',id:'kitchen-'+j,x:x-k*.79,
-        y:1.43,width:1.42,height:1.07,lights:3,rows:3})
+      if(i===2)front.opening({kind:'casement',id:'kitchen-'+j,x:x-k*.79,
+        y:1.43,width:1.42,height:1.07,lights:3,rows:3,trim:elm,sill:elm})
       else sash(front,'kitchen-'+j,x-k*.73,1.5,.97,1.39,3)
-      sash(over,'room-'+j,x+(i>1?0:-k*.45),h-(i===3?1.78:1.37),1,1.28,3)
-      if(i===2)dormer(front,{x,z:-.334,y:h+.28,pitch:2*r/d,opening:2.13,lift:1.35,rise:.91})
-      if(i===3){
-        const g=crossGable(over,'attic-'+j,{x,width:w-.4,eaves:h,rise:1.58,base:h-1.11,
-          z:.028,depth:2.56,wall:lime,cover:brownRoof,coping:oak})
-        g.opening({kind:'casement',id:'pair',x:0,y:h+.01,width:1.32,height:1.18,lights:2,rows:3})
-        g.box(0,h-1.06,-.051,w-.4,.145,.23,oak)
-      }
+      if(i===2){
+        front.opening({kind:'casement',id:'room-'+j,x,y:h-1.362,width:1.086,height:1.371,
+          lights:2,rows:3,trim:elm,sill:elm})
+      }else sash(front,'room-'+j,x+(i>1?0:-k*.45),h-1.37,1,1.28,3)
       door(rear,-x-.83,'back-'+j,oak,.86,1.95,0,'boarded')
       sash(rear,'yard-'+j,-x+.81,h-1.32,.89,1.29)
       if(j%2===0)stack(f,x+w*.37,h+r-.12,-d/2,3,brown)

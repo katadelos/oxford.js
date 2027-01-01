@@ -186,7 +186,7 @@ export function* roadSheet(bounds){
     }
   }
   for(const [points,stone] of junctions)
-    fillParcel(points,stone===null?'black':stone==='macadam'?'#9a0000':'#9aff00')
+    fillParcel(points,stone===null?'black':stone==='macadam'?'#9a0000':stone==='cobbles'?'#9a8000':'#9aff00')
   // Share alpha between shade (0–191) and ponding (191–255) so the
   // lamp map and survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'

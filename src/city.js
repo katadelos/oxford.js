@@ -26,6 +26,7 @@ import {gradeHorspathRail} from './districts/east/horspathRail.js'
 import {gradeQuarries} from './districts/east/quarry.js'
 import {gradeHeadington} from './districts/east/headington.js'
 import {gradeFerry} from './districts/east/marstonFerry.js'
+import {gradeThomas} from './districts/west/thomasGround.js'
 import {gradeRail} from './districts/west/railStation.js'
 import {gradeOsney} from './districts/west/osney.js'
 import {plainNorth} from './districts/east/plainNorth.js'
@@ -59,6 +60,7 @@ export function* gradeOxford(){
   gradeBamptonRail()
   gradeAlvescotRail()
   yield* gradeSouth()
+  gradeThomas()
   gradeOsney()
   yield
   gradeRail()

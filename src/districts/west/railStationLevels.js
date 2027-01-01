@@ -66,18 +66,16 @@ function pathCentre(x){
   const [a,b]=footPoints[i-1],[A,B]=footPoints[i]
   return b+(B-b)*(x-a)/(A-a)
 }
-// Invert the rigid station frames. A point on Botley Road or the raised
-// footway must stay at street level below the bridge, even on the rail axis.
+// The two road levels have different gradients. Run the raised walk
+// out to the adjoining ground over the last four metres at each end.
+export function botleyFootway(a,b,h){
+  const [x,z]=roadCoordinates(a,b)
+  if(Math.abs(x)>52||Math.abs(z-pathCentre(x))>=1.36)return
+  if(h===undefined)return railLevel+pathLevel(x)
+  const t=Math.max(0,(Math.abs(x)-48)/4)
+  return (railLevel+pathLevel(x))*(1-t)+h*t
+}
 export function railHeight(a,b,h){
-  if(a< -610||a> -360||b< -15||b>282)return h
-  if(b>229){
-    const [x,z]=roadCoordinates(a,b)
-    if(Math.abs(x)<=52&&Math.abs(z-pathCentre(x))<1.36){
-      const t=Math.max(0,(Math.abs(x)-48)/4)
-      return (railLevel+pathLevel(x))*(1-t)+h*t
-    }
-    return h
-  }
   const signed=(a-centre(b))*along,u=Math.abs(signed)
   const v=(a-centre(0))*Math.sin(angle)+b*along
   const hall=bookingHeight(signed,v)

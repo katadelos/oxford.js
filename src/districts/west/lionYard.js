@@ -57,7 +57,6 @@ function offices(){
     for(const k of sides){
       f.box(u+k*.076,1.76,.047,.022,1.76,.036,ashlar)
       f.box(u+k*.455,1.746,-.067,.751,.066,.076,green)
-      f.box(u+k*.455,.801,.027,.849,.118,.226,ashlar)
     }
   }
   light(f,'upper',x,4.987,2.74,2.053,'fixed',3,1,green)

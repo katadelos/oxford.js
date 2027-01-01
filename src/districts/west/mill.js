@@ -1,3 +1,8 @@
+import {shopCase,shoulder} from '../../architecture/shopCase.js'
+import {castEaves,drip,pastedBill,strapPair,shopPier} from '../../architecture/industrialCourt.js'
+import {timber,brace} from '../../architecture/craft/timber.js'
+import {groundLevel,brickHead} from '../../architecture/range.js'
+import {pipeSocket,pipeShoe} from '../../architecture/roofs/eavesIron.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {building} from '../../architecture/building.js'
 import {facingDepth} from '../../core/facade.js'
@@ -12,6 +17,82 @@ import {retain} from '../../core/placement.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 
 const stone='#b6a589',trim='#decbab',iron='#353633',slate='#514f50',brick='#96563e'
+
+// POX0106399 and POX0105971. Count from the bridge: three lights
+// on the near side of the set-in doorway, three under the striped
+// blind, a shallow stop and then the neighbouring bay. The diagonal
+// stay meets the angle of the blind. Backdate the 1920 plate to the
+// fabric visible in 1913, without taking the later tenant's lettering.
+function bridgeCase(front,w){
+  const tint='#4b4133',a=w/2-.18
+  const {f,pier,entry,head,light,blind}=shopCase(front,'case',0,w,
+    {top:3.586,rail:2.939,tint,depth:.668,lining:'#594c36'})
+  for(const x of [-w/2+.093,w/2-.093])pier(x,.181)
+  head(-w/2,w/2,'','#544637')
+  entry(-.297,1.108,{height:2.349})
+  light(1.108,a,[2.537,3.873],{left:.121,trade:'cigars',shelves:[.705,1.274],
+    sill:.651,bar:.079,transom:2.334,steps:1,frame:'#907358'})
+  light(-a,-.297,[-3.481,-1.937],{right:.217,trade:'tea',shelves:[.692,1.254,1.862],
+    sill:.651,bar:.06,transom:2.334,steps:1,frame:'#907358'})
+  blind(-a,-.383,'#9f7859',true,2.417)
+  f.beam(-.517,5.623,.041,-.517,2.557,2.418,.037,iron)
+  for(const y of [5.553,5.721])f.box(-.517,y,.051,.148,.061,.109,iron)
+  for(const k of [-1,1]){
+    const x=.407+k*.671
+    f.box(x,1.574,.199,.073,2.931,.128,tint)
+    f.box(x,2.867,.441,.124,.107,.612,tint)
+    for(let i=0;i<3;i++)f.cyl(x,2.755-i*.029,.251,.052,.041,.026,tint,12)
+  }
+}
+
+// Widths of canvas and case divisions from the two westward obliques.
+// Shallow windows on either side of the alley, then the two different
+// blinds. Exact joinery, stock and handing behind the canvas inferred.
+function parkCases(front,w,station){
+  if(station===143)return bridgeCase(front,w)
+  const tint=new Map([[99.3,'#674436'],[109.6,'#413932'],[116.8,'#39443c'],
+    [127.2,'#683530'],[133,'#394534'],[138.2,'#705234']]).get(station)
+  const a=w/2-.219
+  const {f,plane,light,head,entry,pier,blind}=shopCase(front,'case',0,w,
+    {tint,top:station===116.8?3.311:3.539,rail:station===116.8?2.784:2.936})
+  head(-w/2,w/2,'')
+  for(const k of [-1,1])pier(k*(w/2-.113),.214)
+  switch(station){
+    case 99.3:
+      light(-a,.879,[-1.119,-.165],{transom:2.214,steps:3,trade:'antiques',shelves:[.682],spacing:.902})
+      entry(.879,a,{fan:'diagonal'})
+      break
+    case 109.6:
+      entry(-a,-1.069,{height:2.241})
+      light(-1.069,a,[.584],{transom:2.47,left:.195,trade:'boots',shelves:[.697,1.089,1.521]})
+      blind(-1.084,a,'#bead86',false,2.36)
+      break
+    case 116.8:
+      light(-a,-.582,[-1.586],{bar:.092,sill:.521,trade:'fish',shelves:[.549],spacing:.654})
+      entry(-.582,.582,{height:2.218})
+      light(.582,a,[1.642],{bar:.092,sill:.521,trade:'fish',shelves:[.549],spacing:.654})
+      break
+    case 127.2:
+      entry(-a,-1.382,{fan:'festoon',height:2.228})
+      light(-1.382,a,[.239,1.469],{transom:2.53,steps:4,left:.214,bar:.047,
+        trade:'confectioner',shelves:[.707,1.257,1.837]})
+      blind(-1.357,a,'#835449',false,2.16)
+      break
+    case 133:
+      entry(-.847,.399,{fan:'festoon',height:2.154})
+      light(-a,-.847,[],{right:.174,trade:'beer',shelves:[.683,1.223]})
+      light(.399,a,[],{left:.174,trade:'beer',shelves:[.683,1.223]})
+      shoulder(f,-a,-1.021,2.772,.663,stone,.463,.383)
+      shoulder(f,.573,a,2.772,.663,stone,.463,.671)
+      for(const k of [-1,1])shopPier(plane,k*(w/2-.115),tint)
+      break
+    case 138.2:
+      light(-a,.901,[-1.103,-.117],{sill:.697,transom:2.434,steps:2,
+        trade:'confectioner',shelves:[.722,1.329]})
+      entry(.901,a,{fan:'square',height:2.246})
+      blind(-a,.842,'#ae9a77',false,1.946)
+  }
+}
 
 // 1910 valuation plate POX0081074 and the earlier OS in Curthoys p.162.
 // Keep the island before the garage redevelopments. Stations in metres
@@ -48,7 +129,11 @@ export function parkEnd(s){
       f.opening({kind:'square',id:id+'-'+y,x,y,width:2.46,height:h,lights:3,bars:0,rows:2})
       if(y<3){
         f.box(x,3.12,.097,2.92,.135,.24,stone)
-        for(const k of [-1,1])f.box(x+k*1.4,2.99,.097,.12,.32,.24,stone)
+        drip(f,x,3.174,.197,2.873,stone)
+        for(const k of [-1,1]){
+          f.box(x+k*1.4,2.99,.097,.12,.32,.24,stone)
+          f.box(x+k*1.4,2.83,.133,.159,.064,.228,stone)
+        }
       }
     }
   }
@@ -82,6 +167,17 @@ export function parkEnd(s){
   for(const x of [-3.28,-.72]){
     cradle.beam(x,3.5,-.082,x,3.5,1.21,.057,iron)
     cradle.beam(x,3.91,-.082,x,3.5,1.16,.042,iron)
+    cradle.box(x,3.674,.039,.179,.618,.078,iron)
+    for(const y of [3.429,3.889])for(const k of [-1,1])
+      cradle.cyl(x+.055*k,y,.087,.012,.015,.038,stone,6,0,pi/2)
+    for(let j=0;j<4;j++){
+      const z=.184+j*.221,r=.14-j*.029
+      for(let i=0;i<18;i++){
+        const a=i*pi/9,b=a+pi/9
+        cradle.beam(x,3.523+r+r*Math.cos(a),z+r*Math.sin(a),
+          x,3.523+r+r*Math.cos(b),z+r*Math.sin(b),.013,iron)
+      }
+    }
   }
   cradle.box(-2,3.316,1.21,2.707,.397,.112,iron)
   for(const y of [3.111,3.522])cradle.box(-2,y,1.21,2.778,.055,.172,iron)
@@ -93,17 +189,31 @@ export function parkEnd(s){
     const plane=face(main,x,0),base=x<0?3.72:6.71
     gableFace(plane,{width:w,base,eaves:6.71,rise:r,wall:render})
     const gable=model.elevation(x<0?'entrance-gable':'room-gable',plane,{width:w,base,top:6.71+r})
-    for(const k of [-1,1])gable.beam(k*w/2,6.71,.083,0,6.82+r,.083,.128,iron)
+    const verge=retain(gable,'barge',380)
+    for(const k of [-1,1]){
+      timber(gable,[k*w/2,6.683,.094],[0,6.789+r,.094],
+        {width:.179,depth:.066,chamfer:.009,stop:.053,colour:material('wood','#514134')})
+      verge.beam(k*w/2,6.766,.097,0,6.873+r,.097,.041,trim)
+      for(let j=1;j<9;j++){
+        const t=j/9
+        verge.cyl(k*w*(1-t)/2,6.683+(r+.106)*t,.132,.009,.011,.016,iron,8,0,pi/2)
+      }
+    }
+    verge.box(0,6.798+r,.098,.094,.446,.096,iron)
+    verge.cyl(0,7.076+r,.098,.019,.078,.182,stone,10)
+    verge.ball(0,7.199+r,.098,.041,.062,.041,stone)
     wings.push({x,z:-1.944,y:6.71,yaw:pi/2,width:4.112,depth:w+.076,rise:r})
     if(x>0)gable.opening({id:'loft',x:0,y:7.62,width:.78,height:1.11,kind:'fixed',lights:2,rows:2})
     else{
       gable.opening({id:'landing',x:0,y:5.57,width:2.61,height:3.016,kind:'square',lights:3,rows:4,bars:1})
-      gable.box(0,3.895,.073,2.988,.132,.324,stone)
+      drip(gable,0,7.186,.095,2.878,stone)
+      for(const t of [-1,1])gable.box(t*1.422,7.058,.095,.109,.255,.128,stone)
     }
   }
   roofPlanes(main,{wings,colour:slate,thickness:.103})
   for(const [a,b] of [[-w/2,-4.27],[.27,4.53],[8.67,w/2]]){
     inn.box((a+b)/2,6.587,.076,b-a,.178,.295,stone)
+    drip(inn,(a+b)/2,6.61,.194,b-a-.154,stone)
   }
   rear.box(0,6.576,.072,w,.211,.306,stone)
   for(let i=0;i<49;i++){
@@ -112,14 +222,27 @@ export function parkEnd(s){
   }
   const bracket=retain(inn,'railway-lamp')
   for(const x of [-4.17,.197]){
-    bracket.box(x,3.217,.104,.097,6.52,.183,iron)
-    bracket.box(x,6.461,.123,.215,.244,.235,iron)
+    const foot=groundLevel(inn,x)+.212
+    bracket.cyl(x,(foot+6.412)/2,.123,.047,.047,6.412-foot,iron,18)
+    for(let i=0;i<5;i++)pipeSocket(bracket,x,foot+i*(6.324-foot)/4,.123,.047,iron)
+    pipeShoe(bracket,x,foot,.123,.047,iron)
+    bracket.cyl(x,6.396,.123,.143,.047,.161,iron,4,0,0,pi/4)
+    for(const y of [6.47,6.557])bracket.box(x,y,.123,.264,.027,.239,iron)
+    bracket.box(x,6.51,.123,.216,.084,.218,iron)
   }
   bracket.beam(-.015,3.967,-.101,-.015,3.967,1.323,.074,iron)
   bracket.beam(-.015,4.378,-.101,-.015,3.967,1.18,.066,iron)
   bracket.cyl(-.015,3.61,1.237,.229,.152,.496,{gas:'#ecc483'},4)
   bracket.cyl(-.015,3.933,1.237,.054,.299,.154,iron,4)
   bracket.cyl(-.015,3.338,1.237,.171,.087,.081,iron,4)
+  for(let i=0;i<4;i++){
+    const a=i*pi/2
+    bracket.beam(-.015+.151*Math.cos(a),3.361,1.237+.151*Math.sin(a),
+      -.015+.233*Math.cos(a),3.866,1.237+.233*Math.sin(a),.023,iron)
+  }
+  bracket.cyl(-.015,3.876,1.237,.25,.25,.036,iron,4)
+  bracket.cyl(-.015,4.038,1.237,.065,.051,.139,iron,12)
+  castEaves(rear,-9.391,6.684,w,groundLevel(rear,-9.391),0,.268)
   for(const x of [-7.43,-4.38,-1.26,1.97]){
     light(rear,'room-'+x,x,4.823)
     if(x===-4.38)rear.door({id:'yard',x,width:1.103,sill:gradedSill(rear,x,1.103),height:2.143,kind:'boarded',paint:'#504035'})
@@ -175,6 +298,9 @@ export function parkEnd(s){
     stalls.front.box(x,2.816,.048,1.339,.272,.136,iron)
     for(const y of [2.76,2.871])stalls.front.box(x,y,.129,1.369,.062,.072,'#80553d')
   }
+  castEaves(stalls.front,.041,3.23)
+  castEaves(shed.front,-2.461,3.134)
+  castEaves(tap.front,3.211,6.319)
   const garden=plot(32.17,82),half=garden.w/2
   const way=-5.668
   cartTrack(garden,way,-.146,16.24,3.244)
@@ -185,6 +311,22 @@ export function parkEnd(s){
       inferred:'Gable positions and heights interpolated from the view over the billboards, service doors estimated.',
       depth:w,eaves:u>10?4.061:3.44,wall:u<0?red:render,gableEnds:[-1],roof:{kind:'pitched',rise:2.114,cover:slate}},end)
     const gable=building.ends[-1]
+    const lip=u>10?4.022:3.411
+    castEaves(building.front,4.117,lip)
+    castEaves(building.rear,-4.117,lip)
+    // A sloping hood for the seller's wagon doors. Slot each
+    // bearer into the hanging post clear of the double leaf.
+    for(const k of [-1,1]){
+      const x=k*1.392
+      timber(gable,[x,2.21,.083],[x,3.123,.083],{width:.122,depth:.113,chamfer:.011})
+      timber(gable,[x,3.073,.035],[x,2.934,.942],{width:.128,depth:.119,chamfer:.01})
+      brace(gable,[x,2.372,.084],[x,2.741,.188],[x,2.949,.704],{width:.088,depth:.087})
+    }
+    const hood=retain(gable,'wagon-hood')
+    for(let i=-8;i<=8;i++)hood.box(i*.187,3.089,.492,.184,.049,1.059,'#744d38',0,0,.152)
+    hood.box(0,3.142,.492,3.237,.053,1.069,slate,0,0,.152)
+    hood.box(0,3.193,.029,3.292,.131,.089,iron)
+    hood.box(0,3.036,1.007,3.261,.075,.047,iron)
     gable.door({id:'wagon',x:0,width:2.491,sill:gradedSill(gable,0,2.491),height:2.618,paired:true,kind:'boarded',paint:'#42362c'})
     gable.opening({id:'vent',x:0,y:3.766,width:.883,height:.846,kind:'fixed',lights:2,rows:2})
     for(const k of [-1,0,1])
@@ -200,17 +342,34 @@ export function parkEnd(s){
     garden.box(u,.789,-.282,w,.157,.383,stone)
     for(let j=0;j<n;j++){
       const x=left+w*(j+.5)/n,bay=w/n
-      garden.box(x,1.84,-.216,bay-.13,1.97,.054,'#867a66')
-      garden.box(x,2.98,-.32,bay,.12,.32,iron)
-      garden.box(x-bay/2,1.808,-.176,.092,2.278,.133,'#4b3d30')
-      const sheets=j%3===1?2:3
+      const board=retain(garden,'bill-board')
+      const laths=Math.ceil((bay-.053)/.217),step=(bay-.053)/laths
+      for(let m=0;m<laths;m++)
+        board.box(x+step*(m+.5-laths/2),1.863,-.227,step-.004,1.985,.041,'#89765e')
+      board.box(x,2.98,-.32,bay,.12,.32,iron)
+      board.box(x,2.924,-.184,bay,.047,.112,stone)
+      for(const u of [x-bay/2,x+bay/2]){
+        if(u>x&&j<n-1)continue
+        board.box(u,1.838,-.274,.118,2.22,.321,'#544130')
+        for(const h of [1.016,2.81]){
+          board.box(u,h,-.101,.109,.142,.016,iron)
+          for(const m of [-1,1])board.cyl(u,h+m*.046,-.088,.009,.011,.014,stone,6,0,pi/2)
+        }
+      }
+      for(const h of [1.115,2.714])
+        board.box(x,h,-.453,bay,.132,.128,'#68523e')
+      timber(garden,[x-bay/2+.067,1.181,-.443],[x+bay/2-.067,2.648,-.443],
+        {width:.128,depth:.094,chamfer:.005})
+      const sheets=j%3===1?2:3,slot=(bay-.199)/sheets
       for(let i=0;i<sheets;i++){
         const h=[1.723,1.24,.922,1.41][(j+i)%4]
-        const t=x+(i+.5-sheets/2)*(bay-.192)/sheets
-        garden.box(t,2.782-h/2,-.179,(bay-.27)/sheets,h,.034,['#ad9471','#8b6548','#b5a586','#675a47'][(j+2*i)%4])
+        const t=x+slot*(i+.5-sheets/2)
+        pastedBill(garden,t,2.782-h/2,-.207,slot-.037,h,(j*2+i)%5)
+        if(h<1)pastedBill(garden,t,1.397,-.207,slot-.114,.798,(j+1)%5)
       }
     }
   }
+  strapPair(garden,half-1.596,1.064,-.098,3.165,1.901)
   for(const k of [-1,1]){
     const x=half-1.596+k*.794
     garden.box(x,.91,-.323,1.581,2.282,.145,'#554839')
@@ -250,14 +409,27 @@ export function parkEnd(s){
     const {front,rear}=range(f,'north-'+a,d,h,d*.247,wall,bridge)
     for(let j=0;j<n;j++){
       const x=w*((j+.5)/n-.5)
-      light(front,'upper-'+j,x,h-1.49,1.12,bridge?2.04:1.63)
+      // Taunt 1920: three tall six-over-six lights on the bridge
+      // house and shallower boxed sashes beyond. The 2026-03 panorama
+      // at -215.35/237.87 shows a later continuous brick range instead.
+      const u=use==='pub'?x+.714:x
+      const height=bridge?2.04:use==='pub'?1.777:h>8?1.418:1.623
+      const width=use==='pub'?1.258:bridge?1.17:h>8?1.029:1.12
+      const lights=[82,94.1,109.6,133].includes(a)?2:3
+      const y=h-(h>8?1.252:1.49)
+      front.opening({kind:'sash',id:'upper-'+j,x:u,y,width,height,
+        lights,rows:lights===2?2:4,trim:use==='pub'?'#574a36':trim})
+      if(wall.role==='brick')brickHead(front,u,y+height/2,width,'#854932')
+      else if(a!==82)drip(front,u,y+height/2+.051,.027,width+.184,stone)
       light(rear,'yard-'+j,-x,h-1.53,.94,1.41)
       if(h>8){
-        light(front,'first-'+j,x,h-4.17,1.21,1.78)
+        front.opening({kind:'sash',id:'first-'+j,x,y:h-4.17,width:1.21,height:1.78,
+          lights:a===104?3:2,rows:a===104?4:2})
+        brickHead(front,x,h-3.28,1.21,'#793d2e')
         light(rear,'back-'+j,-x,h-4.17)
       }
     }
-    rear.door({id:'service',x:1.14,width:.96,height:2.03,kind:'boarded',paint:'#554637'})
+    rear.door({id:'service',x:1.14,width:.96,sill:gradedSill(rear,1.14,.96),height:2.03,kind:'boarded',paint:'#554637'})
     const length=backs.get(a)
     if(length){
       const width=w*.434,plane=face(f,w/2-width,-d-length/2,-pi/2)
@@ -267,22 +439,59 @@ export function parkEnd(s){
       kitchen.front.door({id:'kitchen',x,width:.903,sill:gradedSill(kitchen.front,x,.903),height:2.011,kind:'boarded',paint:'#46372d'})
       if(x)light(kitchen.front,'work',-x,1.67,1.028,1.311)
       kitchen.ends[-1].opening({id:'end',x:0,y:1.758,width:1.171,height:1.342,kind:'casement',lights:2,rows:3})
-      kitchen.front.box(0,3.02,.117,length,.136,.216,iron)
+      castEaves(kitchen.front,-length/2+.147,3.016)
+      castEaves(kitchen.rear,length/2-.147,3.016)
       if(length>5)stack(kitchen.front,-length/2+.683,3.873,-width/2,2,red)
       boundary(...f.survey(-w/2+.154,-d),...f.survey(-w/2+.154,-d-length+.11),1.617,red)
     }else light(rear,'kitchen',-1.04,1.65,1.26,1.49)
     if(use==='rooms'){
-      front.door({id:'lodgings',x:1.29,width:1.06,height:2.24,fanHeight:.44,fanlight:'square',paint:'#383e37'})
-      light(front,'parlour',-.91,1.83,1.47,1.96)
+      const hand=a===94.1||a===122.5?-1:1
+      const x=hand*1.29
+      const paint=a===88.7?'#32483a':a===94.1?'#44302b':a===104?'#42424a':'#533527'
+      const sill=gradedSill(front,x,1.06)
+      front.door({id:'lodgings',x,width:1.06,height:2.24,sill,fanHeight:.44,fanlight:'square',paint})
+      brickHead(front,x,sill+2.68,1.06,red)
+      const parlour=-hand*.91
+      if(a===104){
+        front.bay({id:'parlour',x:parlour,width:2.356,frontWidth:1.48,projection:.608,
+          y:1.829,height:1.912,lights:2,surround:paint,trim,columns:1,rows:2,base:.118,top:3.083})
+        front.block(parlour,.266,2.037,.618,false)
+      }else{
+        light(front,'parlour',parlour,1.83,1.47,1.96)
+        brickHead(front,parlour,2.81,1.47,'#803f2c')
+      }
+      if(a===88.7||a===94.1){
+        for(const k of [-1,1]){
+          const u=x+k*.653
+          front.box(u,1.419,.078,.158,2.928,.191,stone)
+          for(const y of [.28,2.351,2.829])front.box(u,y,.111,.217,.111,.222,trim)
+        }
+        front.box(x,2.927,.086,1.629,.118,.204,stone)
+        drip(front,x,3.018,.184,1.603,trim)
+      }
+    }else if(use==='pub'){
+      // POX0106398: one sash over the canted bar window, entrance to
+      // its left. The dark panelling stops at the first floor.
+      const bar=material('wood','#513327')
+      front.course({y:1.581,z:.008,height:3.219,depth:.056,material:bar})
+      front.door({id:'case-door',x:-1.649,sill:gradedSill(front,-1.649,1.171),
+        width:1.171,height:2.338,paint:bar,trim:bar,kind:'glazed',fanlight:'square',fanHeight:.478})
+      front.bay({id:'bar',x:.714,width:2.911,frontWidth:1.634,projection:.628,
+        y:1.834,height:1.646,lights:2,columns:1,rows:2,base:.12,top:3.172,surround:bar,trim:'#896442'})
+      front.block(.714,.277,2.615,.65,false)
+      for(const k of [-1,1]){
+        const x=-1.649+k*.733
+        front.box(x,1.581,.123,.143,3.093,.201,bar)
+        front.box(x,.235,.119,.224,.634,.241,bar)
+      }
+      front.box(0,3.203,.091,w,.112,.251,bar)
+      drip(front,0,3.279,.213,w-.151,iron)
     }else{
-      const tint=use==='pub'?'#493128':bridge?'#35413b':a===109.6?'#403a32':'#4c3831'
-      front.shop({id:'case',tint,entry:bridge?.26:a===82?1:-1,
-        trade:bridge?'cigars':use,return:bridge?'square':'splay',
-        awning:[109.6,127.2,138.2].includes(a),awningTint:'#b4a680'})
+      parkCases(front,w,a)
     }
-    const x=w/2-.28
-    front.cyl(x,h/2,.12,.051,.068,h,iron,7)
-    front.box(0,h,.13,w,.134,.22,iron)
+    castEaves(front,bridge?-w/2+.189:w/2-.192,h-.032,w,
+      use==='rooms'||use==='pub'?groundLevel(front,w/2-.192):(bridge?3.572:a===116.8?3.306:3.534))
+    castEaves(rear,w/2-.219,h-.032,w)
     const flue=bridge?1.81:w/2-.88
     stack(front,flue,h+d*.247-.16,-d/2,bridge?2:h>8?4:3,red)
   }

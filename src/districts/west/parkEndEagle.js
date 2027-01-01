@@ -12,11 +12,27 @@ import {mouldings} from '../../architecture/nearby.js'
 import {ridgeLight} from '../../architecture/roofs/leadRoof.js'
 import {yardGate} from '../../architecture/yardGate.js'
 import {retain} from '../../core/placement.js'
+import {eagleStables,maltFloor,bottling,towerStores,yardCorner} from '../../survey/breweryCourts.js'
+import {castEaves} from '../../architecture/industrialCourt.js'
 
 const red=material('brick','#914734'),brown=material('brick','#854736'),dress=material('ashlar','#ceb997')
 const period=1907
 const source='Woolley pp.79–81, CEDBP 1020 OS, 9 June 1885. Curthoys figs 10–11, POX0081074, OS city sheet.'
 const inferred='Positions of the 1885 ranges inside the 1914 yard outline, slate, colours and service lights inferred.'
+
+// Inferred ironwork. Keep the shoe and its trapped gully tucked
+// against the pier, out of the sweep of the paired loading doors.
+function yardRain(f,x,eaves){
+  const h=groundLevel(f,x,.263),g=retain(f,'gully')
+  castEaves(f,x,eaves-.018,f.w,h+.039)
+  g.box(x,h+.011,.265,.315,.048,.341,'#2e2926')
+  for(const k of sides){
+    g.box(x+k*.149,h+.038,.265,.021,.025,.341,iron)
+    g.box(x,h+.038,.265+k*.16,.283,.025,.021,iron)
+    for(const j of sides)g.cyl(x+k*.149,h+.052,.265+j*.128,.006,.008,.004,iron,6)
+  }
+  for(let i=-3;i<=3;i++)g.box(x+i*.04,h+.041,.265,.016,.017,.309,iron)
+}
 
 // Lay the two wheel tracks and their margins separately on the yard fall.
 // The road's raised flags continue across the mouth.
@@ -69,7 +85,6 @@ function gate(){
   metal.ball(0,5.24,0,.249,.419,.21,iron)
   metal.ball(.118,5.628,.112,.172,.168,.162,iron)
   metal.beam(.208,5.656,.175,.391,5.59,.193,.092,iron)
-  cartTrack(f,0,-2.28,18.72,6.27)
 }
 
 function eye(f,x,y){
@@ -160,7 +175,7 @@ function brewhouse(){
       light(rear,'yard-'+k,-x,h-1.89,1.87,1.91)
     }
     front.box(0,3.362,.082,room.w,.173,.285,dress)
-    front.box(0,h-.062,.126,room.w,.182,.382,iron)
+    yardRain(front,room.w/2-.199,h)
   }
 }
 
@@ -199,6 +214,8 @@ function grain(){
   }
   for(const x of [-4.48,0,4.48])for(const y of [5.42,9.37,12.68])light(right,'yard-'+x+'-'+y,x,y,1.47,1.693)
   right.door({id:'store',sill:gradedSill(right,0,2.549),width:2.549,height:2.747,paired:true,kind:'boarded'})
+  yardRain(right,-depth/2+.238,eaves)
+  yardRain(rear,-w/2+.259,eaves)
   const peak=face(front,offset,0)
   gableFace(peak,{width:10.44,eaves,base:eaves,rise,wall:brown})
   const end=model.elevation('granary-gable',peak,{width:10.44,base:eaves,top:eaves+rise})
@@ -213,24 +230,23 @@ export function eagle(){
   brewhouse()
   // The long malt floor faces Park End Place on the east. No 1911
   // bottle-washing glass roof or later cask store on the southern range.
-  const malt=industrialRange({id:'park-end/eagle-malting',period,from:[-246,291.68],to:[-248.75,249.62],
-    levels:3,floor:3.09,depth:12.64,bays:9,doors:[1,7],rearDoors:[4],ends:[1],hoist:5,segmental:true,graded:true,
+  const malt=industrialRange({id:'park-end/eagle-malting',period,...maltFloor,
+    levels:3,floor:3.09,bays:9,doors:[1,7],rearDoors:[4],ends:[1],hoist:5,segmental:true,graded:true,
     windowWidth:1.64,wall:brown,rise:3.39,source,inferred})
   for(let j=-4;j<=4;j++)malt.front.box(j*malt.front.w/9,9.29,.039,2.86,.219,.164,red)
-  industrialRange({id:'park-end/eagle-bottling',period,from:[-244.42,292.46],to:[-290.59,295.27],
+  industrialRange({id:'park-end/eagle-bottling',period,...bottling,
     levels:1,floor:3.9,depth:6.68,bays:9,doors:[1,5],ends:[-1],segmental:true,graded:true,
     wall:red,rise:2.2,source,inferred})
-  const stable=industrialRange({id:'park-end/eagle-stables',period,from:[-291.83,284.55],to:[-316.95,286.47],
-    levels:1,floor:3.37,depth:9.14,bays:6,doors:[0,1,2,5],rearDoors:[3],ends:sides,segmental:true,graded:true,
+  const stable=industrialRange({id:'park-end/eagle-stables',period,...eagleStables,
+    levels:1,floor:3.37,bays:6,doors:[0,1,2,5],rearDoors:[3],ends:sides,segmental:true,graded:true,
     wall:brown,rise:2.51,source,inferred})
   for(let i=0;i<6;i++){
     const x=(i-2.5)*stable.front.w/6
     stable.front.box(x,3.201,.035,1.343,.362,.14,iron)
     for(const y of [3.125,3.277])stable.front.box(x,y,.137,1.371,.076,.134,'#7c5541',0,0,.48)
   }
-  wall(-317.22,266.01,-314.86,286.31,2.09,red)
-  wall(-316.18,295.55,-290.59,295.27,1.94,red)
-  cartTrack(stable.front,0,-14.9,0,17.49)
+  wall(...yardCorner,...eagleStables.to,2.09,red)
+  wall(-316.18,295.55,...bottling.to,1.94,red)
 }
 
 // The Tower Brewery occupied the wharf beside the Back Stream. Curthoys
@@ -275,7 +291,6 @@ export function towerBrewery(){
     front.box(0,h-.06,.098,d,.164,.298,iron)
     if(!east)stack(front,-4.61,h+2.434,-w/2,3,brown)
   }
-  cartTrack(f,0,-.26,d+4,clear-.14)
   // Tie bars at truss stations. Intermediate glazing bars bear on the
   // same iron rails as the exposed triangulated truss over the gateway.
   const cover=retain(face(f,0,-d/2,pi/2),'tower-yard')
@@ -286,6 +301,6 @@ export function towerBrewery(){
     cover.box(u,4.326,0,.071,1.141,.071,iron)
     for(const k of sides)cover.beam(u,3.791,0,u,4.399,k*clear/4,.081,iron)
   }
-  industrialRange({id:'park-end/tower-stores',period,from:[-190.66,275.64],to:[-206.52,277.3],depth:9.57,
+  industrialRange({id:'park-end/tower-stores',period,...towerStores,depth:9.57,
     levels:1,bays:4,floor:4.107,rise:2.496,wall:brown,segmental:true,doors:[1,2],ends:[-1],graded:true,source,inferred})
 }

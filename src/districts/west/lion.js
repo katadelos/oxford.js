@@ -1,10 +1,5 @@
-import {Mesh,MeshLambertMaterial,PlaneGeometry} from 'three'
 import {site} from '../../core/site.js'
 import {retain} from '../../core/placement.js'
-import {setts} from '../../landscape/sett.js'
-import {carriagewayHeight} from '../../landscape/terrain.js'
-import {layFlag} from '../../survey/streetProfile.js'
-import {world,angle} from '../../survey/southRoads.js'
 import {face,run,groundLevel,wall,brick,iron,stone,pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
@@ -133,54 +128,8 @@ function wheel(){
   for(const k of sides)bearing.cyl(0,axis,k*.565,.194,.194,.24,red,10,0,pi/2)
 }
 
-// HT181 and the valuation plan give the narrowing between the two
-// returns. The paving, west drain and grating sizes are
-// inferred. Keep the courses square to the run of the dray, cutting
-// each course against the skew walls and the projecting yard office.
-function draySetts(){
-  const bands=[
-    // south, west and east limits
-    [363.42,-157.2,-150.86],[364.9,-157.2,-150.63],
-    [375.74,-157.89,-148.11],[377.78,-157.86,-147.9],
-    [384.95,-157.72,-146.36],[392.18,-157.6,-144.98],
-    [400.6,-157.43,-142.12]
-  ]
-  const s=site(0,0,-154,382),rise=.035
-  const mat=new MeshLambertMaterial({map:setts(),color:'#dfd0b7'})
-  for(let i=1;i<bands.length;i++){
-    const [z,l,r]=bands[i-1],[Z,L,R]=bands[i]
-    const n=Math.ceil((Z-z)*4),m=Math.ceil(Math.max(r-l,R-L)*4)
-    const plane=new PlaneGeometry(1,1,m,n)
-    const {position,uv}=plane.attributes
-    for(let j=0;j<=n;j++){
-      const a=l+(L-l)*j/n,b=r+(R-r)*j/n,t=z+(Z-z)*j/n
-      for(let k=0;k<=m;k++){
-        const x=a+(b-a)*k/m,p=j*(m+1)+k
-        // Keep the crown that the horse and the wheels run on.
-        const level=Math.max(groundLevel(s,x+154,t-382)+rise,
-          carriagewayHeight(...world(x,t))-s.datum+.028)
-        position.setXYZ(p,x+154,level,t-382)
-        uv.setXY(p,x/4,t/4)
-      }
-    }
-    plane.computeVertexNormals()
-    const mesh=new Mesh(plane,mat)
-    mesh.receiveShadow=true
-    s.add(mesh)
-  }
-  // Register the clear strips up to the feet of the open leaves,
-  // the cask rails and the returns. The setts continue beneath them.
-  for(const [a,b,z,Z] of [
-    [-156.4,-151.43,363.42,368.3],[-156.78,-150.69,368.3,375.74],
-    [-157.12,-151.49,375.74,377.78],[-157.12,-151.13,377.78,384.14],
-    [-154.91,-149.63,384.14,385.68],[-157.04,-146.95,385.68,392.18],
-    [-156.98,-145.26,392.18,400.6]
-  ]){
-    const x=(a+b)/2
-    layFlag(...world(x,(z+Z)/2),-pi/2-angle,Z-z,b-a,0,[[x,z],[x,Z]],rise)
-  }
-}
-
+// The paving follows the same cobbled court boundaries as the
+// ground and wheel surfaces in survey/breweryCourts.js.
 function gutters(){
   for(const [x,z,X,Z] of [[-156.47,365.43,-156.89,400.6],[-177.88,401.11,-157.48,401.27],
     [-185.966,366.23,-185.277,405.35],[-195.27,365,-194.53,405.07]]){
@@ -213,6 +162,5 @@ export function lion(s){
   serviceYard()
   chimney()
   lionStreet()
-  draySetts()
   gutters()
 }

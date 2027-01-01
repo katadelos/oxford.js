@@ -7,6 +7,11 @@ import {industrialRange} from '../../architecture/industrial.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 import {drapedStatue} from '../../architecture/ornament/figureRelief.js'
 import {crossGable} from '../../architecture/gable.js'
+import {cutLights,archedLight,stoneWash} from '../../architecture/pointedLights.js'
+import {archOrder} from '../../architecture/lombard.js'
+import {gothicOrder} from '../../architecture/gothic/orders.js'
+import {roundel} from '../../architecture/gothic/tracery.js'
+import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {archedPorch} from './thomasChurch.js'
 
 const source='POX0081074 and OS town plan. Oxford Heritage Walks IV pp.25–27. POX0108943 (1968), POX0134017/18 (1906), POX0202410 (1972).'
@@ -20,7 +25,8 @@ function range(id,from,to,depth,eaves,rise,wall,cover=grey,gableEnds=sides){
 }
 
 function light(g,id,x,y,width,height,lights=2){
-  g.opening({id,x,y,width,height,lights,kind:'square',bars:height>1.97?1:0,rows:5})
+  g.opening({id,x,y,width,height,lights,kind:'square',sill:false,bars:height>1.97?1:0,rows:5})
+  stoneWash(g,{x,sill:y-height/2-.028,width,stone,ear:.016})
 }
 
 function vicarage(){
@@ -35,16 +41,30 @@ function vicarage(){
       height:1.87,y:1.79,lights:4,columns:2,rows:5,surround:stone})
   }
   for(const x of [-8.48,-4.58,-.68])for(const y of [1.85,5.04])light(rear,'room-'+x+'-'+y,-x,y,1.57,1.74)
-  for(const [y,h] of [[.75,.19],[3.6,.164],[4.18,.165],[5.99,.147]])
-    front.course({y,height:h,depth:.113,material:stone})
+  for(const [y,h] of [[.75,.143],[3.6,.107],[4.18,.082],[5.99,.096]])
+    front.course({y,height:h,depth:.062,material:stone})
   const small=crossGable(front,'east-gable',{x:2.58,width:3.72,eaves:6.99,rise:1.94,depth:2.44,wall:red,cover:tile,coping:stone})
   small.box(0,7.03,.06,3.54,.15,.19,stone)
   const porch=face(front,-3.02,1.84)
   porch.w=5.71
   const g=archedPorch(porch,{id:'vicarage-entry',depth:1.84,eaves:6.99,rise:2.64,width:1.92,
-    height:3.11,spring:1.92,stone,trim:cream,wall:red,cover:tile,source})
+    height:3.11,spring:1.92,continued:true,stone,trim:cream,wall:red,cover:tile,source})
   light(g,'chamber',0,5.11,2.78,1.61,4)
-  for(const y of [4.18,5.99])g.box(0,y,.046,5.71,.16,.16,stone)
+  for(const k of sides){
+    const slope=face(porch,k*porch.w/2,-.92,k*pi/2)
+    eavesGutter(slope,2.017,6.861,.222)
+    fallPipe(slope,.548*k,6.861,0,.222)
+    for(const y of [4.18,5.99])slope.box(0,y,.018,1.84,.082,.083,stone)
+    for(const y of [1.872,4.181,5.984,6.95])g.box(k*2.706,y,.018,.338,.11,.107,stone)
+    g.beam(k*2.86,7.087,.128,0,9.822,.128,.081,cream)
+  }
+  eavesGutter(front,7.09,6.869,.231,-7.718)
+  eavesGutter(front,4.927,6.869,.231,8.004)
+  for(const x of [-10.624,10.06])fallPipe(front,x,6.869,0,.231,.191)
+  g.box(0,7.836,.061,.648,1.113,.151,stone)
+  for(const k of sides)g.box(k*.112,7.886,.147,.173,.819,.04,iron)
+  for(let i=0;i<8;i++)g.box(0,7.502+.106*i,.185,.467,.051,.106,tile,0,0,.618)
+  for(const y of [4.18,5.99])g.box(0,y,.017,5.71,.082,.086,stone)
   portal(front,{id:'front-door',x:-3.02,cut:true,width:1.61,height:2.96})
   stack(front,-10,10.77,-4.17,4,brick)
   stack(front,5.35,11.47,-4.09,5,brick)
@@ -110,11 +130,24 @@ function parishSchools(){
   for(const k of sides){
     for(const y of [1.57,4.44])light(front,'school-'+k+'-'+y,k*2.89,y,1.82,1.57,3)
     light(rear,'upper-'+k,k*2.47,4.47,1.76,1.39)
-    const g=crossGable(front,'dormer-'+k,{x:k*2.66,z:-.95,width:1.62,depth:2.16,
+    const g=crossGable(front,'dormer-'+k,{x:k*2.66,z:-.439,width:1.62,depth:2.16,
       base:5.91,eaves:7.64,rise:.85,wall:rubble,cover:grey,coping:stone})
     g.opening({id:'loft',x:0,y:7.04,width:1.12,height:1.01,kind:'casement',lights:2,rows:3})
   }
+  // The date is readable. Keep the rest of the tablet unlettered.
   front.box(0,4.43,.048,1.54,1.27,.19,stone)
+  front.box(0,5.147,.109,1.962,.169,.357,cream,0,0,.11)
+  front.box(0,5.027,.136,1.81,.089,.238,stone)
+  front.box(0,3.809,.102,1.73,.126,.341,stone)
+  for(const k of sides){
+    front.box(k*.732,4.438,.149,.098,1.148,.101,cream)
+    for(const y of [3.921,4.944])front.box(k*.731,y,.128,.176,.106,.186,stone)
+    for(const y of [1.57,4.44]){
+      front.box(k*2.89,y+.831,.018,1.994,.073,.113,stone)
+    }
+    eavesGutter(front,4.791,5.801,.241,k*2.398)
+    fallPipe(front,k*4.326,5.801,0,.241,.137)
+  }
   inscription(front,{text:'1702',y:4.34,z:.155,height:.235,colour:'#6c5943'})
   ends[-1].door({id:'school-door',width:1.16,height:2.37,paint:'#49362a'})
   pediment(ends[-1],0,2.64,1.81,.61)
@@ -172,11 +205,27 @@ function community(){
   }
   const chapel=range('chapel',[-335.78,415.53],[-324,415.1],8.38,6.96,5.54,rubble,grey,[1])
   const arm=range('transept',[-335.62,418.67],[-336.21,402.02],9.36,7.07,5.68,rubble,grey)
-  for(const [g,n] of [[chapel.front,3],[chapel.rear,3],[arm.rear,4]]){
-    for(let i=0;i<n;i++)g.opening({id:'lancet-'+i,x:g.w*((i+.5)/n-.5),y:3.66,width:1.99,
-      height:3.83,lights:2,bars:0,kind:'tracery',pattern:'y',rise:1.34})
+  // Cut plate tracery inferred. Carry a fine roll round each foil
+  // and a deeper weather moulding above the encompassing arch.
+  const order=gothicOrder(chapel.front,{stone,trim:cream,style:'earlyEnglish'})
+  function piercedHead(g,{id,x,sill,width,height,lights,rise,lower,foils}){
+    cutLights(g,{id,x,sill,width,height,lights,rise,stone,trim:cream,holes:[
+      ...lower,...foils.map(([u,v,r,n])=>({mouth:roundel(u,v,r,n),maxBevel:.021}))]})
+    order.label(g,{x,width:width+.131,spring:sill+height-rise,rise:rise+.092,drop:.103})
+    for(const [u,v,r] of foils)archOrder(g,x+u,sill+v,r+.011,.031,.044,[stone],{angle:2*pi,depth:.042})
   }
-  for(const g of [chapel.ends[1],arm.ends[-1]])g.opening({id:'great',x:0,y:4.38,width:3.77,height:5.07,kind:'tracery',pattern:'geometric',lights:4,bars:0,rise:2.08})
+  for(const [g,n] of [[chapel.front,3],[chapel.rear,3],[arm.rear,4]]){
+    for(let i=0;i<n;i++)piercedHead(g,{id:'lancet-'+i,x:g.w*((i+.5)/n-.5),sill:1.745,width:1.99,
+      height:3.83,lights:2,rise:1.34,lower:sides.map(k=>archedLight(.44*k,.128,.739,2.146,.451,{cusps:3})),
+      foils:[[0,3.012,.416,4]]})
+    const lip=g===arm.rear?6.942:6.831
+    eavesGutter(g,g.w+.113,lip,.207)
+    for(const k of sides)fallPipe(g,k*(g.w/2-.354),lip,0,.207)
+  }
+  for(const g of [chapel.ends[1],arm.ends[-1]])piercedHead(g,{id:'great',x:0,sill:1.845,width:3.77,height:5.07,
+    lights:4,rise:2.08,lower:[-3,-1,1,3].map(i=>archedLight(.444*i,.134,.754,2.585,.471,{cusps:5})),
+    foils:[[-.819,3.488,.418,4],[.819,3.488,.418,4],[0,4.019,.509,6]]})
+  order.finish()
   portal(arm.front,{id:'side',x:-6.28,width:1.21,height:2.56,cut:true})
   wall(-357.6,395.7,-356,440.54,1.93)
   wall(-356,440.54,-343.4,438.69,1.91)

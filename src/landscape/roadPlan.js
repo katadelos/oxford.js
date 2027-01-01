@@ -3,6 +3,7 @@
 // an edge, including at a tile boundary, but never an area of carriageway.
 import {ShapeUtils,Vector2} from 'three'
 import {roads,roadSurfaces,streets} from '../survey/plan.js'
+import {breweryCourts} from '../survey/breweryCourts.js'
 import {world} from '../survey/southRoads.js'
 import {mitres} from '../survey/streetProfile.js'
 import {gilesGreen,johnsCourt,squareApron,squareRim} from '../survey/gilesSurvey.js'
@@ -22,7 +23,7 @@ const sheafYard=[[424.47,326.93],[431.26,326.26],[436.39,350.87],[440.68,373.7],
   [443.06,373.25],[444.73,382.25],[442.18,386.83],[435.5,387.3],
   [433.25,375.86],[430.48,353.53],[428.67,346.8]]
 export const junctions=[
-  [sheafYard,'cobbles'],
+  [sheafYard,'cobbles'],...Object.values(breweryCourts).map(plan=>[plan,'cobbles']),
   [squareApron,'macadam'],[squareRim,null],
   [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
   [broadMouth,'macadam'],[plainApron,'macadam'],[churchyard,null]
@@ -260,6 +261,7 @@ export function courseAt(owner,x,z){
 // Store each tile once, independent of display resolution. Coordinates
 // are local to the tile so kerbs remain precise out in the Windrush.
 export function compileRoadPlan(){
+  if(plan)return plan
   const words=[]
   for(const [key,tile] of compile()){
     const faces=resolveRoads(tile)
@@ -269,7 +271,8 @@ export function compileRoadPlan(){
       for(const [x,z] of poly)words.push(x,z)
     }
   }
-  return new Int32Array(words)
+  install(new Int32Array(words))
+  return plan
 }
 
 let tiles,owners,plan
@@ -290,7 +293,7 @@ export async function loadRoadPlan(capacity){
   install(new Int32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4))
 }
 export function roadTiles(){
-  if(!import.meta.prebuilt&&!tiles)install(compileRoadPlan())
+  if(!import.meta.prebuilt&&!tiles)compileRoadPlan()
   return tiles
 }
 
@@ -320,9 +323,9 @@ export function localRoads(i,j){
   return faces
 }
 
-export function roadOwner(x,z){
+export function roadOwner(x,z,faces=localRoads(Math.floor(x/roadSide),Math.floor(z/roadSide))){
   const point=[x,z]
-  for(const {poly,owner} of localRoads(Math.floor(x/roadSide),Math.floor(z/roadSide))){
+  for(const {poly,owner} of faces){
     let a=poly.at(-1),inside=true
     for(const b of poly){
       if(cross(a,b,point)< -epsilon){inside=false;break}

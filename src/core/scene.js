@@ -6,6 +6,7 @@ import {leafMaterial} from '../activity/doors.js'
 import {fabric as wallFabric,surfaceIds,cutPaint} from '../architecture/materials.js'
 import {stockGeometry} from '../architecture/geometry/stock.js'
 import {windowJoinery} from './reveals.js'
+import {sillHorn} from './sash.js'
 import {maxGlazingDepth} from './facade.js'
 import {timberGlass,sillShape,windowShape} from './windowShapes.js'
 import {AffineInstances,unitBox} from './instanceGeometry.js'
@@ -242,12 +243,15 @@ export function workshop(scene,fixed=false,{compact=profile.compact,architecture
     }
     // On a projecting bay a continuous mitred sill serves the whole row.
     if(sill!==false){
-      // Keep the seat 4 mm above the cut, with the throat outside the
-      // weather face. Give the heavier stone a deeper bed and longer tail.
-      const bed=rubble?.107:domestic?.091:.074
-      const back=domestic?.157:.1385,nose=rubble?.096:domestic?.084:.0705+(color.coat??0)
-      const lip=recessed?(nose-back)/2:offset-.07
-      place('sill',sillShape,x+s*lip,y-h/2+.004-bed/2,z+c*lip,w+.147,bed,back+nose,section(sill,'ashlar'),a)
+      // The tail beds under the frame. Size the exposed section by
+      // construction, leaving the drip clear of any render coat.
+      const narrow=kind==='casement'||kind==='fixed'
+      const bed=!joiner?.074:rubble?.069:narrow?.045:.056
+      const back=domestic?.157:.1385
+      const nose=(!joiner?.063:rubble?.058:narrow?.036:.046)+(color.coat??0)
+      const lip=(recessed?0:offset)+(nose-back)/2
+      place('sill',sillShape,x+s*lip,y-h/2+.003-bed/2,z+c*lip,
+        w+2*sillHorn(kind,w),bed,back+nose,section(sill,'ashlar'),a)
     }
   }
   function fixedDoor({x,y,z,w,h,color,a}){

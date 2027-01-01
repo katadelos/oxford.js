@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {graniteCourses,pebbleGroups,groupPitch} from './sett.js'
-import {roadOwner} from './roadPlan.js'
+import {junctions,roadOwner} from './roadPlan.js'
+import {world} from '../survey/southRoads.js'
 import {laneIndex} from './carriageway.js'
 import {laneWidth} from './wheelways.js'
 
@@ -92,7 +93,9 @@ function course(p,row,base,radius,level,throat){
 // On the High the pitched shoulders run up to the gutter. Stop short
 // of the next arm of a junction, and leave the rail bed to the granite.
 function pitched(x,z){
-  const line=roadOwner(x,z)?.line
+  const owner=roadOwner(x,z)
+  if(owner?.patch&&owner.stone==='cobbles')return true
+  const line=owner?.line
   if(!line)return false
   for(const p of laneIndex().at(x,z)??[]){
     if(p.line!==line||!(p.finish===128||p.centre))continue
@@ -143,6 +146,14 @@ export function roadStones(scene,level){
     return mesh
   })
   let previous=new Map(),active=new Map()
+  // A paved court can be a long way from any through lane. Limit the
+  // search to nearby ground, then let the resolved survey cut the
+  // irregular edges of every apron in pitched().
+  const courts=[]
+  for(const [ring,finish] of junctions)if(finish==='cobbles'){
+    const plan=ring.map(p=>world(...p)),xs=plan.map(p=>p[0]),zs=plan.map(p=>p[1])
+    courts.push([Math.min(...xs)-6,Math.min(...zs)-6,Math.max(...xs)+6,Math.max(...zs)+6])
+  }
   const pose=new T.Matrix4(),lines=new Set()
   return (eye,changed,above)=>{
     if(changed)previous.clear()
@@ -165,7 +176,7 @@ export function roadStones(scene,level){
         mesh.setColorAt(mesh.count++,item.tint)
       }
     }
-    let river=false
+    let river=above<6&&courts.some(([a,b,c,d])=>eye.x>=a&&eye.x<=c&&eye.z>=b&&eye.z<=d)
     for(const p of lines){
       if(p.centre||p.finish===128)river=true
       if(!p.tram&&!p.coach&&!(p.centre&&p.radius>3))continue

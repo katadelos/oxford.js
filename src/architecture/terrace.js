@@ -1,5 +1,6 @@
 import {Vector3} from 'three'
-import {facingDepth} from '../core/facade.js'
+import {facade,facingDepth} from '../core/facade.js'
+import {sillHorn} from '../core/sash.js'
 import {placed} from '../core/placement.js'
 import {building} from './building.js'
 import {wallInfill,joinedGable} from './gable.js'
@@ -25,10 +26,12 @@ const edge=stockSection('scullery-edge',[
 // One rigid shell and two cut faces for the full run. Plot centres are
 // measured left to right from the street, so the rear sees -x.
 export function pairedTerrace(s,spec,gable){
-  const {width,depth,eaves,base,roof,wall,houses,doorInset,windowFraction}=spec
+  const {width,depth,eaves,base,roof,wall,houses,doorInset,windowFraction,frontDepth=facingDepth}=spec
   if(!Number.isInteger(houses)||houses<1)throw Error(spec.id+' needs a positive house count')
   const b=building(s,spec)
-  s.box(0,(eaves+base)/2,-depth/2,width,eaves-base,depth-2*facingDepth,wall)
+  const core=depth-frontDepth-facingDepth
+  if(!(frontDepth>0&&core>0))throw Error(spec.id+' invalid terrace facing depth')
+  s.box(0,(eaves+base)/2,-frontDepth-core/2,width,eaves-base,core,wall)
   s.block(0,-depth/2,width,depth)
   const span=width/houses,plots=[]
   for(let i=0;i<houses;i++){
@@ -41,10 +44,11 @@ export function pairedTerrace(s,spec,gable){
   const gables=gable&&plots.map(p=>joinedGable(spec,gable(p)))
   pitch(s,0,eaves,-depth/2,width,depth,roof.rise,roof.cover,wall,
     undefined,undefined,gables?.map(g=>g.wing))
-  const front=b.elevation('front',s,{base,skin:true})
+  const front=b.elevation('front',s,{base})
+  front.cut=facade(front,width,eaves,base,wall,frontDepth)
   const rear=b.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
   for(const f of [front,rear]){
-    f.facing={depth:facingDepth,left:0,right:0}
+    f.facing={depth:f===front?frontDepth:facingDepth,left:0,right:0}
     if(wall.role==='brick')
       f.course({y:eaves-.133,z:0,height:.228,depth:.162,material:wallHead(wall)})
   }
@@ -117,12 +121,12 @@ function rearWings(rear,plots,top,{id,width,depth,base,eaves,wall,groundInset=0,
     }
 
     // Ground and plot limits use the aperture. The standard stone in
-    // core/scene.js projects 73.5 mm past each jamb. Sample the slate
+    // horn follows the actual window section. Sample the slate
     // under its uphill end, stopping at the party ridge.
     function rearOpening({level,clearance,at=.11,roofGap=.14,headLimit=top,...o}){
       const {x,width,height}=o
       const near=k*(x-party)-width/2,eps=1e-7
-      const uphill=o.sill===false?near:Math.max(0,near-.147/2)
+      const uphill=o.sill===false?near:Math.max(0,near-sillHorn(o.kind,width))
       let sill=level
       if(clearance!==undefined)sill=Math.max(sill,gradedSill(rear,x,width,clearance,at))
       if(uphill<=reach)sill=Math.max(sill,datum+ridge-slope*uphill+roofGap)

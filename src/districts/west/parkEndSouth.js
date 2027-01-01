@@ -1,3 +1,11 @@
+import {shopCase,shoulder} from '../../architecture/shopCase.js'
+import {hollybush} from '../../survey/breweryCourts.js'
+import {carboy} from '../../architecture/shopVessels.js'
+import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
+import {pillarBox} from '../../architecture/letterBoxes.js'
+import {shopPier,castEaves,drip,billFrame,strapPair} from '../../architecture/industrialCourt.js'
+import {groundLevel} from '../../architecture/range.js'
+import {placed} from '../../core/placement.js'
 import {run,face,gradedSill,passageVault,wall,arch,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {Shape,ExtrudeGeometry} from 'three'
@@ -251,6 +259,172 @@ function scullery(f,id,length,width,depth,right,red){
   if(h>5)stack(front,-k*(length/2-1.231),h+width*.356,-width/2,2,red)
 }
 
+// Street View, Aug 2024, -423.13/251.43 looking south and east,
+// -401.97/258.94 looking SW, -372.09/257.12 looking SW. The apparent
+// two-storey bay on the western centre gable breaks back above the
+// first floor! Count three lights below four, except on the hipped
+// oriel at the east. POX0088436 and POX0106012 confirm that asymmetry
+// and the tiny vent in the gable. Project the later fabric back to 1907.
+// Projection depths, strips of stone, colour and hidden returns inferred.
+function mooreBay(model,front,g,x,w,id,form,red,depth,eaves,rise,tile){
+  const all=form==='full'||form==='hip',hipped=form==='hip',cant=form==='cant'
+  const width=w*(all?.824:.779),flat=cant?width*.45:hipped?2.26:width
+  const out=hipped?1.14:cant?1.069:.862,base=3.732,top=all?eaves:7.384
+  const bay=projection(g,cantedPlan({width,frontWidth:flat,projection:out}))
+  front.aperture({part:id,x,width,base,top})
+  const {leaves}=bay.storey(model,{id,base,top,wall:red})
+  const cap=retain(g,'stone-labels',380)
+  const ledge=y=>bay.band(y,cream,[[-.129,-.079],[.033,-.079],[.034,-.072],[.041,-.072],
+    [.043,-.079],[.066,-.079],[.071,-.074],[.071,-.021],[.064,-.017],[0,-.003],[-.129,.003]])
+  bay.deck(base,stone,true)
+  bay.deck(top,'#645d58')
+  bay.weather({y:top+.012,rise:.036,out:.093,thickness:.067,colour:hipped?iron:'#706966'})
+  ledge(4.3765)
+  if(all)ledge(7.719)
+  else bay.band(7.262,'#834632',[[0,-.062],[.034,-.062],[.034,-.04],[.049,-.04],[.049,.082],[0,.082]])
+  function windows(plane,level,n,span){
+    const y=level?8.721:5.432,h=level?2.004:2.111
+    const step=span/n,width=step-.142
+    const f=retain(plane,'mullions',380)
+    for(let j=0;j<n;j++){
+      const u=(j+.5-n/2)*step
+      plane.opening({id:id+'-'+level+'-'+j,kind:'sash',x:u,y,width,height:h,lights:1,rows:2,sill:false})
+      if(j){
+        const v=u-step/2
+        f.box(v,y,.019,.146,h,.059,cream)
+        f.box(v,y,.058,.108,h,.022,cream)
+        for(const k of sides){
+          f.box(v+k*.046,y,.071,.009,h,.007,stone)
+          f.box(v,y+k*(h/2-.068),.069,.133,.104,.016,cream)
+        }
+      }
+    }
+    f.box(0,y+h/2+.113,.041,span+.331,.223,.151,cream)
+    drip(f,0,y+h/2+.216,.092,span+.234,stone)
+    if(level&&!all)f.box(0,y-h/2-.034,-.039,span+.092,.072,.214,stone)
+    for(const k of sides)for(const v of [y-.425,y+.417]){
+      const l=(plane.w-span)/2
+      f.box(k*(plane.w-l)/2,v,.015,l,.139,.042,cream)
+    }
+  }
+  for(const [j,f] of leaves.entries()){
+    const face=j===1
+    if(face||!all||hipped)windows(f,0,face?(hipped?2:cant?1:3):1,face?flat*(hipped?.86:cant?.62:.718):f.w*.674)
+    if(all&&(face||hipped))windows(f,1,face?(hipped?2:4):1,face?flat*(hipped?.86:.859):f.w*.674)
+    if(!face&&all&&!hipped)for(const y of [5.007,5.849,8.296,9.138])
+      f.box(0,y,.015,f.w,.139,.042,cream)
+  }
+  if(!all){
+    const upper=front.elevation(id+'-upper',g,{width:w,base:top,top:eaves})
+    windows(upper,1,4,w*.641)
+    for(const k of sides){
+      const u=k*(width/2+.061)
+      cap.box(u,7.341,.086,.274,.349,.206,stone)
+      cap.box(u,7.517,.094,.319,.047,.238,cream)
+      cap.ball(u,7.626,.123,.086,.116,.091,stone)
+    }
+  }
+  if(hipped){
+    hip(face(g,0,(out-depth)/2,pi/2),depth+out,w,eaves,rise-.62,tile)
+    return
+  }
+  const z=all?out:0
+  const attic=crossGable(front,id+'-gable',{x,width:w,eaves,rise,depth:depth+z,z,wall:red,cover:tile,coping:stone})
+  g.gable(0,eaves,-depth+.1,.2,rise,w,red,pi/2)
+  // A single slot with a projecting stool under the taller gables.
+  if(!all){
+    attic.opening({id:'loft',kind:'fixed',x:0,y:12.244,width:.354,height:.739,lights:2,rows:3,sill:false})
+    cap.box(0,11.844,-.019,.523,.063,.173,cream)
+    cap.box(0,12.714,.03,.67,.2,.116,cream)
+  }
+  for(const k of sides){
+    cap.beam(k*w/2,eaves+.11,z+.108,0,eaves+rise+.18,z+.108,.047,cream)
+    cap.box(k*(w/2-.205),eaves+.018,z+.046,.457,.226,.215,cream)
+  }
+  cap.cyl(0,eaves+rise+.238,z+.048,.03,.063,.222,tile,12)
+  cap.ball(0,eaves+rise+.362,z+.048,.055,.068,.055,tile)
+}
+
+// G. Walklett's shop at 26. Taunt (POX0088436, 1904) catches
+// the slim doorway on the right and a pillar box against Cooper's.
+// Street View of the same end in August 2024: thin paired iron collars,
+// little circular bosses between the shoulders of the two lights,
+// broad fluted end pilasters, square panels under triangular caps.
+// The present sign oversails the old cornice. Keep the older level.
+function chemistCase(front,id,x,w){
+  const tint='#5f3929',ivory='#d8c9ab',a=w/2-.334
+  const {f,plane,light,head,entry,pier}=shopCase(front,id,x,w,{tint,top:3.724,
+    rail:2.912,depth:.681,lining:'#a29779'})
+  head(-w/2,w/2,'G. WALKLETT  •  CHEMIST')
+  for(const k of sides){
+    pier(k*(w/2-.183),.274,ivory)
+    shopPier(plane,k*(w/2-.183),ivory)
+  }
+  entry(1.371,a,{fan:'diagonal',height:2.391,finish:'#493125'})
+  const stops=[-a,-.641,1.205]
+  light(-a,1.371,[-.641],{right:.166,bar:.056,frame:ivory,
+    trade:'drugs',shelves:[.663,1.347],spacing:.543})
+  for(let i=1;i<stops.length;i++)
+    shoulder(f,stops[i-1],stops[i],2.819,.731,ivory,.364,stops[i]-stops[i-1]-.849)
+  for(const u of stops){
+    for(const y of [2.212,2.291,2.461])f.cyl(u,y,.718,.049,.047,.024,ivory,14)
+    f.cyl(u,2.742,.733,.045,.047,.034,'#bd9a5c',16,0,pi/2)
+    f.cyl(u,2.742,.761,.028,.034,.034,ivory,14,0,pi/2)
+  }
+  f.box(-.063,1.852,.368,2.206,.049,.382,'#65422c')
+  for(const k of [-1,1]){
+    f.beam(k*.921,1.57,.144,k*.921,1.84,.493,.025,'#ad9048')
+    carboy(plane,k*.73,1.878,k<0?1:0)
+  }
+  // Small upper board is bedded to the oriel breast.
+  f.box(0,3.836,.875,3.516,.452,.059,'#582a1e')
+  plane.sign('POST  OFFICE',0,3.836,.913,3.46,.416,'#842f23',cream)
+}
+
+function victoriaCase(front,id,x,w,west,i){
+  if(!west&&!i)return chemistCase(front,id,x,w)
+  const a=w/2-.303
+  const tint=(west?['#573629','#294034','#284134','#3e3038','#493e2e']:['','#2f4147','#58402d'])[i]
+  const {f,plane,light,entry,pier,head}=shopCase(front,id,x,w,{tint,top:3.722,
+    rail:west&&i===3?3.116:2.877,depth:.663,lining:i===1?'#5a4d37':'#483b31'})
+  for(const k of sides){
+    pier(k*(w/2-.165),.258)
+    shopPier(plane,k*(w/2-.165),tint)
+  }
+  // Unidentified trades and arrangements of stock are inferred.
+  // The only named western cases form the double fruit business.
+  head(-w/2,w/2,west&&i===1?'JOSEPH WHITE':west&&i===2?'& SON':'')
+  if(!west&&i===1){
+    // Single broad case and small doorway below the eastern hip.
+    light(-a,1.449,[-1.329,.077],{transom:2.42,steps:5,
+      right:.212,sill:.704,trade:'tea',shelves:[.741,1.414]})
+    entry(1.449,a,{height:2.342})
+  }else if(!west){
+    entry(-.603,.603,{fan:'festoon',height:2.208})
+    light(-a,-.603,[-1.827],{transom:2.446,right:.165,trade:'boots',shelves:[.671,1.16,1.613]})
+    light(.603,a,[1.819],{transom:2.446,left:.165,trade:'trunks',shelves:[.671,1.16]})
+  }else if(!i){
+    entry(-a,-.857,{height:2.23})
+    light(-.857,a,[.716],{left:.232,sill:.548,trade:'trunks',shelves:[.573,1.207],spacing:.641})
+    for(const u of [-.625,.716,a])f.box(u,2.634,.725,.109,.422,.063,tint)
+  }else if(i===1){
+    light(-a,.951,[-1.211,-.223],{transom:2.369,steps:3,
+      right:.126,trade:'grocer',shelves:[.684,1.226,1.698]})
+    entry(.951,a,{fan:'diagonal'})
+  }else if(i===2){
+    entry(-a,-.979,{fan:'diagonal'})
+    light(-.979,a,[.629],{transom:2.369,steps:4,left:.132,trade:'jars',shelves:[.684,1.287]})
+  }else if(i===3){
+    entry(-.58,.58,{fan:'festoon',height:2.359})
+    light(-a,-.58,[],{right:.203,trade:'stationer',shelves:[.691,1.283,1.871]})
+    light(.58,a,[],{left:.203,trade:'paper',shelves:[.691,1.283,1.871]})
+    for(const k of sides)shoulder(f,k<0?-a:.783,k<0?-.783:a,2.941,.71,cream,.483,.382)
+  }else{
+    light(-a,.865,[-1.242,-.216],{sill:.727,transom:2.523,steps:2,trade:'cloth',shelves:[.774,1.439]})
+    entry(.865,a,{height:2.391})
+  }
+}
+
 // Moore's two ranges around Cobb's Castle Hotel. The eight plots, two
 // projecting polygonal bays, curved hotel cap and rear wings follow the
 // surviving fabric (Earth, from the north; EA 1 m survey). Occupiers after
@@ -260,56 +434,50 @@ function moore(f,n,west){
   const depth=10.46,eaves=10.63,rise=3.97
   const model=building(f,{id:'park-end/victoria-'+(west?'west':'east'),period,width:f.w,depth,eaves,wall:red,
     roof:{kind:'cross-gables',rise,cover:tile},source:'Taunt POX0106012 and POX0088436, east gable and hipped oriel. Oxford Heritage Walks IV p 32.',
-    inferred:'Western windows repeat the eastern detail. Shop joinery, stock, colour and rear lights conjectural.'})
+    inferred:'Aug 2024 Street View of surviving gables. Depths, upper side returns, shop joinery, stock, colour and rear lights conjectural.'})
   f.box(0,eaves/2-.62,-depth/2,f.w,eaves+1.24,depth-2*facingDepth,red)
   f.block(0,-depth/2,f.w,depth)
   const front=model.elevation('front',f,{base:-1.24,skin:true})
   const back=model.elevation('rear',face(f,0,-depth,pi),{base:-1.24,skin:true})
   for(let i=0;i<n;i++){
-    const x=w*(i+.5-n/2),oriel=west?i===2:i===1
+    const x=w*(i+.5-n/2)
     const chemist=!west&&i===0,fruit=west&&(i===1||i===2)
     const g=face(f,x,0)
     g.w=w
     const id='plot-'+(i+1)
-    for(const y of [3.74,4.27,6.57,7.49,9.94,10.36])g.box(0,y,.05,w,.129,.219,stone)
-    for(const k of sides)g.box(k*(w/2-.151),7.17,.049,.26,6.88,.26,red)
-    if(oriel){
-      front.bay({id:id+'-oriel',x,width:west?4.29:4.78,frontWidth:2.43,projection:1.14,lights:2,
-        base:3.74,top:eaves,tiers:[{y:5.42,height:1.9},{y:8.66,height:1.91}],
-        courses:[4.27,6.57,7.49,9.94,10.36],surround:red,trim:cream,mullion:.18})
-      // The forward hip reaches the oriel, leaving a wedge of sky
-      // between the adjoining coped gables in Taunt's photographs.
-      hip(face(g,0,(1.14-depth)/2,pi/2),depth+1.14,w,eaves,rise-.62,tile)
-    }else{
-      const attic=crossGable(front,id+'-gable',{x,width:w,eaves,rise,depth,wall:red,cover:tile,coping:stone})
-      g.gable(0,eaves,-depth+.1,.2,rise,w,red,pi/2)
-      attic.opening({id:'loft',kind:'sash',x:0,y:12.47,width:.77,height:1.21,lights:1,rows:2})
-      for(const [level,y] of [5.43,8.69].entries())for(let j=-1;j<=1;j++){
-        const u=j*w*.222
-        front.opening({id:id+'-'+level+'-'+(j+1),kind:'sash',x:x+u,y,width:w*.17,height:1.96,lights:1,rows:2})
-        g.box(u,y+1.102,.051,w*.17+.19,.232,.19,cream)
-      }
-    }
-    front.shop({id:id+'-case',x,width:w-.14,entry:fruit?(i===1?1:-1):0,
-      name:chemist?'G. WALKLETT  •  CHEMIST':fruit?(i===1?'JOSEPH WHITE':'& SON'):'',
-      trade:chemist?'drugs':undefined,tint:chemist?'#4a3024':fruit?'#2d4738':'#343d44'})
+    const form=(west?['square','full','cant','full','square']:['square','hip','square'])[i]
+    mooreBay(model,front,g,x,w,id,form,red,depth,eaves,rise,tile)
+    if(i)castEaves(g,-w/2,10.641,.473,3.674,-w/2)
+    castEaves(face(g,0,-depth,pi),w/2-.083,10.584,w)
+    victoriaCase(front,id+'-case',x,w,west,i)
     if(fruit){
       // Shallow trays leave the two neighbouring entrances free.
       for(let j=-1.5;j<=1.5;j++){
         const u=(i===1?-.694:.694)+j*.638
-        g.box(u,.716,.347,.612,.17,.409,'#916d4b')
-        for(let row=0;row<2;row++)for(let a=-1;a<=1;a++)
-          g.ball(u+a*.146,.862,.438-row*.17,.073,.07,.073,{ornament:j<0?'#9e4426':'#af9d46'})
+        const tray=retain(g,'fruit-crate')
+        tray.box(u,.683,.951,.612,.063,.409,'#806144')
+        for(const k of sides){
+          const v=u+k*.29
+          tray.box(v,.453,.943,.036,.704,.391,'#987853')
+          tray.box(v,.122,.943,.047,.052,.434,'#6a4b3b')
+          for(const y of [.714,.781]){
+            tray.box(u,y,.951+k*.201,.613,.058,.019,'#b59068')
+            for(const x of [-.29,.29])tray.cyl(u+x,y,1.164,.004,.005,.009,iron,8,0,pi/2)
+          }
+        }
+        for(let row=0;row<3;row++)for(let a=0;a<5;a++){
+          const v=u+(a-2)*.108+(row%2)*.024,z=.831+row*.112
+          tray.ball(v,.768,z,.053,.057,.053,{ornament:j<0?'#a14323':'#cba049'})
+          tray.cyl(v,.822,z,.002,.004,.018,'#6b4939',6)
+        }
+        g.block(u,.952,.612,.424,false)
       }
     }
     if(chemist){
-      g.sign('POST  OFFICE',0,3.81,.49,3.46,.416,'#842f23',cream)
-      g.cyl(-2.12,.781,2.21,.39,.39,1.56,'#a0261b',16)
-      for(const y of [.18,1.4,1.56])g.cyl(-2.12,y,2.21,.453,.453,.116,y<1?iron:'#ac281b',16)
-      g.box(-2.12,1.24,2.59,.354,.108,.08,iron)
-      g.block(-2.12,2.21,.8,.8,false)
+      pillarBox(placed(g,-2.12,2.21,0,groundLevel(g,-2.12,2.21)),.253)
+      g.block(-2.12,2.21,.571,.571,false)
     }
-    if(west&&i===2)g.sign('VICTORIA  BUILDINGS',0,7.04,1.158,2.4,.49,cream,iron)
+    if(west&&i===2)g.sign('VICTORIA  BUILDINGS',0,6.997,1.085,1.681,.358,cream,iron)
     const length=(west?[9.9,11.16,7.69,10.33,7.58]:[12.32,9.26,11.77])[i]
     const right=i%2===0&&i<n-1,hand=right?1:-1
     scullery(g,(west?'west-':'east-')+id,length,w*.528,depth,right,red)
@@ -362,9 +530,9 @@ function hotel(){
 // and advertising wrapped round the corner. The 1898–1900 OS extract
 // (8 Hollybush Row assessment p 7) stops the plot at the brewery gate.
 function hollybushCorner(){
-  const depth=10.22,eaves=5.73,rise=3.84
+  const {depth}=hollybush,eaves=5.73,rise=3.84
   const {front,rear,right,model}=hippedRange({id:'park-end/hollybush',period,
-    from:[-287.65,252.58],to:[-327.97,255.42],depth,eaves,wall:material('brick','#9b654b'),
+    ...hollybush,eaves,wall:material('brick','#9b654b'),
     cornice:iron,roof:{kind:'hipped',rise,cover:slate},source:'OS 1898–1900 and Minn POX0106397, POX0106420.',
     inferred:'Western three bays to the Hollybush corner inferred. Openings away from the corner, east hip, yard and colours estimated.'})
   const pitch=front.w/8
@@ -393,18 +561,23 @@ function hollybushCorner(){
     if(i===1)door(right,'return-door',x)
     else if(i===2)light(right,'shop-'+i,x,1.58,1.47,1.42)
   }
-  front.cyl(0,eaves-.06,.142,.076,.076,front.w,iron,8,pi/2)
+  castEaves(front,front.w/2-.152,eaves-.014)
+  castEaves(right,4.859,eaves-.014,depth)
+  castEaves(rear,-front.w/2+.189,eaves-.014)
   const end=front.w/2
   front.sign('BOVRIL',end-1.03,3.14,.09,1.97,.64,'#63352c',cream)
   for(const [f,x,w,h,y] of [[front,end-1.02,1.86,1.41,4.39],[right,-4.28,1.56,2,4.22],[right,-2.17,3.97,.62,3.14]]){
-    f.box(x,y,.031,w,h,.143,'#4e4337')
-    f.box(x,y,.108,w-.097,h-.11,.037,'#c5ae86')
+    billFrame(f,x,y,.095,w,h,h>1.5?0:h>1?2:3)
   }
   // Minn's roof stack stands on the hip, short of the ridge.
   stack(right,-.77,8.622,-3.83,3,brick)
   right.box(-2.153,1.627,.041,2.233,1.49,.136,'#6a4a37')
   for(let j=-3;j<=3;j++)right.box(-2.153+j*.292,1.627,.114,.276,1.307,.063,'#beb396')
   right.box(-2.153,.883,.132,2.302,.141,.233,stone)
+  for(const v of [1.138,2.133])right.box(-2.153,v,.17,2.218,.141,.047,'#786353')
+  strapPair(right,-2.153,1.636,.196,2.218,1.489)
+  right.box(-2.153,2.453,.098,2.463,.217,.263,'#5a4936')
+  drip(right,-2.153,2.548,.206,2.501,iron)
   // The shallow cap pitches back to meet the steeper main slope.
   const z=-1.62,y=eaves-z*rise*2/depth
   const frame=face(right,1.03,z)

@@ -135,7 +135,8 @@ for(const k of [-1,1]){
 }
 export const northRoads=[
   // Rewley Road, Hythe Bridge Street, Worcester Street and George Street
-  [[[-337,246.7],[-339,206],[-349,168]],8,false],
+  profiledStreet([[-337,246.7,8,2.42,1.97],[-339,206,7.96,2.21,2.14],
+    [-349,168,7.29,1.62,1.74]],false),
   // OS city plate. Draw in both kerbs at Hythe Bridge.
   profiledStreet([
     [-339,206,10.5,2.18,2.18],[-285,191,10.5,2.18,2.18],[-228,175,10.5,2.18,2.18],

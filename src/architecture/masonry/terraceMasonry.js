@@ -76,12 +76,17 @@ export function plainBayHead(stone,height,recess=.03){
   }}
 }
 
-// Preserve the broad bed over narrow lights. In the sill, the face is
-// undercut behind the nose to drop water clear of the brickwork.
+// A single continuous seat beneath a group of lights. Keep the
+// throat 15–21 mm back from the nose, even through a thick reveal.
 const sill=stockSection('shared-sash-sill',[
-  [-.5,-.5],[.315,-.5],[.325,-.391],[.357,-.36],[.385,-.39],
-  [.396,-.5],[.477,-.5],[.5,-.449],[.5,.283],[.258,.5],[-.5,.5]
+  [-.5,-.5],[.395,-.5],[.4,-.398],[.422,-.398],[.426,-.5],
+  [.491,-.5],[.5,-.462],[.5,.313],[.49,.345],[.154,.5],[-.5,.5]
 ])
+export function weatheredSill(f,x,base,width,stone,{bed=.063,back=.138,nose=.054,horn=.043}={}){
+  const tail=.192-nose,y=base+.003-bed/2
+  if(back>tail)f.box(x,y,-(tail+back)/2,width+2*horn,bed,back-tail,stone)
+  f.box(x,y,nose-.096,width+2*horn,bed,.192,sill(stone))
+}
 const lintel=stockSection('splayed-soffit',[
   [-.5,-.5],[.307,-.5],[.5,-.293],[.5,.466],[.456,.5],[-.5,.5]
 ])
@@ -90,7 +95,7 @@ const pier=stockLoft('splayed-mullion',[-.5,.5].map(y=>[
 ]))
 export function sashDressings(f,{x,base,top,width,stone,mullions=[],bearing=.12,height=.19}){
   const p=retain(f,'dressed-opening',380)
-  p.box(x,base-.056,-.011,width+.18,.112,.256,sill(stone))
+  weatheredSill(p,x,base,width,stone)
   p.box(x,top+height/2,-.048,width+2*bearing,height,.19,lintel(stone))
   for(const [u,w] of mullions)p.box(u,(base+top)/2,-.045,w,top-base,.175,pier(stone))
 }

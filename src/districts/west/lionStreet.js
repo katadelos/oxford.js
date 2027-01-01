@@ -5,7 +5,8 @@ import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
 import {industrialRange} from '../../architecture/industrial.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
-import {roofField,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {tapRoof,tapFront} from './marlboroughArms.js'
+import {rainwater,doorstep,airBrick,dressHead} from '../../architecture/terraceDetails.js'
 import {stableWings,stableCourtRooms} from './lionStalls.js'
 import {stableGate} from './lionYardLevels.js'
 import {retain} from '../../core/placement.js'
@@ -24,42 +25,11 @@ function tap(){
   const eaves=5.968,depth=8.894,w=f.w
   const {front:p,rear,ends}=streetRange({id:'lion-brewery/marlborough-arms',period,depth,eaves,
     roof:{rise:3.112,cover:tile},gableEnds:sides,wall:brick,
-    source:source+'Crawley POX0105608, March 1968, surviving masonry and window positions.',
-    inferred:'Original bar glazing, signboard lettering, rear rooms and eaves height.'},f,
-    (s,{width,depth,eaves,rise})=>{
-      const faces=[]
-      for(const [x,a,r] of [[-w*.32,w*.36,1.481],[0,w*.28,1.151],[w*.32,w*.36,1.481]]){
-        pike(s,x,a,eaves,r)
-        for(const k of sides)faces.push(...roofField([[x+k*a/2,eaves,.178],[x+k*a/2,eaves,-2.562],
-          [x,eaves+r,-2.562],[x,eaves+r,.178]]))
-      }
-      roofPlanes(s,{wings:[{y:eaves,z:-depth/2,width:width+.17,depth:depth+.23,rise}],faces,colour:tile,thickness:.087})
-    })
-  function pike(s,x,a,y,h){
-    s.gable(x,y,.009,.214,h,a,'#d5bf9b',pi/2)
-    for(const k of sides)s.beam(x+k*a/2,y,.177,x,y+h,.177,.135,green)
-    for(const i of [-1,0,1]){
-      const rise=i?h*.59:h
-      s.box(x+a*i*.191,y+rise/2,.115,.126,rise,.091,green)
-    }
-  }
-  for(const [i,x] of [-w*.32,0,w*.32].entries()){
-    const count=i===1?2:3
-    p.opening({id:'upper-'+i,x,y:4.962,width:count*.699,height:1.612,kind:'fixed',lights:count,rows:2,trim:paint})
-    p.box(x,4.063,.06,count*.699+.32,.156,.257,'#b8a685')
-    p.box(x,5.902,.052,count*.699+.32,.223,.207,brick)
-  }
-  for(const [i,x,a,lights,u] of [[0,-2.971,2.154,4,-.998],[1,1.268,2.736,5,3.547]]){
-    p.opening({id:'bar-'+i,x,y:1.952,width:a,height:1.981,kind:'fixed',lights,rows:1,trim:paint})
-    p.box(x,2.447,.021,a,.093,.133,green)
-    p.door({id:'bar-door-'+i,x:u,width:1.096,height:2.19,sill:gradedSill(p,u,1.096,.139),
-      kind:'panelled',fanlight:'square',fanHeight:.551,paint:green,trim:green})
-  }
-  p.box(0,3.327,.075,w-.45,.606,.199,oak)
-  p.sign('THE   MARLBOROUGH   ARMS',0,3.327,.181,w-.69,.433,'#d9c9a6','#442f26')
-  for(const y of [3.058,3.606])p.box(0,y,.153,w-.337,.094,.221,green)
+    source:source+'Crawley POX0105608, March 1968. Street View, March 2026. Surviving masonry, mullions and gable positions.',
+    inferred:'Original bar glazing, signboard lettering, rear rooms and eaves height.'},f,tapRoof)
+  tapFront(p)
+  rainwater(rear,eaves,-w/2,w/2,[-w/2+.131,w/2-.131])
   for(const k of sides){
-    p.cyl(k*(w/2-.135),eaves/2,.123,.054,.054,eaves,iron,7)
     const side=ends[k]
     light(side,'attic',0,7.123,1.159,1.201,'sash',2,3,cream)
     light(rear,'room-'+k,k*1.947,4.705,1.197,1.607,'sash',2,3,cream)
@@ -77,7 +47,18 @@ function tap(){
   light(r,'yard-light',2.417,1.807,1.447,1.153,'fixed')
   wall(-130.8,372.37,-131.717,368.187,1.966,'#925139')
   const panel=run(-125.61,357.09,-123.35,356.411)
-  panel.box(0,1.197,0,panel.w,2.697,.144,green)
+  const boards=retain(panel,'tap-yard-gate')
+  for(let i=0;i<15;i++){
+    const a=panel.w*((i+.5)/15-.5)
+    boards.box(a,1.289,0,panel.w/15-.005,2.491,.048,'#584435')
+    for(const y of [.297,2.241])boards.cyl(a,y,.026,.009,.009,.013,iron,8,0,pi/2)
+  }
+  for(const y of [.297,2.241]){
+    panel.box(0,y,-.068,panel.w,.138,.088,oak)
+    boards.box(-panel.w*.292,y,.034,panel.w*.381,.051,.017,iron)
+  }
+  panel.beam(-panel.w/2+.17,.39,-.069,panel.w/2-.17,2.157,-.069,.083,oak)
+  panel.box(0,2.557,0,panel.w,.064,.154,'#473427')
   panel.block(0,0,panel.w,.144,false)
   for(const k of sides)panel.box(k*(panel.w/2-.113),1.224,0,.169,2.791,.215,oak)
 }
@@ -134,9 +115,14 @@ function tenements(){
       const sill=gradedSill(p,u,1.021,.126)
       p.door({id:'entry-'+j,x:u,sill,width:1.012,height:2.094,fanlight:i===1?'square':null,fanHeight:i===1?.283:0,
         paint:i===0?green:i===1?'#714434':'#3a4b4a',trim:'#d1bd96'})
-      p.box(u,sill-.091,.081,1.284,.18,.477,'#a6997f')
-      light(p,'room-'+j,v,1.538,1.494,1.54,'sash',3,4,cream)
-      light(p,'upper-'+j,v,eaves-1.367,1.071,1.482,'sash',2,4,cream)
+      doorstep(p,u,sill,1.012,hand,true)
+      airBrick(p,v,sill+.18,.058)
+      const head=i?{body:i===1?'#98604a':'#924731',key:'#ad6042',n:9,rise:.072}:{body:'#cab898',n:5,ring:.154}
+      dressHead(p,u,sill+2.094+(i===1?.283:0),1.012,head)
+      dressHead(p,v,2.308,1.494,head)
+      dressHead(p,v,eaves-.626,1.071,head)
+      p.opening({id:'room-'+j,x:v,y:1.538,width:1.494,height:1.54,kind:'sash',lights:3,rows:4,trim:cream})
+      p.opening({id:'upper-'+j,x:v,y:eaves-1.367,width:1.071,height:1.482,kind:'sash',lights:2,rows:4,trim:cream})
       if(i===1){
         p.opening({id:'landing-'+j,x:u,y:eaves-1.367,width:.907,height:1.482,kind:'sash',lights:2,rows:4,trim:cream})
         brickHead(p,u,eaves-.626,.907)
@@ -148,7 +134,8 @@ function tenements(){
     }
     p.course({y:.163,height:.523,depth:.091,material:'#7f6653'})
     if(i===1)p.course({y:3.113,height:.148,depth:.081,material:'#b58463'})
-    for(const u of [-p.w/2+.14,p.w/2-.14])p.cyl(u,eaves/2,.152,.057,.057,eaves,iron,7)
+    rainwater(p,eaves,-p.w/2,p.w/2,[-p.w/2+.142,p.w/2-.142])
+    rainwater(r,eaves,-r.w/2,r.w/2,[r.w/2-.144])
   }
   const common={period,source,inferred:'Rear workshops scaled from the long narrow hatched blocks. Openings estimated.',graded:true}
   industrialRange({...common,id:'lion-brewery/workshop',from:[-185.6,339],to:[-181.6,317.44],
@@ -173,10 +160,9 @@ function serviceEntrance(){
   pitch(gate,0,eaves,-depth/2,width,depth,2.13,slate,brick)
   for(const p of [front,rear]){
     for(const x of [-3.024,0,3.024])light(p,'loft-'+x,x,5.171,1.63,1.616)
-    p.box(0,eaves-.087,.077,width,.158,.237,iron)
+    rainwater(p,eaves,-width/2,width/2,[-width/2+.14,width/2-.14])
     for(const k of sides){
       p.box(2.027*k,.544,.048,.38,1.43,.38,'#716357')
-      p.cyl((width/2-.132)*k,3.127,.104,.061,.061,6.61,iron,7)
     }
   }
   // Solid kick plates at the foot of the doors. Both leaves opened

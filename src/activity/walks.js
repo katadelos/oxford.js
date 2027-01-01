@@ -16,7 +16,8 @@ import {banburyExtension,lonsdale,portland,woodstockNorth,centreRoads} from '../
 import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
-import {thomasRoads} from '../survey/thomasSurvey.js'
+import {yardApproaches} from '../survey/breweryCourts.js'
+import {thomasRoads,thomasWalks} from '../survey/thomasSurvey.js'
 import {botleyWalk,stationDrive} from '../survey/canalSurvey.js'
 import {aldatesStreet,broad,newWalk} from '../survey/southRoads.js'
 import {path,lane} from './routes.js'
@@ -65,6 +66,10 @@ function survey(footways,add,across){
   // The forecourt, Osney pavements, gravel walks and village lanes.
   populate([lane(stationDrive,3.9),lane(stationDrive,-3.9)],2,false,true,'station')
   streetWalkers(thomasRoads[4],2)
+  // The churchyard forks and court passages have no raised pavements.
+  // Seed the physical foot mesh from their surveyed centre lines.
+  for(const [line,width] of thomasWalks)populate([lane(line,0)],width>2?.32:.18,false,width>1.9)
+  for(const [line] of yardApproaches)populate([lane(line,0)],.134,false,false)
   walkers(castleRoads[0][0],6.36,2)
   streetWalkers(castleRoads[1],2)
   streetWalkers(marketRoads[10],1)

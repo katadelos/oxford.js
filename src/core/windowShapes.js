@@ -16,14 +16,20 @@ export function timberGlass(kind,width,rows){
 export function sillShape(){
   const section=new T.Shape()
   section.moveTo(.5,.5)
-  section.lineTo(-.17,.5)
-  section.lineTo(-.47,.33)
-  section.lineTo(-.5,.26)
-  section.lineTo(-.5,-.45)
-  section.lineTo(-.46,-.5)
-  section.lineTo(-.36,-.5)
-  section.lineTo(-.33,-.37)
-  section.lineTo(-.3,-.5)
+  // A flat seat behind the glazing, then a single weathering
+  // down to the crisp arris. A 6–8 mm throat behind the lower lip
+  // leaves a continuous line of shade, even on the shortest nose.
+  section.lineTo(-.205,.5)
+  section.lineTo(-.491,.342)
+  section.lineTo(-.5,.315)
+  section.lineTo(-.5,-.471)
+  section.lineTo(-.491,-.5)
+  section.lineTo(-.429,-.5)
+  section.lineTo(-.426,-.405)
+  section.lineTo(-.418,-.384)
+  section.lineTo(-.401,-.384)
+  section.lineTo(-.393,-.405)
+  section.lineTo(-.39,-.5)
   section.lineTo(.5,-.5)
   section.closePath()
   const g=new T.ExtrudeGeometry(section,{depth:1,bevelEnabled:false})

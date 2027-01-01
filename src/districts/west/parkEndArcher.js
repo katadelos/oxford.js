@@ -1,3 +1,7 @@
+import {tradePrint} from '../../architecture/tradePrint.js'
+import {shopCase,shoulder,shopPlinth} from '../../architecture/shopCase.js'
+import {castEaves,drip} from '../../architecture/industrialCourt.js'
+import {pipeSocket} from '../../architecture/roofs/eavesIron.js'
 import * as T from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -67,6 +71,100 @@ function pavilion(f,x,id){
   crest(f,x,8.77,true)
 }
 
+// Street View -215.35,237.87, March 2026, looking SW. Count 2, 3,
+// 2 under the small gables, one door centred on the middle bay. The
+// slender ironwork shoulders are sprung below the fillets at the tops
+// of the posts. The four wide piers run up from the red stall riser.
+// Project that rhythm back under the 1905 fascia. West pavilion and
+// stock interpreted from the firm's removal and furnishing business.
+function showrooms(shop,w){
+  const white='#cec7ad',post='#b5ad95',a=-w/2,b=a+9.45
+  const east=shopCase(shop,'showcase-0',(a+b)/2,9.45,{tint:white,rail:3.191,top:3.734,
+    depth:.432,lining:'#776555'})
+  const {light,f,pier,head}=east
+  // Continuous fanlight rail only above the actual door. The other
+  // six panes are single sheets down to a low, stone-capped wall.
+  for(const u of [-4.579,-1.539,1.539,4.579])pier(u,.362,white,shopPlinth)
+  for(const k of sides){
+    const u=k*3.054
+    light(u-1.34,u+1.34,[u],{sill:.428,bar:.06,frame:white,
+      foot:true,stall:shopPlinth})
+    light(k===-1?-1.356:.596,k===-1?-.596:1.356,[],{sill:.428,
+      bar:.062,frame:white,foot:true,stall:shopPlinth})
+    for(const j of sides){
+      const x=k*1.534+j*.105
+      for(let i=0;i<4;i++)f.box(x+i*.037*j,3.454,.497,.016,.304,.01,post)
+    }
+  }
+  east.entry(-.596,.596,{finish:post,height:2.117})
+  for(const [i,[left,right]] of [[-4.394,-3.054],[-3.054,-1.714],[-1.356,-.596],
+    [-.596,.596],[.596,1.356],[1.714,3.054],[3.054,4.394]].entries()){
+    shoulder(f,left,right,2.995,.478,white,.431,(right-left)*.511)
+    if(i===3)continue
+    const x=(left+right)/2
+    for(const y of [.591,2.554])f.box(left,y,.472,.087,.048,.121,white)
+    f.box(x,3.099,.441,.021,.188,.049,post)
+  }
+  // Shallow sample frames and protective packing. The coloured
+  // landscape is illustrative, without a customer or destination.
+  for(const k of sides){
+    const x=k*3.054
+    for(const [j,v] of [.516,.773,1.03].entries()){
+      const width=[1.646,1.212,1.443][j],u=x+k*[.124,.287,-.088][j]
+      f.box(u,v+.062,.235,width,.212,.268,'#997546')
+      for(const t of sides){
+        f.box(u,v+.062+t*.094,.374,width,.019,.021,'#b59766')
+        f.box(u+t*(width/2-.13),v+.062,.381,.031,.209,.021,teak)
+      }
+    }
+    for(const v of [1.743,2.269]){
+      const u=x+(v>2?.564:-.561)
+      f.box(u,v,.174,.891,.582,.047,'#8c6b42')
+      f.box(u,v,.194,.851,.533,.02,'#e8dfc4')
+      tradePrint(east.plane,'landscape',u,v,.209,.771,.46,(k>0?2:0)+(v>2?1:0))
+      for(const t of sides)f.beam(u+t*.312,v+.283,.168,u,v+.486,.121,.008,teak)
+    }
+  }
+  head(-4.725,4.725,'',white)
+  const width=w-9.45,c=width/2-.181
+  const west=shopCase(shop,'showcase-1',b+width/2,width,{tint:'#756249',
+    top:3.734,rail:3.156,depth:.673,lining:'#4e3627'})
+  west.head(-width/2,width/2,'')
+  for(const k of sides)west.pier(k*(width/2-.14),.263,dress,red)
+  west.light(-c,-1.721,[-3.528],{sill:.541,stall:shopPlinth,foot:true,
+    transom:2.697,steps:5,trade:'trunks',shelves:[.587,1.284],spacing:.734})
+  west.entry(-1.721,.092,{paired:true,fan:'diagonal',height:2.453})
+  west.light(.092,c,[1.706,3.256],{sill:.541,stall:shopPlinth,foot:true,
+    transom:2.697,steps:5,trade:'chair',shelves:[.587],spacing:.897})
+}
+
+// The same four open webs as the jamb piers. Full-width flanges,
+// web stiffeners over their bearings and a separate soffit of narrow
+// boards. The working drawings do not resolve the underside. Rivets,
+// lacing and the seats on the brick piers are reconstructions.
+function carriageSoffit(host,gate,w,depth){
+  const f=retain(face(host,gate,0),'carriage-beams',380)
+  const n=Math.ceil(w/.153)
+  for(let i=0;i<n;i++)f.box(w*((i+.5)/n-.5),4.221,-depth/2,w/n-.003,.066,depth,'#866447')
+  for(const z of [-.331,-3.46,-7.18,-10.9]){
+    f.box(0,4.032,z,w+.141,.33,.017,iron)
+    for(const k of sides){
+      f.box(0,4.032+k*.164,z,w+.161,.026,.236,iron)
+      for(let j=-8;j<=8;j++)f.cyl(j*.296,3.852,z+k*.075,.011,.014,.017,iron,10)
+      const u=k*(w/2-.086)
+      f.box(u,3.823,z,.281,.064,.324,iron)
+      f.box(u,3.687,z,.264,.204,.307,dress)
+      for(const t of [-1,1]){
+        const x=u-k*.104
+        f.box(x,4.032,z+t*.056,.022,.319,.108,iron)
+        f.box(x-k*.042,4.032,z+t*.017,.108,.319,.023,iron)
+        for(const y of [3.938,4.036,4.129])
+          f.cyl(x-k*.059,y,z+t*.036,.014,.014,.016,iron,10,0,pi/2)
+      }
+    }
+  }
+}
+
 export function archer(){
   // OS city sheet, western reveal on Park End Place. The 1901 roof truss
   // matches the surviving section (EA 1 m, ridge 14.97, north pitch 27°).
@@ -90,8 +188,7 @@ export function archer(){
     if(k<0){
       shop.door({id:'office',x:0,width:1.59,height:2.67,paired:true,fanlight:'square',fanHeight:.66,paint:teak,sill:gradedSill(shop,0,1.59)})
     }else{
-      for(let i=0;i<3;i++)shop.shop({id:'showcase-'+i,x:(i-1)*wing/3,width:wing/3-.105,entry:i===2?1:-1,
-        style:'iron',tint:teak,trade:i===0?'drugs':undefined,lights:3})
+      showrooms(shop,wing)
     }
     const yard=model.elevation(k<0?'yard-east':'yard-west',face(rear,-x,0),{base:-1.36,top:base,width:wing,skin:true})
     const n=k<0?1:5
@@ -122,11 +219,19 @@ export function archer(){
     f.box(post,.42,-.28,.321,.997,.373,iron)
     for(let j=0;j<3;j++)f.box(post,2.05,-3.46-j*3.72,.176,4.39,.214,red)
   }
-  for(let j=0;j<4;j++)f.box(gate,4.16,-.39-j*3.48,clear+.29,.32,.21,iron)
+  carriageSoffit(f,gate,clear,depth)
   front.box(0,4.025,.23,width,.628,.53,teak)
   front.sign('ARCHER, COWLEY & CO.',-9.36,4.037,.51,8.98,.572,teak,trim)
   front.sign('REMOVAL CONTRACTORS & WAREHOUSEMEN',4.61,4.037,.51,18.33,.572,teak,trim)
   for(const y of [4.44,7.93])front.box(0,y,.062,width+.13,.181,.368,dress)
+  for(const y of [4.421,7.968])drip(front,0,y,.234,width+.163,dress)
+  for(const x of [-4.733,4.733]){
+    const pipe=retain(front,'gable-downpipes')
+    pipe.cyl(x,8.047,.233,.061,.061,7.296,iron,16)
+    for(const v of [4.51,6.032,7.894,9.534,11.647])pipeSocket(pipe,x,v,.233,.061,iron)
+    pipe.box(x,11.737,.186,.319,.226,.327,iron)
+    pipe.box(x,11.873,.193,.382,.055,.362,iron)
+  }
   pavilion(front,-9.27,'east')
   pavilion(front,9.27,'west')
   for(let j=-1;j<=1;j++){
@@ -139,16 +244,24 @@ export function archer(){
       front.box(u,8.33+h+.1,.05,.125,.236,.166,dress)
     }
     front.box(x,7.297,.041,2.41,.167,.217,dress)
-    for(const k of sides)front.box(x+k*.531,6.09,.039,.108,2.32,.17,dress)
+    for(const k of sides){
+      for(const [v,h,w] of [[6.09,2.32,.113],[5.064,.253,.149],[7.077,.179,.169],[6.951,.043,.135]]){
+        front.box(x+k*.531,v,.066,w,h,.183,dress)
+        front.box(x+k*.531,v,.157,w-.049,h,.024,dress)
+      }
+      const u=x+k*1.366
+      front.box(u,8.132,.041,.258,7.261,.149,red)
+      front.box(u,11.644,.089,.37,.138,.183,red)
+      front.box(u,11.74,.117,.394,.077,.237,red)
+    }
     crest(front,x,2.48,false)
   }
   for(let j=-4;j<=4;j++){
     const x=j*3.027
     for(const [level,y] of [6.17,9.79].entries())back.opening({id:'warehouse-'+j+'-'+level,kind:'fixed',
       x,y,width:2.09,height:level?1.34:1.94,lights:4,rows:level?3:4})
-    if(j%3===0)back.cyl(x+1.36,5.88,.18,.075,.075,11.96,iron,7)
+    if(j%3===0)castEaves(back,x+1.361,11.972,width/3,undefined,x)
   }
-  back.box(0,eaves-.07,.121,width,.168,.347,iron)
   const bay=industrialRange({id:'park-end/archer-store',period:1907,from:[-220.9,279.78],to:[-222.5,262.2],depth:7.18,
     levels:2,floor:3.82,bays:5,doors:[1],hoist:1,ends:[-1],segmental:true,graded:true,rise:2.28,
     wall:material('brick','#985a43'),source,inferred:'Rear store footprint from OS. Lifts and lighting inferred from use.'})

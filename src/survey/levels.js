@@ -20,7 +20,7 @@ import {motteLevel} from '../districts/west/motteLevels.js'
 import {canalWharfLevel,storeFloor} from '../districts/west/canalWharfLevels.js'
 import {newRoadWharfFloor} from '../districts/west/newRoadWharfLevels.js'
 import {goodsLevel} from '../districts/west/goodsLevels.js'
-import {railHeight} from '../districts/west/railStationLevels.js'
+import {railHeight,botleyFootway} from '../districts/west/railStationLevels.js'
 import {crossingHeight} from '../rail/crossingLevels.js'
 import {crossings} from '../rail/crossings.js'
 import {bridgeHeight} from './botanicSurvey.js'
@@ -161,7 +161,10 @@ paved(oldAshHeight,[475,49,505,74])
 paved.inside(schoolsHeight,[500,68,556,122])
 paved(headingtonDeck,[2084,-60,2381,123])
 registerCrossings(survey)
-paved(railHeight,[-610,-15,-360,282])
+// The raised way below the railway runs outside the half-metre city
+// survey. Give it the same close contact samples as the stair at Osney.
+paved.overpass(botleyFootway,[-576,249,-470,265])
+paved(railHeight,[-610,-15,-360,229])
 paved(bridgeHeight,[1103,376,1226,483],true)
 const gateFoot=world(...axis)
 paved((a,b,h)=>{

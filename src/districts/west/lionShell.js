@@ -3,6 +3,7 @@
 import {run,face,pi,sides} from '../../architecture/range.js'
 import {building} from '../../architecture/building.js'
 import {lineWall,wallPiers} from '../../architecture/masonry/lining.js'
+import {weatheredSill} from '../../architecture/masonry/terraceMasonry.js'
 import {clearPane} from '../../architecture/plateGlass.js'
 import {archPath} from '../../architecture/profiles.js'
 import {mouldings} from '../../architecture/nearby.js'
@@ -51,10 +52,7 @@ export function glazedLight(f,o){
     const g=retain(face(f,x,0),'lion-lights')
     const foot=y-h/2,head=y+h/2,spring=head-rise
     clearPane(f,x,y,w,h)
-    if(sill){
-      g.box(0,foot-.042,-.107,w+.167,.084,.501,stone)
-      g.box(0,foot-.094,.086,w+.103,.026,.08,stone)
-    }
+    if(sill)weatheredSill(g,0,foot,w,stone,{back:.352})
     if(rise){
       const arch=archPath(0,spring,w/2,rise,false,7),draw=mouldings(f)
       const returnColour=reliefColour('#8d4936','brick')

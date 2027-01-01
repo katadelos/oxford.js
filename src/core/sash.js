@@ -1,3 +1,10 @@
+// Bearing beyond one jamb. Keep the cut close on small casements
+// and fanlights, including where a jamb meets an adjoining roof.
+export function sillHorn(kind,width){
+  const bearing=kind==='casement'||kind==='fixed'?.026:kind==='sash'||kind==='fan'?.037:.053
+  return Math.min(bearing,width*.046)
+}
+
 // Submit the whole opening through the usual workshop transform. The
 // joiner locates the wall before placing the glass, sash boxes and sill.
 export function framedSash(box,x,y,z,w,h,glass,trim,sill=trim,lights=1,rows=2,side=1,depth){
