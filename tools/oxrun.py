@@ -29,7 +29,7 @@ def add_parser(commands):
     d.add_argument("--ticks", type=int, help="duration in whole ticks (default 180 seconds)")
     d.add_argument("--seconds", help="duration in city seconds")
     d.add_argument("--hours", help="duration in city hours")
-    d.add_argument("--inspect", action="store_true", help="observe without advancing")
+    d.add_argument("--inspect", action="store_true", help="observe without advancing and check pedestrian links within --at")
     p.add_argument("--until", metavar="EVENT", help="stop at this event or the duration limit")
     p.add_argument("--target", type=int, metavar="ID", help="only match this event subject")
     p.add_argument("--commands", type=Path, help="JSON Lines of commands with absolute ticks")
@@ -106,11 +106,9 @@ def ground_finishes(args):
 
 
 def walking(config):
-    from oxresident import queries_for, send
+    from oxresident import pedestrian_bounds, queries_for, send
     queries = queries_for(config)
-    if not queries:
-        raise ValueError("Supply --path or --floor-path for a numeric check of the compiled city")
-    reply = send(compiled=compiled_city(), routes=queries, patch={})
+    reply = send(compiled=compiled_city(), routes=queries, patch={}, bounds=pedestrian_bounds(config))
     return dict(reply["result"], reader=reply["pid"], bounds=config["bounds"], delta={})
 
 
@@ -141,6 +139,9 @@ def invoke(args, cmd):
     if getattr(args,"worker_job",None):
         from oxresident import run
         return run(args.worker_job,cmd)
+    if os.environ.get("OXFORD_VERIFY_GENERATION") and "--inspect" in cmd and "--at" in cmd:
+        from oxresident import run
+        return run(None, cmd, compiled=compiled_city())
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode:
         raise RuntimeError(proc.stderr.strip() or f"oxford-run exited with status {proc.returncode}")

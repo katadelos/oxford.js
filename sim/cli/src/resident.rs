@@ -92,6 +92,22 @@ fn merged<T: Clone, K: Eq + Hash>(
     Ok(Some(rows))
 }
 fn request(shared: &mut Arc<City>, mut req: Value) -> Result<Value> {
+    let bounds: Option<[i32; 4]> =
+        serde_json::from_value(req["bounds"].take()).map_err(|e| e.to_string())?;
+    if let Some(area) = bounds
+        && req["geometry"] == true
+    {
+        let links = shared
+            .pedestrian_links(area)
+            .map(|pair| {
+                pair.map(|i| {
+                    let p = &shared.walk.nodes[i as usize];
+                    [p.x as f64 / 1000., p.z as f64 / 1000.]
+                })
+            })
+            .collect::<Vec<_>>();
+        return Ok(json!(links));
+    }
     let city = Arc::get_mut(shared).unwrap();
     let identity = city.identity;
     let mut key = DefaultHasher::new();
@@ -141,9 +157,13 @@ fn request(shared: &mut Arc<City>, mut req: Value) -> Result<Value> {
         }
         let routes: Vec<Route> =
             serde_json::from_value(req["routes"].take()).map_err(|e| e.to_string())?;
-        Ok(
-            json!({"paths":routes.into_iter().map(|r|walk(shared,r)).collect::<Vec<_>>(),"city":shared.identity.to_string(),"culledFittings":culled}),
-        )
+        let mut result = json!({"paths":routes.into_iter().map(|r|walk(shared,r)).collect::<Vec<_>>(),"city":shared.identity.to_string(),"culledFittings":culled});
+        if let Some(area) = bounds {
+            let start = Instant::now();
+            result["pedestrians"] = shared.pedestrian_clearance(area, 20);
+            result["checkMs"] = json!(start.elapsed().as_secs_f64() * 1000.);
+        }
+        Ok(result)
     })();
     let city = Arc::get_mut(shared).unwrap();
     city.identity = identity;

@@ -46,7 +46,7 @@ def parser(commands):
     profile = p.add_mutually_exclusive_group()
     profile.add_argument("--desktop", action="store_true")
     profile.add_argument("--paired", action="store_true", help="match touch and desktop views on one board")
-    p.add_argument("--numeric", action="store_true", help="probe worker or published city paths without drawing")
+    p.add_argument("--numeric", action="store_true", help="check resident pedestrian links within bounds and any supplied paths without drawing")
     p.add_argument("--physical", action="store_true")
     p.add_argument("--detail-loss", action="store_true")
     p.add_argument("--compare", choices=["previous"])
@@ -341,7 +341,7 @@ def run(args):
         # A published city's routes use every compiled obstacle, even if the
         # requested illustration only includes a few production builders.
         walking = None
-        if os.environ.get("OXFORD_VERIFY_GENERATION") and (args.numeric or cfg["paths"] or cfg["floorPaths"]):
+        if os.environ.get("OXFORD_VERIFY_GENERATION"):
             from oxrun import walking as probe
             walking = probe(cfg)
         if args.numeric and walking:

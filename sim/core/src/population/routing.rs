@@ -3,6 +3,80 @@ use crate::{City, Graph};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
+impl Point {
+    // Test the ground between two pedestrian decisions. A refuge and a
+    // surveyed street link need the same shoulder clearance and step limit.
+    pub(super) fn stride(self, city: &City, level: i32) -> Result<i32, &'static str> {
+        let y = city.foot_level(self.x, self.z).ok_or("no-ground")?;
+        if y.abs_diff(level) > 310 {
+            return Err("level");
+        }
+        if !city.clear(self.x, self.z, City::PLAYER_RADIUS) {
+            return Err("obstacle");
+        }
+        Ok(y)
+    }
+}
+
+#[cfg(feature = "workshop")]
+impl City {
+    pub fn pedestrian_links(&self, [w, n, e, s]: [i32; 4]) -> impl Iterator<Item = [u32; 2]> + '_ {
+        self.walk.edges.iter().filter_map(move |&[i, j, _]| {
+            let a = &self.walk.nodes[i as usize];
+            let b = &self.walk.nodes[j as usize];
+            (a.x.min(b.x) <= e && a.x.max(b.x) >= w && a.z.min(b.z) <= s && a.z.max(b.z) >= n)
+                .then_some([i, j])
+        })
+    }
+
+    /// Probe the actual local links of the resident network, including bends
+    /// and crossings. Only inspect the part within the edited window.
+    pub fn pedestrian_clearance(&self, bounds: [i32; 4], limit: usize) -> serde_json::Value {
+        use serde_json::json;
+        let [w, n, e, s] = bounds;
+        let mut issues = Vec::new();
+        let (mut links, mut samples, mut blocked, mut max_step) = (0, 0, 0, 0);
+        for [i, j] in self.pedestrian_links(bounds) {
+            let a = point(self, i);
+            let b = point(self, j);
+            let steps = a.distance(b).div_ceil(210).max(1);
+            let mut last = None;
+            for k in 0..=steps {
+                let q = a.lerp(b, k, steps);
+                if q.x < w || q.x > e || q.z < n || q.z > s {
+                    continue;
+                }
+                samples += 1;
+                if last.is_none() {
+                    links += 1;
+                }
+                let level = last.unwrap_or(q.y);
+                match q.stride(self, level) {
+                    Ok(y) => {
+                        if last.is_some() {
+                            max_step = max_step.max(y.abs_diff(level));
+                        }
+                        last = Some(y);
+                    }
+                    Err(reason) => {
+                        blocked += 1;
+                        if issues.len() < limit {
+                            issues.push(json!({
+                                "link": [i,j],
+                                "at": [q.x as f64/1000.,q.z as f64/1000.],
+                                "reason": reason, "feetMm": level,
+                                "groundMm": self.foot_level(q.x,q.z)
+                            }));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        json!({"links":links,"blocked":blocked,"samples":samples,"maxStepMm":max_step,"issues":issues})
+    }
+}
+
 pub(super) fn entrance(city: &City, (x, z): (i32, i32)) -> Option<u32> {
     city.walk
         .nodes

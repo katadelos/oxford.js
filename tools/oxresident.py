@@ -84,6 +84,10 @@ def delta(before, after):
     return patch
 
 
+def pedestrian_bounds(request):
+    return [round(v*1000) for v in request["bounds"]]
+
+
 def queries_for(request):
     routes = [{"points": p} for p in request["paths"]] + request["floorPaths"]
     def mm(point):
@@ -108,12 +112,14 @@ def measure(session, request):
     path = job / "walking.json.gz"
     cached = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
     patch = {}
-    if cached.get("stamp") == stamp:
+    hit = cached.get("stamp") == stamp
+    if hit:
         patch = cached["patch"]
-    elif revision:
-        req = dict(request, action="streetPhysics")
+    else:
+        links = send(bounds=pedestrian_bounds(request), geometry=True)["result"] if revision else []
+        req = dict(request, action="streetPhysics", paths=request["paths"] + links)
         prior = [u for u in units if list(u) not in coverage.get("newBuilders", [])]
-        if prior or selection.get("infill"):
+        if revision and (prior or selection.get("infill")):
             project(slot, job, {})
             try:
                 before = session.command("dev", **dict(req, selection=dict(selection, units=prior)))
@@ -122,32 +128,34 @@ def measure(session, request):
         else:
             before = dict(solids=[], fittings=[], doors=[], decks=[], levels=[])
         after = session.command("dev", **req)
-        patch = delta(before, after)
-    reply = send(routes=queries, patch=patch)
+        if revision:
+            patch = delta(before, after)
+    reply = send(routes=queries, patch=patch, bounds=pedestrian_bounds(request))
     # Keep only the current compact edit for subsequent simulate and doorway
     # calls, including after the native host's idle timeout.
-    if cached.get("stamp") != stamp:
-        snapshot = dict(stamp=stamp, revision=revision, bounds=request["bounds"], builders=units, patch=patch)
-        atomic(path, gzip.compress(json.dumps(snapshot,separators=(",",":")).encode(), compresslevel=1, mtime=0))
+    if not hit:
+        cached = dict(stamp=stamp, revision=revision, bounds=request["bounds"], builders=units, patch=patch,
+                      finishes=after["finishes"])
+        atomic(path, gzip.compress(json.dumps(cached,separators=(",",":")).encode(), compresslevel=1, mtime=0))
     return dict(reply["result"], reader=reply["pid"], delta={k:len(v) for k,v in patch.items()},
-                bounds=request["bounds"], builders=units, cached=cached.get("stamp")==stamp)
+                bounds=request["bounds"], builders=units, cached=hit, finishes=cached["finishes"])
 
 
-def run(job, cmd):
-    revision = read(job/"revision.json")
+def run(job, cmd, *, compiled=None):
+    revision = read(job/"revision.json") if job else None
     patch = {}
     context = {}
     if revision:
         path = job/"walking.json.gz"
         snapshot = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
         if snapshot.get("revision") != revision:
-            raise ValueError("Run worker street --numeric with the affected builders and paths for this revision first")
+            raise ValueError("Run worker street --numeric with the affected builders and bounds for this revision first")
         context = dict(bounds=snapshot["bounds"], builders=snapshot["builders"])
         patch = snapshot["patch"]
     for i, key in enumerate(cmd):
         if key in ("--save","--load","--trace","--commands"):
             cmd[i+1] = str(Path(cmd[i+1]).resolve())
-    reply = send(args=cmd[1:], patch=patch)
+    reply = send(args=cmd[1:], patch=patch, compiled=compiled)
     result = reply["result"]
     for row in result if isinstance(result,list) else [result]:
         row["walking"] = dict(context, reader=reply["pid"], delta={k:len(v) for k,v in patch.items()})

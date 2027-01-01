@@ -337,6 +337,9 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
             "doors":city.doors.iter().filter(|d|inside(d.x,d.z)).map(|d|[d.x,d.z]).collect::<Vec<_>>(),
             "lamps":city.lamps.iter().filter(|p|inside(p[0],p[1])).collect::<Vec<_>>()});
         result["region"] = json!({"count":n,"poses":poses});
+        if o.duration == 0 {
+            result["pedestrians"] = city.pedestrian_clearance([x-r,z-r,x+r,z+r],o.limit);
+        }
     }
     Ok(result)
 }
