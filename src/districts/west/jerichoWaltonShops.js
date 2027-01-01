@@ -1,3 +1,5 @@
+import {doorstep,dressHead} from '../../architecture/terraceDetails.js'
+import {spearFence,flaggedPath,border} from '../../landscape/townGarden.js'
 import {recessedShop} from '../../architecture/shopfront.js'
 import {Color} from 'three'
 import {mitredRange} from '../../architecture/mitredRange.js'
@@ -6,7 +8,7 @@ import {material} from '../../architecture/materials.js'
 import {bicycle} from '../central/highMagpie.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {bondRun} from '../../architecture/masonry/brickwork.js'
-import {pi,sides,slate,trim,ash,iron,gradedSill,brickHead} from '../../architecture/range.js'
+import {face,pi,sides,slate,trim,ash,iron,gradedSill,brickHead} from '../../architecture/range.js'
 import {gutter,partyStack} from './jerichoWharfYards.js'
 import {stoneHead} from './jerichoCardigan.js'
 
@@ -129,8 +131,67 @@ function upper(f,id,x,y,width,height,col,small=false){
   else stoneHead(f,x,y+height/2,width)
 }
 
+// Walton Street west, Google March 2026, 0fNtbQC9mlaW6GGy6IZSdg
+// and the pan south at No.36. Three upper rows, one light beside a
+// pair on each. The basement dips behind the brick wall. Keep the
+// arched door on the lower side of the pair. Levels and steps inferred.
+function tallPair(p,front,rear,x,m,num){
+  const hand=num===37?1:-1,a=x+hand*(m/2-.794),room=x-hand*.797
+  const id='no-'+num,sill=gradedSill(front,a,1.126,.284)
+  const brick=material('brick','#a76145')
+  front.door({id:id+'-door',x:a,width:.961,height:2.217-sill,sill,z:-.115,
+    trim,fanlight:'round',fanHeight:.497,paint:green})
+  doorstep(front,a,sill,.961,-hand)
+  front.box(a,sill-.221,.474,1.21,.179,.263,cill)
+  for(const [j,y,h] of [[0,.868,1.221],[1,3.306,1.646],[2,5.906,1.537],[3,8.412,1.256]]){
+    const centres=j&&num===38?[x-.652,x+1.28]:[room]
+    const width=num===37&&j===1?1.623:j===0?1.126:1.078
+    for(const [i,u] of centres.entries()){
+      front.opening({...sash,id:id+'-'+j+'-'+i,x:u,y,width,height:h,lights:width>1.5?4:3})
+      dressHead(front,u,y+h/2,width,{body:'#9a563d',key:'#a46447',n:15,ring:.169})
+    }
+    rear.opening({...sash,id:id+'-back-'+j,x:-room,y,width:1.14,height:h})
+  }
+  rear.door({id:id+'-yard',x:-a,width:.902,height:1.938,sill:gradedSill(rear,-a,1),kind:'boarded'})
+  if(hand>0){
+    for(const y of [4.436,7.022])front.course({y,height:.109,depth:.102,material:brick})
+  }
+  const g=p.site,len=m-1.554,mid=x-hand*.777
+  g.box(mid,.183,1.681,len,.862,.225,brick)
+  g.box(mid,.65,1.681,len+.044,.093,.273,'#804733')
+  g.obstacle(mid,1.681,len,.225)
+  flaggedPath(front,a,.594,1.769,1.134,.122,.098)
+  border(p.scene,g,mid,.829,len-.227,1.145,num===37?'shrubs':'box',hand)
+  if(hand>0){
+    const rail=face(g,x+m/2,.857,pi/2)
+    spearFence(rail,0,0,1.663,.94,.113,iron)
+    rail.obstacle(0,0,1.663,.04)
+  }
+}
+
+// Nos.68 and 69. Google May 2012, left of the continuous shop case.
+// One splay and one square bay, both with paired sashes. The window
+// returns and rail ends leave the straight flight to the door free.
+function raisedBay(p,f,x,m,no){
+  const a=x-m/2+.994,b=x+.691,sill=gradedSill(f,a,1.18,.53)
+  f.door({id:'no-'+no+'-entry',x:a,width:.966,height:2.17,sill,z:-.227,
+    trim,paint:no===68?blue:green,fanlight:'square',fanHeight:.312})
+  for(let i=0;i<3;i++)f.box(a,sill-.094-i*.155,.12+.268*i,1.184,.188,.376,cill)
+  f.bay({id:'no-'+no+'-room',x:b,width:2.884,frontWidth:no===68?2.243:2.884,
+    projection:.84,lights:2,columns:2,rows:2,aperture:.889,returnAperture:.491,
+    y:1.924,height:1.638,base:-.6,top:3.071,surround:cill,trim,courses:[.852,2.993],
+    roof:{colour:'#666869',y:3.162,out:.111,ridge:[[0,3.249,0]]}})
+  f.obstacle(b,.41,2.53,.82)
+  const g=p.site
+  g.box(b,.068,1.455,3.013,.791,.239,material('brick','#8b4f39'))
+  g.obstacle(b,1.455,3.013,.239)
+  spearFence(g,b,1.455,3.013,.602,.449,iron)
+  for(const k of sides)f.beam(a+k*.582,sill+.793,.026,a+k*.582,sill+.281,1.441,.043,iron)
+  for(const k of sides)g.box(a+k*.582,.474,1.431,.047,1.036,.047,iron)
+}
+
 export function waltonFront(p,number,n,depth,eaves,rise,tint,corner){
-  const wall=fabric(tint),levels=eaves>7.5?3:2,m=p.w/n
+  const wall=fabric(tint),levels=number===37?4:eaves>7.5?3:2,m=p.w/n
   const site={id:'walton-street/'+number+(n>1?'-'+(number+n-1):''),
     period:1911,depth,eaves,storeys:levels,wall,source,inferred,
     frontDepth:.83,roof:{type:'pitched',rise,cover}}
@@ -147,12 +208,19 @@ export function waltonFront(p,number,n,depth,eaves,rise,tint,corner){
   for(let i=0;i<n;i++){
     const x=(i+.5)*m-p.w/2,num=number+i,shop=shops[num],id='no-'+num
     const k=num===44||num===45||i%2?1:-1
-    if(shop)casework(front,id,x,m-.088,shop)
+    if(number===37){
+      tallPair(p,front,rear,x,m,num)
+      if(!i)partyStack(p,0,eaves+rise,-depth/2)
+      pipes.push(x-m/2+.144)
+      continue
+    }
+    if(num===68||num===69)raisedBay(p,front,x,m,num)
+    else if(shop)casework(front,id,x,m-.088,shop)
     else{
       const a=x+k*(m/2-.967),step=gradedSill(front,a,1.174,.145)
       front.door({id:id+'-entry',x:a,width:1.032,height:2.163,sill:step,z:-.092,
         paint:i?brown:green,trim,fanlight:'round',fanHeight:.553})
-      front.box(a,step-.115,.159,1.315,.226,.553,ash)
+      doorstep(front,a,step,1.032,-k,num===44||num===45)
       const count=m>7?2:1
       for(let j=0;j<count;j++)
         upper(front,id+'-ground-'+j,x-k*.163*m+(j-(count-1)/2)*2.28,1.683,1.366,1.78,tint)
@@ -162,7 +230,11 @@ export function waltonFront(p,number,n,depth,eaves,rise,tint,corner){
       const y=j===2?eaves-1.213:levels===3?4.717:eaves-1.38
       for(let b=0;b<bays;b++){
         const u=x+m*((b+.5)/bays-.5)
-        upper(front,id+'-'+j+'-'+b,u,y,bays===1?1.137:1.004,j===2?1.232:1.596,tint,j===2&&eaves<8.3)
+        const height=j===2?1.232:1.596
+        if(num===44||num===45){
+          front.opening({...sash,id:id+'-'+j+'-'+b,x:u,y,width:1.004,height})
+          dressHead(front,u,y+height/2,1.004,{n:7,key:'#dbcaa6'})
+        }else upper(front,id+'-'+j+'-'+b,u,y,bays===1?1.137:1.004,height,tint,j===2&&eaves<8.3)
       }
       rear.opening({...sash,id:id+'-'+j,x:-x,y,width:1.033,height:j===2?1.112:1.413})
     }
@@ -215,7 +287,8 @@ export function serviceRow(p,id,n,depth,eaves,tint,workshop=false,rightBoundary)
     front.door({id:name+'-door',x:a,width:workshop?1.992:.894,height:workshop?2.35:1.95,sill:step,
       kind:workshop?'boarded':'panelled',paired:workshop,paint:workshop?brown:green,trim:workshop?'#82684d':trim,
       fanlight:workshop?undefined:'square',fanHeight:workshop?0:.277})
-    front.box(a,step-.122,.129,workshop?2.18:1.1,.226,.444,ash)
+    if(workshop)front.box(a,step-.122,.129,2.18,.226,.444,ash)
+    else doorstep(front,a,step,.894,-k)
     if(workshop)front.box(a,step+2.46,.036,2.298,.197,.199,brown)
     else brickHead(front,a,step+2.227,.894)
     if(!workshop||w>4.77){
@@ -229,6 +302,10 @@ export function serviceRow(p,id,n,depth,eaves,tint,workshop=false,rightBoundary)
     }
     if(eaves>4.61){
       front.opening({...sash,id:name+'-upper',x:room,y:eaves-1.193,width:1.002,height:1.267})
+      if(!workshop){
+        const material=id.startsWith('king')?'#dac8a6':tint==='#b3986e'?'#a35b43':'#af9265'
+        dressHead(front,room,eaves-.5595,1.002,{body:material,n:11,ring:.153,rise:.047})
+      }
       rear.opening({...sash,id:name+'-upper',x:-x,y:eaves-1.193,width:.961,height:1.215})
     }
     if(!workshop){

@@ -1,8 +1,18 @@
+import {apronFlags} from '../../water/canalPaving.js'
+import {revolve} from '../../architecture/geometry/surfaces.js'
+import {boatStocks,wharfCart,wharfCrane,chainFerry,weighTable,shipwrightBench} from '../../architecture/wharf.js'
+import {coalHeap} from './canalWharfTrade.js'
+import {craneHook,crate} from './wharfHoist.js'
+import {gutter,partyStack} from './jerichoWharfYards.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {timber} from '../../architecture/craft/timber.js'
+import {material,reliefColour} from '../../architecture/materials.js'
+import {tree,shrub,broadleaf,willow} from '../../landscape/trees.js'
+import {windowLight} from './wharfRooms.js'
+import {kilderkin,tackle} from '../../activity/beerDray.js'
 import {ferryRoad,inkCottage,timberCottages} from './jerichoFerryRoad.js'
-import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
-import {face,pitch,opening,slate,iron,oak,sides,pi} from '../../architecture/range.js'
+import {placed,retain} from '../../core/placement.js'
+import {pitch,slate,iron,oak,sides,pi,groundLevel,gradedSill,brickHead} from '../../architecture/range.js'
 
 // Oxford City Council, Jericho Study, appendix 1, OS 1876 & 1899, and
 // the 25-inch wharf, ferry, timber yard and Ink Works plots. Hills &
@@ -17,38 +27,64 @@ function front(s,x,z,X,Z){
   return p
 }
 function fence(p,h=1.75){
-  p.box(0,h/2-.34,0,p.w,h+.68,.14,'#7c644c')
-  for(let i=0,n=Math.ceil(p.w/2.6);i<=n;i++)p.box(p.w*(i/n-.5),h/2-.23,0,.18,h+.68,.21,wood)
-  for(const k of sides)p.box(0,h*.66,k*.09,p.w,.145,.09,wood)
-  p.block(0,0,p.w,.17)
-}
-function range(p,d,h,c,n){
-  const w=p.w,r=d*.31
-  masonry(p,0,h/2-.6,-d/2,w,h+1.2,d,c,0,'brick')
-  p.block(0,-d/2,w,d)
-  pitch(p,0,h,-d/2,w,d,r,slate,c)
-  p.box(0,h-.1,.04,w+.2,.22,.28,tar)
-  const back=face(p,0,-d,pi)
-  for(let i=0;i<n;i++){
-    const x=w*((i+.5)/n-.5)
-    if(i===0||i===n-1){
-      p.box(x,1.25,.05,2.36,2.87,.16,wood)
-      for(let j=-5;j<=5;j++)p.box(x+j*.193,1.25,.14,.016,2.87,.025,oak)
-      for(const t of sides){
-        for(const y of [.31,2.46]){
-          p.box(x+t*.59,y,.157,1.15,.145,.09,oak)
-          p.box(x+t*.96,y,.21,.59,.072,.05,iron)
-        }
-        p.beam(x+t*1.08,.39,.165,x+t*.06,2.39,.165,.115,'#5b412d')
-      }
-      p.box(x,2.79,.065,2.77,.203,.27,tar)
-      if(h>5)opening(p,x,h-1.11,1.43,1.32,3,1,tar)
-    }else opening(p,x,h*.56,1.88,h*.49,4,2,tar)
-    if(n>1)opening(back,-x,h*.59,1.65,h*.4,4,2,wood)
+  const bays=Math.ceil(p.w/2.6),span=p.w/bays,n=Math.ceil(span/.192)
+  const f=retain(p,'wharf-paling')
+  for(let j=0;j<=bays;j++){
+    const x=j*span-p.w/2
+    f.box(x,h/2-.23,-.094,.148,h+.68,.147,wood)
+    f.box(x,h+.114,-.094,.152,.026,.168,tar,0,0,.19)
+    if(j===bays)break
+    for(let i=0;i<n;i++){
+      const u=x+(i+.5)*span/n
+      f.box(u,h/2-.317,0,span/n-.006,h+.634,.041,material('wood',i%4?wood:'#795c42'))
+      for(const y of [.291,h-.219])f.cyl(u,y,.022,.006,.006,.008,iron,6,0,pi/2)
+    }
+    for(const y of [.291,h-.219])f.box(x+span/2,y,-.059,span-.145,.094,.073,oak)
+    f.box(x+span/2,h+.012,0,span-.006,.034,.091,wood,0,0,.13)
   }
-  for(const k of sides){
-    const end=face(p,k*w/2,-d/2,k*pi/2)
-    opening(end,0,h*.56,1.31,1.42,3,1,wood)
+  p.obstacle(0,-.077,p.w,.183)
+}
+function works(p,id,d,h,c,slots,{loft=false,blank=0,lights=3}={}){
+  // The OS plots fix the returns. Separate the doors into the yard
+  // from the higher fixed lights over the hearths. No upper lights
+  // in the small weighing office. Opening schedules reconstructed.
+  const spec={id:'jericho-wharf/'+id,period:1905,depth:d,eaves:h,storeys:loft?2:1,
+    source:'OS 25-inch SP5006, Jericho inset. Oxford City Council Jericho Study, appendix 1.',
+    inferred:'Workshop heights, cart bays and iron lights, stacks, paint and roof pitches.',
+    wall:material('brick',c),roof:{type:'pitched',rise:d*.31,cover:material('slate',slate)},gableEnds:sides}
+  const {front,rear,ends}=streetRange(spec,p),office=id==='weigh-house'
+  const light=(f,key,x,y,w,height,n=lights)=>{
+    if(office){
+      f.opening({id:key,kind:'sash',x,y,width:w,height,lights:n,rows:2})
+      brickHead(f,x,y+height/2,w)
+    }else windowLight(f,key,x,y,w,height,n,Math.ceil(height/.421),tar)
+  }
+  for(const [i,[x,kind,w]] of slots.entries()){
+    const key='bay-'+(i+1)
+    if(kind==='door'||kind==='cart'){
+      const paired=kind==='cart',sill=gradedSill(front,x,w,.083),head=paired?2.694:2.203
+      front.door({id:key,x,sill,width:w,paired,height:head-sill,
+        kind:'boarded',paint:office?'#4e5141':wood,trim:office?'#c0af8e':tar})
+      front.box(x,head+.106,0,w+.389,.212,.213,material('wood',oak))
+      front.box(x,sill-.068,.076,w+.176,.131,.327,'#a88f6f')
+    }else{
+      const high=kind==='vent'
+      light(front,key,x,high?h-.998:office?1.49:1.735,w,high?.957:office?1.295:1.558)
+    }
+    if(loft)light(front,'loft-'+i,x,h-1.199,1.411,1.422)
+    if(kind==='vent'&&id==='tallow-boiler')
+      light(rear,'boiling-'+i,-x,h-.987,1.729,.846,4)
+    if(kind==='cart'||office||kind==='vent')continue
+    light(rear,'yard-'+i,-x,loft?h-1.393:h*.602,1.312,1.238,3)
+  }
+  for(const k of sides)if(k!==blank)light(ends[k],'end',0,h*.535,office?.944:1.344,1.325,office?2:3)
+  if(office){
+    light(rear,'scale',.543,1.466,1.674,1.327)
+    partyStack(p,-p.w/2+.444,h+spec.roof.rise,-d/2,false)
+  }
+  for(const f of [front,rear]){
+    f.course({y:.227,height:.231,depth:.049,material:material('brick','#774333')})
+    gutter(f,h,-p.w/2,p.w/2,[p.w/2-.198])
   }
 }
 function deals(p,x,z,n,l=6){
@@ -64,9 +100,18 @@ function shelter(p,d){
   for(const k of sides)p.box(0,h-.04,-d/2+k*(d/2-.1),w,.29,.21,oak)
   for(let j=0;j<=n;j++){
     const x=(j/n-.5)*w
-    p.box(x,h-.11,-d/2,.18,.24,d,wood)
+    timber(p,[x,h-.113,-d],[x,h-.113,0],{width:.183,depth:.237,chamfer:.008})
+    for(const k of sides){
+      timber(p,[x,h-.041,-d/2+k*(d/2-.128)],[x,h+1.099,-d/2],{width:.158,depth:.153,chamfer:.007})
+      p.box(x,h+.422,-d/2+k*d*.227,.197,.154,.144,oak)
+      p.cyl(x+k*.103,h+.429,-d/2+k*d*.227,.018,.018,.022,iron,6,pi/2)
+    }
+    p.box(x,h+.466,-d/2,.119,1.246,.108,wood)
     for(const z of [-.1,-d+.1]){
-      p.box(x,h/2-.47,z,.2,h+.94,.2,wood)
+      timber(p,[x,-.94,z],[x,h,z],{width:.201,depth:.201,chamfer:.009,colour:material('wood',wood)})
+      p.box(x,.109,z,.348,.372,.335,'#ae9a77')
+      p.box(x,.325,z,.225,.079,.225,iron)
+      for(const k of sides)p.cyl(x,h-.16,z+k*.105,.022,.022,.024,iron,8,0,pi/2)
       p.block(x,z,.2,.2)
       for(const k of sides)if(j+k>=0&&j+k<=n)p.beam(x,h-1.13,z,x+k*.95,h-.1,z,.14,wood)
     }
@@ -75,29 +120,47 @@ function shelter(p,d){
   p.footprint(0,-d/2,w,d)
 }
 function chimney(p,x,z,h){
-  p.cyl(x,h/2-.3,z,.61,1.13,h+.6,'#874d38',12)
-  for(const y of [h,h-.33])p.cyl(x,y,z,.76,.79,.19,tar,12)
-  p.block(x,z,2,2)
+  const radius=y=>1.125-.51*y/h
+  p.cyl(x,h/2-.3,z,.615,1.125,h+.6,material('brick','#934f39'),24)
+  for(let i=0;i<8;i++){
+    const y=h-.737+.091*i,r=radius(y)+[.037,.059,.096,.136,.104,.104,.127,.156][i]
+    p.cyl(x,y,z,r,r,.088,i>5?'#533e33':'#854534',24)
+  }
+  revolve(p,reliefColour('#684739','brick'),[[h-.09,.77],[h+.022,.77],
+    [h+.039,.753],[h+.039,.453],[h+.031,.437],[h-.093,.437]],{x,z,steps:24,creases:[1,2,3,4]})
+  p.cyl(x,h+.002,z,.437,.437,.012,'#241f1c',24)
+  for(const v of [h-.93,h-2.913,h-4.914]){
+    const r=radius(v)+.046
+    p.cyl(x,v,z,r,r,.064,iron,24)
+    p.box(x,v,z+r,.151,.061,.026,'#433f38')
+    for(const k of sides)p.cyl(x+k*.052,v,z+r+.021,.01,.01,.017,iron,6,0,pi/2)
+  }
+  p.flue(x,h+.041,z)
 }
 function casks(p,n){
+  const rows=Math.ceil(n/4)
   for(let i=0;i<n;i++){
-    const x=(i%4)*.89,z=Math.floor(i/4)*.94
-    for(const k of sides){
-      p.cyl(x,.51+k*.25,z,k<0?.4:.33,k>0?.4:.33,.5,i%3?wood:'#906543',10)
-      for(const j of [.18,.425])p.cyl(x,.51+k*j,z,.43-.16*j,.43-.16*j,.053,iron,10)
-    }
+    const x=i%4*.821,z=Math.floor(i/4)*.657,f=placed(p,x,z,0,.382)
+    kilderkin(f)
+    tackle(f)
+    for(const k of sides)f.box(k*.103,-.293,0,.096,.086,.648,wood)
   }
-  p.block(1.34,(Math.ceil(n/4)-1)*.47,3.5,Math.ceil(n/4)*.94)
+  p.obstacle(1.232,(rows-1)*.3285,3.173,rows*.657)
 }
 function industry(s){
   // Howkins, St Sepulchre's burial history, 1891 census, 35 Juxon
   // Street. Keep the ink boiling ground clear between perimeter ranges.
   inkCottage(s)
-  range(front(s,-561,-549,-571,-561),4.15,3.16,red,3)
-  range(front(s,-543,-586,-564,-571),5.3,4.68,red,4)
-  range(front(s,-569,-621,-578,-621),4,3.12,red,2)
+  works(front(s,-561,-549,-571,-561),'ink-store',4.15,3.16,red,
+    [[-5.38,'cart',2.387],[-1.218,'light',1.751],[2.617,'light',1.751],[5.694,'door',.916]],{blank:1})
+  works(front(s,-543,-586,-564,-571),'ink-east',5.3,4.68,red,
+    [[-10.2,'vent',1.964],[-6.054,'vent',1.964],[-1.893,'cart',2.594],[2.203,'cart',2.594],
+      [6.11,'light',1.786],[10.47,'door',.964]],{lights:5})
+  works(front(s,-569,-621,-578,-621),'ink-back',4,3.12,red,
+    [[-2.38,'cart',2.492],[1.973,'cart',2.492]],{blank:1})
   const ink=front(s,-568,-612,-556,-597)
-  range(ink,4,4.49,'#86503c',3)
+  works(ink,'ink-boiler',4,4.49,'#86503c',
+    [[-7.48,'door',.974],[-4.314,'light',1.728],[-.448,'light',1.728],[3.37,'light',1.728],[7.143,'cart',2.464]])
   chimney(ink,4,-2,11)
   ink.sign('UNIVERSITY   INK   WORKS',0,4.03,.31,8.3,.64,tar,'#eee0c0')
   fence(front(s,-575,-566,-576,-591))
@@ -107,11 +170,15 @@ function industry(s){
   casks(plot(s,-569,-575,.5),8)
   // Harrison's tallow works at the head of Canal Street. See Jericho
   // Online, A slice of Jericho history, and the OS 1876 Tallow Factory.
-  range(front(s,-573,-482,-551,-491),7.5,5.52,red,4)
+  works(front(s,-573,-482,-551,-491),'tallow-store',7.5,5.52,red,
+    [[-9.143,'cart',2.628],[-4.054,'light',1.744],[0,'light',1.744],[4.054,'light',1.744],[8.996,'door',.934]],
+    {loft:true,lights:4,blank:-1})
   const tallow=front(s,-569,-463,-572,-482)
-  range(tallow,5.3,4.53,'#845441',4)
+  works(tallow,'tallow-boiler',5.3,4.53,'#845441',
+    [[-7.24,'vent',2.523],[-2.83,'vent',2.523],[1.58,'vent',2.523],[6.735,'cart',2.738]],{lights:5})
   chimney(tallow,4,-2.6,12.7)
-  range(front(s,-564,-465,-552,-470),4.43,3.66,red,3)
+  works(front(s,-564,-465,-552,-470),'tallow-yard',4.43,3.66,red,
+    [[-4.198,'light',1.631],[-.782,'light',1.631],[2.093,'door',.962],[4.781,'light',1.34]])
   casks(plot(s,-561,-475,.4),12)
   casks(plot(s,-563,-482,.39),6)
   // Three shallow plots backing on the timber-yard palings.
@@ -137,99 +204,77 @@ function ferry(s){
   ferryRoad(s)
   fence(front(s,-562,-350,-543,-355))
   fence(front(s,-543,-355,-532.7,-360.4),1.55)
-  range(front(s,-529,-374.4,-524.87,-365.2),4.58,3.28,'#a56c50',2)
+  works(front(s,-529,-374.4,-524.87,-365.2),'ferry-store',4.58,3.28,'#a56c50',
+    [[-3.008,'light',1.314],[-.688,'door',.841],[2.352,'cart',2.365]],{blank:1})
   const base=s.level(-573,-364),punt=placed(base,-573,-364,-1.46,-6.632-base.height)
-  punt.box(0,.08,0,4.9,.15,1.36,wood)
-  for(const k of sides){
-    punt.box(0,.28,k*.64,4.9,.42,.12,tar)
-    punt.box(k*2.41,.28,0,.12,.44,1.28,tar)
-    punt.box(k*1.27,.43,0,.33,.115,1.28,deal)
-  }
-  punt.beam(-2.71,.52,.3,2.84,.5,-.59,.065,deal)
-  punt.box(0,.34,-1.54,3.52,.22,1.38,wood)
-  for(const k of sides)punt.cyl(k*1.67,.22,-1.02,.117,.143,1.28,oak,8)
-  punt.box(0,.36,7.39,3.73,.2,1.43,wood)
-  for(const z of [-1.92,7.49])punt.cyl(-1.68,.31,z,.147,.169,1.65,oak,9)
-  punt.beam(-1.68,1,-1.92,-1.68,.64,-.61,.043,iron)
-  punt.beam(-1.68,.64,-.61,-1.68,.64,.61,.043,iron)
-  punt.beam(-1.68,.64,.61,-1.68,-.37,3.78,.043,iron)
-  punt.beam(-1.68,-.37,3.78,-1.68,1,7.49,.043,iron)
-}
-function repair(p){
-  for(const x of [-6,-2,2,6])p.box(x,.2,0,.39,.48,3.09,wood)
-  for(let i=-9;i<=9;i++){
-    const d=1.03-.19*Math.max(0,Math.abs(i)-6)**1.28
-    p.box(i,.49,0,1.02,.13,d*1.9,tar)
-    for(const k of sides){
-      p.beam(i,.49,k*d*.88,i,1.84,k*d,.116,wood)
-      if(i<9){
-        const next=1.03-.19*Math.max(0,Math.abs(i+1)-6)**1.28
-        for(let j=0;j<(k>0?2:5);j++){
-          const y=.65+j*.192
-          p.box(i+.5,y,k*((d+next)/2+.034),Math.hypot(1,d-next)+.039,.184,.09,j%2?wood:oak,k*Math.atan(d-next))
-        }
-      }
-    }
-  }
-  p.block(0,0,19,2.25)
-}
-function coalCart(p){
-  p.box(0,.71,0,2.24,.24,1.33,wood)
-  p.box(0,.94,0,2.11,.32,1.28,iron)
-  for(const k of sides){
-    p.box(0,.95,k*.69,2.34,.54,.1,'#744335')
-    p.box(k*1.12,.95,0,.1,.54,1.32,wood)
-    p.beam(.66,.66,.51*k,3.66,.42,.57*k,.1,wood)
-    p.cyl(0,.67,.85*k,.14,.14,.4,iron,10,0,pi/2)
-    for(let i=0;i<20;i++){
-      const t=i*pi/10,x=.66*Math.cos(t),y=.66*Math.sin(t)
-      p.box(x,.67+y,k*.85,.079,.22,.1,iron,0,t)
-      if(i%2===0)p.beam(0,.67,k*.85,x,.67+y,k*.85,.067,'#954d38')
-    }
-  }
-  p.block(1.21,0,4.85,1.75)
+  chainFerry(punt)
 }
 function wharf(s){
-  // Jericho Wharf Trust, Wharf History (Pigot 1842, Henry Ward,
-  // boatbuilder & coal merchant). Retain open frontage by the W.M.
-  repair(plot(s,-555,-333,-1.33))
+  // St Barnabas's Wharf, c.1905. OS 25-inch SP5006 W.M. and the
+  // open stacking ground behind the coping. Jericho Wharf Trust,
+  // Wharf History, Pigot 1842, Ward (boatbuilder & coal merchant).
+  // POX0026519 (1870–80) shows the loose stone, tip cart and a
+  // gabled shed, not a covered slip. Retain a view from the canal
+  // towards the west rose. The 19.2 m lighter under repair, the
+  // winding gear, coal stops and stock positions are conjectural.
+  boatStocks(plot(s,-555,-333,-1.33),[
+    [-9.46,.074,.774,.042],[-9.17,.387,.731,.173],[-8.79,.651,.679,.343],
+    [-8.36,.823,.594,.541],[-7.55,.944,.523,.713],[-6.46,.989,.458,.857],
+    [-5.18,.996,.426,.933],[0,1,.407,.962],[5.56,.998,.427,.939],
+    [7.08,.983,.487,.836],[8.15,.923,.527,.692],[8.75,.776,.619,.465],
+    [9.16,.541,.708,.279],[9.54,.313,.787,.126],[9.78,.065,.865,.039]
+  ])
+  shipwrightBench(plot(s,-552.6,-332.5,-1.33))
   const bins=plot(s,-546,-341,.25)
-  for(let i=0;i<4;i++){
-    bins.box(i*4-6,.72,0,.18,2.14,4.8,wood)
-    if(i===3)break
-    const x=i*4-4
-    bins.box(x,.71,-2.28,4,2.11,.19,oak)
-    bins.cyl(x,.72,0,.65,2.21,1.86,'#353333',9)
-    for(let j=0;j<19;j++)bins.ball(x+1.41*Math.cos(j*2.3),1+.33*Math.sin(j),1.5*Math.sin(j*2.3),.44,.36,.49,'#403d3a')
+  for(const [x,h] of [[-4,1.58],[0,.87],[4,1.31]])
+    coalHeap(...bins.survey(x,0),3.52,4.37,h,-.25,true)
+  for(const x of [-6,-2,2,6]){
+    for(let i=0;i<7;i++)bins.box(x,.153+i*.224,0,.113,.219,4.718,i%3?wood:oak)
+    for(const z of [-2.19,0,2.19]){
+      bins.box(x,.612,z,.164,2.041,.156,oak)
+      bins.box(x,1.544,z,.177,.084,.161,iron)
+      for(const j of sides)for(const y of [.287,1.359])
+        bins.cyl(x+j*.087,y,z,.016,.016,.027,iron,6,pi/2)
+    }
+    bins.obstacle(x,0,.164,4.718)
   }
-  bins.block(0,0,12,4.8)
-  const crane=plot(s,-556,-323,.39)
-  crane.cyl(0,2.18,0,.22,.32,4.74,wood)
-  crane.beam(0,2.43,0,-6.41,5.14,0,.34,wood)
-  crane.beam(0,.82,0,-4.72,4.36,0,.26,wood)
-  crane.beam(0,4.48,0,-6.42,5.23,0,.079,iron)
-  crane.cyl(-6.45,5.18,0,.31,.31,.21,iron,12,0,pi/2)
-  crane.box(-6.72,3.88,0,.051,2.66,.053,iron)
-  crane.cyl(-6.72,2.51,0,.143,.14,.27,iron)
-  for(const k of sides){
-    crane.cyl(0,1.12,k*.43,.49,.49,.084,iron,14,0,pi/2)
-    crane.cyl(0,1.12,k*.49,.13,.13,.19,wood,10,0,pi/2)
-    crane.beam(0,1.12,k*.55,.37,.87,k*.55,.054,iron)
-    crane.box(.37,.87,k*.69,.071,.071,.31,wood)
-  }
-  crane.block(0,0,.71,.71)
-  coalCart(plot(s,-541,-332,-.83))
+  wharfCrane(plot(s,-556,-323,.39),6.89,craneHook)
+  wharfCart(plot(s,-541,-332,-.83))
+  crate(plot(s,-550,-319,.19),0,0,0,2)
   casks(plot(s,-550,-307,.61),4)
   deals(plot(s,-546,-316,.43),0,0,4)
   deals(plot(s,-547,-311,.43),0,0,3)
   const office=front(s,-521,-299,-525,-296)
-  range(office,3.16,2.99,red,1)
-  opening(face(office,0,-3.16,pi),0,1.48,1.71,1.33)
+  works(office,'weigh-house',3.16,2.99,red,[[-1.379,'door',.948],[.816,'light',1.496]],{blank:-1})
   const scale=plot(s,-530,-302,.58)
-  scale.box(0,.063,0,5,.16,2.76,iron)
-  for(let i=-7;i<=7;i++)scale.box(i*.328,.15,0,.305,.041,2.58,'#695849')
+  weighTable(scale,5,2.76)
+  // Seat the two short wheel approaches on the level bed. The far
+  // rows step back onto the pitched ash of the yard.
+  for(const k of sides)apronFlags(scale,1.64,2.877,(u,v)=>{
+    const x=k*(2.572+u),z=k*v
+    return [x,.088+(groundLevel(scale,x,z)-.054)*u/1.64,z]
+  })
+  apronFlags(office,office.w,1.26,(u,v)=>{
+    const x=u-office.w/2,z=.656+v
+    return [x,groundLevel(office,x,z)+.051,z]
+  })
   fence(front(s,-542,-292,-530,-299),1.33)
+  // Keep the loading apron open. Dress the return by the ferry and
+  // the strips between the two watercourses, leaving the horse line.
+  for(const [x,z,h] of [[-585,-350,6.8],[-581,-333,6.2],[-569,-288,7.2],[-590,-394,8.2]])
+    willow(s,x,z,h)
+  for(const [x,z,h] of [[-583.8,-341,7.5],[-573.9,-306,8.6],[-566.4,-281,8.1]])
+    broadleaf(s,x,z,h,true)
   for(const [x,z,h] of [[-545,-348,6],[-541,-361,5],[-549,-358,5],[-562,-395,8],[-547,-398,6],[-571,-518,9],[-554,-518,7],[-572,-583,6],[-573,-616,7]])tree(s,x,z,h)
+  for(const [a,b,A,B,height] of [[-561,-349,-549,-352.3,1.17],[-541,-354,-534,-358,1.36],
+    [-582.9,-337,-579.4,-324,.87],[-576.1,-311,-572.9,-299,1.32],[-568.9,-289,-563.1,-276,1.24],
+    [-564.1,-397,-555.8,-399,1.32],[-542,-291,-533.4,-296,1.06]]){
+    const n=Math.ceil(Math.hypot(A-a,B-b)/1.14)
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n
+      shrub(s,a+t*(A-a),b+t*(B-b),height*(.7+.39*Math.sin(t*pi)))
+    }
+  }
 }
 // Oxford Canal Heritage Trail (2014), p.7, Lucy's products. Stack
 // pipe lengths on bearers above the steep bank, clear of the towpath.
@@ -252,7 +297,7 @@ function foundryQuay(s){
     }
     p.block(0,0,6,3.78)
   }
-  coalCart(plot(s,-576,-699,-1.51))
+  wharfCart(plot(s,-576,-699,-1.51))
 }
 export function jerichoWharf(s){
   // Ash and gravel under the loading ground and along the yard tracks.

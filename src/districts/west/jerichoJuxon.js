@@ -1,5 +1,6 @@
+import {border,flaggedPath,spearFence} from '../../landscape/townGarden.js'
 import {Color} from 'three'
-import {shrub} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 import {retain} from '../../core/placement.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {building} from '../../architecture/building.js'
@@ -141,7 +142,7 @@ function south(p){
     yardWall(p.ground,x,0,x,3.49,.763)
     yardWall(p.ground,x,3.49,x-k*w,3.49,.763)
     const a=k*(p.w-w)/2
-    garden(p.ground,a,w,d,k<0?11.4:17.77,k<0?11.4:17.77,k,k>0,true)
+    garden(p,a,w,d,k<0?11.4:17.77,k<0?11.4:17.77,k,k>0,true)
   }
   const mid=face(p,0,0),width=10*w
   const spec=house('14-23',d,h,rise,endsSource,stock)
@@ -167,9 +168,9 @@ function south(p){
     const x=w*(i-4.5),id=String(i+14),hand=i%2?-1:1
     const door=x+hand*(w/2-.711),window=x-hand*.822
     porch(front,id+'-door',door,.242,paint[hand+1])
-    forecourt(p.ground,x,w,door,hand,3.49)
+    forecourt(p,x,w,door,hand,3.49,['box','box','roses','box','roses','roses','box','roses','box','box'][i])
     const yard=i=>i<3?11.4:14.96+(i-3)*.4
-    garden(p.ground,x,w,d,yard(i),yard(i+1),hand,false)
+    garden(p,x,w,d,yard(i),yard(i+1),hand,false)
     sash(front,id+'-room',window,1.618,1.037,1.549)
     sash(front,id+'-upper',window,4.397,1.037,1.423)
     if(i===4||i===5)sash(front,id+'-landing',door,4.397,.916,1.423)
@@ -204,8 +205,8 @@ function bays(p,name,n,d,h,cantedFrom,firstHand,lengths,frontage,start,end=start
         ridge:[[-.397,cant?3.057:3.318,0],[.397,cant?3.057:3.318,0]]}})
     front.obstacle(win,.42,cant?2.27:2.32,.851)
     for(const k of sides)sash(front,id+'-up'+k,x+k*1.121,h-1.466,1.049,1.42)
-    forecourt(p.ground,x,span,door,hand,frontage)
-    garden(p.ground,x,span,d,back(i),back(i+1),hand,i===n-1)
+    forecourt(p,x,span,door,hand,frontage,cant?'roses':i===1||i===2||i===5?'box':'shrubs')
+    garden(p,x,span,d,back(i),back(i+1),hand,i===n-1)
     if(i===0&&hand>0)partyStack(p,-p.w/2+.368,h+rise,-d/2,false)
     if(hand<0){
       const edge=x-hand*span/2,shared=i+1<n
@@ -224,10 +225,11 @@ function bays(p,name,n,d,h,cantedFrom,firstHand,lengths,frontage,start,end=start
 // the pair boundary, open ground in front of the square bays and a
 // narrow stair and wash-house side. POX0221985 (1879) has low railings.
 // The precise heads of the bars are unknown (Jericho Study p.53).
-function forecourt(g,x,w,door,hand,z){
+function forecourt(p,x,w,door,hand,z,plant){
+  const g=p.ground
   const left=x-w/2,right=x+w/2
   const from=hand>0?left:door+.687,to=hand>0?door-.687:right
-  g.box(door,-.029,z/2,1.116,.142,z,'#bda684')
+  flaggedPath(p,door,.412,z+.071,1.084,.097,.096)
   yardWall(g,left,0,left,z,.455)
   yardWall(g,from,z,to,z,.464)
   const railing=retain(g,'court-rail',185)
@@ -235,16 +237,14 @@ function forecourt(g,x,w,door,hand,z){
   g.box(gate,.366,z,.206,1.21,.22,stock)
   g.box(gate,.999,z,.259,.075,.266,dress)
   const mid=(from+to)/2,len=to-from
-  for(const y of [.626,.947])railing.box(mid,y,z,len,.037,.048,iron)
-  const n=Math.round(len/.169)
-  for(let i=0;i<n;i++)railing.box(from+(i+.5)*len/n,.777,z,.019,.472,.023,iron)
+  spearFence(g,mid,z,len,.532,.512,iron)
   // One gate folded back inside the path, with a clear line to the step.
   for(const y of [.25,.836])railing.box(gate,y,z-.594,.051,.054,1.049,iron)
   for(let i=0;i<7;i++)railing.box(gate,.542,z-.162-i*.14,.032,.821,.025,iron)
-  g.box(mid,.015,(z+.93)/2,len-.46,.128,z-1.31,'#72573e')
-  shrub(g,mid,(z+1)/2,.66)
+  border(p.scene,g,mid,(z+.95)/2,len-.46,z-1.39,plant,hand)
 }
-function garden(g,x,w,d,left,right,hand,last,corner=false){
+function garden(p,x,w,d,left,right,hand,last,corner=false){
+  const g=p.ground
   const l=x-w/2,r=x+w/2,yard=Math.min(left,right)
   yardWall(g,l,corner&&hand<0?-d-wingLength:-d,l,-d-left,1.29)
   if(last)yardWall(g,r,corner?-d-wingLength:-d,r,-d-right,1.29)
@@ -254,11 +254,14 @@ function garden(g,x,w,d,left,right,hand,last,corner=false){
   }
   yardWall(g,l,-d-left,r,-d-right,1.56)
   g.box(x,-.073,-d-3.42,w,.183,6.84,'#a68c69')
-  g.box(x-hand*w*.252,-.021,-d-yard/2,1.099,.141,yard-.31,'#b4a283')
+  const path=x-hand*(corner?w/2-.771:w*.252)
+  flaggedPath(p,path,-d-7,-d-.031,corner?.837:.975,.043,.079)
+  g.box(path,-.045,-d-(yard+6.76)/2,.863,.156,yard-7.24,'#ac916b')
   if(yard>14){
-    const length=yard-10
-    g.box(x+hand*.624,-.012,-d-7.43-length/2,w*.517,.138,length,'#665033')
-    for(const k of sides)shrub(g,x+hand*.624+k*.46,-d-yard+1.87,.81+.12*k*hand)
+    const length=yard-10,bed=x+hand*.624
+    border(p.scene,g,bed,-d-7.43-length/2,w*.517,length,yard>21?'fruit':hand>0?'box':'shrubs',hand)
+    if(yard>22&&hand<0)standard(p.scene,...g.survey(bed,-d-yard+1.331),5.32,'hazel',{spread:.76})
+    if(yard>28)standard(p.scene,...g.survey(bed,-d-8.76),5.84,'orchard',{spread:.82})
   }
 }
 
@@ -269,7 +272,7 @@ function garden(g,x,w,d,left,right,hand,last,corner=false){
 // POX0104298 and the six-house drawing. Their numbering is uncertain.
 // Wing lengths per pair, forecourt and back boundary at either end.
 export function jerichoJuxon(s,point){
-  const row=(a,b,A,B)=>wharfFrame(s,point(a,b),point(A,B))
+  const row=(a,b,A,B)=>Object.assign(wharfFrame(s,point(a,b),point(A,B)),{scene:s})
   south(row(165.28,-185.46,107.33,-185.12))
   bays(row(64.1,-201.1,95.9,-201.1),'north-wharf',6,8.27,5.91,6,1,[4.69,4.51,4.68],2.08,15.1)
   bays(row(101,-201.9,131.26,-202),'works-to-40',6,8.4,5.91,1,1,[5.03,5.48,5.26],2.89,22.13)

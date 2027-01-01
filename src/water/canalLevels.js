@@ -41,6 +41,13 @@ export function canalRoad(p,u){
 const head=canalRoad(bridges[0],10.5)
 const [x,z]=waltonPoint(10.5,waltonBridge.d/2)
 export const steps={x,z,y:head,drop:head+5.96,length:8.4}
+// The same crown and tangent carry the iron deck and the horse route.
+// Land on the existing turning flats beside the mill-stream walk.
+export function rovingLevel({w,ramp,y},x){
+  const u=Math.abs(x),r=w/2,toe=canalLevel+.48
+  const fall=(y-toe)/(ramp+r/2)
+  return y-fall*(u<r?u*u/(2*r):Math.min(ramp,u-r)+r/2)
+}
 export function canalDeck(a,b){
   if(a< -616||a> -84||b< -829||b>222)return null
   for(const p of bridges){
@@ -54,15 +61,8 @@ export function canalDeck(a,b){
     }
     if(Math.abs(v)>d/2)continue
     if(x===lockBridge[0]){
-      // The route turns on the level pad beyond the bottom newel.
-      // Foot contacts follow the actual stone nosings, including the
-      // two half risers, so a walker never meets a double-height step.
-      const run=Math.abs(u)-w/2
-      if(run>ramp+1.23)continue
-      const toe=canalLevel+.48
-      if(run<=0)return y
-      if(run>=ramp)return toe
-      return y+(toe-y)*(Math.floor(11*run/ramp)+.5)/11
+      if(Math.abs(u)>w/2+ramp+1.23)continue
+      return rovingLevel(p,u)
     }
     if(u>=-p.west&&u<=p.east)return canalRoad(p,u)
   }

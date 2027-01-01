@@ -1,3 +1,7 @@
+import {allamVilla,chapelHouses} from './jerichoVilla.js'
+import {doorstep,dressHead} from '../../architecture/terraceDetails.js'
+import {border,flaggedPath} from '../../landscape/townGarden.js'
+import {pavedApron} from '../../survey/pavedApron.js'
 import {jerichoPoint,jerichoAngle as angle} from '../../survey/westStreetSurvey.js'
 import {bookbinders} from './bookbinders.js'
 import {victor} from '../../survey/bookbinders.js'
@@ -15,7 +19,7 @@ import {tree,shrub} from '../../landscape/trees.js'
 import {masonry,material} from '../../architecture/materials.js'
 import {doorway} from '../../architecture/door.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {face,pitch,arch,brickHead,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
+import {face,pitch,arch,brickHead,trim,slate,iron,oak,brick,ash,pane,sides,pi,gradedSill} from '../../architecture/range.js'
 
 const red='#a45840',buff='#bc9e6d',clay='#975841',dark='#69483b',ochre='#b48b61',blue='#514941',lime='#d8c8ad'
 const doors=['#424e43','#653930','#4e4537','#3a454d','#565836','#613b32']
@@ -23,6 +27,7 @@ const doors=['#424e43','#653930','#4e4537','#3a454d','#565836','#613b32']
 function range(s,u,v,U,V){
   const [a,b]=jerichoPoint((u+U)/2,(v+V)/2),yaw=angle+Math.atan2(v-V,U-u)
   const p=placed(s.level(a,b),a,b,yaw,0)
+  p.scene=s
   p.ground=face(s,a,b,yaw)
   p.w=Math.hypot(U-u,V-v)
   return p
@@ -81,26 +86,13 @@ function chimney(p,x,y,z,col,pot){
   p.box(x,y+.8,z,.95,.134,1.46,col)
   for(const k of sides)for(const j of sides)p.cyl(x+k*.197,y+1.46,z+j*.38,.121,.158,.71,pot,7)
 }
-function bay(p,x,y,w,h,canted){
-  const w0=canted?w-.93:w
-  p.box(x,y,.43,w0,h,.86,buff)
-  light(face(p,0,.86),x,y+.19,w0-.29,1.49,2)
-  for(const k of sides){
-    const a=face(p,x+k*(w0/2+(canted?.206:0)),.43,k*(canted?1.12:pi/2))
-    a.box(0,y,-.023,canted?1:.87,h,.129,buff)
-    light(a,0,y+.19,.56,1.49,1)
-  }
-  p.box(x,y+h/2,.54,w+.23,.168,1.19,trim)
-  p.box(x,y+h/2+.18,.49,w+.34,.135,1.39,slate,0,0,canted?.07:.319)
-}
-
 // Jericho Study pp.38–45,53–55 and the three Picture Oxon views
 // (c.1967) at 37 Great Clarendon, design statement Oct 2024 p.4.
 // Earth obliques looking 140°/320° along Albert and 0° over Nelson.
 // EA DSM–DTM: ridges 7–8 m on Victor, 8–9 m at Cranham Terrace.
 // Roof repairs, yard fixtures and the precise subdivision of lost
 // building plots are inferred. Keep each short lease on its own level.
-function yard(s,p,x,w,d,length,i,wall){
+function yard(s,p,x,w,d,length,i,hand,wall){
   const q=face(p.ground,x,-d,pi)
   q.box(0,-.07,length/2,w,.194,length,i%3?'#998669':'#8b874f')
   q.box(w/2,.58,length/2,.18,1.72,length,wall)
@@ -109,21 +101,21 @@ function yard(s,p,x,w,d,length,i,wall){
   q.box(0,.54,length,w,1.9,.18,material('brick',dark))
   q.obstacle(0,length,w,.18)
   if(length>6){
-    q.box(-w*.28,1.03,length-1.14,1.57,2.4,2.16,material('brick',brick))
-    q.box(-w*.28,2.29,length-1.14,1.84,.14,2.44,material('slate',slate),0,0,.166)
-    q.box(-w*.28,.98,length-2.28,.8,1.98,.074,material('wood',oak))
-    q.obstacle(-w*.28,length-1.14,1.57,2.16)
-    q.box(w*.24,-.031,length*.5,1.09,.18,length-.39,'#bca687')
+    q.box(hand*w*.28,1.03,length-1.14,1.57,2.4,2.16,material('brick',brick))
+    q.box(hand*w*.28,2.29,length-1.14,1.84,.14,2.44,material('slate',slate),0,0,.166)
+    q.box(hand*w*.28,.98,length-2.28,.8,1.98,.074,material('wood',oak))
+    q.obstacle(hand*w*.28,length-1.14,1.57,2.16)
+    flaggedPath(face(p,x,-d,pi),-hand*(w/2-.94),.055,length-.34,.94)
   }
   if(length>10){
-    q.box(-.48,.031,length*.56,1.82,.122,length*.43,'#69553e')
+    q.box(hand*.62,.006,length*.526,1.71,.112,length*.357,'#69553e')
     // Infer low fruit bushes in the worked strips. Keep the closet
     // approach open and let the last stool stop short of its door.
     for(let j=0;j<4;j++){
       const z=length*(.39+.103*j)
-      shrub(s,...q.survey(-.48,z),.59+.15*Math.sin(2.72*i+j*1.39))
+      shrub(s,...q.survey(hand*.62,z),.59+.15*Math.sin(2.72*i+j*1.39))
     }
-    if(i%5===1)tree(s,...p.ground.point(x-.49,-d-length+2.7),4.81)
+    if(i%5===1)tree(s,...q.survey(hand*.65,length-3.34),4.81)
   }
 }
 
@@ -154,51 +146,84 @@ function cranhamTerrace(s,p,{side,depth,eaves,yardLength,overDoor}){
     houses:8,doorInset:.94,windowFraction:.176,overDoor,yardLength
   })
   const sash={kind:'sash',trim:material('paint',trim),glass:material('glass',pane),sill:material('ashlar',ash)}
-  const dressing=material('brick',red)
-  for(const z of [0,-depth])p.box(0,eaves-.08,z,p.w+.08,.174,.32,iron)
+  // Google om-j35cjLhCZlnGXdRJBIQ (May 2026) has blind boxes and
+  // alternating pale and dark voussoirs. South of Cranham Street
+  // (45NEgYH5D6RCtUytUXeR3Q, July 2015) the stair sashes are glazed.
+  const blind=overDoor==='blind',dressing=material('brick',blue)
+  const arch=blind?{n:11,body:'#564743',key:'#c4a778',ring:.221,rise:.042}:
+    {n:13,body:'#aa7956',key:'#906344',ring:.156,rise:.062}
+  const drains=plots.filter(t=>t.party!==null).map(t=>t.party)
+  gutter(front,eaves,-p.w/2,p.w/2,drains)
+  gutter(rear,eaves,-p.w/2,p.w/2,drains.map(x=>-x))
   front.course({y:.13,z:.04,height:.53,depth:.13,material:dark})
   // Polychrome courses sit behind the projecting stone sill.
-  for(const y of [.64,2.81,eaves-.38])front.course({y,height:.135,depth:.052,material:dressing})
+  for(const y of (blind?[.64,2.81,eaves-.38]:[2.816]))front.course({y,height:.135,depth:.052,material:dressing})
   if(overDoor==='blind')for(const y of [.49,eaves-.52])front.course({y,height:.11,depth:.044,material:material('brick',blue)})
 
   for(const {id,index:i,x,width,door,window,hand,party} of plots){
     const paint=material('paint',doors[i%doors.length])
-    entry(front,door,paint,false,id+'-door')
+    const sill=gradedSill(front,door,1.177,.143)
+    front.door({x:door,width:.964,height:2.082-sill,sill,paint,trim,fanlight:'square',
+      fanHeight:.315,id:id+'-door'})
+    doorstep(front,door,sill,.964,-hand)
+    dressHead(front,door,2.397,.964,arch)
     if(party!==null){
       const y=eaves+rise-.14,z=-depth/2
       b.part(id+'-stack',{kind:'chimney',x:party,y,z,width:.81,height:2.25,depth:1.39,pots:4})
       chimney(p,party,y,z,clay,red)
       p.flue(party+.197,y+1.815,z+.38)
-      front.cyl(party-.01*width,eaves*.49,.179,.062,.062,eaves+.32,iron,6)
     }
     for(const [room,y,height] of [['ground',1.49,1.51],['upper',eaves-1.43,1.34]]){
-      front.opening({...sash,id:id+'-'+room,x:window,y,width:1.18,height,lights:3,rows:4})
-      brickHead(front,window,y+height/2,1.18,red)
+      front.opening({...sash,id:id+'-'+room,x:window,y,width:1.18,height,lights:blind?3:2,rows:blind?4:2})
+      dressHead(front,window,y+height/2,1.18,arch)
     }
     if(overDoor==='slit'){
       front.opening({...sash,id:id+'-landing',x:door,y:eaves-1.47,width:.459,height:1.18,lights:1,rows:2})
-      brickHead(front,door,eaves-.88,.459,red)
+      dressHead(front,door,eaves-.88,.459,arch)
     }else{
       // The blind panel keeps its brick backing. Recess and rubbed
       // heads are inferred from the adjacent Jericho sash boxes.
       front.part(id+'-landing',{kind:'blind',x:door,y:eaves-1.47,width:.86,height:1.45})
       front.cut(door,eaves-1.47,.86,1.45)
       front.box(door,eaves-1.47,-.113,.86,1.45,.094,material('brick',ochre))
-      for(const y of [eaves-2.22,eaves-.72])front.box(door,y,.01,1.01,.119,.21,material('brick',brick))
+      front.box(door,eaves-2.248,.01,1.012,.104,.235,sash.sill)
+      dressHead(front,door,eaves-.745,.86,arch)
     }
     rear.opening({...sash,id:id+'-rear',x:-window,y:eaves-1.51,width:1.01,height:1.23,lights:2,rows:2})
     rear.door({id:id+'-door',x:-door,width:.96,height:2.03,sill:.08,
       paint:material('wood',oak),trim:ash,kind:'boarded'})
     const wing=backWing(b,rear,id+'-wing',-x+hand*(width/2-1.03),yardLength,i,wall)
     wing.opening({...sash,id:'yard',x:0,y:1.52,width:.87,height:.94,lights:2,rows:2})
-    yard(s,p,x,width,depth,yardLength,i,wall)
+    yard(s,p,x,width,depth,yardLength,i,hand,wall)
   }
 }
 
+// Planting in back closes is conjectural. Work from the free ground
+// between the wash house and closet. Keep the short courts for drying.
+const planting={
+  'allam/east':[, 'fruit',,'canes',,'fruit'],
+  'mount/south':['canes',,,,'box',,'canes'],
+  'cranham/harcourt':['fruit','canes',,,'fruit',,'canes','fruit',,,'fruit'],
+  'cranham/walton':[,'fruit',,'canes'],
+  'victor/canal':[,'box',,'fruit',,,'canes'],
+  'victor/upper':['fruit',,,'canes',,,'box'],
+  'victor/lower':[,'fruit','box',,,,'fruit','canes'],
+  'cardigan/school':[,,,'canes','fruit',,,'box'],
+  'cardigan/king':['fruit',,'fruit','box','canes',,'fruit',,,'canes','fruit',,'fruit'],
+  'hart/union-west':[,'box','canes',,,'fruit',,,'canes'],
+  'hart/union-east':['fruit',,,'box','canes',,,'fruit'],
+  'clarendon/walton-west':[,'fruit',,'canes','fruit',,,'canes'],
+  'clarendon/walton-east':['box','fruit',,'canes',,'fruit'],
+  'jericho/gardens-east':['canes',,,'fruit','box',,,'canes'],
+  'cardigan/gardens-west':['fruit','canes'],
+  'cardigan/gardens-east':[,'fruit','canes',,,'box',,,'fruit']
+}
+
 function terrace(s,id,u,v,U,V,n,d,h,col,style='',yards=0,options={}){
+  const beds=planting[id]
   // Long leases follow the hill in separate roof lengths. Split on
   // party axes, retaining the paired door sequence at the breaks.
-  if(!options.steps)return houses(range(s,u,v,U,V),id,n,d,h,col,style,yards,options)
+  if(!options.steps)return houses(range(s,u,v,U,V),id,n,d,h,col,style,yards,{...options,beds})
   const at=i=>[u+(U-u)*i/n,v+(V-v)*i/n]
   let start=0
   for(const count of options.steps){
@@ -206,7 +231,7 @@ function terrace(s,id,u,v,U,V,n,d,h,col,style='',yards=0,options={}){
     const lengths=Array.isArray(yards)?yards.slice(start,end):yards
     const first=(options.first??1)*(start%2?-1:1)
     houses(range(s,...at(start),...at(end)),id+'-'+(start+1),count,d,h,col,style,lengths,
-      {first,wings:options.wings?.slice(start,end)})
+      {first,beds,lease:id,offset:start,wings:options.wings?.slice(start,end)})
     start=end
   }
   if(start!==n)throw Error('Party lines outside '+id)
@@ -216,32 +241,16 @@ export function jerichoCourts(s){
   jerichoJuxon(s,jerichoPoint)
   school(s)
   cranhamTerrace(s,range(s,169.64,-110.32,168.36,-146.81),{
-    side:'north',depth:8.9,eaves:5.71,yardLength:15.12,overDoor:'slit'
+    side:'north',depth:8.9,eaves:5.71,yardLength:15.12,overDoor:'blind'
   })
   cranhamTerrace(s,range(s,171.17,-65.75,170.16,-100.2),{
-    side:'south',depth:8.45,eaves:5.68,yardLength:11.81,overDoor:'blind'
+    side:'south',depth:8.45,eaves:5.68,yardLength:11.81,overDoor:'slit'
   })
   cranhamBays(range(s,164.17,-149.51,163.9,-165.35))
   // Allam, Mount and the two lengths of Cranham Street.
-  terrace(s,'allam/west',99.86,-116.57,98.28,-139.13,5,7.16,5.61,buff,'band',[0,6.4,7.1,7.1,6.9])
+  terrace(s,'allam/west',99.86,-116.57,98.28,-139.13,5,7.16,5.61,buff,'band',[0,6.4,7.1,7.1,6.9],{wings:[0,2.61,3.07,3.07,3.22]})
   // Double-fronted stone house at No.7 Allam, Jericho Study p.41.
-  const villa=range(s,94.41,-139.82,93.87,-148.89)
-  shell(villa,villa.w,7.31,5.92,2.43,lime)
-  entry(villa,0,doors[0],true)
-  light(villa,0,4.31,.82,1.26)
-  for(const k of sides){
-    const g=face(villa,k*2.69,0)
-    bay(g,0,1.31,2.54,2.83,true)
-    light(g,0,4.39,1.44,1.57)
-    arch(g,0,5.18,.78,.56,.117,.12,ash)
-    pitch(face(g,0,-1.77,pi/2),0,5.78,0,4.02,3.59,2.27,slate,lime)
-    light(face(g,0,.28),0,6.56,.67,.74,2)
-    chimney(g,0,7.84,-4.43,brick,red)
-    const garden=face(villa.ground,k*2.69,0)
-    garden.box(0,.18,3.93,3.74,1.25,.25,brick)
-    garden.obstacle(0,3.93,3.74,.25)
-    shrub(s,...garden.survey(0,2.67),1.36)
-  }
+  allamVilla(range(s,94.41,-139.82,93.87,-148.89))
   terrace(s,'allam/east',109.48,-149.1,111.82,-114.92,7,7.64,5.74,buff,'band',13)
   // The Canal bend on the OS lies west of street 569. Keep both
   // end walls back from the model kerb and rake the north return
@@ -258,10 +267,12 @@ export function jerichoCourts(s){
     {rake:jerichoPoint(23.69,-112.97)})
   terrace(s,'cranham/north-pairs',27.89,-104.55,71.18,-105.16,10,8.56,5.76,buff,'gothic',
     [5.03,9,10,10,10,10,10,10,10,10],{wings:[2.31,3.05,3.05,3.15,3.15,3.15,3.15,3.15,3.24,3.24]})
-  terrace(s,'cranham/allam',71.18,-105.16,98.21,-105.39,6,7.69,5.55,buff,'band',10,{wings:[3.24,3.24,3.17,3.17,3.17,0]})
-  terrace(s,'cranham/mission-east',92.05,-96.62,82.09,-96.51,2,7.54,5.49,brick,'six',[0,8.7])
+  // Close the last two yards at the south wall of the Allam row.
+  // Keep the opposite corner clear of the coal loft loading doors.
+  terrace(s,'cranham/allam',71.18,-105.16,98.21,-105.39,6,7.69,5.55,buff,'band',[10,10,10,5.68,3.1,2.89],{wings:[3.24,3.24,3.17,3.17,0,0]})
+  terrace(s,'cranham/mission-east',92.05,-96.62,82.09,-96.51,2,7.54,5.49,brick,'six',[0,0])
   terrace(s,'cranham/mission-west',77.65,-96.46,68.2,-96.36,2,7.43,5.49,buff,'six',11.23)
-  terrace(s,'cranham/south-pairs',68.2,-96.36,45.42,-96.09,5,7.54,5.48,buff,'gothic',11.12)
+  terrace(s,'cranham/south-pairs',68.2,-96.36,45.42,-96.09,5,7.54,5.48,'#a06446','gothic',11.12)
   terrace(s,'cranham/bakery',45.42,-96.09,16.31,-95.73,7,7.64,5.38,buff,'band',[11,11,11,11,10,10,0],{first:-1,display:6})
   terrace(s,'cranham/middle-north',111.15,-108.62,145.81,-109.39,7,6.97,5.36,red,'',[0,0,0,0,5,6,6])
   terrace(s,'cranham/middle-south',148.89,-99.2,102.88,-96.83,10,7.12,5.33,buff,'band',7,{steps:[4,6]})
@@ -315,19 +326,55 @@ export function jerichoCourts(s){
 // appears on the later plate. Jericho Echo 5, p.6 and Study p.54.
 // The arrangement of the cross wing and classroom windows is conjectural.
 function school(s){
-  const p=range(s,268,-186,241,-186)
-  shell(p,27,9.6,5.13,3.62,red)
+  const p=range(s,268,-186,241,-186),wing=range(s,268,-176.4,268,-156)
+  const spec={period:1901,storeys:1,source:'OS 1899, Jericho Echo 5 p.6 and Jericho Study p.54.',
+    inferred:'Division into classrooms, buttresses, heads, schoolyard and finishes.'}
+  const cover=material('slate',slate),wall=material('brick',red),dress=material('ashlar',ash)
+  const main=streetRange({...spec,id:'jericho/juxon/school',depth:9.6,eaves:5.13,wall,
+    gableEnds:[1],roof:{type:'pitched',rise:3.62,cover}},p)
+  const rooms=streetRange({...spec,id:'jericho/juxon/school-wing',depth:8.31,eaves:4.47,
+    wall:material('brick',buff),gableEnds:[1],roof:{type:'pitched',rise:2.99,cover}},wing)
+  const light={kind:'fixed',lights:4,rows:6,trim:'#e0d3b6',sill:dress}
+  function classroom(f,id,x,y,width,height){
+    f.opening({...light,id,x,y,width,height})
+    dressHead(f,x,y+height/2,width,{n:19,rise:.174,ring:.221,body:buff,key:'#b78355'})
+    f.box(x,y+.338,.009,width+.122,.072,.113,trim)
+  }
+  const piers=[]
   for(let i=-3;i<=3;i++){
     const x=i*3.81
-    light(p,x,2.69,1.94,3.12,3)
-    p.box(x,4.42,.082,2.32,.23,.26,buff)
-    p.box(x+1.79,2.19,.17,.42,5.17,.46,brick)
-    p.box(x+1.79,4.76,.17,.57,.17,.53,ash)
+    classroom(main.front,'street-'+i,x,2.69,1.94,3.12)
+    if(i>=-1)classroom(main.rear,'yard-'+i,-x,2.69,1.94,3.12)
+    const u=x+1.79
+    p.box(u,2.003,.146,.411,5.03,.405,wall)
+    p.box(u,4.573,.131,.51,.192,.465,dress,0,0,.196)
+    p.box(u,.316,.21,.537,1.341,.507,wall)
+    p.box(u,1.024,.235,.567,.127,.51,dress,0,0,.196)
+    if(i===-2||i===2)piers.push(u+.365)
   }
-  const wing=range(s,268,-176.4,268,-156)
-  shell(wing,20.4,8.31,4.47,2.99,buff)
-  for(let i=-2;i<=2;i++)light(wing,i*3.91,2.5,1.88,2.77,3)
-  entry(wing,1.92,doors[0],true)
+  gutter(main.front,5.13,-13.5,13.5,piers)
+  gutter(main.rear,5.13,-13.5,5.18,[-7.11,4.71])
+  for(const k of sides){
+    classroom(main.right,'west-'+k,k*1.583,2.69,1.719,3.12)
+    classroom(rooms.right,'south-'+k,k*1.31,2.33,1.67,2.45)
+  }
+  main.right.opening({id:'gable',x:0,y:6.173,width:1.071,height:1.64,kind:'fan',lights:3,rows:5})
+  for(let i=-2;i<=2;i++){
+    classroom(rooms.front,'wing-'+i,i*3.91,2.5,1.79,2.716)
+    classroom(rooms.rear,'court-'+i,-i*3.91,2.5,1.79,2.716)
+  }
+  for(const f of [rooms.front,rooms.rear]){
+    gutter(f,4.47,-10.2,10.2,[-9.436,9.436])
+    const x=f===rooms.front?1.92:-1.92,sill=gradedSill(f,x,1.43,.167)
+    f.door({id:'entry',x,sill,height:2.237-sill,width:1.264,paired:true,
+      fanlight:'round',fanHeight:.653,paint:doors[0]})
+    doorstep(f,x,sill,1.264,1)
+    arch(f,x,2.237,.674,.683,.157,.112,red)
+  }
+  // Run the flags out through the gate, then back into the open yard.
+  flaggedPath(wing,1.92,.367,2.184,1.673,.12,.096)
+  flaggedPath(wing,1.92,-17.34,-8.687,1.66,.044,.12)
+  border(s,p.ground,10.213,-30.16,3.36,7.44,'box')
   for(const [a,b,A,B] of [[240,-190,270,-190],[240,-190,240,-150],[240,-150,270,-150],[270,-150,270,-161],[270,-164,270,-190]]){
     const wall=range(s,a,b,A,B)
     wall.box(0,.63,0,wall.w,2.15,.32,brick)
@@ -478,7 +525,7 @@ function canal(s){
     {id:'yard',x:0,width:2.65,height:3.015,lintel:oak})
   pitch(passage,0,3.58,-3.14,passage.w,6.28,1.024,slate,brick)
   gutter(passage,3.58,-passage.w/2,passage.w/2,[1.523])
-  passage.ground.box(0,-.065,-3.14,2.65,.17,6.34,'#8b7f69')
+  pavedApron(passage,-1.325,-6.28,2.65,6.28,4,8,.045,.105)
   for(const k of sides){
     passage.box(k*1.507,1.401,.049,.346,3.207,.157,brick)
     passage.box(k*1.509,2.889,.061,.441,.244,.289,ash)
@@ -523,7 +570,8 @@ function gardensCourt(s){
       for(let i=0;i<6;i++){
         const x=(i-2.5)*w,hand=i%2?-1:1,a=x+hand*(w/2-.731)
         const mid=x-hand*.644
-        g.box(a,-.031,1.634,1.063,.146,3.25,'#ad9477')
+        flaggedPath(p,a,.348,3.31,.927,.078,.095)
+        border(s,g,mid,1.623,w-1.806,2.219,i===1||i===4?'box':'shrubs',hand)
         yardWall(g,x-w/2,0,x-w/2,3.24,.97,wall)
         yardWall(g,mid-(w-1.288)/2,3.24,mid+(w-1.288)/2,3.24,.855,wall)
         g.box(a-hand*.538,.4,3.24,.21,1.47,.236,wall)
@@ -553,7 +601,7 @@ function clarendon(s){
   // lantern (Jericho Online house history and Study p.39). No tenant
   // assumed for the 1897 fascia.
   cornerShop(s)
-  terrace(s,'clarendon/chapel',112.73,66.97,141.62,65.46,6,7.57,5.51,buff,'band',17.88)
+  chapelHouses(range,s)
   terrace(s,'clarendon/yard',141.62,65.46,157.52,64.62,4,6.21,5.21,red,'',11.16)
   terrace(s,'clarendon/albert',101.76,67.51,107.37,67.22,1,8.15,5.93,lime)
   const yard=range(s,157.52,64.62,165.54,64.14)

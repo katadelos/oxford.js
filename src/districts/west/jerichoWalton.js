@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {placed,retain} from '../../core/placement.js'
+import {spearFence} from '../../landscape/townGarden.js'
+import {placed} from '../../core/placement.js'
 import {cooperative,kingStore,serviceRow,waltonFront} from './jerichoWaltonShops.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material,reliefColour} from '../../architecture/materials.js'
@@ -23,6 +24,7 @@ function range(s,x,z,X,Z){
   const [A,B]=point((x+X)/2,(z+Z)/2),yaw=a+Math.atan2(z-Z,X-x)
   const f=placed(s.level(A,B),A,B,yaw,0)
   f.w=Math.hypot(X-x,Z-z)
+  f.scene=s
   f.site=placed(s,A,B,yaw,0)
   return f
 }
@@ -113,11 +115,10 @@ export function jerichoWalton(s){
   // Both doors are at the right of the parlour sash. Stop the
   // rail short on that side, including the second plot.
   for(const k of sides){
-    const p=face(brick,k*9.51/4-.883,0),rail=retain(p,'walton-rail')
+    const p=face(brick,k*9.51/4-.883,0)
     p.box(0,.03,1.19,2.962,.73,.24,stock)
     p.obstacle(0,1.19,2.962,.24)
-    rail.box(0,1.12,1.19,2.962,.06,.06,iron)
-    for(let i=-7;i<=7;i++)rail.box(i*.2,.77,1.19,.043,.89,.049,iron)
+    spearFence(p,0,1.19,2.962,.846,.401,iron)
   }
   const stone=frontage(s,46,3.1,7.88,10.94,8.18,2.14,pale,1)
   for(const y of [.73,3.31,5.88,7.79])stone.course({y,z:.044,height:.133,depth:.129,material:trim})

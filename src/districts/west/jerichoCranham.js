@@ -1,4 +1,4 @@
-import {retain} from '../../core/placement.js'
+import {border,flaggedPath,spearFence} from '../../landscape/townGarden.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {slate,trim,ash,iron,sides,gradedSill} from '../../architecture/range.js'
@@ -44,8 +44,8 @@ export function cranhamBays(p){
     front.door({id:id+'-door',x:a,sill:step,height:2.04,width:.96,fanlight:'square',
       fanHeight:.34,trim,paint:'#344345'})
     front.box(a,step-.114,.142,1.24,.222,.52,ash)
-    const g=p.ground,bars=retain(g,id+'-rails')
-    g.box(a,-.021,1.55,1.19,.14,3.1,'#ae9b80')
+    const g=p.ground
+    flaggedPath(p,a,.401,3.18,1.113,.089,.095)
     const mid=x-hand*.77
     yardWall(g,mid-(w-1.54)/2,3.07,mid+(w-1.54)/2,3.07,.62,stock)
     yardWall(g,x-w/2,0,x-w/2,3.07,.56,stock)
@@ -54,8 +54,8 @@ export function cranhamBays(p){
       g.box(post,.42,3.07,.236,1.28,.261,stock)
       g.box(post,1.08,3.07,.3,.104,.312,sill)
     }
-    for(let j=-7;j<=7;j++)bars.box(mid+j*.23,.84,3.07,.03,.477,.03,iron)
-    bars.box(mid,1.015,3.07,w-1.58,.047,.054,iron)
+    spearFence(g,mid,3.07,w-1.58,.552,.655,iron)
+    border(p.scene,g,mid,1.948,w-2.08,1.457,i===1?'box':'shrubs',hand)
     rear.opening({...sash,id:id+'-room',x:-bay,y:4.23,width:1.07,height:1.31})
     rear.door({id:id+'-yard',x:-a,width:.86,height:1.96,sill:gradedSill(rear,-a,.99),kind:'boarded'})
     scullery(model,rear,id,-x+hand*(w/2-1.06),hand,2.1,3.76,stock)

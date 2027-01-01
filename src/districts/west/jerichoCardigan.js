@@ -1,3 +1,7 @@
+import {border,flaggedPath} from '../../landscape/townGarden.js'
+import {airBrick,doorstep,dressHead} from '../../architecture/terraceDetails.js'
+import {frontage} from './jerichoFronts.js'
+import {brickPanel} from '../../architecture/masonry/brickwork.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {Color} from 'three'
 import {material} from '../../architecture/materials.js'
@@ -8,8 +12,22 @@ import {gutter,partyStack,scullery,yardWall} from './jerichoWharfYards.js'
 
 const roof=material('slate',slate),stone=material('ashlar','#d8cbb5')
 const dark='#54413a',stock='#ba9c70',red='#9d4f36',blue='#514643'
+function head(f,x,y,w,type){
+  if(type==='wedge')dressHead(f,x,y,w,{key:'#d2c2a3'})
+  else if(type==='rake')dressHead(f,x,y,w,{pointed:true,rise:.149,n:2,splay:.009,ring:.157})
+  else if(type==='camber'||type==='stock'||type==='red'){
+    const buff=type==='stock'
+    dressHead(f,x,y,w,{n:15,rise:type==='camber'?.078:.031,ring:.205,
+      body:buff?'#b99a72':'#994c35',key:buff?'#a78965':'#884636',joint:.007})
+  }else if(type==='lintel')f.box(x,y+.091,.011,w+.232,.182,.129,stone)
+  else if(type==='band')brickHead(f,x,y,w)
+  else stoneHead(f,x,y,w,type==='court'?'#977b59':undefined)
+}
+
 const paint=['#43483b','#603a2d','#373c3a','#43453e']
 const source={
+  dawson:'Dawson Place, OS 1899. Panel and brick details inferred from Canal Street.',
+  barnabas:'St Barnabas Street, OS 1899 and Google Street View June 2022. Yellow brick with segmental heads beside red work.',
   canal:'POX0110232 and POX0555389. Jericho Study pp.42–43. Window proportions on the lost terraces inferred.',
   nelson:'OS Jericho and Jericho Study pp.43–45. Small leases on the scale of Great Clarendon.',
   victor:'POX0065580, POX0110232 and POX0110234 (1960–70), POX0555389. Brick returns, gauged arches and gable steps.',
@@ -29,7 +47,7 @@ const source={
 // joinery. POX0203151 shows the white capital between the two arches.
 function archHead(f,r,rise,ring){
   const quad=mouldings(f,640),rubber=new Color(red),key=new Color('#c59866')
-  const shade=new Color('#735344'),jamb=new Color('#ac8661')
+  const shade=new Color('#735344'),jamb=new Color('#aa8a62'),bed=new Color('#86705b')
   for(const k of sides){
     const at=(t,out,z)=>[k*(r+out)*(1-t*t*.53-t*.47),(rise+out)*(1.41*t-.41*t*t),z]
     for(let i=0;i<6;i++){
@@ -37,8 +55,14 @@ function archHead(f,r,rise,ring){
       const l=at(a,0,.016),u=at(b,0,.016)
       quad(jamb,l,u,[u[0],rise+.063,.016],[l[0],rise+.063,.016])
       quad(shade,l,u,at(b,0,-.113),at(a,0,-.113))
-      quad(i===2||i===5?key:rubber,at(a,0,.036),at(b,0,.036),at(b,ring,.036),at(a,ring,.036))
-      quad(shade,l,u,at(b,0,.036),at(a,0,.036))
+      // Radial joints stop at the bed. The cut underside of each
+      // voussoir comes forward of the square return into the sash.
+      const p=a+.006,q=b-.006,c=i===2||i===5?key:rubber
+      quad(bed,at(a,0,.026),at(b,0,.026),at(b,ring,.026),at(a,ring,.026))
+      quad(c,at(p,0,.039),at(q,0,.039),at(q,ring,.039),at(p,ring,.039))
+      quad(shade,l,u,at(b,0,.039),at(a,0,.039))
+      quad(c,at(p,ring,0),at(q,ring,0),at(q,ring,.039),at(p,ring,.039))
+      for(const t of [p,q])quad(shade,at(t,0,.026),at(t,ring,.026),at(t,ring,.039),at(t,0,.039))
     }
   }
 }
@@ -64,17 +88,23 @@ function pointedPair(f,id,x,y,height,heads){
   const bottom=y-height/2
   f.box(x,bottom-.062,.031,1.67,.124,.315,stone)
   f.cyl(x,y-.117,.007,.064,.069,height-.174,ash,8)
-  f.box(x,y+height/2-.23,.012,.181,.12,.219,stone)
+  const spring=y+height/2-.183
+  for(const [dy,h,r,R] of [[-.013,.029,.112,.106],[-.052,.049,.104,.067],
+    [-.083,.014,.075,.078],[-.098,.016,.078,.067]])
+    f.cyl(x,spring+dy,.007,r,R,h,stone,12)
+  f.box(x,spring-.011,.012,.211,.031,.226,stone)
   f.box(x,bottom+.044,.006,.189,.099,.237,stone)
 }
 
-function garden(p,rear,model,id,x,hand,w,d,length,ext,wall,last){
+function garden(p,rear,model,id,x,hand,w,d,length,ext,wall,last,plant){
   const g=face(p.ground,x,-d,pi)
   if(length){
     // The paved strip starts at the kitchen threshold. The return
     // wall and the small closet stand on the other side of the yard.
-    const path=Math.min(length-.12,ext+1.16)
-    g.box(-hand*(w/2-.91),-.037,path/2,1.09,.156,path,'#b59b78')
+    const path=Math.min(length-.31,ext+1.16)
+    const track=-hand*(w/2-.91),f=face(p,x,-d,pi)
+    flaggedPath(f,track,.013,path,.978,.082,.046)
+    if(length>path+1)g.box(track,-.04,(length+path-.18)/2,.829,.142,length-path-.18,'#9d886a')
     yardWall(g,w/2,0,w/2,length,1.53,wall)
     if(last)yardWall(g,-w/2,0,-w/2,length,1.53,wall)
     yardWall(g,-w/2,length,w/2,length,1.6,wall)
@@ -86,7 +116,9 @@ function garden(p,rear,model,id,x,hand,w,d,length,ext,wall,last){
       g.box(j,.984,z-.867,.72,1.89,.082,'#544232')
       g.box(j,2.011,z-.876,.95,.136,.148,ash)
     }
-    if(length>=13)g.box(hand*.21,-.053,(length+ext)/2-.33,w-1.56,.17,length-ext-4.23,'#766043')
+    // The return to the closet needs a clear strip across the yard.
+    const end=length-(length>=9.2?2.97:.63),start=ext+.74
+    if((plant||end>start+4.45)&&end>start+1.61)border(p.scene,g,hand*.719,(start+end)/2,w-2.071,end-start,plant,hand)
   }
   if(ext){
     const width=Math.min(w/2-.12,2.07),centre=-x+hand*(w-width)/2
@@ -98,7 +130,7 @@ function garden(p,rear,model,id,x,hand,w,d,length,ext,wall,last){
 // line, so the sill, chimney and kitchen all move with the house.
 // Identifiers follow plan order, independent of later renumbering.
 export function houses(p,id,count,depth,eaves,tint,style,yards,options={}){
-  const {first=1,wings,hip,corner,rake}=options
+  const {first=1,wings,hip,corner,rake,lease=id,offset=0}=options
   const district=id.split('/')[0],gothic=style==='gothic',small=style==='court',hipped=!!hip
   const wall=material(tint==='#d8c8ad'?'render':'brick',tint),w=p.w/count
   const rise=depth*(gothic?.329:small?.34:.292)
@@ -114,7 +146,8 @@ export function houses(p,id,count,depth,eaves,tint,style,yards,options={}){
   const {model,front,rear,ends}=rake?mitredRange({...spec,from:p.survey(-p.w/2,0),
     to:p.survey(p.w/2,0),leftBoundary:rake,leftReturn:true}):
     streetRange(spec,p,hipped?()=>hip(p,p.w,depth,eaves,rise):undefined)
-  const redHeads=style==='band',victor=district==='victor'
+  const victor=district==='victor',plots=Array.from({length:count},(_,i)=>frontage(lease,i+offset))
+  const redHeads=style==='band'&&!plots[0].head
   const outlets=[],sashHeads=[],doorHeads=[]
   const winWidth=small?.774:style==='picket'?.917:victor?.99:1.077
   const winHeight=small?1.02:victor?1.395:1.481
@@ -130,32 +163,57 @@ export function houses(p,id,count,depth,eaves,tint,style,yards,options={}){
   }
   for(let i=0;i<count;i++){
     const x=(i+.5)*w-p.w/2,hand=first*(i%2?-1:1),name='plot-'+(i+1)
+    const detail=plots[i],dressing=detail.head??style
+    const from=x-w/2,to=x+w/2
+    const band=(y,h,tint,out)=>front.course({from,to,y,z:.01,height:h,depth:out,material:material('brick',tint)})
+    if(detail.coat)front.course({from,to,y:eaves/2+.148,height:eaves-.296,z:.003,depth:.02,
+      material:material('render',detail.coat)})
+    if(detail.band==='thin'){
+      for(const y of [1.46,2.826,eaves-1.37])band(y,.076,tint===stock||tint==='#bc9e6d'?red:stock,.022)
+    }else if(detail.band==='line'){
+      band(2.711,.073,blue,.035)
+      band(2.793,.074,dark,.054)
+    }else if(detail.band==='diaper'){
+      brickPanel(front,{width:w,rows:3,pattern:['BbR','RbB'],
+        palette:{b:blue,r:stock},positions:[{x,y:2.632}]})
+    }
     const door=x+hand*(w/2-inset),room=x-hand*w*(small?.193:gothic?.154:.165)
     const length=Array.isArray(yards)?yards[i]:yards
     const ext=wings?wings[i]:length>4.9?Math.min(length-1.71,depth*.433):0
     const width=small?.784:style==='picket'?.864:.915
-    const step=gradedSill(front,door,width+.22,.112)
-    const fanHeight=gothic?.565:small?0:.305,head=(small?1.91:2.06)+fanHeight
+    const step=gradedSill(front,door,width+.22,small?.124:.158)
+    const pointed=gothic||dressing==='rake'
+    const fanHeight=pointed?.565:small?0:.305,top=(small?1.91:2.06)+fanHeight
     model.part(name,{kind:'house',x,y:eaves/2,width:w,height:eaves,window:room,door})
-    front.door({id:name+'-entry',x:door,width,z:gothic?-.104:-.066,sill:step,height:head-fanHeight-step,
-      kind:small?'boarded':'panelled',paint:small?'#544335':paint[(i+first+1)%4],
+    front.door({id:name+'-entry',x:door,width,z:pointed?-.104:-.066,sill:step,height:top-fanHeight-step,
+      kind:small?'boarded':'panelled',paint:small?'#544335':paint[(i+offset+count+1)%4],
       trim:small?'#9c8364':trim,fanlight:small?undefined:'square',fanHeight})
-    front.box(door,step-.138,.133,width+.266,.27,.488,ash)
-    if(gothic)doorHeads.push({x:door,y:head-.483})
-    else if(redHeads)brickHead(front,door,head,width)
-    else stoneHead(front,door,head,width,small?'#977b59':undefined)
+    doorstep(front,door,step,width,-hand,!!detail.coat||dressing==='wedge')
+    if(pointed)doorHeads.push({x:door,y:top-.483})
+    else head(front,door,top,width,detail.ground??dressing)
+    if(!small&&!gothic&&!(corner&&i===0||options.display===i))
+      airBrick(front,room,gradedSill(front,room,.23,.194))
     if(gothic){
       pointedPair(front,name+'-parlour',room,1.484,1.61,sashHeads)
       pointedPair(front,name+'-chamber',room,eaves-1.379,1.521,sashHeads)
     }else{
-      const panes=small||victor||style==='six'?3:2
-      for(const [level,y,height] of [['parlour',small?1.289:1.446,winHeight],['chamber',eaves-1.231,winHeight-.123]]){
+      const panes=detail.lights??(small||victor||style==='six'?3:2)
+      const h=detail.height??winHeight
+      if(detail.landing){
+        const y=eaves-1.231,width=detail.landing
+        front.opening({id:name+'-landing',kind:'sash',x:door,y,width,height:h-.123,
+          lights:width<.7?1:panes,rows:detail.rows,sill:stone})
+        head(front,door,y+(h-.123)/2,width,dressing)
+      }
+      for(const [level,y,height] of [['parlour',small?1.289:1.446,h],['chamber',eaves-1.231,h-.123]]){
         const shop=level==='parlour'&&(corner&&i===0||options.display===i)
-        const width=shop?w*.517:winWidth
+        const width=shop?w*.517:detail.room??winWidth
         front.opening({id:name+'-'+level,kind:shop?'fixed':'sash',x:room,y,width,height,
-          lights:shop?4:panes,rows:shop?3:4,sill:stone})
-        if(redHeads||shop)brickHead(front,room,y+height/2,width)
-        else stoneHead(front,room,y+height/2,width,small?'#ad8764':undefined)
+          lights:shop?4:panes,rows:shop?3:detail.rows??4,sill:stone})
+        head(front,room,y+height/2,width,shop?'band':level==='parlour'?detail.ground??dressing:dressing)
+        if(detail.jambs)for(const k of sides)brickPanel(front,{
+          width:.111,rows:Math.floor(height/.076),pattern:['r'],palette:{r:red},
+          positions:[{x:room+k*(width/2+.056),y:y+height/2-Math.floor(height/.076)*.076}]})
         if(shop){
           front.box(room,.412,.048,width+.14,.594,.165,dark)
           front.box(room,2.498,.084,width+.247,.312,.211,dark)
@@ -169,7 +227,7 @@ export function houses(p,id,count,depth,eaves,tint,style,yards,options={}){
       rear.door({id:name+'-yard',x:-door,width:.832,height:1.946,sill:gradedSill(rear,-door,1,.1),
         kind:'boarded',paint:'#594437',trim:'#a69577'})
       if(!ext)rear.opening({kind:'casement',id:name+'-kitchen',x:-room,y:1.473,width:.97,height:1.11,lights:2,rows:2})
-      garden(p,rear,model,name,x,hand,w,depth,length,ext,wall,i===count-1)
+      garden(p,rear,model,name,x,hand,w,depth,length,ext,wall,i===count-1,options.beds?.[i+offset])
     }
     if(i===0&&hand>0&&!hipped&&!rake)partyStack(p,x-w/2+.31,eaves+rise,-depth/2,false)
     if(hand<0||hipped&&i===count-1){
@@ -179,7 +237,7 @@ export function houses(p,id,count,depth,eaves,tint,style,yards,options={}){
     }
     if(hand>0&&i<count-1)outlets.push(x+w/2)
   }
-  if(gothic){
+  if(doorHeads.length){
     repeatRelief(front,sashHeads,g=>archHead(g,.316,.183,.162))
     repeatRelief(front,doorHeads,g=>archHead(g,.458,.483,.177))
   }

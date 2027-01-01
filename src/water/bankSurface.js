@@ -236,11 +236,41 @@ function lockFill(a,b){
   return {bed,weight}
 }
 
+// The horse road at Isis runs along a single bank between two waters.
+// Carry the fill under the 3.45 m edge of the lock flags even where the
+// nearer water is the lowered chamber. Fall away to the timber coping
+// on the pound. Keep the crown of the turn level with the bridge ramp.
+const isisFrame=frames.find(p=>p.name==='Isis Lock')
+function isisBank(a,b,h,bank,section){
+  const p=isisFrame,u=a-p.a,v=b-p.b
+  const x=u*p.c+v*p.s,across=u*p.s-v*p.c
+  if(across>12)return section
+  const weight=smooth(2.19,2.91,across)*(1-smooth(16.3,19.6,Math.abs(x)))
+  if(!weight)return section
+  const d=bank.margin==='pound'?bank.distance:Infinity
+  if(d<-.3)return section
+  const fold=.61*Math.sin(a*.93+b*1.36)+.39*Math.sin(a*2.7-b*2.1)
+  const edge=towingBank(a,b,d,p.high,h,'pound',fold)
+  const turn=1-smooth(5.55,10,Math.hypot(a-lockBridge[0],b-lockBridge[1]))
+  const fall=smooth(3.45,6.1,across)
+  const crown=mix(.448,.361,fall)+.007*fold*fall
+  const bed=p.high+mix(.312,mix(crown,.48,turn),smooth(.06,1.16,d))
+  const height=mix(section?.height??h,bed,weight*smooth(-.26,.015,d))
+  return {...(edge??{tread:0,turf:.85,gravel:.42,firm:true}),height,
+    distance:bank.distance,water:p.high,moisture:1-smooth(.01,.51,height-p.high)}
+}
+
+export function bankSurface(a,b,h,bank=shoreAt(a,b)){
+  const section=bankSection(a,b,h,bank)
+  return bank&&a> -485&&a< -444&&b> -146&&b< -105?
+    isisBank(a,b,h,bank,section):section
+}
+
 // There are no measured profiles for every reach. Infer a short steep
 // face where the current scours, a low shingle bar in slack reaches,
 // and a compacted bench behind a towing edge. Vary the width of the
 // shelf more than the waterline. The upper Windrush has its own section.
-export function bankSurface(a,b,h,bank=shoreAt(a,b)){
+function bankSection(a,b,h,bank){
   if(retainedAt(a,b))return
   if(bank?.depth!==undefined)return channelBank(a,b)
   // At Worcester the footpath carries across the saddle between lake

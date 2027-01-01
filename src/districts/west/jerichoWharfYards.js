@@ -1,5 +1,6 @@
 // Construction shared by the two streets at the canal. Positions belong
 // to the individual survey rows, including the irregular rear boundaries.
+import {rainwater as gutter} from '../../architecture/terraceDetails.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {placed} from '../../core/placement.js'
@@ -32,20 +33,7 @@ export function partyStack(p,x,y,z,double=true){
   p.flue(x+(double?.175:0),y+1.737,z+.308)
 }
 
-export function gutter(f,y,left,right,outlets){
-  f.box((left+right)/2,y-.1,.06,right-left,.142,.157,'#514334')
-  f.cyl((left+right)/2,y-.063,.161,.078,.078,right-left,iron,8,pi/2)
-  for(const x of outlets){
-    const foot=gradedSill(f,x,.18,.09)
-    f.cyl(x,(y+foot)/2,.124,.049,.049,y-foot,iron,7)
-    f.cyl(x,y-.153,.135,.072,.076,.207,iron,7)
-    f.beam(x,foot+.09,.124,x,foot-.02,.249,.1,iron)
-    for(const h of [foot+.57,y*.52,y-.7]){
-      f.box(x,h,.062,.177,.042,.115,iron)
-      f.cyl(x,h,.128,.064,.064,.075,iron,7)
-    }
-  }
-}
+export {gutter}
 
 export function yardWall(p,x,z,X,Z,h,wall=body){
   const span=Math.hypot(X-x,Z-z),f=face(p,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))

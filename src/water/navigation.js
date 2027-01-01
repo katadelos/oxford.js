@@ -1,3 +1,4 @@
+import {rovingBridge} from './rovingBridge.js'
 import {gasStandard} from '../architecture/lampStandards.js'
 import {stoneBridge} from '../architecture/stoneBridge.js'
 import {bridgePaving} from '../architecture/bridgePaving.js'
@@ -181,36 +182,16 @@ export function navigation(s){
           if(line===pound&&b> -170&&b< -135&&k>0)continue
           const foot=k>0&&b> -845&&b< -768
           retainingEdge(edge,k,r,d,quay,j===0?skew(bends[i-1]):0,j===n-1?skew(bends[i]):0,foot)
-          if(j%3===1)edge.cyl(0,.31,k*(r-.24),.12,.14,.86,tar,8)
+          // At the chain ferry the stages provide the mooring pins.
+          if(j%3===1&&Math.abs(b+364)>2.45)edge.cyl(0,.31,k*(r-.24),.12,.14,.86,tar,8)
         }
       }
     }
   }
   for(const p of bridges){
-    const {x,z,yaw,w,d,y,ramp}=p,base=s.level(x,z),f=placed(base,x,z,yaw,y-base.height)
+    const {x,z,yaw,y}=p,base=s.level(x,z),f=placed(base,x,z,yaw,y-base.height)
     if(p.ends){canalCrossing(f,p);continue}
-    f.box(0,-.135,0,w,.27,d,'#95866e')
-    for(const k of [-1,1]){
-      const u=k*(w/2+ramp),h=canalLevel+.48
-      // Stepped bridge at the fork. One stair lands on the narrow
-      // tongue between the wharf pound and the head of the lock.
-      f.box(u+.615*k,h-y-1.1,0,1.23,1.94,d,brick)
-      for(const v of [-.5,.5])f.box(u+.615*k,h-y-.065,v*d/2,1.223,.13,d/2-.005,cap)
-      for(let j=0;j<11;j++){
-        const run=(j+.5)/11,top=(h-y)*run
-        f.box(k*(w/2+run*ramp),(top-4)/2,0,ramp/11+.005,4+top,d,'#85543f')
-        f.box(k*(w/2+run*ramp),top-.052,0,ramp/11+.025,.106,d+.1,stone)
-      }
-      for(const side of [-1,1]){
-        const v=side*d/2
-        for(const t of [.5,1])f.box(k*(w/2+t*ramp),t*(h-y)+.52,v,.089,1.24,.092,iron)
-        for(const t of [.54,1.12])f.beam(k*w/2,t,v,u,h-y+t,v,.082,iron)
-      }
-      f.box(k*(w/2-.6),-2.22,0,1.24,4.25,d+.14,'#827365')
-      for(let j=0;j<=10;j++)f.box(w*(j/10-.5),.61,k*d/2,.145,1.26,.137,iron)
-      for(const y of [.49,1.15])f.box(0,y,k*d/2,w,.11,.12,iron)
-      f.obstacle(0,k*d/2,w+2*ramp,.12)
-    }
+    rovingBridge(f,p)
   }
   const landing=s.level(steps.x,steps.z)
   const stairs=placed(landing,steps.x,steps.z,bridges[0].yaw,steps.y-landing.height)

@@ -46,7 +46,7 @@ function derrick(a,b,angle,reach){
 // larger lumps rolled to the toe. Keep the track clear between heaps.
 const coal=['#26252a','#35353a','#3c3839','#4b494a','#2b2b2f','#545357']
   .map(c=>reliefColour(c,'rubble'))
-function heap(a,b,w,d,h,angle,stop=false){
+export function coalHeap(a,b,w,d,h,angle,stop=false){
   const f=site(0,0,a,b,angle),draw=mouldings(f,640)
   let seed=Math.floor((a+200)*1087+b*5003)
   const chip=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -156,7 +156,7 @@ export function trade(s){
     [-83.3,226.85,6.02,2.12,.92,.29],[-72.51,230.52,8.25,2.66,1.36,.4,true],
     [-62.22,235.62,6.89,2.21,1.08,.39],[-44.84,242.92,4.66,2.2,.88,.414],
     [-28.57,250.14,7.06,2.36,1.15,.46]
-  ])heap(...p)
+  ])coalHeap(...p)
   deals(35.7,249,10.4,7,.44)
   deals(37.8,253.4,8.64,4,.44)
   deals(27.5,263.83,8.8,5,.46)
