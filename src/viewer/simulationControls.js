@@ -103,6 +103,19 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
 
     <div><button id="download">Save session</button><button id="upload">Open session</button>
     <input id="file" type="file" accept=".oxsession" hidden></div>
+    <details><summary>Traffic</summary>
+    <div><button id="inspectTraffic">Inspect traffic</button></div>
+    <section id="trafficDetail" hidden>
+      <label>Incident <select id="trafficIncident"></select></label>
+      <output id="trafficCause"></output>
+      <section id="trafficApproach" hidden>
+        <label>Approach <input id="trafficTick" type="range" min="0" step="1"></label>
+        <output id="trafficReading"></output>
+      </section>
+      <div><button id="visitIncident">Visit street</button><button id="captureIncident">Save incident</button></div>
+    </section>
+    <output id="trafficCount" aria-live="polite"></output>
+    </details>
     <details><summary>Branch a session</summary>
     <label>At tick <input id="branchTick" type="number" step="1" min="0" required></label>
     <div><button id="branch">Open file at tick</button></div>
@@ -592,6 +605,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     waiting(true)
     updateClock(start)
     try{
+      resetTraffic()
       await sim.jump(minute)
       rate.value='0'
       message('New timeline paused at '+hhmm(minute)+'.')
@@ -615,6 +629,65 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     await sim.cancelWait()
     rate.value='1'
   })
+  let episodes=[],startTick=0n
+  const incident=()=>episodes[$('trafficIncident').selectedIndex]
+  function readApproach(){
+    const e=incident()
+    const sample=e.history[Number($('trafficTick').value)]
+    const speed=(sample.speed/1000).toFixed(1)
+    const held=sample.blocking?' waiting for #'+sample.blocking:''
+    $('trafficReading').textContent='Tick '+sample.tick+' · '+speed+' m/s'+held+' · '+(sample.x/1000).toFixed(1)+', '+(sample.z/1000).toFixed(1)+' m'
+  }
+  $('trafficTick').oninput=readApproach
+  function explainIncident(){
+    const e=incident()
+    if(!e)return
+    const lines=['#'+e.id+(e.other?' with #'+e.other:'')+' at tick '+e.firstTick+'.']
+    if(e.pose)lines.push('Street position '+(e.pose.x/1000).toFixed(1)+', '+(e.pose.z/1000).toFixed(1)+' m.')
+    if(e.gapMm!=null)lines.push('Body separation '+e.gapMm+' mm.')
+    const first=e.history.find(r=>r.blocking)
+    if(first)lines.push('First recorded obstruction by #'+first.blocking+' at tick '+first.tick+'.')
+    const other=e.otherHistory.find(r=>r.blocking)
+    if(other)lines.push('#'+e.other+' was waiting for #'+other.blocking+'.')
+    $('trafficCause').textContent=lines.join(' ')
+    $('visitIncident').disabled=!e.pose
+    $('trafficApproach').hidden=e.history.length<2
+    if(e.history.length>=2){
+      $('trafficTick').max=e.history.length-1
+      $('trafficTick').value=e.history.length-1
+      readApproach()
+    }
+  }
+  $('trafficIncident').onchange=explainIncident
+  button('inspectTraffic',async()=>{
+    const {trafficIncidents:report,start}=await sim.inspect(0)
+    startTick=start
+    episodes=report.incidents.reverse()
+    $('trafficIncident').replaceChildren(...episodes.map(e=>new Option(e.kind.replaceAll('_',' ')+' · #'+e.id)))
+    $('trafficDetail').hidden=!episodes.length
+    $('trafficCount').textContent=episodes.length
+      ?'Showing '+episodes.length+' of '+(episodes.length+report.dropped)+' recorded incidents.'
+      :'No traffic incidents recorded in this run.'
+    explainIncident()
+  })
+  button('visitIncident',async()=>{
+    const {x,z}=incident().pose
+    $('followPlayer').checked=false
+    await visit(['Traffic',...world(x/1000,z/1000),0,5])
+    closePanels()
+  })
+  button('captureIncident',async()=>{
+    const e=incident(),before=BigInt(e.firstTick)-300n
+    const tick=before<startTick?startTick:before
+    const file='Oxford-traffic-'+e.id+'-'+tick+'.oxsession'
+    downloadSession(await sim.checkpoint(),file)
+    $('trafficCount').textContent='./oxford traffic record --load '+file+' --from-tick '+tick+' --target '+e.id
+  })
+  function resetTraffic(){
+    episodes=[]
+    $('trafficDetail').hidden=true
+    $('trafficCount').textContent=''
+  }
   button('download',async()=>downloadSession(await sim.checkpoint(),'Oxford-'+sim.tick+'.oxsession'))
   let fork
   button('upload',()=>{fork=undefined;$('file').click()})
@@ -628,6 +701,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     if(!file)return
     $('file').value=''
     const {tick}=await sim.restore(file,fork)
+    resetTraffic()
     $('rate').value='0'
     const summary=await sim.inspect(0)
     $('weather').value=summary.weather

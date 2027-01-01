@@ -2,6 +2,8 @@
 mod doorways;
 #[cfg(unix)]
 mod resident;
+#[cfg(unix)]
+mod workshop;
 use oxford_sim::{City, Command, Config, Event, HZ, Simulation, Stop};
 use serde_json::{Value, json};
 use std::{
@@ -257,6 +259,7 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
     let mut next = from.saturating_add(o.sample);
     let ready = Instant::now();
     let mut events = Vec::<Event>::new();
+    let mut matched = None;
     let mut totals = std::collections::BTreeMap::<String, u64>::new();
     let mut timings = Vec::new();
     let mut reason = "limit".to_string();
@@ -272,6 +275,13 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
             timings.push(begun.elapsed().as_nanos() as u64)
         }
         for e in sim.events() {
+            if e.tick == step.tick
+                && (o.stop.id == 0 || o.stop.id == e.id)
+                && (step.reason == "matched" && e.kind == o.stop.kind
+                    || step.reason == "blocked" && e.kind == "blocked")
+            {
+                matched = Some(e.clone());
+            }
             *totals.entry(e.kind.clone()).or_default() += 1;
             if events.len() < o.limit {
                 events.push(e)
@@ -303,6 +313,9 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
     let mut result = json!({"tick":sim.tick(),"from":from,"seed":sim.config().seed,"reason":reason,
         "elapsedMs":ms(start.elapsed()),"simulationMs":ms(duration),"events":events,"eventCounts":totals,
         "summary":sim.inspect(0),"world":format!("{:016x}",city.identity)});
+    if let Some(e) = matched {
+        result["match"] = json!({"event":e,"decision":sim.traffic_inspect(e.id)});
+    }
     if !timings.is_empty() {
         timings.sort_unstable();
         let us = |pct| timings[(timings.len() - 1) * pct / 100] as f64 / 1000.;
@@ -344,6 +357,10 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
     Ok(result)
 }
 fn execute() -> Result<Value> {
+    #[cfg(unix)]
+    if env::args().nth(1).as_deref() == Some("--traffic") {
+        return workshop::serve();
+    }
     #[cfg(unix)]
     if env::args().nth(1).as_deref() == Some("--resident") {
         return resident::serve();

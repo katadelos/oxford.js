@@ -54,6 +54,8 @@ def parser():
     p.add_argument("--limit", type=int, default=5, help="number of largest objects to list")
     import oxrun
     oxrun.add_parser(commands)
+    import oxtraffic
+    oxtraffic.add_parser(commands)
     p = commands.add_parser("cost", help="estimate camera submissions or inspect one building's source geometry")
     p.add_argument("--building", help="count geometry before visibility and merging, including hidden faces. No per-building limit applies")
     p.add_argument("--claim", help="use the claim's OS reference with --building")
@@ -226,6 +228,11 @@ def execute(args):
     if getattr(args, "verify_generation", None) is not None:
         import oxverify
         return oxverify.run(args, sys.argv[1:])
+    if args.command == "traffic":
+        import oxtraffic
+        if args.worker or args.scene or args.queue:
+            raise ValueError("Use traffic from the checkout without a worker, scene or queue")
+        return oxtraffic.run(args)
     if args.command == "build":
         import oxbuild
         if args.scene or args.queue:

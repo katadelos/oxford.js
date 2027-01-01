@@ -112,6 +112,23 @@ Use `./oxford build request --team driving --target physical` for checkout work.
 
 Share the generation, command and finding. Use a generation containing the product under test. Keep `--scene`, `--worker` and `--generation` separate. Use either command for the compiled pedestrian check. `street` takes a rectangle. `simulate --inspect --at` takes a square and reports `pedestrians` at the top level. Use a timed `simulate --at EAST SOUTH --measure` run to observe actual movement and delays.
 
+## Replay a traffic decision
+
+Use `./oxford traffic` from the checkout for a short edit loop. It shares a warm native runner on the last baked city. Use a unique session per investigator. Recording replaces that name and retains that physical city across other teams’ builds. Use `record --world FILE.oxcity` for a particular bake. Start from the reported clock, select the first obstruction and keep the cursor fixed while editing.
+
+```sh
+./oxford traffic record --session bend --start 1727940 --seconds 90 --until no_progress
+./oxford traffic rewind --session bend --before-conflict 5
+./oxford traffic inspect --session bend
+./oxford traffic replay --session bend --seconds 15 --watch
+```
+
+- Edit [traffic rules](sim/core/src/traffic/rules.json) for immediate replay, or try `--compare --set followingGap=3800` on one run. The watcher keeps its first reference across Rust recompiles and prints the first changed one-second sample. A standalone `--compare` runs both sets of parameters on the current solver. For a sub-five-second loop use a warm 10–15 second replay. A 15-second Park End comparison took about 0.7 s per parameter edit here. Initial recording and source compilation cost extra. Read `elapsedMs` and `compileMs` separately.
+- `status` lists retained incidents. `inspect ID --tick T` follows the blocker chain without moving the cursor. `branch other --session bend` shares the checkpoints with a separate cursor. `street --at -112 232` measures the Park End approach. Positions on the command line are survey metres, simulation distances are millimetres and the clock runs at 60 ticks per second.
+- For a local comparison add `--at EAST SOUTH --radius 50` to a replay of at most 30 seconds. Distant, unobstructed traffic follows the reference. Approaching vehicles and the selected actor stay live. Omit `--at` for full-city decisions. `explore --start 1727940 --seconds 75 --seeds 3` ranks recurring locations. Check actual progress and scheduled stops before treating a warning as a deadlock.
+- In the web viewer use **City and time → Traffic → Inspect traffic**. **Save incident** gives a gameplay session and a replay command. Import with the matching solver and city before editing. Development checkpoints keep the start, a rolling window and the rewind point under `.cache/oxford/traffic`. Bump `FORMAT` in `sim/core/src/workshop.rs` for state layout changes. `close --session bend` discards a recording. `stop` releases the runner.
+- Finish with the original continuous run on a matching shared generation. For the returning brewery dray use `./oxford simulate --generation N --start 1727940 --seconds 1200 --person 2300000864`. Check deliveries, return to the yard and the city-wide incident counts.
+
 ## Choose the smallest useful check
 
 New build / refit → [modelling guide](MODELLING.md) → [choose the builder](docs/setting-out.md#choose-the-builder). Read the matching section. Follow a single bay from across the street to arm’s length before repeating it. Close the gap between the 150 mm member and its 5–20 mm edges, joints and fixings wherever the construction calls for them. A clean whole-building sheet can hide a blank reveal. Look along it from the pavement and under it, then check the exceptional bay in place.
