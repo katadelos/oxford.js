@@ -134,6 +134,9 @@ final class SimulationDisplay {
     private(set) var aboard: UInt32?
     private var rideBearing: Float?
     var walkMotion = 0
+    var fieldOfView: Float?
+    var drivingBlur = false
+    private(set) var roadVelocity = SIMD3<Float>.zero
     var turnScale: Float = 1
     private(set) var walk = OxfordWalk()
     var liveSky = true
@@ -152,7 +155,8 @@ final class SimulationDisplay {
             }
         }
         let seat = follow && aboard != nil ? riderRotation : nil
-        return Airship.Camera(eye, seat ?? (yAxis(-yaw) * xAxis(pitch)), aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78)
+        let lens: Float = aboard == OX_KIND_MOTOR ? (outside ? 80 : 84) : 78
+        return Airship.Camera(eye, seat ?? (yAxis(-yaw) * xAxis(pitch)), fieldOfView ?? lens)
     }
     var location: SIMD2<Int32> {
         let p = StreetGround.grid(Double(position.x), Double(position.z))
@@ -311,6 +315,7 @@ final class SimulationDisplay {
             rider.parent == 0 ? nil : rows.first { $0.pose.id == rider.parent }
         }
         mount = vehicle?.pose
+        roadVelocity = .zero
         guard follow, let rider = player else {
             aboard = nil
             rideBearing = nil
@@ -319,6 +324,10 @@ final class SimulationDisplay {
         }
         aboard = mount?.kind
         let bearing = vehicle.map { Float.pi - $0.heading + surveyNorth } ?? 0
+        if drivingBlur, playbackRate == 1, let vehicle, vehicle.continuous != 0,
+           let driver, !reduceMotion {
+            roadVelocity = SIMD3(sin(bearing),0,-cos(bearing)) * (Float(driver.speed)*0.001)
+        }
         if let vehicle {
             let boarding = rider.action == OX_VEHICLE_ACTION_BOARDING
             if rideBearing == nil || priorPlayer?.parent != rider.parent || (boarding && priorPlayer?.action != rider.action) {

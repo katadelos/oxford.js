@@ -16,6 +16,9 @@ struct Preferences {
     var graphics = Graphics.high
     var turnSpeed = 1
     var walkMotion = 2
+    var fieldOfView = 0
+    var centreDot = false
+    var drivingBlur = true
     var memory = 0
 }
 
@@ -187,6 +190,8 @@ struct Preferences {
         r.sound.trainSounds = prefs.trains
         r.graphics = prefs.graphics
         r.navigation.walkMotion = prefs.walkMotion
+        r.navigation.fieldOfView = prefs.fieldOfView == 0 ? nil : Float(40+5*prefs.fieldOfView)
+        r.navigation.drivingBlur = prefs.drivingBlur
         r.navigation.turnScale = [0.65,1,1.5][prefs.turnSpeed]
         r.memory = prefs.memory
     }

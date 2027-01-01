@@ -242,8 +242,13 @@ private struct Options: View {
             select("Music",Preferences.music.map { $0.isEmpty ? "Off" : $0.replacingOccurrences(of:"-",with:" ").capitalized },$s.prefs.track)
             Toggle("Train sounds",isOn:$s.prefs.trains)
             select("Graphics",Graphics.allCases.map(\.name),Binding(get:{ s.prefs.graphics.rawValue },set:{ s.prefs.graphics = Graphics(rawValue:$0)! }))
+            select("Field of view",["Auto"] + stride(from:45,through:90,by:5).map { "\($0)°" },$s.prefs.fieldOfView)
+                .accessibilityHint("Vertical field of view")
             select("Turn speed",["Gentle","Standard","Fast"],$s.prefs.turnSpeed)
             select("Walk motion",["Steady","Breathing","Breathing + steps"],reduced ? .constant(0) : $s.prefs.walkMotion)
+                .disabled(reduced)
+            Toggle("Centre dot",isOn:$s.prefs.centreDot)
+            Toggle("Driving blur",isOn:reduced ? .constant(false) : $s.prefs.drivingBlur)
                 .disabled(reduced)
             select("Memory",["Automatic","Compact","Full"],$s.prefs.memory)
             SkyControls(air:$s.prefs.air)
@@ -289,6 +294,12 @@ private struct Controls: View {
             #else
             let dial = min(112,max(70,min(geo.size.width,geo.size.height)*0.18))
             #endif
+            if s.prefs.centreDot && !s.overlay {
+                Circle().fill(.white.opacity(0.9)).frame(width:5,height:5)
+                    .overlay(Circle().stroke(.black.opacity(0.75),lineWidth:1))
+                    .position(x:geo.size.width/2,y:geo.size.height/2)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             VStack(spacing:10) {
                 HStack(spacing:3) {
                     if !s.collapsed {

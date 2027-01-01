@@ -112,6 +112,26 @@ fn film(c:vec3f)->vec4f{
   let chroma=1./(1.+.14*(peak-mapped));
   return vec4f(mix(vec3f(mapped),rgb*(mapped/peak),chroma),1.);
 }
+// Use the unblurred image for temporal history. Reject taps across the
+// dashboard, car and building silhouettes in this final display pass.
+fn roadBlur(source:texture_2d<f32>,p:vec2i,c:vec3f,z:f32)->vec3f{
+  if(u.shutter.w==0.||z<=u.shutter.w||z>=72.){return c;}
+  let uv=(vec2f(p)+.5)*u.pixel;
+  let span=(u.shutter.xy*vec2f(1.,-1.)-(uv-.5)*u.shutter.z)/(u.pixel*z);
+  let reach=length(span);
+  if(reach<=.35){return c;}
+  let shift=span*min(1.,2./reach);
+  let weight=.26*smoothstep(.35,1.3,reach)*smoothstep(u.shutter.w,u.shutter.w+1.,z);
+  var colour=c;
+  for(var i=-1;i<=1;i+=2){
+    let q=clamp(p+vec2i(round(f32(i)*shift)),vec2i(0),vec2i(textureDimensions(depth))-1);
+    let d=textureLoad(depth,q,0)+u.lens.z;
+    if(abs(d*z/u.lens.w-1.)<.1){
+      colour+=weight*(textureSampleLevel(source,linearSampler,uv+f32(i)*shift*u.pixel,0.).rgb-c);
+    }
+  }
+  return colour;
+}
 @fragment fn develop(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let light=textureSampleLevel(bloom,linearSampler,pos.xy*u.pixel,0.).rgb;
   return film(eyeResponse(illuminate(vec2i(pos.xy))*exposure.rgb)+(.072+.04*u.camera.y)*light);
@@ -127,5 +147,7 @@ fn film(c:vec3f)->vec4f{
   let lo=min(fresh,min(min(a,b),min(c,d)));
   let hi=max(fresh,max(max(a,b),max(c,d)));
   let colour=filterEdge(fresh,a,b,c,d,dot(hi-lo,vec3f(.2126,.7152,.0722)));
-  return film(eyeResponse(colour*exposure.rgb));
+  if(u.shutter.w==0.){return film(eyeResponse(colour*exposure.rgb));}
+  let z=u.lens.w/(textureLoad(depth,p,0)+u.lens.z);
+  return film(eyeResponse(roadBlur(scene,p,colour,z)*exposure.rgb));
 }

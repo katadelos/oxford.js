@@ -1,5 +1,5 @@
 import {contactShade} from '../../lighting/contact.js'
-import {adaptation,vision,edgeFilter} from '../../lighting/vision.js'
+import {adaptation,vision,edgeFilter,roadBlur} from '../../lighting/vision.js'
 import {visibilityBuffer,visibilityTarget} from '../../core/visibilityBuffer.js'
 import * as T from 'three'
 import {profile} from '../../engine/profile.js'
@@ -48,7 +48,10 @@ export function framePasses(renderer,air,surfaces){
         if(programs!==renderer.info.programs)return
       }
     },
-    draw(scene,camera,forward){
+    draw(scene,camera,forward,mode,shutter){
+      const m=camera.projectionMatrix.elements
+      eye.shutter.value.copy(shutter)
+      eye.depthLens.value.set(m[10],m[14])
       if(finish)finish.draw(scene,camera,surfaces?.forward??forward)
       else{
         const {width,height}=renderer.domElement
@@ -194,7 +197,7 @@ function temporal(renderer,samples,air,eye){
   const uniforms={
     horizon,haze,dusk,cloud,snow,wetness,night:darkAdaptation,pupil:eye.pupil,image:{value:colour.texture},depth:{value:colour.depthTexture},
     history:{value:null},resolved:{value:null},reproject:{value:new T.Matrix4()},phase:{value:0},weight:{value:0},
-    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
+    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},shutter:eye.shutter,
     priorDepth:{value:null},priorOffset:{value:new T.Vector2()}
   }
   const vertexShader=`
@@ -279,12 +282,13 @@ function temporal(renderer,samples,air,eye){
   `)
   const composite=pass(`
     ${vision}
+    ${roadBlur}
     uniform sampler2D resolved;
     uniform float cloud;
     void main(){
       ivec2 centre=ivec2(gl_FragCoord.xy);
       vec4 sampleHere=texelFetch(resolved,centre,0);
-      vec3 c=sampleHere.rgb;
+      vec3 c=roadBlur(resolved,depth,coord,sampleHere.rgb,lens.zw);
       float z=distanceAt(coord);
       if(z<420.){
         // Keep the contact edge sharp where a thin shelf meets the wall.

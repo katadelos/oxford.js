@@ -11,6 +11,7 @@ class OxfordOrbit extends OrbitControls {
   // height. Apply the drag once per displayed frame, as in first person.
   turn=new T.Vector2()
   speed=1
+  fieldOfView=0
   lastTime=0
   _rotateLeft(delta){this.turn.x+=delta*1.7/(2*Math.PI)}
   _rotateUp(delta){this.turn.y+=delta*1.7/(2*Math.PI)}
@@ -190,7 +191,7 @@ export function orbit(camera,canvas,elevation,ground){
     // bits of the radius. Keep the projection stable during pure turns.
     const k=Math.round(controls.getDistance()*1e6)/1e6
     const close=(1-smoothstep(k,26,67))*(1-smoothstep((eye.y-target.y)/k,.1,.25))
-    camera.fov=lerp(43,clamp(54/camera.aspect,55,78),close)
+    camera.fov=controls.fieldOfView||lerp(43,clamp(54/camera.aspect,55,78),close)
     camera.near=clamp(k*.001,.25,10)
     camera.updateProjectionMatrix()
     return k

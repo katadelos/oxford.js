@@ -23,6 +23,7 @@ final class Orbit {
     var radius: Float { pose.radius }
     var yaw: Float { pose.yaw }
     var fov: Float {
+        if let lens = nav.fieldOfView { return lens }
         func smooth(_ x: Float) -> Float {
             let t = simd_clamp(x,0,1)
             return t*t*(3-2*t)

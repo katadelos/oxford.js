@@ -6,7 +6,8 @@ struct Params {
   cloud:f32,haze:f32,dusk:f32,precipitation:f32,
   camera:vec4f,
   // Prior minus current raster offset, then current offset, in pixels.
-  jitter:vec4f
+  jitter:vec4f,
+  shutter:vec4f
 }
 @group(0) @binding(0) var<uniform> u:Params;
 @group(0) @binding(2) var history:texture_2d<f32>;
@@ -147,8 +148,8 @@ fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f
 }
 fn illuminate(p:vec2i)->vec3f{
   let centre=textureLoad(history,p,0);
-  var c=centre.rgb;
   let z=distanceAt(p);
+  var c=roadBlur(history,p,centre.rgb,z);
   if(z<420.){
     // A foreground tray should not blur the shadow just below its edge.
     var sum=2.*centre.a;

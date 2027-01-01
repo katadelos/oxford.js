@@ -93,7 +93,7 @@ final class Display: MTKView {
 #if os(macOS)
 extension Display: CAMetalDisplayLinkDelegate {
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
-        session?.renderer?.draw(in:self, drawable:update.drawable)
+        session?.renderer?.draw(in:self, drawable:update.drawable, presentation:update.targetPresentationTimestamp)
     }
 }
 

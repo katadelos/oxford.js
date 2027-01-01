@@ -134,11 +134,14 @@ option{background:var(--panel)}
 #tools{display:contents}
 .panel{position:absolute;right:0;top:calc(100% + 9px);width:min(280px,100%);padding:10px;background:var(--panel)}
 #settings{display:none;width:min(310px,100%)}
+#centreDot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;
+  border-radius:50%;background:#fffdf2e6;box-shadow:0 0 0 1px #17130dc7;pointer-events:none}
+body:has(#blend:not([hidden])) #centreDot{display:none}
 .open #settings{display:block}
 #settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
 #settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
 #settings #weather{width:156px}
-#settings #quality,#settings #capacity,#settings #music{width:196px;padding-inline:4px}
+#settings #quality,#settings #capacity,#settings #music,#settings #walkMotion{width:196px;padding-inline:4px}
 #settings label:has([role=switch]){min-height:44px;cursor:pointer}
 #developer{margin-top:6px;border-top:1px solid var(--line)}
 #developer [hidden]{display:none}
@@ -494,6 +497,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 <script>document.getElementById('loading').showModal()</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
+<span id="centreDot" hidden aria-hidden="true"></span>
 <audio id="score" preload="none" loop hidden></audio>
 <nav aria-label="Viewer">
   <button id="mainMenu" title="Main menu" aria-label="Main menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg><span>Menu</span></button>
@@ -526,12 +530,17 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       </select></label>
       <label>Train sounds<input id="trainSound" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
+      <label>Field of view<select id="fieldOfView" title="Vertical field of view">
+        <option value="0">Auto</option>
+      </select></label>
       <label>Turn speed<select id="turnSpeed">
         <option value=".65">Gentle</option><option value="1" selected>Standard</option><option value="1.5">Fast</option>
       </select></label>
       <label>Walk motion<select id="walkMotion">
         <option value="0">Steady</option><option value="1">Breathing</option><option value="2" selected>Breathing + steps</option>
       </select></label>
+      <label>Centre dot<input type="checkbox" id="showDot" role="switch"></label>
+      <label>Driving blur<input type="checkbox" id="drivingBlur" role="switch" checked></label>
       <label>Memory (reloads)<select id="capacity"><option value="">Automatic</option><option value="compact">Compact</option><option value="full">Full</option></select></label>
       <details id="developer">
         <summary>Dev tools</summary>

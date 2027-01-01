@@ -59,11 +59,36 @@ export const edgeFilter=`
   }
 `
 
+// Only the final display pass samples along the car's projected travel.
+// Keep stationary parts of the car and discontinuities in depth sharp.
+export const roadBlur=`
+  uniform vec4 shutter;
+  vec3 roadBlur(sampler2D source,sampler2D sceneDepth,vec2 uv,vec3 c,vec2 zw){
+    if(shutter.w==0.)return c;
+    float z=zw.y/(2.*texture2D(sceneDepth,uv).r-1.+zw.x);
+    if(z<=shutter.w||z>=72.)return c;
+    vec2 size=vec2(textureSize(source,0));
+    vec2 span=(shutter.xy-(uv-.5)*shutter.z)*size/z;
+    float reach=length(span);
+    if(reach<=.35)return c;
+    vec2 shift=span/size*min(1.,2./reach);
+    float weight=.26*smoothstep(.35,1.3,reach)*smoothstep(shutter.w,shutter.w+1.,z);
+    vec3 colour=c;
+    for(int i=-1;i<=1;i+=2){
+      vec2 q=uv+float(i)*shift;
+      float d=2.*texture2D(sceneDepth,q).r-1.+zw.x;
+      if(abs(d*z/zw.y-1.)<.1)colour+=weight*(texture2D(source,q).rgb-c);
+    }
+    return colour;
+  }
+`
+
 export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
   let next=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   let last=next.clone(),time=0,lastDay
   const pupil={value:null},image={value:null},elapsed={value:0}
-  const depth={value:null},uniforms={night,flash,pupil,image,depth,elapsed}
+  const shutter={value:new T.Vector4()},depthLens={value:new T.Vector2()}
+  const depth={value:null},uniforms={night,flash,pupil,image,depth,elapsed,shutter,depthLens}
   const vertexShader='void main(){gl_Position=vec4(position.xy,0.,1.);}'
   function pass(shader){
     return new T.ShaderMaterial({uniforms,vertexShader,depthTest:false,depthWrite:false,
@@ -114,6 +139,9 @@ export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
     }`)
   const finish=direct?pass(`
     ${edgeFilter}
+    ${roadBlur}
+    uniform sampler2D depth;
+    uniform vec2 depthLens;
     void main(){
       vec2 uv=gl_FragCoord.xy/vec2(textureSize(image,0));
       vec3 fresh=readScene(uv);
@@ -124,7 +152,7 @@ export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
       vec3 lo=min(fresh,min(min(a,b),min(c,d)));
       vec3 hi=max(fresh,max(max(a,b),max(c,d)));
       vec3 colour=filterEdge(fresh,a,b,c,d,dot(hi-lo,vec3(.2126,.7152,.0722)));
-      gl_FragColor=vec4(eyeResponse(colour),1.);
+      gl_FragColor=vec4(eyeResponse(roadBlur(image,depth,uv,colour,depthLens)),1.);
       #include <colorspace_fragment>
     }`):null
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),meter)
@@ -132,7 +160,7 @@ export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
   quad.frustumCulled=false
   let warmed=false
   return {
-    pupil,
+    pupil,shutter,depthLens,
     prepare(renderer){
       if(warmed)return
       warmed=true

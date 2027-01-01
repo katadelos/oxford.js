@@ -126,6 +126,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   const command=(verb,fields={})=>sim.enqueue({verb,...fields})
   button('sessionMenu',()=>{
     options(false)
+    if(panel.hidden&&mode==='walk')release()
     panel.hidden=!panel.hidden
     if(panel.hidden)lighting.before(cityClock)
     else panel.firstElementChild.after(cityClock)
@@ -160,6 +161,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   }
   const toolbar=bar,more=$('more')
   function options(open){
+    if(open&&mode==='walk')release()
     if(open&&!$('blend').hidden)$('survey').click()
     toolbar.classList.toggle('open',open)
     more.setAttribute('aria-expanded',String(open))
@@ -313,10 +315,23 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   for(const [i,id] of ['topGate','bottomGate','fill','empty'].entries())button(id,()=>lock(Command.LOCK,i))
   const touch=touchControls(),keys=new Set()
   const turnSpeed=$('turnSpeed'),walkMotion=$('walkMotion')
+  const field=$('fieldOfView'),dot=$('showDot'),blur=$('drivingBlur')
+  for(let f=45;f<=90;f+=5)field.add(new Option(f+'°',f))
+  field.onchange=()=>nav.controls.fieldOfView=Number(field.value)
+  field.onchange()
+  dot.onchange=()=>$('centreDot').hidden=!dot.checked
+  dot.onchange()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let preference
   function applyMotion(){
-    walkMotion.disabled=reduced.matches
-    if(reduced.matches)walkMotion.value='0'
+    walkMotion.disabled=blur.disabled=reduced.matches
+    if(reduced.matches){
+      preference=[walkMotion.value,blur.checked]
+      walkMotion.value='0'
+      blur.checked=false
+    }else if(preference){
+      ;[walkMotion.value,blur.checked]=preference
+    }
   }
   reduced.addEventListener('change',applyMotion)
   applyMotion()
@@ -326,11 +341,14 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
   let driving=false,automatic=false,flying=false,firstPerson=false,outside=false,coveredSeat=false,mode
   let yaw=0,pitch=0,heading=0,lastMotion='',drag,mount,aboard,boarding=false
   const clamp=value=>Math.max(-1,Math.min(1,value))
-  function follow(poses,t){
+  let walkX=0,walkZ=0
+  const driveView={speed:0,bearing:0,outside:false}
+  function follow(poses,t,dt){
     const p=poses.find(p=>p.kind===Kind.PLAYER)
     const vehicle=p?.parent?poses.find(q=>q.id===p.parent):null
     const watching=p&&$('followPlayer').checked
     driving=watching&&vehicle?.kind===Kind.MOTOR
+    driveView.speed=0
     flying=watching&&vehicle?.kind===Kind.AIRCRAFT
     automatic=driving&&vehicle.action===VehicleAction.CHAUFFEUR
     const next=!watching?'orbit':flying?'flight':driving?'drive':vehicle?'ride':'walk'
@@ -395,6 +413,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     }
     if(changed){
       nav.controls.turn.set(0,0)
+      walkX=walkZ=0
       drag=null
       heading=Math.atan2(target.x-eye.x,eye.z-target.z)
       yaw=tram?(stairs ? .58 : .22):vehicle?0:heading
@@ -434,7 +453,12 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     pitch=Math.max(-1.51,Math.min(1.51,pitch+turn.y))
     const bearing=vehicle?Math.PI-vehicle.heading+angle:0
     heading=bearing+yaw
-    if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement()
+    if(driving&&blur.checked&&rate.value==='1'&&!changed&&vehicle.continuous){
+      driveView.speed=vehicle.speed*.001
+      driveView.bearing=bearing
+      driveView.outside=outside
+    }
+    if(keys.size||touch.braking||touch.left.x||touch.left.y||touch.right.x||touch.right.y||lastMotion)movement(dt)
     const origin=tram&&!outside?p:vehicle??p
     const [x,z]=world(origin.x*.001,origin.z*.001),y=origin.y*.001
     const kind=vehicle?.kind??0
@@ -448,7 +472,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     }
     camera.quaternion.fromArray(view,3)
     target.set(0,0,-10).applyQuaternion(camera.quaternion).add(eye)
-    if(camera.near!==.06||camera.fov!==68){camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()}
+    const fov=nav.controls.fieldOfView||68
+    if(camera.near!==.06||camera.fov!==fov){camera.near=.06;camera.fov=fov;camera.updateProjectionMatrix()}
     if(flying){
       $('instruments').textContent=Math.round(y)+' m · '+(vehicle.speed*.0036).toFixed(1)+' km/h'
       $('viewpoint').querySelector('span').textContent=outside?'Pilot view':'Outside'
@@ -472,20 +497,36 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     key.onpointerdown=e=>{key.setPointerCapture(e.pointerId);keys.add(code);movement()}
     key.onlostpointercapture=()=>{if(keys.delete(code))movement()}
   }
-  function movement(){
+  function movement(dt=0,stop=false){
+    if(mode==='walk'&&!dt&&!stop)return
     const dx=clamp(Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(flying?touch.right.x:touch.left.x))
     const dz=clamp(Number(keys.has('KeyS'))-Number(keys.has('KeyW'))-(flying?touch.right.y:touch.left.y))
     const lift=clamp(Number(keys.has('KeyE'))-Number(keys.has('KeyQ'))+(flying?touch.left.y:0))
     const fast=touch.fast||keys.has('ShiftLeft')||keys.has('ShiftRight')
     const speed=(flying?16000:fast?WalkSpeed.FAST:WalkSpeed.NORMAL)/Math.max(1,Math.hypot(dx,dz))
     const a=heading-angle,c=Math.cos(a),s=Math.sin(a)
-    const x=Math.round((dx*c-dz*s)*speed),z=Math.round((dx*s+dz*c)*speed)
+    let x=(dx*c-dz*s)*speed,z=(dx*s+dz*c)*speed
+    if(mode==='walk'){
+      // Ramp the command, keeping the eye on the collision-tested path.
+      // Braking is quicker than starting. Never coast on losing focus.
+      const delta=Math.hypot(x-walkX,z-walkZ)
+      const braking=x*walkX+z*walkZ<walkX*walkX+walkZ*walkZ
+      const hurry=Math.max(Math.hypot(walkX,walkZ),Math.hypot(x,z))>WalkSpeed.NORMAL+1
+      const limit=(hurry?28000:16000)*(braking?2:1)*Math.min(dt,.05)
+      if(!stop&&delta>limit){
+        x=walkX+(x-walkX)*limit/delta
+        z=walkZ+(z-walkZ)*limit/delta
+      }
+      walkX=x;walkZ=z
+    }
+    x=Math.round(x);z=Math.round(z)
     const braking=driving&&(touch.braking||keys.has('Space'))
     const motion=braking?[Command.BRAKE,{value:Math.round(dx*1000)}]:driving?[Command.STEER,{value:Math.round(dx*1000),x:Math.round(-dz*(dz<0?mount.top:mount.reverse))}]:
       flying?[Command.PILOT,{x,z,value:Math.round(lift*9000)}]:[Command.WALK,{x,z}]
     const token=motion[0]+':'+motion[1].x+':'+(motion[1].z??0)+':'+(motion[1].value??0)
-    if(token===lastMotion||!lastMotion&&!dx&&!dz&&!lift&&!braking)return
-    lastMotion=dx||dz||lift||braking?token:''
+    const active=x||z||lift||braking
+    if(token===lastMotion||!lastMotion&&!active)return
+    lastMotion=active?token:''
     command(...motion).catch(error=>message(error.message))
   }
   function release(){
@@ -493,7 +534,8 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     touch.release()
     keys.clear()
     drag=null
-    if(lastMotion)movement()
+    if(lastMotion)movement(0,true)
+    walkX=walkZ=0
   }
   addEventListener('keydown',e=>{
     if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return
@@ -620,5 +662,5 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       }
     }
   }
-  return {time,events,follow,takePhoto,get firstPerson(){return firstPerson},get coveredSeat(){return coveredSeat},get driving(){return driving}}
+  return {time,events,follow,takePhoto,driveView,get firstPerson(){return firstPerson},get coveredSeat(){return coveredSeat},get driving(){return driving}}
 }

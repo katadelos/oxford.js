@@ -1513,6 +1513,7 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
                        texture2d<half> litSource [[texture(16)]],
                        texture2d<half> coverage [[texture(17)]],
+                       constant float4& shutter [[buffer(6)]],
 #endif
                        texture2d<half> scene [[texture(0)]],depth2d<float> depth [[texture(1)]],
                        depth2d<float> moving [[texture(2)]], depth2d<float> sun [[texture(3)]],
@@ -1551,6 +1552,22 @@ fragment half4 develop(Sky s [[stage_in]],constant View& v [[buffer(0)]], consta
     ambientFraction=texel.a/half(max(.0625f,covered));
     z=.04f/max(1.e-6f,depth.read(at));
     pixel=s.clip.xy;
+    // The dashboard and the chase car are stationary in the frame.
+    // Keep them out of the sweep, and reject taps across depth edges.
+    if(shutter.w>0 && !border && z>shutter.w && z<72.f) {
+        float2 span=(shutter.xy-(uv-.5f)*shutter.z)*size/z;
+        float reach=length(span);
+        if(reach>.35f) {
+            float2 stepUV=span*scale*min(1.f,2.f/reach);
+            half weight=half(.26f*smoothstep(.35f,1.3f,reach)*smoothstep(shutter.w,shutter.w+1.f,z));
+            half3 centre=base;
+            for(int i=-1;i<=1;i+=2) {
+                float2 q=uv+float(i)*stepUV;
+                if(abs(depth.sample(nearest,q)*z-.04f)<.004f)
+                    base+=weight*(scene.sample(tap,q,level(0)).rgb-centre);
+            }
+        }
+    }
 #else
     bool native=all(abs(size*pixelSize-1.)<.00001);
     if(native) {

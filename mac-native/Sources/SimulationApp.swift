@@ -78,6 +78,7 @@ final class SimulationSession: ObservableObject {
     }
     var paused: Bool { speed == .paused }
     private var movement = SIMD2<Float>.zero
+    private var walkingVelocity = SIMD2<Float>.zero
     private var lastWalk = SIMD2<Int32>.zero
     private var wheel = SIMD2<Int32>.zero
     private var braking = false
@@ -261,11 +262,12 @@ final class SimulationSession: ObservableObject {
         let speed: Float = observer?.follow == true
             ? Float(fast ? OX_WALK_SPEED_FAST : OX_WALK_SPEED_NORMAL) / 1000
             : (fast ? 18.75 : 9.75)
-        move(direction * speed / max(1,simd_length(direction)))
+        movement = direction * speed / max(1,simd_length(direction))
     }
 
     func move(_ v: SIMD2<Float>) {
         movement = v
+        walkingVelocity = .zero
         if v == .zero && (wheel != .zero || braking) {
             wheel = .zero
             braking = false
@@ -294,13 +296,25 @@ final class SimulationSession: ObservableObject {
         #else
         input?(seconds)
         #endif
-        if movement != .zero {
+        if !observer.follow || observer.aboard != nil {
+            walkingVelocity = .zero
+            lastWalk = .zero
+        }
+        if movement != .zero || walkingVelocity != .zero {
             let a = observer.yaw
             let dx = cos(a)*movement.x + sin(a)*movement.y
             let dz = sin(a)*movement.x - cos(a)*movement.y
             if observer.follow && observer.aboard == nil {
-                let velocity = SIMD2<Int32>(Int32((1000*(dx*cos(surveyNorth)+dz*sin(surveyNorth))).rounded()),
-                                            Int32((1000*(dz*cos(surveyNorth)-dx*sin(surveyNorth))).rounded()))
+                // Match the browser's input ramp in world metres. Explicit
+                // stops from the menu or focus loss bypass this in move().
+                let goal = SIMD2(dx*cos(surveyNorth)+dz*sin(surveyNorth),dz*cos(surveyNorth)-dx*sin(surveyNorth))
+                let delta = goal-walkingVelocity
+                let distance = simd_length(delta)
+                let slowing = simd_dot(delta,walkingVelocity) < 0
+                let hurry = max(simd_length(goal),simd_length(walkingVelocity)) > Float(OX_WALK_SPEED_NORMAL)*0.001+0.001
+                let limit: Float = (hurry ? 28 : 16)*(slowing ? 2 : 1)*min(seconds,0.05)
+                walkingVelocity = distance > limit ? walkingVelocity+delta*(limit/distance) : goal
+                let velocity = SIMD2<Int32>(Int32((1000*walkingVelocity.x).rounded()),Int32((1000*walkingVelocity.y).rounded()))
                 if velocity != lastWalk {
                     lastWalk = velocity
                     send(.init(verb: OX_COMMAND_WALK, x: velocity.x, z: velocity.y))
@@ -406,6 +420,7 @@ final class SimulationSession: ObservableObject {
         guard let client else { return }
         try await client.restore(from: url)
         movement = .zero
+        walkingVelocity = .zero
         lastWalk = .zero
         wheel = .zero
         braking = false

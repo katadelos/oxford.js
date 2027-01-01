@@ -367,6 +367,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     var canal: LockDisplay { navigation.canal }
     var door: String? { orbit == nil && navigation.aboard == nil ? cellar.action(navigation) : nil }
     private var motionUntil: Float = 0
+    private var lastFov: Float = 0
     private let mirrors: Mirrors
     private let reflection: MTLRenderPipelineState
     #if os(macOS)
@@ -687,7 +688,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         draw(in:view,drawable:nil)
     }
 
-    func draw(in view: MTKView, drawable supplied: CAMetalDrawable?, offline: Bool = false) {
+    func draw(in view: MTKView, drawable supplied: CAMetalDrawable?, offline: Bool = false,
+              presentation: CFTimeInterval? = nil) {
         mtkView(view,drawableSizeWillChange:view.bounds.size)
         guard outputWidth > 0, view.bounds.width > 1, view.bounds.height > 1 else { return }
         if offline && timings {
@@ -702,14 +704,17 @@ final class Renderer: NSObject, MTKViewDelegate {
             }
         }
         let now = CACurrentMediaTime()
-        navigation.display(at: now, sky: &self.atmosphere, wardrobe: wardrobe)
+        // Sample at the display deadline. A late callback followed by an
+        // early one should not turn two equal steps into a lurch and a pause.
+        let frameTime = max(lastTime,presentation ?? now)
+        navigation.display(at: frameTime, sky: &self.atmosphere, wardrobe: wardrobe)
         let atmosphere = self.atmosphere.sample(at:now)
         let movedLight = previous?.sun != atmosphere.sun
         // The simulation owns elapsed time. Limit long frames only for direct camera input.
-        let seconds = lastTime == 0 ? 0 : min(0.25, Float(now-lastTime))
+        let seconds = lastTime == 0 ? 0 : min(0.25, Float(frameTime-lastTime))
         onFrame?(min(0.1,seconds))
         time += seconds
-        lastTime = now
+        lastTime = frameTime
         let aspect = Float(view.drawableSize.width / view.drawableSize.height)
         if cellar.below {
             guard let command = queue.makeCommandBuffer() else {
@@ -730,7 +735,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         let position = camera.eye, forward = camera.forward, right = camera.right
         var velocity = seconds > 0 ? (position-eye)/seconds : .zero
         if simd_length_squared(velocity) > 120*120 { velocity = .zero }
-        let moved = eye != position || heading != forward || horizontal != right
+        let moved = eye != position || heading != forward || horizontal != right || lastFov != fov
+        lastFov = fov
         // A street tick can span multiple refreshes. Don't rebuild and
         // blit both full-size static attachments between adjacent steps.
         if moved { motionUntil = time + 0.06 }
@@ -1240,6 +1246,17 @@ final class Renderer: NSObject, MTKViewDelegate {
             finish.setFragmentBytes(&pixel, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
             finish.setFragmentTexture(source.colorAttachments[0].texture, index: 0)
             #if os(macOS)
+            // Half a short shutter interval, projected into screen space.
+            // Use the car's travel only. Turning the head must remain sharp.
+            let road = navigation.roadVelocity
+            var shutter = SIMD4<Float>.zero
+            if source === target && road != .zero {
+                let halfTime = simd_smoothstep(Float(3),Float(10),simd_length(road))/240
+                shutter = SIMD4(simd_dot(right,road)*halfTime/(2*slope*aspect),
+                                -simd_dot(simd_cross(right,forward),road)*halfTime/(2*slope),
+                                simd_dot(forward,road)*halfTime,navigation.outside ? 7 : 1.8)
+            }
+            finish.setFragmentBytes(&shutter,length:MemoryLayout<SIMD4<Float>>.stride,index:6)
             finish.setFragmentTexture(source.colorAttachments[1].texture,index:16)
             finish.setFragmentTexture(source.colorAttachments[2].texture,index:17)
             #endif

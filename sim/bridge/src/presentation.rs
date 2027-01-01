@@ -373,7 +373,13 @@ impl OxfordPresentation {
         self.rate = if rate.is_finite() { rate } else { 0. };
         self.shown = if self.rate > 0. && elapsed.is_finite() && elapsed <= 0.25 {
             let step = elapsed.max(0.) * HZ as f64 * self.rate;
-            (self.shown + step).max(end - 3. * self.rate).min(end)
+            // Keep a little interpolation room for uneven snapshot delivery.
+            // Correct the clock gently outside a one-tick band. Retain the
+            // three-tick latency bound and never predict through a collision.
+            let spare = (end - self.shown - step) / self.rate;
+            let correction = (spare - spare.clamp(0.35, 1.35)).clamp(-1., 1.);
+            let advance = step * (1. + 0.1 * correction);
+            (self.shown + advance).max(end - 3. * self.rate).min(end)
         } else {
             end
         };

@@ -184,7 +184,7 @@ function draw(t){
     pendingFrame=releaseFrame=null
   }
   snapshots.present(t,$('rate').value)
-  const distance=ui.follow(snapshots.visible,t)
+  const distance=ui.follow(snapshots.visible,t,dt)
   maps.frame()
   const {x,y,z}=camera.position
   const ground=elevation(x,z),height=y-ground
@@ -221,7 +221,7 @@ function draw(t){
   const people=street.draw(camera,seconds,lamps,hidden,viewport.height,sounds)
   sounds?.finish()
   if(!city)shadows.render(camera,lamps,people)
-  if(!ui.takePhoto())display.render(scene,camera,detail.forward)
+  if(!ui.takePhoto())display.render(scene,camera,detail.forward,ui.driveView)
   // Spend spare time preparing signs just outside the current view and
   // the next terrain upload along a drive, before a turn reveals them.
   if(air.sun.castShadow&&dt>0)

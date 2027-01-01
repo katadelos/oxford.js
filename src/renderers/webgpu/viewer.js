@@ -45,8 +45,8 @@ export async function createBackend(canvas){
     passes(air){
       return {
         reset(){city.reset()},
-        draw(scene,camera,forward,mode){
-          city.draw(scene,camera,forward,viewport,air,mode.samples)
+        draw(scene,camera,forward,mode,shutter){
+          city.draw(scene,camera,forward,viewport,air,mode.samples,shutter)
         }
       }
     },

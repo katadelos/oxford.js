@@ -164,7 +164,7 @@ export async function nativeCity(canvas,device,context,format){
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
   draws.ground=ground
   function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const params=new Float32Array(272+4+24*8),view=uniform(params.byteLength),effects=uniform(160),resolve=new Float32Array(40)
+  const params=new Float32Array(272+4+24*8),view=uniform(params.byteLength),effects=uniform(176),resolve=new Float32Array(44)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -506,7 +506,7 @@ export async function nativeCity(canvas,device,context,format){
       reflection:device.createBindGroup({layout:reflection,entries:[
         {binding:4,resource:history[1-i]},{binding:5,resource:depths[1-i]}]}),
       meter:group(meter,{0:uniforms,1:raw,4:depths[i],6:exposure}),
-      direct:group(direct,{0:uniforms,1:raw,7:exposure}),
+      direct:group(direct,{0:uniforms,1:raw,3:linear,4:depths[i],7:exposure}),
       accumulate:group(accumulate,{0:uniforms,1:raw,2:history[1-i],3:linear,4:depths[i],5:depths[1-i],10:views[7],11:resources[34]}),
       extract:group(extract,{0:uniforms,2:history[i],3:linear,7:exposure}),
       scatter:group(scatter,{3:linear,8:glints}),
@@ -606,7 +606,7 @@ export async function nativeCity(canvas,device,context,format){
       if(sun.shadow.needsUpdate||this.repairVolume(sun.shadow))cast(scene,sun.shadow,close,resources[6])
       if(wideLight.visible&&(wideLight.shadow.needsUpdate||this.repairVolume(wideLight.shadow)))cast(scene,wideLight.shadow,wide,townDepth)
     },
-    draw(scene,camera,forward,{width,height},air,count){
+    draw(scene,camera,forward,{width,height},air,count,shutter){
       // The OS map can be opened before the first shadow frame.
       if(!street)shadowTargets(air.sun,scene.children.find(m=>m.isDirectionalLight&&m!==air.sun))
       resize(width,height,!!count)
@@ -727,8 +727,9 @@ export async function nativeCity(canvas,device,context,format){
       lastDraw=now
       u.horizon.value.toArray(resolve,24)
       resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)
+      shutter.toArray(resolve,40)
+      resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,frame*.618034%1,Math.min(.86,frame/(frame+1))],16)
       if(count){
-        resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,frame*.618034%1,Math.min(.86,frame/(frame+1))],16)
         params.copyWithin(132,0,16)
         params[148]=m[10];params[149]=m[14];params[151]=params[98]
         camera.position.toArray(params,152)
