@@ -27,22 +27,23 @@ export function studdedGable(host,{x,y,width,rise,studs,infill,paint,verge=paint
   for(const k of sides){
     const a=k*r,run=Math.hypot(r,rise)
     const place=(t,d,z)=>[a*t,top-rise*t+d/cos,z]
-    // Vertical mitres at the ridge and eaves, cut on a common line.
+    // Plumb at the ridge, level at the feet. Cut every bead back to
+    // the same horizontal plane, below the underside of the tiles.
     const rake=(z,depth,bottom,height,colour)=>{
       const section=[[bottom,z],[bottom,z+depth-.004],[bottom+.004,z+depth],
         [bottom+height-.004,z+depth],[bottom+height,z+depth-.004],[bottom+height,z]]
-      const rings=[0,1].map(t=>section.map(([d,v])=>place(t,d,v)))
+      const rings=[0,1].map(t=>section.map(([d,v])=>place(t?(rise+.049+d/cos)/rise:0,d,v)))
       loft(f,boardColour(colour,([x,y,z])=>[x/cos,y+slope*k*x+z]),rings,{caps:true,smooth:false})
     }
-    rake(-.05,.153,-joint,.123,paint)
-    rake(out,.036,-.134,.195,verge)
-    rake(out+.036,.013,-.115,.019,verge)
-    rake(out+.035,.017,.025,.031,verge)
+    rake(-.05,.153,-joint,joint,paint)
+    rake(out,.036,-.161,.159,verge)
+    rake(out+.036,.013,-.147,.019,verge)
+    rake(out+.035,.017,-.046,.027,verge)
     const n=Math.ceil(run/.693)
     for(let i=0;i<n;i++){
       const t=(i+.5)/n
-      const [u,v]=place(t,-.029,0)
-      timber(f,[u,v,.099],[u,v,out],{width:.091,depth:.099,chamfer:.005,colour:paint})
+      const [u,v]=place(t,-.081,0)
+      timber(f,[u,v,.099],[u,v,out],{width:.078,depth:.079,chamfer:.005,colour:paint})
       peg(u,v,out+.037)
     }
   }

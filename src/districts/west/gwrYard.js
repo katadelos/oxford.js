@@ -1,4 +1,7 @@
-import {shedYaw,spacing,shedRoads as roads} from '../../rail/sidings.js'
+import {site} from '../../core/site.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
+import {yardEdge} from '../../survey/becketStreet.js'
+import {shedYaw,spacing,shedRoads as roads,becketSiding,yardLevel} from '../../rail/sidings.js'
 import {placed,retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {gableFace} from '../../architecture/gable.js'
@@ -151,12 +154,42 @@ function cuttingOffices(s){
   stack(west,-8.71,5.63,-2.21,2,red)
 }
 
+// The short dead-end road stands high above the flags. Carry the
+// sleepers on a separate brick-faced bank, hard against the palings
+// at its head, then turning away with the track at the dock gates.
+// Materials and retaining section inferred from the two gradients.
+function sidingBank(){
+  const frame=site(0,0,-450,300)
+  const edge=b=>becketSiding(b)[0]+1.96
+  const stations=[287,...Array.from({length:42},(_,i)=>289+i*2),372]
+  function point(b){
+    const a=edge(b)
+    return [a+450,yardLevel(a,b)-frame.datum,b-300]
+  }
+  const rows=stations.map(point)
+  loft(frame,red,rows.map(([x,h,z])=>[
+    [-6,h-2.47,z],[x+.073,h-2.47,z],[x,h-.076,z],[x,h+.012,z],[-6,h+.012,z]
+  ]),{smooth:false,caps:true,range:640})
+  const coping=retain(frame,'bank-coping')
+  for(let i=1;i<rows.length;i++){
+    const [x,h,z]=rows[i-1],[u,H,v]=rows[i]
+    const w=Math.hypot(u-x,v-z),yaw=Math.atan2(z-v,u-x)
+    coping.box((x+u)/2-.148,(h+H)/2+.054,(z+v)/2,w-.004,.089,.351,blue,yaw,Math.atan2(H-h,w))
+    if(i%2===0){
+      coping.box(x-.072,h-1.029,z,.284,2.068,.448,red,yaw)
+      coping.box(x-.048,h-.059,z,.323,.106,.511,blue,yaw)
+    }
+  }
+}
+
 // The indented north corner leaves a standing place before the W.M.
 // OS 25-inch: the narrow siding beside Becket Street runs behind the
 // iron fence. Two breaks farther south reach the open dock and pens.
 // Archaeology Oxford City June to October 2023 p.2: rail and finials.
 function becket(s){
-  const corner=[-446.65,270.56],post=[-454.42,274.83]
+  sidingBank()
+  const fence=b=>[yardEdge(b),b]
+  const corner=fence(270.56),post=[-454.42,274.83]
   const f=placed(s.level(-460.32,278.14),-460.02,275.99,pi+.117,0)
   // Return the boundary against the two jamb walls. The clerk can
   // see the approach over the scale window sill between the runs.
@@ -165,21 +198,22 @@ function becket(s){
   gateway(s,corner,post,'weighbridge')
   // The east leaf folds along the inside of the fence. Leave the
   // wicket beyond its full swing, before the start of the siding.
-  paling(s,[corner,[-446.54,275.49]],1.59,true)
-  paling(s,[[-446.5,277.43],[-446.35,283.3],[-445.42,302]],1.59,true)
-  const wicket=placed(s.level(-446.52,276.46),-446.52,276.46,1.592,0)
+  paling(s,[corner,fence(275.49)],1.59,true)
+  paling(s,[277.43,283.3,302].map(fence),1.59,true)
+  const wicket=placed(s.level(...fence(276.46)),...fence(276.46),1.591,0)
   for(const k of sides){
     wicket.box(k*.973,.917,0,.156,1.97,.174,iron)
     wicket.cyl(k*.973,1.947,0,.031,.148,.206,iron,4)
   }
   wicket.box(0,.003,-.131,1.814,.159,.642,sand)
-  paling(s,[[-445.42,302],[-444.21,328],[-443.38,346]],1.51)
+  paling(s,[302,326,346].map(fence),1.51)
   // Hang the leaves into the yard, west of the public footway.
-  gateway(s,[-442.96,353.4],[-443.38,346],'dock')
-  paling(s,[[-442.96,353.4],[-441.14,366],[-439.22,380],[-436.68,405],[-435.36,414]],1.47)
-  gateway(s,[-434.39,422],[-435.36,414])
-  paling(s,[[-434.39,422],[-432.56,442],[-431.17,454]],1.42)
-  for(const [a,b] of [[-447.47,277.78],[-456.16,275.52],[-444.14,341.38],[-436.45,412.24]])standard(s,a,b)
+  gateway(s,fence(353.4),fence(346),'dock')
+  paling(s,[353.4,366,380,402,414].map(fence),1.47)
+  gateway(s,fence(422),fence(414))
+  paling(s,[422,444,454].map(fence),1.42)
+  for(const b of [277.78,341.38,412.24])standard(s,yardEdge(b)-.86,b)
+  standard(s,-456.16,275.52)
   const cabin=range(f,'becket-weigh',4.75,3.5,3.19,1.12,red,
     'W.M., Becket St north entrance.','Timber scale deck and broad window facing the plate.',true)
   door(cabin.front,'clerk',1.444)
@@ -195,7 +229,8 @@ function becket(s){
     'Detached hut on north boundary.','Plank doors and casement assumed.')
   building.front.door({id:'pair',width:2.41,height:2.71,kind:'boarded',paired:true,paint:wood})
   sash(building.ends[1],'light',0,1.84,1.26,1.15)
-  const pen=placed(s.level(-439.49,438),-436.43,437.9,1.687,0)
+  const a=yardEdge(441)-5.45
+  const pen=placed(s.level(a,441),a,441,pi/2+.185,0)
   const cabin2=range(pen,'cattle-office',7.94,5.21,3.74,1.76,red,
     'Cattle pens immediately north of Osney Lane.','Clerk’s room, two lights overlooking the pens.')
   door(cabin2.front,'entry',-1.64)

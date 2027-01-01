@@ -1,3 +1,5 @@
+import {placed} from '../../core/placement.js'
+import {castleMillFloor} from './castleMillMargins.js'
 import {run,gradedSill,groundLevel,stack,brickHead,wall,slate,iron,brick,pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {hippedRange} from '../../architecture/hipped.js'
@@ -14,13 +16,29 @@ const timber='#494037',lead='#555658',tile='#815345',dress=material('ashlar','#c
 // The sequence looking north in POX0102665 is a tall brick end, a white
 // pair with a broad dormer, several much lower eaves, then brick cottages.
 // Across the passage a separate strip of workshops runs by the back race.
+function rowFrame(from,to){
+  const base=run(...from,...to)
+  const level=castleMillFloor(...base.survey(0,.13))
+  if(level===null)throw Error('Fisher Row frontage outside the surveyed walk')
+  const frame=placed(base,0,0,0,level-base.datum)
+  frame.w=base.w
+  return frame
+}
+
+function doorLevel(f,x,width,rise){
+  return Math.max(...[-.5,0,.5].map(k=>{
+    const y=castleMillFloor(...f.survey(x+k*width,.131))
+    if(y===null)throw Error('Fisher Row sill outside the surveyed walk')
+    return y-f.datum
+  }))+rise
+}
 function cottages(id,from,to,depth,eaves,rise,finish,plots,{attic,roof=slate}={}){
-  const host=run(...from,...to),span=host.w/plots
+  const host=rowFrame(from,to),span=host.w/plots
   const {front,rear}=streetRange({id:'park-end/fisher-'+id,period:1907,source,inferred,depth,eaves,
     wall:finish,roof:{kind:'pitched',rise,cover:roof}},host)
   for(let i=0;i<plots;i++){
     const x=span*(i+.5-plots/2),hand=i%2?-1:1,d=x+hand*(span/2-.772),u=x-hand*.62
-    const width=Math.min(1.37,span*.321),sill=gradedSill(front,d,.899,.121)
+    const width=Math.min(1.37,span*.321),sill=doorLevel(front,d,.899,.121)
     front.door({id:'entry-'+i,x:d,sill,width:.899,height:1.994,kind:'boarded',paint:finish===wash?'#47493d':timber})
     front.box(d,sill-.132,.096,1.112,.224,.35,'#aa9c83')
     front.box(d,sill+2.102,.016,1.167,.124,.221,timber)
@@ -95,11 +113,11 @@ export function fisherBacks(){
   cottages('brick',[-151.67,285.69],[-155.42,266.72],5.027,5.83,2.095,red,5)
   cottages('low',[-144.39,297.49],[-151.22,285.94],5.86,4.857,2.558,wash,3,{roof:tile})
   cottages('white',[-136.25,309.1],[-144.27,297.53],6.441,5.562,2.932,wash,2,{attic:0})
-  const frame=run(-129.43,318.71,-136.1,309.13)
+  const frame=rowFrame([-129.43,318.71],[-136.1,309.13])
   const {front,rear}=streetRange({id:'park-end/fisher-store',period:1907,depth:7.041,eaves:8.819,wall:plum,
     roof:{kind:'pitched',rise:2.039,cover:slate},source,inferred},frame)
   front.door({id:'loading',x:.226,width:2.394,height:2.751,kind:'boarded',paired:true,
-    paint:'#564536',sill:gradedSill(front,.226,2.394)})
+    paint:'#564536',sill:doorLevel(front,.226,2.394,.094)})
   for(const j of [-1,0,1])for(const y of j===0?[4.444,7.377]:[1.729,4.444,7.377]){
     front.opening({id:'work-'+j+'-'+y,x:j*3.72,y,kind:'fixed',width:1.786,height:1.71,lights:4,rows:5})
     if(y>4)rear.opening({id:'room-'+j+'-'+y,x:j*3.76,y,kind:'fixed',width:1.28,height:1.45,lights:3,rows:4})

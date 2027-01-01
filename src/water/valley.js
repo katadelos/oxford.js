@@ -1,3 +1,4 @@
+import {backStream,streamLevel} from '../survey/backStream.js'
 import {thames,osneyPool,bayHead,bayTail} from './thamesLevels.js'
 import {channelAt,upperWaters} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
@@ -237,6 +238,7 @@ add(basin,10,()=>canalLevel)
 add(berth,8,()=>canalLevel)
 add(lower,17,()=>-7.112)
 add(sheepwash,14,()=>-7.112)
+add(backStream,4.86,streamLevel)
 // West of the railway, OS Osney inset, B.M. 190.2. Use the valley
 // bank mask here so the ferry footbridge can override the water.
 add(roundedReach([[-599,-80,14],[-604,-78.75,14],[-612,-70,13],[-624,-67.7,13],
@@ -434,10 +436,10 @@ for(const {points,width,level,sections,chamber} of reaches){
   if(sections)continue // The section index carries grade and flow as well.
   // Quay obstacles leave gaps for street and railway decks. Grade their
   // banks with the other rivers without closing those crossing gaps.
-  const managed=[basin,berth,pound,lower,sheepwash].includes(points)
+  const managed=[basin,berth,pound,lower,sheepwash,backStream].includes(points)
   const cut=points===pound||points===thruppCut||points[1]===summertownCut[0]||
     northPounds.includes(points)||dukesPounds.includes(points)
-  const margin=chamber||points===basin||points===berth?'masonry':points===pound?'pound':
+  const margin=chamber||points===basin||points===berth||points===backStream?'masonry':points===pound?'pound':
     cut?'cut':points===millChannels[3][1]?'works':'river'
   for(let i=1;i<points.length;i++){
     // An inset can taper the width at bridges. Match the rendered banks.

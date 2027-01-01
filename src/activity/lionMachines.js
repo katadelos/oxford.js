@@ -4,8 +4,7 @@
 import {Group} from 'three'
 import {millWheelRotor} from '../architecture/millGear.js'
 import {part} from '../rail/engine.js'
-import {heightAt} from '../landscape/terrain.js'
-import {world} from '../survey/southRoads.js'
+import {lionWheel} from '../survey/backStream.js'
 import {ground,upper,mill,pump,copper} from '../survey/lionPlant.js'
 
 const pi=Math.PI,tau=2*pi,both=[-1,1]
@@ -194,12 +193,12 @@ function pointer(f){
 }
 
 export function lionMachines(){
-  const yaw=Math.atan2(34,9),x=-127.046,z=408.8,y=heightAt(...world(x,z))+1.834
+  const {x,y,z,yaw}=lionWheel
   const machines=[]
   function add(name,draw,at,axis,rpm,start,end,bearing=0,linkage,gauge){
     machines.push({name:'lion '+name,mesh:part(new Group(),draw),at,yaw:bearing,axis,rpm,start,end,linkage,gauge})
   }
-  add('waterwheel',f=>millWheelRotor(f,{radius:1.918,width:1.323,floats:24}),[x,y,z],shaft,-5,315,1020,yaw)
+  add('waterwheel',f=>millWheelRotor(f,lionWheel),[x,y,z],shaft,-5,315,1020,yaw)
   add('pit wheel',gear,[x-4.1*Math.sin(yaw),y,z-4.1*Math.cos(yaw)],shaft,-5,315,1020,yaw)
   for(const k of both)add(k<0?'fast roll':'slow roll',f=>roll(f,k),[mill[0]+k*.26,upper+1.433,mill[1]],shaft,k<0?-72:60,330,570)
   add('rake pinion',pinion,[mill[0]+.4185,ground+3.194,mill[1]],upright,-3*31/15,360,570)

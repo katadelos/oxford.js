@@ -1,3 +1,4 @@
+import {bridgePoint} from '../../survey/backStream.js'
 import {east,west,water} from './castleMillPlan.js'
 import {millPoint,eastRace} from './castleMillRace.js'
 import {millBridges,bankStation,castleMillLanding,castleMillDeck} from './castleMillBridgeLevels.js'
@@ -53,11 +54,14 @@ export const margins=[
   {kind:'wharf',rows:[
     landing(0,east,1,2.9),e(5,-6.04,-155.65,180.51),e(6,-6.25,-146.8,208.52),landing(1,east,-1,2.5)
   ]},
+  // Carry the setts beneath the individual doorstones on Lower Fisher
+  // Row. The five brick cottages, white pair and high store step back
+  // from the river at different angles. Use the same face for their sills.
   {kind:'lower',rows:[
-    landing(1,west,1,3.2),w(8,-5.36,-157.4,242.4),w(9,-6.04,-156.6,255),
-    w(10,-6.19,-153.08,272.94),w(11,-6.12,-149.24,284.5),
-    w(12,-6.15,-141.68,296.4),w(13,-6.13,-130.51,311.23),w(14,-6.12,-122.4,324.6),
-    w(15,-6.03,-114.05,335.91),landing(2,west,-1,3.3)
+    landing(1,west,1,3.2),w(8,-5.36,-157.98,242.4),w(9,-6.04,-157.67,255),
+    w(10,-6.19,-154.69,272.94),w(11,-6.12,-152.46,284.5),
+    w(12,-6.15,-145.64,296.4),w(13,-6.13,-135.51,311.23),w(14,-6.12,-125.87,324.6),
+    w(15,-6.03,-118.44,335.91),landing(2,west,-1,4.27)
   ]},
   {kind:'malthouse',rows:[
     landing(1,east,1,3.13),e(8,-5.38,-141.42,241.64),e(9,-6.13,-140.4,253.16),
@@ -76,10 +80,7 @@ export const margins=[
   {kind:'orchard',rows:[e(20,-6.36,-71.8,397.48),landing(3,east,-1,3.29)]},
   {kind:'yard',rows:[
     landing(3,west,1,5.56),w(22,-6.37,-79.74,428.9),w(23,-6.52,-77.6,454.9),
-    w(24,-6.46,-77.4,477.1),cut([-76.18,482.72],-6.51,[-77.25,482.23])
-  ]},
-  {kind:'yard',rows:[
-    cut([-75.97,488.04],-6.56,[-78.07,487.2]),w(25,-6.6,-77,495.3)
+    w(24,-6.46,-77.4,477.1),w(25,-6.6,-77,495.3)
   ]},
   {kind:'garden',rows:[
     landing(3,east,1,2.33),e(22,-6.25,-63.6,428.8),e(23,-6.4,-64.6,455.1),
@@ -120,6 +121,8 @@ const ledge=([x,z])=>[x,-5.723,z]
 export const doorstep=[corner,ledge(millPoint(.14,-24.21)),ledge(millPoint(.14,-21.4)),house[0]]
 const plane=(h,...points)=>points.map(([x,z])=>[x,h,z])
 const aprons=[
+  plane(-6.413,bridgePoint(-5.405,-1.92),bridgePoint(5.405,-1.92),
+    bridgePoint(5.405,1.92),bridgePoint(-5.405,1.92)),
   plane(-5.888,millPoint(-4,0),millPoint(2.15,0),millPoint(2.15,4.2),millPoint(-4,4.2)),
   plane(-5.93,millPoint(-4,0),millPoint(-4,4.2),west[19]),
   plane(-5.83,west[17],[-97.45,372],millPoint(-13.75,-7),millPoint(-5,-7)),

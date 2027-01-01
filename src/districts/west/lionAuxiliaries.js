@@ -2,6 +2,7 @@
 // the 1901 chimney plan calls for new boilers (plural). The two
 // horizontal, twin-flued shells, their settings, all distribution
 // and the shop equipment are interpretations, not surveyed plant.
+import {lionWheel} from '../../survey/backStream.js'
 import {face,pi,sides} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {placed,retain} from '../../core/placement.js'
@@ -511,8 +512,8 @@ export function maltFloor(q){
 export function wheelShop(q){
   const f=placed(q.right,0,0,0,q.floor),h=3.429
   slab(q.s,q.bed,h+q.floor+.186,.186,material('wood','#795842'))
-  const axis=site(0,0,-127.046,408.8,Math.atan2(-34,9))
-  const p=placed(axis,0,0,0,f.datum-axis.datum),y=axis.datum+1.834-f.datum
+  const axis=site(0,0,lionWheel.x,lionWheel.z,-lionWheel.yaw)
+  const p=placed(axis,0,0,0,f.datum-axis.datum),y=lionWheel.y-f.datum
   p.cyl(0,y,-4.743,.129,.129,4.021,red,20,0,half)
   for(const z of [-3.339,-5.284,-6.402]){
     p.box(0,.242,z,1.425,.486,.713,brick)

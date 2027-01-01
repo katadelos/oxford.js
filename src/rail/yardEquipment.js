@@ -1,3 +1,4 @@
+import {yardEdge} from '../survey/becketStreet.js'
 import {MathUtils} from 'three'
 import {spatialIndex} from '../core/spatial.js'
 import {placed} from '../core/placement.js'
@@ -31,7 +32,10 @@ export function gradeYards(){
     let d=64
     for(const [u,v] of formationPoints.at(a,b)??[])d=Math.min(d,(u-a)**2+(v-b)**2)
     if(d===64)return h
-    return MathUtils.lerp(yardLevel(a,b),h,MathUtils.smoothstep(d,14,64))
+    // The goods siding is on a retained bench immediately above the
+    // footway. Allow for a rotated terrain cell at the toe of its wall.
+    const bench=b>264?MathUtils.smoothstep(yardEdge(b)-a,4.2,8.2):1
+    return MathUtils.lerp(h,yardLevel(a,b),bench*(1-MathUtils.smoothstep(d,14,64)))
   }
   gradeTerrain(-758,-818,-587,-96,grade)
   gradeTerrain(-547,264,-436,512,grade)

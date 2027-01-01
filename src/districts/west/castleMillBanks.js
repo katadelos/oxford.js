@@ -170,11 +170,6 @@ export function castleMillBanks(f){
         quay(f,draw,head,jamb,side,{rail:true,close:true})
         draw(stain,turn,c,lift(c,-.33),lift(turn,-.33))
         draw(stain,jamb,c,lift(c,-.33),lift(jamb,-.33))
-      }else if(kind==='yard'&&rows.length===2){
-        // Return into the south cheek of Lion's back stream. Its north
-        // cheek runs to the main ribbon, the south one falls 2 m short.
-        quay(f,draw,b,a,side,{red:true})
-        quay(f,draw,a,c,side,{red:true})
       }else if(kind==='island'&&i===3){
         const edge=mix(a,c,.612),inner=mix(b,d,.612)
         draw(grass,a,b,inner,edge)

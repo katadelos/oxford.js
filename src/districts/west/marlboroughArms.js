@@ -2,7 +2,7 @@ import {sides,groundLevel,gradedSill} from '../../architecture/range.js'
 import {studdedGable} from '../../architecture/craft/studdedGable.js'
 import {weatheredSill} from '../../architecture/masonry/terraceMasonry.js'
 import {stockSection} from '../../architecture/geometry/stock.js'
-import {roofField,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {eavesGutter,fallPipe} from '../../architecture/roofs/eavesIron.js'
 import {material} from '../../architecture/materials.js'
 import {retain} from '../../core/placement.js'
@@ -14,29 +14,35 @@ import {doorstep} from '../../architecture/terraceDetails.js'
 // In both views the smaller gable is set over the two-light window.
 const green='#33483d',cream='#ded2b6'
 const stone=material('ashlar','#c9b494')
-const heads=[[-2.891,2.858,1.488,5],[0,1.767,1.126,3],[2.891,2.858,1.488,5]]
+const heads=[[-2.891,2.654,1.357,5],[0,1.646,.891,3],[2.891,2.654,1.357,5]]
 export function tapRoof(s,{width,depth,eaves,rise,colour}){
-  const faces=[],out=.316
+  // Set the ridge and valleys from the underside at the wall plate.
+  // The verge projects beyond the rake. Stop the cheek inside the
+  // main pitch so the actual plane intersection sets its lead line.
+  const faces=[],out=.358,throwOut=.201,thickness=.084
+  const pitch=rise/(depth/2),bed=eaves+thickness-throwOut*pitch
   let edge=-width/2
   function gutter(a,b){
     const u=(a+b)/2
-    eavesGutter(s,b-a,eaves,.248,u)
-    if(b-a>.4)for(const k of sides)s.box(u+.145*k,eaves-.07,.076,.075,.14,.33,'#66422c')
+    eavesGutter(s,b-a,bed-.051,.248,u)
+    for(const k of (b-a>.51?[-1,0,1]:[0]))s.box(u+.258*(b-a)*k,bed-.115,.093,.063,.095,.281,'#66422c')
     const pipe=Math.abs(u)>4?Math.sign(u)*(width/2-.079):u
     // Two short drops feed the lead gutter behind the fascia.
     // Only the outside pipes reach the pavement (Crawley, 1968).
-    fallPipe(s,pipe,eaves,Math.abs(u)>4?groundLevel(s,pipe):3.706,.248,.087)
+    fallPipe(s,pipe,bed-.051,Math.abs(u)>4?groundLevel(s,pipe):3.706,.248,.087)
   }
   for(const [x,w,h,studs] of heads){
     gutter(edge,x-w/2)
     edge=x+w/2
-    studdedGable(s,{x,y:eaves,width:w,rise:h,studs,infill:'#e2d2b3',paint:green,out:out-.054})
-    const length=h*depth/(2*rise)+.18
-    for(const k of sides)faces.push(...roofField([[x+k*w/2,eaves,out],[x+k*w/2,eaves,-length],
-      [x,eaves+h,-length],[x,eaves+h,out]]))
+    const slope=h/(w/2),radius=w/2+throwOut*pitch/slope
+    studdedGable(s,{x,y:eaves,width:w,rise:h,studs,infill:'#e2d2b3',paint:green,out:out-.092})
+    const back=-h/pitch-.055,crest=eaves+h+thickness
+    for(const k of sides)faces.push({points:[[x+k*radius,bed,out],[x+k*radius,bed,back],
+      [x,crest,back],[x,crest,out]]})
   }
   gutter(edge,width/2)
-  roofPlanes(s,{wings:[{y:eaves,z:-depth/2,width:width+.17,depth:depth+.23,rise}],faces,colour,thickness:.087})
+  roofPlanes(s,{wings:[{y:bed,z:-depth/2,width:width+.17,depth:depth+2*throwOut,rise:rise+throwOut*pitch}],
+    faces,colour,thickness,lining:'#493529',valleyWidth:.124})
 }
 
 // Each broad plate has a small four-pane hopper above it. Keep a

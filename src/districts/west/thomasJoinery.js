@@ -1,7 +1,7 @@
 import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {face,groundLevel,iron,pi,sides} from '../../architecture/range.js'
-import {reliefColour} from '../../architecture/materials.js'
+import {material,reliefColour} from '../../architecture/materials.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {section} from '../../architecture/profiles.js'
 import {loft,samples} from '../../architecture/geometry/surfaces.js'
@@ -198,5 +198,55 @@ export function herringbone(f,l,r,b,t,count){
         draw(joint,p,q,[q[0],q[1],.009],[p[0],p[1],.009])
       }
     }
+  }
+}
+
+// One party wall between neighbours. Return the rear wall on the
+// lane's skew, leaving a clear threshold at the end of the flags.
+// Wall heights and the open, ledged deal gates are inferred.
+export function yardRow(f,bounds,gates){
+  const wall=material('brick','#874e3e'),wood=material('wood','#65513e')
+  function length([x,z],[u,v]){
+    const w=Math.hypot(u-x,v-z)
+    if(w<.01)return
+    const q=face(f,(x+u)/2,(z+v)/2,-Math.atan2(v-z,u-x))
+    const base=groundLevel(q,0,0),h=base+1.309
+    q.box(0,h-.868,0,w,1.736,.151,wall)
+    q.block(0,0,w,.151,false)
+    const n=Math.ceil(w/.231)
+    for(let i=0;i<n;i++){
+      const a=w*((i+.5)/n-.5)
+      q.box(a,h+.041,0,w/n-.004,.082,.199,'#9b5943')
+      for(const k of sides)q.box(a,h+.088,k*.049,w/n-.005,.022,.101,'#b06647',0,0,k*.164)
+    }
+  }
+  for(const [x,u,v] of bounds)length([x,0],[u,v])
+  for(const [i,[x,hand]] of gates.entries()){
+    const [,a,b]=bounds[i],[,c,d]=bounds[i+1]
+    const at=u=>[u,b+(u-a)*(d-b)/(c-a)]
+    const half=.606
+    length([a,b],at(x-half))
+    length(at(x+half),[c,d])
+    for(const k of sides){
+      const [u,v]=at(x+k*half),y=groundLevel(f,u,v)
+      f.box(u,y+.678,v,.117,1.594,.117,wood)
+      f.box(u,y+1.481,v,.133,.029,.133,wood)
+      f.block(u,v,.117,.117,false)
+    }
+    // Hang into the garden, clear of the public path and its walking
+    // mesh. Brace rises from the lower pintle towards the latch.
+    const [u,v]=at(x+hand*half),q=face(f,u-hand*.032,v-.075,pi/2),y=groundLevel(q,0,0)
+    for(let j=0;j<9;j++){
+      q.box(.059+j*.118,y+.727,0,.115,1.247,.024,wood)
+      for(const h of [.307,1.113])q.cyl(.059+j*.118,y+h,.013,.005,.005,.004,iron,8,0,pi/2)
+    }
+    for(const h of [.307,1.113]){
+      q.box(.531,y+h,-.029,1.048,.106,.035,wood)
+      q.box(.188,y+h,.018,.421,.038,.009,iron)
+      q.cyl(-.022,y+h,.019,.014,.014,.096,iron,10)
+    }
+    q.beam(.057,y+.362,-.045,1.001,y+1.059,-.045,.062,wood)
+    q.box(.994,y+.923,.024,.153,.029,.028,iron)
+    q.block(.531,-.017,1.064,.089,false)
   }
 }

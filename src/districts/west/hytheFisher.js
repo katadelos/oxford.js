@@ -8,7 +8,7 @@ import {castEaves} from '../../architecture/industrialCourt.js'
 import {fallPipe,pipeSocket} from '../../architecture/roofs/eavesIron.js'
 import {groundLevel,gradedSill,brickHead} from '../../architecture/range.js'
 import {retain} from '../../core/placement.js'
-import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
+import {raceWalls} from '../../water/backStream.js'
 import {face,stack} from '../../architecture/range.js'
 import {crossGable,gableFace} from '../../architecture/gable.js'
 import {courtSteps} from './canalWharfLevels.js'
@@ -356,7 +356,7 @@ function middleRow(s){
   }
   for(const [j,u] of [9.15,19.34,28.12].entries()){
     const p=frame(u-1.41,u+1.41)
-    service(p,'middle-yard-'+j,0,-6.27,2.82,3.56,2.53,j===2?red:rubble,middle)
+    service(p,'middle-yard-'+j,0,-6.27,2.82,3.56,j===0?2.82:2.53,j===2?red:rubble,middle)
   }
   for(const u of [11.25,15.29,24.21,32.51]){
     const p=frame(u-.15,u+.15)
@@ -364,52 +364,10 @@ function middleRow(s){
   }
 }
 
-// Little Hythe crosses the backwater independently of the two large
-// bridges. Follow the shallow Bookbinders' Stream through the garden
-// plots. As in the continuation below Park End its narrow surface
-// follows the terrain. Stop at the brick abutments on both pavements.
+// Little Hythe crosses the Back Stream independently of the two
+// large bridges. Carry its channel under Park End to the brewery.
 function backwater(s){
-  const vertices=[]
-  const bank=(p,q,width,offset)=>{
-    const yaw=Math.atan2(p[1]-q[1],q[0]-p[0])
-    const f=face(s,(p[0]+q[0])/2,(p[1]+q[1])/2,yaw)
-    const length=Math.hypot(q[0]-p[0],q[1]-p[1])
-    f.block(0,0,length,width)
-    for(const k of [-1,1]){
-      const z=k*width/2
-      f.box(0,.03,z,length+.58,.675,.37,rubble)
-      f.box(0,.427,z,length+.29,.126,.39,stone)
-      if(offset)f.beam(-length/2,.21,z-.23*k,length/2,.21,z-.23*k,.173,oak)
-    }
-  }
-  function course(points,width){
-    let previous
-    const normal=([x,z],[X,Z])=>Math.atan2(Z-z,X-x)
-    for(const [i,p] of points.entries()){
-      const q=points[i-1],r=points[i+1]
-      const a=q?normal(q,p):normal(p,r),b=r?normal(p,r):a
-      const angle=(a+b)/2,w=width*.5/Math.cos((a-b)/2)
-      const edge=[-1,1].map(k=>[p[0]-k*w*Math.sin(angle),.092,p[1]+k*w*Math.cos(angle)])
-      if(q){
-        const n=Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/1.81)
-        let [u,v]=previous
-        for(let j=1;j<=n;j++){
-          const [a,b]=edge.map((end,m)=>end.map((v,k)=>previous[m][k]+(v-previous[m][k])*j/n))
-          vertices.push(...u,...v,...a,...a,...v,...b)
-          u=a;v=b
-        }
-        bank(q,p,width,i%2)
-      }
-      previous=edge
-    }
-  }
-  course([[-286.5,73.9],[-289.7,82.2],[-286.2,94.08],[-275.73,98.58],
-    [-259.6,108.68],[-246.44,119.91],[-227.56,137.76],[-216.43,151.77],[-211.35,161.32]],4.37)
-  course([[-205.26,175.69],[-198.16,187],[-186.36,201.72],[-181.9,210],[-181.11,216.77]],4.78)
-  const river=new BufferGeometry()
-  river.setAttribute('position',new Float32BufferAttribute(vertices,3))
-  river.computeVertexNormals()
-  s.add(new Mesh(river,new MeshLambertMaterial({color:'#415953',side:DoubleSide})))
+  raceWalls(s,0,17)
   // A solid parapet is visible behind Middle Fisher Row in POX0144933.
   for(const [a,b] of [[[-214.78,162.74],[-208.6,160.42]],[[-208.42,176.8],[-201.88,174.45]]]){
     const f=plot(s,a,b)

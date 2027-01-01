@@ -13,7 +13,7 @@ import {rainwater,dressHead,airBrick} from '../../architecture/terraceDetails.js
 import {mouldings} from '../../architecture/nearby.js'
 import {archPath,section} from '../../architecture/profiles.js'
 import {flaggedPath} from '../../landscape/townGarden.js'
-import {spout,yardPlot} from './thomasJoinery.js'
+import {spout,yardPlot,yardRow} from './thomasJoinery.js'
 
 const honey='#c5a678',sash='#dccaa9',blue='#434145'
 const source='POX0081074. Oxford Heritage Walks IV p.24 n.219 (Olive Gibbs). St Thomas Street and Woodbine Place, Google Street View March 2026.'
@@ -196,16 +196,26 @@ export function buttTerrace(){
   s.gable(L+.091,eaves,-depth/2,.182,rise,depth,wall)
   for(const u of [-8.92,.736,6.763])stack(s,u,eaves+rise,-depth/2,u===6.763?2:4,brick)
   rainwater(rear,eaves,L,R,[-9.328,1.076,10.425])
+  // The five backs meet the northern edge of the footway. Follow
+  // both legs at its kink and splay the end plot by Woodbine Place.
+  const lane=x=>{
+    const [a,b]=rear.survey(x,0),[u,v]=rear.survey(x,1)
+    const slope=a< -265?2/12:4/25
+    return (372-b-(a+265)*slope-1.097)/(v-b+(u-a)*slope)
+  }
+  const ends=[-11.965,-6.634,-.813,4.316,8.947,13.448]
+  const gates=[]
   for(const [i,x] of [-9.761,-3.365,1.949,6.683,11.183].entries()){
     const hand=i%2?-1:1,door=x+hand*1.177,light=x-hand*.818
     rear.door({id:'yard-'+i,x:door,width:.917,height:2.143,kind:'boarded',paint:'#513e32'})
     for(const y of [1.562,4.517])rear.opening({id:'back-'+i+'-'+y,x:light,y,width:1.224,height:1.47,
       kind:'sash',lights:2,rows:4})
-    const edge=x-2.019,d=9.742-.181*edge
-    rear.box(edge,.579,d/2,.16,1.578,d,wall)
-    rear.block(edge,d/2,.16,d,false)
-    rear.box(edge,1.394,d/2,.211,.082,d,'#846250')
-    flaggedPath(rear,door,.018,d-.41,1.023,.091,.049)
+    gates.push([door,hand])
+    flaggedPath(rear,door,.018,lane(door)+.171,1.023,.091,.024)
     yardPlot(rear,light,4.404,1.621,3.372,['frame','pear','low','frame','pear'][i])
   }
+  yardRow(rear,ends.map((x,i)=>{
+    const u=i?x:-10.371
+    return [x,u,lane(u)]
+  }),gates)
 }

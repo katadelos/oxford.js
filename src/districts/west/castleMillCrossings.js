@@ -13,6 +13,8 @@ import {jointedArch,stoneBed} from '../../architecture/masonry/jointedStone.js'
 import {profile,course} from '../../architecture/geometry/moulding.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
+import {margins} from './castleMillMargins.js'
+import {backStream,streamLevel} from '../../survey/backStream.js'
 import {westBridgeRoad} from './westBridgeRoad.js'
 import {east,west,water} from './castleMillPlan.js'
 import {millBridges,bridgeRoad,kerbRise,bankStation} from './castleMillBridgeLevels.js'
@@ -48,6 +50,41 @@ function pier(f,wall,ends,base,buriedEnd){
 // terrain cell and carry the same fall out beyond its last flag, tapering
 // the earthwork at the sides before the lower quay and adjoining plots.
 export function gradeMillApproaches(){
+  // The broad Castle Mill excavation extends under the west side of
+  // Lower Fisher Row. Restore the cottage plots against the back of
+  // the setts. Keep the course of the headrace itself below low water.
+  const row=margins.find(p=>p.kind==='lower').rows.map(([,p])=>p)
+  gradeTerrain(-169,244,-112,342,(X,Z,h)=>{
+    const [x,z]=grid(X,Z)
+    for(let i=1;i<row.length;i++){
+      const [a,y,b]=row[i-1],[u,Y,v]=row[i]
+      if(z<b||z>v)continue
+      const t=(z-b)/(v-b),d=(a+t*(u-a)-x)*(v-b)/Math.hypot(u-a,v-b)
+      if(d< -1.85||d>10)return h
+      const w=MathUtils.smoothstep(d,-1.85,.13)*(1-MathUtils.smoothstep(d,5.2,10))
+      return h+w*(y+t*(Y-y)-.089-h)
+    }
+    return h
+  })
+  // Keep a clear dip beneath the wheel and turn the fill up to the
+  // ends of the footbridge, where the common ground grid is wider
+  // than the abutments. The street formations retain the culverts.
+  gradeTerrain(-138,392,-102,457,(X,Z,h)=>{
+    const [x,z]=grid(X,Z)
+    const along=(z-440.83)*.9677+(x+117.425)*.252
+    const across=(x+117.425)*.9677-(z-440.83)*.252
+    if(Math.abs(along)<5&&Math.abs(across)>3.16&&Math.abs(across)<10){
+      const t=MathUtils.smoothstep(Math.abs(across),3.16,4.8)*
+        (1-MathUtils.smoothstep(Math.abs(across),6,10))*(1-MathUtils.smoothstep(Math.abs(along),2,5))
+      return h+t*(-6.453-h)
+    }
+    const [a,b]=backStream[28],d=Math.abs((x-a)*.9667-(z-b)*.2559)
+    if(d<4.5&&z<425){
+      const w=(1-MathUtils.smoothstep(d,2.61,4.5))*(1-MathUtils.smoothstep(Math.abs(z-409),4,13))
+      return Math.min(h,h+w*(streamLevel(z)-.68-h))
+    }
+    return h
+  })
   for(const bridge of millBridges){
     const {x,z,c,t,edge,end,west,east}=bridge
     const r=Math.max(west,east)+edge+10

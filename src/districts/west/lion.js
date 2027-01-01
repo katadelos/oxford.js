@@ -1,6 +1,8 @@
 import {site} from '../../core/site.js'
-import {retain} from '../../core/placement.js'
-import {face,run,groundLevel,wall,brick,iron,stone,pi,sides} from '../../architecture/range.js'
+import {lionWheel,streamLevel} from '../../survey/backStream.js'
+import {raceWalls,breweryBridge} from '../../water/backStream.js'
+import {placed,retain} from '../../core/placement.js'
+import {face,run,groundLevel,iron,pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
 import {industrialFlue} from '../../architecture/industrial.js'
@@ -60,35 +62,15 @@ function chimney(){
 }
 
 function backStream(s){
-  // The Back Stream retains its own line and both breaks at bridges.
-  // POX0582104 predates the tun room. POX0081074 fixes its river side.
-  for(const course of [
-    [[-181,244],[-177,270],[-183,285],[-180,298],[-175,305],[-164,311],[-153,324],[-142,353.25]],
-    [[-139,361],[-130,393],[-121,427],[-118,439]],
-    [[-117,443],[-111,458],[-103,470],[-91,479],[-77,485]]]){
-    for(let i=1;i<course.length;i++){
-      const [x,z]=course[i-1],[X,Z]=course[i],w=Math.hypot(X-x,Z-z)
-      const a=Math.atan2(Z-z,X-x)
-      s.box((x+X)/2,.057,(z+Z)/2,w+.24,.104,4.86,'#48645e',-a)
-      s.obstacle((x+X)/2,(z+Z)/2,w,4.84,-a)
-      s.footprint((x+X)/2,(z+Z)/2,w,4.84,-a)
-      if(i>1)s.cyl(x,.055,z,2.43,2.43,.101,'#48645e',16)
-      for(const k of sides){
-        const u=(x+X)/2-k*2.42*Math.sin(a),v=(z+Z)/2+k*2.42*Math.cos(a)
-        s.box(u,.21,v,w+.98,.56,.38,'#8e785d',-a)
-        s.box(u,.52,v,w+1,.107,.5,stone,-a)
-      }
-    }
-  }
-  wall(-146.3,354.5,-138,352.1,1.06)
-  wall(-142.36,361.94,-134.2,359.65,2.91,brick)
+  raceWalls(s,17)
+  breweryBridge(s)
   // POX0081074: open parcels 73a/b south of the service ranges,
   // bounded on the east by the race. The later deep warehouse here
   // would close the F.B. Use a light, inferred timber boundary either
   // side of the landing. Carry the rails down the fall to the meadow.
   for(const [a,z,A,Z] of [[-125.07,427.42,-123.3,440.3],[-122,444.6,-126.31,445.82],
     [-126.31,445.82,-115.81,459.03],
-    [-115.81,459.03,-108.48,470.45],[-108.48,470.45,-92.7,481.75],
+    [-115.81,459.03,-108.48,470.45],[-108.48,470.45,-93.52,499.41],
     [-108.48,470.45,-207.26,484.72]]){
     const f=run(a,z,A,Z),wood=retain(f,'back-stream-rails')
     const n=Math.ceil(f.w/2.61),step=f.w/n
@@ -101,28 +83,26 @@ function backStream(s){
         wood.beam(x-step,groundLevel(f,x-step,0)+v,.06,x,y+v,.06,.102,'#887363')
     }
   }
-  wall(-123.3,440.3,-113,437.67,1.04)
-  wall(-122,444.6,-112.1,441.8,1.04)
 }
 
 // Woolley pl.8. The wheel sits in the west channel hard against the
 // wheel house. The masonry nose separates its tailrace from the bypass.
 // Diameter and exact station inferred. Keep the 24 boards of the model.
 function wheel(){
-  const yaw=Math.atan2(-34,9)
-  const s=site(0,0,-127.046,408.8,yaw),bearing=retain(s,'lion-wheel')
-  const depth=1.67,axis=1.834
+  const {x,z,y,yaw}=lionWheel,base=site(0,0,x,z,-yaw)
+  const s=placed(base,0,0,0,streamLevel(z)-base.datum),bearing=retain(s,'lion-wheel')
+  const depth=1.67,axis=y-s.datum
   const stone=material('rubble','#8e8168'),red='#8e3931'
   const b=building(face(s,0,depth/2),{id:'lion-brewery/wheel',period:1907,width:4.12,depth,eaves:3.82,
     wall:material('wood','#685441'),source:'Woolley, Oxoniensia 75, pl.8.',inferred:'Position along the race, diameter and spacing of floats and form of bearings.'})
   b.elevation('front',face(s,0,depth/2)).part('wheel',{x:0,y:axis,width:3.924,height:3.924,kind:'wheel'})
-  s.box(-.353,.552,.946,6.964,1.932,.384,stone)
-  s.box(-.353,1.536,.946,7.063,.125,.438,'#ae9975')
-  s.box(0,.666,-.994,5.733,1.987,.574,stone)
+  s.box(-.353,.448,.946,6.964,1.724,.384,stone)
+  s.box(-.353,1.372,.946,7.063,.125,.438,'#ae9975')
+  s.box(0,.418,-1.457,5.733,2.034,1.492,stone)
   for(const z of [-.941,.947]){
-    s.box(0,1.615,z,1.127,.209,.444,'#69513b')
+    s.box(0,axis-.123,z,1.127,.209,.444,'#69513b')
     s.cyl(0,axis,z,.218,.218,.417,red,12,0,pi/2)
-    for(const k of sides)bearing.box(k*.292,1.819,z,.066,.284,.288,iron)
+    for(const k of sides)bearing.box(k*.292,axis-.015,z,.066,.284,.288,iron)
   }
   s.cyl(0,axis,-.766,.128,.128,3.999,red,12,0,pi/2)
   for(const k of sides)bearing.cyl(0,axis,k*.565,.194,.194,.24,red,10,0,pi/2)

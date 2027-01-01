@@ -1,3 +1,4 @@
+import {cityMaltings} from './cityMaltings.js'
 import {gradeBay,tumblingBay,meadowPlots} from './tumblingBay.js'
 import {osneyWest,westTerraces} from './osneyWest.js'
 import {osneySouth} from './osneySouth.js'
@@ -446,40 +447,7 @@ export function* osney(s){
     const g=placed(s.level(-661,183+j*7),-661+j*.84,183+j*7,.128,0)
     for(let i=0;i<7;i++)g.box(0,.11+i*.186,0,8.16-rand(),.158,1.434,'#ad7951')
   }
-  // The sorting office on the later sheet replaced the industrial plots
-  // in 1930. Oxford Preservation Trust, Heritage Walks 4, p.25 describes
-  // Hanley’s 1883 maltings, three working floors and two barley lofts.
-  const malt=frontage(-428,382.7,-427.4,401.18)
-  malt.block(0,-22.91,18.49,45.82)
-  masonry(malt,0,6.08,-22.91,18.49,14.16,45.82,red,0,'brick')
-  // Five parallel roof spans, with vents in the storage lofts.
-  for(let i=0;i<5;i++){
-    const v=-4.58-i*9.16
-    malt.gable(0,13.16,v,18.49,3.44,9.16,brick)
-    for(const k of both)malt.box(0,14.88,v+k*2.29,18.8,.17,5.89,slate,0,0,k*.644)
-  }
-  for(const k of both){
-    const side=placed(malt,k*9.24,-22.91,k*pi/2,0)
-    for(let j=-7;j<=7;j++){
-      const u=j*2.91
-      if(j%3===0)side.box(u+1.43,6.47,.11,.381,13.09,.275,brick)
-      for(let i=0;i<5;i++){
-        const y=1.56+i*2.51
-        side.box(u,y,.082,1.34,1.09,.19,iron)
-        side.box(u,y+.61,.097,1.57,.179,.232,stock)
-        for(const t of both)side.box(u+t*.26,y,.204,.046,1.09,.072,ash)
-      }
-    }
-  }
-  for(let j=-2;j<=2;j++)for(let i=0;i<5;i++){
-    const y=1.6+i*2.51
-    if(!j){
-      malt.box(0,y,.14,2.09,2.39,.26,'#453129')
-      malt.box(0,y,.291,.07,2.29,.074,iron)
-    }else sash(malt,j*3.41,y,0,1.35,1.23)
-  }
-  malt.box(0,12.89,.9,.25,.29,2.51,iron)
-  malt.sign('CITY  MALTINGS',0,10.31,.343,9.36,.823,'#423229',cream)
+  cityMaltings()
   osneyBridges(s)
   // Keep the river walk and both ends of the footbridge open.
   for(const [a,b] of [[-723,309],[-737,323],[-788,332],[-809,355],[-790,469],[-879,410],[-867,432],[-707,195],[-713,139],[-706,112],[-699,78],[-675,35],[-667,-4]])tree(s,a,b,8+rand()*6)

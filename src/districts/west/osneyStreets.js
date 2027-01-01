@@ -1,3 +1,4 @@
+import {beckett,laneJunction} from '../../survey/becketStreet.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {schoolEast,schoolWest,crossings,seacourt,causewayWalk,returnRun} from './osneyLevels.js'
 
@@ -153,13 +154,7 @@ const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
 // Osney Lane. Only the footbridge continues across the railway.
 const laneWest=[-500.5,471.81],laneEast=[-444.5,462.19]
-export const laneApproach=[[laneEast,[-425,459]],4.5,true]
-// Beckett Street. The east path opens out opposite the west
-// churchyard gate. Infer the yard-side kerb from the siding boundary.
-export const beckett=profiledStreet([[-441.1,249.9,6.65,1.87,1.64],[-441,264,6.52,1.83,1.59],
-  [-440.1,302,6.3,1.75,1.51],[-437.8,353,6.18,2.13,1.44],
-  [-433.7,380,6.07,1.86,1.44],[-430,412,6.27,1.94,1.51],
-  [-425,459,6.65,1.84,1.62],[-418,484,6.65,1.78,1.71]],true)
+export const laneApproach=[[laneEast,laneJunction],4.5,true]
 export const osneyRoads=[
   botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
   // The 1914 school footbridge connects to the rear yard. Swan Street

@@ -1,3 +1,5 @@
+import {mitres} from '../../survey/streetProfile.js'
+import {thomasRoads} from '../../survey/thomasSurvey.js'
 import {retain} from '../../core/placement.js'
 import {run,face,sides,pi,stack,wall,pediment,iron,cream,brick,slate} from '../../architecture/range.js'
 import {portals} from '../../architecture/portal.js'
@@ -229,26 +231,46 @@ function community(){
   portal(arm.front,{id:'side',x:-6.28,width:1.21,height:2.56,cut:true})
   wall(-357.6,395.7,-356,440.54,1.93)
   wall(-356,440.54,-343.4,438.69,1.91)
-  wall(-322.84,355.13,-322.12,435.71,1.75)
+  // POX0081074. Start behind the convent's Hollybush return. Take
+  // the sweep of the back of the flags and return to the infirmary
+  // before Osney Lane. Keep the coping wholly behind that boundary.
+  const [line,,,profile]=thomasRoads[5],normal=mitres(line)
+  const boundary=line.map(([a,b],i)=>{
+    const d=profile[i].right+profile[i].width/2+.285
+    return [a+normal[i][0]*d,b+normal[i][1]*d]
+  })
+  const at=b=>{
+    const i=boundary.findIndex(p=>p[1]>=b)
+    const [x,z]=boundary[i-1],[X,Z]=boundary[i]
+    return [x+(X-x)*(b-z)/(Z-z),b]
+  }
+  const garden=[[-323.94,366.85],at(366.85),...boundary.filter(([,b])=>b>366.85&&b<434.7),
+    at(434.7),[-323.88,434.94]]
+  for(let i=1;i<garden.length;i++)wall(...garden[i-1],...garden[i],1.75,brick)
   wall(-361.18,390.76,-357.6,395.7,1.84)
 }
 
 function simonds(){
-  // The five-floor malt house on the north is the Becket Street range
-  // in osney.js. These are the lower depot buildings before 1930.
+  // OS Osney, Cattle Pens opposite. A short lodge, open court
+  // and then the long bottling hall. Carry the pitched roof over
+  // the whole range. The old west return cut across Becket Street.
   for(const [id,from,to,d,n,levels] of [
-    ['bottling',[-412.54,449.83],[-418.09,408.48],9.93,9,2],
+    ['bottling',[-407.28,450.89],[-412.57,422.07],9.44,7,2],
     ['barley',[-386.8,417.36],[-404.2,418.34],11.98,4,2],
     ['cellar',[-385,410],[-380.8,442.4],6.51,7,2],
     ['stores',[-374,413],[-373.48,438.74],6.43,5,1],
-    ['depot',[-406.7,446.94],[-408.99,424.18],4.35,5,1]]){
-    const {front}=industrialRange({id:'st-thomas/'+id,source,period:1907,from,to,depth:d,bays:n,levels,
+    ['depot',[-418.28,415.76],[-419.46,409.04],5.46,2,1]]){
+    const hall=id==='bottling'
+    const {left}=industrialRange({id:'st-thomas/'+id,source,period:1907,from,to,depth:d,bays:n,levels,
       wall:material('brick',id==='depot'?'#94503a':'#98583d'),rise:Math.min(d*.34,3.57),segmental:true,
-      floor:id==='barley'?3.89:levels===1?3.86:3.08,hoist:id==='bottling'?4:undefined,
-      graded:true,doors:n>5?[1,n-2]:[1],rearDoors:[],inferred:'Hoist, brickwork and service bays on the depot plan.'})
-    if(id==='depot')front.sign('SIMONDS',0,3.68,.134,7.24,.53,'#50332b',cream)
+      floor:id==='barley'?3.89:levels===1?3.86:3.08,hoist:hall?3:undefined,
+      graded:true,doors:n>5?[1,n-2]:[1],rearDoors:id==='depot'?[0]:[],
+      inferred:'Hoist, brickwork and service bays on the depot plan.'})
+    if(hall){
+      left.sign('SIMONDS',0,3.24,.134,7.24,.53,'#50332b',cream)
+    }
   }
-  wall(-411.84,450.34,-403.6,448.79,2.14,brick)
+  wall(-407.28,450.89,-403.6,448.79,2.14,brick)
   wall(-396.51,447.62,-363.11,441.34,2.14,brick)
   // POX0081074: two transverse ranges behind the malt house. Set
   // their long axes separately. The access from the east narrows

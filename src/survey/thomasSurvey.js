@@ -1,3 +1,4 @@
+import {laneJunction} from './becketStreet.js'
 import {profiledStreet,frontagePavement} from './streetProfile.js'
 // OS control grid, metres east of E451000 and south of N206500.
 // Road centrelines on the sheet. Widths exclude the footways.
@@ -41,7 +42,7 @@ export const thomasRoads=[
   // Osney Lane, Woodbine Place and the Hamel.
   // The school side has the broad walk. Woodbine narrows opposite
   // the crèche, opening past the garden wall (Street View, Mar 2026).
-  profiledStreet([[-425,459,5.9,1.64,1.33],[-392,453,5.76,1.58,1.23],
+  profiledStreet([[...laneJunction,5.9,1.64,1.33],[-392,453,5.76,1.58,1.23],
     [-353,447,5.72,1.61,1.37],[-314.7,439.7,5.9,1.8,1.78],[-285,433,5.72,1.79,2.12],
     [-263,428.3,5.47,1.74,2.01],[-245,424.7,5.14,1.47,1.94],[-222.7,418.7,4.35,1.16,1.5]],false),
   profiledStreet([[-280.7,345.7,4.8,1.63,1.79],[-278.3,361,4.71,1.38,1.63],

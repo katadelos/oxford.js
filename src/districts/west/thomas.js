@@ -10,7 +10,8 @@ import {hippedRange} from '../../architecture/hipped.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
 import {pavedApron} from '../../survey/pavedApron.js'
 import {thomasPassages} from '../../survey/thomasSurvey.js'
-import {border,spearFence} from '../../landscape/townGarden.js'
+import {yardPlot,yardRow} from './thomasJoinery.js'
+import {border,spearFence,flaggedPath} from '../../landscape/townGarden.js'
 import {gasStandard} from '../../architecture/lampStandards.js'
 import {dressHead,rainwater,doorstep,airBrick} from '../../architecture/terraceDetails.js'
 import {partyStack} from './jerichoWharfYards.js'
@@ -179,7 +180,11 @@ function cottages(id,from,to,houses,depth,eaves,tint,{attics=false,yards=false}=
   if(street==='osney-row')for(const p of plots)
     if(p.hand===-1&&p.index<houses-1)outlets.push(p.x+p.width/2)
   rainwater(front,eaves,-s.w/2,s.w/2,outlets)
-  rainwater(rear,eaves,-s.w/2,s.w/2,plots.filter(p=>p.hand===1).map(p=>-p.x))
+  // The crèche abuts the first two houses. Keep a blind party wall
+  // there instead of burying their outshuts and windows inside No. 1.
+  const abuts=p=>street==='woodbine'&&p.index<2
+  const courts=plots.filter(p=>!abuts(p)).reverse()
+  rainwater(rear,eaves,-s.w/2,s.w/2,courts.filter(p=>p.hand===1).map(p=>-p.x))
   for(const plot of plots){
     const {id,x,door:entry,window,party,index,hand,width}=plot
     rowFront(front,street,plot,eaves)
@@ -191,6 +196,7 @@ function cottages(id,from,to,houses,depth,eaves,tint,{attics=false,yards=false}=
     }else if(party!==null||index===plots.length-1&&hand===1){
       partyStack(s,party??x+width/2-.82,eaves+rise,-depth/2,party!==null)
     }
+    if(abuts(plot))continue
     rear.opening({...cottageLight,id:id+'-chamber',x:-window,y:eaves-1.49})
     rear.opening({...cottageLight,id:id+'-kitchen',x:-window,y:1.48,height:1.28})
     if(!yards){
@@ -199,8 +205,7 @@ function cottages(id,from,to,houses,depth,eaves,tint,{attics=false,yards=false}=
       doorstep(rear,-entry,sill,.89,hand)
       continue
     }
-    // Opposed pairs of rear wings leave the central strip open. The
-    // Woodbine end is shorter to leave the crèche return in the clear.
+    // Opposed pairs of rear wings leave the central strip open.
     const length=index===0?2.03:3.14,u=-x-hand*(width/2-.96)
     const sc=face(rear,u,0)
     const wing=material('brick',tint),fall=length*.25
@@ -216,16 +221,23 @@ function cottages(id,from,to,houses,depth,eaves,tint,{attics=false,yards=false}=
     row.elevation(id+'-flank',flank,{...skin,width:length})
       .door({id:'yard',width:.87,height:2.1,kind:'boarded',paint:'#494e44'})
     rainwater(end,2.57,-.955,.955,[-.791*hand])
-    if(index>0){
-      const edge=-x+width/2
-      rear.box(edge,.57,2.88,.136,1.56,5.76,material('brick','#874e3e'))
-      for(let j=0;j<26;j++){
-        const z=(j+.5)*5.76/26
-        rear.box(edge,1.391,z,.18,.085,5.76/26-.006,'#9b5943')
-        rear.box(edge,1.436,z,.15,.015,5.76/26-.006,'#b06647')
+  }
+  if(yards){
+    const depth=x=>street==='woodbine'?4.08+.079*(x+s.w/2):5.908
+    const ends=courts.map(p=>-p.x-p.width/2)
+    ends.push(-courts.at(-1).x+courts.at(-1).width/2)
+    const returnBeds=['low','pear','frame','low','pear','frame']
+    const gates=courts.map(({x,hand,width,index})=>{
+      const u=-x+hand*(width/2-2.513)
+      if(street!=='osney-row'){
+        const v=u-hand*1.553,d=depth(v)-3.835
+        if(d>.78)yardPlot(rear,v,3.42+d/2,1.467,d,
+          (street==='woodbine'?'low':returnBeds[index]))
       }
-      rear.block(edge,2.88,.137,5.76,false)
-    }
+      flaggedPath(rear,u,.021,depth(u)+.09,1.009,.072,.036)
+      return [u,hand]
+    })
+    yardRow(rear,ends.map(x=>[x,x,depth(x)]),gates)
   }
 }
 
@@ -291,7 +303,6 @@ export function thomas(s){
   for(const [i,plant] of plots.entries()){
     const x=(4-i)*osney.w/9,hand=i%2?-1:1
     border(s,back,x-hand*1.207,4.526,1.91,2.115,plant,hand)
-    pavedApron(back,x+hand*.041-.51,.03,1.02,4.93,2,6,.071,.048)
   }
   const garden=run(-282.4,375.5,-283.42,370.98)
   border(s,garden,0,-2.37,3.47,2.91,'fruit')

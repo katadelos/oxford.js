@@ -38,7 +38,5 @@ function cheek([x,z],[u,v],width){
 const outlet=streamLine.at(-1)
 export const mouths=[
   [lower[0],west[0],cheek(lower[0],lower[1],17)],
-  [outlet,east.at(-1),cheek(outlet,[-76,520],15)],
-  // Back stream in lion.js ends square at (-77,485), heading ESE.
-  [[-76.18,482.72],[-78.07,487.2],[-75.97,488.04]]
+  [outlet,east.at(-1),cheek(outlet,[-76,520],15)]
 ]
