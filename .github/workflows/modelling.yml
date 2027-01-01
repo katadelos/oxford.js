@@ -25,7 +25,7 @@ jobs:
       - name: Restore prepared OS sheets
         uses: actions/cache@v4
         with:
-          path: .cache/oxford/atlas
+          path: .cache/oxford/builds/compiler/.cache/oxford/atlas
           key: atlas-${{ runner.os }}-${{ hashFiles('tools/atlas.py', 'tools/oxreference.py', 'tools/oxhatch.py', 'tools/oxnative.py', 'src/viewer/map.js', 'assets/maps/**') }}
           restore-keys: |
             atlas-${{ runner.os }}-

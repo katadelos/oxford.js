@@ -44,6 +44,8 @@ def explain(args):
         raise ValueError("Use the result ID printed by the command")
     path = REPORTS / (args.run + ".json")
     if not path.is_file():
+        path = next((CACHE / "workers/jobs").glob("*/results/" + args.run + ".json"), path)
+    if not path.is_file():
         raise ValueError("No cached result " + args.run)
     saved = json.loads(path.read_bytes())
     if (args.limit is not None and args.limit < 1) or args.offset < 0:
@@ -58,7 +60,7 @@ def explain(args):
             raise ValueError("No matching previous pass")
         refs = set(saved[change]) if change else None
         if args.removed:
-            saved = json.loads((REPORTS / (saved["previous"] + ".json")).read_bytes())
+            saved = json.loads((path.parent / (saved["previous"] + ".json")).read_bytes())
         rows = {}
         skip = args.offset
         for ref, item in saved["items"].items():
@@ -225,10 +227,14 @@ def summary(args, result, generation=None):
         return result
     scope = {k: v for k, v in vars(args).items() if k not in ("out", "output", "full", "queue") and not k.startswith("_")}
     if op == "street":
-        scope = keep(scope, "command name scene desktop physical detail_loss selectionKey session paired")
+        scope = keep(scope, "command name worker scene desktop physical detail_loss selectionKey session paired")
     if op == "audit" and args.replay:
         scope = keep(scope, "command scene session replay selectionKey")
-    previous = REPORTS / (key(json.dumps(scope, sort_keys=True, default=str)) + ".last")
+    reports = REPORTS
+    if getattr(args, "worker", None):
+        from oxworker import job_for
+        reports = job_for(args.worker) / "results"
+    previous = reports / (key(json.dumps(scope, sort_keys=True, default=str)) + ".last")
     if hasattr(args, "_all_findings"):
         result["findings"] = args._all_findings
     if hasattr(args, "_street_hits"):
@@ -256,7 +262,7 @@ def summary(args, result, generation=None):
                                     new=added[:5], absent=gone[:5])
             tmp = previous.with_suffix(".tmp")
             tmp.write_text(json.dumps(dict(run=run, ids=list(items), values=values)))
-        (REPORTS / (run + ".json")).write_text(json.dumps(saved, ensure_ascii=False, allow_nan=False))
+        (reports / (run + ".json")).write_text(json.dumps(saved, ensure_ascii=False, allow_nan=False))
         if op in ("audit", "lint", "sheet", "component", "street"):
             tmp.replace(previous)
     return out

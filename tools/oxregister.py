@@ -50,11 +50,13 @@ def graph(root, cache, override=None, *, staged=None):
                 if signature(files[k]) != stamps[k]:
                     raise ValueError("Source changed while indexing " + k)
                 modules[k] = dict(item, stamp=stamps[k])
+                if os.environ.get("OXFORD_WORKER_JOB"):
+                    modules[k]["baseSymbols"] = prior.get(k, {}).get("symbols", [])
         if staged:
             # Only a validated sync can publish this index with its files.
             # A failed attempt may have left a different index in staging.
             staged.unlink(missing_ok=True)
-        if (changed or modules.keys() != prior.keys()) and (not override or staged):
+        if (changed or modules.keys() != prior.keys()) and (not override or staged) and not os.environ.get("OXFORD_WORKER_JOB"):
             atomic(staged or path, dict(parser=signature(parser), modules=modules))
     return modules
 
@@ -73,11 +75,11 @@ def dependencies(modules, roots):
         seen[name] = item["stamp"]
         for dep, line, imports in item["imports"]:
             if dep not in modules:
-                raise ValueError(f"{name}:{line} imports missing {dep}. Include both files in scene sync.")
+                raise ValueError(f"{name}:{line} imports missing {dep}. Include both files in the same edit.")
             if "error" not in modules[dep]:
                 missing = set(imports) - set(modules[dep]["symbols"])
                 if missing:
-                    raise ValueError(f"{name}:{line} needs {', '.join(sorted(missing))} from {dep}. Check the export or sync both files.")
+                    raise ValueError(f"{name}:{line} needs {', '.join(sorted(missing))} from {dep}. Check the export and include both files.")
             pending.append(dep)
     return seen
 
@@ -100,6 +102,8 @@ def scene_routes():
     from oxregistry import routing
     pin = os.environ.get("OXFORD_PINNED")
     data = json.loads((Path(pin) / "inputs.json").read_bytes()) if pin else {}
+    if job := os.environ.get("OXFORD_WORKER_JOB"):
+        data["synced"] = list(json.loads((Path(job) / "revision.json").read_bytes()))
     return data["routing"] if "routing" in data else routing(), set(data.get("synced", []))
 
 

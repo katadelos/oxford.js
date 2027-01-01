@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 from paths import ROOT
-from oxsession import browser_env, lock
+from oxsession import browser_env
 
 SITE = ROOT / 'dist/pages'
 TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-target').resolve()
@@ -24,6 +24,8 @@ MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'actors.bin',
            'steps.bin')
+LINK_TOOLS = {'tools/build-city.cjs', 'tools/district-modules.cjs',
+              'tools/district-edit.cjs', 'tools/district-colours.cjs'}
 
 
 def compiler_markup(html):
@@ -154,9 +156,7 @@ def compile_viewer(site, last, changed, packets):
     # imports are unchanged. A city miss need not invalidate the hosted JS.
     recipes = last.get('bundle_inputs', {})
     bundle_inputs = {}
-    link_tools = {'tools/build-city.cjs', 'tools/district-modules.cjs',
-                  'tools/district-edit.cjs', 'tools/district-colours.cjs'}
-    if changed.isdisjoint(link_tools) and not any(key.startswith('.cache/') for key in changed):
+    if changed.isdisjoint(LINK_TOOLS) and not any(key.startswith('.cache/') for key in changed):
         for name in BUNDLES:
             if name in recipes and changed.isdisjoint(recipes[name]):
                 bundle_inputs[name] = recipes[name]
@@ -266,27 +266,35 @@ def build_inputs(files, manifest, kind):
     # Changing an interface or shader does not invalidate a physical city.
     if kind == 'survey':
         return files
+    # core/build.rs checks all four generated bindings even on a native build.
+    # Other bridge sources only feed WebAssembly. The runner and the physical
+    # baker feed the native build, whose published city is a viewer input.
+    used = {'tools/sim-cargo', 'tools/sim-protocol.py', 'src/engine/simulation/protocol.js',
+            'sim/protocol.json', 'sim/bridge/include/OxfordProtocol.h', 'sim/bridge/src/layout.rs',
+            'tools/build.py', 'tools/build_assets.py'}
+    used.update(key for key in files if key.startswith('sim/') and key.count('/') == 1)
     if kind == 'world':
-        used = set(manifest.get('dependencies', ()))
+        used.update(manifest.get('dependencies', ()))
         used.update(manifest.get('simulation', {}).get('inputs', ()))
         used.update(manifest.get('units', {}).get('sources', ()))
-        used.update(('tools/build_assets.py', 'tools/build.py', 'tools/compiled-world.cjs',
-                     'tools/landscape/compile.mjs', 'tools/landscape/compile.rs', 'tools/sim-cargo'))
-        return {k: v for k, v in files.items() if k in used or k.startswith(('.cache/', 'sim/'))}
-    used = {'tools/loader.js', 'src/engine/capacity.js', 'src/survey/plates.js',
-            'src/engine/simulation/bridgeWorker.js', 'tools/sim-protocol.py'}
+        used.update(('tools/compiled-world.cjs', 'tools/landscape/compile.mjs', 'tools/landscape/compile.rs'))
+        return {k: v for k, v in files.items()
+                if k in used or k.startswith(('.cache/', 'sim/core/', 'sim/bake/', 'sim/cli/'))}
+    used.update(LINK_TOOLS)
+    used.update(('tools/loader.js', 'src/engine/capacity.js', 'src/survey/plates.js',
+                 'src/engine/simulation/bridgeWorker.js', 'sim/bridge/Cargo.toml', 'sim/bridge/build.rs'))
     for inputs in manifest.get('bundle_inputs', {}).values():
         used.update(inputs)
-    return {k: v for k, v in files.items() if k in used or not k.startswith(('src/', 'tools/'))
-            or k in ('tools/build.py', 'tools/build_assets.py', 'tools/build-city.cjs', 'tools/sim-cargo')}
+    return {k: v for k, v in files.items() if k in used or k.startswith(('sim/core/', 'sim/bridge/src/'))
+            or not k.startswith(('src/', 'tools/', 'sim/'))}
 
 
-def compiler_inputs():
+def compiler_inputs(root=ROOT):
     executables = {}
     for command in ('node', 'rustc', os.getenv('CHROME')):
         if command and (exe := shutil.which(command)):
             executables[exe] = stamp(Path(exe))
-    return dict(layout=VERSION, markup=compiler_markup((ROOT / 'index.html').read_text()), executables=executables)
+    return dict(layout=VERSION, markup=compiler_markup((root / 'index.html').read_text()), executables=executables)
 
 
 @contextmanager
@@ -343,14 +351,19 @@ def compile_world(temp, last, changed, compiler, changes):
     before = open_world() if last else None
     previous = last.get('units')
     patch = None
-    if previous and changed and changed.issubset(previous['sources']):
-        patch = compile_units(temp / 'units', last, changed)
+    # A mixed edit can patch a street and rebuild the runner independently.
+    # Keep the full change set for the physical bake below.
+    if previous:
+        survey = changed.intersection(last['dependencies'])
+        survey.update(changed.intersection(previous['sources']))
+        survey.update(key for key in changed if key.startswith('.cache/') or key == 'tools/build_assets.py')
+        if survey and survey.issubset(previous['sources']):
+            patch = compile_units(temp / 'units', last, survey)
     if patch is not None:
         units = dict(previous, data=patch['data'], state=patch['state'])
         dependencies = last['dependencies']
         manifest, objects = revise_directory(temp / 'units', patch['packets'])
-    elif previous and changed.isdisjoint(last['dependencies']) and not any(
-            key.startswith('.cache/') or key == 'tools/build_assets.py' for key in changed):
+    elif previous and not survey:
         manifest, objects = before, {}
         units, dependencies = previous, last['dependencies']
         print('Reusing terrain and streets')
@@ -397,7 +410,12 @@ def build(kind):
             last = {}
     before = build_inputs(files, last, kind)
     previous = last.get('inputs', {})
-    if last and previous == before and (kind != 'world' or (TARGET / 'release/oxford-run').is_file()):
+    required = {'world': ('release/oxford-run', 'release/oxford-bake'),
+                'viewer': ('wasm32-unknown-unknown/release/oxford_bridge.wasm',)}
+    def binaries():
+        return {f: stamp(TARGET / f) if (TARGET / f).is_file() else None for f in required.get(kind, ())}
+
+    if last and previous == before and (survey or last.get('binaries') == binaries()):
         print(f'Oxford {kind} is up to date')
         return
 
@@ -430,7 +448,8 @@ def build(kind):
                 raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
             print(f'{target.name.title()} {size / 2**20:.1f} MiB total')
         pending = temp / 'build.json'
-        pending.write_text(compact(dict(inputs=before, outputs=published, compiler=compiler, **metadata)))
+        pending.write_text(compact(dict(inputs=before, outputs=published, compiler=compiler,
+                                        binaries=binaries(), **metadata)))
         with publish(temp) as replace:
             if kind == 'world' and not (temp / 'world/manifest.json').exists():
                 replace(temp / 'world/world.oxcity', WORLD / 'world.oxcity')
@@ -447,11 +466,17 @@ if __name__ == '__main__':
     targets.add_argument('--survey', action='store_true')
     targets.add_argument('--world', action='store_true')
     args = parser.parse_args()
-    with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
-        subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
-        if args.survey:
-            build('survey')
-        else:
-            build('world')
-            if not args.world:
-                build('viewer')
+    if os.environ.get('OXFORD_FROZEN_BUILD') != '1':
+        from oxbuild import request
+        try:
+            print(json.dumps(request('survey' if args.survey else 'world' if args.world else 'build')))
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            sys.exit(f"Oxford build: {exc}")
+        sys.exit(0)
+    subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
+    if args.survey:
+        build('survey')
+    else:
+        build('world')
+        if not args.world:
+            build('viewer')

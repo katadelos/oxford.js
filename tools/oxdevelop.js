@@ -189,6 +189,9 @@ async function load({id,versions,action,selection}){
   }
   if(action==='register')return {registration,sites}
   if(selection.infill?.length)units.push(await localInfill(selection.infill,updates))
+  // The base may lack an edited building ID. Physics compares whole
+  // builders and never needs elevations, drawing joins or camera targets.
+  if(action==='streetPhysics')return {neighbours:units}
   const hits=units.flatMap(unit=>unit.models.filter(b=>b.id===id).map(model=>({unit,model})))
   // An explicit call has no registry IDs. The live children still own
   // junctions and warnings, including those beyond the requested window.
@@ -255,6 +258,7 @@ async function construct(req){
 export async function query(req){
   if(req.action==='register')return construct(req)
   const {unit,model,neighbours,updates,buildMs,detail,built,joins}=await construct(req)
+  if(req.action==='streetPhysics')return (await import('./oxphysics.js')).measure(neighbours,req)
   if(req.action==='streetInventory')return {inventory:(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)}
   if(req.action==='street'){
     if(!req.poses.length){

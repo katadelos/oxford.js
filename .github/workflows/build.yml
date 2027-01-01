@@ -39,7 +39,7 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
       - uses: actions/cache@v5
         with:
-          path: .cache/oxford/city
+          path: .cache/oxford/builds/compiler/.cache/oxford/city
           key: city-packets-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
           restore-keys: city-packets-${{ runner.os }}-${{ runner.arch }}-
       - run: make build

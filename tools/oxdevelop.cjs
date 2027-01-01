@@ -4,7 +4,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const trace=require('./oxtrace.cjs')
 const underlays=new Set(),surveys=new Set()
 const watched=new Map(),parents=new Map(),versions={},pages=new Map()
-let serial=0,restart=0,server,origin
+let serial=0,restart=0,server,origin,lastPoll=-Infinity
 function stamp(file){
   const stat=fs.statSync(file,{throwIfNoEntry:false})
   return stat&&stat.mtimeMs+':'+stat.size
@@ -63,6 +63,7 @@ function serve(req,res){
   const url=new URL(req.url,origin)
   if(url.origin!==origin)return fail(403)
   if(url.pathname==='/changes'){
+    lastPoll=performance.now()
     res.setHeader('Content-Type','application/json')
     return res.end(JSON.stringify(changes()))
   }
@@ -84,7 +85,7 @@ function serve(req,res){
     return res.end(JSON.stringify(url.pathname==='/cached'?hits[0]:hits))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/plants\/bark\.jpg|assets\/materials\/scans\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/plants\/bark\.jpg|assets\/materials\/scans\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity|survey-units|sim-decks)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])
@@ -139,13 +140,16 @@ exports.command=async(req,browser)=>{
   if(req.action==='develop')return {url:origin+'/?'+params}
   const begin=Date.now()
   let entry=pages.get(req.touch)
-  if(!entry||entry.page.isClosed()||entry.restart!==state.restart){
+  // Imports with new version suffixes cannot be unloaded individually.
+  // Recycle a pooled page between inspections before its graph grows indefinitely.
+  if(!entry||entry.page.isClosed()||entry.restart!==state.restart||
+    process.env.OXFORD_WORKER_JOB&&serial-entry.birth>=48){
     await entry?.page.close()
     const page=await browser.newPage({hasTouch:req.touch})
     page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
     page.on('pageerror',e=>console.error(e))
     page.on('response',r=>{if(!r.ok())console.error(r.status(),r.url())})
-    entry={page,restart:state.restart,errors:[]}
+    entry={page,birth:serial,restart:state.restart,errors:[]}
     page.on('response',r=>{if(!r.ok())entry.errors.push(r.status()+' '+r.url())})
     page.on('pageerror',e=>entry.errors.push(e.message))
     pages.set(req.touch,entry)
@@ -164,4 +168,5 @@ exports.command=async(req,browser)=>{
   }
 }
 exports.clear=()=>pages.clear()
+exports.sincePoll=()=>performance.now()-lastPoll
 exports.stop=()=>server?.close()

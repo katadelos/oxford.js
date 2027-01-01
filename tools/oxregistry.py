@@ -580,6 +580,19 @@ def workshop_units():
     return sorted(set(PLOTS.values()) | {unit for _, units in GROUPS for unit in units})
 
 
+def worker_scope(registry, units, coverage):
+    if not os.environ.get("OXFORD_WORKER_JOB"):
+        return
+    from oxregister import dependencies
+    inputs = dependencies(registry.modules, [source(u) for u in units])
+    outside = sorted(k for k in registry.moved if k.startswith("src/") and k not in inputs)
+    if outside:
+        coverage["outsideBuilders"] = outside
+    new = [list(u) for u in units if u[1] not in registry.modules[source(u)].get("baseSymbols", [u[1]])]
+    if new:
+        coverage["newBuilders"] = new
+
+
 def street_units(bounds=None, *, building=None, session="registry", gap=3, touch=True):
     """Resolve by measured outlines in this scene, including generated IDs."""
     registry = Registry(session, touch)
@@ -594,6 +607,7 @@ def street_units(bounds=None, *, building=None, session="registry", gap=3, touch
     units, hits, coverage, infill = street_context(registry, window, current)
     if not units and not infill:
         raise ValueError("No replayable workshop plots or obstacles in these bounds. Check the city survey.")
+    worker_scope(registry, units, coverage)
     return dict(units=sorted(units, key=lambda u:u[:2]), context=True, ids=sorted(hits),
                 bounds=bounds, surveyCurrent=current, coverage=coverage, infill=infill)
 
@@ -679,6 +693,7 @@ def production_units(builders, bounds, *, session="registry", touch=True, contex
     selection = dict(units=units, calls=calls, builders=targets, context=context, ids=[],
                      bounds=bounds, coverage=coverage, infill=[])
     if not context:
+        worker_scope(registry, units, coverage)
         return selection
 
     # Seed the ordinary neighbourhood search with these exact calls. Never
@@ -695,6 +710,7 @@ def production_units(builders, bounds, *, session="registry", touch=True, contex
     current = current_survey()
     nearby, hits, coverage, infill = street_context(registry, window, current)
     selected = registry.selection(units + sorted(nearby))
+    worker_scope(registry, selected, coverage)
     selection.update(units=selected, ids=sorted(hits), surveyCurrent=current, coverage=coverage, infill=infill)
     return selection
 

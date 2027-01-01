@@ -118,12 +118,23 @@ class Session:
         if not commit and (pinned := os.environ.get("OXFORD_PINNED")):
             self.root = Path(pinned) / "root"
             self.cache = Path(pinned) / self.cache.relative_to(CACHE)
-        self.lock = self.cache / "lock"
-        self.address = self.cache / "scene.sock"
+        server = self.cache
+        if not commit and (worker := os.environ.get("OXFORD_WORKER_JOB")):
+            # Screens and comparisons belong to the author. The browser and
+            # module registry belong to the leased slot, irrespective of session.
+            server = Path(pinned) / "live"
+            if session is not None:
+                self.cache = Path(worker) / "views" / session
+        self.lock = server / "lock"
+        self.address = server / "scene.sock"
+        if os.environ.get("OXFORD_VERIFY_GENERATION"):
+            # The verifier and its children share the frozen root as cwd. A
+            # deep checkout can exceed Darwin's limit even for a hashed name.
+            self.address = self.address.relative_to(ROOT)
         if len(os.fsencode(self.address)) >= 103:
             from hashlib import blake2s
-            self.address = CACHE / (blake2s(os.fsencode(self.cache), digest_size=10).hexdigest() + ".sock")
-        self.log = self.cache / "server.log"
+            self.address = CACHE / (blake2s(os.fsencode(server), digest_size=10).hexdigest() + ".sock")
+        self.log = server / "server.log"
         self.snapshot = self.cache / "survey.json"
         self.state = self.cache / "inputs.json"
 

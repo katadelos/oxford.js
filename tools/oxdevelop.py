@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
-from oxboards import atomic, capture, publish, save_png
+from oxboards import atomic, capture, publish, save_png, tiles_path
 from oxregistry import surveyed, surroundings
 from oxsession import CACHE, TOOLS, Session, lock
 
@@ -126,7 +126,7 @@ def elevation_image(building, elevation, path, size, plane=None):
 
 def sheet(args, results, previous, folder, title):
     """Publish one board only after every variant has returned complete pixels."""
-    tiles = CACHE / "tiles"
+    tiles = tiles_path()
     rows, changed = [], []
     for result in results:
         variant = result.get("variant", "")
@@ -501,7 +501,7 @@ def open_work(args):
                   owner=model.get("declaration") or model.get("owner") or data.get("owner"), bounds=data.get("bounds"),
                   neighbours=data.get("neighbours", []), elevations=rows,
                   components=[item for item in catalog() if item["building"] == building],
-                  claims={k: t for k, t in tasks.items() if data.get("bounds") and overlaps(t["bounds"], data["bounds"], args.gap)},
+                  claims={k: t for k, t in tasks.items() if data.get("bounds") and t.get("bounds") and overlaps(t["bounds"], data["bounds"], args.gap)},
                   references={name: {k: item[k] for k in ("role", "source", "date", "file") if k in item}
                               for name, item in evidence["selection"].items()},
                   referenceSheet=evidence["sheet"], schedule=evidence["schedule"],

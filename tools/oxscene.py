@@ -1,5 +1,8 @@
 """Pinned modelling inputs. A fork shares only files already frozen in another scene."""
 from contextlib import contextmanager
+import ctypes
+import errno
+import sys
 import fcntl
 import json
 import os
@@ -11,6 +14,18 @@ import tempfile
 from oxsession import CACHE, ROOT, Session, lock, scene_inputs, stamp
 
 BASE = CACHE / "scenes"
+_clone = ctypes.CDLL(None, use_errno=True).clonefile if sys.platform == "darwin" else None
+
+
+def snapshot_file(src, dst):
+    """A writable snapshot must never alias its source, even for one edit."""
+    if _clone:
+        if _clone(os.fsencode(src), os.fsencode(dst), 0) == 0:
+            return
+        error = ctypes.get_errno()
+        if error not in (errno.ENOTSUP, errno.EXDEV):
+            raise OSError(error, os.strerror(error), str(src))
+    shutil.copy2(src, dst)
 
 
 def folder(name):
@@ -141,7 +156,7 @@ def create(name, parent):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if (root / item).is_symlink():
                     raise ValueError("Symlink in scene: " + item)
-                (os.link if link else shutil.copy2)(root / item, dst)
+                (os.link if link else snapshot_file)(root / item, dst)
         inherited = False
         if parent:
             with pinned(parent) as data:

@@ -1,4 +1,12 @@
-use oxford_sim::City;
+// Compile precisely the same survey types, codec and checks as the reader.
+// The spatial index is skipped by serde and only built on the runtime side.
+type Space = ();
+#[allow(dead_code)]
+#[path = "../../core/src/city.rs"]
+mod city;
+#[path = "../../core/src/protocol.rs"]
+pub mod protocol;
+use city::City;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},

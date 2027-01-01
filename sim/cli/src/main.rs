@@ -1,5 +1,7 @@
 //! Native offline host. Commands, physics and checkpoint semantics live in oxford-sim.
 mod doorways;
+#[cfg(unix)]
+mod resident;
 use oxford_sim::{City, Command, Config, Event, HZ, Simulation, Stop};
 use serde_json::{Value, json};
 use std::{
@@ -46,8 +48,7 @@ fn metres(s: &str) -> Result<i32> {
     }
     Ok((x * 1000.).round() as i32)
 }
-fn parse() -> Result<Options> {
-    let mut args = env::args().skip(1);
+fn parse(mut args: impl Iterator<Item = String>) -> Result<Options> {
     let mut o = Options {
         world: PathBuf::new(),
         config: Config::default(),
@@ -340,7 +341,11 @@ fn run(city: Arc<City>, o: &Options, index: u32) -> Result<Value> {
     Ok(result)
 }
 fn execute() -> Result<Value> {
-    let o = parse()?;
+    #[cfg(unix)]
+    if env::args().nth(1).as_deref() == Some("--resident") {
+        return resident::serve();
+    }
+    let o = parse(env::args().skip(1))?;
     let bytes = fs::read(&o.world).map_err(|e| {
         format!(
             "Cannot open {} ({e}). Run make sim-world.",
@@ -349,6 +354,9 @@ fn execute() -> Result<Value> {
     })?;
     let city = Arc::new(City::decode(&bytes)?);
     drop(bytes);
+    execute_with(city, o)
+}
+fn execute_with(city: Arc<City>, o: Options) -> Result<Value> {
     if o.doorways {
         return Ok(doorways::probe(&city));
     }

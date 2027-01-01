@@ -93,8 +93,10 @@ async function load(kind,force=[],fresh=false){
       try{
         if(name==='landscape.wasm'){
           const repo=path.resolve(__dirname,'..')
-          require('node:child_process').execFileSync('make',['sim-wasm'],{cwd:repo})
           const wasm=path.join(repo,'.cache/oxford/cargo-target/wasm32-unknown-unknown/release/oxford_bridge.wasm')
+          if(process.env.OXFORD_VERIFY_GENERATION){
+            if(!fs.existsSync(wasm))throw Error('This build has no landscape WebAssembly. Use a build or mac generation for drawing, or street --numeric for compiled paths.')
+          }else require('node:child_process').execFileSync('make',['sim-wasm'],{cwd:repo})
           files.set(wasm,stamp(wasm))
           return await route.fulfill({path:wasm,contentType:'application/wasm'})
         }
@@ -219,9 +221,23 @@ async function dispatch(req){
     phases:{loadMs:loaded-startedAt,drawMs:drawn-loaded,writeMs:Date.now()-drawn}}
 }
 
-// Keep the edit loop warm without leaving a full Chromium city resident
-// in every scratch checkout. The next survey can reuse the disk snapshot.
-let queue=Promise.resolve(),idle
+// A live editor polls over HTTP independently of CLI requests. Release
+// headless pages after three minutes and retire both listeners once quiet.
+const idleMs=180000
+let queue=Promise.resolve(),idle,pending=0,stopping=false
+function scheduleIdle(delay=idleMs){
+  clearTimeout(idle)
+  if(pending||stopping)return
+  idle=setTimeout(()=>{
+    queue=queue.then(async()=>{
+      if(pending||stopping)return
+      const remaining=idleMs-(develop?.sincePoll()??Infinity)
+      if(remaining<=0)return stop()
+      scheduleIdle(remaining)
+      if(browser)await releaseBrowser()
+    })
+  },delay)
+}
 async function releaseBrowser(){
   develop?.clear()
   pages.clear()
@@ -230,11 +246,21 @@ async function releaseBrowser(){
 }
 const server=net.createServer({allowHalfOpen:true},client=>{
   let input=''
+  pending++
+  clearTimeout(idle)
+  client.setTimeout(30000,()=>client.destroy())
+  client.once('close',()=>{
+    if(!input.includes('\n')){
+      pending--
+      scheduleIdle()
+    }
+  })
   client.on('error',()=>{})
   client.setEncoding('utf8')
   client.on('data',chunk=>{
     input+=chunk
     if(!input.includes('\n'))return
+    client.setTimeout(0)
     client.pause()
     const queued=Date.now()
     clearTimeout(idle)
@@ -247,15 +273,16 @@ const server=net.createServer({allowHalfOpen:true},client=>{
         reply={ok:true,...await dispatch(req)}
       }catch(error){reply={ok:false,error:error.message}}
       client.end(JSON.stringify({...reply,pid:process.pid,queueMs:start-queued,elapsedMs:Date.now()-start})+'\n')
+      pending--
       if(req?.op==='stop')await stop()
-      else if(browser)idle=setTimeout(()=>{
-        queue=queue.then(releaseBrowser)
-      },180000)
+      else scheduleIdle()
     })
   })
   client.on('end',()=>{if(!input.includes('\n'))client.end()})
 })
 async function stop(){
+  if(stopping)return
+  stopping=true
   clearTimeout(idle)
   develop?.stop()
   server.close()
@@ -264,7 +291,7 @@ async function stop(){
 process.umask(0o077)
 process.once('SIGINT',stop)
 process.once('SIGTERM',stop)
-server.listen(socket)
+server.listen(socket,()=>scheduleIdle())
 
 // Runs in Chromium. Grid metres increase east/south; camera bearings
 // increase clockwise from grid north. Each shot uses the same instant.

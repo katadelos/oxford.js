@@ -2,6 +2,7 @@
 """Survey, measure and verify Oxford geometry from the local checkout."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -168,8 +169,11 @@ def parser():
             p.add_argument("--years", type=int, nargs=2, metavar=("FIRST", "LAST"))
             p.add_argument("--ocr", action="store_true")
         if op == "work":
-            p.add_argument("action", choices=["list", "open", "claim", "neighbours", "release"])
+            p.add_argument("action", choices=["list", "open", "claim", "neighbours", "release", "owners", "status"])
             p.add_argument("name", nargs="?")
+            p.add_argument("extra_files", nargs="*", metavar="FILE")
+            p.add_argument("--files", nargs="+", metavar="FILE", help="claim checkout-relative source paths")
+            p.add_argument("--thread", help="claim owner, defaults to CODEX_THREAD_ID")
             p.add_argument("--baseline", action="store_true", help="with open, capture a compact touch baseline")
             oxdevelop.session_option(p)
             p.add_argument("--modules", nargs="+")
@@ -195,6 +199,12 @@ def parser():
     p.add_argument("--field", action="append", metavar="/PATH", help="extract a field by JSON Pointer, repeatable")
     p.add_argument("--limit", type=int, help="maximum number of findings or selected array entries")
     p.add_argument("--offset", type=int, default=0, help="skip matching findings or selected array entries")
+    import oxworker
+    root.add_argument("--worker", default=os.environ.get("OXFORD_WORKER"), help="author's private model edits")
+    oxworker.parser(commands)
+    import oxbuild, oxverify
+    oxbuild.parser(commands)
+    oxverify.add_options(commands)
     scene = commands.add_parser("scene", help="pin an independent copy of current model inputs")
     actions = scene.add_subparsers(dest="action", required=True)
     for action in ("create", "sync", "status"):
@@ -213,10 +223,31 @@ def parser():
 
 
 def execute(args):
+    if getattr(args, "verify_generation", None) is not None:
+        import oxverify
+        return oxverify.run(args, sys.argv[1:])
+    if args.command == "build":
+        import oxbuild
+        if args.scene or args.queue:
+            raise ValueError("Request a checkout build without --scene or --queue")
+        return oxbuild.manage(args)
+    import oxworker
+    if args.command == "worker":
+        return oxworker.manage(args)
+    if args.worker:
+        return oxworker.execute(args, run_command)
+    return run_command(args)
+
+
+def run_command(args):
     from contextlib import nullcontext
     import oxbrief, oxscene
     if args.queue and args.command not in ("start", "reload", "cost", "audit", "render", "iterate", "survey", "lint", "inspect"):
         raise ValueError("--queue applies to integrated city commands only")
+    if args.command == "work":
+        import oxwork
+        if oxwork.local(args):
+            return oxwork.work(args, None)
     if args.command == "scene":
         if args.scene:
             raise ValueError("Specify the scene name after the action")
@@ -268,7 +299,11 @@ def execute(args):
                 raw["cityQueue"] = timing
         else:
             raw = action(args)
+        if getattr(args,"numeric",False):
+            return raw
         result = oxbrief.summary(args, raw, generation)
+        if isinstance(raw, dict) and "walking" in raw:
+            result["walking"] = raw["walking"]
         if data and isinstance(result, dict):
             result.update(scene=args.scene, sceneGeneration=generation)
         return result

@@ -52,11 +52,19 @@ include mac-native/apple.mk
 sim-protocol:
 	python3 tools/sim-protocol.py
 
+ifeq ($(OXFORD_FROZEN_BUILD),1)
 sim-native:
 	tools/sim-cargo build --locked --release -p oxford-bake -p oxford-run
 
 sim-wasm:
 	tools/sim-cargo build --locked --release -p oxford-bridge --lib --target wasm32-unknown-unknown
+else
+sim-native:
+	python3 tools/oxbuild.py simulation
+
+sim-wasm:
+	python3 tools/oxbuild.py presentation
+endif
 
 sim-world:
 ifdef SCENE

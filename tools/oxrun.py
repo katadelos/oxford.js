@@ -2,13 +2,16 @@
 from decimal import Decimal, DecimalException
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 
-from oxsession import CACHE, ROOT
+from oxsession import ROOT
+from oxsnapshot import RUNNER as RUNNER_PATH
 
-RUNNER = CACHE / "cargo-target/release/oxford-run"
+RUNNER = ROOT / RUNNER_PATH
+WORLD_PATH = "dist/world/world.oxcity"
 HZ = 60
 
 
@@ -58,19 +61,60 @@ def duration(args):
     raise ValueError("Duration must be a nonnegative whole number of 60 Hz ticks")
 
 
+def compiled_city(root=ROOT):
+    world, runner = root / WORLD_PATH, root / RUNNER_PATH
+    if not world.is_file():
+        raise ValueError("Missing compiled city dist/world/world.oxcity")
+    if not runner.is_file() or not os.access(runner, os.X_OK):
+        raise ValueError("Missing executable oxford-run for the compiled city")
+    return runner, world
+
+
+def scene_pair(name, generation):
+    from oxscene import folder
+    return folder(name) / "sim" / str(generation) / "compiled"
+
+
+def walking(config):
+    from oxresident import queries_for, send
+    queries = queries_for(config)
+    if not queries:
+        raise ValueError("Supply --path or --floor-path for a numeric check of the compiled city")
+    reply = send(compiled=compiled_city(), routes=queries, patch={})
+    return dict(reply["result"], reader=reply["pid"], bounds=config["bounds"], delta={})
+
+
 def world_for(args):
     world = getattr(args, "world", None)
+    if os.environ.get("OXFORD_VERIFY_GENERATION"):
+        return *compiled_city(), None
+    if getattr(args,"worker_job",None):
+        from oxworker import BASE
+        if world:
+            raise ValueError("Workers use their team's compiled world")
+        return BASE / "oxford-run", BASE / "world.oxcity", None
     if args.scene:
         if world:
             raise ValueError("Choose either --scene or --world")
         import oxscene
         with oxscene.pinned(args.scene) as scene:
             generation = scene["generation"]
-            path = oxscene.folder(args.scene) / "sim" / str(generation) / "world.oxcity"
-            if not path.is_file():
+            pair = scene_pair(args.scene, generation)
+            runner, world = pair / "oxford-run", pair / "world.oxcity"
+            if not world.is_file() or not runner.is_file() or not os.access(runner, os.X_OK):
                 raise ValueError(f"Bake scene generation {generation} with make sim-world SCENE={args.scene}")
-            return path, generation
-    return world or ROOT / "dist/world/world.oxcity", None
+            return runner, world, generation
+    return RUNNER, world or ROOT / WORLD_PATH, None
+
+
+def invoke(args, cmd):
+    if getattr(args,"worker_job",None):
+        from oxresident import run
+        return run(args.worker_job,cmd)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip() or f"oxford-run exited with status {proc.returncode}")
+    return json.loads(proc.stdout)
 
 
 def doorways(args):
@@ -86,13 +130,10 @@ def doorways(args):
         bounds = [x-r, z-r, x+r, z+r]
     if bounds and (not all(map(math.isfinite, bounds)) or bounds[0] > bounds[2] or bounds[1] > bounds[3]):
         raise ValueError("Use finite bounds in west, north, east, south order")
-    world, generation = world_for(args)
-    if not RUNNER.is_file():
+    runner, world, generation = world_for(args)
+    if not runner.is_file():
         raise ValueError("Build the native runner with make sim-native")
-    proc = subprocess.run([RUNNER, "--world", world, "--doorways"], capture_output=True, text=True)
-    if proc.returncode:
-        raise RuntimeError(proc.stderr.strip())
-    report = json.loads(proc.stdout)
+    report = invoke(args,[str(runner), "--world", str(world), "--doorways"])
     if generation is not None:
         report.update(scene=args.scene, sceneGeneration=generation)
     groups = {"blocked": [], "offsetOnly": [], "missingGround": [], "passed": []}
@@ -113,8 +154,8 @@ def doorways(args):
 
 
 def simulate(args):
-    world, generation = world_for(args)
-    if not RUNNER.is_file():
+    runner, world, generation = world_for(args)
+    if not runner.is_file():
         raise ValueError("Build the native runner with make sim-world")
     if args.target is not None and not args.until:
         raise ValueError("--target requires --until")
@@ -136,7 +177,7 @@ def simulate(args):
             if any(path.resolve() == p or path.exists() and p.exists() and path.samefile(p) for p in paths):
                 raise ValueError(f"Input and output paths conflict at {path}")
             paths.append(path.resolve())
-    cmd = [str(RUNNER), "--world", str(world)]
+    cmd = [str(runner), "--world", str(world)]
     for name in ("scenario", "weather", "start", "count", "seed", "seeds", "until", "target", "commands",
                  "save", "load", "fork_tick", "seek_tick", "jump_minute", "person", "span", "sample_every", "limit"):
         value = getattr(args, name)
@@ -158,10 +199,7 @@ def simulate(args):
             trace = trace or Path(scratch) / "samples.jsonl"
         if trace:
             cmd.extend(["--trace", str(trace)])
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode:
-            raise RuntimeError(proc.stderr.strip() or f"oxford-run exited with status {proc.returncode}")
-        result = json.loads(proc.stdout)
+        result = invoke(args,cmd)
         for row in result if isinstance(result, list) else [result]:
             area = row.pop("area", {})
             if generation is not None:

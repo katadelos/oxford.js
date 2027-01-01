@@ -46,6 +46,7 @@ def parser(commands):
     profile = p.add_mutually_exclusive_group()
     profile.add_argument("--desktop", action="store_true")
     profile.add_argument("--paired", action="store_true", help="match touch and desktop views on one board")
+    p.add_argument("--numeric", action="store_true", help="probe worker or published city paths without drawing")
     p.add_argument("--physical", action="store_true")
     p.add_argument("--detail-loss", action="store_true")
     p.add_argument("--compare", choices=["previous"])
@@ -54,6 +55,9 @@ def parser(commands):
 
 
 def preflight(args):
+    if args.numeric and (not (args.worker or os.environ.get("OXFORD_VERIFY_GENERATION"))
+                         or args.paired or args.output or args.compare or args.detail_loss or args.physical):
+        raise ValueError("--numeric requires --worker or --generation and a single profile without rendering options")
     if not all(re.fullmatch(r"[a-zA-Z0-9_-]{1,24}", name) for name in (args.name,args.session or args.name)):
         raise ValueError("Street names take 1–24 letters, digits, underscores or hyphens")
     if args.output and args.output.suffix.lower() != ".png":
@@ -234,6 +238,8 @@ def discover(session, cfg, name, touch):
         files.extend(TOOLS / file for file in (
             "oxstreet.py", "oxneighbours.py", "oxregistry.py", "oxregister.py", "oxregister.cjs",
             "oxdevelop.cjs", "oxhook.cjs", "oxtrace.cjs", "oxserver.cjs", "oxsession.py"))
+        if job := os.environ.get("OXFORD_WORKER_JOB"):
+            files.append(Path(job)/"revision.json")
         inputs = [signature(f) if f.exists() else None for f in files]
         stamp = key(inputs, *(cfg[k] for k in ("bounds","building","builders","builderArgs","frame","context")))
         path = session.cache / "streets" / name / ("touch.json" if touch else "desktop.json")
@@ -261,7 +267,15 @@ def inspect(session, cfg, args, touch):
                physical=args.physical, detailLoss=args.detail_loss, streets=True,
                **{k:cfg[k] for k in ("bounds","poses","paths","floorPaths","size","time","weather")})
     ready = perf_counter()
+    walking = None
+    if os.environ.get("OXFORD_WORKER_JOB") and (cfg["paths"] or cfg["floorPaths"] or args.numeric):
+        from oxresident import measure
+        walking = measure(session, req)
+        if args.numeric:
+            return dict(walking=walking, discoveryCached=cached, coverage=selection["coverage"])
     result = session.command("dev", **req)
+    if walking:
+        result["walking"] = walking
     if args.detail_loss and not args.paired:
         from oxdevelop import compare_profiles
         compare_profiles(session, req, result)
@@ -324,7 +338,23 @@ def run(args):
             w,n,e,s = centre["bounds"]
             cfg["bounds"] = [w-32,n-32,e+32,s+32]
         validate_points(cfg)
-        result = inspect(session,cfg,args,not args.desktop)
+        # A published city's routes use every compiled obstacle, even if the
+        # requested illustration only includes a few production builders.
+        walking = None
+        if os.environ.get("OXFORD_VERIFY_GENERATION") and (args.numeric or cfg["paths"] or cfg["floorPaths"]):
+            from oxrun import walking as probe
+            walking = probe(cfg)
+        if args.numeric and walking:
+            result = dict(walking=walking, coverage=dict(survey="compiled"))
+        else:
+            result = inspect(session,cfg,args,not args.desktop)
+            if walking:
+                result["walking"] = walking
+        if args.numeric:
+            if getattr(args,"_config",None):
+                atomic(path,json.dumps(cfg,allow_nan=False).encode())
+            result["totalMs"] = round((perf_counter()-start)*1000)
+            return result
         results = [result]
         if args.paired:
             desktop = inspect(session,cfg,args,False)

@@ -1,6 +1,7 @@
 """Cache rendered tiles separately from the layout and baselines shown on a board."""
 import base64
 from io import BytesIO
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -20,9 +21,13 @@ def atomic(path, data):
     Path(temp.name).replace(path)
 
 
+def tiles_path():
+    return CACHE / "workers/tiles" if os.environ.get("OXFORD_WORKER_JOB") else CACHE / "tiles"
+
+
 def capture(tile, previous):
     """The renderer sends pixels only on a cache miss. History is scoped to a view."""
-    folder = CACHE / "tiles"
+    folder = tiles_path()
     path = folder / (tile["key"] + ".png")
     pixels = tile.pop("png", None)
     if pixels:

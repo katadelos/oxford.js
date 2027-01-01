@@ -113,5 +113,6 @@ def check(args, parser):
                     cmd = ["component", "--building", name]
             if args.context:
                 options.append("--context")
-    return parser.parse_args((["--scene", args.scene] if args.scene else []) + cmd + options +
+    target = ["--worker", args.worker] if args.worker else ["--scene", args.scene] if args.scene else []
+    return parser.parse_args(target + cmd + options +
                              (["--full"] if args.full else []))

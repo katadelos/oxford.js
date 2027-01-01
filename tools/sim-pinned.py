@@ -1,53 +1,79 @@
-"""Bake the physical survey from a named scene without modifying its pin."""
-from pathlib import Path
+"""Bake a named scene once with a frozen compiler and its matching native runner."""
+import filecmp
 import os
-import shutil
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
-from oxscene import folder, pinned
-from oxsession import CACHE, ROOT
+import oxbuild
+import oxsnapshot as snap
+from oxrun import compiled_city, scene_pair
+from oxscene import capture, folder, pinned, signature, snapshot_file
+from oxsession import lock
+
+
+# The generated binding is checked alongside the Rust and C versions by build.rs.
+BINDING = "src/engine/simulation/protocol.js"
+
+
+def overlay(name, inputs, stage):
+    """Keep the captured toolchain. Replace only the scene's model and workshop inputs."""
+    source = folder(name) / "root"
+    for file in ("tools/sim-world.js", "tools/sim-terrain.js", "tools/sim-roofs.js"):
+        if file not in inputs:
+            raise ValueError(f"Pin {name} lacks {file}. Use a scene created with the simulation compiler.")
+    staged = capture(stage)
+    for key in staged.keys() - inputs.keys() - {BINDING}:
+        (stage / key).unlink()
+    with tempfile.TemporaryDirectory(dir=stage) as temp:
+        pending = Path(temp) / "input"
+        for key in inputs.keys() - {BINDING}:
+            src, dst = source / key, stage / key
+            same_stamp = signature(src) == staged.get(key)
+            if same_stamp and filecmp.cmp(src, dst, shallow=False):
+                continue
+            # An earlier publication can share the old inode. Never edit it or
+            # the pin, including terrain files rewritten by the landscape build.
+            snapshot_file(src, pending)
+            if same_stamp:
+                # The next checkout capture must restore a same-sized edit
+                # even when the author preserved the original modification time.
+                os.utime(pending)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            pending.replace(dst)
 
 
 def bake(name):
-    scene = folder(name)
-    with pinned(name) as manifest, tempfile.TemporaryDirectory(dir=scene) as temporary:
-        generation = manifest["generation"]
-        stage = Path(temporary)
-        # Keep only the toolchain live. The JavaScript compiler inputs, artwork
-        # and terrain all belong to the pin. Landscape generation writes files
-        # in src/data so a hard link would break the frozen scene.
-        for file in ("tools/sim-world.js", "tools/sim-terrain.js", "tools/sim-roofs.js"):
-            if file not in manifest["inputs"]:
-                raise ValueError(f"Pin {name} lacks {file}. Use a scene created with the simulation compiler.")
-        for relative in manifest["inputs"]:
-            dst = stage / relative
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(scene / "root" / relative, dst)
-        shutil.copytree(ROOT / "tools", stage / "tools", dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("*.js", "__pycache__"))
-        shutil.copy2(ROOT / "Makefile", stage / "Makefile")
-        (stage / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
-        # The protocol belongs to the live Rust toolchain, like the bridge.
-        bindings = Path("src/engine/simulation/protocol.js")
-        (stage / bindings).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / bindings, stage / bindings)
-        cache = stage / ".cache/oxford"
-        cache.mkdir(parents=True)
-        for entry in ("browsers", "node_modules", "tiles", "rust"):
-            if (CACHE / entry).exists():
-                (cache / entry).symlink_to(CACHE / entry, target_is_directory=True)
-        env = os.environ.copy()
-        env["PYTHON"] = sys.executable
-        for var in ("SCENE", "MAKEFLAGS", "MFLAGS", "OXFORD_PINNED"):
-            env.pop(var, None)
-        env["CARGO_TARGET_DIR"] = str(Path(env.get("CARGO_TARGET_DIR", CACHE / "cargo-target")).resolve())
-        subprocess.run([sys.executable, "tools/build.py", "--world"], cwd=stage, env=env, check=True)
-        output = scene / "sim" / str(generation) / "world.oxcity"
-        output.parent.mkdir(parents=True, exist_ok=True)
-        (stage / "dist/world/world.oxcity").replace(output)
-        print(f"Baked {name} generation {generation} at {output}")
+    stage = oxbuild.STAGE
+    with oxbuild.compiler() as descriptor:
+        with pinned(name) as manifest:
+            generation = manifest["generation"]
+            pair = scene_pair(name, generation)
+            if pair.exists():
+                if not (pair / "world.oxcity").is_file() or not os.access(pair / "oxford-run", os.X_OK):
+                    raise ValueError(f"Incomplete compiled scene at {pair}")
+                print(f"Reused {name} generation {generation} at {pair}")
+                return
+            with lock(snap.CITY_LOCK):
+                snap.capture(stage)
+            overlay(name, manifest["inputs"], stage)
+
+        # Keep the compiler and packet cache warm. The scene can be synced
+        # while this independent copy bakes. No live products are published.
+        snap.seed(stage, oxbuild.PHYSICAL)
+        subprocess.run([sys.executable, "tools/build.py", "--world"], cwd=stage,
+                       env=oxbuild.environment(), check=True, pass_fds=(descriptor,))
+        pair.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=pair.parent) as temp:
+            ready = Path(temp) / "compiled"
+            ready.mkdir()
+            for src in compiled_city(stage):
+                dst = ready / src.name
+                snapshot_file(src, dst)
+                dst.chmod(dst.stat().st_mode & ~0o222)
+            ready.rename(pair)
+        print(f"Baked {name} generation {generation} at {pair}")
 
 
 if __name__ == "__main__":

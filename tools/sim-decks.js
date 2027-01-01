@@ -9,10 +9,11 @@ import {theatreDecks} from '../src/university/sheldonianPlan.js'
 import {broadLevels} from '../src/districts/radcliffe/broadLevels.js'
 
 const blocked=-2147483648
-export function decks({streetClear}){
-  if(!librarySteps.length||!theatreDecks.length||!broadLevels.length)throw Error('Missing architectural floor survey')
+export function decks({streetClear,owners}){
+  if(!owners&&(!librarySteps.length||!theatreDecks.length||!broadLevels.length))throw Error('Missing architectural floor survey')
   const runs=[]
-  for(const {centre:[a,b],w,d,near,query,low,high,step,gate} of floorSites(streetClear)){
+  for(const {owner,centre:[a,b],w,d,near,query,low,high,step,gate} of floorSites(streetClear)){
+    if(owners&&!owners.has(owner))continue
     const spans=new Map()
     for(let j=Math.floor((b-d)*10);j<=Math.ceil((b+d)*10);j++){
       spans.clear()

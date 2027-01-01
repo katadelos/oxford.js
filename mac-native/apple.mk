@@ -1,10 +1,11 @@
-.PHONY: tvos macos apple-world apple-project prune-releases
+.PHONY: tvos macos apple-world apple-project apple-sim prune-releases
 
 build world apple-project: prune-releases
 
 prune-releases:
 	python3 tools/prune-releases.py
 
+ifeq ($(OXFORD_FROZEN_BUILD),1)
 apple-world: world sim-wasm
 	node mac-native/tools/export.cjs dist/apple/World
 
@@ -16,7 +17,6 @@ tvos: apple-world apple-project
 macos: tvos
 	xcodebuild -project mac-native/Oxford.xcodeproj -scheme OxfordMac -configuration Release -destination 'platform=macOS' -derivedDataPath dist/apple/build build
 
-.PHONY: apple-sim
 APPLE_SIM_TARGETS = $(addprefix aarch64-apple-,darwin tvos tvos-sim $(if $(filter 1,$(APPLE_ALL)),ios ios-sim visionos visionos-sim))
 APPLE_SIM_BUILD = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),.cache/oxford/cargo-target)
 APPLE_SIM_LIB = "$(APPLE_SIM_BUILD)/$(1)/release/liboxford_bridge.a"
@@ -43,3 +43,10 @@ apple-sim:
 	  if test -d "$$framework"; then mv "$$framework" "$$tmp/previous"; fi; \
 	  mv "$$tmp/OxfordSimulation.xcframework" dist/apple/; \
 	  bridge_state > "$$tmp/bridge.inputs"; mv "$$tmp/bridge.inputs" dist/apple/; rm -rf "$$tmp"
+else
+apple-world apple-project apple-sim tvos:
+	python3 tools/oxbuild.py $@
+
+macos:
+	python3 tools/oxbuild.py mac
+endif
