@@ -1,4 +1,4 @@
-"""Build the Oxford world archive, web viewer and survey tools."""
+"""Build the Oxford world archive, web viewer and city analysis."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -258,9 +258,7 @@ def sources(survey):
     tools = ROOT / 'tools'
     names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxroute.js',
               'node-runtime.cjs', 'node-stage.cjs',
-              'oxindex.js', 'oxowners.js', 'oxviewer.js',
-              'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
-              'oxnative.py', 'requirements.txt'] if survey else
+              'oxindex.js', 'oxowners.js', 'oxviewer.js'] if survey else
              ['world.rs', 'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'node-stage.cjs', 'node-runtime.cjs', 'city-store.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
@@ -413,8 +411,8 @@ def compile_world(temp, last, changed, compiler, changes, pages):
 def build(kind, *, pages=False):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
-    target = WORLD if kind == 'world' else SITE
     survey = kind == 'survey'
+    target = {'survey': dist / 'oxford-city.json', 'world': WORLD, 'viewer': SITE}[kind]
     manifest = dist / f'.{kind}.json'
     compiler = None if survey else compiler_inputs()
 
@@ -431,9 +429,8 @@ def build(kind, *, pages=False):
             last = json.loads(manifest.read_text())
         except json.JSONDecodeError:
             pass
-    reports = (dist / 'heatmap.html', dist / 'oxford-city.json')
     if last:
-        outputs = stamps(p for p in reports if p.exists()) if survey else tree(target)
+        outputs = stamps([target]) if survey and target.is_file() else tree(target)
         if last.get('compiler') != compiler or last.get('outputs') != outputs:
             last = {}
     before = build_inputs(files, last, kind)
@@ -452,8 +449,9 @@ def build(kind, *, pages=False):
         packets = PacketChanges(target, last.get('outputs', {}))
         changed = {k for k in before.keys() | previous.keys() if before.get(k) != previous.get(k)}
         if survey:
-            subprocess.run([sys.executable, ROOT / 'tools/heatmap.py', '-o', temp / 'heatmap.html',
-                            '--city-output', temp / 'oxford-city.json'], check=True)
+            with (temp / target.name).open('wb') as output:
+                subprocess.run(['node', '--max-old-space-size=7168', ROOT / 'tools/lint-pavements.cjs', '--city'],
+                               cwd=ROOT, stdout=output, check=True)
             metadata = {}
         elif kind == 'world':
             metadata = compile_world(temp, last, changed, compiler, packets, pages)
@@ -465,7 +463,7 @@ def build(kind, *, pages=False):
         if before != after or (not survey and compiler != compiler_inputs()):
             raise SystemExit('Sources changed during the build. Previous outputs preserved. Run again.')
         if survey:
-            published = {p.relative_to(ROOT).as_posix(): stamp(temp / p.name) for p in reports}
+            published = {target.relative_to(ROOT).as_posix(): stamp(temp / target.name)}
         else:
             published = tree(temp / target.name, published_as=target)
             published.update(packets.kept)
@@ -482,10 +480,9 @@ def build(kind, *, pages=False):
             if kind == 'world' and not (temp / 'world/manifest.json').exists():
                 replace(temp / 'world/world.oxcity', WORLD / 'world.oxcity')
             else:
-                for path in reports if survey else (target,):
-                    replace(temp / path.name, path, packets)
+                replace(temp / target.name, target, packets)
             replace(pending, manifest)
-        print('Built', ', '.join(str(p.relative_to(ROOT)) for p in (reports if survey else [target])))
+        print('Built', target.relative_to(ROOT))
 
 
 if __name__ == '__main__':

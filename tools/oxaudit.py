@@ -7,7 +7,7 @@ import math
 import cv2
 import numpy as np
 
-from heatmap import discrepancies, rasterise
+from oxreference import discrepancies, rasterise
 from oxfit import masks, xy
 from oxquery import compact, counts, extent, overlaps, polygons, regressions
 

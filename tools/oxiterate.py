@@ -4,9 +4,8 @@ from collections import Counter
 import json
 import numpy as np
 
-from heatmap import rasterise
 from oxfit import fit, masks
-from oxreference import reference_stamp
+from oxreference import rasterise, reference_stamp
 from oxsession import lock, stamp
 
 

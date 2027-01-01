@@ -1,4 +1,4 @@
-"""Compare local survey footprints in metres east and south, on heatmap's 0.5 m grid."""
+"""Compare local survey footprints in metres east and south, on the 0.5 m survey grid."""
 
 import math
 
@@ -8,7 +8,7 @@ from oxquery import compact
 import cv2
 import numpy as np
 
-from heatmap import discrepancies, plate_masks, rasterise
+from oxreference import discrepancies, plate_masks, rasterise
 from lint_alignment import detect, windows
 
 

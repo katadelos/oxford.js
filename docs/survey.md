@@ -173,11 +173,9 @@ EOF
 | `pilot` | After takeoff, supply east and south velocities in `x,z` and climb rate in `value`, all in mm/s. Demand persists until changed. Send zeroes to brake to a hover. |
 | `lock_manual`, `lock`, `lock_auto` | Set `target` to the lock ID. The four `lock` values 0–3 toggle the head gate, toggle the tail gate, fill and empty. |
 
-## Modelling atlas
+## City analysis
 
-With the [compiler dependencies](build.md#compile-the-viewer), [Python packages](../tools/requirements.txt) and a C++17 compiler available as `c++`, run `make survey`. It produces `dist/heatmap.html` and `dist/oxford-city.json` from the same static scene. Open the HTML directly. The [manual modelling workflow](../.github/workflows/modelling.yml) produces the same pair as a downloadable artifact.
-
-Click a 25 m square to inspect the underlying geometry. The complexity layer measures piece density and variety. The footprint layer compares plan overlap at 0.5 m sampling intervals. **Differences beyond 1 m** shows possible omissions in red and overhangs in blue. Amber indicates unresolved map ink excluded from the comparison. Inspect the original plate for lettering, narrow yards and different survey dates. The 3D wireframe helps distinguish a projecting roof from a displaced wall.
+Run `make survey` with the [compiler dependencies](build.md#compile-the-viewer) to write the static scene's coverage and findings to `dist/oxford-city.json`. Use [area checks](#area-checks) for pedestrian links in the compiled city. For a local footprint comparison with the historic OS sheets, use `./oxford fit`.
 
 ## Optional survey preparation
 

@@ -43,7 +43,7 @@ lan: build
 	python3 tools/serve.py $(PORT) --lan "$(LAN_IP)"
 
 clean:
-	rm -rf dist/pages dist/world dist/.world.json dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.survey.json
+	rm -rf dist/pages dist/world dist/.world.json dist/oxford-city.json dist/.viewer.json dist/.survey.json
 
 include mac-native/apple.mk
 

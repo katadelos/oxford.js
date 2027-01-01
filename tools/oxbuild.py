@@ -24,7 +24,7 @@ APPLE = (*PHYSICAL, snap.WASM, *snap.APPLE_WORLD)
 PROJECT = (*snap.FRAMEWORK, snap.PROJECT)
 PRODUCTS = {
     "simulation": NATIVE, "presentation": (snap.WASM,),
-    "survey": ("dist/heatmap.html", "dist/oxford-city.json", "dist/.survey.json"),
+    "survey": ("dist/oxford-city.json", "dist/.survey.json"),
     "world": PHYSICAL, "physical": PHYSICAL,
     "build": (*PHYSICAL, *snap.WEB, snap.WASM),
     "apple-world": APPLE, "apple-sim": snap.FRAMEWORK, "apple-project": PROJECT,

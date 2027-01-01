@@ -1,4 +1,4 @@
-"""Map-only reference polygons in the common half-metre survey grid."""
+"""Map masks and footprint comparisons in the common half-metre survey grid."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -10,6 +10,40 @@ import numpy as np
 from paths import MAPS, OVERVIEWS, ROOT
 import oxhatch
 import oxnative
+
+
+def rasterise(model, polygon, *, accumulate=False):
+    # Even–odd scanlines through half-metre pixel centres. Filling rounded
+    # polygon vertices inclusively adds an extra row to many narrow ranges.
+    # Keep a centre exactly on an edge on the same side in a local crop.
+    x, y = np.round(polygon.T - 0.5, 9)
+    X, Y = np.roll([x, y], 1, axis=1)
+    rows = np.arange(max(0, np.ceil(y.min())), min(len(model), np.ceil(y.max())), dtype=int)
+    j, i = np.nonzero((rows[:, None] >= y) != (rows[:, None] >= Y))
+    cuts = x[i] + (rows[j] - y[i]) * (X[i] - x[i]) / (Y[i] - y[i])
+    spans = np.ceil(cuts[np.lexsort((cuts, j))].round(9)).astype(int).reshape(-1, 2)
+    for row, (left, right) in zip(rows[j[::2]], spans):
+        span = model[row, max(left, 0):max(right, 0)]
+        if accumulate:
+            span += 1
+        else:
+            span[:] = 1
+
+
+# Pixel centres within one metre on the shared 0.5 m grid.
+_y, _x = np.ogrid[-2:3, -2:3]
+DISC = (_x*_x + _y*_y <= 4).astype("uint8")
+
+
+def interior_mask(known):
+    return cv2.erode(known, DISC, borderValue=0)
+
+
+def discrepancies(model, survey, known):
+    interior = interior_mask(known)
+    missing = survey & interior & (1 - cv2.dilate(model, DISC))
+    excess = model & interior & (1 - cv2.dilate(survey, DISC))
+    return missing, excess, interior
 
 
 def building_mask(image, *, pale=False, native_ppm=2):

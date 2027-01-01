@@ -1,7 +1,6 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const os=require('node:os')
-const {once}=require('node:events')
 const {pathToFileURL}=require('node:url')
 const {parseElements}=require('./node-stage.cjs')
 const {install}=require('./node-runtime.cjs')
@@ -38,18 +37,11 @@ async function loadSurvey(){
 
 async function main(){
   console.log=console.error
-  const format=['city','geometry','complexity','atlas'].find(name=>process.argv.includes('--'+name))??'json'
+  const format=['city','geometry','complexity'].find(name=>process.argv.includes('--'+name))??'json'
   const lint=await loadSurvey()
   const result=lint(format)
-  if(['geometry','complexity','atlas'].includes(format)){
-    // The atlas can process geometry while we check the streets.
-    if(!process.stdout.write(JSON.stringify(result)+'\n'))await once(process.stdout,'drain')
-    const city=process.argv.indexOf('--city-output')
-    if(city>=0){
-      const report=lint('city')
-      console.error('City coverage',report.coverage)
-      fs.writeFileSync(process.argv[city+1],JSON.stringify(report)+'\n')
-    }
+  if(format==='geometry'||format==='complexity'){
+    process.stdout.write(JSON.stringify(result)+'\n')
     return
   }
   if(format==='city'){
