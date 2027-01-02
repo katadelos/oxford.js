@@ -109,11 +109,70 @@ function mesh(parts,rigid=false){
         normals[j+k]=Math.round(normal.array[3*i+k]*127)
         colours[j+k]=Math.min(255,Math.round(color.array[3*i+k]*128))
       }
+      // Most variations in skin and clothing are changes of lightness.
+      // Store the two small differences from green modulo 256.
+      colours[j]-=colours[j+1]
+      colours[j+2]-=colours[j+1]
     }
     for(const i of geometry.index.array)indices[index++]=base+i
     base+=position.count
   }
   return {n,count,positions,normals,colours,binding,indices}
+}
+
+// A bone can follow the same curve in many clips while another joint
+// moves independently. Share only identical sequences of half-float bits.
+function motionTracks(){
+  const poses=motionAtlas(companionPose),width=rig.joints*12,rows=rig.samples+1
+  const keys=new Uint32Array(width*rig.poseClips),tracks=new Map()
+  const values=new Uint16Array(poses.length),samples=new Uint16Array(rows)
+  let count=0
+  for(let i=0;i<width;i++)for(let clip=0;clip<rig.poseClips;clip++){
+    for(let j=0;j<rows;j++)samples[j]=poses[width*(clip*rows+j)+i]
+    const key=String.fromCharCode(...samples)
+    if(!tracks.has(key)){
+      tracks.set(key,tracks.size)
+      values.set(samples,count)
+      count+=rows
+    }
+    keys[clip*width+i]=tracks.get(key)
+  }
+  // Leave room for the texture in the inflated packet. Zero padding
+  // compresses cheaply and avoids a second resident copy of the atlas.
+  const length=Math.max(poses.byteLength,keys.byteLength+4*Math.ceil(count/2))
+  return {length,keys,values:values.subarray(0,count)}
+}
+
+// A mirrored limb or row of stitches often reuses one coordinate even
+// when the other two differ. Keep the sign in each 16-bit reference
+// and the exact Float32 magnitude (including zero) in a local table.
+function coordinates(meshes){
+  const points=meshes.map(m=>new Uint32Array(m.positions.buffer))
+  const total=points.reduce((n,p)=>n+p.length,0)
+  const keys=new Uint16Array(total),words=new Uint32Array(total),blocks=[]
+  let at=0,count=0
+  for(let axis=0;axis<3;axis++){
+    const ids=new Map()
+    let previous=0
+    for(const p of points)for(let i=axis;i<p.length;i+=3){
+      if(ids.size===32768){
+        blocks.push(at,ids.size)
+        ids.clear()
+        previous=0
+      }
+      const magnitude=p[i]&0x7fffffff
+      if(!ids.has(magnitude)){
+        ids.set(magnitude,ids.size)
+        words[count++]=magnitude
+      }
+      const key=ids.get(magnitude)|(p[i]>>>16&0x8000)
+      keys[at++]=key-previous
+      previous=key
+    }
+    blocks.push(at,ids.size)
+  }
+  const length=Math.max(words.byteLength,4*(count+Math.ceil(total/2)))
+  return {keys,words:words.subarray(0,count),blocks,length}
 }
 
 function pack(){
@@ -135,16 +194,44 @@ function pack(){
   const cap=patron.filter(part=>part.joint===3)
   meshes.push(mesh([...body,...head(0).filter(p=>p.dye!=='beard'),...cap]))
   const bodyCount=body.reduce((n,p)=>n+p.geometry.index.count,0)
-  const header=new Uint32Array([bodyCount,...meshes.flatMap(({n,count})=>[n,count])])
-  const poses=motionAtlas(companionPose)
-  const length=meshes.reduce((size,m)=>size+24*m.n+2*m.count,header.byteLength+poses.byteLength)
+  const poses=motionTracks(),positions=coordinates(meshes)
+  const directory=[bodyCount,poses.length,poses.values.length,
+    positions.length,positions.words.length,positions.blocks.length]
+  // Different sitters can share a triangulation even when every vertex
+  // differs. Keep exceptions such as a separate beard or hairline intact.
+  const surfaces=[]
+  let elements=0
+  for(const {n,count,indices} of meshes){
+    const same=surfaces.find(s=>s.indices.length===count&&indices.every((v,i)=>v===s.indices[i]))
+    directory.push(n,count,same?.start??elements)
+    if(!same){
+      surfaces.push({indices,start:elements})
+      elements+=count
+    }
+  }
+  const header=new Uint32Array(directory.concat(positions.blocks))
+  const length=meshes.reduce((size,m)=>size+12*m.n,header.byteLength+poses.length+positions.length+2*elements)
   const data=new Uint8Array(length)
   data.set(new Uint8Array(header.buffer))
   let at=header.byteLength
-  // Keep matching bytes of consecutive keys and vertices together across
-  // outfits. Encode byte differences modulo 256, including float bit patterns.
+  // Curve samples and triangle indices both have small 16-bit steps.
+  // Keep their high and low bytes in separate planes.
+  function steps(start,arrays,count){
+    let previous=0,i=0
+    for(const array of arrays)for(const value of array){
+      const step=value-previous
+      data[start+i]=step
+      data[start+count+i++]=step>>8
+      previous=value
+    }
+  }
+  data.set(new Uint8Array(poses.keys.buffer),at)
+  steps(at+poses.keys.byteLength,[poses.values],poses.values.length)
+  at+=poses.length
+  // Keep matching bytes together across outfits. Encode byte differences
+  // modulo 256, including the coordinate table's float bit patterns.
   function planes(arrays,stride){
-    const views=arrays.map(a=>new Uint8Array(a.buffer))
+    const views=arrays.map(a=>new Uint8Array(a.buffer,a.byteOffset,a.byteLength))
     for(let i=0;i<stride;i++){
       let previous=0
       for(const view of views)for(let j=i;j<view.length;j+=stride){
@@ -153,16 +240,16 @@ function pack(){
       }
     }
   }
-  planes([poses],rig.joints*12*2)
-  planes(meshes.map(m=>m.positions),12)
-  for(const name of ['normals','colours','binding'])planes(meshes.map(m=>m[name]),4)
-  // Surface grids repeat the same few index steps at every row.
-  const steps=new Uint16Array(data.buffer,at)
-  let index=0,previous=0
-  for(const m of meshes)for(const vertex of m.indices){
-    steps[index++]=vertex-previous
-    previous=vertex
+  const start=at
+  planes([positions.words],4)
+  data.set(new Uint8Array(positions.keys.buffer),at)
+  at=start+positions.length
+  for(const name of ['normals','colours'])planes(meshes.map(m=>m[name]),4)
+  for(const {binding} of meshes){
+    data.set(binding,at)
+    at+=binding.length
   }
+  steps(at,surfaces.map(s=>s.indices),elements)
   return data
 }
 

@@ -4,33 +4,93 @@ import bytes from './assets.js'
 
 const rows=rig.samples+1
 const height=rig.poseClips*rows
+const firstMesh=6
+const width=rig.joints*12
+
+function restoreSteps(data,dest){
+  const count=dest.length
+  let value=0
+  for(let i=0;i<count;i++)dest[i]=value+=data[i]|data[i+count]<<8
+}
+
+// Read the shared curves before overwriting their directory. The GPU
+// still receives three complete texels per bone at every sample.
+function unpackPoses(buffer,offset,count,scratch){
+  const keys=new Uint32Array(scratch,0,width*rig.poseClips)
+  keys.set(new Uint32Array(buffer,offset,keys.length))
+  const tracks=new Uint16Array(scratch,keys.byteLength,count)
+  const data=new Uint8Array(buffer,offset+keys.byteLength,count*2)
+  restoreSteps(data,tracks)
+  const poses=new Uint16Array(buffer,offset,width*height)
+  let key=0
+  for(let start=0;start<poses.length;start+=width*rows)for(let i=0;i<width;i++){
+    let p=keys[key++]*rows
+    for(let j=0;j<rows;j++)poses[start+i+j*width]=tracks[p++]
+  }
+  return poses
+}
+
+function restorePlanes(data,dest){
+  let at=0
+  for(let i=0;i<4;i++){
+    let value=0
+    for(let j=i;j<dest.length;j+=4)dest[j]=value+=data[at++]
+  }
+}
+
+function unpackPositions(buffer,offset,n,count,blocks,scratch){
+  const words=new Uint32Array(scratch,0,count)
+  restorePlanes(new Uint8Array(buffer,offset,words.byteLength),new Uint8Array(scratch,0,words.byteLength))
+  const keys=new Uint16Array(scratch,words.byteLength,3*n)
+  keys.set(new Uint16Array(buffer,offset+words.byteLength,keys.length))
+  const dest=new Uint32Array(buffer,offset,3*n)
+  // Each block ends at the next table or axis. Copy magnitudes bitwise
+  // so no floating-point arithmetic changes the bind pose.
+  let k=0,base=0
+  for(let i=0;i<blocks.length;i+=2){
+    const end=blocks[i],axis=Math.floor(k/n)
+    let key=0
+    for(let j=3*(k%n)+axis;k<end;j+=3){
+      key+=keys[k++]
+      dest[j]=words[base+(key&0x7fff)]|(key<<16&0x80000000)
+    }
+    base+=blocks[i+1]
+  }
+  return new Float32Array(buffer,offset,3*n)
+}
 
 // Restore the packed byte planes once in the loader's buffer. Only the
 // largest channel needs a scratch copy. Meshes share the decoded data.
 function unpack(bytes){
   const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3+rig.companionPieces+rig.cameraPieces+rig.cricketPieces+rig.townPieces
-  const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
-  let n=0,offset=bytes.byteOffset+header.byteLength
-  for(let i=1;i<header.length;i+=2)n+=header[i]
-  const rowBytes=rig.joints*12*2
-  const scratch=new Uint8Array(Math.max(rowBytes*height,12*n))
-  function restore(Type,count,stride){
-    const length=count*stride
-    const dest=new Uint8Array(bytes.buffer,offset,length)
+  const header=new Uint32Array(bytes.buffer,bytes.byteOffset,firstMesh+3*meshCount)
+  const [,poseBytes,tracks,pointBytes,words,ranges]=header
+  const blocks=new Uint32Array(bytes.buffer,bytes.byteOffset+header.byteLength,ranges)
+  let n=0,offset=bytes.byteOffset+header.byteLength+blocks.byteLength
+  for(let i=firstMesh;i<header.length;i+=3)n+=header[i]
+  const indexBytes=bytes.byteOffset+bytes.byteLength-offset-poseBytes-pointBytes-12*n
+  const scratch=new Uint8Array(Math.max(4*width*rig.poseClips+2*tracks,4*words+6*n,indexBytes))
+  const poses=unpackPoses(bytes.buffer,offset,tracks,scratch.buffer)
+  offset+=poseBytes
+  const positions=unpackPositions(bytes.buffer,offset,n,words,blocks,scratch.buffer)
+  offset+=pointBytes
+  function restore(Type){
+    const dest=new Uint8Array(bytes.buffer,offset,4*n)
     scratch.set(dest)
-    let at=0
-    for(let i=0;i<stride;i++){
-      let value=0
-      for(let j=i;j<length;j+=stride)dest[j]=value+=scratch[at++]
-    }
-    offset+=length
-    return new Type(dest.buffer,dest.byteOffset,length/Type.BYTES_PER_ELEMENT)
+    restorePlanes(scratch,dest)
+    offset+=dest.byteLength
+    return new Type(dest.buffer,dest.byteOffset,dest.length)
   }
-  const poses=restore(Uint16Array,height,rowBytes)
-  const positions=restore(Float32Array,n,12),normals=restore(Int8Array,n,4)
-  const colours=restore(Uint8Array,n,4),binding=restore(Uint8Array,n,4)
-  const indices=new Uint16Array(bytes.buffer,offset,(bytes.byteOffset+bytes.byteLength-offset)/2)
-  for(let i=1;i<indices.length;i++)indices[i]+=indices[i-1]
+  const normals=restore(Int8Array),colours=restore(Uint8Array)
+  for(let i=0;i<colours.length;i+=4){
+    colours[i]+=colours[i+1]
+    colours[i+2]+=colours[i+1]
+  }
+  const binding=new Uint8Array(bytes.buffer,offset,4*n)
+  offset+=binding.byteLength
+  const indices=new Uint16Array(bytes.buffer,offset,indexBytes/2)
+  scratch.set(new Uint8Array(bytes.buffer,offset,indexBytes))
+  restoreSteps(scratch,indices)
   return {header,poses,positions,normals,colours,binding,indices}
 }
 
@@ -46,9 +106,9 @@ export function wardrobe(){
   const poses=new T.DataTexture(keys,rig.joints*3,height,T.RGBAFormat,T.HalfFloatType)
   poses.minFilter=poses.magFilter=T.LinearFilter
   poses.needsUpdate=true
-  let entry=1,base=0,index=0
+  let entry=firstMesh,base=0
   function mesh(){
-    const n=header[entry++],count=header[entry++],end=base+n
+    const n=header[entry++],count=header[entry++],index=header[entry++],end=base+n
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(positions.subarray(3*base,3*end),3))
     for(const [name,channel] of [['normal',normals],['color',colours]]){
@@ -64,7 +124,6 @@ export function wardrobe(){
     g.setAttribute('uv',new T.BufferAttribute(travel,2))
     g.setIndex(new T.BufferAttribute(indices.subarray(index,index+count),1))
     base=end
-    index+=count
     return g
   }
   const bodies=[rig.levels.map(mesh),rig.levels.map(mesh)]
