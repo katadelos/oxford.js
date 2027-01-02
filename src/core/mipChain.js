@@ -3,9 +3,17 @@ export function mipChain(bytes,size,minimum){
   while(size%2===0&&size>=2*minimum){
     // Each even-sized layer ends on a complete pair of rows.
     const dst=new Uint8Array(size*size*layers)
-    for(let y=0;y<size*layers/2;y++)for(let x=0;x<size/2;x++)for(let c=0;c<4;c++){
-      const i=(y*size+x)*8+c,j=i+size*4
-      dst[(y*size/2+x)*4+c]=(bytes[i]+bytes[i+4]+bytes[j]+bytes[j+4]+2)>>2
+    // Two independent 16-bit sums per word. Four samples and the
+    // rounding bias fit in ten bits, so no carry can cross channels.
+    const src=new Uint32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4)
+    const pixels=new Uint32Array(dst.buffer),mask=0x00ff00ff,bias=0x00020002
+    for(let row=0,k=0;row<src.length;row+=2*size){
+      for(let i=row;i<row+size;i+=2){
+        const a=src[i],b=src[i+1],c=src[i+size],d=src[i+size+1]
+        const lo=(a&mask)+(b&mask)+(c&mask)+(d&mask)+bias
+        const hi=(a>>>8&mask)+(b>>>8&mask)+(c>>>8&mask)+(d>>>8&mask)+bias
+        pixels[k++]=(lo>>>2&mask)|(hi<<6&~mask)
+      }
     }
     levels.push(dst)
     size/=2;bytes=dst
