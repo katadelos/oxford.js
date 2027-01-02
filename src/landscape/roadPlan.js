@@ -92,6 +92,13 @@ function bounds(poly){
   return {l,t,r,b}
 }
 
+function streetJoints(line){
+  const joints=mitres(line)
+  if(line.length>2&&Math.hypot(line[0][0]-line.at(-1)[0],line[0][1]-line.at(-1)[1])<.001)
+    joints[0]=joints[line.length-1]=mitres([line.at(-2),line[0],line[1]])[1]
+  return joints
+}
+
 function* surveyOwners(){
   for(const [points,stone] of junctions)
     yield {stone,priority:stone===null?6:5,patch:points.map(p=>world(...p))}
@@ -100,13 +107,10 @@ function* surveyOwners(){
   for(const [index,[line,width,stone,sections]] of [...roads,...extra].entries()){
     if(!width||line.length<2)continue
     const path=index>=roads.length||garden.has(streets[index][0])
-    const closed=line.length>2&&Math.hypot(line[0][0]-line.at(-1)[0],line[0][1]-line.at(-1)[1])<.001
-    const joints=mitres(line)
-    if(closed)joints[0]=joints[line.length-1]=mitres([line.at(-2),line[0],line[1]])[1]
     // Through rail beds, then wider streets. A round end only fills
     // space left over by the through runs. Break ties in survey order.
     const priority=index>=roadSurfaces.length||path?1:stone==='tram-setts'?4:stone==='centre-setts'?3:2
-    yield {line,width,stone:path?'gravel':stone,sections,joints,priority,index}
+    yield {line,width,stone:path?'gravel':stone,sections,priority,index}
   }
   // A setted strip through macadam. At the Walton bend the rails
   // take a much wider turn than the street centrelines. Use their
@@ -156,7 +160,8 @@ function compile(){
       parcel(owner.patch,owner)
       continue
     }
-    const {line,width,joints,sections,priority,index}=owner
+    const {line,width,sections,priority,index}=owner
+    const joints=owner.joints??streetJoints(line)
     const closed=joints[0]===joints.at(-1)
     for(const sign of [-1,1]){
       const side=sign<0?'left':'right'
@@ -247,7 +252,7 @@ export function roadRuns(line,width,sections,joints=mitres(line)){
 
 export function courseAt(owner,x,z){
   if(!owner.line)return {cross:x,along:z,course:0,skew:0,width:0}
-  const runs=owner.runs??=roadRuns(owner.line,owner.width,owner.sections,owner.joints)
+  const runs=owner.runs??=roadRuns(owner.line,owner.width,owner.sections,owner.joints??streetJoints(owner.line))
   let nearest=Infinity,run,cross,d
   for(const p of runs){
     const u=x-p.a,v=z-p.b,along=u*p.c+v*p.t,side=u*p.t-v*p.c

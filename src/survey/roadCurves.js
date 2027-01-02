@@ -4,7 +4,7 @@
 const courses=new WeakMap()
 export const streetCourse=street=>courses.get(street)??street
 
-export function setOutBends(streets,fixed){
+export function* setOutBends(streets,fixed){
   const seen=new Set(),junctions=new Set()
   for(const [line] of streets)for(const p of line){
     const key=p.join(',')
@@ -13,7 +13,10 @@ export function setOutBends(streets,fixed){
   }
   for(const street of streets){
     const [line,width,stone,sections]=street
-    if(width<3.3||line.length<3||fixed.has(street)||stone==='tram-setts'||stone==='centre-setts')continue
+    if(width<3.3||line.length<3||fixed.has(street)||stone==='tram-setts'||stone==='centre-setts'){
+      yield street
+      continue
+    }
     const centre=[],profiles=sections&&[],stations=[]
     for(let i=0;i<line.length;i++){
       stations.push(centre.length)
@@ -47,7 +50,7 @@ export function setOutBends(streets,fixed){
       centre.push(line[i])
       if(p)profiles.push(p)
     }
-    if(centre.length===line.length)continue
+    if(centre.length===line.length){yield street;continue}
     const runs=new Map()
     profiles?.forEach((p,i)=>{
       if(!p.pavements)return
@@ -58,6 +61,10 @@ export function setOutBends(streets,fixed){
       }
       profiles[i]={...p,pavements}
     })
-    courses.set(street,[centre,width,stone,profiles])
+    // The street viewer needs only the projected centreline. Construction
+    // also uses the original coordinates for kerbs and frontage anchors.
+    const course=[centre,width,stone,profiles]
+    if(!import.meta.prebuilt)courses.set(street,course)
+    yield course
   }
 }

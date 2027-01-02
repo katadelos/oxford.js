@@ -51,11 +51,28 @@ export function spatialIndex(size){
 // their bounds in 8 × 8 blocks and expand only the cells actually queried.
 // Filter in survey order so kerb overlaps and tied pickup distances agree.
 export function streetIndex(size){
-  const blocks=spatialIndex(8*size),recent=new Map()
+  const blocks=spatialIndex(8*size),recent=new Map(),order=[]
+  let head=0
   const cell=x=>Math.floor(x/size)
+  const bounds=(item,x0,z0,x1,z1)=>({item,l:cell(x0),t:cell(z0),r:cell(x1),b:cell(z1)})
   function add(item,x0,z0,x1,z1){
-    blocks.add({item,l:cell(x0),t:cell(z0),r:cell(x1),b:cell(z1)},x0,z0,x1,z1)
+    blocks.add(bounds(item,x0,z0,x1,z1),x0,z0,x1,z1)
     if(recent.size)recent.clear()
+  }
+  // A street may have hundreds of runs. Register its envelope in survey
+  // order and only construct the runs when a query reaches that envelope.
+  function defer(build,x0,z0,x1,z1){
+    blocks.add({...bounds(null,x0,z0,x1,z1),build},x0,z0,x1,z1)
+    if(recent.size)recent.clear()
+  }
+  function members(entry){
+    if(entry.build){
+      const items=[]
+      entry.build((...args)=>items.push(bounds(...args)))
+      entry.items=items
+      entry.build=null
+    }
+    return entry.items
   }
   function lookup(i,j){
     const key=i+65536*j
@@ -66,15 +83,29 @@ export function streetIndex(size){
     let row
     for(const entry of block){
       if(i<entry.l||i>entry.r||j<entry.t||j>entry.b)continue
-      ;(row??=[]).push(entry.item)
+      if(entry.item!==null)(row??=[]).push(entry.item)
+      else for(const p of members(entry)){
+        if(i>=p.l&&i<=p.r&&j>=p.t&&j<=p.b)(row??=[]).push(p.item)
+      }
     }
-    if(recent.size===4096)recent.delete(recent.keys().next().value)
+    // A whole-city sweep otherwise walks all the deleted Map keys to
+    // find the oldest cell every time it advances one square.
+    if(recent.size===4096)recent.delete(order[head])
+    order[head]=key
+    head=(head+1)&4095
     recent.set(key,row??null)
     return row
   }
   return {
-    add,at:(x,z)=>lookup(cell(x),cell(z)),
-    values:()=>Array.from(blocks.values(),entry=>entry.item),
+    add,defer,at:(x,z)=>lookup(cell(x),cell(z)),
+    values(){
+      const out=[]
+      for(const entry of blocks.values()){
+        if(entry.item!==null)out.push(entry.item)
+        else for(const p of members(entry))out.push(p.item)
+      }
+      return out
+    },
     collect(items,x,z,radius){
       for(let j=cell(z-radius);j<=cell(z+radius);j++)for(let i=cell(x-radius);i<=cell(x+radius);i++){
         const row=lookup(i,j)

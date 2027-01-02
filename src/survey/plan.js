@@ -1,4 +1,4 @@
-import {setOutBends,streetCourse} from './roadCurves.js'
+import {setOutBends} from './roadCurves.js'
 import {recorder} from '../core/inspection.js'
 import {bulwarks,schoolLane} from './bulwarks.js'
 import {wallingfordRoads} from './wallingford.js'
@@ -193,10 +193,10 @@ southRoads(street=>{
   recorder?.mark(street[0])
   streets.push(street)
 })
-// These approaches have separately indexed rail and island transitions.
-setOutBends(streets,new Set([cowley,iffley,clements,marketRoads[2]]))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
-export const roadSurfaces=streets.map(s=>projectRoad(streetCourse(s)))
+// These approaches have separately indexed rail and island transitions.
+const fixed=new Set([cowley,iffley,clements,marketRoads[2]])
+export const roadSurfaces=Array.from(setOutBends(streets,fixed),projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
 const walks=[...mansfieldRoads.slice(2),...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...haileyPaths,...burfordWalks,...fulbrookUplandsWalks,...minsterLovellPaths,...leafieldPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,stilePath,farmTurn,queensWalk,...stPeterWalks,...cameraPaths]
 streets.push(...walks)

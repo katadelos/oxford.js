@@ -65,31 +65,52 @@ export function laneIndex(){
   if(runs)return runs
   runs=streetIndex(32)
   let order=0
-  for(const [line,width,stone,sections] of [...roadSurfaces,...accessRuns()]){
-    const seed=Math.abs(Math.round(line[0][0]*7+line[0][1]*13))%61
-    const access=stone==='yard'||stone==='cart'||stone==='garden'||stone==='bridle'?stone:null
-    for(const run of roadRuns(line,width,sections)){
-      const {a,b,c,t,length,r,s,i}=run,[x,z]=line[i]
-      if(!r||!s)continue
-      const walk=sections?.[i-1].pavements
-      const left=trace(walk?.left,a,b,c,t,-1),right=trace(walk?.right,a,b,c,t,1)
-      let radius=Math.max(r,s)
-      for(const edge of [left,right])if(edge){
-        // A single surveyed kerb stone can span a change of station.
-        radius=Math.max(radius,halfWidth(edge,0,r),halfWidth(edge,length,s))
-        for(const [d,w] of edge)if(d>0&&d<length)radius=Math.max(radius,w)
-      }
-      // A narrow, unpitched walk has packed soil rather than road metal.
-      const finish=access?stone==='yard'||stone==='cart'?0:24:
-        !stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
-      const tram=stone==='tram-setts'
-      const pad=3.2+radius
-      runs.add({...run,radius,left,right,finish,tram,seed,access,order:order++,
-        flat:stone==='passage',centre:stone==='centre-setts',coach:stone==='coach-setts'},
-        Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
+  for(const street of [...roadSurfaces,...accessRuns()]){
+    const [line,width,,sections]=street
+    const start=order
+    order+=line.length-1
+    // A traced kerb can reach beyond the scheduled width. Resolve these
+    // few streets immediately so the original edge controls their bounds.
+    if(sections?.some(p=>p.pavements)){
+      insertRuns(street,start,runs.add)
+      continue
     }
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity,span=width
+    for(let i=0;i<line.length;i++){
+      const [x,z]=line[i]
+      l=Math.min(l,x);r=Math.max(r,x)
+      t=Math.min(t,z);b=Math.max(b,z)
+      if(sections)span=Math.max(span,sections[i].width)
+    }
+    const pad=3.2+span/2
+    runs.defer(add=>insertRuns(street,start,add),l-pad,t-pad,r+pad,b+pad)
   }
   return runs
+}
+
+function insertRuns([line,width,stone,sections],order,add){
+  const seed=Math.abs(Math.round(line[0][0]*7+line[0][1]*13))%61
+  const access=stone==='yard'||stone==='cart'||stone==='garden'||stone==='bridle'?stone:null
+  for(const run of roadRuns(line,width,sections)){
+    const {a,b,c,t,length,r,s,i}=run,[x,z]=line[i]
+    if(!r||!s)continue
+    const walk=sections?.[i-1].pavements
+    const left=trace(walk?.left,a,b,c,t,-1),right=trace(walk?.right,a,b,c,t,1)
+    let radius=Math.max(r,s)
+    for(const edge of [left,right])if(edge){
+      // A single surveyed kerb stone can span a change of station.
+      radius=Math.max(radius,halfWidth(edge,0,r),halfWidth(edge,length,s))
+      for(const [d,w] of edge)if(d>0&&d<length)radius=Math.max(radius,w)
+    }
+    // A narrow, unpitched walk has packed soil rather than road metal.
+    const finish=access?stone==='yard'||stone==='cart'?0:24:
+      !stone?width<=3.5?24:0:stone==='macadam'?0:stone==='cobbles'?128:255
+    const tram=stone==='tram-setts'
+    const pad=3.2+radius
+    add(Object.assign(run,{radius,left,right,finish,tram,seed,access,order:order++,
+      flat:stone==='passage',centre:stone==='centre-setts',coach:stone==='coach-setts'}),
+      Math.min(a,x)-pad,Math.min(b,z)-pad,Math.max(a,x)+pad,Math.max(b,z)+pad)
+  }
 }
 
 // OS kerbs give the width, not construction levels. Infer a rounder

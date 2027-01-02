@@ -6,17 +6,21 @@ import {spatialIndex} from '../core/spatial.js'
 // The patrol looks for long streets and rooks need open ground.
 // Index individual segments so a long country road doesn't bring the
 // entire route into either search.
-const streets=spatialIndex(128)
-for(const [line,width] of roads){
-  if(width<3.25)continue
-  const pad=Math.max(55,38+width/2)
-  for(let i=1;i<line.length;i++){
-    const [x,z]=line[i-1],[u,v]=line[i]
-    streets.add({x,z,dx:u-x,dz:v-z,width},
-      Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
+let segments
+function streetSegments(){
+  const streets=spatialIndex(128)
+  for(const [line,width] of roads){
+    if(width<3.25)continue
+    const pad=Math.max(55,38+width/2)
+    for(let i=1;i<line.length;i++){
+      const [x,z]=line[i-1],[u,v]=line[i]
+      streets.add({x,z,dx:u-x,dz:v-z,width},
+        Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
+    }
   }
+  return streets
 }
-export const nearbyStreets=(x,z)=>streets.at(x,z)??[]
+export const nearbyStreets=(x,z)=>(segments??=streetSegments()).at(x,z)??[]
 
 // Offset both ends of every segment to the same side of the street.
 // Intersect the adjoining kerbs at a bend, limiting the mitre at corners.
