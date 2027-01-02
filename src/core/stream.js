@@ -238,14 +238,32 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,l
     const buffer=await read(response.body)
     if(op==='road'){
       // Compact road cuts start with a vertex count and 17 row offsets.
-      // Integrate the two local coordinates and the triangle index in place.
+      // Integrate all three coordinates and the triangle index in place.
       const count=new Uint32Array(buffer,0,1)[0]
       if(count){
         const plan=new Int16Array(buffer,72,2*count)
-        for(let i=2;i<plan.length;i++)plan[i]+=plan[i-2]
-        const Index=count>=65536?Uint32Array:Uint16Array
+        const grades=new Int32Array(buffer,72+count*4,count)
+        const heights=new Float32Array(buffer,grades.byteOffset,count)
+        const wear=new Float32Array(buffer,72+count*8,2*count)
+        let grade=0,x=0,z=0
+        for(let i=0,k=0;i<count;i++,k+=2){
+          plan[k]=x+=plan[k]
+          plan[k+1]=z+=plan[k+1]
+          grade+=grades[i]
+          heights[i]=grade/32+128*wear[k]
+        }
+        // Read signed differences. The GPU sees the resulting unsigned bits.
+        const Index=count>=65536?Int32Array:Int16Array
         const indices=new Index(buffer,72+count*16,new Uint32Array(buffer,68,1)[0])
-        for(let i=1;i<indices.length;i++)indices[i]+=indices[i-1]
+        let index=0
+        for(let i=0;i<indices.length;i++)indices[i]=index+=indices[i]
+        // Sparse corrections to the float bits follow the unaligned normals.
+        const end=indices.byteOffset+indices.byteLength+3*count
+        const fixes=new DataView(buffer,end)
+        for(let i=0,j=0;i<fixes.byteLength;i+=8){
+          j+=fixes.getUint32(i,true)
+          grades[j]+=fixes.getInt32(i+4,true)
+        }
       }
       return buffer
     }

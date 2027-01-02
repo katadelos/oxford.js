@@ -232,12 +232,29 @@ async function roadCuts(){
     if(geometry){
       const {groundXZ,position,uv,normal}=geometry.attributes
       const indices=geometry.index.array,plan=groundXZ.array
+      // The 4 m survey has 1/256 m elevations. Interpolating at quarter
+      // metres gives a 1/4096 m lattice, or 1/32 in packed height units.
+      // The wheel cut is already in uv.x. Save a sparse bit correction
+      // where rounding the cut before addition would change the result.
+      const heights=position.array,grades=new Int32Array(heights.buffer,heights.byteOffset,position.count)
+      const corrections=[]
+      let previous=0,last=0
+      for(let i=0;i<grades.length;i++){
+        const cut=128*uv.array[2*i],grade=Math.round((heights[i]-cut)*32)
+        const word=grades[i]
+        heights[i]=grade/32+cut
+        if(word!==grades[i]){
+          corrections.push(i-last,word-grades[i])
+          last=i
+        }
+        grades[i]=grade-previous
+        previous=grade
+      }
       // The compiler owns these arrays until write takes its snapshot.
-      // Retain exact packed heights, normals and wear along both wheel tracks.
       for(let i=plan.length-1;i>=2;i--)plan[i]-=plan[i-2]
       for(let i=indices.length-1;i>0;i--)indices[i]-=indices[i-1]
       packets.push(new Uint32Array([position.count,...geometry.userData.roadLevel.rows]),
-        plan,position.array,uv.array,indices,normal.array)
+        plan,grades,uv.array,indices,normal.array,new Int32Array(corrections))
     }else packets.push(new Uint32Array(1))
     await write('road-cut-'+key)
   }
