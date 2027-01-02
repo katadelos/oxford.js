@@ -596,21 +596,7 @@ impl Simulation {
                 "crossings":self.state.crossings,"commands":self.state.cursor,"pending":self.commands.len()-self.state.cursor});
         }
         if id == entity::META {
-            let c = &self.city;
-            return json!({
-                "vehicles":c.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
-                "garage":c.vehicles.iter().filter(|v|v.driving().is_some()).map(|v|v.id).collect::<Vec<_>>(),
-                "mounts":c.vehicles.iter().map(|v|v.driving().map(|d|json!({
-                    "centre":d.centre,"length":d.length,"eye":d.eye,"top":d.top,"reverse":d.reverse,"gears":d.gears.len()
-                }))).collect::<Vec<_>>(),
-                "cabEyes":c.seats.iter().map(|s|(&s.kind, s.seat)).collect::<std::collections::BTreeMap<_,_>>(),
-                "aisles":c.routes.iter().map(|r|(r.kind=="train").then(||r.aisle())).collect::<Vec<_>>(),
-                "seats":c.seats.iter().map(|s|&s.kind).collect::<Vec<_>>(),
-                "gates":c.gates.iter().map(|g|&g.name).collect::<Vec<_>>(),
-                "locks":c.locks.iter().map(|l|&l.name).collect::<Vec<_>>(),
-                "trains":c.routes.iter().enumerate().filter_map(|(i,r)|(r.kind=="train").then_some(i)).collect::<Vec<_>>(),
-                "routes":c.routes.iter().map(|r|json!({"kind":r.kind,"name":r.name})).collect::<Vec<_>>()
-            });
+            return self.city.metadata();
         }
         if id <= self.config.count {
             return self

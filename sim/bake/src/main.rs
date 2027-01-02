@@ -40,12 +40,13 @@ fn main() -> Result<(), String> {
             return Err(usage.into());
         }
         let city = City::unpack(&fs::read(input).map_err(|e| e.to_string())?)?;
+        let metadata = city.metadata();
         let (binary, roofs) = city.web_packet()?;
         fs::write(&output, &binary).map_err(|e| e.to_string())?;
         fs::write(&roof_output, &roofs).map_err(|e| e.to_string())?;
         println!(
             "{}",
-            serde_json::json!({"world":output,"bytes":binary.len(),"roofs":roof_output,"roofBytes":roofs.len()})
+            serde_json::json!({"world":output,"bytes":binary.len(),"roofs":roof_output,"roofBytes":roofs.len(),"metadata":metadata})
         );
         return Ok(());
     }

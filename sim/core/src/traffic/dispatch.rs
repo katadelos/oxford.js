@@ -123,7 +123,7 @@ fn connect(c: &City, path: &mut Path, end: Point) {
         if !clear(c, *a, end)
             || !(0..=n).all(|i| {
                 let [x, z, _] = between(*a, end, i, n);
-                c.road_level(x, z, RADIUS).is_some()
+                c.on_road(x, z, RADIUS)
             })
         {
             break;
@@ -905,9 +905,7 @@ fn running_line(city: &City, path: &mut Path, driver: u32) {
         let r = margin.min(5100) * preference / 560;
         let shift = |u: i32| (i64::from(u) * i64::from(r) / i64::from(UNIT)) as i32;
         let d = [shift(dz), shift(-dx)];
-        if city.clear(x + d[0], z + d[1], RADIUS + 85)
-            && city.road_level(x + d[0], z + d[1], RADIUS).is_some()
-        {
+        if city.clear(x + d[0], z + d[1], RADIUS + 85) && city.on_road(x + d[0], z + d[1], RADIUS) {
             offsets[i] = d;
         }
     }
@@ -1095,7 +1093,7 @@ fn stop(
             if clear
                 && [850, 1700, 2550, 3400, 4250].iter().all(|&s| {
                     let (x, z) = (target[0] + scaled(dx, s), target[1] + scaled(dz, s));
-                    city.road_level(x, z, 850).is_some() && city.clear(x, z, 910)
+                    city.on_road(x, z, 850) && city.clear(x, z, 910)
                 })
             {
                 best = Some((score, join, curve));

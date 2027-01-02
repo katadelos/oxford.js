@@ -240,7 +240,9 @@ pub(crate) struct Search {
     distance: Vec<u64>,
     previous: Vec<u32>,
     touched: Vec<u32>,
-    open: BinaryHeap<Reverse<(u64, u32, u64)>>,
+    // The remaining distance is fixed for a given node and goal. Packing
+    // it beside the node keeps heap entries at 16 bytes on all hosts.
+    open: BinaryHeap<Reverse<(u64, u32, u32)>>,
     start: u32,
     goal: u32,
     wet: bool,
@@ -288,9 +290,10 @@ impl Search {
         let target = point(city, self.goal);
         while *budget != 0 {
             *budget -= 1;
-            let Some(Reverse((_, node, cost))) = self.open.pop() else {
+            let Some(Reverse((score, node, estimate))) = self.open.pop() else {
                 return Some(Vec::new());
             };
+            let cost = score - u64::from(estimate);
             if self.distance[node as usize] != cost {
                 continue;
             }
@@ -328,7 +331,7 @@ impl Search {
                 self.distance[i] = next;
                 let estimate = point(city, edge.to).distance(target);
                 self.open
-                    .push(Reverse((next + u64::from(estimate), edge.to, next)));
+                    .push(Reverse((next + u64::from(estimate), edge.to, estimate)));
             }
         }
         None

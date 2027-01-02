@@ -307,7 +307,12 @@ pub(crate) fn touches(r: &[i32], x: i32, z: i32, radius: i32) -> bool {
 }
 
 pub(crate) fn distance(x: i32, z: i32) -> i32 {
-    ((x as i64).pow(2) + (z as i64).pow(2)).isqrt() as i32
+    // WASM has a hardware square root. For a sum of two i32 squares
+    // its error is well below one millimetre. Rounding can reach the
+    // next integer at a square boundary, so check it in integer space.
+    let square = i64::from(x).pow(2) as u64 + i64::from(z).pow(2) as u64;
+    let root = (square as f64).sqrt() as u32;
+    (root - u32::from(u64::from(root).pow(2) > square)) as i32
 }
 pub(crate) fn direction(x: i32, z: i32) -> (i32, i32) {
     let len = distance(x, z).max(1) as i64;
@@ -383,6 +388,26 @@ fn valid(n: i32) -> bool {
     n.unsigned_abs() <= 100_000_000
 }
 impl City {
+    // The display can assemble these fittings before the solver has opened.
+    // Keep them identical to the META inspection of a running session.
+    pub fn metadata(&self) -> serde_json::Value {
+        use serde_json::json;
+        json!({
+            "vehicles":self.vehicles.iter().map(|v|&v.vehicle).collect::<Vec<_>>(),
+            "garage":self.vehicles.iter().filter(|v|v.driving().is_some()).map(|v|v.id).collect::<Vec<_>>(),
+            "mounts":self.vehicles.iter().map(|v|v.driving().map(|d|json!({
+                "centre":d.centre,"length":d.length,"eye":d.eye,"top":d.top,"reverse":d.reverse,"gears":d.gears.len()
+            }))).collect::<Vec<_>>(),
+            "cabEyes":self.seats.iter().map(|s|(&s.kind, s.seat)).collect::<std::collections::BTreeMap<_,_>>(),
+            "aisles":self.routes.iter().map(|r|(r.kind=="train").then(||r.aisle())).collect::<Vec<_>>(),
+            "seats":self.seats.iter().map(|s|&s.kind).collect::<Vec<_>>(),
+            "gates":self.gates.iter().map(|g|&g.name).collect::<Vec<_>>(),
+            "locks":self.locks.iter().map(|l|&l.name).collect::<Vec<_>>(),
+            "trains":self.routes.iter().enumerate().filter_map(|(i,r)|(r.kind=="train").then_some(i)).collect::<Vec<_>>(),
+            "routes":self.routes.iter().map(|r|json!({"kind":r.kind,"name":r.name})).collect::<Vec<_>>()
+        })
+    }
+
     fn validate(&self) -> Result<(), String> {
         for bank in &self.banks {
             let [left, top, right, bottom] = bank.bounds;

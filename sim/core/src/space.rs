@@ -1,16 +1,20 @@
 //! Read-only spatial buckets. Order within a cell is always survey order.
-use crate::{City, UNIT, distance, touches};
+use crate::{City, Terrain, UNIT, distance, touches};
 use std::collections::{HashMap, HashSet};
 mod road;
 pub(crate) use road::RoadWeather;
 
 const SIDE: i32 = 16_000;
+const SOLID: i32 = 10_000;
 const BRIDGE: i32 = 8_000;
 const RUNOUT: i32 = 4;
 const STAIR: i32 = 100;
 fn cells(x: i32, z: i32, r: i32) -> impl Iterator<Item = (i32, i32)> {
-    ((x - r).div_euclid(SIDE)..=(x + r).div_euclid(SIDE)).flat_map(move |a| {
-        ((z - r).div_euclid(SIDE)..=(z + r).div_euclid(SIDE)).map(move |b| (a, b))
+    bins::<SIDE>(x, z, r, r)
+}
+fn bins<const PITCH: i32>(x: i32, z: i32, u: i32, v: i32) -> impl Iterator<Item = (i32, i32)> {
+    ((x - u).div_euclid(PITCH)..=(x + u).div_euclid(PITCH)).flat_map(move |a| {
+        ((z - v).div_euclid(PITCH)..=(z + v).div_euclid(PITCH)).map(move |b| (a, b))
     })
 }
 #[derive(Debug, Default)]
@@ -24,11 +28,11 @@ struct Cell {
 #[derive(Debug, Default)]
 pub(crate) struct Space {
     streets: HashMap<(i32, i32), Cell>,
-    ground: HashMap<(i32, i32), Vec<usize>>,
+    ground: Surfaces,
     bridges: HashMap<(i32, i32), usize>,
     approaches: HashSet<(i32, i32)>,
     coarse: Vec<usize>,
-    solids: Surfaces,
+    solids: Surfaces<SOLID>,
     roofs: Surfaces,
     deferred_roofs: bool,
     #[cfg(feature = "workshop")]
@@ -38,28 +42,47 @@ pub(crate) struct Space {
 // A rural tile can contain just one tree. Giving each such tile five
 // growable lists costs much more than the survey itself. Keep a flat set
 // of ranges over surface IDs. Bucket collisions add candidates only, since
-// every result still goes through the oriented rectangle test.
+// every result still goes through the rectangle or sheet bounds test.
 #[derive(Debug, Default)]
-struct Surfaces {
+struct Surfaces<const PITCH: i32 = SIDE> {
     starts: Vec<u32>,
     ids: Vec<u32>,
 }
-impl Surfaces {
+impl<const PITCH: i32> Surfaces<PITCH> {
     fn bucket((a, b): (i32, i32), mask: usize) -> usize {
         ((a as u32).wrapping_mul(73856093) ^ (b as u32).wrapping_mul(19349663)) as usize & mask
     }
     fn new<const N: usize>(rects: &[[i32; N]]) -> Result<Self, String> {
-        let bins = rects.len().next_power_of_two();
-        let mut starts = vec![0u32; bins + 1];
-        let mut total = 0u64;
-        let mut radii = Vec::with_capacity(rects.len());
+        let mut bounds = Vec::with_capacity(rects.len());
         for r in rects {
             let radius = distance(r[4], r[5]) + 2;
             if radius > 2_000_000 {
                 return Err("Oversized physical surface".into());
             }
-            radii.push(radius);
-            for key in cells(r[0], r[1], radius) {
+            // Long terrace walls should not occupy a square as wide as
+            // their street. Invert the same scaled axes used by touches.
+            // Accepted axes have length >= UNIT-10, so their squared
+            // length divided by UNIT is always greater than UNIT-20.
+            let (c, s) = (i64::from(r[2]).abs(), i64::from(r[3]).abs());
+            let extent = |a: i32, b: i32| {
+                let projection = c * i64::from(a) + s * i64::from(b);
+                (projection / i64::from(UNIT - 20) + 2) as i32
+            };
+            bounds.push([extent(r[4], r[5]), extent(r[5], r[4])]);
+        }
+        Self::index(rects.len(), |i| {
+            bins::<PITCH>(rects[i][0], rects[i][1], bounds[i][0], bounds[i][1])
+        })
+    }
+    fn index<I: Iterator<Item = (i32, i32)>>(
+        count: usize,
+        keys: impl Fn(usize) -> I,
+    ) -> Result<Self, String> {
+        let bins = count.next_power_of_two();
+        let mut starts = vec![0u32; bins + 1];
+        let mut total = 0u64;
+        for i in 0..count {
+            for key in keys(i) {
                 total += 1;
                 if total > 32_000_000 {
                     return Err("Physical surface index too large".into());
@@ -72,8 +95,8 @@ impl Surfaces {
         }
         // Fill from the end so the offsets turn into starts in place.
         let mut ids = vec![0; total as usize];
-        for (i, (r, radius)) in rects.iter().zip(radii).enumerate().rev() {
-            for key in cells(r[0], r[1], radius) {
+        for i in (0..count).rev() {
+            for key in keys(i) {
                 let end = &mut starts[Self::bucket(key, bins - 1)];
                 *end -= 1;
                 ids[*end as usize] = i as u32;
@@ -82,7 +105,10 @@ impl Surfaces {
         Ok(Self { starts, ids })
     }
     fn nearby(&self, x: i32, z: i32, r: i32) -> impl Iterator<Item = &u32> {
-        cells(x, z, r).flat_map(move |key| {
+        // An axis shortened by ten parts per million enlarges a query
+        // by at most r / 99999. The entry bounds cover rounding.
+        let r = r + r / 99_999;
+        bins::<PITCH>(x, z, r, r).flat_map(move |key| {
             let k = Self::bucket(key, self.starts.len() - 2);
             &self.ids[self.starts[k] as usize..self.starts[k + 1] as usize]
         })
@@ -94,7 +120,7 @@ impl Surfaces {
 struct Edit {
     hidden: std::collections::HashSet<u32>,
     added: Vec<[i32; 6]>,
-    solids: Surfaces,
+    solids: Surfaces<SOLID>,
     levels: HashMap<(i32, i32), i16>,
 }
 
@@ -201,7 +227,7 @@ impl Space {
         }
         let mut index = Self {
             streets: HashMap::new(),
-            ground: HashMap::new(),
+            ground: Surfaces::default(),
             bridges: HashMap::new(),
             approaches: HashSet::new(),
             coarse: Vec::new(),
@@ -214,6 +240,9 @@ impl Space {
         // Index local sheets in survey order, including small patches of
         // the valley grid at lanes and banks. Keep the regional grids
         // behind them without adding an entry for every 16 m square.
+        let regional = |t: &Terrain| {
+            t.step > 500 && i64::from(t.cols - 1) * i64::from(t.step) > i64::from(2 * SIDE)
+        };
         for (i, t) in c.terrain.iter().enumerate() {
             if let Some(datum) = t.datum {
                 let key = (t.x / BRIDGE, t.z / BRIDGE);
@@ -227,21 +256,22 @@ impl Space {
                 {
                     return Err("Invalid bridge tile".into());
                 }
-                continue;
-            }
-            if t.step > 500 && i64::from(t.cols - 1) * i64::from(t.step) > i64::from(2 * SIDE) {
+            } else if regional(t) {
                 index.coarse.push(i);
-                continue;
-            }
-            let rows = t.data.len() / t.cols as usize;
-            let east = t.x + (t.cols as i32 - 1) * t.step;
-            let south = t.z + (rows as i32 - 1) * t.step;
-            for a in t.x.div_euclid(SIDE)..=(east - 1).div_euclid(SIDE) {
-                for b in t.z.div_euclid(SIDE)..=(south - 1).div_euclid(SIDE) {
-                    index.ground.entry((a, b)).or_default().push(i);
-                }
             }
         }
+        index.ground = Surfaces::index(c.terrain.len(), |i| {
+            let t = &c.terrain[i];
+            let local = (t.datum.is_none() && !regional(t)).then_some(t);
+            local.into_iter().flat_map(|t| {
+                let rows = t.data.len() / t.cols as usize;
+                let east = t.x + (t.cols as i32 - 1) * t.step;
+                let south = t.z + (rows as i32 - 1) * t.step;
+                let u = t.x.div_euclid(SIDE)..=(east - 1).div_euclid(SIDE);
+                let v = t.z.div_euclid(SIDE)..=(south - 1).div_euclid(SIDE);
+                u.flat_map(move |a| v.clone().map(move |b| (a, b)))
+            })
+        })?;
         // The native viewer samples both axles across the join between
         // the detailed bridge and the adjoining street.
         for &(a, b) in index.bridges.keys() {
@@ -419,6 +449,11 @@ impl City {
         let (_, y, _) = self.carriageway(x, z, r)?;
         self.bridge_contact(x, z).unwrap_or(Some(y))
     }
+    // Clearance needs a strip wide enough here and a usable deck where
+    // one is registered. Only the final placement needs the elevation.
+    pub(crate) fn on_road(&self, x: i32, z: i32, r: i32) -> bool {
+        self.sections(x, z, r).next().is_some() && !matches!(self.bridge_contact(x, z), Some(None))
+    }
     pub(crate) fn road_width(&self, x: i32, z: i32) -> Option<i32> {
         self.carriageway(x, z, 0).map(|(_, _, width)| width)
     }
@@ -462,7 +497,17 @@ impl City {
                     return None;
                 }
                 let u = ((x - a.x) as i64 * dx + (z - a.z) as i64 * dz).clamp(0, d);
-                let lerp = |a: i32, b: i32| a + ((b - a) as i128 * u as i128 / d as i128) as i32;
+                // Ordinary road segments fit in the hardware divider.
+                // Keep the full product for exceptionally long spans.
+                let lerp = |a: i32, b: i32| {
+                    let delta = i64::from(b) - i64::from(a);
+                    let scaled = if u < (1 << 40) && delta.abs() < (1 << 23) {
+                        delta * u / d
+                    } else {
+                        (i128::from(delta) * i128::from(u) / i128::from(d)) as i64
+                    };
+                    a + scaled as i32
+                };
                 let x = x - lerp(a.x, b.x);
                 let z = z - lerp(a.z, b.z);
                 let gap = distance(x, z);
@@ -495,7 +540,7 @@ impl City {
     pub(crate) fn road_span(&self, x: i32, z: i32, dx: i32, dz: i32) -> Option<[i32; 2]> {
         self.sections(x, z, 0)
             .filter_map(|s| {
-                let length = (s.dx * s.dx + s.dz * s.dz).isqrt();
+                let length = i64::from(distance(s.dx as i32, s.dz as i32));
                 let dot = (s.dx * dx as i64 + s.dz * dz as i64) / length;
                 if dot.abs() < i64::from(UNIT) * 7 / 10 {
                     return None;
@@ -532,7 +577,7 @@ impl City {
         self.terrain_level(x, z, 4000).unwrap_or(chord)
     }
     fn bridge_surface(&self, x: i32, z: i32, i: &usize) -> Option<i32> {
-        let h = self.sheet_level(x, z, i32::MAX, std::iter::once(i))?;
+        let h = self.sheet_level(x, z, i32::MAX, std::iter::once(*i))?;
         // Match the two survey resolutions in the last metre of land
         // outside the deck. Never interpolate across a void.
         let t = &self.terrain[*i];
@@ -555,7 +600,7 @@ impl City {
                 x + a - a.signum(),
                 z + b - b.signum(),
                 i32::MAX,
-                std::iter::once(i),
+                std::iter::once(*i),
             )
         {
             return Some(h + (i64::from(ground - lip) * i64::from(1000 - distance) / 1000) as i32);
@@ -587,18 +632,22 @@ impl City {
             .unwrap_or_else(|| self.street_level(x, z, y))
     }
     fn terrain_level(&self, x: i32, z: i32, max_pitch: i32) -> Option<i32> {
-        let key = (x.div_euclid(SIDE), z.div_euclid(SIDE));
-        let local = self.space.ground.get(&key).into_iter().flatten();
-        self.sheet_level(x, z, max_pitch, local.chain(&self.space.coarse))
+        let local = self.space.ground.nearby(x, z, 0).map(|&id| id as usize);
+        self.sheet_level(
+            x,
+            z,
+            max_pitch,
+            local.chain(self.space.coarse.iter().copied()),
+        )
     }
-    fn sheet_level<'a>(
+    fn sheet_level(
         &self,
         x: i32,
         z: i32,
         max_pitch: i32,
-        sheets: impl Iterator<Item = &'a usize>,
+        sheets: impl Iterator<Item = usize>,
     ) -> Option<i32> {
-        for &i in sheets {
+        for i in sheets {
             let t = &self.terrain[i];
             if t.step > max_pitch {
                 continue;

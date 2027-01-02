@@ -1,11 +1,14 @@
 //! Lossless transport for the physical city. The small service records use
 //! the native codec. Borrow the large survey columns from the inflated
 //! packet and expand them straight into the vectors used by the solver.
-use super::{City, Terrain, UNIT, decode, encode, roads};
+use super::{Bank, City, Terrain, UNIT, banks, decode, encode, roads};
 use serde::{Deserialize, Serialize};
-use std::{convert::identity, mem::take};
+use std::{collections::HashMap, convert::identity, mem::take};
 
-const TAG: &[u8; 8] = b"OXWEB002";
+#[path = "web/terrain.rs"]
+mod terrain;
+
+const TAG: &[u8; 8] = b"OXWEB003";
 const ROOF_TAG: &[u8; 8] = b"OXROOF01";
 const INVALID: &str = "Invalid physical city columns";
 
@@ -17,6 +20,7 @@ struct Packet<'a> {
     finishes: Vec<(roads::Face, u8)>,
     route_sizes: Vec<u32>,
     columns: &'a [u8],
+    masks: &'a [u8],
     heights: &'a [u8],
     exceptions: &'a [u8],
 }
@@ -111,18 +115,68 @@ fn roof([x, z, _, _, _, _, y]: [i32; 7]) -> [i32; 7] {
     [x, z, 0, 0, 0, 0, y]
 }
 
-// Predict from the row above, carrying the current row's change in
-// level across the sheet. All operations wrap, including the void marker.
-fn slope(data: &[i16], i: usize, width: usize) -> i16 {
-    let left = data[i - 1];
-    if i < width {
-        left
-    } else if i == width {
-        data[0]
-    } else {
-        left.wrapping_add(data[i - width])
-            .wrapping_sub(data[i - width - 1])
+// The bank recipe interleaves section headers and six f32 fields per
+// vertex. Delta-code the bit patterns, leaving every measured value intact.
+fn bank_columns(fields: &mut Vec<u8>, banks: &mut [Bank]) -> Result<(), String> {
+    let mut points = Vec::new();
+    for bank in banks {
+        let recipe = take(&mut bank.recipe);
+        let (header, mut data) = recipe.split_at_checked(24).ok_or(INVALID)?;
+        bank.recipe.extend((recipe.len() as u32).to_le_bytes());
+        bank.recipe.extend_from_slice(header);
+        while !data.is_empty() {
+            let start = data;
+            let row = banks::Row::read(&mut data).ok_or(INVALID)?;
+            bank.recipe
+                .extend_from_slice(&start[..if row.points.is_empty() { 4 } else { 12 }]);
+            for point in row.points {
+                points.push(std::array::from_fn(|i| {
+                    i32::from_le_bytes(point.as_chunks::<4>().0[i])
+                }));
+            }
+        }
     }
+    columns::<6>(fields, points, identity);
+    Ok(())
+}
+
+fn restore_banks(fields: &mut &[u8], banks: &mut [Bank]) -> Result<(), String> {
+    let points = rows::<6>(fields, identity)?;
+    let mut points = points.iter();
+    for bank in banks {
+        let headers = take(&mut bank.recipe);
+        let (length, headers) = headers.split_first_chunk().ok_or(INVALID)?;
+        let len = u32::from_le_bytes(*length) as usize;
+        if len > headers.len() + points.len() * 24 {
+            return Err(INVALID.into());
+        }
+        bank.recipe.reserve_exact(len);
+        let (header, mut data) = headers.split_at_checked(24).ok_or(INVALID)?;
+        bank.recipe.extend_from_slice(header);
+        while !data.is_empty() {
+            let (width, rest) = data.split_first_chunk().ok_or(INVALID)?;
+            data = rest;
+            bank.recipe.extend_from_slice(width);
+            let n = i32::from_le_bytes(*width).unsigned_abs() as usize;
+            if n == 0 {
+                continue;
+            }
+            if n > points.len() {
+                return Err(INVALID.into());
+            }
+            bank.recipe
+                .extend_from_slice(data.split_off(..8).ok_or(INVALID)?);
+            for point in points.by_ref().take(n) {
+                for word in point {
+                    bank.recipe.extend(word.to_le_bytes());
+                }
+            }
+        }
+    }
+    if points.len() != 0 {
+        return Err(INVALID.into());
+    }
+    Ok(())
 }
 
 impl City {
@@ -143,7 +197,22 @@ impl City {
         let sky = encode(ROOF_TAG, &(self.identity, skyline.as_slice()))?;
         drop(skyline);
         let mut fields = Vec::new();
-        columns(&mut fields, take(&mut self.obstacles), obstacle);
+        bank_columns(&mut fields, &mut self.banks)?;
+        // Thousands of volumes share the exact survey bearing of their host.
+        let mut axes = Vec::new();
+        let mut bearings = HashMap::new();
+        let mut obstacles = take(&mut self.obstacles);
+        // Keep the sixth lane for in-place expansion on the device.
+        for [_, _, c, s, _, _] in &mut obstacles {
+            let bearing = [*c, *s];
+            *c = *bearings.entry(bearing).or_insert_with(|| {
+                axes.push(bearing);
+                (axes.len() - 1) as i32
+            });
+            *s = 0;
+        }
+        columns(&mut fields, axes, identity);
+        columns(&mut fields, obstacles, obstacle);
         columns(&mut fields, take(&mut self.decks), identity);
         let edges = take(&mut self.walk.edges)
             .into_iter()
@@ -178,37 +247,7 @@ impl City {
             })
             .collect();
         columns(&mut fields, runs, continuation);
-        let mut heights = Vec::new();
-        let mut exceptions = Vec::new();
-        let mut sheets = Vec::with_capacity(self.terrain.len());
-        for t in take(&mut self.terrain) {
-            if t.cols < 2 {
-                return Err(INVALID.into());
-            }
-            for (i, &value) in t.data.iter().enumerate() {
-                let predicted = if i == 0 {
-                    0
-                } else {
-                    slope(&t.data, i, t.cols as usize)
-                };
-                let d = value.wrapping_sub(predicted);
-                let code = ((d << 1) ^ (d >> 15)) as u16;
-                if code >= 255 {
-                    exceptions.extend(code.to_le_bytes());
-                }
-                heights.push(code.min(255) as u8);
-            }
-            sheets.push([
-                t.x,
-                t.z,
-                t.step,
-                t.cols as i32,
-                t.data.len() as i32,
-                t.datum.unwrap_or(0),
-                t.datum.is_some() as i32,
-            ]);
-        }
-        columns(&mut fields, sheets, identity);
+        let (masks, heights, exceptions) = terrain::pack(&take(&mut self.terrain), &mut fields)?;
         let packet = encode(
             TAG,
             &Packet {
@@ -217,6 +256,7 @@ impl City {
                 finishes,
                 route_sizes,
                 columns: &fields,
+                masks: &masks,
                 heights: &heights,
                 exceptions: &exceptions,
             },
@@ -246,12 +286,19 @@ impl City {
                 finishes,
                 route_sizes,
                 mut columns,
-                mut heights,
-                mut exceptions,
+                masks,
+                heights,
+                exceptions,
             },
         ) = decode(TAG, bytes)?;
         city.identity = key;
+        restore_banks(&mut columns, &mut city.banks)?;
+        let axes = rows::<2>(&mut columns, identity)?;
         city.obstacles = rows(&mut columns, obstacle)?;
+        for [_, _, c, s, _, _] in &mut city.obstacles {
+            [*c, *s] = *axes.get(*c as usize).ok_or(INVALID)?;
+        }
+        drop(axes);
         city.decks = rows(&mut columns, identity)?;
         city.walk.edges = rows::<3>(&mut columns, identity)?
             .into_iter()
@@ -297,40 +344,8 @@ impl City {
                 }
             })
             .collect();
-        let sheets = rows::<7>(&mut columns, identity)?;
-        city.terrain.reserve_exact(sheets.len());
-        for [x, z, step, cols, length, base, present] in sheets {
-            if cols < 2 || length < 0 || !(0..=1).contains(&present) {
-                return Err(INVALID.into());
-            }
-            let codes = heights.split_off(..length as usize).ok_or(INVALID)?;
-            let mut data = Vec::with_capacity(codes.len());
-            for (i, &b) in codes.iter().enumerate() {
-                let code = if b == 255 {
-                    let (value, rest) = exceptions.split_first_chunk().ok_or(INVALID)?;
-                    exceptions = rest;
-                    u16::from_le_bytes(*value)
-                } else {
-                    u16::from(b)
-                };
-                let d = (code >> 1) as i16 ^ -(code as i16 & 1);
-                let p = if i == 0 {
-                    0
-                } else {
-                    slope(&data, i, cols as usize)
-                };
-                data.push(p.wrapping_add(d));
-            }
-            city.terrain.push(Terrain {
-                x,
-                z,
-                step,
-                cols: cols as u32,
-                data,
-                datum: (present == 1).then_some(base),
-            });
-        }
-        if !columns.is_empty() || !heights.is_empty() || !exceptions.is_empty() {
+        city.terrain = terrain::unpack(&mut columns, masks, heights, exceptions)?;
+        if !columns.is_empty() {
             return Err(INVALID.into());
         }
         city.validate()?;
