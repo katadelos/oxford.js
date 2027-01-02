@@ -725,11 +725,25 @@ fn waviness(p:vec2f)->f32{
     mix(paneNoise(a+vec2f(0.,1.)),paneNoise(a+1.),b.x),b.y);
 }
 @group(0) @binding(30) var roomAtlas:texture_2d<f32>;
+// The directory packs consecutive mip levels left to right. Address the
+// block containing the upper-left texel. Its ninth row and column carry
+// the original neighbours, including those across a repeated panel.
+fn roomLevel(cell:vec2f,level:u32)->vec4f{
+  let pixel=cell*f32(256u>>level)-.5;
+  let block=vec2u(pixel)>>vec2u(3u);
+  let key=block+vec2u(512u-(512u>>level),0u);
+  let page=round(textureLoad(roomAtlas,key,0).rgb*255.);
+  let origin=9.*vec2f(page.r,page.g+256.*page.b)+vec2f(0.,384.);
+  let point=origin+(pixel-8.*vec2f(block))+.5;
+  return textureSampleLevel(roomAtlas,glassSampler,point/vec2f(textureDimensions(roomAtlas,0)),0.);
+}
 fn interiorTile(index:f32,uv:vec2f,lod:f32)->vec4f{
   let pad=exp2(ceil(lod))*.5/256.;
   let local=clamp(uv,vec2f(pad),vec2f(1.-pad));
-  let cell=vec2f(index%8.,floor(index/8.));
-  return textureSampleLevel(roomAtlas,glassSampler,(cell+local)/vec2f(8.,12.),lod);
+  let cell=vec2f(index%8.,floor(index/8.))+local;
+  let first=roomLevel(cell,u32(lod));
+  if(fract(lod)==0.){return first;}
+  return mix(first,roomLevel(cell,u32(lod)+1u),fract(lod));
 }
 // One opening per room unless the survey groups a series of lights.
 // Keys stay exact in the WebGL half-float pass. See roomPlans.js.

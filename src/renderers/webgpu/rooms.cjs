@@ -41,5 +41,53 @@ module.exports=function bake(site){
     }
     levels.push(dst)
   }
-  fs.writeFileSync(path.join(site,'rooms.bin'),gzipSync(Buffer.concat(levels)))
+  fs.writeFileSync(path.join(site,'rooms.bin'),gzipSync(roomAtlas(levels,width,height)))
+}
+
+// Most plaster, woodwork and transparent space repeats exactly. Index
+// all five levels in the top 384 rows. Each 8 × 8 block brings its next
+// row and column so a hardware bilinear footprint never splits at a seam.
+function roomAtlas(levels,width,height){
+  const across=64,pitch=9,side=across*pitch,rows=height/8
+  const directory=Buffer.alloc(side*rows*4),unique=new Map(),tiles=[]
+  const block=Buffer.alloc(pitch*pitch*4)
+  for(const [level,src] of levels.entries()){
+    const w=width>>level,h=height>>level,step=256>>level
+    const column=(width-w)/4
+    for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){
+      // The bottom right hand strip is sampled separately by the sky.
+      if(y>=h-(128>>level)&&x>=w-(512>>level))continue
+      const length=(x+8)%step?9:8,lines=(y+8)%step?9:8
+      block.fill(0)
+      for(let j=0;j<lines;j++){
+        const a=((y+j)*w+x)*4
+        src.copy(block,4*j*pitch,a,a+length*4)
+      }
+      const key=block.toString('latin1')
+      let id=unique.get(key)
+      if(id===undefined){
+        id=tiles.length
+        unique.set(key,id)
+        tiles.push(Buffer.from(block))
+      }
+      const p=4*((y/8)*side+column+x/8)
+      directory[p]=id%across
+      directory.writeUInt16LE(Math.floor(id/across),p+1)
+    }
+  }
+  const lines=rows+Math.ceil(tiles.length/across)*pitch+128
+  const bytes=Buffer.alloc(8+side*lines*4)
+  bytes.writeUInt32LE(side,0)
+  bytes.writeUInt32LE(lines,4)
+  directory.copy(bytes,8)
+  for(const [i,tile] of tiles.entries()){
+    const x=i%across*pitch,y=rows+Math.floor(i/across)*pitch
+    for(let j=0;j<pitch;j++)
+      tile.copy(bytes,8+4*((y+j)*side+x),j*pitch*4,(j+1)*pitch*4)
+  }
+  for(let y=0;y<128;y++){
+    const a=4*((height-128+y)*width+width-512)
+    levels[0].copy(bytes,8+4*((lines-128+y)*side+side-512),a,a+512*4)
+  }
+  return bytes
 }
