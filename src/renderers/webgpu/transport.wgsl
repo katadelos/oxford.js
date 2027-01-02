@@ -405,7 +405,7 @@ fn streetSolids(result:vec3f,p:vec3f,ray:vec3f,width:f32,cloud:f32)->vec3f{
   if(beam>0.){
     let q=(view.light*vec4f(point+.24*normal,1.)).xyz;
     let shadow=textureSampleCompareLevel(street,compare,q.xy*vec2f(.5,-.5)+.5,q.z-.00065);
-    beam*=mix(shadow,1.,shadowBorder(q));
+    beam*=mix(shadow,1.,streetBorder(q));
   }
   let hemisphere=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*normal.y);
   let diffuse=nearIrradiance(point,normal,normal,length(point-view.eye.xyz),hemisphere*access,hemisphere,cloud);

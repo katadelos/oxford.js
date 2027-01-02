@@ -282,9 +282,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   // are detached. Borrowed indices and positions are removed by Three's
   // stream/terrain cleanup before dispatching the dispose event.
   function retireShape({target}){
-    resident.drop(surfaceKey(target))
-    resident.drop(target.attributes.position?.array)
-    resident.drop(target.index)
+    dropPart(surfaceKey(target))
+    dropPart(target.attributes.position?.array)
+    dropPart(target.index)
     target.removeEventListener('dispose',retireShape)
   }
   function retireMesh({target}){
@@ -301,6 +301,49 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     device.queue.writeBuffer(old,0,array)
     return old
   }
+  // First sight of a street can introduce thousands of little immutable
+  // cuts. Share one allocation and queue write, including the index bytes.
+  // Charge each page once to the LRU. Its last owner releases it immediately,
+  // but a cold page can also be evicted while its CPU geometry is still live.
+  const partsByKey=new WeakMap(),pendingParts=[],upload=new Uint8Array(65536)
+  let pendingPage,filled=0
+  function flushParts(){
+    if(!filled)return
+    const buffer=store(null,upload.subarray(0,filled),GPUBufferUsage.VERTEX|GPUBufferUsage.INDEX)
+    for(const part of pendingParts)part.buffer=buffer
+    resident.set(pendingPage,{buffer})
+    pendingPage=null
+    pendingParts.length=filled=0
+  }
+  function packPart(key,array,format){
+    if(filled+array.byteLength>upload.length)flushParts()
+    const page=pendingPage??={owners:0}
+    page.owners++
+    const part={page,offset:filled,size:array.byteLength,version:0,format}
+    upload.set(new Uint8Array(array.buffer,array.byteOffset,array.byteLength),filled)
+    filled+=array.byteLength
+    pendingParts.push(part)
+    partsByKey.set(key,part)
+    return part
+  }
+  function dropPart(key){
+    const part=partsByKey.get(key)
+    if(!part)return resident.drop(key)
+    partsByKey.delete(key)
+    if(!--part.page.owners)resident.drop(part.page)
+  }
+  function partFor(key,version){
+    const part=partsByKey.get(key)
+    if(part){
+      if(version===0&&(part.page===pendingPage||resident.get(part.page)))return part
+      dropPart(key)
+    }
+    return resident.get(key)
+  }
+  function vertices(key,item,array,version){
+    if(!item&&version===0&&array.byteLength<=16384)return packPart(key,array)
+    return resident.set(key,{buffer:store(item?.buffer,array,GPUBufferUsage.VERTEX),version})
+  }
   // The light can see over a thousand small cuts outside the camera.
   // On compact devices those cold copies rarely survive until the next
   // projection. Pack their original XYZ and index bytes into one upload.
@@ -313,7 +356,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   function casterCut(key,array){
     let cut=cuts.get(key)
     if(!cut){
-      cut={array,offset:cutBytes,format:array.BYTES_PER_ELEMENT===4?'uint32':'uint16'}
+      cut={array,offset:cutBytes,size:array.byteLength,format:array.BYTES_PER_ELEMENT===4?'uint32':'uint16'}
       cuts.set(key,cut)
       cutBytes+=Math.ceil(array.byteLength/4)*4
     }
@@ -338,7 +381,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   function depthShape(g){
     const p=g.attributes.position
     const version=p.version??p.data.version
-    let item=resident.get(p.array)
+    let item=partFor(p.array,version)
     if(!item||item.version!==version){
       let xyz=p.array
       if(!item&&smallCut(xyz)&&packedFloats(p,3))return casterCut(xyz,xyz)
@@ -348,10 +391,10 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           xyz[3*i]=p.getX(i);xyz[3*i+1]=p.getY(i);xyz[3*i+2]=p.getZ(i)
         }
       }
-      item=resident.set(p.array,{buffer:store(item?.buffer,xyz,GPUBufferUsage.VERTEX),version})
+      item=vertices(p.array,item,xyz,version)
       g.addEventListener('dispose',retireShape)
     }
-    return item.buffer
+    return item.page?item:item.buffer
   }
   // Several liveries share the same rest positions. Each colour stream
   // identifies one interleaved GPU buffer, shared by both index cuts.
@@ -402,7 +445,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const {position:p,normal:n,color:c}=g.attributes
     const version=(p.version??p.data.version)+(n?.version??0)+(c?.version??0)
     const key=surfaceKey(g)
-    let item=resident.get(key)
+    let item=partFor(key,version)
     if(!item||item.version!==version||item.pending){
       const {uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset,wing,skinIndex,skinWeight}=g.attributes
       if(groundXZ)return groundShape(g,item,version,prepare)
@@ -447,19 +490,20 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           bytes[k*4+47]=g.userData.blade?2:1
         }
       }
-      item={buffer:store(item?.buffer,data,GPUBufferUsage.VERTEX),version}
-      resident.set(key,item)
+      item=vertices(key,item,data,version)
       g.addEventListener('dispose',retireShape)
       if(p.updateRanges?.length)for(const attr of [p,n])attr?.clearUpdateRanges?.()
     }
-    return item.buffer
+    return item.page?item:item.buffer
   }
-  function elements(index,prepare=false){
-    let item=resident.get(index)
+  function elements(g,prepare=false){
+    const index=g.index
+    let item=partFor(index,index.version)
     if(!item||item.version!==index.version||item.pending){
       let a=index.array,offset=item?.pending??0
       const width=a.BYTES_PER_ELEMENT
       if(!item&&smallCut(a)&&width>=2)return casterCut(index,a)
+      if(!item)g.addEventListener('dispose',retireShape)
       if(prepare){
         if(!item){
           const buffer=device.createBuffer({size:Math.ceil(a.byteLength/4)*4,usage:GPUBufferUsage.INDEX|GPUBufferUsage.COPY_DST})
@@ -483,6 +527,8 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         device.queue.writeBuffer(item.buffer,offset*width,a)
         item.version=index.version
         item.pending=prepare&&offset+a.length<index.count?offset+a.length:0
+      }else if(!item&&index.version===0&&a.byteLength<=16384){
+        item=packPart(index,a,a.BYTES_PER_ELEMENT===4?'uint32':'uint16')
       }else{
         item={buffer:store(item?.buffer,a,GPUBufferUsage.INDEX),format:a.BYTES_PER_ELEMENT===4?'uint32':'uint16',version:index.version}
         resident.set(index,item)
@@ -543,7 +589,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   function enqueue(list,mesh,g,start,length,count,base,map,cutoff,solid=false,emerging=false){
     const draw=packet(list)
     draw.vertices=solid?depthShape(g):shape(g)
-    draw.index=g.index&&elements(g.index)
+    draw.index=g.index&&elements(g)
     draw.start=start;draw.length=length;draw.count=count;draw.base=base
     draw.side=mesh.material.side;draw.distance=list===opaque?0:depthOf(mesh)
     draw.map=map;draw.cutoff=cutoff;draw.solid=solid;draw.emerging=emerging
@@ -961,7 +1007,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         shape(g,true)
         return false
       }
-      return !elements(g.index,true).pending
+      return !elements(g,true).pending
     },
     release,
     cull(encoder,pixel){orbit.encode(encoder,frustum,view,pixel)},
@@ -976,6 +1022,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       else frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       packCuts=casters&&profile.compact&&resident.crowded
       scene.traverseVisible(add)
+      flushParts()
       if(packCuts){
         flushCuts()
         packCuts=false
@@ -1009,9 +1056,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       for(const draw of draws){
         const next=draw.packedGround?terrain:pipe
         if(next!==current){pass.setPipeline(next);current=next}
-        pass.setVertexBuffer(0,draw.vertices)
+        pass.setVertexBuffer(0,draw.vertices.buffer??draw.vertices,draw.vertices.offset??0,draw.vertices.size)
         pass.setVertexBuffer(1,draw.resident??instanceBuffer)
-        if(draw.index)pass.setIndexBuffer(draw.index.buffer,draw.index.format)
+        if(draw.index)pass.setIndexBuffer(draw.index.buffer,draw.index.format,draw.index.offset??0,draw.index.size)
         submitRange(pass,draw,light&&lightVolume)
       }
     },
@@ -1039,11 +1086,11 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           // The index entry carries both the buffer and its element format.
           if(draw.vertices!==vertices){
             vertices=draw.vertices
-            pass.setVertexBuffer(0,vertices.buffer??vertices,vertices.offset??0)
+            pass.setVertexBuffer(0,vertices.buffer??vertices,vertices.offset??0,vertices.size)
           }
           if(draw.index&&draw.index!==index){
             index=draw.index
-            pass.setIndexBuffer(index.buffer,index.format,index.offset??0)
+            pass.setIndexBuffer(index.buffer,index.format,index.offset??0,index.size)
           }
           if(draw.orbitBase!==undefined){
             orbit.draw(pass,draw)

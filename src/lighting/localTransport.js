@@ -64,6 +64,12 @@ export function localTransport(air){
   air.localOrigin={value:origin}
   const centre=new T.Vector3(Infinity,0,0),sun=new T.Vector3()
   let worker,working=false,dirty=true,serial=0,chunks=new Map(),count=0,ready,recycle,revision=0
+  // The walking volume shares storage with the streamed strips. At rest
+  // its last solution is still here awaiting reuse by the worker.
+  localAtlas.restore=()=>{
+    if(recycle&&origin.w)localAtlas.write(recycle)
+    else{origin.w=0;sun.x=Infinity}
+  }
   // At driving speed a phone can leave the 3.25 m refresh radius before
   // the worker has solved one volume. The previous solution fades into
   // the baked street lighting at its edges. Resume when the eye settles.

@@ -42,6 +42,12 @@ fn shadowBorder(p:vec3f)->f32{
   let d=abs(vec3f(p.xy,2.*p.z-1.));
   return smoothstep(.76,.985,max(max(d.x,d.y),d.z));
 }
+// Measure the street edge from the moving ground point, even while
+// depth is sampled in the stationary projection around it.
+fn streetBorder(p:vec3f)->f32{
+  let d=abs(vec3f(p.xy,2.*p.z-1.)-view.streetWindow.xyz)*view.streetWindow.w;
+  return smoothstep(.76,.985,max(max(d.x,d.y),d.z));
+}
 // Compare each texel with the receiver plane there. Testing the centre
 // depth across the whole footprint makes a sloping road shadow itself.
 fn shadowRow(i:vec2i,reference:vec4f)->vec4f{
@@ -137,7 +143,7 @@ fn movingAmbient(p:vec3f,n:vec3f)->f32{
 }
 fn shadowVisibility(p:vec3f,n:vec3f)->f32{
   let near=(view.light*vec4f(p+exposure[1].y*n,1.)).xyz;
-  let blend=shadowBorder(near);
+  let blend=streetBorder(near);
   var local=1.;
   var wide=1.;
   if(blend<1.){
@@ -471,7 +477,7 @@ fn aerialLight(p:vec3f,colour:vec3f)->vec3f{
       let samplePoint=view.eye.xyz+v*((f32(i)+.5)/3.);
       let q=(view.light*vec4f(samplePoint,1.)).xyz;
       let uv=q.xy*vec2f(.5,-.5)+.5;
-      sun+=mix(textureSampleCompareLevel(street,compare,uv,q.z),1.,shadowBorder(q));
+      sun+=mix(textureSampleCompareLevel(street,compare,uv,q.z),1.,streetBorder(q));
     }
     let mask=smoothstep(.18,.31,shaft)*smoothstep(.04,.09,tau)*(1.-smoothstep(300.,420.,d));
     shaft*=mix(1.,.25+.25*sun,mask);

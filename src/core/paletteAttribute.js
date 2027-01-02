@@ -1,15 +1,33 @@
 import * as T from 'three'
 import {profile} from '../engine/profile.js'
 
+// Three reads an immutable attribute's array on first upload and after
+// context restoration. bufferData copies it synchronously, so the next
+// attribute can use the same scratch. Keep CPU reads on the palette.
+let staging
+function uploadArray(){
+  const {indices,palette}=this
+  const size=indices.length*3
+  if(!staging||staging.length<size)staging=new Uint32Array(size)
+  const words=new Uint32Array(palette.buffer,palette.byteOffset,palette.length)
+  for(let i=0,k=0;i<indices.length;i++,k+=3){
+    const j=3*indices[i]
+    staging[k]=words[j];staging[k+1]=words[j+1];staging[k+2]=words[j+2]
+  }
+  return new Float32Array(staging.buffer,0,size)
+}
+
 export class PaletteAttribute extends T.BufferAttribute{
   constructor(indices,palette){
     super(indices,3)
     this.count=indices.length
+    this.indices=indices
     this.palette=palette
+    if(!import.meta.webgpu)Object.defineProperty(this,'array',{get:uploadArray})
   }
-  getX(i){return this.palette[3*this.array[i]]}
-  getY(i){return this.palette[3*this.array[i]+1]}
-  getZ(i){return this.palette[3*this.array[i]+2]}
+  getX(i){return this.palette[3*this.indices[i]]}
+  getY(i){return this.palette[3*this.indices[i]+1]}
+  getZ(i){return this.palette[3*this.indices[i]+2]}
 }
 
 // Coachwork and horse coats are immutable. Keep exact float triples,

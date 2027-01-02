@@ -15,7 +15,7 @@ export async function daylight(scene,air,renderer,staged,initial){
   air.surfaceWear={value:1}
   air.glassStrength={value:1}
   air.localBounce={value:1}
-  air.mineral=await mineralUniform(renderer)
+  air.mineral??=await mineralUniform(renderer)
   const lights=streetLights(scene,air,staged,initial)
   const walls=wallDeposits(air,renderer),glass=reflections(air,renderer)
   const deposits={

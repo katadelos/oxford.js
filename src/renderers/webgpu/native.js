@@ -50,8 +50,7 @@ export async function nativeCity(canvas,device,context,format){
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
   const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+waterConstants(true)+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader+motion})
   const post=device.createShaderModule({code:temporal+attachments+film})
-  for(const program of [module,post]){
-    const info=await program.getCompilationInfo()
+  for(const info of await Promise.all([module.getCompilationInfo(),post.getCompilationInfo()])){
     const errors=info.messages.filter(m=>m.type==='error')
     if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
   }
@@ -133,8 +132,12 @@ export async function nativeCity(canvas,device,context,format){
       pipeline(vertex,'colour','none',false,module,shared),
       vertex!=='stand'&&pipeline(vertex,'colour','none',true,module,shared)])
   }
+  function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
+  const params=new Float32Array(272+4+24*8+6*8+4),view=uniform(params.byteLength),effects=uniform(176),resolve=new Float32Array(44)
+  const maps=new WeakMap(),resources=[]
   const [clearShadow,moving,velocity,leaves,leafClose,leafWide,river,nearArchive,farArchive,
-    archiveDraws,draws,arrival,stands,building,ground,nearRaw,farRaw,close,wide,sky,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
+    archiveDraws,draws,arrival,stands,building,ground,nearRaw,farRaw,close,wide,sky,accumulate,extract,scatter,develop,direct,meter,
+    drawMap,interiors,minerals,batch,glow,flakes,drops]=await Promise.all([
     pipeline('clearShadow',null),
     pipeline('movingShadow',null,'none',false,module,actorSun),
     pipeline('trackActor','velocity','none',false,module,actorMotion,'rg16float'),
@@ -161,10 +164,16 @@ export async function nativeCity(canvas,device,context,format){
     pipeline('screen','resolveHDR','none',false,post,'auto','rgba16float'),
     pipeline('screen','extract','none',false,post),pipeline('screen','scatter','none',false,post),
     pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
-    device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
+    device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}}),
+    // Stream the room strips and release the scan pixels while Metal
+    // compiles the city pipelines. Neither upload needs a draw pipeline.
+    overlay,rooms(device),mineralTexture(device,prepareMinerals(false)),
+    // The visibility pipelines, weather and indirect light directory are
+    // independent of the mineral upload and the colour pipelines.
+    packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup,maps),
+    aurora(device,module,view),snowfall(device,module,hdr,weatherGroup),
+    rainfall(device,module,hdr,weatherGroup),transport(device,resources)])
   draws.ground=ground
-  function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
-  const params=new Float32Array(272+4+24*8+6*8),view=uniform(params.byteLength),effects=uniform(176),resolve=new Float32Array(44)
   const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
   const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
   // Allocate rows of eight full-resolution signs as they enter view.
@@ -185,15 +194,10 @@ export async function nativeCity(canvas,device,context,format){
     }
     return labels
   }
-  const drawMap=await overlay
-  const maps=new WeakMap()
-  const batch=await packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup,maps)
   const linear=device.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'})
   function attachment(width,height,type=hdr){
     return device.createTexture({size:[width,height],format:type,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING})
   }
-  const [glow,flakes,drops]=await Promise.all([aurora(device,module,view),snowfall(device,module,hdr,weatherGroup),
-    rainfall(device,module,hdr,weatherGroup)])
   function group(pipe,entries){
     return device.createBindGroup({layout:pipe.getBindGroupLayout(0),
       entries:Object.entries(entries).map(([binding,resource])=>({resource,binding:Number(binding)}))})
@@ -201,9 +205,9 @@ export async function nativeCity(canvas,device,context,format){
   const base=[{buffer:view},{buffer:terrain.buffer}]
   const caster=group(close[0],base)
   let backdrop
-  const resources=[...base,null,texture(device,setts().image.data,512,'rgba8unorm-srgb'),labels.createView(),
+  Object.assign(resources,[...base,null,texture(device,setts().image.data,512,'rgba8unorm-srgb'),labels.createView(),
     device.createSampler({addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',maxAnisotropy:4}),
-    null,null,device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),{buffer:batch.motionBuffer}]
+    null,null,device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),{buffer:batch.motionBuffer}])
   // Snow and rain share the street depth. A quality change can replace
   // that view while either weather effect is out of season.
   function weatherGroup(pipe,shelter){
@@ -232,7 +236,6 @@ export async function nativeCity(canvas,device,context,format){
   resources[19]={buffer:uniform(32)}
   resources[26]=glow.texture
   resources[27]=glow.sampler
-  const [interiors,minerals]=await Promise.all([rooms(device),mineralTexture(device,prepareMinerals(false)),transport(device,resources)])
   resources[2]=minerals
   resources[30]=interiors
   const farms=fieldBuffer(device)
@@ -526,7 +529,7 @@ export async function nativeCity(canvas,device,context,format){
   const actorsLight=actorLight()
   let street,town,townDepth,movingDepth
   function shadowTargets(sun,wideLight){
-    const near=profile.compact?Math.min(profile.shadowNear,sun.shadow.mapSize.x):profile.shadowNear
+    const near=sun.shadow.mapSize.x
     const far=wideLight.visible?wideLight.shadow.mapSize.x:0
     // The colour pass already uses all sixteen sampled textures. Keep the
     // moving map in the same array as the optional wide static projection.
@@ -688,6 +691,7 @@ export async function nativeCity(canvas,device,context,format){
       params[98]=rig?.elapsed.value??0
       params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
       params.set(u.skids.value,272)
+      u.streetWindow.value.toArray(params,params.length-4)
       const castActors=batch.moving&&actorMode(u)
       const actorEye=castActors&&actorsLight(camera,u.sunDir.value,town.width,castActors<0)
       if(actorEye){

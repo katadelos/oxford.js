@@ -12,6 +12,11 @@ const cascade=`
       vec3 d=abs(2.*p-1.);
       return smoothstep(.76,.985,max(max(d.x,d.y),d.z));
     }
+    uniform vec4 streetWindow;
+    float streetBorder(vec3 p){
+      vec3 d=abs(2.*p-1.-streetWindow.xyz)*streetWindow.w;
+      return smoothstep(.76,.985,max(max(d.x,d.y),d.z));
+    }
     // Orthographic width / depth and receiver-plane depth change per
     // texel. Use the geometric normal, independent of the material relief.
     vec3 receiverPlane(vec3 n,float size){
@@ -59,7 +64,7 @@ const cascade=`
     }
     float sunlightAt(vec3 n){
       vec4 nearCoord=vDirectionalShadowCoord[0];
-      float blend=border(nearCoord.xyz);
+      float blend=streetBorder(nearCoord.xyz);
       float street=1.,town=1.;
       if(blend<1.){
         DirectionalLightShadow s=directionalLightShadows[0];
@@ -75,7 +80,7 @@ const cascade=`
   #elif defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 1
     float sunlightAt(vec3 n){
       vec3 p=vDirectionalShadowCoord[0].xyz;
-      float fade=border(p);
+      float fade=streetBorder(p);
       if(fade>=1.)return 1.;
       DirectionalLightShadow s=directionalLightShadows[0];
       // Weight each adjacent depth comparison by its coverage. Spreading

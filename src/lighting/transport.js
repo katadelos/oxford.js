@@ -4,37 +4,42 @@ import {width,height,grid,layers} from './transportLayout.js'
 import {transportPages} from './transportPages.js'
 
 export function installTransport(air,renderer){
-  return transportPages((table,depth)=>{
+  return transportPages((table,depth,restore)=>{
     // Four leading RGBA8 planes hold the page directory in file order.
     // Fetch its bytes exactly, reserving the linear sampler for both fields.
     const planeSize=width*width,directory=Math.ceil(grid*grid/planeSize)
-    const volume=new T.Data3DTexture(new Uint8Array(planeSize*(depth+directory)*4),width,width,depth+directory)
-    const pages=new Uint32Array(volume.image.data.buffer,0,table.length)
+    // Retain just the active directory. Three allocates the storage and
+    // each arriving strip goes straight into its final GPU slot.
+    const volume=new T.Data3DTexture(null,width,width,depth+directory)
+    const pages=new Uint8Array(table.buffer)
+    volume.source.dataReady=false
     volume.minFilter=volume.magFilter=T.LinearFilter
     volume.needsUpdate=true
     air.lightField={value:volume}
     renderer.initTexture(volume)
+    const gl=renderer.getContext()
+    renderer.domElement.addEventListener('webglcontextlost',()=>volume.dispose())
+    renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      volume.needsUpdate=true
+      renderer.initTexture(volume)
+      restore().catch(error=>console.warn('Indirect lighting unavailable',error))
+    })
     return {
       write(data,y,z,rows=height,slices=layers){
-        z+=directory
-        const plane=width*rows*4
-        for(let k=0;k<slices;k++)
-          volume.image.data.set(data.subarray(k*plane,(k+1)*plane),((z+k)*width+y)*width*4)
-        uploadVolume(renderer,volume,data,0,y,z,width,rows,slices)
+        if(!gl.isContextLost())uploadVolume(renderer,volume,data,0,y,z+directory,width,rows,slices)
       },
       publish(entries){
+        if(gl.isContextLost())return
         // Entries in a packet are sorted by address. Merge touching rows
         // on the same plane without uploading the gaps between districts.
         for(let i=0;i<entries.length;){
           const first=Math.floor(entries[i]/width),z=Math.floor(first/width)
           let last=first
           do{
-            const p=entries[i++]
-            pages[p]=table[p]
-            last=Math.floor(p/width)
+            last=Math.floor(entries[i++]/width)
           }while(i<entries.length&&entries[i]<(last+2)*width&&entries[i]<(z+1)*planeSize)
           const rows=last-first+1
-          uploadVolume(renderer,volume,volume.image.data.subarray(first*width*4,(last+1)*width*4),
+          uploadVolume(renderer,volume,pages.subarray(first*width*4,(last+1)*width*4),
             0,first%width,z,width,rows,1)
         }
       }

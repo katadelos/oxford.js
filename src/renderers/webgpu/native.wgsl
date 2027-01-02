@@ -6,7 +6,7 @@ struct View {
   previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f,
   localOrigin:vec4f, pendants:array<vec4f,4>,
   trainFrames:array<mat4x4f,4>, railLamps:array<vec4f,3>, railFire:vec4f,
-  skids:array<vec4f,49>, headlamps:array<vec4f,12>
+  skids:array<vec4f,49>, headlamps:array<vec4f,12>, streetWindow:vec4f
 }
 fn tyreInk(p:vec3f)->f32{
   let box=view.skids[0];

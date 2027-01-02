@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {profile} from '../../engine/profile.js'
 import {installTransport} from '../../lighting/transport.js'
+import {mineralUniform} from '../../lighting/grain.js'
 import {movingSun} from './movingSun.js'
 import {framePasses} from './frame.js'
 import {uploadTerrain} from '../../landscape/terrain.js'
@@ -38,7 +39,15 @@ export function createBackend(canvas,scene,onLost){
     get lost(){return gl.isContextLost()},
     onRestore(reset){viewport.addEventListener('webglcontextrestored',reset)},
     terrain(){uploadTerrain(renderer)},
-    prepare(air){return installTransport(air.uniforms,renderer)},
+    prepare(air){
+      // Queue the atlas and mip chain while the streets are arriving.
+      // Its CPU copy can then retire before the first shadow and colour passes.
+      const materials=mineralUniform(renderer).then(uniform=>{
+        air.uniforms.mineral=uniform
+        if(!gl.isContextLost())renderer.initTexture(uniform.value)
+      })
+      return Promise.all([installTransport(air.uniforms,renderer),materials])
+    },
     passes(air,surfaces){return framePasses(renderer,air,surfaces)},
     get pixelRatio(){return renderer.getPixelRatio()},
     setSize(width,height,ratio){renderer.setDrawingBufferSize(width,height,ratio)},

@@ -38,7 +38,8 @@ export async function transportPages(setup){
   const read=name=>stream({op:'transport',url:source.asset(name+'.bin').href})
   const table=new Uint32Array(await read('transport'))
   if(table.length!==grid*grid)throw Error('Invalid light directory')
-  const active=new Uint32Array(table.length),packets=[]
+  // WebGL uploads complete directory rows, including the last partial row.
+  const active=new Uint32Array(Math.ceil(table.length/width)*width),packets=[]
   for(let i=0;i<table.length;i++){
     const value=table[i]
     if(!value)continue
@@ -50,10 +51,19 @@ export async function transportPages(setup){
   const viewRange=5,landingRange=2
   const capacity=profile.compact?Math.min(packets.length,peak(packets,viewRange)+peak(packets,landingRange)):packets.length
   const depth=Math.ceil(capacity/strips)*layers
-  const gpu=setup(active,depth+localAtlas.slices)
+  const gpu=setup(active,depth+localAtlas.slices,restore)
   localAtlas.write=data=>gpu.write(data,0,depth,width,localAtlas.slices)
   const slots=new Array(depth/layers*strips)
   let previous,nextRetry=Infinity,wanted=new Set(),pinned=new Set()
+  // Reuse any transfers in flight when the GL context returned. Reload
+  // only the two live neighbourhoods, leaving previously visited slots free.
+  function restore(){
+    active.fill(0)
+    for(const id of slots)if(id!==undefined)packets[id].ready=false
+    slots.fill(undefined)
+    localAtlas.restore?.()
+    return Promise.all(Array.from(new Set([...wanted,...pinned]),id=>packets[id].pending??=load(id)))
+  }
   function allocate(){
     let slot=slots.findIndex(key=>key===undefined)
     if(slot<0){

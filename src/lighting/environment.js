@@ -45,13 +45,19 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   wide.shadow.radius=1.1
   wide.shadow.normalBias=.18
   wide.shadow.bias=-.00021
-  sun.shadow.bias=-.000035
+  // The sampled street follows the eye continuously. Cache an extra
+  // eighth around it, keeping the original texels per metre. A redraw
+  // can then replace the cache without moving the falloff over a wall.
+  const apron=1/8,streetWindow=new T.Vector4(0,0,0,1+apron)
+  const centrePoint=new T.Vector3(),axis=new T.Vector3()
+  sun.shadow.bias=-.000035/(1+apron)
   scene.add(dome,sun,sun.target,wide,wide.target)
   function quality({street,town,shadow,range}){
     uniforms.fast.value=range<1
     uniforms.detail.value=Number(town>0)
     wide.visible=!!town&&sun.castShadow
-    const size=Math.min(shadow,renderer.capabilities.maxTextureSize)
+    const samples=city?(profile.compact?Math.min(profile.shadowNear,shadow):profile.shadowNear):shadow
+    const size=Math.min(samples*(1+apron),renderer.capabilities.maxTextureSize)
     if(sun.shadow.mapSize.x!==size){
       sun.shadow.map?.dispose()
       sun.shadow.map=null
@@ -69,12 +75,25 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   }
   function project(light,radius,x,y,z){
     const camera=light.shadow.camera
-    const depth=radius+100
-    Object.assign(camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:2*depth})
+    const scale=light===sun?1+apron:1
+    const half=radius*scale,depth=1+(radius+99.5)*scale
+    Object.assign(camera,{left:-half,right:half,bottom:-half,top:half,near:1,far:2*depth-1})
     camera.updateProjectionMatrix()
     light.target.position.set(x,y,z)
     light.target.updateMatrixWorld()
     light.position.copy(light.target.position).addScaledVector(dir,depth)
+    light.updateMatrixWorld()
+    light.shadow.updateMatrices(light)
+    // Both static cascades share a world-anchored texel grid across
+    // translations. Keep the light direction identical when snapping.
+    const pitch=2*half/light.shadow.mapSize.x
+    for(let i=0;i<2;i++){
+      axis.setFromMatrixColumn(camera.matrixWorld,i)
+      const p=axis.dot(light.target.position),shift=Math.round(p/pitch)*pitch-p
+      light.target.position.addScaledVector(axis,shift)
+      light.position.addScaledVector(axis,shift)
+    }
+    light.target.updateMatrixWorld()
     light.updateMatrixWorld()
     light.shadow.updateMatrices(light)
     light.shadow.needsUpdate=true
@@ -179,7 +198,11 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
           mesh.visible=true
           mesh.children=empty
           for(const {volume,scene} of patches){
-            if(!volume||mesh.frustumCulled&&!volume.intersectsObject(mesh))continue
+            // The proxy can be local to an ungraded plot. Use the same
+            // world bounds as a full shadow draw, including terrain.
+            if(!volume)continue
+            if(mesh.casterBounds?!volume.intersectsSphere(mesh.casterBounds):
+              mesh.frustumCulled&&!volume.intersectsObject(mesh))continue
             scene.children.push(mesh)
           }
         }
@@ -270,7 +293,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const lux={}
   const uniforms={
-    photometric:{value:0},hour:{value:0},airDensity:{value:0},
+    photometric:{value:0},hour:{value:0},airDensity:{value:0},streetWindow:{value:streetWindow},
     cycling:{value:false},daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
@@ -479,14 +502,14 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       const shift=Math.hypot(x-centre.x,z-centre.z)
       const resize=radius!==wide.shadow.camera.right
       const moveWide=wide.visible&&(reset||resize||shift>margin)
-      // During a committed descent put the street map at the eye a
-      // few frames before the district map follows. Keep its casters
-      // inside the projection actually used for this frame.
-      const lead=city&&landing&&wide.visible&&!moveWide&&
-        Math.hypot(landing.x-centre.x,landing.z-centre.z)+streetRadius+60<radius*.76
-      const sx=lead?landing.x:x,sz=lead?landing.z:z
-      const moveSun=reset||Math.hypot(sx-sun.target.position.x,sz-sun.target.position.z)>(fast?30:44)
-      if(moveSun)project(sun,streetRadius,sx,lead?camera.position.y-landing.y:height,sz)
+      // The supplied ground point stays on the street during a descent.
+      // The landing marker is an absolute eye, not a height above grade.
+      centrePoint.set(x,height,z)
+      const moveSun=reset||centrePoint.distanceToSquared(sun.target.position)>(streetRadius*apron)**2
+      if(moveSun)project(sun,streetRadius,x,height,z)
+      const lightCamera=sun.shadow.camera
+      streetWindow.set(x,height,z,1).applyMatrix4(lightCamera.matrixWorldInverse).applyMatrix4(lightCamera.projectionMatrix)
+      streetWindow.w=1+apron
       // Stagger simultaneous translations by one frame only while the
       // cached district still covers the street. Never delay an eviction,
       // a resized projection, a light change or a jump outside that core.
