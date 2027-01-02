@@ -1,9 +1,10 @@
 // The live construction workshop inspects the static city. Exploration and
 // moving services use the packaged session viewer in simulation.js.
 import * as T from 'three'
-import {workshopCity} from './world/workshop.js'
-import {farmland} from './world/construction.js'
-import {startup} from './core/districts.js'
+import {districts,startup,retireDistrict,loadOutlines} from './core/districts.js'
+import {workshop,paving} from './core/scene.js'
+import {plotIndex} from './survey/plotIndex.js'
+import {walkingLevel} from './survey/levels.js'
 import {sceneDetail} from './core/detail.js'
 import {growth} from './landscape/growth.js'
 import {aggregate} from './landscape/aggregate.js'
@@ -31,7 +32,21 @@ const air=environment(scene,renderer,city,landscapeVisit?'Scattered':undefined)
 const quality=document.getElementById('quality')
 for(const name in qualityModes)quality.add(new Option(name))
 quality.value=profile.quality
-const {s,inPlot,pavement,elevation,routes,survey,review}=await workshopCity(scene,inspection)
+const streets=new T.Group()
+const source=document.getElementById('terrain').city
+const towns=source&&districts(source,install,group=>retireDistrict(group,updateDetail,shadows),loading.failed)
+async function cityScene(){
+  if(!towns)return (await import('./world/workshop.js')).workshopCity(scene,inspection)
+  const s=workshop(scene),plots=plotIndex()
+  const [lighting]=await Promise.all([
+    towns.start([null,...world(...source.at)],scene,s,plots,streets,()=>{},()=>paving(s)),
+    backend.prepare(air)
+  ])
+  streets.userData.districts=true
+  scene.add(streets)
+  return {s,...plots,lighting,elevation:walkingLevel(plots.pavement)}
+}
+const {s,inPlot,pavement,elevation,routes,survey,review,lighting}=await cityScene()
 if(survey)await inspection.ready(survey)
 const build=steps=>startup(steps,Infinity)
 const solids=inspection?null:review.solids(scene)
@@ -39,9 +54,12 @@ const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSite
 const unsurfaced=(a,b,x,z)=>clearField(a,b)&&s.free(x,z)&&!pavement(x,z)
 const vegetation=growth(scene,unsurfaced,pavement)
 const gravel=aggregate(scene,unsurfaced,elevation)
-await build(farmland(scene,clearField,true))
-await build(farmland(scene,clearField))
-const {shadows,surfaces,deposits}=await daylight(scene,air.uniforms,renderer,false)
+if(!towns){
+  const {farmland}=await import('./world/construction.js')
+  await build(farmland(scene,clearField,true))
+  await build(farmland(scene,clearField))
+}
+const {shadows,surfaces,deposits,extend}=await daylight(scene,air.uniforms,renderer,false,lighting)
 air.uniforms.mineral.onError=loading.failed
 const landscape=surfaceEngine((await WebAssembly.instantiate(await loadLandscape())).exports)
 const {flow}=river(scene,air.uniforms,{synchronous:true,submit(recipe,apply){apply(landscape.mesh(recipe))}})
@@ -60,9 +78,33 @@ function resize(){
 resize()
 addEventListener('resize',resize)
 const updateDetail=sceneDetail(scene,surfaces,deposits,air)
+async function install(group,steps,eye){
+  await build(steps)
+  streets.add(group)
+  const meshes=await build(extend(group,null))
+  await build(updateDetail.extend(group,meshes,null,eye))
+}
+// The first visit runs before terrain upload. Later visits must service
+// the GPU upload queue while waiting for their own walking elevation.
+async function reserveEye(x,z){
+  let frame
+  function upload(){
+    backend.terrain()
+    frame=requestAnimationFrame(upload)
+  }
+  upload()
+  try{await towns.reserveEye(x,z)}
+  finally{cancelAnimationFrame(frame)}
+}
+async function inspect(eye,height,range){
+  await towns.inspect(eye,height,range)
+  backend.terrain()
+  renderer.shadowMap.needsUpdate=true
+}
 if(inspection?.phase==='render'){
   await inspection.ready({places,viewpoint,world,grid,angle,elevation,T,scene,renderer,updateDetail,
-    shadows,vegetation,flow,air,deposits,display,shadowView,camera,nav,anchorFor})
+    shadows,vegetation,flow,air,deposits,display,shadowView,camera,nav,anchorFor,loadOutlines,
+    reserveEye:towns&&reserveEye,inspect:towns&&inspect})
 }
 const start=places.find(([name])=>anchorFor(name)===location.hash.slice(1))??places[0]
 const {x,y,z,heading,pitch}=viewpoint(start,elevation)

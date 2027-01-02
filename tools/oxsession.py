@@ -196,6 +196,17 @@ class Session:
         raise RuntimeError(f"Server did not start. Check {self.log}")
 
     def command(self, op, **params):
+        # A live camera needs the checkout's current streets. Borrow the same
+        # immutable world as the other inspectors for the entire contact sheet.
+        if (op in ("render", "cost") and self.root == ROOT
+                and not os.environ.get("OXFORD_VERIFY_GENERATION")):
+            import oxbuild
+            generation = oxbuild.request("physical", team="camera")["generation"]
+            with oxbuild.lease(generation):
+                return self._command(op, compiled=generation, **params)
+        return self._command(op, **params)
+
+    def _command(self, op, **params):
         start = time.perf_counter()
         with lock(self.lock):
             acquired = time.perf_counter()

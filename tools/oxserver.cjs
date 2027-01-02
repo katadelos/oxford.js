@@ -14,6 +14,12 @@ const cityVersion=()=>version([__filename,'oxhook.cjs','oxtrace.cjs','oxregister
 const workshopVersion=()=>version(['oxdevelop.cjs'])
 const pages=new Map(),started=cityVersion()
 let browser,develop,workshop,serial=0
+async function openBrowser(){
+  if(!browser?.isConnected())browser=await chromium.launch({
+    executablePath:process.env.CHROME,args:process.platform==='darwin'
+      ?['--enable-gpu','--use-angle=metal']:['--enable-unsafe-swiftshader']
+  })
+}
 // A second request can run between a window and its clipped street probes.
 // Never combine measurements across a restart, idle eviction or another edit.
 const epoch=process.pid+'-'+Date.now()
@@ -27,9 +33,13 @@ function stale(state){
   return state.page.isClosed()||[...state.files].some(([file,value])=>stamp(file)!==value)
 }
 
-async function load(kind,force=[],fresh=false){
+async function load(kind,force=[],fresh=false,request){
+  const compiled=request&&(process.env.OXFORD_VERIFY_GENERATION||request.compiled)
+  const directory=compiled&&(process.env.OXFORD_VERIFY_GENERATION?root:
+    path.join(root,'.cache/oxford/builds/g'+Number(compiled)+'/root'))
   const old=pages.get(kind)
   let invalidated=[],rebuild=fresh?'integrated':'cold'
+  if(old&&old.compiled!==compiled)fresh=true
   if(old&&!old.page.isClosed()){
     const changed=[...old.files].filter(([file,value])=>stamp(file)!==value).map(([file])=>path.relative(root,file))
     const paths=[...new Set([...changed,...force])]
@@ -66,12 +76,11 @@ async function load(kind,force=[],fresh=false){
   }
   pages.delete(kind)
   await old?.page.close()
-  if(!browser?.isConnected())browser=await chromium.launch({
-    executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']
-  })
+  await openBrowser()
   const survey=kind==='survey',files=new Map()
   const page=await browser.newPage({hasTouch:kind==='touch',viewport:{width:800,height:480}})
   const state={page,files,invalidated,rebuild,changed:[],ticket:ticket(),parents:new Map(),versions:new Map(),generation:0,cache:new Map(),update:'full'}
+  state.compiled=compiled
   let failure
   page.on('pageerror',error=>{failure=error})
   page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
@@ -91,6 +100,8 @@ async function load(kind,force=[],fresh=false){
       if(!file.startsWith(root+path.sep))return route.abort()
       const name=path.relative(root,file)
       try{
+        if(compiled&&/^dist\/world\/(manifest\.json|objects\/[a-f0-9]{24}\.bin)$/.test(name))
+          return await route.fulfill({path:path.join(directory,name)})
         if(name==='landscape.wasm'){
           const repo=path.resolve(__dirname,'..')
           const wasm=path.join(repo,'.cache/oxford/cargo-target/wasm32-unknown-unknown/release/oxford_bridge.wasm')
@@ -101,8 +112,9 @@ async function load(kind,force=[],fresh=false){
           return await route.fulfill({path:wasm,contentType:'application/wasm'})
         }
         files.set(file,stamp(file))
-        if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
+        if(name==='src/app.js'||(survey||compiled)&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
+          if(compiled)source='import.meta.prebuilt=true;\n'+source
           if(survey)source=state.trace(name,source,url.searchParams.has('part'),state)
           if(name==='src/app.js')source=hook(source,survey)
           await route.fulfill({body:source,contentType:'text/javascript'})
@@ -113,7 +125,13 @@ async function load(kind,force=[],fresh=false){
       }
     })
     const capacity=kind==='touch'?'compact':'full'
-    await page.goto(origin+'/index.html?lint=pavements&format=server&capacity='+capacity+(survey?'&agent=1':''),{waitUntil:'commit'})
+    const query=new URLSearchParams({lint:'pavements',format:'server',capacity})
+    if(survey)query.set('agent','1')
+    if(compiled){
+      const at=request.views?.[0]?.at
+      query.set('compiled',Array.isArray(at)?at.join(','):'0,0')
+    }
+    await page.goto(origin+'/index.html?'+query,{waitUntil:'commit'})
     await page.waitForFunction(()=>!!window.ox||document.querySelector('#retry')?.hidden===false,null,{timeout:120000})
     if(!await page.evaluate(()=>!!window.ox))throw failure??Error('Scene failed to start')
     // The atlas loads the terrain mask asynchronously. The first exposure
@@ -145,9 +163,7 @@ async function dispatch(req){
       workshop=workshopVersion()
       develop=require('./oxdevelop.cjs')
     }
-    if(req.action!=='develop'&&!browser?.isConnected())
-      browser=await chromium.launch({executablePath:process.env.CHROME,args:process.platform==='darwin'
-        ?['--enable-gpu','--use-angle=metal']:['--enable-unsafe-swiftshader']})
+    if(req.action!=='develop')await openBrowser()
     return develop.command(req,browser)
   }
   if(req.op==='stop')return {}
@@ -187,7 +203,7 @@ async function dispatch(req){
       changed:state.changed,rebuild:state.rebuild,phases:{loadMs:loaded-startedAt,checkMs:Date.now()-loaded}}
   }
   if(req.op==='cost'){
-    const state=await load(req.touch?'touch':'render')
+    const state=await load(req.touch?'touch':'render',[],false,req)
     const loaded=Date.now()
     const views=await state.page.evaluate(async request=>{
       const {cost}=await import('/tools/oxcost.js')
@@ -199,7 +215,7 @@ async function dispatch(req){
   if(req.op!=='lint'&&req.op!=='render')throw Error('Unknown request: '+req.op)
   if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
   const isLint=req.op==='lint'
-  let state=await load(isLint?'survey':req.touch?'touch':'render',req.modules)
+  let state=await load(isLint?'survey':req.touch?'touch':'render',req.modules,false,isLint?null:req)
   const loaded=Date.now()
   // Keep one completed exposure per device, including every camera input.
   const {output,...options}=req
@@ -343,17 +359,18 @@ async function render({views,width=800,height=480,columns=1,output}){
       g.restore()
     }
     if(!plots)return
-    const {outlines,streets}=await import('/src/survey/plan.js')
+    await window.ox.loadOutlines()
+    const {eachOutline,streets}=await import('/src/survey/plan.js')
     const {mitres}=await import('/src/survey/streetProfile.js')
     g.lineWidth=1.35*span/width
     const stroke=color=>{g.strokeStyle=color;g.stroke();g.beginPath()}
     g.beginPath()
-    for(const poly of outlines){
+    eachOutline(poly=>{
       const [x,y]=grid(...poly[0])
       g.moveTo(x,y)
       for(let j=1;j<poly.length;j++)g.lineTo(...grid(...poly[j]))
       g.closePath()
-    }
+    })
     stroke('#bc2117')
     for(const [line,,,sections] of streets){
       if(!sections)continue
@@ -397,6 +414,7 @@ async function render({views,width=800,height=480,columns=1,output}){
       renderer.setDrawingBufferSize(width,frameHeight,1)
       const top=mode==='top',aspect=width/frameHeight,r=span/2
       const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,view.distance?view.distance+span:Math.max(340,3*span)):new T.PerspectiveCamera(fov,aspect,.07,28000)
+      await window.ox.reserveEye?.(x,z)
       const ground=elevation(x,z)
       aim(camera,x,z,ground,{heading,pitch,above,datum})
       if(top){
@@ -406,12 +424,13 @@ async function render({views,width=800,height=480,columns=1,output}){
         camera.fov=2*Math.atan(r/aspect/Math.max(distance,span))/rad
         camera.aspect=aspect
       }
+      const range=top?1.6:display.range
+      await window.ox.inspect?.(camera,camera.position.y-ground,range)
       flow(0,camera.position)
       air.update(0,x,ground,z,top?span:above,camera,null)
       vegetation(camera)
       // Orthographic inspection uses forward shading. The screen-space
       // surface pass reconstructs depth from a perspective projection.
-      const range=top?1.6:display.range
       if(renderer.shadowMap.needsUpdate){
         updateDetail(camera,true,frameHeight,range,air.shadowVolume())
         renderer.render(scene,shadowView.copy(camera,false))
@@ -423,7 +442,7 @@ async function render({views,width=800,height=480,columns=1,output}){
         renderer.setClearColor(scene.fog.color)
         renderer.render(scene,camera)
       }
-      else display.render(scene,camera)
+      else display.render(scene,camera,updateDetail.forward)
       g.drawImage(renderer.domElement,0,0,width,frameHeight)
     }
     g.restore()
