@@ -18,7 +18,9 @@ import {restoreGround} from '../landscape/ground.js'
 import {setts,deckMetal} from '../landscape/sett.js'
 import {treeShape} from '../landscape/v2/treeShapes.js'
 import {thornSection} from '../landscape/v2/thornSections.js'
+import {hedgeSprays} from '../landscape/v2/hedgeLeaves.js'
 import {ivyGeometry} from '../landscape/ivyGeometry.js'
+import {ivySprays} from '../landscape/ivyTexture.js'
 import {cutPaving} from '../survey/flagstones.js'
 import {installPlots} from '../survey/plotIndex.js'
 import {installOutlines,mapFields} from '../survey/plan.js'
@@ -31,11 +33,35 @@ function sphere([x,y,z,r]){
   return new T.Sphere(new T.Vector3(x,y,z),r)
 }
 
-function expandShape({joinery,tree,sphere:bounds},points){
-  // windowShape already computes its sphere from the final positions.
+// Keep one geometry identity through registration, shadows and colour.
+// A stand can use the measured boxes of three tiers but draw just one.
+// Expand only on a vertex or index read, then restore plain properties.
+function expandShape({joinery,tree,thorn,ivy,count,sphere:bounds,box},points,section){
   if(joinery)return windowShape(joinery,joinery.part)
-  const g=treeShape(tree,points)
+  function build(){
+    if(ivy)return ivyGeometry(points,count)
+    if(!thorn)return treeShape(tree,points)
+    const {management,variant,repeats,part}=thorn
+    section.parts??=thornSection(management,variant,'near',repeats)
+    return section.parts[part]
+  }
+  const lazy=import.meta.webgpu&&profile.compact&&tree?.kind!=='stand'&&tree?.kind!=='ashmolean'
+  const g=lazy?new T.BufferGeometry():build()
   g.boundingSphere=sphere(bounds)
+  if(lazy){
+    g.boundingBox=new T.Box3().setFromArray(box)
+    function expand(){
+      const {attributes,index}=build()
+      Object.defineProperties(g,{
+        attributes:{value:attributes,writable:true},
+        index:{value:index,writable:true}
+      })
+    }
+    Object.defineProperties(g,{
+      attributes:{configurable:true,get(){expand();return this.attributes}},
+      index:{configurable:true,get(){expand();return this.index}}
+    })
+  }
   return g
 }
 
@@ -75,14 +101,24 @@ class SharedShape{
   }
 }
 
-// The compiler gives a geometry-only library a contiguous range with
-// identical consumers. Keep the dictionary length and all other IDs intact.
-export function releaseLibrary(shapes,{first,end}){
-  for(let i=first;i<end;i++){
+// Heavy shapes have consecutive IDs. Mixed libraries own sparse slots
+// in the same dictionary. Both outlive their last street only until
+// retirement. Keep the texture descriptors referenced by shared paints.
+export function releaseLibrary({shapes,textures,images},{first,end,slots,pixels}){
+  function release(i){
     const shape=shapes[i]
     if(shape instanceof SharedShape)shape.evict()
     else shape.dispose()
     shapes[i]=undefined
+  }
+  if(slots)for(const i of slots)release(i)
+  else for(let i=first;i<end;i++)release(i)
+  if(pixels)for(const i of pixels){
+    const t=textures[i]
+    if(t){
+      t.dispose()
+      t.image.data=null
+    }else images.delete(i)
   }
 }
 function paint({map,...record},textures){
@@ -271,16 +307,19 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         // until their descriptor arrives. A later library fills the same
         // texture already referenced by all its materials.
         if(r.pixels)for(const [slot,data] of r.pixels){
+          if(library)(library.pixels??=[]).push(slot)
           const t=textures[slot]
           if(t){
             t.image.data=view(data)
             t.needsUpdate=true
           }else (resources.images??=new Map()).set(slot,view(data))
         }
-        for(const {width,height,data,repeat,offset,...settings} of r.textures){
-          const pixels=data?view(data):resources.images?.get(textures.length)
+        for(const {width,height,data,spray,repeat,offset,...settings} of r.textures){
+          const pixels=data?view(data):resources?.images?.get(textures.length)
           if(!data&&pixels)resources.images.delete(textures.length)
           const t=Object.assign(new T.DataTexture(pixels,width,height),settings)
+          if(import.meta.webgpu&&profile.compact)t.userData.archivePixels=true
+          if(spray)t.userData.spray=spray
           t.repeat.fromArray(repeat)
           t.offset.fromArray(offset)
           if(pixels)t.needsUpdate=true
@@ -297,24 +336,23 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         let slot=r.first??shapes.length
         for(const g of r.shapes){
           if(g.deferred){slot++;continue}
-          if(g.slot!==undefined)slot=g.slot
+          if(g.slot!==undefined){
+            slot=g.slot
+            if(library)(library.slots??=[]).push(slot)
+          }
           if(g.thorn){
             // The same section supplies the wood, shoots and ground ivy.
             // Keep them together only for the duration of this archive.
-            const {management,variant,repeats,part}=g.thorn
+            const {management,variant,repeats}=g.thorn
             const key=management+':'+variant+':'+repeats
             thorns??=new Map()
-            if(!thorns.has(key))thorns.set(key,thornSection(management,variant,'near',repeats))
-            const geometry=thorns.get(key)[part]
-            geometry.boundingSphere=sphere(g.sphere)
-            shapes[slot++]=geometry
+            if(!thorns.has(key))thorns.set(key,{})
+            shapes[slot++]=expandShape(g,null,thorns.get(key))
             yield
             continue
           }
           if(g.ivy){
-            const geometry=ivyGeometry(view(g.ivy),g.count)
-            geometry.boundingSphere=sphere(g.sphere)
-            shapes[slot++]=geometry
+            shapes[slot++]=expandShape(g,view(g.ivy))
             yield
             continue
           }
@@ -373,7 +411,21 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         for(const node of r.nodes){
           const {batch,data,flags,lod}=node,parent=objects[node.parent]
           const i=batch*4,stride=batch===undefined?0:layout[i+2]
-          const o=create(node,shapeAt(node.geometry),paints[node.material],stride)
+          const material=paints[node.material],map=material?.map
+          // Use the original seeded painters on first use. A visit to a
+          // treeless court need not draw every hedge in the dictionary.
+          const spray=map?.userData.spray
+          if(spray){
+            const canvas=spray==='runner'?ivySprays():hedgeSprays(spray)
+            const {width,height}=map.image
+            const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data
+            map.image.data=new Uint8Array(pixels.buffer)
+            map.needsUpdate=true
+            delete map.userData.spray
+            canvas.width=0
+            expanded=true
+          }
+          const o=create(node,shapeAt(node.geometry),material,stride)
           if(stride){
             const offset=r.packed.offset+layout[i],count=layout[i+1],rgb=layout[i+3]
             const matrix=new Float32Array(page.bytes,offset,count*stride)

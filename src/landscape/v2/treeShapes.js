@@ -63,7 +63,7 @@ function wood({height,species},points){
 // starting below its shoulder. Both turn outwards from the crown. Keep
 // a strong ascending spray in ash, shallow tables in cedar and beech,
 // and the long, lowered tips on a waterside pollard.
-function crown(species,seed,detailed,groups,field=false){
+function crown(species,seed,detailed,pairs,groups,field=false){
   const h=habits[species],rand=random(seed)
   const rods=pendant(species,seed),silver=species==='birch'
   const shelf=species==='cedar'||species==='beech'
@@ -100,13 +100,13 @@ function crown(species,seed,detailed,groups,field=false){
           w*size,length,angle,tilt,tone*(k?.91:1.04),root,(tile+3*k)%4,k)
       }
     })
-  },detailed,true)
+  },detailed,pairs)
 }
 
 function fieldCrown({species,seed,tier},points){
   const h=habits[species],rods=pendant(species,seed),stool=h.low<.1
   const spread=1.1-.26*h.width-.17*h.shade-(stool?.09:0)
-  return crown(species,seed,tier===0,add=>{
+  return crown(species,seed,tier===0,points.length/6,add=>{
     for(let j=0;j<points.length;j+=6){
       const r=points[j+3],t=points[j+4]
       const width=tier?r*spread:Math.min(.07,r*((stool?.94:.82)+.29*(h.shade-.6)))
@@ -120,7 +120,7 @@ function clusterCrown({species,seed,radius},clusters){
   const h=habits[species],rods=pendant(species,seed)
   const shelf=species==='cedar'||species==='pine'
   const fine=species==='birch'||species==='ash'
-  const leaves=crown(species,seed,radius<.04,add=>{
+  const leaves=crown(species,seed,radius<.04,clusters.length/5,add=>{
     for(let j=0;j<clusters.length;j+=5){
       const r=radius*Math.min(1.3,.74+.16*Math.sqrt(clusters[j+4]))
       const width=rods?.68:fine?.91:shelf?1.12:1

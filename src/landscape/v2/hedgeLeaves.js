@@ -191,7 +191,9 @@ const fans=[
   [[-36,-30,-38,-68],[-42,-19,-77,-11],[41,-12,72,-37],[43,17,67,41],[34,32,42,73],[-14,39,1,74],[-37,26,-64,54]]
 ]
 
-function twigs(species,rand){
+export function hedgeSprays(species){
+  const {blade}=species==='mixed'?kinds.hawthorn:kinds[species]
+  const rand=random(773*blade)
   const canvas=document.createElement('canvas')
   // Carry roughly thirty texels along a thorn blade at the stile.
   const cell=species==='hawthorn'||species==='mixed'?256:128
@@ -252,9 +254,7 @@ function twigs(species,rand){
     }
     g.restore()
   }
-  const map=new T.CanvasTexture(canvas)
-  map.anisotropy=2
-  return map
+  return canvas
 }
 
 // Mirrors swap whole forks, never the attachment point. The far and
@@ -267,8 +267,11 @@ export function hedgeUv(uv,i,x,y,z){
 
 export function foliage(name){
   if(materials.has(name))return materials.get(name)
-  const {blade,evergreen}=name==='mixed'?kinds.hawthorn:kinds[name]
-  const material=canopyMaterial(twigs(name,random(773*blade)),!evergreen,evergreen||name==='blackthorn'?.26:.3)
+  const {evergreen}=name==='mixed'?kinds.hawthorn:kinds[name]
+  const map=new T.CanvasTexture(hedgeSprays(name))
+  map.userData.spray=name
+  map.anisotropy=2
+  const material=canopyMaterial(map,!evergreen,evergreen||name==='blackthorn'?.26:.3)
   materials.set(name,material)
   return material
 }

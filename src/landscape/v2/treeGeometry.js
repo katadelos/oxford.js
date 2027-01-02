@@ -65,19 +65,26 @@ export function timber(metres=false){
   return {limb,sweep,finish}
 }
 
-export function sprays(width,centre,draw,detailed=true,crown=false) {
-  const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
-  const offsets=[],folded=detailed||crown
+export function sprays(width,centre,draw,detailed=true,pairs){
+  // Each recorded crown fork has one leader and one lateral. Their
+  // corners fix the size of all six columns before growing the sprays.
+  const crown=pairs!==undefined,folded=detailed||crown
+  const count=crown?pairs*(detailed?14:8):0
+  const column=size=>crown?new Float32Array(size*count):[]
+  const pos=column(3),norm=column(3),offsets=column(3),colors=column(3),uv=column(2)
+  const indices=crown?new (count>65535?Uint32Array:Uint16Array)(pairs*(detailed?36:12)):[]
+  const geo=new THREE.BufferGeometry(),n=new V()
+  let p=0,q=0,k=0
   // Fold each side back to the growing point. From below the near
   // crown the midrib remains visible edge-on between two curls.
-  const short=[[-1,-1],[1,-1],[1,1],[-1,1]]
-  if(detailed)short.push([0,0])
-  const leader=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[0,0]]
+  const short=[-1,-1,1,-1,1,1,-1,1]
+  if(detailed)short.push(0,0)
+  const leader=[-1,-1,0,-1,1,-1,1,0,1,1,0,1,-1,1,-1,0,0,0]
   draw((x,y,z,r,h,a,tilt,tone,joint,tile,lateral)=>{
     const corners=detailed&&crown&&!lateral?leader:short
     // Garden stools and crown forks grow from the lower edge of their
     // image. Thorn sections grow out in both directions from a leader.
-    const base=pos.length/3;
+    const base=p/3
     const ox=joint?.x??x,oy=joint?.y??y,oz=joint?.z??z
     const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
     // Curl the blade ends about the twig and let opposite tips twist
@@ -87,14 +94,15 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
     // midpoint must stay on the twig, even when the other two tips curl.
     const turn=crown?Math.sin(3*a+tilt):0
     const light=crown?.5+.5*Math.sin(11*x+9*z+17*y):.5
-    for(const [u,v] of corners) {
+    for(let i=0;i<corners.length;i+=2){
+      const u=corners[i],v=corners[i+1]
       const depth=bend*(crown?(.61+.4*turn)*u*v+(lateral?0:.52*u*u)+.83*(1-v*v):
         u*v+.64*u*u-.4*v*v-(joint?.24:0))
       const dx=x+r*u*c+h*v*s*lean-depth*s*rise,dy=y+v*h*rise+depth*lean,
         dz=z+r*u*s-h*v*c*lean+depth*c*rise
-      pos.push(dx,dy,dz);
-      offsets.push(dx-ox,dy-oy,dz-oz)
-      const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
+      pos[p]=dx;pos[p+1]=dy;pos[p+2]=dz
+      offsets[p]=dx-ox;offsets[p+1]=dy-oy;offsets[p+2]=dz-oz
+      n.set(dx,(dy-centre)*width*3.5,dz).normalize()
       if(folded){
         // Let each fork catch a different strip of sunlight. Keep the
         // underlying crown normal through edge-on and underside views.
@@ -104,22 +112,30 @@ export function sprays(width,centre,draw,detailed=true,crown=false) {
         n.z+=.23*u*s-.12*v*c*lean+lip*c*rise
         n.normalize()
       }
-      norm.push(n.x,n.y,n.z);
-      const rimLight=crown?Math.min(1,Math.hypot(dx,dz)/width):1
+      norm[p]=n.x;norm[p+1]=n.y;norm[p+2]=n.z
+      const rimLight=crown?Math.min(1,Math.sqrt(dx*dx+dz*dz)/width):1
       const t=tone*(.44+.81*dy+.067*v+.15*(light-.5))*(.83+.21*rimLight)
-      colors.push(t*(.98+.17*(light-.5)),t,t*(1.09-.17*dy-.21*(light-.5)))
-      if(crown)uv.push((tile%2+.5+.49*u)*.5,(1-(tile>>1)+.5+.49*v)*.5)
-      else uv.push(.5+.5*u,.5+.5*v)
+      colors[p++]=t*(.98+.17*(light-.5))
+      colors[p++]=t
+      colors[p++]=t*(1.09-.17*dy-.21*(light-.5))
+      uv[q++]=crown?(tile%2+.5+.49*u)*.5:.5+.5*u
+      uv[q++]=crown?(1-(tile>>1)+.5+.49*v)*.5:.5+.5*v
     }
     if(detailed){
-      const rim=corners.length-1
-      for(let k=0;k<rim;k++)indices.push(base+k,base+(k+1)%rim,base+rim)
-    }else indices.push(base,base+1,base+2,base,base+2,base+3);
-  });
-  for (const [key,a,k] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]]) {
-    geo.setAttribute(key,new THREE.Float32BufferAttribute(a,k));
-  }
-  geo.setAttribute('twigOffset',new THREE.Float32BufferAttribute(offsets,3))
-  geo.setIndex(indices);
-  return geo;
+      const rim=corners.length/2-1
+      for(let i=0;i<rim;i++){
+        indices[k++]=base+i
+        indices[k++]=base+(i+1)%rim
+        indices[k++]=base+rim
+      }
+    }else{
+      indices[k++]=base;indices[k++]=base+1;indices[k++]=base+2
+      indices[k++]=base;indices[k++]=base+2;indices[k++]=base+3
+    }
+  })
+  const Attribute=crown?THREE.BufferAttribute:THREE.Float32BufferAttribute
+  for(const [name,data,size] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2],['twigOffset',offsets,3]])
+    geo.setAttribute(name,new Attribute(data,size))
+  geo.setIndex(crown?new THREE.BufferAttribute(indices,1):indices)
+  return geo
 }

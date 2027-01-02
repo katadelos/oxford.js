@@ -39,7 +39,9 @@ export function retireDistrict(group,detail,shadows){
   shadows.remove?.(nodes)
   for(const mesh of nodes){
     if(mesh.isInstancedMesh)mesh.dispose()
-    if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
+    // Only attachFixtures creates a per-batch shape. Reading every
+    // geometry here would grow unseen foliage just to discard it.
+    if(mesh.material?.defines?.FIXTURES&&mesh.geometry.attributes.fixture)disposeInstanceShape(mesh.geometry)
     const map=mesh.userData.lazyTexture&&mesh.material.map
     if(map&&!map.userData.tradePrint)map.dispose()
   }
@@ -89,14 +91,14 @@ export function districts(source,install,retire,failed,prepareHerd){
     let library=libraries.get(id)
     if(!library){
       function release(){
-        if(library.users||library.first===undefined)return
-        releaseLibrary(shared.shapes,library)
+        if(library.users||!profile.compact)return
+        releaseLibrary(shared,library)
         libraries.delete(id)
       }
       // Reserve before starting the street download. A neighbouring
       // street may retire while this one still waits for its other pages.
       library={users:0,dispose(){
-        if(--library.users||!library.loaded||library.first===undefined)return
+        if(--library.users||!library.loaded||!profile.compact)return
         if(target?.jump)release()
         else library.timer=setTimeout(release,2500)
       }}

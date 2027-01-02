@@ -143,7 +143,7 @@ async function packStreets(tiles,surfaces,local,mark){
           size=Object.values(asset.attributes).reduce((n,a)=>n+a.array.byteLength,0)
           if(size>=24576)heavy.set(asset,new Set([first]))
           else size+=asset.index?.array.byteLength??0
-        }else if(asset.isTexture)size=asset.image.width*asset.image.height*4
+        }else if(asset.isTexture&&!asset.userData.spray)size=asset.image.width*asset.image.height*4
         if(!heavy.has(asset)&&size>=(asset.isTexture?16384:4096))
           pageable.set(asset,{asset,size,users:new Set([first])})
       }
@@ -226,6 +226,13 @@ async function packStreets(tiles,surfaces,local,mark){
       shapes.push({deferred:true})
     }else saveShape(g)
   })
+  // Visibility and tree-stand registration need the measured extents
+  // independently of whether a single branch reaches a render pass.
+  function plantBounds(g){
+    if(!g.boundingBox)g.computeBoundingBox()
+    const box=g.boundingBox.isEmpty()?[]:[...g.boundingBox.min.toArray(),...g.boundingBox.max.toArray()]
+    return {box,sphere:sphere(g.boundingSphere)}
+  }
   function saveShape(g){
     // Count every emitted shape across page boundaries so an unchanged
     // relief can be located within the previous street or library.
@@ -240,21 +247,21 @@ async function packStreets(tiles,surfaces,local,mark){
     if(!Number.isFinite(center.x+center.y+center.z+radius))
       throw Error(`Invalid bounds for ${g.name||g.type} near ${center.toArray()}`)
     if(g.userData.thorn){
-      shapes.push({thorn:g.userData.thorn,sphere:sphere(g.boundingSphere)})
+      shapes.push({thorn:g.userData.thorn,...plantBounds(g)})
       charge(g.index.array.byteLength)
       for(const a of Object.values(g.attributes))charge(a.array.byteLength)
       return
     }
     if(g.userData.ivy){
       const {values,count}=g.userData.ivy
-      shapes.push({ivy:store(values),count,sphere:sphere(g.boundingSphere)})
+      shapes.push({ivy:store(values),count,...plantBounds(g)})
       charge(g.index.array.byteLength-values.byteLength)
       for(const a of Object.values(g.attributes))charge(a.array.byteLength)
       return
     }
     if(g.userData.treeShape||g.userData.paving){
       const {form,points}=g.userData.treeShape??{points:g.userData.paving}
-      if(form)shapes.push({tree:form,points:store(points),sphere:sphere(g.boundingSphere)})
+      if(form)shapes.push({tree:form,points:store(points),...plantBounds(g)})
       else shapes.push({paving:store(points)})
       // The decoded street budget includes the expanded vertices and indices.
       charge(g.index.array.byteLength-points.byteLength)
@@ -296,8 +303,8 @@ async function packStreets(tiles,surfaces,local,mark){
     const page=pageable.get(map)
     if(page)page.slot=slot
     const {wrapS,wrapT,magFilter,minFilter,generateMipmaps,flipY,anisotropy,colorSpace,format,type}=map
-    const {triplanar,leafOptics}=map.userData
-    textures.push({width,height,data:page?undefined:texturePixels(map),
+    const {triplanar,leafOptics,spray}=map.userData
+    textures.push({width,height,spray,data:page||spray?undefined:texturePixels(map),
       userData:triplanar||leafOptics?{triplanar,leafOptics}:undefined,
       repeat:map.repeat.toArray(),offset:map.offset.toArray(),wrapS,wrapT,magFilter,minFilter,generateMipmaps,flipY,anisotropy,colorSpace,format,type})
   })

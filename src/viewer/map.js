@@ -115,7 +115,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
   let plots=false,overlay,trace
   const surveyLayer=30
   scene.traverse(o=>{
-    if(o.isLight||o.name==='Sky'||o.userData.groundLevels||o.geometry?.attributes.tileOrigin)o.layers.enable(surveyLayer)
+    if(o.isLight||o.name==='Sky'||o.userData.groundLevels||o.material?.defines?.SURVEY_GRID)o.layers.enable(surveyLayer)
   })
   // Keep the overview underneath the closest insets. A single decode at
   // a time bounds peak memory even while flying across several districts.
