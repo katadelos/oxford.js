@@ -259,17 +259,10 @@ function mooring(moor,position){
   }
 }
 
-export function mayfly(scene,shadeActor){
-  // OS 25-inch open pasture within New Walk, Broad Walk and the Cherwell.
-  // X forward, Z starboard. Rotate the whole craft around the hull centre.
-  const [x,z]=world(750,812),position=new T.Vector3(x,heightAt(x,z)+14,z)
-  const group=new T.Group(),moor=new T.Group(),root=new T.Group()
-  root.add(group,moor)
-  scene.add(root)
-  moor.position.copy(position)
-  moor.rotation.y=yaw
-  moor.updateMatrix()
-  const tie=mooring(moor,position)
+// The ship is independent of the ground. Set the mooring ropes and
+// anchors only after the landing area's terrain has been installed.
+export function airship(){
+  const group=new T.Group()
   const f=workshop(group,true,{compact:false})
   envelope(group)
   planes(f)
@@ -287,6 +280,20 @@ export function mayfly(scene,shadeActor){
   f.beam(-34.2,-10.51,0,-35.36,-10.05,0,.132,steel)
   screw(group,f,-35.35,-10.05,0,2.286,2)
   f.finish()
+  return group
+}
+
+export function mayfly(scene,shadeActor,group){
+  // OS 25-inch open pasture within New Walk, Broad Walk and the Cherwell.
+  // X forward, Z starboard. Rotate the whole craft around the hull centre.
+  const [x,z]=world(750,812),position=new T.Vector3(x,heightAt(x,z)+14,z)
+  const moor=new T.Group(),root=new T.Group()
+  root.add(group,moor)
+  scene.add(root)
+  moor.position.copy(position)
+  moor.rotation.y=yaw
+  moor.updateMatrix()
+  const tie=mooring(moor,position)
   root.traverse(o=>{
     o.castShadow=false
     delete o.userData.levels

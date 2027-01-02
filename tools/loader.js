@@ -105,6 +105,7 @@ async function loadViewer(){
     await Promise.all([splash.atlas,splash.intent])
   const script=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(scriptBlob)
   source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
+  const people=source.payload('people.bin')
   const fields=source.payload(capacity+'/fields.bin')
   const module=Promise.withResolvers()
   source.module=module.promise
@@ -121,10 +122,9 @@ async function loadViewer(){
     source.actors=JSON.parse(new TextDecoder().decode(bytes))
     pending.delete('actors.bin')
   })
-  // On mobile HTTP/2, the large texture and pose sheets otherwise share
-  // the connection with the very code needed to start Metal compilation.
+  // Let the viewer code arrive before the large texture sheets compete
+  // with it on the mobile connection. Poses feed the geometry worker.
   const viewer=Promise.all([script,catalogue,actors]).then(([blob])=>{
-    const people=source.payload('people.bin')
     if(capacity==='compact')source.scans=request(source.asset('compact/scans.bin'),'low')
       .then(response=>response.body.pipeThrough(new DecompressionStream('gzip')))
     else source.payload('scans.bin',true)

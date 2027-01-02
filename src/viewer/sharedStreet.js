@@ -1,5 +1,5 @@
 import {Bits,Entity,Kind,VehicleAction} from '../engine/simulation/protocol.js'
-import {Vector3} from 'three'
+import {Group,Vector3} from 'three'
 import {carryCrate,seated,seatHeight,stepLength,townClips} from '../activity/people/rig.js'
 import {beerLever,beerPivots} from '../activity/beerEngine.js'
 import {runBreweries} from '../activity/breweryMachinery.js'
@@ -56,14 +56,19 @@ function screwDisplay(scene,elevation,patron){
   }
 }
 
-export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
+// Rig the cast while the renderer builds the street. The moving groups
+// stay outside the fixed lighting traversal, including when it finishes first.
+export function sharedStreet(scene,air,elevation,metadata,rig){
+  const cast=new Group()
+  let pending=[],shadeActor=mesh=>pending.push(mesh)
+  const shade=mesh=>shadeActor(mesh)
   rig.water(waterSurvey())
   const actors=new Map(),walkers=[],cars=new Map()
   const figures=streetFigures(air,elevation,()=>walkers)
-  const animals=animalDisplay(scene,air,elevation,shadeActor,metadata,figures,rig)
+  const animals=animalDisplay(cast,air,elevation,shade,metadata,figures,rig)
   const {patron}=figures.pedestrians,eye=new Vector3()
   const screw=screwDisplay(scene,elevation,patron)
-  const pans=cooperSteam(scene),breweries=runBreweries(scene,shadeActor)
+  const pans=cooperSteam(cast),breweries=runBreweries(cast,shade)
   const motors=motorTraffic(figures.pedestrians,elevation,rig)
   const yard=stableDisplay(elevation,rig)
   const service={fleet:[],yard,seconds:0,rig}
@@ -111,8 +116,14 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
   // The simulation viewer creates its street after daylight has already
   // traversed the static city. Bind the same terrain and skin transforms
   // to the crowd, coachwork and tack before their first colour pass.
-  figures.attach(scene,display).traverse(shadeActor)
-  motors.attach(scene,shadeActor)
+  figures.attach(cast,display).traverse(shade)
+  motors.attach(cast,shade)
+  function attach(light){
+    shadeActor=light
+    for(const mesh of pending)light(mesh)
+    pending=null
+    scene.add(...cast.children)
+  }
   const active=[],levers=new Map()
   let frame=0,district=[]
   function frameRows(poses,seconds,camera,firstPerson){
@@ -291,5 +302,5 @@ export function sharedStreet(scene,air,elevation,shadeActor,metadata,rig){
     animals.frame(district,seconds,camera,height)
     return figures.animate(camera,lamps,sounds,hidden,height,seconds)
   }
-  return {frameRows,draw,setNearby:animals.setNearby}
+  return {attach,frameRows,draw,setNearby:animals.setNearby}
 }

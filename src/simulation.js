@@ -8,13 +8,13 @@ import {eachOutline} from './survey/plan.js'
 import {fieldLines} from './survey/mapFields.js'
 import {prepareVehicles} from './activity/traffic.js'
 import {prepareWardrobe} from './activity/people/skin.js'
-import {serviceDisplay} from './viewer/serviceDisplay.js'
+import {railway,serviceDisplay} from './viewer/serviceDisplay.js'
 import {Unit} from './engine/simulation/protocol.js'
 import {sharedStreet} from './viewer/sharedStreet.js'
 import {prepareHerd} from './viewer/animalDisplay.js'
 import {profile,qualityModes} from './engine/profile.js'
 import {createRenderer} from './renderers/index.js'
-import {mayfly} from './activity/mayfly.js'
+import {airship,mayfly} from './activity/mayfly.js'
 import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {environment} from './lighting/environment.js'
@@ -110,14 +110,26 @@ const scenery=Promise.all([geometry.then(lighting=>{
   scene.add(streets)
   return daylight(scene,air.uniforms,renderer,false,lighting)
 })
-// The city catalogue contains the static vehicle and service records.
-// The only dependency on the live population is the first watch.
-const [lamps,start,session]=await Promise.all([scenery,first,sim,prepareWardrobe(),prepareVehicles()])
-stage('Placing people and vehicles…')
 const {pavement,inPlot}=plots
 const elevation=walkingLevel(pavement)
 const elevationClear=(a,b,x,z)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)&&s.free(x,z)&&!pavement(x,z)
-const vegetation=growth(scene,elevationClear,pavement),gravel=aggregate(scene,elevationClear,elevation)
+// Each assembly is independent of the downloaded surface scans. Install
+// the moving parts in their original draw order once the street is lit.
+const cast=Promise.all([sim,prepareWardrobe(),prepareVehicles()]).then(([session])=>
+  sharedStreet(scene,air.uniforms,elevation,metadata,session.display.rig))
+const groundCover=new T.Group()
+const models=startup((function*(){
+  const vegetation=growth(groundCover,elevationClear,pavement)
+  yield
+  const gravel=aggregate(groundCover,elevationClear,elevation)
+  yield
+  const rail=railway(air.uniforms)
+  yield
+  return {vegetation,gravel,rail,ship:airship()}
+})())
+const [lamps,start,session,street,{vegetation,gravel,rail,ship}]=await Promise.all([scenery,first,sim,cast,models])
+stage('Placing people and vehicles…')
+scene.add(...groundCover.children)
 const snapshots=session.display
 const {shadows,surfaces,deposits,extend,shadeActor}=lamps
 air.uniforms.mineral.onError=failed
@@ -135,7 +147,7 @@ clockFace.traverse(o=>{
   }
 })
 scene.add(clockFace)
-const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
+street.attach(shadeActor)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)
 for(const key in qualityModes)$('quality').add(new Option(key))
@@ -157,8 +169,8 @@ const roofs=skyline(detail.nearby)
 const smoke=import.meta.webgpu?null:chimneys(scene,air.uniforms,detail.nearby)
 // Moving signals and points have their own visibility and lighting.
 // Keep them out of the fixed street cells and their masonry pass.
-const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface)
-const moored=mayfly(scene,shadeActor)
+const services=serviceDisplay(scene,air.uniforms,shadeActor,metadata,canalSurface,rail)
+const moored=mayfly(scene,shadeActor,ship)
 audio.prepare(pavement,roofs)
 function install(group,steps){
   return startup((function*(){

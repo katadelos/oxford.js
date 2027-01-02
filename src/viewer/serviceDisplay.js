@@ -110,11 +110,18 @@ function train(group,run,air,shadeActor,shadow,distant){
 
 // Each retained object is a rendering resource. No timetable, traffic,
 // interlock or chamber advances while processing a view sample.
-export function serviceDisplay(scene,air,shadeActor,catalog,canalSurface){
-  const actors=new Map(),shadow=contact(),gatePositions=new Map()
+export function railway(air){
+  const scene=new T.Group(),gatePositions=new Map()
   const fleet=services.map(service=>({service,legs:[service.outTrip,service.backTrip].flatMap(trip=>
     trip.calls.slice(0,-1).map((stop,i)=>({stop,next:trip.calls[i+1],trip,dir:trip.dir})))}))
   const posts=signals(scene,fleet,air.dusk,gatePositions),points=movingSwitches(scene,fleet)
+  return {scene,fleet,posts,points,gatePositions}
+}
+
+export function serviceDisplay(scene,air,shadeActor,catalog,canalSurface,rail){
+  const {fleet,posts,points,gatePositions}=rail
+  scene.add(...rail.scene.children)
+  const actors=new Map(),shadow=contact()
   let crew,station
   function build(row){
     const group=new T.Group()
