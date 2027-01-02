@@ -786,7 +786,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     const image=m.map?.image
     const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<=17||kind===20||kind>=23&&kind<=29)&&g.attributes.uv&&m.map&&
-      (image?image.getContext||image.naturalWidth||image.data?.length===4*image.width*image.height:maps.has(m.map))?m.map:null
+      (image&&(image.getContext||image.naturalWidth||image.data?.length===4*image.width*image.height)||maps.has(m.map))?m.map:null
     const cutoff=map&&m.alphaTest
     const solid=shadow&&!cutoff&&!sectionOffset
     if(map)kind+=32

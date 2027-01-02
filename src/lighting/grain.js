@@ -95,7 +95,7 @@ async function sourceScans(){
   return new Uint8Array(await response.arrayBuffer())
 }
 
-async function decodeSheets(pixels,n){
+async function decodeSheets(write,n){
   const bytes=await (import.meta.prebuilt?document.getElementById('terrain').payload('scans.bin'):sourceScans())
   const canvas=new OffscreenCanvas(2*n,2*n+n/2)
   const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false})
@@ -105,6 +105,7 @@ async function decodeSheets(pixels,n){
   }
   // Decode the next scan while interleaving this one. Keep a single
   // bitmap in flight alongside the shared readback canvas.
+  const pixels=new Uint8Array(4*n*n),residual=new Uint8Array(pixels.length)
   const sheets=scanSheets(bytes)
   let next=decode(sheets.next().value),index=0
   while(next){
@@ -113,34 +114,38 @@ async function decodeSheets(pixels,n){
     finally{sheet.close()}
     const {value}=sheets.next()
     next=value&&decode(value)
-    packScan(pixels,ctx.getImageData(0,0,canvas.width,canvas.height).data,n,index++,scanCount)
+    packScan(pixels,residual,ctx.getImageData(0,0,canvas.width,canvas.height).data,n,index)
+    write(index+1,pixels)
+    if((index&3)===3||!next)write(1+scanCount+(index>>2),residual)
+    index++
   }
 }
 
-// Four scans share one residual layer. Transfer each complete group
-// rather than holding a second copy of the whole material array.
+// Transfer each large scan immediately. Keep the residual until all
+// four quadrants are complete.
 function scanWorker(pack,n){
   const width=2*n,height=width+n/2
-  let context,group
+  let context,residual
   self.onmessage=async({data:{frame,index,count}})=>{
     try{
       context??=new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true,alpha:false})
-      if(!index)group=new Uint8Array((count+1)*n*n*4)
+      const pixels=new Uint8Array(n*n*4)
+      if(!index)residual=new Uint8Array(pixels.length)
       const sheet=await createImageBitmap(new Blob([frame],{type:'image/webp'}),{colorSpaceConversion:'none'})
       try{
         if(sheet.width!==width||sheet.height!==height)throw Error('Invalid mineral sheet')
         context.drawImage(sheet,0,0)
       }finally{sheet.close()}
-      pack(group,context.getImageData(0,0,width,height).data,n,index,count)
-      if(index+1===count)self.postMessage(group,[group.buffer])
-      else self.postMessage(null)
+      pack(pixels,residual,context.getImageData(0,0,width,height).data,n,index)
+      if(index+1===count)self.postMessage({pixels,residual},[pixels.buffer,residual.buffer])
+      else self.postMessage({pixels},[pixels.buffer])
     }catch(error){self.postMessage({error:error.message})}
   }
 }
 
 // Admit one length-prefixed WebP at a time. The network can run ahead
 // while the worker decodes, but only one bitmap is ever live.
-async function compactSheets(pixels,n){
+async function compactSheets(write,n){
   const source=document.getElementById('terrain')
   const stream=source.scans
   delete source.scans
@@ -173,15 +178,13 @@ async function compactSheets(pixels,n){
         finally{URL.revokeObjectURL(url)}
       }
       const index=i%4,start=i-index,count=Math.min(4,scanCount-start)
-      const group=await new Promise((resolve,reject)=>{
+      const {pixels,residual}=await new Promise((resolve,reject)=>{
         worker.onerror=event=>reject(Error(event.message))
         worker.onmessage=({data})=>data?.error?reject(Error(data.error)):resolve(data)
         worker.postMessage({frame,index,count},[frame.buffer])
       })
-      if(group){
-        pixels.set(group.subarray(0,count*stride),start*stride)
-        pixels.set(group.subarray(count*stride),(scanCount+(start>>2))*stride)
-      }
+      write(i+1,pixels)
+      if(residual)write(1+scanCount+(i>>2),residual)
     }
     if(offset!==chunk.length||!(await reader.read()).done)throw Error('Unexpected compact mineral data')
   }finally{
@@ -190,19 +193,26 @@ async function compactSheets(pixels,n){
   }
 }
 
+// WebGPU copies each layer directly into its final array as it arrives.
+// The GL renderer needs contiguous storage for the combined room texture.
+export function mineralLayers(write){
+  const n=profile.mineralSize
+  const reading=import.meta.prebuilt&&profile.compact?compactSheets(write,n):decodeSheets(write,n)
+  const grit=grainPixels()
+  if(n===512)write(0,grit)
+  else{
+    const to=new Uint32Array(n*n),from=new Uint32Array(grit.buffer)
+    for(let i=0;i<to.length;i++)to[i]=from[(i>>11)*512+((i>>1)&511)]
+    write(0,new Uint8Array(to.buffer))
+  }
+  return reading
+}
+
 async function readScans(rooms,texture=new T.DataArrayTexture()){
   const n=profile.mineralSize,stride=n*n*4
   const layers=roadLayer+(rooms?3+24*512*512*4/stride:0)
   const pixels=new Uint8Array(stride*layers)
-  const materials=pixels.subarray(stride,roadLayer*stride)
-  const reading=import.meta.prebuilt&&profile.compact?compactSheets(materials,n):decodeSheets(materials,n)
-  const grit=grainPixels()
-  if(n===512)pixels.set(grit)
-  else{
-    const to=new Uint32Array(pixels.buffer,0,n*n)
-    const from=new Uint32Array(grit.buffer)
-    for(let i=0;i<to.length;i++)to[i]=from[(i>>11)*512+((i>>1)&511)]
-  }
+  const reading=mineralLayers((layer,data)=>pixels.set(data,stride*layer))
   if(rooms){
     roadPixels(pixels,n)
     roomArt(pixels.subarray(-24*512*512*4),n)
@@ -228,7 +238,7 @@ export function prepareMinerals(rooms=!import.meta.webgpu){
 // released. Refill the same texture so every compiled material retains
 // its binding, and share the decode across consecutive interruptions.
 export async function mineralUniform(renderer){
-  const value=await prepareMinerals()
+  const value=import.meta.webgpu?null:await prepareMinerals()
   const uniform={value,restoring:false}
   if(!import.meta.webgpu){
     let loading

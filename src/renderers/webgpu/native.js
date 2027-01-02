@@ -30,7 +30,6 @@ import attachments from './attachments.wgsl'
 import {layout,groundLayout,positions,shadowLayout,packets} from './packets.js'
 import {shadowFootprints} from './shadow.js'
 import {texture,mipTexture,mineralTexture} from './texture.js'
-import {prepareMinerals} from '../../lighting/grain.js'
 import {setts,roadMaterials} from '../../landscape/sett.js'
 import {survey} from './survey.js'
 import {mapOverlay} from './map.js'
@@ -143,7 +142,7 @@ export async function nativeCity(canvas,device,context,format){
   const maps=new WeakMap(),resources=[]
   const [clearShadow,moving,velocity,leaves,leafClose,leafWide,river,nearArchive,farArchive,
     archiveDraws,draws,arrival,stands,building,ground,nearRaw,farRaw,close,wide,sky,accumulate,extract,scatter,develop,direct,meter,
-    drawMap,interiors,minerals,batch,glow,flakes,drops]=await Promise.all([
+    drawMap,interiors,{minerals,tradeTexture},batch,glow,flakes,drops]=await Promise.all([
     pipeline('clearShadow',null),
     pipeline('movingShadow',null,'none',false,module,actorSun),
     pipeline('trackActor','velocity','none',false,module,actorMotion,'rg16float'),
@@ -172,7 +171,7 @@ export async function nativeCity(canvas,device,context,format){
     device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}}),
     // Stream the room strips and release the scan pixels while Metal
     // compiles the city pipelines. Neither upload needs a draw pipeline.
-    overlay,rooms(device),mineralTexture(device,prepareMinerals(false)),
+    overlay,rooms(device),mineralTexture(device),
     // The visibility pipelines, weather and indirect light directory are
     // independent of the mineral upload and the colour pipelines.
     packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup,maps),
@@ -377,13 +376,17 @@ export async function nativeCity(canvas,device,context,format){
       // One averaged texel makes a distant spray either solid or absent.
       // Keep the last 4×4 hedge or 6×6 crown mask for both shadow and colour.
       const repeat=map.isDataTexture&&map.generateMipmaps&&map.wrapS===T.RepeatWrapping&&map.wrapT===T.RepeatWrapping
-      const mip=(cutoff||repeat||map.userData.tradePrint)&&width===height
+      const print=map.userData.tradePrint
+      const mip=(cutoff||repeat)&&!print&&width===height
       const pixels=data??(mip&&map.image.getContext('2d').getImageData(0,0,width,height).data)
-      const tex=mip?mipTexture(device,pixels,width,format,cutoff?4:map.userData.tradePrint?256:1,map.preparedMips):
+      const tex=print?tradeTexture(map.image):mip?mipTexture(device,pixels,width,format,cutoff?4:1,map.preparedMips):
         device.createTexture({size:[width,height],format,usage:pixels?upload:upload|GPUTextureUsage.RENDER_ATTACHMENT})
       if(map.preparedMips)delete map.preparedMips
       if(!mip&&pixels)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
-      maps.set(map,image={source:pixels?null:tex,view:tex.createView(),variants:new Map()})
+      // writeTexture has copied every level. Keep the descriptor so later
+      // streets can still find the same texture through the dictionary.
+      if(map.userData.archivePixels)map.image.data=null
+      maps.set(map,image={source:pixels||print?null:tex,view:print?tex.createView({format,usage:GPUTextureUsage.TEXTURE_BINDING}):tex.createView(),variants:new Map()})
       function release(){
         map.removeEventListener('dispose',release)
         tex.destroy()
@@ -403,8 +406,7 @@ export async function nativeCity(canvas,device,context,format){
     // The print and livery sheets are immutable for the life of the city.
     // Later shops and horses share the same texture, including after a turn.
     if(import.meta.prebuilt&&profile.compact&&map.image&&(map.userData.tradePrint||map.userData.horseCoat)){
-      if(map.userData.tradePrint)map.image.width=0
-      else map.image.removeAttribute('src')
+      map.image.removeAttribute('src')
       map.image=null
       image.source=null
     }
@@ -467,7 +469,12 @@ export async function nativeCity(canvas,device,context,format){
     if(data)device.queue.writeTexture({texture:poses},data,{bytesPerRow:width*8},[width,height])
     const colours=rig?.colours.image.data
     palette=device.createBuffer({size:colours?.byteLength??16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST})
-    if(colours)device.queue.writeBuffer(palette,0,colours)
+    if(colours){
+      device.queue.writeBuffer(palette,0,colours)
+      // Every district draws from one immutable wardrobe. The animation
+      // updates only its pose and outfit indices after this upload.
+      if(import.meta.prebuilt&&profile.compact)rig.colours.image.data=null
+    }
     resources[10]=poses.createView()
     resources[11]={buffer:palette}
     movingGroup=device.createBindGroup({layout:actorLayout,

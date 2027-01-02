@@ -104,7 +104,7 @@ const geometry=towns.start(first,scene,s,plots,streets,
 const scenery=Promise.all([geometry.then(lighting=>{
   stage('Preparing ground and masonry textures…')
   return lighting
-}),backend.prepare(air),prepareMinerals()]).then(([lighting])=>{
+}),backend.prepare(air),!import.meta.webgpu&&prepareMinerals()]).then(([lighting])=>{
   stage('Lighting the streets…')
   streets.userData.districts=true
   scene.add(streets)
