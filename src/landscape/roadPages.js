@@ -1,5 +1,7 @@
 import {atlasView,groundRuns} from './groundRuns.js'
 import {pageQueue,pageReader} from './pageReader.js'
+import {installRoadPlan,installRoadRegion,roadRegion} from './roadPlan.js'
+import {stream} from '../core/stream.js'
 import {rasterPath} from '../engine/profile.js'
 
 let active,landing
@@ -48,7 +50,39 @@ function roadTexture(renderer,atlas,side){
   }
 }
 
-export function roadPages({width,height,side,directory},bounds){
+// The widest lane window reaches 512 m, plus 64 m for centre snapping.
+// Reserve the complete window around each 256 m camera cell in advance.
+function planPages(regions){
+  installRoadPlan()
+  const pages=new Map(regions.map(key=>[key,{key}]))
+  const transfers=pageQueue(async page=>{
+    const url=document.getElementById('terrain').asset(rasterPath('road-plan-'+page.key+'.bin'))
+    const bytes=await stream({op:'cover',url:url.href})
+    page.data=installRoadRegion(new Int32Array(bytes))
+  },wanted=>{
+    for(const page of pages.values())if(page.data&&!wanted(page)){
+      page.data()
+      page.data=null
+    }
+  })
+  return {
+    get retry(){return transfers.retry},
+    select(x,z,reserve,all){
+      if(all)return transfers.select(new Set(pages.values()),reserve)
+      const needed=new Set()
+      for(let j=roadRegion(z-768);j<=roadRegion(z+1023);j++){
+        for(let i=roadRegion(x-768);i<=roadRegion(x+1023);i++){
+          const page=pages.get(i+65536*j)
+          if(page)needed.add(page)
+        }
+      }
+      return transfers.select(needed,reserve)
+    }
+  }
+}
+
+export function roadPages({width,height,side,directory,regions},bounds){
+  const plans=regions&&planPages(regions)
   const columns=Math.ceil(width/side),dx=bounds.z/width,dz=bounds.w/height
   const pages=[],dirty=[]
   for(const [key,l,t,r,b] of directory){
@@ -93,9 +127,10 @@ export function roadPages({width,height,side,directory},bounds){
     const a=Math.floor(x/256)*256,b=Math.floor(z/256)*256
     const radius=Math.ceil(reach/256)*256
     if(!reserve){
-      if(a===lastX&&b===lastZ&&radius===lastRadius&&!transfers.retry)return
+      if(a===lastX&&b===lastZ&&radius===lastRadius&&!transfers.retry&&!plans?.retry)return
       lastX=a;lastZ=b;lastRadius=radius
     }
+    const plan=plans?.select(a,b,reserve,reach===Infinity)
     const needed=[]
     for(const p of occupied){
       if(p.data)continue
@@ -106,15 +141,16 @@ export function roadPages({width,height,side,directory},bounds){
     needed.sort((a,b)=>a.distance-b.distance)
     const ready=transfers.select(new Set(needed),reserve)
     if(reserve){
-      if(ready)return ready.then(publish)
+      if(ready)return plan?Promise.all([ready.then(publish),plan]):ready.then(publish)
       publish()
+      return plan
     }
   }
+  active=request
   return {
     image:{width,height,pixels:import.meta.webgpu?{copy,get revision(){return revision}}:undefined},
     prime(){if(landing)return request(...landing)},
     install(renderer,atlas){
-      active=request
       if(!import.meta.webgpu){
         upload=roadTexture(renderer,atlas,side)
         upload(occupied.filter(p=>p.data))

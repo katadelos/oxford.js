@@ -1,6 +1,6 @@
 import {laneIndex} from '../carriageway.js'
 import {halfWidth} from '../wheelways.js'
-import {courseAt,localRoads,roadSide} from '../roadPlan.js'
+import {courseAt,localRoads,roadPlanRevision,roadSide} from '../roadPlan.js'
 
 // Woodeaton Lane, OS SP52/53. Between the common and the wood the
 // metalling is 5.3 m wide. One country road texel on touch can span
@@ -81,12 +81,13 @@ function parcel(data,bed,{poly,owner},left,top,step){
 
 // Anchor both lattices to world coordinates. Recentring by 64 samples
 // keeps every overlapping sample identical, including junctions.
-let pixels,cx,cz,step=.5
+let pixels,cx,cz,revision,step=.5
 export function drawLanes(data,x,z,above){
   const next=above>(step===2?42:56)?2:.5
   const stride=next*64,u=Math.round(x/stride)*stride,v=Math.round(z/stride)*stride
-  if(pixels===data&&u===cx&&v===cz&&next===step||Math.max(Math.abs(u),Math.abs(v))>32000)return false
-  cx=u;cz=v;pixels=data;step=next
+  if(Math.max(Math.abs(u),Math.abs(v))>32000)return false
+  if(pixels===data&&u===cx&&v===cz&&next===step&&revision===roadPlanRevision)return false
+  cx=u;cz=v;pixels=data;step=next;revision=roadPlanRevision
   paintLanes(data,u,v,step)
   return true
 }

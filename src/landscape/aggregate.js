@@ -4,6 +4,7 @@ import {stockRise} from '../survey/stockYard.js'
 import {heightAt,terrainRevision,carriagewayHeight} from './terrain.js'
 import {growthAt} from './cover.js'
 import {landRevision} from './ground.js'
+import {roadPlanRevision} from './roadPlan.js'
 import {habitatRevision} from './v2/groundRegion.js'
 import {vergeAt} from './v2/landUse.js'
 import {laneIndex} from './carriageway.js'
@@ -167,7 +168,7 @@ export function aggregate(scene,clear,elevation){
   })
   let previous=new Map(),active=new Map(),stamp
   return camera=>{
-    const eye=camera.position,epoch=terrainRevision+habitatRevision+landRevision
+    const eye=camera.position,epoch=terrainRevision+habitatRevision+landRevision+roadPlanRevision
     if(epoch===stamp&&eye.distanceToSquared(last)<.09)return
     const above=eye.y-heightAt(eye.x,eye.z)
     setts(eye,epoch!==stamp,above)

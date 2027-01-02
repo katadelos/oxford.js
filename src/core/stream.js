@@ -5,10 +5,10 @@ import {bucket} from './spatial.js'
 import {profile} from '../engine/profile.js'
 
 // Compile the decoder with the viewer so both use the same packet layout.
-function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,native,local){
+function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,local){
   // Whole runs of masonry repeat the same paint and face normals. Retain
-  // the exact three IEEE words once per distinct triple. The native upload
-  // expands the byte indices while interleaving the vertex stream.
+  // the exact three IEEE words once per distinct triple. Both renderers
+  // expand the byte indices while preparing the GPU upload.
   const slots=new Uint16Array(512),palette=new Uint32Array(256*3)
   function compress(column,bytes){
     const [[,start,n]]=column
@@ -101,6 +101,22 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
     return {values,starts,items,size,west,east,north,south}
   }
   function restorePhysical(bytes,record){
+    // The offline baker needs the walk graph and street fittings. In the
+    // viewer the simulation owns them. Keep just the plot mask and paving
+    // so their views don't pin the rest of the page for the whole visit.
+    if(!local&&record.walks){
+      const [,offset,n]=record.cells
+      record.cells[1]=0
+      record.walks=undefined
+      return bytes.slice(offset,offset+n)
+    }
+    if(!local&&record.fittings){
+      const [,offset,n]=record.order,end=record.fittings[1]
+      new Uint8Array(bytes).copyWithin(end,offset,offset+4*n)
+      record.order[1]=end
+      record.fittings=record.ids=undefined
+      bytes=bytes.slice(0,end+4*n)
+    }
     function restore(Type,[,offset,n],stride){
       const view=new Type(bytes,offset,n)
       view.set(unpackPhysical(view,stride))
@@ -114,6 +130,7 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
       restore(Uint32Array,record.ids,1)
     }
     if(record.walks)record.walks.forEach((part,i)=>restore(Float32Array,part,i===1?3:6))
+    return bytes
   }
   const archives=new Map()
   async function read(stream){
@@ -165,8 +182,8 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
       if(lowMemory&&(record.courses||record.programs))continue
       reader.credits--
       if(record.shapes)bytes=expandMeshPage(bytes,record,lowMemory,normalField)
-      if(native&&lowMemory&&record.shapes)bytes=compactVertices(bytes,record)
-      if(record.panels||record.walks)restorePhysical(bytes,record)
+      if(!local&&lowMemory&&record.shapes)bytes=compactVertices(bytes,record)
+      if(record.panels||record.walks)bytes=restorePhysical(bytes,record)
       if(record.rectangles){
         const grid=rectangles(bytes,record.rectangles)
         if(onPage)onPage({record,grid,consumed:()=>consume(ticket)})
@@ -307,9 +324,9 @@ function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,n
   }
 }
 function decoder(){
-  if(import.meta.nodeCompiler)return background(bucket,unpackPhysical,expandMeshPage,normalField,profile.compact,false,globalThis.readPacket)
+  if(import.meta.nodeCompiler)return background(bucket,unpackPhysical,expandMeshPage,normalField,profile.compact,globalThis.readPacket)
   const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),',',
-    meshPageDecoder.toString(),'(),',normalField.toString(),',',String(profile.compact),',',String(!!import.meta.webgpu),')'],{type:'text/javascript'}))
+    meshPageDecoder.toString(),'(),',normalField.toString(),',',String(profile.compact),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
   addEventListener('pagehide',event=>{

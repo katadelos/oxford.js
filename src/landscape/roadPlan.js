@@ -30,6 +30,8 @@ export const junctions=[
 ]
 
 export const roadSide=128
+// Centre a whole region on Oxford, with room for the largest lane window.
+export function roadRegion(x){return Math.floor(x/(20*roadSide)+.5)}
 const cross=([x,z],[a,b],[u,v])=>(a-x)*(v-z)-(b-z)*(u-x)
 const epsilon=1e-8
 
@@ -286,16 +288,34 @@ export function compileRoadPlan(cached){
 }
 
 let tiles,owners,plan
+export let roadPlanRevision=0
 export function installRoadPlan(words){
   plan=words
   recent.clear()
   owners=Array.from(surveyOwners())
   tiles=new Map()
+  if(words)installRoadRegion(words)
+}
+export function installRoadRegion(words){
+  const keys=[]
+  let repaint=false
   for(let p=0;p<words.length;){
     const key=words[p++],j=Math.round(key/65536),i=key-65536*j
-    tiles.set(key,{x:i*roadSide,z:j*roadSide,offset:p})
+    const offset=p
     const count=words[p++]
     for(let n=0;n<count;n++)p+=2+2*words[p+1]
+    tiles.set(key,{x:i*roadSide,z:j*roadSide,words,offset,end:p})
+    keys.push(key)
+    if(recent.delete(key))repaint=true
+  }
+  // In normal travel these tiles arrive before the camera samples them.
+  // A rapid flight can overtake the transfer and cache a blank lane.
+  if(repaint)roadPlanRevision++
+  return ()=>{
+    for(const key of keys){
+      tiles.delete(key)
+      recent.delete(key)
+    }
   }
 }
 export async function loadRoadPlan(capacity){
@@ -312,6 +332,7 @@ export function roadTiles(){
 export function roadFaces(tile){
   const faces=[]
   if(!tile)return faces
+  const plan=tile.words
   let p=tile.offset
   const count=plan[p++]
   for(let n=0;n<count;n++){

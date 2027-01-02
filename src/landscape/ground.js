@@ -40,7 +40,7 @@ export function restoreGround({pitches,plants,habitat,worked,enclosures},view,ro
     pages,mask,
     *plants(){return {side:plants.side,stack:plants.stack,runs}}
   }
-  return Promise.all([primeCover(runs),planting,pages.prime(),loadRoadPlan(profile.capacity)])
+  return Promise.all([primeCover(runs),planting,pages.prime(),profile.compact?null:loadRoadPlan('full')])
 }
 
 export let landRevision=0

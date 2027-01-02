@@ -7,7 +7,7 @@ import {coverPages,atlasBatch} from './cover-pages.js'
 import {boundsFor} from '../src/landscape/ground.js'
 import {coverPlan,paintCover} from '../src/landscape/cover.js'
 import {columns as coverColumns,directoryRows,offsetX,offsetZ} from '../src/landscape/coverGrid.js'
-import {compileRoadPlan,junctions} from '../src/landscape/roadPlan.js'
+import {compileRoadPlan,junctions,roadRegion,roadTiles} from '../src/landscape/roadPlan.js'
 import {groundFinishes} from './ground-finishes.js'
 import {roadSheet} from '../src/landscape/roads.js'
 import {grounds} from '../src/landscape/pitches.js'
@@ -242,6 +242,28 @@ async function roadCuts(){
     await write('road-cut-'+key)
   }
 }
+async function roadPlans(){
+  const plan=compileRoadPlan()
+  // The Metal exporter walks the entire full plan in survey order.
+  if(!import.meta.surveyCompiler){
+    packets.push(plan)
+    await write('road-plan')
+    return
+  }
+  // Split only between resolved tiles. Keep owner slots, edge coordinates
+  // and tie order byte-for-byte identical to the continuous plan.
+  const groups=new Map()
+  for(const {x,z,offset,end} of roadTiles().values()){
+    const key=roadRegion(x)+65536*roadRegion(z)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(plan.subarray(offset-1,end))
+  }
+  for(const [key,parts] of groups){
+    packets.push(...parts)
+    await write('road-plan-'+key)
+  }
+  return [...groups.keys()]
+}
 async function roads(grade){
   const path='/roads'
   // The painted mask reads every projected outline and the full kerb
@@ -263,10 +285,9 @@ async function roads(grade){
   // The ground and road directories share the atlas with the lamps.
   // Keep them out of the independently compressed road pages.
   const header=packets.splice(0)
-  packets.push(compileRoadPlan())
-  await write('road-plan')
+  const regions=await roadPlans()
   if(import.meta.surveyCompiler)await roadCuts()
-  emit({roads:await captureRoads()})
+  emit({roads:{...await captureRoads(),regions}})
   await post(path+'/save',new Blob(packets))
   packets.unshift(...header)
 }

@@ -30,11 +30,8 @@ function sphere([x,y,z,r]){
 }
 
 function expandShape({joinery,tree,sphere:bounds},points){
-  if(joinery){
-    const g=windowShape(joinery,joinery.part)
-    g.computeBoundingSphere()
-    return g
-  }
+  // windowShape already computes its sphere from the final positions.
+  if(joinery)return windowShape(joinery,joinery.part)
   const g=treeShape(tree,points)
   g.boundingSphere=sphere(bounds)
   return g
@@ -306,7 +303,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
           }
           if(g.tree||g.joinery){
             const points=g.tree&&view(g.points)
-            if(profile.compact&&resources&&(g.joinery||g.tree.kind==='stand')){
+            if(resources&&!import.meta.nodeCompiler&&(g.joinery||profile.compact&&g.tree.kind==='stand')){
               shapes[slot++]=new SharedShape(g,points)
             }else{
               shapes[slot++]=expandShape(g,points)
@@ -329,7 +326,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
             if(g.skyline){
               skyline={}
               for(const [name,a] of Object.entries(shape.attributes)){
-                skyline[name]=a.palette?new PaletteAttribute(a.array.subarray(0,g.skyline),a.palette):
+                skyline[name]=a.palette?new PaletteAttribute(a.indices.subarray(0,g.skyline),a.palette):
                   new T.BufferAttribute(a.array.subarray(0,g.skyline*a.itemSize),a.itemSize,a.normalized)
               }
             }

@@ -275,22 +275,25 @@ function* installTextures(renderer,sheet,directory,release){
   if(runs){
     const tiles=coverTiles(sheet)
     update=coverCache(renderer,sheet,directory,tiles.base,key)
-    update(centreX,centreZ,tiles.data,tiles.heights)
     sheet=tiles
   }
   const {stack,depth,data,heights}=sheet
   function upload(bytes,format){
     const texture=new T.DataArrayTexture(bytes,side,side*stack,depth)
     texture.format=format
-    texture.generateMipmaps=true
-    texture.minFilter=T.LinearMipmapLinearFilter
+    // The packed colour directory and tileSampling use level zero only.
+    // Allocate empty storage, then patch the landing window in place.
+    if(runs){
+      if(bytes)texture.addLayerUpdate(0)
+      else texture.source.dataReady=false
+    }
+    texture.generateMipmaps=!!bytes
+    texture.minFilter=bytes?T.LinearMipmapLinearFilter:T.LinearFilter
     texture.magFilter=T.LinearFilter
     texture.wrapS=texture.wrapT=T.RepeatWrapping
     if(release)texture.onUpdate=t=>{t.image.data=null}
     texture.needsUpdate=true
     if(renderer)renderer.initTexture(texture)
-    // Keep mipmaps for the repeating thatch on layer zero. All other
-    // layers are updated and sampled at base level.
     if(update)texture.generateMipmaps=false
     return texture
   }

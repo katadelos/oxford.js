@@ -13,11 +13,12 @@ const mod=(n,d)=>(n%d+d)%d
 export function coverTiles({side,runs}){
   const area=side*side,layer=area*stack
   const base=1+Math.ceil(runs.overview.length/overviewBands),depth=base+slots
-  const pixels=new Uint32Array(depth*layer),heights=new Uint8Array(depth*layer)
-  const growth=new Uint8Array(area)
-  runs.copy(new Uint32Array(area),0,0,area,growth)
-  for(let i=0;i<stack;i++)heights.set(growth,i*area)
-  return {stack,depth,data:new Uint8Array(pixels.buffer),heights,base}
+  // Only thatch needs an initial mip chain. The directory and all
+  // occupied slots are written directly to their final layers below.
+  const heights=new Uint8Array(layer)
+  runs.copy(new Uint32Array(area),0,0,area,heights)
+  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
+  return {stack,depth,data:null,heights,base}
 }
 
 // The GPU directory marks which original page numbers also have a full
@@ -30,11 +31,8 @@ export function coverCache(renderer,{side,runs},directory,base,key){
   const colours=new Uint8Array(pixels.buffer),flags=new Uint8Array(codes.buffer)
   const resident=new Array(slots),installed=new Set()
   let lastX,lastZ,revision
-  // Seed the initial window before uploading the two arrays. Subsequent
-  // moves patch those same layers without retaining the full CPU images.
   function transfer(data,target,index,height=side*stack,row=0){
-    if(target.isTexture)uploadVolume(renderer,target,data,0,row,index,side,height,1)
-    else target.set(data,(index*layer+row*side)*(data.length/(height*side)))
+    uploadVolume(renderer,target,data,0,row,index,side,height,1)
   }
   const band=layer/overviewBands,bandRows=band/side
   const bandColours=colours.subarray(0,4*band),bandHeights=heights.subarray(0,band)
