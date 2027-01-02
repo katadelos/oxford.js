@@ -75,10 +75,7 @@ impl Traffic {
         self.motor.manual = origin.manual;
         self.garage.clone_from(&origin.garage);
         if let Some(car) = &origin.motor {
-            let i = self.motor.index.ok_or("Missing visitor vehicle")?;
-            let id = self.drivers[i].pose.id;
-            self.drivers[i].clone_from(car);
-            self.drivers[i].pose.id = id;
+            self.add_visitor_vehicle(car.clone());
         }
         if let Journey::Road { driver, .. } | Journey::Waiting { driver, .. } = &mut self.journey {
             let i = if let Some(cab) = &origin.cab {

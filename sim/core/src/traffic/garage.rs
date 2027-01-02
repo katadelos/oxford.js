@@ -26,6 +26,15 @@ impl Condition {
 }
 
 impl Traffic {
+    // Allocate a road slot only after a successful selection or when
+    // carrying the visitor's own vehicle across a change of clock.
+    pub(super) fn add_visitor_vehicle(&mut self, mut driver: Driver) {
+        let i = self.drivers.len();
+        driver.pose.id = BASE + i as u32;
+        self.drivers.push(driver);
+        self.motor.index = Some(i);
+    }
+
     // A car appears while the player is still on the kerb. Allow for traffic
     // already on its way through both spaces, including as we pull away.
     fn boarding_clear(
@@ -101,11 +110,8 @@ impl Traffic {
         people: &Population,
         cmd: &Command,
     ) -> bool {
-        let Some(i) = self.motor.index else {
-            return false;
-        };
-        let id = self.drivers[i].pose.id;
-        if cmd.target != 0 && cmd.target != id {
+        let id = self.motor.index.map_or(0, |i| self.drivers[i].pose.id);
+        if self.fleet.is_none() || cmd.target != 0 && cmd.target != id {
             return false;
         }
         let Some((model, spec)) = city
@@ -240,6 +246,12 @@ impl Traffic {
                     dz: p.dz,
                     ..Pose::default()
                 });
+                let Some(i) = self.motor.index else {
+                    let mut d = Driver::new(p, model.id);
+                    d.team.rest(cmd.tick);
+                    self.add_visitor_vehicle(d);
+                    return true;
+                };
                 let d = &mut self.drivers[i];
                 d.route(Track::Standing);
                 d.engine.park();

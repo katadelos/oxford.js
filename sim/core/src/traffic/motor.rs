@@ -73,49 +73,6 @@ pub(super) struct Motor {
     blocked_at: Option<i32>,
 }
 impl Motor {
-    pub fn parked(city: &City) -> Option<Driver> {
-        let model = city
-            .vehicles
-            .iter()
-            .find(|v| v.driving().is_some() && v.vehicle == "Renault AG1")?;
-        // Inferred initial stop on the south side of High Street.
-        let (x, z) = (746500, 238000);
-        let y = city.road_level(x, z, 0)?;
-        if !city.clear(x, z, 1200) {
-            return None;
-        }
-        let mut pose = Pose {
-            kind: kind::MOTOR,
-            flags: model.id,
-            x,
-            y,
-            z,
-            dx: -UNIT,
-            ..Pose::default()
-        };
-        pose.y = model.driving()?.contacts(city, pose)?.iter().sum::<i32>() / 4;
-        Some(Driver {
-            pose,
-            model: model.id,
-            work: None,
-            track: Track::Standing,
-            at: 0,
-            pace: 0,
-            remainder: 0,
-            held: 0,
-            blocking: 0,
-            shift: [0; 2],
-            pull: [0; 2],
-            passing_until: 0,
-            back_until: 0,
-            steering: 0,
-            team: Default::default(),
-            engine: Default::default(),
-            signals: Default::default(),
-            desired: 0,
-            pedestrians: true,
-        })
-    }
     pub fn stop(&mut self) {
         *self = Self {
             index: self.index,

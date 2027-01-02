@@ -63,6 +63,29 @@ struct Driver {
     pedestrians: bool,
 }
 impl Driver {
+    fn new(pose: Pose, model: u32) -> Self {
+        Self {
+            pose,
+            model,
+            track: Track::Standing,
+            work: None,
+            at: 0,
+            pace: 0,
+            remainder: 0,
+            held: 0,
+            blocking: 0,
+            shift: [0; 2],
+            pull: [0; 2],
+            passing_until: 0,
+            back_until: 0,
+            steering: 0,
+            team: Default::default(),
+            engine: Default::default(),
+            signals: Default::default(),
+            desired: 0,
+            pedestrians: true,
+        }
+    }
     fn route(&mut self, track: Track) {
         self.track = track;
         self.at = 0;
@@ -445,10 +468,6 @@ fn inside(g: &Gate, x: i32, z: i32, margin: i32) -> bool {
 impl Traffic {
     pub fn new(city: &City, config: &Config, visitor: Option<&jump::Origin>) -> Self {
         let mut drivers = Vec::new();
-        let mut motor = motor::Motor::default();
-        let parked = (config.scenario != "crossing")
-            .then(|| motor::Motor::parked(city))
-            .flatten();
         let mut freight = Vec::new();
         if let Some(carrier) = city
             .vehicles
@@ -466,30 +485,14 @@ impl Traffic {
                     let route = i as u32;
                     let pose = crate::services::routines::dray(city, route, slot, clock);
                     freight.push(Driver {
-                        pose,
-                        model: carrier.id,
-                        work: None,
                         track: Track::Freight {
                             route,
                             slot,
                             clock,
                             mate: 0,
                         },
-                        at: 0,
                         pace: r.speed,
-                        remainder: 0,
-                        held: 0,
-                        blocking: 0,
-                        shift: [0; 2],
-                        pull: [0; 2],
-                        passing_until: 0,
-                        back_until: 0,
-                        steering: 0,
-                        team: Default::default(),
-                        engine: Default::default(),
-                        signals: Default::default(),
-                        desired: 0,
-                        pedestrians: true,
+                        ..Driver::new(pose, carrier.id)
                     })
                 }
             }
@@ -499,7 +502,7 @@ impl Traffic {
         let size = if config.scenario == "crossing" {
             0
         } else if config.scenario == "morning-rush" {
-            (2000 - usize::from(parked.is_some())).saturating_sub(freight.len())
+            2000usize.saturating_sub(freight.len())
         } else {
             count
         };
@@ -513,7 +516,7 @@ impl Traffic {
         for v in ambient.clone().filter_map(|v| v.stand()) {
             used.insert((v.point[0].div_euclid(6400), v.point[1].div_euclid(6400)));
         }
-        for d in freight.iter().chain(parked.iter()) {
+        for d in &freight {
             used.insert((d.pose.x.div_euclid(6400), d.pose.z.div_euclid(6400)));
         }
         for (j, v) in ambient.cycle().enumerate() {
@@ -610,31 +613,12 @@ impl Traffic {
             };
             pose.y = city.vehicle_level(pose.x, pose.z, pose.y);
             drivers.push(Driver {
-                pose,
-                model: v.id,
                 track,
                 work,
                 at,
                 pace,
-                remainder: 0,
-                held: 0,
-                blocking: 0,
-                shift: [0; 2],
-                pull: [0; 2],
-                passing_until: 0,
-                back_until: 0,
-                steering: 0,
-                team: Default::default(),
-                engine: Default::default(),
-                signals: Default::default(),
-                desired: 0,
-                pedestrians: true,
+                ..Driver::new(pose, v.id)
             });
-        }
-        if let Some(mut d) = parked {
-            motor.index = Some(drivers.len());
-            d.pose.id = BASE + drivers.len() as u32;
-            drivers.push(d)
         }
         drivers.append(&mut freight);
         let yard = yard::Yard::new(city, config.start, &mut drivers);
@@ -648,7 +632,7 @@ impl Traffic {
             fleet,
             seed: config.seed,
             weather: crate::space::RoadWeather::new(&config.weather),
-            motor,
+            motor: motor::Motor::default(),
             garage: Vec::new(),
             aircraft: flight::Aircraft::new(city),
             movement: [0; 4],
