@@ -216,9 +216,9 @@ impl Space {
         if c.terrain.iter().any(|t| {
             t.cols < 2
                 || t.cols > 100000
-                || t.data.len() < t.cols as usize * 2
-                || t.data.len() / t.cols as usize > 100000
-                || t.data.len() % t.cols as usize != 0
+                || t.sample_count() < t.cols as usize * 2
+                || t.sample_count() / t.cols as usize > 100000
+                || t.sample_count() % t.cols as usize != 0
                 || !(100..=100_000).contains(&t.step)
                 || t.x.unsigned_abs() > 100_000_000
                 || t.z.unsigned_abs() > 100_000_000
@@ -251,7 +251,7 @@ impl Space {
                     || datum.unsigned_abs() > 100_000_000
                     || !matches!(t.step, STAIR | 250 | 500)
                     || (t.cols - 1) as i32 * t.step != BRIDGE
-                    || t.data.len() != (t.cols as usize).pow(2)
+                    || t.sample_count() != (t.cols as usize).pow(2)
                     || index.bridges.insert(key, i).is_some()
                 {
                     return Err("Invalid bridge tile".into());
@@ -264,7 +264,7 @@ impl Space {
             let t = &c.terrain[i];
             let local = (t.datum.is_none() && !regional(t)).then_some(t);
             local.into_iter().flat_map(|t| {
-                let rows = t.data.len() / t.cols as usize;
+                let rows = t.sample_count() / t.cols as usize;
                 let east = t.x + (t.cols as i32 - 1) * t.step;
                 let south = t.z + (rows as i32 - 1) * t.step;
                 let u = t.x.div_euclid(SIDE)..=(east - 1).div_euclid(SIDE);
@@ -658,7 +658,7 @@ impl City {
             }
             let (i, j) = ((u / t.step) as usize, (v / t.step) as usize);
             let cols = t.cols as usize;
-            if i + 1 >= cols || j + 1 >= t.data.len() / cols {
+            if i + 1 >= cols || j + 1 >= t.sample_count() / cols {
                 continue;
             }
             let k = j * cols + i;
@@ -670,7 +670,7 @@ impl City {
                 (k + cols, (d - a) * b),
                 (k + cols + 1, a * b),
             ] {
-                let sample = (t.data[index], t.datum);
+                let sample = (t.sample(index), t.datum);
                 #[cfg(feature = "workshop")]
                 let sample = self
                     .space

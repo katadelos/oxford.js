@@ -1,14 +1,14 @@
 //! Lossless transport for the physical city. The small service records use
 //! the native codec. Borrow the large survey columns from the inflated
 //! packet and expand them straight into the vectors used by the solver.
-use super::{Bank, City, Terrain, UNIT, banks, decode, encode, roads};
+use super::{Bank, City, Graph, Node, Terrain, UNIT, banks, decode, encode, roads};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, convert::identity, mem::take};
 
 #[path = "web/terrain.rs"]
 mod terrain;
 
-const TAG: &[u8; 8] = b"OXWEB003";
+const TAG: &[u8; 8] = b"OXWEB004";
 const ROOF_TAG: &[u8; 8] = b"OXROOF01";
 const INVALID: &str = "Invalid physical city columns";
 
@@ -17,6 +17,7 @@ struct Packet<'a> {
     // Saves and replay commands refer to the identity of the original bake.
     identity: u64,
     city: City,
+    kinds: Vec<String>,
     finishes: Vec<(roads::Face, u8)>,
     route_sizes: Vec<u32>,
     columns: &'a [u8],
@@ -46,7 +47,9 @@ fn columns<const N: usize>(
         predicted = next;
     }
     for (j, bits) in used.into_iter().enumerate() {
-        let width = (32 - bits.leading_zeros()).div_ceil(8).max(1);
+        let width = (32 - bits.leading_zeros())
+            .div_ceil(8)
+            .max(u32::from(j == 0));
         out.push(width as u8);
         for plane in 0..width {
             out.extend(rows.iter().map(|row| (row[j] >> (8 * plane)) as u8));
@@ -61,13 +64,13 @@ fn rows<const N: usize>(
     let (size, rest) = input.split_first_chunk().ok_or(INVALID)?;
     let n = u32::from_le_bytes(*size) as usize;
     *input = rest;
-    if n > input.len() / N || n > (256 << 20) / (4 * N) {
+    if n > input.len() || n > (256 << 20) / (4 * N) {
         return Err(INVALID.into());
     }
     let mut output = vec![[0i32; N]; n];
     for j in 0..N {
         let width = *input.split_off_first().ok_or(INVALID)?;
-        if !(1..=4).contains(&width) {
+        if width > 4 || (width == 0 && j == 0) {
             return Err(INVALID.into());
         }
         for plane in 0..width {
@@ -108,6 +111,62 @@ fn continuation([x, z, dx, dz, len, _, l, _, r, at, _, skew]: [i32; 12]) -> [i32
     ]
 }
 
+// A node kind is one station in a small dictionary shared by both graphs.
+// Preserve the node indices: links and destinations refer to survey order.
+fn graph_columns(fields: &mut Vec<u8>, graph: &mut Graph, kinds: &mut Vec<String>) {
+    let nodes = take(&mut graph.nodes)
+        .into_iter()
+        .map(|p| {
+            let kind = kinds.iter().position(|k| k == &p.kind).unwrap_or_else(|| {
+                kinds.push(p.kind);
+                kinds.len() - 1
+            });
+            [p.x, p.z, p.y, p.width, kind as i32, p.demand as i32]
+        })
+        .collect();
+    columns(fields, nodes, identity);
+    columns(
+        fields,
+        take(&mut graph.edges)
+            .into_iter()
+            .map(|p| p.map(|v| v as i32))
+            .collect(),
+        identity,
+    );
+    columns(fields, take(&mut graph.widths), identity);
+}
+fn restore_graph(fields: &mut &[u8], graph: &mut Graph, kinds: &[String]) -> Result<(), String> {
+    let nodes = rows::<6>(fields, identity)?;
+    graph.nodes = Vec::with_capacity(nodes.len());
+    for [x, z, y, width, kind, demand] in nodes {
+        graph.nodes.push(Node {
+            x,
+            z,
+            y,
+            width,
+            kind: kinds.get(kind as usize).ok_or(INVALID)?.clone(),
+            demand: demand as u32,
+        });
+    }
+    graph.edges = rows::<3>(fields, identity)?
+        .into_iter()
+        .map(|p| p.map(|v| v as u32))
+        .collect();
+    graph.widths = rows(fields, identity)?;
+    Ok(())
+}
+
+fn chord_residual(points: &mut [[i32; 4]], sign: i32) {
+    let mut last = [0, 0];
+    let mut station = 0i32;
+    for [x, z, _, s] in points {
+        let length = super::distance(x.wrapping_sub(last[0]), z.wrapping_sub(last[1]));
+        station = station.wrapping_add(length);
+        *s = s.wrapping_add(station.wrapping_mul(sign));
+        last = [*x, *z];
+    }
+}
+
 fn obstacle([x, z, ..]: [i32; 6]) -> [i32; 6] {
     [x, z, 0, 0, 0, 0]
 }
@@ -115,8 +174,8 @@ fn roof([x, z, _, _, _, _, y]: [i32; 7]) -> [i32; 7] {
     [x, z, 0, 0, 0, 0, y]
 }
 
-// The bank recipe interleaves section headers and six f32 fields per
-// vertex. Delta-code the bit patterns, leaving every measured value intact.
+// Only position participates in section_height. The viewer receives the
+// three decorative fields with the actual river mesh on its own stream.
 fn bank_columns(fields: &mut Vec<u8>, banks: &mut [Bank]) -> Result<(), String> {
     let mut points = Vec::new();
     for bank in banks {
@@ -136,12 +195,12 @@ fn bank_columns(fields: &mut Vec<u8>, banks: &mut [Bank]) -> Result<(), String> 
             }
         }
     }
-    columns::<6>(fields, points, identity);
+    columns::<3>(fields, points, identity);
     Ok(())
 }
 
 fn restore_banks(fields: &mut &[u8], banks: &mut [Bank]) -> Result<(), String> {
-    let points = rows::<6>(fields, identity)?;
+    let points = rows::<3>(fields, identity)?;
     let mut points = points.iter();
     for bank in banks {
         let headers = take(&mut bank.recipe);
@@ -170,6 +229,7 @@ fn restore_banks(fields: &mut &[u8], banks: &mut [Bank]) -> Result<(), String> {
                 for word in point {
                     bank.recipe.extend(word.to_le_bytes());
                 }
+                bank.recipe.extend_from_slice(&[0; 12]);
             }
         }
     }
@@ -192,6 +252,10 @@ impl City {
                     .filter(|r| super::touches(r, x, z, super::ROTOR)),
             );
         }
+        // Only the native survey CLI inspects lint thresholds and lamp coordinates.
+        // Doors and the resident graph are separate physical records.
+        self.thresholds = Vec::new();
+        self.lamps = Vec::new();
         let mut skyline = Vec::new();
         columns(&mut skyline, roofs, roof);
         let sky = encode(ROOF_TAG, &(self.identity, skyline.as_slice()))?;
@@ -214,11 +278,10 @@ impl City {
         columns(&mut fields, axes, identity);
         columns(&mut fields, obstacles, obstacle);
         columns(&mut fields, take(&mut self.decks), identity);
-        let edges = take(&mut self.walk.edges)
-            .into_iter()
-            .map(|p| p.map(|v| v as i32))
-            .collect();
-        columns::<3>(&mut fields, edges, identity);
+        let mut kinds = Vec::new();
+        graph_columns(&mut fields, &mut self.walk, &mut kinds);
+        graph_columns(&mut fields, &mut self.road, &mut kinds);
+        columns(&mut fields, take(&mut self.landings), identity);
         // A route's accumulated mileage has exactly one entry per point.
         let mut points = Vec::new();
         let mut route_sizes = Vec::new();
@@ -231,6 +294,9 @@ impl City {
                 points.push([x, z, y, s]);
             }
         }
+        // Mileage was surveyed in plan. Keep only the rounding difference
+        // from the measured chord, including explicit station changes.
+        chord_residual(&mut points, -1);
         columns(&mut fields, points, identity);
         let mut finishes = Vec::new();
         let runs = take(&mut self.pavement.runs)
@@ -253,6 +319,7 @@ impl City {
             &Packet {
                 identity: self.identity,
                 city: self,
+                kinds,
                 finishes,
                 route_sizes,
                 columns: &fields,
@@ -283,6 +350,7 @@ impl City {
             Packet {
                 identity: key,
                 mut city,
+                kinds,
                 finishes,
                 route_sizes,
                 mut columns,
@@ -300,11 +368,12 @@ impl City {
         }
         drop(axes);
         city.decks = rows(&mut columns, identity)?;
-        city.walk.edges = rows::<3>(&mut columns, identity)?
-            .into_iter()
-            .map(|p| p.map(|v| v as u32))
-            .collect();
-        let mut points = rows::<4>(&mut columns, identity)?.into_iter();
+        restore_graph(&mut columns, &mut city.walk, &kinds)?;
+        restore_graph(&mut columns, &mut city.road, &kinds)?;
+        city.landings = rows(&mut columns, identity)?;
+        let mut points = rows::<4>(&mut columns, identity)?;
+        chord_residual(&mut points, 1);
+        let mut points = points.into_iter();
         if route_sizes.len() != city.routes.len() {
             return Err(INVALID.into());
         }

@@ -194,6 +194,37 @@ pub struct Terrain {
     /// terrain uses 50 mm contours measured from Oxford's common zero.
     #[serde(default)]
     pub datum: Option<i32>,
+    #[serde(skip)]
+    bits: u16,
+    #[serde(skip)]
+    base: i16,
+    #[serde(skip)]
+    count: u32,
+}
+
+impl Terrain {
+    pub(crate) fn sample_count(&self) -> usize {
+        if self.bits == 0 {
+            self.data.len()
+        } else {
+            self.count as usize
+        }
+    }
+    pub(crate) fn sample(&self, i: usize) -> i16 {
+        if self.bits == 0 {
+            return self.data[i];
+        }
+        // One guard word makes a cross-word read identical to a local one.
+        let at = i * usize::from(self.bits);
+        let pair = &self.data[at / 16..][..2];
+        let word = u32::from(pair[0] as u16) | ((pair[1] as u32) << 16);
+        let code = (word >> (at & 15)) & ((1 << self.bits) - 1);
+        if code == 0 {
+            i16::MIN
+        } else {
+            self.base.wrapping_add(code as i16)
+        }
+    }
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Bank {

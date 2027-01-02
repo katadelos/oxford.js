@@ -25,7 +25,9 @@ TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
-CITY_PAGE = 8 * 1024 * 1024
+# The last terrain columns are much denser than the graphs. Split them
+# across requests so the solver starts while street geometry is arriving.
+CITY_PAGE = 3 * 1024 * 1024
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'places.bin', 'rooms.bin', 'people.bin', 'actors.bin',
            'cattle.bin', 'steps.bin')
 LINK_TOOLS = {'tools/build-city.cjs', 'tools/district-modules.cjs',
