@@ -1,6 +1,6 @@
 import {world,angle} from '../survey/southRoads.js'
 import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
-import {sheafPoint,barFloor,lodgeFloor} from '../survey/wheatsheaf.js'
+import {houseCentre,houseRise,sheafPoint,barFloor,lodgeFloor} from '../survey/wheatsheaf.js'
 import {publicHouses} from '../survey/publicHouses.js'
 import {cooperFloors,cooperPoint} from '../survey/cooper.js'
 import {cityViews} from '../survey/cityBrewery.js'
@@ -39,11 +39,11 @@ standing(millViews,(h,street)=>street+h-1.65)
 const pubViews=standing(publicHouses.flatMap(({views})=>views.map(([name,a,b,h,...view])=>
   [name,...world(a,b),h+angle/rad,...view])))
 const sheafViews=[
-  ['public bar',-1.83,1.16,72,-6,barFloor],
-  ['lodge room',5.15,3.18,347,-5,lodgeFloor]
+  ['public bar',-.90,1.19,247,-6,barFloor],
+  ['lodge room',.08,2.939,168,-5,lodgeFloor]
 ].flatMap(([room,x,d,h,p,level])=>standing([
   ['Wheatsheaf '+room,...world(...sheafPoint(x,d)),h+angle/rad,1.65,p,3]
-],()=>heightAt(...world(...sheafPoint(0,0)))+level))
+],()=>heightAt(...world(...sheafPoint(houseCentre,0)))+houseRise+level))
 const factoryViews=[
   ['cartway',-.47,1.17,178,3,0],
   ['time clock',.03,4.88,131,-10,0],

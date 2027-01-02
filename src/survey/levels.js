@@ -6,7 +6,7 @@ import {terraceFloor} from '../colleges/worcesterLevels.js'
 import {eagleFloor} from '../districts/north/eagleLevels.js'
 import {roebuckFloor} from '../districts/central/roebuckLevels.js'
 import {museumFloor} from '../university/ashmoleanLevels.js'
-import {sheafPoint,barFloor,inSheaf,doorstep} from './wheatsheaf.js'
+import {houseCentre,houseRise,sheafPoint,barFloor,inSheaf,doorstep} from './wheatsheaf.js'
 import {publicHouses} from './publicHouses.js'
 import {cooperPoint,cooperFloors,worksInside} from './cooper.js'
 import {lionPlantDeck} from './lionPlant.js'
@@ -84,11 +84,11 @@ for(const {origin,rise,bounds,inside,stepHeight} of publicHouses){
     if(step!==undefined)return heightAt(...base)+step
   },bounds)
 }
-const sheaf=world(...sheafPoint(0,0))
+const sheaf=world(...sheafPoint(houseCentre,0))
 deck((a,b)=>{
-  if(inSheaf(a,b))return heightAt(...sheaf)+barFloor
-  if(doorstep(a,b))return heightAt(...sheaf)+barFloor-.108
-},[435,349,447,375])
+  if(inSheaf(a,b))return heightAt(...sheaf)+houseRise+barFloor
+  if(doorstep(a,b))return heightAt(...sheaf)+houseRise+barFloor-.203
+},[422,325,436,355])
 const works=world(...cooperPoint(0,0))
 deck((a,b)=>{
   if(worksInside(a,b))return heightAt(...works)+cooperFloors[0]

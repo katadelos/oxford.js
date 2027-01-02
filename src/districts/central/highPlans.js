@@ -11,8 +11,6 @@ function alfredRows(eastOfWheatsheaf){
   const [west,corner,east]=eastOfWheatsheaf
   const [purnell,dairy,wine,acott]=west.plots
   const [bank,russell,chronicle,druce,smith,press]=east.plots
-  const fraction=(purnell.weight+dairy.weight)/west.plots.reduce((n,p)=>n+p.weight,0)
-  const join=west.from.map((x,i)=>x+(west.to[i]-x)*fraction)
   function house(plot,settings,shop){
     return {...plot,city:true,...settings,shop:{...plot.shop,...shop}}
   }
@@ -21,8 +19,8 @@ function alfredRows(eastOfWheatsheaf){
   // 6 yd 1 ft 6 in. 116 was appreciably wider than 117. The latter pair
   // on Bellamy POX0103632 share a parapet but not the same sash spacing.
   return [
-    {...west,to:join,plots:[purnell,dairy]},
-    {from:join,to:corner.to,plots:[
+    {...west,plots:[purnell,dairy]},
+    {from:west.to,to:corner.to,plots:[
       house(wine,{hangingSign:null,weight:6.91,depth:12.31,rise:2.303},{number:125,lights:3,return:'splay'}),
       house(acott,{weight:8.38,depth:11.12,rise:1.86},{number:124,entry:0,lights:2}),
       house(corner.plots[0],{weight:6.27,depth:11.31,rise:1.82,eaves:10.493,levels:2,wall:wine.wall},

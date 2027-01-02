@@ -2,6 +2,7 @@
 // A face has one course direction and one finish. Adjacent faces can share
 // an edge, including at a tile boundary, but never an area of carriageway.
 import {ShapeUtils,Vector2} from 'three'
+import {sheafYard} from '../survey/wheatsheaf.js'
 import {roads,roadSurfaces,streets} from '../survey/plan.js'
 import {breweryCourts} from '../survey/breweryCourts.js'
 import {world} from '../survey/southRoads.js'
@@ -16,14 +17,10 @@ import {paths as walks} from '../survey/botanicLandscape.js'
 // open metalling at the head of St Giles on either side of the island.
 const gilesMouth=[[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
   [229,-2],[226.8,-19]]
-// Oxford History, High 127–129, cobbled Wheatsheaf Yard. Keep the
-// original walking line through the arch. The sett bed opens out at
-// its rear and reaches the workshop flags and the splayed garden wall.
-const sheafYard=[[424.47,326.93],[431.26,326.26],[436.39,350.87],[440.68,373.7],
-  [443.06,373.25],[444.73,382.25],[442.18,386.83],[435.5,387.3],
-  [433.25,375.86],[430.48,353.53],[428.67,346.8]]
 export const junctions=[
-  [sheafYard,'cobbles'],...Object.values(breweryCourts).map(plan=>[plan,'cobbles']),
+  [sheafYard,'cobbles'],
+  [[[433.1,375.86],[438.86,375.4],[441.36,385.09],[434.71,387.41]],'cobbles'],
+  ...Object.values(breweryCourts).map(plan=>[plan,'cobbles']),
   [squareApron,'macadam'],[squareRim,null],
   [gilesMouth,'macadam'],[johnsCourt,null],[gilesGreen,null],
   [broadMouth,'macadam'],[plainApron,'macadam'],[churchyard,null]

@@ -1,5 +1,6 @@
 import {boffin} from './queenBoffin.js'
 import {marketVaults} from './marketVaults.js'
+import {lodgingHouse} from './sheafPassage.js'
 import {crossRoofs,southFloors} from './highWheatsheaf.js'
 import {alfredBack,depository,fosterReturn,shopIronwork} from './highAlfred.js'
 import {francis} from './highFrancis.js'
@@ -152,13 +153,13 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   const frame=site(...location)
   const s=offset?face(frame,...offset):frame
   const {id,shop:tenant,levels,bays,eaves:h,wall,recess=0}=plot,rise=plot.rise??d*.132
+  if(plot.paired)return lodgingHouse(s,w,plot)
   if(id==='queen-street/boffin')return boffin(s,w,d)
   if(id==='high-street/134')return marketVaults(s,w,d,plot)
   const source=plot.webber?'Oxford History 10–12, Jackson’s Oxford Journal 13 Oct 1883, large centre plate and added storey. OS city plate.':
     plot.francis?bankSource:plot.market?marketSource+' Frith 1907, Slatter & Rose.':
     'OS city plate. Oxford History, The High, '+id.slice('high-street/'.length)+' High Street, occupier table.'+
-    (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and July 2026 elevation.':
-      plot.south&&recess?' Bellamy, POX0103632 (1900), sash arrangement.':
+    (plot.south&&recess?' Bellamy, POX0103632 (1900), sash arrangement.':
       plot.south?' July 2026 Street View for surviving opening groups.':'')
   const b=building(s,{...plot,period:plot.city?1907:1909,source:source+(plot.plate?' '+plot.plate:''),
     inferred:'Apportioned plot widths, storey heights, colours, stock and rear joinery.',

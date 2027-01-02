@@ -45,7 +45,7 @@ const GATES: [[f32; 6]; 4] = [
     [417.45, 515.06, 0.99577, -0.09187, 2.65, 6.25],
     [435.43, 133.68, 0.965, -0.261, 2., 4.44],
     [718.605, 395.73, 0.26, 0.966, 1.33, 3.63],
-    [424.66, 319.16, 0.1644, 0.9864, 1.45, 7.5],
+    [427.85, 318.525, 0.21693, 0.97619, 1.106, 7.514],
 ];
 fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
     let (a, b) = (e - x, s - z);
@@ -56,13 +56,13 @@ fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
 // stair carries voices between floors. From outside, test the ray at the
 // actual door plane so the long brick returns still screen the bar.
 fn sheaf([e, s, y]: Point) -> Option<(f32, f32)> {
-    let (u, v) = (e - 438.535, s - 362.285);
-    if u.abs() > 7.6 || v.abs() > 12.6 || !(-0.7..7.25).contains(&y) {
+    let (u, v) = (430.9 - e, 337.45 - s);
+    if u.abs() > 7.6 || v.abs() > 16.5 || !(-0.7..10.9).contains(&y) {
         return None;
     }
-    let x = 0.184678 * u + 0.982799 * v;
-    let d = 0.982799 * u - 0.184678 * v;
-    (x.abs() < 11.61 && (0. ..5.27).contains(&d)).then_some((x, d))
+    let x = 0.215088 * u + 0.976595 * v;
+    let d = 0.976595 * u - 0.215088 * v;
+    ((-15.39..11.622).contains(&x) && (0. ..5.27).contains(&d)).then_some((x, d))
 }
 
 #[unsafe(no_mangle)]
@@ -124,18 +124,21 @@ fn path(a: Point, b: Point) -> f32 {
     }
     match (sheaf(a), sheaf(b)) {
         (Some((x, _)), Some((u, _))) if (a[2] >= 3.) != (b[2] >= 3.) => {
-            return 0.18 + 0.58 * smooth(3.8, 6., x.min(u));
+            return 0.18 + 0.58 * smooth(1.8, 4.6, x.min(u));
         }
         (Some((x, d)), None) | (None, Some((x, d))) => {
             let (inside, outside) = if sheaf(a).is_some() { (a, b) } else { (b, a) };
-            let (u, v) = (outside[0] - inside[0], outside[1] - inside[1]);
-            let through = 0.184678 * v - 0.982799 * u;
+            let (u, v) = (inside[0] - outside[0], inside[1] - outside[1]);
+            let through = 0.215088 * v - 0.976595 * u;
             if through <= d {
                 return 0.18;
             }
             let t = d / through;
-            let at = x + t * (0.184678 * u + 0.982799 * v);
-            let gap = (at + 2.).abs().min((at - 9.15).abs());
+            let at = x + t * (0.215088 * u + 0.976595 * v);
+            let gap = (at + 0.90)
+                .abs()
+                .min((at - 4.04).abs())
+                .min((at + 9.51).abs());
             let y = inside[2] + t * (outside[2] - inside[2]);
             return 0.24 + 0.7 * (1. - smooth(0.5, 1., gap)) * (1. - smooth(1.8, 2.2, y));
         }

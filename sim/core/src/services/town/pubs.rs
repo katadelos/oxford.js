@@ -246,7 +246,14 @@ impl Booking {
     }
 
     pub(crate) fn in_yard(&self) -> bool {
-        matches!(self.name, wheatsheaf::HOUSE | wheatsheaf::LODGE)
+        matches!(
+            self.name,
+            wheatsheaf::HOUSE
+                | wheatsheaf::LODGE
+                | wheatsheaf::KITCHEN
+                | wheatsheaf::OFFICE
+                | wheatsheaf::ATTIC
+        )
     }
 
     pub(crate) fn lodge(&self) -> bool {
@@ -255,12 +262,20 @@ impl Booking {
 
     pub(crate) fn drinking(&self) -> bool {
         // The Castle was a temperance hotel. Its pump serves soft drinks.
-        !self.keeper && !matches!(self.name, wheatsheaf::LODGE | castle_hotel::HOUSE)
+        !self.keeper
+            && !matches!(
+                self.name,
+                wheatsheaf::LODGE
+                    | wheatsheaf::KITCHEN
+                    | wheatsheaf::OFFICE
+                    | wheatsheaf::ATTIC
+                    | castle_hotel::HOUSE
+            )
     }
 
     fn floor(&self, city: &City, at: Point, leg: usize) -> Option<i32> {
         if self.in_yard() {
-            return wheatsheaf::height(city, at, leg, self.lodge());
+            return wheatsheaf::height(city, at, leg, self.name);
         }
         let (x, z) = at;
         let base = city.ground(x, z, 5000, false)?[2];
@@ -287,6 +302,17 @@ impl Booking {
     }
 
     fn company(&self, t: u64) -> (u32, u32, u64) {
+        if self.name == wheatsheaf::KITCHEN {
+            let age = t % (31 * HZ);
+            return if age < 6 * HZ {
+                (WIPE, TOWEL, age)
+            } else {
+                (STAFF_IDLE, 0, age)
+            };
+        }
+        if matches!(self.name, wheatsheaf::OFFICE | wheatsheaf::ATTIC) {
+            return (SEATED_LISTEN, 0, t);
+        }
         if self.lodge() {
             return wheatsheaf::meeting(t, self.side);
         }
@@ -470,7 +496,7 @@ struct Duty {
 impl Bar {
     fn floor(&self, city: &City) -> Option<i32> {
         if matches!(self.engine, Engine::Wheatsheaf) {
-            return wheatsheaf::height(city, self.at_pump, 2, false);
+            return wheatsheaf::height(city, self.at_pump, 2, wheatsheaf::HOUSE);
         }
         let (x, z) = self.at_pump;
         let base = city.ground(x, z, 5000, false)?[2];

@@ -214,6 +214,16 @@ frontagePavement(marketRoads[2],'left',[333,323],[373,312],[
   [null,[341.02,313.21]],[front[4],[347.97,312.01]],[front[5],[357.29,309.64]],null
 ])
 
+// OS city plate and Taunt POX0102028, 1911. The south flags broaden
+// towards Kingerlee's pair. Keep the tram kerb on its surveyed offsets,
+// meeting the pitching between the two projecting granite jambs.
+// The eastern return into Alfred Street is interpolated.
+frontagePavement(marketRoads[2],'right',[390,308],[462.7,290.58],[
+  null,[[410.74,314.63],null],[[416.37,313.379],[415.277542,308.760524]],
+  [[425.14,311.43],null],[[427.30,310.95],null],[[433.54,309.563],[432.433263,304.723883]],
+  [[439,308.35],null],[[458.65,301.4],null],null
+])
+
 // Look west. The left (south) kerb has a much gentler bow than the
 // opposite one. Carry the back course straight across Victoria Place,
 // retaining the little triangular splay by Nos 2–3. Stop short of

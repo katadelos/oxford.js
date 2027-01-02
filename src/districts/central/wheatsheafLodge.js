@@ -1,5 +1,5 @@
 // Albion Lodge, 1913. Taunt, POX0137284 (1912), seen along the room
-// with the windows on the left. Read that as looking north from near
+// with the windows on the left. Read that as looking south from near
 // the stair. Follow the breaks in the ceiling, lit drops along either
 // side of the older gasoliers, swept curtains, dado and paired boards.
 // The bay assignments, colours and the unseen stair end are inferred.
@@ -10,13 +10,14 @@ import {loft,samples} from '../../architecture/geometry/surfaces.js'
 import {course,profile} from '../../architecture/geometry/moulding.js'
 import {picture} from '../../architecture/sittingRoom.js'
 import {brass,old,ebony,nut,elm,frame,edge,pipe,turned} from '../north/lambCabinet.js'
+import {southEnd} from '../../survey/wheatsheaf.js'
 import {meetingRoom} from './wheatsheafMeeting.js'
 
 const half=pi/2,{sin,cos}=Math
 const ivory=material('paint','#f0e8d7'),field=material('paint','#d5b88b')
 const wood=material('wood','#815238'),stain=material('wood','#56311d')
 const silk=reliefColour('#702934'),braid=reliefColour('#c59b52')
-const windows=[-9.31,-5.65,-2,1.67,5.35,9.15]
+const windows=[-9.62,-6.59,-3.52,.17,3.96]
 const cornice=profile(-.006).projection(.041).fillet(.018).astragal(.009)
   .fillet(.028).cavetto(.079,.087).projection(.037).fillet(.029)
   .cymaRecta(.034,.036).fillet(.027).points
@@ -182,14 +183,13 @@ function group(p,x,y,w,committee=false){
 
 export function lodgeRoom(f){
   const p=retain(f,'albion-lodge')
-  const rear=face(p,0,-4.9),head=face(p,-11.3,-2.64,half)
-  lining(rear,22.6,1.12)
+  const rear=face(p,0,-4.9),end=southEnd+3.96,north=1.66+3.96,head=face(p,end,-2.64,half)
+  lining(face(rear,(north+end)/2,0),north-end,1.12)
   lining(head,4.52,1.12)
-  lining(face(p,11.3,-2.64,-half),4.52,1.12)
-  lining(face(p,0,-.38,pi),22.6,.89)
-  for(const x of [-7.48,-3.83,3.51,7.25])crossBeam(p,x)
+  lining(face(p,(north+end)/2,-.38,pi),north-end,.89)
+  for(const x of [-8.12,-5.14,-1.72,2.04])crossBeam(p,x)
   for(const x of windows)curtains(p,x,x>-8&&x<6)
-  for(const x of [-8.91,-5.46,-1.85,1.95,5.43,9.12]){
+  for(const x of [-8.91,-5.46,-1.85,1.95,4.35]){
     for(const d of [1.15,4.13])drop(p,x,d,2.93)
   }
   gasolier(p,-5.61,false)
@@ -200,8 +200,7 @@ export function lodgeRoom(f){
   group(rear,-3.03,2.139,1.027,true)
   picture(rear,-6.29,2.179,0,3,1.281,3.407)
   picture(rear,-.66,1.886,0,1,.871,3.407)
-  picture(rear,4.69,2.306,0,2,1.102,3.407)
-  for(const x of [-1.86,.73,6.52])roll(rear,x,2.286,1.034,1.451)
-  for(const [x,n] of [[8.52,3],[10.06,1]])picture(rear,x,2.354,0,n,1.19,3.407)
+  for(const x of [-1.86,.73])roll(rear,x,2.286,1.034,1.451)
+  picture(face(p,north-.067,-3.55,-half),0,2.354,0,3,1.19,3.407)
   meetingRoom(p)
 }

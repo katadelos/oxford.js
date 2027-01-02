@@ -45,6 +45,13 @@ export const marketShops=[
 ]
 
 // The south survey runs west to east. Shopframes face north.
+// Kingerlee's pair and passage. The cheeks run 2 east for 9 south.
+// The common sill line crosses the three plots without a step.
+export const sheafWest=[425.14,311.43],sheafEast=[427.30,310.95]
+export const sheafDepth=Math.hypot(3.26,14.67)
+const lodging={south:true,paired:true,period:1913,weight:5.4,depth:sheafDepth,
+  eaves:10.78,bays:1,levels:2,wall:ashlar('#c9b088'),gables:1,rise:3.27}
+
 export const westOfWheatsheaf=[
   {from:[318,339],to:[329,333],plots:[
     {id:'queen-street/boffin',weight:12,depth:13.93,eaves:10.26,bays:5,levels:2,wall:render('#c7af8f'),
@@ -86,7 +93,7 @@ export const westOfWheatsheaf=[
     {id:'high-street/134',weight:5.89,depth:16,eaves:10.49,bays:3,levels:2,wall:ashlar('#d9cbb2'),
       period:1901,shop:{name:'MARKET VAULTS HOTEL',tint:'#214339',trade:'pub',entry:1}}
   ]},
-  {from:[392,317],to:[422,312],plots:[
+  {from:[392,317],to:[410.74,314.63],plots:[
     {id:'high-street/133',weight:2.69,depth:14,eaves:9.69,bays:1,levels:2,wall:render('#c6a181'),
       shop:{name:'SHERRATT T. SCOTT',tint:'#4d2d2b',trade:'agent',entry:-1}},
     {id:'high-street/132',weight:7.5,depth:16,eaves:10.27,bays:3,levels:2,wall:render('#ded5c4'),
@@ -94,11 +101,12 @@ export const westOfWheatsheaf=[
     {id:'high-street/131',weight:4.47,depth:14,eaves:12.43,bays:1,levels:3,wall:render('#d7c69f'),
       oriels:3,
       shop:{name:'PAYNE & SON',tint:'#40392e',trade:'silver',return:'bow',entry:-1}},
-    {south:true,id:'high-street/130',weight:8.18,depth:15,eaves:7.08,rise:2.247,bays:4,levels:1,wall:render('#e5ddc6'),
+  ]},
+  {from:[410.74,314.63],to:sheafWest,plots:[
+    {south:true,id:'high-street/130',weight:9,depth:15,eaves:7.08,rise:2.247,bays:4,levels:1,wall:render('#e5ddc6'),
       gables:2,
       shop:{name:'E. M. CARTER',tint:'#344339',trade:'fish',entry:1,style:'iron'}},
-    {south:true,id:'high-street/129',weight:5.9,depth:15,eaves:10.13,bays:1,levels:2,wall:ashlar('#c7ae86'),
-      paired:true,gables:1,rise:3.218,
+    {...lodging,id:'high-street/129',
       shop:{name:'FRIBOURG & TREYER',tint:'#4b392c',trade:'cigars',style:'oak',entry:-1}}
   ]}
 ]
@@ -106,11 +114,10 @@ export const westOfWheatsheaf=[
 // Alfred Street is west of the bank. The OS south frontage bends back
 // into the measured western corner of Rowell's at No.115.
 export const eastOfWheatsheaf=[
-  {from:[424.86,311.52],to:[448,304],plots:[
-    {south:true,id:'high-street/127',weight:4.3,depth:15,eaves:10.13,bays:1,levels:2,wall:ashlar('#c7ae86'),
-      paired:true,gables:1,rise:3.218,
-      shop:{name:'PURNELL, PHIPPS & PURNELL',tint:'#443831',trade:'tailor',entry:1}},
-    {south:true,id:'high-street/126',weight:6.33,depth:15,eaves:10.21,bays:3,levels:2,wall:render('#d9cbb1'),
+  {from:sheafEast,to:[439,308.35],plots:[
+    {...lodging,id:'high-street/127',
+      shop:{name:'PURNELL, PHIPPS & PURNELL',tint:'#443831',trade:'tailor',entry:-1}},
+    {south:true,id:'high-street/126',weight:6.3,depth:15,eaves:10.21,bays:3,levels:2,wall:render('#d9cbb1'),
       shop:{name:'MEADOWSWEET DAIRY CO.',tint:'#414d43',trade:'dairy',entry:-1,return:'bow'}},
     {south:true,id:'high-street/125',weight:5.96,depth:14,eaves:10.493,bays:3,levels:2,wall:ashlar('#c9b38d'),
       hangingSign:'WINES',

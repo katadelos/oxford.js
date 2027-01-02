@@ -8,22 +8,36 @@ pub(super) const HOUSE: &str = "Wheatsheaf";
 pub(super) const LODGE: &str = "Wheatsheaf, Albion Lodge";
 pub(super) const OPEN: u64 = 7 * HOUR + 32 * MIN;
 const INTERVAL: u64 = 12;
-const FRONT: i32 = -2000;
-const SOUTH: i32 = 9150;
+pub(super) const KITCHEN: &str = "Wheatsheaf, kitchen";
+pub(super) const OFFICE: &str = "Wheatsheaf, office";
+pub(super) const ATTIC: &str = "Wheatsheaf, lodgings";
+const FRONT: i32 = -900;
+const STAIR: i32 = 4040;
+const SERVICE: i32 = -9510;
 const AISLE: i32 = 1650;
-const STAIR_X: i32 = 10920;
-const STAIR_D: i32 = 3240;
 const UPPER: i32 = 3600;
+const LOFT: i32 = 7760;
 
-// Millimetres from the centre of the front. x increases down the yard
-// towards Blue Boar Street, d goes east through the front doors.
+// Millimetres from the centre of the front. x increases up the yard
+// towards the High, d goes west through the front doors.
 fn inn(x: i32, d: i32) -> Point {
-    let turn = |a, b| ((184678_i64 * a as i64 + 982799_i64 * b as i64) / 1_000_000) as i32;
-    (438535 + turn(x, d), 362285 + turn(-d, x))
+    let turn = |a, b| ((215088_i64 * a as i64 + 976595_i64 * b as i64) / 1_000_000) as i32;
+    (430900 - turn(x, d), 337450 - turn(-d, x))
 }
 
 fn through(x: i32) -> [Point; 3] {
-    [inn(x, -2800), inn(x, 0), inn(x, AISLE)]
+    [
+        inn(x, -1106),
+        inn(x, 0),
+        inn(
+            x,
+            match x {
+                STAIR => 1017,
+                SERVICE => 820,
+                _ => AISLE,
+            },
+        ),
+    ]
 }
 
 // An unobstructed sample in the aisle serves both the fitted seats
@@ -34,7 +48,7 @@ fn ground(city: &City) -> Option<i32> {
     city.deck(x, z, base, true).ok().flatten()
 }
 
-pub(super) fn height(city: &City, (x, z): Point, leg: usize, upstairs: bool) -> Option<i32> {
+pub(super) fn height(city: &City, (x, z): Point, leg: usize, room: &str) -> Option<i32> {
     if leg == 0 {
         return Some(city.ground(x, z, 5000, false)?[2]);
     }
@@ -43,29 +57,42 @@ pub(super) fn height(city: &City, (x, z): Point, leg: usize, upstairs: bool) -> 
         // Lift from the yard flags onto the threshold.
         let pavement = city.ground(x, z, 5000, false)?[2];
         let (u, v) = inn(FRONT, 0);
-        let d = (((x - u) as i64 * 982799 - (z - v) as i64 * 184678) / 1_000_000) as i32;
+        let d = (((u - x) as i64 * 976595 - (v - z) as i64 * 215088) / 1_000_000) as i32;
         return Some(base + (pavement - base) * (-d).clamp(0, 1000) / 1000);
     }
-    if !upstairs || leg < 5 {
+    if !matches!(room, LODGE | OFFICE | ATTIC) || leg < 4 {
         return Some(base);
     }
-    if leg > 5 {
-        return Some(base + UPPER);
-    }
-    // Leg five walks from x=10.92 to x=5.32. Interpolate between
-    // the centres of twenty 240 mm treads, starting at x=10.48.
-    let (a, b) = inn(STAIR_X, STAIR_D);
-    let along = crate::distance(x - a, z - b);
-    Some(base + (along - (STAIR_X - 10720)).clamp(0, 4800) * 180 / 240)
+    // The first two runs share a half landing against the blind wall.
+    // The shorter attic stair turns over the closet ceiling. Centre
+    // each transition on the nosing, including the last at the landing.
+    let (a, b) = inn(0, 0);
+    let station = (((a - x) as i64 * 215088 + (b - z) as i64 * 976595) / 1_000_000) as i32;
+    let depth = (((a - x) as i64 * 976595 - (b - z) as i64 * 215088) / 1_000_000) as i32;
+    let climb = |d: i32, going: i32, steps: i32, height: i32| {
+        (d + going / 2).clamp(0, steps * going) * height / (steps * going)
+    };
+    let landing = (LOFT - UPPER) / 4;
+    Some(
+        base + match leg {
+            4 => climb(depth - 1550, 250, 10, UPPER / 2),
+            5 => UPPER / 2,
+            6 => UPPER / 2 + climb(3800 - depth, 250, 10, UPPER / 2),
+            8 if room == ATTIC => UPPER + climb(depth - 1550, 260, 6, landing),
+            9 if room == ATTIC => UPPER + landing + climb(6224 - station, 297, 18, 3 * landing),
+            10.. if room == ATTIC => LOFT,
+            _ => UPPER,
+        },
+    )
 }
 
 pub(super) fn bar() -> Bar {
     let [yard, sill, aisle] = through(FRONT);
     Bar {
-        approach: [yard, sill, aisle, inn(-2850, AISLE), inn(-2850, 2400)],
-        serve: inn(-2850, 3550),
-        at_pump: inn(-1855, 3669),
-        facing: inn(-1855, 2669),
+        approach: [yard, sill, aisle, inn(-1960, AISLE), inn(-1960, 2400)],
+        serve: inn(-1960, 3550),
+        at_pump: inn(-965, 3669),
+        facing: inn(-965, 2669),
         engine: Engine::Wheatsheaf,
         interval: INTERVAL,
     }
@@ -80,19 +107,24 @@ pub(super) fn round(start: u64) -> bool {
 
 pub(super) fn appointments(out: &mut Vec<Booking>) {
     let counter_bar = bar();
-    // The public entrance is opposite the engine. The keeper uses the
-    // south door and goes behind the open end of the bar instead.
+    // Benbow, existing July 1956. Come through the kitchen and bar
+    // parlour to the south end of the counter.
     for (start, end) in [
         (OPEN, 11 * HOUR + 43 * MIN),
         (11 * HOUR + 47 * MIN, 15 * HOUR + 43 * MIN),
         (15 * HOUR + 47 * MIN, 18 * HOUR + 43 * MIN),
         (18 * HOUR + 47 * MIN, 23 * HOUR),
     ] {
-        let mut route = through(SOUTH).to_vec();
+        let mut route = through(SERVICE).to_vec();
         route.extend([
-            inn(3500, AISLE),
-            inn(3500, 4040),
-            inn(-2850, 4040),
+            inn(-8430, 1450),
+            inn(-8200, 1510),
+            inn(-7570, 1590),
+            inn(-6600, 1590),
+            inn(-5920, 2200),
+            inn(-5920, 3970),
+            inn(-4100, 3970),
+            inn(-1960, 3970),
             counter_bar.serve,
         ]);
         out.push(Booking {
@@ -109,32 +141,13 @@ pub(super) fn appointments(out: &mut Vec<Booking>) {
     }
     counter(out, counter_bar, HOUSE);
 
-    // Leave the middle of the public room open. A person bound for
-    // the settle or for a stool turns out of the aisle at that seat.
-    let mut pair = |door: i32, x: i32, u: i32, d: i32, seats: [i32; 2], windows: &[(u64, u64)]| {
-        let first = out.len();
-        table(
-            out,
-            HOUSE,
-            &through(door),
-            [
-                (&[inn(x, AISLE), inn(x, d)], seats[0]),
-                (&[inn(u, AISLE), inn(u, d)], seats[1]),
-            ],
-            windows,
-        );
-        // Two neighbours on a single bench turn in towards the room.
-        // The two chairs at each table face one another squarely.
-        if d != 3360 {
-            let ahead = if d == 826 { 1740 } else { 3230 };
-            for b in &mut out[first..] {
-                b.facing = inn((x + u) / 2, ahead);
-            }
-        }
-    };
+    // Face the two settles across each lounge table. Reach them from
+    // the aisle between the tables, keeping the cross screen clear.
+    let mut lobby = through(STAIR).to_vec();
+    lobby.extend([inn(4984, 1017), inn(6700, 952), inn(8600, 1800)]);
     for (x, windows) in [
         (
-            -9850,
+            7550,
             [
                 (854, 939),
                 (1202, 1334),
@@ -144,7 +157,7 @@ pub(super) fn appointments(out: &mut Vec<Booking>) {
             ],
         ),
         (
-            -7200,
+            9650,
             [
                 (1041, 1133),
                 (1221, 1310),
@@ -154,109 +167,192 @@ pub(super) fn appointments(out: &mut Vec<Booking>) {
             ],
         ),
     ] {
-        pair(FRONT, x - 680, x + 680, 3360, [456; 2], &windows);
+        table(
+            out,
+            HOUSE,
+            &lobby,
+            [
+                (&[inn(8600, 3130), inn(x, 3130)], 457),
+                (&[inn(8600, 4450), inn(x, 4450)], 457),
+            ],
+            &windows,
+        );
     }
-    pair(
-        FRONT,
-        -4650,
-        -3630,
-        2425,
-        [743; 2],
-        &[
-            (754, 828),
-            (1125, 1233),
-            (1540, 1613),
-            (1825, 2019),
-            (2112, 2246),
-        ],
-    );
-    pair(
-        FRONT,
-        -680,
-        400,
-        2425,
-        [743; 2],
-        &[
-            (1007, 1052),
-            (1239, 1339),
-            (1641, 1740),
-            (1911, 2048),
-            (2153, 2231),
-        ],
-    );
-    pair(
-        SOUTH,
-        1580,
-        2330,
-        2425,
-        [743, 0],
-        &[(1311, 1414), (1752, 1928), (2027, 2135)],
-    );
-    for (x, door, windows) in [
+    for (x, u, d, windows) in [
         (
-            -9310,
-            FRONT,
-            [(1111, 1208), (1355, 1441), (1745, 1838), (1942, 2124)],
+            -3560,
+            -2785,
+            2425,
+            [(754, 828), (1125, 1233), (1540, 1613), (1825, 2019)],
         ),
         (
-            -5650,
-            FRONT,
-            [(810, 858), (1203, 1318), (1657, 1823), (1912, 2158)],
+            232,
+            1103,
+            2425,
+            [(1007, 1052), (1239, 1339), (1641, 1740), (2153, 2231)],
         ),
         (
-            1670,
-            FRONT,
+            -3410,
+            -2550,
+            810,
+            [(810, 858), (1203, 1318), (1657, 1823), (1912, 2058)],
+        ),
+        (
+            310,
+            1170,
+            810,
             [(1019, 1117), (1224, 1352), (1715, 1803), (1932, 2049)],
         ),
-        (
-            5350,
-            SOUTH,
-            [(945, 1021), (1240, 1334), (1822, 1902), (1944, 2145)],
-        ),
     ] {
-        pair(door, x - 430, x + 430, 826, [456; 2], &windows);
+        let first = out.len();
+        let seat = if d == 810 { 456 } else { 743 };
+        table(
+            out,
+            HOUSE,
+            &through(FRONT),
+            [
+                (&[inn(x, AISLE), inn(x, d)], seat),
+                (&[inn(u, AISLE), inn(u, d)], seat),
+            ],
+            &windows,
+        );
+        for b in &mut out[first..] {
+            b.facing = inn((x + u) / 2, d + 940);
+        }
     }
+    staff(out);
     lodge(out);
+}
+
+fn landing() -> Vec<Point> {
+    let mut path = through(STAIR).to_vec();
+    path.extend([
+        inn(4364, 1017),
+        inn(4364, 4340),
+        inn(5604, 4340),
+        inn(5604, 969),
+    ]);
+    path
+}
+
+fn staff(out: &mut Vec<Booking>) {
+    let mut post = |name, route: Vec<Point>, facing, seat, start, end, side| {
+        out.push(Booking {
+            name,
+            route,
+            facing,
+            seat,
+            start,
+            end,
+            side,
+            order: None,
+            keeper: false,
+        });
+    };
+    for (side, from, to) in [(0, 8, 11), (1, 11, 14), (0, 16, 19), (1, 19, 22)] {
+        let mut kitchen = through(SERVICE).to_vec();
+        kitchen.extend([
+            inn(-8430, 1450),
+            inn(-8200, 1510),
+            inn(-8550, 1770),
+            inn(-8940, 2050),
+            inn(-9660, 2810),
+            inn(-9660, 3500),
+        ]);
+        if side == 1 {
+            kitchen.extend([inn(-11430, 3780), inn(-12050, 3780), inn(-13550, 3780)]);
+        }
+        post(
+            KITCHEN,
+            kitchen,
+            inn(if side == 0 { -9660 } else { -13550 }, 4800),
+            0,
+            from * HOUR,
+            to * HOUR,
+            side,
+        );
+    }
+    let mut desk = landing();
+    desk.extend([
+        inn(7404, 1015),
+        inn(7840, 1115),
+        inn(7976, 1820),
+        inn(10020, 1710),
+        inn(10020, 4395),
+        inn(8834, 4395),
+    ]);
+    post(
+        OFFICE,
+        desk,
+        inn(8910, 3414),
+        467,
+        10 * HOUR,
+        12 * HOUR + 37 * MIN,
+        0,
+    );
+    let mut loft = landing();
+    loft.extend([
+        inn(6814, 969),
+        inn(6814, 3440),
+        inn(630, 3440),
+        inn(630, 2278),
+        inn(7400, 2278),
+        inn(8450, 2650),
+        inn(9466, 2990),
+        inn(9466, 3530),
+    ]);
+    post(
+        ATTIC,
+        loft,
+        inn(9466, 1560),
+        462,
+        17 * HOUR + 17 * MIN,
+        18 * HOUR + 39 * MIN,
+        0,
+    );
 }
 
 const CHAIRMAN: u32 = 14;
 const LODGE_AISLE: i32 = 2840;
 
 fn lodge(out: &mut Vec<Booking>) {
-    let mut upstairs = through(SOUTH).to_vec();
+    let mut upstairs = landing();
     upstairs.extend([
-        inn(STAIR_X, AISLE),
-        inn(STAIR_X, STAIR_D),
-        inn(5320, STAIR_D),
-        inn(4900, 3240),
-        inn(4300, LODGE_AISLE),
+        inn(3380, 969),
+        inn(3380, 1320),
+        inn(3210, 1861),
+        inn(1660, 1822),
+        inn(272, 1822),
+        inn(107, 2320),
+        inn(53, LODGE_AISLE),
     ]);
+    let place = |x, d| inn(x - 3960, d);
     // Take the far places first. The narrow way behind the tables
     // empties from the stair end when the meeting breaks up.
     for side in 0..=CHAIRMAN {
         let mut route = upstairs.clone();
         let (facing, rank) = if side == CHAIRMAN {
             route.extend([
-                inn(-8180, LODGE_AISLE),
-                inn(-8180, 1050),
-                inn(-10100, 1050),
-                inn(-10100, 2640),
+                place(-8180, LODGE_AISLE),
+                place(-8180, 1050),
+                place(-10100, 1050),
+                place(-10100, 2640),
             ]);
-            (inn(0, 2640), 0)
+            (place(0, 2640), 0)
         } else {
             let x = -3250 + 750 * (side / 2) as i32;
             let front = side % 2 == 0;
             if front {
                 route.extend([
-                    inn(2075, LODGE_AISLE),
-                    inn(2075, 1160),
-                    inn(x, 1160),
-                    inn(x, 780),
+                    place(2075, LODGE_AISLE),
+                    place(2075, 1160),
+                    place(x, 1160),
+                    place(x, 780),
                 ]);
             } else {
-                route.extend([inn(x, LODGE_AISLE), inn(x, 4500)]);
+                route.extend([place(x, LODGE_AISLE), place(x, 4500)]);
             }
-            (inn(x, LODGE_AISLE), u64::from(side) + 1)
+            (place(x, LODGE_AISLE), u64::from(side) + 1)
         };
         out.push(Booking {
             name: LODGE,

@@ -1,5 +1,8 @@
-import {wheatsheaf,workshopYard} from './wheatsheaf.js'
-import {sheafFront} from '../../survey/wheatsheaf.js'
+import {benchWing,bakehouse} from './benchLights.js'
+import {sheafEnd} from './sheafEnd.js'
+import {sheafWorks} from './sheafWorks.js'
+import {innYard} from './sheafYard.js'
+import {yardPaving} from './sheafWalk.js'
 import {facingDepth} from '../../core/facade.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -228,41 +231,18 @@ function musicRooms(){
 }
 
 // OS city revision and 33.15.22. No. 127–129 and the Wheatsheaf were
-// rebuilt together. Keep a blind gable beside the narrow route to the High.
+// rebuilt together. The passage turns behind the Blue Boar houses.
 export function blueBoarYards(){
-  const source='City 25-inch and Oxford Heritage Walks 6 p.30, Ebor House (1896), red-brick Wheatsheaf (1898), Boffin bakery site. Minn POX0101141 (1911) for lane character.'
+  const source='City 25-inch and Oxford Heritage Walks 6 p.30, Ebor House (1896), Boffin bakery site. Minn POX0101141 (1911) for lane character.'
   const yard=(id,from,to,d,h,r,wall,extra)=>streetRange(plot(id,from,to,d,h,r,wall,
     {source,inferred:'Divisions of ovens and workshops, heights, window spacing, colours and service doors.',...extra}))
-  const chief=yard('blue-boar/ebor',[427,388.48],[434.71,387.41],11.66,10.61,2.65,dress,{gableEnds:[1]})
-  const f=chief.front,g=chief.ends[1]
-  for(const [i,y] of [1.89,5.32,8.86].entries()){
-    for(const x of [-3.42,.2,3.44])light(g,'side-'+i+'-'+x,x,y,1.31,1.87)
-    for(const x of [-2.44,0,2.44]){
-      if(i||x!==2.44)light(f,'office-'+i+'-'+x,x,y,1.36,1.98)
-      if(i)light(chief.rear,'rear-'+i+'-'+x,x,y,1.14,1.65,2)
-    }
-  }
-  entry(f,'chief',2.44,1.17,2.47,oak,.58,'festoon')
-  for(const wall of [f,g]){
-    const mitres=wall===f?[0,1]:[1,0]
-    for(const y of [3.54,7.02,10.62])wall.moulding({y,mitres,colour:dress,
-      profile:[[0,-.145],[.157,-.145],[.157,-.06],[.29,-.024],[.29,.085],[.04,.137],[0,.137]]})
-    wall.moulding({y:0,mitres,colour:dress,profile:[[0,-.155],[.124,-.155],[.124,.69],[.022,.77],[0,.77]]})
-  }
-  f.box(0,11,0,f.w,.72,.36,dress)
-  f.box(0,11.41,0,f.w+.13,.17,.52,dress)
-  stack(f,-3.01,12.97,-5.77,3,red)
-  spout(f,10.45,f.w/2-.24)
-
-  const inn=yard('blue-boar/wheatsheaf',...sheafFront,5.27,8.19,2.07,red,{
-    source:source+' Oxford History, 127–129 High Street. Taunt POX0137284, 1912, lodge interior.',
-    inferred:'Bar plan, stair, assignment of bays to lodge, yard surfaces and fittings.',
-    frontDepth:.3,rearDepth:.3,gableEnds:sides,endDepth:{'-1':.25,1:.25},workroom:{openRoof:true}})
-  wheatsheaf(inn)
-  spout(inn.front,8.12,-10.98)
-  for(const x of [-8.53,2.59])stack(inn.front,x,9.37,-4.72,3,red)
+  innYard()
+  sheafWorks()
+  benchWing()
+  bakehouse()
+  sheafEnd()
+  yardPaving()
   for(const [id,a,b,d,h,r,wall,axes,door] of [
-    ['blue-boar/inn-wing',[431.26,326.26],[436.39,350.87],4.82,7.92,2.28,red,[-10,-6.6,-2.8,1.3,5.9,10],4],
     ['blue-boar/back-shop',[443.36,338.94],[440.19,323.736],3.66,6.52,1.73,red,[-6.37,-2.89,1.99,6],1],
     ['blue-boar/workshop',[445.7,321.28],[449.022,338.36],3.8,7.24,1.88,stock,[-6.7,-1.99,2.16,6.6],2],
     ['blue-boar/link',[452.77,337.63],[455.59,337.08],10.29,5.53,1.65,lime,[0],0],
@@ -279,7 +259,6 @@ export function blueBoarYards(){
       light(front,'store-'+i,x,h-1.63,i===door?1.56:1.17,1.44,2,3,cream,'casement')
     }
     spout(front,h-.07,front.w/2-.21)
-    if(id==='blue-boar/inn-wing')workshopYard(front)
   }
   const ovens=yard('blue-boar/ovens',[446.85,369.445],[463.61,364.19],9.83,6.18,2.16,red)
   for(const [i,x] of [-7.29,-4.57,-1.87,.875,4.03,7.338].entries()){
@@ -294,21 +273,4 @@ export function blueBoarYards(){
     ovens.front.flue?.(x,11.8,-6.2)
   }
   spout(ovens.front,6.12,ovens.front.w/2-.182)
-  const west=yard('blue-boar/bakery-west',[449.33,380.54],[454.53,378.18],8.51,7.47,2.07,lime)
-  entry(west.front,'house',-1.63,1.13,2.11,oak,.45)
-  light(west.front,'lower',.97,1.69,1.79,1.75)
-  for(const x of [-1.33,1.33])light(west.front,'upper-'+x,x,5.18,1.23,1.79)
-  spout(west.front,7.4,-2.65)
-  const bakery=yard('blue-boar/bakery',[454.53,378.18],[462.78,374.53],6.03,8.14,2.31,red,{gableEnds:[1]})
-  const end=bakery.ends[1]
-  for(const x of [-1.34,1.34])for(const y of [2.12,6.19])light(end,'end-'+x+'-'+y,x,y,1.29,1.93)
-  for(const x of [-2.94,0,2.94]){
-    if(x)light(bakery.front,'ground-'+x,x,1.85,1.51,2.06)
-    else entry(bakery.front,'door',x,1.27,2.26,oak,.55)
-    light(bakery.front,'first-'+x,x,5.81,1.42,2.04)
-    brickHead(bakery.front,x,6.84,1.42)
-  }
-  spout(bakery.front,8.02,4.23)
-  end.cyl(0,8.72,.07,.48,.48,.17,blue,16,0,Math.PI/2)
-  for(let i=-1;i<=1;i++)end.box(0,8.72+i*.21,.19,.79,.067,.1,oak)
 }

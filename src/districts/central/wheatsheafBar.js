@@ -1,6 +1,6 @@
 // Wheatsheaf Yard, 1913. Oxford History, High Street 129A, dates the
-// rebuilding to 1896–7 and identifies Morrell's. No ground-floor view
-// located. Plan, fittings, finish and stock are inferred. Compare the
+// rebuilding to 1896–7 and identifies Morrell's. F.H. Benbow, existing
+// July 1956, separates public and off-sales counters. Compare the
 // mahogany counter, fluted pilasters, mirrored tiers and turned supports
 // of the George (1897, NHLE 1395110) and the benches, coloured slips
 // and tiled cast fire of the Victoria (1905, NHLE 1244858).
@@ -14,7 +14,7 @@ import {beerEngine,goblet,tankard} from '../../architecture/innFittings.js'
 import {aleGlass,bottle,whisky,syphon} from '../../architecture/barStock.js'
 import {picture} from '../../architecture/sittingRoom.js'
 import {tradePrint} from '../../architecture/tradePrint.js'
-import {umbrellas} from '../../architecture/drapery.js'
+import {clearPane} from '../../architecture/plateGlass.js'
 import {brass,old,steel,black,elm,nut,ebony,finish,pipe,turned,frame,edge,silver} from '../north/lambCabinet.js'
 import {shade} from '../north/lambRooms.js'
 import {changeDish,matchStand,fireGoods} from '../north/eagleRoomDetails.js'
@@ -120,13 +120,13 @@ function stock(p,bay){
 }
 
 function dresser(f){
-  const rack=face(f,-1.4,-4.95),bay=1.636,length=bay*5
+  const rack=face(f,-1.4,-4.95),bay=1.636,length=bay*3
   rack.obstacle(0,.18,length+.16,.36)
   rack.box(0,.454,.133,length+.112,.908,.266,mahogany)
   rack.box(0,.951,.18,length+.183,.064,.36,nut)
   edge(rack,0,.926,.349,length+.182)
   rack.box(0,1.943,.032,length+.139,1.953,.064,ebony)
-  for(let i=-2;i<=2;i++){
+  for(let i=-1;i<=1;i++){
     const p=face(rack,i*bay,0)
     for(const k of sides)drawer(face(p,k*bay/4,.269),bay/2-.007)
     silver(p,0,1.923,.077,1.502,1.84)
@@ -147,8 +147,8 @@ function dresser(f){
     }
     stock(p,i)
   }
-  for(let i=0;i<6;i++){
-    const x=(i-2.5)*bay
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*bay
     rack.box(x,1.926,.138,.113,1.895,.21,mahogany)
     rack.box(x,2.595,.211,.224,.641,.195,mahogany)
     rack.box(x,1.044,.235,.17,.122,.184,ebony)
@@ -166,7 +166,7 @@ function dresser(f){
 }
 
 function front(f){
-  const p=face(f,-1.4,-2.714),pitch=.823
+  const p=face(f,-1.09,-2.714),pitch=.764
   // Framed fields between stop-fluted pilasters. The stems support the
   // long brass foot rail as well as the return of the counter moulding.
   for(let j=-5;j<=5;j++){
@@ -188,11 +188,11 @@ function front(f){
       p.cyl(x,.015,.101,.033,.038,.028,old,12)
     }
   }
-  p.cyl(0,.184,.101,.021,.021,8.274,brass,16,pi/2)
-  p.box(0,.05,-.102,8.321,.1,.101,ebony)
-  p.box(0,.895,-.096,8.319,.109,.1,mahogany)
-  cornice(face(p,0,-.608),8.293,.855,.55)
-  for(const k of sides)panel(placed(p,k*4.131,-.395,k*pi/2,.018),
+  p.cyl(0,.184,.101,.021,.021,7.69,brass,16,pi/2)
+  p.box(0,.05,-.102,7.71,.1,.101,ebony)
+  p.box(0,.895,-.096,7.71,.109,.1,mahogany)
+  cornice(face(p,0,-.608),7.694,.855,.55)
+  for(const k of sides)panel(placed(p,k*3.829,-.395,k*pi/2,.018),
     {width:.551,height:.919,colour:mahogany})
 }
 
@@ -200,7 +200,7 @@ function counter(f){
   // Recess the working side through the pull and the handover.
   // Only the drip tray needs a deep projection under the spouts.
   const cut=3.30,deep=3.498,d=2.714
-  for(const [a,b,n,back] of [[-5.6,-3.35,3,deep],[-3.35,-1.14,3,cut],[-1.14,2.8,5,deep]]){
+  for(const [a,b,n,back] of [[-4.99,-3.35,2,deep],[-3.35,-1.14,3,cut],[-1.14,1.03,3,deep],[1.03,2.8,2,3.27]]){
     const x=(a+b)/2,w=b-a,depth=back-d
     f.obstacle(x,-(d+back)/2,w,depth)
     f.box(x,.473,-(d+back)/2-.025,w-.035,.946,depth-.23,mahogany)
@@ -209,7 +209,7 @@ function counter(f){
     f.box(x,top-.02,.017-back,w,.023,.034,nut)
   }
   f.box(-1.8755,top-.035,-3.399,1.168,.07,.198,mahogany)
-  const rail=[[-5.587,.934,-3.489],[-5.587,.934,-2.728],[2.787,.934,-2.728],[2.787,.934,-3.489]]
+  const rail=[[-4.972,.934,-3.489],[-4.972,.934,-2.728],[2.787,.934,-2.728],[2.787,.934,-3.259]]
   sweep(f,finish(nut),rail,[[-.022,0],[.013,0],[.02,.012],[.019,.022],[.013,.033],[.017,.039],
     [.018,.067],[.014,.077],[.009,.082],[-.022,.082]],{closed:true,caps:true,range})
   sweep(f,finish(brass),rail,[[.016,.039],[.02,.039],[.02,.046],[.016,.046]],{closed:true,caps:true,range})
@@ -221,7 +221,7 @@ function counter(f){
 // drinker clear. On the right a cloth hangs over the rinsing trough.
 function service(f){
   const p=placed(f,0,0,0,top)
-  const tray=face(p,-4.872,-3.115,-.134)
+  const tray=face(p,-4.688,-3.115,-.134)
   turned(tray,0,0,0,steel,[[0,.158],[.003,.176],[.019,.182],[.021,.18],[.006,.163]],36)
   for(const k of sides){
     aleGlass(tray,.068*k,.006,-.026,0)
@@ -243,7 +243,7 @@ function service(f){
     tradePrint(daybook,'ledger',.087*k,.041,0,.16,.206,k>0?1:0,{pitch:-pi/2})
   }
   daybook.cyl(.149,.045,0,.004,.004,.176,elm,6,0,pi/2)
-  const sink=face(p,2.196,-3.208)
+  const sink=face(p,2.196,-3.082)
   sink.box(0,.017,0,.636,.034,.302,black)
   sink.box(0,.032,0,.584,.01,.279,steel)
   for(let i=-7;i<=7;i++)sink.box(i*.038,.04,0,.017,.009,.279,black)
@@ -300,69 +300,6 @@ function bench(f,x,d,w,back){
     p.box(a,.636,-.046,.067,.042,.5,nut)
     p.ball(a,.636,.204,.033,.021,.023,nut)
     turned(p,a,.455,.129,oak,[[0,.028],[.021,.033],[.041,.019],[.113,.016],[.142,.031],[.172,.028]])
-  }
-}
-
-function chair(p){
-  p.obstacle(0,0,.444,.428)
-  p.box(0,.435,0,.444,.042,.401,oak)
-  for(const k of sides){
-    p.box(0,.378,k*.158,.364,.076,.037,nut)
-    p.box(k*.184,.371,0,.035,.071,.351,nut)
-    p.box(k*.181,.408,-.191,.038,.816,.041,oak)
-    p.box(k*.173,.212,-.007,.026,.024,.348,oak)
-    turned(p,k*.169,0,.158,nut,[[0,.021],[.031,.021],[.069,.014],[.211,.021],
-      [.262,.019],[.288,.029],[.31,.023],[.391,.021]],12)
-  }
-  p.cyl(0,.204,0,.012,.012,.346,oak,8,pi/2)
-  // Back hoop laminated round a form, with five spindles let into it.
-  const crown=samples(16,t=>[-.181*Math.cos(pi*t),.811+.162*Math.sin(pi*t),-.191])
-  pipe(p,crown,.021,oak,[0,0,1])
-  for(let j=-2;j<=2;j++){
-    const x=.056*j,y=.811+.162*Math.sqrt(1-(x/.181)**2)
-    p.beam(x,.44,-.186,x,y,-.191,.017,nut)
-  }
-}
-
-function table(p,w,d){
-  p.obstacle(0,0,w,d)
-  p.box(0,.725,0,w,.05,d,oak)
-  // Cast-iron spider, four scrolled feet and a square mahogany lip.
-  for(let i=0;i<4;i++){
-    const leg=face(p,0,0,pi/2*i+pi/4)
-    pipe(leg,[[0,.231,.032],[0,.187,.122],[0,.092,.174],
-      [0,.047,.245],[0,.059,.298]],.021,black,[1,0,0])
-    pipe(leg,[[0,.122,.04],[0,.095,.104],[0,.11,.155],[0,.134,.178]],.009,black,[1,0,0])
-    leg.cyl(0,.028,.275,.032,.036,.056,black,12)
-    leg.beam(0,.604,.048,0,.683,.242,.038,black)
-  }
-  turned(p,0,.065,0,black,[[0,.051],[.028,.081],[.059,.063],[.128,.045],[.166,.057],
-    [.18,.054],[.19,.036],[.473,.031],[.495,.055],[.524,.075],[.58,.055],[.63,.19]])
-  const r=w/2-.029,a=d/2-.029
-  sweep(p,finish(nut),[[-r,.686,a],[r,.686,a],[r,.686,-a],[-r,.686,-a]],
-    [[-.019,-.014],[.006,-.014],[.017,-.009],[.018,.009],[.004,.019],[-.019,.019]],
-    {closed:true,loop:true,range})
-}
-
-// A game broken off with one open five and one open blank. The spots
-// are let into the bone faces above the black backs, with a brass pin.
-function dominoes(p){
-  const spots=[[],[0],[-4,4],[-4,0,4],[-4,2,-2,4],[-4,2,0,-2,4],[-4,2,-3,3,-2,4]]
-  const train=[5,2,6,1,4,0]
-  for(let i=0;i<5;i++){
-    const g=face(p,(i-2)*.053,0)
-    g.box(0,.003,0,.05,.006,.025,ebony)
-    g.box(0,.008,0,.049,.004,.024,cream)
-    g.box(0,.01,0,.001,.001,.023,black)
-    g.cyl(0,.011,0,.0015,.0015,.002,old,12)
-    for(const j of [0,1])for(const code of spots[train[i+j]]){
-      const x=Math.round(code/3),z=code-x*3
-      g.cyl(.025*(j-.5)+.006*x,.01,.006*z,.0016,.0016,.001,black,10)
-    }
-  }
-  for(let i=0;i<4;i++){
-    p.box(-.093+.031*i,.005,-.172,.025,.01,.05,ebony)
-    p.cyl(-.093+.031*i,.01,-.172,.0016,.0016,.002,brass,8)
   }
 }
 
@@ -428,68 +365,51 @@ function light(f,x,d,y=2.401){
   shade(p,y,3.46)
 }
 
-function pegs(f){
-  const p=face(f,-11.30,-3.565,pi/2)
-  umbrellas(face(p,0,-.123),-.845,0,1)
-  p.obstacle(-.845,.227,.498,.362)
-  p.box(0,1.69,.023,2.42,.134,.05,oak)
-  for(const y of [1.625,1.74])edge(p,0,y,.047,2.42,nut)
-  for(let i=-2;i<=2;i++){
-    const x=i*.487
-    p.box(x,1.685,.05,.063,.097,.008,old)
-    for(const k of sides)p.ball(x+k*.021,1.718,.055,.006,.006,.004,brass)
-    pipe(p,[[x,1.699,.048],[x,1.742,.125],[x,1.807,.159]],
-      .011,old,[1,0,0])
-    p.ball(x,1.807,.16,.026,.023,.024,nut)
-    pipe(p,[[x,1.661,.048],[x,1.644,.113],[x,1.651,.129],[x,1.682,.14]],
-      .008,brass,[1,0,0])
-    p.ball(x,1.682,.14,.014,.016,.014,old)
+// A glazed screen separating off-sales from the public bar.
+// Its leaf folds back along the screen on the off-sales side.
+function screen(f){
+  const p=face(f,1.863,0,pi/2)
+  for(const [a,b] of [[.38,1.136],[2.193,3.504]]){
+    const w=b-a,x=(a+b)/2
+    p.box(x,.607,0,w,1.214,.099,mahogany)
+    p.obstacle(x,0,w,.099)
+    for(const k of sides){
+      panel(face(p,x,.054*k,k<0?pi:0),{width:w-.067,height:1.117,colour:oak})
+      p.box(x,1.227,k*.044,w,.069,.079,nut)
+    }
+    for(const u of [a+.036,x,b-.036]){
+      p.box(u,2.336,0,.077,2.253,.126,mahogany)
+      p.box(u,2.813,0,.111,.071,.141,nut)
+    }
+    for(const k of sides)clearPane(face(p,0,k*.13,k<0?pi:0),k*x,2.336,w-.084,2.185)
   }
-  // The scarf doubles over the third hook. Let one end twist out
-  // towards the room so its woven stripe can be seen past the other.
-  const wool=finish('#6d3030'),stripe=finish('#d0ac6f')
-  const row=(x,y,w,z,twist=0)=>samples(12,t=>{
-    const a=t-.5
-    return [x+w*a,y+.012*a,z+.006*Math.sin(6*pi*t)+a*twist]
-  })
-  const end=row(.035,.934,.142,.194,.048),hem=row(.037,.989,.14,.184,.042)
-  loft(p,wool,[row(-.069,1.072,.136,.123),row(-.056,1.249,.121,.099),row(-.042,1.623,.073,.093),
-    row(-.018,1.661,.047,.099),row(0,1.668,.031,.111),row(.024,1.657,.042,.12),
-    row(.051,1.557,.092,.128),row(.044,1.174,.124,.151,.021),hem],{range,closed:false})
-  const border=[hem,row(.037,.977,.14,.186,.043),row(.036,.963,.141,.189,.045),
-    row(.036,.951,.141,.191,.046),end]
-  for(let i=0;i<4;i++)loft(p,i%2?wool:stripe,border.slice(i,i+2),{range,closed:false})
-  for(const [x,y,z] of end)p.beam(x,y,z,x-.007,y-.036,z+.006,.004,cream)
+  p.box(1.667,2.872,0,1.09,1.176,.11,oak)
+  for(const k of sides){
+    p.box(1.661+k*.519,1.166,0,.083,2.332,.133,mahogany)
+    p.box(1.661,2.284,k*.068,1.18,.107,.084,nut)
+  }
+  p.box(1.952,3.373,0,3.145,.161,.201,nut)
+  const leaf=face(p,2.682,.124)
+  leaf.box(0,.548,0,.977,1.096,.057,mahogany)
+  for(const k of sides){
+    panel(face(leaf,0,k*.033,k<0?pi:0),{width:.917,height:1.067,colour:oak})
+    clearPane(face(leaf,0,k*.13,k<0?pi:0),0,1.633,.887,1.138)
+    leaf.box(k*.446,1.664,0,.083,1.177,.072,mahogany)
+    leaf.ball(-.388,.995,k*.076,.043,.043,.043,brass)
+  }
+  leaf.box(0,2.201,0,.887,.087,.072,mahogany)
 }
 
 export function pubRoom(f){
   dresser(f)
-  counter(f)
-  service(f)
-  for(const x of [-4.65,-3.63,-.68,.4,1.58])stool(face(f,x,-2.425))
-  for(const x of [-9.31,-5.65,1.67,5.35])bench(f,x,.826,1.82,false)
-  pegs(f)
-  hearth(f)
-  for(const x of [-9.85,-7.2]){
-    const p=face(f,x,-3.36)
-    table(p,.8,.76)
-    for(const k of sides)chair(face(p,.68*k,0,-k*pi/2))
-    matchStand(p,.036,.75,.214)
-    if(x===-7.2)changeDish(p,-.082,.75,-.196)
-    else bottle(p,.007,.75,-.212,0,'beer')
-    picture(f,x,1.888,-4.945,x===-7.2?0:3,.961)
-    light(f,x,3.36,2.277)
-  }
-  // A quiet corner at the foot of the stairs. Leave a direct route
-  // between this table and the counter into the serving passage.
-  bench(f,4.91,4.55,1.432,true)
-  const end=face(f,4.91,-3.43)
-  table(end,.65,.65)
-  dominoes(placed(end,0,0,-.13,.75))
-  aleGlass(end,.224,.75,-.157,.242)
-  whisky(end,-.167,.75,.193,.393)
-  light(f,4.91,3.43,2.266)
-  picture(f,4.91,1.924,-4.945,2,1.12)
-  for(const x of [-4.61,-1.4,1.81])light(f,x,2.796)
-  light(f,7.977,1.462)
+  const bar=face(f,.89,0)
+  counter(bar)
+  service(bar)
+  screen(f)
+  for(const x of [-3.56,-2.785,.232,1.103])stool(face(f,x,-2.425))
+  bench(f,-2.98,.81,1.82,false)
+  bench(f,.74,.81,1.77,false)
+  for(const x of [-3.224,-.836,.978])light(f,x,2.729)
+  light(f,2.813,1.326,2.507)
+  light(f,4.034,.944,2.566)
 }

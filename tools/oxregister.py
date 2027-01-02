@@ -193,6 +193,7 @@ class Registry:
         self.by_name = {u[1]: u for u in self.by_call.values()}
         self.sites = {}
         self.models = {}
+        self.imports = {}
         self.owners = {}
         self.contains = {}
 
@@ -319,12 +320,15 @@ class Registry:
             if not other:
                 self.owners[key] = unit
                 continue
-            # An assembler can invoke an independently registered range. Only
-            # absorb a complete child with identical survey outlines.
+            # A district can reach a registered range through another
+            # builder (highSouth -> blueBoar -> blueBoarYards). Retain
+            # the complete outline check even for these nested calls.
             for parent, child in ((unit, other), (other, unit)):
-                module = self.modules[source(parent)]
-                direct = source(child) == source(parent) and child[1] in module["children"].get(parent[1], [])
-                if direct or source(child) in {k for k, _, _ in module["imports"]}:
+                name = source(parent)
+                if name not in self.imports:
+                    self.imports[name] = dependencies(self.modules, [name]).keys() - {name}
+                direct = source(child) == name and child[1] in self.modules[name]["children"].get(parent[1], [])
+                if direct or source(child) in self.imports[name]:
                     if child in self.contains.get(parent, set()) or outlines(child).items() <= outlines(parent).items():
                         self.contains.setdefault(parent, set()).add(child)
                         self.owners[key] = child

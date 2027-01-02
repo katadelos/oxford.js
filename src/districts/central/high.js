@@ -1,4 +1,4 @@
-import {passageHead} from './highWheatsheaf.js'
+import {wheatsheaf} from './sheafPassage.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 import {marketLunette,marketWalk,crown} from './marketJoinery.js'
 import {marketSlate,marketVault} from './marketPassage.js'
@@ -75,21 +75,6 @@ function marketFront(market,front,shoulder,avenues){
   // The hotel's upper rooms continue over the two eastern shops.
   inscription(avenues[2],{text:'MITRE HOTEL',x:(fourth-third)/2,y:6.892,z:.036,height:.465,advance:1.21,colour:'#604935',range:480})
   marketLunette(avenues[2])
-}
-
-function wheatsheaf(){
-  const passage=site(0,0,422,312,Math.atan2(-5,30))
-  const mouth=face(passage,1.45,0,pi)
-  const inn=building(mouth,{id:'high-street/wheatsheaf',period:1909,width:2.9,depth:15,eaves:10.03,
-    source:'Oxford History, 127 and 129 High Street. Jackson’s Oxford Journal, 16 Oct 1897. OS city plate.',
-    inferred:'Passage height, lining and lettering.',base:3.25,wall:material('ashlar','#c7ae86')})
-  const archway=inn.elevation('front',mouth,{skin:true})
-  archway.part('passage',{kind:'passage',x:0,y:1.575,width:2.9,height:3.15,depth:15})
-  mouth.box(0,6.64,-7.58,2.9,6.78,14.84,material('ashlar','#c7ae86'))
-  mouth.box(0,3.24,-7.5,2.94,.18,15,dark)
-  pitch(mouth,0,10.03,-7.5,2.9,15,1.923,slate,stone)
-  for(let i=0;i<10;i++)mouth.box(0,3.233,-.116-i*1.624,2.92,.162,.178,'#5a4332')
-  passageHead(archway)
 }
 
 function marketPortals(avenues,front,depth){
