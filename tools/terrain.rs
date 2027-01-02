@@ -105,42 +105,60 @@ fn differences(samples: &mut [i16]) {
     }
 }
 
-// Host sends a single band at a time. Each tile has its own origin and
-// predictor, with zero padding at the eastern and southern survey edges.
-fn tiles(samples: &[i16], width: usize, side: usize, out: &mut impl Write) -> io::Result<()> {
-    if side > 1024 || samples.len() / width > side {
+// A single field contains the changed bands in survey order. Each tile
+// has its own predictor and zero padding on the eastern and southern edges.
+// The inner city takes longer to compress than a patch of open ground.
+fn tiles(field: &[u8], width: usize, side: usize, out: &mut impl Write) -> io::Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if side > 1024 || field.len() / 2 % width != 0 {
         return Err(invalid());
     }
-    let count = width.div_ceil(side);
-    let workers = thread::available_parallelism()?.get().min(4);
-    let group = count.div_ceil(workers);
+    let across = width.div_ceil(side);
+    let count = across * (field.len() / 2 / width).div_ceil(side);
+    let workers = thread::available_parallelism()?.get().min(count);
+    let next = AtomicUsize::new(0);
+    let mut packets = vec![Vec::new(); count];
     thread::scope(|scope| -> io::Result<()> {
         let mut jobs = Vec::new();
-        for start in (0..count).step_by(group) {
-            jobs.push(scope.spawn(move || -> io::Result<Vec<u8>> {
+        for _ in 0..workers {
+            jobs.push(scope.spawn(|| -> io::Result<_> {
                 let mut compressor = Compressor::new(12)?;
                 let mut records = Vec::new();
                 let mut tile = vec![0; side * side];
-                for col in start..(start + group).min(count) {
-                    let x = col * side;
+                loop {
+                    let id = next.fetch_add(1, Ordering::Relaxed);
+                    if id >= count {
+                        break;
+                    }
+                    let x = (id % across) * side;
+                    let y = (id / across) * side;
                     let span = side.min(width - x);
+                    let rows = field[y * width * 2..].chunks_exact(2 * width);
                     tile.fill(0);
-                    for (from, to) in samples.chunks_exact(width).zip(tile.chunks_exact_mut(side)) {
-                        to[..span].copy_from_slice(&from[x..x + span]);
+                    for (from, to) in rows.zip(tile.chunks_exact_mut(side)) {
+                        for (src, dst) in from[2 * x..2 * (x + span)].chunks_exact(2).zip(to) {
+                            *dst = i16::from_le_bytes([src[0], src[1]]);
+                        }
                     }
                     differences(&mut tile);
                     let packet = compressor.gzip(&sheet(&mut tile, side))?;
-                    records.extend_from_slice(&(packet.len() as u32).to_le_bytes());
-                    records.extend_from_slice(packet);
+                    records.push((id, packet.to_vec()));
                 }
                 Ok(records)
             }));
         }
         for job in jobs {
-            out.write_all(&job.join().unwrap()?)?;
+            for (id, packet) in job.join().unwrap()? {
+                packets[id] = packet;
+            }
         }
         Ok(())
-    })
+    })?;
+    for packet in packets {
+        out.write_all(&(packet.len() as u32).to_le_bytes())?;
+        out.write_all(&packet)?;
+    }
+    Ok(())
 }
 
 pub fn compile() -> io::Result<()> {
@@ -159,25 +177,27 @@ pub fn compile() -> io::Result<()> {
     if bytes.is_empty() || bytes.len() % 2 != 0 {
         return Err(invalid());
     }
+    let mut out = io::stdout().lock();
+    if kind == "field" {
+        return tiles(&bytes, width, dimension().ok_or_else(invalid)?, &mut out);
+    }
     let mut samples: Vec<i16> = bytes
         .chunks_exact(2)
         .map(|a| i16::from_le_bytes([a[0], a[1]]))
         .collect();
-    let mut out = io::stdout().lock();
     if kind == "relief" {
         let rows = dimension().ok_or_else(invalid)?;
         let across = dimension().ok_or_else(invalid)?;
         differences(&mut samples);
         relief(&mut samples, width, rows, across, &mut bytes)?;
         drop(samples);
-        return out.write_all(Compressor::new(12)?.gzip(&bytes)?);
+        // This grid only travels through the local compiler cache. Both
+        // stages wait for it, so reserve the deep search for published tiles.
+        return out.write_all(Compressor::new(1)?.gzip(&bytes)?);
     }
     drop(bytes);
     if samples.len() % width != 0 {
         return Err(invalid());
-    }
-    if kind == "row" {
-        return tiles(&samples, width, dimension().ok_or_else(invalid)?, &mut out);
     }
     differences(&mut samples);
     let data = match kind.as_str() {

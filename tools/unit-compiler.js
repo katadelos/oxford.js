@@ -1,7 +1,7 @@
 import {OutsideSurvey} from './unit-terrain.js'
 import {draw} from './unit-draw.js'
 import {placeDistrict,unpack} from './house-plans.js'
-import {physicalInputs,placeUnit,restoreFinishes,packBuilding,packEntries} from './unit-products.js'
+import {physicalInputs,placeUnit,restoreFinishes,buildingLayout,packBuilding,packEntries} from './unit-products.js'
 import {lightPlan} from '../src/lighting/night.js'
 import {fixtures} from './pack-city.js'
 import {structuralSolids} from './transport.js'
@@ -42,7 +42,7 @@ async function build(plans,{ground,records,doorStart},save){
     }
     const surfaces=restoreFinishes(unit.group,record.surface)
     let n=0
-    await packBuilding(unit,surfaces,tile=>{
+    await packBuilding(buildingLayout(unit),surfaces,tile=>{
       save('unit-'+(record.first+n++)+'.bin',contents(),tile)
     })
     if(n!==record.count)return null

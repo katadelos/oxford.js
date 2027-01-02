@@ -26,6 +26,14 @@ const cache=path.join(root,'.cache/oxford/city')
 const temp=path.dirname(site)
 const native=path.join(root,'.cache/oxford/world-compiler')
 const nativeRecipes={}
+// Load the kernels beside the generated ES modules. Node supplies the
+// stable Node-API symbols when it opens this library in each worker.
+const geometrySources=['tools/geometry.rs','tools/geometry-node.rs','tools/aerial.rs','tools/frontage.rs']
+async function compileGeometry(directory){
+  const link=process.platform==='darwin'?['-C','link-arg=-undefined','-C','link-arg=dynamic_lookup']:[]
+  await promisify(execFile)('rustc',['--edition','2021','-O','--crate-type','cdylib',...link,
+    path.join(root,'tools/geometry.rs'),'-o',path.join(directory,'geometry.node')])
+}
 async function prepareNative(runtime,deflateVersion){
   // Native passes share an executable and its dispatcher. A change
   // to probe placement need not invalidate measurements of stonework.
@@ -65,11 +73,31 @@ const objects=path.join(cache,'objects')
 const store=require('./city-store.cjs')(objects,temp)
 const {valid,stamps}=store
 let cached={},bakes={}
+// The physical baker reads the compact survey, the full lamp atlas and
+// the flight envelope. It can start before the drawing finishes packing.
+let surveyComplete=false,surveySent=false
+let surveyFd=process.argv[3]==='--world'&&process.argv[4]?Number(process.argv[4]):undefined
+function releaseSurvey(){
+  const atlas=checksums['packets/full/atlas.bin']
+  if(!checksums['packets/skyline.bin'])return
+  if(!surveySent){
+    fs.writeFileSync(surveyFd,JSON.stringify(checksums)+'\n')
+    surveySent=true
+  }else if(atlas)fs.writeFileSync(surveyFd,atlas)
+  if(!atlas)return
+  fs.closeSync(surveyFd)
+  surveyFd=undefined
+}
+function finishSurvey(){
+  surveyComplete=true
+  if(surveyFd!==undefined)releaseSurvey()
+}
 function packet(file,hash){
   // The directory compiler reads the three JSON tables. Other consumers
   // take packet hashes directly from the catalogue.
   if(file.endsWith('.json')||file===path.join(temp,'relief.bin'))fs.linkSync(path.join(objects,hash),file)
   checksums[path.relative(temp,file)]=hash
+  if(surveyComplete&&surveyFd!==undefined)releaseSurvey()
 }
 function restore(name,file){
   const hash=cached[name]
@@ -101,19 +129,28 @@ async function archive(file,raw){
 // files belonging to untouched bands without unpacking their heights.
 async function survey(name,bytes){
   const [sheet,width,side]=name.split('/')
-  const files=[]
-  if(side){
-    const columns=Number(width),size=Number(side)
-    if(!size||size>1024||!columns||!bytes.length||bytes.length%(2*columns)||bytes.length>2*columns*size)
-      throw Error('Invalid terrain row')
-    for(let i=0;i<columns;i+=size)files.push(path.join(folder,'terrain',i+'-'+sheet+'.bin'))
-  }else files.push(path.join(folder,sheet+'.bin'))
-  const key=createHash('sha256').update(surveyRecipe).update(bytes).digest('hex')
   const rows=products.terrainRows??={}
-  rows[name]=key
-  if(previousProducts.terrainRows?.[name]===key&&restoreFiles(files.map(file=>path.relative(temp,file))))return
+  const files=[],bands=[]
+  function include(id,band,paths){
+    const key=createHash('sha256').update(surveyRecipe).update(band).digest('hex')
+    rows[id]=key
+    if(previousProducts.terrainRows?.[id]===key&&restoreFiles(paths.map(file=>path.relative(temp,file))))return
+    files.push(...paths)
+    bands.push(band)
+  }
+  if(side){
+    const columns=Number(width),size=Number(side),stride=2*columns*size
+    if(!size||!columns||!bytes.length||bytes.length%(2*columns))throw Error('Invalid terrain field')
+    for(let offset=0;offset<bytes.length;offset+=stride){
+      const j=offset/(2*columns)
+      const paths=[]
+      for(let i=0;i<columns;i+=size)paths.push(path.join(folder,'terrain',i+'-'+j+'.bin'))
+      include(j+'/'+width+'/'+side,bytes.subarray(offset,offset+stride),paths)
+    }
+  }else include(name,bytes,[path.join(folder,sheet+'.bin')])
+  if(!bands.length)return
   await nativeReady
-  const data=await runNative([bytes],side?['terrain','row',width,side]:['terrain',sheet,width])
+  const data=await runNative(bands,['terrain',sheet,width,...(side?[side]:[])])
   if(!side)return write(files[0],data)
   let offset=0
   const writes=[]
@@ -133,7 +170,7 @@ const compilerTools=['tools/node-stage.cjs','tools/node-runtime.cjs','tools/city
   'tools/unit-workers.cjs','tools/repaint.cjs']
 const colours={}
 const link=require('./district-edit.cjs').link(colours)
-const dependencies=new Set([...compilerTools,'tools/tile-workers.cjs',...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/terrain.rs','tools/cover.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
+const dependencies=new Set([...geometrySources,...compilerTools,'tools/tile-workers.cjs',...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/terrain.rs','tools/cover.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
   'tools/build-city.cjs','tools/build-units.cjs','tools/unit-light.cjs','tools/opening-jobs.cjs','tools/district-jobs.cjs','src/lighting/transportLayout.js','src/data/terrain.bin'])
 // The compiler needs the survey source and painting URLs, not the viewer UI.
 let html
@@ -142,7 +179,9 @@ let html
 const memory=Math.min(totalmem(),process.constrainedMemory()||Infinity)/1024**3
 const parallel=memory>=20&&process.env.GITHUB_ACTIONS!=='true'&&availableParallelism()>=4
 const workers=parallel?Math.min(6,Math.floor((availableParallelism()-2)/2)):0
-const tileThreads=parallel?Math.max(2,Math.min(8,availableParallelism()-workers-2)):Math.min(2,availableParallelism())
+// The large survey and atlas compression queues precede mesh reduction.
+// Keep cores available to the stages, then let the two pools overlap.
+const tileThreads=parallel?Math.max(2,Math.min(10,availableParallelism()-4)):Math.min(2,availableParallelism())
 const packer=tileWorkers(native,tileThreads)
 const districts=new Map(),drawings=new Map()
 const houseRecipes={},formRecipes={},treeRecipes={}
@@ -426,17 +465,13 @@ async function compile(stage,openings){
   if(!surveying)for(const {path,forms} of Object.values(priorTiles)){
     if(forms)for(const [ordinal,key] of forms)sources.set(key,[cached[path],ordinal])
   }
-  async function unpackFiles(bytes){
-    let offset=4+bytes.readUInt32LE()
-    const index=JSON.parse(bytes.subarray(4,offset))
+  async function unpackFiles(files){
     const writes=[]
-    for(const [name,length,info] of index){
-      if(!/^[a-z0-9-]+$/.test(name)||!Number.isSafeInteger(length)||length<0||length>bytes.length-offset)
+    for(const [name,raw,info] of files){
+      if(!/^[a-z0-9-]+$/.test(name)||!(raw instanceof Uint8Array))
         throw Error('Invalid compiler packet')
       const raster=name==='atlas'||name.startsWith('road-')||name.startsWith('cover-')
       const file=path.join(raster?output:folder,name+'.bin')
-      const raw=bytes.subarray(offset,offset+length)
-      offset+=length
       const key=keys.get(name)
       if(key||name==='shared'||name.startsWith('unit-')){
         writes.push(packer.pack(raw).then(({data,adjustment})=>{
@@ -450,7 +485,6 @@ async function compile(stage,openings){
         }))
       }else writes.push(archive(file,raw).then(size=>{total+=size}))
     }
-    if(offset!==bytes.length)throw Error('Unexpected compiler payload length')
     await Promise.all(writes)
   }
   async function handle(url,req){
@@ -610,7 +644,7 @@ async function compile(stage,openings){
       })
       return JSON.stringify(matches)
     }
-    if(surveying&&/^\/survey\/((?:horizon|wallingford)\/\d+|\d+\/\d+\/\d+)$/.test(url)){
+    if(surveying&&/^\/survey\/((?:horizon|wallingford)\/\d+|field\/\d+\/\d+)$/.test(url)){
       await survey(url.slice(8),req)
       return null
     }
@@ -620,7 +654,8 @@ async function compile(stage,openings){
     }
     if(url==='/city/fields.bin'||url==='/city/lamps.bin'||url==='/city/skyline.bin'){
       const directory=url==='/city/skyline.bin'?folder:output
-      total+=await archive(path.join(directory,path.basename(url)),req)
+      const size=await archive(path.join(directory,path.basename(url)),req)
+      total+=size
       return null
     }
     if(url==='/unit-context'||url==='/unit-light'||url==='/paint-slots'){
@@ -639,6 +674,7 @@ async function compile(stage,openings){
         raw=Buffer.from(JSON.stringify(tiles))
       }
       await write(path.join(folder,path.basename(url)),raw)
+      if(url==='/city/doors.json')finishSurvey()
       total+=raw.length
       return null
     }
@@ -652,6 +688,7 @@ async function compile(stage,openings){
       console.log('Reused field grid',stage)
     }
     const {tiles,instances,phases}=await runStage({stage,temp,html,options:{reliefWorkers:workers,fieldsReady,
+      freshDrawing:!surveying&&!Object.keys(priorTiles).length,
       districtIds:[...districts.keys()],drawIds:surveying?[...drawings.keys()]:[],houseRecipes,formRecipes,treeRecipes}},handle)
     if(requested)console.log('Relief assemblies in changed packets:',restored,'reused of',requested)
     console.log(stage,'elapsed ms',phases)
@@ -778,7 +815,7 @@ async function city(){
   // Invalidate derived tiles for changes to the format or processing code.
   const deflateVersion=execFileSync('pkg-config',['--modversion','libdeflate'])
   const format=createHash('sha256').update(archive.toString()).update(tileWorkers.toString()).update(deflateVersion)
-  for(const file of [...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/compiled-forms.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
+  for(const file of [...geometrySources,...tileSources.map(name=>'tools/'+name+'.rs'),'tools/world.rs','tools/pack-city.js','tools/compile-jobs.js','tools/compiled-forms.js','tools/city-packets.js','tools/instance-packing.js','tools/geometry-packing.js','src/world/placements.js',
     'tools/placement-list.js','src/core/instanceGeometry.js','src/core/normalField.js',
     'tools/relief.js','tools/relief-worker.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','lib/three.core.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
     format.update(fs.readFileSync(path.join(root,file)))
@@ -933,6 +970,7 @@ async function city(){
         }
         restore(name,dest)
       }
+      finishSurvey()
       saveDependencies([...dependencies].sort())
       await saveUnits()
       console.log('Reusing compiled city')
@@ -954,14 +992,15 @@ async function city(){
     // Compile Rust in parallel with parsing, grading and the western survey.
     nativeReady=prepareNative(runtime,deflateVersion)
     const [relief,script]=await Promise.all([gradedRelief(initial,terrainRecipe),
-      drawings.size&&districtJobs(root,[...drawings.keys()])])
+      drawings.size&&districtJobs(root,[...drawings.keys()]),compileGeometry(temp)])
     terrain=relief
     await Promise.all([['city',compiler],['relief-worker',worker],['district-worker',script]]
       .filter(([,bytes])=>bytes).map(([name,bytes])=>fs.promises.writeFile(path.join(temp,name+'.mjs'),bytes)))
     if(districts.size)console.log('District plans',districts.size-drawings.size,'reused of',districts.size)
     console.log('Compiling survey and shared streets:',parallel?'parallel':'sequential',workers,'relief workers,',tileThreads,'Rust tile workers')
-    await Promise.all([nativeReady,artwork(),parallel?Promise.all([compile('survey',openings),compile('drawing',openings)]):
-      compile('survey',openings).then(()=>compile('drawing',openings))])
+    const survey=compile('survey',openings)
+    const draw=()=>compile('drawing',openings)
+    await Promise.all([nativeReady,artwork(),survey,parallel?draw():survey.then(draw)])
   }finally{
     await packer.close()
   }
@@ -980,5 +1019,6 @@ async function city(){
   for(const file of fs.readdirSync(objects))
     if(/^[a-f0-9]{64}$/.test(file)&&!keep.has(file))fs.unlinkSync(path.join(objects,file))
 }
+module.exports.compileGeometry=compileGeometry
 module.exports.unitCompiler=()=>bundle('tools/unit-compiler.js')
 if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1})

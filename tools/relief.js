@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {geometry} from './geometry-packing.js'
 import {MeshoptSimplifier as simplify,MeshoptEncoder as encoder} from 'meshoptimizer'
 
 await Promise.all([simplify.ready,encoder.ready])
@@ -11,61 +12,20 @@ function weldRelief(g){
   if(!g.index||!position||!color||!normal||Object.keys(g.attributes).length!==3)return
   const n=position.count,attributes=[position,color,normal]
   if(n<32||attributes.some(a=>a.count!==n||a.itemSize!==3||!(a.array instanceof Float32Array)))return
-  const columns=attributes.map(({array:a})=>new Uint32Array(a.buffer,a.byteOffset,a.length))
-  const [p,c,v]=columns
-  const table=new Uint32Array(2**Math.ceil(Math.log2(2*n))),mask=table.length-1
-  const ids=new Uint32Array(n)
-  let count=0
-  for(let i=0;i<n;i++){
-    const a=i*3
-    let hash=Math.imul(p[a],31)+p[a+1]
-    hash=Math.imul(hash,31)+p[a+2]
-    let slot=Math.imul(hash^(hash>>>16),0x9e3779b1)&mask
-    while(table[slot]){
-      const b=(table[slot]-1)*3
-      if(p[a]===p[b]&&p[a+1]===p[b+1]&&p[a+2]===p[b+2]&&
-         v[a]===v[b]&&v[a+1]===v[b+1]&&v[a+2]===v[b+2]&&
-         c[a]===c[b]&&c[a+1]===c[b+1]&&c[a+2]===c[b+2])break
-      slot=(slot+1)&mask
-    }
-    if(!table[slot]){
-      table[slot]=++count
-      if(count<=i)for(const data of columns)data.copyWithin((count-1)*3,a,a+3)
-    }
-    ids[i]=table[slot]-1
+  const parts=g.userData.buildings
+  const sizes=parts?Uint32Array.from(parts,p=>p[1]):new Uint32Array([g.index.count])
+  const data=geometry.weld(position.array,color.array,normal.array,g.index.array,sizes)
+  if(!data)return
+  const words=new Uint32Array(data),count=words[0]
+  let offset=2+sizes.length
+  for(const name of ['position','color','normal']){
+    const values=new Float32Array(data,offset*4,count*3)
+    g.setAttribute(name,new T.BufferAttribute(values,3,g.attributes[name].normalized))
+    offset+=count*3
   }
-  if(count===n)return
-  for(const [name,a] of Object.entries(g.attributes))
-    g.setAttribute(name,new T.BufferAttribute(a.array.subarray(0,count*3),3,a.normalized))
-  const index=g.index.array,Index=count<65536?Uint16Array:Uint32Array
-  const remapped=new Index(index.length)
-  for(let i=0;i<index.length;i++)remapped[i]=ids[index[i]]
-  // Remove only identical, equally wound triangles in one ownership
-  // interval. Opposite normals can be intentional on a double-sided leaf.
-  const parts=g.userData.buildings??[[count,remapped.length]]
-  let read=0,write=0
-  for(const part of parts){
-    const end=read+part[1],start=write
-    const table=new Uint32Array(2**Math.ceil(Math.log2(part[1]))),mask=table.length-1
-    for(;read<end;read+=3){
-      const a=remapped[read],b=remapped[read+1],c=remapped[read+2]
-      if(a===b||a===c||b===c)continue
-      let slot=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))&mask
-      while(table[slot]){
-        const k=table[slot]-1
-        if(remapped[k]===a&&remapped[k+1]===b&&remapped[k+2]===c)break
-        slot=(slot+1)&mask
-      }
-      if(table[slot])continue
-      table[slot]=write+1
-      remapped[write++]=a
-      remapped[write++]=b
-      remapped[write++]=c
-    }
-    part[1]=write-start
-  }
-  if(g.userData.buildings)g.userData.buildings=parts.filter(([,size])=>size)
-  g.setIndex(new T.BufferAttribute(remapped.subarray(0,write),1))
+  if(parts)g.userData.buildings=parts.map(([id],i)=>[id,words[i+2]]).filter(([,size])=>size)
+  const ids=words.subarray(offset,offset+words[1])
+  g.setIndex(new T.BufferAttribute(count<65536?new Uint16Array(ids):ids,1))
 }
 
 // Keep the full resolution face order. Reorder only the derived index
@@ -124,78 +84,17 @@ export function prepareRelief(g){
 // average samples from the same side of the same material. This preserves
 // the aggregate tint and normal of small bevels under changing daylight.
 function bake(g,indices){
-  const {position:p,normal:n,color:c}=g.attributes
-  const cells=new Map(),samples=[],point=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3()
-  // Group nearby face samples for a short-range ambient visibility bake.
-  // Only shade creases inside a 10 cm cell. Never bake a sun or lamp
-  // direction into the stone, or darken the original close-up material.
-  const faces=g.index.array
-  for(let i=0;i<faces.length;i+=3){
-    point.fromBufferAttribute(p,faces[i])
-    u.fromBufferAttribute(p,faces[i+1]).sub(point)
-    v.fromBufferAttribute(p,faces[i+2]).sub(point)
-    const area=u.cross(v).length()
-    if(!area)continue
-    for(let j=i;j<i+3;j++){
-      const k=faces[j]
-      let s=samples[k]
-      if(!s){
-        point.fromBufferAttribute(p,k).multiplyScalar(10).floor()
-        const key=point.x+','+point.y+','+point.z
-        let bucket=cells.get(key)
-        if(!bucket)cells.set(key,bucket=[])
-        u.fromBufferAttribute(n,k)
-        v.fromBufferAttribute(c,k)
-        s=bucket.find(t=>t.axis.dot(u)>.92&&t.tint.distanceToSquared(v)<.012)
-        if(!s){
-          s={axis:u.clone(),tint:v.clone(),normal:new T.Vector3(),colour:new T.Vector3(),
-            centre:new T.Vector3(),area:0}
-          bucket.push(s)
-        }
-        samples[k]=s
-      }
-      s.area+=area
-      s.centre.addScaledVector(point.fromBufferAttribute(p,k),area)
-      s.normal.addScaledVector(u.fromBufferAttribute(n,k),area)
-      s.colour.addScaledVector(v.fromBufferAttribute(c,k),area)
-    }
-  }
-  for(const bucket of cells.values()){
-    for(const s of bucket){
-      s.centre.divideScalar(s.area)
-      s.normal.normalize()
-      s.colour.divideScalar(s.area)
-    }
-    for(const s of bucket){
-      let covered=0
-      for(const t of bucket){
-        if(s===t)continue
-        u.subVectors(t.centre,s.centre)
-        const d2=u.lengthSq()
-        if(d2<1e-8||d2>.01)continue
-        const facing=Math.max(0,u.dot(s.normal))*Math.max(0,-u.dot(t.normal))/d2
-        // Triangle cross products give twice their area, shared by three corners.
-        covered+=facing*t.area/(t.area+6*Math.PI*d2)
-      }
-      s.colour.multiplyScalar(1-.08*Math.min(1,covered))
-    }
-  }
+  const {position,normal,color,uv}=g.attributes
   const [remap,count]=encoder.reorderMesh(indices,true,false)
+  const buffer=geometry.frontage(position.array,normal.array,color.array,uv?.array??new Float32Array(),g.index.array,remap)
   const data=new T.BufferGeometry()
-  for(const key of ['position','normal','color'])data.setAttribute(key,new T.BufferAttribute(new Float32Array(count*3),3))
-  if(g.attributes.uv)data.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2),2))
-  for(let i=0;i<remap.length;i++){
-    const dst=remap[i],s=samples[i]
-    if(dst>=count)continue
-    data.attributes.position.copyAt(dst,p,i)
-    if(g.attributes.uv)data.attributes.uv.copyAt(dst,g.attributes.uv,i)
-    if(!s){
-      data.attributes.normal.copyAt(dst,n,i)
-      data.attributes.color.copyAt(dst,c,i)
-      continue
-    }
-    s.normal.toArray(data.attributes.normal.array,dst*3)
-    s.colour.toArray(data.attributes.color.array,dst*3)
+  let offset=0
+  for(const key of ['position','normal','color','uv']){
+    if(!g.attributes[key])continue
+    const size=g.attributes[key].itemSize
+    const column=new Float32Array(buffer,offset,count*size)
+    data.setAttribute(key,new T.BufferAttribute(column,size))
+    offset+=column.byteLength
   }
   data.setIndex(new T.BufferAttribute(count<65536?new Uint16Array(indices):indices,1))
   data.computeBoundingSphere()

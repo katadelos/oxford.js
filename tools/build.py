@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from gzip import compress
 from hashlib import blake2b, file_digest
-from build_assets import (WORLD, VERSION, PacketChanges, compact, compile_directory, object_names, open_world,
+from build_assets import (CACHE, WORLD, VERSION, PacketChanges, compact, compile_directory, object_names, open_world,
                           physical_inputs, publish_asset, revise_directory, write_world)
 from pathlib import Path
 import json
@@ -69,31 +69,36 @@ def compact_maps(site, changed, last):
     return recipe
 
 
-def compile_simulation(directory, manifest, previous, changed, before):
+def compile_simulation(directory, manifest, previous, changed, before, atlas):
     """Bake from the physical layers alone. No renderer or web package is required."""
     env = node_env()
     baker = TARGET / 'release/oxford-bake'
     inputs = previous.get('inputs', [])
     city = directory / 'world.oxcity'
-    if (before and inputs and changed.isdisjoint(inputs) and previous['baker'] == stamp(baker)
-            and physical_inputs(manifest) == physical_inputs(before)):
+    same = before and physical_inputs(manifest) == physical_inputs(before)
+    if same and inputs and changed.isdisjoint(inputs) and previous['baker'] == stamp(baker):
         city.hardlink_to(WORLD / 'world.oxcity')
         print('Reusing physical city')
     else:
         imports = directory.parent / 'simulation-inputs.json'
         command = ['node', ROOT / 'tools/sim-world.cjs', '--world',
-                   WORLD if before == manifest else directory, '--inputs', imports]
-        if before and before != manifest:
+                   WORLD if same else directory, '--inputs', imports]
+        if before and not same:
             command.extend(['--shared', WORLD])
-        with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE) as source:
-            try:
-                bake = subprocess.run([baker, city, *([WORLD / 'world.oxcity'] if before else [])],
-                                      cwd=ROOT, env=env, stdin=source.stdout)
-            finally:
+        if atlas:
+            command.append('--atlas-stdin')
+        with subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.PIPE if atlas else None,
+                              stdout=subprocess.PIPE) as source:
+            output = [baker, city, *([WORLD / 'world.oxcity'] if before else [])]
+            with subprocess.Popen(output, cwd=ROOT, env=env, stdin=source.stdout) as bake:
                 source.stdout.close()
+                if atlas:
+                    with source.stdin:
+                        source.stdin.write(atlas().read_bytes())
             if source.wait():
                 raise subprocess.CalledProcessError(source.returncode, command)
-            bake.check_returncode()
+            if bake.returncode:
+                raise subprocess.CalledProcessError(bake.returncode, output)
         inputs = json.loads(imports.read_bytes()) + ['tools/sim-world.cjs', 'tools/compiled-world.cjs']
     return dict(inputs=inputs, baker=stamp(baker))
 
@@ -113,9 +118,12 @@ def simulation_bundles(site, previous):
         (site / name).hardlink_to(SITE / name)
         bundles[key] = name
 
+    def gzip(data):
+        return compress(data, compresslevel=6, mtime=0)
+
     def publish(key, data):
         packed = stage / (key + '.bin')
-        packed.write_bytes(compress(data, compresslevel=6, mtime=0))
+        packed.write_bytes(data)
         bundles[key] = publish_asset(packed, site)
 
     before = previous.get('simulation_inputs', {})
@@ -124,7 +132,7 @@ def simulation_bundles(site, previous):
         if inputs[key] == before.get(key):
             reuse(key)
         else:
-            publish(key, source.read_bytes())
+            publish(key, gzip(source.read_bytes()))
     city = WORLD / 'world.oxcity'
     surveys = {'simulation.bin': stage / 'web.oxcity', 'roofs.bin': stage / 'web.roofs'}
     inputs['surveys'] = [stamp(city), stamp(baker), CITY_PAGE]
@@ -142,11 +150,13 @@ def simulation_bundles(site, previous):
         del metadata['routes'], metadata['seats']
         metadata['aisles'] = {str(i): metadata['aisles'][i] for i in metadata['trains']}
         sizes = {key: file.stat().st_size for key, file in surveys.items()}
-        publish('roofs.bin', surveys['roofs.bin'].read_bytes())
         # Give the solver independently inflatable ranges of its single
-        # allocation so traffic can start alongside the street downloads.
-        with surveys['simulation.bin'].open('rb') as source:
-            for i, data in enumerate(iter(lambda: source.read(CITY_PAGE), b'')):
+        # allocation. Compress independently but publish in address order.
+        with ThreadPoolExecutor() as pool, surveys['simulation.bin'].open('rb') as source:
+            roofs = pool.submit(gzip, surveys['roofs.bin'].read_bytes())
+            pages = pool.map(gzip, iter(lambda: source.read(CITY_PAGE), b''))
+            publish('roofs.bin', roofs.result())
+            for i, data in enumerate(pages):
                 publish(f'city-{i}.bin', data)
     return bundles, inputs, sizes, metadata
 
@@ -197,10 +207,10 @@ def check_pages_minimum(manifest, objects):
     print(f'Pages before bundles and compact maps: {(city + assets) / 2**20:.1f} MiB '
           f'({city / 2**20:.1f} city, {assets / 2**20:.1f} assets)')
     if city + assets > PAGES_LIMIT:
-        raise SystemExit('Required city and assets exceed 1 GiB before the physical bake.')
+        raise SystemExit('Required city and assets exceed 1 GiB before web packaging.')
 
 
-def compile_viewer(site, last, changed, packets):
+def compile_viewer(site, last, changed, packets, join_world):
     target = SITE
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
@@ -251,13 +261,21 @@ def compile_viewer(site, last, changed, packets):
     loader = (ROOT / 'tools/loader.js').read_text()
     html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
     html = html.replace('<script type="module">', f'<script>\n{loader}')
+    # Maps, recordings and viewer scripts have no dependency on the city.
+    sounds = {}
+    recordings = street_recordings(site, sounds)
+    subprocess.run(['cwebp', '-quiet', '-resize', '1920', '0', '-q', '90', '-m', '2',
+                    site / 'assets/menu.webp', '-o', site / 'assets/menu-small.webp'], check=True)
+    join_world()
     world = open_world()
     # The physical bake consumes the skyline. Viewers use the baked city
     # and never request that intermediate measurement.
     world['files'].pop('skyline.bin')
     archives = world['files']
-    packets.stage(site, world, lambda name: WORLD / 'objects' / name)
-    bundles, simulation_inputs, sizes, metadata = simulation_bundles(site, last)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        simulation = pool.submit(simulation_bundles, site, last)
+        packets.stage(site, world, lambda name: WORLD / 'objects' / name)
+        bundles, simulation_inputs, sizes, metadata = simulation.result()
     streets = site / 'streets.bin'
     streets.write_bytes(compress(compact(world['streets']).encode(), compresslevel=6, mtime=0))
     bundles['streets.bin'] = publish_asset(streets, site)
@@ -272,7 +290,7 @@ def compile_viewer(site, last, changed, packets):
     # Keep addresses pinned by the HTML out of the survey catalogue. A
     # street repaint can replace its packet list while keeping this file.
     survey = {key: archives[key] for key in sorted(archives) if key not in initial}
-    recordings = street_recordings(site, survey)
+    survey.update(sounds)
     catalog.write_bytes(compress(compact(dict(files=survey, metadata=metadata, recordings=recordings)).encode(),
                                  compresslevel=6, mtime=0))
     bundles['catalogue.bin'] = publish_asset(catalog, site)
@@ -281,8 +299,6 @@ def compile_viewer(site, last, changed, packets):
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     # Small screens otherwise decode the full 3840 × 2160 menu photograph
     # and retain its 32 MiB bitmap under the map. Select before first paint.
-    subprocess.run(['cwebp', '-quiet', '-resize', '1920', '0', '-q', '90', '-m', '2',
-                    site / 'assets/menu.webp', '-o', site / 'assets/menu-small.webp'], check=True)
     site_html = site_html.replace('</style>', '@media(max-width:960px) and (max-height:960px){'
                                  '#loading{background-image:url("assets/menu-small.webp")}}\n</style>', 1)
     # Reserve the final decompressed span before the worker reads its first page.
@@ -332,7 +348,8 @@ def sources(survey):
     names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxroute.js',
               'node-runtime.cjs', 'node-stage.cjs',
               'oxindex.js', 'oxowners.js', 'oxviewer.js'] if survey else
-             ['world.rs', 'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
+             ['world.rs', 'geometry.rs', 'geometry-node.rs', 'aerial.rs', 'frontage.rs',
+              'tiles.rs', 'attributes.rs', 'instances.rs', 'tile_workers.rs', 'tile-workers.cjs',
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'node-stage.cjs', 'node-runtime.cjs', 'city-store.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
               'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
@@ -443,11 +460,54 @@ def compile_units(temp, last, changed):
     return json.loads((temp / 'units.json').read_bytes())
 
 
-def compile_world(temp, last, changed, compiler, changes, pages):
+@contextmanager
+def city_survey(packets, before):
+    """Receive the immutable physical inputs while the drawing packs its meshes."""
+    reader, writer = os.pipe()
+    with os.fdopen(reader, 'rb') as pipe, os.fdopen(writer, 'wb') as output:
+        command = ['node', ROOT / 'tools/build-city.cjs', packets, '--world', str(writer)]
+        with subprocess.Popen(command, cwd=ROOT, env=node_env(), pass_fds=(writer,)) as process:
+            output.close()
+            data = pipe.readline()
+            if data:
+                survey, sources = compile_directory(packets, json.loads(data))
+
+                def read_atlas():
+                    key = pipe.read().decode()
+                    if not re.fullmatch('[0-9a-f]{64}', key):
+                        raise ValueError('Missing lamp atlas')
+                    name = key[:24] + '.bin'
+                    survey['files']['full/atlas.bin'] = 'objects/' + name
+                    sources[name] = CACHE / 'objects' / key
+                    return sources[name]
+
+                # A previous world needs the complete input list to decide
+                # whether to rebake. A fresh survey can start immediately.
+                atlas = None
+                if 'full/atlas.bin' not in survey['files']:
+                    if before:
+                        read_atlas()
+                    else:
+                        atlas = read_atlas
+                yield survey, sources, atlas
+            if process.wait():
+                raise subprocess.CalledProcessError(process.returncode, command)
+            if not data:
+                raise ValueError('City compiler did not deliver the physical survey')
+
+
+def compile_world(temp, last, changed, compiler, changes, pages, tools):
     folder = temp / 'world'
+    folder.mkdir()
     before = open_world() if last else None
     previous = last.get('units')
     patch = None
+    simulation = None
+
+    def bake(manifest, atlas=None):
+        tools.result()
+        return compile_simulation(folder, manifest, last.get('simulation', {}), changed, before, atlas)
+
     # A mixed edit can patch a street and rebuild the runner independently.
     # Keep the full change set for the physical bake below.
     if previous:
@@ -467,21 +527,25 @@ def compile_world(temp, last, changed, compiler, changes, pages):
     else:
         (temp / 'compiler.html').write_text(compiler['markup'])
         packets = temp / 'packets'
-        subprocess.run(['node', ROOT / 'tools/build-city.cjs', packets, '--world'],
-                       cwd=ROOT, env=node_env(), check=True)
+        with city_survey(packets, before) as (survey, sources, atlas):
+            if not before or physical_inputs(survey) != physical_inputs(before):
+                write_world(folder, survey, sources, changes)
+            simulation = bake(survey, atlas)
         dependencies = json.loads((temp / 'dependencies.json').read_bytes())
         units = json.loads((temp / 'units.json').read_bytes())
         manifest, objects = compile_directory(packets)
+        if physical_inputs(survey) != physical_inputs(manifest):
+            raise ValueError('Physical inputs changed during street packing')
     if pages:
         check_pages_minimum(manifest, objects)
-    folder.mkdir()
     if before != manifest:
         write_world(folder, manifest, objects, changes)
-    simulation = compile_simulation(folder, manifest, last.get('simulation', {}), changed, before)
+    if simulation is None:
+        simulation = bake(manifest)
     return dict(units=units, dependencies=dependencies, simulation=simulation)
 
 
-def build(kind, *, pages=False):
+def build(kind, *, pages=False, tools=None, world=None):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
     survey = kind == 'survey'
@@ -489,13 +553,14 @@ def build(kind, *, pages=False):
     manifest = dist / f'.{kind}.json'
     compiler = None if survey else compiler_inputs()
 
-    def snapshot():
-        files = sources(survey)
-        if kind == 'viewer':
-            files.update(stamps([WORLD / 'manifest.json', WORLD / 'world.oxcity']))
-        return files
+    def world_inputs():
+        return stamps([WORLD / 'manifest.json', WORLD / 'world.oxcity'])
 
-    files = snapshot()
+    def join_world():
+        world.result()
+        files.update(world_inputs())
+
+    files = sources(survey)
     last = {}
     if manifest.exists():
         try:
@@ -506,16 +571,23 @@ def build(kind, *, pages=False):
         outputs = stamps([target]) if survey and target.is_file() else tree(target)
         if last.get('compiler') != compiler or last.get('outputs') != outputs:
             last = {}
-    before = build_inputs(files, last, kind)
     previous = last.get('inputs', {})
+    # Only wait here if an unchanged world could skip viewer assembly.
+    if kind == 'viewer' and last and all(k.startswith('dist/world/') or files.get(k) == v
+                                         for k, v in previous.items()):
+        join_world()
+    before = build_inputs(files, last, kind)
     required = {'world': ('release/oxford-run', 'release/oxford-bake'),
                 'viewer': ('wasm32-unknown-unknown/release/oxford_bridge.wasm',)}
     def binaries():
         return {f: stamp(TARGET / f) if (TARGET / f).is_file() else None for f in required.get(kind, ())}
 
-    if last and previous == before and (survey or last.get('binaries') == binaries()):
-        print(f'Oxford {kind} is up to date')
-        return
+    if last and previous == before:
+        if tools is not None:
+            tools.result()
+        if survey or last.get('binaries') == binaries():
+            print(f'Oxford {kind} is up to date')
+            return
 
     with tempfile.TemporaryDirectory(dir=dist) as folder:
         temp = Path(folder)
@@ -527,12 +599,15 @@ def build(kind, *, pages=False):
                                cwd=ROOT, stdout=output, check=True)
             metadata = {}
         elif kind == 'world':
-            metadata = compile_world(temp, last, changed, compiler, packets, pages)
+            metadata = compile_world(temp, last, changed, compiler, packets, pages, tools)
         else:
-            metadata = compile_viewer(temp / target.name, last, changed, packets)
+            metadata = compile_viewer(temp / target.name, last, changed, packets, join_world)
 
         before = build_inputs(files, metadata, kind)
-        after = build_inputs(snapshot(), metadata, kind)
+        current = sources(survey)
+        if kind == 'viewer':
+            current.update(world_inputs())
+        after = build_inputs(current, metadata, kind)
         if before != after or (not survey and compiler != compiler_inputs()):
             raise SystemExit('Sources changed during the build. Previous outputs preserved. Run again.')
         if survey:
@@ -558,6 +633,15 @@ def build(kind, *, pages=False):
         print('Built', target.relative_to(ROOT))
 
 
+def compile_tools(pages):
+    cargo = ROOT / 'tools/sim-cargo'
+    subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
+                   cwd=ROOT, check=True)
+    if pages:
+        subprocess.run([cargo, 'build', '--locked', '--release', '--target', 'wasm32-unknown-unknown',
+                        '-p', 'oxford-bridge', '--lib'], cwd=ROOT, check=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     targets = parser.add_mutually_exclusive_group()
@@ -571,18 +655,15 @@ if __name__ == '__main__':
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             sys.exit(f"Oxford build: {exc}")
         sys.exit(0)
-    subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
-    if args.survey:
-        build('survey')
-    else:
-        # Fail on stale protocol bindings, Rust errors and missing targets
-        # before resolving a single building. Cargo owns incremental reuse.
-        cargo = ROOT / 'tools/sim-cargo'
-        subprocess.run([cargo, 'build', '--locked', '--release', '-p', 'oxford-bake', '-p', 'oxford-run'],
-                       cwd=ROOT, check=True)
-        if not args.world:
-            subprocess.run([cargo, 'build', '--locked', '--release', '--target', 'wasm32-unknown-unknown',
-                            '-p', 'oxford-bridge', '--lib'], cwd=ROOT, check=True)
-        build('world', pages=not args.world)
-        if not args.world:
-            build('viewer')
+    # Cargo and the scene compiler consume the same frozen sources. The
+    # first consumer of the native binaries is the physical bake.
+    with ThreadPoolExecutor() as pool:
+        tools = None if args.survey else pool.submit(compile_tools, not args.world)
+        subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
+        if args.survey:
+            build('survey')
+        elif args.world:
+            build('world', tools=tools)
+        else:
+            world = pool.submit(build, 'world', pages=True, tools=tools)
+            build('viewer', world=world)

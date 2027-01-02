@@ -16,7 +16,7 @@ async function runStage(data,handle){
         if(stats)return resolve(stats)
         try{
           if(body instanceof Blob)body=await body.arrayBuffer()
-          const result=await handle(url,ArrayBuffer.isView(body)?
+          const result=await handle(url,url==='/city/packets'?body:ArrayBuffer.isView(body)?
             Buffer.from(body.buffer,body.byteOffset,body.byteLength):Buffer.from(body??''))
           stage.postMessage({id,result})
         }catch(error){reject(error)}
@@ -57,7 +57,8 @@ async function main({stage,temp,html,options,lane}){
   globalThis.cityRequest=(url,body)=>new Promise(resolve=>{
     const id=++next
     pending.set(id,resolve)
-    parentPort.postMessage({id,url,body})
+    const transfer=url==='/city/packets'?body.map(([,data])=>data.buffer):undefined
+    parentPort.postMessage({id,url,body},transfer)
   })
   const {stats}=await import(file('city')+'?'+stage)
   parentPort.postMessage({stats:await stats})

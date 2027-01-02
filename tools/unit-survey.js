@@ -1,11 +1,11 @@
-import {measureRoofs} from './roof-survey.js'
+import {measureRoofs,roofSurvey} from './roof-survey.js'
 import {Group} from 'three'
 import {lightPlan} from '../src/lighting/night.js'
 import {fixtures} from './pack-city.js'
 import {setUnitCompiler} from '../src/architecture/constructionUnit.js'
 import {withSite} from '../src/core/site.js'
 import {drawUnit,unitGround} from './unit-construction.js'
-import {physicalInputs,placeUnit,finishes,packBuilding,packEntries} from './unit-products.js'
+import {physicalInputs,placeUnit,finishes,buildingLayout,packBuilding,packEntries} from './unit-products.js'
 import {structuralSolids} from './transport.js'
 import {post,write,finishWrites} from './city-packets.js'
 
@@ -43,17 +43,28 @@ export function surveyUnits(){
     }
   }
 
-  async function save(surfaces,doorStart){
+  // Append the independent buildings after the street roofs, in exactly
+  // the shell order used for their packets. Compression can start as soon
+  // as these last bounds are known.
+  function skyline(){
+    for(const unit of units){
+      const layout=unit.layout=buildingLayout(unit)
+      for(const items of layout.shell.values())measureRoofs(items,layout.root)
+    }
+    return roofSurvey()
+  }
+
+  async function save(surfaces,doorStart,prepared){
     const tiles=[],records=[]
     for(const unit of units){
       const {matrix,plan,group,doors}=unit
       const inputs=await physicalInputs(unit)
       const first=tiles.length
       const surface=surveying?undefined:finishes(group,surfaces)
-      if(!surveying)await packBuilding(unit,surfaces,async tile=>{
+      if(!surveying)await packBuilding(unit.layout,surfaces,async tile=>{
         await write('unit-'+tiles.length)
         tiles.push(tile)
-      },measureRoofs)
+      },prepared)
       const ground=unit.district?unitGround([],unit.anchors):undefined
       records.push({id:plan.id,matrix,inputs,surface,doors,first,count:tiles.length-first,ground})
     }
@@ -83,7 +94,7 @@ export function surveyUnits(){
     if(claims.size)throw Error('District doors disagree with the street survey: '+claims.size)
     return remaining
   }
-  return {entries,separate,save,packEntries,sharedDoors,
+  return {entries,separate,skyline,save,packEntries,sharedDoors,
     roots:()=>units.map(u=>u.group),
     walls:()=>units.map(u=>({id:u.plan.id,shared:!!u.frame,walls:structuralSolids([u.group])}))}
 }

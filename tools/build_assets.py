@@ -1,4 +1,5 @@
 """The compiled Oxford directory. Street records have the same shape in every consumer."""
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import blake2b, sha256
 import json
 from pathlib import Path
@@ -27,15 +28,18 @@ def open_world(directory=WORLD):
     return manifest
 
 
-def compile_directory(packets):
+def compile_directory(packets, survey=None):
     """Bind the compiler's temporary slot numbers to permanent immutable objects."""
-    index = json.loads((CACHE / 'city.json').read_bytes())
+    checksums = survey if survey is not None else json.loads((CACHE / 'city.json').read_bytes())['checksums']
     objects, files = {}, {}
-    for path, key in index['checksums'].items():
+    for path, key in checksums.items():
         if path.startswith('packets/') and path.endswith('.bin'):
+            slot = path.removeprefix('packets/')
+            if survey is not None and not (physical_layer(slot) or slot.startswith('doors-')):
+                continue
             name = key[:24] + '.bin'
             objects[name] = CACHE / 'objects' / key
-            files[path.removeprefix('packets/')] = 'objects/' + name
+            files[slot] = 'objects/' + name
 
     def layer(table, prefix):
         tiles = json.loads((packets / table).read_bytes())
@@ -43,8 +47,8 @@ def compile_directory(packets):
             tile['packet'] = Path(files.pop(f'{prefix}{i}.bin')).name
         return tiles
 
-    streets = dict(street=layer('tiles.json', ''), unit=layer('units.json', 'unit-'),
-                   doors=layer('doors.json', 'doors-'))
+    streets = {} if survey is not None else dict(street=layer('tiles.json', ''), unit=layer('units.json', 'unit-'))
+    streets['doors'] = layer('doors.json', 'doors-')
     return dict(version=VERSION, files=dict(sorted(files.items())), streets=streets), objects
 
 
@@ -85,17 +89,31 @@ class PacketChanges:
         self.retired = {key for key in outputs if key.startswith(self.prefix)}
         self.kept = {}
         self.outputs = outputs
+        self.staged = set()
 
     def stage(self, directory, manifest, source):
         folder = directory / 'objects'
-        folder.mkdir()
-        for name in object_names(manifest):
+        folder.mkdir(exist_ok=True)
+        names = object_names(manifest)
+        additions = []
+        for name in names - self.staged:
             key = self.prefix + name
             if key in self.retired:
                 self.kept[key] = self.outputs[key]
                 self.retired.remove(key)
             else:
+                additions.append(name)
+
+        # Keep several metadata operations in flight. Larger pools contend
+        # on the same destination directory. Each name has a single writer.
+        def link(batch):
+            for name in batch:
                 (folder / name).hardlink_to(source(name))
+
+        if additions:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                list(pool.map(link, (additions[i::4] for i in range(4))))
+        self.staged.update(names)
 
 
 def write_world(directory, manifest, objects, changes):
@@ -103,10 +121,14 @@ def write_world(directory, manifest, objects, changes):
     (directory / 'manifest.json').write_text(compact(manifest))
 
 
+def physical_layer(name):
+    terrain = ('horizon.bin', 'wallingford.bin', 'western.bin', 'oxford.bin', 'full/atlas.bin', 'skyline.bin')
+    return name in terrain or name.startswith(('terrain/', 'physics-'))
+
+
 def physical_inputs(manifest):
     # Paint, materials, shape libraries and mesh encodings are independent
     # of the physical survey. Door order determines the order of tied hinges.
     files = manifest['files']
-    terrain = ('horizon.bin', 'wallingford.bin', 'western.bin', 'oxford.bin', 'full/atlas.bin', 'skyline.bin')
-    return ({k: v for k, v in files.items() if k in terrain or k.startswith(('terrain/', 'physics-'))},
+    return ({k: v for k, v in files.items() if physical_layer(k)},
             [tile['packet'] for tile in manifest['streets']['doors']])

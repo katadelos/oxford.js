@@ -1,5 +1,4 @@
 import {streetCuts} from './street-cuts.js'
-import {roofSurvey} from './roof-survey.js'
 import {paintSlots} from './district-paint.js'
 import {surveyUnits} from './unit-survey.js'
 import {lightContext} from './unit-light.js'
@@ -33,7 +32,7 @@ import {clearSites} from '../src/world/obstacles.js'
 import {fittingArchive} from './fitting-archive.js'
 import {walkArchive} from './walk-archive.js'
 import {post,store,emit,write,finishWrites} from './city-packets.js'
-import {packCity,fixtures,recordProgram} from './pack-city.js'
+import {prepareStreets,packCity,fixtures,recordProgram} from './pack-city.js'
 
 const surveying=import.meta.surveyCompiler
 
@@ -220,6 +219,7 @@ if(surveying){
   await write('outlines')
 }
 
+const relief=!surveying&&prepareStreets(local,group,units.roots())
 const trees=saveTrees(),forms=saveForms(),houses=saveHouses()
 const survey=surveying&&writeTerrain(grade)
 const mainWalls=[westWalls,structuralSolids([group])]
@@ -227,14 +227,10 @@ const unitWalls=units.walls()
 const walls=[...mainWalls,...unitWalls.filter(unit=>!unit.shared).map(unit=>unit.walls)]
 const lighting=surveying&&bake('/transport',walls)
 const surfaceBake=!surveying&&bakeSurfaces([local,group,...units.roots()],bake)
-const atlasBake=atlas(walls,grade).then(()=>{lights=null})
-
-// The survey supplies the physical world, doors and compact lighting.
-// Publish the full architectural meshes and placement streams just once.
-let doorStart,tiles=0,instances=0
+// Finish the physical packets before the atlas takes the shared writer.
+// The door directory is the last input from the compact survey.
+let doorStart,doorsReady
 if(surveying){
-  await atlasBake
-  mark('bakes')
   const index=[]
   for(const [doors,western] of doorSurveys){
     for(const {poses,styles,tile} of doorPages(doors,western)){
@@ -248,15 +244,22 @@ if(surveying){
     await write('doors-'+index.length)
     index.push(tile)
   })
-  await post('/city/doors.json',JSON.stringify(index))
+  await Promise.all([finishWrites(),survey])
+  doorsReady=post('/city/doors.json',JSON.stringify(index))
+}
+
+const atlasBake=atlas(walls,grade).then(()=>{lights=null})
+let tiles=0,instances=0
+if(surveying){
+  await Promise.all([atlasBake,doorsReady])
+  mark('bakes')
 }else{
-  const {manifest,population}=await packCity({local,group,surfaceBake,atlasBake,mark})
+  const {manifest,population}=await packCity({local,group,relief,surfaceBake,atlasBake,skyline:units.skyline,mark})
   tiles=manifest.length
   instances=population
   await post('/city/tiles.json',JSON.stringify(manifest))
 }
-await units.save(await surfaceBake,doorStart)
-if(!surveying)await post('/city/skyline.bin',roofSurvey())
+await units.save(await surfaceBake,doorStart,relief?.prepared)
 await post('/paint-slots',JSON.stringify(paintSlots(surveying)))
-await Promise.all([finishWrites(),survey,lighting,trees,forms,houses,fieldMap])
+await Promise.all([finishWrites(),lighting,trees,forms,houses,fieldMap])
 export const stats={phases,tiles,instances}

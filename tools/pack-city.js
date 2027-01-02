@@ -76,22 +76,40 @@ export function recordProgram(mesh,variants){
   if(!programs.has(key))programs.set(key,sample)
 }
 
-export async function packCity({local,group,surfaceBake,atlasBake,mark}){
+export function prepareStreets(local,group,units){
   const reuse=shareRelief([local,group])
   console.log('Shared relief',reuse.reused,'shapes,',reuse.vertices,'vertices')
-  // The atlas owns the packet writer until this join.
-  const [surfaces,tiles]=await Promise.all([surfaceBake,streetLayout(local,group),atlasBake])
+  const compiler=compileJobs()
+  if(globalThis.freshDrawing&&globalThis.reliefWorkers){
+    const shapes=new Set()
+    const collect=o=>{
+      if(o.userData.relief&&o.geometry?.index?.count>=384)shapes.add(o.geometry)
+    }
+    for(const root of [local,group,...units])root.traverse(collect)
+    compiler.prepare(shapes)
+  }
+  return compiler
+}
+
+export async function packCity({local,group,relief,surfaceBake,atlasBake,skyline,mark}){
+  // Layout fixes roof order. Compress it immediately while the atlas
+  // still owns the packet writer, so the baker need not wait for meshes.
+  const tiles=await streetLayout(local,group)
+  const roofs=post('/city/skyline.bin',skyline())
+  const [surfaces]=await Promise.all([surfaceBake,atlasBake])
   mark('bakes')
-  return packStreets(tiles,surfaces,local,mark)
+  const [,streets]=await Promise.all([roofs,packStreets(tiles,surfaces,relief,local,mark)])
+  return streets
 }
 
 // A separately compiled range has no indices into the city dictionary.
 // Its permanent fabric and close fittings can be loaded independently.
-export function packUnit(tile,surfaces){
-  return packStreets([tile],surfaces)
+export function packUnit(tile,surfaces,prepared){
+  return packStreets([tile],surfaces,{prepared})
 }
 
-async function packStreets(tiles,surfaces,local,mark){
+async function packStreets(tiles,surfaces,compiler,local,mark){
+  const {prepared=new WeakMap()}=compiler
   const independent=!local
 
   // Workshops author the same plain paint independently. Intern the complete
@@ -190,7 +208,6 @@ async function packStreets(tiles,surfaces,local,mark){
   function attribute(a,index=false){
     return attributeColumn(a,store,probing?null:commands,index?'index':null)
   }
-  const prepared=new WeakMap()
   // Distant frontages use the welded high-detail faces of their shared
   // mouldings. A cached library supplies slots but no CPU-side meshes.
   // Materialise only the shapes needed by a street that is rebuilding.
@@ -581,7 +598,7 @@ async function packStreets(tiles,surfaces,local,mark){
 
   // The same writer describes raw inputs for both queues. The layout
   // supplies field extents separately from the geometry columns.
-  const compiler=compileJobs((job,draw)=>{
+  function probe(job,draw){
     probing=job.relief=[]
     probing.shapeCount=0
     used.fill(0)
@@ -589,7 +606,7 @@ async function packStreets(tiles,surfaces,local,mark){
     frontageInputs.clear()
     probing=null
     return job.kind==='field'?new Int32Array(job.bounds):null
-  },prepared)
+  }
   async function packLibraries({batch,cached}){
     for(const [i,job] of batch.entries()){
       if(cached[i]){
@@ -619,12 +636,12 @@ async function packStreets(tiles,surfaces,local,mark){
     }
   }
   try{
-    const hits=await compiler.run('/libraries',jobs,assembleLibrary,packLibraries)
+    const hits=await compiler.run('/libraries',jobs,probe,assembleLibrary,packLibraries)
     console.log('Shape libraries',hits,'reused of',jobs.length)
     mark('libraries')
     tiles.forEach((tile,index)=>tile.index=index)
-    await compiler.run('/tiles',tiles,assemble,pack,missing=>visibility(missing,post))
-    await finishWrites()
+    await compiler.run('/tiles',tiles,probe,assemble,pack,missing=>visibility(missing,post))
+    await Promise.all([finishWrites(),compiler.finish()])
     mark('tiles')
     return {manifest,population}
   }finally{

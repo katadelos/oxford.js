@@ -36,24 +36,28 @@ export function post(path,body){
 }
 // Carry many small door, planting and collision pages in one request.
 // Each file keeps its own identity and compression stream on the host.
-const pending=new Set(),directory=[],files=[]
+const pending=new Set(),files=[]
 let queued=0
 async function sendFiles(){
   if(!files.length)return
-  const index=encoder.encode(JSON.stringify(directory))
-  const body=new Blob([new Uint32Array([index.length]),index,...files])
-  directory.length=files.length=queued=0
-  const task=post('/city/packets',body)
+  const task=post('/city/packets',files.splice(0))
+  queued=0
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
   if(pending.size>=(globalThis.reliefWorkers>3?6:4))await Promise.race(pending)
 }
 export async function write(name,info){
-  const data=new Blob(packets)
+  // Snapshot mutable columns once. Each complete file owns its buffer,
+  // which can move to the host without copying or retaining a whole batch.
+  const data=new Uint8Array(packets.reduce((n,part)=>n+part.byteLength,0))
+  let offset=0
+  for(const part of packets){
+    data.set(new Uint8Array(part.buffer,part.byteOffset,part.byteLength),offset)
+    offset+=part.byteLength
+  }
   resetPacket()
-  directory.push([String(name),data.size,info])
-  files.push(data)
-  queued+=data.size
+  files.push([String(name),data,info])
+  queued+=data.length
   if(files.length>=64||queued>=4*1024*1024)await sendFiles()
 }
 

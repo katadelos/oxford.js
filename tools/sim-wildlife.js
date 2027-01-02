@@ -83,7 +83,7 @@ export function wildlife(ground,routes){
 // The habitat seed is shared with the survey. Bake the closed flight lines
 // near public ways, with one height clearance for the entire flock. A bird
 // never changes species or loses height when a tile leaves a camera view.
-export function flocks({plots},routes,roof){
+export function flocks({plots},routes,flight){
   const [v]=plots.index.walks,cells=new Set()
   for(let i=0;i<v.length;i+=6){
     const a=Math.round(v[i]/34),b=Math.round(v[i+1]/34)
@@ -104,13 +104,15 @@ export function flocks({plots},routes,roof){
       const u=heading*2*Math.PI*k/steps+3*seed
       const a=r*Math.cos(u),b=.73*r*Math.sin(u)
       const X=x+c*a-s*b,Z=z+s*a+c*b
-      clear=Math.max(clear,heightAt(X,Z)+6,roof(X,Z)+5)
+      clear=Math.max(clear,heightAt(X,Z)+6)
       const [e,n]=survey(X,Z)
       if(k)length+=Math.hypot(e-points[k-1][0],n-points[k-1][1])
       points.push([e,n,1.6*Math.sin(u*2+seed)])
       lengths.push(Math.round(length))
     }
-    for(const p of points)p[2]=mm(p[2]+clear)
+    // The baker adds the roof clearance before rounding to millimetres.
+    flight.push(clear)
+    for(const p of points){flight.push(p[2]);p[2]=0}
     routes.push({kind:'bird',name:kind.name,points,lengths,stops:[],speed:mm(speed),
       period:ticks(length/1000/speed),phase:ticks(seed),count,driver})
   }

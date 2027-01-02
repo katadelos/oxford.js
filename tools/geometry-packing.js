@@ -1,4 +1,4 @@
-import {normalField} from '../src/core/normalField.js'
+export const geometry=process.getBuiltinModule('module').createRequire(import.meta.url)('./geometry.node')
 
 // The principal triangles in each mesh describe the shading of nearly all
 // of its vertices. Re-evaluate them in welded construction order so
@@ -12,20 +12,13 @@ export function normalPage(){
        position.itemSize!==3||position.normalized||position.count!==normal.count||
        !(normal.array instanceof Float32Array&&position.array instanceof Float32Array))return
     const {array}=normal,n=array.length
-    const predicted=new Float32Array(n)
-    normalField(position.array,index.array,predicted)
-    const actual=new Uint32Array(array.buffer,array.byteOffset,n)
-    const words=new Uint32Array(predicted.buffer)
-    let count=0
-    // A fully custom field (for example a distant frontage) travels as
-    // ordinary vertex data when its edits would cost more than the field.
-    for(let i=0;i<n;i++)if(words[i]!==actual[i]){
-      count++
-      if(count*2>=n)return
-    }
-    if(count)for(let i=0;i<n;i++)if(words[i]!==actual[i]){
-      const at=bytes/4+i
-      edits.push(at-last,actual[i]-words[i])
+    const buffer=geometry.normals(position.array,array,index.array)
+    // A custom normal field travels intact if its edits cost more.
+    if(!buffer)return
+    const changes=new Uint32Array(buffer)
+    for(let i=0;i<changes.length;i+=2){
+      const at=bytes/4+changes[i]
+      edits.push(at-last,changes[i+1])
       last=at
     }
     const offset=bytes

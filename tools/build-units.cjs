@@ -67,7 +67,8 @@ async function rebuild(){
   }
   const read=name=>fs.promises.readFile(object(survey[name]))
   const script=path.join(temp,'compiler.mjs')
-  const program=rebundle?await require('./build-city.cjs').unitCompiler():await read('unit-compiler')
+  const compiler=require('./build-city.cjs')
+  const [program]=await Promise.all([rebundle?compiler.unitCompiler():read('unit-compiler'),compiler.compileGeometry(temp)])
   if(!rebundle&&require('node:crypto').createHash('sha256').update(program).digest('hex')!==survey['unit-compiler'])return false
   fs.writeFileSync(script,program)
   const editsByStage=state.edits??={}

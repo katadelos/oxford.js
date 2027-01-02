@@ -1,5 +1,8 @@
 import {stream} from '../src/core/stream.js'
-import {extent} from '../src/data/heights.js'
+import {bounds} from '../src/data/wallingfordTerrain.js'
+import {surveyGrid} from '../src/landscape/terrain.js'
+import {C,S} from '../src/survey/southRoads.js'
+import {extent,horizon} from '../src/data/heights.js'
 import {tileSize} from '../src/landscape/terrainTiles.js'
 import {publicHouses} from '../src/survey/publicHouses.js'
 import {plotGrid} from '../src/survey/plotIndex.js'
@@ -11,28 +14,12 @@ export {tileSize,tiledSamples} from '../src/landscape/terrainTiles.js'
 // Survey the ground independently of the routes chosen for street life.
 // More detailed sheets precede the general terrain, including their voids.
 export function physicalTerrain(sample,openings,surfaces){
-  const empty=-32768
-  function sheet(a,b,e,s,pitch,bridge=false){
+  // Retain author order for overlapping sheets. The baker discards
+  // empty bridges and patches, and shoreline tiles without a land/void edge.
+  const sheets=[]
+  function sheet(a,b,e,s,pitch,kind='ground'){
     const cols=1+Math.ceil((e-a)/pitch),rows=1+Math.ceil((s-b)/pitch)
-    const data=new Int16Array(cols*rows)
-    let datum
-    for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++){
-      const h=sample(a+i*pitch,b+j*pitch)
-      if(h===null){data[k++]=empty;continue}
-      // A 50 mm contour is a substantial change in roll across a
-      // metre-wide axle. Store bridge millimetres relative to this tile.
-      const level=Math.round(h*(bridge?1000:20))
-      if(bridge)datum??=level
-      const offset=level-(datum??0)
-      // Check before narrowing. The minimum i16 is reserved for a void.
-      if(!Number.isFinite(h)||offset<=empty||offset>32767||
-          (bridge&&(datum< -2147483648||datum>2147483647))){
-        throw Error(`Invalid ${bridge?'bridge':'ground'} sample at (${a+i*pitch}, ${b+j*pitch}) m: ${h} m, `+
-          `tile (${a}, ${b}) pitch ${pitch} m, datum ${datum??0} mm, encoded ${offset} (expected -32767..32767)`)
-      }
-      data[k++]=offset
-    }
-    return {x:a*1000,z:b*1000,cols,step:pitch*1000,data,datum}
+    sheets.push({tile:{x:a*1000,z:b*1000,step:pitch*1000,cols,data:[]},rows,kind})
   }
   // Probe the actual spans. A single registration can cover a kilometre
   // of river with just two narrow bridges. Include the axle on the
@@ -61,23 +48,24 @@ export function physicalTerrain(sample,openings,surfaces){
       }
     }
   }
-  const bridges=[]
   for(const {x,z,pitch} of spans.values()){
-    const tile=sheet(x,z,x+8,z+8,pitch,true)
-    if(tile.datum!==undefined)bridges.push(tile)
+    sheet(x,z,x+8,z+8,pitch,'bridge')
   }
   // Keep the wharf and pub floors at quarter-metre spacing.
-  const fine=[sheet(-144,142,68,306,.25),sheet(705,380,794,436,.5),
-    sheet(137,-265,155,-250,.25),sheet(204,-290,230,-275,.25),
-    sheet(432,348,448,376,.25),sheet(313,240,327,258,.25),sheet(1286,555,1312,579,.25),
-    ...publicHouses.map(({bounds:[a,b,e,s]})=>
-      sheet(Math.floor(a)-1,Math.floor(b)-1,Math.ceil(e)+1,Math.ceil(s)+1,.25)),
-    // Randolph. Take two or more samples per 315 mm tread round all
-    // three turns. The writing desk is beyond the entrance tile.
-    sheet(190,-27,209,-11,.125),
-    // Cooper's cartway runs well beyond the last Park End footway node.
-    // Carry its level from the pavement to the receiving bench and stores.
-    sheet(-373,256,-350,291,.25)]
+  sheet(-144,142,68,306,.25)
+  sheet(705,380,794,436,.5)
+  sheet(137,-265,155,-250,.25)
+  sheet(204,-290,230,-275,.25)
+  sheet(432,348,448,376,.25)
+  sheet(313,240,327,258,.25)
+  sheet(1286,555,1312,579,.25)
+  for(const {bounds:[a,b,e,s]} of publicHouses)
+    sheet(Math.floor(a)-1,Math.floor(b)-1,Math.ceil(e)+1,Math.ceil(s)+1,.25)
+  // Randolph. Take two or more samples per 315 mm tread round all
+  // three turns. The writing desk is beyond the entrance tile.
+  sheet(190,-27,209,-11,.125)
+  // Cooper's cartway runs well beyond the last Park End footway node.
+  sheet(-373,256,-350,291,.25)
   // A walkable room may have no pavement graph at all. Carry the
   // surveyed floor, yard and approach over the same quarter-metre grid.
   // Share tile boundaries, including between adjacent market stalls.
@@ -90,7 +78,7 @@ export function physicalTerrain(sample,openings,surfaces){
         const key=a+','+b
         if(tiles.has(key))continue
         tiles.add(key)
-        fine.push(sheet(a,b,a+size,b+size,.25))
+        sheet(a,b,a+size,b+size,.25)
       }
     }
   }
@@ -98,11 +86,11 @@ export function physicalTerrain(sample,openings,surfaces){
   // courts and the full width of the pavement between shop and kerb.
   const {west,north,east,south,scale}=plotGrid
   const centre=[west,north,east,south]
-  fine.push(sheet(...centre,1/scale))
+  sheet(...centre,1/scale)
   // Becket Street crosses the west edge of the plot survey. Keep both
   // footways distinct from the higher goods sidings all the way from
   // the station forecourt to the Osney Lane approach.
-  fine.push(sheet(-452,240,west,488,1/scale))
+  sheet(-452,240,west,488,1/scale)
   const oxford=[-1500,-1500,1752,1252],wallingford=[9000,16500,10500,18000]
   const valley=[-27000,-12504,9500,10600]
   const inside=([w,n,e,s],x,z,size)=>x>=w&&x+size<=e&&z>=n&&z+size<=s
@@ -132,15 +120,40 @@ export function physicalTerrain(sample,openings,surfaces){
       const bank=nearestBank(x+4,z+4,false,true)
       if(!bank&&signedDistance(x+4,z+4)>8)continue
       mark(Math.floor(x/24)*24,Math.floor(z/24)*24)
-      const tile=sheet(x,z,x+8,z+8,inside(oxford,x,z,8)?1/scale:1)
-      if(tile.data.includes(empty)&&tile.data.some(h=>h!==empty))fine.push(tile)
+      sheet(x,z,x+8,z+8,inside(oxford,x,z,8)?1/scale:1,'shore')
     }
   }
-  for(const [x,z] of patches.values()){
-    const tile=sheet(x,z,x+24,z+24,4)
-    if(tile.data.some(h=>h!==empty))fine.push(tile)
+  for(const [x,z] of patches.values())sheet(x,z,x+24,z+24,4,'patch')
+  sheet(...oxford,4)
+  sheet(...wallingford,4)
+  sheet(...valley,24)
+  return {sheets,sample}
+}
+
+// Send ordered surface decisions in bounded batches. A bare sample uses
+// the native grid, a void stays empty and a finish supplies an absolute level.
+export function* terrainColumns({sheets,sample}){
+  const {field,town,valley}=surveyGrid()
+  yield new Float64Array([C,S,...extent,...bounds,...horizon])
+  yield field
+  yield town
+  yield valley
+  yield new TextEncoder().encode(JSON.stringify(sheets))
+  let batch=new Float64Array(131072),at=0
+  for(const {tile,rows} of sheets){
+    const x=tile.x/1000,z=tile.z/1000,pitch=tile.step/1000,cols=tile.cols
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const a=x+i*pitch,b=z+j*pitch,h=sample(a,b)
+      if(h!=null&&!Number.isFinite(h))throw Error('Invalid ground sample at '+a+', '+b)
+      batch[at++]=h===null?-Infinity:h===undefined?NaN:h
+      if(at===batch.length){
+        yield batch
+        batch=new Float64Array(batch.length)
+        at=0
+      }
+    }
   }
-  return [...bridges,...fine,sheet(...oxford,4),sheet(...wallingford,4),sheet(...valley,24)]
+  if(at)yield batch.subarray(0,at)
 }
 
 // A bake visits independent regions in survey order and needs every sample.

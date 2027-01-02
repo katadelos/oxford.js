@@ -61,7 +61,7 @@ export function restoreFinishes(group,rows){
 
 // Split by reach within the address. A distant view should never request
 // the stock, lettering or individual mouldings just to draw the roof.
-export async function packBuilding({group,district,plan},surfaces,save,measureRoofs){
+export function buildingLayout({group,district,plan}){
   const shell=new Map(),detail=new Map()
   const root=group.parent
   const sphere=new Sphere()
@@ -87,9 +87,12 @@ export async function packBuilding({group,district,plan},surfaces,save,measureRo
     cells.get(cell).push({o,x,z,r:bounds.radius})
   }
   gather(group)
+  return {root,shell,detail,plan}
+}
+
+export async function packBuilding({root,shell,detail,plan},surfaces,save,prepared){
   for(const cells of [shell,detail])for(const items of cells.values()){
-    if(cells===shell)measureRoofs?.(items,root)
-    const tile=await packUnit({root,items},surfaces)
+    const tile=await packUnit({root,items},surfaces,prepared)
     tile.owner=plan.id
     if(cells===detail)Object.assign(tile,{kind:'ornament',reach:380})
     await save(tile)

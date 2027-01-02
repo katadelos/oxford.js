@@ -10,12 +10,17 @@ import {uses} from '../src/activity/walks.js'
 import {heightAt} from '../src/landscape/terrain.js'
 import {mm,survey,axis} from './survey-units.js'
 export {mm,survey,axis}
-import {world} from '../src/survey/southRoads.js'
+import {world,grid} from '../src/survey/southRoads.js'
 import {surveyed} from '../src/survey/coverage.js'
 import {southWater} from '../src/survey/southGround.js'
 import {crossesWater,randolphThreshold,survey as floors} from '../src/survey/levels.js'
 import {publicHouses} from '../src/survey/publicHouses.js'
-import {inValleyWater} from '../src/water/valley.js'
+import {inValleyWater,nearestBank,waterSegments} from '../src/water/valley.js'
+import {shoreAt,towDistance} from '../src/water/bankSurface.js'
+import {retainedAt} from '../src/water/retainedBanks.js'
+import {laneIndex} from '../src/landscape/carriageway.js'
+import {coachYard} from '../src/landscape/wheelways.js'
+import {spatialIndex} from '../src/core/spatial.js'
 import {physicalTerrain} from './sim-terrain.js'
 import {goodsLevel} from '../src/districts/west/goodsLevels.js'
 import {canalLevel} from '../src/survey/lockSites.js'
@@ -56,15 +61,42 @@ export async function loadGround({withFittings=false}={}){
   return {...walkingGround(blocks,plots,clearSites),plots,herd,fittings}
 }
 
+// A shore query uses the lake edge row index, which includes all crossings
+// and touching edges. Managed quays are part of the shore but have their
+// own walking gaps, so keep the walking water test across their bounds.
+function waterTest(){
+  let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity
+  for(const {managed,x,z,dx,dz,r,dr} of waterSegments()){
+    if(!managed)continue
+    const pad=Math.max(r,r+dr)
+    west=Math.min(west,x-pad,x+dx-pad)
+    east=Math.max(east,x+pad,x+dx+pad)
+    north=Math.min(north,z-pad,z+dz-pad)
+    south=Math.max(south,z+pad,z+dz+pad)
+  }
+  return (a,b)=>a>=west&&a<=east&&b>=north&&b<=south
+    ?inValleyWater(a,b):nearestBank(a,b,false,true)?.distance<0
+}
+
+// Leave unmodified heights to the native grid sampler. Resolve the whole
+// walking stack wherever a deck, plot, road or bank can affect the result.
+function finishes({plots,elevation},surfaces){
+  const water=waterTest(),registered=spatialIndex(16),roads=laneIndex()
+  for(const p of surfaces)registered.add(p,p.west,p.north,p.east,p.south)
+  return (a,b)=>{
+    const [x,z]=world(a,b)
+    if(!surveyed(a,b,x,z)||southWater(a,b)||water(a,b)&&!crossesWater(a,b))return null
+    if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
+    const [u,v]=grid(x,z)
+    if(registered.at(u,v)||plots.pavement(x,z)||roads.at(x,z)||coachYard(x,z)||
+      retainedAt(u,v)||shoreAt(u,v)||towDistance(u,v)<=3.16)return elevation(x,z)
+  }
+}
+
 export async function physicalSurvey(){
   const ground=await loadGround({withFittings:true})
-  const {doors,thresholds,leaves}=await entrances()
-  const terrain=physicalTerrain((a,b)=>{
-    const [x,z]=world(a,b)
-    if(!surveyed(a,b,x,z)||southWater(a,b)||inValleyWater(a,b)&&!crossesWater(a,b))return null
-    if(a> -110&&a< -80&&b>162&&b<183&&goodsLevel(a,b)!==undefined)return canalLevel+.54
-    return ground.elevation(x,z)
-  },[...doors,...thresholds].filter(d=>d.through),floors.bounds())
+  const {doors,thresholds,leaves}=await entrances(),surfaces=floors.bounds()
+  const terrain=physicalTerrain(finishes(ground,surfaces),[...doors,...thresholds].filter(d=>d.through),surfaces)
   return {...ground,terrain,doors,thresholds,leaves}
 }
 

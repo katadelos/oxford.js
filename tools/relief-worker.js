@@ -19,5 +19,3 @@ self.onmessage=({data})=>{
   })
   self.postMessage(shapes,[...buffers])
 }
-// The module awaits both meshoptimizer WASM instances before listening.
-self.postMessage(null)

@@ -321,14 +321,14 @@ export async function writeGround(grade){
 }
 
 // Both stages share the finished survey. Capture it after the railways,
-// banks, streets and foundations have been graded. Limit each transfer to
-// one row of tiles, including the final partial row.
+// banks, streets and foundations have been graded. Send the field once. Cloning
+// a subarray for each band would copy the entire backing grid each time.
 export async function writeTerrain(grade){
   const {field,valley,town,columns,size}=surveyGrid()
   if((await post('/terrain-match',JSON.stringify(await grade))).status===200)return
-  await Promise.all([post('/survey/horizon/'+horizon[3],valley),post('/survey/wallingford/'+Math.sqrt(town.length),town)])
-  for(let j=0;j*columns<field.length;j+=size){
-    const body=field.subarray(j*columns,(j+size)*columns)
-    await post('/survey/'+j+'/'+columns+'/'+size,body)
-  }
+  await Promise.all([
+    post('/survey/horizon/'+horizon[3],valley),
+    post('/survey/wallingford/'+Math.sqrt(town.length),town),
+    post('/survey/field/'+columns+'/'+size,field)
+  ])
 }

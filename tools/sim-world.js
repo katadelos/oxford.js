@@ -1,15 +1,14 @@
 import './sim-preload.js'
+import {terrainColumns} from './sim-terrain.js'
 import {physicalSurvey,walkingGraph,mm,survey} from './sim-survey.js'
 import {motorRoads} from '../src/activity/cabRoads.js'
 import {services,gateRoute} from './sim-services.js'
 import {gatekeeper} from '../src/rail/gatekeeper.js'
 import {crossings} from '../src/rail/crossings.js'
-import {access} from './sim-access.js'
+import {access,lighting,barrierColumns} from './sim-access.js'
 import {decks} from './sim-decks.js'
 import {pavement} from './sim-pavement.js'
 import {flocks} from './sim-wildlife.js'
-import {bakeRoofs,roofQuery} from './sim-roofs.js'
-import {compactRoofs} from './sim-skyline.js'
 import {sectionSites} from '../src/landscape/surfacePages.js'
 import {grid,C,S} from '../src/survey/southRoads.js'
 
@@ -65,14 +64,17 @@ const ground=await physicalSurvey()
 const {doors,thresholds}=ground
 const walk=walkingGraph(ground),road=roadGraph(ground),gates=crossingPlan()
 const {routes,...service}=services(ground)
-const raw=await bakeRoofs()
-const roof=roofQuery(raw)
-const space=await access(ground,roof,road)
-flocks(ground,routes,roof)
-const roofs=compactRoofs(raw,walk,road,space.landings)
-export const world={walk,road,doors,thresholds,gates,routes,...service,...space,roofs,decks:decks(ground),
-  banks:physicalBanks(),pavement:pavement()}
-export const stats={walk:walk.nodes.length,road:road.nodes.length,doors:doors.length,decks:world.decks.length,
-  banks:world.banks.length,
-  activities:space.activities.length,roofs:roofs.length,landings:space.landings.length,obstacles:space.obstacles.length,lamps:space.lamps.length,
-  gates:gates.length,events:gates.reduce((n,g)=>n+g.events.length,0),routes:routes.length}
+export const barriers=barrierColumns(ground)
+export const terrain=terrainColumns(ground.terrain),flight=[]
+const landings=access(ground,flight,road)
+flocks(ground,routes,flight)
+// Only the lamp bases and cricket pitches depend on the painted atlas.
+export async function records(){
+  const {lamps,activities}=await lighting(ground)
+  const world={walk,road,doors,thresholds,gates,routes,...service,lamps,landings,activities,decks:decks(ground),
+    banks:physicalBanks(),pavement:pavement()}
+  const stats={walk:walk.nodes.length,road:road.nodes.length,doors:doors.length,decks:world.decks.length,
+    banks:world.banks.length,activities:activities.length,lamps:lamps.length,
+    gates:gates.length,events:gates.reduce((n,g)=>n+g.events.length,0),routes:routes.length}
+  return {world,stats}
+}

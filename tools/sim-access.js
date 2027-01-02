@@ -1,6 +1,5 @@
-import {boxes} from './survey-units.js'
 import {stream} from '../src/core/stream.js'
-import {grid,world} from '../src/survey/southRoads.js'
+import {grid,world,C,S} from '../src/survey/southRoads.js'
 import {mertonAircraft} from '../src/survey/southPlaces.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../src/world/obstacles.js'
 import {plotGrid} from '../src/survey/plotIndex.js'
@@ -32,7 +31,7 @@ async function lampPosts(pitches){
     bases.set(key(p[i],p[i+1]),[mm(p[i]),mm(p[i+1]),mm(p[i+4])])
   }
   const source=document.getElementById('terrain')
-  await stream({op:'city',url:source.asset('full/atlas.bin').href,survey:true},page=>{
+  await stream({op:'city',bytes:await source.atlas,survey:true},page=>{
     page.consumed()
     if(page.record.ground)pitches.push(...page.record.ground.pitches)
     const lamps=page.record.lamps
@@ -46,45 +45,27 @@ async function lampPosts(pitches){
   return [...posts]
 }
 
-function barriers({blocks,fittings,plots,leaves}){
-  const rows=[]
-  for(const source of [blocks,siteBlocks,yardBlocks,southBlocks])
-    for(const table of source.survey??[])boxes(rows,table.values,source===blocks,230)
-  // exposedFittings starts with the protected railway bed, then
-  // projection rectangles with 240 mm of clearance on each side.
-  boxes(rows,fittings.subarray(0,6),true,0)
-  boxes(rows,fittings.subarray(6),true,240)
-  rows.push(...leaves)
-  // The high-resolution plan also contains irregular plots cut away
-  // from the rectangular collision survey. Merge identical horizontal
-  // runs vertically so a solid block needs just one physical record.
-  const {west,north,scale,cols,rows:height}=plotGrid
-  let prior=new Map()
-  const cells=plots.index.cells
-  const filled=i=>cells[i>>3]&(1<<(i&7))
-  const half=500/scale
-  for(let j=0;j<height;j++){
-    const next=new Map()
-    for(let i=0;i<cols;){
-      if(!filled(j*cols+i)){i++;continue}
-      const left=i
-      while(i<cols&&filled(j*cols+i))i++
-      const key=left*cols+i
-      let row=prior.get(key)
-      if(row){
-        row[1]+=half;row[5]+=half
-      }else{
-        row=[mm(west)+half*(left+i),mm(north)+half*(j*2+1),1e6,0,half*(i-left),half]
-        rows.push(row)
-      }
-      next.set(key,row)
+// Keep source precision and survey order. The baker projects the world
+// blocks, removes walking clearance and coalesces the plot raster.
+export function* barrierColumns({blocks,fittings,plots,leaves}){
+  const {west,north,scale,cols,rows}=plotGrid
+  yield new Float64Array([C,S,west,north,scale,cols,rows])
+  for(const sources of [[blocks],[siteBlocks,yardBlocks,southBlocks]]){
+    const pages=sources.flatMap(source=>source.survey??[])
+    const data=new Float64Array(pages.reduce((n,page)=>n+page.values.length,0))
+    let offset=0
+    for(const {values} of pages){
+      data.set(values,offset)
+      offset+=values.length
     }
-    prior=next
+    yield data
   }
-  return rows
+  yield fittings
+  yield new Int32Array(leaves.flat())
+  yield plots.index.cells
 }
 
-export async function access(ground,roof,road){
+export function access(ground,flight,road){
   const {elevation,streetClear,plots,fittings}=ground
   const space=walkingSpace(fittings)
   const free=(x,z)=>space(x,z)&&streetClear(x,z)
@@ -92,7 +73,6 @@ export async function access(ground,roof,road){
   function clear(x,z){
     if(!free(x,z))return false
     const y=elevation(x,z)
-    if(roof(x,z)>y+.4)return false
     for(let i=0;i<12;i++){
       const a=x+1.45*Math.cos(i*Math.PI/6),b=z+1.45*Math.sin(i*Math.PI/6)
       if(!free(a,b)||Math.abs(elevation(a,b)-y)>.055)return false
@@ -101,7 +81,10 @@ export async function access(ground,roof,road){
   }
   const landings=[]
   function offer(x,z){
-    if(clear(x,z))landings.push([...survey(x,z),mm(elevation(x,z))])
+    if(!clear(x,z))return
+    const y=elevation(x,z)
+    flight.push(y)
+    landings.push([...survey(x,z),mm(y)])
   }
   // Aircraft::new takes the first landing. Keep the skid survey and
   // the protected opening in the skyline identical to a return flight.
@@ -110,7 +93,11 @@ export async function access(ground,roof,road){
   const [v]=plots.index.walks
   for(let i=0;i<v.length;i+=6)if(v[i+2]>=2.9)offer(v[i],v[i+1])
   for(const p of road.nodes)if(p.width>=2900)offer(...world(p.x/1000,p.z/1000))
-  const pitches=[],obstacles=barriers(ground),lamps=await lampPosts(pitches)
+  return landings
+}
+
+export async function lighting({elevation,plots}){
+  const pitches=[],lamps=await lampPosts(pitches)
   if(!pitches.length)throw Error('Missing cricket pitch survey')
-  return {terrain:ground.terrain,lamps,obstacles,landings,activities:activities(pitches,elevation,plots.tripods)}
+  return {lamps,activities:activities(pitches,elevation,plots.tripods)}
 }

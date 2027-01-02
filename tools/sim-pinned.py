@@ -20,7 +20,7 @@ BINDING = "src/engine/simulation/protocol.js"
 def overlay(name, inputs, stage):
     """Keep the captured toolchain. Replace only the scene's model and workshop inputs."""
     source = folder(name) / "root"
-    for file in ("tools/sim-world.js", "tools/sim-terrain.js", "tools/sim-roofs.js"):
+    for file in ("tools/sim-world.js", "tools/sim-terrain.js", "tools/sim-survey.js"):
         if file not in inputs:
             raise ValueError(f"Pin {name} lacks {file}. Use a scene created with the simulation compiler.")
     staged = capture(stage)
