@@ -1,5 +1,5 @@
 // Standalone dedicated worker. Release builds load it from a blob URL, so
-// every asset comes from the owner as bytes or an absolute URL.
+// the bootstrap supplies absolute URLs for the immutable release.
 const encoder=new TextEncoder(),decoder=new TextDecoder()
 const frames=[null,null,null]
 let api,handle,layout,interest,waiter,rate=0,suspended=false
@@ -56,21 +56,76 @@ function input(data,call){
     api.ox_free(pointer,size)
   }
 }
-async function load(asset){
-  if(asset instanceof Uint8Array)return asset
-  const response=await fetch(asset.url)
-  if(!response.ok)throw Error('Could not load '+asset.url+' ('+response.status+')')
-  const source=asset.gzip?new Response(response.body.pipeThrough(new DecompressionStream('gzip'))):response
-  return new Uint8Array(await source.arrayBuffer())
+async function stream(url){
+  const response=await fetch(url,{cache:'force-cache'})
+  if(!response.ok)throw Error('Could not load '+url+' ('+response.status+')')
+  return response.body.pipeThrough(new DecompressionStream('gzip'))
 }
-async function open({wasm,city,config}){
-  const [compiled,bytes]=await Promise.all([load(wasm).then(bytes=>WebAssembly.compile(bytes)),load(city)])
+async function compile(url){
+  const response=new Response(await stream(url),{headers:{'Content-Type':'application/wasm'}})
+  return WebAssembly.compileStreaming(response)
+}
+// Inflate directly into the allocation transferred to the solver. A running
+// session may grow WASM memory between two chunks of the roof survey.
+async function inflate(source,size,progress){
+  const pointer=allocate(integer(size,16,256*1024*1024+16))
+  const reader=source.getReader()
+  let offset=0,next=0
+  try{
+    for(;;){
+      const {done,value}=await reader.read()
+      if(done)break
+      view(pointer,size).set(value,offset)
+      offset+=value.length
+      if(progress&&offset>=next){
+        progress(offset)
+        next=offset+1024*1024
+      }
+    }
+    if(offset!==size)throw Error('Incomplete physical survey')
+    return pointer
+  }catch(error){
+    api.ox_free(pointer,size)
+    await reader.cancel()
+    throw error
+  }finally{
+    reader.releaseLock()
+  }
+}
+let prepared,roofSurvey
+async function prepare({wasm,city,size,roofs}){
+  const [compiled,source]=await Promise.all([compile(wasm),stream(city)])
   api=(await WebAssembly.instantiate(compiled)).exports
   if(api.ox_abi()!==2)throw Error('Incompatible Oxford simulation module')
   handle=api.ox_create()
   check(api.ox_describe(handle))
   layout=read()
-  input(bytes,(p,n)=>input(config,(q,m)=>check(api.ox_open(handle,p,n,q,m))))
+  const pointer=await inflate(source,size,offset=>postMessage({type:'city',offset,size}))
+  prepared={compiled,pointer,size}
+  roofSurvey=roofs
+  postMessage({type:'prepared'})
+}
+// Keep the command queue ordered across the first flight or chauffeur
+// request. Ordinary pedestrians and traffic continue on the live clock.
+const usesRoofs=({verb})=>verb==='fly'||verb==='pilot'||verb==='land'||verb==='chauffeur'
+async function installRoofs(){
+  const {url,size}=roofSurvey
+  const pointer=await inflate(await stream(url),size)
+  check(api.ox_roofs_owned(handle,pointer,size))
+  roofSurvey=null
+}
+function open(config){
+  const {compiled,pointer,size}=prepared
+  prepared=null
+  let owned=true
+  try{
+    input(config,(p,n)=>{
+      owned=false
+      check(api.ox_open_owned(handle,pointer,size,p,n))
+    })
+  }finally{
+    if(owned)api.ox_free(pointer,size)
+  }
   return {layout,compiled}
 }
 async function restore(file,fork){
@@ -178,7 +233,8 @@ function pump(){
 }
 async function request({id,op,arg}){
   switch(op){
-    case 'open': return reply(id,await open(arg))
+    case 'prepare': return prepare(arg)
+    case 'open': return reply(id,open(arg))
     case 'close':
       stop()
       reply(id)
@@ -217,6 +273,7 @@ async function request({id,op,arg}){
       publish(true)
       return reply(id,state())
     case 'restore':
+      if(roofSurvey)await installRoofs()
       clearTimeout(timer)
       try{
         await restore(arg.file,arg.fork)
@@ -229,6 +286,7 @@ async function request({id,op,arg}){
       publish(true)
       return reply(id,state())
     case 'enqueue':
+      if(roofSurvey&&arg.some(usesRoofs))await installRoofs()
       input(arg,(p,n)=>check(api.ox_enqueue(handle,p,n)))
       return reply(id,read())
     case 'advance': {

@@ -7,7 +7,7 @@ const height=rig.poseClips*rows
 
 // Restore the packed byte planes once in the loader's buffer. Only the
 // largest channel needs a scratch copy. Meshes share the decoded data.
-function unpack(){
+function unpack(bytes){
   const meshCount=2*rig.levels.length+rig.headLevels*rig.portraits+3+rig.companionPieces+rig.cameraPieces+rig.cricketPieces+rig.townPieces
   const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
   let n=0,offset=bytes.byteOffset+header.byteLength
@@ -35,8 +35,14 @@ function unpack(){
 }
 
 let decoded
+// A published viewer can assemble and light the surrounding streets
+// while the pose sheets are still in flight. Source builds have the bytes.
+export async function prepareWardrobe(){
+  const data=await bytes
+  decoded??=unpack(data)
+}
 export function wardrobe(){
-  const {header,poses:keys,positions,normals,colours,binding,indices}=decoded??=unpack()
+  const {header,poses:keys,positions,normals,colours,binding,indices}=decoded??=unpack(bytes)
   const poses=new T.DataTexture(keys,rig.joints*3,height,T.RGBAFormat,T.HalfFloatType)
   poses.minFilter=poses.magFilter=T.LinearFilter
   poses.needsUpdate=true

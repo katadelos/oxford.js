@@ -1,13 +1,12 @@
 import * as T from 'three'
 import {profile} from '../engine/profile.js'
-import {repeats} from './surfaceCuts.js'
+import {scanCount,scanLayers,scanSheets,packScan} from './scanAtlas.js'
 import {roomArt} from './roomArt.js'
 import {roadMaterials} from '../landscape/sett.js'
 
 // The WebGL ground pass uses all sixteen fragment samplers. Keep the
 // three road finishes alongside the other minerals, before the rooms.
-const cuts=Object.keys(repeats).length
-export const roadLayer=1+cuts+Math.ceil(cuts/4)
+export const roadLayer=1+scanLayers
 function roadPixels(pixels,n){
   const {data,width,depth}=roadMaterials().image
   const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*new T.Color(i/255,0,0).convertSRGBToLinear().r))
@@ -96,27 +95,107 @@ async function sourceScans(){
   return new Uint8Array(await response.arrayBuffer())
 }
 
-// A sheet is four 1024-square grey panels (value, height, dH/du, dH/dv)
-// over four half-width ones (RGB residuals, roughness). Decode at the
-// selected device scale. Data stays linear through upload and mips.
-async function readScans(rooms,texture=new T.DataArrayTexture()){
+async function decodeSheets(pixels,n){
   const bytes=await (import.meta.prebuilt?document.getElementById('terrain').payload('scans.bin'):sourceScans())
-  let at=4+new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)
-  const directory=JSON.parse(new TextDecoder().decode(bytes.subarray(4,at))).scans
-  const names=Object.keys(repeats),count=names.length
-  const n=profile.mineralSize,half=n/2,stride=n*n*4
-  const layers=roadLayer+(rooms?3+24*512*512*4/stride:0)
-  const pixels=new Uint8Array(stride*layers)
-  const canvas=new OffscreenCanvas(2*n,2*n+half)
+  const canvas=new OffscreenCanvas(2*n,2*n+n/2)
   const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false})
-  function decode(name){
-    const end=at+directory[name].bytes
-    const blob=new Blob([bytes.subarray(at,end)],{type:'image/webp'})
-    at=end
-    return createImageBitmap(blob,{colorSpaceConversion:'none',
+  function decode(data){
+    return createImageBitmap(new Blob([data],{type:'image/webp'}),{colorSpaceConversion:'none',
       resizeWidth:canvas.width,resizeHeight:canvas.height,resizeQuality:'high'})
   }
-  let next=decode(names[0])
+  // Decode the next scan while interleaving this one. Keep a single
+  // bitmap in flight alongside the shared readback canvas.
+  const sheets=scanSheets(bytes)
+  let next=decode(sheets.next().value),index=0
+  while(next){
+    const sheet=await next
+    try{ctx.drawImage(sheet,0,0,canvas.width,canvas.height)}
+    finally{sheet.close()}
+    const {value}=sheets.next()
+    next=value&&decode(value)
+    packScan(pixels,ctx.getImageData(0,0,canvas.width,canvas.height).data,n,index++,scanCount)
+  }
+}
+
+// Four scans share one residual layer. Transfer each complete group
+// rather than holding a second copy of the whole material array.
+function scanWorker(pack,n){
+  const width=2*n,height=width+n/2
+  let context,group
+  self.onmessage=async({data:{frame,index,count}})=>{
+    try{
+      context??=new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true,alpha:false})
+      if(!index)group=new Uint8Array((count+1)*n*n*4)
+      const sheet=await createImageBitmap(new Blob([frame],{type:'image/webp'}),{colorSpaceConversion:'none'})
+      try{
+        if(sheet.width!==width||sheet.height!==height)throw Error('Invalid mineral sheet')
+        context.drawImage(sheet,0,0)
+      }finally{sheet.close()}
+      pack(group,context.getImageData(0,0,width,height).data,n,index,count)
+      if(index+1===count)self.postMessage(group,[group.buffer])
+      else self.postMessage(null)
+    }catch(error){self.postMessage({error:error.message})}
+  }
+}
+
+// Admit one length-prefixed WebP at a time. The network can run ahead
+// while the worker decodes, but only one bitmap is ever live.
+async function compactSheets(pixels,n){
+  const source=document.getElementById('terrain')
+  const stream=source.scans
+  delete source.scans
+  const reader=(await stream).getReader()
+  const stride=n*n*4
+  let chunk,offset=0,worker
+  async function take(size){
+    const data=new Uint8Array(size)
+    for(let i=0;i<size;){
+      if(!chunk||offset===chunk.length){
+        chunk=(await reader.read()).value
+        if(!chunk)throw Error('Incomplete compact mineral atlas')
+        offset=0
+      }
+      const length=Math.min(size-i,chunk.length-offset)
+      data.set(chunk.subarray(offset,offset+length),i)
+      offset+=length
+      i+=length
+    }
+    return data
+  }
+  try{
+    for(let i=0;i<scanCount;i++){
+      const size=new DataView((await take(4)).buffer).getUint32(0,true)
+      if(!size||size>2*stride)throw Error('Invalid compact mineral frame')
+      const frame=await take(size)
+      if(!worker){
+        const url=URL.createObjectURL(new Blob(['(',scanWorker.toString(),')(',packScan.toString(),',',n,')'],{type:'text/javascript'}))
+        try{worker=new Worker(url)}
+        finally{URL.revokeObjectURL(url)}
+      }
+      const index=i%4,start=i-index,count=Math.min(4,scanCount-start)
+      const group=await new Promise((resolve,reject)=>{
+        worker.onerror=event=>reject(Error(event.message))
+        worker.onmessage=({data})=>data?.error?reject(Error(data.error)):resolve(data)
+        worker.postMessage({frame,index,count},[frame.buffer])
+      })
+      if(group){
+        pixels.set(group.subarray(0,count*stride),start*stride)
+        pixels.set(group.subarray(count*stride),(scanCount+(start>>2))*stride)
+      }
+    }
+    if(offset!==chunk.length||!(await reader.read()).done)throw Error('Unexpected compact mineral data')
+  }finally{
+    worker?.terminate()
+    reader.releaseLock()
+  }
+}
+
+async function readScans(rooms,texture=new T.DataArrayTexture()){
+  const n=profile.mineralSize,stride=n*n*4
+  const layers=roadLayer+(rooms?3+24*512*512*4/stride:0)
+  const pixels=new Uint8Array(stride*layers)
+  const materials=pixels.subarray(stride,roadLayer*stride)
+  const reading=import.meta.prebuilt&&profile.compact?compactSheets(materials,n):decodeSheets(materials,n)
   const grit=grainPixels()
   if(n===512)pixels.set(grit)
   else{
@@ -128,37 +207,7 @@ async function readScans(rooms,texture=new T.DataArrayTexture()){
     roadPixels(pixels,n)
     roomArt(pixels.subarray(-24*512*512*4),n)
   }
-  for(let index=0;index<count;index++){
-    const sheet=await next
-    try{ctx.drawImage(sheet,0,0,canvas.width,canvas.height)}
-    finally{sheet.close()}
-    // Let the next sheet decode while interleaving this one. Only one
-    // bitmap can be live in addition to the shared readback canvas.
-    if(index+1<count)next=decode(names[index+1])
-    const {data}=ctx.getImageData(0,0,canvas.width,canvas.height)
-    const start=stride*(1+index),row=4*n
-    for(let y=0;y<n;y++){
-      let src=y*2*row,dst=start+y*row
-      for(let x=0;x<n;x++,dst+=4,src+=4){
-        pixels[dst]=data[src]
-        pixels[dst+1]=data[src+row]
-        pixels[dst+2]=data[src+2*stride]
-        pixels[dst+3]=data[src+2*stride+row]
-      }
-    }
-    // Four independently wrapped swatches share one array layer. Each
-    // has its own border. Fade out before mip filtering can cross it.
-    const base=stride*(1+count+(index>>2))+(index&1)*row/2+((index>>1)&1)*stride/2
-    for(let y=0;y<half;y++){
-      let src=4*stride+y*2*row,dst=base+y*row
-      for(let x=0;x<half;x++,dst+=4,src+=4){
-        pixels[dst]=data[src]
-        pixels[dst+1]=data[src+row/2]
-        pixels[dst+2]=data[src+row]
-        pixels[dst+3]=data[src+row*1.5]
-      }
-    }
-  }
+  await reading
   texture.image={data:pixels,width:n,height:n,depth:layers}
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.generateMipmaps=true
@@ -190,6 +239,13 @@ export async function mineralUniform(renderer){
     renderer.domElement.addEventListener('webglcontextrestored',async()=>{
       if(loading)return
       try{
+        if(import.meta.prebuilt&&profile.compact){
+          const source=document.getElementById('terrain')
+          source.scans=fetch(source.asset('compact/scans.bin')).then(response=>{
+            if(!response.ok)throw Error('Cannot reload compact minerals: '+response.status)
+            return response.body.pipeThrough(new DecompressionStream('gzip'))
+          })
+        }
         loading=readScans(true,value)
         await loading
         uniform.restoring=renderer.getContext().isContextLost()

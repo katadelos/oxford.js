@@ -21,8 +21,12 @@ In the app, use `backend.viewport` for pixel dimensions and `backend.setSize` fo
 
 ## From a district to a frame
 
+The illustrated [atlas](../src/viewer/atlas.js) opens from `places.bin`. Choosing a pin selects the first neighbourhood and starts on foot unless the visitor picked a vehicle. The destination screen shows the remaining work. The atlas can reopen to change the pin before the first frame.
+
 The loader imports the decompressed viewer module once the script, `catalogue.bin` and `actors.bin` are ready. The street directory, `streets.bin`, loads in parallel and uses the same records as the [compiled world](build.md#what-the-compiler-produces).
 The `#terrain` element carries asset lookup, the horizon and the promises for the street directory and shared geometry.
+The [worker](../src/engine/simulation/bridgeWorker.js) inflates `simulation.bin` into WebAssembly memory and transfers that allocation to the solver. The [web format](../sim/core/src/city/web.rs) preserves the native city identity for saves. Flight, chauffeur commands and session restore also require `roofs.bin`, the collision survey. Visible roofs and their shadows travel with their buildings.
+
 [`districts`](../src/core/districts.js) prioritises the landing area while `backend.prepare(air)` runs.
 [`cityArchive`](../src/core/cityArchive.js) reconstructs meshes, shared shapes and instances from [worker](../src/core/stream.js) pages.
 The [mesh decoder](../src/world/meshPage.js) reconstructs [vertex normals](../src/core/normalField.js) from the principal triangles and applies exact corrections for seams and authored shading before upload.

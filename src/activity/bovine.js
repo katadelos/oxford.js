@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {stream} from '../core/stream.js'
-import {hereford,jersey,dun,red,piebald,chestnut,roan} from './bovineData.js'
 
 const {sin,cos,abs}=Math
 const {smoothstep:smooth,clamp}=T.MathUtils
@@ -37,7 +36,7 @@ function material(map){
 // The reduced mesh indexes the first vertices of the full mesh. Share
 // surface attributes and the bind pose among the different coat patterns.
 // UV seams split the mesh but retain the welded normals of the sculpt.
-async function stock(model){
+async function stock(model,dairy=false){
   const {body,count,near,distant}=model
   const encoded=await fetch('data:application/gzip;base64,'+body)
   const data=await new Response(encoded.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -59,7 +58,7 @@ async function stock(model){
     // of the nose and jaw hinge stay on the far side of the poll.
     joints[k]=smooth(u+.365*(h-1.11),.491,.868)
     joints[k+1]=smooth(u+.22*(h-1.11),.849,1.026)
-    const lip=model===jersey?.984+.036*(u-1.34):1.034+.225*(u-1.34)
+    const lip=dairy?.984+.036*(u-1.34):1.034+.225*(u-1.34)
     joints[k+2]=smooth(u,1.085,1.317)*(1-smooth(h,lip,lip+.022))
     joints[k+3]=smooth(w,.149,.255)*smooth(h,1.238,1.302)*(1-smooth(h,1.402,1.445))*smooth(u,.854,.953)
     joints[k+4]=part===1?smooth(.932-h,0,.636):0
@@ -84,31 +83,41 @@ async function stock(model){
   }
   return {near:level(count,indices.subarray(0,near)),far:level(distant,indices.subarray(near)),soles,lowest,lipX}
 }
-// Keep the bind poses ready. Decode the five shared hides off the drawing
-// thread when the first pasture arrives, and retire them with its last peer.
-let coats,loading,herds=0
-async function loadCoats(){
-  coats=await Promise.all([chestnut,roan,dun,piebald,red].map(hide))
+// The compiler places stock in the survey. A hosted street only needs
+// the shared bind poses and hides on the first approach to a herd.
+let beef,milk,coats,loading,retryAfter=0
+async function loadHerd(){
+  const {hereford,jersey,dun,red,piebald,chestnut,roan}=import.meta.hosted
+    ?JSON.parse(new TextDecoder().decode(await document.getElementById('terrain').payload('cattle.bin')))
+    :await import('./bovineData.js')
+  ;[beef,milk,coats]=await Promise.all([
+    stock(hereford),stock(jersey,true),Promise.all([chestnut,roan,dun,piebald,red].map(hide))
+  ])
 }
-const [beef,milk]=await Promise.all([stock(hereford),stock(jersey),!import.meta.prebuilt&&loadCoats()])
 export const herdCoats={
   acquire(){
-    herds++
-    return loading??=loadCoats().catch(error=>{
-      herds=0
-      loading=null
-      throw error
-    })
+    if(coats)return
+    if(!loading||retryAfter&&performance.now()>=retryAfter){
+      retryAfter=0
+      loading=loadHerd()
+      // Walkers may first come into range between explicit arrivals.
+      // A failed transfer shouldn't trigger a fresh request every frame.
+      loading.catch(error=>{
+        console.warn('Cattle unavailable',error)
+        retryAfter=performance.now()+5000
+      })
+    }
+    return loading
   },
   dispose(){
-    if(--herds)return
     for(const coat of coats){
       coat.map.dispose()
       coat.dispose()
     }
-    coats=loading=null
+    beef=milk=coats=loading=null
   }
 }
+if(!import.meta.prebuilt)await herdCoats.acquire()
 
 function shape(level){
   const g=new T.BufferGeometry()

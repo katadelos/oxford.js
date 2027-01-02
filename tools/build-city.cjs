@@ -160,7 +160,7 @@ function nodeInputs(files){
   return nodeGraphs.get(key)
 }
 const peopleFile='src/activity/people/assets.js',airFile='src/lighting/airData.js'
-const actorFiles=['src/activity/bovineData.js','src/activity/equineCoat.js','src/activity/equineModel.js']
+const actorFiles=['src/activity/equineCoat.js','src/activity/equineModel.js']
 const unitSource='src/districts/central/highShops.js'
 const nursery='src/landscape/v2/nursery.js'
 let nurseryBundle
@@ -202,7 +202,7 @@ async function bundle(entry,name,gpu=false){
         contents:(await import('../src/lighting/airData.js')).default,loader:'binary'
       }))
       ctx.onLoad({filter:/\/activity\/people\/assets\.js$/},async()=>({
-        contents:viewer?'export default await document.getElementById("terrain").payload("people.bin")':
+        contents:viewer?'export default document.getElementById("terrain").payload("people.bin")':
           (await import('../src/activity/people/assets.js')).default,loader:viewer?'js':'binary'
       }))
       // Share the original encoded meshes and coats across viewer revisions
@@ -224,7 +224,7 @@ async function bundle(entry,name,gpu=false){
     define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
       'import.meta.nodeCompiler':String(city),'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
-      'import.meta.prebuilt':String(viewer)}
+      'import.meta.prebuilt':String(viewer),'import.meta.hosted':String(viewer)}
   })
   if(city){
     graph=result.metafile.inputs
@@ -255,6 +255,12 @@ async function viewer(name,gpu=false){
   const data=await compress(script)
   await fs.promises.writeFile(path.join(site,name),data)
   console.log(name,Math.round(script.length/1024),'KiB,',Math.round(data.length/1024),'KiB compressed')
+}
+
+async function openingMap(){
+  const {source,inputs}=await require('./pack-atlas.cjs')(root)
+  bundleInputs['places.bin']=[...new Set(['tools/pack-atlas.cjs',...inputs])].sort()
+  await fs.promises.writeFile(path.join(site,'places.bin'),await compress(source))
 }
 
 // Test the entire set before restoring any member. A missing neighbour
@@ -639,9 +645,34 @@ function habitat({step,uses,stems,pages}){
 
 // Both the Metal projector and the browser consume these artwork layers.
 const scans='assets/materials/scans.bin'
+const scanAtlas='src/lighting/scanAtlas.js'
 const habitats={botanic:'src/data/botanicHabitat.js',crawley:'src/data/crawleyHabitat.js'}
+// Keep the linear grey panels separate until upload. Packing unrelated
+// channels as RGB before WebP encoding would subsample the relief. Each
+// filtered sheet can be decoded while the next is still arriving.
+async function compactScans(bytes){
+  const {scanSheets}=await import(path.join(root,scanAtlas))
+  const {createCanvas,loadImage}=require('@napi-rs/canvas')
+  const n=512,canvas=createCanvas(2*n,2*n+n/2),ctx=canvas.getContext('2d',{alpha:false})
+  ctx.imageSmoothingQuality='high'
+  const frames=[]
+  for(const sheet of scanSheets(bytes)){
+    const image=await loadImage(sheet)
+    ctx.drawImage(image,0,0,canvas.width,canvas.height)
+    const frame=canvas.encodeSync('webp',80),size=Buffer.alloc(4)
+    size.writeUInt32LE(frame.length)
+    frames.push(size,frame)
+  }
+  return Buffer.concat(frames)
+}
 async function artwork(){
-  await archive(path.join(folder,'scans.bin'),await fs.promises.readFile(path.join(root,scans)))
+  const bytes=await fs.promises.readFile(path.join(root,scans))
+  await archive(path.join(folder,'scans.bin'),bytes)
+  const compact=path.join(folder,'compact/scans.bin')
+  const key=products.scans=createHash('sha256').update(compactScans.toString()).update(bytes)
+    .update(fs.readFileSync(path.join(root,scanAtlas))).update(fs.readFileSync(path.join(root,'src/lighting/surfaceCuts.js'))).digest('hex')
+  if(previousProducts.scans!==key||!restoreFiles([path.relative(temp,compact)]))
+    await archive(compact,await compactScans(bytes))
   for(const [name,file] of Object.entries(habitats))
     await archive(path.join(folder,name+'.bin'),habitat(await import(path.join(root,file))))
 }
@@ -661,8 +692,10 @@ async function main(){
     bundleInputs['rooms.bin']=await nodeInputs(['src/renderers/webgpu/rooms.cjs'])
   }
   await Promise.all([
+    !skip.has('places.bin')&&openingMap(),
     !skip.has('people.bin')&&payload('people.bin',[peopleFile],people=>people.default),
     !skip.has('actors.bin')&&payload('actors.bin',actorFiles,(...actors)=>Buffer.from(JSON.stringify(actors))),
+    !skip.has('cattle.bin')&&payload('cattle.bin',['src/activity/bovineData.js'],data=>Buffer.from(JSON.stringify(data))),
     !skip.has('steps.bin')&&payload('steps.bin',['src/data/footsteps.js','src/data/hoofbeats.js'],
       ({footsteps},{strikes})=>Buffer.from(JSON.stringify({footsteps,strikes}))),
     !skip.has('viewer.bin')&&viewer('viewer.bin'),
@@ -778,7 +811,7 @@ async function city(){
   const inputs=createHash('sha256').update(recipe).update(surveyRecipe).update(coverRecipe).update(fieldRecipe).update(walkRecipe).update(pavementRecipe).update(fittingRecipe)
   // Compiler images are inputs even on a complete hit, when no stage
   // requests them to populate the dependency list for the next build.
-  for(const file of [scans,...Object.values(habitats)]){
+  for(const file of [scans,scanAtlas,'src/lighting/surfaceCuts.js',...Object.values(habitats)]){
     dependencies.add(file)
     inputs.update(fs.readFileSync(path.join(root,file)))
   }

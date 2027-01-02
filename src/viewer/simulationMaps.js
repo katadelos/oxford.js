@@ -1,36 +1,37 @@
 // The atlas works in survey metres, while the catalogue stores each
 // viewpoint in scene coordinates with a heading and pitch in degrees.
-import {atlas} from './atlas.js'
 import {surveyMap,coordinates} from './map.js'
 import {anchorFor} from '../survey/windrushPlaces.js'
 import {grid,angle} from '../survey/southRoads.js'
-import {stationView,stationViews} from '../rail/shuttle.js'
+import {stationView} from '../rail/shuttle.js'
 import {places,viewpoint} from './places.js'
 import {Command,Entity} from '../engine/simulation/protocol.js'
 
 const rad=Math.PI/180
+const $=id=>document.getElementById(id)
+function closeSurvey(){
+  if(!$('blend').hidden)$('survey').click()
+}
 function linked(){
   return places.find(([name])=>anchorFor(name)===location.hash.slice(1))
 }
 
-export function startPlace(){
+export function startPlace(action){
+  if(action==='railway')return stationView
+  if(action==='orbit')return places.find(([name])=>name==='Radcliffe Square from above')
+  if(action==='fly')return places[0]
   return linked()??places.find(([name])=>name==='Carfax')
 }
 
-export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,elevation,simulation}){
-  const $=id=>document.getElementById(id)
+export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,elevation,simulation,guide,start}){
   const canvas=$('view'),splash=$('loading')
-  const guide=atlas(places,place=>visit(place).catch(splash.failed),stationViews)
   const survey=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
     detach()
     nav.visit(x,z,elevation(x,z)+95,angle,-Math.PI/2+.001,0)
   })
-  let destination=0
+  let destination=0,initial=start,follow=false,crossing=false,restoring
   function detach(){
     if($('followPlayer'))$('followPlayer').checked=false
-  }
-  function closeSurvey(){
-    if(!$('blend').hidden)$('survey').click()
   }
   function position(place){
     const [name,x,z]=place
@@ -42,18 +43,28 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     $('earth').href='https://earth.google.com/web/@'+lat+','+lon+',65a,225d,35y,346h,55t,0r'
     return floor
   }
-  async function visit(place,travel){
+  async function visit(place,travel,current){
     const ticket=++destination
-    const ready=towns.destination(place,false)
-    if(ready&&await ready===false||ticket!==destination)return
+    restoring=null
+    // The initial neighbourhood is already ready for a first frame, just
+    // as it is for a direct link. Stream the larger travel radius later.
+    const ready=place!==initial&&towns.destination(place,false)
+    initial=null
+    if(current&&ready){
+      crossing=true
+      guide.stage('Preparing nearby buildings and paths…')
+    }
+    if(ready&&await ready===false||ticket!==destination||current&&!current())return false
     closeSurvey()
     detach()
     const feet=position(place)
     const url=new URL(location.href)
     url.hash=places.includes(place)?anchorFor(place[0]):''
     history.replaceState(null,'',url)
-    if(splash.open)splash.close()
-    canvas.focus()
+    if(!current){
+      if(splash.open)splash.close()
+      canvas.focus()
+    }
     if(['walk','drive','railway','fly'].includes(travel)){
       const [a,b]=grid(place[1],place[2])
       const deck=feet==null?{}:{actor:Entity.PLAYER,value:Math.round(feet*1000)}
@@ -66,9 +77,27 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
       }else if(travel==='drive'){
         await simulation.enqueue({verb:Command.DRIVE,...target,value:$('startVehicle').selectedIndex||1})
       }else await simulation.enqueue({verb:Command.RELOCATE,...target,...deck})
-      $('followPlayer').checked=true
+      if(!current)$('followPlayer').checked=true
     }
+    if(current&&current())follow=!!travel
+    return true
   }
+  function arrive(){
+    crossing=false
+    if(splash.open)splash.close()
+    guide.arrive()
+    $('followPlayer').checked=follow
+    canvas.focus()
+  }
+  $('atlas').addEventListener('close',()=>{
+    // A distant map jump may already have evicted the departure streets.
+    // If the user backs out, keep the last frame while reloading them.
+    if(guide.open||!crossing)return
+    crossing=false
+    const {x,z}=camera.position
+    const ready=restoring=towns.destination(['',x,z],false)
+    ready?.catch(splash.failed).finally(()=>{if(restoring===ready)restoring=null})
+  })
   function chauffeur(){
     if(guide.open)return
     closeSurvey()
@@ -80,14 +109,9 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
   function showMap(){
     if(guide.open)return
     closeSurvey()
-    guide.show(nav.controls.target,false)
-  }
-  function explore(place=places.find(([name])=>name==='Radcliffe Camera'),message){
-    if(guide.open)return
-    closeSurvey()
-    const menu=splash.open
-    guide.explore(place,(p,mode)=>visit(p,mode).catch(splash.failed),
-      menu?splash.menu:()=>canvas.focus(),message,menu?undefined:null)
+    const {x,z}=nav.controls.target
+    guide.explore(['',x,z],(place,mode,current)=>visit(place,mode,current).catch(splash.failed),
+      ()=>canvas.focus(),null,null)
   }
   $('plan').onclick=()=>{detach();nav.north(true)}
   $('closeMap').onclick=closeSurvey
@@ -100,6 +124,7 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     if(e.code==='KeyM')$('survey').click()
   })
   function frame(){
+    if(!splash.open)initial=null
     survey(camera.position,-camera.rotation.y,camera.rotation.x,nav.controls.target)
   }
   function walkHere(){
@@ -109,5 +134,6 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     const [a,b]=grid(x,z)
     return simulation.enqueue({verb:Command.RELOCATE,x:Math.round(a*1000),z:Math.round(b*1000)})
   }
-  return {places,stationView,position,visit,showMap,chauffeur,explore,walkHere,frame}
+  position(start)
+  return {stationView,visit,showMap,chauffeur,walkHere,frame,arrive,get restoring(){return !!restoring}}
 }

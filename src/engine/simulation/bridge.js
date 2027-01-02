@@ -1,25 +1,5 @@
 import {presentation} from './presentation.js'
 
-// Bytes passed at startup transfer to the worker. A URL (or {url,gzip:true})
-// keeps the download and decompression off the render thread.
-function source(asset,transfer){
-  if(typeof asset==='string'||asset instanceof URL||asset?.url){
-    return {url:new URL(asset.url??asset,document.baseURI).href,gzip:!!asset.gzip}
-  }
-  if(asset instanceof ArrayBuffer)asset=new Uint8Array(asset)
-  if(!(asset instanceof Uint8Array))throw Error('Expected a simulation asset URL or bytes')
-  const bytes=asset.byteLength===asset.buffer.byteLength?asset:asset.slice()
-  transfer.push(bytes.buffer)
-  return bytes
-}
-
-function script(asset){
-  if(typeof asset==='string'||asset instanceof URL)return new Worker(asset)
-  const url=URL.createObjectURL(new Blob([asset],{type:'text/javascript'}))
-  try{return new Worker(url)}
-  finally{URL.revokeObjectURL(url)}
-}
-
 // x and z are survey east and south in millimetres. Read a row without
 // allocating objects, e.g. frame.signed[i*frame.stride+frame.offset.x].
 function frame(layout,{count,tick,generation,buffer}){
@@ -32,9 +12,8 @@ function frame(layout,{count,tick,generation,buffer}){
 // to onEvents in order, or holds two batches until events() drains them.
 // A watched frame is borrowed until onFrame returns or its promise settles.
 // sample() gives the caller an owned snapshot for longer-lived work.
-export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,onStop,onError}){
-  const transfer=[],module=source(await wasm,transfer),world=source(await city,transfer)
-  const owner=script(await worker)
+export async function openSimulation({worker,config,onEvents,onFrame,onStop,onError}){
+  const owner=await worker
   let next=1,tick=0n,generation=0,layout,display,closed=false,delivery=Promise.resolve()
   let waiting=0,held=0
   const pending=new Map(),batches=[]
@@ -98,7 +77,7 @@ export async function openSimulation({worker,wasm,city,config,onEvents,onFrame,o
     }else if(data.type==='stop')onStop?.(data.result)
   }
   try{
-    const opened=await ask('open',{wasm:module,city:world,config},transfer)
+    const opened=await ask('open',config)
     layout=opened.layout
     if(onFrame)display=await presentation(opened.compiled,layout)
     Object.freeze(layout.offset)

@@ -1,5 +1,6 @@
 async function loadViewer(){
   const controller=new AbortController()
+  let worker
   async function request(url,priority='auto'){
     // Only immutable release objects use force-cache.
     const options={priority,cache:'force-cache',signal:controller.signal}
@@ -13,8 +14,39 @@ async function loadViewer(){
     return new Response(body.pipeThrough(new DecompressionStream('gzip')),
       {headers:{'Content-Type':'text/javascript'}}).blob()
   }
+  // The physical city is the largest individual download. Inflate straight
+  // into the worker while the viewer parses the catalogue and people. A
+  // session still starts only when the viewer supplies its clock and weather.
+  async function simulation(){
+    const script=await scriptBlob(await request(source.asset('simulation-worker.js'),'high'))
+    if(controller.signal.aborted)return
+    const url=URL.createObjectURL(script)
+    try{worker=new Worker(url)}
+    finally{URL.revokeObjectURL(url)}
+    return new Promise((resolve,reject)=>{
+      worker.onerror=event=>reject(Error(event.message||'Simulation worker failed'))
+      worker.onmessage=({data})=>{
+        if(data.error)return reject(Error(data.error))
+        if(data.type==='city'){
+          source.inflated=data.offset
+          source.onCityProgress?.(data.offset,data.size)
+        }
+        if(data.type==='prepared'){
+          source.inflated=Number(source.dataset.cityBytes)
+          source.onCityProgress?.(source.inflated,source.inflated)
+          resolve(worker)
+        }
+      }
+      worker.postMessage({op:'prepare',arg:{
+        wasm:source.asset('simulation.wasm').href,city:source.asset('simulation.bin').href,
+        size:Number(source.dataset.cityBytes),
+        roofs:{url:source.asset('roofs.bin').href,size:Number(source.dataset.roofBytes)}
+      }})
+    })
+  }
   async function start(script){
     if(controller.signal.aborted)return
+    document.getElementById('loading').stage('Preparing the street survey…')
     const module=URL.createObjectURL(script)
     try{
       await import(module)
@@ -36,8 +68,6 @@ async function loadViewer(){
     else url.searchParams.set('native','0')
     location.assign(url)
   }
-  // The module and horizon unblock the first terrain samples, choice
-  // of landing streets and the illustrated map. Let them finish first.
   const capacity=viewerCapacity()
   source.asset=key=>{
     const file=worldFiles[key]
@@ -55,10 +85,26 @@ async function loadViewer(){
       read.catch(()=>pending.delete(key))
     }
     const result=pending.get(key)
-    if(!preload&&key==='scans.bin')pending.delete(key)
+    if(!preload&&(key==='scans.bin'||key==='cattle.bin'))pending.delete(key)
     return result
   }
+  // The illustrated street plan, place search and travel choices have
+  // no dependency on the renderer, terrain or physical simulation.
+  const splash=document.getElementById('loading')
+  splash.atlas=request(source.asset('places.bin'),'high').then(scriptBlob).then(async script=>{
+    const url=URL.createObjectURL(script)
+    try{return (await import(url)).createAtlas(capacity==='compact')}
+    finally{URL.revokeObjectURL(url)}
+  })
+  // The menu needs only the illustrated plan. Start the rendering code as
+  // soon as Explore opens, while the visitor is still choosing a street.
+  const params=new URLSearchParams(location.search)
+  if(!location.hash&&!params.has('lint')&&!params.has('scenario'))
+    await Promise.all([splash.atlas,splash.intent])
   const script=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(scriptBlob)
+  source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
+  const fields=source.payload(capacity+'/fields.bin')
+  source.simulation=simulation()
   const catalogue=source.payload('catalogue.bin').then(bytes=>{
     Object.assign(worldFiles,JSON.parse(new TextDecoder().decode(bytes)))
     pending.delete('catalogue.bin')
@@ -67,14 +113,15 @@ async function loadViewer(){
     source.actors=JSON.parse(new TextDecoder().decode(bytes))
     pending.delete('actors.bin')
   })
-  const viewer=Promise.all([script,catalogue,actors]).then(([blob])=>start(blob))
-  // Start the rig and field grid while the viewer parses. Local soil follows the eye.
-  source.payload('people.bin')
-  source.payload(capacity+'/fields.bin')
-  source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
-  // Start the largest common material packet alongside module compilation.
-  // Release its bytes as soon as the decoder takes ownership.
-  source.payload('scans.bin',true)
+  // On mobile HTTP/2, the large texture and pose sheets otherwise share
+  // the connection with the very code needed to start Metal compilation.
+  const viewer=Promise.all([script,catalogue,actors]).then(([blob])=>{
+    const people=source.payload('people.bin')
+    if(capacity==='compact')source.scans=request(source.asset('compact/scans.bin'),'low')
+      .then(response=>response.body.pipeThrough(new DecompressionStream('gzip')))
+    else source.payload('scans.bin',true)
+    return Promise.all([start(blob),source.scans,people])
+  })
   const tiles=source.payload('streets.bin').then(bytes=>{
     pending.delete('streets.bin')
     return JSON.parse(new TextDecoder().decode(bytes))
@@ -86,9 +133,10 @@ async function loadViewer(){
     .then(response=>response.arrayBuffer())
   source.city={tiles,shared,asset:source.asset,packet:file=>new URL(file,source.href).href}
   try{
-    await Promise.all([source.horizon,tiles,shared,viewer])
+    await Promise.all([splash.atlas,source.horizon,fields,tiles,shared,source.simulation,viewer])
   }catch(error){
     controller.abort()
+    worker?.terminate()
     throw error
   }
 }

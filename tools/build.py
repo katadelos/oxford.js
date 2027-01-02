@@ -25,8 +25,8 @@ TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
-BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'actors.bin',
-           'steps.bin')
+BUNDLES = ('viewer.bin', 'webgpu.bin', 'places.bin', 'rooms.bin', 'people.bin', 'actors.bin',
+           'cattle.bin', 'steps.bin')
 LINK_TOOLS = {'tools/build-city.cjs', 'tools/district-modules.cjs',
               'tools/district-edit.cjs', 'tools/district-colours.cjs'}
 
@@ -97,25 +97,44 @@ def compile_simulation(directory, manifest, previous, changed, before):
 
 def simulation_bundles(site, previous):
     stage = site.parent
-    # All three payloads use the same gzip transport as viewer.bin. The
-    # logical key, including its original extension, pins the asset in HTML.
+    # Pin the worker, solver, physical city and roof survey to one release.
     resources = {
         'simulation-worker.js': ROOT / 'src/engine/simulation/bridgeWorker.js',
         'simulation.wasm': TARGET / 'wasm32-unknown-unknown/release/oxford_bridge.wasm',
-        'simulation.bin': WORLD / 'world.oxcity',
     }
     bundles, inputs = {}, {}
-    for key, source in resources.items():
-        inputs[key] = stamp(source)
-        if inputs[key] == previous.get('simulation_inputs', {}).get(key):
-            name = previous['bundles'][key]
-            (site / name).hardlink_to(SITE / name)
-            bundles[key] = name
-            continue
+    baker = TARGET / 'release/oxford-bake'
+
+    def reuse(key):
+        name = previous['bundles'][key]
+        (site / name).hardlink_to(SITE / name)
+        bundles[key] = name
+
+    def publish(key, source):
         packed = stage / (key + '.bin')
         packed.write_bytes(compress(source.read_bytes(), compresslevel=6, mtime=0))
         bundles[key] = publish_asset(packed, site)
-    return bundles, inputs
+
+    before = previous.get('simulation_inputs', {})
+    for key, source in resources.items():
+        inputs[key] = stamp(source)
+        if inputs[key] == before.get(key):
+            reuse(key)
+        else:
+            publish(key, source)
+    city = WORLD / 'world.oxcity'
+    surveys = {'simulation.bin': stage / 'web.oxcity', 'roofs.bin': stage / 'web.roofs'}
+    inputs['surveys'] = [stamp(city), stamp(baker)]
+    if inputs['surveys'] == before.get('surveys'):
+        sizes = previous['survey_sizes']
+        for key in surveys:
+            reuse(key)
+    else:
+        subprocess.run([baker, '--web', city, *surveys.values()], check=True)
+        sizes = {key: file.stat().st_size for key, file in surveys.items()}
+        for key, file in surveys.items():
+            publish(key, file)
+    return bundles, inputs, sizes
 
 
 def viewer_assets(html):
@@ -197,7 +216,7 @@ def compile_viewer(site, last, changed, packets):
     world['files'].pop('skyline.bin')
     archives = world['files']
     packets.stage(site, world, lambda name: WORLD / 'objects' / name)
-    bundles, simulation_inputs = simulation_bundles(site, last)
+    bundles, simulation_inputs, sizes = simulation_bundles(site, last)
     streets = site / 'streets.bin'
     streets.write_bytes(compress(compact(world['streets']).encode(), compresslevel=6, mtime=0))
     bundles['streets.bin'] = publish_asset(streets, site)
@@ -207,7 +226,7 @@ def compile_viewer(site, last, changed, packets):
     # Only inline requests that can start before the viewer module runs.
     # Keep the survey catalogue cacheable across viewer and markup edits.
     initial = {key: path for key, path in archives.items()
-               if key.endswith('/fields.bin') or key in ('shared.bin', 'scans.bin')}
+               if key.endswith('/fields.bin') or key in ('shared.bin', 'scans.bin', 'compact/scans.bin')}
     catalog = site / 'catalogue.bin'
     # Keep addresses pinned by the HTML out of the survey catalogue. A
     # street repaint can replace its packet list while keeping this file.
@@ -217,8 +236,18 @@ def compile_viewer(site, last, changed, packets):
     selector = (ROOT / 'src/engine/capacity.js').read_text().replace('export ', '')
     site_html = html.replace(loader, selector + 'const worldFiles=' + compact(initial | bundles) + '\n' + loader)
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
+    # Small screens otherwise decode the full 3840 × 2160 menu photograph
+    # and retain its 32 MiB bitmap under the map. Select before first paint.
+    subprocess.run(['cwebp', '-quiet', '-resize', '1920', '0', '-q', '90', '-m', '2',
+                    site / 'assets/menu.webp', '-o', site / 'assets/menu-small.webp'], check=True)
+    site_html = site_html.replace('</style>', '@media(max-width:960px) and (max-height:960px){'
+                                 '#loading{background-image:url("assets/menu-small.webp")}}\n</style>', 1)
+    # Reserve the final decompressed span before the worker reads its first page.
+    site_html = site_html.replace('id="terrain"', 'id="terrain" '
+                                  f'data-city-bytes="{sizes["simulation.bin"]}" '
+                                  f'data-roof-bytes="{sizes["roofs.bin"]}"')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
-    return dict(bundles=bundles, bundle_inputs=bundle_inputs, simulation_inputs=simulation_inputs,
+    return dict(bundles=bundles, survey_sizes=sizes, bundle_inputs=bundle_inputs, simulation_inputs=simulation_inputs,
                 map_recipe=map_recipe)
 
 
@@ -263,7 +292,7 @@ def sources(survey):
               'terrain.rs', 'cover.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
               'build-city.cjs', 'node-stage.cjs', 'node-runtime.cjs', 'city-store.cjs', 'build-units.cjs', 'unit-light.cjs', 'opening-jobs.cjs', 'district-jobs.cjs',
               'district-modules.cjs', 'district-colours.cjs', 'district-edit.cjs', 'repaint.rs', 'repaint.cjs', 'unit-workers.cjs',
-              'build_assets.py', 'loader.js', 'compiled-world.cjs', 'sim-world.cjs', 'sim-cargo'])
+              'build_assets.py', 'loader.js', 'pack-atlas.cjs', 'compiled-world.cjs', 'sim-world.cjs', 'sim-cargo'])
     result = stamps([ROOT / 'index.html', *(tools / name for name in names),
                      tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
                      tools / 'landscape/compile.mjs', tools / 'landscape/compile.rs'])

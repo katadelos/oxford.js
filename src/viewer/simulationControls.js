@@ -16,7 +16,7 @@ const clock=n=>String(n).padStart(2,'0')
 const hhmm=minute=>clock(Math.floor(minute/60))+':'+clock(minute%60)
 const $=id=>document.getElementById(id)
 
-export function simulationControls(sim,nav,visit,metadata,maps,photograph){
+export function simulationControls(sim,nav,visit,metadata,maps,roofs,photograph){
   const style=document.createElement('style')
   style.textContent=`
     #sessions{width:min(28rem,calc(100vw - 24px));position:fixed;z-index:4;top:calc(var(--top) + 55px);left:50%;transform:translateX(-50%);padding:12px 16px;max-height:calc(100dvh - 100px);overflow:auto}
@@ -264,7 +264,7 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
     }
     canvas.focus()
   })
-  let flightLens=0
+  let flightLens=0,boom=1
   function zoom(factor){
     if(!flying)return nav.zoom(factor)
     flightLens=Math.min(100,Math.max(30,camera.fov*factor))
@@ -573,6 +573,13 @@ export function simulationControls(sim,nav,visit,metadata,maps,photograph){
       kind===Kind.TRAIN?metadata.aisles[vehicle.id-Entity.TRAIN]:mount?.eye
     const view=sim.display.camera(kind,outside,heading,pitch,bearing,vehicle,mount,seat,Number($('rideMotion').value))
     eye.set(x+view[0],y+view[1],z+view[2])
+    if(flying&&outside){
+      const dy=view[1]-1.65
+      const clear=roofs.boom(x,y+1.65,z,view[0],dy,view[2])
+      // Retract immediately on contact and ease back out above the roof.
+      boom=changed||clear<boom?clear:clear+(boom-clear)*Math.exp(-6*dt)
+      eye.set(x+view[0]*boom,y+1.65+dy*boom,z+view[2]*boom)
+    }
     if(!p.parent){
       const {ground,breath,rise}=sim.display.walk,motion=Number(walkMotion.value)
       eye.y+=ground+(motion?breath:0)+(motion===2?rise:0)

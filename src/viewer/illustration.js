@@ -1,83 +1,62 @@
-import {fieldLines} from '../survey/mapFields.js'
-import {leighWalks} from '../survey/evenlodeUplandsSouth.js'
-import {commonPaths,berkshireParcels} from '../survey/berkshireFields.js'
-import {westPaths,woods as westWoods} from '../survey/oxfordWestFields.js'
-import {woods as wythamWoods} from '../survey/eynshamApproach.js'
-import {southCopses} from '../survey/wythamCopses.js'
-import {copses,pine,birch,clumps} from '../survey/southmoorValeWoods.js'
-import {shiltonWoods,lewWoods,nortonWoods} from '../survey/valeWoods.js'
-import {signetWoods} from '../survey/signetFields.js'
-import {outline as copseEdge} from '../survey/eatonCloses.js'
-import {rides} from '../survey/wythamRides.js'
-import {lowerPaths} from '../survey/lowerMeadows.js'
-import {leighWood} from '../survey/lowerFields.js'
-import {suttonPaths} from '../survey/sutton.js'
-import {blenheimLake} from '../data/blenheimLake.js'
-import {streets,eachOutline,valeFootpaths} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
-import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
-import {channels} from '../water/channelLevels.js'
-import {hardwickStreams} from '../survey/hardwick.js'
-import {profile} from '../engine/profile.js'
-import {mainLines} from '../rail/line.js'
-import {extensions} from '../rail/formation.js'
-import {witneyWest,curbridgeBranch} from '../rail/west.js'
-import {formation as bamptonLine} from '../survey/curbridgeValeRail.js'
-import {formation as alvescotLine} from '../survey/burfordValeRail.js'
+
+// Each ink is a sequence of lines. Differences in survey coordinates
+// are zigzag varints, in units of 1/1024 metre.
+function inks(encoded){
+  const bytes=atob(encoded)
+  let cursor=0
+  function read(){
+    let n=0,shift=0,b
+    do{
+      b=bytes.charCodeAt(cursor++)
+      n|=(b&127)<<shift
+      shift+=7
+    }while(b&128)
+    return n
+  }
+  function delta(){
+    const value=read()
+    return (value>>>1)^-(value&1)
+  }
+  function path(closed=false){
+    const ink=new Path2D()
+    let x=0,y=0
+    for(let lines=read();lines>0;lines--){
+      const points=read()
+      for(let i=0;i<points;i++){
+        x+=delta();y+=delta()
+        if(i)ink.lineTo(x/1024,y/1024)
+        else ink.moveTo(x/1024,y/1024)
+      }
+      if(closed)ink.closePath()
+    }
+    return ink
+  }
+  return {woodland:path(true),paths:path(),railway:path(),lakes:path(true),
+    roads:[path(),path()],water:[path(),path(),path()]}
+}
 
 // Print in the survey grid, north up. Widths and tiny roof silhouettes
 // are deliberately exaggerated to keep the town legible at page scale.
-export function illustrationMap(canvas){
+export function illustrationMap(canvas,{lines,clumps},compact,survey){
   const g=canvas.getContext('2d')
   let seed=1902
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  function trace(p,line){
-    p.moveTo(...line[0])
-    for(let i=1;i<line.length;i++)p.lineTo(line[i][0],line[i][1])
+  const {woodland,paths,railway,lakes,roads,water}=inks(lines)
+  const fields=new Path2D()
+  if(survey)for(const line of survey.fieldLines()){
+    fields.moveTo(line[0],line[1])
+    for(let i=2;i<line.length;i+=2)fields.lineTo(line[i],line[i+1])
   }
-  const fields=new Path2D(),roads=[new Path2D(),new Path2D()],water=[new Path2D(),new Path2D(),new Path2D()]
-  function outline(path,line){
-    path.moveTo(line[0],line[1])
-    for(let i=2;i<line.length;i+=2)path.lineTo(line[i],line[i+1])
-  }
-  for(const line of fieldLines())outline(fields,line)
-  const woodland=new Path2D(),paths=new Path2D()
-  for(const line of [leighWood,...wythamWoods,...westWoods,...copses,...pine,...birch]){
-    outline(woodland,line)
-    woodland.closePath()
-  }
-  for(const line of [...southCopses,...berkshireParcels.filter(p=>p.use==='wood').map(p=>p.points),
-    ...signetWoods.map(([line])=>line),...shiltonWoods.map(([line])=>line),
-    ...lewWoods.map(([line])=>line),...nortonWoods.map(([strips])=>copseEdge(strips))]){
-    trace(woodland,line)
-    woodland.closePath()
-  }
-  // A number of through lanes are laid on the farmland itself. Keep
-  // the cart roads continuous and distinguish the dotted ways on foot.
-  for(const {points,width} of [...lowerPaths,...westPaths,...commonPaths,...suttonPaths])
-    trace(width>=2.5?roads[0]:paths,points)
-  for(const {points} of [...rides,...leighWalks])trace(paths,points)
-  for(const street of streets){
-    const [line,width]=street
-    if(line.length)trace(valeFootpaths.has(street)?paths:roads[+(width>7)],line)
-  }
-  const railway=new Path2D()
-  for(const line of [mainLines[0],mainLines[4],...extensions.map(section=>section.down),
-    witneyWest,curbridgeBranch,bamptonLine,alvescotLine])trace(railway,line)
-  for(const {points,width} of reaches)trace(water[width>18?2:width>8?1:0],points)
-  for(const line of channels)trace(water[line[0][2]>11?2:line[0][2]>5?1:0],line)
-  for(const line of hardwickStreams)trace(water[0],line)
-  const lakes=new Path2D()
-  for(const line of [blenheimLake,worcesterLake,hinkseyLake]){trace(lakes,line);lakes.closePath()}
   // Closing a contour can scan the entire path. Close short runs and
   // append them in order so each ink still gets one fill and one stroke.
-  const inks=()=>Array.from({length:4},()=>new Path2D())
-  const blocks=inks()
-  let run=inks(),count=0
+  const blocksByInk=()=>Array.from({length:4},()=>new Path2D())
+  const blocks=blocksByInk()
+  let run=blocksByInk(),count=0
   function append(){
     for(let i=0;i<4;i++)blocks[i].addPath(run[i])
   }
-  eachOutline(shape=>{
+  survey?.eachOutline(shape=>{
     if(shape.length<3)return
     const block=run[Math.floor(rand()*4)]
     for(let i=0;i<shape.length;i++){
@@ -88,7 +67,7 @@ export function illustrationMap(canvas){
     block.closePath()
     if(++count%64===0){
       append()
-      run=inks()
+      run=blocksByInk()
     }
   })
   append()
@@ -129,7 +108,7 @@ export function illustrationMap(canvas){
     g.restore()
   }
   return (cx,cy,scale,w,h)=>{
-    const d=Math.min(devicePixelRatio,profile.compact?1.25:2)
+    const d=Math.min(devicePixelRatio,compact?1.25:2)
     // Canvas dimensions truncate fractions. Round down so a fractional
     // pixel ratio cannot force a new backing store on every drag.
     const width=Math.floor(w*d),height=Math.floor(h*d)

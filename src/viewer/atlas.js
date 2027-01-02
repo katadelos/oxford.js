@@ -1,17 +1,35 @@
-import {loadOutlines} from '../core/districts.js'
 import {angle,grid,world} from '../survey/southRoads.js'
 import {illustrationMap} from './illustration.js'
-import {landmarks,illustration} from './landmarks.js'
-import {journeys} from '../activity/motorRoutes.js'
-import {morris} from '../activity/bullnose.js'
-import {teams} from './horseTeam.js'
 
-export function atlas(places,visit,stations){
+export function atlas(data,compact){
+  const {places,landmarks,art,motors,teams}=data
+  const stations=data.stations.map(i=>places[i])
+  const connected=Promise.withResolvers()
+  let registered,survey
+  // A few addresses have multiple viewpoints with exactly the same name.
+  // The printed index and viewer come from the same release. Free pins
+  // already carry their own coordinates and have no catalogue entry.
+  function resolve(place,catalogue=registered){
+    if(!catalogue||!place)return place
+    const index=places.indexOf(place)
+    if(index<0)return place
+    if(catalogue[index]?.[0]!==place[0])throw Error('Different place catalogue for '+place[0])
+    return catalogue[index]
+  }
+  function connect(visit,catalogue){
+    registered=catalogue
+    connected.resolve(visit)
+  }
+  async function visit(place,mode,current){
+    const go=await connected.promise
+    if(current())return go(resolve(place),mode,current)
+  }
   const $=id=>document.getElementById(id)
   const page=$('atlas'),pins=$('pins'),input=$('find').querySelector('input'),results=$('results')
   const choice=$('choice'),go=$('mapGo'),close=$('closeAtlas'),you=$('you')
   const vehicle=$('startVehicle'),vehicles=[null],drive=$('mapDrive')
-  let fare,trip,railway,launch
+  const notice=$('mapNotice'),journey=$('journey'),loading=$('loading')
+  let fare,trip,railway,launch,pending
   function addVehicles(label,specs){
     const group=document.createElement('optgroup')
     group.label=label
@@ -21,11 +39,11 @@ export function atlas(places,visit,stations){
     }
     vehicle.append(group)
   }
-  addVehicles('Motor cars',[morris,...journeys.map(j=>j.spec).sort((a,b)=>a.make.localeCompare(b.make,'en'))])
+  addVehicles('Motor cars',[motors[0],...motors.slice(1).sort((a,b)=>a.make.localeCompare(b.make,'en'))])
   addVehicles('Horse-drawn',teams)
   vehicle.onchange=()=>{
     const spec=vehicles[vehicle.selectedIndex]
-    $('mapNotice').textContent=''
+    notice.textContent=''
     $('travel').className=spec?spec.kind?'team':'motor':'foot'
     vehicle.title=spec?.make??'On foot'
     if(launch?.driver&&selected&&!choice.hidden)choose(selected)
@@ -42,13 +60,13 @@ export function atlas(places,visit,stations){
   for(const [name,kind,label] of landmarks){
     const place=entries.find(p=>p.name===name)
     if(!place)continue
-    place.art=illustration(kind)
+    place.art=art[kind]
     place.label=label
     if(label)place.alias=simplify(label)
     featured.push(place)
   }
   for(const p of entries)if(p.station&&!p.art){
-    p.art=illustration('train')
+    p.art=art.train
     featured.push(p)
   }
   const others=entries.filter(p=>!p.art)
@@ -190,7 +208,7 @@ export function atlas(places,visit,stations){
     }
     choice.hidden=false
     $('mapPlace').textContent=text
-    $('mapNotice').textContent=message
+    notice.textContent=message
     const action=!drive.hidden&&trip?drive:go
     action.focus({preventScroll:true})
     redraw()
@@ -200,14 +218,42 @@ export function atlas(places,visit,stations){
     launch=null
     page.close()
   }
-  go.onclick=()=>{
+  go.onclick=async()=>{
+    if(fare){
+      page.close()
+      fare.book(trip??selected.place)
+      return
+    }
+    // Let the map release its canvas while the street is being prepared.
+    // Only an explicit change of destination brings the map back.
+    const request=pending={}
+    const current=()=>pending===request&&journey.open&&$('retry').hidden
+    $('journeyPlace').textContent=selected.name
     page.close()
-    if(launch){
-      const {start}=launch
-      launch=null
-      start(selected.place,vehicle.selectedIndex?'drive':'walk')
-    }else if(fare)fare.book(trip??selected.place)
-    else visit(selected.place)
+    if(loading.open)loading.close()
+    journey.showModal()
+    stage('Finding nearby streets…')
+    const ready=await (launch
+      ?launch.start(resolve(selected.place),vehicle.selectedIndex?'drive':'walk',current)
+      :visit(selected.place,'walk',current))
+    if(!current())return
+    if(ready)request.arriving=true
+    stage(ready?'Drawing the street…':'Could not open this street. Choose another place.')
+  }
+  function changePlace(){
+    pending=null
+    journey.close()
+    openMap()
+    go.focus({preventScroll:true})
+  }
+  $('changePlace').onclick=changePlace
+  journey.oncancel=e=>{e.preventDefault();changePlace()}
+  journey.onkeydown=e=>e.stopPropagation()
+  function arrive(){
+    pending=launch=null
+    journey.close()
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('view').animate({opacity:[.5,1]},{duration:160,easing:'ease-out'})
   }
   close.onclick=()=>page.close()
   function locate(){
@@ -338,6 +384,7 @@ export function atlas(places,visit,stations){
     // Drop the town's print paths and paper texture while travelling.
     draw=trip=fare=railway=null
     page.querySelector('canvas').width=0
+    if(pending)return
     if(launch){
       const {back}=launch
       launch=null
@@ -365,7 +412,7 @@ export function atlas(places,visit,stations){
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
     if(itinerary&&!fare&&!flying){
       trip=itinerary
-      railway=trip.stops.map(view=>entries[places.indexOf(view)])
+      railway=trip.stops.map(view=>entries[(registered??places).indexOf(view)])
       const points=trip.points.map(([x,z])=>grid(x,z))
       const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
       const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...ys),south=Math.max(...ys)
@@ -373,15 +420,25 @@ export function atlas(places,visit,stations){
       zoom=Math.max(.012,Math.min((innerWidth-175)/(east-west),(innerHeight-245)/(south-north)))
       $('mapHint').textContent=railway[0].name+' → '+railway.at(-1).name
     }
-    const canvas=page.querySelector('canvas')
-    draw=illustrationMap(canvas)
-    loadOutlines()?.then(()=>{
-      if(!page.open)return
-      draw=illustrationMap(canvas)
-      redraw()
-    })
-    page.showModal()
+    openMap()
+  }
+  function print(){
+    draw=illustrationMap(page.querySelector('canvas'),data,compact,survey)
     redraw()
+  }
+  function detail(){
+    const first=draw,reading=survey?.loadOutlines()
+    reading?.then(()=>{if(page.open&&draw===first)print()})
+    return reading
+  }
+  function outlines(loadOutlines,eachOutline,fieldLines){
+    survey={loadOutlines,eachOutline,fieldLines}
+    if(page.open&&!detail())print()
+  }
+  function openMap(){
+    print()
+    page.showModal()
+    detail()
   }
   function explore(place,start,back,message,current,driver){
     selected=null
@@ -395,8 +452,21 @@ export function atlas(places,visit,stations){
     show({x,z},false)
     if(message){
       if(!launch.menu)here=previous
-      choose(entries[places.indexOf(place)]??entry(place),message)
+      choose(entries[(registered??places).indexOf(place)]??entry(place),message)
     }else pins.focus({preventScroll:true})
   }
-  return {get open(){return page.open},get vehicle(){return vehicles[vehicle.selectedIndex]},show,explore}
+  function stage(message,done,total){
+    if(pending)loading.stage(message,done,total)
+  }
+  const guide={get open(){return page.open||!!pending},get arriving(){return pending?.arriving},stage,
+    get vehicle(){return vehicles[vehicle.selectedIndex]},show,explore,arrive}
+  loading.connectMap(select=>{
+    if(guide.open)return
+    if(!$('blend').hidden)$('survey').click()
+    explore(places.find(([name])=>name==='Radcliffe Camera'),(place,mode,current)=>{
+      select(place)
+      return visit(place,mode,current)
+    },loading.menu)
+  })
+  return {guide,connect,resolve,outlines}
 }

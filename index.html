@@ -82,10 +82,20 @@ body{
 #preferences :is(.mapTools,.links,#developer,#fullscreenError){display:none}
 #loading:has(#preferences:not([hidden])) .front{background:linear-gradient(90deg,#120b08f5,#120b08d9 min(470px,95%),transparent max(70%,780px))}
 #preparing{margin:10dvh 0 auto;font:normal clamp(21px,2vw,36px) var(--face);max-width:min(430px,100%)}
-#preparing progress{display:block;appearance:none;border:0;width:min(70vw,330px);height:3px;margin:0 0 .7em;background:#fff3}
-#preparing progress::-webkit-progress-bar{background:transparent}
-#preparing progress::-webkit-progress-value{background:var(--accent);transition:width .18s}
-#preparing progress::-moz-progress-bar{background:var(--accent)}
+:is(#preparing,#journey) progress{display:block;appearance:none;border:0;width:min(70vw,330px);height:3px;margin:0 0 .7em;background:#fff3}
+:is(#preparing,#journey) progress::-webkit-progress-bar{background:transparent}
+:is(#preparing,#journey) progress::-webkit-progress-value{background:var(--accent);transition:width .18s}
+:is(#preparing,#journey) progress::-moz-progress-bar{background:var(--accent)}
+#journey{
+  --accent:var(--gold);position:fixed;inset:0;margin:0;padding:var(--top) var(--side) var(--bottom);
+  width:100%;height:100%;max-width:none;max-height:none;border:0;background:#172622;color:#fff9e8;
+  text-align:center;font:16px/1.4 system-ui
+}
+#journey[open]{display:grid;place-content:center;justify-items:center}
+#journeyPlace{margin:0 0 14px;max-width:22em;overflow-wrap:anywhere;font:normal clamp(28px,5vw,46px)/1.15 Georgia,serif;outline:none}
+#journey span{min-height:3em;color:var(--gold)}
+#journey progress{margin:0 auto}
+#journey button{margin-top:28px;min-height:44px;padding-inline:20px;border:1px solid var(--line)}
 #retry{display:flex;margin-top:18px;font-size:20px;color:#241509;background:var(--gold)}
 @media(max-aspect-ratio:1/1){
   #loading{--gutter:max(6vw,var(--side));background-position:69% center}
@@ -414,6 +424,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 }
 #atlas.explore #choice>span{margin-right:15px;overflow-wrap:anywhere}
 #mapNotice:not(:empty){display:block;margin-top:3px;color:var(--gold);font:14px/1.35 Georgia;max-width:310px}
+#atlas:not(.explore) #mapNotice{color:var(--ink)}
 #atlas.explore #choice button{font:19px Georgia,serif;min-height:46px;background:var(--gold);color:var(--ink);padding:0 22px}
 #atlas.explore #choice button:is(:hover,:active){background:var(--sheet)}
 #atlas.explore #choice button:focus-visible{outline:1px solid #f6d493}
@@ -491,8 +502,8 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       <button id="closeSettings" class="back">Back</button>
     </section>
     <div id="preparing" hidden>
-      <progress max="100" value="5" aria-label="Loading Oxford"></progress>
-      <span role="status">Loading Oxford…</span>
+      <progress aria-label="Loading Oxford"></progress>
+      <span role="status">Reading Oxford’s streets and landmarks…</span>
       <button id="retry" hidden>Retry</button>
     </div>
     <div id="menuHint">
@@ -840,6 +851,12 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   </div>
   <div id="mapHint">Choose a place to visit</div>
 </dialog>
+<dialog id="journey" aria-labelledby="journeyPlace">
+  <h2 id="journeyPlace" tabindex="-1" autofocus></h2>
+  <span role="status"></span>
+  <progress hidden aria-label="Preparing the street"></progress>
+  <button id="changePlace">Change place</button>
+</dialog>
 <script type="module">
   const memory=document.getElementById('capacity')
   const address=new URL(location.href)
@@ -851,10 +868,13 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     location.assign(url)
   }
   const get=id=>document.getElementById(id)
-  const loading=get('loading'),choices=get('choices'),hint=get('menuHint')
+  const loading=get('loading'),choices=get('choices'),hint=get('menuHint'),journey=get('journey')
   const preferences=get('preferences'),settings=get('settings'),preparing=get('preparing')
   const buttons=[...choices.children]
-  let selected=buttons[0],launch,pending
+  const intent=Promise.withResolvers(),destination=Promise.withResolvers()
+  loading.intent=intent.promise
+  loading.first=destination.promise
+  let selected=buttons[0],launch,openMap,pending
   function screen(panel){
     choices.hidden=hint.hidden=panel!==choices
     preferences.hidden=panel!==preferences
@@ -864,25 +884,46 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     loading.scrollTop=0
   }
   loading.menu=()=>{
+    if(!get('retry').hidden)return
     get('tools').append(settings)
     screen(choices)
     selected.focus()
   }
+  loading.stage=(message,done,total)=>{
+    if(!get('retry').hidden)return
+    const panel=journey.open?journey:preparing
+    const bar=panel.querySelector('progress')
+    bar.hidden=journey.open&&!total
+    if(total){bar.max=total;bar.value=done}
+    else bar.removeAttribute('value')
+    panel.querySelector('span').textContent=message
+  }
   loading.wait=message=>{
-    preparing.querySelector('span').textContent=message
+    if(message)loading.stage(message)
     screen(preparing)
   }
   function choose(action){
+    intent.resolve()
+    if(action==='explore'&&openMap)return openMap()
     if(!launch){
       pending=action
-      loading.wait(action==='explore'?'Opening the map…':'Loading Oxford…')
+      if(action!=='explore')destination.resolve({action})
+      loading.wait(action==='explore'?'Preparing the illustrated street plan…':'Preparing the 3D viewer…')
     }else if(action==='settings'){
       get('closeSettings').before(settings)
       screen(preferences)
       get('time').focus({preventScroll:true})
     }else launch(action)
   }
-  // The title is interactive while the viewer bundle is in flight.
+  // Let the atlas own the transition from choosing a place to seeing it.
+  // The first confirmed pin also selects the initial district downloads.
+  loading.connectMap=show=>{
+    openMap=()=>show(place=>destination.resolve({place}))
+    if(pending==='explore'){
+      pending=null
+      openMap()
+    }
+  }
   loading.connect=play=>{
     launch=play
     if(pending)choose(pending)
@@ -905,15 +946,24 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   }
   loading.oncancel=e=>e.preventDefault()
   get('closeSettings').onclick=loading.menu
-  if(location.hash||address.searchParams.has('lint'))loading.wait('Loading Oxford…')
+  if(location.hash||address.searchParams.has('lint'))loading.wait()
   loading.failed=error=>{
     console.error(error)
+    const retry=get('retry')
+    if(!retry.hidden)return
+    if(get('atlas').open)get('atlas').close()
     const native=get('useWebGPU').checked
-    loading.wait(error.status
+    const message=error.status
       ?'Could not load Oxford (HTTP '+error.status+').'
-      :native&&error.message?error.message.split('\n')[0].slice(0,160):'Oxford could not start. Please try again.')
-    loading.querySelector('progress').hidden=true
-    const retry=loading.querySelector('#retry')
+      :native&&error.message?error.message.split('\n')[0].slice(0,160):'Oxford could not start. Please try again.'
+    if(journey.open){
+      loading.stage(message)
+      get('changePlace').replaceWith(retry)
+      journey.oncancel=e=>e.preventDefault()
+    }else{
+      loading.wait(message)
+      preparing.querySelector('progress').hidden=true
+    }
     retry.onclick=()=>location.reload()
     if(native){
       retry.textContent='Use WebGL'

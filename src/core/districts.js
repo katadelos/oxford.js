@@ -1,3 +1,4 @@
+import {disposeInstanceShape} from './instanceGeometry.js'
 import {streetDirectory} from './streetDirectory.js'
 import {spatialIndex} from './spatial.js'
 import {streamStands} from '../landscape/v2/standPages.js'
@@ -30,6 +31,22 @@ export async function startup(steps,budget=12){
   }
 }
 
+export function retireDistrict(group,detail,shadows){
+  group.removeFromParent()
+  const nodes=new Set()
+  group.traverse(n=>nodes.add(n))
+  detail.remove(group,nodes)
+  shadows.remove?.(nodes)
+  for(const mesh of nodes){
+    if(mesh.isInstancedMesh)mesh.dispose()
+    if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
+    const map=mesh.userData.lazyTexture&&mesh.material.map
+    if(map&&!map.userData.tradePrint)map.dispose()
+  }
+  for(const asset of group.userData.assets)asset.dispose()
+  for(const buffer of group.userData.buffers)buffer.transfer(0)
+}
+
 // Maps and the aircraft share one polygon catalogue. Once walking,
 // keep installation within a small part of a frame.
 let plans,ready=false
@@ -59,8 +76,9 @@ function streamGround(x,z,reserve,reach){
 // Reserve the landing streets first, then work outwards from the camera.
 // A single installer owns the detail index. Keep only a few downloads in
 // flight so a long trip never queues a whole town ahead of its destination.
-export function districts(source,install,retire,failed){
+export function districts(source,install,retire,failed,prepareHerd){
   const shared={shapes:[],paints:[],textures:[]}
+  const herd=[]
   function url(name){
     if(typeof name==='number')return source.packet(tiles[name].packet)
     const key=name==='atlas'?rasterPath(name):name
@@ -131,7 +149,7 @@ export function districts(source,install,retire,failed){
   let resident=0,paused=false,lastAspect=0
   const full=new URLSearchParams(location.search).get('world')==='full'
   let physical,scene,started=false
-  let busy=false,error,target
+  let busy=false,error,target,exposure
   let lastPlan=0,nextRetry=Infinity,lastLens=0,lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
   let pivotX=Infinity,pivotZ=Infinity,dropX,dropZ,committed
   // Include a narrow margin for the error in extrapolating the last
@@ -144,27 +162,44 @@ export function districts(source,install,retire,failed){
   function arrival(tile){
     return tile.kind==='skyline'?480:tile.field?160:tile.structure?buildingRadius:entryRadius
   }
+  // A map visit needs the same street as a direct link. The normal first
+  // frame plan fills the travel radius, including distant desktop detail.
+  function landing(height){
+    const above=Math.max(0,height-2)
+    const street=Math.min(entryRadius,40+above*2)
+    const buildings=Math.min(buildingRadius,120+above*10)
+    const fields=Math.min(720,160+above*4)
+    return tile=>tile.kind==='skyline'?480:tile.field?fields:tile.structure?buildings:street
+  }
   // Uncertain gestures only fetch compressed bytes. Use a separate,
   // bounded queue so cancelling a tilt cannot dispose the active street.
   // The normal installer takes ownership of any outstanding download.
   const packed=new Map(),capacity=profile.preloadBytes
-  let packedSize=0,reserved=0,fetching=0,expected=[]
+  let packedSize=0,reserved=0,fetching=0,expected=[],upcoming=[]
   // Start the layout while the renderer acquires its device. The decoder
   // can fill its bounded page queue without a scene or a graphics context.
   const library=cityArchive(url('shared'),{download:source.shared}),western=open('western')
   const survey=open('oxford'),atlas=open('atlas')
   function fill(){
-    while(fetching<2&&expected.length&&packedSize<capacity){
-      const tile=expected.pop()
+    while(fetching<(upcoming.length?8:2)&&packedSize<capacity){
+      const required=upcoming.length>0
+      const tile=required?upcoming.pop():expected.pop()
+      if(!tile)break
       if(tile.group||tile.read||packed.has(tile.id))continue
       // Reserve the decoded payload size while the transfer is pending.
       // Skip over large packets when only a little room remains.
-      if(packedSize+reserved+tile.bytes>capacity)continue
+      if(packedSize+reserved+tile.bytes>capacity){
+        if(required&&tile.bytes<=capacity){
+          upcoming.push(tile)
+          break
+        }
+        continue
+      }
       reserved+=tile.bytes
       const item={size:0}
       packed.set(tile.id,item)
       fetching++
-      item.download=fetch(url(tile.id),{priority:'low',cache:'force-cache'}).then(response=>{
+      item.download=fetch(url(tile.id),{priority:required?'auto':'low',cache:'force-cache'}).then(response=>{
         if(!response.ok)throw Error('Could not preload '+response.url)
         return response.arrayBuffer()
       }).then(bytes=>{
@@ -209,32 +244,37 @@ export function districts(source,install,retire,failed){
     expected.sort((a,b)=>b.predicted-a.predicted||a.id-b.id)
     fill()
   }
-  async function start([,x,z,,height=1.7],group,builder,plots,streets,progress,populate){
+  async function start(place,group,builder,plots,streets,progress,populate){
     scene=group
     physical=plots.physical=physicalWorld(plots,profile.crowdRadius,(key,state)=>{
       const read=cityArchive(source.asset('physics-'+key+'.bin').href,{survey:true})
       return startup(read({physical:state}),2)
     })
     const lighting={}
-    const planting=streamStands(x,z,true)
-    streamTransport(x,z,true)
-    const inspect=full||new URLSearchParams(location.search).has('lint')
-    streamGround(x,z,true,inspect?Infinity:Math.max(1536,height*4))
-    const ground=reserveTerrain(x,z,inspect)
-    const resources=startup(library({resources:shared}))
+    // While the visitor browses the opening map, restore the shared
+    // catalogue and survey. Only the chosen street needs a terrain window.
     async function state(){
-      await startup(western({group,builder,plots,western:true}))
-      await startup(survey({group,builder,plots}))
-      await physical.reserve(x,z,inspect)
+      await startup(western({group,builder,plots,western:true,physical:{herd}}))
+      await startup(survey({group,builder,plots,physical:{herd}}))
     }
-    async function nearby(){
+    const resources=startup(library({resources:shared}))
+    const layout=Promise.all([state(),startup(atlas({lighting}))])
+    async function arrive([,x,z,,height=1.7]){
+      const inspect=full||(!source.at&&new URLSearchParams(location.search).has('lint'))
+      const planting=streamStands(x,z,true)
+      const light=streamTransport(x,z,true)
+      const surfaces=streamGround(x,z,true,inspect?Infinity:Math.max(1536,height*4))
+      const ground=reserveTerrain(x,z,inspect)
+      const pavement=layout.then(()=>physical.reserve(x,z,inspect))
+      await Promise.all([Promise.all([ground,pavement]).then(populate),nearby(x,z,height,ground),
+        planting,surfaces,light,layout.then(()=>prepareHerd?.(herd,x,z))])
+    }
+    async function nearby(x,z,height,ground){
       const requests=[]
       // At street level start with the immediate blocks and their skyline.
       // The first update fills the normal travel radius, ahead of walking.
       // The full profile can also preload the panorama for elevated viewpoints.
-      const street=Math.min(entryRadius,40+Math.max(0,height-2)*2)
-      const buildings=Math.min(buildingRadius,120+Math.max(0,height-2)*10)
-      const fields=Math.min(720,160+Math.max(0,height-2)*4)
+      const radius=landing(height)
       for(const tile of streetDirectory(await source.tiles)){
         tile.id=tiles.length
         tile.near=tile.kind==='near'
@@ -245,18 +285,24 @@ export function districts(source,install,retire,failed){
         const short=tile.kind!=='skyline'&&!tile.field&&tile.reach>0&&tile.reach<=trimReach
         const index=short?fittings:blocks
         index.add(tile,...tile.bounds)
-        const radius=tile.kind==='skyline'?480:tile.field?fields:tile.structure?buildings:street
-        if(full||distance(tile,x,z)<=radius)requests.push(tile)
+        if(full||distance(tile,x,z)<=radius(tile))requests.push(tile)
       }
       delete source.tiles
       // Start the large painted packets alongside the other streets.
       // Leaving them at the end strands the last download on its own.
       requests.sort((a,b)=>b.bytes-a.bytes)
       for(const tile of requests)working.add(tile)
+      // Begin the next transfers while these installers wait on the terrain
+      // and shared shapes. Only compressed packets can get ahead of them.
+      const width=profile.compact?6:8
+      upcoming=requests.slice(width).reverse()
       let next=0,installed=0
       async function load(){
         while(next<requests.length){
-          const tile=requests[next++],read=open(tile.id)
+          const tile=requests[next++]
+          if(upcoming.at(-1)===tile)upcoming.pop()
+          const read=open(tile.id)
+          fill()
           resident+=tile.cost
           await resources
           await ground
@@ -264,15 +310,12 @@ export function districts(source,install,retire,failed){
           await startup(read({group:district,shared}))
           streets.add(district)
           tile.group=district
-          progress(++installed/requests.length)
+          progress(++installed,requests.length)
         }
       }
-      await Promise.all(Array.from({length:profile.compact?6:8},load))
+      await Promise.all(Array.from({length:width},load))
     }
-    // Streets restore into a separate group. The traffic and pedestrian
-    // networks only need the survey, ground levels and playing fields.
-    const layout=Promise.all([ground,state(),startup(atlas({lighting}))])
-    await Promise.all([layout.then(populate),resources,nearby(),planting])
+    await Promise.all([layout,resources,Promise.resolve(place).then(arrive)])
     lighting.programs=shared.programs
     lighting.courses=shared.courses
     return lighting
@@ -288,14 +331,18 @@ export function districts(source,install,retire,failed){
   let deferred=false,lastOptional=-Infinity
   function plan(){
     queue.length=0
+    const moving=target?.pending&&!target.flight
     // Replan at the next deadline even at rest. Forget retries outside
     // the working set instead of pinning old streets on a timer.
     nextRetry=Infinity
     for(const tile of working){
-      if(tile.read||priority(tile)<Infinity)queue.push(tile)
+      if(tile.read||tile.required||!moving&&priority(tile)<Infinity)queue.push(tile)
       else if(tile.retryAfter>lastPlan)nextRetry=Math.min(nextRetry,tile.retryAfter)
     }
     queue.sort((a,b)=>priority(a)-priority(b)||a.id-b.id)
+    // Keep the wire busy while the small decoder queue installs the
+    // current street. Predicted turns never displace a committed landing.
+    upcoming=queue.filter(tile=>!tile.read&&(tile.required||tile.range===-1)).reverse()
   }
   function resume(){
     if(!busy)pump(false)
@@ -309,9 +356,10 @@ export function districts(source,install,retire,failed){
     try{
       for(;;){
         let active=0
+        const width=target?.pending?(profile.compact?4:6):profile.compact?2:committed?4:3
         for(const tile of queue)if(tile.read)active++
         for(const tile of queue){
-          if(active>=(profile.compact?2:committed||target?.pending?4:3))break
+          if(active>=width)break
           if(tile.read)continue
           // A plan describes the final working set. During a large pan,
           // retiring groups still own their buffers. Charge reads before
@@ -324,6 +372,7 @@ export function districts(source,install,retire,failed){
           tile.read=open(tile.id,resume)
           active++
         }
+        fill()
         if(!active)break
         // The installer owns a single scene index. Reserve it only once
         // a packet and all its shared shapes are ready. One slow request
@@ -343,11 +392,11 @@ export function districts(source,install,retire,failed){
         }
         const group=new T.Group()
         try{
-          await install(group,tile.read({group,shared}))
+          await install(group,tile.read({group,shared}),exposure?.camera)
         }catch(e){
           // No group is attached until its archive has finished. A single
           // unavailable street must not disable streaming for the journey.
-          if(!e.archive)throw e
+          if(!e.archive||exposure)throw e
           resident-=tile.cost
           tile.read=null
           if(tile.required||Number.isFinite(tile.range)){
@@ -377,16 +426,42 @@ export function districts(source,install,retire,failed){
       for(const tile of tiles)tile.required?.resolve(false)
     }finally{
       busy=false
+      if(exposure&&(error||!queue.length))exposure.resolve()
+    }
+  }
+  // A still camera gets the same street selection as a stationary visitor.
+  // There is no frame loop to finish retiring a previous view or to tell the
+  // photographer that the last admitted packet has finished installing.
+  async function inspect(camera,height,range){
+    const {x,z}=camera.position
+    if(error)throw error
+    const ground=Promise.all([streamStands(x,z,true),streamTransport(x,z,true),
+      streamGround(x,z,true,Math.max(2048,height*4))])
+    lastX=Infinity
+    exposure={camera,...Promise.withResolvers()}
+    try{
+      update(x,z,height,range,false,camera)
+      while(cold.length)retireCold()
+      await Promise.all([ground,exposure.promise])
+      if(error)throw error
+    }finally{
+      exposure=null
     }
   }
   function destination([,x,z,,height=1.7],flight){
+    // A second selection can return to the previous street before the
+    // departure queue has emptied. Reconsider all survivors at the new eye.
+    cold.length=0
     const jump=profile.compact&&!flight&&!full&&Math.hypot(origin.x-x,origin.z-z)>2*buildingRadius
     const trip=target={x,z,flight,jump}
+    const radius=flight?arrival:landing(height)
     const tripFailed=error=>target===trip?failed(error):false
     lastX=Infinity
     const waiting=[],crossing=new Set()
     const survey=physical.reserve(x,z)
     if(survey)waiting.push(survey.catch(tripFailed))
+    const cattle=prepareHerd?.(herd,x,z)
+    if(cattle)waiting.push(cattle.catch(tripFailed))
     const trees=streamStands(x,z,true)
     if(trees)waiting.push(trees.catch(tripFailed))
     const lighting=streamTransport(x,z,true)
@@ -396,7 +471,7 @@ export function districts(source,install,retire,failed){
     const ground=reserveTerrain(x,z)
     if(ground)waiting.push(ground.catch(tripFailed))
     for(const tile of tiles){
-      if(tile.group||distance(tile,x,z)>arrival(tile)){
+      if(tile.group||distance(tile,x,z)>radius(tile)){
         // A superseded map jump must not pin a second destination.
         if(tile.required){tile.required.resolve(false);tile.required=null}
         continue
@@ -418,7 +493,6 @@ export function districts(source,install,retire,failed){
     // the departure streets before decoding a second dense neighbourhood.
     // A flight still needs both ends and all the views in between.
     if(jump){
-      cold.length=0
       for(const tile of working){
         tile.range=Infinity
         if(tile.group&&distance(tile,x,z)>arrival(tile)+retention)cold.push(tile)
@@ -668,5 +742,8 @@ export function districts(source,install,retire,failed){
     }while(cold.length&&nodes+cold.at(-1).nodes<=768&&performance.now()<end)
     if(paused&&!busy)pump(false)
   }
-  return {start,update,destination,retireCold,get jumping(){return target?.jump&&target.pending}}
+  function reserveEye(x,z){
+    return Promise.all([physical.reserve(x,z),reserveTerrain(x,z)])
+  }
+  return {start,update,destination,reserveEye,inspect,retireCold,get jumping(){return target?.jump&&target.pending}}
 }

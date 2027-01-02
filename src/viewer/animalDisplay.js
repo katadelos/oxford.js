@@ -1,6 +1,6 @@
 import {Kind,Bits,Unit} from '../engine/simulation/protocol.js'
 import * as T from 'three'
-import {world,C,S} from '../survey/southRoads.js'
+import {grid,world,C,S} from '../survey/southRoads.js'
 import {transportDisplay} from './transportDisplay.js'
 import {catRig} from '../activity/catRig.js'
 import {coats} from '../activity/cats.js'
@@ -19,6 +19,13 @@ import {kilderkin} from '../activity/beerDray.js'
 import {part} from '../rail/engine.js'
 
 const {sin,cos,atan2}=Math
+
+// Cover the draw distance, the grazing circuit and a short approach.
+// A direct arrival waits while nearby street packets are in flight.
+export function prepareHerd(herd,x,z){
+  const [a,b]=grid(x,z)
+  if(herd.some(([u,v])=>(a-u)**2+(b-v)**2<180**2))return herdCoats.acquire()
+}
 
 // Body-space offsets belong to the rig. The bearing, walk distance and
 // whether the animal is grazing are supplied by the committed sample.
@@ -117,7 +124,7 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
   const mill=new T.Group(),goods=new T.Group()
   const [gx,gz]=world(...dockPoint(0,0))
   group.add(mill,goods)
-  let time=0,hides,eye,production,porters,send,receive,millTime,dockTime
+  let time=0,eye,production,porters,send,receive,millTime,dockTime
   function setNearby(nearby){
     production=millProduction(group,nearby,air.photometric)
   }
@@ -180,6 +187,8 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
         continue
       }
       if(p.kind===Kind.MILL){works=p;continue}
+      // In motion, start on the first nearby sample, even behind the eye.
+      if(p.kind===Kind.CATTLE&&herdCoats.acquire())continue
       bounds.radius=p.kind===Kind.DRAY||p.kind===Kind.TRAM?7:p.kind===Kind.PUNT?5:2
       if(p.kind!==Kind.DRAY&&!birds.view.intersectsSphere(bounds))continue
       switch(p.kind){
@@ -223,10 +232,6 @@ export function animalDisplay(scene,air,elevation,shadeActor,metadata,figures,ri
         }
         case Kind.CATTLE:{
           if(d>140)continue
-          if(!hides){
-            hides=herdCoats.acquire().then(()=>{hides=true})
-          }
-          if(hides!==true)continue
           if(!herd.has(p.id))herd.set(p.id,cow(group,elevation,p.id,p.flags===1))
           herd.get(p.id).draw(p,center,u,v,seconds,d)
           break
