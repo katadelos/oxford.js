@@ -189,7 +189,7 @@ export function specimenView(){
     image.src=document.getElementById('treeBark').href
     await image.decode()
     sheet=await createImageBitmap(image)
-    if(!import.meta.prebuilt)setBarkSheet(sheet)
+    if(!import.meta.nursery)setBarkSheet(sheet)
     decoded=true
     pending=false
   }
@@ -211,7 +211,7 @@ export function specimenView(){
       library.set(key,growModel(tree,spec,leaves.material))
       pending=false
     }
-    if(import.meta.prebuilt){
+    if(import.meta.nursery){
       grow??=nursery()
       grow(spec,ready,sheet)
       sheet=undefined
@@ -269,7 +269,7 @@ export function specimenView(){
         item.inFrame=outside<=(item.inFrame?.07*lod.scale.y:0)
         item.distance=d
         close.push(item)
-      }else if(import.meta.prebuilt&&d-range<lead&&!fine.object.children.length){
+      }else if(import.meta.nursery&&d-range<lead&&!fine.object.children.length){
         next=item
         lead=d-range
       }

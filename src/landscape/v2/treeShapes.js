@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {habits} from './stand.js'
 import {random} from './random.js'
+import {evergreenPart} from './ashmoleanEvergreen.js'
 import {timber,sprays} from './treeGeometry.js'
 
 export const pendant=(species,seed)=>species==='pollard'||species==='willow'&&seed>=2728
@@ -139,6 +140,7 @@ export function treeShape(form,points){
   let shape
   switch(form.kind){
     case 'wood':shape=wood(form,points);break
+    case 'ashmolean':shape=evergreenPart(form);break
     case 'field':shape=fieldCrown(form,points);break
     case 'stand':shape=clusterCrown(form,points);break
     default:throw Error('Unknown tree shape '+form.kind)
