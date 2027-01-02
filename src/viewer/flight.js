@@ -59,10 +59,13 @@ export function skyline(nearby){
     cache.set(key,tile)
     return tile
   }
+  function square(x,z){
+    const i=Math.floor(x/48),j=Math.floor(z/48),key=i+j*65536
+    return cache.get(key)??build(key,i,j)
+  }
   function roof(x,z,r=2.85){
     let h=-Infinity
-    const i=Math.floor(x/48),j=Math.floor(z/48),key=i+j*65536
-    const {shapes,cells}=cache.get(key)??build(key,i,j)
+    const {shapes,cells}=square(x,z)
     const nearby=cells[(Math.floor(z/12)&3)*4+(Math.floor(x/12)&3)]
     for(const i of nearby){
       const top=shapes[i]
@@ -71,6 +74,33 @@ export function skyline(nearby){
       if(Math.abs(c*dx+s*dz)<shapes[i+5]+r&&Math.abs(c*dz-s*dx)<shapes[i+6]+r)h=top
     }
     return h
+  }
+  // The rotor clears the court but the outside camera can be eight
+  // metres behind it. Clip its boom against the oriented wall columns.
+  // Each 4 m segment fits inside the middle cell's 3 m query margin.
+  roof.boom=(x,y,z,dx,dy,dz)=>{
+    const margin=.2
+    let reach=1
+    for(let t=.25;t<1;t+=.5){
+      const a=x+t*dx,b=z+t*dz
+      const {shapes,cells}=square(a,b)
+      const nearby=cells[(Math.floor(b/12)&3)*4+(Math.floor(a/12)&3)]
+      for(const i of nearby){
+        const height=shapes[i]+margin-y
+        if(height<Math.min(0,dy*reach)||!shapes[i+7])continue
+        const u=x-shapes[i+1],v=z-shapes[i+2],c=shapes[i+3],s=shapes[i+4]
+        const w=shapes[i+5]+margin,d=shapes[i+6]+margin
+        const px=u*c+v*s,pz=v*c-u*s,vx=dx*c+dz*s,vz=dz*c-dx*s
+        if(!vx&&Math.abs(px)>w||!vz&&Math.abs(pz)>d)continue
+        const left=vx?(-w-px)/vx:-Infinity,right=vx?(w-px)/vx:Infinity
+        const back=vz?(-d-pz)/vz:-Infinity,front=vz?(d-pz)/vz:Infinity
+        const enter=Math.max(0,Math.min(left,right),Math.min(back,front),dy<0?height/dy:0)
+        const exit=Math.min(reach,Math.max(left,right),Math.max(back,front),dy>0?height/dy:1)
+        if(enter<=exit)reach=enter
+      }
+      if(reach<=.5)break
+    }
+    return reach
   }
   // A streamed district can only affect tiles whose original query
   // would have visited it. Keep the aircraft's current square warm.
