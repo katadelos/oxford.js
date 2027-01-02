@@ -186,6 +186,14 @@ impl Simulation {
     pub fn new(city: Arc<City>, config: Config) -> Result<Self, String> {
         Self::initialize(city, config, None)
     }
+    pub fn shared_city(&self) -> Arc<City> {
+        self.city.clone()
+    }
+    pub fn install_web_roofs(&mut self, bytes: Box<[u8]>) -> Result<(), String> {
+        Arc::get_mut(&mut self.city)
+            .ok_or("Cannot install roofs while the physical city is shared")?
+            .install_roofs(bytes)
+    }
     fn initialize(city: Arc<City>, config: Config, origin: Option<Origin>) -> Result<Self, String> {
         config.validate(&city)?;
         let tick = config.start;
@@ -305,6 +313,12 @@ impl Simulation {
             cmd.sequence = self.sequence + 1
         }
         cmd.validate()?;
+        if matches!(
+            cmd.verb.as_str(),
+            command::FLY | command::LAND | command::PILOT | command::CHAUFFEUR
+        ) {
+            self.city.require_roofs()?;
+        }
         if cmd.tick <= self.tick() {
             return Err("Tick already committed".into());
         }
@@ -638,6 +652,7 @@ impl Simulation {
         Ok(bytes)
     }
     pub fn restore(city: Arc<City>, bytes: &[u8], fork: Option<u64>) -> Result<Self, String> {
+        city.require_roofs()?;
         let bytes = bytes
             .strip_suffix(RULES.as_bytes())
             .ok_or("Incompatible simulation rules or damaged session")?;

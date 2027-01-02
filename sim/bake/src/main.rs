@@ -30,8 +30,25 @@ fn matches(file: &Path, binary: &[u8]) -> io::Result<bool> {
 
 fn main() -> Result<(), String> {
     let mut args = env::args_os().skip(1).map(PathBuf::from);
-    let usage = "Usage: oxford-bake WORLD.oxcity [PREVIOUS.oxcity] < WORLD.json";
+    let usage = "Usage: oxford-bake WORLD.oxcity [PREVIOUS.oxcity] < WORLD.json\n       oxford-bake --web INPUT.oxcity OUTPUT ROOF_OUTPUT";
     let output = args.next().ok_or(usage)?;
+    if output == Path::new("--web") {
+        let input = args.next().ok_or(usage)?;
+        let output = args.next().ok_or(usage)?;
+        let roof_output = args.next().ok_or(usage)?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        let city = City::unpack(&fs::read(input).map_err(|e| e.to_string())?)?;
+        let (binary, roofs) = city.web_packet()?;
+        fs::write(&output, &binary).map_err(|e| e.to_string())?;
+        fs::write(&roof_output, &roofs).map_err(|e| e.to_string())?;
+        println!(
+            "{}",
+            serde_json::json!({"world":output,"bytes":binary.len(),"roofs":roof_output,"roofBytes":roofs.len()})
+        );
+        return Ok(());
+    }
     let previous = args.next();
     if args.next().is_some() {
         return Err(usage.into());

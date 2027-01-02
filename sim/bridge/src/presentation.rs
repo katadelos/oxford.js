@@ -366,7 +366,7 @@ pub extern "C" fn ox_present_create() -> *mut OxfordPresentation {
 #[cfg(not(target_arch = "wasm32"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_present_surfaces(h: &mut OxfordPresentation, sim: &crate::OxfordSim) -> i32 {
-    h.city = sim.city.clone();
+    h.city = sim.sim.as_ref().map(|s| s.shared_city());
     if h.city.is_some() { OX_OK } else { OX_ERROR }
 }
 

@@ -9,6 +9,8 @@ pub(crate) mod banks;
 pub(crate) mod roads;
 #[path = "city/services.rs"]
 mod services;
+#[path = "city/web.rs"]
+mod web;
 use roads::{Draft, Pavement, Power};
 
 pub const HZ: u64 = unit::HZ as u64;
@@ -286,6 +288,24 @@ pub struct City {
     pub(crate) space: super::Space,
 }
 
+pub(crate) const ROTOR: i32 = 2850;
+
+pub(crate) fn touches(r: &[i32], x: i32, z: i32, radius: i32) -> bool {
+    let (a, b) = ((x - r[0]) as i64, (z - r[1]) as i64);
+    let (u, v) = (r[2] as i64, r[3] as i64);
+    // Keep the projection at full precision. Truncating each component
+    // to millimetres can close a gap that clears the shoulder by a fraction.
+    let scale = i64::from(UNIT);
+    let reach = i64::from(radius) * scale;
+    let dx = (a * u + b * v).abs() - i64::from(r[4]) * scale;
+    let dz = (b * u - a * v).abs() - i64::from(r[5]) * scale;
+    dx <= reach
+        && dz <= reach
+        && (dx <= 0
+            || dz <= 0
+            || i128::from(dx).pow(2) + i128::from(dz).pow(2) <= i128::from(reach).pow(2))
+}
+
 pub(crate) fn distance(x: i32, z: i32) -> i32 {
     ((x as i64).pow(2) + (z as i64).pow(2)).isqrt() as i32
 }
@@ -342,9 +362,9 @@ pub(crate) fn encode<T: Serialize>(tag: &[u8; 8], value: &T) -> Result<Vec<u8>, 
     bytes[8..16].copy_from_slice(&key.to_le_bytes());
     Ok(bytes)
 }
-pub(crate) fn decode<T: serde::de::DeserializeOwned>(
+pub(crate) fn decode<'a, T: Deserialize<'a>>(
     tag: &[u8; 8],
-    bytes: &[u8],
+    bytes: &'a [u8],
 ) -> Result<(u64, T), String> {
     if bytes.len() < 16 || &bytes[..8] != tag {
         return Err("Unrecognised Oxford format or version".into());
@@ -483,12 +503,11 @@ impl City {
                 return Err(format!("Invalid road vehicle {id}"));
             }
         }
-        for rect in self
-            .obstacles
-            .iter()
-            .map(|r| &r[..])
-            .chain(self.roofs.iter().map(|r| &r[..]))
-        {
+        Self::validate_volumes(&self.obstacles)?;
+        Self::validate_volumes(&self.roofs)
+    }
+    fn validate_volumes<const N: usize>(volumes: &[[i32; N]]) -> Result<(), String> {
+        for rect in volumes {
             if rect.iter().any(|&v| !valid(v))
                 || rect[4] < 0
                 || rect[5] < 0

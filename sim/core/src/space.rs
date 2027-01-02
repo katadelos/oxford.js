@@ -1,5 +1,5 @@
 //! Read-only spatial buckets. Order within a cell is always survey order.
-use crate::{City, UNIT, distance};
+use crate::{City, UNIT, distance, touches};
 use std::collections::{HashMap, HashSet};
 mod road;
 pub(crate) use road::RoadWeather;
@@ -30,6 +30,7 @@ pub(crate) struct Space {
     coarse: Vec<usize>,
     solids: Surfaces,
     roofs: Surfaces,
+    deferred_roofs: bool,
     #[cfg(feature = "workshop")]
     edit: Option<Box<Edit>>,
 }
@@ -88,21 +89,6 @@ impl Surfaces {
     }
 }
 
-fn touches(r: &[i32], x: i32, z: i32, radius: i32) -> bool {
-    let (a, b) = ((x - r[0]) as i64, (z - r[1]) as i64);
-    let (u, v) = (r[2] as i64, r[3] as i64);
-    // Keep the projection at full precision. Truncating each component
-    // to millimetres can close a gap that clears the shoulder by a fraction.
-    let scale = i64::from(UNIT);
-    let reach = i64::from(radius) * scale;
-    let dx = (a * u + b * v).abs() - i64::from(r[4]) * scale;
-    let dz = (b * u - a * v).abs() - i64::from(r[5]) * scale;
-    dx <= reach
-        && dz <= reach
-        && (dx <= 0
-            || dz <= 0
-            || i128::from(dx).pow(2) + i128::from(dz).pow(2) <= i128::from(reach).pow(2))
-}
 #[cfg(feature = "workshop")]
 #[derive(Debug)]
 struct Edit {
@@ -161,10 +147,41 @@ impl City {
 }
 
 impl City {
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        let mut city = Self::unpack(bytes)?;
+    // The worker hands over its input allocation so index construction can
+    // reuse that space. Native hosts lend their mapped city.
+    fn indexed(
+        bytes: impl AsRef<[u8]>,
+        unpack: fn(&[u8]) -> Result<Self, String>,
+    ) -> Result<Self, String> {
+        let mut city = unpack(bytes.as_ref())?;
+        drop(bytes);
         city.space = Space::new(&city)?;
         Ok(city)
+    }
+    pub fn decode(bytes: impl AsRef<[u8]>) -> Result<Self, String> {
+        Self::indexed(bytes, Self::unpack)
+    }
+    pub fn decode_web(bytes: Box<[u8]>) -> Result<Self, String> {
+        let mut city = Self::indexed(bytes, Self::unpack_web)?;
+        city.space.deferred_roofs = true;
+        Ok(city)
+    }
+    pub(crate) fn require_roofs(&self) -> Result<(), String> {
+        if self.space.deferred_roofs {
+            return Err("Load the roof survey first".into());
+        }
+        Ok(())
+    }
+    pub(crate) fn install_roofs(&mut self, bytes: Box<[u8]>) -> Result<(), String> {
+        if !self.space.deferred_roofs {
+            return Err("Roof survey already installed".into());
+        }
+        let roofs = self.unpack_roofs(&bytes)?;
+        drop(bytes);
+        self.space.roofs = Surfaces::new(&roofs)?;
+        self.roofs = roofs;
+        self.space.deferred_roofs = false;
+        Ok(())
     }
 }
 
@@ -190,6 +207,7 @@ impl Space {
             coarse: Vec::new(),
             solids: Surfaces::new(&c.obstacles)?,
             roofs: Surfaces::new(&c.roofs)?,
+            deferred_roofs: false,
             #[cfg(feature = "workshop")]
             edit: None,
         };

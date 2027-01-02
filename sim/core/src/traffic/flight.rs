@@ -1,13 +1,12 @@
 //! A persistent aerial screw. Each voyage is a vertical lift, a level
 //! crossing of the surveyed skyline, and (on request) a vertical descent.
 use super::*;
-use crate::direction;
+use crate::{ROTOR, direction};
 
 use crate::protocol::{entity::AIRCRAFT as SCREW, flight_action::*};
 const DECK: i32 = 520;
 const STEP: u64 = 2 * HZ;
 const SKIDS: i32 = 1450;
-const ROTOR: i32 = 2850;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Aircraft {

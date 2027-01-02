@@ -24,7 +24,6 @@ struct Playback {
 
 #[derive(Default)]
 pub struct OxfordSim {
-    city: Option<Arc<City>>,
     sim: Option<Simulation>,
     generation: u32,
     play: Playback,
@@ -233,8 +232,11 @@ pub extern "C" fn ox_describe(handle: &mut OxfordSim) -> i32 {
 }
 
 /// # Safety
-/// The city and config spans must be readable for the duration of the call.
-#[unsafe(no_mangle)]
+/// Native callers lend both spans for the call. In WebAssembly the city
+/// must be the exact non-empty allocation from ox_alloc, relinquished once
+/// even on error. The config is borrowed and must not overlap that input.
+#[cfg_attr(target_arch = "wasm32", unsafe(export_name = "ox_open_owned"))]
+#[cfg_attr(not(target_arch = "wasm32"), unsafe(no_mangle))]
 pub unsafe extern "C" fn ox_open(
     handle: &mut OxfordSim,
     data: *const u8,
@@ -243,15 +245,34 @@ pub unsafe extern "C" fn ox_open(
     len: u32,
 ) -> i32 {
     handle.run(|h| {
+        #[cfg(not(target_arch = "wasm32"))]
+        let input = unsafe { bytes(data, size)? };
+        #[cfg(target_arch = "wasm32")]
+        let input = unsafe { wasm::take_input(data, size)? };
         let config = if len == 0 {
             Config::default()
         } else {
             decode(unsafe { bytes(config, len)? })?
         };
-        let city = Arc::new(City::decode(unsafe { bytes(data, size)? })?);
-        let sim = Simulation::new(city.clone(), config)?;
-        h.city = Some(city);
+        #[cfg(not(target_arch = "wasm32"))]
+        let city = Arc::new(City::decode(input)?);
+        #[cfg(target_arch = "wasm32")]
+        let city = Arc::new(City::decode_web(input)?);
+        let sim = Simulation::new(city, config)?;
         h.replace(sim);
+        Ok(OX_OK)
+    })
+}
+
+/// # Safety
+/// The roof survey must be the exact non-empty allocation from ox_alloc,
+/// relinquished once even on error.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ox_roofs_owned(handle: &mut OxfordSim, data: *const u8, size: u32) -> i32 {
+    handle.run(|h| {
+        let input = unsafe { wasm::take_input(data, size)? };
+        h.world()?.install_web_roofs(input)?;
         Ok(OX_OK)
     })
 }
@@ -267,7 +288,7 @@ pub unsafe extern "C" fn ox_restore(
     tick: u64,
 ) -> i32 {
     handle.run(|h| {
-        let city = h.city.clone().ok_or("Open a physical city first")?;
+        let city = h.world()?.shared_city();
         let sim = Simulation::restore(
             city,
             unsafe { bytes(data, size)? },
@@ -431,12 +452,24 @@ pub extern "C" fn ox_count(handle: &OxfordSim) -> u32 {
     handle.poses.len() as u32
 }
 
-// Native callers pass their own input directly. The worker allocates a single
-// transient input in linear memory and releases it even on decode failure.
+// Native callers pass their own input directly. The worker transfers its
+// survey allocations and borrows memory for other commands.
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use std::alloc::{Layout, alloc, dealloc};
     use std::ptr;
+
+    pub(super) unsafe fn take_input(data: *const u8, size: u32) -> Result<Box<[u8]>, String> {
+        if size == 0 || data.is_null() {
+            return Err("Missing city input".into());
+        }
+        Ok(unsafe {
+            Box::from_raw(ptr::slice_from_raw_parts_mut(
+                data.cast_mut(),
+                size as usize,
+            ))
+        })
+    }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn ox_alloc(size: u32) -> *mut u8 {
