@@ -27,7 +27,7 @@ inline float2 weatherFace(Surface s,float3 axis,float3 n,float3 px,float3 py,
                           depth2d<float> overhead,texture2d_array<half> materials,
                           thread float3& rgb,thread float& roughness) {
     bool masonry=(s.kind>=1 && s.kind<=4) || (s.kind>=12 && s.kind<=14) || (tag>=9 && tag<=14);
-    bool timber=tag==1 || tag==2 || tag==17 || tag==18;
+    bool timber=tag==1 || tag==2 || tag==17 || tag==18 || tag==19 || tag==25 || tag==28;
     bool metal=tag==3 || tag==5 || tag==6 || tag==15;
     if(!(masonry || timber || metal) || d>=84.f || h<-.15f) return float2(open);
 

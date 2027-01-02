@@ -5,9 +5,12 @@ import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/instanceGeometry.js'
 import {world} from '/src/survey/southRoads.js'
 import {aim} from './oxcamera.js'
+import {trimSurvey} from '/src/landscape/earthworks.js'
 import {carriagewayHeight} from '/src/landscape/terrain.js'
 import {laneWindow} from '/src/landscape/v2/fieldMap.js'
 import {environment} from '/src/lighting/environment.js'
+import {adaptation,vision} from '/src/lighting/vision.js'
+import {studyTransport} from '/src/lighting/transport.js'
 import {contactShade} from '/src/lighting/contact.js'
 import {daylight} from '/src/lighting/daylight.js'
 import {cameraKey,drawTree} from './oxgeometry.js'
@@ -23,11 +26,12 @@ async function ground([a,b],plan){
   root.userData.near=(u,v,U,V)=>Math.max(u,U)>w-30&&Math.min(u,U)<e+30&&Math.max(v,V)>n-30&&Math.min(v,V)<s+30
   if(plan)(await import('./oxstreet.js')).pave(root,plotscape,plan)
   else root.userData.pavement=plotscape(root).pavement
-  const span=Math.max(320,Math.ceil(Math.hypot(e-w,s-n)+100)),steps=span
-  const geometry=new T.PlaneGeometry(span,span,steps,steps).rotateX(-Math.PI/2).translate(Math.round(x)+.5*(span%2),0,Math.round(z)+.5*(span%2))
+  const span=Math.max(320,Math.ceil(Math.hypot(e-w,s-n)+100))
+  const geometry=new T.PlaneGeometry(span,span,span,span).rotateX(-Math.PI/2).translate(Math.round(x)+.5*(span%2),0,Math.round(z)+.5*(span%2))
   geometry.deleteAttribute('uv')
   const positions=geometry.attributes.position
   for(let i=0;i<positions.count;i++)positions.setY(i,carriagewayHeight(positions.getX(i),positions.getZ(i)))
+  trimSurvey(geometry,carriagewayHeight)
   geometry.computeVertexNormals()
   const material=new T.MeshLambertMaterial()
   material.name='Oxford ground'
@@ -195,12 +199,15 @@ function frame(model,face,name,aspect,part,pavement,units,saved,cutY,plane,shot)
 
 // Workshop frames and cuts have no temporal history. Resolve contact
 // shade once from their own depth, keeping the exact inspection camera.
-function inspectionPass(renderer){
+function inspectionPass(renderer,air){
+  const eye=adaptation(air,false)
+  const pass=air.studyPass={value:0}
+  const metered={value:true}
   const target=new T.WebGLRenderTarget(1,1,{samples:4,colorSpace:T.SRGBColorSpace,
     depthTexture:new T.DepthTexture(1,1)})
   const pixel=new T.Vector2(),inverse=new T.Matrix4()
   const material=new T.ShaderMaterial({
-    uniforms:{image:{value:target.texture},depth:{value:target.depthTexture},inverseLens:{value:inverse},pixel:{value:pixel}},
+    uniforms:{pupil:eye.pupil,night:air.darkAdaptation,pass,metered,image:{value:target.texture},depth:{value:target.depthTexture},inverseLens:{value:inverse},pixel:{value:pixel}},
     depthTest:false,depthWrite:false,
     vertexShader:`
       varying vec2 coord;
@@ -208,6 +215,9 @@ function inspectionPass(renderer){
     `,
     fragmentShader:`
       varying vec2 coord;
+      ${vision}
+      uniform int pass;
+      uniform bool metered;
       uniform highp sampler2D image,depth;
       uniform mat4 inverseLens;
       uniform vec2 pixel;
@@ -222,17 +232,18 @@ function inspectionPass(renderer){
       ${contactShade(24)}
       void main(){
         gl_FragColor=texture2D(image,coord);
-        if(texture2D(depth,coord).r<1.){
+        if((pass==0||pass==6)&&texture2D(depth,coord).r<1.){
           vec4 local=contactLight(point(coord),gl_FragColor.rgb);
-          gl_FragColor.rgb=local.rgb*(1.-local.a);
-        }
+          gl_FragColor.rgb=pass==6?vec3(1.-local.a):local.rgb*(1.-local.a);
+        }else if(pass==6)gl_FragColor.rgb=vec3(1.);
+        if(metered&&pass==0)gl_FragColor.rgb=eyeResponse(gl_FragColor.rgb);
         #include <colorspace_fragment>
       }
     `
   })
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material),screen=new T.OrthographicCamera()
   quad.frustumCulled=false
-  return (scene,camera)=>{
+  return (scene,camera,adapt)=>{
     const {width,height}=renderer.domElement
     pixel.set(1/width,1/height)
     inverse.copy(camera.projectionMatrixInverse)
@@ -240,6 +251,9 @@ function inspectionPass(renderer){
     renderer.setRenderTarget(target)
     try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
     const {calls,triangles}=renderer.info.render
+    metered.value=adapt
+    eye.draw(renderer,target.texture,target.depthTexture,true)
+    renderer.setRenderTarget(null)
     renderer.render(quad,screen)
     return {calls,triangles}
   }
@@ -248,8 +262,10 @@ function inspectionPass(renderer){
 export function viewer(){
   const scene=new T.Scene(),canvas=$('view'),time=$('time'),weather=$('weather')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true})
-  const inspect=inspectionPass(renderer)
   const air=environment(scene,renderer)
+  const inspect=inspectionPass(renderer,air.uniforms)
+  let automatic=true
+  studyTransport(air.uniforms,renderer)
   air.quality({street:46,town:135,shadow:1024,range:1})
   time.value='Midday'
   weather.value='Clear'
@@ -396,6 +412,36 @@ export function viewer(){
       row.append(label,input)
       panel.append(row)
     }
+    const output=document.createElement('select')
+    output.setAttribute('aria-label','Lighting pass')
+    for(const name of ['Lit','Albedo','Normals','Roughness','Direct sun','Indirect light','Contact','Local lights'])
+      output.add(new Option(name))
+    output.onchange=()=>{air.uniforms.studyPass.value=output.selectedIndex;draw(active)}
+    const exposure=document.createElement('input'),label=document.createElement('label')
+    exposure.type='checkbox';exposure.checked=automatic
+    exposure.onchange=()=>{automatic=exposure.checked;draw(active)}
+    label.append(exposure,'Adapt exposure')
+    panel.append(output,label)
+    let ends
+    const section=document.createElement('button'),reverse=document.createElement('button')
+    section.textContent='Section along measurement'
+    reverse.textContent='Reverse section'
+    section.disabled=reverse.disabled=true
+    function lookAcross(sign){
+      const [a,b]=ends,along=b.clone().sub(a).setY(0)
+      const centre=a.clone().lerp(b,.5)
+      const {camera}=active
+      const distance=Math.max(.5,camera.position.distanceTo(controls.target))
+      const normal=new T.Vector3(-along.z,0,along.x).setLength(distance*sign)
+      camera.position.copy(centre).add(normal)
+      controls.target.copy(centre)
+      cut.value=100
+      controls.update()
+      controls.dispatchEvent({type:'change'})
+    }
+    section.onclick=()=>lookAcross(1)
+    reverse.onclick=()=>lookAcross(-1)
+    panel.append(section,reverse)
     document.querySelector('aside').append(panel)
     measure=panel.querySelector('output')
     const [slice,angle]=panel.querySelectorAll('input')
@@ -433,7 +479,9 @@ export function viewer(){
       if(!point)return
       panel.open=true
       if(!anchor){anchor=point;measure.textContent='Select second point';return}
-      const delta=point.sub(anchor)
+      const delta=point.clone().sub(anchor)
+      ends=[anchor,point]
+      section.disabled=reverse.disabled=Math.hypot(delta.x,delta.z)<.001
       measure.textContent=Math.round(delta.length()*1000)+' mm · rise '+Math.round(delta.y*1000)+' mm · plan '+Math.round(Math.hypot(delta.x,delta.z)*1000)+' mm'
       anchor=null
     })
@@ -534,16 +582,16 @@ export function viewer(){
       // must not change which runs survive in this particular view.
       select(camera,true,pixels,1,null)
       select(camera,true,pixels,1,null)
-      lights.deposits.update(camera.position,select.nearby)
+      lights.deposits.update(camera.position,select.nearby,null)
     }else lights.deposits.update(camera.position,(_x,_z,_radius,visit)=>{
       for(const root of current)root.traverse(o=>{if(o.isMesh)visit(o)})
     })
     lights.shadows.render(camera,lights.shadows.select(camera),[])
-    return inspect(scene,camera)
+    return inspect(scene,camera,automatic&&!!display.parent)
   }
   function show(model,face,name,saved,onChange){
     controls?.dispose()
-    if(subject&&!cut)junctionTools()
+    if(!cut)junctionTools()
     if(cut){cut.value=0;anchor=null;measure.textContent=''}
     const {clientWidth:w,clientHeight:h}=canvas.parentElement
     renderer.setSize(w,h,false)
@@ -580,7 +628,14 @@ export function viewer(){
       if(hits[i])continue
       const begin=performance.now()
       illuminate(light)
+      await air.settle()
       if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
+      if(view.ground!=null){
+        const {camera}=view
+        camera.updateMatrixWorld()
+        select(camera,true,h,1,null)
+        await lights.deposits.settleAt(camera.position,select.nearby)
+      }
       const colour=draw(view)
       const rendered=performance.now()
       tile.png=canvas.toDataURL().split(',')[1]
@@ -606,6 +661,7 @@ export function viewer(){
       const target=camera.getWorldDirection(new T.Vector3()).multiplyScalar(9).add(camera.position)
       const name=pose.time==='Night'?'night':'street'
       illuminate(pose)
+      await air.settle()
       const view={camera,target,name,dusk:!!air.uniforms.dusk.value,ground,above}
       const style=[req.style,plan.key,pose.time,pose.weather,w,h,ground,above]
       const key=cameraKey(sources,view,{...req,style},name,air.uniforms.sunDir.value)
@@ -625,6 +681,7 @@ export function viewer(){
         street?.userData.pavement,sources,req.cameras?.[name],req.cutY,req.plane,study?.shots[name])
       const light={time:name==='night'?'Night':'Midday',weather:'Clear'}
       illuminate(light)
+      await air.settle()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)
       const tile={name,span:view.span,above:view.above,key,camera:view.pose}
       if(view.caption)tile.caption=view.caption

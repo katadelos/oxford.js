@@ -391,6 +391,11 @@ fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,cover:f
   if(id==13.){dry=dryFlint;layer=layerFlint;}
   if(timber){dry=select(dryPaint,dryTimber,id==2.);layer=select(layerPaint,layerOak,id==2.);}
   if(metal){dry=select(select(dryLead,dryIron,id==3.),dryBrass,id==5.);layer=select(layerMetal,layerLead,id==6.||id==15.);}
+  if(id==5.){layer=layerBrushed;}
+  if(id==20.){dry=dryBuffed;layer=layerBrushed;}
+  if(id==23.){dry=dryLeather;layer=layerLeather;}
+  if(id==24.){dry=dryLinen;layer=layerLinen;}
+  if(id==26.){dry=dryCeramic;layer=layerCeramic;}
   // Project on fixed metric planes. Interpolating an azimuth on a
   // rounded moulding used to sweep the sample across the entire map.
   let w=abs(dx)+abs(dy);
@@ -462,7 +467,7 @@ fn pavingFinish(n:vec3f,t:vec3f,uv:vec2f,width:vec2f,slab:vec2f,laid:bool,fade:f
 // Follow each board through its own frame. Roll the paint off the arris
 // before exposing wood. Loss is concentrated at the foot and drip line.
 fn boardFinish(n:vec3f,t:vec3f,face:vec2f,size:vec2f,fade:f32,paint:bool,phase:f32,h:f32,runoff:f32,
-    sx:vec2f,sy:vec2f,dx:vec3f,dy:vec3f,formed:bool)->Fabric{
+    sx:vec2f,sy:vec2f,dx:vec3f,dy:vec3f,formed:bool,varnish:bool)->Fabric{
   // A loft already has metric coordinates and a physical edge profile.
   let extent=select(size,vec2f(1.),formed);
   let wide=extent.x>=extent.y;
@@ -470,7 +475,7 @@ fn boardFinish(n:vec3f,t:vec3f,face:vec2f,size:vec2f,fade:f32,paint:bool,phase:f
   let width=max(vec2f(.0002),(abs(sx)+abs(sy))*extent);
   let span=select(width.yx,width,wide);
   let offset=vec2f(1.49,.69)*select(phase,0.,formed);
-  let wood=select(layerPlank,layerOak,paint);
+  let wood=select(layerPlank,layerOak,paint||varnish);
   var split=cutSample(local+offset,span,wood);
   if(!paint&&max(span.x,span.y)<.012){
     let fine=1.-smoothstep(.002,.012,max(span.x,span.y));

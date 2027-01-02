@@ -1,3 +1,4 @@
+import {chequersHead} from './chequersHead.js'
 import {boffin} from './queenBoffin.js'
 import {marketVaults} from './marketVaults.js'
 import {lodgingHouse} from './sheafPassage.js'
@@ -153,6 +154,7 @@ export function emitPremises({site:location,offset,width:w,depth:d,plot}){
   const frame=site(...location)
   const s=offset?face(frame,...offset):frame
   const {id,shop:tenant,levels,bays,eaves:h,wall,recess=0}=plot,rise=plot.rise??d*.132
+  if(id==='high-street/131'||id==='high-street/132'||id==='high-street/chequers-passage')return chequersHead(s,w,plot)
   if(plot.paired)return lodgingHouse(s,w,plot)
   if(id==='queen-street/boffin')return boffin(s,w,d)
   if(id==='high-street/134')return marketVaults(s,w,d,plot)

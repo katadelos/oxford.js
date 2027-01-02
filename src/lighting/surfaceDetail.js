@@ -162,7 +162,7 @@ export const exposedFinish=`
       boardWidth=panel.z>=panel.w?panelWidth:panelWidth.yx;
     #endif
     #if defined(FINISH) && !defined(RESOLVE)
-      if(materialTag>=17&&materialTag<=19){
+      if((materialTag>=17&&materialTag<=19)||materialTag==28||materialTag==29){
         board=vec3(vCutUV,0.);
         boardWidth=fwidth(vCutUV);
       }
@@ -263,13 +263,33 @@ export const exposedFinish=`
         normal=normalize(normal-mat3(viewMatrix)*vec3(rock.b,0.,rock.a)*distanceFade*(.84-.43*tread));
         intrinsicUptake=.54+.27*trap-.12*tread;
         polish=distanceFade*clamp((clay?.31:.22)-.72*stoneFace.a+.21*tread-.11*trap,.02,.75);
-      }else if(materialTag==20||materialTag==21){
+      }else if(materialTag==27){
+        vec2 st=face.y>.7?site.xz:face.x>face.z?site.zy:site.xy;
+        vec2 w=face.y>.7?footprintM.xz:face.x>face.z?footprintM.zy:footprintM.xy;
+        float detail=1.-smoothstep(.001,.009,max(w.x,w.y));
+        vec4 pits=surfaceSample(st*4.7,w*4.7);
+        vec3 slope=face.y>.7?vec3(pits.b,0.,pits.a):face.x>face.z?vec3(0.,pits.a,pits.b):vec3(pits.ba,0.);
+        normal=normalize(normal-mat3(viewMatrix)*slope*.12*detail);
+        diffuseColor.rgb*=1.+.12*detail*pits.r;
+        intrinsicUptake=.043;
+        polish=distanceFade*(.24-.12*detail*pits.g);
+      }else if(materialTag==29){
+        float width=max(boardWidth.x,boardWidth.y);
+        vec4 fibre=surfaceSample(board.xy*5.,boardWidth*5.);
+        float radius=length(board.xy)+.002*fibre.r;
+        float rings=sin(radius*1450.+1.6*sin(radius*104.));
+        float detail=1.-smoothstep(.0006,.003,width);
+        diffuseColor.rgb*=1.-distanceFade*(.085+.14*fibre.r+.099*detail*rings);
+        intrinsicUptake=.67;
+        polish=.13*distanceFade;
+      }else if(materialTag==21){
         intrinsicUptake=.04;
-        polish=distanceFade*(materialTag==20?.96:.87);
-      }else if((materialTag==1||materialTag==2||(materialTag>=17&&materialTag<=19))&&board.z>=0.){
+        polish=distanceFade*.87;
+      }else if((materialTag==1||materialTag==2||materialTag==25||materialTag==28||(materialTag>=17&&materialTag<=19))&&board.z>=0.){
         bool painted=materialTag==1||materialTag==17;
         vec4 dry=painted?dryPaint:dryTimber;
-        vec3 wood=painted?layerOak:layerPlank;
+        bool varnish=materialTag==25||materialTag==28;
+        vec3 wood=painted||varnish?layerOak:layerPlank;
         vec4 split=cutSample(board.xy,boardWidth,wood);
         // Long cuts carry the colour, knots and gloss. Keep only the
         // fine torn fibres of the shorter saw cut along the same grain.
@@ -289,7 +309,7 @@ export const exposedFinish=`
         diffuseColor.rgb*=max(vec3(.24),1.+distanceFade*(tone-.14*board.z-.12*wear));
         if(painted)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.144,.074),clamp(distanceFade*wear*loss*.48,0.,1.));
         intrinsicUptake=mix(dry.y,dryTimber.y,clamp(wear*loss,0.,1.));
-        vec2 rise=dry.z*(painted?.45*split.ba+.55*coat.ba:split.ba);
+        vec2 rise=(varnish?.23:1.)*dry.z*(painted?.45*split.ba+.55*coat.ba:split.ba);
         vec3 tx=-dFdx(vViewPosition),ty=-dFdy(vViewPosition);
         vec3 u=cross(ty,normal),v=cross(normal,tx);
         float area=dot(tx,u);
@@ -298,7 +318,7 @@ export const exposedFinish=`
         relief+=distanceFade*(.00063*split.g-.0012*board.z);
         polish=distanceFade*clamp(1.-dry.x-finish.a+.08*split.g-.13*wear,0.,1.);
       }else if(materialTag!=0){
-        bool timber=materialTag==1||materialTag==2;
+        bool timber=materialTag==1||materialTag==2||materialTag==25;
         bool metal=materialTag==3||materialTag==5||materialTag==6||materialTag==15;
         bool stone=materialTag==9||materialTag==10||materialTag==14;
         vec4 dry=dryAshlar;
@@ -308,8 +328,13 @@ export const exposedFinish=`
         if(materialTag==7||materialTag==11){dry=dryBrick;layer=materialTag==7?layerClay:layerBrick;}
         if(materialTag==4||materialTag==22){dry=drySlate;layer=layerSlate;}
         if(materialTag==13){dry=dryFlint;layer=layerFlint;}
-        if(timber){dry=materialTag==2?dryTimber:dryPaint;layer=materialTag==2?layerOak:layerPaint;}
+        if(timber){dry=materialTag==1?dryPaint:dryTimber;layer=materialTag==1?layerPaint:layerOak;}
         if(metal){dry=materialTag==5?dryBrass:materialTag==3?dryIron:dryLead;layer=materialTag==6||materialTag==15?layerLead:layerMetal;}
+        if(materialTag==5)layer=layerBrushed;
+        if(materialTag==20){dry=dryBuffed;layer=layerBrushed;}
+        if(materialTag==23){dry=dryLeather;layer=layerLeather;}
+        if(materialTag==24){dry=dryLinen;layer=layerLinen;}
+        if(materialTag==26){dry=dryCeramic;layer=layerCeramic;}
         // Fixed projections stay registered when the interpolated normal
         // rolls under a cornice or turns through the back of a volute.
         vec3 blend=smoothstep(vec3(.23),vec3(.84),abs(axis));
@@ -348,6 +373,10 @@ export const exposedFinish=`
         normal=normalize(normal-mat3(viewMatrix)*gradient*distanceFade*dry.z);
         intrinsicUptake=dry.y;
         polish=distanceFade*clamp(1.-dry.x-pigment.a-.11*holes+.08*cut.g-.15*age,0.,1.);
+      }
+      if(materialTag==25||materialTag==28){
+        intrinsicUptake=.09;
+        polish=.72*distanceFade+.21*polish;
       }
     }
   #endif

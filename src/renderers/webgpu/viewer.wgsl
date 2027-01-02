@@ -59,7 +59,9 @@ fn contactLight(p:vec2i,q:vec3f)->vec4f{
     let cosine=(dot(n,v)-.08*metres)/max(d,.0001);
     let block=max(0.,cosine-.08)*(1.-smoothstep(.18*radius,radius,d));
     let close=1.-smoothstep(.027,.14,d);
-    sum+=block*(1.+.62*close);
+    // A penumbra at a foot, rim or seam shrinks to the contact.
+        // Fade this shortest lobe once a pixel is wider than the gap.
+        sum+=block*(1.+.62*close+.74*(1.-smoothstep(.005,.036,d))*(1.-smoothstep(.002,.012,metres)));
     // A close occluder returns a fraction of its outgoing radiance.
     // Use the current linear scene only. A flash or white glint cannot
     // feed back through history or light the far side of a silhouette.

@@ -96,7 +96,8 @@ export const lightingShader=`
     return indirect;
   }
   // The cap over the suspended arc directs most of its light downwards.
-  float lampBeam(int kind,float up){
+  float lampBeam(int kind,float up,vec4 shade){
+    if(shade.y<1.)return shade.y*mix(shade.z,shade.w,smoothstep(-.65,.56,up));
     if(kind==2)return .045+.59*smoothstep(-.38,.88,up);
     return mix(.16,1.,smoothstep(-.55,.06,up));
   }
@@ -130,6 +131,7 @@ export const lightingShader=`
       vec3 delta=source.xyz-p;
       float rr=dot(delta,delta);
       int code=int(abs(source.w)),kind=code&3;
+      vec4 shade=lampOptics[int(4.*fract(abs(source.w)))];
       float radius=kind==2?30.:kind==1?28.:kind==0?21.:14.;
       if(rr>=radius*radius)continue;
       float d=sqrt(max(.001,rr));
@@ -152,18 +154,19 @@ export const lightingShader=`
       else if(visibility>0.)visibility*=lampOcclusion(p,n,l,d);
       float flame=kind==2?1.:1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
       float cutoff=1.-smoothstep(.58*radius,radius,d);
-      float beam=visibility*lampBeam(kind,l.y)/max(.09,rr);
+      float beam=visibility*lampBeam(kind,l.y,shade)/max(.04,rr+shade.x*shade.x);
       vec3 bounce=vec3(0.);
       if(open>0.){
-        bounce=lampReturn(lamp,delta,n)*lampBeam(kind,0.)*open*(.55+.45*visibility);
+        bounce=lampReturn(lamp,delta,n)*lampBeam(kind,0.,shade)*open*(.55+.45*visibility);
         // A broad return from the illuminated pavement below the burner.
         float ground=max(0.,.25-.55*n.y)*visibility/(10.+rr);
-        bounce+=vec3(.19,.17,.14)*lampBeam(kind,.8)*ground*(1.-.4*surfaceWater);
+        bounce+=vec3(.19,.17,.14)*lampBeam(kind,.8,shade)*ground*(1.-.4*surfaceWater);
       }
       float specular=0.;
       if(gloss>0.&&incidence>0.&&visibility>0.){
         vec3 halfDir=normalize(normalize(cameraPosition-p)+l);
         float width=gloss==1.?310.:13.+110.*gloss*gloss;
+        width/=1.+.5*width*shade.x*shade.x/max(.04,rr);
         specular=gloss*.024*(width+2.)*pow(max(0.,dot(halfDir,n)),width);
       }
       vec3 intensity=candlepower[kind];

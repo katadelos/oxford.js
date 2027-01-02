@@ -173,9 +173,9 @@ export function adaptation({darkAdaptation:night,flash,daypart,cycling},direct){
         renderer.compile(quad,screen)
       }
     },
-    draw(renderer,texture,sceneDepth){
+    draw(renderer,texture,sceneDepth,still=false){
       const now=performance.now()
-      if(lastDay!==daypart.value&&!cycling.value)time=0
+      if(still||lastDay!==daypart.value&&!cycling.value)time=0
       lastDay=daypart.value
       elapsed.value=time?Math.min(.1,(now-time)*.001):-1
       time=now

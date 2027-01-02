@@ -1,20 +1,22 @@
 import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {indexedSurface} from '../../core/indexedSurface.js'
 import {arcSteps} from './curves.js'
-import {solidLoft} from './solids.js'
+import {loftBoundary} from './solids.js'
+import {drawGrid} from './surfaces.js'
 
 // A name identifies one unit solid, independent of the paint and the
 // dimensions at each occurrence. Keep its description plain so house
 // plans can record and replay the same member through the box interface.
-export function stockLoft(name,rings,loop=false){
+export function stockLoft(name,rings,loop=false,{sectionCreases,pathCreases}={}){
   const stockShape={name,rings,loop}
+  if(sectionCreases||pathCreases)stockShape.planes={sectionCreases,pathCreases}
   return paint=>({stockShape,paint})
 }
 
 // Cross-section [projection, height] in the unit box. The positive
 // projection faces local +Z. Stretch the member along X on placement.
-export function stockSection(name,section){
-  return stockLoft(name,[-.5,.5].map(x=>section.map(([z,y])=>[x,y,z])))
+export function stockSection(name,section,{sectionCreases=section.creases}={}){
+  return stockLoft(name,[-.5,.5].map(x=>section.map(([z,y])=>[x,y,z])),false,{sectionCreases})
 }
 
 // Sweep a dressed band about an elliptical opening. The two springing
@@ -62,14 +64,32 @@ function curvedBand([r,rise,d]){
   return finish(vertices,indices)
 }
 
-export function stockGeometry({rings,arc,loop,jointed}){
+export function stockGeometry({rings,arc,loop,jointed,planes}){
   if(arc)return curvedBand(arc)
   const vertices=[],indices=[]
-  for(const {row} of solidLoft(rings,loop)){
+  const {faces,capCount,reversed}=loftBoundary(rings,loop)
+  // Keep the solid's validated, outward-wound end caps on separate
+  // vertices. Share only the side cells of a continuous surface.
+  const count=planes?capCount:faces.length
+  for(let j=0;j<count;j++){
+    const {row}=faces[j]
     const i=vertices.length/3
     for(const p of row)p.toArray(vertices,vertices.length)
     indices.push(i,i+1,i+2)
     if(row.length===4)indices.push(i,i+2,i+3)
+  }
+  if(planes){
+    function strip(_,rows,{wrap,loop}){
+      const width=rows[0].length,height=rows.length,base=vertices.length/3
+      for(let i=0;i<height;i++)for(let j=0;j<width;j++){
+        vertices.push(...rows[i][j])
+        if(!wrap&&j===width-1||!loop&&i===height-1)continue
+        const a=base+i*width,b=base+((i+1)%height)*width,k=(j+1)%width
+        if(reversed)indices.push(a+j,b+k,a+k,a+j,b+j,b+k)
+        else indices.push(a+j,a+k,b+k,a+j,b+k,b+j)
+      }
+    }
+    drawGrid(strip,null,rings,{closed:true,loop,smooth:true,...planes})
   }
   const shape=finish(vertices,indices)
   if(jointed)shape.userData.strip=stripIndices(vertices,indices,rings[0].length)
@@ -103,6 +123,6 @@ function finish(vertices,indices){
   const shape=new BufferGeometry()
   shape.setAttribute('position',new Float32BufferAttribute(vertices,3))
   shape.setIndex(indices)
-  indexedSurface(shape)
+  indexedSurface(shape,{smooth:true})
   return shape
 }

@@ -426,6 +426,7 @@ async function render({views,width=800,height=480,columns=1,output}){
       }
       const range=top?1.6:display.range
       await window.ox.inspect?.(camera,camera.position.y-ground,range)
+      await air.settle()
       flow(0,camera.position)
       air.update(0,x,ground,z,top?span:above,camera,null)
       vegetation(camera)
@@ -436,7 +437,8 @@ async function render({views,width=800,height=480,columns=1,output}){
         renderer.render(scene,shadowView.copy(camera,false))
       }
       updateDetail(camera,true,frameHeight,range)
-      deposits.update(camera.position,updateDetail.nearby)
+      if(!top)await deposits.settleAt(camera.position,updateDetail.nearby)
+      deposits.update(camera.position,updateDetail.nearby,null)
       shadows.render(camera,shadows.select(camera),[])
       if(top){
         renderer.setClearColor(scene.fog.color)

@@ -105,7 +105,7 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       if(plantRange.x>0.)plantCover=-min(plantCover,smoothstep(.68*plantRange.x,plantRange.x,rootDistance));
     #endif
     #ifdef FINISH
-      #if defined(PROFILE) && defined(BOX)
+      #ifdef BOX
         // Deal is extruded in X. The full-width tongue, hollow and
         // creased edges share the same grain across the board in Z.
         vCutUV=transformed.xz*vec2(length(basis[0]),length(basis[2]))+vec2(1.49,.69)*boardPhase;
@@ -220,6 +220,7 @@ export function materials(scene,air,renderer,atlas,cover,initial){
     ${aerialField}
     ${filmShader}
     ${edges}
+    ${preview?'uniform int studyPass;':''}
     uniform float surfaceWear,glassStrength,localBounce;
     uniform float surfaceWater,dusk,windTime;
     #if defined(ACTOR) || defined(AUDITORIUM)
@@ -409,6 +410,17 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       if(dye==34)lampGloss=.73;
       if(hair)lampGloss=.14+.24*surfaceWater;
     #endif
+    if(materialTag==23||materialTag==24){
+      // Broad fibre response across the nap, a tighter waxed hide at grazing incidence.
+      float rim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      bool cloth=materialTag==24;
+      outgoingLight+=outgoingLight*(cloth?.23:.13)*rim*rim;
+      lampGloss=cloth?.085:.34;
+    }
+    if(materialTag==27){
+      float back=max(0.,-dot(axis,sunDir));
+      outgoingLight+=diffuseColor.rgb*sunColor*(sunlight*.092*back*(1.-vaultBlock)*cloudLight);
+    }
     if(pendants[0].w>0.)
       outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
@@ -424,14 +436,16 @@ export function materials(scene,air,renderer,atlas,cover,initial){
       vec3 ray=reflect(-eye,normal)*mat3(viewMatrix);
       float sky=smoothstep(-.26,.7,ray.y)*(1.-vaultBlock);
       float sheen=(.004+.092*glint*glint*glint)*polish;
-      if(materialTag==20||materialTag==21){
+      if(materialTag==20||materialTag==21||materialTag==25||materialTag==26||materialTag==28){
         // Polished radiator and curved coach panels retain the moving
         // street reflection. Only the brass colours the reflected ray.
-        lampGloss=materialTag==20?.83:.57;
+        lampGloss=materialTag==20?.83:materialTag==26?.65:.57;
         vec3 f0=materialTag==20?vec3(.86,.61,.28):vec3(.046);
         vec3 fresnel=mix(f0,vec3(1.),pow(glint,5.));
         vec3 env=mix(.12*skyLight,reflectedSky(site,ray,polish),smoothstep(-.13,.22,ray.y)*(1.-vaultBlock));
-        env=streetImage(env,site,axis,ray,polish,materialTag==20?.044:.078,cloudLight);
+        bool varnish=materialTag==25||materialTag==28;
+        env=streetImage(env,site,axis,ray,polish,materialTag==20?.044:varnish?.245:.078,cloudLight);
+        if(varnish)fresnel*=mix(.72,.38,glint);
         outgoingLight=mix(outgoingLight,env,fresnel*polish);
       }else if(materialTag==3||materialTag==5||materialTag==6||materialTag==15){
         bool brass=materialTag==5;
@@ -695,6 +709,22 @@ export function materials(scene,air,renderer,atlas,cover,initial){
         outgoingLight=vec3(1.,.746,.39)*(.84+48.*dusk*photometric)*(.66+.34*facing);
       }else if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
     #endif
+    ${preview?`
+      if(studyPass==1)outgoingLight=diffuseColor.rgb;
+      if(studyPass==2)outgoingLight=.5+.5*inverseTransformDirection(normal,viewMatrix);
+      if(studyPass==3)outgoingLight=vec3(1.-clamp(polish,0.,1.));
+      #ifndef RESOLVE
+        if(studyPass==4)outgoingLight=reflectedLight.directDiffuse;
+        if(studyPass==5)outgoingLight=reflectedLight.indirectDiffuse;
+      #else
+        if(studyPass==4)outgoingLight=direct*diffuseColor.rgb*RECIPROCAL_PI;
+        if(studyPass==5)outgoingLight=sky*diffuseColor.rgb*RECIPROCAL_PI;
+      #endif
+      if(studyPass==7)outgoingLight=dusk*streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb,lampGloss);
+      if(studyPass!=0){
+        gl_FragColor=vec4(outgoingLight,1.);
+        return;
+      }`:''}
     ${display}
   `
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})

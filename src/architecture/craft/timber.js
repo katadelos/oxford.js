@@ -1,7 +1,8 @@
 import {material,reliefColour,boardColour} from '../materials.js'
+import {mouldings} from '../nearby.js'
 import {Vector3} from 'three'
 import {face,sides,pi} from '../range.js'
-import {loft,revolve,samples,sweep,arcSteps} from '../geometry/surfaces.js'
+import {cap,loft,revolve,samples,sweep,arcSteps} from '../geometry/surfaces.js'
 import {profile,course} from '../geometry/moulding.js'
 
 const oak=material('wood','#62412d'),end=material('wood','#895e3b')
@@ -33,7 +34,19 @@ export function timber(f,a,b,{width=.16,depth=.18,chamfer=.019,stop=.12,colour=o
     point.fromArray(p)
     return [point.dot(axis),point.dot(across)]
   })
-  return loft(f,finish,rings,{smooth:false,caps:true,range:250})
+  loft(f,finish,rings,{smooth:false,range:250})
+  // The saw exposes the same growth rings on both ends. Carry the
+  // cross section relative to an inferred heart outside the squared baulk.
+  const heart=vec(a).addScaledVector(u,-w*1.28).addScaledVector(v,.59*d)
+  const cut=boardColour(colour,p=>{
+    point.fromArray(p).sub(heart)
+    return [point.dot(u),point.dot(v)]
+  })
+  if(cut.finishId!==17)cut.finishId=29
+  const draw=mouldings(f,250)
+  cap(draw,cut,rings[0].slice().reverse())
+  cap(draw,cut,rings.at(-1))
+  return rings
 }
 
 // The brace follows a quadratic centre line in any vertical plane.

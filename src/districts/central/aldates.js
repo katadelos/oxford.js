@@ -1,3 +1,6 @@
+import {chequerKitchen} from './chequerKitchen.js'
+import {chequerYard} from './chequerYard.js'
+import {kempHall} from './kempHall.js'
 import {follyIsland} from './follyIsland.js'
 import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
@@ -67,18 +70,16 @@ export function aldates(s) {
   for(const [x,z,X,Z,d,h,r,n,c] of [
     [368.43,335.48,380.32,332.1,3.72,7.54,1.59,3,brick],
     [381.73,338.67,388.15,337.51,5.54,10.36,2.77,2,ash],
-    [394.49,329.25,397.77,348.24,5.71,7.91,2.21,5,brick],
-    [399.67,328.99,402.54,348.1,4.41,6.21,1.71,5,stone],
-    [404.51,328.87,407.568,350.56,4.17,5.67,1.74,6,brick],
-    [411.4,328.74,414.613,349.69,5.26,6.38,1.83,5,ash],
-    [418.62,328.88,420.5,340.41,3.73,7.74,1.49,3,stone],
-    [419.41,327.74,422.86,347.73,3.34,7.56,1.88,5,brick]
+    [394.49,329.25,397.687,347.75,5.71,7.91,2.21,5,brick]
   ]){
     const f=court(x,z,X,Z,d,h,r,n,1,c,lead)
     f.b(f.w*.31,h+r,-d*.49,.93,2.73,1.21,brick)
     f.b(f.w*.31,h+r+1.32,-d*.49,1.12,.19,1.49,ash)
     f.b(-f.w*.34,1.27,.12,1.26,2.57,.22,oak)
   }
+  chequerKitchen()
+  chequerYard()
+  kempHall()
   upperShops(s)
   newInnFront(s)
   // New Inn Yard: Oxford Heritage Walks 6 p.55 and Kelly's p.222,

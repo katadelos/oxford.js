@@ -102,7 +102,7 @@ inline float4 roomArt(texture2d_array<half> materials,uint panel,float2 uv,float
     constexpr sampler wall(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
     float inset=exp2(ceil(lod))/512.;
     float2 st=.25*(float2(panel&3,(panel>>2)&3)+clamp(uv,inset,1-inset));
-    return float4(materials.sample(wall,st,29+panel/16,level(lod)));
+    return float4(materials.sample(wall,st,roomArtBase+panel/16,level(lod)));
 }
 
 // Stretch only the plaster above the picture rail in a taller storey.

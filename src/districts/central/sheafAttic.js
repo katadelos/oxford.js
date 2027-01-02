@@ -204,7 +204,7 @@ function partitions(f){
 
 // The quilt turns over both long sides, leaving the rail visible.
 // The three narrow stripes are stitched over that same rolled edge.
-function bedstead(p,w,double){
+export function bedstead(p,w,double){
   const tone=double?'#813c39':'#436064'
   for(const k of sides){
     const z=k*.953,high=k<0?1.223:.89
@@ -246,7 +246,7 @@ function bedstead(p,w,double){
     drape(.117,.005)],{closed:false,range:95})
 }
 
-function rug(f,x,d,w,l,tone){
+export function rug(f,x,d,w,l,tone){
   f.box(x,.007,-d,w,.014,l,tone)
   for(const k of sides){
     for(const [a,v] of [[.031,.013],[.057,.007],[.093,.016]]){
@@ -275,7 +275,7 @@ function jug(p){
     samples(10,t=>[.011*Math.cos(t*pi*2),.011*Math.sin(t*pi*2)],true),{closed:true,range:90})
 }
 
-function washstand(p,w){
+export function washstand(p,w){
   for(const k of sides)for(const j of sides){
     const x=k*(w/2-.059),z=j*.193
     p.ball(x,.044,z,.043,.044,.043,oak)

@@ -1,3 +1,4 @@
+import {way as chequersWay} from './chequers.js'
 import {sheafWay} from './wheatsheaf.js'
 import {profiledStreet,frontagePavement} from './streetProfile.js'
 
@@ -64,6 +65,7 @@ export const highNorthRoads=[
 ]
 
 export const highSouthRoads=[
+  [chequersWay,1.82,true],
   [sheafWay,2.13,true],
   [[[402,394.52],[403.55,408.1],[406.14,412.96],[434.14,409.76]],2.87,true],
   [[[790,238.22],[790.29,247.88],[789.25,261],[787.86,277.6],[786.28,295.8],[784.41,317.3],[784.68,330.4],[785.17,343.96],[783.35,352.14],[783.52,354.83],[784.35,361.7],[784.62,372.04]],3.18,true],

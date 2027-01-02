@@ -1,3 +1,4 @@
+import * as chequers from './chequers.js'
 import * as farmers from './farmers.js'
 import * as bear from './bear.js'
 import * as turf from './turf.js'
@@ -19,5 +20,5 @@ import * as royalBlenheim from './royalBlenheim.js'
 export const publicHouses=[
   farmers,bear,turf,kingsArms,whiteHorse,plough,
   crownInn,coachHorses,starGarter,maidenhead,marketVaults,plumbers,bookbinders,
-  castleHotel,royalBlenheim
+  castleHotel,royalBlenheim,chequers,chequers.kitchen
 ]

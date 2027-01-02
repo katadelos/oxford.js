@@ -6,7 +6,7 @@ inline float edgeRadius(uint kind,uint tag) {
     return kind==3 || tag==10 ? .021f : kind==14 || tag==14 ? .018f :
            kind==1 || kind==13 || tag==9 || tag==13 ? .014f :
            kind==2 || tag==11 ? .006f :
-           tag==3 || tag==5 || tag==6 || tag==15 || tag==22 ? .003f : .008f;
+           tag==3 || tag==5 || tag==6 || tag==15 || tag==22 || tag==25 || tag==26 || tag==28 ? .003f : .008f;
 }
 
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)

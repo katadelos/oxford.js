@@ -40,10 +40,43 @@ export function distribute(path,{count,spacing,margin=0,closed=false},emit){
   for(let i=0;i<n;i++)emit(at(margin+run*(closed?i/n:n===1?.5:i/(n-1))),i)
 }
 
+// Open strips duplicate their boundary vertices. A closed strip without
+// creases shares normals across its last cell too. Keep the path joints
+// independent of the arrises in the section.
+function spans(n,closed,creases,emit){
+  if(!creases?.length)return emit(0,n,closed)
+  let start=closed?creases[0]:0
+  for(const end of creases){
+    if(!Number.isInteger(end)||end<start||end>=n)throw Error('Invalid crease station '+end)
+    if(end>start)emit(start,end+1,false)
+    start=end
+  }
+  if(closed)emit(start,n+creases[0]+1,false)
+  else if(start<n-1)emit(start,n,false)
+}
+
+export function drawGrid(surface,colour,rows,{closed,loop,smooth,sectionCreases,pathCreases}){
+  const m=rows.length,n=rows[0].length
+  spans(m,loop,pathCreases,(a,b,join)=>{
+    const run=a===0&&b===m?rows:rows.slice(a,b).concat(rows.slice(0,Math.max(0,b-m)))
+    if(!smooth&&!sectionCreases){
+      for(let i=0;i<(closed?n:n-1);i++)
+        surface(colour,run.map(row=>[row[i],row[(i+1)%n]]),{loop:join})
+      return
+    }
+    spans(n,closed,sectionCreases,(i,j,wrap)=>{
+      const strip=i===0&&j===n?run:run.map(r=>r.slice(i,j).concat(r.slice(0,Math.max(0,j-n))))
+      surface(colour,strip,{wrap,loop:join})
+    })
+  })
+}
+
 // Match surveyed corners by index. For dissimilar polygons, merge the
 // perimeter stations of all sections so no corner is lost to sampling.
-export function loft(f,colour,rings,{closed=true,smooth=true,range=640,caps=false}={}){
+export function loft(f,colour,rings,{closed=true,smooth=true,range=640,caps=false,
+    sectionCreases=rings[0].creases,pathCreases}={}){
   if(rings.some(row=>row.length!==rings[0].length)){
+    if(sectionCreases?.length)throw Error('Section creases need matching rings')
     const paths=rings.map(row=>stations(row,closed))
     const offsets=paths.flatMap(p=>p.distances.map(d=>d/p.length)).sort((a,b)=>a-b)
     const u=offsets.filter((x,i)=>!(closed&&x>=1-1e-8)&&(!i||x-offsets[i-1]>1e-8))
@@ -51,9 +84,7 @@ export function loft(f,colour,rings,{closed=true,smooth=true,range=640,caps=fals
   }
   profiles?.rings(f,rings,closed)
   if(costs&&closed)costs.joints.bed(f,rings)
-  const surface=patch(f,range),n=rings[0].length
-  if(smooth)surface(colour,rings,{wrap:closed})
-  else for(let i=0;i<(closed?n:n-1);i++)surface(colour,rings.map(row=>[row[i],row[(i+1)%n]]))
+  drawGrid(patch(f,range),colour,rings,{closed,smooth,sectionCreases,pathCreases})
   if(caps){
     const draw=mouldings(f,range)
     cap(draw,colour,rings[0].slice().reverse())
@@ -77,11 +108,12 @@ export function cap(draw,colour,points){
 
 // Revolve a [height,radius] trace. Split at measured fillets. A radius
 // function may cut flutes or vary the section round the circumference.
-export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolerance,
-    radius=identity,creases=[],range=640,faceted=false,caps=false}={}){
+export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolerance,maxTurn,
+    radius=identity,creases=profile.creases?.filter(i=>i>0&&i<profile.length-1)??[],
+    range=640,faceted=false,caps=false}={}){
   profiles?.radial(f,x,z,profile)
   const wrap=Math.abs(angle-tau)<1e-7
-  const n=steps??arcSteps(Math.max(...profile.map(p=>p[1])),angle,tolerance)
+  const n=steps??arcSteps(Math.max(...profile.map(p=>p[1])),angle,tolerance,maxTurn)
   const turn=()=>profile.map(([y,r])=>samples(n,t=>{
     const a=start+angle*t,d=radius(r,a,y)
     return [x+d*Math.sin(a),y,z+d*Math.cos(a)]
@@ -107,7 +139,7 @@ export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolera
 // perpendicular to the initial tangent, then carry it through each turn.
 // For plan mitres the vertical axis stays fixed and depth follows the bisector.
 export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
-    loop=false,mitre=true,sectionAt}={}){
+    loop=false,mitre=true,sectionAt,upright=false}={}){
   const {length,distances}=stations(path,loop)
   const tangents=path.map((p,i)=>vector(path[(i+1)%path.length]).sub(vector(p)).normalize())
   let last,axis=vector(up).normalize()
@@ -116,7 +148,9 @@ export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
     const b=i<path.length-1||loop?tangents[i]:a
     const tangent=a.clone().add(b).normalize()
     if(tangent.lengthSq()<.5)throw Error('Reversing sweep path')
-    if(last)axis.applyQuaternion(new Quaternion().setFromUnitVectors(last,tangent))
+    // Keep a handrail's crown uppermost even after a complete turn.
+    if(upright)axis.fromArray(up).normalize()
+    else if(last)axis.applyQuaternion(new Quaternion().setFromUnitVectors(last,tangent))
     axis.addScaledVector(tangent,-axis.dot(tangent))
     if(axis.lengthSq()<1e-9)throw Error('Sweep up vector parallel to path')
     axis.normalize()
@@ -135,36 +169,22 @@ export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
 }
 
 export function sweep(f,colour,path,section,{up=[0,1,0],twist=straight,scale=unit,
-    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
+    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt,
+    upright=false,sectionCreases=section.creases,pathCreases}={}){
   profiles?.curve(f,'rail',path,loop)
   function transport(){
-    const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt})
+    const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt,upright})
     const breaks=[]
     for(let i=loop?0:1;i<(loop?rows.length:rows.length-1);i++)
       if(tangents.at(i-1).dot(tangents[i])<Math.cos(crease))breaks.push(i)
     return {rows,breaks}
   }
   const {rows,breaks}=profiles&&twist===straight&&scale===unit&&!sectionAt&&path.length*section.length>=32?
-    profiles.rows(sweep,[[path.length,loop?1:0,mitre?1:0,crease],up,...path,...section],transport):transport()
+    profiles.rows(sweep,[[path.length,loop?1:0,mitre?1:0,crease,upright?1:0],up,...path,...section],transport):transport()
   // Share normals along each smooth arc. At a mitre, keep the position
   // common but give both adjoining runs their own lighting normals.
   if(costs&&closed&&!loop)costs.joints.bed(f,rows)
-  const surface=patch(f,range)
-  function strip(run,join){
-    if(smooth)surface(colour,run,{wrap:closed,loop:join})
-    else for(let i=0;i<(closed?section.length:section.length-1);i++)
-      surface(colour,run.map(row=>[row[i],row[(i+1)%section.length]]),{loop:join})
-  }
-  if(!breaks.length)strip(rows,loop)
-  else{
-    if(loop)breaks.push(rows.length+breaks[0])
-    else{breaks.unshift(0);breaks.push(rows.length-1)}
-    for(let i=1;i<breaks.length;i++){
-      const run=[]
-      for(let j=breaks[i-1];j<=breaks[i];j++)run.push(rows[j%rows.length])
-      strip(run,false)
-    }
-  }
+  drawGrid(patch(f,range),colour,rows,{closed,loop,smooth,sectionCreases,pathCreases:pathCreases??breaks})
   if(caps&&!loop){
     const draw=mouldings(f,range)
     cap(draw,colour,rows[0].slice().reverse())

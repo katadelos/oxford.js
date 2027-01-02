@@ -1,3 +1,5 @@
+import {chequersCellar} from './chequersCellar.js'
+import {chequers} from './chequers.js'
 import {wheatsheaf} from './sheafPassage.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 import {marketLunette,marketWalk,crown} from './marketJoinery.js'
@@ -38,7 +40,11 @@ export function high(only){
   const avenues=structures?portals.map(x=>face(market,x,front)):null
   if(structures)marketFront(market,front,shoulder,avenues)
   draw(rows.west)
-  if(structures)wheatsheaf()
+  if(structures){
+    chequers()
+    chequersCellar()
+    wheatsheaf()
+  }
   draw(rows.alfred)
   if(!structures)return
   marketPortals(avenues,front,front-shoulder)

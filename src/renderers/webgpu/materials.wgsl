@@ -36,7 +36,7 @@ fn physicalLight(p:vec3f,base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f
                  incidence:f32,roughness:f32,id:f32,wet:f32,road:f32,footprint:f32,variance:f32,probe:Probe,openSky:f32,cloud:f32)->vec3f{
   let iron=id==3.;
   let brass=id==5.||id==20.;
-  let enamel=id==21.;
+  let enamel=id==21.||id==25.||id==26.||id==28.;
   let conductor=select(select(select(0.,.36,iron),.86,brass),.31,id==6.||id==15.);
   let metalTint=select(vec3f(.28,.27,.26),mix(vec3f(.85,.54,.21),base,.42),brass);
   let f0=mix(vec3f(mix(.04,.021,wet)),metalTint,conductor);

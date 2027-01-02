@@ -19,6 +19,7 @@ export async function daylight(scene,air,renderer,staged,initial){
   const lights=streetLights(scene,air,staged,initial)
   const walls=wallDeposits(air,renderer),glass=reflections(air,renderer)
   const deposits={
+    settleAt:glass.settleAt,
     update(eye,nearby,speed){walls.update(eye,nearby);glass.update(eye,nearby,speed)},
     invalidate(cell){walls.invalidate(cell);glass.invalidate(cell)}
   }

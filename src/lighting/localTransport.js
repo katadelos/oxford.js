@@ -74,7 +74,7 @@ export function localTransport(air){
   // the worker has solved one volume. The previous solution fades into
   // the baked street lighting at its edges. Resume when the eye settles.
   const sample=new T.Vector3(Infinity,0,0)
-  let sampled,settle=0
+  let sampled,settle=0,complete
   function travelling(eye,speed){
     const now=performance.now(),distance=sample.distanceToSquared(eye)
     // A long frame caps the car's simulated step at 250 ms. Measured
@@ -91,6 +91,8 @@ export function localTransport(air){
     worker.terminate()
     worker=ready=recycle=undefined
     working=false
+    complete?.()
+    complete=null
     chunks.clear()
     count=0
     dirty=true
@@ -103,11 +105,22 @@ export function localTransport(air){
     const url=URL.createObjectURL(new Blob(['(',irradianceWorker.toString(),')()'],{type:'text/javascript'}))
     worker=new Worker(url)
     URL.revokeObjectURL(url)
-    worker.onmessage=({data})=>{ready=data;working=false}
+    worker.onmessage=({data})=>{
+      ready=data
+      working=false
+      complete?.()
+      complete=null
+    }
+    worker.onerror=event=>{
+      const fail=complete
+      complete=null
+      release()
+      fail?.(new Error(event.message))
+    }
   }
   function update(eye,nearby,speed){
     if(!localAtlas.write)return
-    if(profile.compact&&travelling(eye,speed)){
+    if(profile.compact&&speed!==null&&travelling(eye,speed)){
       if(worker)release()
       return
     }
@@ -178,5 +191,14 @@ export function localTransport(air){
   function invalidate({center,radius}){
     if((centre.x-center.x)**2+(centre.z-center.z)**2<(23+radius)**2)dirty=true
   }
-  return {update,invalidate}
+  // A still camera may arrive while the previous eye is being solved.
+  // Consume that result, then re-evaluate the current eye and sky.
+  async function settleAt(eye,nearby){
+    update(eye,nearby,null)
+    while(working){
+      await new Promise((resolve,reject)=>{complete=error=>error?reject(error):resolve()})
+      update(eye,nearby,null)
+    }
+  }
+  return {update,invalidate,settleAt}
 }

@@ -57,6 +57,8 @@ pub(super) enum Engine {
     Bookbinders,
     CastleHotel,
     Blenheim,
+    Chequers,
+    GoldenCross,
 }
 
 impl Engine {
@@ -80,6 +82,8 @@ impl Engine {
             Self::Bookbinders => bookbinders::OPEN,
             Self::CastleHotel => castle_hotel::OPEN,
             Self::Blenheim => royal_blenheim::OPEN,
+            Self::Chequers => chequers::OPEN,
+            Self::GoldenCross => golden_cross::OPEN,
             _ => 9 * HOUR,
         }
     }
@@ -106,7 +110,7 @@ impl Engine {
 }
 
 const CAPE: &str = "Cape of Good Hope";
-const HOUSES: [(&str, fn() -> Bar); 17] = [
+const HOUSES: [(&str, fn() -> Bar); 19] = [
     (CAPE, cape_bar),
     (wheatsheaf::HOUSE, wheatsheaf::bar),
     (bear::HOUSE, bear::bar),
@@ -124,6 +128,8 @@ const HOUSES: [(&str, fn() -> Bar); 17] = [
     (bookbinders::HOUSE, bookbinders::bar),
     (castle_hotel::HOUSE, castle_hotel::bar),
     (royal_blenheim::HOUSE, royal_blenheim::bar),
+    (chequers::HOUSE, chequers::bar),
+    (golden_cross::HOUSE, golden_cross::bar),
 ];
 
 // A handle stays in its house after closing. Only a keeper at that
@@ -229,6 +235,16 @@ impl Booking {
         self.at_counter() && self.house().is_some()
     }
 
+    // Keep the served pair associated until the keeper has returned
+    // the glassware. The customer's own appointment still ends on time.
+    pub(crate) fn clearance(&self) -> u64 {
+        if self.name == chequers::HOUSE {
+            27 * HZ
+        } else {
+            0
+        }
+    }
+
     // Keep households' established appointments when more houses open
     // on the same streets. Within a group, visit entrances in survey order.
     pub(crate) fn allocation_group(&self) -> u8 {
@@ -240,6 +256,14 @@ impl Booking {
             | farmers::HOUSE
             | kings_arms::HOUSE
             | plough::HOUSE => 1,
+            chequers::HOUSE | chequers::KITCHEN | chequers::ROOMS => 3,
+            golden_cross::HOUSE
+            | golden_cross::DINING
+            | golden_cross::OFFICE
+            | golden_cross::KITCHEN
+            | golden_cross::PORTER
+            | golden_cross::NORTH
+            | golden_cross::SOUTH => 4,
             _ if self.house().is_some() => 2,
             _ => 0,
         }
@@ -260,20 +284,45 @@ impl Booking {
         self.name == wheatsheaf::LODGE
     }
 
+    pub(crate) fn staff(&self) -> bool {
+        self.keeper
+            || matches!(
+                self.name,
+                chequers::KITCHEN
+                    | golden_cross::OFFICE
+                    | golden_cross::KITCHEN
+                    | golden_cross::PORTER
+            )
+    }
+
     pub(crate) fn drinking(&self) -> bool {
         // The Castle was a temperance hotel. Its pump serves soft drinks.
-        !self.keeper
+        !self.staff()
             && !matches!(
                 self.name,
                 wheatsheaf::LODGE
                     | wheatsheaf::KITCHEN
                     | wheatsheaf::OFFICE
                     | wheatsheaf::ATTIC
+                    | chequers::KITCHEN
+                    | chequers::ROOMS
+                    | golden_cross::NORTH
+                    | golden_cross::SOUTH
+                    | golden_cross::DINING
                     | castle_hotel::HOUSE
             )
     }
 
     fn floor(&self, city: &City, at: Point, leg: usize) -> Option<i32> {
+        if matches!(
+            self.name,
+            golden_cross::NORTH | golden_cross::SOUTH | golden_cross::DINING
+        ) {
+            return golden_cross::height(city, at, leg, self.name);
+        }
+        if matches!(self.name, chequers::HOUSE | chequers::ROOMS) {
+            return chequers::height(city, at, leg, self.name);
+        }
         if self.in_yard() {
             return wheatsheaf::height(city, at, leg, self.name);
         }
@@ -302,13 +351,32 @@ impl Booking {
     }
 
     fn company(&self, t: u64) -> (u32, u32, u64) {
-        if self.name == wheatsheaf::KITCHEN {
+        if matches!(
+            self.name,
+            wheatsheaf::KITCHEN | chequers::KITCHEN | golden_cross::KITCHEN
+        ) {
             let age = t % (31 * HZ);
             return if age < 6 * HZ {
                 (WIPE, TOWEL, age)
             } else {
                 (STAFF_IDLE, 0, age)
             };
+        }
+        if self.name == golden_cross::PORTER {
+            return (SWEEP, BROOM, t);
+        }
+        if self.name == golden_cross::OFFICE {
+            return if t % (47 * HZ) < 21 * HZ {
+                (READ, BOOKS, t)
+            } else {
+                (STAFF_IDLE, 0, t)
+            };
+        }
+        if matches!(
+            self.name,
+            chequers::ROOMS | golden_cross::NORTH | golden_cross::SOUTH
+        ) {
+            return (READ, BOOKS, t);
         }
         if matches!(self.name, wheatsheaf::OFFICE | wheatsheaf::ATTIC) {
             return (SEATED_LISTEN, 0, t);
@@ -319,7 +387,11 @@ impl Booking {
         if let Some((take, serial)) = self.order {
             let full = measure(serial).1;
             if t < take {
-                let task = match (take - t) / HZ {
+                let remaining = take - t;
+                if self.name == chequers::HOUSE && remaining > 10 * HZ && remaining <= 12 * HZ {
+                    return (OFFER, 0, 12 * HZ - remaining);
+                }
+                let task = match remaining / HZ {
                     11..=14 => ASK,
                     0..=10 => LISTEN,
                     _ => IDLE,
@@ -347,6 +419,9 @@ impl Booking {
             8..=14 | 23..=32 | 40..=46 | 61..=67 | 77..=82 | 93..=102 => self.side == 1,
             _ => false,
         };
+        if self.name == golden_cross::DINING {
+            return (if speak { SEATED_TALK } else { SEATED_LISTEN }, 0, beat);
+        }
         let sip = if self.side == 0 { 24 } else { 53 } * HZ;
         let (task, age) = if (sip..sip + 4 * HZ).contains(&beat) {
             (
@@ -441,7 +516,12 @@ impl Booking {
         let floor = self.floor(city, position, leg)?;
         let (dx, dz) = direction((facing.0 - x) * 100, (facing.1 - z) * 100);
         let (task, item, age) = if walking {
-            (IDLE, 0, elapsed)
+            let item = match self.name {
+                golden_cross::NORTH | golden_cross::SOUTH => CASE,
+                golden_cross::PORTER => BROOM,
+                _ => 0,
+            };
+            (IDLE, item, elapsed)
         } else if self.order.is_some() && !served {
             (LISTEN, 0, elapsed)
         } else {
@@ -526,6 +606,63 @@ fn duty(bar: &Bar, time: u64, id: u32, served: bool) -> Duty {
     } else {
         cycle
     };
+    if matches!(bar.engine, Engine::Chequers) {
+        // The customer offers payment before the keeper turns to draw.
+        if (10 * HZ..12 * HZ).contains(&t) {
+            return Duty {
+                at: bar.serve,
+                toward: order,
+                task: COLLECT,
+                item: 0,
+                age: t - 10 * HZ,
+                pace: 0,
+            };
+        }
+        // Return used glassware through the opening in the service screen.
+        // The keeper remains the same resident throughout the round.
+        let clear = drinking + 8 * HZ;
+        if (clear..clear + 19 * HZ).contains(&t) {
+            let elapsed = t - clear;
+            let shelf = chequers::inn(-6610, -3700);
+            let stock = chequers::inn(-6610, -2803);
+            let station = |at, toward, task, item, age| Duty {
+                at,
+                toward,
+                task,
+                item,
+                age,
+                pace: 0,
+            };
+            let walk = |a: Point, b: Point, age: u64, item| {
+                let delta = |v: i32| (v as i64 * age as i64 / (3 * HZ) as i64) as i32;
+                let at = (a.0 + delta(b.0 - a.0), a.1 + delta(b.1 - a.1));
+                Duty {
+                    at,
+                    toward: b,
+                    age,
+                    task: STAFF_IDLE,
+                    item,
+                    pace: crate::distance(b.0 - a.0, b.1 - a.1) as u32 / 3,
+                }
+            };
+            return match elapsed / HZ {
+                0 => station(bar.serve, order, TAKE, filling, elapsed),
+                1..=3 => walk(bar.serve, shelf, elapsed - HZ, filling),
+                4 => station(shelf, stock, SET_DOWN, filling, elapsed - 4 * HZ),
+                5..=10 => station(shelf, stock, WIPE, TOWEL, elapsed - 5 * HZ),
+                11 => station(shelf, stock, TAKE, FILL_GLASS, elapsed - 11 * HZ),
+                12..=14 => walk(shelf, bar.serve, elapsed - 12 * HZ, FILL_GLASS),
+                15 => station(
+                    bar.serve,
+                    bar.facing,
+                    SET_DOWN,
+                    FILL_GLASS,
+                    elapsed - 15 * HZ,
+                ),
+                _ => station(bar.serve, order, WIPE, TOWEL, elapsed - 16 * HZ),
+            };
+        }
+    }
     let (x, z) = bar.serve;
     let (dx, dz) = (bar.at_pump.0 - x, bar.at_pump.1 - z);
     let length = crate::distance(dx, dz) as u64;
@@ -1051,5 +1188,7 @@ fn appointments() -> Vec<Booking> {
     bookbinders::appointments(&mut out);
     castle_hotel::appointments(&mut out);
     royal_blenheim::appointments(&mut out);
+    chequers::appointments(&mut out);
+    golden_cross::appointments(&mut out);
     out
 }

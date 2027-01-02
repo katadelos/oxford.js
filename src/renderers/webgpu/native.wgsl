@@ -1380,9 +1380,21 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let index=u32(kind)-64u;
     let coords=(vec2f(vec2u(index%8u,index/8u))+clamp(vec2f(tex.x,1.-tex.y),vec2f(.008),vec2f(.992)))/vec2f(8.,f32(textureDimensions(labels).y)/64.);
     tint=textureSampleLevel(labels,repeatSampler,coords,0.).rgb;
-  }else if(id==20.||id==21.){
-    // Buffed brass and enamel move with the car. No masonry projection.
-    rough=select(.28,.21,id==20.);
+  }else if(id==27.){
+    let side=abs(n.x)>abs(n.z);
+    let top=abs(n.y)>.7;
+    let st=select(select(p.xy,p.zy,side),p.xz,top);
+    let w=abs(dx)+abs(dy);
+    let span=select(select(w.xy,w.zy,side),w.xz,top);
+    let detail=1.-smoothstep(.001,.009,max(span.x,span.y));
+    let pores=mineral(st*4.7,span*4.7);
+    let slope=select(select(vec3f(pores.ba,0.),vec3f(0.,pores.a,pores.b),side),vec3f(pores.b,0.,pores.a),top);
+    n=normalize(n-slope*.12*detail);
+    tint*=1.+.12*detail*pores.r;
+    uptake=.043;
+    rough=.76+.12*detail*pores.g;
+  }else if(id==21.){
+    rough=.28;
     uptake=.04;
   }else if(sourceKind<=5.5&&kind!=4.&&code>=0.){
     let wall=kind>.5&&abs(n.y)<.23;
@@ -1423,10 +1435,22 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         if(n.y>.92&&(id==8.||(id==0.&&h<.42))){
           surface=pavingFinish(n,tint,p.xz,abs(dx.xz)+abs(dy.xz),tex,id==8.,fade);
           wetRoad.y=fade*(surface.uptake-.54)*.64;
-        }else if((id>=17.&&id<=19.)||((id==1.||id==2.)&&seed>=8.&&min(room.x,room.y)>0.)){
-          surface=boardFinish(n,tint,tex,room,fade,id==1.||id==17.,fract(seed),h,runoff,sx,sy,dx,dy,id>=17.);
+        }else if(id==29.){
+          let span=abs(sx)+abs(sy);
+          let fibre=cutSample(tex*5.,span*5.,layerTimber);
+          let radius=length(tex)+.002*fibre.r;
+          let rings=sin(radius*1450.+1.6*sin(radius*104.));
+          let detail=1.-smoothstep(.0006,.003,max(span.x,span.y));
+          surface=Fabric(tint*(.915-.14*fibre.r-.099*detail*rings),n,.82,.67);
+        }else if((id>=17.&&id<=19.)||id==28.||((id==1.||id==2.||id==25.)&&seed>=8.&&min(room.x,room.y)>0.)){
+          surface=boardFinish(n,tint,tex,room,fade,id==1.||id==17.,fract(seed),h,runoff,sx,sy,dx,dy,(id>=17.&&id<=19.)||id==28.,id==25.||id==28.);
         }else{
-          surface=trimFinish(n,tint,uv,width,h,d,id,cover,runoff,roof,p,dx,dy);
+          surface=trimFinish(n,tint,uv,width,h,d,select(id,2.,id==25.),cover,runoff,roof,p,dx,dy);
+        }
+        if(id==25.||id==28.){
+          surface.normal=normalize(mix(n,surface.normal,.23));
+          surface.roughness=.26+.14*surface.roughness;
+          surface.uptake=.09;
         }
         let trimWeight=select(1.-smoothstep(63.,75.,d),1.-smoothstep(95.,145.,d),roof);
         tint=mix(tint,surface.tint,trimWeight);
@@ -1683,7 +1707,9 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   }else if(kind!=11.&&kind!=10.){
     if(surfaceId==3.){lampGloss=.44;}
     if(surfaceId==5.||surfaceId==20.){lampGloss=.83;}
-    if(surfaceId==21.){lampGloss=.57;}
+    if(surfaceId==21.||surfaceId==25.||surfaceId==28.){lampGloss=.57;}
+    if(surfaceId==26.){lampGloss=.65;}
+    if(surfaceId==23.||surfaceId==24.){lampGloss=select(.34,.085,surfaceId==24.);}
     if(surfaceId==6.||surfaceId==15.){lampGloss=.32;}
     var sheet=0.;
     if(view.sun.w>0.){
@@ -1706,6 +1732,14 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let road=select(0.,smoothstep(.56,.93,wetRoad.x),kind==9.);
       let light=physicalLight(p,tint,n,eye,ambient,direct,incidence,rough,surfaceId,sheet,road,footprint,variance,probe,openSky,cloud);
       result=mix(light,result,smoothstep(65.,110.,d));
+      if(surfaceId==23.||surfaceId==24.){
+        let rim=1.-saturate(dot(n,eye));
+        result+=result*select(.13,.23,surfaceId==24.)*rim*rim;
+      }
+      if(surfaceId==27.){
+        let back=max(0.,-dot(n,view.sun.xyz));
+        result+=tint*view.direct.rgb*(.092*back*openSky*cloud*shadowVisibility(p,-faceNormal));
+      }
     }
   }
   result=nightLighting(p,n,eye,tint,result,lampGloss,fixture,roomPower);

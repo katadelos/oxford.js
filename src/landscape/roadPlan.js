@@ -1,7 +1,9 @@
+import {hotelCourts} from '../survey/goldenLevels.js'
 // Resolve the street plan in survey space, before either renderer sees it.
 // A face has one course direction and one finish. Adjacent faces can share
 // an edge, including at a tile boundary, but never an area of carriageway.
 import {ShapeUtils,Vector2} from 'three'
+import {yard as chequersYard} from '../survey/chequers.js'
 import {sheafYard} from '../survey/wheatsheaf.js'
 import {roads,roadSurfaces,streets} from '../survey/plan.js'
 import {breweryCourts} from '../survey/breweryCourts.js'
@@ -18,6 +20,8 @@ import {paths as walks} from '../survey/botanicLandscape.js'
 const gilesMouth=[[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
   [229,-2],[226.8,-19]]
 export const junctions=[
+  [chequersYard,'cobbles'],
+  ...hotelCourts.map(plan=>[plan,'cobbles']),
   [sheafYard,'cobbles'],
   [[[433.1,375.86],[438.86,375.4],[441.36,385.09],[434.71,387.41]],'cobbles'],
   ...Object.values(breweryCourts).map(plan=>[plan,'cobbles']),

@@ -155,7 +155,7 @@ export function lightPlan(assign=attachFixtures){
     box.bottom=Math.max(box.bottom,v)
     return page*pageSide*pageSide+v*pageSide+u
   }
-  function register(x,y,z,range,light,shimmer=false){
+  function register(x,y,z,range,light,shimmer=false,optics=0){
     const col=v=>Math.floor(v/step)
     // A pane only lights surfaces below it. Include the full reach of
     // gas lamps above the lantern as well as below.
@@ -163,7 +163,8 @@ export function lightPlan(assign=attachFixtures){
     const pane=light[0]!==0
     // Two low bits carry the burner class. The high bits index the
     // one-based shadow selector and the sign marks a shimmering lantern.
-    const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*(4*kinds.length+kinds[kinds.length-1])]
+    // Exact quarter steps store the enclosure independently of both.
+    const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*(4*kinds.length+kinds[kinds.length-1]+.25*optics)]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
     for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
       const u=(i+.5)*step-x,v=(j+.5)*step-z
@@ -228,10 +229,11 @@ export function lightPlan(assign=attachFixtures){
         // Absent an identified fitting, infer burner size from the
         // glass envelope. Tiny decorative jets stay dim even in groups.
         const height=Math.abs(m[5])*(mesh.geometry.type==='SphereGeometry'?2:1)
-        const kind=mesh.userData.burner??(height<.25?3:height<.48?0:1)
+        const sourceCode=mesh.userData.burner??(height<.25?3:height<.48?0:1)
+        const kind=sourceCode&3
         kinds.push(kind)
         prismatic.push((kind<<1)|(shimmer?1:0))
-        register(x,y,z,lampReach[kind],[0,0,0,0,0],shimmer)
+        register(x,y,z,lampReach[kind],[0,0,0,0,0],shimmer,sourceCode>>2)
         power=shimmer?-2:lampFixture[kind]
       }else{
         const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
@@ -393,9 +395,9 @@ export function streetLights(scene,air,staged,initial){
   const local=air.localLights={
     value:texture(initial),
     prepare(){
-      if(local.value||pending||performance.now()<retry)return
+      if(local.value||pending||performance.now()<retry)return pending
       const request=read
-      pending=request().then(map=>{
+      return pending=request().then(map=>{
         if(read===request)local.value=lightTexture(map)
       }).catch(error=>{
         if(read!==request)return

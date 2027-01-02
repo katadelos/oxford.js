@@ -3,7 +3,8 @@
 
 // Physical scan layers in lighting/surfaceCuts.js, indexed by the
 // finish from architecture/materials.js. Cut slate (22) has no laps.
-constant uint scanLayer[] = {5,12,11,10,16,10,8,6,13,5,4,1,3,2,5,8,13,12,14,14,10,10,16};
+constant uint scanLayer[] = {5,12,11,10,16,10,8,6,13,5,4,1,3,2,5,8,13,12,14,14,21,10,16,
+                            23,24,11,22,0,11,18};
 constant float metres[] = {1,.25,.375,1,1.8,.5,.5375,2.46,1.25,2.5,.5,.5,.5,1.075,1.5,2.04,.5925,2,.25,1.26,2};
 
 // Continue the seeded patches and crossed blades of the web terrain
@@ -134,8 +135,120 @@ constant float3 substrate[] = {
     {.83,.18,.55},{.43,.42,.16},{.63,.74,.72},{.49,.43,.04},{.69,.64,.09},{.33,.14,.02},
     {.49,.43,.04},{.75,.57,.59},{.76,.35,.55},{.74,.89,.62},{.86,.88,.69},{.82,.82,.82},
     {.81,.77,.78},{.52,.52,.12},{.74,.89,.62},{.49,.43,.04},{.76,.35,.55},{.43,.42,.16},
-    {.63,.74,.72},{.63,.74,.72},{.16,.04,.02},{.21,.07,.04},{.69,.64,.09}
+    {.63,.74,.72},{.63,.74,.72},{.16,.70,.02},{.21,.07,.04},{.69,.64,.09},
+    // Leather, linen, varnished timber, fired glaze, leaf, cut varnished board, end grain.
+    {.57,.39,.21},{.89,.6,.72},{.35,.17,.09},{.27,.68,.043},{.76,.12,.043},{.35,.17,.09},
+    {.82,.74,.67}
 };
+constant constexpr uint lastFinish=sizeof(substrate)/sizeof(substrate[0])-1;
+static_assert(sizeof(scanLayer)/sizeof(scanLayer[0])==lastFinish+1, "Incomplete finish table");
+
+inline uint finishIndex(uint kind) {
+    return kind>=32 && kind<=32+lastFinish ? kind-32 : 0;
+}
+
+inline float fixtureGloss(uint tag) {
+    if(tag==5 || tag==20) return .83f;
+    if(tag==3) return .44f;
+    if(tag==6 || tag==15) return .32f;
+    if(tag==21 || tag==25 || tag==28) return .57f;
+    if(tag==23) return .34f;
+    if(tag==24) return .085f;
+    if(tag==26) return .65f;
+    return 0.f;
+}
+
+// Both caps of a sawn member carry the same metre coordinates from the
+// heart of the tree. Keep that origin fixed in the mirror as well.
+inline void endGrainFinish(thread float3& rgb,float2 uv,float2 dx,float2 dy,float reach,
+                           texture2d_array<half> materials) {
+    uint layer=scanLayer[29];
+    float rate=5.f/metres[layer];
+    float fibre=wallScan(materials,uv*rate,float2x2(dx,dy)*rate,layer).r;
+    float radius=length(uv)+.002f*fibre;
+    float rings=sin(radius*1450.f+1.6f*sin(radius*104.f));
+    float2 span=abs(dx)+abs(dy);
+    float detail=1-smoothstep(.0006f,.003f,max(span.x,span.y));
+    rgb*=1-reach*(.085f+.14f*fibre+.099f*detail*rings);
+}
+
+// Brushed, Ceramic, Leather and Linen in lighting/surfaceCuts.js.
+constant float2 fittingMetres[] = {float2(.2),float2(.2375),float2(.4),float2(.2707,.2713)};
+constant constexpr uint firstFitting=sizeof(metres)/sizeof(metres[0]);
+static_assert(firstFitting+sizeof(fittingMetres)/sizeof(fittingMetres[0])==pigmentBase,
+              "Incomplete material atlas");
+
+inline bool scannedFitting(uint tag) {
+    return scanLayer[tag]>=firstFitting;
+}
+
+inline float fittingGloss(uint tag,float rough) {
+    // The lantern exponent follows the worn glaze and high spots.
+    // Reserve a value of one for transmission through glass.
+    return clamp(fixtureGloss(tag)+.74f*(substrate[tag].x-rough),.026f,.95f);
+}
+
+// Project the scans through the crown of an upholstered panel and around
+// turned fittings. Brush marks follow the horizontal axis on upright faces.
+// Accumulate signed slopes in the same frame before tilting the normal.
+inline void fittingFinish(thread float3& rgb,thread float3& n,thread float& roughness,
+                          float3 p,float3 dx,float3 dy,float3 eye,uint tag,texture2d_array<half> materials
+#if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+                          ,texture2d_array<half> moments,thread float& variance
+#endif
+                          ) {
+    uint layer=scanLayer[tag];
+    float2 rate=1/fittingMetres[layer-firstFitting];
+    float3 weights=smoothstep(.31f,.86f,abs(n));
+    weights/=weights.x+weights.y+weights.z;
+    float3 slope=0;
+    float4 pigment=0;
+    float2 cut=0;
+    float depth=tag==23 ? .00075f : tag==24 ? .00043f : 0.f;
+    float strength=substrate[tag].y;
+    float reach=1-smoothstep(.006f,.026f,max(length(dx),length(dy)));
+    if(reach<=0) return;
+    float shift=reach*depth/max(.3f,dot(eye,n));
+    for(uint i=0;i<3;i++) {
+        float w=weights[i];
+        if(w<=0) continue;
+        float3 u=i==0 ? float3(0,0,1) : float3(1,0,0);
+        float3 v=i==1 ? float3(0,0,1) : float3(0,1,0);
+        float2 uv=float2(dot(p,u),dot(p,v))*rate;
+        float2x2 grad(float2(dot(dx,u),dot(dx,v))*rate,float2(dot(dy,u),dot(dy,v))*rate);
+        float2 ray=float2(dot(eye,u),dot(eye,v))*rate*shift;
+        float4 grain=reliefScan(materials,uv,grad,layer,ray);
+        cut+=w*grain.rg;
+        slope+=w*(grain.b*u+grain.a*v);
+        pigment+=w*wallPigment(materials,uv,grad,layer);
+#if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+        float gain=strength*w*reach;
+        variance+=gain*gain*slopeVariance(moments,uv,grad,layer);
+#endif
+    }
+    // The hide has a wider spread of pigment and roughness than the
+    // glaze or weave. Keep the depth of the dyed leather in the troughs.
+    float gain=tag==23 ? .42f : tag==26 ? .50f : tag==20 ? .72f : .82f;
+    float wear=tag==23 ? .44f : .82f;
+    rgb*=max(float3(.28f),1+reach*(gain*(cut.r+pigment.rgb)+.083f*cut.g));
+    n=normalize(n-strength*reach*(slope-n*dot(n,slope)));
+    roughness=clamp(roughness+reach*(wear*pigment.a-.061f*cut.g),.11f,.98f);
+}
+
+inline void leafFinish(thread float3& rgb,thread float3& n,thread float& roughness,
+                       float3 p,float3 width,texture2d_array<half> materials) {
+    bool side=abs(n.x)>abs(n.z), top=abs(n.y)>.7f;
+    float2 uv=top ? p.xz : side ? p.zy : p.xy;
+    float2 span=top ? width.xz : side ? width.zy : width.xy;
+    float pixel=max(span.x,span.y);
+    float relief=substrate[27].y*(1-smoothstep(.001f,.009f,pixel));
+    if(relief<=0) return;
+    float4 pores=wallScan(materials,uv*4.7f,span*4.7f,0);
+    float3 slope=top ? float3(pores.b,0,pores.a) : side ? float3(0,pores.a,pores.b) : float3(pores.ba,0);
+    n=normalize(n-relief*slope);
+    rgb*=1+relief*pores.r;
+    roughness+=relief*pores.g;
+}
 
 // A pitched course sheds rain differently from its mortar. Wetting a
 // porous brick darkens its body; on a lead flashing most water stays
@@ -491,10 +604,11 @@ inline void rollEdge(thread float3& n,float3 axis,float3 roll,float3 eye) {
 
 inline void timberFinish(thread float3& rgb,thread float3& n,thread float& roughness,
                          float2 uv,float2 dx,float2 dy,float3 px,float3 py,
-                         bool painted,float reach,float3 eye,float wear,texture2d_array<half> materials) {
-    uint layer=painted ? 11 : 14;
+                         uint tag,float reach,float3 eye,float wear,texture2d_array<half> materials) {
+    bool painted=tag==17, varnish=tag==28;
+    uint layer=painted || varnish ? 11 : 14;
     float2 width=abs(dx)+abs(dy);
-    float2 rate=painted ? float2(2) : float2(1/1.5,1);
+    float2 rate=painted || varnish ? float2(2) : float2(1/1.5,1);
     float2 at=uv*rate;
     float2x2 grad=float2x2(dx*rate,dy*rate);
     float fine=1-smoothstep(.002,.012,max(width.x,width.y));
@@ -503,7 +617,7 @@ inline void timberFinish(thread float3& rgb,thread float3& n,thread float& rough
     if(fine>0) {
         float3 along=faceGradient(float2(1,0),dx,dy,frame);
         float3 across=faceGradient(float2(0,1),dx,dy,frame);
-        parallax=float2(dot(eye,along),dot(eye,across))*(fine*.0016/max(.29,dot(n,eye)));
+        parallax=float2(dot(eye,along),dot(eye,across))*(fine*(varnish ? .00037 : .0016)/max(.29,dot(n,eye)));
     }
     float4 split=reliefScan(materials,at,grad,layer,parallax*rate);
     if(!painted && max(width.x,width.y)<.012) {
@@ -518,10 +632,10 @@ inline void timberFinish(thread float3& rgb,thread float3& n,thread float& rough
     if(painted) rgb=mix(rgb,float3(.26,.144,.074),reach*wear*loss*.48);
     // The carpenter's coordinates follow cut boards through chamfers,
     // sloped decks and twists. Transform their slopes with that frame.
-    float2 slope=painted ? .42*(.45*split.ba+.55*coat.ba) : .74*split.ba;
+    float2 slope=substrate[tag].y*(painted ? .45*split.ba+.55*coat.ba : split.ba);
     float3 tilt=faceGradient(slope,dx,dy,frame);
     n=normalize(n-reach*tilt*rsqrt(1+3*dot(tilt,tilt)));
-    roughness=(painted ? .43 : .63)+paint.a-.08*split.g+.13*wear;
+    roughness=substrate[tag].x+(varnish ? .14f : 1.f)*(paint.a-.08*split.g+.13*wear);
 }
 
 inline void cutFinish(thread float3& rgb,thread float3& n,thread float& roughness,
@@ -529,7 +643,7 @@ inline void cutFinish(thread float3& rgb,thread float3& n,thread float& roughnes
                       texture2d_array<half> materials) {
     uint layer=scanLayer[tag];
     float rate=1/metres[layer];
-    bool timber=tag==1 || tag==2;
+    bool timber=tag==1 || tag==2 || tag==25;
     // Continuous projections at returns. A rolling cornice should never
     // drag the apparent position of the stone grain along the street.
     float3 w=smoothstep(.23,.84,abs(n));
@@ -591,7 +705,7 @@ inline void cutFinish(thread float3& rgb,thread float3& n,thread float& roughnes
         rgb=mix(rgb,oxide,reach*holes*(.018+.24*water+.05*lip));
     }
     n=normalize(n-grad*reach*substrate[tag].y);
-    roughness=substrate[tag].x+pigment.a+.11*holes-.08*cut.g+.15*age;
+    roughness=substrate[tag].x+(tag==25 ? .14f : 1.f)*(pigment.a+.11*holes-.08*cut.g+.15*age);
 }
 
 inline float schlickWeight(float cosine) {

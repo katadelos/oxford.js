@@ -89,14 +89,14 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
     float2 sx=deck ? 4*ux : ux.yx,sy=deck ? 4*uy : uy.yx;
     float across=abs(lane.y),blur=abs(sx.x)+abs(sy.x);
     float bed=kind==3 ? .995f : kind==5 ? 1.1f : min(1.78f,.175f*breadth);
-    uint layer=kind==0 || gravel ? 26 : kind==2 ? 28 : 27;
-    if(kind>=3 && across>bed+.022f*grain) layer=kind==4 ? 28 : 26;
-    bool blocks=layer==27,pebbles=layer==28;
+    uint surface=kind==0 || gravel ? 0 : kind==2 ? 2 : 1;
+    if(kind>=3 && across>bed+.022f*grain) surface=kind==4 ? 2 : 0;
+    bool blocks=surface==1,pebbles=surface==2;
     // Work in the original 512² height field. One period spans half
     // the sheet in both directions, including the anisotropic gradients.
     constexpr float size=512.f;
     float rate=pebbles ? .311f : .25f;
-    uint surface=layer-26;
+    uint layer=roadBase+surface;
     float height=blocks ? .026f : pebbles ? .036f : .012f;
 
     // The mitre chart fans around bends. Recover both gradients of the
@@ -125,10 +125,10 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
     // Only the fine grit channel contributes. Fetch it while the view
     // ray is being intersected, independently of the displaced stone.
     float grit=0;
-    if(layer!=26) grit=float(heights.sample(courses,p*.25f,0,gradient2d(dx*.25f,dy*.25f)).r)-.5f;
+    if(surface!=0) grit=float(heights.sample(courses,p*.25f,0,gradient2d(dx*.25f,dy*.25f)).r)-.5f;
     float close=1-smoothstep(.015f,.046f,pixel);
     float3 axis=n;
-    if(close>0 && layer!=26) {
+    if(close>0 && surface!=0) {
         float2 travel=chart*ray.xz*(height*rate*close*axis.y/max(.19f,-dot(axis,ray)));
         uv=roadHit(heights,surface,uv,travel,lod);
     }
@@ -138,7 +138,7 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
     // crown. Its four copies share the full 1024² material chart.
     float crownVariance=d<110.f ? slopeVariance(moments,uv*.5f,float2x2(du,dv)*.5f,layer) : 0;
 #endif
-    if(layer==26) grit=head.a-.5f;
+    if(surface==0) grit=head.a-.5f;
     float wheel=0;
     float2 shoe=0;
     if(breadth>0 && d<110 && !gravel && blur<.46f) {
@@ -160,7 +160,7 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
     float gutter=breadth>0 ? 1-smoothstep(.06f,.39f,breadth*.5f-across+dust*.067f) : 0;
     float slot=kind==3 ? 1-smoothstep(.048f,.096f,abs(across-.61f)) : 0;
     float edging=kind>=3 && kind<=5 ? 1-smoothstep(.017f,.15f,abs(across-bed+.064f*dust)) : 0;
-    float hollow=layer==26 ? 0.f : 1-smoothstep(.29f,.63f,head.a);
+    float hollow=surface==0 ? 0.f : 1-smoothstep(.29f,.63f,head.a);
     float polish=wheel*(1-hollow);
     float wash=smoothstep(-.024f,.43f,-dust-.28f*drift+.43f*grit+.19f*grain);
     float fines=wash*(.18f+.41f*gutter+.38f*hollow)+.23f*edging;
@@ -178,7 +178,7 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
         float3 stone=wallPigment(sheets,p/2.46f,gravelGrad,7).rgb;
         rgb=head.rgb*float3(1.05,.96,.83)*max(float3(.28),1+.8*chips.r+.24*chips.g+stone);
         n=normalize(n-float3(chips.b,0,chips.a)*.35);
-    } else if(layer==26) {
+    } else if(surface==0) {
         float3 metal=head.rgb*float3(.69,.71,.78);
         rgb=mix(metal,soil,breadth<3.6f ? .69f : .14f);
     } else {
@@ -216,7 +216,7 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
             float4 colour=wallPigment(sheets,uv*scale,grad,mineral);
             float grainWeight=fine*(1-.46*polish);
             rgb*=1+grainWeight*(.52*rock.r+.68*colour.rgb+.10*rock.g);
-            float gain=grainWeight*(layer==26 ? .22 : .77);
+            float gain=grainWeight*(surface==0 ? .22 : .77);
             slope+=rock.ba*gain;
             scatter=grainWeight*(colour.a-.087*rock.g);
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
@@ -255,7 +255,7 @@ inline Road carriageway(float2 p,float2 lane,uint material,float finish,
     rgb*=1-.24f*hollow-.42f*contact;
     roughness=clamp(.95f-.51f*head.a-.15f*polish+.13f*hollow+.12f*(1-detail)+scatter,.28f,.99f);
     float basin=(.52f-head.a)*height*23+.18f*hollow+.12f*fines+.14f*slot+.18f*gutter;
-    float sealing=gravel ? .072f : layer==26 ? .24f : blocks ? .84f : .71f;
+    float sealing=gravel ? .072f : surface==0 ? .24f : blocks ? .84f : .71f;
     // Runoff collects behind the downhill row of setts, in the tram
     // groove and beside the kerb. The fines are granular in quiet patches
     // but smear and polish beneath a passing wheel. Project the sediment

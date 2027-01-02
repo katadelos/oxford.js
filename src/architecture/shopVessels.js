@@ -5,6 +5,7 @@ import {mouldings} from './nearby.js'
 import {tradePrint} from './tradePrint.js'
 import {material,reliefColour} from './materials.js'
 import {revolve,samples,sweep,loft,arcSteps} from './geometry/surfaces.js'
+import {cubicPath} from './geometry/curves.js'
 import {bottleGlass} from './plateGlass.js'
 import {sides,pi,face} from './range.js'
 import {showCard} from './bookDisplay.js'
@@ -28,21 +29,34 @@ function wrap(f,x,y,z,r,h,n,kind){
 export function carboy(f,x,y,n){
   const scale=.81,z=.35,foot=material('wood','#663528')
   const dye=new Color(n%2?'#9d2f35':'#116d73')
-  const spin=(tint,profile,faceted=false)=>revolve(f,tint,profile.map(([h,r])=>[y+h*scale,r*scale]),
-    {x,z,range,steps:faceted?8:40,caps:true,faceted})
-  spin(foot,[[0,.152],[.014,.16],[.031,.16],[.038,.148],[.046,.14],[.074,.153],[.085,.153]])
-  spin(brass,[[.031,.16],[.037,.159]])
-  const trace=[[.085,.109],[.09,.124],[.116,.154],[.17,.196],[.238,.227],[.293,.241],[.342,.245],
-    [.401,.242],[.456,.233],[.506,.217],[.551,.194],[.58,.173],[.612,.144],[.68,.086],[.708,.069],
-    [.74,.061],[.893,.061],[.929,.082],[.945,.082],
-    [.945,.069],[.928,.069],[.893,.05]]
-  bottleGlass(f,x,y,z,trace.map(([h,r])=>[h*scale,r*scale]),40)
-  const fill=trace.filter(([h])=>h<=.68).map(([h,r])=>[h,r-.008])
-  spin(dye,fill)
-  spin(dye.clone().multiplyScalar(1.31),[[.68,.078],[.684,.079],[.687,.068]])
+  const facets=arcSteps(.245*scale,2*pi,.00024)
+  const spin=(tint,profile,{faceted=false,creases=[],caps=true}={})=>
+    revolve(f,tint,profile.map(([h,r])=>[y+h*scale,r*scale]),
+      {x,z,range,steps:faceted?8:facets,caps,faceted,creases})
+  spin(foot,[[0,.152],[.008,.158],[.014,.16],[.031,.16],[.038,.148],[.046,.14],
+    [.054,.143],[.064,.148],[.074,.153],[.085,.153]],{creases:[3,5,8]})
+  spin(brass,[[.031,.16],[.034,.161],[.037,.159]],{caps:false})
+  const body=cubicPath([.085,.109],[
+    [[.085,.15],[.194,.245],[.342,.245]],
+    [[.55,.245],[.63,.061],[.74,.061]]
+  ],.00038)
+  // Curl the rolled rim inside, down to the liquid at the shoulder.
+  // The thinning glass above the fill has its own inner reflection.
+  const mouth=[[.893,.061],[.917,.072],[.925,.081],[.937,.082],
+    [.944,.079],[.945,.073],[.942,.068],[.928,.067],[.906,.053],[.876,.05],[.74,.05]]
+  const last=body.findIndex(([h])=>h>.68),[a,r]=body[last-1],[b,s]=body[last]
+  const neck=r+(.68-a)*(s-r)/(b-a)-.009
+  const trace=[[.09,.006],...body,...mouth,...body.slice(last,-1).reverse().map(([h,t])=>[h,t-.009]),[.68,neck]]
+  bottleGlass(f,x,y,z,trace.map(([h,r])=>[h*scale,r*scale]),facets)
+  const fill=body.slice(0,last).map(([h,r])=>[h+.009*(1-(h-.085)/.595),r-.009])
+  spin(dye,[...fill,[.68,neck]],{caps:false})
+  // Concave meniscus, rising 4 mm up the glass. The shoulder lets
+  // daylight through a shorter run of liquid than the main body.
+  spin(dye.clone().multiplyScalar(1.36),[[.68,neck],[.6775,neck-.001],[.676,neck-.004],
+    [.675,neck-.011],[.675,.001]],{caps:false})
   const stopper=[[.86,.045],[.967,.05],[.987,.032],[1.033,.032],[1.081,.055],[1.15,.055],[1.276,.013],[1.282,.004]]
-  bottleGlass(f,x,y,z,stopper.map(([h,r])=>[h*scale,r*scale]),8)
-  spin(new Color('#b3beb3'),stopper.map(([h,r])=>[h,r*.86]),true)
+  bottleGlass(f,x,y,z,stopper.map(([h,r])=>[h*scale,r*scale]),8,{faceted:true})
+  spin(new Color('#b3beb3'),stopper.map(([h,r])=>[h,r*.86]),{faceted:true,creases:[1,2,3,4,5,6]})
 }
 
 // The Chemist and Druggist supplement, 17 April 1897, lvii. The
@@ -51,7 +65,7 @@ export function carboy(f,x,y,n){
 function lavender(f,x,y,z,r){
   const square=face(f,x,z,pi/4)
   const body=[[0,.91],[.047,.99],[.12,1],[3.29,1],[3.52,.964],[3.7,.826],[3.81,.608],[3.82,.396]]
-  bottleGlass(square,0,y,0,body.map(([h,w])=>[h*r,w*r*Math.SQRT2]),4)
+  bottleGlass(square,0,y,0,body.map(([h,w])=>[h*r,w*r*Math.SQRT2]),4,{faceted:true})
   const filled=body.slice(0,5).map(([h,w])=>[y+(h+.074)*r,(w-.068)*r*Math.SQRT2])
   revolve(f,new Color('#bfaa75'),filled,{x,z,start:pi/4,steps:4,range,faceted:true,caps:true})
   const turn=(c,profile,faceted=false)=>revolve(f,c,profile.map(([h,w])=>[y+h*r,w*r]),
@@ -75,7 +89,7 @@ export function bottle(f,x,y,z,n,kind='wine',scale=1){
   const throat=chemist?.45:.34,u=r*throat,shoulder=chemist?.735:shape===1?.49:.64
   const trace=[[0,r*.86],[.01,r],[h*shoulder,r],[h*(shoulder+.06),r*.91],
     [h*.82,u*1.12],[h*.86,u],[h*.96,u],[h*.97,u+.004],[h,u+.004]]
-  const facets=chemist?arcSteps(r,2*pi,.00055):steps
+  const facets=chemist?arcSteps(r,2*pi,.00035):steps
   const spin=(colour,path,caps=false)=>revolve(f,colour,path.map(([t,w])=>[y+t,w]),{x,z,range,steps:facets,caps})
   // The salt-glazed returnable has a dipped shoulder, flat string
   // rim and a dark stopper. Reserve port and sherry labels for wine.
@@ -87,7 +101,10 @@ export function bottle(f,x,y,z,n,kind='wine',scale=1){
     spin(iron,[[h,u-.001],[h+.007,u+.006],[h+.016,u+.005]],true)
     return
   }
-  bottleGlass(f,x,y,z,trace,facets)
+  const wall=chemist?[[0,.68*r],[0,.86*r],[.002,.945*r],[.006,.986*r],...trace.slice(1,-1),
+    [h-.003,u+.004],[h-.0006,u+.003],[h,u+.001],[h,u-.002],[h-.004,u-.003],
+    [h*.86,u-.003]]:trace
+  bottleGlass(f,x,y,z,wall,facets)
   spin(liquid,trace.slice(1,6).map(([t,w])=>[t,w-.003]),true)
   spin(iron,[[0,.9*r],[.008,r],[.014,r]],true)
   spin(liquid.clone().lerp(cream,.22),[[h*.955,u],[h*.969,u+.005],[h,u+.005]],true)

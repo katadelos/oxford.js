@@ -1,7 +1,21 @@
 import {uploadVolume} from '../core/volume.js'
 import * as T from 'three'
 import {width,height,grid,layers} from './transportLayout.js'
-import {transportPages} from './transportPages.js'
+import {transportPages,localAtlas} from './transportPages.js'
+import {preview} from '../core/inspection.js'
+
+// Uncompiled studies have no district pages. Leave their directory empty
+// and use the production local ray field in the same texture coordinates.
+export function studyTransport(air,renderer){
+  const directory=Math.ceil(grid*grid/(width*width))
+  const volume=new T.Data3DTexture(null,width,width,directory+localAtlas.slices)
+  volume.source.dataReady=false
+  volume.minFilter=volume.magFilter=T.LinearFilter
+  volume.needsUpdate=true
+  air.lightField={value:volume}
+  renderer.initTexture(volume)
+  localAtlas.write=data=>uploadVolume(renderer,volume,data,0,0,directory,width,width,localAtlas.slices)
+}
 
 export function installTransport(air,renderer){
   return transportPages((table,depth,restore)=>{
@@ -47,8 +61,8 @@ export function installTransport(air,renderer){
   })
 }
 
-export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`
-  #if defined(BOX) || defined(RESOLVE) || defined(GROUND) || defined(PAVING) || defined(QUARRY_FLOOR) || defined(ACTOR) || defined(PANE) || defined(SHOP_PLATE) || defined(LEADED_GLASS) || defined(DOOR) || defined(WATER_REFLECTION)
+export const transportShader=(import.meta.prebuilt||preview)&&!import.meta.webgpu?`
+  #if defined(FINISH) || defined(BOX) || defined(RESOLVE) || defined(GROUND) || defined(PAVING) || defined(QUARRY_FLOOR) || defined(ACTOR) || defined(PANE) || defined(SHOP_PLATE) || defined(LEADED_GLASS) || defined(DOOR) || defined(WATER_REFLECTION)
     uniform highp sampler3D lightField;
     uniform vec4 localOrigin;
     float localWeight(vec3 p){

@@ -158,7 +158,8 @@ inline FinishLight lightFinish(float3 rgb,float3 n,float3 eye,float3 p,float3 am
     // On an open, granular surface most of the broad return is already
     // in the diffuse pigment. Only the smooth fraction carries an image
     // of the street. Water, enamel and metal retain their own interface.
-    float coat=metal>0 || tag==21 ? 1.f : 1-(1-wet)*smoothstep(.38f,.83f,rough);
+    bool sealed=tag==21 || tag==25 || tag==26 || tag==28;
+    float coat=metal>0 || sealed ? 1.f : 1-(1-wet)*smoothstep(.38f,.83f,rough);
     float nv=clamp(dot(n,eye),.005f,1.f);
     float3 energy=1;
     float3 ray=reflect(-eye,n);
@@ -203,6 +204,10 @@ inline FinishLight lightFinish(float3 rgb,float3 n,float3 eye,float3 p,float3 am
         float3 specular=f*(a2*visibility/(denom*denom))*energy;
         direct=sunLight*(nl*dye*(1-f)+min(float3(16),nl*specular));
     }
-    float gloss=(brass ? .83f : tag==3 ? .44f : tag==21 ? .57f : tag==6 || tag==15 ? .32f : .27f*(1-rough));
-    return {ambient*dye*(1-reflectance),direct,incident*reflectance,gloss*coat*(1-snow)};
+    float gloss=scannedFitting(tag) ? fittingGloss(tag,rough) : max(fixtureGloss(tag),.27f*(1-rough));
+    float nap=1.f;
+    bool soft=tag==23 || tag==24;
+    if(soft) nap+=(tag==23 ? .13f : .23f)*(1-nv)*(1-nv)*(1-snow);
+    return {ambient*dye*(1-reflectance)*nap,direct*nap,incident*reflectance,
+            gloss*(soft ? 1.f : coat)*(1-snow)};
 }

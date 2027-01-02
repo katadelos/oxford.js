@@ -12,10 +12,10 @@ import {buolCorner,block,elevation} from './cornmarket.js'
 import {band,archivolt,crown,gallery,flowerBox,eaves} from './cornmarketEastJoinery.js'
 import {starGarter} from './starGarter.js'
 import {roebuck} from './cornmarketEastHotel.js'
-import {marlborough} from './cornmarketEastChambers.js'
+import {beforeWilkins,restaurant} from './cornmarketEastChambers.js'
 import {corner,chambers,margetts,agent} from './cornmarketEastMarket.js'
 
-// 1911 above Market Street, 1908 below. The later OS plate combines
+// 1911 above Market Street, 1907 by the Cross and 1908 below. The later OS plate combines
 // holdings. Oxford History, east 13–20 (1876 plan and Salter widths),
 // Taunt POX0103736 (1901) for the six houses beside Buol's, checked
 // against the opposite oblique 13_20_old and the 16_17_old detail.
@@ -49,9 +49,7 @@ const narrow=[
     shop:{name:'G. E. WEEKS & CO.',trade:'bread',tint:ink,awning:true,entry:-1,arched:true}}
 ]
 const lower=[
-  {id:'cornmarket/4',width:4.07,depth:10.16,eaves:10.088,wall:plaster('#d5c3a6'),bays:1,
-    storeys:[{kind:'fan',width:1.557,height:2.873,lights:3},{...small,width:1.464}],dormers:[0],
-    shop:{name:'CITY RESTAURANT',tint:oak,entry:1,trade:'bread',awning:true,lights:3}},
+  {id:'cornmarket/4',width:4.07},
   {id:'cornmarket/3',width:6.79,depth:10.14,eaves:13.423,wall:material('brick','#a46b52'),bays:4,
     storeys:[{...small,height:2.272},{...small,height:1.938},short],
     shop:{name:'HOOKHAM, GADNEY & EMBLING',tint:ink,trade:'tailor',entry:0,return:'bow',handbills:true}},
@@ -152,22 +150,15 @@ function upper(plot,from,to){
 }
 
 function carfax(plot,from,to){
+  if(plot.id==='cornmarket/4')return restaurant()
   const {id,width,shop,eaves:h,dormers,...house}=plot
   const {front:f}=streetHouse({...house,id,eaves:h,period:1908,from,to,frontDepth:.884,
     roof:{...slateRoof,rise:2.432,dormers,parapet:false},
-    source:'Oxford History, Cornmarket east 2–4 and old view 8288, c.1908 north from Carfax. POX0104085 at No. 4.',
+    source:'Oxford History, Cornmarket east 2–3 and old view 8288, c.1908 north from Carfax.',
     inferred:'Widths divided from OS frontage and visible bays. Sash divisions, shop returns and rear depths.'})
   recessedShop(f,{id:'case',setback:.646,shop})
   const step=(h-3.61)/house.storeys.length,w=f.w
-  if(id==='cornmarket/4'){
-    const spring=3.61+step/2+1.4365-.7785
-    archivolt(f,0,spring,1.557,.7785)
-    for(const k of sides)f.opening({id:'side-'+k,x:k*1.147,y:spring-1.047,width:.481,height:2.094,kind:'sash',lights:1,rows:4})
-    f.box(0,h-.062,.044,w,.654,.389,ink)
-    f.sign('CITY RESTAURANT',0,h-.063,.245,w-.211,.512,ink,cream)
-    band(f,h+.247,w)
-    signboard(f,-1.63,4.186,'CITY',oak)
-  }else if(id==='cornmarket/3'){
+  if(id==='cornmarket/3'){
     gallery(f,{depth:1.053,y:3.822,height:.887})
     for(const y of [6.974,10.01])f.box(0,y,.032,w,.219,.194,trim)
     eaves(f,h)
@@ -208,7 +199,7 @@ export function cornmarketEast(only){
   if(wants(margetts.id))corner(run(311,232,313.07,237.78),margetts,-1,'MARGETTS','hats',wine)
   if(wants('cornmarket/11'))agent(run(313.07,237.78,314.8,242.6))
   if(wants('cornmarket/8-10'))roebuck(run(314.8,242.6,322,262.5))
-  if(wants('cornmarket/6-7'))marlborough(run(322,262.5,326.5,276.9))
+  if(wants('cornmarket/6-7'))beforeWilkins()
   // Leave the Golden Cross entry open between 6 and 4.
   const total=lower.reduce((n,p)=>n+p.width,0)
   const foot=x=>[327.6+5*x/total,280.2+14.8*x/total]

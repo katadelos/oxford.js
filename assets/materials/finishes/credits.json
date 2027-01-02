@@ -1,0 +1,63 @@
+{
+  "Brushed": {
+    "metres": [
+      0.2,
+      0.2
+    ],
+    "author": "ambientCG",
+    "source": "https://ambientcg.com/a/Metal009",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://ambientcg.com/get?file=Metal009_2K-PNG.zip"
+    ],
+    "notes": "Full 2K procedural plate. Fine abrasion parallel to U stands in for polishing marks. Repeat estimated for small fittings. The model supplies the alloy and finish. From the archive use Color, NormalGL, Roughness and Displacement in order. Colour is sRGB. The latter three are linear. Relief depth is uncalibrated."
+  },
+  "Ceramic": {
+    "metres": [
+      0.2375,
+      0.2375
+    ],
+    "author": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/interior_tiles",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/interior_tiles/interior_tiles_diff_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/interior_tiles/interior_tiles_nor_gl_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/interior_tiles/interior_tiles_rough_8k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/interior_tiles/interior_tiles_disp_8k.jpg"
+    ],
+    "notes": "Interior ceramic tile face as an analogue for glazed bodies. Central 1200 px square at (4096,2731) on the 8192 px maps excludes grout. A 176 px cosine overlap on each axis leaves a 1024 px repeat. Displacement levelled and contrast scaled. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Relief depth is uncalibrated."
+  },
+  "Leather": {
+    "metres": [
+      0.4,
+      0.4
+    ],
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/brown_leather",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_albedo_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_disp_2k.png"
+    ],
+    "notes": "Full 2K tile. Creased brown upholstery hide. Tannage and dye are estimates. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Relief depth is uncalibrated."
+  },
+  "Linen": {
+    "metres": [
+      0.2707,
+      0.2713
+    ],
+    "author": "colormass, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rough_linen",
+    "licence": "CC0-1.0",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_diff_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_nor_gl_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_rough_2k.png",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_disp_2k.png"
+    ],
+    "notes": "Full 2K tile. Crosswoven cloth with slight differences in warp and weft spacing. The model supplies the ground colour. Files are sRGB colour, OpenGL normal, roughness and displacement in order. The latter three are linear. Relief depth is uncalibrated."
+  }
+}

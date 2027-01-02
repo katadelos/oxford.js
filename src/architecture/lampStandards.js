@@ -3,6 +3,15 @@ import {stockLoft} from './geometry/stock.js'
 import {samples,sweep} from './geometry/surfaces.js'
 import {material,reliefColour} from './materials.js'
 
+// The low pair of bits selects output and colour. The next pair selects
+// the glass or shade. Radii in metres and beam fits are inferred.
+const fittings={bare:0,hood:1,opal:2,reflector:3}
+export function lampOptics(burner,enclosure){
+  if(!Object.hasOwn(fittings,enclosure)||!Number.isInteger(burner)||burner<0||burner>3)
+    throw Error('Unknown lamp optics')
+  return burner+4*fittings[enclosure]
+}
+
 // Cast standard sections. Keep a single set of iron patterns across
 // the streets. Dimensions and flutes inferred. The lantern and arc
 // positions come from the individual lighting surveys.
@@ -43,11 +52,11 @@ export function gasStandard(f,{post=iron,y=3.56,h=.54,r=.28,base=.19,tint='#e4da
   gasLantern(f,{y,h,r,base,tint})
 }
 
-export function gasLantern(f,{y,h,r,base,tint}){
+export function gasLantern(f,{y,h,r,base,tint,burner=h<.25?3:h<.48?0:1,enclosure='hood'}){
   const lo=y-h/2,hi=y+h/2
   f.cyl(0,lo-.112,0,.074,.061,.121,black,10)
   f.cyl(0,lo-.028,0,base+.02,.06,.075,black,4)
-  f.cyl(0,y,0,r,base,h,{gas:tint},4)
+  f.cyl(0,y,0,r,base,h,{gas:tint,burner:lampOptics(burner,enclosure)},4)
   for(const k of sides){
     const a=base+.006,b=r+.006
     f.beam(k*a,lo,0,k*b,hi,0,.026,black)

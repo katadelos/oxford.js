@@ -2408,7 +2408,7 @@ private extension Page {
         var p = item.poses.contents().advanced(by:Int(d.first))
         for _ in 0..<Int(d.count) {
             let kind = p.load(fromByteOffset:51,as:UInt8.self)
-            let architecture = (1...4).contains(kind) || (12...14).contains(kind) || (32...54).contains(kind)
+            let architecture = (1...4).contains(kind) || (12...14).contains(kind) || (32...61).contains(kind)
             if !architecture ||
                 p.load(fromByteOffset:52,as:UInt8.self)&0xfb != 1 ||
                 p.load(fromByteOffset:54,as:UInt16.self) != 0 {

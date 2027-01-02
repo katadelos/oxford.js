@@ -17,6 +17,10 @@ const fabric={
   // course. Reserve the tight highlight for a wet film.
   Slate:[.69,.09,.64,.24],
   Brass:[.33,.02,.14,.14],
+  Buffed:[.22,.02,.078,.046],
+  Leather:[.49,.21,.52,.058],
+  Linen:[.87,.72,.57,.037],
+  Ceramic:[.22,.043,.118,.019],
   Lead:[.49,.04,.43,.21],
   Tile:[.75,.59,.57,.59],
   Paving:[.76,.55,.35,.62]

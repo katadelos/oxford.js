@@ -193,7 +193,11 @@ private func swatches(_ directory: URL, _ device: MTLDevice, _ queue: MTLCommand
 // which otherwise pull all four albedo channels through the texture cache.
 private func roadNeighbours(_ minerals: MTLTexture, _ device: MTLDevice, _ queue: MTLCommandQueue) throws -> (MTLTexture, MTLTexture) {
     let side = 512, mask = side-1, stride = side*4
-    guard minerals.arrayLength >= 29 else { throw CocoaError(.fileReadCorruptFile) }
+    // Keep the three road heights immediately before roomArt's 24
+    // 512² panels, four per 1024² page (MaterialAtlas.h).
+    let scanCount = 24, roomPanels = 24
+    let roadBase = 1 + scanCount + (scanCount+3)/4
+    guard minerals.arrayLength == roadBase + 3 + roomPanels/4 else { throw CocoaError(.fileReadCorruptFile) }
     let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
     desc.textureType = .type2DArray
     desc.arrayLength = 3
@@ -209,7 +213,7 @@ private func roadNeighbours(_ minerals: MTLTexture, _ device: MTLDevice, _ queue
     defer { cross.deallocate(); scalar.deallocate(); pixels.deallocate() }
     for layer in 0..<3 {
         let region = MTLRegionMake2D(0,0,side,side)
-        minerals.getBytes(pixels, bytesPerRow:stride, bytesPerImage:side*stride, from:region, mipmapLevel:0, slice:26+layer)
+        minerals.getBytes(pixels, bytesPerRow:stride, bytesPerImage:side*stride, from:region, mipmapLevel:0, slice:roadBase+layer)
         let height = pixels + 3
         for y in 0..<side {
             let row = height + y*stride

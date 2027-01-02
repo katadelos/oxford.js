@@ -1,9 +1,8 @@
-import {Color} from 'three'
+import {reliefColour as tint} from '../materials.js'
 import {mouldings} from '../nearby.js'
 import {revolve,samples,sweep,distribute,cap} from '../geometry/surfaces.js'
 
 const tau=Math.PI*2
-const tint=c=>c.isColor?c:new Color(c.tint??c)
 const mix=([x,z],[u,v],k)=>[x+(u-x)*k,z+(v-z)*k]
 const lift=([x,z],y)=>[x,y,z]
 const rail=[[-.046,-.023],[-.046,.008],[-.03,.029],[0,.038],[.03,.029],[.046,.008],[.046,-.023]]

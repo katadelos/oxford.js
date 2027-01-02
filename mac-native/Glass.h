@@ -99,11 +99,11 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
         uint finish=uint(s.tint.x);
         float breadth=fract(float(s.tint.x))*64;
         float bed=finish==3 ? .995 : finish==5 ? 1.1 : min(1.78,.175*breadth);
-        uint layer=finish==0 ? 26 : finish==2 ? 28 : 27;
-        if(finish>=3 && abs(s.uv.y)>bed) layer=finish==4 ? 28 : 26;
-        float2 uv=layer==27 ? s.uv.yx*.25 : p.xz*(layer==28 ? .311 : .25);
+        uint sheet=finish==0 ? 0 : finish==2 ? 2 : 1;
+        if(finish>=3 && abs(s.uv.y)>bed) sheet=finish==4 ? 2 : 0;
+        float2 uv=sheet==1 ? s.uv.yx*.25 : p.xz*(sheet==2 ? .311 : .25);
         constexpr sampler road(coord::normalized,address::repeat,filter::linear,mip_filter::linear);
-        float4 surface=float4(materials.sample(road,uv*(512./materials.get_width()),layer));
+        float4 surface=float4(materials.sample(road,uv*(512./materials.get_width()),roadBase+sheet));
         rgb=surface.rgb*(.81+.18*surface.a);
     }
     else if(s.kind==7 && s.label) rgb*=float3(plantSample(plants,s.label,s.uv,s.bake).rgb);
@@ -111,6 +111,7 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
     float h=p.y-elevation(p.xz,v,heights);
     float3 axis=n;
     float shade=0;
+    uint tag=finishIndex(s.kind);
     float wet=v.weather.z==4 || v.weather.z==5 ? v.climate.y : 0;
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
     // Use the same metre charts on both sides of the window. Derive
@@ -129,6 +130,24 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
     } else if(s.kind==5 && n.y>.92f) {
         pavingFinish(rgb,n,roughness,p.xz,float2x2(dx.xz,dy.xz),s.uv,1-smoothstep(25.f,82.f,d),
                      -delta/d,materials,true,float2x2(dfdx(s.uv),dfdy(s.uv)));
+    } else if(scannedFitting(tag)) {
+        roughness=substrate[tag].x;
+        fittingFinish(rgb,n,roughness,p,dx,dy,-delta/d,tag,materials,moments,subpixelVariance);
+    } else if(tag==27) {
+        roughness=substrate[tag].x;
+        leafFinish(rgb,n,roughness,p,abs(dx)+abs(dy),materials);
+    } else if(tag==29) {
+        endGrainFinish(rgb,s.uv,dfdx(s.uv),dfdy(s.uv),1-smoothstep(25.f,82.f,d),materials);
+    } else if((tag>=17 && tag<=19) || tag==28 || tag==25) {
+        float reach=1-smoothstep(25.f,82.f,d);
+        if(tag==25 && !(s.bake&boxChart))
+            cutFinish(rgb,n,roughness,p,abs(dx)+abs(dy),h,tag,s.bake,reach,-delta/d,materials);
+        else {
+            float2 uv=s.uv;
+            if(s.bake&boxChart) uv+=float2(1.49,.69)*(float((s.bake>>8)&32767)/32768.);
+            timberFinish(rgb,n,roughness,uv,dfdx(uv),dfdy(uv),dx,dy,tag==25 ? 28u : tag,
+                         reach,-delta/d,0.f,materials);
+        }
     }
 #endif
     float3 beam;
@@ -140,15 +159,18 @@ fragment half4 opposite(Surface s [[stage_in]], constant View& v [[buffer(0)]],
                              v.sun.xyz,streetPages,lightField,true,v.skyLight);
     float open=snowExposure(p+axis*.17f,v.roofOrigin.xyz,roof);
     ambient*=1-(1-open)*(.24f+.38f*saturate(n.y))*vault;
-    float lit=saturate(dot(n,v.sun.xyz));
+    float incidence=dot(n,v.sun.xyz);
+    float lit=saturate(incidence)+(tag==27 ? .092f*open*saturate(-incidence) : 0.f);
     if(lit>0) lit*=shadowAt(p,axis,v,shadow)*(1-.87f*shade);
     if(s.kind!=11 && !glass) {
-        uint tag=s.kind>=32 ? min(22u,s.kind-32) : 0;
         rgb*=1-wet*open*(.1f+.34f*rainUptake(s.kind,tag,.5f));
         rgb=mix(rgb,float3(.825,.862,.917),snow*open*smoothstep(.45,.93,n.y)*(s.kind==8 ? .68 : .93));
     }
     float3 c=rgb*(ambient+beam*lit);
-    float gloss=0;
+    float gloss=fixtureGloss(tag);
+#if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+    if(scannedFitting(tag)) gloss=fittingGloss(tag,sqrt(sqrt(powr(roughness,4.f)+.5f*subpixelVariance)));
+#endif
     float3 indirect=rgb*ambient;
     if(s.kind==11) {
         float3 nx=dfdx(n),ny=dfdy(n);

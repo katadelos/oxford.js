@@ -95,9 +95,22 @@ export function clearPane(f,x,y,w,h,tilt=0){
 
 // A bottle wall glints independently of the dark liquor within it.
 // Share the existing transmitting batch and wind the rings outwards.
-export function bottleGlass(f,x,y,z,profile,steps){
+export function bottleGlass(f,x,y,z,profile,steps,{faceted=false}={}){
   const {vertices,indices,pose}=nearby(f,'shop glass',plates)
   const p=new T.Vector3()
+  // Cut glass reflects light in planes. Do not share vertices
+  // across a longitudinal arris or a horizontal change of bevel.
+  if(faceted){
+    for(let i=0;i<steps;i++)for(let j=1;j<profile.length;j++){
+      const a=vertices.length/3
+      for(const [k,l] of [[i,j-1],[i+1,j-1],[i+1,j],[i,j]]){
+        const [h,r]=profile[l],angle=k*2*Math.PI/steps
+        p.set(x+r*Math.sin(angle),y+h,z+r*Math.cos(angle)).applyMatrix4(pose).toArray(vertices,vertices.length)
+      }
+      indices.push(a,a+1,a+2,a,a+2,a+3)
+    }
+    return
+  }
   for(const [j,[h,r]] of profile.entries()){
     const start=vertices.length/3
     for(let i=0;i<steps;i++){
@@ -106,6 +119,25 @@ export function bottleGlass(f,x,y,z,profile,steps){
       if(!j)continue
       const a=start+i,b=start+(i+1)%steps
       indices.push(a-steps,b-steps,a,a,b-steps,b)
+    }
+  }
+}
+
+// A spherical watch crystal seated in the inside rebate. The shallow
+// crown has moving reflections and the dial remains behind the glass.
+export function crystal(f,{x=0,y,z,radius,sag}){
+  const R=(radius**2+sag**2)/(2*sag),a=Math.asin(radius/R)
+  const n=arcSteps(radius,2*Math.PI,.0003),rings=arcSteps(R,a,.00025)
+  const {vertices,indices,pose}=nearby(f,'shop glass',plates)
+  const p=new T.Vector3(),origin=vertices.length/3
+  p.set(x,y,z+sag).applyMatrix4(pose).toArray(vertices,vertices.length)
+  for(let j=1;j<=rings;j++){
+    const angle=j*a/rings,r=R*Math.sin(angle),depth=z+sag-R*(1-Math.cos(angle)),row=vertices.length/3
+    for(let i=0;i<n;i++){
+      const t=i*2*Math.PI/n,u=row+i,v=row+(i+1)%n
+      p.set(x+r*Math.cos(t),y+r*Math.sin(t),depth).applyMatrix4(pose).toArray(vertices,vertices.length)
+      if(j===1)indices.push(origin,u,v)
+      else indices.push(u-n,u,v,v,v-n,u-n)
     }
   }
 }

@@ -1,3 +1,4 @@
+import {lampOptics} from './lampStandards.js'
 // Domestic scale. Furniture stands on the local floor, hanging and
 // table fittings take the height of their actual rail or polished top.
 import {Color} from 'three'
@@ -10,7 +11,7 @@ import {chair} from './furnishings.js'
 
 const show=ornament=>({ornament})
 const walnut=material('wood','#714730'),brass=material('brass','#bc9048')
-const brown=reliefColour(walnut),bright=reliefColour(brass),china=new Color('#f4e5c9')
+const brown=reliefColour(walnut),bright=reliefColour(brass),china=reliefColour('#f4e5c9','ceramic')
 const range=95
 
 // Two sizes of corded mounts hung from a picture rail. The eye of
@@ -43,20 +44,20 @@ export function halfCurtain(f,x,sill,w,h){
       return [x+k*(.015+t*.016+u*(w/2+.02-.031*t)),top-.012-t*(h-.027+.011*Math.cos(a/2)),
         z-.017+(.026+.012*t)*Math.sin(a)]
     })
-    loft(f,new Color('#efe1bd'),[0,.067,.31,.69,.951,1].map(fold),{closed:false,range})
-    loft(f,new Color('#c3a67d'),[.925,.953].map(t=>fold(t).map(([u,v,d])=>[u,v,d+.002])),{closed:false,range})
+    loft(f,reliefColour('#efe1bd','linen'),[0,.067,.31,.69,.951,1].map(fold),{closed:false,range})
+    loft(f,reliefColour('#c3a67d','linen'),[.925,.953].map(t=>fold(t).map(([u,v,d])=>[u,v,d+.002])),{closed:false,range})
     for(let i=0;i<10;i++)f.cyl(x+k*(.03+i*(w+.04)/20),top,z,.018,.018,.014,show(brass.tint),8,pi/2)
   }
 }
 
-export function gasPendant(f,x,z,ceiling,centre){
+export function gasPendant(f,x,z,ceiling,centre,{burner=0,enclosure='opal'}={}){
   const pole=centre+.185
   f.cyl(x,(ceiling+pole)/2,z,.015,.015,ceiling-pole,show(brass.tint),10)
   const turn=outline=>revolve(f,bright,outline,{x,z,steps:16,range,caps:true})
   turn([[ceiling-.073,.02],[ceiling-.04,.047],[ceiling-.02,.096],[ceiling,.099]])
   turn([[centre+.126,.091],[centre+.154,.092],[centre+.161,.059],[centre+.19,.033],
     [centre+.238,.028],[centre+.247,.041],[centre+.268,.019]])
-  f.ball(x,centre,z,.17,.16,.17,{gas:'#ffeac4',burner:0})
+  f.ball(x,centre,z,.17,.16,.17,{gas:'#ffeac4',burner:lampOptics(burner,enclosure)})
   turn([[centre-.193,.014],[centre-.151,.06],[centre-.147,.065]])
 }
 

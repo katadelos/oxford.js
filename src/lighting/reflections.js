@@ -408,7 +408,7 @@ export function reflections(air,renderer){
       break
     }
   }
-  return {update,invalidate}
+  return {update,invalidate,settleAt:local.settleAt}
 }
 
 export const reflectionField=`

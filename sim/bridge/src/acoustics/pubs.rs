@@ -21,10 +21,12 @@ enum Inn {
     Bookbinders,
     CastleHotel,
     RoyalBlenheim,
+    Chequers,
 }
 
 enum Wall {
     Front,
+    Inset(f32),
     Left,
     Right,
     Corner(Splay),
@@ -63,6 +65,7 @@ impl Wall {
     fn project(&self, [x, d, _]: Point, half: f32) -> (f32, f32) {
         match self {
             Front => (d, x),
+            Inset(offset) => (d - offset, x),
             Left => (x + half, d),
             Right => (half - x, d),
             Corner(splay) => splay.project(x, d),
@@ -218,7 +221,31 @@ const HOUSES: &[House] = &[
         doors: &[Door(Corner(BLENHEIM), 0., [1.54, 2.206], [0.884, 0.34])],
         voices: [0.092, 3.17, 0.984],
     },
+    House {
+        inn: Chequers,
+        sill: [409.3707, 334.5943, 0.446],
+        along: [-0.164399, -0.986394],
+        size: [11.075, 7.4, 2.837],
+        doors: &[
+            Door(Front, 7.255, [1.03, 2.113], [0.605, 0.263]),
+            Door(Inset(2.54), 2.165, [1.04, 2.113], [0.61, 0.263]),
+            Door(Inset(2.54), -4.14, [0.977, 2.113], [0.579, 0.263]),
+            Door(Inset(2.84), -5.6, [1.09, 2.113], [0.635, 0.263]),
+        ],
+        voices: [0.088, 2.91, 0.979],
+    },
 ];
+
+// Hall’s 67/C/6/2. The lounge and club step back from the tap.
+fn chequers_front(x: f32) -> f32 {
+    if x < -4.725 {
+        2.84
+    } else if x < 3.375 {
+        2.54
+    } else {
+        0.
+    }
+}
 
 impl House {
     fn local(&self, [e, s, y]: Point) -> Point {
@@ -239,10 +266,17 @@ impl House {
         // The Crown's projecting bar occupies part of the yard. The
         // Vaults' eastern party line follows No. 133's oblique return.
         let front = match self.inn {
+            Chequers => chequers_front(x),
             Crown if (x + 6.87).abs() <= 3.33 => -1.22,
             // Two canted bays project between the hotel's narrow gates.
             CastleHotel => -0.94 * ((1.62 - (x.abs() - 2.86).abs()) / 0.865).clamp(0., 1.),
             _ => 0.,
+        };
+        let depth = match self.inn {
+            Chequers if x > 9.895 => 4.65,
+            Chequers if x > 3.375 => 6.45,
+            Chequers if x > -4.725 => 6.81,
+            _ => depth,
         };
         let left = match self.inn {
             Maidenhead => -w * 0.5, // No. 10 shares the southern gable
@@ -288,6 +322,7 @@ pub(super) fn voices(p: Point) -> Option<[f32; 3]> {
 pub(super) fn floor(p: Point) -> Option<u32> {
     let (house, [x, d, _]) = room(p, true)?;
     let hard = match house.inn {
+        Chequers => d < chequers_front(x) + 0.255,
         Farmers => x < 0.2 || d < 0.26, // quarries up to the oak divider
         Bear => d < 0.3 || d < 1.988 && (x - 1.18).abs() < 0.84,
         Turf => d < 5.92, // flags between the two doors
@@ -346,6 +381,11 @@ pub(super) fn path(a: Point, b: Point) -> Option<f32> {
     let pair =
         |wall, centre, width| cross(1, wall).map_or(1., |x| 1. - 0.6 * gap(x.abs(), centre, width));
     let direct = match house.inn {
+        Chequers => {
+            screen(0, 3.375, 3.225, 6.45)
+                * screen(0, -1.065, 4.03, 2.54)
+                * screen(0, -4.725, 5.657, 2.303)
+        }
         Farmers => screen(0, 0.251, 1.011, 1.502),
         // At the Bear the passage between the two leaves leads to
         // the public bar. The back room opens only on the street end.

@@ -309,7 +309,8 @@ fn lampReturn(patches:vec4f,delta:vec3f,n:vec3f)->vec3f{
   return indirect;
 }
 // The cap over the suspended arc directs most of its light downwards.
-fn lampBeam(kind:u32,up:f32)->f32{
+fn lampBeam(kind:u32,up:f32,shade:vec4f)->f32{
+  if(shade.y<1.){return shade.y*mix(shade.z,shade.w,smoothstep(-.65,.56,up));}
   if(kind==2u){return .045+.59*smoothstep(-.38,.88,up);}
   return mix(.16,1.,smoothstep(-.55,.06,up));
 }
@@ -368,6 +369,7 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixtur
       let rr=dot(delta,delta);
       let code=u32(abs(source.w));
       let k=code&3u;
+      let shade=lampOptics[u32(4.*fract(abs(source.w)))];
       let radius=array<f32,4>(21.,28.,30.,14.)[k];
       if(rr>=radius*radius){continue;}
       let d=sqrt(max(.001,rr));
@@ -390,18 +392,19 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,gloss:f32,fixtur
       }
       let flame=select(1.+.024*sin(6.*time+source.x)*sin(8.3*time+source.z),1.,k==2u);
       let cutoff=1.-smoothstep(.58*radius,radius,d);
-      let beam=visibility*lampBeam(k,l.y)/max(.09,rr);
+      let beam=visibility*lampBeam(k,l.y,shade)/max(.04,rr+shade.x*shade.x);
       var bounce=vec3f(0.);
       if(open>0.){
-        bounce=lampReturn(lamp,delta,n)*lampBeam(k,0.)*open*(.55+.45*visibility);
+        bounce=lampReturn(lamp,delta,n)*lampBeam(k,0.,shade)*open*(.55+.45*visibility);
         let ground=max(0.,.25-.55*n.y)*visibility/(10.+rr);
-        bounce+=vec3f(.19,.17,.14)*lampBeam(k,.8)*ground*(1.-.4*view.sun.w);
+        bounce+=vec3f(.19,.17,.14)*lampBeam(k,.8,shade)*ground*(1.-.4*view.sun.w);
       }
       var specular=0.;
       if(incidence>0.&&gloss>0.&&visibility>0.){
         let halfRay=eye+l;
         let cosine=saturate(dot(n,halfRay)*inverseSqrt(max(dot(halfRay,halfRay),.000001)));
-        let width=select(13.+110.*gloss*gloss,310.,window);
+        let exponent=select(13.+110.*gloss*gloss,310.,window);
+        let width=exponent/(1.+.5*exponent*shade.x*shade.x/max(.04,rr));
         specular=gloss*.024*(width+2.)*pow(cosine,width);
       }
       var intensity=candlepower[k];

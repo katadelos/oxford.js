@@ -31,7 +31,11 @@ export function lampTable(gpu){
     return vec+'('+[1,g,b].map(c=>(c*scale).toFixed(6)).join(',')+')'
   })
   const type=gpu?'const candlepower=array<vec3f,4>':'const vec3 candlepower[4]=vec3[4]'
-  return type+'('+entries.join(',')+');\n'
+  // Effective source radius, transmission, upward and downward response.
+  const optics=[[.045,1,.16,1],[.082,.86,.036,1.13],[.155,.78,.68,1],[.105,.88,.025,1.76]]
+  const shade=gpu?'const lampOptics=array<vec4f,4>':'const vec4 lampOptics[4]=vec4[4]'
+  const values=optics.map(row=>(gpu?'vec4f':'vec4')+'('+row.map(x=>x.toFixed(4)).join(',')+')')
+  return type+'('+entries.join(',')+');\n'+shade+'('+values.join(',')+');\n'
 }
 
 export function illuminance(out,altitude,sky,night){

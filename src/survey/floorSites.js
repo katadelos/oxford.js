@@ -1,3 +1,6 @@
+import {crossPoint,hotelFloor,hotelInside,hotelLevel} from './goldenLevels.js'
+import {cellarLevel,cellarBed} from './chequersCellar.js'
+import * as kent from './chequers.js'
 import {randolphPorch,randolphPoint,randolphUpper,randolphFirst} from './randolph.js'
 import {grid,world} from './southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
@@ -31,6 +34,32 @@ export function floorSites(streetClear){
   function add(owner,centre,w,d,near,query,low,high,step,gate){
     sites.push({owner,centre,w,d,near,query,low,high,step,gate})
   }
+  const tap=heightAt(...world(...kent.origin))+kent.rise
+  add('highSouth',kent.point(-10,-3.5),7.4,12.4,(x,z,a,b)=>kent.inside(a,b),
+    (x,z,y,snap,a,b)=>{
+      if(y<tap-.21){
+        const floor=cellarLevel(...kent.local(a,b))
+        if(floor!==undefined)return floor===null?null:tap+floor
+      }
+      const h=kent.upper(...kent.local(a,b),y-tap)
+      if(h===undefined)return streetClear(x,z)?tap:null
+      return h===null?null:tap+h
+    },tap+cellarBed,tap+kent.second+.08,.26,284)
+  const kitchen=heightAt(...world(...kent.kitchen.origin))+kent.kitchen.rise
+  add('aldates',kent.point(-15.25,4.1),5.3,5.6,(x,z,a,b)=>kent.kitchen.inside(a,b),
+    (x,z,y,snap,a,b)=>{
+      const h=kent.kitchen.level(a,b,y-kitchen)
+      if(h===undefined)return streetClear(x,z)?kitchen:null
+      return h===null?null:kitchen+h
+    },kitchen,kitchen+2.91,.24,260)
+  const hotel=heightAt(...world(327,278.5))
+  add('goldenEntrance',crossPoint(25,-2),22,16,(x,z,a,b)=>hotelInside(a,b,true),
+    (x,z,y,snap,a,b)=>{
+      const h=hotelLevel(a,b,y-hotel)
+      if(h===undefined||h===null)return h
+      if(h===hotelFloor&&!streetClear(x,z))return null
+      return hotel+h
+    },hotel+hotelFloor,hotel+8.75,.25,279)
   const sheaf=heightAt(...world(...sheafPoint(houseCentre,0)))+houseRise
   add('highSouth',sheafPoint(houseCentre,2.64),6,14.5,(x,z,a,b)=>inSheaf(a,b),
     (x,z,y,snap,a,b)=>{

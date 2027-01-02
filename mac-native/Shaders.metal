@@ -1,6 +1,7 @@
 #include <metal_stdlib>
 #include "Lighting.h"
 using namespace metal;
+#include "MaterialAtlas.h"
 
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
 struct MirrorPlane { float4 equation, frame; };
@@ -209,6 +210,16 @@ inline uint boxFace(Vertex vert,Pose model) {
     return boxChart | (facing ? facingBand : 0u);
 }
 
+// A stock section is unit scale and shared by boards of different
+// lengths. Recover metres after placement. Swept grain (17,18,28)
+// already has the carpenter's UVs in the two packed half words.
+inline float2 surfaceUV(Vertex vert,Pose m) {
+    if(m.tint.w!=32+19) return float2(vert.uv);
+    float2 span(length(float3(m.x)),length(float3(m.z)));
+    float seed=.95f*fract(dot(float3(m.offset),float3(.731,.293,.857)));
+    return float3(vert.position).xz*span+float2(1.49,.69)*seed;
+}
+
 #if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
 #include "Edges.h"
 #include "Skylight.h"
@@ -236,7 +247,7 @@ vertex Surface rigidBuilding(uint i [[vertex_id]],uint j [[instance_id]],
     float3 n=placedNormal(float3(vert.normal.xyz),m);
     half3 dye=half3(vert.colour.xyz)*half3(m.tint.xyz)*(1.0h/255.0h)*(1.0h/255.0h);
     uint finish=uint(m.tint.w)<<8 | uint(m.bake) | boxFace(vert,m);
-    return {project(p,v),p,n,dye*dye,float2(vert.uv),0,0,finish,float3(eased,0,0)};
+    return {project(p,v),p,n,dye*dye,surfaceUV(vert,m),0,0,finish,float3(eased,0,0)};
 }
 
 // Native road pages already contain world-space points, cut at the
@@ -312,7 +323,7 @@ vertex Surface building(uint i [[vertex_id]], uint j [[instance_id]],
         float3 p=placed(vert.position,m);
         float3 normal=placedNormal(float3(vert.normal.xyz),m);
         uint bake=uint(m.bake) | boxFace(vert,m);
-        return {project(p,v),p,normal,dye*dye,float2(vert.uv),kind,0,bake,float3(eased,0,0)};
+        return {project(p,v),p,normal,dye*dye,surfaceUV(vert,m),kind,0,bake,float3(eased,0,0)};
     }
     float3 p = locate(vert,m,v,samples);
     float3 x=m.x, y=m.y, z=m.z, n=float3(vert.normal.xyz)/127;
@@ -328,7 +339,7 @@ vertex Surface building(uint i [[vertex_id]], uint j [[instance_id]],
         kind = vert.colour.w == 2 ? 6 : dye.r>.45h ? 37 : 35;
     }
     uint bake=m.bake, label=m.label;
-    float2 uv=float2(vert.uv);
+    float2 uv=surfaceUV(vert,m);
     half3 tint=dye*dye;
     if(kind==7) {
         bake=leafThreshold(m);
@@ -386,7 +397,7 @@ vertex Surface building(uint i [[vertex_id]], uint j [[instance_id]],
                 else if(tint.r<.09h && tint.g>=tint.r && tint.b>1.09h*tint.r && size.x>=.29 && size.x<=14 &&
                         abs(y.y)>=.48 && abs(y.y)<=6 && length(side ? x : z)<=.121) kind=6;
             }
-            if(kind==0 || kind==33 || kind==34 || kind==35 || kind==37) {
+            if(kind==0 || kind==33 || kind==34 || kind==35 || kind==37 || kind==51 || kind==57) {
                 float3 local=vert.position;
                 uv=(side ? local.zy : flat ? local.xz : local.xy)*size;
                 if(size.y>size.x) { size=size.yx; uv=uv.yx; }
@@ -1138,7 +1149,7 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
         s.kind=11;
     } else if(materialKind) s.kind=materialKind;
     bool box=!actorPass && (s.bake&boxChart) &&
-             (s.kind<=4 || (s.kind>=12 && s.kind<=14) || (s.kind>=32 && s.kind<=54));
+             (s.kind<=4 || (s.kind>=12 && s.kind<=14) || (s.kind>=32 && s.kind<=32+lastFinish));
     float2 extent=float2(as_type<half2>(s.label));
     bool metric=box && s.label!=0;
     if(box) s.label=0;
@@ -1202,8 +1213,9 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
     // The far side of a valley still faces the sky at a grazing angle.
     if(s.kind!=10 && dot(n,ray)>0) n = -n;
     float h = s.world.y-elevation(s.world.xz,v,heights);
-    uint tag = s.kind>=32 ? min(22u,s.kind-32) : 0;
+    uint tag=finishIndex(s.kind);
     if(metric && (tag==1 || tag==2)) tag+=16;
+    if(metric && tag==25) tag=28;
     bool thatch=tag==4 && rgb.r>.21 && rgb.b<.64*rgb.g;
     bool roof=thatch || (n.y>.33 && (tag==4 || tag==6 || tag==7 ||
               (s.kind==0 && h>2.8 && n.y<.985 && float(s.tint.r)<.36 && float(s.tint.g)<.245 && float(s.tint.b)<.23)));
@@ -1212,7 +1224,9 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
     float2 plane = float2(dot(s.world,along),s.world.y);
     if((roof || cutRoof) && abs(n.y)<.985) plane.y /= length(n.xz);
     else if(abs(n.y)>.74) plane=s.world.xz;
-    if(tag>=17 && tag<=19) plane=s.uv+(metric ? float2(1.49,.69)*(float((s.bake>>8)&32767)/32768.) : float2(0));
+    if(tag==29) plane=s.uv;
+    else if((tag>=17 && tag<=19) || tag==28)
+        plane=s.uv+(metric ? float2(1.49,.69)*(float((s.bake>>8)&32767)/32768.) : float2(0));
     float2 dx=dfdx(plane),dy=dfdy(plane);
     float3 px=dfdx(s.world),py=dfdy(s.world);
     float2 ux=dfdx(s.uv),uy=dfdy(s.uv);
@@ -1300,10 +1314,20 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
         } else if((s.kind==5 || tag==8 || tag==16 || (s.kind==0 && h<.42 && !rail)) && n.y>.92) {
             road.depression=pavingFinish(rgb,n,roughness,plane,float2x2(dx,dy),s.uv,reach,-ray/d,
                                          materials,s.kind==5 || tag==8,float2x2(ux,uy));
-        } else if(tag>=17 && tag<=19) {
+        } else if(scannedFitting(tag)) {
+            fittingFinish(rgb,n,roughness,s.world,px,py,-ray/d,tag,materials
+#if defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+                          ,moments,subpixelVariance
+#endif
+                          );
+        } else if(tag==27) {
+            leafFinish(rgb,n,roughness,s.world,abs(px)+abs(py),materials);
+        } else if(tag==29) {
+            endGrainFinish(rgb,plane,dx,dy,reach,materials);
+        } else if((tag>=17 && tag<=19) || tag==28) {
             float edge=length(float3(roll));
             float wear=edge*(.38+.36*(1-smoothstep(.1,.94,h))+.37*float((s.bake>>6)&1));
-            timberFinish(rgb,n,roughness,plane,dx,dy,px,py,tag==17,reach,-ray/d,wear,materials);
+            timberFinish(rgb,n,roughness,plane,dx,dy,px,py,tag,reach,-ray/d,wear,materials);
         } else if(tag>0 || s.kind<=4 || (s.kind>=12 && s.kind<=14)) {
             // Keep the same mineral on the return without projecting
             // another field of courses through a lintel or soffit.
@@ -1423,7 +1447,9 @@ fragment SceneLight surface(Surface s [[stage_in]], constant View& v [[buffer(0)
             admission=mix(1.f,.74f*coachWindow(s.local,localSun),inside);
         }
     }
-    if(!rigid && s.kind==7 && s.bake>0) {
+    if(tag==27) {
+        direct+=saturate(-cosineSun)*(.092f*open)*(1-deposit);
+    } else if(!rigid && s.kind==7 && s.bake>0) {
         // Diffuse transmission through a backlit crown.
         float front=saturate(dot(ray/d,v.sun.xyz));
         direct+=saturate(-cosineSun)*(.21+.6*pow(front,4.))*(1-snow);
@@ -1791,20 +1817,20 @@ kernel void mineralVariance(texture2d_array<half,access::read> mineral [[texture
                             texture2d_array<half,access::write> result [[texture(2)]],
                             constant uint& level [[buffer(0)]],uint3 cell [[thread_position_in_grid]]) {
     uint layer=cell.z;
-    if(layer==0 || (layer>20 && layer<26) || layer>28) return;
+    if(layer==0 || (layer>=pigmentBase && layer<roadBase) || layer>=roomArtBase) return;
     float second=0;
     float2 mean=0;
     for(uint i=0;i<4;i++) {
         uint2 p=cell.xy*2+uint2(i&1,i>>1);
         float2 slope;
-        if(layer>=26) {
+        if(layer>=roadBase) {
             uint size=mineral.get_width(level) >> 1;
             uint2 u=uint2(1,0),v=u.yx;
             float2 x=float2(mineral.read((p+u)%(mineral.get_width(level)),layer,level).a,
                             mineral.read((p+v)%(mineral.get_width(level)),layer,level).a);
             float2 y=float2(mineral.read((p-u)%(mineral.get_width(level)),layer,level).a,
                             mineral.read((p-v)%(mineral.get_width(level)),layer,level).a);
-            float relief=layer==26 ? .012f*.25f : layer==27 ? .026f*.25f : .036f*.311f;
+            float relief=layer==roadBase ? .012f*.25f : layer==roadBase+1 ? .026f*.25f : .036f*.311f;
             slope=(x-y)*(.5f*relief*float(size));
         } else {
             slope=2*(float2(mineral.read(p,layer,level).ba)-128.f/255);

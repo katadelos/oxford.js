@@ -38,7 +38,9 @@ export const contactShade=samples=>`
         // A nearby edge covers a larger solid angle than an equally
         // steep edge behind it. Only the former makes a contact shadow.
         float close=1.-smoothstep(.027,.14,d);
-        sum+=block*(1.+.62*close);
+        // A penumbra at a foot, rim or seam shrinks to the contact.
+        // Fade this shortest lobe once a pixel is wider than the gap.
+        sum+=block*(1.+.62*close+.74*(1.-smoothstep(.005,.036,d))*(1.-smoothstep(.002,.012,metres)));
         if(block>.025&&d<.82){
           vec3 source=textureLod(image,coord+offset,0.).rgb;
           // Bound radiance, not the individual channels. A scarlet

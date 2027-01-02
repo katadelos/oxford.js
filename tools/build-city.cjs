@@ -831,6 +831,10 @@ async function city(){
   // dimensions and sampling also depend on the profile and terrain code.
   // Road and cover hits restore the compressed packets directly.
   groundRecipe=recipeFor(runtime+archive.toString()+deflateVersion,['tools/city-packets.js','src/landscape/terrain.js','src/engine/profile.js',
+    'src/landscape/carriageway.js','src/landscape/roadMesh.js','src/survey/chequers.js','src/survey/chequersKitchen.js',
+    'src/survey/chequersCellar.js','src/survey/chequersDrawing.js','src/architecture/geometry/planRegister.js',
+    'src/survey/goldenNorth.js','src/survey/goldenCross.js','src/survey/foundations.js','src/survey/floorPlates.js',
+    'src/architecture/geometry/sketch.js','src/landscape/earthworks.js',
     'src/survey/southRoads.js','src/survey/plainSurvey.js','src/survey/levels.js'],
     ['tools/ground-archive.js','tools/cover.rs','src/landscape/ground.js','src/landscape/roads.js'])
   coverRecipe=recipeFor(groundRecipe,['src/landscape/coverGrid.js','src/landscape/cover.js','src/landscape/v2/soil.js',

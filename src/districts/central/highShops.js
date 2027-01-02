@@ -93,19 +93,27 @@ export const westOfWheatsheaf=[
     {id:'high-street/134',weight:5.89,depth:16,eaves:10.49,bays:3,levels:2,wall:ashlar('#d9cbb2'),
       period:1901,shop:{name:'MARKET VAULTS HOTEL',tint:'#214339',trade:'pub',entry:1}}
   ]},
-  {from:[392,317],to:[410.74,314.63],plots:[
-    {id:'high-street/133',weight:2.69,depth:14,eaves:9.69,bays:1,levels:2,wall:render('#c6a181'),
-      shop:{name:'SHERRATT T. SCOTT',tint:'#4d2d2b',trade:'agent',entry:-1}},
-    {id:'high-street/132',weight:7.5,depth:16,eaves:10.27,bays:3,levels:2,wall:render('#ded5c4'),
-      shop:{name:'OXFORD DRUG CO.',tint:'#3b4839',trade:'drugs',entry:1}},
-    {id:'high-street/131',weight:4.47,depth:14,eaves:12.43,bays:1,levels:3,wall:render('#d7c69f'),
-      oriels:3,
-      shop:{name:'PAYNE & SON',tint:'#40392e',trade:'silver',return:'bow',entry:-1}},
+  // Oxford History, Mileways survey of 1772. The High end of the
+  // Chequers tapers to 6 ft 6 in between two shops of 24 ft 7 in
+  // and 14 ft 8 in. Hold No. 134 and both ends of the paired lodgings
+  // fixed. The intervening widths at 133 and 130 are approximate.
+  {from:[392,317],to:[398.764,316.52567],plots:[
+    {id:'high-street/133',weight:2.69,depth:14,eaves:9.69,bays:2,levels:2,wall:render('#c6a181'),
+      shop:{name:'SHERRATT T. SCOTT',tint:'#4d2d2b',trade:'agent',entry:-1}}
   ]},
-  {from:[410.74,314.63],to:sheafWest,plots:[
+  {from:[398.764,316.52567],to:[412.55,314.228],plots:[
+    {id:'high-street/132',weight:7.39,period:1911,depth:8.49,eaves:11.727,bays:3,levels:2,wall:render('#e4dac4'),
+      shop:{name:'OXFORD DRUG CO.',trade:'drugs'}},
+    {id:'high-street/chequers-passage',weight:1.956,period:1911,depth:13.358,eaves:5.272,wall:render('#e4dac4')},
+    {id:'high-street/131',weight:4.44,period:1911,depth:13.358,eaves:13.003,bays:1,levels:3,wall:render('#ddd0b6'),
+      shop:{name:'PAYNE & SON',trade:'silver'}}
+  ]},
+  {from:[412.55,314.228],to:[419.74,312.63],plots:[
     {south:true,id:'high-street/130',weight:9,depth:15,eaves:7.08,rise:2.247,bays:4,levels:1,wall:render('#e5ddc6'),
       gables:2,
-      shop:{name:'E. M. CARTER',tint:'#344339',trade:'fish',entry:1,style:'iron'}},
+      shop:{name:'E. M. CARTER',tint:'#344339',trade:'fish',entry:1,style:'iron'}}
+  ]},
+  {from:[419.74,312.63],to:sheafWest,plots:[
     {...lodging,id:'high-street/129',
       shop:{name:'FRIBOURG & TREYER',tint:'#4b392c',trade:'cigars',style:'oak',entry:-1}}
   ]}

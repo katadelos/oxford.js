@@ -44,7 +44,9 @@ vertex Steam exhaustVertex(uint i [[vertex_id]],uint index [[instance_id]],const
                 float4 lamp=lamps[j];
                 float3 delta=p-lamp.xyz;
                 float rr=dot(delta,delta);
-                light+=candlepower[uint(abs(lamp.w))&3u]*(.28*lampGain(v)*saturate(1-rr/96.)/(1+rr));
+                uint kind=uint(abs(lamp.w))&3u;
+                float beam=lampBeam(kind,-delta.y*rsqrt(max(.01f,rr)),enclosure(lamp.w));
+                light+=candlepower[kind]*(.28*beam*lampGain(v)*saturate(1-rr/96.)/(1+rr));
             }
         }
     }

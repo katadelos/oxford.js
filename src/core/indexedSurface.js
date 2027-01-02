@@ -17,13 +17,17 @@ export function indexedNormals(g){
 }
 
 // Give the indexed mesh its shading normals and partition bounds.
-export function indexedSurface(g){
-  if(profiles)return profiles.surface(g,finishSurface)
-  finishSurface(g)
+export function indexedSurface(g,{smooth=false}={}){
+  const finish=smooth?smoothSurface:finishSurface
+  if(profiles)return profiles.surface(g,finish)
+  finish(g)
 }
-function finishSurface(g){
+function smoothSurface(g){
+  finishSurface(g,true)
+}
+function finishSurface(g,smooth=false){
   const p=g.attributes.position.array,n=new Float32Array(p.length)
-  normalField(p,g.index.array,n)
+  normalField(p,g.index.array,n,smooth)
   // Match the box centre used by computeBoundingSphere.
   let left=Infinity,low=Infinity,back=Infinity,right=-Infinity,high=-Infinity,front=-Infinity
   for(let i=0;i<n.length;i+=3){

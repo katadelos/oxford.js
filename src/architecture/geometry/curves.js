@@ -1,7 +1,9 @@
-// Chord error in metres sets the number of facets, even on partial arcs.
-export function arcSteps(radius,angle=2*Math.PI,tolerance=.004){
-  if(!(radius>0&&tolerance>0))throw Error('Expected positive radius and chord tolerance')
-  return Math.max(2,Math.ceil(Math.abs(angle)/(2*Math.acos(Math.max(0,1-tolerance/radius)))))
+// Bound both chord error in metres and change of tangent in radians.
+// The latter matters on polished members even where the radius is tiny.
+export function arcSteps(radius,angle=2*Math.PI,tolerance=.004,maxTurn=Math.PI){
+  if(!(radius>0&&tolerance>0&&maxTurn>0))throw Error('Expected positive radius, chord tolerance and turn')
+  const step=4*Math.asin(Math.sqrt(Math.min(.5,tolerance/(2*radius))))
+  return Math.max(2,Math.ceil(Math.abs(angle)/Math.min(step,maxTurn)))
 }
 
 // Keep deliberate corners between cubic spans. Flatten the master outline

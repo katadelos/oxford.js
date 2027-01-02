@@ -87,7 +87,10 @@ impl Rounds {
                 pair: [customer, server],
             };
             rounds[index].push(round);
-            rounds[keeper].push(round);
+            rounds[keeper].push(Round {
+                end: round.end + order.clearance(),
+                ..round
+            });
         }
         Self(rounds)
     }
@@ -182,7 +185,7 @@ pub(super) fn assign(
             continue;
         }
         // Fill shifts first, then the counter and tables in that order.
-        slots.sort_by_key(|(_, b)| (!b.keeper, b.order.is_none(), b.start));
+        slots.sort_by_key(|(_, b)| (!b.staff(), b.order.is_none(), b.start));
         let pavement = point(city, node);
         for (i, b) in slots {
             let first = draw(seed, i as u32, 220) as usize % neighbours.len();
@@ -194,7 +197,7 @@ pub(super) fn assign(
                 }
                 // Fit the shift between the resident's household calls.
                 // No second job, missed lecture or doubled-up workday.
-                if b.keeper && !matches!(p.role, Role::Resident | Role::HomeWorker) {
+                if b.staff() && !matches!(p.role, Role::Resident | Role::HomeWorker) {
                     continue;
                 }
                 let inside = b.duration((pavement.x, pavement.z), p.pace);
@@ -214,7 +217,7 @@ pub(super) fn assign(
                     (16.., 0..=45) | (_, 0..=11) => 1,
                     _ => 0,
                 };
-                if b.keeper {
+                if b.staff() {
                     p.work = node;
                     p.profile.dress = garb::SHOP;
                     p.profile.variant |= 1;

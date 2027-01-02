@@ -1,5 +1,7 @@
+import {crossPoint} from '../survey/goldenCross.js'
 import {world,angle} from '../survey/southRoads.js'
 import {randolphPorch,randolphPoint,randolphFirst} from '../survey/randolph.js'
+import * as kent from '../survey/chequers.js'
 import {houseCentre,houseRise,sheafPoint,barFloor,lodgeFloor} from '../survey/wheatsheaf.js'
 import {publicHouses} from '../survey/publicHouses.js'
 import {cooperFloors,cooperPoint} from '../survey/cooper.js'
@@ -38,6 +40,19 @@ standing([garageView,...schoolsWalkViews])
 standing(millViews,(h,street)=>street+h-1.65)
 const pubViews=standing(publicHouses.flatMap(({views})=>views.map(([name,a,b,h,...view])=>
   [name,...world(a,b),h+angle/rad,...view])))
+const kentViews=[['chambers',-2.928,-3.672,48,kent.first],['garret',-4,-3.03,44,kent.second]]
+  .flatMap(([name,x,z,h,y])=>standing([['Chequers '+name,...world(...kent.point(x,z)),h+angle/rad,1.65,-7,3]],
+    ()=>heightAt(...world(...kent.origin))+kent.rise+y))
+const crossViews=[
+  ['dining room',19.17,-7.95,261,-9,.15],
+  ['reception',22.84,-4.95,47,-8,.15],
+  ['bar',38.54,-3.07,123,-8,.15],
+  ['upper passage',25.62,-10.42,73,-5,3.35],
+  ['south chambers',16.43,3.29,189,-9,3.35],
+  ['stable yard',33.24,-13.91,88,5,0]
+].flatMap(([name,x,z,h,p,y])=>standing([
+  ['Golden Cross '+name,...world(...crossPoint(x,z)),h+angle/rad,1.65,p,3]
+],()=>heightAt(...world(327,278.5))+y))
 const sheafViews=[
   ['public bar',-.90,1.19,247,-6,barFloor],
   ['lodge room',.08,2.939,168,-5,lodgeFloor]
@@ -85,7 +100,7 @@ export const places=[
     ['Randolph Hotel bedroom',...world(...randolphPoint(-5.61,-7.423)),330.73+angle/rad,1.65,-8,3],
     ['Randolph Hotel single room',...world(...randolphPoint(-7.407,-3.906)),135.66+angle/rad,1.65,-13,2.53]
   ],()=>heightAt(...world(randolphPorch.east,randolphPorch.south))+randolphFirst),
-  ...pubViews,...sheafViews,...factoryViews,...breweryViews,
+  ...pubViews,...kentViews,...crossViews,...sheafViews,...factoryViews,...breweryViews,
   ...standing(libraryViews,absolute),...standing(cameraViews,h=>cameraDatum()+h),
   ...standing(theatreViews,absolute),...standing(churchViews,h=>heightAt(...churchBase)+h),
   ...standing(stationViews),...standing(yardViews),...standing(crossingViews),...westPlaces

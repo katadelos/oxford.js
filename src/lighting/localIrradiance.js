@@ -260,27 +260,50 @@ export function irradianceWorker(){
   // vertical extent of this opening into the passage. A change of
   // direction at a wall or low beam extinguishes a ray; only the first
   // diffuse return below may turn a corner.
-  const ends=new Float32Array(128)
+  // Scan a horizontal slice in eight directions. Read only the original
+  // inclined field on every pass, so a ray cannot turn a corner by using
+  // the result of an earlier sweep. The two side cells at a diagonal
+  // crossing prevent leaks through the corner of a thin masonry return.
+  const lateral=new Float32Array(plane*3)
   function sideLight(){
-    for(const axis of [1,n]){
-      const shift=axis===1?8:16,mask=~(255<<shift)
-      for(let y=0;y<48;y++)for(let j=0;j<n;j++){
-        const first=y*plane+j*(axis===1?n:1)
-        let open=0
-        for(let k=0,i=first;k<n;k++,i+=axis){
-          ends[k]=open
-          open=Math.max(.925*open,sky[i]&255)*(1-(cells[i]>>>24)/255)
+    function line(start,dx,dz,count){
+      const step=dx+n*dz,diagonal=dx!==0&&dz!==0
+      const decay=diagonal?.896:.925,weight=diagonal?.70710678:1
+      let open=0
+      for(let k=0,i=start;k<count;k++,i+=step){
+        if(diagonal&&k)open*=1-Math.min(cells[i-dx]>>>24,cells[i-n*dz]>>>24)/255
+        const here=sky[i]&255,extra=Math.max(0,open-here)
+        const p=3*(i%plane)
+        lateral[p]+=extra
+        lateral[p+1]-=dx*extra*weight
+        lateral[p+2]-=dz*extra*weight
+        open=Math.max(open*decay,here)*(1-(cells[i]>>>24)/255)
+      }
+    }
+    for(let y=0;y<48;y++){
+      const base=y*plane
+      lateral.fill(0)
+      for(let j=0;j<n;j++){
+        line(base+j*n,1,0,n)
+        line(base+j*n+n-1,-1,0,n)
+        line(base+j,0,1,n)
+        line(base+(n-1)*n+j,0,-1,n)
+        for(const dx of [-1,1]){
+          const start=base+(dx>0?0:n-1)
+          for(const dz of [-1,1]){
+            const corner=start+(dz>0?0:(n-1)*n)
+            line(corner+j*dx,dx,dz,n-j)
+            if(j)line(corner+j*dz*n,dx,dz,n-j)
+          }
         }
-        open=0
-        for(let k=n-1,i=first+k*axis;k>=0;k--,i-=axis){
-          const value=sky[i],here=value&255
-          const plus=Math.max(0,open-here),minus=Math.max(0,ends[k]-here)
-          open=Math.max(.925*open,here)*(1-(cells[i]>>>24)/255)
-          if(plus+minus<1)continue
-          const moment=byte((value>>shift&255)+.35*(plus-minus))
-          const side=byte((value>>>24)+.28*(plus+minus))
-          sky[i]=(value&mask&0xffff00)|moment<<shift|side<<24|byte(here+.10*(plus+minus))
-        }
+      }
+      for(let i=0;i<plane;i++){
+        const p=3*i,extra=lateral[p]
+        if(extra<1)continue
+        const v=sky[base+i]
+        const x=byte((v>>8&255)+.175*lateral[p+1])
+        const z=byte((v>>16&255)+.175*lateral[p+2])
+        sky[base+i]=byte((v&255)+.05*extra)|x<<8|z<<16|byte((v>>>24)+.14*extra)<<24
       }
     }
   }

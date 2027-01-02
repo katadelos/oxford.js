@@ -81,3 +81,62 @@ export function bedBlock(f,seat,spec,material){
   f.box(block.x,block.y+block.height/2,block.z,block.width,block.height,block.depth,material,block.yaw)
   return block.top
 }
+
+// Name the solid behind the finish, even where the elevation is drawn
+// as one broad leaf. Local +Z faces out. Depth excludes the render. A
+// narrow pier or embedded lintel can occupy just part of the elevation.
+export function wallBearing(f,{id,left,right,bottom,top,z,coat,depth,host}){
+  if(!id||![left,right,bottom,top,z,coat,depth].every(Number.isFinite)||
+      !(right>left&&top>bottom&&depth>0&&coat>=0))throw Error('Invalid wall bearing '+id)
+  const cuts=[]
+  if(host){
+    // Transform actual cuts from their host into the attachment frame.
+    const [x0,z0]=f.survey(0,0),[x1,z1]=host.survey(0,0)
+    const c=Math.cos(f.yaw),s=Math.sin(f.yaw)
+    const u=(x1-x0)*c-(z1-z0)*s,v=host.datum-f.datum
+    if(Math.cos(host.yaw-f.yaw)<1-1e-8||Math.abs((x1-x0)*s+(z1-z0)*c-z)>1e-6)
+      throw Error(id+' backing and elevation are on different planes')
+    if(left<u-host.w/2-1e-6||right>u+host.w/2+1e-6)
+      throw Error(id+' backing exceeds elevation width')
+    for(const cut of host.cut.openings)
+      cuts.push({l:u+cut.left,r:u+cut.right,b:v+cut.bottom,t:v+cut.head})
+  }
+  return function fixing({id:name,x,y,back,width,height,thickness,bolts,reach,radius,inset=0}){
+    const label=name+' on '+id
+    if(!name||![x,y,back,width,height,thickness,reach,radius,inset].every(Number.isFinite)||
+       !(width>0&&height>0&&thickness>0&&radius>0&&inset>=0&&bolts?.length))
+      throw Error('Invalid fixing '+label)
+    if(Math.abs(z-back)>1e-6)throw Error(label+' misses face by '+Math.round((back-z)*1000)+' mm')
+    const l=x-width/2,r=x+width/2,b=y-height/2,t=y+height/2
+    let clearance=Math.min(l-left,right-r,b-bottom,top-t)
+    for(const cut of cuts)
+      clearance=Math.min(clearance,Math.max(l-cut.r,cut.l-r,b-cut.t,cut.b-t))
+    if(clearance<inset-1e-7)throw Error(label+' exceeds bearing by '+Math.ceil((inset-clearance)*1000)+' mm')
+    const bite=reach-thickness-coat
+    if(!(bite>0&&bite<=depth))throw Error(label+' has '+Math.round(bite*1000)+' mm in backing')
+    const fixings=bolts.map(([u,v])=>{
+      if(!(Math.abs(u)+radius<=width/2&&Math.abs(v)+radius<=height/2))
+        throw Error('Bolt outside plate '+label)
+      return {x:x+u,y:y+v,z:back+thickness-reach/2,radius,reach}
+    })
+    return {id:name,x,y,z:back+thickness/2,width,height,thickness,fixings,clearance,bite}
+  }
+}
+
+// The same dimensions place the plate, the shanks and the exposed heads.
+export function boltPlate(f,bearing,spec,metal,round=false){
+  const plate=bearing(spec),{x,y,z,width,height,thickness,fixings}=plate
+  const angle=Math.PI/2
+  if(round){
+    if(width!==height)throw Error('Expected a circular rose '+plate.id)
+    f.cyl(x,y,z,width/2,width/2,thickness,metal,32,0,angle)
+  }else f.box(x,y,z,width,height,thickness,metal)
+  for(const {x:u,y:v,z:w,radius:r,reach} of fixings){
+    if(round&&Math.hypot(u-x,v-y)+r>width/2)throw Error('Bolt outside rose '+plate.id)
+    const front=w+reach/2
+    f.cyl(u,v,w,r,r,reach,metal,12,0,angle)
+    f.cyl(u,v,front+.23*r,1.97*r,1.97*r,.46*r,metal,18,0,angle)
+    f.cyl(u,v,front+1.18*r,1.61*r,1.61*r,1.44*r,metal,6,0,angle)
+  }
+  return plate
+}

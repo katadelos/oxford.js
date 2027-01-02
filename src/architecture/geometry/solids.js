@@ -28,11 +28,16 @@ export function volume(faces){
 }
 
 export function solidLoft(rows,loop=false){
+  return loftBoundary(rows,loop).faces
+}
+
+export function loftBoundary(rows,loop=false){
   const rings=rows.map(r=>r.map(p=>new Vector3(...p)))
   const first=rings[0],last=rings.at(-1)
   if(rings.length<2||first.length<3||rings.some(r=>r.length!==first.length||
     r.some((p,i)=>p.distanceTo(r[(i+1)%r.length])<eps)))throw Error('Invalid solid rings')
   const faces=loop?[]:[...cap(first.slice().reverse()),...cap(last)]
+  const capCount=faces.length
   // Slots between slate and tile tails split the exposed edge. Along
   // the continuous bed, an intermediate station is redundant only if
   // BOTH adjacent faces are straight extrusions. Keep each station
@@ -57,7 +62,7 @@ export function solidLoft(rows,loop=false){
   }
   const size=volume(faces)
   if(!Number.isFinite(size)||Math.abs(size)<eps**2)throw Error('Empty solid')
-  return size<0?faces.map(flip):faces
+  return {faces:size<0?faces.map(flip):faces,capCount,reversed:size<0}
 }
 
 export function solidSweep(path,section,options={}){

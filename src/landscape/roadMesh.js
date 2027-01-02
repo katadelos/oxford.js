@@ -1,11 +1,12 @@
 import * as T from 'three'
+import {intersectsFoundation,trimLand} from './earthworks.js'
 import {laneIndex} from './carriageway.js'
 import {coachYard} from './wheelways.js'
 
 // The survey triangles carry the road. Split those cells in place so
 // there is never a second surface to fight the land in the depth buffer.
 function roadCell(x,z){
-  if(coachYard(x,z,3))return true
+  if(intersectsFoundation(x-2,z-2,x+2,z+2)||coachYard(x,z,3))return true
   const runs=laneIndex().at(x,z)
   if(runs)for(let k=0;k<runs.length;k++){
     const p=runs[k]
@@ -113,11 +114,16 @@ export function* roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packe
       }
     }else join(block,x*4,z*4,16,mask,k,stride)
   }
-  const lists=blocks.map((block,i)=>block.subarray(0,lengths[i]))
+  const original=count
+  const {lists,extra}=trimLand(blocks.map((block,i)=>block.subarray(0,lengths[i])),count,k=>{
+    const a=points[k]%columns,b=(points[k]/columns)|0
+    return [xs[i+(a>>4)]+(a&15)*.25,zs[j+(b>>4)]+(b&15)*.25]
+  },[xs[i],zs[j],xs[i+w],zs[j+d]],!!packedPosition)
+  count+=extra.length
   // A speculative cut can stop before allocating its final mesh.
   // A compact vertex holds XZ, elevation, three normals and two wear values.
   const single=(import.meta.webgpu||import.meta.surveyCompiler)&&packedPosition
-  const size=(single?1:2)*lengths.reduce((n,len)=>n+len,0)
+  const size=(single?1:2)*lists.reduce((n,list)=>n+list.length,0)
   const Index=count>=65536?Uint32Array:Uint16Array
   const bytes=Math.max(count*12,size*Index.BYTES_PER_ELEMENT)
   if(single)yield count*19+bytes
@@ -125,6 +131,15 @@ export function* roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packe
   const normals=new Int8Array(3*count),uv=new Float32Array(2*count)
   for(let k=0;k<count;k++){
     if(!(k&511))yield
+    if(k>=original){
+      const [x,z]=extra[k-original],h=bed(x,z)
+      if(packedPosition){
+        pos.plan.setXY(k,(x-x0)*horizontal,(z-z0)*horizontal)
+        pos.array[k]=h*vertical
+      }else pos.setXYZ(k,x,h,z)
+      uv[k*2]=h-bed.terrain(x,z)
+      continue
+    }
     const a=points[k]%columns,b=(points[k]/columns)|0,col=i+(a>>4),row=j+(b>>4)
     const x=xs[col]+(a&15)*.25,z=zs[row]+(b&15)*.25
     const old=(b>>4)*(w+1)+(a>>4)
@@ -167,6 +182,7 @@ export function* roadMesh(base,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,bed,packe
   for(let k=0;k<normals.length;k+=3){
     if(normals[k+1])continue
     const x=sum[k],y=sum[k+1],z=sum[k+2]
+    if(!x&&!y&&!z){normals[k+1]=127;continue}
     const scale=127/Math.sqrt(x*x+y*y+z*z)
     normals[k]=Math.round(x*scale)
     normals[k+1]=Math.round(y*scale)

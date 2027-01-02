@@ -49,22 +49,23 @@ export function face(s,x,z,a=0){
   if(s.cut&&z===0&&a===0)f.cut=(u,...args)=>s.cut(x+u,...args)
   return f
 }
-export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.role==='rubble'?sides:[],crossings){
+export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.role==='rubble'?sides:[],crossings=[],openings=[]){
   const cover=covering(c)
   const {fall,angle,cos,thickness,reach}=pitchSection(d,rise)
   const top=y+rise+thickness/2,run=d/2+reach
   stackBearing(f,x,top,z,w,d,fall)
-  if(crossings?.length){
+  const cut=crossings.length||openings.length
+  if(cut){
     // The shared envelope removes the slates inside each dormer and
     // folds the lead into both slopes of its actual valley.
     const main={x,z,width:w+.12,depth:2*run,y:top-fall*run,rise:fall*run}
     // Only the continuous main ridge has its own cap below. A cross
     // gable can rise to the very same height (Flint House, Wallingford).
-    roofPlanes(f,{wings:[main,...crossings],thickness,colour:cover,valleyWidth:.219,
+    roofPlanes(f,{wings:[main,...crossings],openings,thickness,colour:cover,valleyWidth:.219,
       seams:j=>j.kind!=='ridge'||Math.abs(j.a[2]-j.b[2])>.001||Math.abs(j.a[1]-top)>.001})
   }
   for(const k of sides){
-    if(!crossings?.length){
+    if(!cut){
       // Meet on the upper arris. Extending both ends equally let one
       // slate emerge above the opposite face on a shallow pitch.
       f.box(x,top-fall*run/2-.077*cos,z+k*(run/2-.077*Math.sin(angle)),
@@ -75,7 +76,21 @@ export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.
     for(const side of verges)verge(f,x+side*w/2,y,z,d/2,rise,k,side,cover)
     if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,masonryPaint(wall))
   }
-  ridgeCap(f,x,top,z,w+.17,fall,cover)
+  if(!openings.length)return ridgeCap(f,x,top,z,w+.17,fall,cover)
+  // Stop the ridge covering against either cheek of a shaft. A cut
+  // may be wider at the ridge than at the eaves of a skewed stack.
+  let spans=[[x-w/2-.085,x+w/2+.085]]
+  for(const hole of openings){
+    const plan=hole.plan??hole,stations=[]
+    for(const [j,[a,b]] of plan.entries()){
+      const [u,v]=plan[(j+1)%plan.length]
+      if((b>z)!==(v>z))stations.push(a+(u-a)*(z-b)/(v-b))
+    }
+    if(!stations.length)continue
+    const l=Math.min(...stations),r=Math.max(...stations)
+    spans=spans.flatMap(([a,b])=>[[a,Math.min(b,l)],[Math.max(a,r),b]].filter(([u,v])=>v>u+.001))
+  }
+  for(const [a,b] of spans)ridgeCap(f,(a+b)/2,top,z,b-a,fall,cover)
 }
 export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth,base=-1.42){
   const w=s.w

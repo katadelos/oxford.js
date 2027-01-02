@@ -3,14 +3,14 @@
 import {placed} from '../core/placement.js'
 import {reliefColour} from './materials.js'
 import {bottleGlass} from './plateGlass.js'
-import {revolve,sweep,samples} from './geometry/surfaces.js'
+import {arcSteps,revolve,sweep,samples} from './geometry/surfaces.js'
 import {tradePrint} from './tradePrint.js'
 
 const range=56
 const glaze=tint=>reliefColour(tint,'glaze')
 const pewter=reliefColour('#a7aba2','iron'),nickel=reliefColour('#d0d3ca','iron')
 const brass=reliefColour('#c59954','polishedBrass'),wire=reliefColour('#736e61','iron')
-const black=glaze('#342920'),edge=glaze('#b3c7c4'),white=glaze('#f6ebd1')
+const black=glaze('#342920'),edge=glaze('#b3c7c4')
 const circle=r=>samples(9,t=>[Math.sin(t*2*Math.PI)*r,Math.cos(t*2*Math.PI)*r],true)
 const turn=(p,c,profile,steps=18,caps=false)=>revolve(p,c,profile,{steps,range,caps})
 
@@ -18,9 +18,9 @@ const turn=(p,c,profile,steps=18,caps=false)=>revolve(p,c,profile,{steps,range,c
 // returnable has a blob lip after London Museum 70839.
 function stone(p,k,s){
   const h=k===0?.235:.252,r=k===0?.034:.039
-  const turnPart=(c,a)=>turn(p,c,a.map(([v,u])=>[v*h*s,u*r*s]),18,true)
-  const dark=glaze(k===0?'#864120':'#b77942')
-  turnPart(glaze(k===0?'#eadbb7':'#d3c6aa'),[[0,.91],[.018,.986],[.05,1],[.662,1],[.685,.99]])
+  const turnPart=(c,a)=>turn(p,c,a.map(([v,u])=>[v*h*s,u*r*s]),arcSteps(r*s,2*Math.PI,.00027),true)
+  const dark=reliefColour(k===0?'#864120':'#b77942','ceramic')
+  turnPart(reliefColour(k===0?'#eadbb7':'#d3c6aa','ceramic'),[[0,.91],[.018,.986],[.05,1],[.662,1],[.685,.99]])
   turnPart(dark,[[.685,.99],[.733,.94],[.79,.76],[.824,.55],[.869,.437],
     [.922,.425],[.934,.527],[.962,.554],[.994,.507],[1,.432]])
   turnPart(black,[[1,.33],[1.009,.419],[1.037,.434],[1.047,.371]])
@@ -43,11 +43,12 @@ export function bottle(f,x,y,z,n,kind='wine',scale=1){
   const wall=scaleTo([[0,.886],[.016,.973],[.039,1],[shoulder,1],
     [shoulder+.047,.936],[.806,.429],[.831,.359],[.938,.329],
     [.951,.435],[.987,.431],[1,.367]])
-  bottleGlass(p,0,0,0,wall,18)
+  const steps=arcSteps(r,Math.PI*2,.00027)
+  bottleGlass(p,0,0,0,wall,steps)
   const ink=glaze(['#263b20','#637531','#60201d','#50602a','#482217','#475126','#57261c','#385543'][k])
   const inner=wall.slice(1,7).map(([a,b])=>[a,b-.0032])
-  turn(p,ink,inner,18,true)
-  turn(p,ink,[[0,.89*r],[.006,.988*r],[.011,r]])
+  turn(p,ink,inner,steps,true)
+  turn(p,ink,[[0,.89*r],[.006,.988*r],[.011,r]],steps)
   turn(p,glaze('#798268'),scaleTo([[.807,.427],[.832,.365],[.94,.341]]))
   if(beer){
     turn(p,black,scaleTo([[.966,.41],[1,.437],[1.006,.323],[1.037,.4],[1.048,.36]]),16,true)
@@ -61,29 +62,7 @@ export function bottle(f,x,y,z,n,kind='wine',scale=1){
   }
 }
 
-// The cut base and rolled lip catch light separately from the transmitting
-// wall. Keep the meniscus below the rim and the beer head out of the glass.
-function tumbler(f,x,y,z,h,r,fill,beer){
-  const p=placed(f,x,z,0,y)
-  const foot=beer?.796*r:.91*r
-  bottleGlass(p,0,0,0,[[0,foot-.003],[.004,foot],[.017,foot+.001],[h-.003,r],[h,r-.001]],24)
-  turn(p,edge,[[0,foot-.004],[.002,foot],[.005,foot],[.007,foot-.002],[.009,foot-.003]],24,true)
-  turn(p,edge,[[h-.002,r],[h-.0006,r+.0003],[h+.0004,r-.001],[h,r-.0025],[h-.002,r-.0027]],24)
-  const top=.012+(h-.024)*fill
-  if(fill>0){
-    const u=foot+(r-foot)*top/h-.0028
-    turn(p,glaze(beer?'#a75013':'#ba7026'),[[.01,foot-.003],[top-.001,u],[top,u]],24,true)
-    if(beer && fill>.34)turn(p,white,[[top,u],[top+.005,u+.0004],[top+.004,u-.003]],24,true)
-  }
-  // Short basal flutes stop before the rounded rim.
-  for(let j=0;j<10;j++){
-    const a=j*Math.PI/5
-    revolve(p,edge,[[.007,foot+.0005],[.011,foot+.001],[.024,foot+.0024]],
-      {start:a,angle:.069,steps:2,range})
-  }
-}
-export function aleGlass(f,x,y,z,fill=.7){tumbler(f,x,y,z,.135,.0395,fill,true)}
-export function whisky(f,x,y,z,fill=.29){tumbler(f,x,y,z,.089,.036,fill,false)}
+export {aleGlass,whisky} from './drinkware.js'
 
 // Flagstaff Hill Maritime Museum, soda syphon 1900–30s, Victorian
 // Collections 5216036119403a17c4b9fe76. Compare the heavy foot, multi-sided

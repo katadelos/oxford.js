@@ -90,7 +90,7 @@ inline float4 wallPigment(texture2d_array<half> materials, float2 uv, float2x2 g
     uint slot = layer-1;
     float2 cell = float2(slot&1,(slot>>1)&1);
     float2 at = .5*cell+.015625+.46875*fract(uv);
-    return wallScan(materials,at,grad*.46875f,21+(slot>>2))*float4(1,1,.5,.5)*fade;
+    return wallScan(materials,at,grad*.46875f,pigmentBase+(slot>>2))*float4(1,1,.5,.5)*fade;
 }
 
 inline float4 wallPigment(texture2d_array<half> materials, float2 uv, float2 width, uint layer) {

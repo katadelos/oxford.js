@@ -1,3 +1,4 @@
+import {hotelInside,hotelFloor} from './goldenLevels.js'
 import {surfaces} from '../world/surfaces.js'
 import {stepRise} from './bulwarks.js'
 import {registerCrossings} from './crossings.js'
@@ -84,6 +85,10 @@ for(const {origin,rise,bounds,inside,stepHeight} of publicHouses){
     if(step!==undefined)return heightAt(...base)+step
   },bounds)
 }
+const hotel=world(327,278.5)
+deck((a,b)=>{
+  if(hotelInside(a,b))return heightAt(...hotel)+hotelFloor
+},[329,252,372,282])
 const sheaf=world(...sheafPoint(houseCentre,0))
 deck((a,b)=>{
   if(inSheaf(a,b))return heightAt(...sheaf)+houseRise+barFloor

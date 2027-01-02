@@ -1,11 +1,10 @@
-import {Color} from 'three'
+import {reliefColour as tint} from '../materials.js'
 import {face} from '../range.js'
 import {course} from '../geometry/moulding.js'
 import {cap} from '../geometry/surfaces.js'
 import {mouldings,profiledSupport} from '../nearby.js'
 import {roofPlanes} from '../roofs/roofPlanes.js'
 
-const tint=c=>new Color(c.tint??c)
 
 export function cantedPlan({width,frontWidth=width,projection}){
   return [[-width/2,0],[-frontWidth/2,projection],[frontWidth/2,projection],[width/2,0]]

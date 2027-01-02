@@ -180,6 +180,15 @@ constant float3 candlepower[] = {
     lampIntensity(carbonArc,1200),lampIntensity(openFlame,15)
 };
 constant float lampRadius[] = {21,28,30,14};
+// src/lighting/photometry.js packs the enclosure in two fractional
+// bits after the signed lamp index and burner. Radius in metres,
+// transmission, upward and downward intensities respectively.
+constant float4 lampOptics[] = {
+    {.045,1,.16,1},{.082,.86,.036,1.13},{.155,.78,.68,1},{.105,.88,.025,1.76}
+};
+inline float4 enclosure(float code) {
+    return lampOptics[uint(4.f*fract(abs(code)))];
+}
 // Centres of the baker's eight azimuth bins per quadrant.
 constant float2 patchAxis[] = {
     {.995185,.098017},{.956940,.290285},{.881921,.471397},{.773010,.634393},
@@ -224,7 +233,8 @@ inline float lampVisibility(device const float4 *azimuth, float angle, float dis
 // The suspended arc has a cap above the globe. Approximate its downward
 // distribution separately from the much smaller, side-glazed lanterns.
 // The argument is the elevation sine from the receiver to the source.
-inline float lampBeam(uint kind,float up) {
+inline float lampBeam(uint kind,float up,float4 optics) {
+    if(optics.y<1.f) return optics.y*mix(optics.z,optics.w,smoothstep(-.65f,.56f,up));
     if(kind==2) return .045f+.59f*smoothstep(-.38f,.88f,up);
     return mix(.16f,1.f,smoothstep(-.55f,.06f,up));
 }
@@ -310,11 +320,12 @@ inline float3 lampMist(float3 source,float4 clip,float3 ray,float metres,float c
     // An opaque wall between the eye and the mantle masks its aureole.
     constexpr sampler test(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::greater_equal);
     float seen=depth.sample_compare(test,.5f+uv*float2(.5f,-.5f),.04f/(clip.w-.43f));
-    float transverse=sqrt(r2+(kind==2 ? .08f : .036f));
+    float4 optics=enclosure(code);
+    float transverse=sqrt(r2+.034f+optics.x*optics.x);
     float integral=atan2((b-a)*transverse,transverse*transverse+a*b)/transverse;
     float fade=(1-smoothstep(.92f,1.04f,edge))*(1-smoothstep(.04f,1.f,r2/(radius*radius)));
     float3 tint=code<0 ? float3(.14,.92,.9)*candlepower[kind].r : candlepower[kind];
-    return tint*(.049f*density*gain*seen*fade*integral);
+    return tint*(.049f*density*gain*seen*fade*integral*lampBeam(kind,ray.y,optics));
 }
 
 inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,uint fixture,
@@ -336,6 +347,7 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
             float4 lamp=lamps[i];
             float3 delta=lamp.xyz-p;
             uint code=uint(abs(lamp.w)), kind=code&3u;
+            float4 optics=enclosure(lamp.w);
             float radius=lampRadius[kind], rr=dot(delta,delta);
             if(rr>=radius*radius) continue;
             device const float4* field=lamps+roomBase+1025+3*((code>>2u)-1u);
@@ -359,13 +371,14 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
                 // estimate inside its full-strength projection cone.
                 bool covered=active && local.y>=.73f && max(abs(local.x),abs(local.z))<=3.21f*local.y;
                 if(!covered) shade=canopyShade(base,delta,roof);
-                if(active) shade=lanternShade(local,lamplight,shade,kind==2 ? .147f : .094f);
+                if(active) shade=lanternShade(local,lamplight,shade,optics.x);
             }
-            float beam=(1-.84f*shade)*lampBeam(kind,l.y)/max(.09f,rr);
+            float visibility=1-.84f*shade;
+            float beam=visibility*lampBeam(kind,l.y,optics)/max(.04f,rr+optics.x*optics.x);
             // The baked wall patches face the globe near its own height.
             // The pavement receives the steeper part of the beam.
-            float3 bounce=lampBounce(field[0],delta,n)*lampBeam(kind,0.f);
-            bounce+=float3(.19,.17,.14)*lampBeam(kind,.8f)*max(0.f,.25f-.55f*n.y)/(10.f+rr);
+            float3 bounce=lampBounce(field[0],delta,n)*lampBeam(kind,0.f,optics)*(.55f+.45f*visibility);
+            bounce+=float3(.19,.17,.14)*lampBeam(kind,.8f,optics)*visibility*max(0.f,.25f-.55f*n.y)/(10.f+rr);
             float3 intensity=lamp.w<0 ? float3(.14,.92,.9)*candlepower[kind].r : candlepower[kind];
             float glint=0;
             if(gloss==1 && incidence>0) {
@@ -373,17 +386,18 @@ inline float3 eveningLight(float3 p,float3 n,float3 eye,float3 dye,float gloss,u
                 // the luminous globe. A fixed angular lobe grows until
                 // the entire room disappears behind a disc of glare.
                 float facing=saturate(dot(reflect(-eye,n),l));
-                float span=(kind==2 ? .0225f : .011f)+.000025f*rr;
+                float span=optics.x*optics.x+.000025f*rr;
                 float r2=(1-facing*facing)*rr/span;
                 float disc=1-smoothstep(.48f,1.3f,r2);
                 float angle=1-saturate(dot(eye,n));
                 float f=.044f+.66f*angle*angle*angle*angle*angle;
-                float brightness=min(13.f,f*intensity.r/span);
+                float brightness=min(13.f,f*intensity.r/span)*lampBeam(kind,l.y,optics);
                 light+=(intensity/intensity.r)*(brightness*cutoff*(1-shade))*(disc+.031f*exp2(-.47f*r2));
             } else if(gloss>0 && incidence>0) {
                 float3 halfRay=eye+l;
                 float cosine=saturate(dot(n,halfRay)*rsqrt(max(dot(halfRay,halfRay),1e-6f)));
-                float power=13+110*gloss*gloss;
+                float exponent=13+110*gloss*gloss;
+                float power=exponent/(1+.5f*exponent*optics.x*optics.x/max(.04f,rr));
                 glint=.024f*gloss*(power+2)*pow(cosine,power);
             }
             float3 cast=intensity*cutoff*beam*(dye*incidence+glint);

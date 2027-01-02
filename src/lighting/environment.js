@@ -541,7 +541,18 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       return city.repairVolume(shadow)
     return shadow.getFrustum()
   }
-  return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}
+  // Still captures cannot defer an evening change to the next frame.
+  async function settle(){
+    while(waiting){
+      const state=waiting
+      await uniforms.localLights.prepare()
+      if(state!==waiting)continue
+      if(!uniforms.localLights.value)throw Error('Evening lighting unavailable for capture')
+      apply(state)
+      dirty=true
+    }
+  }
+  return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters,settle}
 }
 
 // Workshop captures on both devices start with the same streaks.

@@ -40,11 +40,13 @@ fn market([e, s, y]: Point) -> Option<(f32, f32)> {
 }
 
 // Entrance centre, axis towards court, half-width, half-depth.
-// Tom Tower, Exeter on the Turl, Merton Street and the Wheatsheaf arch.
-const GATES: [[f32; 6]; 4] = [
+// Tom Tower, Exeter on the Turl, Merton Street and the inn passages.
+const GATES: [[f32; 6]; 6] = [
     [417.45, 515.06, 0.99577, -0.09187, 2.65, 6.25],
     [435.43, 133.68, 0.965, -0.261, 2., 4.44],
     [718.605, 395.73, 0.26, 0.966, 1.33, 3.63],
+    [331.347, 277.155, 0.955336, -0.295520, 1.36, 4.55],
+    [356.343, 260.845, -0.295520, -0.955336, 1.49, 3.055],
     [427.85, 318.525, 0.21693, 0.97619, 1.106, 7.514],
 ];
 fn gate([e, s, _]: Point, [x, z, u, v, ..]: [f32; 6]) -> (f32, f32) {
@@ -65,10 +67,63 @@ fn sheaf([e, s, y]: Point) -> Option<(f32, f32)> {
     ((-15.39..11.622).contains(&x) && (0. ..5.27).contains(&d)).then_some((x, d))
 }
 
+// Golden Cross. Project the ray onto the door of the occupied range.
+// The covered passage underneath the gallery remains open to the back yard.
+fn cross([e, s, y]: Point) -> Option<(u8, f32, f32)> {
+    if !(331. ..372.).contains(&e) || !(254. ..283.).contains(&s) || y > 13. {
+        return None;
+    }
+    let (a, b) = (e - 327., s - 278.5);
+    let x = 0.955336 * a - 0.295520 * b;
+    let z = 0.295520 * a + 0.955336 * b;
+    let north = if x < 19.4 { -5.6 } else { -4.3 };
+    let east = 35. + (z + 5.14).max(0.) * 0.61 / 8.34;
+    let room = if (9.1..31.5).contains(&x) && (-11.25..north).contains(&z) {
+        1
+    } else if (14.1..31.5).contains(&x) && (1.55..6.8).contains(&z) {
+        2
+    } else if (east..42.98).contains(&x) && (-11.25..3.2).contains(&z) {
+        3
+    } else if y > 3.6 && (31.5..35.).contains(&x) && (-11.25..-5.14).contains(&z) {
+        1
+    } else {
+        return None;
+    };
+    Some((room, x, z))
+}
+
+fn cross_path(a: Point, b: Point) -> Option<f32> {
+    let (room, x, z) = cross(a)?;
+    if let Some((other, _, _)) = cross(b) {
+        return Some(if room != other {
+            0.12
+        } else if (a[2] > 3.6) != (b[2] > 3.6) {
+            0.31
+        } else {
+            1.
+        });
+    }
+    let (u, v) = (b[0] - a[0], b[1] - a[1]);
+    let (dx, dz) = (0.955336 * u - 0.295520 * v, 0.295520 * u + 0.955336 * v);
+    let (d, span, at, along, doors) = match room {
+        1 => (-4.3 - z, dz, x, dx, [21.05, 26.97]),
+        2 => (z - 1.55, -dz, x, dx, [18.88, 27.47]),
+        _ => (x - 35.08, -dx, z, dz, [-3.98, -3.98]),
+    };
+    if span <= d {
+        return Some(0.16);
+    }
+    let k = d / span;
+    let offset = doors.map(|door| (at + k * along - door).abs());
+    let through = (1. - smooth(0.41, 0.79, offset[0].min(offset[1])))
+        * (1. - smooth(3.61, 4.18, a[2] + k * (b[2] - a[2])));
+    Some(0.19 + 0.74 * through)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn ox_sound_floor(e: f32, s: f32, y: f32) -> u32 {
     let p = [e, s, y];
-    if sheaf(p).is_some() {
+    if cross(p).is_some() || sheaf(p).is_some() {
         return 4;
     }
     if let Some(surface) = pubs::floor(p) {
@@ -121,6 +176,9 @@ fn path(a: Point, b: Point) -> f32 {
     }
     if let Some(transmission) = pubs::path(a, b) {
         return transmission;
+    }
+    if let Some(t) = cross_path(a, b).or_else(|| cross_path(b, a)) {
+        return t;
     }
     match (sheaf(a), sheaf(b)) {
         (Some((x, _)), Some((u, _))) if (a[2] >= 3.) != (b[2] >= 3.) => {

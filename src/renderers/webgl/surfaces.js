@@ -125,7 +125,7 @@ const capture=`
       gl_FragColor=vec4(vColor,1.);
     #endif
     #if defined(DOOR) || (defined(BOX) && !defined(PROFILE))
-      if(tag==1||tag==2){
+      if(tag==1||tag==2||tag==25){
         vec3 board=boardCoordinates(panel,panelWidth,boardPhase);
         faceData.xz=board.xy;
         faceData.y=2.+board.z;
@@ -133,7 +133,7 @@ const capture=`
       }
     #endif
     #ifdef FINISH
-      if(tag>=17&&tag<=19){
+      if((tag>=17&&tag<=19)||tag==28||tag==29){
         faceData.xyz=vec3(vCutUV.x,2.,vCutUV.y);
         uv=vCutUV;
       }

@@ -4,15 +4,16 @@
 import {placed} from '../core/placement.js'
 import {material,reliefColour} from './materials.js'
 import {revolve,samples,sweep} from './geometry/surfaces.js'
+import {cubicPath} from './geometry/curves.js'
 import {pi} from './range.js'
 
 const range=95
 const brass=material('brass','#b88c4d'),mahogany=material('wood','#6c3421')
 const bright=reliefColour('#caa058','polishedBrass'),pewter=reliefColour('#a7a598','iron')
-const rim=reliefColour('#d0cdbf','iron'),oxide=reliefColour('#706e63','iron')
-const lacquer=reliefColour('#773d28','glaze')
+const oxide=reliefColour('#706e63','iron')
+const lacquer=reliefColour('#773d28','polishedWood')
 const show=c=>({ornament:c.tint,...c})
-const section=samples(10,t=>[.012*Math.sin(t*2*pi),.012*Math.cos(t*2*pi)],true)
+const section=samples(20,t=>[.012*Math.sin(t*2*pi),.012*Math.cos(t*2*pi)],true)
 
 // Stationary cheeks and through-pin at the foot of a working motion.
 // The tongue between them travels with the handle in activity/beerEngine.
@@ -58,7 +59,7 @@ export function beerEngine(f,x,y,z,count,working,trough=.19){
     }
     for(const y of [.056,.197])p.box(x,y,.154,.214,.006,.011,show(brass))
     for(const side of [-1,1])p.box(x+side*.104,.126,.154,.006,.143,.011,show(brass))
-    const turn=(c,trace)=>revolve(p,c,trace,{x,z:.041,steps:16,range,caps:true})
+    const turn=(c,trace)=>revolve(p,c,trace,{x,z:.041,tolerance:.00024,range,caps:true})
     if(i===working){
       turn(bright,[[.291,.061],[.306,.059],[.317,.044]])
       motionBearing(p,x,.336,.041)
@@ -71,8 +72,9 @@ export function beerEngine(f,x,y,z,count,working,trough=.19){
       turn(bright,[[.621,.025],[.632,.029],[.649,.019],[.662,.031],[.682,.025],[.688,.011]])
     }
     p.cyl(x,.217,-.079,.034,.034,.026,show(brass),12,0,pi/2)
-    sweep(p,bright,[[x,.217,-.081],[x,.217,-.14],[x,.213,-.157],[x,.201,-.167],[x,.179,-.167]],
-      section,{closed:true,range,up:[1,0,0]})
+    const elbow=cubicPath([x,.217,-.14],[[[x,.217,-.155],[x,.205,-.167],[x,.19,-.167]]],.00016)
+    sweep(p,bright,[[x,.217,-.081],...elbow,[x,.179,-.167]],
+      section,{closed:true,smooth:true,range,up:[1,0,0]})
     revolve(p,bright,[[.169,.014],[.176,.017],[.181,.017],[.185,.012]],{x,z:-.167,steps:14,range})
     revolve(p,oxide,[[.17,.009],[.174,.01]],{x,z:-.167,steps:14,range,caps:true})
   }
@@ -85,26 +87,7 @@ export function goblet(f,x,y,z){
   revolve(p,pewter,[[0,.035],[.004,.036],[.007,.031],[.012,.014],[.018,.007],[.022,.012],
     [.031,.026],[.044,.033],[.049,.034],[.05,.0355],[.051,.034],[.052,.0355],[.053,.034],
     [.054,.0355],[.056,.034],[.087,.038],[.108,.0425],[.11,.042],[.109,.04],
-    [.083,.036],[.052,.032],[.042,.03],[.029,.018]],{steps:20,range,caps:true,creases:[6,8,15,18]})
+    [.083,.036],[.052,.032],[.042,.03],[.029,.018]],{tolerance:.00019,range,caps:true,creases:[6,8,15,18]})
 }
 
-// Turn the inner wall back under the rim. Leave the bottom visible
-// in empty measures on the dresser. The handle is thicker at the bow.
-export function tankard(f,x,y,z,full=true,yaw=0){
-  const p=placed(f,x,z,yaw,y)
-  revolve(p,pewter,[[0,.052],[.006,.054],[.011,.054],[.014,.05],[.018,.05],[.021,.048],
-    [.036,.048],[.038,.049],[.04,.048],[.112,.042],[.114,.043],[.116,.042],[.125,.042],
-    [.129,.045],[.133,.044],[.133,.04],[.126,.039],[.021,.045],[.012,.042]],
-    {steps:20,range,creases:[3,5,12,15],caps:true})
-  sweep(p,pewter,[[.04,.11,0],[.053,.117,0],[.068,.117,0],[.078,.107,0],
-    [.081,.086,0],[.077,.064,0],[.065,.046,0],[.046,.037,0]],
-    [[-.005,-.007],[.005,-.007],[.006,.005],[0,.009],[-.006,.005]],{closed:true,range,up:[0,0,1]})
-  revolve(p,rim,[[.13,.045],[.133,.0445],[.134,.042],[.133,.04]],{steps:24,range})
-  for(const h of [.024,.109])revolve(p,oxide,[[h,h<.03?.0485:.0426],[h+.0017,h<.03?.0485:.0426]],{steps:20,range})
-  if(full){
-    revolve(p,reliefColour('#743c18','glaze'),[[.094,.042],[.102,.041],[.103,.04]],{steps:20,range,caps:true})
-    // A partly subsided head leaves a broken ring of froth on the wall.
-    revolve(p,reliefColour('#e9d6a4'),[[.102,.041],[.106,.04],[.104,.027],[.1035,.023]],
-      {steps:28,range,radius:(r,a)=>r>.032?r:r+.004*Math.sin(5*a)+.0016*Math.cos(9*a)})
-  }
-}
+export {tankard} from './drinkware.js'

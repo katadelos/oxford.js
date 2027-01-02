@@ -135,7 +135,7 @@ function coating(id){
   return coverings.get(id)
 }
 function mouldingBatch(f,range,id){
-  const key=(id===17||id===18?'boards/':'mouldings/')+range+(id?'/finish/'+id:'')
+  const key=(id===17||id===18||id===28||id===29?'boards/':'mouldings/')+range+(id?'/finish/'+id:'')
   return nearby(f,key,batch=>{
     const g=new T.BufferGeometry()
     if(import.meta.worldCompiler&&batch.buildings)joinBuildings(g,batch.buildings)
@@ -145,7 +145,7 @@ function mouldingBatch(f,range,id){
       if(batch.uv)g.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))
       g.setIndex(batch.indices)
     }
-    indexedSurface(g)
+    indexedSurface(g,{smooth:true})
     const mesh=new T.Mesh(g,coating(id))
     profiles?.finish(mesh,batch.vertices)
     mesh.userData.maxRange=range

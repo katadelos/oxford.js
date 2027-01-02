@@ -19,5 +19,9 @@ export const repeats={
   Soil:[2.0, 2.0],
   Timber:[0.25, 0.25],
   Litter:[1.26, 1.26],
-  Turf:[2, 2]
+  Turf:[2, 2],
+  Brushed:[0.2, 0.2],
+  Ceramic:[0.2375, 0.2375],
+  Leather:[0.4, 0.4],
+  Linen:[0.2707, 0.2713]
 }

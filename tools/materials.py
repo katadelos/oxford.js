@@ -73,7 +73,7 @@ def scan(path):
 def main():
     entries = {}
     data = bytearray()
-    for directory in ('mineral', 'substrates', 'plants'):
+    for directory in ('mineral', 'substrates', 'plants', 'finishes'):
         folder = LIBRARY / directory
         for name, credit in sorted(json.loads((folder / 'credits.json').read_text()).items()):
             if name in entries:
