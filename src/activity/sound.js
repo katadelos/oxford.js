@@ -7,8 +7,6 @@ import {roadTakes} from './roadSound.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,C,S} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
-import {strikes} from '../data/hoofbeats.js'
-import {footsteps} from '../data/footsteps.js'
 import {sampler,doppler,impacts,flightSamples} from './samples.js'
 import {Bits,Kind} from '../engine/simulation/protocol.js'
 
@@ -16,16 +14,19 @@ const {smoothstep,clamp}=MathUtils
 const tau=2*Math.PI
 const random=(a,b)=>a+(b-a)*Math.random()
 
-function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
+function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,source}){
   const context=output.context,make=sampler(context)
-  const fx={}
-  for(const [key,clips] of Object.entries(info.samples)){
-    fx[key]=clips.map(([start,length])=>{
-      const buffer=context.createBuffer(1,length,info.rate)
-      const samples=buffer.getChannelData(0)
-      for(let i=0;i<length;i++)samples[i]=pcm[i+start]/32768
-      return buffer
-    })
+  const {rate,samples,loops}=source.recordings
+  const fx={},bedsToLoad=new Set(loops)
+  function recording(bytes,start=0,length=bytes.length/2){
+    const buffer=context.createBuffer(1,length,rate)
+    const out=buffer.getChannelData(0),high=new Int8Array(bytes.buffer,bytes.byteOffset+bytes.length/2,bytes.length/2)
+    for(let i=0;i<length;i++)out[i]=(bytes[start+i]+256*high[start+i])/32768
+    return buffer
+  }
+  function bankFor(name){
+    return fx[name]??=samples[name]?.map(([start,n])=>recording(pcm,start,n))
+      ??(roadTakes[name]??cooperTakes[name]??breweryTakes[name])(make)
   }
   const street=context.createBiquadFilter()
   street.type='lowpass'
@@ -86,6 +87,16 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     let track,lastHeard
     function play(level,pitch=1,pan=0){
       if(level){
+        // A loop receives a fresh gain and pan every frame. Only start
+        // it if it is still audible when its recording has arrived.
+        if(typeof buffer==='string'){
+          const name=buffer
+          if(bedsToLoad.delete(name))source.payload('sound/'+name+'.bin')
+            .then(bytes=>{fx[name]=[recording(bytes)]})
+            .catch(error=>console.warn('Street sound unavailable',name,error))
+          if(!fx[name])return
+          buffer=fx[name][0]
+        }
         lastHeard=context.currentTime
         track??=voice(buffer,0,pan,pitch,true)
       }else if(!track)return
@@ -100,8 +111,8 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   }
   const flyer=flightSamples(make)
   const wind=loop(flyer.wind),canvas=loop(flyer.canvas),hub=loop(flyer.hub)
-  const rain=loop(fx.rainStreet[0]),patter=loop(fx.rainRoof[0])
-  const squall=loop(fx.rainSquall[0]),drift=loop(fx.snowDrift[0])
+  const rain=loop('rainStreet'),patter=loop('rainRoof')
+  const squall=loop('rainSquall'),drift=loop('snowDrift')
   // Look to either side of an eave in world space. Roof taps lead on
   // the dry side and the wash of falling water stays out on the street.
   function weather(eye,ground,coveredSeat,now){
@@ -126,7 +137,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     ease(street.frequency,cutoff+(4100-cutoff)*snow*open)
     return open
   }
-  const crowd=loop(fx.crowd[0])
+  const crowd=loop(bankFor('crowd')[0])
   const hooves=impacts(context,strikes)
   const takes={}
   for(const [name,clips] of Object.entries(footsteps))takes[name]=impacts(context,clips)
@@ -148,15 +159,12 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
   })
-  // Keep the works' buffers out of startup. A shift's first audible
-  // stroke prepares its takes, which are reused on subsequent visits.
-  const bankFor=name=>fx[name]??=(roadTakes[name]??cooperTakes[name]??breweryTakes[name])(make)
   const beds={handcart:loop(wheels)}
   const lastTake={}
   function cue(name,level,pan,pitch,delay,kind){
     if(kind===3)return reset()
     if(kind===2){
-      const bed=beds[name]??=loop(bankFor(name)[0])
+      const bed=beds[name]??=loop(loops.includes(name)?name:bankFor(name)[0])
       bed.active=true
       if(name==='motorTyres')level*=(1+.48*wet)*(1-.52*snow)
       return bed(level,pitch,pan)
@@ -312,7 +320,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
   }
   // The exhaust recording is tuned to 32 beats per second, two
   // per revolution of a four-cylinder four-stroke at 960 rpm.
-  const exhaust=loop(fx.drive[0])
+  const exhaust=loop('drive')
   let driverPresent=false
   function motor(rpm,drive){
     driverPresent=!!rpm
@@ -323,7 +331,7 @@ function ambience(output,camera,air,pavement,roof,{footsteps,strikes,pcm,info}){
     const now=context.currentTime
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:loop(fx.drive[0]),shift:doppler()}
+      track={wheel:loop('drive'),shift:doppler()}
       rolling.set(vehicle,track)
     }
     track.active=true
@@ -408,13 +416,12 @@ export function soundscape(camera,air){
     if(samples||loading)return
     loading=true
     try{
-      const [steps,info,bytes]=await Promise.all([
-        import.meta.prebuilt?document.getElementById('terrain').payload('steps.bin')
-          .then(data=>JSON.parse(new TextDecoder().decode(data))):{footsteps,strikes},
-        fetch('assets/sound/street-fx.json').then(response=>response.json()),
-        fetch('assets/sound/street-fx.bin').then(response=>response.arrayBuffer())
+      const source=document.getElementById('terrain')
+      const [steps,pcm]=await Promise.all([
+        source.payload('steps.bin').then(data=>JSON.parse(new TextDecoder().decode(data))),
+        source.payload('sound/street.bin')
       ])
-      samples={...steps,info,pcm:new Int16Array(bytes)}
+      samples={...steps,pcm,source}
     }catch(error){
       console.warn('Street recordings unavailable',error)
     }finally{

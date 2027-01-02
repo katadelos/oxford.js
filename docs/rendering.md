@@ -25,7 +25,10 @@ The illustrated [atlas](../src/viewer/atlas.js) opens from `places.bin`. Choosin
 
 The loader imports the decompressed viewer module once the script, `catalogue.bin` and `actors.bin` are ready. The street directory, `streets.bin`, loads in parallel and uses the same records as the [compiled world](build.md#what-the-compiler-produces).
 The `#terrain` element carries asset lookup, the horizon and the promises for the street directory and shared geometry.
-The [worker](../src/engine/simulation/bridgeWorker.js) inflates `simulation.bin` into WebAssembly memory and transfers that allocation to the solver. The [web format](../sim/core/src/city/web.rs) preserves the native city identity for saves. Flight, chauffeur commands and session restore also require `roofs.bin`, the collision survey. Visible roofs and their shadows travel with their buildings.
+
+The [simulation worker](../src/engine/simulation/bridgeWorker.js) inflates the `city-*.bin` pages in parallel into disjoint ranges of one WebAssembly allocation. It hands the complete allocation to the solver. The [web format](../sim/core/src/city/web.rs) preserves the native city identity for saves. Flight, chauffeur commands and session restore also require `roofs.bin`, the collision survey. Visible roofs and their shadows travel with their buildings.
+
+The viewer uses the compiled WebAssembly module and the catalogue’s vehicle and service records to assemble the street while the solver starts. The [carriage worker](../src/activity/coachBuilder.js) transfers the coach and horse geometry to the viewer for lighting and animation. Walking starts with the live simulation. The [sound mixer](../src/activity/sound.js) loads short effects together and requests continuous recordings such as rain or lock water when they become audible.
 
 [`districts`](../src/core/districts.js) prioritises the landing area while `backend.prepare(air)` runs.
 [`cityArchive`](../src/core/cityArchive.js) reconstructs meshes, shared shapes and instances from [worker](../src/core/stream.js) pages.

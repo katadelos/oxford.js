@@ -25,6 +25,7 @@ TARGET = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / '.cache/oxford/cargo-
 IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian|props)/[\w.-]+\.webp|menu\.webp|landscape/oak\.jpg|plants/bark\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
+CITY_PAGE = 8 * 1024 * 1024
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'places.bin', 'rooms.bin', 'people.bin', 'actors.bin',
            'cattle.bin', 'steps.bin')
 LINK_TOOLS = {'tools/build-city.cjs', 'tools/district-modules.cjs',
@@ -110,9 +111,9 @@ def simulation_bundles(site, previous):
         (site / name).hardlink_to(SITE / name)
         bundles[key] = name
 
-    def publish(key, source):
+    def publish(key, data):
         packed = stage / (key + '.bin')
-        packed.write_bytes(compress(source.read_bytes(), compresslevel=6, mtime=0))
+        packed.write_bytes(compress(data, compresslevel=6, mtime=0))
         bundles[key] = publish_asset(packed, site)
 
     before = previous.get('simulation_inputs', {})
@@ -121,27 +122,65 @@ def simulation_bundles(site, previous):
         if inputs[key] == before.get(key):
             reuse(key)
         else:
-            publish(key, source)
+            publish(key, source.read_bytes())
     city = WORLD / 'world.oxcity'
     surveys = {'simulation.bin': stage / 'web.oxcity', 'roofs.bin': stage / 'web.roofs'}
-    inputs['surveys'] = [stamp(city), stamp(baker)]
+    inputs['surveys'] = [stamp(city), stamp(baker), CITY_PAGE]
     if inputs['surveys'] == before.get('surveys'):
         sizes = previous['survey_sizes']
-        for key in surveys:
-            reuse(key)
+        metadata = previous['city_metadata']
+        reuse('roofs.bin')
+        for i, _ in enumerate(range(0, sizes['simulation.bin'], CITY_PAGE)):
+            reuse(f'city-{i}.bin')
     else:
-        subprocess.run([baker, '--web', city, *surveys.values()], check=True)
+        result = subprocess.check_output([baker, '--web', city, *surveys.values()])
+        metadata = json.loads(result)['metadata']
+        # The viewer addresses train aisles by service ID. It never reads
+        # the full inspection directory of several thousand other routes.
+        del metadata['routes'], metadata['seats']
+        metadata['aisles'] = {str(i): metadata['aisles'][i] for i in metadata['trains']}
         sizes = {key: file.stat().st_size for key, file in surveys.items()}
-        for key, file in surveys.items():
-            publish(key, file)
-    return bundles, inputs, sizes
+        publish('roofs.bin', surveys['roofs.bin'].read_bytes())
+        # Give the solver independently inflatable ranges of its single
+        # allocation so traffic can start alongside the street downloads.
+        with surveys['simulation.bin'].open('rb') as source:
+            for i, data in enumerate(iter(lambda: source.read(CITY_PAGE), b'')):
+                publish(f'city-{i}.bin', data)
+    return bundles, inputs, sizes, metadata
+
+
+def street_recordings(site, survey):
+    # Continuous beds only need to be present while audible. Keep short
+    # one-shot effects together so a bell or a hoof never waits on a fetch.
+    directory = ROOT / 'assets/sound'
+    info = json.loads((directory / 'street-fx.json').read_bytes())
+    pcm = (directory / 'street-fx.bin').read_bytes()
+    loops = ('rainStreet', 'rainRoof', 'rainSquall', 'snowDrift', 'streamFlow', 'bridgeLap',
+             'lockRush', 'tavern', 'cycleChain', 'tramRoll', 'drive', 'motorTyres', 'motorPull')
+
+    def publish(name, data):
+        # Separate the high bytes of quiet samples from the noisy low bytes.
+        path = site / 'sound.bin'
+        path.write_bytes(compress(data[::2] + data[1::2], compresslevel=3, mtime=0))
+        survey[f'sound/{name}.bin'] = publish_asset(path, site)
+
+    for name in loops:
+        [(at, length)] = info['samples'].pop(name)
+        publish(name, pcm[2*at:2*(at+length)])
+    effects = bytearray()
+    for clips in info['samples'].values():
+        for clip in clips:
+            at, length = clip
+            clip[0] = len(effects) // 2
+            effects.extend(pcm[2*at:2*(at+length)])
+    publish('street', effects)
+    return dict(**info, loops=loops)
 
 
 def viewer_assets(html):
     # The source viewer alone uses the unprocessed cover photograph.
     html = re.sub(r' data-cover="[^"]+"', '', html)
     return dict.fromkeys([*IMAGE.findall(html), *MUSIC.findall(html),
-                          'assets/sound/street-fx.bin', 'assets/sound/street-fx.json',
                           'assets/preview.jpg', 'lib/LICENSE'])
 
 
@@ -216,7 +255,7 @@ def compile_viewer(site, last, changed, packets):
     world['files'].pop('skyline.bin')
     archives = world['files']
     packets.stage(site, world, lambda name: WORLD / 'objects' / name)
-    bundles, simulation_inputs, sizes = simulation_bundles(site, last)
+    bundles, simulation_inputs, sizes, metadata = simulation_bundles(site, last)
     streets = site / 'streets.bin'
     streets.write_bytes(compress(compact(world['streets']).encode(), compresslevel=6, mtime=0))
     bundles['streets.bin'] = publish_asset(streets, site)
@@ -231,7 +270,9 @@ def compile_viewer(site, last, changed, packets):
     # Keep addresses pinned by the HTML out of the survey catalogue. A
     # street repaint can replace its packet list while keeping this file.
     survey = {key: archives[key] for key in sorted(archives) if key not in initial}
-    catalog.write_bytes(compress(compact(survey).encode(), compresslevel=6, mtime=0))
+    recordings = street_recordings(site, survey)
+    catalog.write_bytes(compress(compact(dict(files=survey, metadata=metadata, recordings=recordings)).encode(),
+                                 compresslevel=6, mtime=0))
     bundles['catalogue.bin'] = publish_asset(catalog, site)
     selector = (ROOT / 'src/engine/capacity.js').read_text().replace('export ', '')
     site_html = html.replace(loader, selector + 'const worldFiles=' + compact(initial | bundles) + '\n' + loader)
@@ -245,9 +286,10 @@ def compile_viewer(site, last, changed, packets):
     # Reserve the final decompressed span before the worker reads its first page.
     site_html = site_html.replace('id="terrain"', 'id="terrain" '
                                   f'data-city-bytes="{sizes["simulation.bin"]}" '
+                                  f'data-city-page="{CITY_PAGE}" '
                                   f'data-roof-bytes="{sizes["roofs.bin"]}"')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
-    return dict(bundles=bundles, survey_sizes=sizes, bundle_inputs=bundle_inputs, simulation_inputs=simulation_inputs,
+    return dict(bundles=bundles, survey_sizes=sizes, city_metadata=metadata, bundle_inputs=bundle_inputs, simulation_inputs=simulation_inputs,
                 map_recipe=map_recipe)
 
 

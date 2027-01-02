@@ -56,8 +56,8 @@ function input(data,call){
     api.ox_free(pointer,size)
   }
 }
-async function stream(url){
-  const response=await fetch(url,{cache:'force-cache'})
+async function stream(url,priority='auto'){
+  const response=await fetch(url,{cache:'force-cache',priority})
   if(!response.ok)throw Error('Could not load '+url+' ('+response.status+')')
   return response.body.pipeThrough(new DecompressionStream('gzip'))
 }
@@ -67,41 +67,53 @@ async function compile(url){
 }
 // Inflate directly into the allocation transferred to the solver. A running
 // session may grow WASM memory between two chunks of the roof survey.
-async function inflate(source,size,progress){
+async function inflate(sources,size,page,progress){
   const pointer=allocate(integer(size,16,256*1024*1024+16))
-  const reader=source.getReader()
-  let offset=0,next=0
-  try{
-    for(;;){
-      const {done,value}=await reader.read()
-      if(done)break
-      view(pointer,size).set(value,offset)
-      offset+=value.length
-      if(progress&&offset>=next){
-        progress(offset)
-        next=offset+1024*1024
+  let received=0,next=0
+  async function readPage(source,index){
+    const start=index*page,length=Math.min(page,size-start)
+    const reader=source.getReader()
+    let offset=0
+    try{
+      for(;;){
+        const {done,value}=await reader.read()
+        if(done)break
+        view(pointer+start,length).set(value,offset)
+        offset+=value.length
+        received+=value.length
+        if(progress&&received>=next){
+          progress(received)
+          next=received+1024*1024
+        }
       }
+      if(offset!==length)throw Error('Incomplete physical survey')
+    }catch(error){
+      await reader.cancel()
+      throw error
+    }finally{
+      reader.releaseLock()
     }
-    if(offset!==size)throw Error('Incomplete physical survey')
-    return pointer
-  }catch(error){
-    api.ox_free(pointer,size)
-    await reader.cancel()
-    throw error
-  }finally{
-    reader.releaseLock()
   }
+  // No writer may outlive the shared allocation, including on failure.
+  const results=await Promise.allSettled(sources.map(readPage))
+  const failed=results.find(r=>r.status==='rejected')
+  if(failed){
+    api.ox_free(pointer,size)
+    throw failed.reason
+  }
+  return pointer
 }
 let prepared,roofSurvey
-async function prepare({wasm,city,size,roofs}){
-  const [compiled,source]=await Promise.all([compile(wasm),stream(city)])
+async function prepare({wasm,city,size,page,roofs}){
+  const [compiled,...sources]=await Promise.all([compile(wasm),...city.map(url=>stream(url,'high'))])
   api=(await WebAssembly.instantiate(compiled)).exports
   if(api.ox_abi()!==2)throw Error('Incompatible Oxford simulation module')
   handle=api.ox_create()
   check(api.ox_describe(handle))
   layout=read()
-  const pointer=await inflate(source,size,offset=>postMessage({type:'city',offset,size}))
-  prepared={compiled,pointer,size}
+  postMessage({type:'module',compiled,layout})
+  const pointer=await inflate(sources,size,page,offset=>postMessage({type:'city',offset,size}))
+  prepared={pointer,size}
   roofSurvey=roofs
   postMessage({type:'prepared'})
 }
@@ -110,12 +122,12 @@ async function prepare({wasm,city,size,roofs}){
 const usesRoofs=({verb})=>verb==='fly'||verb==='pilot'||verb==='land'||verb==='chauffeur'
 async function installRoofs(){
   const {url,size}=roofSurvey
-  const pointer=await inflate(await stream(url),size)
+  const pointer=await inflate([await stream(url)],size,size)
   check(api.ox_roofs_owned(handle,pointer,size))
   roofSurvey=null
 }
 function open(config){
-  const {compiled,pointer,size}=prepared
+  const {pointer,size}=prepared
   prepared=null
   let owned=true
   try{
@@ -126,7 +138,6 @@ function open(config){
   }finally{
     if(owned)api.ox_free(pointer,size)
   }
-  return {layout,compiled}
 }
 async function restore(file,fork){
   const size=file.size,pointer=allocate(size)
@@ -234,7 +245,10 @@ function pump(){
 async function request({id,op,arg}){
   switch(op){
     case 'prepare': return prepare(arg)
-    case 'open': return reply(id,open(arg))
+    case 'open':
+      open(arg)
+      postMessage({type:'opened',...state()})
+      return
     case 'close':
       stop()
       reply(id)

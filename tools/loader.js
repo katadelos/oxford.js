@@ -17,7 +17,7 @@ async function loadViewer(){
   // The physical city is the largest individual download. Inflate straight
   // into the worker while the viewer parses the catalogue and people. A
   // session still starts only when the viewer supplies its clock and weather.
-  async function simulation(){
+  async function simulation(module){
     const script=await scriptBlob(await request(source.asset('simulation-worker.js'),'high'))
     if(controller.signal.aborted)return
     const url=URL.createObjectURL(script)
@@ -27,6 +27,7 @@ async function loadViewer(){
       worker.onerror=event=>reject(Error(event.message||'Simulation worker failed'))
       worker.onmessage=({data})=>{
         if(data.error)return reject(Error(data.error))
+        if(data.type==='module')module.resolve({...data,worker})
         if(data.type==='city'){
           source.inflated=data.offset
           source.onCityProgress?.(data.offset,data.size)
@@ -34,12 +35,13 @@ async function loadViewer(){
         if(data.type==='prepared'){
           source.inflated=Number(source.dataset.cityBytes)
           source.onCityProgress?.(source.inflated,source.inflated)
-          resolve(worker)
         }
+        if(data.type==='opened')resolve(data)
       }
+      const size=Number(source.dataset.cityBytes),page=Number(source.dataset.cityPage)
+      const city=Array.from({length:Math.ceil(size/page)},(_,i)=>source.asset('city-'+i+'.bin').href)
       worker.postMessage({op:'prepare',arg:{
-        wasm:source.asset('simulation.wasm').href,city:source.asset('simulation.bin').href,
-        size:Number(source.dataset.cityBytes),
+        wasm:source.asset('simulation.wasm').href,city,size,page,
         roofs:{url:source.asset('roofs.bin').href,size:Number(source.dataset.roofBytes)}
       }})
     })
@@ -85,7 +87,7 @@ async function loadViewer(){
       read.catch(()=>pending.delete(key))
     }
     const result=pending.get(key)
-    if(!preload&&(key==='scans.bin'||key==='cattle.bin'))pending.delete(key)
+    if(!preload&&(key==='scans.bin'||key==='cattle.bin'||key.startsWith('sound/')))pending.delete(key)
     return result
   }
   // The illustrated street plan, place search and travel choices have
@@ -104,9 +106,15 @@ async function loadViewer(){
   const script=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(scriptBlob)
   source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
   const fields=source.payload(capacity+'/fields.bin')
-  source.simulation=simulation()
+  const module=Promise.withResolvers()
+  source.module=module.promise
+  source.simulation=simulation(module)
+  source.simulation.catch(module.reject)
   const catalogue=source.payload('catalogue.bin').then(bytes=>{
-    Object.assign(worldFiles,JSON.parse(new TextDecoder().decode(bytes)))
+    const {files,metadata,recordings}=JSON.parse(new TextDecoder().decode(bytes))
+    Object.assign(worldFiles,files)
+    source.metadata=metadata
+    source.recordings=recordings
     pending.delete('catalogue.bin')
   })
   const actors=source.payload('actors.bin').then(bytes=>{
@@ -133,7 +141,7 @@ async function loadViewer(){
     .then(response=>response.arrayBuffer())
   source.city={tiles,shared,asset:source.asset,packet:file=>new URL(file,source.href).href}
   try{
-    await Promise.all([splash.atlas,source.horizon,fields,tiles,shared,source.simulation,viewer])
+    await Promise.all([splash.atlas,source.horizon,fields,tiles,shared,source.module,source.simulation,viewer])
   }catch(error){
     controller.abort()
     worker?.terminate()

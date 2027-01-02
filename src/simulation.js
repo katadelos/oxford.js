@@ -9,7 +9,7 @@ import {fieldLines} from './survey/mapFields.js'
 import {prepareVehicles} from './activity/traffic.js'
 import {prepareWardrobe} from './activity/people/skin.js'
 import {serviceDisplay} from './viewer/serviceDisplay.js'
-import {Entity,Unit} from './engine/simulation/protocol.js'
+import {Unit} from './engine/simulation/protocol.js'
 import {sharedStreet} from './viewer/sharedStreet.js'
 import {prepareHerd} from './viewer/animalDisplay.js'
 import {profile,qualityModes} from './engine/profile.js'
@@ -43,7 +43,8 @@ import {osneyWalk} from './districts/west/osneyStreets.js'
 const $=id=>document.getElementById(id)
 const splash=$('loading'),canvas=$('view')
 const failed=splash.failed
-const towns=districts($('terrain').city,install,retire,failed,prepareHerd)
+const terrain=$('terrain'),{metadata}=terrain
+const towns=districts(terrain.city,install,retire,failed,prepareHerd)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const backend=await createRenderer(canvas,scene,()=>{})
 const {city,renderer,viewport}=backend
@@ -85,7 +86,7 @@ if(config.scenario==='day'&&at&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(at)){
 if(config.scenario==='crossing')Object.assign(config,{start:0,count:0})
 if(config.scenario==='morning-rush')Object.assign(config,{start:1634400,count:100000})
 const sim=openSimulation({
-  worker:$('terrain').simulation,config,
+  module:terrain.module,opened:terrain.simulation,config,
   onFrame(frame){
     tick=Number(frame.tick)
     // Hold one loan until the renderer needs it. When Safari misses a
@@ -103,27 +104,21 @@ const geometry=towns.start(first,scene,s,plots,streets,
 const scenery=Promise.all([geometry.then(lighting=>{
   stage('Preparing ground and masonry textures…')
   return lighting
-}),backend.prepare(air),prepareMinerals()]).then(async([lighting])=>{
+}),backend.prepare(air),prepareMinerals()]).then(([lighting])=>{
   stage('Lighting the streets…')
   streets.userData.districts=true
   scene.add(streets)
-  const lamps=await daylight(scene,air.uniforms,renderer,false,lighting)
-  const terrain=$('terrain')
-  terrain.onCityProgress=(done,total)=>{
-    if(done===total)stage('Starting pedestrians and traffic…')
-    else stage(`Reading terrain and routes · ${Math.floor(100*done/total)}%`,done,total)
-  }
-  terrain.onCityProgress(terrain.inflated??0,Number(terrain.dataset.cityBytes))
-  return lamps
+  return daylight(scene,air.uniforms,renderer,false,lighting)
 })
-const [simulation,metadata,lamps,start]=await Promise.all([sim,sim.then(s=>s.inspect(Entity.META)),scenery,first,prepareWardrobe(),prepareVehicles()])
-delete $('terrain').onCityProgress
+// The city catalogue contains the static vehicle and service records.
+// The only dependency on the live population is the first watch.
+const [lamps,start,session]=await Promise.all([scenery,first,sim,prepareWardrobe(),prepareVehicles()])
 stage('Placing people and vehicles…')
 const {pavement,inPlot}=plots
 const elevation=walkingLevel(pavement)
 const elevationClear=(a,b,x,z)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)&&s.free(x,z)&&!pavement(x,z)
 const vegetation=growth(scene,elevationClear,pavement),gravel=aggregate(scene,elevationClear,elevation)
-const snapshots=simulation.display
+const snapshots=session.display
 const {shadows,surfaces,deposits,extend,shadeActor}=lamps
 air.uniforms.mineral.onError=failed
 const {flow,material:canalSurface}=river(scene,air.uniforms,streamSurfaces(snapshots.compiled,failed))
@@ -143,7 +138,6 @@ scene.add(clockFace)
 const street=sharedStreet(scene,air.uniforms,elevation,shadeActor,metadata,snapshots.rig)
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(o=>o.userData.patches?[o,...o.children]:o.children)
 const nav=orbit(camera,canvas,elevation,ground)
-const maps=simulationMaps({scene,sun:air.sun,renderer,camera,footways:plots.footways,nav,towns,elevation,simulation,guide,start})
 for(const key in qualityModes)$('quality').add(new Option(key))
 $('quality').value=profile.quality
 const display=graphics(backend,air,resize,surfaces)
@@ -181,6 +175,14 @@ function install(group,steps){
 function retire(group){
   retireDistrict(group,detail,shadows)
 }
+terrain.onCityProgress=(done,total)=>{
+  if(done===total)stage('Starting pedestrians and traffic…')
+  else stage(`Reading terrain and routes · ${Math.floor(100*done/total)}%`,done,total)
+}
+terrain.onCityProgress(terrain.inflated??0,Number(terrain.dataset.cityBytes))
+const simulation=await session.connect()
+delete terrain.onCityProgress
+const maps=simulationMaps({scene,sun:air.sun,renderer,camera,footways:plots.footways,nav,towns,elevation,simulation,guide,start})
 ui=simulationControls(simulation,nav,maps.visit,metadata,maps,roofs,
   ()=>display.photograph(()=>display.render(scene,camera,detail.forward)))
 stage('Preparing buildings and shadows…')

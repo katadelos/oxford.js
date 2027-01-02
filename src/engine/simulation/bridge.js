@@ -12,9 +12,18 @@ function frame(layout,{count,tick,generation,buffer}){
 // to onEvents in order, or holds two batches until events() drains them.
 // A watched frame is borrowed until onFrame returns or its promise settles.
 // sample() gives the caller an owned snapshot for longer-lived work.
-export async function openSimulation({worker,config,onEvents,onFrame,onStop,onError}){
-  const owner=await worker
-  let next=1,tick=0n,generation=0,layout,display,closed=false,delivery=Promise.resolve()
+// Queue the clock behind the city download directly on the worker. It can
+// start dispatching vehicles while we are still building the first street.
+export async function openSimulation({module,opened,config,...options}){
+  const {worker,compiled,layout}=await module
+  worker.postMessage({op:'open',arg:config})
+  const display=await presentation(compiled,layout)
+  return {display,async connect(){
+    return connect(worker,layout,display,await opened,options)
+  }}
+}
+function connect(owner,layout,display,{tick,generation},{onEvents,onFrame,onStop,onError}){
+  let next=1,closed=false,delivery=Promise.resolve()
   let waiting=0,held=0
   const pending=new Map(),batches=[]
   const report=onError??(error=>console.error(error))
@@ -38,7 +47,7 @@ export async function openSimulation({worker,config,onEvents,onFrame,onStop,onEr
   function dispose(error){
     if(closed)return
     closed=true
-    display?.dispose()
+    display.dispose()
     owner.terminate()
     document.removeEventListener('visibilitychange',visibility)
     for(const request of pending.values())request.reject(error)
@@ -76,17 +85,9 @@ export async function openSimulation({worker,config,onEvents,onFrame,onStop,onEr
         .finally(()=>notify('received'))
     }else if(data.type==='stop')onStop?.(data.result)
   }
-  try{
-    const opened=await ask('open',config)
-    layout=opened.layout
-    if(onFrame)display=await presentation(opened.compiled,layout)
-    Object.freeze(layout.offset)
-    document.addEventListener('visibilitychange',visibility)
-    visibility()
-  }catch(error){
-    dispose(error)
-    throw error
-  }
+  Object.freeze(layout.offset)
+  document.addEventListener('visibilitychange',visibility)
+  visibility()
   return {
     display,
     get tick(){return tick},
