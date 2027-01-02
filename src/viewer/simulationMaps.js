@@ -6,6 +6,7 @@ import {grid,angle} from '../survey/southRoads.js'
 import {stationView} from '../rail/shuttle.js'
 import {places,viewpoint} from './places.js'
 import {Command,Entity} from '../engine/simulation/protocol.js'
+import {prepareCatVisit} from '../activity/catCoat.js'
 
 const rad=Math.PI/180
 const $=id=>document.getElementById(id)
@@ -49,12 +50,17 @@ export function simulationMaps({scene,sun,renderer,camera,footways,nav,towns,ele
     // The initial neighbourhood is already ready for a first frame, just
     // as it is for a direct link. Stream the larger travel radius later.
     const ready=place!==initial&&towns.destination(place,false)
+    const cats=place!==initial&&prepareCatVisit(simulation,...grid(place[1],place[2]))
     initial=null
     if(current&&ready){
       crossing=true
       guide.stage('Preparing nearby buildings and paths…')
     }
-    if(ready&&await ready===false||ticket!==destination||current&&!current())return false
+    if(ready||cats){
+      const [loaded]=await Promise.all([ready,cats])
+      if(ready&&loaded===false)return false
+    }
+    if(ticket!==destination||current&&!current())return false
     closeSurvey()
     detach()
     const feet=position(place)

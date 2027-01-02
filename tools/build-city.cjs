@@ -164,13 +164,35 @@ const actorFiles=['src/activity/equineCoat.js','src/activity/equineModel.js']
 const unitSource='src/districts/central/highShops.js'
 const nursery='src/landscape/v2/nursery.js'
 const coachBuilder='src/activity/coachBuilder.js'
-let nurseryBundle,coachBundle
+const catFile='src/activity/catData.js'
+let catBundle,coachBundle
+
+// Both cuts share the same bind pose and animation. Always carry the
+// distant vertices and their indices. An approach adds just the tails
+// of the five vertex channels and the full-resolution triangle list.
+async function catCuts(){
+  const {body,...spec}=await import(path.join(root,catFile))
+  const data=gunzipSync(Buffer.from(body,'base64'))
+  let at=spec.frames.reduce((n,k)=>n+k,0)*spec.joints*12*2
+  const far=[data.subarray(0,at)],close=[]
+  for(const stride of [6,3,3,4,4]){
+    const split=at+stride*spec.distant
+    far.push(data.subarray(at,split))
+    at+=stride*spec.vertices
+    close.push(data.subarray(split,at))
+  }
+  close.push(data.subarray(at,at+spec.near*2))
+  far.push(data.subarray(at+spec.near*2))
+  const small=await compress(Buffer.concat(far))
+  return {source:{...spec,body:small.toString('base64')},close:Buffer.concat(close)}
+}
+
 async function bundle(entry,name,gpu=false){
   const unit=entry==='tools/unit-compiler.js',city=entry==='tools/compile-city.js'
   const compiling=city||unit,viewer=entry==='src/simulation.js',coaches=entry===coachBuilder
   const modules=city&&await require('./district-modules.cjs')(root,cache)
-  // Inline both geometry workers, sharing them between the viewers.
-  const trees=viewer?await (nurseryBundle??=bundle(nursery)):null
+  // The carriage worker runs at every start. A close tree requests
+  // the separately published nursery when the camera approaches.
   const vehicles=viewer?await (coachBundle??=bundle(coachBuilder,undefined,true)):null
   const three=gpu||entry===nursery?'./lib/three.core.min.js':'./lib/three.module.min.js'
   const result=await build({
@@ -207,6 +229,10 @@ async function bundle(entry,name,gpu=false){
         contents:viewer?'export default document.getElementById("terrain").payload("people.bin")':
           (await import('../src/activity/people/assets.js')).default,loader:viewer?'js':'binary'
       }))
+      if(viewer)ctx.onLoad({filter:/\/activity\/catData\.js$/},async()=>{
+        const {source}=await (catBundle??=catCuts())
+        return {contents:`export const {${Object.keys(source)}}=${JSON.stringify(source)}`}
+      })
       // Share the original encoded meshes and coats across viewer revisions
       // and renderers. Their consumers still decode them on demand.
       if(viewer||coaches)ctx.onLoad({filter:/\/activity\/[^/]+\.js$/},async({path:file})=>{
@@ -226,7 +252,7 @@ async function bundle(entry,name,gpu=false){
     // before any profile-dependent raster module is evaluated, in Node.
     banner:compiling?{js:"const __surveyCompiler=import.meta.url.endsWith('?survey');"}:
       coaches?{js:'const __profile={capacity:self.name};'}:{},
-    define:{'import.meta.nursery':JSON.stringify(trees?.source??''),'import.meta.coachBuilder':JSON.stringify(vehicles?.source??''),
+    define:{'import.meta.nursery':String(viewer),'import.meta.coachBuilder':JSON.stringify(vehicles?.source??''),
       ...(coaches?{'import.meta.profile':'__profile'}:{}),
       'import.meta.nodeCompiler':String(city),'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
@@ -240,7 +266,6 @@ async function bundle(entry,name,gpu=false){
   if(Object.values(result.metafile.outputs).some(file=>file.imports.some(edge=>edge.external)))
     throw Error('Unresolved import in '+entry)
   const inputs=new Set(Object.keys(result.metafile.inputs))
-  if(trees)for(const file of trees.files)inputs.add(file)
   if(vehicles)for(const file of vehicles.files)inputs.add(file)
   if(viewer)for(const file of actorFiles)inputs.delete(file)
   if(inputs.has(airFile))for(const file of await nodeInputs([airFile]))inputs.add(file)
@@ -251,14 +276,14 @@ async function bundle(entry,name,gpu=false){
   }
   // Installed dependencies are tracked by package and recipe.
   const files=[...inputs].filter(file=>!file.includes('node_modules/'))
-  if(entry===nursery||coaches)return {files,source:result.outputFiles[0].text}
+  if(coaches)return {files,source:result.outputFiles[0].text}
   if(name)bundleInputs[name]=files.sort()
   else for(const file of files)dependencies.add(file)
   return result.outputFiles[0].contents
 }
 
-async function viewer(name,gpu=false){
-  const script=await bundle('src/simulation.js',name,gpu)
+async function viewer(name,gpu=false,entry='src/simulation.js'){
+  const script=await bundle(entry,name,gpu)
   const data=await compress(script)
   await fs.promises.writeFile(path.join(site,name),data)
   console.log(name,Math.round(script.length/1024),'KiB,',Math.round(data.length/1024),'KiB compressed')
@@ -694,12 +719,18 @@ async function payload(name,files,encode){
 async function main(){
   if(process.argv.includes('--world'))return city()
   const skip=new Set(process.argv.filter(arg=>arg.startsWith('--skip=')).map(arg=>arg.slice(7)))
+  if(!skip.has('cat-close.bin')){
+    const {close}=await (catBundle??=catCuts())
+    bundleInputs['cat-close.bin']=[catFile]
+    await fs.promises.writeFile(path.join(site,'cat-close.bin'),await compress(close))
+  }
   if(!skip.has('rooms.bin')){
     require('../src/renderers/webgpu/rooms.cjs')(site)
     bundleInputs['rooms.bin']=await nodeInputs(['src/renderers/webgpu/rooms.cjs'])
   }
   await Promise.all([
     !skip.has('places.bin')&&openingMap(),
+    !skip.has('nursery.bin')&&viewer('nursery.bin',false,nursery),
     !skip.has('people.bin')&&payload('people.bin',[peopleFile],people=>people.default),
     !skip.has('actors.bin')&&payload('actors.bin',actorFiles,(...actors)=>Buffer.from(JSON.stringify(actors))),
     !skip.has('cattle.bin')&&payload('cattle.bin',['src/activity/bovineData.js'],data=>Buffer.from(JSON.stringify(data))),

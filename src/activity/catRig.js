@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {contactShadows,nextInstance} from './figures.js'
-import {catBody,coatMaterial} from './catCoat.js'
+import {catBody,catDetail,coatMaterial} from './catCoat.js'
 
 // Grab3D's rigged tabby, sampled in local metres with +Z towards
 // the nose. The toe joints are fitted to .38 m per cycle. During the
@@ -24,8 +24,8 @@ export function catRig(scene,shadeActor){
   function draw(cat,view,eye){
     const {x,y,z,size,yaw,walking,phase,coat}=cat
     bounds.center.set(x,y+.2,z)
+    const detail=+catDetail(eye.distanceToSquared(bounds.center))
     if(!view.intersectsSphere(bounds))return
-    const detail=+(eye.distanceToSquared(bounds.center)<64)
     const i=used[detail]++,pool=pools[detail]
     const {mesh,paint,pose}=pool[i]??=make(!!detail)
     mesh.visible=true

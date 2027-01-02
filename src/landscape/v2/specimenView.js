@@ -39,8 +39,8 @@ function foliageSize(geometry,ratio){
   return shape
 }
 
-function nursery(){
-  const url=URL.createObjectURL(new Blob([import.meta.nursery],{type:'text/javascript'}))
+function nursery(source){
+  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
   const worker=new Worker(url,{type:'module'})
   URL.revokeObjectURL(url)
   const maps=new Map()
@@ -181,7 +181,7 @@ export function specimenView(){
   const sites=new Map(),library=new Map(),position=new T.Vector3()
   const direction=new T.Vector3(),delta=new T.Vector3()
   const blades=new WeakMap(),box=new T.Box3()
-  let grow,pending=false,sheet,decoded=false
+  let grow,starting,pending=false,sheet,decoded=false
   // An ImageBitmap can be transferred to just one nursery.
   async function loadSheet(){
     pending=true
@@ -197,6 +197,10 @@ export function specimenView(){
   // so a jump never queues a whole abandoned grove.
   function request({lod,key,leaves}){
     if(pending)return
+    if(import.meta.nursery&&!starting){
+      starting=document.getElementById('terrain').payload('nursery.bin')
+        .then(source=>{grow=nursery(source)}).catch(document.getElementById('loading').failed)
+    }
     const spec=lod.userData.specimen
     if(spec.species==='oak'&&!bark){
       loading??=loadOak()
@@ -206,13 +210,13 @@ export function specimenView(){
       loadSheet()
       return
     }
+    if(import.meta.nursery&&!grow)return
     pending=true
     function ready(tree){
       library.set(key,growModel(tree,spec,leaves.material))
       pending=false
     }
     if(import.meta.nursery){
-      grow??=nursery()
       grow(spec,ready,sheet)
       sheet=undefined
     }else ready(specimen(spec.species,spec.seed,bark))

@@ -29,7 +29,7 @@ TERRAIN = 'src/data/terrain.bin'
 # across requests so the solver starts while street geometry is arriving.
 CITY_PAGE = 3 * 1024 * 1024
 BUNDLES = ('viewer.bin', 'webgpu.bin', 'places.bin', 'rooms.bin', 'people.bin', 'actors.bin',
-           'cattle.bin', 'steps.bin')
+           'cattle.bin', 'steps.bin', 'nursery.bin', 'cat-close.bin')
 LINK_TOOLS = {'tools/build-city.cjs', 'tools/district-modules.cjs',
               'tools/district-edit.cjs', 'tools/district-colours.cjs'}
 

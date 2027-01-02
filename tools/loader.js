@@ -87,7 +87,8 @@ async function loadViewer(){
       read.catch(()=>pending.delete(key))
     }
     const result=pending.get(key)
-    if(!preload&&(key==='scans.bin'||key==='cattle.bin'||key.startsWith('sound/')))pending.delete(key)
+    if(!preload&&(key==='scans.bin'||key==='cattle.bin'||key==='nursery.bin'||
+      key==='cat-close.bin'||key.startsWith('sound/')))pending.delete(key)
     return result
   }
   // The illustrated street plan, place search and travel choices have

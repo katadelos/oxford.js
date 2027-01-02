@@ -8,6 +8,7 @@ import {eachOutline} from './survey/plan.js'
 import {fieldLines} from './survey/mapFields.js'
 import {prepareVehicles} from './activity/traffic.js'
 import {prepareWardrobe} from './activity/people/skin.js'
+import {prepareCats} from './activity/catCoat.js'
 import {railway,serviceDisplay} from './viewer/serviceDisplay.js'
 import {Unit} from './engine/simulation/protocol.js'
 import {sharedStreet} from './viewer/sharedStreet.js'
@@ -209,6 +210,7 @@ function watch(){
 }
 stage('Placing pedestrians and traffic…')
 await watch()
+await prepareCats(pendingFrame,cx,cz)
 await simulation.play(1)
 playable.resolve(maps.visit)
 if(!guide.open)stage(`Drawing ${start[0]}…`)
