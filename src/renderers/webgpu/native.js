@@ -48,31 +48,37 @@ export async function nativeCity(canvas,device,context,format){
   const terrain=survey(device)
   // Store untonemapped scene colour. Only history also needs an AO channel.
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
-  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+waterConstants(true)+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader+motion})
+  const source=terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+waterConstants(true)+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader+motion
+  const module=device.createShaderModule({code:source})
   const post=device.createShaderModule({code:temporal+attachments+film})
   for(const info of await Promise.all([module.getCompilationInfo(),post.getCompilationInfo()])){
     const errors=info.messages.filter(m=>m.type==='error')
     if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
   }
   const blend={color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha'}}
-  // Bound concurrent Metal compilation, including the variants requested
-  // together below. Only the final pipeline handles need to stay resident.
-  const compilers=Array.from({length:3},()=>Promise.resolve())
-  let nextCompiler=0
+  // On WebKit, reusing a module across vertex layouts recompiles its
+  // fragment program. Finish the first translation before submitting
+  // variants of that entry point. Independent passes compile in parallel.
+  const webkit=navigator.vendor==='Apple Computer, Inc.'||CSS.supports('-webkit-touch-callout','none')
+  const variants=new Map()
   function pipeline(vertex,fragment,cullMode='none',transparent=false,code=module,shared='auto',target=hdr){
     const full=vertex==='screen',caster=!fragment||fragment==='leafDepth',tracking=fragment==='velocity'
     const clear=vertex==='clearShadow'
     const buffers=clear?[]:vertex.startsWith('solidArchive')?[positions]:vertex.startsWith('solid')?[positions,layout[1]]:
       vertex.startsWith('archive')?[layout[0]]:vertex.startsWith('affine')?shadowLayout:vertex==='building'||vertex==='stand'?[layout[0],{arrayStride:4,stepMode:'instance',
       attributes:[{format:'uint32',offset:0,shaderLocation:5}]}]:full?[]:vertex==='groundTile'?groundLayout:layout
-    const i=nextCompiler++%compilers.length
-    return compilers[i]=compilers[i].then(()=>device.createRenderPipelineAsync({
-      label:fragment??vertex,layout:shared,vertex:{module:code,entryPoint:vertex,buffers},
-      fragment:fragment?{module:code,entryPoint:fragment,targets:fragment==='leafDepth'?[]:[{format:target,blend:transparent?blend:undefined}]}:undefined,
+    const compile=program=>device.createRenderPipelineAsync({
+      label:fragment??vertex,layout:shared,vertex:{module:program,entryPoint:vertex,buffers},
+      fragment:fragment?{module:program,entryPoint:fragment,targets:fragment==='leafDepth'?[]:[{format:target,blend:transparent?blend:undefined}]}:undefined,
       primitive:{topology:'triangle-list',cullMode},
       depthStencil:full&&code===post?undefined:{format:caster?'depth24plus':'depth32float',
         depthWriteEnabled:!transparent&&!full&&!tracking,depthCompare:clear?'always':caster?'less':tracking?'equal':full?'greater-equal':'greater'}
-    }))
+    })
+    if(!webkit||fragment!=='colour'&&fragment!=='emerging'&&fragment!=='leaves')return compile(code)
+    const previous=variants.get(fragment)??Promise.resolve()
+    const next=previous.then(()=>compile(device.createShaderModule({code:source})))
+    variants.set(fragment,next)
+    return next
   }
   // Pipeline variants share their bind groups. A shadow pass only needs
   // camera transforms and the terrain, never the maps it writes.
@@ -150,7 +156,6 @@ export async function nativeCity(canvas,device,context,format){
     pipeline('forward','waterSurface','none',false,module,riverLayout),
     ...['Close','Wide'].map(distance=>Promise.all(['archive','solidArchive'].map(prefix=>
       pipeline(prefix+distance,null,'none',false,module,archiveSun)))),
-    // Keep the heavy colour variants together for even round-robin compilation.
     colourDraws('archiveColour',archivePaint),colourDraws('forward',surface),
     Promise.all([pipeline('forward','emerging','none',false,module,surface),
       pipeline('archiveColour','emerging','none',false,module,archivePaint)]),
