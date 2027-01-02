@@ -8,34 +8,45 @@ import {profile} from '../engine/profile.js'
 function background(bucket,unpackPhysical,expandMeshPage,normalField,lowMemory,local){
   // Whole runs of masonry repeat the same paint and face normals. Retain
   // the exact three IEEE words once per distinct triple. Both renderers
-  // expand the byte indices while preparing the GPU upload.
-  const slots=new Uint16Array(512),palette=new Uint32Array(256*3)
+  // expand the palette indices while preparing the GPU upload.
+  let slots=new Uint16Array(0),palette=new Uint32Array(0),indices=new Uint16Array(0)
   function compress(column,bytes){
     const [[,start,n]]=column
-    const words=new Uint32Array(bytes,start,n),indices=new Uint8Array(n/3)
-    slots.fill(0)
+    const count=n/3,words=new Uint32Array(bytes,start,n)
+    const limit=Math.min(65535,count),shift=Math.clz32(limit-1)-1
+    const width=1<<(32-shift),mask=width-1
+    if(slots.length<width){
+      slots=new Uint16Array(width)
+      palette=new Uint32Array(3*width/2)
+    }else slots.fill(0,0,width)
+    if(indices.length<count)indices=new Uint16Array(count)
     let used=0
-    for(let i=0,j=0;i<n;i+=3,j++){
+    for(let i=0,j=0;i<n;){
       const a=words[i],b=words[i+1],c=words[i+2]
-      let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>23
+      let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>shift
       while(slots[h]){
         const p=3*(slots[h]-1)
         if(palette[p]===a&&palette[p+1]===b&&palette[p+2]===c)break
-        h=(h+1)&511
+        h=(h+1)&mask
       }
       if(!slots[h]){
-        if(used===256)return 0
+        if(used===limit)return 0
         const p=3*used
         palette[p]=a;palette[p+1]=b;palette[p+2]=c
         slots[h]=++used
       }
-      indices[j]=slots[h]-1
+      const slot=slots[h]-1
+      do{
+        indices[j++]=slot
+        i+=3
+      }while(i<n&&words[i]===a&&words[i+1]===b&&words[i+2]===c)
     }
-    const size=12*used,saved=(words.byteLength-size-indices.length)&~7
+    const size=12*used,Index=used<=256?Uint8Array:Uint16Array
+    const saved=(words.byteLength-size-count*Index.BYTES_PER_ELEMENT)&~7
     if(saved<256)return 0
     words.set(palette.subarray(0,3*used))
-    new Uint8Array(bytes,start+size,indices.length).set(indices)
-    column[0]=['Uint8Array',start+size,indices.length]
+    new Index(bytes,start+size,count).set(indices.subarray(0,count))
+    column[0]=[Index.name,start+size,count]
     column[3]=['Float32Array',start,3*used]
     return saved
   }
