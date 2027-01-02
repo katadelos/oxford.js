@@ -6,6 +6,7 @@ import {startPlace,simulationMaps} from './viewer/simulationMaps.js'
 import {places} from './viewer/places.js'
 import {eachOutline} from './survey/plan.js'
 import {fieldLines} from './survey/mapFields.js'
+import {prepareVehicles} from './activity/traffic.js'
 import {prepareWardrobe} from './activity/people/skin.js'
 import {serviceDisplay} from './viewer/serviceDisplay.js'
 import {Entity,Unit} from './engine/simulation/protocol.js'
@@ -115,7 +116,7 @@ const scenery=Promise.all([geometry.then(lighting=>{
   terrain.onCityProgress(terrain.inflated??0,Number(terrain.dataset.cityBytes))
   return lamps
 })
-const [simulation,metadata,lamps,start]=await Promise.all([sim,sim.then(s=>s.inspect(Entity.META)),scenery,first,prepareWardrobe()])
+const [simulation,metadata,lamps,start]=await Promise.all([sim,sim.then(s=>s.inspect(Entity.META)),scenery,first,prepareWardrobe(),prepareVehicles()])
 delete $('terrain').onCityProgress
 stage('Placing people and vehicles…')
 const {pavement,inPlot}=plots

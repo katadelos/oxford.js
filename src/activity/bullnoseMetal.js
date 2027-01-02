@@ -34,6 +34,8 @@ function surface(colour){
   return m
 }
 
+export const coachGlass=()=>surface(glass)
+
 export function coachbuilder(group){
   const batches=new Map()
   const tools=coachTools(colour=>{

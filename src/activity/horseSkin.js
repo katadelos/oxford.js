@@ -2,7 +2,7 @@ import * as T from 'three'
 import {vehicleColours} from '../core/paletteAttribute.js'
 import {jointCount} from './horse.js'
 import {equine,horseTail} from './equine.js'
-import {dapples} from './coats.js'
+import {dapples,stable,pairs} from './coats.js'
 import {finish} from './coachwork.js'
 import {harness} from './harness.js'
 
@@ -52,8 +52,15 @@ export function horseSkin(coat,centre=0,gear,{pattern,pair=false,part}={}){
   }
   const g=new T.BufferGeometry()
   g.userData.hide=pattern?pattern.userData.hide:{faces:faces.length,details:details.length}
-  harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0,part)
-  gear?.(skin,select)
+  if(pattern){
+    // The leather and metal beyond the hide are identical within each
+    // hitch. Reuse their colour too, without drawing every strap again.
+    const paint=pattern.attributes.color
+    for(let i=colours.length/3;i<paint.count;i++)colours.push(paint.getX(i),paint.getY(i),paint.getZ(i))
+  }else{
+    harness(skin,select,gear?'tow':pair?'pair':'single',centre?1:0,part)
+    gear?.(skin,select)
+  }
   g.setAttribute('color',vehicleColours(colours))
   if(pattern){
     for(const name of ['position','normal','uv','binding','skinWeight'])g.setAttribute(name,pattern.attributes[name])
@@ -81,13 +88,17 @@ export function horseMaterial(){
 // Same three influences in the street, depth and velocity passes. Every
 // instance owns one row. Slots 1 and 11 drive the carriage axles only.
 const patterns=new Map()
-export function horseBatches(coat,pair){
+export function* roadCoats(){
+  for(const coat of new Set(stable))yield [coat,false]
+  for(const coat of new Set(pairs.flat()))yield [coat,true]
+}
+export function roadHorse(coat,pair){
   // Bay, seal, black, chestnut and flaxen have the same atlas layout.
   // Keep the grey's wider photographic island separate.
   const pattern=!coat.dapple&&patterns.get(pair)
   const near=horseSkin(coat,0,null,{pattern,pair})
   if(!coat.dapple&&!pattern)patterns.set(pair,near)
-  return distances(near)
+  return near
 }
 
 // The same individual on the road and in a stall. Share the vertex
@@ -105,14 +116,14 @@ export function looseHorseBatches(road){
   }
   g.setIndex(hide.index)
   g.userData.distant=hide.faces
-  return distances(g)
+  return horseBatches(g)
 }
 
 export function tackBatch(part){
   return horseBatch(horseSkin(null,0,null,{part}))
 }
 
-function distances(near){
+export function horseBatches(near){
   const far=new T.BufferGeometry()
   for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr)
   far.setIndex(near.index)

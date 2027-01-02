@@ -1,12 +1,16 @@
 import * as T from 'three'
 import {Bits} from '../engine/simulation/protocol.js'
 import {stable,pairs} from './coats.js'
-import {tradeCart} from './cart.js'
+import {carriageModels} from './carriageModels.js'
+import {coachGlass} from './bullnoseMetal.js'
+import {PaletteAttribute} from '../core/paletteAttribute.js'
+import {profile} from '../engine/profile.js'
+import * as equine from './equineModel.js'
 import {consignments,packages,packagePosition,wharfHands} from './wharfCart.js'
 import {cabTypes,driverSeat,isPair,rearAxle,carriagePose} from './cabSeats.js'
-import {horseBatches} from './horseSkin.js'
+import {horseBatches,roadCoats,roadHorse} from './horseSkin.js'
 import {bit,terret,padRing} from './harness.js'
-import {coachParts,hansomDoors} from './coachwork.js'
+import {hansomDoors} from './coachwork.js'
 import {stableHorses,shoeShadows} from './stableHorses.js'
 import {stableHands} from './stableHands.js'
 import {coachHands,palm,reinGrip,forearm} from './people/rig.js'
@@ -236,6 +240,46 @@ function draw(cart,x,y,z,yaw,grade,d,time,seatDriver,elevation,hands,shade){
   }
 }
 
+function unpackModels(pieces){
+  const attributes=new Map()
+  function unpack(a){
+    if(!attributes.has(a))attributes.set(a,a.palette?new PaletteAttribute(a.array,a.palette):
+      new T.BufferAttribute(a.array,a.size,a.normalized))
+    return attributes.get(a)
+  }
+  return pieces.map(({joint,glass,channels,index,sphere,data})=>{
+    const geometry=new T.BufferGeometry()
+    for(const [key,value] of Object.entries(channels))geometry.setAttribute(key,unpack(value))
+    geometry.setIndex(unpack(index))
+    geometry.userData=data
+    if(sphere)geometry.boundingSphere=new T.Sphere().copy(sphere)
+    return {geometry,joint,material:glass?coachGlass():undefined}
+  })
+}
+
+// Prepare immutable geometry while the viewer loads the streets. Keep all
+// live materials, actor palettes and shadow registrations on the main thread.
+let prepared
+export async function prepareVehicles(){
+  if(!import.meta.coachBuilder)return
+  const source=new Blob(['const __equine=',JSON.stringify(equine),';',import.meta.coachBuilder],{type:'text/javascript'})
+  const url=URL.createObjectURL(source)
+  const worker=new Worker(url,{type:'module',name:import.meta.webgpu?profile.capacity:'full'})
+  URL.revokeObjectURL(url)
+  prepared=new Map()
+  try{
+    await new Promise((resolve,reject)=>{
+      worker.onerror=e=>reject(Error(e.message||'Could not prepare carriages'))
+      worker.onmessage=({data:{name,pieces}})=>{
+        try{
+          prepared.set(name,unpackModels(pieces))
+          if(name==='horses')resolve()
+        }catch(error){reject(error)}
+      }
+    })
+  }finally{worker.terminate()}
+}
+
 export function vehicleDisplay(batches,elevation,crowd,motors,service){
   function fitting(geometry){
     const binding=new T.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4),4)
@@ -247,28 +291,31 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
   batches.push(reins,whips)
   const seatDriver=drivers(crowd,reins,whips)
   const white=new T.Color()
-  function vehicle(kind,empty){
-    const parts=coachParts((s,joint)=>tradeCart(s,joint,kind,empty))
-    return parts.map(({geometry,joint,material})=>{
+  const bodies=import.meta.coachBuilder?prepared:new Map(carriageModels())
+  prepared=null
+  function vehicle(kind){
+    return bodies.get(kind).map(({geometry,joint,material})=>{
       const batch={geometry,material}
       batches.push(batch)
       return {batch,colour:white,joint}
     })
   }
-  const freight=vehicle()
-  const wagon=vehicle(undefined,true)
+  const freight=vehicle('freight')
+  const wagon=vehicle('wagon')
   const cargo=new Map()
-  for(const [name,build] of Object.entries(consignments)){
-    const [batch]=coachParts(build)
+  for(const name of Object.keys(consignments)){
+    const [batch]=bodies.get(name)
     batches.push(batch)
     cargo.set(name,Array.from({length:packages},(_,slot)=>({batch,slot,colour:white})))
   }
   const models=Object.fromEntries(Object.keys(cabTypes).map(kind=>[kind,vehicle(kind)]))
   const singles=new Map(),teams=new Map()
+  let next=0
   function horse(coat,paired){
     const cache=paired?teams:singles
     if(!cache.has(coat)){
-      const [batch,far]=horseBatches(coat,paired)
+      const geometry=import.meta.coachBuilder?bodies.get('horses')[next++].geometry:roadHorse(coat,paired)
+      const [batch,far]=horseBatches(geometry)
       batches.push(batch,far)
       cache.set(coat,{batch,far,colour:white,joint:0})
     }
@@ -277,10 +324,7 @@ export function vehicleDisplay(batches,elevation,crowd,motors,service){
   const {fleet:carts,yard}=service
   // The simulation supplies vehicles as they enter the visible district.
   // The clip exporter knows its whole fleet before allocating instances.
-  if(motors){
-    for(const coat of stable)horse(coat,false)
-    for(const pair of pairs)for(const coat of pair)horse(coat,true)
-  }
+  if(motors)for(const [coat,paired] of roadCoats())horse(coat,paired)
   const loose=stableHorses(batches,elevation,horse)
   const hands=stableHands(batches,crowd,elevation,service.rig)
   const costumes=new Map()

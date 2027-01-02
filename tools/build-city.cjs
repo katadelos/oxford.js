@@ -163,13 +163,15 @@ const peopleFile='src/activity/people/assets.js',airFile='src/lighting/airData.j
 const actorFiles=['src/activity/equineCoat.js','src/activity/equineModel.js']
 const unitSource='src/districts/central/highShops.js'
 const nursery='src/landscape/v2/nursery.js'
-let nurseryBundle
+const coachBuilder='src/activity/coachBuilder.js'
+let nurseryBundle,coachBundle
 async function bundle(entry,name,gpu=false){
   const unit=entry==='tools/unit-compiler.js',city=entry==='tools/compile-city.js'
-  const compiling=city||unit,viewer=entry==='src/simulation.js'
+  const compiling=city||unit,viewer=entry==='src/simulation.js',coaches=entry===coachBuilder
   const modules=city&&await require('./district-modules.cjs')(root,cache)
-  // The shared tree worker only needs Three's geometry and data types.
+  // Inline both geometry workers, sharing them between the viewers.
   const trees=viewer?await (nurseryBundle??=bundle(nursery)):null
+  const vehicles=viewer?await (coachBundle??=bundle(coachBuilder,undefined,true)):null
   const three=gpu||entry===nursery?'./lib/three.core.min.js':'./lib/three.module.min.js'
   const result=await build({
     absWorkingDir:root,nodePaths:[path.join(root,'.cache/oxford/node_modules')],entryPoints:[entry],
@@ -207,24 +209,28 @@ async function bundle(entry,name,gpu=false){
       }))
       // Share the original encoded meshes and coats across viewer revisions
       // and renderers. Their consumers still decode them on demand.
-      if(viewer)ctx.onLoad({filter:/\/activity\/[^/]+\.js$/},async({path:file})=>{
+      if(viewer||coaches)ctx.onLoad({filter:/\/activity\/[^/]+\.js$/},async({path:file})=>{
         const index=actorFiles.indexOf(path.relative(root,file))
         if(index<0)return
+        if(coaches&&file.endsWith('/equineCoat.js'))return
         const names=Object.keys(await import(file))
-        return {contents:`export const {${names.join(',')}}=document.getElementById("terrain").actors[${index}]`}
+        const data=coaches?'__equine':`document.getElementById("terrain").actors[${index}]`
+        return {contents:`export const {${names.join(',')}}=${data}`}
       })
     }},...(modules?[modules.plugin(link)]:[])],
     // Strip generated source-path comments from the compiler and worker.
     // A shared package symlink must not change every street's cache key.
-    bundle:true,format:'esm',write:false,metafile:true,minify:!!trees||entry===nursery,minifyWhitespace:true,
+    bundle:true,format:'esm',write:false,metafile:true,minify:viewer||coaches||entry===nursery,minifyWhitespace:true,
     loader:{'.wgsl':'text'},
     // Both stages execute exactly this module. The URL selects the job
     // before any profile-dependent raster module is evaluated, in Node.
-    banner:compiling?{js:"const __surveyCompiler=import.meta.url.endsWith('?survey');"}:{},
-    define:{'import.meta.nursery':JSON.stringify(trees?.source??''),
+    banner:compiling?{js:"const __surveyCompiler=import.meta.url.endsWith('?survey');"}:
+      coaches?{js:'const __profile={capacity:self.name};'}:{},
+    define:{'import.meta.nursery':JSON.stringify(trees?.source??''),'import.meta.coachBuilder':JSON.stringify(vehicles?.source??''),
+      ...(coaches?{'import.meta.profile':'__profile'}:{}),
       'import.meta.nodeCompiler':String(city),'import.meta.worldCompiler':String(compiling),'import.meta.surveyCompiler':compiling?'__surveyCompiler':'false',
       'import.meta.webgpu':String(gpu),
-      'import.meta.prebuilt':String(viewer),'import.meta.hosted':String(viewer)}
+      'import.meta.prebuilt':String(viewer||coaches),'import.meta.hosted':String(viewer)}
   })
   if(city){
     graph=result.metafile.inputs
@@ -235,6 +241,7 @@ async function bundle(entry,name,gpu=false){
     throw Error('Unresolved import in '+entry)
   const inputs=new Set(Object.keys(result.metafile.inputs))
   if(trees)for(const file of trees.files)inputs.add(file)
+  if(vehicles)for(const file of vehicles.files)inputs.add(file)
   if(viewer)for(const file of actorFiles)inputs.delete(file)
   if(inputs.has(airFile))for(const file of await nodeInputs([airFile]))inputs.add(file)
   if(inputs.has(peopleFile)){
@@ -244,7 +251,7 @@ async function bundle(entry,name,gpu=false){
   }
   // Installed dependencies are tracked by package and recipe.
   const files=[...inputs].filter(file=>!file.includes('node_modules/'))
-  if(entry===nursery)return {files,source:result.outputFiles[0].text}
+  if(entry===nursery||coaches)return {files,source:result.outputFiles[0].text}
   if(name)bundleInputs[name]=files.sort()
   else for(const file of files)dependencies.add(file)
   return result.outputFiles[0].contents
