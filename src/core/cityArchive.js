@@ -17,6 +17,8 @@ import {restoreCity} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
 import {setts,deckMetal} from '../landscape/sett.js'
 import {treeShape} from '../landscape/v2/treeShapes.js'
+import {thornSection} from '../landscape/v2/thornSections.js'
+import {ivyGeometry} from '../landscape/ivyGeometry.js'
 import {cutPaving} from '../survey/flagstones.js'
 import {installPlots} from '../survey/plotIndex.js'
 import {installOutlines,mapFields} from '../survey/plan.js'
@@ -216,7 +218,7 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
     }
     const create=draws?.create??sceneNode,objects=[group],state=physical??{}
     if(shared&&group)group.userData.buffers=[]
-    let page,independent=false
+    let page,thorns,independent=false
     while((page=yield* read())){
       const {record:r,view}=page
       if(shared&&group&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
@@ -296,6 +298,26 @@ export function cityArchive(url,{download,libraries,survey,onReady}={}){
         for(const g of r.shapes){
           if(g.deferred){slot++;continue}
           if(g.slot!==undefined)slot=g.slot
+          if(g.thorn){
+            // The same section supplies the wood, shoots and ground ivy.
+            // Keep them together only for the duration of this archive.
+            const {management,variant,repeats,part}=g.thorn
+            const key=management+':'+variant+':'+repeats
+            thorns??=new Map()
+            if(!thorns.has(key))thorns.set(key,thornSection(management,variant,'near',repeats))
+            const geometry=thorns.get(key)[part]
+            geometry.boundingSphere=sphere(g.sphere)
+            shapes[slot++]=geometry
+            yield
+            continue
+          }
+          if(g.ivy){
+            const geometry=ivyGeometry(view(g.ivy),g.count)
+            geometry.boundingSphere=sphere(g.sphere)
+            shapes[slot++]=geometry
+            yield
+            continue
+          }
           if(g.paving){
             shapes[slot++]=cutPaving(view(g.paving))
             yield

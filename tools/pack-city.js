@@ -239,6 +239,19 @@ async function packStreets(tiles,surfaces,local,mark){
     const {center,radius}=g.boundingSphere
     if(!Number.isFinite(center.x+center.y+center.z+radius))
       throw Error(`Invalid bounds for ${g.name||g.type} near ${center.toArray()}`)
+    if(g.userData.thorn){
+      shapes.push({thorn:g.userData.thorn,sphere:sphere(g.boundingSphere)})
+      charge(g.index.array.byteLength)
+      for(const a of Object.values(g.attributes))charge(a.array.byteLength)
+      return
+    }
+    if(g.userData.ivy){
+      const {values,count}=g.userData.ivy
+      shapes.push({ivy:store(values),count,sphere:sphere(g.boundingSphere)})
+      charge(g.index.array.byteLength-values.byteLength)
+      for(const a of Object.values(g.attributes))charge(a.array.byteLength)
+      return
+    }
     if(g.userData.treeShape||g.userData.paving){
       const {form,points}=g.userData.treeShape??{points:g.userData.paving}
       if(form)shapes.push({tree:form,points:store(points),sphere:sphere(g.boundingSphere)})

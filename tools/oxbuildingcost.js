@@ -100,7 +100,7 @@ export function globes(mesh,lamps){
 export function slice(group,frame,key){
   // The first entry starts at zero in either unit. A completed bay
   // appends indices and a gable appends unindexed triangle positions.
-  const first=group.indices.length||group.vertices.length/3
+  const first=group.ivy?24*group.ivy.count:group.indices.length||group.vertices.length/3
   const pieces=group.pieces??=[]
   pieces.push({owner:labels.get(frame),first})
   group.kind=key.split('/')[0]

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {sprays,timber} from './treeGeometry.js'
-import {random} from './wood.js'
+import {random} from './random.js'
 import {hedgeUv} from './hedgeLeaves.js'
 
 // Midland practice, NHLS AS2 §§2.2.1–4 and Wychwood Forest Trust,
@@ -463,7 +463,11 @@ export function thornSection(management,variant,detail,repeats=6){
   const ivy=ivyCover(row,section,detail)
   dress(leaves,section,close)
   dress(ivy,section,close)
-  return {wood,leaves,ivy}
+  const parts={wood,leaves,ivy}
+  if(import.meta.worldCompiler&&close){
+    for(const [part,g] of Object.entries(parts))g.userData.thorn={management,variant,repeats,part}
+  }
+  return parts
 }
 
 // The survey stretches the whole section in one frame. Never let a spray

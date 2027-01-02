@@ -51,6 +51,7 @@ export function nearby(f,material,finish){
   if(!batch){
     batch={vertices:[],colours:[],indices:[],inverse:pose.clone().invert()}
     if(material.startsWith('boards/'))batch.uv=[]
+    if(material==='ivy')batch.ivy={values:[],count:0}
     batches.set(key,batch)
     f.beforeBatch(()=>{
       batches.delete(key)
